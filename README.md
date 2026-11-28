@@ -1486,6 +1486,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Elcapitanoe/pif-config-generator [Automated pipeline to track upstream Android build.prop tags and publish validated Play Integrity Fix (PIF) JSON profiles]
 - https://github.com/VD171/VD-Google [Root Android app and Magisk/KernelSU/APatch WebUI module to inspect Play Integrity, DroidGuard, RCS, and Wallet trust signals on-device with no network]
 - https://github.com/wajahatnaeem056/jerrymanager [KernelSU/APatch/Magisk module with Web UI for Play Integrity attestation, keybox injection, root hiding, and banking-app detection cleanup]
+- https://github.com/HUIJUI-NEXT/lianxue-OneClick-Hide-Pro [KernelSU/Magisk/APatch module bundling Zygisk Next, HMA-OSS, LSPosed, and OhMyKeymint with an offline WebUI to deploy root-hide, keybox, and detector self-tests]
 - https://github.com/PallabKumarS/android-mods [KernelSU/Magisk modules and LSPosed hooks for HyperOS/AOSP: Play Integrity–Tricky Store AIO bundles, Strong Keybox Tricky Store, and attestation/root-hide patterns]
 - https://github.com/mcxiaochenn/TeeForge-CD [Magisk/KernelSU/APatch module to maintain Tricky Store/TEESimulator targets, bootloader property weakening, and optional Keybox/RKP sync for Play Integrity attestation]
 - https://github.com/linflame/SusfsLkmLoader [Magisk/KernelSU/APatch module that auto-loads the susfs kernel module at boot for Android root hiding used in mobile game security research]
