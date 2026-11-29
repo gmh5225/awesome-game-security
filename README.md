@@ -3072,6 +3072,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/BlaMacfly/ArchMod [Native Rust/Tauri cheat panel for Steam games on Proton: launch Windows trainers in the correct prefix, scan memory natively, and share community address profiles]
 - https://github.com/DeckCheatz/DeckCheatz [AGPL Rust trainer launcher for Steam Deck and Linux with Flatpak/Nix packaging and Proton/Wine-friendly trainer UI]
 - https://github.com/Qiming-Liu/Decky-Game-Cheats-Manager [Decky Loader plugin to search, download, and launch Game Cheats Manager trainers on Steam Deck with Proton sidecars and per-game associations]
+- https://github.com/linconlou/wemod-deck-companion [Python Linux and Steam Deck launcher companion to run WeMod trainers through Proton/Wine with game detection and overlay UI]
 
 > Anti Screenshot
 - https://github.com/KANKOSHEV/NoScreen [Hide Window]
@@ -4113,6 +4114,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/PUBGSTAR
 - https://github.com/a0yark/Pubg-demo [External]
 - https://github.com/Valthrun/Valthrun_PUBG [External read-only kernel-based gameplay enhancer in Rust; requires Zenith driver; radar/ESP/health/distance]
+- https://github.com/TwilightMaharaja/PUBG-Radar [External Windows PUBG radar: cross-process memory reads, DX11/ImGui minimap overlay, player and vehicle blips; no injection or kernel driver]
 
 > Game:PUBG Lite
 - https://github.com/gmh5225/Pubg-Lite-ESP
@@ -5126,6 +5128,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gjones01/NullCS [Offline CS2 demo (.dem) pipeline that extracts tick-level aim/visibility features and ranks players with evidence tables for human review—not automated bans]
 - https://github.com/AODOJUST/gomoku-anti-cheat-detector [Browser extension (Baishen) that replays gomoku.com and papergames.io games locally with Rapfi WASM to score AI-assistance suspicion via multi-engine move analysis and feature fingerprinting]
 - https://github.com/NetVar1337/apex-anticheat-lab [FPS anti-cheat research lab with cheat taxonomy docs, Python aim-kinematics detectors, match-integrity SQL, YARA loader rules, and PowerShell host driver/PCIe surveys]
+- https://github.com/Sayplys/Server-Authoritive-Anti-cheat-Architecture [Experimental authoritative FPS server (Go/Unity TCC): Fog-of-War visibility filter, headless attack agents, and Python oracles for cinematic integrity and ESP leakage]
 - https://github.com/NetVar1337/cheat-intel [Cheat-community OSINT methodology, trend report templates, and intel-to-detection workflow for FPS anti-cheat teams]
 - https://github.com/tieqianhao/raven [CPU-only adversarial text normalization and character n-gram risk engine for game/ACG community cheat, boosting, and account-trade spam]
 - https://github.com/JoshRob297/halo-ce-server [OpenCE Halo CE dedicated-server packaging with documented host-authoritative anti-cheat audit, source-level protection matrix, and operator ban/HWID guidance]
