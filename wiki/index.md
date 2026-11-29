@@ -1100,6 +1100,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [defender-control](entities/defender-control.md) — C# GUI: Defender real-time / Tamper Protection / sample-submission toggles (registry/service)
 - [Dead By Daylight Copy](entities/dead-by-daylight.md) — UE4 asymmetric-horror clone (physics / animation / asset pipelines; Game Develop / source)
 - [DeckCheatz](entities/deckcheatz.md) — AGPL Rust Proton compatibility-tool trainer launcher (Steam Deck/Linux; Flatpak/Nix; Tokio/Clap; optional SQLite; Steam library/Steamworks/proton-call/Decky flags; WeMod/PLITCH-style trainer UI under Wine/Proton)
+- [WeMod Deck Companion](entities/wemod-deck-companion.md) — TrainerBridge Python Linux/Steam Deck companion; process-aware WeMod trainer orchestration through Proton/Wine; overlay UI, per-game profiles, controller navigation, sandboxed spawns, CLI (linconlou; Cheat / Proton trainer)
 - [Decky Game Cheats Manager](entities/decky-game-cheats-manager.md) — Qiming-Liu DeckyGCM Decky Loader plugin; TypeScript/React + Python embedded GCM core; FLiNG/XiaoXing/cheat-table/GCM catalog (EN/ZH search); authenticated download, ZIP/7z/RAR extract; Proton sidecar launch + Steam App ID binding; offline catalog refresh; Cheat
 - [Delamain](entities/delamain.md) — headless JADX MCP server (APK/DEX/AAB; Frida hooks; AI agents)
 - [DelphiHelper](entities/delphi-helper.md) — x86/x86_64 Delphi binary analysis tooling (eset; cheat / IDA Plugins; py7zr setup)
