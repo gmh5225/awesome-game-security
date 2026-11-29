@@ -3345,6 +3345,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [pdfwkrnl-exploit](entities/pdfwkrnl-exploit.md) — PdFwKrnl.sys (BitLocker) IOCTL exploit (unsigned kernel code load/exec; Cheat Vulnerable Driver)
 - [PdFwKrnlMapper](entities/pdfwkrnl-mapper.md) — PdFwKrnl.sys (BitLocker) DSE-bypass driver mapper (SeValidateImageData/header patch; unsigned PE map; gmh5225)
 - [pe-bear](entities/pe-bear.md) — Qt GUI PE viewer/editor (headers, imports/exports, TLS/CLR; hex edit, section manipulation, compare)
+- [pe-obfuscation-detection](entities/pe-obfuscation-detection.md) — Python PE single-byte XOR detect + key recovery (entropy vs Capstone disassembly coverage; `peunxor.py` / `peobf` CLI; PE Doctor Pro GUI; gem3match-dev; cheat / RE Tools)
 - [pecleaner](entities/pecleaner.md) — C# strip Rich header, debug dir, PDB path, and timestamp metadata from x86/x64 PE (cheat / RE tools)
 - [pe-sieve](entities/pe-sieve.md) — Lightweight single-process malware/injection scan engine (Detection:hook; hasherezade; lib behind xMalHunter)
 - [PeVisor](entities/pevisor.md) — Early-stage Windows PE analysis/instrumentation toolkit (Nitr0-G; C/C++; Blackbone + Unicorn; process control, hooking, mapping, emulation; protection test material; cheat / [PE])

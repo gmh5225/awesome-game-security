@@ -295,6 +295,7 @@ sources:
   - wiki/sources/descriptions/fortra__hw-call-stack.md
   - wiki/sources/descriptions/frkngksl__NimicStack.md
   - wiki/sources/descriptions/gcarmix__HexWalk.md
+  - wiki/sources/descriptions/gem3match-dev__pe-obfuscation-detection.md
   - wiki/sources/descriptions/gigbh__d-process.md
   - wiki/sources/descriptions/gniesporek__internal-sdk.md
   - wiki/sources/descriptions/otvv__csgo-linux-cheat-sdk.md
@@ -2421,6 +2422,7 @@ C++ Unity cheat frameworks such as [[unityresolve-hpp]] (rendering / physics / m
 - Static Go VMProtect PE unpack/rebuild via [[vmpstatic]] (VMP 1.x–3.x) also sits in the Cheat Fix VMP / Unpacker lane. (source: wiki/sources/descriptions/notsnakesilent__VMPStatic.md)
 - Emulation-based generic PE unpack via [[xvolkolak]] (XEmulUnpacker / XEmulator single-step to OEP; Qt GUI + CLI; 21 packer-specific unpackers incl. UPX/ASPack/MPRESS) also sits in the Cheat Fix VMP / Unpacker lane. (source: wiki/sources/descriptions/horsicq__XVolkolak.md)
 - Modular Python PE/ELF packer detection + unpack pipeline via [[unpacker]] (anpa1200; section/entropy/heuristic/signature ID; UPX native + Unicorn/Unipacker for 32-bit ASPack/Themida/VMProtect + Qiling for 64-bit VMProtect; multi-layer re-detect + PE rebuild; CLI detect→unpack→validate) also sits in the Cheat Fix VMP / Unpacker lane. (source: wiki/sources/descriptions/anpa1200__Unpacker.md)
+- PE XOR section obfuscation detect + automatic key recovery via [[pe-obfuscation-detection]] (gem3match-dev; Python Capstone disassembly-coverage scoring where Shannon entropy alone fails; `peunxor.py` 255-key brute force + verified plaintext writeback; pip `peobf` CLI + PE Doctor Pro GUI; game/malware static triage beside packer lanes) also sits in the Cheat Fix VMP / Unpacker lane. (source: wiki/sources/descriptions/gem3match-dev__pe-obfuscation-detection.md)
 - Live-process VMP 3.x import-protection fix via [[vmpimportfixer]] (Unicorn emulation of near-call stubs in `.vmp0` → real import addresses; Zydis + pepp; x86/x64 including WoW64 fix from x64) also sits in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/mike1k__VMPImportFixer.md)
 - Research PoC import-wrapper hooking via [[import-wrapper-attack]] (Ahora57; attack VMProtect/Themida/WinLicense import wrappers—not protector VM entry—by scanning live processes, Zydis disasm of stub thunks, and Unicorn emulation of obfuscated decode to recover real APIs; jmp/call hidden-import analysis on x86/x64; MessageBoxW demo; cheat / research PoC) complements [[vmpimportfixer]] near-call stub recovery. (source: wiki/sources/descriptions/Ahora57__import_wrapper_attack.md)
 - VMP3 x64 bytecode disassembly via [[vmp-vmp3-64bit-disasm-prerelease-]] (decode custom insn set, map virtual opcode handlers, reconstruct original flow from virtualized code; gmh5225; prerelease) also sits in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/gmh5225__VMP-Vmp3_64bit_disasm-prerelease-.md)
