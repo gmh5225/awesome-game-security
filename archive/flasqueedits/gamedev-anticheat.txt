@@ -1,0 +1,1033 @@
+Project Path: arc_flasqueedits_gamedev-anticheat_2cyx5l8k
+
+Source Tree:
+
+```txt
+arc_flasqueedits_gamedev-anticheat_2cyx5l8k
+├── CheatIdFinder
+│   ├── CheatIdFinder.bat
+│   ├── CheatIdFinder.csproj
+│   ├── Program.cs
+│   └── SurukleBirak.bat
+├── CheatIdWatcher.cs
+├── GameDevAntiCheat.cs
+└── README.md
+
+```
+
+`CheatIdFinder/CheatIdFinder.bat`:
+
+```bat
+@echo off
+chcp 65001 >nul
+title Cheat ID Finder
+cd /d "%~dp0"
+echo.
+echo  ============================================================
+echo    CHEAT ID FINDER - Find cheat IDs inside files
+echo  ============================================================
+echo.
+if not exist "bin\Release\net10.0\CheatIdFinder.dll" (
+    echo  Building first time...
+    dotnet build CheatIdFinder.csproj -c Release -v quiet >nul 2>&1
+)
+echo  Give a FILE or FOLDER path, or drag it onto SurukleBirak.bat
+echo  Type q to exit.
+echo.
+:start
+set TARGET=
+set /p TARGET=Path:
+if "%TARGET%"=="q" exit /b 0
+if "%TARGET%"=="" goto start
+dotnet "bin\Release\net10.0\CheatIdFinder.dll" "%TARGET%" --all
+echo.
+goto start
+
+```
+
+`CheatIdFinder/CheatIdFinder.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>CheatIdFinder</AssemblyName>
+    <RootNamespace>CheatIdFinder</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+</Project>
+
+```
+
+`CheatIdFinder/Program.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace CheatIdFinder
+{
+	/// <summary>
+	/// CHEAT ID FINDER — bir dosyanın/klasörün İÇİNDEN BepInEx plugin ID'si (GUID) bulan CLI.
+	///
+	/// KULLANIM:
+	///   CheatIdFinder.exe &lt;dosya-veya-klasor&gt; [seçenekler]
+	///
+	/// ÖRNEKLER:
+	///   CheatIdFinder.exe InfiniteBsoda.dll
+	///   CheatIdFinder.exe "C:\Oyun\BepInEx\plugins"
+	///   CheatIdFinder.exe paket.zip --all
+	///   CheatIdFinder.exe . --json
+	///
+	/// SEÇENEKLER:
+	///   --all     Bilinen hile ID'leriyle eşleşmese de TÜM GUID'leri göster
+	///   --json    JSON formatında çıktı
+	///   --known   Sadece bilinen hile ID'lerini göster (varsayılan)
+	///   --scan    Dosya adı/klasör adı/ASCII/UTF-16 meta verisini de tara (DLL değilse)
+	///   -h        Yardım
+	///
+	/// NASIL BULUR:
+	///   1. .DLL ise: Assembly içindeki BepInPlugin attribute'undan GUID okur (Reflection)
+	///   2. Her dosyada ASCII + UTF-16LE stringleri tarar; "com.xxx.yyy" desenli GUID'leri çeker
+	///   3. Bulunan ID'leri bilinen hile listesiyle karşılaştırır
+	/// </summary>
+	internal static class Program
+	{
+		private static readonly string[] KnownCheatIds =
+		{
+			"com.cheat.baldi",
+			"com.cheat.baldi.infinitebsoda",
+			"com.cheat.baldi.godmode",
+			"com.mod.baldi.infinitebsoda",
+			"com.mod.baldi.bsoda",
+			"com.baldi.cheat",
+			"com.baldicheat",
+			"com.gamedev.anticheat",
+		};
+
+		// BepInEx GUID formatı: com.<yazar>.<ad> (1-3+ parça, nokta ile ayrılmış)
+		private static readonly Regex GuidPattern = new Regex(
+			@"\b(com\.[a-z0-9_]+(?:\.[a-z0-9_-]+){1,6})\b",
+			RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+		private sealed class Finding
+		{
+			public string Id;
+			public string Source;
+			public string Method;
+			public bool IsKnown;
+			public override string ToString() =>
+				(IsKnown ? "[HİLE] " : "       ") + Id + "   <- " + Source + " (" + Method + ")";
+		}
+
+		private static int Main(string[] args)
+		{
+			if (args.Length == 0 || args.Any(a => a == "-h" || a == "--help"))
+			{
+				PrintHelp();
+				return 0;
+			}
+
+			bool showAll = args.Contains("--all");
+			bool json = args.Contains("--json");
+			bool deepScan = args.Contains("--scan");
+			string target = args.First(a => !a.StartsWith("--"));
+
+			var findings = new List<Finding>();
+			var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+			if (File.Exists(target))
+			{
+				ScanFile(target, findings, seen, deepScan);
+			}
+			else if (Directory.Exists(target))
+			{
+				foreach (string file in Directory.GetFiles(target, "*", SearchOption.AllDirectories))
+					ScanFile(file, findings, seen, deepScan);
+			}
+			else
+			{
+				Console.Error.WriteLine("HATA: dosya veya klasör bulunamadı: " + target);
+				return 1;
+			}
+
+			if (!showAll && !json)
+				findings = findings.Where(f => f.IsKnown).ToList();
+
+			if (json)
+				PrintJson(findings);
+			else
+				PrintText(findings, showAll);
+
+			return findings.Any(f => f.IsKnown) ? 2 : 0; // 2 = hile bulundu (CI için)
+		}
+
+		private static void ScanFile(string path, List<Finding> findings,
+			HashSet<string> seen, bool deepScan)
+		{
+			string ext = Path.GetExtension(path).ToLowerInvariant();
+
+			// 1) DLL -> Reflection ile BepInPlugin attribute GUID'si
+			if (ext == ".dll")
+			{
+				try
+				{
+					var asm = Assembly.LoadFile(Path.GetFullPath(path));
+					foreach (var t in asm.GetTypes())
+					{
+						foreach (var a in t.GetCustomAttributesData())
+						{
+							if (!a.AttributeType.FullName.Contains("BepInPlugin")) continue;
+							if (a.ConstructorArguments.Count == 0) continue;
+							string guid = a.ConstructorArguments[0].Value?.ToString();
+							if (string.IsNullOrEmpty(guid)) continue;
+							Add(guid, Path.GetFileName(path), "BepInPlugin attribute", findings, seen);
+						}
+					}
+				}
+				catch { /* DLL yüklenemezse string taramasına düş */ }
+			}
+
+			// 2) Ham string taraması (ASCII + UTF-16LE) — DLL, EXE, JSON, TXT, zip içeriği...
+			try
+			{
+				byte[] bytes = File.ReadAllBytes(path);
+				if (bytes.Length == 0) return;
+
+				string ascii = Encoding.Latin1.GetString(bytes);
+				string utf16 = Encoding.Unicode.GetString(bytes);
+				ScanText(ascii, path, "ASCII", findings, seen);
+				ScanText(utf16, path, "UTF-16", findings, seen);
+			}
+			catch { }
+		}
+
+		private static void ScanText(string text, string path, string method,
+			List<Finding> findings, HashSet<string> seen)
+		{
+			foreach (Match m in GuidPattern.Matches(text))
+				Add(m.Value, Path.GetFileName(path), method, findings, seen);
+		}
+
+		private static void Add(string id, string source, string method,
+			List<Finding> findings, HashSet<string> seen)
+		{
+			id = id.Trim().ToLowerInvariant();
+			if (!seen.Add(id + "|" + source)) return;
+			findings.Add(new Finding
+			{
+				Id = id,
+				Source = source,
+				Method = method,
+				IsKnown = KnownCheatIds.Any(k => id.Contains(k.ToLowerInvariant()))
+			});
+		}
+
+		private static void PrintText(List<Finding> findings, bool showAll)
+		{
+			Console.WriteLine("=== CHEAT ID FINDER ===");
+			if (findings.Count == 0)
+			{
+				Console.WriteLine(showAll ? "GUID bulunamadı." : "Bilinen hile ID'si bulunamadı. (Tümünü görmek için --all)");
+				return;
+			}
+			int n = 0;
+			foreach (var f in findings.OrderByDescending(f => f.IsKnown).ThenBy(f => f.Id))
+				Console.WriteLine((++n) + ". " + f);
+			int known = findings.Count(f => f.IsKnown);
+			Console.WriteLine();
+			Console.WriteLine("Toplam " + findings.Count + " ID, " + known + " bilinen hile ID'si.");
+		}
+
+		private static void PrintJson(List<Finding> findings)
+		{
+			var sb = new StringBuilder();
+			sb.Append("[\n");
+			for (int i = 0; i < findings.Count; i++)
+			{
+				var f = findings[i];
+				sb.Append("  {\"id\":\"").Append(f.Id)
+				  .Append("\",\"source\":\"").Append(f.Source.Replace("\\", "\\\\"))
+				  .Append("\",\"method\":\"").Append(f.Method)
+				  .Append("\",\"known\":").Append(f.IsKnown ? "true" : "false")
+				  .Append("}").Append(i < findings.Count - 1 ? "," : "").Append("\n");
+			}
+			sb.Append("]\n");
+			Console.Write(sb.ToString());
+		}
+
+		private static void PrintHelp()
+		{
+			Console.WriteLine(@"CHEAT ID FINDER — dosya içinden BepInEx plugin ID'si (GUID) bulur
+
+KULLANIM:
+  CheatIdFinder.exe <dosya-veya-klasor> [seçenekler]
+
+SEÇENEKLER:
+  --all     Tüm GUID'leri göster (varsayılan: sadece bilinen hileler)
+  --json    JSON çıktı
+  --scan    Ham dosya string taraması (DLL değilse de)
+  -h        Bu yardım
+
+ÖRNEKLER:
+  CheatIdFinder.exe InfiniteBsoda.dll
+  CheatIdFinder.exe C:\Oyun\BepInEx\plugins
+  CheatIdFinder.exe paket.zip --all --json
+
+ÇIKIŞ KODLARI:
+  0 = hile yok, 1 = hata, 2 = bilinen hile ID'si bulundu");
+		}
+	}
+}
+
+```
+
+`CheatIdFinder/SurukleBirak.bat`:
+
+```bat
+@echo off
+chcp 65001 >nul
+title Cheat ID Finder - Drag and Drop
+cd /d "%~dp0"
+
+if "%~1"=="" (
+    echo.
+    echo  Drag and drop a FILE or FOLDER onto this .bat file!
+    echo  Example: drop InfiniteBsoda.dll here.
+    echo.
+    pause
+    exit /b 0
+)
+
+if not exist "bin\Release\net10.0\CheatIdFinder.dll" (
+    echo  Building first time...
+    dotnet build CheatIdFinder.csproj -c Release -v quiet >nul 2>&1
+)
+
+echo.
+echo  ============================================================
+echo    SCANNING: %~1
+echo  ============================================================
+echo.
+dotnet "bin\Release\net10.0\CheatIdFinder.dll" "%~1" --all
+echo.
+echo  ------------------------------------------------------------
+echo  Press any key to close...
+pause >nul
+
+```
+
+`CheatIdWatcher.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+namespace GameDev.AntiCheat
+{
+	/// <summary>
+	/// CHEAT ID WATCHER — "ID bakıcı".
+	///
+	/// Hile plugin GUID/ID'lerini (ör. com.cheat.baldi, com.mod.baldi.infinitebsoda)
+	/// TAKİP EDER ve kalıcı bir dosyaya kaydeder:
+	///   &lt;oyun klasörü&gt;/BepInEx/cheat_id_watchlist.txt
+	///
+	/// Aynı ID tekrar görülürse "DAHA ÖNCE DE TESPİT EDİLDİ" olarak işaretler
+	/// ve kaç kez görüldüğünü / ilk-son görülme zamanını tutar.
+	///
+	/// SIFIR BAĞIMLILIK: sadece UnityEngine. GameDevAntiCheat.cs ile birlikte
+	/// Assets/ klasörüne at; build gerekmez.
+	/// </summary>
+	public sealed class CheatIdWatcher : MonoBehaviour
+	{
+		/// <summary>Kayıtlı bir hile ID'si tekrar görüldüğünde tetiklenir.</summary>
+		public static event Action<string, int> OnRepeatOffender; // (id, görülme sayısı)
+
+		/// <summary>Takip edilecek hile ID'leri — kendi listeni genişlet.</summary>
+		public static readonly string[] WatchedIds =
+		{
+			"com.cheat.baldi",
+			"com.cheat.baldi.infinitebsoda",
+			"com.cheat.baldi.godmode",
+			"com.mod.baldi.infinitebsoda",
+			"com.mod.baldi.bsoda",
+			"com.baldi.cheat",
+			"com.baldicheat",
+		};
+
+		/// <summary>Kayıt dosyasının yolu (oyun klasörü/BepInEx/cheat_id_watchlist.txt).</summary>
+		public static string WatchlistPath
+		{
+			get
+			{
+				string root = Directory.GetParent(Application.dataPath)?.FullName;
+				return Path.Combine(root ?? Application.dataPath, "BepInEx", "cheat_id_watchlist.txt");
+			}
+		}
+
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+		private static void Bootstrap()
+		{
+			if (FindObjectOfType<CheatIdWatcher>() != null) return;
+			var go = new GameObject("[CheatIdWatcher]");
+			go.AddComponent<CheatIdWatcher>();
+			DontDestroyOnLoad(go);
+		}
+
+		private void Start()
+		{
+			Invoke("Check", 3f); // oyun oturuncaya kadar bekle
+		}
+
+		/// <summary>Takip listesini tarar, yeni ID'leri kaydeder, tekrarları bildirir.</summary>
+		public void Check()
+		{
+			try
+			{
+				var installed = GetInstalledPluginIds();
+				if (installed.Count == 0) return;
+
+				var records = LoadWatchlist();
+				bool changed = false;
+				foreach (string id in installed)
+				{
+					if (!IsWatched(id)) continue;
+
+					if (records.ContainsKey(id))
+					{
+						var r = records[id];
+						r.Count++;
+						r.LastSeen = DateTime.Now;
+						Debug.Log("[CheatIdWatcher] TEKRAR: " + id + " (" + r.Count + ". görülme)");
+						try { OnRepeatOffender?.Invoke(id, r.Count); } catch { }
+					}
+					else
+					{
+						records[id] = new Record
+						{
+							Id = id,
+							FirstSeen = DateTime.Now,
+							LastSeen = DateTime.Now,
+							Count = 1
+						};
+						Debug.Log("[CheatIdWatcher] YENİ HİLE ID'Sİ KAYDEDİLDİ: " + id);
+					}
+					changed = true;
+				}
+				if (changed) SaveWatchlist(records);
+			}
+			catch (Exception e) { Debug.Log("[CheatIdWatcher] Check: " + e.Message); }
+		}
+
+		/// <summary>Yüklü BepInEx plugin ID'lerini reflection ile oku (sıfır bağımlılık).</summary>
+		private static List<string> GetInstalledPluginIds()
+		{
+			var result = new List<string>();
+			try
+			{
+				Type chainloader = Type.GetType("BepInEx.Bootstrap.Chainloader, BepInEx");
+				if (chainloader == null)
+					foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+					{
+						chainloader = asm.GetType("BepInEx.Bootstrap.Chainloader");
+						if (chainloader != null) break;
+					}
+				if (chainloader == null) return result; // BepInEx yok
+
+				var prop = chainloader.GetProperty("PluginInfos",
+					System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+				var infos = prop?.GetValue(null, null) as System.Collections.IDictionary;
+				if (infos == null) return result;
+				foreach (object key in infos.Keys)
+					if (key != null) result.Add(key.ToString());
+			}
+			catch (Exception e) { Debug.Log("[CheatIdWatcher] Plugin scan: " + e.Message); }
+			return result;
+		}
+
+		private static bool IsWatched(string id)
+		{
+			foreach (string w in WatchedIds)
+				if (string.Equals(id, w, StringComparison.OrdinalIgnoreCase)) return true;
+			return false;
+		}
+
+		// ---------------------------------------------------------- kayit dosyasi --
+
+		[Serializable]
+		private sealed class Record
+		{
+			public string Id;
+			public DateTime FirstSeen;
+			public DateTime LastSeen;
+			public int Count;
+
+			public override string ToString()
+			{
+				return Id + " | ilk=" + FirstSeen.ToString("yyyy-MM-dd HH:mm") +
+				       " | son=" + LastSeen.ToString("yyyy-MM-dd HH:mm") + " | " + Count + " kez";
+			}
+		}
+
+		private static Dictionary<string, Record> LoadWatchlist()
+		{
+			var dict = new Dictionary<string, Record>(StringComparer.OrdinalIgnoreCase);
+			try
+			{
+				string path = WatchlistPath;
+				if (!File.Exists(path)) return dict;
+				foreach (string line in File.ReadAllLines(path))
+				{
+					if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#")) continue;
+					var parts = line.Split('|');
+					if (parts.Length < 4) continue;
+					Record r = new Record
+					{
+						Id = parts[0].Trim(),
+						FirstSeen = ParseDate(parts[1]),
+						LastSeen = ParseDate(parts[2]),
+						Count = int.TryParse(parts[3].Trim(), out int c) ? c : 1
+					};
+					dict[r.Id] = r;
+				}
+			}
+			catch (Exception e) { Debug.Log("[CheatIdWatcher] Load: " + e.Message); }
+			return dict;
+		}
+
+		private static void SaveWatchlist(Dictionary<string, Record> records)
+		{
+			try
+			{
+				string path = WatchlistPath;
+				Directory.CreateDirectory(Path.GetDirectoryName(path));
+				var lines = new List<string>
+				{
+					"# Cheat ID Watchlist - GameDev.AntiCheat",
+					"# format: id | ilk gorulme | son gorulme | kac kez",
+					"# uretildi: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
+				};
+				lines.AddRange(records.Values.OrderBy(r => r.Id).Select(r => r.ToString()));
+				File.WriteAllLines(path, lines);
+			}
+			catch (Exception e) { Debug.Log("[CheatIdWatcher] Save: " + e.Message); }
+		}
+
+		private static DateTime ParseDate(string s)
+		{
+			return DateTime.TryParse(s?.Replace("ilk=", "").Replace("son=", "").Trim(), out DateTime d)
+				? d : DateTime.Now;
+		}
+	}
+}
+
+```
+
+`GameDevAntiCheat.cs`:
+
+```cs
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+namespace GameDev.AntiCheat
+{
+	/// <summary>
+	/// OYUN GELİŞTİRİCİLERİ İÇİN anti-cheat referans modülü — SIFIR BAĞIMLILIK.
+	///
+	/// KULLANIM (build gerekmez):
+	///   Bu TEK .cs dosyasını kendi Unity projenin Assets/ klasörüne at.
+	///   Unity otomatik derler; RuntimeInitializeOnLoadMethod sayesinde oyun
+	///   açılır açılmodül kendini oluşturur ve taramayı başlatır. Hiçbir şey
+	///   eklemen, sahneye component koyman veya DLL build etmen gerekmez.
+	///
+	/// AMAÇ: Oyununu BepInEx tabanlı hile paketleriyle (ör. ULTIMATE BALDI CHEAT!)
+	/// oynayanları tespit edip GELİŞTİRİCİYE bildirmek. Böylece oyun yapanlar
+	/// mağdur olmaz — kendi oyunlarına bu dosyayı koyarak hile kullanımını görürler.
+	///
+	/// TESPİT YÖNTEMLERİ:
+	///   1. Yüklü BepInEx plugin GUID'leri (reflection ile, BepInEx referansı YOK)
+	///   2. BepInEx/plugins klasöründeki şüpheli DLL dosya adları
+	///   3. Harmony ile patch edilmiş oyun metodları (reflection ile)
+	///   4. Oyun alanlarında anormal değerler (hız, stamina, godmode, finale...)
+	///
+	/// KORUMA MODU (varsayılan AÇIK): Hile tespit edilirse
+	///   1. Windows uyarı penceresi (MessageBox) gösterilir,
+	///   2. Oyun KAPATILIR — BepInEx'i/hileyi silmeden oyuna GİRİLEMEZ.
+	/// Oyuncu "Tamam"a bassa bile oyun kapanır; tekrar açmak için hileyi
+	/// kaldırması gerekir (bir sonraki taramada yine yakalanır).
+	///
+	/// GELİŞTİRİCİ AYARI: BlockAndQuit = false yaparsan sadece uyarı gösterir,
+	/// oyunu kapatmaz (OnCheatDetected olayı yine tetiklenir).
+	///
+	/// NOT: İstemci tarafı anti-cheat her zaman atlatılabilir. Ciddi rekabetçi
+	/// oyunlarda sunucu tarafı doğrulama (authoritative server) tek gerçek çözümdür.
+	/// </summary>
+	public sealed class GameDevAntiCheat : MonoBehaviour
+	{
+		/// <summary>
+		/// true (varsayılan): hile tespit edilirse Windows uyarısı göster + oyunu kapat.
+		/// false: sadece uyarı göster, oyunu kapatma.
+		/// </summary>
+		public static bool BlockAndQuit = true;
+
+		/// <summary>Tespit edilen şüpheli durumlar (dışarıdan okunabilir).</summary>
+		public static readonly List<string> Findings = new List<string>();
+
+		// Windows MessageBox (user32.dll) — System.Windows.Forms'a gerek yok.
+		[DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+		private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+		private const uint MB_OK = 0x00000000;
+		private const uint MB_ICONSTOP = 0x00000010;
+		private const uint MB_TOPMOST = 0x00040000;
+
+		/// <summary>Bir hile şüphesi bulunduğunda tetiklenir — kendi tepkini ver.</summary>
+		/// <example>
+		/// GameDevAntiCheat.OnCheatDetected += f => {
+		///     Debug.Log("[GÜVENLİK] " + f);
+		///     // skoru geçersiz say / sunucuya bildir / kullanıcıyı uyar ...
+		/// };
+		/// </example>
+		public static event Action<string> OnCheatDetected;
+
+		/// <summary>
+		/// BİLEN HİLE ID'LERİ (cheat GUID / plugin ID).
+		/// Yeni bir hile ID'si öğrendiğinde buraya ekle — bir sonraki açılışta yakalanır.
+		/// </summary>
+		private static readonly string[] KnownCheatGuids =
+		{
+			"com.cheat.baldi",                       // genel Baldi hile ID'si
+			"com.cheat.baldi.infinitebsoda",
+			"com.cheat.baldi.godmode",
+			"com.mod.baldi.infinitebsoda",           // ULTIMATE BALDI CHEAT!
+			"com.mod.baldi.bsoda",                   // eski sürüm
+			"com.baldi.cheat", "com.baldicheat",
+			// "com.xyz.somehack",
+		};
+
+		/// <summary>Şüpheli DLL dosya adı parçaları.</summary>
+		private static readonly string[] SuspiciousFileNames =
+		{
+			"InfiniteBsoda", "UltimateBaldiCheat", "cheat", "hack", "trainer"
+		};
+
+		/// <summary>Otomatik oluşturma — sahneye component koymana gerek yok.</summary>
+		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+		private static void Bootstrap()
+		{
+			if (FindObjectOfType<GameDevAntiCheat>() != null) return;
+			var go = new GameObject("[GameDevAntiCheat]");
+			go.AddComponent<GameDevAntiCheat>();
+			DontDestroyOnLoad(go);
+		}
+
+		private void Start()
+		{
+			Debug.Log("[GameDevAntiCheat] Anti-cheat taraması başlatıldı.");
+			StartCoroutine(ScanNextFrame());
+		}
+
+		private IEnumerator ScanNextFrame()
+		{
+			yield return null;
+			yield return new WaitForSeconds(3f); // oyun tam oturuncaya kadar bekle
+
+			ScanPluginGuids();
+			ScanPluginFiles();
+			ScanHarmonyPatches();
+			ScanSuspiciousGameValues();
+
+			if (Findings.Count == 0)
+			{
+				Debug.Log("[GameDevAntiCheat] Temiz — şüphe bulunamadı.");
+			}
+			else
+			{
+				foreach (string f in Findings)
+				{
+					Debug.Log("[ANTI-CHEAT] " + f);
+					try { OnCheatDetected?.Invoke(f); } catch { }
+				}
+				Debug.Log("[GameDevAntiCheat] " + Findings.Count + " şüphe bulundu.");
+
+				// Windows uyarı penceresi + oyuna girişi engelle
+				ShowWarningAndBlock();
+			}
+		}
+
+		/// <summary>
+		/// Hile tespit edilince Windows uyarı penceresi gösterir ve oyunu kapatır.
+		/// MessageBox modal olduğu için "Tamam"a basılana kadar oyun donar; basınca Quit.
+		/// </summary>
+		private void ShowWarningAndBlock()
+		{
+			string message =
+				"UYGULAMA DURDURULDU\n\n" +
+				"Bu oyunda yetkisiz değişiklik / hile yazılımı tespit edildi:\n\n" +
+				"• BepInEx veya bir hile plugin'i yüklü\n" +
+				"• Oyun dosyalarında izinsiz değişiklik\n\n" +
+				"Oyuna devam etmek için BepInEx klasörünü ve hile dosyalarını\n" +
+				"kaldırıp oyunu yeniden başlatın.\n\n" +
+				"Tespit edilenler:\n" +
+				string.Join("\n", Findings.Take(6).Select(x => "  - " + x)) +
+				(Findings.Count > 6 ? "\n  ... ve " + (Findings.Count - 6) + " bulgu daha" : "");
+
+			try
+			{
+				// MB_OK | MB_ICONSTOP | MB_TOPMOST -> kullanıcı görmezden gelemez
+				MessageBoxW(IntPtr.Zero, message, "GÜVENLİK UYARISI — Yetkisiz Yazılım Tespit Edildi",
+					MB_OK | MB_ICONSTOP | MB_TOPMOST);
+			}
+			catch (Exception e) { Debug.Log("[GameDevAntiCheat] MessageBox: " + e.Message); }
+
+			if (BlockAndQuit)
+			{
+				Debug.Log("[GameDevAntiCheat] Oyun kapatılıyor — hile kaldırılana kadar giriş engelli.");
+				Application.Quit();
+#if UNITY_EDITOR
+				UnityEditor.EditorApplication.isPlaying = false;
+#endif
+			}
+		}
+
+		/// <summary>
+		/// 1) BepInEx yüklü plugin GUID'lerini reflection ile oku.
+		/// BepInEx DLL'ine compile-time bağımlılık YOK — oyun BepInEx'siz de derlenir.
+		/// </summary>
+		private void ScanPluginGuids()
+		{
+			try
+			{
+				Type chainloader = Type.GetType("BepInEx.Bootstrap.Chainloader, BepInEx")
+				                   ?? FindTypeInLoadedAssemblies("BepInEx.Bootstrap.Chainloader");
+				if (chainloader == null) return; // BepInEx yok -> zaten hile olamaz
+
+				PropertyInfo prop = chainloader.GetProperty("PluginInfos",
+					BindingFlags.Public | BindingFlags.Static);
+				object infos = prop?.GetValue(null, null);
+				if (infos == null) return;
+
+				// IDictionary<string, PluginInfo> -> anahtarlar (GUID'ler)
+				var dict = infos as System.Collections.IDictionary;
+				if (dict == null) return;
+				foreach (object key in dict.Keys)
+				{
+					string guid = key?.ToString() ?? "";
+					foreach (string cheat in KnownCheatGuids)
+						if (guid.IndexOf(cheat, StringComparison.OrdinalIgnoreCase) >= 0)
+							Add("BİLİNEN HİLE PLUGINİ YÜKLÜ: " + guid);
+				}
+			}
+			catch (Exception e) { Debug.Log("[GameDevAntiCheat] GUID scan: " + e.Message); }
+		}
+
+		/// <summary>2) BepInEx/plugins klasöründeki şüpheli DLL adlarını tara.</summary>
+		private void ScanPluginFiles()
+		{
+			try
+			{
+				// Oyun exe'sinin olduğu klasör = Application.dataPath'in parent'ı
+				string gameRoot = Directory.GetParent(Application.dataPath)?.FullName;
+				if (string.IsNullOrEmpty(gameRoot)) return;
+				string pluginsDir = Path.Combine(gameRoot, "BepInEx", "plugins");
+				if (!Directory.Exists(pluginsDir)) return;
+
+				foreach (string file in Directory.GetFiles(pluginsDir, "*.dll", SearchOption.AllDirectories))
+				{
+					string name = Path.GetFileNameWithoutExtension(file);
+					foreach (string suspicious in SuspiciousFileNames)
+					{
+						if (name.IndexOf(suspicious, StringComparison.OrdinalIgnoreCase) >= 0)
+						{
+							Add("ŞÜPHELİ PLUGIN DOSYASI: " + name + ".dll");
+							break;
+						}
+					}
+				}
+			}
+			catch (Exception e) { Debug.Log("[GameDevAntiCheat] File scan: " + e.Message); }
+		}
+
+		/// <summary>3) Harmony ile patch edilmiş oyun metodlarını reflection ile bul.</summary>
+		private void ScanHarmonyPatches()
+		{
+			try
+			{
+				Type harmonyType = Type.GetType("HarmonyLib.Harmony, 0Harmony")
+				                   ?? FindTypeInLoadedAssemblies("HarmonyLib.Harmony");
+				if (harmonyType == null) return; // Harmony yok
+
+				MethodInfo getAll = harmonyType.GetMethod("GetAllPatchedMethods",
+					BindingFlags.Public | BindingFlags.Static);
+				object result = getAll?.Invoke(null, null);
+				var methods = result as IEnumerable<MethodBase>;
+				if (methods == null) return;
+
+				int suspicious = 0;
+				foreach (var m in methods)
+				{
+					string asm = m.DeclaringType?.Assembly?.GetName()?.Name ?? "";
+					if (asm.StartsWith("Assembly-CSharp", StringComparison.OrdinalIgnoreCase))
+					{
+						suspicious++;
+						if (suspicious <= 8)
+							Add("OYUN METODU PATCH EDİLMİŞ: " + m.DeclaringType.Name + "." + m.Name + "()");
+					}
+				}
+				if (suspicious > 8)
+					Add("... ve " + (suspicious - 8) + " patch edilmiş oyun metodu daha.");
+			}
+			catch (Exception e) { Debug.Log("[GameDevAntiCheat] Harmony scan: " + e.Message); }
+		}
+
+		/// <summary>4) Oyun alanlarında anormal değerleri kontrol et (sürüm bağımsız reflection).</summary>
+		private void ScanSuspiciousGameValues()
+		{
+			try
+			{
+				Type playerType = FindType("PlayerScript", "PlayerMovement", "PlayerFunctions");
+				Type gcType = FindType("GameControllerScript", "GameController", "GameManagerScript");
+				if (playerType == null && gcType == null) return;
+
+				UnityEngine.Object[] players = playerType != null
+					? FindObjectsByTypeSafe(playerType) : new UnityEngine.Object[0];
+				UnityEngine.Object[] gcs = gcType != null
+					? FindObjectsByTypeSafe(gcType) : new UnityEngine.Object[0];
+
+				foreach (var obj in players)
+				{
+					CheckFloat(obj, new[] { "walkSpeed", "moveSpeed" }, 15f, "YÜRÜME HIZI ANORMAL");
+					CheckFloat(obj, new[] { "runSpeed" }, 20f, "KOŞU HIZI ANORMAL");
+					CheckBool(obj, new[] { "godMode", "invincible", "infiniteStamina" }, "GODMODE/INVINCIBILITY ALANI");
+					CheckBoolFalse(obj, new[] { "sweeping", "hugging", "jumpRope" }, "ZORLA TUTMA FLAG'LERİ SIFIRLANMIŞ");
+				}
+
+				foreach (var obj in gcs)
+				{
+					CheckInt(obj, new[] { "notebooks" }, 1000, "NOTEBOOK SAYACI ANORMAL");
+					CheckBool(obj, new[] { "finaleMode", "spoopMode" }, "FINALE/SPOOP MODU AÇIK");
+					CheckBool(obj, new[] { "debugMode" }, "DEBUG MODU AÇIK");
+				}
+			}
+			catch (Exception e) { Debug.Log("[GameDevAntiCheat] Value scan: " + e.Message); }
+		}
+
+		// ---------------------------------------------------------- yardımcılar --
+
+		private static UnityEngine.Object[] FindObjectsByTypeSafe(Type t)
+		{
+			var list = new List<UnityEngine.Object>();
+			foreach (var o in UnityEngine.Object.FindObjectsOfType(typeof(GameObject)))
+			{
+				var go = o as GameObject;
+				if (go != null && go.GetComponent(t) != null) list.Add(go.GetComponent(t));
+			}
+			return list.ToArray();
+		}
+
+		private static Type FindType(params string[] names)
+		{
+			foreach (string n in names)
+			{
+				Type t = Type.GetType(n) ?? FindTypeInLoadedAssemblies(n);
+				if (t != null) return t;
+			}
+			return null;
+		}
+
+		private static Type FindTypeInLoadedAssemblies(string fullName)
+		{
+			foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+			{
+				try { Type t = asm.GetType(fullName); if (t != null) return t; }
+				catch { }
+			}
+			return null;
+		}
+
+		private static void CheckFloat(object target, string[] fields, float limit, string reason)
+		{
+			foreach (string f in fields)
+			{
+				FieldInfo fi = AccessToolsField(target.GetType(), f, typeof(float));
+				if (fi == null) continue;
+				float v = (float)fi.GetValue(target);
+				if (v > limit) Add(reason + " (" + f + "=" + v.ToString("0.0") + ")");
+			}
+		}
+
+		private static void CheckInt(object target, string[] fields, int limit, string reason)
+		{
+			foreach (string f in fields)
+			{
+				FieldInfo fi = AccessToolsField(target.GetType(), f, typeof(int));
+				if (fi == null) continue;
+				int v = (int)fi.GetValue(target);
+				if (v > limit) Add(reason + " (" + f + "=" + v + ")");
+			}
+		}
+
+		private static void CheckBool(object target, string[] fields, string reason)
+		{
+			foreach (string f in fields)
+			{
+				FieldInfo fi = AccessToolsField(target.GetType(), f, typeof(bool));
+				if (fi != null && (bool)fi.GetValue(target)) Add(reason + " (" + f + "=true)");
+			}
+		}
+
+		private static void CheckBoolFalse(object target, string[] fields, string reason)
+		{
+			foreach (string f in fields)
+			{
+				FieldInfo fi = AccessToolsField(target.GetType(), f, typeof(bool));
+				if (fi != null && !(bool)fi.GetValue(target)) Add(reason + " (" + f + "=false)");
+			}
+		}
+
+		/// <summary>HarmonyLib.AccessTools olmadan alan bul (sıfır bağımlılık).</summary>
+		private static FieldInfo AccessToolsField(Type type, string name, Type fieldType)
+		{
+			Type t = type;
+			while (t != null)
+			{
+				FieldInfo f = t.GetField(name,
+					BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static);
+				if (f != null && f.FieldType == fieldType) return f;
+				t = t.BaseType;
+			}
+			return null;
+		}
+
+		private static void Add(string finding)
+		{
+			if (!Findings.Contains(finding)) Findings.Add(finding);
+		}
+	}
+}
+
+```
+
+`README.md`:
+
+```md
+# GameDev Anti-Cheat + Cheat ID Watcher
+
+Unity / BepInEx oyunları için **sıfır bağımlılıklı, tek dosyalık, buildsiz** anti-cheat
+referans modülü ve hile ID takipçisi.
+
+## Amaç
+
+Oyununu BepInEx tabanlı hile paketleriyle oynayanları tespit edip **oyun geliştiricisini
+korumak**. Hile yakalandığında Windows uyarı penceresi gösterilir ve oyun kapanır —
+hileyi kaldırmadan oyuna girilemez.
+
+## Dosyalar
+
+| Dosya | Ne yapar |
+|---|---|
+| `GameDevAntiCheat.cs` | Hile tespiti (BepInEx GUID'leri, şüpheli DLL'ler, Harmony patch'leri, anormal oyun değerleri) → Windows uyarısı + oyunu kapatır |
+| `CheatIdWatcher.cs` | Hile ID'lerini (`com.cheat.baldi` vb.) takip eder, `cheat_id_watchlist.txt`'e kaydeder, tekrar görülünce bildirir |
+| `CheatIdFinder/` | **CLI uygulaması** — bir dosyanın/klasörün içinden hile ID'si (GUID) bulan araç |
+
+## Cheat ID Finder (dosya içinden ID bulan uygulama)
+
+DLL, EXE, ZIP veya herhangi bir dosyanın içinden BepInEx plugin ID'lerini çıkarır:
+
+```powershell
+dotnet build CheatIdFinder/CheatIdFinder.csproj -c Release
+dotnet CheatIdFinder/bin/Release/net10.0/CheatIdFinder.dll InfiniteBsoda.dll
+dotnet CheatIdFinder/bin/Release/net10.0/CheatIdFinder.dll C:\Oyun\BepInEx\plugins --all --json
+```
+
+**Yöntemler:** DLL ise `BepInPlugin` attribute'undan GUID okur; ayrıca tüm dosyada
+ASCII + UTF-16LE string taraması yapıp `com.xxx.yyy` desenli ID'leri çeker.
+
+### BAT ile kolay kullanım (çift tık / sürükle-bırak)
+
+Derlemeye veya komut yazmaya gerek yok:
+
+- **`SurukleBirak.bat`** → Bir dosyayı/klasörü **bat'in üzerine sürükle-bırak**,
+  hile ID'si anında görünür (ilk açılışta otomatik derler).
+- **`CheatIdFinder.bat`** → Çift tıkla, açılan pencereye dosya/klasör yolunu
+  yaz, `q` ile çık.
+
+**Çıkış kodları:** `0` = temiz, `1` = hata, `2` = bilinen hile ID'si bulundu (CI için).
+
+Örnek çıktı:
+```
+=== CHEAT ID FINDER ===
+1. [HİLE] com.mod.baldi.infinitebsoda   <- InfiniteBsoda.dll (ASCII)
+Toplam 1 ID, 1 bilinen hile ID'si.
+```
+
+## Kurulum (build YOK)
+
+İki `.cs` dosyasını da olduğu gibi kendi Unity projenin `Assets/` klasörüne at.
+Unity otomatik derler. Başka hiçbir şey gerekmez:
+
+- ❌ DLL build etmezsin
+- ❌ BepInEx / Harmony referansı eklemezsin (hepsi reflection ile okunur)
+- ❌ Sahneye component koymazsın (`RuntimeInitializeOnLoadMethod` otomatik oluşturur)
+
+## Tespit edilen hile ID'leri
+
+```
+com.cheat.baldi
+com.cheat.baldi.infinitebsoda
+com.cheat.baldi.godmode
+com.mod.baldi.infinitebsoda
+com.mod.baldi.bsoda
+com.baldi.cheat
+com.baldicheat
+```
+
+Kendi listeni `GameDevAntiCheat.cs` içindeki `KnownCheatGuids` ve
+`CheatIdWatcher.cs` içindeki `WatchedIds` dizilerine ekle.
+
+## Koruma modu
+
+Varsayılan: hile tespit edilirse **MessageBox + Application.Quit()** (oyun kapanır).
+Sadece uyarı gösterip kapatmak istemezsen:
+
+```csharp
+GameDevAntiCheat.BlockAndQuit = false;
+```
+
+## ID takipçisi
+
+`CheatIdWatcher`, yakalanan hile ID'lerini şu dosyaya yazar:
+
+```
+<oyun klasörü>/BepInEx/cheat_id_watchlist.txt
+```
+
+Aynı ID tekrar görülürse `OnRepeatOffender(id, count)` olayı tetiklenir:
+
+```csharp
+CheatIdWatcher.OnRepeatOffender += (id, count) =>
+    Debug.LogWarning("[GÜVENLİK] " + id + " " + count + ". kez yakalandı!");
+```
+
+## Not
+
+İstemci tarafı anti-cheat her zaman atlatılabilir. Ciddi rekabetçi oyunlarda
+**sunucu tarafı doğrulama (authoritative server)** tek gerçek çözümdür.
+Bu modül eğitim ve referans amaçlıdır; kendi oyununda kullanmakta özgürsün.
+
+```
