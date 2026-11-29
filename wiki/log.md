@@ -1,3 +1,5 @@
+- **2026-11-29** — ingest `description:OpenGamePlus/OpenBF1942-Plus`: entity [[openbf1942-plus]]; cited on [[overviews/game-engine]] and [[overviews/reverse-engineering]]; cross-linked [[fs15-reconstruction]], [[bf1943-tool-suite]], [[bfbc2-tool-suite]]; `index.md` entity catalog + overview blurbs.
+
 - **2026-11-29** — ingest `description:everyoneexe/HFW`: entity [[hfw]]; cited on [[overviews/mobile-security]] and [[overviews/anti-cheat]]; cross-linked [[hidemyandroid]], [[lianxue-oneclick-hide-pro]], [[lsposed-universal-template]], [[applist-detector]], [[mobile-anti-cheat]].
 
 - **2026-11-29** — ingest `description:lyk64/VolkDMAOverlay`: entity [[volk-dma-overlay]]; cited on [[overviews/dma-attack]] and [[overviews/graphics-api]]; cross-linked [[volk-dma]] and [[imoverlay-dx11]].
