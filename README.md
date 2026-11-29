@@ -715,6 +715,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/rdbo/DX11-BaseHook [DX11 Imgui]
 - https://github.com/DrNseven/D3D12-Hook-ImGui [DX12 Imgui]
 - https://github.com/frostbone25/ShaderInjector [D3D12 shader injector for FF7 Rebirth PC — intercepts rendering API calls to inject/replace pixel shaders at runtime; minhook + ImGui; adaptable to other D3D12 titles]
+- https://github.com/xeno646/windows-game-shader-injector [Open-source Windows injector for real-time custom shaders and post-processing across Direct3D 9–12, OpenGL, and Vulkan]
 - https://github.com/julianxhokaxhiu/FFNx [Graphics driver replacement and modding platform for Final Fantasy VII/VIII (successor to FF7_OpenGL) with DX11, DX12, Vulkan, and OpenGL backends and native speedhack]
 - https://github.com/Qervas/segcap [D3D12 hooking tool extracting per-pixel object-ID segmentation masks from shipping UE4/UE5 games without engine source or modification]
 - https://github.com/baobao1044/GameLagReducer [Launcher + native DLL that hooks D3D11/OpenGL/Vulkan to capture and flatten/replace shaders at runtime for FPS]
@@ -1484,6 +1485,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Fox2Code/FoxMagiskModuleManager [A module manager for Magisk]
 - https://github.com/MMRLApp/WebUI-X-Portable [Portable Android app providing the MMRL WebUI X interface for browsing, installing, and managing Magisk/APatch/KernelSU modules]
 - https://github.com/zelect0r/zamr [Curated MMRL module repository for Magisk/KernelSU/APatch (Play Integrity Fix, Zygisk, root-hide, TEESimulator)]
+- https://github.com/zelect0r/rdes [Magisk/KernelSU/APatch module to toggle root off for daily use and restore via OrangeFox ramdisk hook, with multilingual WebUI]
 - https://github.com/Yass5002/magisk-hub [Active-source directory and static site for Magisk/KernelSU/APatch modules with schema validation and automated release sync]
 - https://github.com/stupidgiraffe/android-root-feed-bridge [RootAtlas: auto-synced federated index of MMRL, KernelSU Next, and independent Android root module repositories]
 - https://github.com/Elcapitanoe/pif-config-generator [Automated pipeline to track upstream Android build.prop tags and publish validated Play Integrity Fix (PIF) JSON profiles]
@@ -5321,6 +5323,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 > Detection:Obfuscation
 - https://github.com/mrphrazer/obfuscation_detection
+- https://github.com/gem3match-dev/pe-obfuscation-detection [PE XOR obfuscation detector using disassembly coverage (not entropy) with key recovery; CLI peobf and Windows GUI PE Doctor Pro]
 - https://github.com/cognis-digital/packpeek [Static C CLI packer/loader fingerprinter for UPX, ASPack, Themida, VMProtect, and others; entropy scoring with YARA and SARIF output]
 - https://github.com/cxlines/unicode_based_source_code_obsfucation_study_2026 [Reproducible ICRAS 2026 study comparing static Unicode diagnostics (D1–D3+, Ruff) for detecting Unicode-based Python source obfuscation on controlled and upstream corpora]
 
@@ -5428,6 +5431,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/winzysss/JarAnalyzer [Windows Minecraft screenshare cheat forensics scanner — MFT-walks disks, scans JAR constant pools against blacklists, flags obfuscated archives, exports evidence reports]
 - https://github.com/ItzMeow80/jvm-inspector [PowerShell Minecraft screenshare forensics: live JVM audit (javaagents, injection flags) plus disk scans for renamed/repacked jars and cheat signatures]
 - https://github.com/saturnus25/EZCatch [Portable Windows Rust/.NET Minecraft Java screenshare scanner for cheat JARs, running instances, JVM artifacts, and exportable HTML/JSON evidence reports]
+- https://github.com/aerys-ex/AerionScanner [Read-only Windows PowerShell screenshare helper that collects Minecraft launcher logs and flags known cheat client strings]
 - https://github.com/Werta1z/Avgar-AntiCheats [PowerShell Minecraft Java screenshare forensics: JVM memory and in-memory JAR bytecode scans, injection signatures, and Windows OS artifact checks]
 - https://github.com/klasscripts/ffs-explorer [Cross-platform PySide6 viewer for iOS/Android GrayKey and Cellebrite UFED Full File System ZIP extractions — stream-browse without unpacking, vendor metadata reconstruction, SQLite/WAL preview, and artefact shortcuts]
 - https://github.com/NotSkrib/error-pc-check [Open-source consensual Minecraft Java screenshare workflow: signed C# client agent, staff web panel, and Supabase backend for live forensic scans and severity-ranked cheat evidence reports]
