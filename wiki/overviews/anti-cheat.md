@@ -1051,6 +1051,7 @@ sources:
   - wiki/sources/descriptions/uamo11__y0x1Server.md
   - wiki/sources/descriptions/u8012146108-bit__anticheat-qa.md
   - wiki/sources/descriptions/senolbasyigit__anticheat-lab.md
+  - wiki/sources/descriptions/timurariovic30-sudo__indie-anticheat.md
   - wiki/sources/descriptions/MayankPatil3__vulcan-anticheat-built.md
   - wiki/sources/descriptions/CodeMaxx__windows-runtime-attestation-report.md
   - wiki/sources/descriptions/AdvDebug__AntiCrack-DotNet.md
@@ -1655,6 +1656,8 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 **Educational AC curriculum:** [[anticheat-lab]] (Ogonx; six-month self-study track on deliberately vulnerable own-game builds—x64 ASM/C++ memory layout, RE tooling, server authority, statistical/client checks; Compiler Explorer + VS stack tracing; devlog; VM-only scope; Anti Cheat) complements guide-style labs such as [[minecraft-anticheat-docs]] and telemetry research stacks such as [[apex-anticheat-lab]]. (source: wiki/sources/descriptions/Ogonx__anticheat-lab.md) (source: wiki/sources/README-categories.md) Multi-track interactive lab corpus [[free-to-learn]] (itsHabib; JS/Python course modules + automated check harnesses; anti-cheat engineering I/II on server authority, replay, and integrity for an original toy game; plus time-travel debugging, firmware forensics, and adjacent systems tracks; Anti Cheat) extends that hands-on curriculum lane beside [[oficina-cheat-e-anticheat]]. (source: wiki/sources/descriptions/itsHabib__free-to-learn.md)
 
 **Pre-ship client memory audit:** [[anticheat-lab-senolbasyigit]] (senolbasyigit; Claude Code skill + Python; CE-style scan/filter/RW on SHA-256–guarded own dev builds via `devbuild.json`; documents exposed health/ammo/currency with server-side fix recommendations and regression tests; optional pywinauto RPA without memory reads; Open Source Anti Cheat System) for teams validating client value exposure before release beside QA clients such as [[anticheat-qa]] and curriculum labs such as [[anticheat-lab]] (Ogonx). (source: wiki/sources/descriptions/senolbasyigit__anticheat-lab.md)
+
+**Indie Unity/Godot AC codegen:** [[indie-anticheat]] (timurariovic30-sudo; Claude Code plugin; four skill workflows—XOR-obscured values/honeypots/CE detection, AES-256-CBC+HMAC encrypted saves, server-authoritative netcode validation for Netcode for GO/Mirror/FishNet/Godot multiplayer, secure time sync; zero-dependency C#/GDScript templates + automated Unity/Godot test suite; Open Source Anti Cheat System) for indie teams embedding client hardening in-engine without vendor AC beside pre-ship audits such as [[anticheat-lab-senolbasyigit]] and [[game-release-guard]]. (source: wiki/sources/descriptions/timurariovic30-sudo__indie-anticheat.md)
 
 **Multi-engine Windows release hardening:** [[game-release-guard]] (huangzhuzhu75-bit; Python stdlib CLI/Tkinter GUI + AI skills; Unity/Unreal C# editor adapters; Godot/Cocos/GameMaker guides; off-project backup/audit/staging/rollback; IL2CPP/native inspection, UE Pak/IoStore crypto, obfuscation hooks, integrity/DRM checks, optional Steam wrap—authorized client hardening, not live AC) for indie PC/Steam pre-ship workflows beside build-time kits such as [[anti-reverse-engineer-anything]]. (source: wiki/sources/descriptions/huangzhuzhu75-bit__game-release-guard.md)
 
