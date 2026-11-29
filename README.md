@@ -5153,6 +5153,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/hasherezade/pe-sieve
 - https://github.com/mike1k/HookHunter
 - https://github.com/0x6461726B/Hook-Detector [Windows usermode inline and IAT hook detector using remote PE parsing and manual PEB traversal]
+- https://github.com/jxeqoz/vtguard [Header-only C++20 Windows x64 library detecting and restoring hooked MSVC/COM vtables, with PAGE_GUARD watchdog and DXGI Present demo]
 - https://github.com/st4ckh0und/hook-buster
 - https://github.com/gmh5225/Driver-Detect-nullshit
 - https://github.com/paranoidninja/EtwTi-Syscall-Hook [Instrumentation Callback]
