@@ -238,6 +238,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/InfiniteC0re/OpenBarnyard [WIP decompilation of Barnyard and the proprietary TOSHI 2.0 engine, with Ghidra RE workflow]
 - https://github.com/BurnerAccount-dec/linnut1.6.2-decomp [Unofficial C++ Angry Birds PC engine rebuilt from Ghidra decompiles; runs original Lua with SDL2, OpenGL, Lua 5.1, and Box2D]
 - https://github.com/OpenKH/OpenKh [Kingdom Hearts reverse-engineering libraries, tools, engine research, and modding documentation]
+- https://github.com/OpenGamePlus/OpenBF1942-Plus [Clean-room C++17 reimplementation of Battlefield 1942's Refractor 1 engine that loads retail game data, with documented format and AI reverse-engineering work]
 - https://github.com/koosoli/PoseidonVK [Vulkan modernization fork of the Poseidon/CWR-CE engine (Arma: Cold War Assault)]
 - https://github.com/udinmoInc/WindEffects [C++23 Vulkan game engine with ECS, editor, and asset pipeline]
 - https://github.com/MasterLaplace/LplPlugin [Experimental C++23 engine with Vulkan, ECS, Linux kernel IPC module, and Morton spatial partitioning]
@@ -2698,6 +2699,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ybreakless/x-hair [Pure Rust crosshair overlay via click-through OS window—no hooks, injection, or game memory reads—with per-game profiles and a community crosshair catalog]
 - https://github.com/miaoyu2233/Foxo [Windows zero-injection external OCR overlay translator for PC games that keeps translation UI outside the game process]
 - https://github.com/rabbanyhmm/ImOverlay-DX11 [Lightweight C++20 Win32/DirectX 11 transparent multi-window overlay framework with smart click-through and parent-child hierarchy]
+- https://github.com/lyk64/VolkDMAOverlay [Dear ImGui + DirectX 11 overlay framework for DMA-driven menus, settings INI profiles, and monitor-aware borderless rendering (companion to VolkDMA)]
 - https://github.com/husnaintariq577/kx-vision [C++ DirectX overlay for Guild Wars 2 with D3D render hooks, game offsets, and ESP-style world/player visualization]
 - https://github.com/myso-kr/hell-is-us-mod [External Hell Is Us companion (hiumod) that attaches to the running game, reads memory for minimap/quest overlays, and exposes optional single-player cheats without modifying game files]
 - https://github.com/rf-dev-design/nfsu2-revived-trainer [Chromium Manifest V3 extension delivering an in-game +10 trainer and cheat overlay for Need for Speed Underground 2 Revived (nfsu2.xyz)]
@@ -3143,6 +3145,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/Driver-Systemthread-from-PspCidTable-src [Hide Process/Thread/Handle]
 - https://github.com/reveny/Android-Library-Remap-Hide [Remap a library for Android]
 - https://github.com/Anatdx/Kasumi [Kernel-level path manipulation and hiding framework for Android GKI/Linux]
+- https://github.com/everyoneexe/HFW [LSPosed/Vector module that hooks system_server to rename apps, swap icons, and hide apps or Xposed modules per Android profile without patching APKs]
 - https://github.com/rad9800/BootExecuteEDR [BootExecute EDR Bypass]
 
 > Anti Forensics
