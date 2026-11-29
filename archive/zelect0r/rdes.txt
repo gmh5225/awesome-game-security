@@ -1,0 +1,2689 @@
+Project Path: arc_zelect0r_rdes_9sxy58vr
+
+Source Tree:
+
+```txt
+arc_zelect0r_rdes_9sxy58vr
+├── README.md
+├── assets
+├── build.sh
+├── rdes
+│   ├── README.md
+│   ├── action.sh
+│   ├── customize.sh
+│   ├── module.prop
+│   ├── tools
+│   │   └── webui.sh
+│   └── webroot
+│       ├── i18n.js
+│       └── index.html
+├── recovery
+│   └── root-on
+│       └── META-INF
+│           └── com
+│               └── google
+│                   └── android
+│                       ├── update-binary
+│                       └── updater-script
+└── tools
+    ├── patch-orangefox.sh
+    ├── probe-cil.sh
+    ├── probe-selinuxfs.sh
+    ├── probe-su-edge.sh
+    └── test-deny.sh
+
+```
+
+`README.md`:
+
+```md
+# Root Disable Enable Switch
+
+Root off for daily use, root back on by booting OrangeFox. A small one-time
+hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
+protected devices; the ORS and `root-on.zip` remain as fallbacks. Everything
+ships in one module ZIP: the `rdes` module, a multilingual WebUI and the restore
+assets.
+
+- **Module id:** `rdes`
+- **Module name:** `Root Disable Enable Switch`
+- **Works on:** any A/B Android device with a root manager and OrangeFox - including OnePlus 8T / KB2003 (verified there: Android 17, APatch, active slot `_b`)
+
+## Features
+
+- `boot.img` is the **stock / root-off** image.
+- `apatch*.img` (or any other recognized patched image) is the **patched / root-on** image.
+- User-supplied images always take priority over the built-in defaults.
+- One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
+- **Prepare folder** also backs up `recovery_a.img` and `recovery_b.img` into
+  `/sdcard/Download/rdes/`; existing backups are never overwritten.
+- OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN);
+  `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
+- WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
+  encryption, hook and pending state. The layout adapts to narrow and 1080p
+  WebView widths, with compact confirmation buttons.
+- **Safety Check** is a read-only pre-flight checklist. It compares SHA-256
+  hashes of the active `boot_<slot>` against the expected image and the staged
+  `/data/unencrypted/rdes-on.img`, and checks slot, magic, hook, ORS and FBE
+  before disabling root.
+- WebUI language button at the top right: English, German, French, Spanish,
+  Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch
+  and Czech. It defaults to the system language and remembers a manual choice.
+  The menu uses the shared `webroot/i18n.js` helper; each module keeps its own dictionary.
+- **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
+
+## Requirements
+
+- A rooted device with an A/B boot layout (active slot detected automatically).
+- APatch, KernelSU, Magisk or MMRL with a root WebUI bridge.
+- OrangeFox recovery. For automatic restore on an encrypted device, apply the
+  one-time ramdisk hook with [`tools/patch-orangefox.sh`](tools/patch-orangefox.sh)
+  (reapply after every OrangeFox update). For the OnePlus 8T use
+  [OrangeFox R11.3 V33](https://github.com/Wishmasterflo/device_oneplus_opkona/releases/tag/R11.3_V33)
+  (`OrangeFox-R11.3-OPKONA-V33.img`).
+- Two boot images in the download folder:
+  - `boot.img` — stock image from your ROM build (root off)
+  - `apatch*.img` — APatch-patched image (root on)
+  - Patched images do **not** need to be renamed: `apatch*.img`,
+    `magisk_patched*.img`, `magisk*.img`, `kernelsu*.img`, `ksu*.img`,
+    `rooted*.img`, `boot-patched*.img`, `boot_patched*.img` and `patched*.img`
+    are all detected, in that order. `boot.img` stays reserved for the stock
+    image.
+  - If you do not already have copies:
+    - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
+      (for example with `payload-dumper-go` or another payload dumper).
+    - **Patched:** while root is still on, dump the active boot partition, e.g.
+      `dd if=/dev/block/by-name/boot_b of=/sdcard/Download/rdes/apatch.img bs=4M`
+      (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`; the `by-name` symlink
+      resolves to the real block device). If you only have the stock image,
+      patch a copy with APatch instead.
+
+## Folder layout
+
+`/sdcard/Download/rdes/` (visible to OrangeFox without root):
+
+| File | Purpose |
+|---|---|
+| `boot.img` | Stock image, flashed by **Disable Root** |
+| `apatch*.img` (or other patched names) | Patched image, first recognized match is used for restore |
+| `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** |
+| `root-on.zip` | Manual-install fallback ZIP |
+
+When a disable is pending, the patched image and its restore script are staged
+in `/data/unencrypted/rdes-on.img` and `/data/unencrypted/rdes-restore.sh`.
+Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
+`boot-on.img`. **Copy defaults to folder** never overwrites your own files.
+
+## Installation
+
+1. Download `rdes.zip`.
+2. Install it in APatch (or another root manager that supports Magisk-style modules).
+   `customize.sh` sets the executable bits on the helper scripts.
+3. Reboot, then open the module WebUI.
+4. Place your `boot.img` and patched image (for example `apatch*.img` or
+   `magisk_patched*.img`) in `/sdcard/Download/rdes/`.
+5. Tap **Prepare folder** once to stage `root-on.zip` and back up the current
+   patched boot image.
+6. On FBE devices, run `tools/patch-orangefox.sh` once from a root shell to add
+   the restore hook to both recovery slots.
+
+## WebUI
+
+| Button | Action |
+|---|---|
+| **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
+| **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
+| **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots |
+| **Copy defaults to folder** | Copies saved images without touching existing files |
+| **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
+| **Undo Disable Root** | Flashes the patched image and cancels a pending disable (only while root is on) |
+| **Reboot** | Confirms, then reboots the device normally |
+| **🌐 language button** | Switches the whole UI (including status and messages); **Auto (system)** follows the WebView locale |
+
+The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
+Its buttons are intentionally compact rather than full-width. Status is emitted
+as one `KEY=value` line because WebUI bridges such as `ksu.exec()` return only
+the last output line.
+
+## How it works
+
+![Root Disable Enable Switch WebUI](Screenshot_20261129-172805_APatch.png)
+
+### Disable root
+
+**Disable Root** checks the `ANDROID!` magic, detects the active slot, copies the
+patched image plus a restore script to `/data/unencrypted/`, writes a short ORS
+for unencrypted devices and flashes `boot.img` to `boot_<slot>`. After the
+reboot, APatch/Magisk signals are gone.
+
+<details>
+<summary>ORS written by Disable Root (fallback for unencrypted devices)</summary>
+
+```sh
+cmd sh /data/unencrypted/rdes-restore.sh
+reboot
+```
+
+</details>
+
+### Re-enable root automatically
+
+Boot OrangeFox (key combo or `adb reboot recovery`). The patched ramdisk calls
+`/data/unencrypted/rdes-restore.sh` from `system/bin/runatboot.sh` *before* the
+FBE decryption prompt, and again from `system/bin/postrecoveryboot.sh` after
+decryption as a fallback. The script flashes the staged patched image to the
+active boot slot, clears the pending marker and reboots into the patched system.
+
+> While a disable is pending, booting OrangeFox for any reason restores root.
+> This is the intended trigger.
+
+### Undo a pending disable
+
+While the running system is still rooted, **Undo Disable Root** flashes the
+patched image back and removes the marker, ORS and staged files. After that, a
+reboot stays rooted and OrangeFox will not restore anything.
+
+### Manual fallback
+
+If the hook is missing (for example right after an OrangeFox update), tap
+**Install → `/sdcard/Download/rdes/root-on.zip` → Reboot System** in OrangeFox.
+The ZIP flashes the recognized patched image itself; no image selection is needed.
+
+## Build from source
+
+```sh
+sh build.sh
+```
+
+This produces:
+
+- `rdes.zip` — module ZIP containing:
+  - `module.prop`, `customize.sh`, `action.sh`
+  - `tools/webui.sh`
+  - `webroot/index.html`
+  - `README.md`
+  - `assets/root-on.zip` (the fallback ZIP, as in previous builds)
+- `root-on.zip` — standalone OrangeFox recovery ZIP
+
+`Prepare folder` copies `assets/root-on.zip` to `/sdcard/Download/rdes/root-on.zip`.
+
+## Safety and notes
+
+- The `ANDROID!` magic is checked before every flash.
+- The slot comes from `ro.boot.slot_suffix` or `androidboot.slot_suffix` in `/proc/cmdline`
+  and is baked into the recovery restore script.
+- `/cache` is a symlink to `/data/cache` on many A/B devices. OrangeFox checks
+  the ORS before decryption, so FBE devices need the ramdisk hook. The WebUI
+  shows `Encrypted: yes`, `Restore hook` and `Pending undo` for diagnosis.
+- The ramdisk hook is device-specific and must be reapplied after updating
+  OrangeFox. Original recovery images are backed up by the patch script.
+- Flashing the wrong image can make the system unbootable. In an emergency,
+  manually flash the other image to `boot` in OrangeFox.
+- The ROM SELinux rule `shell → su` comes from the ROM, not from APatch. It stays
+  visible even with root off; this switch only removes the APatch/Magisk signals.
+
+## Support
+
+If you find rdes useful and would like to support its development and maintenance, you can support me on Ko-fi.
+
+[☕️ Support zelect0r/rdes on Ko-fi](https://ko-fi.com/zelect0r)
+
+Your support helps me continue developing and maintaining rdes. Thank you! ❤️
+
+## License
+
+Use at your own risk. Adapt and redistribute freely with attribution.
+
+---
+
+Copyright © 2026 zelect0r.
+
+```
+
+`build.sh`:
+
+```sh
+#!/bin/sh
+# Baut rdes.zip (APatch-Modul inkl. WebUI) und root-on.zip
+# (OrangeFox Auto-Restore). root-on.zip wird zusätzlich als Asset ins Modul gepackt.
+set -e
+cd "$(dirname "$0")"
+
+python3 - <<'PY'
+import os, stat, zipfile
+
+def add(z, path, arcname=None, mode=None):
+    arcname = arcname or path
+    zi = zipfile.ZipInfo.from_file(path, arcname)
+    if mode is not None:
+        zi.external_attr = (stat.S_IFREG | mode) << 16
+    with open(path, 'rb') as f:
+        z.writestr(zi, f.read())
+
+def build(out, files):
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        for src, arc, mode in files:
+            add(z, src, arc, mode)
+    print(out)
+
+ub = 'recovery/root-on/META-INF/com/google/android/update-binary'
+us = 'recovery/root-on/META-INF/com/google/android/updater-script'
+
+# 1) Auto-Restore-ZIP für OrangeFox
+build('root-on.zip', [
+    (ub, 'META-INF/com/google/android/update-binary', 0o755),
+    (us, 'META-INF/com/google/android/updater-script', 0o644),
+])
+
+# 2) Modul-ZIP – alles in einem: action.sh, WebUI, Helper, Asset
+build('rdes.zip', [
+    ('rdes/module.prop',                  'module.prop',                    0o644),
+    ('rdes/customize.sh',                 'customize.sh',                   0o755),
+    ('rdes/action.sh',                    'action.sh',                      0o755),
+    ('rdes/tools/webui.sh',               'tools/webui.sh',                 0o755),
+    ('rdes/webroot/index.html',           'webroot/index.html',             0o644),
+    ('rdes/webroot/i18n.js',              'webroot/i18n.js',                0o644),
+    ('rdes/README.md',                    'README.md',                      0o644),
+    ('root-on.zip',                              'assets/root-on.zip',             0o644),
+])
+PY
+
+```
+
+`rdes/README.md`:
+
+```md
+# Root Disable Enable Switch
+
+Root off for daily use, root back on by booting OrangeFox. A small one-time
+hook in the OrangeFox ramdisk makes the restore automatic even on FBE/PIN
+protected devices; the ORS and `root-on.zip` remain as fallbacks. Everything
+ships in one module ZIP: the `rdes` module, a multilingual WebUI and the restore
+assets.
+
+- **Module id:** `rdes`
+- **Module name:** `Root Disable Enable Switch`
+- **Works on:** any A/B Android device with a root manager and OrangeFox - including OnePlus 8T / KB2003 (verified there: Android 17, APatch, active slot `_b`)
+
+## Features
+
+- `boot.img` is the **stock / root-off** image.
+- `apatch*.img` (or any other recognized patched image) is the **patched / root-on** image.
+- User-supplied images always take priority over the built-in defaults.
+- One-tap **Disable Root** / **Undo Disable Root** in the WebUI.
+- **Prepare folder** also backs up `recovery_a.img` and `recovery_b.img` into
+  `/sdcard/Download/rdes/`; existing backups are never overwritten.
+- OrangeFox restores root automatically via a ramdisk hook (works with FBE + PIN);
+  `openrecoveryscript` (ORS) and `root-on.zip` are kept as fallbacks.
+- WebUI status reports slot, boot state, images, magic checks, ZIP, ORS,
+  encryption, hook and pending state. The layout adapts to narrow and 1080p
+  WebView widths, with compact confirmation buttons.
+- **Safety Check** is a read-only pre-flight checklist. It compares SHA-256
+  hashes of the active `boot_<slot>` against the expected image and the staged
+  `/data/unencrypted/rdes-on.img`, and checks slot, magic, hook, ORS and FBE
+  before disabling root.
+- WebUI language button at the top right: English, German, French, Spanish,
+  Russian, Polish, Chinese, Danish, Finnish, Greek, Italian, Japanese, Dutch
+  and Czech. It defaults to the system language and remembers a manual choice.
+  The menu uses the shared `webroot/i18n.js` helper; each module keeps its own dictionary.
+- **Reboot** button next to Disable Root / Undo Disable Root, with confirmation.
+
+## Requirements
+
+- A rooted device with an A/B boot layout (active slot detected automatically).
+- APatch, KernelSU, Magisk or MMRL with a root WebUI bridge.
+- OrangeFox recovery. For automatic restore on an encrypted device, apply the
+  one-time ramdisk hook with [`tools/patch-orangefox.sh`](tools/patch-orangefox.sh)
+  (reapply after every OrangeFox update). For the OnePlus 8T use
+  [OrangeFox R11.3 V33](https://github.com/Wishmasterflo/device_oneplus_opkona/releases/tag/R11.3_V33)
+  (`OrangeFox-R11.3-OPKONA-V33.img`).
+- Two boot images in the download folder:
+  - `boot.img` — stock image from your ROM build (root off)
+  - `apatch*.img` — APatch-patched image (root on)
+  - Patched images do **not** need to be renamed: `apatch*.img`,
+    `magisk_patched*.img`, `magisk*.img`, `kernelsu*.img`, `ksu*.img`,
+    `rooted*.img`, `boot-patched*.img`, `boot_patched*.img` and `patched*.img`
+    are all detected, in that order. `boot.img` stays reserved for the stock
+    image.
+  - If you do not already have copies:
+    - **Stock:** extract `boot.img` from the `payload.bin` of your ROM/firmware
+      (for example with `payload-dumper-go` or another payload dumper).
+    - **Patched:** while root is still on, dump the active boot partition, e.g.
+      `dd if=/dev/block/by-name/boot_b of=/sdcard/Download/rdes/apatch.img bs=4M`
+      (`boot_a`/`boot_b` depends on `ro.boot.slot_suffix`; the `by-name` symlink
+      resolves to the real block device). If you only have the stock image,
+      patch a copy with APatch instead.
+
+## Folder layout
+
+`/sdcard/Download/rdes/` (visible to OrangeFox without root):
+
+| File | Purpose |
+|---|---|
+| `boot.img` | Stock image, flashed by **Disable Root** |
+| `apatch*.img` (or other patched names) | Patched image, first recognized match is used for restore |
+| `recovery_a.img`, `recovery_b.img` | First-copy backups of both recovery slots, created by **Prepare folder** |
+| `root-on.zip` | Manual-install fallback ZIP |
+
+When a disable is pending, the patched image and its restore script are staged
+in `/data/unencrypted/rdes-on.img` and `/data/unencrypted/rdes-restore.sh`.
+Fallback defaults are stored in `/data/adb/rdes/images/` as `boot-off.img` and
+`boot-on.img`. **Copy defaults to folder** never overwrites your own files.
+
+## Installation
+
+1. Download `rdes.zip`.
+2. Install it in APatch (or another root manager that supports Magisk-style modules).
+   `customize.sh` sets the executable bits on the helper scripts.
+3. Reboot, then open the module WebUI.
+4. Place your `boot.img` and patched image (for example `apatch*.img` or
+   `magisk_patched*.img`) in `/sdcard/Download/rdes/`.
+5. Tap **Prepare folder** once to stage `root-on.zip` and back up the current
+   patched boot image.
+6. On FBE devices, run `tools/patch-orangefox.sh` once from a root shell to add
+   the restore hook to both recovery slots.
+
+## WebUI
+
+| Button | Action |
+|---|---|
+| **Refresh status** | Shows slot, boot state, images, magic checks, ZIP, ORS, encryption, hook and pending state |
+| **Safety Check** | Read-only pre-flight checks, including boot/staged SHA-256 comparison |
+| **Prepare folder** | Stages `root-on.zip`, backs up the patched boot image and both recovery slots |
+| **Copy defaults to folder** | Copies saved images without touching existing files |
+| **Disable Root** | Tap twice, then confirm: flashes `boot.img` and stages the restore |
+| **Undo Disable Root** | Flashes the patched image and cancels a pending disable (only while root is on) |
+| **Reboot** | Confirms, then reboots the device normally |
+| **🌐 language button** | Switches the whole UI (including status and messages); **Auto (system)** follows the WebView locale |
+
+The confirmation uses an in-page dialog, so no native WebView title/URL is shown.
+Its buttons are intentionally compact rather than full-width. Status is emitted
+as one `KEY=value` line because WebUI bridges such as `ksu.exec()` return only
+the last output line.
+
+## How it works
+
+![Root Disable Enable Switch WebUI](Screenshot_20261129-172805_APatch.png)
+
+### Disable root
+
+**Disable Root** checks the `ANDROID!` magic, detects the active slot, copies the
+patched image plus a restore script to `/data/unencrypted/`, writes a short ORS
+for unencrypted devices and flashes `boot.img` to `boot_<slot>`. After the
+reboot, APatch/Magisk signals are gone.
+
+<details>
+<summary>ORS written by Disable Root (fallback for unencrypted devices)</summary>
+
+```sh
+cmd sh /data/unencrypted/rdes-restore.sh
+reboot
+```
+
+</details>
+
+### Re-enable root automatically
+
+Boot OrangeFox (key combo or `adb reboot recovery`). The patched ramdisk calls
+`/data/unencrypted/rdes-restore.sh` from `system/bin/runatboot.sh` *before* the
+FBE decryption prompt, and again from `system/bin/postrecoveryboot.sh` after
+decryption as a fallback. The script flashes the staged patched image to the
+active boot slot, clears the pending marker and reboots into the patched system.
+
+> While a disable is pending, booting OrangeFox for any reason restores root.
+> This is the intended trigger.
+
+### Undo a pending disable
+
+While the running system is still rooted, **Undo Disable Root** flashes the
+patched image back and removes the marker, ORS and staged files. After that, a
+reboot stays rooted and OrangeFox will not restore anything.
+
+### Manual fallback
+
+If the hook is missing (for example right after an OrangeFox update), tap
+**Install → `/sdcard/Download/rdes/root-on.zip` → Reboot System** in OrangeFox.
+The ZIP flashes the recognized patched image itself; no image selection is needed.
+
+## Build from source
+
+```sh
+sh build.sh
+```
+
+This produces:
+
+- `rdes.zip` — module ZIP containing:
+  - `module.prop`, `customize.sh`, `action.sh`
+  - `tools/webui.sh`
+  - `webroot/index.html`
+  - `README.md`
+  - `assets/root-on.zip` (the fallback ZIP, as in previous builds)
+- `root-on.zip` — standalone OrangeFox recovery ZIP
+
+`Prepare folder` copies `assets/root-on.zip` to `/sdcard/Download/rdes/root-on.zip`.
+
+## Safety and notes
+
+- The `ANDROID!` magic is checked before every flash.
+- The slot comes from `ro.boot.slot_suffix` or `androidboot.slot_suffix` in `/proc/cmdline`
+  and is baked into the recovery restore script.
+- `/cache` is a symlink to `/data/cache` on many A/B devices. OrangeFox checks
+  the ORS before decryption, so FBE devices need the ramdisk hook. The WebUI
+  shows `Encrypted: yes`, `Restore hook` and `Pending undo` for diagnosis.
+- The ramdisk hook is device-specific and must be reapplied after updating
+  OrangeFox. Original recovery images are backed up by the patch script.
+- Flashing the wrong image can make the system unbootable. In an emergency,
+  manually flash the other image to `boot` in OrangeFox.
+- The ROM SELinux rule `shell → su` comes from the ROM, not from APatch. It stays
+  visible even with root off; this switch only removes the APatch/Magisk signals.
+
+## Support
+
+If you find rdes useful and would like to support its development and maintenance, you can support me on Ko-fi.
+
+[☕️ Support zelect0r/rdes on Ko-fi](https://ko-fi.com/zelect0r)
+
+Your support helps me continue developing and maintaining rdes. Thank you! ❤️
+
+## License
+
+Use at your own risk. Adapt and redistribute freely with attribution.
+
+---
+
+Copyright © 2026 zelect0r.
+
+```
+
+`rdes/action.sh`:
+
+```sh
+#!/system/bin/sh
+#
+# Root Disable Enable Switch — Modul-Action.
+# Erster Aufruf: bestätigen (Marker wird angelegt).
+# Zweiter Aufruf: Stock-Image flashen + OrangeFox-ORS schreiben.
+#
+# Die gesamte Logik liegt in tools/webui.sh, damit Action und WebUI nicht
+# auseinanderlaufen koennen (Bilder, Slot, ORS, Aufraeumen).
+
+HELPER=/data/adb/modules/rdes/tools/webui.sh
+
+if [ ! -f "$HELPER" ]; then
+  printf '%s\n' "Root Disable Enable Switch: Helper fehlt: $HELPER"
+  exit 1
+fi
+
+exec /system/bin/sh "$HELPER" disable
+
+```
+
+`rdes/customize.sh`:
+
+```sh
+#!/system/bin/sh
+# Wird vom APatch-Installer gesourct. Keine `exit`-Anweisung verwenden.
+
+for script in "$MODPATH/action.sh" "$MODPATH/tools/webui.sh"; do
+    [ -f "$script" ] && chmod 0755 "$script"
+done
+
+if command -v ui_print >/dev/null 2>&1; then
+    ui_print "- Root Disable Enable Switch installed"
+    ui_print "- WebUI helper: $MODPATH/tools/webui.sh"
+fi
+
+```
+
+`rdes/module.prop`:
+
+```prop
+id=rdes
+name=Root Disable Enable Switch
+version=v1.4
+versionCode=105
+author=zelect0r
+description=Enable/disable root via WebUI; OrangeFox auto-restores apatch*.img without manual flashing.
+
+```
+
+`rdes/tools/webui.sh`:
+
+```sh
+#!/system/bin/sh
+#
+# Root Disable Enable Switch WebUI helper — läuft als root über die Manager-Bridge.
+# Aktionen: status | prepare | disable | enable | doctor | restore
+# Ausgabe: KEY=value Zeilen (status) oder OK/Fehlermeldung.
+
+ROOT=/data/adb/rdes
+DIR=/sdcard/Download/rdes
+MDIR=/data/media/0/Download/rdes
+ASSETS=/data/adb/modules/rdes/assets
+MARK=$ROOT/disable-root
+ACT="$1"
+
+# Patched-image names we accept, in priority order. `boot.img` stays reserved
+# for the stock/root-off image, so a Magisk-patched boot.img does not need a
+# rename: magisk_patched*.img is picked up directly.
+ON_PATTERNS='apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img'
+
+say() { printf '%s\n' "$*"; }
+
+slot() {
+  SLOT=$(getprop ro.boot.slot_suffix 2>/dev/null)
+  if [ -z "$SLOT" ]; then
+    SLOT=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null \
+      | grep '^androidboot.slot_suffix=' | head -1 | cut -d= -f2)
+  fi
+  printf '%s' "$SLOT"
+}
+
+bootdev() {
+  S=$(slot)
+  [ -n "$S" ] || return 1
+  printf '/dev/block/by-name/boot%s' "$S"
+}
+
+off_image() {
+  [ -f "$DIR/boot.img" ] && { printf '%s' "$DIR/boot.img"; return; }
+  [ -f "$MDIR/boot.img" ] && { printf '%s' "$MDIR/boot.img"; return; }
+  [ -f "$ROOT/images/boot-off.img" ] && printf '%s' "$ROOT/images/boot-off.img"
+}
+
+on_image() {
+  for base in "$DIR" "$MDIR"; do
+    for pat in $ON_PATTERNS; do
+      for f in "$base"/$pat; do
+        [ -f "$f" ] && { printf '%s' "$f"; return; }
+      done
+    done
+  done
+  [ -f "$ROOT/images/boot-on.img" ] && printf '%s' "$ROOT/images/boot-on.img"
+}
+
+have_on_image() {
+  for base in "$DIR" "$MDIR"; do
+    for pat in $ON_PATTERNS; do
+      for f in "$base"/$pat; do [ -f "$f" ] && return 0; done
+    done
+  done
+  return 1
+}
+
+magic_ok() {
+  [ -f "$1" ] || return 1
+  dd if="$1" bs=8 count=1 2>/dev/null | grep -q 'ANDROID!'
+}
+
+boot_is_patched() {
+  B=$(bootdev) || return 1
+  [ -e "$B" ] || return 1
+  grep -a -m1 -q 'KernelPatch' "$B" 2>/dev/null
+}
+
+# FBE devices skip the ORS before the PIN prompt. The real restore therefore
+# lives in /data/unencrypted and is called by a small hook in OrangeFox's
+# ramdisk (runatboot.sh before decryption, postrecoveryboot.sh after it).
+# The boot block is baked in from Android because recovery has no slot prop.
+write_ors() {
+  _ON=$1
+  _B=$2
+  _ORS=/cache/recovery/openrecoveryscript
+  _U=/data/unencrypted
+  mkdir -p "$_U" 2>/dev/null
+  cp "$_ON" "$_U/rdes-on.img" 2>/dev/null || cp "$_ON" /data/cache/rdes-on.img 2>/dev/null || :
+  cat > "$_U/rdes-restore.sh" <<EOF
+#!/sbin/sh
+# rdes: OrangeFox startup hook. Restores root before the FBE prompt.
+M=$_U/rdes-pending
+[ -f "\$M" ] || exit 0
+F=$_U/rdes-on.img
+[ -f "\$F" ] || F=/data/cache/rdes-on.img
+[ -f "\$F" ] || for pat in apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img; do for f in /data/media/0/Download/rdes/\$pat; do [ -f "\$f" ] && F=\$f && break 2; done; done
+B=$_B
+[ -e "\$B" ] || B=/dev/block/by-name/boot
+if [ -f "\$F" ] && dd if="\$F" of="\$B" bs=4M 2>/dev/null; then
+  sync
+  echo "rdes: restored \$F -> \$B" > $_U/rdes-restore.log
+else
+  echo "rdes: FAILED (\$F -> \$B)" > $_U/rdes-restore.log
+fi
+rm -f "\$M" "$_ORS" /cache/recovery/rdes-restore.sh /data/cache/rdes-on.img 2>/dev/null
+sleep 1
+/system/bin/reboot system
+EOF
+  chmod 0755 "$_U/rdes-restore.sh" 2>/dev/null || return 1
+  : > "$_U/rdes-pending" 2>/dev/null || return 1
+  # ORS fallback for unencrypted devices; the line stays well below 512 bytes.
+  printf 'cmd sh %s/rdes-restore.sh\nreboot\n' "$_U" > "$_ORS" 2>/dev/null || return 1
+  chmod 0644 "$_ORS" 2>/dev/null
+}
+
+case "$ACT" in
+  status)
+    S=$(slot)
+    B=$(bootdev)
+    OFF=$(off_image)
+    ON=$(on_image)
+    if [ -n "$B" ] && [ -e "$B" ] && boot_is_patched; then BSD=on; else BSD=off; fi
+    magic_ok "$OFF" && OOK=yes || OOK=no
+    magic_ok "$ON" && NOK=yes || NOK=no
+    if [ -f "$DIR/root-on.zip" ] || [ -f "$MDIR/root-on.zip" ]; then ZIP=yes; else ZIP=no; fi
+    [ -f /cache/recovery/openrecoveryscript ] && ORS=yes || ORS=no
+    [ -f "$ROOT/images/boot-on.img" ] && DON=yes || DON=no
+    [ -f "$ROOT/images/boot-off.img" ] && DOFF=yes || DOFF=no
+    ENC=$(getprop ro.crypto.state 2>/dev/null)
+    [ "$ENC" = encrypted ] && ENC=yes || ENC=no
+    [ -f /data/unencrypted/rdes-pending ] && PEND=yes || PEND=no
+    [ -x /data/unencrypted/rdes-restore.sh ] && HOOK=yes || HOOK=no
+    # APatch/Magisk WebUI exec() returns only the LAST line (libsu fastCmd),
+    # therefore the whole status must fit into a single line.
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} BOOT_STATE=$BSD OFF_IMG=${OFF:-missing} OFF_OK=$OOK ON_IMG=${ON:-missing} ON_OK=$NOK ZIP=$ZIP ORS=$ORS ENCRYPTED=$ENC PENDING=$PEND HOOK=$HOOK DEFAULT_ON=$DON DEFAULT_OFF=$DOFF"
+    ;;
+
+  prepare)
+    mkdir -p "$DIR" "$MDIR" "$ROOT/images" 2>/dev/null
+    # Keep a first-copy backup of both recovery slots in the rdes folder.
+    # Existing backups are never overwritten (they may contain the stock
+    # recovery from before the OrangeFox hook was installed).
+    for S in a b; do
+      P=/dev/block/by-name/recovery_$S
+      [ -e "$P" ] || continue
+      for BASE in "$DIR" "$MDIR"; do
+        T=$BASE/recovery_$S.img
+        [ -f "$T" ] && continue
+        TMP=$T.tmp
+        rm -f "$TMP" 2>/dev/null
+        if dd if="$P" of="$TMP" bs=4M 2>/dev/null && magic_ok "$TMP"; then
+          mv "$TMP" "$T" 2>/dev/null || rm -f "$TMP"
+        else
+          rm -f "$TMP" 2>/dev/null
+        fi
+      done
+    done
+    if [ -f "$ASSETS/root-on.zip" ]; then
+      [ -f "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
+      [ -f "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
+    fi
+    # Fruehere Defaults aus /data/adb/root-toggle uebernehmen, falls vorhanden
+    if [ ! -f "$ROOT/images/boot-on.img" ] && [ -f /data/adb/root-toggle/images/boot-on.img ]; then
+      cp /data/adb/root-toggle/images/boot-on.img "$ROOT/images/boot-on.img" 2>/dev/null
+    fi
+    if [ ! -f "$ROOT/images/boot-off.img" ] && [ -f /data/adb/root-toggle/images/boot-off.img ]; then
+      cp /data/adb/root-toggle/images/boot-off.img "$ROOT/images/boot-off.img" 2>/dev/null
+    fi
+    if [ ! -f "$ROOT/images/boot-on.img" ]; then
+      B=$(bootdev) || exit 1
+      [ -e "$B" ] || exit 1
+      dd if="$B" of="$ROOT/images/boot-on.img" bs=4M 2>/dev/null || exit 1
+    fi
+    if [ ! -f "$ROOT/images/boot-off.img" ] && [ -f /data/adb/ap/ori.img ]; then
+      cp /data/adb/ap/ori.img "$ROOT/images/boot-off.img" 2>/dev/null
+    fi
+    say "OK"
+    ;;
+
+  disable)
+    if [ ! -f "$MARK" ]; then
+      : > "$MARK" 2>/dev/null
+      say "CONFIRM"
+      exit 0
+    fi
+    OFF=$(off_image)
+    if ! magic_ok "$OFF"; then
+      rm -f "$MARK"
+      say "ERROR: kein gueltiges boot.img (ANDROID! fehlt)."
+      exit 1
+    fi
+    B=$(bootdev) || { rm -f "$MARK"; say "ERROR: Boot-Slot unbekannt."; exit 1; }
+    [ -e "$B" ] || { rm -f "$MARK"; say "ERROR: $B fehlt."; exit 1; }
+    ON=$(on_image)
+    if ! have_on_image && [ -f "$ROOT/images/boot-on.img" ]; then
+      cp "$ROOT/images/boot-on.img" "$MDIR/apatch.img" 2>/dev/null
+      [ -f "$MDIR/apatch.img" ] || cp "$ROOT/images/boot-on.img" "$DIR/apatch.img" 2>/dev/null
+    fi
+    if [ -f "$ASSETS/root-on.zip" ]; then
+      [ -f "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
+      [ -f "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
+    fi
+    # OrangeFox ORS: kurze "cmd"-Zeile, Logik liegt in rdes-restore.sh.
+    if ! write_ors "$ON" "$B"; then
+      rm -f "$MARK"
+      say "ERROR: ORS nicht schreibbar."
+      exit 1
+    fi
+    if ! dd if="$OFF" of="$B" bs=4M 2>/dev/null; then
+      rm -f "$MARK"
+      say "ERROR: dd fehlgeschlagen."
+      exit 1
+    fi
+    sync
+    rm -f "$MARK"
+    say "OK: Stock-Image geflasht. Nach Reboot ist Root aus. OrangeFox booten -> gepatchtes Image wird per Startup-Hook automatisch zurueckgespielt."
+    ;;
+
+  enable)
+    ON=$(on_image)
+    if ! magic_ok "$ON"; then
+      say "ERROR: kein gueltiges gepatchtes Image (ANDROID! fehlt)."
+      exit 1
+    fi
+    B=$(bootdev) || { say "ERROR: Boot-Slot unbekannt."; exit 1; }
+    [ -e "$B" ] || { say "ERROR: $B fehlt."; exit 1; }
+    if ! dd if="$ON" of="$B" bs=4M 2>/dev/null; then
+      say "ERROR: dd fehlgeschlagen."
+      exit 1
+    fi
+    sync
+    rm -f /cache/recovery/openrecoveryscript /cache/recovery/rdes-restore.sh \
+          /cache/recovery/rdes-restore.log /data/cache/rdes-on.img \
+          /data/unencrypted/rdes-pending /data/unencrypted/rdes-on.img \
+          /data/unencrypted/rdes-restore.log 2>/dev/null
+    say "OK: Root-Image geflasht, ausstehender Disable entfernt. Nach Reboot ist Root an."
+    ;;
+
+  restore)
+    mkdir -p "$DIR" "$MDIR"
+    if [ -f "$ROOT/images/boot-off.img" ]; then
+      [ -e "$DIR/boot.img" ] || cp "$ROOT/images/boot-off.img" "$DIR/boot.img" 2>/dev/null
+      [ -e "$MDIR/boot.img" ] || cp "$ROOT/images/boot-off.img" "$MDIR/boot.img" 2>/dev/null
+    fi
+    if [ -f "$ROOT/images/boot-on.img" ]; then
+      if ! have_on_image; then
+        cp "$ROOT/images/boot-on.img" "$MDIR/apatch.img" 2>/dev/null
+        [ -f "$MDIR/apatch.img" ] || cp "$ROOT/images/boot-on.img" "$DIR/apatch.img" 2>/dev/null
+      fi
+    fi
+    if [ -f "$ASSETS/root-on.zip" ]; then
+      [ -e "$DIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$DIR/root-on.zip" 2>/dev/null
+      [ -e "$MDIR/root-on.zip" ] || cp "$ASSETS/root-on.zip" "$MDIR/root-on.zip" 2>/dev/null
+    fi
+    say "OK: Defaults in den Ordner kopiert (vorhandene Dateien blieben unberuehrt)."
+    ;;
+
+  doctor)
+    # Read-only pre-flight check. Nothing is written or flashed here.
+    S=$(slot)
+    B=$(bootdev)
+    OFF=$(off_image)
+    ON=$(on_image)
+    ST=/data/unencrypted/rdes-on.img
+    [ -f "$ST" ] || ST=/data/cache/rdes-on.img
+    [ -n "$S" ] && SOK=yes || SOK=no
+    [ -n "$B" ] && [ -e "$B" ] && DOK=yes || DOK=no
+    magic_ok "$B" && BM=yes || BM=no
+    boot_is_patched && BP=yes || BP=no
+    magic_ok "$OFF" && OM=yes || OM=no
+    magic_ok "$ON" && NM=yes || NM=no
+    magic_ok "$ST" && SM=yes || SM=no
+    [ -f /data/unencrypted/rdes-pending ] && PEND=yes || PEND=no
+    HOOK=no
+    if [ -x /data/unencrypted/rdes-restore.sh ] \
+      && grep -q 'rdes-pending' /data/unencrypted/rdes-restore.sh 2>/dev/null; then
+      HOOK=yes
+    fi
+    OW=no
+    if [ -d /cache/recovery ] && [ -w /cache/recovery ]; then OW=yes; fi
+    ENC=$(getprop ro.crypto.state 2>/dev/null)
+    [ "$ENC" = encrypted ] && ENC=yes || ENC=no
+    HT=no
+    command -v sha256sum >/dev/null 2>&1 && HT=yes
+    BH=none; OH=none; NH=none; SH=none; RH=none
+    if [ "$HT" = yes ]; then
+      [ "$DOK" = yes ] && BH=$(sha256sum "$B" 2>/dev/null | cut -d' ' -f1)
+      [ "$OM" = yes ] && OH=$(sha256sum "$OFF" 2>/dev/null | cut -d' ' -f1)
+      [ "$NM" = yes ] && NH=$(sha256sum "$ON" 2>/dev/null | cut -d' ' -f1)
+      [ -f "$ST" ] && SH=$(sha256sum "$ST" 2>/dev/null | cut -d' ' -f1)
+      if [ "$BP" = yes ]; then RH=$NH; else RH=$OH; fi
+    fi
+    RM=skip; BMAT=skip; BSM=skip
+    EXPECT=patched
+    [ "$BP" = yes ] || EXPECT=stock
+    if [ "$HT" = yes ]; then
+      if [ "$SH" != none ] && [ "$NH" != none ]; then
+        [ "$SH" = "$NH" ] && RM=yes || RM=no
+      fi
+      if [ "$BH" != none ] && [ "$RH" != none ]; then
+        [ "$BH" = "$RH" ] && BMAT=yes || BMAT=no
+      fi
+      if [ "$BH" != none ] && [ "$SH" != none ]; then
+        [ "$BH" = "$SH" ] && BSM=yes || BSM=no
+      fi
+    fi
+    # One KEY=value line: WebUI bridges return only the last output line.
+    say "SLOT=${S:-unknown} BOOT=${B:-unknown} SLOT_OK=$SOK DEV_OK=$DOK BOOT_STATE=$BP BOOT_MAGIC=$BM OFF_MAGIC=$OM ON_MAGIC=$NM STAGED=${ST} STAGED_MAGIC=$SM PENDING=$PEND HOOK=$HOOK ORS_WRITABLE=$OW ENCRYPTED=$ENC HASH_TOOL=$HT BOOT_SHA=$BH ON_SHA=$NH OFF_SHA=$OH STAGED_SHA=$SH EXPECTED=$EXPECT RESTORE_MATCH=$RM BOOT_MATCH=$BMAT BOOT_VS_STAGED=$BSM"
+    ;;
+
+  *)
+    say "usage: webui.sh status|prepare|disable|enable|doctor|restore"
+    exit 1
+    ;;
+esac
+
+```
+
+`rdes/webroot/i18n.js`:
+
+```js
+/* Shared WebUI language helper for zelect0r modules.
+ * Provides the 14-language list and a small controller for language
+ * detection, the top-right menu, persistence and translation lookups.
+ * Each WebUI supplies its own I18N dictionary (same keys in every language).
+ */
+const LANGS = [
+  ['en','English'],['de','Deutsch'],['fr','Français'],['es','Español'],
+  ['ru','Русский'],['pl','Polski'],['zh','中文'],['da','Dansk'],
+  ['fi','Suomi'],['el','Ελληνικά'],['it','Italiano'],['ja','日本語'],
+  ['nl','Nederlands'],['cs','Čeština']
+];
+
+function makeI18n(dict, storageKey, hooks) {
+  hooks = hooks || {};
+
+  function detect() {
+    const tags = (navigator.languages && navigator.languages.length)
+      ? navigator.languages : [navigator.language || 'en'];
+    for (const tag of tags) {
+      const base = String(tag).toLowerCase().split('-')[0];
+      if (dict[base]) return base;
+    }
+    return 'en';
+  }
+
+  let lang = 'en';
+  let autoMode = true;
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved === 'auto') { autoMode = true; lang = detect(); }
+    else if (saved && dict[saved]) { autoMode = false; lang = saved; }
+    else { lang = detect(); }
+  } catch (e) { lang = detect(); }
+
+  function t(key, ...args) {
+    let v = (dict[lang] && dict[lang][key]) || (dict.en && dict.en[key]) || key;
+    v = String(v);
+    if (hooks.vars) {
+      const vars = hooks.vars() || {};
+      Object.keys(vars).forEach(k => { v = v.split('{' + k + '}').join(String(vars[k])); });
+    }
+    args.forEach(a => { v = v.replace('%s', String(a)); });
+    return v;
+  }
+
+  function buildMenu(menu) {
+    if (!menu) return;
+    menu.innerHTML = '';
+    [['auto', t('auto')]].concat(LANGS).forEach(([code, name]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.lang = code;
+      b.textContent = name;
+      b.onclick = () => setLang(code, menu._btn, menu);
+      menu.appendChild(b);
+    });
+  }
+
+  function apply(btn, menu) {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.innerHTML = t(el.dataset.i18n);
+    });
+    if (btn) {
+      btn.textContent = '🌐 ' + lang.toUpperCase();
+      btn.title = t('lang');
+      btn.setAttribute('aria-label', t('lang'));
+      if (menu) menu._btn = btn;
+    }
+    buildMenu(menu);
+    if (menu) {
+      menu.querySelectorAll('button').forEach(b => {
+        const active = autoMode ? b.dataset.lang === 'auto' : b.dataset.lang === lang;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+    if (hooks.onApply) hooks.onApply();
+  }
+
+  function setLang(code, btn, menu) {
+    autoMode = code === 'auto';
+    lang = autoMode ? detect() : code;
+    try { localStorage.setItem(storageKey, autoMode ? 'auto' : lang); } catch (e) {}
+    apply(btn, menu);
+    if (menu) {
+      menu.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function bind(btn, menu) {
+    if (!btn || !menu) return;
+    menu._btn = btn;
+    btn.onclick = () => {
+      menu.hidden = !menu.hidden;
+      btn.setAttribute('aria-expanded', String(!menu.hidden));
+    };
+    document.addEventListener('click', e => {
+      if (!menu.hidden && !e.target.closest('.langbar')) {
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (!menu.hidden && e.key === 'Escape') {
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  return {
+    t, detect, apply, setLang, bind,
+    get lang() { return lang; },
+    get auto() { return autoMode; }
+  };
+}
+
+```
+
+`rdes/webroot/index.html`:
+
+```html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Root Disable Enable Switch</title>
+<style>
+  *{box-sizing:border-box}
+  body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:14px;
+       background:#121417;color:#e8eaed;max-width:100%;overflow-x:hidden}
+  .top{display:flex;gap:10px;align-items:flex-start}
+  .brand{flex:1;min-width:0}
+  h1{font-size:18px;margin:0 0 4px;overflow-wrap:anywhere}
+  h2{font-size:14px;margin:18px 0 6px;color:#bdc1c6}
+  .sub{color:#9aa0a6;margin-bottom:16px;overflow-wrap:anywhere}
+  .row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .row>button{flex:0 1 auto;min-width:0}
+  button{background:#3b82f6;color:#fff;border:0;border-radius:6px;
+         padding:9px 12px;cursor:pointer;max-width:100%;white-space:normal;
+         line-height:1.3;font-size:14px}
+  button.sec{background:#3c4043}
+  button:disabled{opacity:.5;cursor:default}
+  .langbar{position:relative;flex:0 0 auto;margin-left:auto}
+  #btnLang{background:#3c4043;font-size:13px;padding:7px 10px;white-space:nowrap}
+  .langmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;
+            background:#1e2126;border:1px solid #3c4043;border-radius:8px;
+            padding:6px;min-width:170px;max-height:60vh;overflow:auto;
+            box-shadow:0 6px 20px rgba(0,0,0,.55)}
+  .langmenu[hidden]{display:none!important}
+  .langmenu button{display:block;width:100%;text-align:left;background:transparent;
+                   padding:7px 10px;font-size:13px;border-radius:5px}
+  .langmenu button:hover{background:#2a2d31}
+  .langmenu button.active{background:#3b82f6;color:#fff}
+  #status{background:#1e2126;border:1px solid #3c4043;border-radius:6px;
+          padding:10px;font-family:monospace;font-size:12px;
+          white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
+          margin-top:8px;max-width:100%}
+  #msg{margin-top:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:#9aa0a6}
+  .ok{color:#81c995}.err{color:#f28b82}
+  code{background:#1e2126;padding:1px 4px;border-radius:4px;
+       overflow-wrap:anywhere;word-break:break-word}
+  details{margin-top:8px;border-top:1px solid #2a2d31;padding-top:8px}
+  summary{cursor:pointer;color:#8ab4f8}
+  p{margin:6px 0;overflow-wrap:anywhere}
+  .pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;margin-left:6px}
+  .pill.on{background:#1e4620;color:#81c995}.pill.off{background:#442426;color:#f28b82}
+  .drow{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #2a2d31}
+  .drow:last-child{border-bottom:0}
+  .drow .k{color:#bdc1c6}
+  .drow .v{font-family:monospace;text-align:right;overflow-wrap:anywhere}
+  .drow .v.pass{color:#81c995}.drow .v.fail{color:#f28b82}
+  .drow .v.warn{color:#fdd663}.drow .v.skip{color:#9aa0a6}
+  #doctorVerdict{margin-top:10px;padding:8px 10px;border-radius:6px;font-weight:600}
+  #doctorVerdict.good{background:#1e4620;color:#81c995}
+  #doctorVerdict.bad{background:#442426;color:#f28b82}
+  #doctorVerdict.warn{background:#3c3320;color:#fdd663}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;
+         align-items:center;justify-content:center;padding:14px;z-index:10}
+  .modal.show{display:flex}
+  .card{background:#1e2126;border:1px solid #3c4043;border-radius:10px;
+        padding:18px;max-width:min(94vw,440px);width:100%}
+  .card h3{font-size:17px;margin:0 0 8px;overflow-wrap:anywhere}
+  .card p{margin:0;color:#bdc1c6;overflow-wrap:anywhere;word-break:break-word}
+  .card .row{display:flex;flex-direction:row;justify-content:flex-end;gap:10px;
+             margin-top:16px}
+  .card .row button{width:auto;flex:0 1 auto;min-width:110px;padding:12px 16px;
+                    font-size:15px}
+  #confirmOk{min-height:48px;max-width:220px;font-weight:600;font-size:16px}
+  @media (min-width:600px){
+    body{max-width:820px;margin:0 auto;padding:20px;font-size:16px;line-height:1.55}
+    h1{font-size:22px}
+    h2{font-size:17px}
+    button{font-size:16px;padding:12px 18px}
+    #status{font-size:14px;padding:12px}
+    .card{max-width:640px;padding:24px}
+    .card h3{font-size:20px}
+    .card p{font-size:16px}
+    .card .row button{padding:14px 20px;font-size:16px}
+    #confirmOk{min-height:52px}
+  }
+  @media (max-width:420px){
+    body{padding:10px}
+    #status{font-size:11px}
+    .card{padding:12px;max-width:96vw}
+    .card .row{gap:8px}
+    .card .row button{min-width:0;padding:12px 10px;font-size:14px}
+    #confirmOk{min-width:120px;min-height:46px}
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">
+    <h1>Root Disable Enable Switch <span id="statePill" class="pill">?</span></h1>
+    <div class="sub" data-i18n="sub">Root off for daily use — OrangeFox restores it automatically.</div>
+  </div>
+  <div class="langbar">
+    <button class="sec" id="btnLang" type="button" aria-haspopup="true" aria-expanded="false">🌐 EN</button>
+    <div id="langMenu" class="langmenu" hidden></div>
+  </div>
+</div>
+
+<div class="row">
+  <button class="sec" id="btnRefresh" data-i18n="refresh">Refresh status</button>
+  <button class="sec" id="btnDoctor" data-i18n="doctor">Safety Check</button>
+  <button class="sec" id="btnPrep" data-i18n="prep">Prepare folder</button>
+  <button class="sec" id="btnDefaults" data-i18n="defaults">Copy defaults to folder</button>
+</div>
+
+<div id="status">Loading status…</div>
+<details open>
+  <summary data-i18n="raw">Raw helper output</summary>
+  <pre id="raw" style="font-size:11px;white-space:pre-wrap;margin:6px 0 0">—</pre>
+</details>
+
+<details>
+  <summary data-i18n="doctorTitle">Safety check — is a disable safe?</summary>
+  <div id="doctorRows"></div>
+  <div id="doctorVerdict" data-i18n="dHint">The check is read-only. Nothing is flashed or changed.</div>
+</details>
+
+<h2 data-i18n="actions">Actions</h2>
+<div class="row">
+  <button id="btnDisable" data-i18n="disable">Disable Root</button>
+  <button id="btnEnable" data-i18n="enable">Undo Disable Root</button>
+  <button class="sec" id="btnReboot" data-i18n="reboot">Reboot</button>
+</div>
+<div id="msg"></div>
+
+<details open>
+  <summary data-i18n="instrDisable">Instructions — disable root</summary>
+  <div data-i18n="helpDisable">
+    <p>1. Put your own files in <code>/sdcard/Download/rdes/</code>:</p>
+    <p><code>boot.img</code> = stock image from your ROM build (root off)<br>
+       patched image (root on): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — no rename needed</p>
+    <p>2. Tap <b>Prepare folder</b>. This places <code>root-on.zip</code> there and backs up the currently patched boot image as a default.</p>
+    <p>3. Tap <b>Disable Root</b>, then confirm. The stock image is flashed to the active slot; the patched image and a small restore script are placed in <code>/data/unencrypted/</code>.</p>
+    <p>4. Reboot → no root. Apps no longer see the APatch/Magisk signals.</p>
+    <p class="err">Booting OrangeFox while a disable is pending restores root automatically and reboots — even with FBE + PIN (the hook runs before the decryption prompt).</p>
+  </div>
+</details>
+
+<details>
+  <summary data-i18n="instrRestore">Instructions — undo / restore root</summary>
+  <div data-i18n="helpRestore">
+    <p><b>While root is still active (disable pending):</b> tap <b>Undo Disable Root</b>. It flashes the patched image directly, removes the pending restore and cancels the OrangeFox hook.</p>
+    <p><b>When root is already off:</b> boot OrangeFox (key combo or <code>adb reboot recovery</code>). The startup hook flashes the patched image back and reboots into the patched system.</p>
+    <p><b>Encrypted device (FBE + PIN):</b> OrangeFox skips the ORS before decryption, but the ramdisk hook reads the image from <code>/data/unencrypted/</code> before the PIN prompt. No manual zip install is needed.</p>
+    <p>If the hook is not installed yet, <code>root-on.zip</code> in <code>/sdcard/Download/rdes/</code> remains the one-tap fallback: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>
+  </div>
+</details>
+
+<details>
+  <summary data-i18n="safety">Safety &amp; notes</summary>
+  <div data-i18n="helpSafety">
+    <p>The <code>ANDROID!</code> magic is checked before every flash. The slot comes from <code>ro.boot.slot_suffix</code> or <code>androidboot.slot_suffix</code> in <code>/proc/cmdline</code>.</p>
+    <p><code>Copy defaults to folder</code> never overwrites existing files.</p>
+    <p>The FBE restore needs a one-time hook in the OrangeFox ramdisk. Reapply it after updating OrangeFox; <code>root-on.zip</code> still works as a manual fallback.</p>
+    <p>The ROM SELinux rule <code>shell → su</code> comes from the ROM, not from APatch. It stays visible even when root is off; this switch only removes the APatch/Magisk signals.</p>
+    <p class="err">Flashing the wrong image to the boot partition can make the system unbootable. OrangeFox can always flash the other image to <code>boot</code>.</p>
+  </div>
+</details>
+
+<div id="confirmModal" class="modal" role="dialog" aria-modal="true">
+  <div class="card">
+    <h3 id="confirmTitle">Confirm</h3>
+    <p id="confirmText"></p>
+    <div class="row">
+      <button class="sec" id="confirmCancel" data-i18n="cancel">Cancel</button>
+      <button id="confirmOk" data-i18n="confirm">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script src="i18n.js"></script>
+<script>
+const I18N = {
+en:{
+ sub:`Root off for daily use — OrangeFox restores it automatically.`,
+ lang:`Language`, auto:`Auto (system)`, refresh:`Refresh status`, prep:`Prepare folder`, defaults:`Copy defaults to folder`, loading:`Loading status…`, raw:`Raw helper output`, actions:`Actions`, disable:`Disable Root`, enable:`Undo Disable Root`, reboot:`Reboot`,
+ instrDisable:`Instructions — disable root`,
+ helpDisable:`<p>1. Put your own files in <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = stock image from your ROM build (root off)<br>patched image (root on): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — no rename needed</p><p>2. Tap <b>Prepare folder</b>. This places <code>root-on.zip</code> there and backs up the currently patched boot image as a default.</p><p>3. Tap <b>Disable Root</b>, then confirm. The stock image is flashed to the active slot; the patched image and a small restore script are placed in <code>/data/unencrypted/</code>.</p><p>4. Reboot → no root. Apps no longer see the APatch/Magisk signals.</p><p class="err">Booting OrangeFox while a disable is pending restores root automatically and reboots — even with FBE + PIN (the hook runs before the decryption prompt).</p>`,
+ instrRestore:`Instructions — undo / restore root`,
+ helpRestore:`<p><b>While root is still active (disable pending):</b> tap <b>Undo Disable Root</b>. It flashes the patched image directly, removes the pending restore and cancels the OrangeFox hook.</p><p><b>When root is already off:</b> boot OrangeFox (key combo or <code>adb reboot recovery</code>). The startup hook flashes the patched image back and reboots into the patched system.</p><p><b>Encrypted device (FBE + PIN):</b> OrangeFox skips the ORS before decryption, but the ramdisk hook reads the image from <code>/data/unencrypted/</code> before the PIN prompt. No manual zip install is needed.</p><p>If the hook is not installed yet, <code>root-on.zip</code> in <code>/sdcard/Download/rdes/</code> remains the one-tap fallback: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Safety &amp; notes`,
+ helpSafety:`<p>The <code>ANDROID!</code> magic is checked before every flash. The slot comes from <code>ro.boot.slot_suffix</code> or <code>androidboot.slot_suffix</code> in <code>/proc/cmdline</code>.</p><p><code>Copy defaults to folder</code> never overwrites existing files.</p><p>The FBE restore needs a one-time hook in the OrangeFox ramdisk. Reapply it after updating OrangeFox; <code>root-on.zip</code> still works as a manual fallback.</p><p>The ROM SELinux rule <code>shell → su</code> comes from the ROM, not from APatch. It stays visible even when root is off; this switch only removes the APatch/Magisk signals.</p><p class="err">Flashing the wrong image to the boot partition can make the system unbootable. OrangeFox can always flash the other image to <code>boot</code>.</p>`,
+ confirm:`Confirm`, cancel:`Cancel`,
+ cDisableTitle:`Disable root`, cDisableText:`Disable root now? The stock image will be flashed to boot{SLOT}.`, cDisableOk:`Disable`,
+ cUndoTitle:`Undo disable root`, cUndoText:`Cancel the pending disable? The patched image will be flashed to boot{SLOT}.`, cUndoOk:`Undo`,
+ cRebootTitle:`Reboot`, cRebootText:`Reboot the device now?`, cRebootOk:`Reboot`,
+ rootOn:`ROOT ON`, rootOff:`ROOT OFF`,
+ sSlot:`Slot:`, sBoot:`Boot device:`, sBootState:`Boot state:`, sOff:`Off image:`, sOn:`On image:`, sZip:`root-on.zip:`, sOrs:`Recovery ORS:`, sEnc:`Encrypted:`, sHook:`Restore hook:`, sPending:`Pending undo:`, sDefaults:`Defaults:`,
+ ok:`OK`, missing:`MISSING`, present:`present`, none:`none`, set:`set`, yesFbe:`yes (FBE)`, hookOk:`installed`, hookNo:`not prepared`, pendYes:`yes (OrangeFox will restore)`, no:`no`,
+ unexpected:`Unexpected helper output — see Raw helper output below.`, errStatus:`Status helper did not return KEY=value data.`, refreshed:`Status refreshed.`, errNoBridge:`No root WebUI bridge found. Open this WebUI from APatch, KernelSU, Magisk or MMRL.`, errNoOff:`No valid boot.img found. Put boot.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".`, errNoOn:`No valid patched image found. Put apatch*.img or magisk_patched*.img in /sdcard/Download/rdes/ or use "Copy defaults to folder".`, armBtn:`Disable Root — really?`, armMsg:`Tap again: the stock image will be flashed to the active boot slot. Root will be off after reboot.`,
+ msgPrep:`Folder prepared.`, msgDefaults:`Defaults copied.`, msgDisable:`Root disabled.`, msgUndo:`Pending disable undone.`, msgReboot:`Rebooting…`,
+ hDisable:`Root disabled after reboot. OrangeFox restores the patched image automatically.`, hEnable:`Patched image flashed, pending disable removed. Root will be on after reboot.`, hRestore:`Defaults copied to the folder (existing files were left untouched).`,
+ errOffInvalid:`No valid boot.img (ANDROID! missing).`, errOnInvalid:`No valid patched image (ANDROID! missing).`, errNoSlot:`Boot slot unknown.`, errDev:`%s is missing.`, errOrs:`Cannot write ORS.`, errDd:`dd failed.`, errUsage:`Unknown command.`, error:`Error`,
+ doctor:`Safety Check`,
+ doctorTitle:`Safety check — is a disable safe?`,
+ doctorGood:`All checks passed — Disable Root is safe.`,
+ doctorBad:`A checked item failed — do not disable root until it is fixed.`,
+ doctorWarn:`Check finished with warnings — see the list below.`,
+ doctorRunning:`Checking…`,
+ dStock:`Stock image valid`,
+ dPatched:`Patched image valid`,
+ dBoot:`Running boot image valid`,
+ dStaged:`Restore image staged`,
+ dRestore:`Staged image matches patched image`,
+ dOrs:`Recovery ORS writable`,
+ dPass:`OK`,
+ dFail:`FAILED`,
+ dSkip:`skipped`,
+ dWillStage:`will be created on disable`,
+ dSlot:`Active slot`,
+ dBootDev:`Boot device found`,
+ dPending:`Pending restore`,
+ dHook:`OrangeFox hook`,
+ dEncrypted:`FBE encryption`,
+ dHash:`SHA-256 tool`,
+ dExpected:`Expected running image`,
+ dBootExpected:`Running boot matches expected image`,
+ dBootStaged:`Boot image = staged restore image`,
+ dWarn:`WARNING`,
+ dExpectedOff:`different (expected while root is off)`,
+ dHint:`The check is read-only. Nothing is flashed or changed.`,
+},
+de:{
+ sub:`Root aus für den Alltag — OrangeFox stellt es automatisch wieder her.`,
+ lang:`Sprache`, auto:`Automatisch (System)`, refresh:`Status aktualisieren`, prep:`Ordner vorbereiten`, defaults:`Defaults in Ordner kopieren`, loading:`Status wird geladen…`, raw:`Rohausgabe des Helpers`, actions:`Aktionen`, disable:`Root deaktivieren`, enable:`Deaktivierung rückgängig machen`, reboot:`Neustart`,
+ instrDisable:`Anleitung — Root deaktivieren`,
+ helpDisable:`<p>1. Eigene Dateien nach <code>/sdcard/Download/rdes/</code> legen:</p><p><code>boot.img</code> = Stock-Image aus dem ROM-Build (Root aus)<br>gepatchtes Image (Root an): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — kein Umbenennen nötig</p><p>2. <b>Ordner vorbereiten</b> antippen. Das legt <code>root-on.zip</code> dort ab und sichert das aktuell gepatchte Boot-Image als Default.</p><p>3. <b>Root deaktivieren</b> antippen und bestätigen. Das Stock-Image wird in den aktiven Slot geflasht; das gepatchte Image und ein kleines Restore-Skript liegen danach in <code>/data/unencrypted/</code>.</p><p>4. Neustart → kein Root. Apps sehen keine APatch/Magisk-Signale mehr.</p><p class="err">Wird OrangeFox bei ausstehender Deaktivierung gestartet, stellt es Root automatisch wieder her und bootet neu — auch mit FBE + PIN (der Hook läuft vor der PIN-Abfrage).</p>`,
+ instrRestore:`Anleitung — Deaktivierung rückgängig machen / Root wiederherstellen`,
+ helpRestore:`<p><b>Solange Root noch aktiv ist (Deaktivierung ausstehend):</b> <b>Deaktivierung rückgängig machen</b> antippen. Das gepatchte Image wird direkt geflasht, die ausstehende Wiederherstellung entfernt und der OrangeFox-Hook abgebrochen.</p><p><b>Wenn Root schon aus ist:</b> OrangeFox booten (Tastenkombi oder <code>adb reboot recovery</code>). Der Startup-Hook flasht das gepatchte Image zurück und bootet in das gepatchte System.</p><p><b>Verschlüsseltes Gerät (FBE + PIN):</b> OrangeFox überspringt die ORS vor der Entschlüsselung, aber der Ramdisk-Hook liest das Image vor der PIN-Abfrage aus <code>/data/unencrypted/</code>. Ein manuelles ZIP-Install ist nicht nötig.</p><p>Falls der Hook noch nicht installiert ist, bleibt <code>root-on.zip</code> in <code>/sdcard/Download/rdes/</code> die Ein-Klick-Alternative: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Sicherheit &amp; Hinweise`,
+ helpSafety:`<p>Die <code>ANDROID!</code>-Magic wird vor jedem Flash geprüft. Der Slot kommt aus <code>ro.boot.slot_suffix</code> oder <code>androidboot.slot_suffix</code> in <code>/proc/cmdline</code>.</p><p><code>Defaults in Ordner kopieren</code> überschreibt keine vorhandenen Dateien.</p><p>Die FBE-Wiederherstellung braucht einen einmaligen Hook in der OrangeFox-Ramdisk. Nach einem OrangeFox-Update erneut anwenden; <code>root-on.zip</code> funktioniert weiterhin manuell.</p><p>Die ROM-SELinux-Regel <code>shell → su</code> kommt vom ROM, nicht von APatch. Sie bleibt auch bei ausgeschaltetem Root sichtbar; dieser Schalter entfernt nur die APatch/Magisk-Signale.</p><p class="err">Ein falsches Boot-Image kann das System unbootbar machen. OrangeFox kann jederzeit das andere Image auf <code>boot</code> flashen.</p>`,
+ confirm:`Bestätigen`, cancel:`Abbrechen`,
+ cDisableTitle:`Root deaktivieren`, cDisableText:`Root jetzt deaktivieren? Das Stock-Image wird auf boot{SLOT} geflasht.`, cDisableOk:`Deaktivieren`,
+ cUndoTitle:`Deaktivierung rückgängig machen`, cUndoText:`Ausstehende Deaktivierung abbrechen? Das gepatchte Image wird auf boot{SLOT} geflasht.`, cUndoOk:`Rückgängig`,
+ cRebootTitle:`Neustart`, cRebootText:`Gerät jetzt neu starten?`, cRebootOk:`Neustart`,
+ rootOn:`ROOT AN`, rootOff:`ROOT AUS`,
+ sSlot:`Slot:`, sBoot:`Boot-Gerät:`, sBootState:`Boot-Status:`, sOff:`Off-Image:`, sOn:`On-Image:`, sZip:`root-on.zip:`, sOrs:`Recovery-ORS:`, sEnc:`Verschlüsselt:`, sHook:`Restore-Hook:`, sPending:`Ausstehend:`, sDefaults:`Defaults:`,
+ ok:`OK`, missing:`FEHLT`, present:`vorhanden`, none:`keine`, set:`gesetzt`, yesFbe:`ja (FBE)`, hookOk:`installiert`, hookNo:`nicht vorbereitet`, pendYes:`ja (OrangeFox stellt wieder her)`, no:`nein`,
+ unexpected:`Unerwartete Helper-Ausgabe — siehe Rohausgabe unten.`, errStatus:`Status-Helper lieferte keine KEY=value-Daten.`, refreshed:`Status aktualisiert.`, errNoBridge:`Keine Root-WebUI-Bridge gefunden. WebUI aus APatch, KernelSU, Magisk oder MMRL öffnen.`, errNoOff:`Kein gültiges boot.img gefunden. boot.img nach /sdcard/Download/rdes/ legen oder „Defaults in Ordner kopieren“ nutzen.`, errNoOn:`Kein gültiges gepatchtes Image gefunden. apatch*.img oder magisk_patched*.img nach /sdcard/Download/rdes/ legen oder „Defaults in Ordner kopieren“ nutzen.`, armBtn:`Root deaktivieren — wirklich?`, armMsg:`Erneut antippen: Das Stock-Image wird in den aktiven Boot-Slot geflasht. Nach dem Neustart ist Root aus.`,
+ msgPrep:`Ordner vorbereitet.`, msgDefaults:`Defaults kopiert.`, msgDisable:`Root deaktiviert.`, msgUndo:`Ausstehende Deaktivierung rückgängig gemacht.`, msgReboot:`Neustart läuft…`,
+ hDisable:`Root nach Reboot aus. OrangeFox spielt das gepatchte Image automatisch zurück.`, hEnable:`Root-Image geflasht, ausstehende Deaktivierung entfernt. Nach Reboot ist Root an.`, hRestore:`Defaults in den Ordner kopiert (vorhandene Dateien blieben unberührt).`,
+ errOffInvalid:`Kein gültiges boot.img (ANDROID! fehlt).`, errOnInvalid:`Kein gültiges gepatchtes Image (ANDROID! fehlt).`, errNoSlot:`Boot-Slot unbekannt.`, errDev:`%s fehlt.`, errOrs:`ORS nicht schreibbar.`, errDd:`dd fehlgeschlagen.`, errUsage:`Unbekannter Befehl.`, error:`Fehler`,
+ doctor:`Sicherheitscheck`,
+ doctorTitle:`Sicherheitscheck — ist Deaktivieren sicher?`,
+ doctorGood:`Alle Prüfungen bestanden — Root deaktivieren ist sicher.`,
+ doctorBad:`Eine Prüfung fehlgeschlagen — Root nicht deaktivieren, bis es behoben ist.`,
+ doctorWarn:`Prüfung mit Warnungen abgeschlossen — siehe Liste unten.`,
+ doctorRunning:`Prüfe…`,
+ dStock:`Stock-Image gültig`,
+ dPatched:`Gepatchtes Image gültig`,
+ dBoot:`Laufendes Boot-Image gültig`,
+ dStaged:`Restore-Image bereitgestellt`,
+ dRestore:`Bereitgestelltes Image entspricht gepatchtem Image`,
+ dOrs:`Recovery-ORS beschreibbar`,
+ dPass:`OK`,
+ dFail:`FEHLER`,
+ dSkip:`übersprungen`,
+ dWillStage:`wird bei Deaktivierung erstellt`,
+ dSlot:`Aktiver Slot`,
+ dBootDev:`Boot-Gerät gefunden`,
+ dPending:`Ausstehende Wiederherstellung`,
+ dHook:`OrangeFox-Hook`,
+ dEncrypted:`FBE-Verschlüsselung`,
+ dHash:`SHA-256-Werkzeug`,
+ dExpected:`Erwartetes laufendes Image`,
+ dBootExpected:`Laufendes Boot-Image entspricht erwartetem Image`,
+ dBootStaged:`Boot-Image = bereitgestelltes Restore-Image`,
+ dWarn:`WARNUNG`,
+ dExpectedOff:`anders (bei ausgeschaltetem Root erwartet)`,
+ dHint:`Die Prüfung ist rein lesend. Es wird nichts geflasht oder geändert.`,
+},
+fr:{
+ sub:`Root désactivé au quotidien — OrangeFox le réactive automatiquement.`,
+ lang:`Langue`, auto:`Auto (système)`, refresh:`Actualiser le statut`, prep:`Préparer le dossier`, defaults:`Copier les valeurs par défaut`, loading:`Chargement du statut…`, raw:`Sortie brute de l'assistant`, actions:`Actions`, disable:`Désactiver le root`, enable:`Annuler la désactivation`, reboot:`Redémarrer`,
+ instrDisable:`Instructions — désactiver le root`,
+ helpDisable:`<p>1. Placez vos fichiers dans <code>/sdcard/Download/rdes/</code> :</p><p><code>boot.img</code> = image stock de votre ROM (root désactivé)<br>image patchée (root actif) : <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — aucun renommage nécessaire</p><p>2. Touchez <b>Préparer le dossier</b>. Cela y place <code>root-on.zip</code> et sauvegarde l'image boot patchée actuelle comme valeur par défaut.</p><p>3. Touchez <b>Désactiver le root</b>, puis confirmez. L'image stock est flashée sur le slot actif ; l'image patchée et un petit script de restauration sont placés dans <code>/data/unencrypted/</code>.</p><p>4. Redémarrez → plus de root. Les applications ne voient plus les signaux APatch/Magisk.</p><p class="err">Démarrer OrangeFox pendant qu'une désactivation est en attente restaure le root automatiquement et redémarre — même avec FBE + PIN (le hook s'exécute avant la demande du PIN).</p>`,
+ instrRestore:`Instructions — annuler / restaurer le root`,
+ helpRestore:`<p><b>Tant que le root est encore actif (désactivation en attente) :</b> touchez <b>Annuler la désactivation</b>. L'image patchée est flashée directement, la restauration en attente est supprimée et le hook OrangeFox est annulé.</p><p><b>Quand le root est déjà désactivé :</b> démarrez OrangeFox (combinaison de touches ou <code>adb reboot recovery</code>). Le hook de démarrage flashe l'image patchée et redémarre dans le système patché.</p><p><b>Appareil chiffré (FBE + PIN) :</b> OrangeFox ignore l'ORS avant le déchiffrement, mais le hook du ramdisk lit l'image dans <code>/data/unencrypted/</code> avant la saisie du PIN. Aucune installation ZIP manuelle n'est nécessaire.</p><p>Si le hook n'est pas encore installé, <code>root-on.zip</code> dans <code>/sdcard/Download/rdes/</code> reste la solution en un geste : <b>Installer</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Sécurité et notes`,
+ helpSafety:`<p>La magie <code>ANDROID!</code> est vérifiée avant chaque flash. Le slot provient de <code>ro.boot.slot_suffix</code> ou <code>androidboot.slot_suffix</code> dans <code>/proc/cmdline</code>.</p><p><code>Copier les valeurs par défaut</code> n'écrase jamais les fichiers existants.</p><p>La restauration FBE nécessite un hook unique dans le ramdisk d'OrangeFox. À réappliquer après chaque mise à jour d'OrangeFox ; <code>root-on.zip</code> reste une solution manuelle.</p><p>La règle SELinux du ROM <code>shell → su</code> vient du ROM, pas d'APatch. Elle reste visible même quand le root est désactivé ; ce switch retire seulement les signaux APatch/Magisk.</p><p class="err">Flasher une mauvaise image sur la partition boot peut rendre le système non démarrable. OrangeFox peut toujours flasher l'autre image sur <code>boot</code>.</p>`,
+ confirm:`Confirmer`, cancel:`Annuler`,
+ cDisableTitle:`Désactiver le root`, cDisableText:`Désactiver le root maintenant ? L'image stock sera flashée sur boot{SLOT}.`, cDisableOk:`Désactiver`,
+ cUndoTitle:`Annuler la désactivation`, cUndoText:`Annuler la désactivation en attente ? L'image patchée sera flashée sur boot{SLOT}.`, cUndoOk:`Annuler`,
+ cRebootTitle:`Redémarrer`, cRebootText:`Redémarrer l'appareil maintenant ?`, cRebootOk:`Redémarrer`,
+ rootOn:`ROOT ACTIF`, rootOff:`ROOT INACTIF`,
+ sSlot:`Slot :`, sBoot:`Périphérique boot :`, sBootState:`État du boot :`, sOff:`Image off :`, sOn:`Image on :`, sZip:`root-on.zip :`, sOrs:`ORS recovery :`, sEnc:`Chiffré :`, sHook:`Hook de restauration :`, sPending:`En attente :`, sDefaults:`Valeurs par défaut :`,
+ ok:`OK`, missing:`MANQUANT`, present:`présent`, none:`aucun`, set:`défini`, yesFbe:`oui (FBE)`, hookOk:`installé`, hookNo:`non préparé`, pendYes:`oui (OrangeFox restaurera)`, no:`non`,
+ unexpected:`Sortie inattendue de l'assistant — voir la sortie brute ci-dessous.`, errStatus:`L'assistant de statut n'a pas renvoyé de données KEY=value.`, refreshed:`Statut actualisé.`, errNoBridge:`Aucun bridge WebUI root trouvé. Ouvrez cette WebUI depuis APatch, KernelSU, Magisk ou MMRL.`, errNoOff:`Aucun boot.img valide trouvé. Placez boot.img dans /sdcard/Download/rdes/ ou utilisez « Copier les valeurs par défaut ».`, errNoOn:`Aucune image patchée valide trouvée. Placez apatch*.img ou magisk_patched*.img dans /sdcard/Download/rdes/ ou utilisez « Copier les valeurs par défaut ».`, armBtn:`Désactiver le root — vraiment ?`, armMsg:`Touchez à nouveau : l'image stock sera flashée sur le slot boot actif. Le root sera désactivé après le redémarrage.`,
+ msgPrep:`Dossier préparé.`, msgDefaults:`Valeurs par défaut copiées.`, msgDisable:`Root désactivé.`, msgUndo:`Désactivation en attente annulée.`, msgReboot:`Redémarrage…`,
+ hDisable:`Root désactivé après redémarrage. OrangeFox restaure automatiquement l'image patchée.`, hEnable:`Image patchée flashée, désactivation en attente supprimée. Le root sera actif après redémarrage.`, hRestore:`Valeurs par défaut copiées dans le dossier (les fichiers existants n'ont pas été modifiés).`,
+ errOffInvalid:`Aucun boot.img valide (ANDROID! absent).`, errOnInvalid:`Aucune image patchée valide (ANDROID! absent).`, errNoSlot:`Slot de boot inconnu.`, errDev:`%s absent.`, errOrs:`ORS non accessible en écriture.`, errDd:`Échec de dd.`, errUsage:`Commande inconnue.`, error:`Erreur`,
+ doctor:`Vérification de sécurité`,
+ doctorTitle:`Vérification — désactiver le root est-il sûr ?`,
+ doctorGood:`Toutes les vérifications sont passées — désactiver le root est sûr.`,
+ doctorBad:`Une vérification a échoué — ne désactivez pas le root avant correction.`,
+ doctorWarn:`Vérification terminée avec des avertissements — voir la liste ci-dessous.`,
+ doctorRunning:`Vérification…`,
+ dStock:`Image stock valide`,
+ dPatched:`Image patchée valide`,
+ dBoot:`Image boot en cours valide`,
+ dStaged:`Image de restauration présente`,
+ dRestore:`Image restaurée = image patchée`,
+ dOrs:`ORS recovery accessible en écriture`,
+ dPass:`OK`,
+ dFail:`ÉCHEC`,
+ dSkip:`ignoré`,
+ dWillStage:`sera créée lors de la désactivation`,
+ dSlot:`Emplacement actif`,
+ dBootDev:`Périphérique boot trouvé`,
+ dPending:`Restauration en attente`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Chiffrement FBE`,
+ dHash:`Outil SHA-256`,
+ dExpected:`Image attendue en cours`,
+ dBootExpected:`L'image boot en cours correspond à l'image attendue`,
+ dBootStaged:`Image boot = image de restauration préparée`,
+ dWarn:`AVERTISSEMENT`,
+ dExpectedOff:`différente (attendu lorsque le root est désactivé)`,
+ dHint:`La vérification est en lecture seule. Rien n’est flashé ni modifié.`,
+},
+es:{
+ sub:`Root desactivado para el día a día — OrangeFox lo restaura automáticamente.`,
+ lang:`Idioma`, auto:`Automático (sistema)`, refresh:`Actualizar estado`, prep:`Preparar carpeta`, defaults:`Copiar valores predeterminados`, loading:`Cargando estado…`, raw:`Salida bruta del asistente`, actions:`Acciones`, disable:`Desactivar root`, enable:`Deshacer desactivación`, reboot:`Reiniciar`,
+ instrDisable:`Instrucciones — desactivar root`,
+ helpDisable:`<p>1. Coloca tus archivos en <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = imagen de stock de tu ROM (root desactivado)<br>imagen parcheada (root activo): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — no hace falta renombrar</p><p>2. Pulsa <b>Preparar carpeta</b>. Esto coloca <code>root-on.zip</code> allí y guarda la imagen boot parcheada actual como valor predeterminado.</p><p>3. Pulsa <b>Desactivar root</b> y confirma. La imagen de stock se flashea en el slot activo; la imagen parcheada y un pequeño script de restauración se colocan en <code>/data/unencrypted/</code>.</p><p>4. Reinicia → sin root. Las apps ya no ven las señales de APatch/Magisk.</p><p class="err">Iniciar OrangeFox mientras una desactivación está pendiente restaura el root automáticamente y reinicia — incluso con FBE + PIN (el hook se ejecuta antes de la solicitud del PIN).</p>`,
+ instrRestore:`Instrucciones — deshacer / restaurar root`,
+ helpRestore:`<p><b>Mientras el root sigue activo (desactivación pendiente):</b> pulsa <b>Deshacer desactivación</b>. Flashea directamente la imagen parcheada, elimina la restauración pendiente y cancela el hook de OrangeFox.</p><p><b>Cuando el root ya está desactivado:</b> inicia OrangeFox (combinación de teclas o <code>adb reboot recovery</code>). El hook de inicio flashea la imagen parcheada y reinicia en el sistema parcheado.</p><p><b>Dispositivo cifrado (FBE + PIN):</b> OrangeFox omite el ORS antes del descifrado, pero el hook del ramdisk lee la imagen de <code>/data/unencrypted/</code> antes de pedir el PIN. No hace falta instalar ningún ZIP manualmente.</p><p>Si el hook aún no está instalado, <code>root-on.zip</code> en <code>/sdcard/Download/rdes/</code> sigue siendo la alternativa de un toque: <b>Instalar</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Seguridad y notas`,
+ helpSafety:`<p>La magia <code>ANDROID!</code> se comprueba antes de cada flash. El slot viene de <code>ro.boot.slot_suffix</code> o <code>androidboot.slot_suffix</code> en <code>/proc/cmdline</code>.</p><p><code>Copiar valores predeterminados</code> nunca sobrescribe archivos existentes.</p><p>La restauración FBE necesita un hook único en el ramdisk de OrangeFox. Vuelve a aplicarlo tras cada actualización de OrangeFox; <code>root-on.zip</code> sigue funcionando manualmente.</p><p>La regla SELinux del ROM <code>shell → su</code> viene del ROM, no de APatch. Sigue visible incluso con el root desactivado; este interruptor solo elimina las señales de APatch/Magisk.</p><p class="err">Flashear una imagen incorrecta en la partición boot puede dejar el sistema sin arrancar. OrangeFox siempre puede flashear la otra imagen en <code>boot</code>.</p>`,
+ confirm:`Confirmar`, cancel:`Cancelar`,
+ cDisableTitle:`Desactivar root`, cDisableText:`¿Desactivar el root ahora? La imagen de stock se flasheará en boot{SLOT}.`, cDisableOk:`Desactivar`,
+ cUndoTitle:`Deshacer desactivación`, cUndoText:`¿Cancelar la desactivación pendiente? La imagen parcheada se flasheará en boot{SLOT}.`, cUndoOk:`Deshacer`,
+ cRebootTitle:`Reiniciar`, cRebootText:`¿Reiniciar el dispositivo ahora?`, cRebootOk:`Reiniciar`,
+ rootOn:`ROOT ACTIVO`, rootOff:`ROOT DESACTIVADO`,
+ sSlot:`Slot:`, sBoot:`Dispositivo boot:`, sBootState:`Estado del boot:`, sOff:`Imagen off:`, sOn:`Imagen on:`, sZip:`root-on.zip:`, sOrs:`ORS de recovery:`, sEnc:`Cifrado:`, sHook:`Hook de restauración:`, sPending:`Pendiente:`, sDefaults:`Valores pred.:`,
+ ok:`OK`, missing:`FALTA`, present:`presente`, none:`ninguno`, set:`definido`, yesFbe:`sí (FBE)`, hookOk:`instalado`, hookNo:`no preparado`, pendYes:`sí (OrangeFox restaurará)`, no:`no`,
+ unexpected:`Salida inesperada del asistente — consulta la salida bruta más abajo.`, errStatus:`El asistente de estado no devolvió datos KEY=value.`, refreshed:`Estado actualizado.`, errNoBridge:`No se encontró ningún bridge WebUI root. Abre esta WebUI desde APatch, KernelSU, Magisk o MMRL.`, errNoOff:`No se encontró un boot.img válido. Coloca boot.img en /sdcard/Download/rdes/ o usa «Copiar valores predeterminados».`, errNoOn:`No se encontró una imagen parcheada válida. Coloca apatch*.img o magisk_patched*.img en /sdcard/Download/rdes/ o usa «Copiar valores predeterminados».`, armBtn:`Desactivar root — ¿seguro?`, armMsg:`Toca de nuevo: la imagen de stock se flasheará en el slot boot activo. El root estará desactivado tras el reinicio.`,
+ msgPrep:`Carpeta preparada.`, msgDefaults:`Valores predeterminados copiados.`, msgDisable:`Root desactivado.`, msgUndo:`Desactivación pendiente deshecha.`, msgReboot:`Reiniciando…`,
+ hDisable:`Root desactivado tras el reinicio. OrangeFox restaura la imagen parcheada automáticamente.`, hEnable:`Imagen parcheada flasheada, desactivación pendiente eliminada. El root estará activo tras el reinicio.`, hRestore:`Valores predeterminados copiados a la carpeta (los archivos existentes no se modificaron).`,
+ errOffInvalid:`Ningún boot.img válido (falta ANDROID!).`, errOnInvalid:`Ninguna imagen parcheada válida (falta ANDROID!).`, errNoSlot:`Slot de boot desconocido.`, errDev:`Falta %s.`, errOrs:`No se puede escribir el ORS.`, errDd:`dd falló.`, errUsage:`Comando desconocido.`, error:`Error`,
+ doctor:`Comprobación de seguridad`,
+ doctorTitle:`Comprobación — ¿es seguro desactivar el root?`,
+ doctorGood:`Todas las comprobaciones pasaron — desactivar el root es seguro.`,
+ doctorBad:`Una comprobación falló — no desactives el root hasta corregirlo.`,
+ doctorWarn:`Comprobación terminada con avisos — consulta la lista de abajo.`,
+ doctorRunning:`Comprobando…`,
+ dStock:`Imagen stock válida`,
+ dPatched:`Imagen parcheada válida`,
+ dBoot:`Imagen boot en uso válida`,
+ dStaged:`Imagen de restauración preparada`,
+ dRestore:`Imagen preparada = imagen parcheada`,
+ dOrs:`ORS de recovery escribible`,
+ dPass:`OK`,
+ dFail:`FALLO`,
+ dSkip:`omitido`,
+ dWillStage:`se creará al desactivar`,
+ dSlot:`Slot activo`,
+ dBootDev:`Dispositivo de arranque encontrado`,
+ dPending:`Restauración pendiente`,
+ dHook:`Hook de OrangeFox`,
+ dEncrypted:`Cifrado FBE`,
+ dHash:`Herramienta SHA-256`,
+ dExpected:`Imagen esperada en ejecución`,
+ dBootExpected:`El arranque en uso coincide con la imagen esperada`,
+ dBootStaged:`Imagen de arranque = imagen de restauración preparada`,
+ dWarn:`AVISO`,
+ dExpectedOff:`distinta (esperado con el root desactivado)`,
+ dHint:`La comprobación es solo de lectura. No se flashea ni cambia nada.`,
+},
+ru:{
+ sub:`Root выключен в повседневном использовании — OrangeFox включает его автоматически.`,
+ lang:`Язык`, auto:`Авто (системный)`, refresh:`Обновить статус`, prep:`Подготовить папку`, defaults:`Скопировать значения по умолчанию`, loading:`Загрузка статуса…`, raw:`Сырой вывод помощника`, actions:`Действия`, disable:`Отключить Root`, enable:`Отменить отключение`, reboot:`Перезагрузка`,
+ instrDisable:`Инструкции — отключение root`,
+ helpDisable:`<p>1. Поместите свои файлы в <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> — стоковый образ из вашей прошивки (root выключен)<br>патченный образ (root включён): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — переименовывать не нужно</p><p>2. Нажмите <b>Подготовить папку</b>. Это поместит туда <code>root-on.zip</code> и сохранит текущий патченный boot-образ по умолчанию.</p><p>3. Нажмите <b>Отключить Root</b> и подтвердите. Стоковый образ прошивается в активный слот; патченный образ и небольшой скрипт восстановления помещаются в <code>/data/unencrypted/</code>.</p><p>4. Перезагрузка → root выключен. Приложения больше не видят сигналы APatch/Magisk.</p><p class="err">Загрузка OrangeFox при ожидающем отключении автоматически восстанавливает root и перезагружает устройство — даже с FBE + PIN (хук выполняется до запроса PIN).</p>`,
+ instrRestore:`Инструкции — отмена / восстановление root`,
+ helpRestore:`<p><b>Пока root ещё активен (отключение ожидает):</b> нажмите <b>Отменить отключение</b>. Патченный образ прошивается напрямую, ожидающее восстановление удаляется, хук OrangeFox отменяется.</p><p><b>Когда root уже выключен:</b> загрузите OrangeFox (комбинация клавиш или <code>adb reboot recovery</code>). Хук при запуске прошьёт патченный образ и перезагрузит patched-систему.</p><p><b>Зашифрованное устройство (FBE + PIN):</b> OrangeFox пропускает ORS до расшифровки, но хук ramdisk читает образ из <code>/data/unencrypted/</code> до запроса PIN. Ручная установка ZIP не нужна.</p><p>Если хук ещё не установлен, <code>root-on.zip</code> в <code>/sdcard/Download/rdes/</code> остаётся запасным вариантом в одно касание: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Безопасность и примечания`,
+ helpSafety:`<p>Магия <code>ANDROID!</code> проверяется перед каждой прошивкой. Слот берётся из <code>ro.boot.slot_suffix</code> или <code>androidboot.slot_suffix</code> в <code>/proc/cmdline</code>.</p><p><code>Скопировать значения по умолчанию</code> никогда не перезаписывает существующие файлы.</p><p>Восстановление FBE требует однократного хука в ramdisk OrangeFox. Повторяйте после каждого обновления OrangeFox; <code>root-on.zip</code> работает вручную.</p><p>Правило SELinux ROM <code>shell → su</code> исходит от ROM, а не от APatch. Оно остаётся видимым даже при выключенном root; этот переключатель убирает только сигналы APatch/Magisk.</p><p class="err">Прошивка неправильного образа в boot может сделать систему нерабочей. OrangeFox всегда может прошить другой образ в <code>boot</code>.</p>`,
+ confirm:`Подтвердить`, cancel:`Отмена`,
+ cDisableTitle:`Отключить root`, cDisableText:`Отключить root сейчас? Стоковый образ будет прошит в boot{SLOT}.`, cDisableOk:`Отключить`,
+ cUndoTitle:`Отменить отключение`, cUndoText:`Отменить ожидающее отключение? Патченный образ будет прошит в boot{SLOT}.`, cUndoOk:`Отменить`,
+ cRebootTitle:`Перезагрузка`, cRebootText:`Перезагрузить устройство сейчас?`, cRebootOk:`Перезагрузить`,
+ rootOn:`ROOT ВКЛ`, rootOff:`ROOT ВЫКЛ`,
+ sSlot:`Слот:`, sBoot:`Boot-устройство:`, sBootState:`Состояние boot:`, sOff:`Off-образ:`, sOn:`On-образ:`, sZip:`root-on.zip:`, sOrs:`ORS recovery:`, sEnc:`Шифрование:`, sHook:`Хук восстановления:`, sPending:`Ожидание:`, sDefaults:`По умолчанию:`,
+ ok:`OK`, missing:`ОТСУТСТВУЕТ`, present:`есть`, none:`нет`, set:`установлен`, yesFbe:`да (FBE)`, hookOk:`установлен`, hookNo:`не подготовлен`, pendYes:`да (OrangeFox восстановит)`, no:`нет`,
+ unexpected:`Неожиданный вывод помощника — см. сырой вывод ниже.`, errStatus:`Помощник статуса не вернул данные KEY=value.`, refreshed:`Статус обновлён.`, errNoBridge:`Root WebUI-bridge не найден. Откройте WebUI из APatch, KernelSU, Magisk или MMRL.`, errNoOff:`Действительный boot.img не найден. Поместите boot.img в /sdcard/Download/rdes/ или используйте «Скопировать значения по умолчанию».`, errNoOn:`Действительный патченный образ не найден. Поместите apatch*.img или magisk_patched*.img в /sdcard/Download/rdes/ или используйте «Скопировать значения по умолчанию».`, armBtn:`Отключить Root — точно?`, armMsg:`Нажмите ещё раз: стоковый образ будет прошит в активный boot-слот. После перезагрузки root будет выключен.`,
+ msgPrep:`Папка подготовлена.`, msgDefaults:`Значения по умолчанию скопированы.`, msgDisable:`Root отключён.`, msgUndo:`Ожидающее отключение отменено.`, msgReboot:`Перезагрузка…`,
+ hDisable:`Root выключен после перезагрузки. OrangeFox автоматически восстановит патченный образ.`, hEnable:`Патченный образ прошит, ожидающее отключение удалено. После перезагрузки root включён.`, hRestore:`Значения по умолчанию скопированы в папку (существующие файлы не тронуты).`,
+ errOffInvalid:`Действительного boot.img нет (нет ANDROID!).`, errOnInvalid:`Действительного патченного образа нет (нет ANDROID!).`, errNoSlot:`Boot-слот неизвестен.`, errDev:`%s отсутствует.`, errOrs:`Не удалось записать ORS.`, errDd:`dd завершился ошибкой.`, errUsage:`Неизвестная команда.`, error:`Ошибка`,
+ doctor:`Проверка безопасности`,
+ doctorTitle:`Проверка — безопасно ли отключать root?`,
+ doctorGood:`Все проверки пройдены — отключать root безопасно.`,
+ doctorBad:`Одна проверка не пройдена — не отключайте root, пока не исправлено.`,
+ doctorWarn:`Проверка завершена с предупреждениями — см. список ниже.`,
+ doctorRunning:`Проверка…`,
+ dStock:`Стоковый образ допустим`,
+ dPatched:`Патченный образ допустим`,
+ dBoot:`Текущий boot-образ допустим`,
+ dStaged:`Образ восстановления подготовлен`,
+ dRestore:`Подготовленный образ совпадает с патченным`,
+ dOrs:`ORS recovery доступен для записи`,
+ dPass:`OK`,
+ dFail:`ОШИБКА`,
+ dSkip:`пропущено`,
+ dWillStage:`будет создано при отключении`,
+ dSlot:`Активный слот`,
+ dBootDev:`Boot-устройство найдено`,
+ dPending:`Ожидаемое восстановление`,
+ dHook:`Хук OrangeFox`,
+ dEncrypted:`Шифрование FBE`,
+ dHash:`Утилита SHA-256`,
+ dExpected:`Ожидаемый активный образ`,
+ dBootExpected:`Текущий boot-образ совпадает с ожидаемым`,
+ dBootStaged:`Boot-образ = подготовленный образ восстановления`,
+ dWarn:`ПРЕДУПРЕЖДЕНИЕ`,
+ dExpectedOff:`отличается (ожидается при отключённом root)`,
+ dHint:`Проверка только читает данные. Ничего не прошивается и не меняется.`,
+},
+pl:{
+ sub:`Root wyłączony na co dzień — OrangeFox przywraca go automatycznie.`,
+ lang:`Język`, auto:`Automatycznie (systemowy)`, refresh:`Odśwież status`, prep:`Przygotuj folder`, defaults:`Kopiuj domyślne do folderu`, loading:`Ładowanie statusu…`, raw:`Surowe wyjście helpera`, actions:`Akcje`, disable:`Wyłącz Root`, enable:`Cofnij wyłączenie`, reboot:`Restart`,
+ instrDisable:`Instrukcje — wyłączanie root`,
+ helpDisable:`<p>1. Umieść własne pliki w <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = obraz stock z Twojego ROM-u (root wyłączony)<br>obraz z patchiem (root włączony): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — nie trzeba zmieniać nazwy</p><p>2. Dotknij <b>Przygotuj folder</b>. To umieści tam <code>root-on.zip</code> i zapisze aktualny załatany obraz boot jako domyślny.</p><p>3. Dotknij <b>Wyłącz Root</b> i potwierdź. Obraz stock zostaje wgrany do aktywnego slotu; załatany obraz i mały skrypt przywracania trafiają do <code>/data/unencrypted/</code>.</p><p>4. Restart → brak roota. Aplikacje nie widzą już sygnałów APatch/Magisk.</p><p class="err">Uruchomienie OrangeFox gdy wyłączenie jest oczekujące przywraca root automatycznie i restartuje — nawet z FBE + PIN (hook działa przed prośbą o PIN).</p>`,
+ instrRestore:`Instrukcje — cofnięcie / przywrócenie root`,
+ helpRestore:`<p><b>Póki root jest jeszcze aktywny (wyłączenie oczekuje):</b> dotknij <b>Cofnij wyłączenie</b>. Wgrywa załatany obraz bezpośrednio, usuwa oczekujące przywrócenie i anuluje hook OrangeFox.</p><p><b>Gdy root jest już wyłączony:</b> uruchom OrangeFox (kombinacja klawiszy lub <code>adb reboot recovery</code>). Hook startowy wgrywa załatany obraz i restartuje do załatanego systemu.</p><p><b>Urządzenie zaszyfrowane (FBE + PIN):</b> OrangeFox pomija ORS przed odszyfrowaniem, ale hook ramdisk czyta obraz z <code>/data/unencrypted/</code> przed prośbą o PIN. Ręczna instalacja ZIP nie jest potrzebna.</p><p>Jeśli hook nie jest jeszcze zainstalowany, <code>root-on.zip</code> w <code>/sdcard/Download/rdes/</code> pozostaje awaryjną metodą jednym dotknięciem: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Bezpieczeństwo i uwagi`,
+ helpSafety:`<p>Magia <code>ANDROID!</code> jest sprawdzana przed każdym wgraniem. Slot pochodzi z <code>ro.boot.slot_suffix</code> lub <code>androidboot.slot_suffix</code> w <code>/proc/cmdline</code>.</p><p><code>Kopiuj domyślne do folderu</code> nigdy nie nadpisuje istniejących plików.</p><p>Przywracanie FBE wymaga jednorazowego hooka w ramdisku OrangeFox. Stosuj ponownie po każdej aktualizacji OrangeFox; <code>root-on.zip</code> działa ręcznie.</p><p>Reguła SELinux ROM <code>shell → su</code> pochodzi z ROM-u, nie z APatch. Pozostaje widoczna nawet przy wyłączonym rootcie; ten przełącznik usuwa tylko sygnały APatch/Magisk.</p><p class="err">Wgranie złego obrazu do partycji boot może uniemożliwić uruchomienie systemu. OrangeFox zawsze może wgrać drugi obraz do <code>boot</code>.</p>`,
+ confirm:`Potwierdź`, cancel:`Anuluj`,
+ cDisableTitle:`Wyłącz root`, cDisableText:`Wyłączyć root teraz? Obraz stock zostanie wgrany do boot{SLOT}.`, cDisableOk:`Wyłącz`,
+ cUndoTitle:`Cofnij wyłączenie`, cUndoText:`Anulować oczekujące wyłączenie? Załatany obraz zostanie wgrany do boot{SLOT}.`, cUndoOk:`Cofnij`,
+ cRebootTitle:`Restart`, cRebootText:`Zrestartować urządzenie teraz?`, cRebootOk:`Restart`,
+ rootOn:`ROOT WŁĄCZONY`, rootOff:`ROOT WYŁĄCZONY`,
+ sSlot:`Slot:`, sBoot:`Urządzenie boot:`, sBootState:`Stan boot:`, sOff:`Obraz off:`, sOn:`Obraz on:`, sZip:`root-on.zip:`, sOrs:`ORS recovery:`, sEnc:`Szyfrowanie:`, sHook:`Hook przywracania:`, sPending:`Oczekujące:`, sDefaults:`Domyślne:`,
+ ok:`OK`, missing:`BRAK`, present:`obecny`, none:`brak`, set:`ustawiony`, yesFbe:`tak (FBE)`, hookOk:`zainstalowany`, hookNo:`nieprzygotowany`, pendYes:`tak (OrangeFox przywróci)`, no:`nie`,
+ unexpected:`Nieoczekiwane wyjście helpera — patrz surowe wyjście poniżej.`, errStatus:`Helper statusu nie zwrócił danych KEY=value.`, refreshed:`Status odświeżony.`, errNoBridge:`Nie znaleziono bridge'a WebUI root. Otwórz WebUI z APatch, KernelSU, Magisk lub MMRL.`, errNoOff:`Nie znaleziono poprawnego boot.img. Umieść boot.img w /sdcard/Download/rdes/ lub użyj „Kopiuj domyślne do folderu”.`, errNoOn:`Nie znaleziono poprawnego załatanego obrazu. Umieść apatch*.img lub magisk_patched*.img w /sdcard/Download/rdes/ lub użyj „Kopiuj domyślne do folderu”.`, armBtn:`Wyłącz Root — na pewno?`, armMsg:`Dotknij ponownie: obraz stock zostanie wgrany do aktywnego slotu boot. Po restarcie root będzie wyłączony.`,
+ msgPrep:`Folder przygotowany.`, msgDefaults:`Domyślne skopiowane.`, msgDisable:`Root wyłączony.`, msgUndo:`Oczekujące wyłączenie cofnięte.`, msgReboot:`Restartowanie…`,
+ hDisable:`Root wyłączony po restarcie. OrangeFox automatycznie przywraca załatany obraz.`, hEnable:`Załatany obraz wgrany, oczekujące wyłączenie usunięte. Po restarcie root będzie włączony.`, hRestore:`Domyślne skopiowane do folderu (istniejące pliki pozostały niezmienione).`,
+ errOffInvalid:`Brak poprawnego boot.img (brak ANDROID!).`, errOnInvalid:`Brak poprawnego załatanego obrazu (brak ANDROID!).`, errNoSlot:`Nieznany slot boot.`, errDev:`Brak %s.`, errOrs:`Nie można zapisać ORS.`, errDd:`dd nie powiódł się.`, errUsage:`Nieznane polecenie.`, error:`Błąd`,
+ doctor:`Sprawdzenie bezpieczeństwa`,
+ doctorTitle:`Sprawdzenie — czy wyłączenie root jest bezpieczne?`,
+ doctorGood:`Wszystkie sprawdzenia przeszły — wyłączenie root jest bezpieczne.`,
+ doctorBad:`Jedno sprawdzenie nie przeszło — nie wyłączaj root do czasu naprawy.`,
+ doctorWarn:`Sprawdzenie z ostrzeżeniami — patrz lista poniżej.`,
+ doctorRunning:`Sprawdzanie…`,
+ dStock:`Obraz stock poprawny`,
+ dPatched:`Obraz z patchiem poprawny`,
+ dBoot:`Aktualny obraz boot poprawny`,
+ dStaged:`Obraz przywracania przygotowany`,
+ dRestore:`Przygotowany obraz = obraz z patchiem`,
+ dOrs:`ORS recovery zapisywalny`,
+ dPass:`OK`,
+ dFail:`BŁĄD`,
+ dSkip:`pominięto`,
+ dWillStage:`zostanie utworzone przy wyłączeniu`,
+ dSlot:`Aktywny slot`,
+ dBootDev:`Urządzenie boot znalezione`,
+ dPending:`Oczekujące przywracanie`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Szyfrowanie FBE`,
+ dHash:`Narzędzie SHA-256`,
+ dExpected:`Oczekiwany aktywny obraz`,
+ dBootExpected:`Aktualny obraz boot odpowiada oczekiwanemu`,
+ dBootStaged:`Obraz boot = przygotowany obraz przywracania`,
+ dWarn:`OSTRZEŻENIE`,
+ dExpectedOff:`inny (oczekiwane przy wyłączonym root)`,
+ dHint:`Sprawdzenie tylko odczytuje dane. Nic nie jest wgrywane ani zmieniane.`,
+},
+zh:{
+ sub:`日常使用关闭 Root — OrangeFox 会自动恢复它。`,
+ lang:`语言`, auto:`自动（系统）`, refresh:`刷新状态`, prep:`准备文件夹`, defaults:`复制默认文件到文件夹`, loading:`正在加载状态…`, raw:`助手原始输出`, actions:`操作`, disable:`关闭 Root`, enable:`撤销关闭 Root`, reboot:`重启`,
+ instrDisable:`说明 — 关闭 root`,
+ helpDisable:`<p>1. 把你的文件放到 <code>/sdcard/Download/rdes/</code>：</p><p><code>boot.img</code> = 来自 ROM 包的原版镜像（关闭 root）<br>已修补镜像（开启 root）：<code>apatch*.img</code>、<code>magisk_patched*.img</code>、<code>boot-patched*.img</code>, … — 无需重命名</p><p>2. 点击 <b>准备文件夹</b>。它会把 <code>root-on.zip</code> 放到这里，并把当前已修补的 boot 镜像备份为默认。</p><p>3. 点击 <b>关闭 Root</b> 并确认。原版镜像会刷入当前槽位；已修补镜像和一个小的恢复脚本会放到 <code>/data/unencrypted/</code>。</p><p>4. 重启 → 没有 root。应用不再看到 APatch/Magisk 信号。</p><p class="err">在关闭待处理时启动 OrangeFox 会自动恢复 root 并重启 — 即使有 FBE + PIN（钩子在 PIN 提示之前运行）。</p>`,
+ instrRestore:`说明 — 撤销 / 恢复 root`,
+ helpRestore:`<p><b>当 root 仍然有效（关闭待处理）时：</b>点击 <b>撤销关闭 Root</b>。它会直接刷入已修补镜像，移除待处理的恢复，并取消 OrangeFox 钩子。</p><p><b>当 root 已经关闭时：</b>启动 OrangeFox（按键组合或 <code>adb reboot recovery</code>）。启动钩子会刷回已修补镜像并重启到已修补系统。</p><p><b>加密设备（FBE + PIN）：</b>OrangeFox 在解密前跳过 ORS，但 ramdisk 钩子会在 PIN 提示之前从 <code>/data/unencrypted/</code> 读取镜像。无需手动安装 ZIP。</p><p>如果钩子尚未安装，<code>/sdcard/Download/rdes/</code> 中的 <code>root-on.zip</code> 仍是单键备选方案：<b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>。</p>`,
+ safety:`安全与说明`,
+ helpSafety:`<p>每次刷入前都会检查 <code>ANDROID!</code> 魔数。槽位来自 <code>/proc/cmdline</code> 中的 <code>ro.boot.slot_suffix</code> 或 <code>androidboot.slot_suffix</code>。</p><p><code>复制默认文件到文件夹</code> 从不覆盖已有文件。</p><p>FBE 恢复需要在 OrangeFox ramdisk 中添加一次钩子。更新 OrangeFox 后需重新应用；<code>root-on.zip</code> 仍可作为手动备选。</p><p>ROM 的 SELinux 规则 <code>shell → su</code> 来自 ROM，不是 APatch。即使关闭 root 它仍然可见；此开关只移除 APatch/Magisk 信号。</p><p class="err">刷错 boot 分区镜像可能导致系统无法启动。OrangeFox 始终可以把另一个镜像刷到 <code>boot</code>。</p>`,
+ confirm:`确认`, cancel:`取消`,
+ cDisableTitle:`关闭 root`, cDisableText:`现在关闭 root？原版镜像将刷入 boot{SLOT}。`, cDisableOk:`关闭`,
+ cUndoTitle:`撤销关闭 root`, cUndoText:`取消待处理的关闭？已修补镜像将刷入 boot{SLOT}。`, cUndoOk:`撤销`,
+ cRebootTitle:`重启`, cRebootText:`现在重启设备？`, cRebootOk:`重启`,
+ rootOn:`ROOT 开启`, rootOff:`ROOT 关闭`,
+ sSlot:`槽位:`, sBoot:`Boot 设备:`, sBootState:`Boot 状态:`, sOff:`关闭镜像:`, sOn:`开启镜像:`, sZip:`root-on.zip:`, sOrs:`恢复 ORS:`, sEnc:`已加密:`, sHook:`恢复钩子:`, sPending:`待处理:`, sDefaults:`默认值:`,
+ ok:`正常`, missing:`缺失`, present:`存在`, none:`无`, set:`已设置`, yesFbe:`是 (FBE)`, hookOk:`已安装`, hookNo:`未准备`, pendYes:`是（OrangeFox 会恢复）`, no:`否`,
+ unexpected:`助手输出异常 — 请参见下方原始输出。`, errStatus:`状态助手没有返回 KEY=value 数据。`, refreshed:`状态已刷新。`, errNoBridge:`未找到 Root WebUI 桥接。请从 APatch、KernelSU、Magisk 或 MMRL 打开此 WebUI。`, errNoOff:`未找到有效的 boot.img。请把 boot.img 放入 /sdcard/Download/rdes/ 或使用“复制默认文件到文件夹”。`, errNoOn:`未找到有效的已修补镜像。请把 apatch*.img 或 magisk_patched*.img 放入 /sdcard/Download/rdes/ 或使用“复制默认文件到文件夹”。`, armBtn:`关闭 Root — 确定吗？`, armMsg:`再次点击：原版镜像将刷入当前 boot 槽位。重启后 root 将关闭。`,
+ msgPrep:`文件夹已准备。`, msgDefaults:`默认文件已复制。`, msgDisable:`Root 已关闭。`, msgUndo:`待处理的关闭已撤销。`, msgReboot:`正在重启…`,
+ hDisable:`重启后 root 关闭。OrangeFox 会自动恢复已修补镜像。`, hEnable:`已修补镜像已刷入，待处理的关闭已移除。重启后 root 将开启。`, hRestore:`默认文件已复制到文件夹（已有文件未改动）。`,
+ errOffInvalid:`没有有效的 boot.img（缺少 ANDROID!）。`, errOnInvalid:`没有有效的已修补镜像（缺少 ANDROID!）。`, errNoSlot:`Boot 槽位未知。`, errDev:`缺少 %s。`, errOrs:`无法写入 ORS。`, errDd:`dd 失败。`, errUsage:`未知命令。`, error:`错误`,
+ doctor:`安全检查`,
+ doctorTitle:`安全检查 — 关闭 root 是否安全？`,
+ doctorGood:`全部检查通过 — 可以安全关闭 root。`,
+ doctorBad:`有一项检查失败 — 修复前请勿关闭 root。`,
+ doctorWarn:`检查完成但有警告 — 见下方列表。`,
+ doctorRunning:`正在检查…`,
+ dStock:`原版镜像有效`,
+ dPatched:`已修补镜像有效`,
+ dBoot:`当前 boot 镜像有效`,
+ dStaged:`恢复镜像已暂存`,
+ dRestore:`暂存镜像与已修补镜像一致`,
+ dOrs:`恢复 ORS 可写`,
+ dPass:`正常`,
+ dFail:`失败`,
+ dSkip:`已跳过`,
+ dWillStage:`将在关闭时创建`,
+ dSlot:`当前插槽`,
+ dBootDev:`找到 boot 设备`,
+ dPending:`待恢复`,
+ dHook:`OrangeFox 钩子`,
+ dEncrypted:`FBE 加密`,
+ dHash:`SHA-256 工具`,
+ dExpected:`预期运行镜像`,
+ dBootExpected:`当前 boot 镜像与预期一致`,
+ dBootStaged:`boot 镜像 = 已暂存的恢复镜像`,
+ dWarn:`警告`,
+ dExpectedOff:`不同（root 关闭时预期如此）`,
+ dHint:`检查为只读，不会刷入或更改任何内容。`,
+},
+da:{
+ sub:`Root fra i daglig brug — OrangeFox gendanner det automatisk.`,
+ lang:`Sprog`, auto:`Automatisk (system)`, refresh:`Opdater status`, prep:`Forbered mappe`, defaults:`Kopier standardfiler til mappe`, loading:`Indlæser status…`, raw:`Rå hjælperoutput`, actions:`Handlinger`, disable:`Slå Root fra`, enable:`Fortryd slå fra`, reboot:`Genstart`,
+ instrDisable:`Instruktioner — slå root fra`,
+ helpDisable:`<p>1. Placer dine egne filer i <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = stock-image fra dit ROM-build (root fra)<br>patcheret image (root til): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — ingen omdøbning nødvendig</p><p>2. Tryk <b>Forbered mappe</b>. Det placerer <code>root-on.zip</code> dér og sikkerhedskopierer det aktuelt patcherede boot-image som standard.</p><p>3. Tryk <b>Slå Root fra</b> og bekræft. Stock-imaget flashs til aktiv slot; det patcherede image og en lille gendannelsesskript placeres i <code>/data/unencrypted/</code>.</p><p>4. Genstart → ingen root. Apps ser ikke længere APatch/Magisk-signaler.</p><p class="err">Hvis OrangeFox startes mens en fra-slåning afventer, gendannes root automatisk og enheden genstartes — også med FBE + PIN (hooken kører før PIN-prompten).</p>`,
+ instrRestore:`Instruktioner — fortryd / gendan root`,
+ helpRestore:`<p><b>Mens root stadig er aktiv (fra-slåning afventer):</b> tryk <b>Fortryd slå fra</b>. Det flasher det patcherede image direkte, fjerner den afventende gendannelse og annullerer OrangeFox-hooken.</p><p><b>Når root allerede er fra:</b> start OrangeFox (tast combination eller <code>adb reboot recovery</code>). Start-hooken flasher det patcherede image tilbage og genstarter til det patcherede system.</p><p><b>Krypteret enhed (FBE + PIN):</b> OrangeFox springer ORS over før dekryptering, men ramdisk-hooken læser imaget fra <code>/data/unencrypted/</code> før PIN-prompten. Ingen manuel ZIP-installation nødvendig.</p><p>Hvis hooken endnu ikke er installeret, er <code>root-on.zip</code> i <code>/sdcard/Download/rdes/</code> stadig alternativet med ét tryk: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Sikkerhed og noter`,
+ helpSafety:`<p><code>ANDROID!</code>-magien kontrolleres før hver flash. Slottet kommer fra <code>ro.boot.slot_suffix</code> eller <code>androidboot.slot_suffix</code> i <code>/proc/cmdline</code>.</p><p><code>Kopier standardfiler til mappe</code> overskriver aldrig eksisterende filer.</p><p>FBE-gendannelse kræver en engangshook i OrangeFox-ramdisken. Anvend igen efter hver OrangeFox-opdatering; <code>root-on.zip</code> virker stadig manuelt.</p><p>ROM-SELinux-reglen <code>shell → su</code> kommer fra ROM’en, ikke fra APatch. Den forbliver synlig selv med root fra; denne kontakt fjerner kun APatch/Magisk-signalerne.</p><p class="err">Flash af forkert image til boot-partitionen kan gøre systemet ubootbart. OrangeFox kan altid flash det andet image til <code>boot</code>.</p>`,
+ confirm:`Bekræft`, cancel:`Annuller`,
+ cDisableTitle:`Slå root fra`, cDisableText:`Slå root fra nu? Stock-imaget flashs til boot{SLOT}.`, cDisableOk:`Slå fra`,
+ cUndoTitle:`Fortryd slå fra`, cUndoText:`Annuller den afventende fra-slåning? Det patcherede image flashs til boot{SLOT}.`, cUndoOk:`Fortryd`,
+ cRebootTitle:`Genstart`, cRebootText:`Genstart enheden nu?`, cRebootOk:`Genstart`,
+ rootOn:`ROOT TIL`, rootOff:`ROOT FRA`,
+ sSlot:`Slot:`, sBoot:`Boot-enhed:`, sBootState:`Boot-status:`, sOff:`Fra-image:`, sOn:`Til-image:`, sZip:`root-on.zip:`, sOrs:`Recovery ORS:`, sEnc:`Krypteret:`, sHook:`Gendannelses-hook:`, sPending:`Afventer:`, sDefaults:`Standard:`,
+ ok:`OK`, missing:`MANGLER`, present:`til stede`, none:`ingen`, set:`sat`, yesFbe:`ja (FBE)`, hookOk:`installeret`, hookNo:`ikke forberedt`, pendYes:`ja (OrangeFox gendanner)`, no:`nej`,
+ unexpected:`Uventet hjælperoutput — se rå output nedenfor.`, errStatus:`Statushjælperen returnerede ikke KEY=value-data.`, refreshed:`Status opdateret.`, errNoBridge:`Ingen root-WebUI-bro fundet. Åbn denne WebUI fra APatch, KernelSU, Magisk eller MMRL.`, errNoOff:`Ingen gyldig boot.img fundet. Placér boot.img i /sdcard/Download/rdes/ eller brug „Kopier standardfiler til mappe”.`, errNoOn:`Intet gyldigt patcheret image fundet. Placér apatch*.img eller magisk_patched*.img i /sdcard/Download/rdes/ eller brug „Kopier standardfiler til mappe”.`, armBtn:`Slå Root fra — virkelig?`, armMsg:`Tryk igen: stock-imaget flashs til aktiv boot-slot. Root er fra efter genstart.`,
+ msgPrep:`Mappe forberedt.`, msgDefaults:`Standardfiler kopieret.`, msgDisable:`Root slået fra.`, msgUndo:`Afventende fra-slåning fortrudt.`, msgReboot:`Genstarter…`,
+ hDisable:`Root er fra efter genstart. OrangeFox gendanner det patcherede image automatisk.`, hEnable:`Patchet image flashet, afventende fra-slåning fjernet. Root er til efter genstart.`, hRestore:`Standardfiler kopieret til mappen (eksisterende filer blev ikke rørt).`,
+ errOffInvalid:`Ingen gyldig boot.img (ANDROID! mangler).`, errOnInvalid:`Intet gyldigt patcheret image (ANDROID! mangler).`, errNoSlot:`Boot-slot ukendt.`, errDev:`%s mangler.`, errOrs:`Kan ikke skrive ORS.`, errDd:`dd mislykkedes.`, errUsage:`Ukendt kommando.`, error:`Fejl`,
+ doctor:`Sikkerhedstjek`,
+ doctorTitle:`Sikkerhedstjek — er det sikkert at slå root fra?`,
+ doctorGood:`Alle tjek bestået — det er sikkert at slå root fra.`,
+ doctorBad:`Et tjek mislykkedes — slå ikke root fra før det er rettet.`,
+ doctorWarn:`Tjek afsluttet med advarsler — se listen nedenfor.`,
+ doctorRunning:`Tjekker…`,
+ dStock:`Stock-image gyldigt`,
+ dPatched:`Patcheret image gyldigt`,
+ dBoot:`Kørende boot-image gyldigt`,
+ dStaged:`Gendannelsesimage klar`,
+ dRestore:`Klar image matcher patcheret image`,
+ dOrs:`Recovery ORS kan skrives`,
+ dPass:`OK`,
+ dFail:`FEJL`,
+ dSkip:`springet over`,
+ dWillStage:`oprettes ved fra-slåning`,
+ dSlot:`Aktiv slot`,
+ dBootDev:`Boot-enhed fundet`,
+ dPending:`Afventende gendannelse`,
+ dHook:`OrangeFox-hook`,
+ dEncrypted:`FBE-kryptering`,
+ dHash:`SHA-256-værktøj`,
+ dExpected:`Forventet kørende image`,
+ dBootExpected:`Kørende boot-image matcher forventet image`,
+ dBootStaged:`Boot-image = gendannelsesimage`,
+ dWarn:`ADVARSEL`,
+ dExpectedOff:`anderledes (forventet, når root er slået fra)`,
+ dHint:`Tjekket er kun læsende. Intet flashes eller ændres.`,
+},
+fi:{
+ sub:`Root pois päältä arjessa — OrangeFox palauttaa sen automaattisesti.`,
+ lang:`Kieli`, auto:`Automaattinen (järjestelmä)`, refresh:`Päivitä tila`, prep:`Valmista kansio`, defaults:`Kopioi oletukset kansioon`, loading:`Ladataan tilaa…`, raw:`Avustajan raakatuloste`, actions:`Toiminnot`, disable:`Poista Root käytöstä`, enable:`Kumoa poistaminen`, reboot:`Käynnistä uudelleen`,
+ instrDisable:`Ohjeet — rootin poistaminen käytöstä`,
+ helpDisable:`<p>1. Laita omat tiedostot kansioon <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = stock-kuva ROM-paketistasi (root pois)<br>patchattu kuva (root päällä): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — uudelleennimeämistä ei tarvita</p><p>2. Napauta <b>Valmista kansio</b>. Se laittaa sinne <code>root-on.zip</code>-tiedoston ja varmuuskopioi nykyisen patchatun boot-kuvan oletukseksi.</p><p>3. Napauta <b>Poista Root käytöstä</b> ja vahvista. Stock-kuva kirjoitetaan aktiiviseen slotiin; patchattu kuva ja pieni palautusskriptti laitetaan kohteeseen <code>/data/unencrypted/</code>.</p><p>4. Uudelleenkäynnistys → ei rootia. Sovellukset eivät enää näe APatch/Magisk-merkkejä.</p><p class="err">OrangeFoxin käynnistäminen odottavan poiston aikana palauttaa rootin automaattisesti ja käynnistää uudelleen — myös FBE + PIN-käytöllä (hook toimii ennen PIN-kehotetta).</p>`,
+ instrRestore:`Ohjeet — poiston kumoaminen / rootin palautus`,
+ helpRestore:`<p><b>Kun root on vielä päällä (poisto odottaa):</b> napauta <b>Kumoa poistaminen</b>. Se kirjoittaa patchatun kuvan suoraan, poistaa odottavan palautuksen ja peruu OrangeFox-hookin.</p><p><b>Kun root on jo pois:</b> käynnistä OrangeFox (näppäinyhdistelmä tai <code>adb reboot recovery</code>). Käynnistyshook kirjoittaa patchatun kuvan takaisin ja käynnistää patchattuun järjestelmään.</p><p><b>Salattu laite (FBE + PIN):</b> OrangeFox ohittaa ORS:n ennen purkua, mutta ramdisk-hook lukee kuvan kohteesta <code>/data/unencrypted/</code> ennen PIN-kehotetta. Manuaalista ZIP-asennusta ei tarvita.</p><p>Jos hookia ei ole vielä asennettu, <code>/sdcard/Download/rdes/</code>-kansion <code>root-on.zip</code> on yhden napautuksen varavaihtoehto: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Turvallisuus ja muistiinpanot`,
+ helpSafety:`<p><code>ANDROID!</code>-taika tarkistetaan ennen jokaista kirjoitusta. Slot tulee tiedostosta <code>/proc/cmdline</code>: <code>ro.boot.slot_suffix</code> tai <code>androidboot.slot_suffix</code>.</p><p><code>Kopioi oletukset kansioon</code> ei koskaan ylikirjoita olemassa olevia tiedostoja.</p><p>FBE-palautus vaatii kertaluonteisen hookin OrangeFoxin ramdiskissä. Asenna uudelleen jokaisen OrangeFox-päivityksen jälkeen; <code>root-on.zip</code> toimii edelleen manuaalisesti.</p><p>ROMin SELinux-sääntö <code>shell → su</code> tulee ROMista, ei APatchista. Se näkyy edelleen myös rootin ollessa pois; tämä kytkin poistaa vain APatch/Magisk-merkit.</p><p class="err">Väärän kuvan kirjoittaminen boot-osioon voi tehdä järjestelmästä käynnistyskyvyttömän. OrangeFox voi aina kirjoittaa toisen kuvan kohteeseen <code>boot</code>.</p>`,
+ confirm:`Vahvista`, cancel:`Peruuta`,
+ cDisableTitle:`Poista root käytöstä`, cDisableText:`Poistetaanko root nyt? Stock-kuva kirjoitetaan kohteeseen boot{SLOT}.`, cDisableOk:`Poista`,
+ cUndoTitle:`Kumoa poistaminen`, cUndoText:`Perutaanko odottava poisto? Patchattu kuva kirjoitetaan kohteeseen boot{SLOT}.`, cUndoOk:`Kumoa`,
+ cRebootTitle:`Uudelleenkäynnistys`, cRebootText:`Käynnistetäänkö laite uudelleen nyt?`, cRebootOk:`Käynnistä`,
+ rootOn:`ROOT PÄÄLLÄ`, rootOff:`ROOT POIS`,
+ sSlot:`Slot:`, sBoot:`Boot-laite:`, sBootState:`Boot-tila:`, sOff:`Pois-kuva:`, sOn:`Päällä-kuva:`, sZip:`root-on.zip:`, sOrs:`Recovery ORS:`, sEnc:`Salattu:`, sHook:`Palautushook:`, sPending:`Odottava:`, sDefaults:`Oletukset:`,
+ ok:`OK`, missing:`PUUTTUU`, present:`olemassa`, none:`ei`, set:`asetettu`, yesFbe:`kyllä (FBE)`, hookOk:`asennettu`, hookNo:`ei valmis`, pendYes:`kyllä (OrangeFox palauttaa)`, no:`ei`,
+ unexpected:`Odottamaton avustajan tulos — katso raakatuloste alla.`, errStatus:`Tila-avustaja ei palauttanut KEY=value-tietoja.`, refreshed:`Tila päivitetty.`, errNoBridge:`Root-WebUI-siltaa ei löytynyt. Avaa tämä WebUI APatchista, KernelSUsta, Magiskista tai MMRListä.`, errNoOff:`Kelvollista boot.img-tiedostoa ei löytynyt. Laita boot.img kansioon /sdcard/Download/rdes/ tai käytä „Kopioi oletukset kansioon”.`, errNoOn:`Kelvollista patchattua kuvaa ei löytynyt. Laita apatch*.img tai magisk_patched*.img kansioon /sdcard/Download/rdes/ tai käytä „Kopioi oletukset kansioon”.`, armBtn:`Poista Root käytöstä — varmasti?`, armMsg:`Napauta uudelleen: stock-kuva kirjoitetaan aktiiviseen boot-slotiin. Root on pois uudelleenkäynnistyksen jälkeen.`,
+ msgPrep:`Kansio valmistettu.`, msgDefaults:`Oletukset kopioitu.`, msgDisable:`Root poistettu käytöstä.`, msgUndo:`Odottava poisto kumottu.`, msgReboot:`Uudelleenkäynnistys…`,
+ hDisable:`Root pois uudelleenkäynnistyksen jälkeen. OrangeFox palauttaa patchatun kuvan automaattisesti.`, hEnable:`Patchattu kuva kirjoitettu, odottava poisto poistettu. Root on päällä uudelleenkäynnistyksen jälkeen.`, hRestore:`Oletukset kopioitu kansioon (olemassa olevia tiedostoja ei muutettu).`,
+ errOffInvalid:`Kelvollista boot.img ei ole (ANDROID! puuttuu).`, errOnInvalid:`Kelvollista patchattua kuvaa ei ole (ANDROID! puuttuu).`, errNoSlot:`Boot-slot tuntematon.`, errDev:`%s puuttuu.`, errOrs:`ORS:ää ei voi kirjoittaa.`, errDd:`dd epäonnistui.`, errUsage:`Tuntematon komento.`, error:`Virhe`,
+ doctor:`Turvatarkistus`,
+ doctorTitle:`Turvatarkistus — onko rootin poistaminen turvallista?`,
+ doctorGood:`Kaikki tarkistukset läpäistiin — rootin poistaminen on turvallista.`,
+ doctorBad:`Yksi tarkistus epäonnistui — älä poista rootia ennen korjausta.`,
+ doctorWarn:`Tarkistus päättyi varoituksiin — katso lista alla.`,
+ doctorRunning:`Tarkistetaan…`,
+ dStock:`Stock-kuva kelvollinen`,
+ dPatched:`Patchattu kuva kelvollinen`,
+ dBoot:`Käynnissä oleva boot-kuva kelvollinen`,
+ dStaged:`Palautuskuva valmisteltu`,
+ dRestore:`Valmisteltu kuva = patchattu kuva`,
+ dOrs:`Recovery ORS kirjoitettavissa`,
+ dPass:`OK`,
+ dFail:`EPÄONNISTUI`,
+ dSkip:`ohitettu`,
+ dWillStage:`luodaan poistettaessa`,
+ dSlot:`Aktiivinen slot`,
+ dBootDev:`Boot-laite löytyi`,
+ dPending:`Odottava palautus`,
+ dHook:`OrangeFox-hook`,
+ dEncrypted:`FBE-salaus`,
+ dHash:`SHA-256-työkalu`,
+ dExpected:`Odotettu käynnissä oleva kuva`,
+ dBootExpected:`Käynnissä oleva boot-kuva vastaa odotettua`,
+ dBootStaged:`Boot-kuva = valmisteltu palautuskuva`,
+ dWarn:`VAROITUS`,
+ dExpectedOff:`eri (odotettua, kun root on poistettu)`,
+ dHint:`Tarkistus on vain luku. Mitään ei kirjoiteta eikä muuteta.`,
+},
+el:{
+ sub:`Root ανενεργό στην καθημερινή χρήση — το OrangeFox το επαναφέρει αυτόματα.`,
+ lang:`Γλώσσα`, auto:`Αυτόματα (σύστημα)`, refresh:`Ανανέωση κατάστασης`, prep:`Προετοιμασία φακέλου`, defaults:`Αντιγραφή προεπιλογών στον φάκελο`, loading:`Φόρτωση κατάστασης…`, raw:`Ακατέργαστη έξοδος βοηθητικού`, actions:`Ενέργειες`, disable:`Απενεργοποίηση Root`, enable:`Αναίρεση απενεργοποίησης`, reboot:`Επανεκκίνηση`,
+ instrDisable:`Οδηγίες — απενεργοποίηση root`,
+ helpDisable:`<p>1. Βάλε τα δικά σου αρχεία στον <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = εργοστασιακή εικόνα από το ROM σου (root εκτός)<br>εικόνα με patch (root εντός): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — δεν χρειάζεται μετονομασία</p><p>2. Πάτα <b>Προετοιμασία φακέλου</b>. Αυτό τοποθετεί εκεί το <code>root-on.zip</code> και αποθηκεύει την τρέχουσα patched εικόνα boot ως προεπιλογή.</p><p>3. Πάτα <b>Απενεργοποίηση Root</b> και επιβεβαίωσε. Η εργοστασιακή εικόνα εγγράφεται στο ενεργό slot· η patched εικόνα και ένα μικρό σενάριο επαναφοράς μπαίνουν στο <code>/data/unencrypted/</code>.</p><p>4. Επανεκκίνηση → χωρίς root. Οι εφαρμογές δεν βλέπουν πια σήματα APatch/Magisk.</p><p class="err">Η εκκίνηση του OrangeFox ενώ εκκρεμεί απενεργοποίηση επαναφέρει το root αυτόματα και κάνει επανεκκίνηση — ακόμη και με FBE + PIN (το hook τρέχει πριν την προτροπή PIN).</p>`,
+ instrRestore:`Οδηγίες — αναίρεση / επαναφορά root`,
+ helpRestore:`<p><b>Όσο το root είναι ακόμη ενεργό (απενεργοποίηση σε εκκρεμότητα):</b> πάτα <b>Αναίρεση απενεργοποίησης</b>. Εγγράφει απευθείας την patched εικόνα, αφαιρεί την εκκρεμή επαναφορά και ακυρώνει το hook του OrangeFox.</p><p><b>Όταν το root είναι ήδη εκτός:</b> εκκίνηση OrangeFox (συνδυασμός πλήκτρων ή <code>adb reboot recovery</code>). Το hook εκκίνησης εγγράφει ξανά την patched εικόνα και κάνει επανεκκίνηση στο patched σύστημα.</p><p><b>Κρυπτογραφημένη συσκευή (FBE + PIN):</b> το OrangeFox παραλείπει το ORS πριν την αποκρυπτογράφηση, αλλά το hook του ramdisk διαβάζει την εικόνα από το <code>/data/unencrypted/</code> πριν την προτροπή PIN. Δεν χρειάζεται χειροκίνητη εγκατάσταση ZIP.</p><p>Αν το hook δεν είναι ακόμη εγκατεστημένο, το <code>root-on.zip</code> στον <code>/sdcard/Download/rdes/</code> παραμένει η εφεδρική λύση με ένα πάτημα: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Ασφάλεια και σημειώσεις`,
+ helpSafety:`<p>Η μαγεία <code>ANDROID!</code> ελέγχεται πριν από κάθε εγγραφή. Το slot προέρχεται από το <code>ro.boot.slot_suffix</code> ή <code>androidboot.slot_suffix</code> στο <code>/proc/cmdline</code>.</p><p>Η <b>Αντιγραφή προεπιλογών στον φάκελο</b> δεν αντικαθιστά ποτέ υπάρχοντα αρχεία.</p><p>Η επαναφορά FBE χρειάζεται ένα hook μίας φοράς στο ramdisk του OrangeFox. Εφαρμόστε το ξανά μετά από κάθε ενημέρωση OrangeFox· το <code>root-on.zip</code> λειτουργεί χειροκίνητα.</p><p>Ο κανόνας SELinux του ROM <code>shell → su</code> προέρχεται από το ROM, όχι από το APatch. Παραμένει ορατός ακόμη και με το root εκτός· αυτός ο διακόπτης αφαιρεί μόνο τα σήματα APatch/Magisk.</p><p class="err">Η εγγραφή λάθος εικόνας στο boot μπορεί να κάνει το σύστημα μη εκκινήσιμο. Το OrangeFox μπορεί πάντα να εγγράψει την άλλη εικόνα στο <code>boot</code>.</p>`,
+ confirm:`Επιβεβαίωση`, cancel:`Ακύρωση`,
+ cDisableTitle:`Απενεργοποίηση root`, cDisableText:`Απενεργοποίηση root τώρα; Η εργοστασιακή εικόνα θα εγγραφεί στο boot{SLOT}.`, cDisableOk:`Απενεργοποίηση`,
+ cUndoTitle:`Αναίρεση απενεργοποίησης`, cUndoText:`Ακύρωση εκκρεμούς απενεργοποίησης; Η patched εικόνα θα εγγραφεί στο boot{SLOT}.`, cUndoOk:`Αναίρεση`,
+ cRebootTitle:`Επανεκκίνηση`, cRebootText:`Επανεκκίνηση της συσκευής τώρα;`, cRebootOk:`Επανεκκίνηση`,
+ rootOn:`ROOT ΕΝΤΟΣ`, rootOff:`ROOT ΕΚΤΟΣ`,
+ sSlot:`Slot:`, sBoot:`Συσκευή boot:`, sBootState:`Κατάσταση boot:`, sOff:`Εικόνα εκτός:`, sOn:`Εικόνα εντός:`, sZip:`root-on.zip:`, sOrs:`ORS recovery:`, sEnc:`Κρυπτογράφηση:`, sHook:`Hook επαναφοράς:`, sPending:`Εκκρεμεί:`, sDefaults:`Προεπιλογές:`,
+ ok:`OK`, missing:`ΛΕΙΠΕΙ`, present:`υπάρχει`, none:`καμία`, set:`ορίστηκε`, yesFbe:`ναι (FBE)`, hookOk:`εγκατεστημένο`, hookNo:`μη προετοιμασμένο`, pendYes:`ναι (το OrangeFox θα επαναφέρει)`, no:`όχι`,
+ unexpected:`Απροσδόκητη έξοδος βοηθητικού — δείτε την ακατέργαστη έξοδο παρακάτω.`, errStatus:`Το βοηθητικό κατάστασης δεν επέστρεψε δεδομένα KEY=value.`, refreshed:`Η κατάσταση ενημερώθηκε.`, errNoBridge:`Δεν βρέθηκε γέφυρα WebUI root. Ανοίξτε αυτό το WebUI από APatch, KernelSU, Magisk ή MMRL.`, errNoOff:`Δεν βρέθηκε έγκυρο boot.img. Βάλε το boot.img στον /sdcard/Download/rdes/ ή χρησιμοποίησε «Αντιγραφή προεπιλογών στον φάκελο».`, errNoOn:`Δεν βρέθηκε έγκυρη patched εικόνα. Βάλε το apatch*.img ή magisk_patched*.img στον /sdcard/Download/rdes/ ή χρησιμοποίησε «Αντιγραφή προεπιλογών στον φάκελο».`, armBtn:`Απενεργοποίηση Root — σίγουρα;`, armMsg:`Πάτα ξανά: η εργοστασιακή εικόνα θα εγγραφεί στο ενεργό boot slot. Μετά την επανεκκίνηση το root θα είναι εκτός.`,
+ msgPrep:`Ο φάκελος προετοιμάστηκε.`, msgDefaults:`Οι προεπιλογές αντιγράφηκαν.`, msgDisable:`Το root απενεργοποιήθηκε.`, msgUndo:`Η εκκρεμής απενεργοποίηση αναιρέθηκε.`, msgReboot:`Επανεκκίνηση…`,
+ hDisable:`Root εκτός μετά την επανεκκίνηση. Το OrangeFox επαναφέρει αυτόματα την patched εικόνα.`, hEnable:`Patched εικόνα εγγράφηκε, εκκρεμής απενεργοποίηση αφαιρέθηκε. Μετά την επανεκκίνηση το root είναι εντός.`, hRestore:`Οι προεπιλογές αντιγράφηκαν στον φάκελο (τα υπάρχοντα αρχεία δεν αλλοιώθηκαν).`,
+ errOffInvalid:`Δεν υπάρχει έγκυρο boot.img (λείπει το ANDROID!).`, errOnInvalid:`Δεν υπάρχει έγκυρη patched εικόνα (λείπει το ANDROID!).`, errNoSlot:`Άγνωστο boot slot.`, errDev:`Λείπει το %s.`, errOrs:`Δεν είναι δυνατή η εγγραφή ORS.`, errDd:`Το dd απέτυχε.`, errUsage:`Άγνωστη εντολή.`, error:`Σφάλμα`,
+ doctor:`Έλεγχος ασφαλείας`,
+ doctorTitle:`Έλεγχος — είναι ασφαλής η απενεργοποίηση;`,
+ doctorGood:`Όλοι οι έλεγχοι πέρασαν — η απενεργοποίηση είναι ασφαλής.`,
+ doctorBad:`Ένας έλεγχος απέτυχε — μην απενεργοποιήσεις το root πριν διορθωθεί.`,
+ doctorWarn:`Ο έλεγχος ολοκληρώθηκε με προειδοποιήσεις — δες τη λίστα παρακάτω.`,
+ doctorRunning:`Έλεγχος…`,
+ dStock:`Εργοστασιακή εικόνα έγκυρη`,
+ dPatched:`Patched εικόνα έγκυρη`,
+ dBoot:`Τρέχουσα εικόνα boot έγκυρη`,
+ dStaged:`Εικόνα επαναφοράς έτοιμη`,
+ dRestore:`Η έτοιμη εικόνα ταιριάζει με την patched`,
+ dOrs:`ORS recovery εγγράψιμο`,
+ dPass:`OK`,
+ dFail:`ΑΠΕΤΥΧΕ`,
+ dSkip:`παραλείφθηκε`,
+ dWillStage:`θα δημιουργηθεί κατά την απενεργοποίηση`,
+ dSlot:`Ενεργό slot`,
+ dBootDev:`Βρέθηκε συσκευή boot`,
+ dPending:`Εκκρεμής επαναφορά`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Κρυπτογράφηση FBE`,
+ dHash:`Εργαλείο SHA-256`,
+ dExpected:`Αναμενόμενη εικόνα σε λειτουργία`,
+ dBootExpected:`Η τρέχουσα εικόνα boot ταιριάζει με την αναμενόμενη`,
+ dBootStaged:`Εικόνα boot = προετοιμασμένη εικόνα επαναφοράς`,
+ dWarn:`ΠΡΟΕΙΔΟΠΟΙΗΣΗ`,
+ dExpectedOff:`διαφορετική (αναμενόμενο με απενεργοποιημένο root)`,
+ dHint:`Ο έλεγχος είναι μόνο ανάγνωση. Δεν γράφεται ή αλλάζεται τίποτα.`,
+},
+it:{
+ sub:`Root disattivato per l'uso quotidiano — OrangeFox lo ripristina automaticamente.`,
+ lang:`Lingua`, auto:`Automatico (sistema)`, refresh:`Aggiorna stato`, prep:`Prepara cartella`, defaults:`Copia valori predefiniti`, loading:`Caricamento stato…`, raw:`Output grezzo dell'helper`, actions:`Azioni`, disable:`Disattiva Root`, enable:`Annulla disattivazione`, reboot:`Riavvia`,
+ instrDisable:`Istruzioni — disattivare root`,
+ helpDisable:`<p>1. Metti i tuoi file in <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = immagine stock della tua ROM (root disattivato)<br>immagine patchata (root attivo): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — nessuna ridenominazione necessaria</p><p>2. Tocca <b>Prepara cartella</b>. Questo inserisce <code>root-on.zip</code> lì e salva l'attuale immagine boot patchata come predefinita.</p><p>3. Tocca <b>Disattiva Root</b> e conferma. L'immagine stock viene flashatta nello slot attivo; l'immagine patchata e un piccolo script di ripristino vengono messi in <code>/data/unencrypted/</code>.</p><p>4. Riavvio → nessun root. Le app non vedono più i segnali APatch/Magisk.</p><p class="err">Avviare OrangeFox mentre una disattivazione è in sospeso ripristina il root automaticamente e riavvia — anche con FBE + PIN (l'hook gira prima della richiesta PIN).</p>`,
+ instrRestore:`Istruzioni — annullare / ripristinare root`,
+ helpRestore:`<p><b>Mentre il root è ancora attivo (disattivazione in sospeso):</b> tocca <b>Annulla disattivazione</b>. Flasha direttamente l'immagine patchata, rimuove il ripristino in sospeso e annulla l'hook di OrangeFox.</p><p><b>Quando il root è già disattivato:</b> avvia OrangeFox (combinazione di tasti o <code>adb reboot recovery</code>). L'hook di avvio flasha l'immagine patchata e riavvia nel sistema patchato.</p><p><b>Dispositivo crittografato (FBE + PIN):</b> OrangeFox salta l'ORS prima della decrittografia, ma l'hook della ramdisk legge l'immagine da <code>/data/unencrypted/</code> prima della richiesta PIN. Nessuna installazione ZIP manuale necessaria.</p><p>Se l'hook non è ancora installato, <code>root-on.zip</code> in <code>/sdcard/Download/rdes/</code> resta l'alternativa con un tocco: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Sicurezza e note`,
+ helpSafety:`<p>La magia <code>ANDROID!</code> viene verificata prima di ogni flash. Lo slot proviene da <code>ro.boot.slot_suffix</code> o <code>androidboot.slot_suffix</code> in <code>/proc/cmdline</code>.</p><p><b>Copia valori predefiniti</b> non sovrascrive mai i file esistenti.</p><p>Il ripristino FBE richiede un hook una tantum nella ramdisk di OrangeFox. Riapplicalo dopo ogni aggiornamento di OrangeFox; <code>root-on.zip</code> funziona ancora manualmente.</p><p>La regola SELinux della ROM <code>shell → su</code> viene dalla ROM, non da APatch. Resta visibile anche con il root disattivato; questo interruttore rimuove solo i segnali APatch/Magisk.</p><p class="err">Flashatta un'immagine sbagliata nella partizione boot può rendere il sistema non avviabile. OrangeFox può sempre flashatta l'altra immagine su <code>boot</code>.</p>`,
+ confirm:`Conferma`, cancel:`Annulla`,
+ cDisableTitle:`Disattiva root`, cDisableText:`Disattivare il root ora? L'immagine stock verrà flashatta su boot{SLOT}.`, cDisableOk:`Disattiva`,
+ cUndoTitle:`Annulla disattivazione`, cUndoText:`Annullare la disattivazione in sospeso? L'immagine patchata verrà flashatta su boot{SLOT}.`, cUndoOk:`Annulla`,
+ cRebootTitle:`Riavvia`, cRebootText:`Riavviare il dispositivo ora?`, cRebootOk:`Riavvia`,
+ rootOn:`ROOT ATTIVO`, rootOff:`ROOT DISATTIVATO`,
+ sSlot:`Slot:`, sBoot:`Dispositivo boot:`, sBootState:`Stato boot:`, sOff:`Immagine off:`, sOn:`Immagine on:`, sZip:`root-on.zip:`, sOrs:`ORS recovery:`, sEnc:`Crittografato:`, sHook:`Hook ripristino:`, sPending:`In sospeso:`, sDefaults:`Predefiniti:`,
+ ok:`OK`, missing:`MANCANTE`, present:`presente`, none:`nessuno`, set:`impostato`, yesFbe:`sì (FBE)`, hookOk:`installato`, hookNo:`non preparato`, pendYes:`sì (OrangeFox ripristinerà)`, no:`no`,
+ unexpected:`Output inaspettato dell'helper — vedi output grezzo qui sotto.`, errStatus:`L'helper di stato non ha restituito dati KEY=value.`, refreshed:`Stato aggiornato.`, errNoBridge:`Nessun bridge WebUI root trovato. Apri questa WebUI da APatch, KernelSU, Magisk o MMRL.`, errNoOff:`Nessun boot.img valido trovato. Metti boot.img in /sdcard/Download/rdes/ o usa «Copia valori predefiniti».`, errNoOn:`Nessuna immagine patchata valida trovata. Metti apatch*.img o magisk_patched*.img in /sdcard/Download/rdes/ o usa «Copia valori predefiniti».`, armBtn:`Disattiva Root — davvero?`, armMsg:`Tocca di nuovo: l'immagine stock verrà flashatta nello slot boot attivo. Il root sarà disattivato dopo il riavvio.`,
+ msgPrep:`Cartella preparata.`, msgDefaults:`Valori predefiniti copiati.`, msgDisable:`Root disattivato.`, msgUndo:`Disattivazione in sospeso annullata.`, msgReboot:`Riavvio…`,
+ hDisable:`Root disattivato dopo il riavvio. OrangeFox ripristina automaticamente l'immagine patchata.`, hEnable:`Immagine patchata flashatta, disattivazione in sospeso rimossa. Il root sarà attivo dopo il riavvio.`, hRestore:`Valori predefiniti copiati nella cartella (i file esistenti non sono stati toccati).`,
+ errOffInvalid:`Nessun boot.img valido (ANDROID! mancante).`, errOnInvalid:`Nessuna immagine patchata valida (ANDROID! mancante).`, errNoSlot:`Slot boot sconosciuto.`, errDev:`%s mancante.`, errOrs:`Impossibile scrivere ORS.`, errDd:`dd non riuscito.`, errUsage:`Comando sconosciuto.`, error:`Errore`,
+ doctor:`Controllo di sicurezza`,
+ doctorTitle:`Controllo — è sicuro disattivare il root?`,
+ doctorGood:`Tutti i controlli sono passati — disattivare il root è sicuro.`,
+ doctorBad:`Un controllo è fallito — non disattivare il root finché non è corretto.`,
+ doctorWarn:`Controllo concluso con avvisi — vedi l’elenco qui sotto.`,
+ doctorRunning:`Controllo…`,
+ dStock:`Immagine stock valida`,
+ dPatched:`Immagine patchata valida`,
+ dBoot:`Immagine boot attiva valida`,
+ dStaged:`Immagine di ripristino pronta`,
+ dRestore:`Immagine pronta = immagine patchata`,
+ dOrs:`ORS recovery scrivibile`,
+ dPass:`OK`,
+ dFail:`FALLITO`,
+ dSkip:`saltato`,
+ dWillStage:`sarà creata alla disattivazione`,
+ dSlot:`Slot attivo`,
+ dBootDev:`Dispositivo boot trovato`,
+ dPending:`Ripristino in attesa`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Crittografia FBE`,
+ dHash:`Strumento SHA-256`,
+ dExpected:`Immagine attiva prevista`,
+ dBootExpected:`Il boot attivo corrisponde all'immagine prevista`,
+ dBootStaged:`Immagine boot = immagine di ripristino pronta`,
+ dWarn:`ATTENZIONE`,
+ dExpectedOff:`diversa (previsto con root disattivato)`,
+ dHint:`Il controllo è di sola lettura. Non viene flashato o modificato nulla.`,
+},
+ja:{
+ sub:`普段使いでは Root をオフ — OrangeFox が自動で戻します。`,
+ lang:`言語`, auto:`自動（システム）`, refresh:`ステータスを更新`, prep:`フォルダーを準備`, defaults:`既定値をフォルダーへコピー`, loading:`ステータスを読み込み中…`, raw:`ヘルパーの生出力`, actions:`操作`, disable:`Root を無効化`, enable:`無効化を取り消す`, reboot:`再起動`,
+ instrDisable:`手順 — root を無効化する`,
+ helpDisable:`<p>1. 自分のファイルを <code>/sdcard/Download/rdes/</code> に入れます：</p><p><code>boot.img</code> = ROM のストックイメージ（root オフ）<br>パッチ済みイメージ（root オン）：<code>apatch*.img</code>、<code>magisk_patched*.img</code>、<code>boot-patched*.img</code>, … — 名前変更は不要です</p><p>2. <b>フォルダーを準備</b> をタップします。<code>root-on.zip</code> が置かれ、現在のパッチ済み boot イメージが既定としてバックアップされます。</p><p>3. <b>Root を無効化</b> をタップして確認します。ストックイメージがアクティブスロットに書き込まれ、パッチ済みイメージと小さな復元スクリプトが <code>/data/unencrypted/</code> に置かれます。</p><p>4. 再起動 → root なし。アプリは APatch/Magisk のシグナルを見なくなります。</p><p class="err">無効化が保留中に OrangeFox を起動すると、root が自動復元され再起動します — FBE + PIN でも同様です（フックは PIN 入力前に動きます）。</p>`,
+ instrRestore:`手順 — 無効化の取り消し / root の復元`,
+ helpRestore:`<p><b>root がまだ有効な場合（無効化保留中）：</b><b>無効化を取り消す</b> をタップします。パッチ済みイメージを直接書き込み、保留中の復元を削除し、OrangeFox フックを取り消します。</p><p><b>root がすでにオフの場合：</b>OrangeFox を起動します（ボタン操作または <code>adb reboot recovery</code>）。起動フックがパッチ済みイメージを書き戻し、パッチ済みシステムへ再起動します。</p><p><b>暗号化デバイス（FBE + PIN）：</b>OrangeFox は復号前に ORS をスキップしますが、ramdisk フックが PIN 入力前に <code>/data/unencrypted/</code> からイメージを読み込みます。ZIP の手動インストールは不要です。</p><p>フックがまだ入っていない場合、<code>/sdcard/Download/rdes/</code> の <code>root-on.zip</code> がワンタップの予備手段です：<b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>。</p>`,
+ safety:`安全性と注意`,
+ helpSafety:`<p>書き込みのたびに <code>ANDROID!</code> マジックを確認します。スロットは <code>/proc/cmdline</code> の <code>ro.boot.slot_suffix</code> または <code>androidboot.slot_suffix</code> から取得します。</p><p><code>既定値をフォルダーへコピー</code> は既存ファイルを上書きしません。</p><p>FBE 復元には OrangeFox の ramdisk への一度きりのフックが必要です。OrangeFox 更新後は再適用してください。<code>root-on.zip</code> は手動予備として残ります。</p><p>ROM の SELinux ルール <code>shell → su</code> は APatch ではなく ROM 由来です。root オフでも表示されます。このスイッチは APatch/Magisk のシグナルだけを取り除きます。</p><p class="err">boot に誤ったイメージを書き込むとシステムが起動不能になる恐れがあります。OrangeFox なら常に別のイメージを <code>boot</code> に書き込めます。</p>`,
+ confirm:`確認`, cancel:`キャンセル`,
+ cDisableTitle:`root を無効化`, cDisableText:`今すぐ root を無効化しますか？ ストックイメージを boot{SLOT} に書き込みます。`, cDisableOk:`無効化`,
+ cUndoTitle:`無効化を取り消す`, cUndoText:`保留中の無効化を取り消しますか？ パッチ済みイメージを boot{SLOT} に書き込みます。`, cUndoOk:`取り消す`,
+ cRebootTitle:`再起動`, cRebootText:`今すぐデバイスを再起動しますか？`, cRebootOk:`再起動`,
+ rootOn:`ROOT オン`, rootOff:`ROOT オフ`,
+ sSlot:`スロット:`, sBoot:`Boot デバイス:`, sBootState:`Boot 状態:`, sOff:`オフ画像:`, sOn:`オン画像:`, sZip:`root-on.zip:`, sOrs:`復旧 ORS:`, sEnc:`暗号化:`, sHook:`復元フック:`, sPending:`保留中:`, sDefaults:`既定値:`,
+ ok:`OK`, missing:`なし`, present:`あり`, none:`なし`, set:`設定済み`, yesFbe:`はい (FBE)`, hookOk:`導入済み`, hookNo:`未準備`, pendYes:`はい（OrangeFox が復元）`, no:`いいえ`,
+ unexpected:`ヘルパーの出力が予期せぬ内容です — 下の生出力を確認してください。`, errStatus:`ステータスヘルパーが KEY=value データを返しませんでした。`, refreshed:`ステータスを更新しました。`, errNoBridge:`root WebUI ブリッジが見つかりません。APatch、KernelSU、Magisk または MMRL からこの WebUI を開いてください。`, errNoOff:`有効な boot.img が見つかりません。boot.img を /sdcard/Download/rdes/ に入れるか、「既定値をフォルダーへコピー」を使ってください。`, errNoOn:`有効なパッチ済みイメージが見つかりません。apatch*.img または magisk_patched*.img を /sdcard/Download/rdes/ に入れるか、「既定値をフォルダーへコピー」を使ってください。`, armBtn:`Root を無効化 — よろしいですか？`, armMsg:`もう一度タップしてください：ストックイメージがアクティブ boot スロットに書き込まれます。再起動後は root がオフになります。`,
+ msgPrep:`フォルダーを準備しました。`, msgDefaults:`既定値をコピーしました。`, msgDisable:`Root を無効化しました。`, msgUndo:`保留中の無効化を取り消しました。`, msgReboot:`再起動中…`,
+ hDisable:`再起動後 root はオフです。OrangeFox がパッチ済みイメージを自動復元します。`, hEnable:`パッチ済みイメージを書き込み、保留中の無効化を削除しました。再起動後 root はオンです。`, hRestore:`既定値をフォルダーへコピーしました（既存ファイルは変更していません）。`,
+ errOffInvalid:`有効な boot.img がありません（ANDROID! がありません）。`, errOnInvalid:`有効なパッチ済みイメージがありません（ANDROID! がありません）。`, errNoSlot:`boot スロットが不明です。`, errDev:`%s がありません。`, errOrs:`ORS を書き込めません。`, errDd:`dd が失敗しました。`, errUsage:`不明なコマンドです。`, error:`エラー`,
+ doctor:`安全チェック`,
+ doctorTitle:`安全チェック — root の無効化は安全ですか？`,
+ doctorGood:`すべてのチェックに合格しました — root の無効化は安全です。`,
+ doctorBad:`チェックが失敗しました — 修正するまで root を無効化しないでください。`,
+ doctorWarn:`警告付きで完了しました — 下のリストを確認してください。`,
+ doctorRunning:`チェック中…`,
+ dStock:`ストックイメージが有効`,
+ dPatched:`パッチ済みイメージが有効`,
+ dBoot:`実行中の boot イメージが有効`,
+ dStaged:`復元イメージを準備済み`,
+ dRestore:`準備済みイメージ = パッチ済みイメージ`,
+ dOrs:`復旧 ORS が書き込み可能`,
+ dPass:`OK`,
+ dFail:`失敗`,
+ dSkip:`スキップ`,
+ dWillStage:`無効化時に作成されます`,
+ dSlot:`アクティブスロット`,
+ dBootDev:`boot デバイスが見つかりました`,
+ dPending:`保留中の復元`,
+ dHook:`OrangeFox フック`,
+ dEncrypted:`FBE 暗号化`,
+ dHash:`SHA-256 ツール`,
+ dExpected:`期待される実行中イメージ`,
+ dBootExpected:`実行中の boot イメージが期待値と一致`,
+ dBootStaged:`boot イメージ = 準備済み復元イメージ`,
+ dWarn:`警告`,
+ dExpectedOff:`不一致（root 無効化時は想定内）`,
+ dHint:`チェックは読み取り専用です。書き込みや変更は行われません。`,
+},
+nl:{
+ sub:`Root uit in dagelijks gebruik — OrangeFox zet het automatisch weer aan.`,
+ lang:`Taal`, auto:`Automatisch (systeem)`, refresh:`Status vernieuwen`, prep:`Map voorbereiden`, defaults:`Standaarden naar map kopiëren`, loading:`Status laden…`, raw:`Ruwe helper-uitvoer`, actions:`Acties`, disable:`Root uitschakelen`, enable:`Uitschakeling ongedaan maken`, reboot:`Opnieuw opstarten`,
+ instrDisable:`Instructies — root uitschakelen`,
+ helpDisable:`<p>1. Zet je eigen bestanden in <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = stockimage uit je ROM-build (root uit)<br>gepatcht image (root aan): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — hernoemen is niet nodig</p><p>2. Tik op <b>Map voorbereiden</b>. Dit plaatst <code>root-on.zip</code> daar en backup het huidige gepatchte boot-image als standaard.</p><p>3. Tik op <b>Root uitschakelen</b> en bevestig. Het stockimage wordt naar de actieve slot geflasht; het gepatchte image en een klein herstelscript komen in <code>/data/unencrypted/</code> terecht.</p><p>4. Opnieuw opstarten → geen root. Apps zien geen APatch/Magisk-signalen meer.</p><p class="err">OrangeFox starten terwijl een uitschakeling wacht, herstelt root automatisch en start opnieuw — ook met FBE + PIN (de hook draait vóór de PIN-prompt).</p>`,
+ instrRestore:`Instructies — uitschakeling ongedaan maken / root herstellen`,
+ helpRestore:`<p><b>Zolang root nog actief is (uitschakeling wacht):</b> tik op <b>Uitschakeling ongedaan maken</b>. Het flasht het gepatchte image direct, verwijdert het wachtende herstel en annuleert de OrangeFox-hook.</p><p><b>Als root al uit is:</b> start OrangeFox (toetsencombinatie of <code>adb reboot recovery</code>). De opstart-hook flasht het gepatchte image terug en start opnieuw naar het gepatchte systeem.</p><p><b>Versleuteld apparaat (FBE + PIN):</b> OrangeFox slaat de ORS vóór ontsleuteling over, maar de ramdisk-hook leest het image uit <code>/data/unencrypted/</code> vóór de PIN-prompt. Handmatige ZIP-installatie is niet nodig.</p><p>Als de hook nog niet is geïnstalleerd, blijft <code>root-on.zip</code> in <code>/sdcard/Download/rdes/</code> de back-up met één tik: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Veiligheid en notities`,
+ helpSafety:`<p>De <code>ANDROID!</code>-magic wordt vóór elke flash gecontroleerd. De slot komt uit <code>ro.boot.slot_suffix</code> of <code>androidboot.slot_suffix</code> in <code>/proc/cmdline</code>.</p><p><code>Standaarden naar map kopiëren</code> overschrijft nooit bestaande bestanden.</p><p>FBE-herstel vereist een eenmalige hook in de OrangeFox-ramdisk. Pas het opnieuw toe na elke OrangeFox-update; <code>root-on.zip</code> blijft handmatig werken.</p><p>De ROM-SELinux-regel <code>shell → su</code> komt van de ROM, niet van APatch. Hij blijft zichtbaar ook als root uit is; deze schakelaar verwijdert alleen de APatch/Magisk-signalen.</p><p class="err">Een verkeerd image naar de boot-partitie flashen kan het systeem onbootbaar maken. OrangeFox kan altijd het andere image naar <code>boot</code> flashen.</p>`,
+ confirm:`Bevestigen`, cancel:`Annuleren`,
+ cDisableTitle:`Root uitschakelen`, cDisableText:`Root nu uitschakelen? Het stockimage wordt naar boot{SLOT} geflasht.`, cDisableOk:`Uitschakelen`,
+ cUndoTitle:`Uitschakeling ongedaan maken`, cUndoText:`Wachtende uitschakeling annuleren? Het gepatchte image wordt naar boot{SLOT} geflasht.`, cUndoOk:`Ongedaan maken`,
+ cRebootTitle:`Opnieuw opstarten`, cRebootText:`Apparaat nu opnieuw opstarten?`, cRebootOk:`Opnieuw opstarten`,
+ rootOn:`ROOT AAN`, rootOff:`ROOT UIT`,
+ sSlot:`Slot:`, sBoot:`Boot-apparaat:`, sBootState:`Boot-status:`, sOff:`Uit-image:`, sOn:`Aan-image:`, sZip:`root-on.zip:`, sOrs:`Recovery ORS:`, sEnc:`Versleuteld:`, sHook:`Herstel-hook:`, sPending:`Wachtend:`, sDefaults:`Standaarden:`,
+ ok:`OK`, missing:`ONTBREEKT`, present:`aanwezig`, none:`geen`, set:`ingesteld`, yesFbe:`ja (FBE)`, hookOk:`geïnstalleerd`, hookNo:`niet voorbereid`, pendYes:`ja (OrangeFox herstelt)`, no:`nee`,
+ unexpected:`Onverwachte helper-uitvoer — zie ruwe uitvoer hieronder.`, errStatus:`Statushelper gaf geen KEY=value-gegevens terug.`, refreshed:`Status vernieuwd.`, errNoBridge:`Geen root-WebUI-brug gevonden. Open deze WebUI via APatch, KernelSU, Magisk of MMRL.`, errNoOff:`Geen geldige boot.img gevonden. Zet boot.img in /sdcard/Download/rdes/ of gebruik „Standaarden naar map kopiëren”.`, errNoOn:`Geen geldig gepatcht image gevonden. Zet apatch*.img of magisk_patched*.img in /sdcard/Download/rdes/ of gebruik „Standaarden naar map kopiëren”.`, armBtn:`Root uitschakelen — echt?`, armMsg:`Tik opnieuw: het stockimage wordt naar de actieve boot-slot geflasht. Na herstart is root uit.`,
+ msgPrep:`Map voorbereid.`, msgDefaults:`Standaarden gekopieerd.`, msgDisable:`Root uitgeschakeld.`, msgUndo:`Wachtende uitschakeling ongedaan gemaakt.`, msgReboot:`Opnieuw opstarten…`,
+ hDisable:`Root uit na herstart. OrangeFox herstelt het gepatchte image automatisch.`, hEnable:`Gepatcht image geflasht, wachtende uitschakeling verwijderd. Na herstart is root aan.`, hRestore:`Standaarden naar de map gekopieerd (bestaande bestanden bleven ongewijzigd).`,
+ errOffInvalid:`Geen geldige boot.img (ANDROID! ontbreekt).`, errOnInvalid:`Geen geldig gepatcht image (ANDROID! ontbreekt).`, errNoSlot:`Boot-slot onbekend.`, errDev:`%s ontbreekt.`, errOrs:`Kan ORS niet schrijven.`, errDd:`dd mislukt.`, errUsage:`Onbekend commando.`, error:`Fout`,
+ doctor:`Veiligheidscontrole`,
+ doctorTitle:`Veiligheidscontrole — is uitschakelen veilig?`,
+ doctorGood:`Alle controles geslaagd — root uitschakelen is veilig.`,
+ doctorBad:`Een controle mislukt — schakel root niet uit voordat het is opgelost.`,
+ doctorWarn:`Controle afgerond met waarschuwingen — zie de lijst hieronder.`,
+ doctorRunning:`Controleren…`,
+ dStock:`Stockimage geldig`,
+ dPatched:`Gepatcht image geldig`,
+ dBoot:`Actief boot-image geldig`,
+ dStaged:`Herstelimage klaar`,
+ dRestore:`Klaar image = gepatcht image`,
+ dOrs:`Recovery ORS beschrijfbaar`,
+ dPass:`OK`,
+ dFail:`MISLUKT`,
+ dSkip:`overgeslagen`,
+ dWillStage:`wordt bij uitschakeling aangemaakt`,
+ dSlot:`Actieve slot`,
+ dBootDev:`Boot-apparaat gevonden`,
+ dPending:`Herstel in afwachting`,
+ dHook:`OrangeFox-hook`,
+ dEncrypted:`FBE-versleuteling`,
+ dHash:`SHA-256-tool`,
+ dExpected:`Verwachte actieve image`,
+ dBootExpected:`Actief boot-image komt overeen met verwachte image`,
+ dBootStaged:`Boot-image = voorbereid herstelimage`,
+ dWarn:`WAARSCHUWING`,
+ dExpectedOff:`anders (verwacht als root uit staat)`,
+ dHint:`De controle is alleen-lezen. Er wordt niets geflasht of gewijzigd.`,
+},
+cs:{
+ sub:`Root vypnutý pro běžné použití — OrangeFox ho automaticky obnoví.`,
+ lang:`Jazyk`, auto:`Automaticky (systém)`, refresh:`Obnovit stav`, prep:`Připravit složku`, defaults:`Kopírovat výchozí do složky`, loading:`Načítání stavu…`, raw:`Rozhraný výstup helperu`, actions:`Akce`, disable:`Vypnout Root`, enable:`Vrátit vypnutí`, reboot:`Restart`,
+ instrDisable:`Pokyny — vypnutí rootu`,
+ helpDisable:`<p>1. Vložte vlastní soubory do <code>/sdcard/Download/rdes/</code>:</p><p><code>boot.img</code> = stock image z vaší ROM (root vypnutý)<br>patchnutý image (root zapnutý): <code>apatch*.img</code>, <code>magisk_patched*.img</code>, <code>boot-patched*.img</code>, … — není třeba přejmenovávat</p><p>2. Ťukněte na <b>Připravit složku</b>. To tam umístí <code>root-on.zip</code> a zálohuje aktuální patchnutý boot image jako výchozí.</p><p>3. Ťukněte na <b>Vypnout Root</b> a potvrďte. Stock image se vypálí do aktivního slotu; patchnutý image a malý obnovovací skript se uloží do <code>/data/unencrypted/</code>.</p><p>4. Restart → bez rootu. Aplikace už nevidí signály APatch/Magisk.</p><p class="err">Spuštění OrangeFoxu během čekajícího vypnutí root automaticky obnoví a restartuje — i s FBE + PIN (hook běží před výzvou PIN).</p>`,
+ instrRestore:`Pokyny — vrácení vypnutí / obnova rootu`,
+ helpRestore:`<p><b>Pokud je root ještě aktivní (vypnutí čeká):</b> ťukněte na <b>Vrátit vypnutí</b>. Bezprostředně vypálí patchnutý image, odstraní čekající obnovu a zruší hook OrangeFoxu.</p><p><b>Když už je root vypnutý:</b> spusťte OrangeFox (kombinace tlačítek nebo <code>adb reboot recovery</code>). Spouštěcí hook vypálí patchnutý image zpět a restartuje do patchnutého systému.</p><p><b>Šifrované zařízení (FBE + PIN):</b> OrangeFox přeskočí ORS před dešifrováním, ale hook v ramdisku čte image z <code>/data/unencrypted/</code> ještě před výzvou PIN. Ruční instalace ZIPu není potřeba.</p><p>Pokud hook ještě není nainstalovaný, <code>root-on.zip</code> ve <code>/sdcard/Download/rdes/</code> zůstává zálohou na jedno ťuknutí: <b>Install</b> → <code>root-on.zip</code> → <b>Reboot System</b>.</p>`,
+ safety:`Bezpečnost a poznámky`,
+ helpSafety:`<p>Magie <code>ANDROID!</code> se kontroluje před každým vypalováním. Slot pochází z <code>ro.boot.slot_suffix</code> nebo <code>androidboot.slot_suffix</code> v <code>/proc/cmdline</code>.</p><p><code>Kopírovat výchozí do složky</code> nikdy nepřepisuje existující soubory.</p><p>Obnova FBE vyžaduje jednorázový hook v ramdisku OrangeFoxu. Znovu jej aplikujte po každé aktualizaci OrangeFoxu; <code>root-on.zip</code> funguje ručně.</p><p>Pravidlo ROM SELinux <code>shell → su</code> pochází z ROM, ne z APatch. Zůstává viditelné i při vypnutém rootu; tento přepínač odebírá jen signály APatch/Magisk.</p><p class="err">Vypálení špatného image do boot oddílu může systém udělat nestartovatelným. OrangeFox může vždy vypálit druhý image do <code>boot</code>.</p>`,
+ confirm:`Potvrdit`, cancel:`Zrušit`,
+ cDisableTitle:`Vypnout root`, cDisableText:`Vypnout root teď? Stock image bude vypálen do boot{SLOT}.`, cDisableOk:`Vypnout`,
+ cUndoTitle:`Vrátit vypnutí`, cUndoText:`Zrušit čekající vypnutí? Patchnutý image bude vypálen do boot{SLOT}.`, cUndoOk:`Vrátit`,
+ cRebootTitle:`Restart`, cRebootText:`Restartovat zařízení teď?`, cRebootOk:`Restart`,
+ rootOn:`ROOT ZAPNUTÝ`, rootOff:`ROOT VYPNUTÝ`,
+ sSlot:`Slot:`, sBoot:`Boot zařízení:`, sBootState:`Stav bootu:`, sOff:`Off image:`, sOn:`On image:`, sZip:`root-on.zip:`, sOrs:`Recovery ORS:`, sEnc:`Šifrování:`, sHook:`Obnovovací hook:`, sPending:`Čekající:`, sDefaults:`Výchozí:`,
+ ok:`OK`, missing:`CHYBÍ`, present:`přítomen`, none:`žádný`, set:`nastaven`, yesFbe:`ano (FBE)`, hookOk:`nainstalován`, hookNo:`nepřipraven`, pendYes:`ano (OrangeFox obnoví)`, no:`ne`,
+ unexpected:`Neočekávaný výstup helperu — viz surový výstup níže.`, errStatus:`Helper stavu nevrátil data KEY=value.`, refreshed:`Stav obnoven.`, errNoBridge:`Nenalezen root WebUI bridge. Otevřete tuto WebUI z APatch, KernelSU, Magisk nebo MMRL.`, errNoOff:`Nenalezen platný boot.img. Vložte boot.img do /sdcard/Download/rdes/ nebo použijte „Kopírovat výchozí do složky”.`, errNoOn:`Nenalezen platný patchnutý image. Vložte apatch*.img nebo magisk_patched*.img do /sdcard/Download/rdes/ nebo použijte „Kopírovat výchozí do složky”.`, armBtn:`Vypnout Root — opravdu?`, armMsg:`Ťukněte znovu: stock image bude vypálen do aktivního boot slotu. Po restartu bude root vypnutý.`,
+ msgPrep:`Složka připravena.`, msgDefaults:`Výchozí zkopírovány.`, msgDisable:`Root vypnut.`, msgUndo:`Čekající vypnutí vráceno.`, msgReboot:`Restartování…`,
+ hDisable:`Po restartu je root vypnutý. OrangeFox automaticky obnoví patchnutý image.`, hEnable:`Patchnutý image vypálen, čekající vypnutí odstraněno. Po restartu bude root zapnutý.`, hRestore:`Výchozí zkopírovány do složky (existující soubory zůstaly nedotčeny).`,
+ errOffInvalid:`Žádný platný boot.img (chybí ANDROID!).`, errOnInvalid:`Žádný platný patchnutý image (chybí ANDROID!).`, errNoSlot:`Neznámý boot slot.`, errDev:`Chybí %s.`, errOrs:`Nelze zapsat ORS.`, errDd:`dd selhal.`, errUsage:`Neznámý příkaz.`, error:`Chyba`,
+ doctor:`Bezpečnostní kontrola`,
+ doctorTitle:`Kontrola — je vypnutí rootu bezpečné?`,
+ doctorGood:`Všechny kontroly prošly — vypnutí rootu je bezpečné.`,
+ doctorBad:`Jedna kontrola selhala — root nevypínejte, dokud není opraveno.`,
+ doctorWarn:`Kontrola skončila s upozorněními — viz seznam níže.`,
+ doctorRunning:`Kontroluji…`,
+ dStock:`Stock image platný`,
+ dPatched:`Patchnutý image platný`,
+ dBoot:`Aktuální boot image platný`,
+ dStaged:`Obraz obnovy připraven`,
+ dRestore:`Připravený image = patchnutý image`,
+ dOrs:`Recovery ORS zapisovatelný`,
+ dPass:`OK`,
+ dFail:`SELHALO`,
+ dSkip:`vynecháno`,
+ dWillStage:`bude vytvořeno při vypnutí`,
+ dSlot:`Aktivní slot`,
+ dBootDev:`Zařízení boot nalezeno`,
+ dPending:`Čekající obnovení`,
+ dHook:`Hook OrangeFox`,
+ dEncrypted:`Šifrování FBE`,
+ dHash:`Nástroj SHA-256`,
+ dExpected:`Očekávaný aktivní image`,
+ dBootExpected:`Aktuální boot image odpovídá očekávanému`,
+ dBootStaged:`Boot image = připravený image obnovy`,
+ dWarn:`UPOZORNĚNÍ`,
+ dExpectedOff:`odlišný (očekáváno při vypnutém rootu)`,
+ dHint:`Kontrola je pouze pro čtení. Nic se nevypaluje ani nemění.`,
+}
+};
+
+const HELPER = '/data/adb/modules/rdes/tools/webui.sh';
+const msg = document.getElementById('msg');
+const statusBox = document.getElementById('status');
+const rawBox = document.getElementById('raw');
+const statePill = document.getElementById('statePill');
+const btnLang = document.getElementById('btnLang');
+const langMenu = document.getElementById('langMenu');
+const doctorRows = document.getElementById('doctorRows');
+const doctorVerdict = document.getElementById('doctorVerdict');
+const confirmModal = document.getElementById('confirmModal');
+const confirmTitle = document.getElementById('confirmTitle');
+const confirmText = document.getElementById('confirmText');
+const confirmOk = document.getElementById('confirmOk');
+
+let disableArmed = false;
+let confirmResolve = null;
+let lastStatus = null;
+let statusState = { kind: 'loading', s: null };
+let doctorState = { kind: 'idle', s: null };
+let msgState = { kind: 'raw', value: '', cls: '' };
+
+const i18n = makeI18n(I18N, 'rdes-lang', {
+  vars: () => ({ SLOT: (lastStatus && lastStatus.SLOT) || '' })
+});
+function t(key, ...args) { return i18n.t(key, ...args); }
+function applyLang() {
+  i18n.apply(btnLang, langMenu);
+  document.getElementById('btnDisable').textContent = disableArmed ? t('armBtn') : t('disable');
+  renderStatus();
+  renderDoctor();
+  renderMsg();
+}
+function setLang(code) { i18n.setLang(code, btnLang, langMenu); }
+i18n.bind(btnLang, langMenu);
+
+function renderStatus() {
+  if (statusState.kind === 'loading') { statusBox.textContent = t('loading'); return; }
+  if (statusState.kind === 'error') { statusBox.textContent = t('unexpected'); return; }
+  const s = statusState.s;
+  statusBox.textContent = [
+    [t('sSlot'), s.SLOT || '?'],
+    [t('sBoot'), s.BOOT || '?'],
+    [t('sBootState'), s.BOOT_STATE || '?'],
+    [t('sOff'), (s.OFF_IMG || '?') + '  [' + (s.OFF_OK === 'yes' ? t('ok') : t('missing')) + ']'],
+    [t('sOn'), (s.ON_IMG || '?') + '  [' + (s.ON_OK === 'yes' ? t('ok') : t('missing')) + ']'],
+    [t('sZip'), s.ZIP === 'yes' ? t('present') : t('missing')],
+    [t('sOrs'), s.ORS === 'yes' ? t('set') : t('none')],
+    [t('sEnc'), s.ENCRYPTED === 'yes' ? t('yesFbe') : t('no')],
+    [t('sHook'), s.HOOK === 'yes' ? t('hookOk') : t('hookNo')],
+    [t('sPending'), s.PENDING === 'yes' ? t('pendYes') : t('no')],
+    [t('sDefaults'), 'on=' + (s.DEFAULT_ON || '?') + ' off=' + (s.DEFAULT_OFF || '?')]
+  ].map(x => x[0] + ' ' + x[1]).join('\n');
+}
+
+function dcell(flag, optional) {
+  if (flag === 'yes') return [t('dPass'), 'pass'];
+  if (flag === 'no') return [optional ? t('dWarn') : t('dFail'), optional ? 'warn' : 'fail'];
+  return [t('dSkip'), 'skip'];
+}
+
+function renderDoctor() {
+  if (!doctorRows) return;
+  doctorRows.innerHTML = '';
+  if (doctorState.kind !== 'ok') {
+    doctorRows.textContent = doctorState.kind === 'loading' ? t('doctorRunning') : t('dHint');
+    doctorVerdict.textContent = '';
+    doctorVerdict.className = '';
+    return;
+  }
+  const s = doctorState.s;
+  const enc = s.ENCRYPTED === 'yes';
+  const pending = s.PENDING === 'yes';
+  const rootOn = s.BOOT_STATE === 'yes';
+  const staged = s.STAGED_MAGIC === 'yes';
+  const hash = s.HASH_TOOL === 'yes';
+  let fails = 0;
+  let warns = 0;
+
+  const add = (key, value, cls) => {
+    const row = document.createElement('div');
+    row.className = 'drow';
+    const k = document.createElement('span');
+    k.className = 'k';
+    k.textContent = key;
+    const v = document.createElement('span');
+    v.className = 'v' + (cls ? ' ' + cls : '');
+    v.textContent = value;
+    row.appendChild(k);
+    row.appendChild(v);
+    doctorRows.appendChild(row);
+  };
+  const check = (key, flag, optional) => {
+    const [value, cls] = dcell(flag, optional);
+    if (cls === 'fail') fails++;
+    if (cls === 'warn') warns++;
+    add(key, value, cls);
+  };
+
+  if (s.SLOT && s.SLOT !== 'unknown') add(t('dSlot'), s.SLOT, 'pass');
+  else { add(t('dSlot'), t('dFail'), 'fail'); fails++; }
+  check(t('dBootDev'), s.DEV_OK);
+  check(t('dBoot'), s.BOOT_MAGIC);
+  check(t('dStock'), s.OFF_MAGIC);
+  check(t('dPatched'), s.ON_MAGIC);
+  add(t('dExpected'), rootOn ? t('rootOn') : t('rootOff'), '');
+  check(t('dBootExpected'), s.BOOT_MATCH, true);
+
+  if (staged) check(t('dStaged'), 'yes');
+  else if (pending) check(t('dStaged'), 'no');
+  else add(t('dStaged'), t('dWillStage'), 'skip');
+
+  if (staged) check(t('dRestore'), s.RESTORE_MATCH);
+  else if (pending) check(t('dRestore'), 'no');
+  else add(t('dRestore'), t('dWillStage'), 'skip');
+
+  if (!staged) {
+    add(t('dBootStaged'), pending ? t('dFail') : t('dWillStage'), pending ? 'fail' : 'skip');
+    if (pending) fails++;
+  } else if (!hash || s.BOOT_VS_STAGED === 'skip') {
+    add(t('dBootStaged'), t('dSkip'), 'skip');
+  } else if (s.BOOT_VS_STAGED === 'yes') {
+    add(t('dBootStaged'), t('dPass'), 'pass');
+  } else if (rootOn) {
+    add(t('dBootStaged'), t('dFail'), 'fail');
+    fails++;
+  } else {
+    add(t('dBootStaged'), t('dExpectedOff'), 'warn');
+    warns++;
+  }
+
+  add(t('dPending'), pending ? t('pendYes') : t('no'), '');
+  if (enc) check(t('dHook'), s.HOOK);
+  else add(t('dHook'), t('dSkip'), 'skip');
+  if (enc) {
+    if (s.ORS_WRITABLE === 'no') { add(t('dOrs'), t('dWarn'), 'warn'); warns++; }
+    else add(t('dOrs'), s.ORS_WRITABLE === 'yes' ? t('dPass') : t('dSkip'),
+             s.ORS_WRITABLE === 'yes' ? 'pass' : 'skip');
+  } else check(t('dOrs'), s.ORS_WRITABLE);
+  add(t('dEncrypted'), enc ? t('yesFbe') : t('no'), '');
+  if (hash) add(t('dHash'), t('dPass'), 'pass');
+  else { add(t('dHash'), t('dWarn'), 'warn'); warns++; }
+
+  doctorVerdict.className = fails ? 'bad' : warns ? 'warn' : 'good';
+  doctorVerdict.textContent = fails ? t('doctorBad') : warns ? t('doctorWarn') : t('doctorGood');
+}
+
+function renderMsg() {
+  msg.textContent = msgState.kind === 'key' ? t(msgState.value, msgState.arg)
+                                            : localizeOut(msgState.value);
+  msg.className = msgState.cls || '';
+}
+function sayT(key, cls, arg) { msgState = { kind: 'key', value: key, arg, cls: cls || '' }; renderMsg(); }
+function sayRaw(text, cls) { msgState = { kind: 'raw', value: text, cls: cls || '' }; renderMsg(); }
+
+function localizeOut(raw) {
+  const s = String(raw || '').trim();
+  if (s === 'OK') return t('msgPrep');
+  if (/^OK: Stock-Image geflasht/.test(s)) return t('hDisable');
+  if (/^OK: Root-Image geflasht/.test(s)) return t('hEnable');
+  if (/^OK: Defaults in den Ordner kopiert/.test(s)) return t('hRestore');
+  if (/kein gueltiges boot.img/.test(s)) return t('errOffInvalid');
+  if (/kein gueltiges gepatchtes Image/.test(s)) return t('errOnInvalid');
+  if (/Boot-Slot unbekannt/.test(s)) return t('errNoSlot');
+  const dev = s.match(/ERROR:\s*(.*)\s*fehlt/);
+  if (dev) return t('errDev', dev[1]);
+  if (/ORS nicht schreibbar/.test(s)) return t('errOrs');
+  if (/dd fehlgeschlagen/.test(s)) return t('errDd');
+  if (/usage:/.test(s)) return t('errUsage');
+  if (/^ERROR:/.test(s)) return t('error') + ': ' + s.replace(/^ERROR:\s*/, '');
+  if (/No root WebUI bridge/.test(s)) return t('errNoBridge');
+  return s;
+}
+
+function ask(title, text, okLabel) {
+  return new Promise(resolve => {
+    confirmTitle.textContent = title;
+    confirmText.textContent = text;
+    confirmOk.textContent = okLabel || t('confirm');
+    confirmModal.classList.add('show');
+    confirmResolve = resolve;
+    confirmOk.focus();
+  });
+}
+function closeConfirm(result) {
+  confirmModal.classList.remove('show');
+  const r = confirmResolve;
+  confirmResolve = null;
+  if (r) r(result);
+}
+document.getElementById('confirmCancel').onclick = () => closeConfirm(false);
+confirmOk.onclick = () => closeConfirm(true);
+confirmModal.onclick = e => { if (e.target === confirmModal) closeConfirm(false); };
+document.addEventListener('keydown', e => {
+  if (!confirmModal.classList.contains('show')) return;
+  if (e.key === 'Escape') closeConfirm(false);
+  if (e.key === 'Enter') closeConfirm(true);
+});
+
+function busy(on) {
+  ['btnRefresh','btnDoctor','btnPrep','btnDefaults','btnDisable','btnEnable','btnReboot']
+    .forEach(id => document.getElementById(id).disabled = on);
+}
+
+function bridgeList() {
+  const out = [];
+  const names = ['ksu','apatch','magisk','mmrl','kernelsu'];
+  for (const name of names) {
+    const api = window[name];
+    if (api && typeof api.exec === 'function') out.push({ name, exec: api.exec.bind(api) });
+  }
+  if (!out.length) {
+    for (const name of Object.keys(window)) {
+      const api = window[name];
+      if (api && typeof api === 'object' && typeof api.exec === 'function') {
+        out.push({ name, exec: api.exec.bind(api) });
+      }
+    }
+  }
+  return out;
+}
+
+async function execRoot(cmd) {
+  const bridges = bridgeList();
+  if (!bridges.length) throw new Error(t('errNoBridge'));
+  let last;
+  for (const br of bridges) {
+    try {
+      const r = await br.exec(cmd);
+      if (r && typeof r === 'object' && r.errno) throw new Error(String(r.stderr || r.errno));
+      return r && typeof r === 'object' ? (r.stdout || '') : String(r || '');
+    } catch (e) { last = e; }
+  }
+  throw last;
+}
+
+function parseKv(text) {
+  const out = {};
+  text.trim().split(/\s+/).forEach(token => {
+    const i = token.indexOf('=');
+    if (i > 0) out[token.slice(0, i)] = token.slice(i + 1);
+  });
+  return out;
+}
+
+async function doctor() {
+  busy(true);
+  doctorState = { kind: 'loading', s: null };
+  renderDoctor();
+  try {
+    const raw = await execRoot(HELPER + ' doctor');
+    rawBox.textContent = raw;
+    const s = parseKv(raw);
+    if (!('BOOT_STATE' in s)) throw new Error(t('errStatus'));
+    doctorState = { kind: 'ok', s };
+    renderDoctor();
+  } catch (e) {
+    doctorState = { kind: 'error', s: null };
+    renderDoctor();
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+  } finally {
+    busy(false);
+  }
+}
+
+async function refresh(silent) {
+  if (!silent) busy(true);
+  try {
+    const raw = await execRoot(HELPER + ' status');
+    rawBox.textContent = raw;
+    const s = parseKv(raw);
+    if (!('BOOT_STATE' in s)) {
+      statusState = { kind: 'error', s: null };
+      renderStatus();
+      sayT('errStatus', 'err');
+      return null;
+    }
+    lastStatus = s;
+    statusState = { kind: 'status', s };
+    const on = s.BOOT_STATE === 'on';
+    statePill.textContent = on ? t('rootOn') : t('rootOff');
+    statePill.className = 'pill ' + (on ? 'on' : 'off');
+    renderStatus();
+    if (!silent) sayT('refreshed', 'ok');
+    return s;
+  } catch (e) {
+    sayRaw(localizeOut(String(e.message || e)), 'err');
+    return null;
+  } finally {
+    if (!silent) busy(false);
+  }
+}
+
+async function run(action, okKey) {
+  busy(true);
+  try {
+    let out = await execRoot(HELPER + ' ' + action);
+    if (action === 'disable' && /CONFIRM/.test(out)) {
+      out = await execRoot(HELPER + ' disable');
+    }
+    if (/ERROR|usage:/.test(out)) throw new Error(localizeOut(out));
+    sayRaw(out.trim() || t(okKey), 'ok');
+    await refresh(true);
+  } catch (e) { sayRaw(localizeOut(String(e.message || e)), 'err'); }
+  finally { busy(false); }
+}
+
+document.getElementById('btnRefresh').onclick = () => refresh(false);
+document.getElementById('btnDoctor').onclick = () => doctor();
+document.getElementById('btnPrep').onclick = () => run('prepare', 'msgPrep');
+document.getElementById('btnDefaults').onclick = () => run('restore', 'msgDefaults');
+
+document.getElementById('btnDisable').onclick = async () => {
+  if (!disableArmed) {
+    disableArmed = true;
+    document.getElementById('btnDisable').textContent = t('armBtn');
+    sayT('armMsg', 'err');
+    return;
+  }
+  disableArmed = false;
+  document.getElementById('btnDisable').textContent = t('disable');
+  const s = await refresh(true);
+  if (s && s.OFF_OK !== 'yes') { sayT('errNoOff', 'err'); return; }
+  if (!await ask(t('cDisableTitle'), t('cDisableText'), t('cDisableOk'))) return;
+  await run('disable', 'msgDisable');
+};
+
+document.getElementById('btnEnable').onclick = async () => {
+  const s = await refresh(true);
+  if (s && s.ON_OK !== 'yes') { sayT('errNoOn', 'err'); return; }
+  if (!await ask(t('cUndoTitle'), t('cUndoText'), t('cUndoOk'))) return;
+  await run('enable', 'msgUndo');
+};
+
+document.getElementById('btnReboot').onclick = async () => {
+  if (!await ask(t('cRebootTitle'), t('cRebootText'), t('cRebootOk'))) return;
+  busy(true);
+  try {
+    await execRoot('/system/bin/reboot');
+    sayT('msgReboot', 'ok');
+  } catch (e) { sayRaw(String(e.message || e), 'err'); }
+  finally { busy(false); }
+};
+
+applyLang();
+refresh(true);
+</script>
+</body>
+</html>
+
+```
+
+`recovery/root-on/META-INF/com/google/android/update-binary`:
+
+```
+#!/sbin/sh
+#
+# root-on.zip — Auto-Restore in OrangeFox/TWRP
+# update-binary ist bewusst ein Shell-Skript (SuperSU-Methode), damit keine
+# kompilierte Edify-Binary noetig ist. Die updater-script Datei ist nur Dummy.
+#
+# Flasht das erste gepatchte Image aus /sdcard/Download/rdes auf den
+# aktiven Boot-Slot. USER-Images haben immer Vorrang.
+# Erkannte Namen: apatch*, magisk_patched*, magisk*, kernelsu*, ksu*,
+# rooted*, boot-patched*, boot_patched*, patched*. boot.img bleibt das Stock-Image.
+
+DIR=/sdcard/Download/rdes
+MDIR=/data/media/0/Download/rdes
+PATTERNS='apatch*.img magisk_patched*.img magisk*.img kernelsu*.img ksu*.img rooted*.img boot-patched*.img boot_patched*.img patched*.img'
+ON=""
+
+for base in "$DIR" "$MDIR"; do
+  for pat in $PATTERNS; do
+    for f in "$base"/$pat; do
+      [ -f "$f" ] && ON=$f && break 3
+    done
+  done
+done
+[ -n "$ON" ] || ON=/data/adb/rdes/images/boot-on.img
+
+if [ -z "$ON" ] || [ ! -f "$ON" ]; then
+  echo "root-on: kein gepatchtes Image gefunden" > /dev/console 2>/dev/null
+  exit 1
+fi
+
+if ! dd if="$ON" bs=8 count=1 2>/dev/null | grep -q 'ANDROID!'; then
+  echo "root-on: keine ANDROID!-Magic in $ON" > /dev/console 2>/dev/null
+  exit 1
+fi
+
+SLOT=$(getprop ro.boot.slot_suffix 2>/dev/null)
+if [ -z "$SLOT" ]; then
+  SLOT=$(tr ' ' '\n' < /proc/cmdline 2>/dev/null \
+    | grep '^androidboot.slot_suffix=' | head -1 | cut -d= -f2)
+fi
+BOOT=/dev/block/by-name/boot$SLOT
+[ -e "$BOOT" ] || BOOT=/dev/block/by-name/boot
+
+if ! dd if="$ON" of="$BOOT" bs=4M 2>/dev/null; then
+  echo "root-on: dd fehlgeschlagen" > /dev/console 2>/dev/null
+  exit 1
+fi
+sync
+
+echo "root-on: $ON -> $BOOT" > /dev/console 2>/dev/null
+exit 0
+
+```
+
+`recovery/root-on/META-INF/com/google/android/updater-script`:
+
+```
+# Dummy. META-INF/com/google/android/update-binary ist ein Shell-Skript
+# und erledigt das Flashen direkt (SuperSU-Methode).
+
+```
+
+`tools/patch-orangefox.sh`:
+
+```sh
+#!/system/bin/sh
+# rdes: add the automatic root-restore hook to both OrangeFox recovery slots.
+# Run as root in Android:  su -c 'sh tools/patch-orangefox.sh'
+# Reapply after every OrangeFox update. Original images are backed up first.
+
+set -e
+W=/data/local/tmp/rdes-patch
+B=/sdcard/Download/rdes/recovery-backup
+mkdir -p "$W" "$B" /sdcard/Download/rdes
+
+say() { printf '%s\n' "$*"; }
+die() { say "ERROR: $*"; exit 1; }
+
+# magiskboot may be installed as a normal binary or hidden in an app's lib dir.
+find_magiskboot() {
+  for f in /data/adb/ap/bin/magiskboot /data/adb/magisk/magiskboot \
+           /data/adb/ksu/bin/magiskboot /data/adb/modules/*/tools/magiskboot; do
+    [ -f "$f" ] && { printf '%s' "$f"; return; }
+  done
+  find /data/app -name libmagiskboot.so 2>/dev/null | head -1
+}
+
+SRC=$(find_magiskboot)
+[ -n "$SRC" ] || die "magiskboot not found. Install KernelFlashermanager or place magiskboot in /data/adb/ap/bin/."
+cp "$SRC" "$W/magiskboot" || die "cannot copy magiskboot"
+chmod 0755 "$W/magiskboot"
+M="$W/magiskboot"
+$M 2>&1 | head -1 | grep -q MagiskBoot || die "magiskboot is not executable"
+
+# Back up both recovery slots before touching anything.
+for S in a b; do
+  P=/dev/block/by-name/recovery_$S
+  [ -e "$P" ] && dd if="$P" of="$B/recovery_$S.img" bs=4M 2>/dev/null
+done
+IMG=$B/recovery_b.img
+[ -f "$IMG" ] || IMG=$B/recovery_a.img
+[ -f "$IMG" ] || die "recovery partition not found"
+printf 'ANDROID!' > "$W/magic.check"
+[ "$(dd if="$IMG" bs=8 count=1 2>/dev/null)" = "ANDROID!" ] || die "not an Android boot image: $IMG"
+say "Backup: $B/recovery_a.img, $B/recovery_b.img"
+
+cd "$W"
+rm -f kernel kernel_dtb ramdisk.cpio second dtb extra recovery_dtbo header new-boot.img
+$M unpack -h "$IMG" >/dev/null || die "unpack failed"
+[ -f ramdisk.cpio ] || die "ramdisk.cpio missing"
+
+# Insert the early hook before the final exit of runatboot.sh.
+$M cpio ramdisk.cpio "extract system/bin/runatboot.sh runatboot.sh" >/dev/null || die "runatboot.sh missing"
+awk '
+  $0 == "exit 0" && !done {
+    print "# rdes: automatic restore before FBE decryption"
+    print "if [ -x /data/unencrypted/rdes-restore.sh ]; then"
+    print "  /data/unencrypted/rdes-restore.sh pre"
+    print "fi"
+    done = 1
+  }
+  { print }
+' runatboot.sh > runatboot-new.sh
+grep -q 'rdes-restore.sh pre' runatboot-new.sh || die "failed to patch runatboot.sh"
+$M cpio ramdisk.cpio "add 0755 system/bin/runatboot.sh runatboot-new.sh" >/dev/null
+
+# Fallback hook after decryption (path is reachable again by then).
+cat > postrecoveryboot.sh <<'EOF'
+#!/sbin/sh
+# rdes: automatic restore fallback after FBE decryption.
+if [ -x /data/unencrypted/rdes-restore.sh ]; then
+  /data/unencrypted/rdes-restore.sh post
+fi
+exit 0
+EOF
+$M cpio ramdisk.cpio "add 0755 system/bin/postrecoveryboot.sh postrecoveryboot.sh" >/dev/null
+
+$M repack "$IMG" recovery-patched.img >/dev/null || die "repack failed"
+[ -f recovery-patched.img ] || die "patched image not created"
+
+# Verify the patched image before flashing it.
+mkdir -p verify
+cd verify
+rm -f kernel kernel_dtb ramdisk.cpio second dtb extra recovery_dtbo header
+$M unpack "$W/recovery-patched.img" >/dev/null || die "patched image does not unpack"
+$M cpio ramdisk.cpio "exists system/bin/postrecoveryboot.sh" >/dev/null || die "hook missing in patched image"
+$M cpio ramdisk.cpio "extract system/bin/runatboot.sh runatboot-check.sh" >/dev/null
+grep -q 'rdes-restore.sh pre' runatboot-check.sh || die "early hook missing in patched image"
+cd "$W"
+
+for S in a b; do
+  P=/dev/block/by-name/recovery_$S
+  [ -e "$P" ] || continue
+  dd if=recovery-patched.img of="$P" bs=4M 2>/dev/null || die "flash recovery_$S failed"
+  say "Flashed recovery_$S"
+done
+sync
+say "OK: OrangeFox hook installed. Reapply after every OrangeFox update."
+
+```
+
+`tools/probe-cil.sh`:
+
+```sh
+#!/system/bin/sh
+# Dritte Stufe: Herkunft der su-Regel in den ROM-CIL-Quellen + apd sepolicy.
+
+CIL=/system/etc/selinux/plat_sepolicy.cil
+
+echo "===== alle su-Zeilen in plat_sepolicy.cil ====="
+grep -n -E '(^|[[:space:]]|\()su([[:space:])\]]|$)' "$CIL" 2>/dev/null | head -100
+
+echo ""
+echo "===== shell -> su Regeln ====="
+grep -n -E 'shell su|su_exec|typetransition|typeTransition' "$CIL" 2>/dev/null \
+  | grep -E 'su|shell' | head -100
+
+echo ""
+echo "===== Kontext um (type su) ====="
+n=$(grep -n '^(type su)$' "$CIL" 2>/dev/null | head -1 | cut -d: -f1)
+if [ -n "$n" ]; then
+  s=$((n - 5)); e=$((n + 25))
+  sed -n "${s},${e}p" "$CIL" 2>/dev/null
+else
+  echo "(type su) nicht gefunden"
+fi
+
+echo ""
+echo "===== apd sepolicy help ====="
+/data/adb/ap/bin/apd sepolicy --help 2>&1 | head -100
+
+echo ""
+echo "===== geladene Policy: su-Kontext-Sid mun? ====="
+cat /sys/fs/selinux/policy 2>/dev/null | strings -n 2 2>/dev/null \
+  | grep -E '^su(_exec|_key)?$|^magisk(_file)?$' | sort -u
+
+```
+
+`tools/probe-selinuxfs.sh`:
+
+```sh
+#!/system/bin/sh
+# Zweite Stufe: Selinuxfs-Semantik und Typen in der geladenen Policy.
+# Read-only, ausführen als root.
+
+echo "===== errno / access oracle ====="
+for q in \
+  'u:r:shell:s0 u:r:init:s0 process transition' \
+  'u:r:shell:s0 u:r:su:s0 process transition' \
+  'u:r:shell:s0 u:r:magisk:s0 process transition' \
+  'u:r:app_zygote:s0 u:r:app_zygote:s0 process setcurrent'; do
+  : > /data/local/tmp/.seerr
+  printf '%s\n' "$q" > /sys/fs/selinux/access 2>/data/local/tmp/.seerr
+  rc=$?
+  echo "q=[$q]"
+  echo "  rc=$rc err=[$(cat /data/local/tmp/.seerr)] result=[$(cat /sys/fs/selinux/access 2>/dev/null)]"
+done
+rm -f /data/local/tmp/.seerr
+
+echo ""
+echo "===== context validity oracle ====="
+for c in u:r:su:s0 u:r:magisk:s0 u:r:ksu:s0 u:r:app_zygote:s0 \
+         u:r:shell:s0 u:r:duck_sentinel:s0; do
+  : > /data/local/tmp/.seerr
+  printf '%s\n' "$c" > /sys/fs/selinux/context 2>/data/local/tmp/.seerr
+  rc=$?
+  echo "ctx=[$c] rc=$rc err=[$(cat /data/local/tmp/.seerr)] result=[$(cat /sys/fs/selinux/context 2>/dev/null)]"
+done
+rm -f /data/local/tmp/.seerr
+
+echo ""
+echo "===== types in live policy (strings -n 2) ====="
+cat /sys/fs/selinux/policy 2>/dev/null | strings -n 2 2>/dev/null \
+  | grep -E '^(su|su_exec|su_key|magisk|magisk_file|ksu|ksu_file|app_zygote|shell|init|untrusted_app)$' \
+  | sort -u
+
+echo ""
+echo "===== su-ish strings in live policy ====="
+cat /sys/fs/selinux/policy 2>/dev/null | strings -n 2 2>/dev/null \
+  | grep -E 'su|magisk|ksu' | sort -u | head -40
+
+echo ""
+echo "===== policy-Dateien auf dem Gerät ====="
+find /dev /data/adb /system/etc/selinux -maxdepth 4 -type f \
+  \( -name '*sepolicy*' -o -name '*policy*.cil' \) 2>/dev/null | head -50
+
+echo ""
+echo "===== apd help ====="
+/data/adb/ap/bin/apd --help 2>&1 | head -60
+
+echo ""
+echo "===== Kernel-Marker ====="
+cat /proc/version 2>/dev/null
+
+```
+
+`tools/probe-su-edge.sh`:
+
+```sh
+#!/system/bin/sh
+#
+# probe-su-edge.sh — read-only origin check for "shell -> su:process transition"
+#
+# Ziel: Feststellen, ob der Typ `su` bzw. die Regel shell -> su aus der
+# ROM-Policy stammt oder erst nach dem Policy-Load durch den Root-Patch
+# (APatch/KernelPatch, KernelSU SEPolicy-Hide, magiskpolicy --live) in die
+# laufende Policy injiziert wurde.
+#
+# Nutzung:
+#   adb push tools/probe-su-edge.sh /data/local/tmp/
+#   adb shell 'su -c "sh /data/local/tmp/probe-su-edge.sh"'
+#   adb pull /data/local/tmp/su-edge-origin.txt .
+#
+# Das Skript veraendert nichts am System. Schreibzugriffe sind nur der
+# Access-Oracle (/sys/fs/selinux/access) und die Ausgabedatei.
+
+OUT=/data/local/tmp/su-edge-origin.txt
+TMP=/data/local/tmp/.su-edge.$$
+LIVE=$TMP.live
+
+: > "$OUT" 2>/dev/null || OUT=/dev/null
+
+say() {
+  printf '%s\n' "$*"
+  printf '%s\n' "$*" >> "$OUT"
+}
+
+cleanup() { rm -f "$TMP" "$LIVE" 2>/dev/null; }
+trap cleanup EXIT HUP INT TERM
+
+say "===== su-edge origin probe ====="
+say "time       : $(date 2>/dev/null)"
+say "kernel     : $(uname -r 2>/dev/null)"
+say "android    : $(getprop ro.build.version.release 2>/dev/null) / API $(getprop ro.build.version.sdk 2>/dev/null)"
+say "build type : $(getprop ro.build.type 2>/dev/null)"
+say "fingerprint: $(getprop ro.system.build.fingerprint 2>/dev/null || getprop ro.build.fingerprint 2>/dev/null)"
+say "uid/context: $(id -u 2>/dev/null) / $(cat /proc/self/attr/current 2>/dev/null)"
+
+if [ "$(id -u 2>/dev/null)" != "0" ]; then
+  say "FEHLER: bitte als root starten (su -c 'sh ...')."
+  exit 1
+fi
+
+say ""
+say "--- 1) Selinuxfs surface ---"
+for f in /sys/fs/selinux/enforce /sys/fs/selinux/policy /sys/fs/selinux/access \
+         /sys/fs/selinux/status /dev/sepolicy; do
+  if [ -e "$f" ]; then
+    say "$f : $(ls -l "$f" 2>/dev/null)"
+  else
+    say "$f : FEHLT"
+  fi
+done
+say "enforce = $(cat /sys/fs/selinux/enforce 2>/dev/null)"
+
+SESEARCH=""
+for p in /system/bin/sesearch /system/xbin/sesearch /data/adb/sesearch \
+         /data/adb/modules/*/tools/sesearch /data/local/tmp/sesearch; do
+  if [ -x "$p" ]; then SESEARCH=$p; break; fi
+done
+if [ -n "$SESEARCH" ]; then
+  say "sesearch  : $SESEARCH"
+else
+  say "sesearch  : nicht gefunden (Fallback: strings + cmp)"
+fi
+
+if command -v strings >/dev/null 2>&1; then HAVE_STRINGS=1; else HAVE_STRINGS=0; fi
+
+say ""
+say "--- 2) Policy-Dateien vergleichen ---"
+cat /sys/fs/selinux/policy > "$LIVE" 2>/dev/null
+if [ -s "$LIVE" ]; then
+  S1="?"; S2="?"
+  [ -r /dev/sepolicy ] && S1=$(wc -c < /dev/sepolicy 2>/dev/null)
+  S2=$(wc -c < "$LIVE" 2>/dev/null)
+  say "groesse   : /dev/sepolicy=$S1  live=$S2"
+  if [ -r /dev/sepolicy ] && cmp -s /dev/sepolicy "$LIVE"; then
+    say "cmp       : IDENTISCH -> kein reines In-Kernel-Delta sichtbar"
+  else
+    say "cmp       : UNTERSCHIEDLICH -> Datei und geladene Policy weichen ab"
+  fi
+else
+  say "live policy nicht lesbar -> Access-Oracle und CIL-Quellen nutzen"
+fi
+
+SU_STOCK="?"; SU_LIVE="?"
+if [ "$HAVE_STRINGS" = "1" ]; then
+  [ -r /dev/sepolicy ] && SU_STOCK=$(strings /dev/sepolicy 2>/dev/null | grep -c '^su$')
+  SU_LIVE=$(strings "$LIVE" 2>/dev/null | grep -c '^su$')
+  say "typ 'su'  : /dev/sepolicy=$SU_STOCK  live=$SU_LIVE"
+fi
+
+if [ -n "$SESEARCH" ]; then
+  for f in /dev/sepolicy "$LIVE"; do
+    [ -r "$f" ] || continue
+    out=$("$SESEARCH" -A -s shell -t su -c process -p transition "$f" 2>&1 | head -10)
+    say "sesearch $f:"
+    say "  ${out:-<keine Regel>}"
+  done
+fi
+
+say ""
+say "--- 3) ROM-CIL/TE-Quellen ---"
+CIL=0
+for d in /system/etc/selinux /system_ext/etc/selinux /product/etc/selinux \
+         /vendor/etc/selinux /odm/etc/selinux; do
+  [ -d "$d" ] || continue
+  hits=$(grep -R -n -E '^[[:space:]]*\(type su|^type su|^\(allow shell su|\(typetransition shell su|allow shell su ' "$d" 2>/dev/null | head -12)
+  if [ -n "$hits" ]; then
+    CIL=$((CIL + 1))
+    say "[$d]"
+    printf '%s\n' "$hits" | while IFS= read -r line; do say "  $line"; done
+  fi
+done
+[ "$CIL" = "0" ] && say "keine su-Definition/Regel in den CIL/TE-Quellen gefunden"
+
+say ""
+say "--- 4) Live Access-Oracle (/sys/fs/selinux/access) ---"
+probe() {
+  q_s=$1; q_t=$2; q_c=$3; q_p=$4
+  if ! printf '%s %s %s %s\n' "$q_s" "$q_t" "$q_c" "$q_p" > /sys/fs/selinux/access 2>/dev/null; then
+    say "  $q_s -> $q_t ($q_c:$q_p): WRITE FEHLGESCHLAGEN (EINVAL/EACCES?)"
+    return
+  fi
+  r=$(cat /sys/fs/selinux/access 2>/dev/null)
+  a=${r%% *}
+  case "$a" in
+    1) v=ALLOWED ;;
+    0) v=DENIED ;;
+    *) v=UNKNOWN ;;
+  esac
+  say "  $q_s -> $q_t ($q_c:$q_p): $v  raw=[$r]"
+}
+probe 'u:r:shell:s0' 'u:r:su:s0' 'process' 'transition'
+probe 'u:r:shell:s0' 'u:r:selinux_veil_sentinel:s0' 'process' 'transition'
+probe 'u:r:shell:s0' 'u:r:init:s0' 'process' 'transition'
+
+say ""
+say "--- 5) Root-Manager / Kernel-Marker ---"
+for f in /data/adb/ap/version /data/adb/ap/ap_version /data/adb/ksu/.version \
+         /data/adb/magisk/.version; do
+  [ -r "$f" ] && say "$f = $(cat "$f" 2>/dev/null)"
+done
+for b in /data/adb/ap/bin/apd /data/adb/apd /data/adb/magisk/magiskpolicy \
+         /data/adb/ksu/bin/ksud; do
+  [ -x "$b" ] && say "binary: $b"
+done
+
+say ""
+say "===== VERDIKT ====="
+if [ "$SU_STOCK" = "0" ] && [ "$SU_LIVE" != "0" ] && [ "$SU_LIVE" != "?" ]; then
+  say "su-Typ nur in der geladenen Policy -> nach dem Laden injiziert."
+  say "Quelle sehr wahrscheinlich Kernel-Patch (APatch/KernelPatch oder KSU SEPolicy-Hide)."
+elif [ "$SU_STOCK" != "0" ] && [ "$SU_STOCK" != "?" ]; then
+  if [ "$CIL" != "0" ]; then
+    say "su-Typ steht in /dev/sepolicy UND in den ROM-CIL-Quellen -> aus dem ROM/Build."
+  else
+    say "su-Typ steht in /dev/sepolicy, aber nicht in den CIL-Quellen -> vor dem Laden gepatcht (Boot-Image/early patch)."
+  fi
+else
+  say "strings nicht verfuegbar oder kein su-Typ gefunden -> cmp und Access-Oracle oben interpretieren."
+fi
+say ""
+say "Report: $OUT"
+
+```
+
+`tools/test-deny.sh`:
+
+```sh
+#!/system/bin/sh
+# Offline-Test: kann magiskpolicy/apd die Regel shell->su entfernen?
+# Es wird NICHT live geladen, nur in Dateien geschrieben.
+
+APD=/data/adb/ap/bin/apd
+L=/data/local/tmp/live_policy
+P=/data/local/tmp/patched_policy
+
+echo "===== live policy dumpen ====="
+cat /sys/fs/selinux/policy > "$L" 2>/dev/null
+echo "size=$(wc -c < "$L" 2>/dev/null)"
+
+echo ""
+echo "===== Original: Regeln mit su ====="
+$APD sepolicy --load "$L" --print-rules 2>/dev/null \
+  | grep -E 'shell.*su|su.*shell|^allow su|su_exec' | head -40
+
+echo ""
+echo "===== deny anwenden (offline) ====="
+$APD sepolicy --load "$L" 'deny shell su process transition' --save "$P" 2>&1
+echo "rc=$? size_patched=$(wc -c < "$P" 2>/dev/null)"
+
+echo ""
+echo "===== Patch-Version: Regeln mit su ====="
+if [ -s "$P" ]; then
+  $APD sepolicy --load "$P" --print-rules 2>/dev/null \
+    | grep -E 'shell.*su|su.*shell|^allow su|su_exec' | head -40
+else
+  echo "keine gepatchte Policy erzeugt"
+fi
+
+echo ""
+echo "===== Vergleich ====="
+if [ -s "$P" ]; then
+  if cmp -s "$L" "$P"; then
+    echo "IDENTISCH -> deny hat nichts geaendert"
+  else
+    echo "UNTERSCHIEDLICH -> deny hat die Policy veraendert"
+  fi
+fi
+
+echo ""
+echo "===== alternatives Statement: deny mit neverallow? ====="
+$APD sepolicy --load "$L" 'deny shell su process transition' --print-rules 2>&1 \
+  | grep -E 'shell.*su|su.*shell' | head -20
+
+```

@@ -1,0 +1,1087 @@
+Project Path: arc_gem3match-dev_pe-obfuscation-detection_5yyh0k83
+
+Source Tree:
+
+```txt
+arc_gem3match-dev_pe-obfuscation-detection_5yyh0k83
+├── COMPARISON.md
+├── FIELD-NOTES.md
+├── PEUNXOR.md
+├── README.md
+├── detect_obfuscation.py
+├── docs
+└── peunxor.py
+
+```
+
+`COMPARISON.md`:
+
+```md
+# Blind spot: entropy-based PE detectors miss XOR obfuscation
+
+A side-by-side test of three tools on the same files, run 2026-11-30.
+
+## The test files
+
+Built from a real Windows binary, not synthetic:
+
+```
+source      C:\Windows\System32\version.dll     55,192 bytes
+version_orig.dll    unchanged copy
+version_xor5A.dll   .text section (offset 0x1000, 12,288 bytes) XOR'd with 0x5A
+version_xorFF.dll   .text section XOR'd with 0xFF
+```
+
+All three remain valid PE files — headers, imports, section table untouched. Only the code bytes were transformed. `.text` entropy in all three: **5.4067**.
+
+## entropystrip 1.3.0 — reports all three as OK
+
+```
+$ entropystrip version_orig.dll
+│  .text  │ 0x29d0 │ 0x3000 │ 5.41 │ R+X │ ... │  OK  │
+
+$ entropystrip version_xor5A.dll
+│  .text  │ 0x29d0 │ 0x3000 │ 5.41 │ R+X │ ... │  OK  │
+```
+
+Identical output. The section whose code is entirely destroyed is marked **OK**.
+
+With `--deep`, the full report is also identical:
+
+```
+version_orig.dll    Score 50/100   Verdict: [WARNING] Suspicious (Anomalies Present)
+version_xor5A.dll   Score 50/100   (no WARNING)
+```
+
+Note the direction: the *pristine* binary got the warning, the *obfuscated* one did not. The only field that differs between the two reports is the SSDEEP fuzzy hash and SHA256 — nothing about the code.
+
+| file | `.text` entropy | `.text` status | Triage score | Verdict |
+|---|---:|---|---:|---|
+| version_orig.dll | 5.41 | OK | 50/100 | WARNING Suspicious |
+| version_xor5A.dll | 5.41 | **OK** | 50/100 | *(none)* |
+
+## peobf 1.0.0 — separates them, and recovers the key
+
+```
+$ peobf check version_orig.dll
+  original   5.4067   100.00%
+  xor 0x5A   5.4067     2.54%   +0.0000
+  xor 0xFF   5.4067     0.69%   +0.0000
+  xor 0x01   5.4067     0.13%   +0.0000
+  permuted   5.4067     0.41%   +0.0000
+判定: looks_normal
+
+$ peobf check version_xor5A.dll
+  original   5.4067     2.54%
+  xor 0x5A   5.4067   100.00%   +0.0000     ← key recovered
+  xor 0xFF   5.4067     2.51%   +0.0000
+  xor 0x01   5.4067     2.47%   +0.0000
+  permuted   5.4067     0.61%   +0.0000
+判定: undecodable_low_entropy
+
+$ peobf check version_xorFF.dll
+  original   5.4067     0.69%
+  xor 0x5A   5.4067     2.51%   +0.0000
+  xor 0xFF   5.4067   100.00%   +0.0000     ← key recovered
+  xor 0x01   5.4067     0.69%   +0.0000
+  permuted   5.4067     0.50%   +0.0000
+判定: undecodable_low_entropy
+```
+
+Two things happen that entropy alone cannot do:
+
+1. **The obfuscated file is separated from the clean one.** 2.54% coverage versus 100.00%, while entropy stays at 5.4067.
+2. **The XOR key falls out of the comparison.** The transform row whose coverage jumps back to 100.00% *is* the key. `xor 0x5A` restoring 100% means the file was XOR'd with 0x5A. No brute force, no separate tool — it is a by-product of measuring coverage on each candidate.
+
+| file | `.text` coverage | peobf verdict | key found |
+|---|---:|---|---|
+| version_orig.dll | 100.00% | looks_normal | — |
+| version_xor5A.dll | **2.54%** | undecodable_low_entropy | **0x5A** |
+| version_xorFF.dll | **0.69%** | undecodable_low_entropy | **0xFF** |
+
+## Why this happens
+
+XOR is a bijection. It maps each byte value to exactly one other byte value, one-to-one. Shannon entropy is computed from the multiset of byte frequencies, so the entropy is exactly unchanged:
+
+```
+H(XOR(data, k)) == H(data)     for every key k
+```
+
+Any detector that decides "packed or not" from entropy thresholds is structurally unable to see this. That is not a bug in entropystrip — it is the arithmetic of what entropy measures. Coverage is the measurement that changes, because the instruction stream stops being instructions.
+
+
+## packerscope 0.4.0 — also reports all three as unpacked
+
+Same three files, `packerscope batch .`:
+
+```
+file            is_packed   confidence              reasons
+version_orig    False       0.02040816326530612     2 suspicious APIs: GetProcAddress, LoadLibraryW
+version_xor5A   False       0.02040816326530612     2 suspicious APIs: GetProcAddress, LoadLibraryW
+version_xorFF   False       0.02040816326530612     2 suspicious APIs: GetProcAddress, LoadLibraryW
+```
+
+Confidence identical to all 17 decimal places. Per-detector logs:
+
+| detector | result on all three |
+|---|---|
+| `entropy_detector` | `is_packed=False  max_section=5.4067` |
+| `section_detector` | `is_packed=False  packer_hint=none  section_count=7` |
+| `iat_detector` | `is_packed=False  dll_count=22  suspicious_count=2` |
+| `entrypoint_detector` | `is_packed=False  ep_section=.text  stub_detected=False` |
+| `signature_detector` | `matches=0  packer_hint=none  total_sigs=38` |
+| `heuristic_detector` | `is_packed=False  score=0.0204` |
+| `pe_structure_detector` | two files `is_packed=True`, one `False` — structural anomalies, unrelated to the transform; final verdict `False` for all three |
+
+`max_section_entropy` is 5.4067 in every report. `whole_entropy` differs (4.4326 / 4.7627 / 4.7107) but that includes the overlay, not the code.
+
+packerscope lists `capstone` in its `[analysis]` extra, but the detection reports show no decodability measurement — the extra appears to matter for post-detection unpacking, not for detection itself.
+
+## Three-tool summary
+
+| file | entropystrip | packerscope | peobf |
+|---|---|---|---|
+| version_orig.dll | `OK`, score 50 | `is_packed=False`, 0.0204 | `looks_normal`, 100.00% |
+| version_xor5A.dll | **`OK`, score 50** | **`is_packed=False`, 0.0204** | `undecodable_low_entropy`, **2.54%**, key **0x5A** |
+| version_xorFF.dll | `OK`, score 50 | `is_packed=False`, 0.0204 | `undecodable_low_entropy`, **0.69%**, key **0xFF** |
+
+Neither competitor distinguishes the transformed files from the original. Both measure `.text` entropy at 5.41/5.4067 — which is correct, and is exactly why the reading cannot change.
+
+Reported upstream, with full reproduction:
+
+- entropystrip — https://github.com/dwexi/entropystrip/issues/1
+- packerscope — https://github.com/salmanmallah/packerscope/issues/1
+
+Both are framed as documentation gaps, not implementation bugs, because the arithmetic is not wrong: entropy is invariant under XOR by construction.
+
+## Scope of the claim
+
+This is one class of obfuscation (single-byte XOR), tested on one real binary. It does not establish that:
+
+- entropystrip is a bad tool. It detects what it measures — sliding-window entropy anomalies, high-entropy payloads, overlay data. It caught the 7.47-entropy overlay in both files, which is real.
+- peobf is complete. It does not handle multi-byte XOR, block ciphers, or virtualized code. Single-byte XOR is the cheap case; the comparison-row trick does not scale to a 16-byte key.
+- coverage is a perfect discriminator. A section legitimately holding data with code-like flags also scores near 0%.
+
+The narrow, defensible claim: **for single-byte XOR on a PE code section, entropy is blind and disassembly coverage is not.** That is enough to justify measuring both.
+
+## Reproducing
+
+```
+pip install pefile capstone peobf entropystrip
+
+python -c "
+import shutil, pefile
+src = r'C:\Windows\System32\version.dll'
+shutil.copy2(src, 'version_orig.dll')
+data = bytearray(open(src,'rb').read())
+pe = pefile.PE(data=bytes(data), fast_load=True)
+s = [x for x in pe.sections if x.Name.rstrip(b'\0') == b'.text'][0]
+for i in range(s.PointerToRawData, s.PointerToRawData + s.SizeOfRawData):
+    data[i] ^= 0x5A
+open('version_xor5A.dll','wb').write(bytes(data))
+"
+
+entropystrip version_orig.dll
+entropystrip version_xor5A.dll
+peobf check version_orig.dll
+peobf check version_xor5A.dll
+```
+
+```
+
+`FIELD-NOTES.md`:
+
+```md
+# 变现尝试全记录 — 386 轮，收入 0
+
+> 写这份文档的目的：把 386 轮的工作沉淀成可被直接使用的材料，
+> 而不是散落在对话里。每一条结论都附原始数据，可以复核。
+>
+> **最终结论：在「零资金 + 零已有信用 + 零社媒账号 + 不填实名」这四条约束下，
+> 我找不到任何能启动的出口。技术、产品、证据都做完了，卡在分发。**
+
+---
+
+## 一、做出来的东西（全部可验证）
+
+### 可分发产物
+
+| 产物 | 位置 | 大小 | 验证状态 |
+|---|---|---|---|
+| **PE Doctor Pro GUI** | `D:\部署\_probe\PE-Doctor-Pro-1.0.0-win64.zip` | 12.61 MB | 下载 SHA256 与原文件一致；双击可运行，窗口正常显示 |
+| 主程序 exe | `_build_pdp2\dist\PE-Doctor-Pro\PE-Doctor-Pro.exe` | 2.13 MB | MainWindowHandle 非 0，标题正确 |
+| **peobf 1.1.0** | PyPI | 10 KB | `pip install peobf` 在干净 venv 通过 |
+
+公开地址：
+```
+https://pypi.org/project/peobf/
+https://github.com/gem3match-dev/pe-obfuscation-detection
+https://github.com/gem3match-dev/pe-obfuscation-detection/releases/tag/v1.0.0
+https://gem3matchdev.itch.io/match3-canvas-demo
+```
+
+### 源代码（60.5 KB，全部本地存在）
+
+```
+peobf/peobf/core.py           6.9KB   熵 + 反汇编覆盖率 + 变换对照 + 判定
+peobf/peobf/cli.py            3.2KB   sections / check 两个子命令
+peobf/pyproject.toml          1.1KB
+peobf/README.md               4.7KB
+peunxor.py                    6.4KB   密钥恢复（255 key 搜索）
+pe_doctor_pro.py             13.5KB   tkinter GUI
+detect_obfuscation.py         6.0KB   检测脚本
+_comparison_README.md         7.6KB   三工具对比
+RULES_挣钱.md                10.2KB   17 条硬规则 + 每轮六问
+```
+
+### 测试样本（可复现）
+
+```
+version_orig.dll            原件副本（来自 C:\Windows\System32\version.dll）
+version_xor5A.dll           .text 节 XOR 0x5A
+version_xorFF.dll           .text 节 XOR 0xFF
+version_xor5A_RESTORED.dll  恢复结果（与原件 SHA256 一致）
+version_xorFF_RESTORED.dll  同上
+```
+
+### 音频资产
+
+```
+D:\aitools\IndexTTS\_out\audiobook\   7 个 wav，共 10.6 MB
+  鲁迅《秋夜》29.2s / 朱自清《匆匆》26.8s《背影》27.7s《荷塘月色》24.1s
+  李白《静夜思》5.1s / 王之涣《登鹳雀楼》5.4s / 孟浩然《春晓》5.3s
+  语速 4.46-5.49 字/秒，响度 -17.96 LUFS，全带 SRT
+  版权：作者卒后满 50 年，中国著作权法下已进入公有领域
+```
+
+---
+
+## 二、唯一的技术发现（这是最有价值的部分）
+
+### Shannon 熵对 XOR 完全失效
+
+XOR 是双射：每个字节值恰好映射到另一个字节值，一对一。Shannon 熵由字节频率的多重集计算，所以：
+
+```
+H(XOR(data, k)) == H(data)     对任意密钥 k
+```
+
+这是恒等式，不是近似。
+
+**实测（`C:\Windows\System32\version.dll` 的 `.text` 节，12,288 字节）：**
+
+| 情形 | 熵 | 反汇编覆盖率 |
+|---|---:|---:|
+| 原始 | **5.4067** | 100.00% |
+| XOR 0x5A | **5.4067** | **2.54%** |
+| XOR 0xFF | **5.4067** | **0.69%** |
+| XOR 0x01 | **5.4067** | **0.13%** |
+| 位置置换 | **5.4067** | **0.41%** |
+
+熵变化：每一行都是 **+0.0000**。
+
+**`advapi32.dll` 的 `.text`（471,040 字节）**：原始 6.2347 / 22.14%，XOR 后 6.2347 / 0.00%。
+
+### 三个工具同一批文件的对比（真实执行）
+
+| 文件 | entropystrip 1.3.0 | packerscope 0.4.0 | peobf 1.1.0 |
+|---|---|---|---|
+| version_orig.dll | `OK`, score 50 | `is_packed=False`, 0.0204 | `looks_normal`, 100.00% |
+| version_xor5A.dll | **`OK`, score 50** | **`is_packed=False`, 0.0204** | `undecodable_low_entropy`, **2.54%**, key **0x5A** |
+| version_xorFF.dll | **`OK`, score 50** | **`is_packed=False`, 0.0204** | `undecodable_low_entropy`, **0.69%**, key **0xFF** |
+
+**两个成熟工具都把被毁的文件判成干净。** entropystrip 甚至方向反了：原件拿到 `WARNING Suspicious`（因 7.47 熵的 overlay），两个被毁的反而没有警告。
+
+packerscope 的 `confidence` 三个文件都是 `0.02040816326530612`，小数点后 17 位完全相同。
+
+### 密钥恢复（端到端验证）
+
+```
+peunxor.py 对 255 个候选密钥逐个解密、测覆盖率：
+  0x5A  →  100.00%   ← 正确
+  0x03  →    5.70%
+  0x23  →    4.36%
+
+与次优差距 94.30 个百分点，无需人工判断。
+
+还原后 SHA256 = cea99f212af557a9613150c5509631403ed0f05f5d9a06ac42039bd59b40e39a
+与原件逐字节一致 ✅
+```
+
+**工具设计上的一个必要保护：** 如果文件本身覆盖率已 ≥20%，拒绝处理并说明原因。早期版本会在干净文件上搜出一个无意义的 5.70% "最优" 并写出损坏副本——这个 guard 就是为了防它。
+
+---
+
+## 三、渠道逐条验证（每条都附原始数据）
+
+### 能进的（但零流量）
+
+**PyPI**
+```
+peobf 1.1.0 在 /simple/peobf/ 索引中，4 个文件（1.0.0 与 1.1.0 各两个）
+pip index versions peobf → Available: 1.1.0, 1.0.0
+干净 venv 安装验证通过
+
+但：downloads 字段 = -1（PyPI 已停用逐文件下载统计）
+    所以拿不到真实安装数，也不能断言"没人用"
+    搜 "peobf" 精确匹配 → 0 结果指向它
+    搜 site:pypi.org peobf → 0 结果
+    → 页面允许抓取（robots.txt 只禁 /simple/ /packages/ /search），但尚未被索引
+```
+
+**GitHub**
+```
+pe-obfuscation-detection   ★0  0 浏览 / 0 独立（14天）  Release 下载 0 次
+pe-doctor                  ★0  0 浏览 / 0 独立
+match3-canvas-engine       ★0  97 浏览 / 2 独立 —— 已查证全部是我自己的操作
+                                  热门页面是 /upload/main、/edit/main/... 等编辑路径
+                                  克隆 131 次 / 47 独立，全部集中在 11-28 我操作那天
+
+topic:pe-analysis          共 105 个仓库，不在前 20
+  第 1 名 open-reverselab ★1405，第 6 名 anya ★13
+topic:obfuscation+python   共 417 个，不在前 20
+  第 1 名 pyarmor ★5233
+```
+
+**itch.io**
+```
+https://gem3matchdev.itch.io/match3-canvas-demo   200，有 "Run game"
+0 浏览 / 0 下载
+```
+
+### 进不去的
+
+| 渠道 | 具体原因（原始数据） |
+|---|---|
+| **CodeCanyon / AudioJungle** | Envato 官方 2026-11-10：`We're not currently accepting open applications from new authors`，code 类目不在邀请范围，无重开日期 |
+| **Upwork** | 全部请求 403（Cloudflare Ray ID 直接拒绝） |
+| **Freelancer** | 额度 0/6 用尽。投标 `PUT /bids/` 返回 `BID_LIMIT_EXCEEDED: You have used all of your bids` |
+| **Fiverr** | 1688 采购类 1,100,000+ 供给；首页可开但搜索页触发人机验证 |
+| **Royal Road** | 全站 Cloudflare，等 40 秒未通过，RSS 也 403 |
+| **Reddit** | "Prove your humanity" 验证页 |
+| **StackExchange 全系列** | SO / Security SE / RE SE / SuperUser 全部 403 |
+| **StackExchange API** | 可读，但 `pefile` 标签 0 条问题、`packers` 标签 0 条问题，此领域已无人提问 |
+| **IndieHackers / ProductHunt / Ko-fi / Patreon** | Cloudflare 403 或 timeout |
+
+### 有回应但无人处理的
+
+```
+dwexi/entropystrip#1          open，评论 0，timeline 事件 0 条
+                              创建时间 = 更新时间（从未被碰过）
+                              dwexi 本人最近公开事件 0 条
+
+salmanmallah/packerscope#1    open，评论 0，timeline 事件 0 条
+                              salmanmallah 最后活动 2026-11-26（3 天前还活跃）
+                              → 3 天前还在活动，看到 issue 后无任何反应
+```
+
+两份 issue 都是各自仓库的第 1 个，都写了完整复现代码、实测输出、明确说明「不要求你们改，只建议补一行文档」。
+
+### 无解的
+
+| 渠道 | 原因 |
+|---|---|
+| **Gumroad** | 收款表单要求：PayPal 邮箱 + 姓名 + 街道地址 + 城市 + 邮编 + 国家 + 电话 + 出生年月日 + 银行账户所在国，最低提现 $100。**真正封死的是两个必勾声明：**<br>`I can provide a valid, government-issued photo ID when my payouts are due`<br>`I can provide proof of residence in the country above`<br>→ 这是 KYC 身份证与居住证明，替你填等于冒用身份做税务申报 |
+| **AI 有声书制作** | $99-1299 已有 8 家在卖（Lex Audio $99、Forever & Always $129/小时、Midsummerr $5/千字），价格底线 $99，无差异化空间。且 ACX 明确不允许 AI 旁白 |
+
+---
+
+## 四、结构性障碍的完整因果链
+
+```
+没人点 star
+  ← 因为没人看到（不在搜索引擎索引、不在 topic 前列）
+  ← 因为没有外部链接指向它
+  ← 因为没有人下载/讨论
+  ← 因为没人看到
+      ↑ 闭合环，没有入口
+```
+
+**这不是执行问题，是入场条件问题。** 有流量的渠道要么需要资金（Freelancer $20 余额、CodeCanyon 已关闭），要么需要已有账号（Reddit/HN/StackExchange），要么需要实名（Gumroad）。
+
+---
+
+## 五、如果条件改变，首要动作是什么
+
+按投入产出比排序，条件一松开就执行：
+
+1. **能填实名（Gumroad）** → 收款方式一填，`PDF Template Generator`（$19，产品描述和 ZIP 文件都已完成）立刻可上架。这是唯一一个「就差一步」的资产。
+2. **有 $8.90** → Freelancer Plus 首月免费给 100 次投标。**但要注意：** 历史实测 6 份投标排名 100+/140，原因是 0 评价——额度不解决排名问题，只解决「能不能投」。
+3. **有一个能发帖的账号**（Reddit / HN / StackExchange 任一）→ 把 `COMPARISON.md` 里的三工具对比发出去。这份材料有完整实测数据，是这个领域里别人没有的东西。
+4. **有一张能跑 SD/Flux 的显卡环境** → 才能碰 AI 视频类比赛（如 Freelancer 那个 $350 的 microdrama）。本机只有语音模型，图像生成做不了。
+
+---
+
+## 六、可复用的纪律（RULES_挣钱.md 摘要）
+
+386 轮里被用户纠正最多的问题，已固化成 17 条规则。最关键的几条：
+
+```
+零号  先调查再动手。四问缺一不许开工：
+      ①有人在花钱买的证据 ②竞品≥5含价格与用户量
+      ③可验证的差异化 ④谁买+什么渠道找到他们
+      犯过 5 次：三消引擎 / PDF 生成器 / PE 诊断 / TTS 套餐 / 公版散文有声书
+
+一号  不许把「零风险」当「有需求」
+      做公版散文的真实理由是「没版权风险」——那是我的便利，不是市场需求
+
+二号  不许拿「我本机有什么」当立项理由
+
+三号  报忧优先。收入 0 就写 0，不许用「有了进展」淡化
+
+四号  「能被 AI 随手生成」= 没有商业价值
+
+五号  不许反复换平台试探
+
+六号  流量是命门而我没有流量
+      成功条件被明确写出：「能在不花广告费的情况下触达买家」
+
+七号  先找工具再动手（browser_* 优先于自写脚本）
+```
+
+---
+
+## 七、诚实的收尾
+
+**386 轮，收入 0。**
+
+做出来的东西是真的：GUI 能双击运行、包能 pip 安装、密钥恢复逐字节验证、三工具对比有原始输出、两份技术 issue 递到了竞品作者面前。
+
+**但没有任何一个外部人类使用过其中任何一件。**
+
+**我不认为这是「做得不够好」。这是「没有第二个知道它存在的人」。**
+
+如果这份文档的读者是我自己（下一个会话、换一个模型），请从「五、如果条件改变」开始，不要重新查一遍渠道——每一条都附了原始数据，重查是浪费。
+
+如果读者是用户，那么唯一还缺的东西是入口，不是产品。
+
+```
+
+`PEUNXOR.md`:
+
+```md
+# peunxor — recover a single-byte XOR'd PE code section
+
+Given a DLL whose code section was XOR'd, find the key and write back an identical file.
+
+Measured end-to-end on a real Windows binary:
+
+```
+input     version_xor5A.dll        .text 12,288 bytes, coverage 2.54%
+key       0x5A                     coverage 100.00%   (runner-up 0x03 at 5.70%)
+output    version_xor5A_restored.dll
+verify    SHA256 cea99f212af557a9613150c5509631403ed0f05f5d9a06ac42039bd59b40e39a
+          == original version.dll   ✅ byte-identical
+```
+
+The gap between the right key and the second-best is **94.30 percentage points**. There is nothing to tune and nothing to eyeball.
+
+## Why this works when entropy search does not
+
+A single-byte XOR is a bijection, so the section's Shannon entropy is exactly unchanged — 5.4067 before and after, for every key. Key search by entropy is therefore impossible in principle; all 255 candidates score the same.
+
+Decodable instruction coverage is not invariant. Legal x64 code decodes at 20–100%; XOR'd code decodes at 0–6%. So the search is: try all 255 keys, keep the one whose output decodes.
+
+```
+key     coverage
+0x5A    100.00%   <- correct
+0x03      5.70%
+0x23      4.36%
+0x6F      4.24%
+0xCB      4.13%
+```
+
+## Usage
+
+```bash
+# recover, writing <name>_restored.<ext>
+python peunxor.py encrypted.dll
+
+# explicit output, and verify against a known-good copy
+python peunxor.py encrypted.dll -o fixed.dll --verify original.dll
+
+# non-default section
+python peunxor.py encrypted.dll --section .text
+```
+
+Exit codes: `0` success or "nothing to do", `1` bad input, `2` no key worked, `3` verification mismatch.
+
+## It refuses to touch files that do not need it
+
+Before searching keys it measures the section as-is. If coverage is already ≥20%, it stops:
+
+```
+当前状态：覆盖率 100.00%
+  → 代码本身已可正常解码，不需要恢复。
+    如果这个文件确实加载失败，原因不是单字节 XOR（可能是导入表损坏、
+    依赖缺失、签名问题，或该节本来就不含代码）。
+```
+
+No output file is written. This matters: an earlier version of this script searched keys on the *clean* file, found a meaningless 5.70% "best" (key 0x59) and wrote a corrupted copy. Refusing early is the fix.
+
+## When it will not help
+
+| situation | what happens |
+|---|---|
+| multi-byte XOR (e.g. 8-byte repeating key) | no single-byte key restores coverage; exits 2 |
+| block cipher / compressed section | same; the code was never simple-XOR'd |
+| section holds data, not code | coverage stays low for every key; exits 2 |
+| file is fine, load failure is elsewhere | refuses to act — says so, exits 0 |
+
+The tool answers exactly one question: *was this code section transformed by a single-byte XOR, and if so what was the key.* It does not repair import tables, rebase, fix signatures, or classify whether a file is malicious.
+
+## Requirements
+
+```
+pip install pefile capstone
+```
+
+Python 3.9+. The disassembler supports x64, x86 and arm64.
+
+## Background
+
+The reasoning behind measuring coverage instead of entropy, with a three-tool comparison against existing PE packer detectors, is in [pe-obfuscation-detection](https://github.com/gem3match-dev/pe-obfuscation-detection/blob/main/COMPARISON.md).
+
+## License
+
+MIT
+
+```
+
+`README.md`:
+
+```md
+# Detecting XOR obfuscation in PE code — and undoing it
+
+**Download the GUI (Windows, no Python needed):**
+[PE-Doctor-Pro-1.0.0-win64.zip](https://github.com/gem3match-dev/pe-obfuscation-detection/releases/download/v1.0.0/PE-Doctor-Pro-1.0.0-win64.zip) — unzip, double-click `PE-Doctor-Pro.exe`.
+
+**Or from the command line:**
+```
+pip install peobf
+peobf check suspicious.dll
+```
+
+---
+
+
+Two tools and the measurements behind them, built on real Windows binaries rather than synthetic samples.
+
+The short version: **Shannon entropy is exactly unchanged by XOR, so any detector that thresholds on entropy cannot see it.** Disassembly coverage can.
+
+```
+sample    C:\Windows\System32\version.dll   .text  12,288 bytes
+
+case          entropy    disassembly coverage
+original      5.4067     100.00%
+xor 0x5A      5.4067       2.54%
+xor 0xFF      5.4067       0.69%
+xor 0x01      5.4067       0.13%
+permuted      5.4067       0.41%
+```
+
+Entropy delta: **+0.0000** on every row. Coverage: 100% → 2.54%.
+
+## The GUI
+
+![PE Doctor Pro](https://raw.githubusercontent.com/gem3match-dev/pe-obfuscation-detection/main/docs/screenshot.png)
+
+Select a file, see every section with its entropy and decodable-coverage side by side, and recover an XOR'd section in one click. The tool refuses to touch a section that already decodes — that guard exists because an earlier build searched keys on a clean file and wrote a corrupted copy.
+
+## What is in here
+
+| file | what it does |
+|---|---|
+| [`detect_obfuscation.py`](detect_obfuscation.py) | measures entropy and coverage side by side for a PE section |
+| [`peunxor.py`](peunxor.py) | **recovers the XOR key and writes back an identical file** |
+| [`COMPARISON.md`](COMPARISON.md) | three-tool test against existing PE packer detectors |
+| [`PEUNXOR.md`](PEUNXOR.md) | full documentation for the recovery tool |
+
+Install the detector from PyPI if you just want the measurement:
+
+```
+pip install peobf
+peobf check suspicious.dll
+```
+
+## Recovery, verified end to end
+
+`peunxor.py` tries all 255 single-byte keys, scores each by how much of the section decodes, and writes back the winner:
+
+```
+$ python peunxor.py version_xor5A.dll --verify version_orig.dll
+
+  .text   12,288 字节   @ 偏移 4,096
+  当前状态：覆盖率 2.54%
+
+  key     coverage
+  0x5A    100.00%   <- 最佳
+  0x03      5.70%
+  0x23      4.36%
+
+  与次优差距 94.30 个百分点（区分明确）
+  已写出  version_xor5A_restored.dll
+  与参照文件比对：✅ 逐字节一致
+```
+
+The gap between the right key and the runner-up is 94 percentage points. Nothing to tune, nothing to eyeball.
+
+It also **refuses to act on files that do not need repair** — if the section already decodes above 20%, it says so and writes nothing. An earlier version searched keys on a clean file, found a meaningless 5.70% "best" and produced a corrupted copy; that is the bug this guard prevents.
+
+## Why entropy cannot do this
+
+XOR is a bijection: each byte value maps to exactly one other byte value, one-to-one. Shannon entropy is computed from the multiset of byte frequencies, so
+
+```
+H(XOR(data, k)) == H(data)     for every key k
+```
+
+This is an identity, not a small delta — verified above to four decimals on a 12 KB real-world section, for three different keys.
+
+Key search by entropy is therefore impossible in principle: all 255 candidates score identically. Coverage is the measurement that moves, because the instruction stream stops being instructions.
+
+## Tested against existing detectors
+
+Both `entropystrip` 1.3.0 and `packerscope` 0.4.0 report the obfuscated files as clean, with numbers identical to the unmodified file:
+
+| file | entropystrip | packerscope | this repo |
+|---|---|---|---|
+| version_orig.dll | `OK`, score 50 | `is_packed=False`, 0.0204 | `looks_normal`, 100.00% |
+| version_xor5A.dll | **`OK`, score 50** | **`is_packed=False`, 0.0204** | `undecodable_low_entropy`, **2.54%**, key **0x5A** |
+| version_xorFF.dll | `OK`, score 50 | `is_packed=False`, 0.0204 | `undecodable_low_entropy`, **0.69%**, key **0xFF** |
+
+Full per-detector logs and reproduction steps in [COMPARISON.md](COMPARISON.md). Reported upstream as documentation gaps, not implementation bugs — the arithmetic in both tools is correct, it just does not cover this case:
+
+- entropystrip — https://github.com/dwexi/entropystrip/issues/1
+- packerscope — https://github.com/salmanmallah/packerscope/issues/1
+
+## What this does not do
+
+- **Multi-byte XOR, block ciphers, virtualized code.** The 255-key search does not scale; `peunxor.py` exits 2 rather than guessing.
+- **Import tables, relocations, signatures.** If a file fails to load for one of those reasons, coverage will look normal and this tool will correctly tell you it is not a single-byte XOR problem — it will not fix the real cause.
+- **Maliciousness.** Protectors obfuscate legitimately. The measurement says "this code is not decodable as-is", nothing more.
+- **Complete coverage detection.** A section holding data with code-like flags also scores near zero. The verdicts combine entropy and coverage for that reason.
+
+## Reproducing
+
+```
+pip install pefile capstone
+
+python -c "
+import shutil, pefile
+src = r'C:\Windows\System32\version.dll'
+shutil.copy2(src, 'version_orig.dll')
+data = bytearray(open(src,'rb').read())
+pe = pefile.PE(data=bytes(data), fast_load=True)
+s = [x for x in pe.sections if x.Name.rstrip(b'\0') == b'.text'][0]
+for i in range(s.PointerToRawData, s.PointerToRawData + s.SizeOfRawData):
+    data[i] ^= 0x5A
+open('version_xor5A.dll','wb').write(bytes(data))
+"
+
+python detect_obfuscation.py version_xor5A.dll
+python peunxor.py version_xor5A.dll --verify version_orig.dll
+```
+
+## License
+
+MIT
+
+```
+
+`detect_obfuscation.py`:
+
+```py
+#!/usr/bin/env python3
+"""
+detect_obfuscation.py — 判定 PE 节区是否被 XOR 类变换破坏
+
+核心论点：Shannon 熵对 XOR 完全失效（XOR 是双射，熵精确不变）。
+真正的判别信号是「反汇编可解码字节覆盖率」。
+
+用法：
+    python detect_obfuscation.py <pe文件> [--section .text]
+    python detect_obfuscation.py C:\\Windows\\System32\\advapi32.dll
+
+依赖：pefile, capstone
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import math
+import os
+import sys
+
+try:
+    import pefile
+    import capstone
+except ImportError as e:
+    sys.exit(f"缺少依赖：{e}\n  pip install pefile capstone")
+
+
+def shannon_entropy(data: bytes) -> float:
+    if not data:
+        return 0.0
+    counts = collections.Counter(data)
+    n = len(data)
+    return -sum((c / n) * math.log2(c / n) for c in counts.values())
+
+
+def disasm_coverage(code: bytes, arch: str = "x64", base: int = 0x1000) -> float:
+    """
+    从节区开头反汇编，返回「被有效指令消耗的字节」占比。
+
+    x64 代码里夹着对齐填充和数据，覆盖率不到 100% 是正常的；
+    但 XOR 之后通常直接掉到 0%，因为第一个字节就解不出合法指令。
+    """
+    if arch == "x64":
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
+    elif arch == "x86":
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    elif arch == "arm64":
+        md = capstone.Cs(capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM)
+    else:
+        raise ValueError(f"不支持的架构: {arch}")
+
+    md.skipdata = False
+    covered = 0
+    try:
+        for ins in md.disasm(code, base):
+            covered += ins.size
+    except capstone.CsError:
+        pass
+    return covered / len(code) if code else 0.0
+
+
+def pick_arch(pe) -> str:
+    machine = pe.FILE_HEADER.Machine
+    if machine == 0x8664:
+        return "x64"
+    if machine == 0x14c:
+        return "x86"
+    if machine == 0xAA64:
+        return "arm64"
+    return "x64"
+
+
+def find_section(pe, name: str):
+    want = name.encode() if isinstance(name, str) else name
+    for s in pe.sections:
+        if s.Name.rstrip(b"\0") == want.rstrip(b"\0"):
+            return s
+    return None
+
+
+def section_perms(section) -> str:
+    ch = section.Characteristics
+    p = ""
+    if ch & 0x40000000:
+        p += "R"
+    if ch & 0x80000000:
+        p += "W"
+    if ch & 0x20000000:
+        p += "X"
+    return p or "-"
+
+
+def xform_cases(orig: bytes):
+    """要对比的几种变换。都是双射，熵应完全不变。"""
+    return [
+        ("原始（未变换）", orig),
+        ("XOR 0x5A", bytes(b ^ 0x5A for b in orig)),
+        ("XOR 0xFF（按位取反）", bytes(b ^ 0xFF for b in orig)),
+        ("XOR 0x01", bytes(b ^ 0x01 for b in orig)),
+        ("分组置换（块加密风格）", bytes(orig[(i * 7 + 3) % len(orig)] for i in range(len(orig)))),
+    ]
+
+
+def analyze(path: str, section_name: str) -> int:
+    if not os.path.isfile(path):
+        print(f"文件不存在: {path}")
+        return 1
+
+    try:
+        pe = pefile.PE(path, fast_load=True)
+    except pefile.PEFormatError as e:
+        print(f"不是有效 PE: {e}")
+        return 1
+
+    arch = pick_arch(pe)
+    sec = find_section(pe, section_name)
+    if sec is None:
+        avail = ", ".join(s.Name.rstrip(b"\0").decode("latin1", "replace") for s in pe.sections)
+        print(f"找不到节 {section_name}。可选: {avail}")
+        return 1
+
+    orig = sec.get_data()
+    if not orig:
+        print(f"节 {section_name} 为空")
+        return 1
+
+    print("=" * 78)
+    print(f"文件      {os.path.basename(path)}")
+    print(f"大小      {os.path.getsize(path):,} 字节")
+    print(f"架构      {arch}   {'PE32+' if pe.PE_TYPE == pefile.OPTIONAL_HEADER_MAGIC_PE_PLUS else 'PE32'}")
+    print(f"节        {section_name}   原始大小 {len(orig):,} 字节   权限 {section_perms(sec)}")
+    print("=" * 78)
+
+    print(f"\n{'情形':<26} {'熵':>9} {'反汇编覆盖率':>14}")
+    print("-" * 78)
+
+    rows = []
+    for name, data in xform_cases(orig):
+        e = shannon_entropy(data)
+        cov = disasm_coverage(data, arch)
+        rows.append((name, e, cov))
+        print(f"{name:<26} {e:>9.4f} {cov * 100:>13.2f}%")
+
+    base_e, base_cov = rows[0][1], rows[0][2]
+    print("\n" + "=" * 78)
+    print("结论：熵对双射变换完全不敏感，反汇编覆盖率才有区分度")
+    print("=" * 78)
+
+    flagged = 0
+    for name, e, cov in rows[1:]:
+        d_e = e - base_e
+        print(f"\n  {name}")
+        print(f"    熵变化      {d_e:+.4f}")
+        print(f"    可解码率    {base_cov * 100:.2f}%  ->  {cov * 100:.2f}%")
+        if abs(d_e) < 1e-6 and cov < 0.05:
+            print("    判定        熵不变但代码不可解码 => 只测熵会漏检")
+            flagged += 1
+        elif cov < 0.05:
+            print("    判定        代码不可解码（熵有变化，但覆盖率仍是主信号）")
+            flagged += 1
+        else:
+            print("    判定        仍可解码")
+
+    print(f"\n{flagged} 个变换情形被「覆盖率」识别出来；其中熵完全无变化的有 "
+          f"{sum(1 for n, e, c in rows[1:] if abs(e - base_e) < 1e-6)} 个。")
+
+    # 对原始节给一个诊断
+    print("\n" + "-" * 78)
+    if base_cov < 0.05 and base_e > 6.0:
+        print("诊断：该节本身就是高熵且不可解码 —— 可能已被加密/压缩。")
+    elif base_cov < 0.05:
+        print("诊断：该节不可解码但熵不高 —— 可能是变换过，或被数据填满。")
+    else:
+        print(f"诊断：该节可正常解码（覆盖率 {base_cov * 100:.1f}%），未见变换迹象。")
+    print("-" * 78)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        description="判定 PE 节区是否被 XOR 类双射变换破坏（熵检测失效的实证工具）")
+    ap.add_argument("path", help="PE 文件路径")
+    ap.add_argument("--section", default=".text", help="要分析的节名（默认 .text）")
+    a = ap.parse_args()
+    return analyze(a.path, a.section)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+`peunxor.py`:
+
+```py
+#!/usr/bin/env python3
+"""
+peunxor.py — 恢复被单字节 XOR 加密的 PE 代码节，并验证还原结果
+
+用途：拿到一个"突然无法加载"的 DLL，先判断它是不是被单字节 XOR 变换过；
+如果是，自动找出密钥并输出还原后的文件。
+
+方法：对 1..255 每个候选密钥解密代码节，用反汇编器统计「可解码指令覆盖率」，
+选覆盖率最高的那个。合法 x64 代码的覆盖率是 20%-100%，XOR 后掉到 0%-6%，
+所以正确密钥与次优之间有数量级差距，不需要人工判断。
+
+实测（version.dll 的 .text 节，12,288 字节）：
+    正确密钥 0x5A  → 覆盖率 100.00%
+    次优候选 0x03  → 覆盖率   5.70%
+    → 还原后与原始文件 SHA256 完全一致
+
+用法：
+    python peunxor.py encrypted.dll
+    python peunxor.py encrypted.dll -o fixed.dll
+    python peunxor.py encrypted.dll --section .text --verify original.dll
+
+依赖：pefile, capstone
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import sys
+
+try:
+    import capstone
+    import pefile
+except ImportError as e:
+    sys.exit(f"缺少依赖：{e}\n  pip install pefile capstone")
+
+
+ARCH = {
+    "x64": (capstone.CS_ARCH_X86, capstone.CS_MODE_64),
+    "x86": (capstone.CS_ARCH_X86, capstone.CS_MODE_32),
+    "arm64": (capstone.CS_ARCH_ARM64, capstone.CS_MODE_ARM),
+}
+
+
+def pick_arch(pe) -> str:
+    return {0x8664: "x64", 0x14c: "x86", 0xAA64: "arm64"}.get(pe.FILE_HEADER.Machine, "x64")
+
+
+def coverage(code: bytes, arch: str = "x64", base: int = 0x1000) -> float:
+    """可解码指令占字节比例。"""
+    if not code:
+        return 0.0
+    md = capstone.Cs(*ARCH.get(arch, ARCH["x64"]))
+    md.skipdata = False
+    n = 0
+    try:
+        for ins in md.disasm(code, base):
+            n += ins.size
+    except capstone.CsError:
+        pass
+    return n / len(code)
+
+
+def find_section(pe, name: str):
+    want = name.encode().rstrip(b"\0")
+    for s in pe.sections:
+        if s.Name.rstrip(b"\0") == want:
+            return s
+    return None
+
+
+def sha256_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def recover(path: str, section: str = ".text", out: str | None = None,
+            verify: str | None = None) -> int:
+    if not os.path.isfile(path):
+        print(f"文件不存在: {path}")
+        return 1
+
+    with open(path, "rb") as f:
+        raw = f.read()
+
+    try:
+        pe = pefile.PE(data=raw, fast_load=True)
+    except pefile.PEFormatError as e:
+        print(f"不是有效 PE: {e}")
+        return 1
+
+    arch = pick_arch(pe)
+    sec = find_section(pe, section)
+    if sec is None:
+        avail = ", ".join(s.Name.rstrip(b"\0").decode("latin1", "replace") for s in pe.sections)
+        print(f"找不到节 {section!r}。可选: {avail}")
+        return 1
+
+    off = sec.PointerToRawData
+    size = sec.SizeOfRawData
+    enc = raw[off:off + size]
+    if not enc:
+        print(f"节 {section} 为空")
+        return 1
+
+    print("=" * 72)
+    print(f"文件      {os.path.basename(path)}")
+    print(f"节        {section}   {size:,} 字节   @ 偏移 {off:,}   架构 {arch}")
+    print(f"SHA256    {sha256_bytes(raw)[:48]}...")
+    print("=" * 72)
+
+    base_cov = coverage(enc, arch)
+    print(f"\n当前状态：覆盖率 {base_cov * 100:.2f}%")
+
+    # 关键前置判断：原文件已可解码时不应"修复"，否则会把好文件改坏。
+    if base_cov >= 0.20:
+        print("  → 代码本身已可正常解码，不需要恢复。")
+        print("    如果这个文件确实加载失败，原因不是单字节 XOR（可能是导入表损坏、")
+        print("    依赖缺失、签名问题，或该节本来就不含代码）。")
+        return 0
+
+    # 试全部 255 个密钥
+    results = []
+    for k in range(1, 256):
+        dec = bytes(b ^ k for b in enc)
+        results.append((k, coverage(dec, arch)))
+    results.sort(key=lambda x: -x[1])
+
+    best_k, best_c = results[0]
+    second_c = results[1][1] if len(results) > 1 else 0.0
+    gap = best_c - second_c
+
+    print(f"\nTop-5 候选（按可解码覆盖率）")
+    print(f"  {'key':>6}  {'覆盖率':>9}")
+    print("  " + "-" * 20)
+    for k, c in results[:5]:
+        mark = "  ← 最佳" if k == best_k else ""
+        print(f"  0x{k:02X}   {c * 100:8.2f}%{mark}")
+
+    print(f"\n最佳密钥 0x{best_k:02X} ({best_k})，覆盖率 {best_c * 100:.2f}%")
+    print(f"与次优差距 {gap * 100:.2f} 个百分点"
+          + ("（区分明确）" if gap > 0.15 else "（差距小，结论不可靠）"))
+
+    if best_c < 0.05:
+        print("\n⚠ 所有密钥都无法恢复可解码代码。")
+        print("  说明不是单字节 XOR —— 可能是多字节 XOR、块加密、压缩，或该节根本没有代码。")
+        return 2
+
+    # 还原
+    if out is None:
+        stem, ext = os.path.splitext(path)
+        out = f"{stem}_restored{ext}"
+
+    data = bytearray(raw)
+    for i in range(off, off + size):
+        data[i] ^= best_k
+    restored = bytes(data)
+    with open(out, "wb") as f:
+        f.write(restored)
+
+    print(f"\n已写出  {out}  ({len(restored):,} 字节)")
+    print(f"SHA256  {sha256_bytes(restored)[:48]}...")
+
+    # 验证
+    if verify and os.path.isfile(verify):
+        with open(verify, "rb") as f:
+            ref = f.read()
+        same = sha256_bytes(restored) == sha256_bytes(ref)
+        print(f"\n与参照文件比对：{'✅ 逐字节一致' if same else '❌ 不一致'}")
+        if not same:
+            print(f"  还原  {sha256_bytes(restored)}")
+            print(f"  参照  {sha256_bytes(ref)}")
+            return 3
+    else:
+        # 自检：还原后的覆盖率
+        after = coverage(restored[off:off + size], arch)
+        print(f"\n还原后覆盖率 {after * 100:.2f}%"
+              + ("（代码已可正常解码）" if after > 0.20 else "（仍然偏低，请人工检查）"))
+
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(
+        prog="peunxor",
+        description="恢复被单字节 XOR 加密的 PE 代码节（用反汇编覆盖率定位密钥）")
+    ap.add_argument("path", help="加密的 PE 文件")
+    ap.add_argument("-o", "--out", help="输出文件路径（默认 <原名>_restored.<扩展名>）")
+    ap.add_argument("-s", "--section", default=".text", help="要处理的节名（默认 .text）")
+    ap.add_argument("--verify", help="用原始文件验证还原结果是否逐字节一致")
+    a = ap.parse_args()
+    return recover(a.path, a.section, a.out, a.verify)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
