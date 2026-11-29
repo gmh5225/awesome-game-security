@@ -7,6 +7,7 @@ sources:
   - wiki/sources/skills/game-hacking.md
   - wiki/sources/descriptions/wongfei__wda_monitor_trick.md
   - wiki/sources/descriptions/weak1337__PresentHookDetection.md
+  - wiki/sources/descriptions/jxeqoz__vtguard.md
   - wiki/sources/descriptions/vmcall__dxgkrnl_hook.md
   - wiki/sources/descriptions/r1cky33__krnl-gdi-render.md
   - wiki/sources/descriptions/visotw__3d9.md
@@ -51,7 +52,7 @@ sources:
   - wiki/sources/descriptions/AliShe3a__VortexAC.md
   - wiki/sources/descriptions/hhhhhffd___k0t1k-overlay.md
   - wiki/sources/descriptions/effcol__wiz3D.md
-updated: 2026-11-22
+updated: 2026-11-29
 confidence: high
 ---
 
@@ -68,6 +69,8 @@ Internal ESP/menus (often Dear ImGui), backbuffer copy for OBS Game Capture–st
 VTable/code integrity on Present, call-stack analysis, known hook DLLs (`obs-graphics-hook64.dll`), staging-texture / GPU→CPU readback at frame rate. AC screenshot paths may also hook Present or DXGI Desktop Duplication. Monitor-level WDA/D3D9 samples such as [[wda-monitor-trick]] show display-output intercept and capture helpers outside a single swap-chain Present. (source: wiki/sources/descriptions/wongfei__wda_monitor_trick.md)
 
 [[present-hook-detection]] reconstructs a [[battleye]]-style check: dummy D3D11 swap chain → Present vtable pointer → compare prologue bytes to clean `dxgi.dll` for JMP patches or vtable overwrite. (source: wiki/sources/descriptions/weak1337__PresentHookDetection.md)
+
+[[vtguard]] (jxeqoz; header-only C++20) goes further on MSVC/COM vtables: multi-signal hook detection, slot restore from signed PE or snapshot, watchdog repair, `PAGE_GUARD` on module attribute writes, and DXGI `Present` handling with Authenticode signer allowlists for trusted overlays. (source: wiki/sources/descriptions/jxeqoz__vtguard.md)
 
 Defensive **Direct3D9 hook inspection** on legacy FPS clients appears in open-source private-server stacks such as [[vortexac]] (CrossFire; user-mode AC alongside CRC32 memory integrity and debugger/process scans). (source: wiki/sources/descriptions/AliShe3a__VortexAC.md)
 
@@ -94,5 +97,5 @@ Windows provides no first-class API for third-party overlays to compose beside a
 
 ## Related
 
-[[frame-observation-boundary]] · [[k0t1k-overlay]] · [[nocturne-client]] · [[overviews/graphics-api]] · [[present-injector]] · [[reshade]] · [[swapchain-bottleneck]] · [[obs-game-capture]] · [[obs-graphics-hook32-hook]] · [[obs-hook]] · [[draw-call-hook]] · [[anti-screenshot-capture]] · [[kiero]] · [[kiero2]] · [[ingame-overlay]] · [[directxhook]] · [[dx11-basehook]] · [[directx11hook]] · [[gh-d3d11-hook]] · [[hydrahook]] · [[d3dhook-imgui]] · [[d3d9-hook-imgui]] · [[d3d12-hook-imgui]] · [[universalhookx]] · [[universal-dear-imgui-hook]] · [[direct3d9-overlay]] · [[vulkan-hook]] · [[wiz3d]] · [[pubg-dx]] · [[lazysight]] · [[modernwarfare2-cpp-external]] · [[present-hook-detection]] · [[winbo]] · [[wda-monitor-trick]] · [[eac-overlay]] · [[dwm-hook]] · [[dwm-overlay]] · [[dwmhook]] · [[dwm-screen-shot]] · [[disablenvidiascreenshot]] · [[dxgkrnl-hook]] · [[krnl-gdi-render]] · [[edgegdi-hook]] · [[3d9]] · [[direct3d-hook]] · [[goverlay]] · [[battleye]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
+[[frame-observation-boundary]] · [[k0t1k-overlay]] · [[nocturne-client]] · [[overviews/graphics-api]] · [[present-injector]] · [[reshade]] · [[swapchain-bottleneck]] · [[obs-game-capture]] · [[obs-graphics-hook32-hook]] · [[obs-hook]] · [[draw-call-hook]] · [[anti-screenshot-capture]] · [[kiero]] · [[kiero2]] · [[ingame-overlay]] · [[directxhook]] · [[dx11-basehook]] · [[directx11hook]] · [[gh-d3d11-hook]] · [[hydrahook]] · [[d3dhook-imgui]] · [[d3d9-hook-imgui]] · [[d3d12-hook-imgui]] · [[universalhookx]] · [[universal-dear-imgui-hook]] · [[direct3d9-overlay]] · [[vulkan-hook]] · [[wiz3d]] · [[pubg-dx]] · [[lazysight]] · [[modernwarfare2-cpp-external]] · [[present-hook-detection]] · [[vtguard]] · [[winbo]] · [[wda-monitor-trick]] · [[eac-overlay]] · [[dwm-hook]] · [[dwm-overlay]] · [[dwmhook]] · [[dwm-screen-shot]] · [[disablenvidiascreenshot]] · [[dxgkrnl-hook]] · [[krnl-gdi-render]] · [[edgegdi-hook]] · [[3d9]] · [[direct3d-hook]] · [[goverlay]] · [[battleye]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
 

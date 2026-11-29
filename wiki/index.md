@@ -4424,6 +4424,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [VMProtect 3.x Emulator Memory Dumper](entities/vmprotect-3-x-emulator-memory-dumper.md) — Python Qiling/Unicorn sandbox; emulates VMProtect 3.x x64 PE/DLL to OEP with kernel/environment bypasses; checkpointed runs; PE memory extraction for IDA/Ghidra; offline unpack/memory forensics (plisskien; Fix VMP / Unpacker)
 - [VMPacker](entities/vmpacker.md) — ARM64 ELF VM code protection (Go; native→custom bytecode; indirect dispatch, chained encryption, CRC integrity, function-split obfuscation; demo programs; binary protection / VM obfuscation RE; LeoChen-CoreMind; AC Obfuscation Engine `[VM]`)
 - [vmtrace](entities/vmtrace.md) — WHP C++ trap-driven guest execution (host-backed memory, page traps, CPUID/syscall intercept, single-step VM exits; asmjit)
+- [vtguard](entities/vtguard.md) — jxeqoz header-only C++20 Win x64 VMT hook detect/restore for MSVC/COM (RTTI/vptr/PE snapshot/prologue; watchdog; PAGE_GUARD; DXGI Present + Authenticode overlay allowlist; Anti Cheat)
 - [VirtualBox](entities/virtualbox.md) — Oracle open-source x86_64 VMM (CPU/memory virtualization, device emulation, guest additions, COM/IOCTL; hypervisor-internals and VM security research)
 - [VisualUEFI-2.0](entities/visualuefi-2-0.md) — VisualUEFI-style Clang/DWARF UEFI dev setup (EDK2 samples + Visual Studio; VMware + CLion remote GDB; firmware/boot-time RE; Shtan7)
 - [virtualbox-kvm](entities/virtualbox-kvm.md) — VirtualBox with KVM backend (manual GPU accel; cheat / QEMU/KVM/PVE/VBOX research-host lane; cyberus-technology)
