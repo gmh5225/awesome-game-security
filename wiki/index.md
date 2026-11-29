@@ -3617,6 +3617,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [rudroid](entities/rudroid.md) — Educational Rust Android ELF emulator (ELF loader, memory management, syscalls, filesystem abstractions, ARM64 Unicorn scaffolding; walkthrough docs + sample binaries)
 - [rprof](entities/rprof.md) — lightweight CPU scope profiler (TLS timing; ImGui/ImPlot flame graphs; LZ4 captures; Game Testing)
 - [rdc-cli](entities/rdc-cli.md) — scriptable Python CLI for RenderDoc `.rdc` captures (draws, shaders, textures/buffers, pixel debug, two-frame diffs; TSV/JSON + daemon; CI/remote/Android replay; D3D/Vulkan/OpenGL; terminal and agent workflows)
+- [RDES](entities/rdes.md) — Root Disable Enable Switch Magisk/KernelSU/APatch module; stock↔patched boot toggle, SHA-256 checks, multilingual WebUI, OrangeFox pre-FBE restore (zelect0r; cheat / Magisk)
 - [rdtsc-kvm-handler](entities/rdtsc-kvm-handler.md) — KVM RDTSC timing intercept (Intel VMX + AMD SVM; fake timestamp deltas; QEMU RDTSCP disable; timing AC / VM-evasion research; WCharacter; Bypass RDTSC)
 - [RCE Shield](entities/rce-shield.md) — RCE hardening toolkit for PC gamers (detect/prevent/remediate RCE in launchers, mod loaders, overlays, voice chat, peripherals; bad-antics; Game Tools)
 - [ReadDirectoryChanges](entities/readdirectorychanges.md) — C++ `ReadDirectoryChangesW` wrapper (async recursive directory watch; sync/security monitoring)
