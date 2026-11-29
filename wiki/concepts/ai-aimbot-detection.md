@@ -62,11 +62,12 @@ sources:
   - wiki/sources/descriptions/Coding-With-SouRav__Chess-Cheater.md
   - wiki/sources/descriptions/gobgolaxi__OculusAI.md
   - wiki/sources/descriptions/essensha__cs2-anti-cheat-ml-research.md
+  - wiki/sources/descriptions/jawaadalah__inputseal.md
   - wiki/sources/descriptions/elijoewashacked-pixel__VyxAntiCheat.md
   - wiki/sources/descriptions/phugiadang12__aegis-ac.md
   - wiki/sources/descriptions/ScaxeTeam__Scaxe-AntiCheat-OSS.md
   - wiki/sources/descriptions/bvishwesh__AntiCheat-Engine.md
-updated: 2026-11-28
+updated: 2026-11-29
 confidence: medium
 ---
 
@@ -165,6 +166,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[deep-learning-anti-cheat-csgo]] — CS:GO deep-learning anti-cheat implementation (memory scan, code integrity, process/debugger checks, network packet validation; detection-to-response pipeline; gmh5225)
 - [[ark]] — distributed-GPU deep learning framework for scaled offensive/defensive ML training (gmh5225; cheat / Tool)
 - [[game-cheating-exploit-detection-agent-skill]] — Claude Code skill + Python engine; statistical/invariant aimbot, wallhack, macro, memory-tamper, and exploit detectors with evidence-chain verdicts and CI-tested harness (dungnotnull)
+- [[inputseal]] — jawaadalah stdlib-only Python CLI; JSONL input-interval entropy/regularity/burst statistics → human-vs-script verdicts without trained models—offline timing triage for P2E, tournaments, and macro/bot loops (source: wiki/sources/descriptions/jawaadalah__inputseal.md)
 
 ## Related
 

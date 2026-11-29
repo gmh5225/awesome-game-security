@@ -2372,6 +2372,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [INF Studio](entities/infstudio.md) — zodiacon C++20/WTL GUI editor + section tree for Windows driver installation INF files; Scintilla/Lexilla/InfCore; SetupAPI parse; infverif/WHQL validation; KMDF/UMDF/USB/virtual templates + DumpInf CLI; Cheat / Windows Kernel Explorer
 - [Investigacion-Kerne](entities/investigacion-kerne.md) — N0tJ03; Spanish Markdown notebook on kernel-mode AC architecture (BattlEye, EAC, Vanguard) and CrowdStrike Falcon outage context; Cheat / Guide
 - [input-overlay](entities/input-overlay.md) — OBS plugin: keyboard/mouse/gamepad livestream overlay (C++; Keyboard Mapper)
+- [inputseal](entities/inputseal.md) — Python stdlib CLI; JSONL input-interval entropy/regularity statistics → human vs bot verdicts; P2E/competition timing triage (jawaadalah; Anti Cheat)
 - [intro-to-dx11-revisited](entities/intro-to-dx11-revisited.md) — Frank Luna DX11 modernized samples (C++ inline modules; standard D3D11 + HLSL; DirectX / guide)
 - [intro-to-dx12-2nd-edition-revisited](entities/intro-to-dx12-2nd-edition-revisited.md) — Frank Luna DX12 2nd ed. modernized chapter demos (C++20 modules; DirectX / guide)
 - [intro-to-gamehacking](entities/intro-to-gamehacking.md) — beginner game-hacking tutorial + lab (CE → C++ external/internal; memory scan / pointer chains / injection / hooks / patterns; cheat / guide)
