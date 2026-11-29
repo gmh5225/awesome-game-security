@@ -468,6 +468,7 @@ sources:
   - wiki/sources/descriptions/HadockKali__battleye-user-mode-bypass.md
   - wiki/sources/descriptions/HackOvert__AntiDBG.md
   - wiki/sources/descriptions/HUIJUI-NEXT__lianxue-OneClick-Hide-Pro.md
+  - wiki/sources/descriptions/everyoneexe__HFW.md
   - wiki/sources/descriptions/Hansel38__Oblivion-6.md
   - wiki/sources/descriptions/CheckPointSW__Nodejs-Tracer.md
   - wiki/sources/descriptions/CheckPointSW__showstopper.md
@@ -1125,7 +1126,7 @@ sources:
   - wiki/sources/descriptions/jeffreyesdavid__aegis-log-sentinel.md
   - wiki/sources/descriptions/GprzSS__GprzSS.md
   - wiki/sources/descriptions/raphvallee__AntiCheat.md
-updated: 2026-11-28
+updated: 2026-11-29
 confidence: high
 ---
 
@@ -1319,6 +1320,7 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 - [[blc-gamesec-lab]] — authorized game-security validation and regression orchestration CLI (Python; BLCReverseLab intake, evidence graphs, build diffing, incremental anti-cheat retest scoping; `blc.gamesec.report/v1`; BLCCoreStudio; defensive authorized regression testing) (source: wiki/sources/descriptions/BLCCoreStudio__BLCGameSecLab.md)
 - [[abbys-anti-cheat]] — consent-based PIN mobile integrity workflow (Vanshu160; Kotlin/Jetpack Compose Android client + Node.js reporting server; admin dashboard short-lived PINs; session tokens beyond PIN guessing; native C++ root/Magisk/mount/Frida/LSPosed/debugger checks + Kotlin package/storage/Minecraft cheat indicators; HIGH/WARN/INFO finding tiers; community moderator screening; Open Source Anti Cheat System) (source: wiki/sources/descriptions/Vanshu160__ABBYS-Anti-Cheat.md)
 - [[lianxue-oneclick-hide-pro]] — all-in-one Android Magisk/KernelSU/APatch module + offline Web UI bundling Zygisk Next, HMA-OSS, LSPosed, OhMyKeymint for root-hide, Play Integrity keybox, and detector self-test coverage on arm64 Android 12+ (HUIJUI-NEXT; mobile integrity / root-check stress-test research lane; cheat / Android root) (source: wiki/sources/descriptions/HUIJUI-NEXT__lianxue-OneClick-Hide-Pro.md)
+- [[hfw]] — LSPosed/Vector `system_server` hooks to rename apps, swap launcher icons, and hide apps or other Xposed modules per Android user profile (launchers, shortcuts, share, widgets, notifications) without repackaging APKs; multi-user sandbox and installed-app inventory evasion research (everyoneexe; cheat / Xposed) (source: wiki/sources/descriptions/everyoneexe__HFW.md)
 - [[kaisel]] — open-source iOS RASP reference (0xdhanesh; Swift + C; jailbreak/Frida/injection/integrity checks, weighted risk scoring, App Attest sealing + Python attestation server; sideloadable demo apps; iOS 15–27 lab baseline for mobile anti-tamper evaluation; Open Source Anti Cheat System) (source: wiki/sources/descriptions/0xdhanesh__Kaisel.md)
 - [[mobsentry]] — evidence-first static analyzer for Android APK and iOS IPA (ohmk1811; Python Flask web UI + CLI; androguard + Mach-O/plist parsing; SSL pinning, root/jailbreak, anti-debug/Frida instrumentation, secrets/Firebase exposure, manifest/network-security misconfigurations; graded findings with confidence labels; stack-aware bypass guidance with Frida/objection snippets; web + PDF reports; Anti Cheat / Analysis Framework) (source: wiki/sources/descriptions/ohmk1811__MobSentry.md)
 - [[fivem-backdoor-scanner]] — offline static scanner for FiveM/RedM server resources before deploy (rpScripts; Node.js ESM; luaparse + fflate; versioned rules for HTTP/`load()` loaders, obfuscation, secret reads, shell exec; folder/ZIP + JSON + CI exit codes; Game Tools / supply-chain hygiene) (source: wiki/sources/descriptions/rpScripts__fivem-backdoor-scanner.md)
