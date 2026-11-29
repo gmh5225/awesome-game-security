@@ -4,7 +4,7 @@ kind: entity
 topics: [dma-attack, game-hacking, reverse-engineering, windows-kernel]
 sources:
   - wiki/sources/descriptions/lyk64__VolkDMA.md
-updated: 2026-08-09
+updated: 2026-11-29
 confidence: medium
 ---
 
@@ -25,6 +25,10 @@ Ships as a static library with bundled runtime DLLs. Targets researchers and dev
 
 - Repo: https://github.com/lyk64/VolkDMA
 
+## Companion
+
+[[volk-dma-overlay]] — lyk64 Dear ImGui + DX11 static overlay library for menus, ESP compositing, and `.volk` profile UI on the DMA host PC. (source: wiki/sources/descriptions/lyk64__VolkDMAOverlay.md)
+
 ## Related
 
-[[dma]] · [[pcileech]] · [[dma-invoker]] · [[cheat-engine-dma-plugin]] · [[meatyeftrelease]] · [[overviews/dma-attack]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]]
+[[volk-dma-overlay]] · [[dma]] · [[pcileech]] · [[dma-invoker]] · [[cheat-engine-dma-plugin]] · [[meatyeftrelease]] · [[overviews/dma-attack]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]]
