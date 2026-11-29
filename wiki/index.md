@@ -3429,6 +3429,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [poc-exflushtb](entities/poc-exflushtb.md) — C++ Tb-monitoring PoC (backengineering; Some Tricks / Windows Ring0; asset-pipeline oriented)
 - [PWF](entities/pwf.md) — Personal Windows Forensics training toolkit (artifact collection, timeline, registry analysis, IR evidence preservation; AC / Windows Forensics Training)
 - [PokeAlliance Anti-Cheat Analysis](entities/pokealliance-anti-cheat-analysis.md) — PokeAlliance Pokémon MMO OTCv8 client static/dynamic AC audit (LordeTyrael; server-triggered process/DLL/window enumeration, login HWID fingerprinting, Lua blacklists, server-driven bot checks; Frida JS + Python tracer; Anti Cheat / game:pokealliance)
+- [PokeV Recomp](entities/pokev-recomp.md) — *Pokémon Scarlet* and *Violet* Switch 4.0.0 WIP static recomp to Windows/Linux (Python gen.py AArch64→C lift; Horizon HLE; NVN→Vulkan + Maxwell shaders; launcher saves/mods/PKHeX cheats; C# NSP import; BYO dump; didslima; Cheat / Source)
 - [PoGo Gotta Catch Em All](entities/pogo-gotta-catch-em-all.md) — BennyWaitWhat; rooted Termux + Frida gadget; live IL2CPP AutoCatcher + pogo_extract inventory/cull; 11-audit tag sync; Python/JS/adb (Cheat / game:pokemongo)
 - [pokemongo-dumper](entities/pokemongo-dumper.md) — Pokemon GO Unity IL2CPP dumper (C#/C++; cheat / game:pokemongo; gmh5225)
 - [pokedaisy](entities/pokedaisy.md) — Android/3DS Pokémon emulator companion (WRAM/save layouts, pret-style ROM tables, mGBA cheats; Gen 1–3)
