@@ -65,6 +65,7 @@ sources:
   - wiki/sources/descriptions/x1tan__vac3-dumper.md
   - wiki/sources/descriptions/shuruk421__VACKeyRetrieval.md
   - wiki/sources/descriptions/nevioo1337__VAC-ModuleDumper.md
+  - wiki/sources/descriptions/neomorrison__Steam-Ban-Checker.md
   - wiki/sources/descriptions/ioncodes__vacation3-emu.md
   - wiki/sources/descriptions/gmh5225__Vac-Emulator.md
   - wiki/sources/descriptions/gmh5225__VACDumper.md
@@ -1239,6 +1240,7 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 - [[sapdragon-vac]] — C++20 byte-for-byte rebuild of fifteen classic 32-bit VAC scan modules plus `steamservice.dll`; shared `_runfunc` SDK (VLV RSA, manual map, ICE/RSA-512 reports); boot/driver/PCI/USB/PE/memory-map/shared-section/handle/WoW64 Heaven's Gate workers; exact 4232-byte output parity vs signed originals; IPC/scanner writeups (sapdragon; explore anticheat:vac) (source: wiki/sources/descriptions/sapdragon__vac.md)
 - [[valveanticheat1]] — GoldSrc/WON-era VAC1 ModuleC/ModuleS bytecode-VM rebuild (2002–2004; RE notes + decrypt/repack tooling) for studying early network-delivered detection architecture (source: wiki/sources/descriptions/shefben__VALVeAntiCheat1.md)
 - [[como-funciona-vac]] — CS2 VAC usermode architecture write-up (Trusted Launch in `cs2.exe`, `client.dll` scanners, `steam.exe` external scanner; PE hashing, interface CRC, thread inspection, VEH hardware-breakpoint checks, protobuf evidence reports; forensic overview, not a bypass) (source: wiki/sources/descriptions/ianveig29__como-funciona-vac.md)
+- [[steam-ban-checker]] — Windows C# WinForms **.NET 4.8** desktop watcher; comma-separated **SteamID64** lists; **Steam Web API** `GetPlayerSummaries` + `GetPlayerBans` (Newtonsoft.Json) for profiles/avatars and VAC/game-ban counts; JSON-persisted watch list + stored API key; recheck on launch; players/moderators validating public ban status without manual profile refresh (neomorrison; Cheat / Steam) (source: wiki/sources/descriptions/neomorrison__Steam-Ban-Checker.md)
 - [[cs2-anticheat]] — CS2 in-binary anticheat code documentation (danielkrupinski; June 2023 update snapshot; modding/debugging; explore anticheat:cs2) (source: wiki/sources/descriptions/danielkrupinski__cs2-anticheat.md)
 - [[cs2-p2c-templates]] — CS2 VAC Live P2C research templates (ccsimplyspolit; VMProtect-protected anti-VAC helper RE port; `VacLiveBypass` input-history/view-angle protobuf mutation; kernel spoof drivers; explore anticheat:vac / cs2; insecure local or CTF study) (source: wiki/sources/descriptions/ccsimplyspolit__CS2-P2C-TEMPLATES.md)
 - [[hpcs2]] — External CS2 cheat test project (Half-People; C++ Visual Studio; process memory utilities + handle hijacking + INI-configured aim/RCS/ESP; educational study of out-of-process cheat surface and defender response against VAC-era external scanners; cheat / game:cs2 [External]) (source: wiki/sources/descriptions/Half-People__HPCS2.md)
