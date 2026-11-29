@@ -225,6 +225,7 @@ sources:
   - wiki/sources/descriptions/KeyzpOnTheFluxxx__Fortnite-External.md
   - wiki/sources/descriptions/Saxmason__Interic-Fortnite-External-Cheat.md
   - wiki/sources/descriptions/Saxmason__Subzero-Fortnite-Cheat.md
+  - wiki/sources/descriptions/Sayplys__Server-Authoritive-Anti-cheat-Architecture.md
   - wiki/sources/descriptions/CheaterRehab__GodFather-Fortnite-Cheat-Cracked.md
   - wiki/sources/descriptions/SLAUC91__AntiCheat.md
   - wiki/sources/descriptions/Scrut1ny__Hypervisor-Phantom.md
@@ -1661,6 +1662,8 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 **Spartan commercial AC Java rewrite (WIP):** [[spartan-anticheat-in-rewrite]] (Vagdedes; Java Maven for Spigot/Paper/Folia; modular check runners, per-detection violation tracking, configurable punishments and staff commands; Java vs Bedrock paths; Bukkit- and packet-oriented modes; Floodgate, ViaVersion, Discord webhooks, multi-version scheduling; Open Source Anti Cheat System / game:minecraft) for operators and plugin authors modernizing the long-running Spartan server-side stack beside bridge consumers such as [[minecraft-anti-cheat]] and PacketEvents plugins such as [[fox-addition]]. (source: wiki/sources/descriptions/Vagdedes__Spartan-AntiCheat-In-Rewrite.md)
 
 **FPS behavioral research lab:** [[apex-anticheat-lab]] (NetVar1337; Python server-side input telemetry; aim kinematics, reaction times, recoil regularity, triggerbot signatures; per-cohort baselines; analyst-review ranking; YARA loader/HWID-spoofer rules; read-only PowerShell host driver/PCIe/vulnerable-driver-blocklist survey; match-integrity SQL; FPS cheat taxonomy + threshold calibration docs; Anti Cheat / Open Source Anti Cheat System) beside demo-telemetry ML stacks such as [[yaacs-anticheat]], [[cs2guard]], and CS2 Parquet/JSON match-stat classifiers such as [[ban-hammer]] (sklearn/XGBoost on K/D, accuracy penalties, contextual kill ratios; no client hooks). (source: wiki/sources/descriptions/NetVar1337__apex-anticheat-lab.md) (source: wiki/sources/descriptions/AadityaPokhriyal__Ban-Hammer.md)
+
+**Authoritative FPS FoW testbed:** [[server-authoritive-anti-cheat-architecture]] (Sayplys; experimental **64 Hz** Go authoritative FPS server with delta snapshots, input buffering, and per-client **Fog of War** filtering; Unity 6 client; headless Go trace-replay attack agents; Python integrity/confidentiality oracles; Docker/**netem** benchmarks, PCAP + memory-scan measurement of occluded-opponent **ESP** leakage; Open Source Anti Cheat System) for researchers studying server-side wallhack containment beside telemetry labs such as [[apex-anticheat-lab]] and fog-of-war card-game authority such as [[ultimo]]. (source: wiki/sources/descriptions/Sayplys__Server-Authoritive-Anti-cheat-Architecture.md)
 
 **Cheat-community OSINT practice:** [[cheat-intel]] (NetVar1337; Markdown methodology, collector runbooks, periodic landscape reports, graded-claim intel-to-detection workflow; JSONL/SQLite capture guidance; loaders/spoofers/DMA/peripheral/subscription/account-market coverage; lawful OSINT only; Analysis Framework) pairs [[apex-anticheat-lab]] technical detectors with forum/market tempo monitoring and attribution hygiene. (source: wiki/sources/descriptions/NetVar1337__cheat-intel.md)
 
