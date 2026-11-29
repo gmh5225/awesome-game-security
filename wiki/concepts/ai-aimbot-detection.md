@@ -67,6 +67,7 @@ sources:
   - wiki/sources/descriptions/phugiadang12__aegis-ac.md
   - wiki/sources/descriptions/ScaxeTeam__Scaxe-AntiCheat-OSS.md
   - wiki/sources/descriptions/bvishwesh__AntiCheat-Engine.md
+  - wiki/sources/descriptions/PanodManodee__AntiCheat-with-XGBoost.md
 updated: 2026-11-29
 confidence: medium
 ---
@@ -162,6 +163,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[mlanticheat]] — Minecraft Paper 1.21.4+ combat AC; per-server ensemble neural + logistic models + anomaly detection over combat rotations; operator labeling, Shadow Mode review, optional PacketEvents rotation tracking, automatic retraining (gravemaulr)
 - [[model-anti-cheat]] — DayZ server-side ML pipeline; mission-script per-second telemetry (position, view, weapon, raycast line-of-sight) + Python feature extraction + RandomForest aimbot/movement anomaly classifier (sample cheater sessions)
 - [[cs2-anti-cheat-ml-research]] — essensha CS2-framed notebooks on **synthetic** match telemetry: temporal validation, calibrated logistic/Isolation Forest baselines, NetworkX co-play coordination graphs, concept drift and skill-segment fairness metrics, and human-review capacity simulations—offline pipeline research, not live AC (source: wiki/sources/descriptions/essensha__cs2-anti-cheat-ml-research.md)
+- [[anticheat-with-xgboost]] — PanodManodee UE5 Lyra server-side research: decode UDP pcaps, align ground-truth cheat labels from server logs, export sliding-window network aggregates, train multi-label **XGBoost** for DoS/lag-switch/aimbot/wallhack/hit-redirection classes—protocol-level features without client instrumentation (source: wiki/sources/descriptions/PanodManodee__AntiCheat-with-XGBoost.md)
 - [[anticheat-engine]] — bvishwesh unsupervised **Isolation Forest** over multiplayer session telemetry (velocity, accuracy, headshot rate, APS); **FastAPI** scoring, multi-session confidence, shadow-lobby quarantine, adaptive thresholds, SecOps HTML dashboard + simulator—end-to-end behavioral AC prototype without signature lists (source: wiki/sources/descriptions/bvishwesh__AntiCheat-Engine.md)
 - [[deep-learning-anti-cheat-csgo]] — CS:GO deep-learning anti-cheat implementation (memory scan, code integrity, process/debugger checks, network packet validation; detection-to-response pipeline; gmh5225)
 - [[ark]] — distributed-GPU deep learning framework for scaled offensive/defensive ML training (gmh5225; cheat / Tool)

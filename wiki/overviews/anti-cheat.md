@@ -1052,6 +1052,7 @@ sources:
   - wiki/sources/descriptions/u8012146108-bit__anticheat-qa.md
   - wiki/sources/descriptions/senolbasyigit__anticheat-lab.md
   - wiki/sources/descriptions/timurariovic30-sudo__indie-anticheat.md
+  - wiki/sources/descriptions/PanodManodee__AntiCheat-with-XGBoost.md
   - wiki/sources/descriptions/MayankPatil3__vulcan-anticheat-built.md
   - wiki/sources/descriptions/CodeMaxx__windows-runtime-attestation-report.md
   - wiki/sources/descriptions/AdvDebug__AntiCrack-DotNet.md
@@ -1648,6 +1649,8 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 **Offline CS2 demo evidence tables:** [[nullcs]] (gjones01; demoparser2/awpy `.dem` → per-engagement windows; CNN on aim/mouse/visibility/timing sequences + XGBoost over ~450 player features for lobby rankings; Next.js + FastAPI-style upload/desktop workflows; tabular evidence for human review—no automated bans; Anti Cheat / Analysis Framework) beside [[cs2-overwatch]] and [[yaacs-anticheat]] demo-telemetry lanes. (source: wiki/sources/descriptions/gjones01__NullCS.md)
 
 **CS2 synthetic telemetry ML bench:** [[cs2-anti-cheat-ml-research]] (essensha; Jupyter + Python on fully synthetic player/match telemetry—individual and coordinated cheat scenarios; temporal validation; logistic regression and Isolation Forest baselines; probability calibration and threshold trade-offs; NetworkX co-play graphs; concept drift, label bias, and skill-segment fairness studies; review-throughput/backlog simulations and safe model-unavailable fallbacks; reproducible dataset generators + fairness-by-skill offline evaluation; research-only—not production AC or auto-ban; Anti Cheat / Machine Learning) beside demo parsers such as [[cs2-overwatch]]/[[nullcs]] and match-stat classifiers such as [[ban-hammer]]. (source: wiki/sources/descriptions/essensha__cs2-anti-cheat-ml-research.md)
+
+**UE5 Lyra network-capture ML:** [[anticheat-with-xgboost]] (PanodManodee; Python + Jupyter; labelled UDP pcaps joined to ground-truth server logs; UE5 wire-protocol decode via vendored bit-level client; sliding-window per-player features; multi-label **XGBoost** for DoS, lag switch, aimbot, wallhack, hit redirection—offline research without client hooks; Anti Cheat / Machine Learning) beside match-stat pipelines such as [[ban-hammer]] and session Isolation Forest prototypes such as [[anticheat-engine]]. (source: wiki/sources/descriptions/PanodManodee__AntiCheat-with-XGBoost.md)
 
 **Minecraft temporal-behavior OSS weights:** [[scaxe-anti-cheat-oss]] (ScaxeTeam; open **Safetensors** checkpoint **PRC-Open-0.5.5-1M**—~1M-parameter **Conformer** encoder for short-sequence Minecraft player-behavior tensors; weights for research/integration beside rule-based Paper plugins; CC BY-NC-SA 4.0; Anti Cheat / Machine Learning) next to training plugins such as [[minecraft-anticheatai]] and [[mlanticheat]]. (source: wiki/sources/descriptions/ScaxeTeam__Scaxe-AntiCheat-OSS.md)
 
