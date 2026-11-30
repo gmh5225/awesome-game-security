@@ -754,6 +754,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/elishacloud/dxwrapper [DirectX DLL wrapper for older games on Win10/11; Dd7to9/d3d8to9, DDrawCompat, ASI loader]
 - https://github.com/ShyVortex/dlss-unlocked [DirectX 12 DLL wrapper unlocking DLSS-G, multi-frame generation, and DLSS-NR on RTX 20xx/30xx/40xx in supported games (Windows and Proton)]
 - https://github.com/mesia-unified/mesia-unified [Rust Xbox Series DXGI/D3D12 compatibility layer for Windows (D3D12X HLE, DXIL translation, DirectStorage) enabling native Series builds on PC GPUs]
+- https://github.com/monte-alt/vesper [Rust clean-room Windows x64 DirectX 12 compatibility and renderer-porting runtime for Xbox Series executables (BYO lawful dumps)]
 - https://github.com/ajendras/velox [Rust native compatibility layer that loads unaltered Xbox Series PE binaries on Windows with pluggable GPU/audio/input backends, default sandboxing, and HTTP monitoring]
 - https://github.com/fxceless/victory-fork [GPL fork of Marvisak VIctory for Xbox Series titles on Windows—D3D12 backend, shader recompiler fixes, and perf tuning; BYO game files]
 - https://github.com/BUNNY-19C/DLSSG-30s-manager [WPF manager for per-game dlssg_for_sm86 deployment on RTX 30 (SM86), with backups, restore, and automatic kernel anti-cheat detection that blocks unsafe installs]
@@ -2008,6 +2009,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/ttddbg [Time Travel Debugging]
 - https://github.com/HullaBrian/ida-ttd [IDA Pro 9.5 plugin that loads Microsoft TTD (.run) and Sogen (.sogttd) recordings as debugger sessions with reverse stepping and recording queries]
 - https://github.com/gmh5225/LazyIDA [LazyIDA]
+- https://github.com/hearhellacopters/IDAProAutoSave [IDA Pro plugin that autosaves the database on a configurable interval to reduce lost RE work during long game-binary sessions]
 - https://github.com/gmh5225/HappyIDA [Hex-Rays decompiler utilities: parameter labeling, SEH, Rust strings]
 - https://github.com/nologic/idaref [IDA Pro plugin showing full x86-64/ARM/MIPS instruction reference at the cursor]
 - https://github.com/awaxiaoyu/teach-me-assembly [Local IDAPython plugin that adds Chinese semantic comments to disassembly via JSON rules (x86/ARM/MIPS/RISC-V), no network or AI]
@@ -5754,6 +5756,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 ## GameCube/Wii
 - https://github.com/ioncodes/gecko [A cross-platform GameCube/Wii emulator and debugger written in Rust]
+- https://github.com/alishobeiri/gamecube-webgpu [Browser port of Dolphin: WebAssembly CPU emulation, WebGPU renderer, and Web Audio for GameCube titles with local disc images]
 - https://github.com/simplysanatori/gc-wii-game-fixes [Curated Dolphin catalog of widescreen patches, AR/cheat codes, game INI tweaks, Riivolution mods, and texture packs for GameCube and Wii (links only, no rehosting)]
 
 ## Nintendo 3DS
