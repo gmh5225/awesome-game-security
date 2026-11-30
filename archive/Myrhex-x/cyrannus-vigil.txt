@@ -1,0 +1,5383 @@
+Project Path: arc_Myrhex-x_cyrannus-vigil_6wj5jvfb
+
+Source Tree:
+
+```txt
+arc_Myrhex-x_cyrannus-vigil_6wj5jvfb
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── adapters
+│   └── cyrannus
+│       ├── README.md
+│       └── VigilCyrannus.server.luau
+├── default.project.json
+├── src
+│   └── server
+│       ├── Config.luau
+│       ├── Detectors
+│       │   ├── Combat.luau
+│       │   ├── Movement.luau
+│       │   ├── Prompts.luau
+│       │   ├── Props.luau
+│       │   ├── Pulse
+│       │   │   ├── Client.meta.json
+│       │   │   ├── Client.server.luau
+│       │   │   └── init.luau
+│       │   └── Remotes.luau
+│       ├── Enforcer.luau
+│       ├── Ledger.luau
+│       ├── Schema.luau
+│       ├── Util.luau
+│       └── init.luau
+├── test.project.json
+└── tests
+    ├── Cases
+    │   ├── Core_Test.luau
+    │   ├── Enforcer_Test.luau
+    │   ├── Movement_Test.luau
+    │   └── Watchers_Test.luau
+    ├── Helpers.luau
+    └── RunUnitTest.luau
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+## 1.0.0 (2026-11-30)
+
+The first release.
+
+- Movement: speed and teleports (a leaky bucket with burst, ping share and lag catch-up), climbing, high jumps,
+  flying, walls (through and into, corners and doors allowed, every verdict confirmed against the physics
+  shapes), spin and flings, broken positions, character integrity, setbacks that wait for the client and
+  resume with nothing in reserve.
+- Remotes: floods per remote and per player, malformed calls, oversized strings and tables, NaN and infinite
+  numbers, decoy remotes in a folder Vigil makes itself, and `Vigil.guard` for rate limits and argument specs.
+- Prompts and clicks: disabled (when the server ever enabled the prompt), out of reach, not held, line of sight,
+  spam; `Vigil.promptOk` and `Vigil.clickOk` refuse the hard failures.
+- Combat: range, wall shots (windows allowed, confirmed against the physics shapes), hits far from the victim,
+  hit rate, kill rate, tools held.
+- Props: the server keeps ownership of loose parts (seats, vehicles and `VigilClientOwned` left alone).
+- Client tripwire: a challenge every 12 seconds with WalkSpeed, jump, hip height and gravity.
+- Enforcement: decaying scores, per-minute caps for noisy checks, staff alerts, kicks, a ban ladder for repeated
+  kicks, permanent bans for decoys, Roblox's ban API with Vigil's own records as a fallback, trusted players,
+  log-only Studio mode, a start-up audit of place settings.
+- 74 unit tests, and the Cyrannus adapter as an example.
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Myrhex-x
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Vigil
+
+A server-authoritative anti-cheat for Roblox. Built for Cyrannus, a Roblox roleplay game, and written so any game can use it.
+
+Vigil takes nothing a client says on trust. It watches what the server itself can see: where characters go, what remotes are sent, which prompts and clicks are used, who gets hit and killed, and who owns loose parts. What can't happen in fair play is scored. A player who moves where they couldn't is put back at once; staff hear about a player whose score climbs; a high score is a kick; certainties and repeat offenders are banned through Roblox's ban API.
+
+- No client trust: every check runs on the server. A small client tripwire adds a little, and nothing depends on it.
+- No false bans from guesses: a single heuristic can't ban anyone. Bans come only from decoy remotes no game code fires, and from repeated kicks.
+- Fair play stays clean: lag, dodges, dives, ladders, falls, ledges, doors and the game's own teleports are all allowed for, and tested (see [Tested](#tested)).
+- Cheap: one movement check costs about 0.014 ms; fifty players at ten checks a second use under 1% of one core.
+
+## What it catches
+
+| Area | Detector | What it means |
+| --- | --- | --- |
+| Movement | `speed`, `teleport` | Covering more ground than walking pace allows. A leaky bucket of distance, with room for a dash or dive, a ping's worth of movement, and catch-up after a lag spike. |
+| | `climb`, `highJump`, `fly` | Rising faster than a jump or a climb, jumping higher than the Humanoid can, or staying off the ground without falling. |
+| | `noclip` | A move through a wall (rays enter one face and leave by the opposite one) or into one (ending inside something solid). Corners, doors and gates never count, and every verdict is confirmed against the physics shapes, not just rays. |
+| | `spin`, `fling`, `nan` | Spin or speed far beyond any character (flings), and broken positions. |
+| | `integrity`, `detached` | A live character that lost its Humanoid or root, or whose head is far from its root (body-splitting cheats). |
+| | `refused` | A client that won't take a setback. |
+| Remotes | `flood` | Staying over a remote's rate (or all remotes' rate) for seconds: spam that lags servers or farms things. |
+| | `malformed`, `oversize`, `nonfinite` | Too many arguments, huge strings or tables, NaN or infinite numbers. |
+| | `honeypot` | Firing a decoy remote (`ReplicatedStorage.AdminRemotes.GiveCurrency` and friends). No game code fires them: a permanent ban. |
+| Prompts | `prompt.disabled`, `prompt.reach`, `prompt.instant` | Triggering a prompt the server disabled, from out of reach, or without holding it. Refused when the handler asks `Vigil.promptOk`. |
+| | `prompt.los`, `prompt.spam`, `click.reach` | No line of sight, the same prompt too fast, a ClickDetector clicked from beyond its reach. |
+| Combat | `combat.range`, `combat.wallbang`, `combat.ghost` | Hits from too far, through thick walls (windows aside), or placed far from where the victim stands. |
+| | `combat.hitRate`, `combat.killRate`, `combat.tools` | More hits a second than any weapon fires, too many kills in thirty seconds, more than one tool held. |
+| Props | (no flag) | Loose parts stay owned by the server, so no client can grab a prop and throw it. Seats, vehicles and anything marked `VigilClientOwned` are left alone. |
+| Client | `pulse.missed`, `pulse.values` | The client tripwire stopped answering, or reports a WalkSpeed, jump or gravity the game never sets. |
+
+## How it decides
+
+1. A failed check is a **flag** with a severity. A player's **score** is the sum of their flags, fading at 0.5 a second, so a one-off mistake is gone in seconds and cheating isn't.
+2. Noisy, low-certainty checks are **capped** per minute (line of sight, wall shots, the client tripwire...), so they can't remove anyone on their own.
+3. Movement flags also **set the player back** to the last place they stood legitimately, whatever the score. After a setback the player resumes from that spot with nothing in reserve, so a speed cheat ends up slower than fair play.
+4. At a score of 40, **staff are told** (your `alert` hook, at most once a minute a player).
+5. At 100, the player is **kicked**. The third kick within a day is a **ban** (1 day, then 3, 7, 30).
+6. Firing a **decoy remote** is a permanent ban at once.
+7. **Trusted** players (your staff) are logged, never set back, kicked or banned.
+8. In **Studio** nothing is kicked or banned unless `enforceInStudio` is on: flags, logs and setbacks only.
+
+Bans go through `Players:BanAsync` (alt accounts included unless you say otherwise). If the ban API is off for your place, Vigil keeps the ban in its own data store and turns the player away on join.
+
+## Install
+
+Vigil is a ModuleScript (with its modules as children) that lives on the server.
+
+**With Rojo:** add this repository's `src/server` to your project under ServerScriptService, for example:
+
+```json
+"ServerScriptService": {
+  "Vigil": { "$path": "path/to/vigil/src/server" }
+}
+```
+
+or build a model file with `rojo build default.project.json -o Vigil.rbxm` and insert it into ServerScriptService.
+
+**By hand:** create a ModuleScript `Vigil` in ServerScriptService with `src/server/init.luau` as its source, and its children from the other files (`Config`, `Util`, `Schema`, `Ledger`, `Enforcer`, a folder `Detectors` with `Movement`, `Remotes`, `Prompts`, `Combat`, `Props`, and a ModuleScript `Pulse` whose child `Client` is a **Script with RunContext set to Client**). Vigil copies that client script next to its remote in ReplicatedStorage when it starts, so there is nothing to put in StarterPlayer.
+
+## Quick start
+
+One server Script:
+
+```lua
+local Vigil = require(game:GetService("ServerScriptService").Vigil)
+
+Vigil.start({
+	movement = { walkSpeed = 20 }, -- your sprint speed, if faster than 16
+	trusted = function(player)
+		return player:GetRankInGroup(YOUR_GROUP) >= 250 -- must not yield: cache it on join
+	end,
+	hooks = {
+		alert = function(player, summary)
+			-- tell your staff (a webhook, a staff chat, a toast)
+		end,
+	},
+})
+```
+
+Then one line where it matters:
+
+```lua
+-- at the top of every ProximityPrompt.Triggered handler that gives something
+prompt.Triggered:Connect(function(player)
+	if not Vigil.promptOk(player, prompt) then
+		return
+	end
+	-- ...
+end)
+
+-- ClickDetectors
+if not Vigil.clickOk(player, detector) then return end
+
+-- where your weapon code accepts a hit
+Vigil.observeHit(attacker, humanoid, weaponName, hitPosition)              -- guns
+Vigil.observeHit(attacker, humanoid, "Knife", hitPosition, { maxRange = 8 }) -- melee
+
+-- a remote whose arguments matter: rate limited and type checked before your handler sees it
+Vigil.guard(remote, { args = { "string<=32", "int[1,99]" }, rate = 5 }, function(player, item, amount)
+	-- item is a string of at most 32 bytes, amount a whole number from 1 to 99
+end)
+```
+
+When your game moves a player the way a client would (a launch pad, a client-driven cutscene), say so:
+
+```lua
+Vigil.authorize(player, 3)                -- movement isn't judged for 3 seconds
+Vigil.exempt(player, "movement", 10)      -- or any detector, family ("prompt", "combat") or "*"
+```
+
+Moves your server makes itself (setting a root's CFrame, `PivotTo`, respawns) are recognised automatically: the root's CFrame signal fires on the server only for server-side moves, so Vigil starts its checks again from there.
+
+## Configuration
+
+Everything is in [`src/server/Config.luau`](src/server/Config.luau), each value with its reason. Pass only what you change to `Vigil.start`; dictionaries merge key by key, arrays and values replace.
+
+The settings most games touch:
+
+| Setting | Default | Change it when |
+| --- | --- | --- |
+| `movement.walkSpeed` | 16 | Players sprint faster (Vigil also uses the server Humanoid's WalkSpeed if higher). |
+| `movement.burst` | 14 | A dash or dive covers more than 14 extra studs at once. |
+| `movement.exempt` | nil | Some states move players for them: `function(player, character, humanoid) return reason or nil end` (downed, cuffed, carried). |
+| `movement.passable` | Door, Gate | Other things players walk through (by name word, the `VigilPassable` tag or attribute). |
+| `combat.maxRange` | 1500 | Your longest weapon reaches further. |
+| `remotes.limits` | {} | A remote should be rarer than 400 calls a second: `{ ["Shop.Buy"] = { rate = 5, burst = 10 } }`. |
+| `honeypots.folder` | AdminRemotes | Your game already has a folder with that name (Vigil never touches a folder it didn't make). |
+| `pulse.maxWalkSpeed` | 26 | Your client sets WalkSpeed higher than that. |
+| `trusted` | nil | Your staff should never be acted on. |
+| `enforceInStudio` | false | You want to see kicks happen in Studio. |
+
+### Hooks
+
+```lua
+hooks = {
+	log = function(text) end,                      -- every log line (default: print)
+	alert = function(player, summary, flag) end,   -- score reached alertStaff
+	flag = function(player, flag) end,             -- every flag: { detector, severity, added, score, info }
+	action = function(player, action, info) end,   -- "setback", "kick" or "ban"
+}
+```
+
+`Vigil.on(kind, fn)` adds more listeners after start.
+
+## API
+
+| Function | |
+| --- | --- |
+| `Vigil.start(options)` | Starts Vigil once per server, with your settings over the defaults. |
+| `Vigil.stop()` / `Vigil.isRunning()` / `Vigil.get()` | Stops it; is it running; the running instance (ledger, detectors). |
+| `Vigil.promptOk(player, prompt)` | False when a trigger fails a hard check. Call first in Triggered handlers. |
+| `Vigil.clickOk(player, detector)` | False when a click came from beyond reach. |
+| `Vigil.observeHit(attacker, humanoid, weapon, hitPosition, options?)` | Reports a hit your weapon code accepted. |
+| `Vigil.guard(remote, spec, handler)` | Connects a handler behind a rate limit and argument checks (works before start, and for RemoteFunctions). |
+| `Vigil.authorize(player, seconds)` | A grace period for movement. |
+| `Vigil.exempt(player, detector?, seconds)` | No flags from a detector, family or everything for a while. |
+| `Vigil.teleport(player, cframe)` | Moves a player from the server. |
+| `Vigil.report(player, detector, severity, info?)` | Your own checks can flag too. |
+| `Vigil.status(player)` | Score, peak, summary, latest flags, movement state. For staff tools. |
+| `Vigil.unban(userId)` | Lifts Vigil's ban and Roblox's. |
+| `Vigil.Schema` | The argument checker `guard` uses (`Schema.check(specs, ...)`). |
+
+Argument specs for `guard`: `"any"`, `"nil"`, `"boolean"`, `"number"`, `"number[0,100]"`, `"int"`, `"int[1,50]"`, `"string"`, `"string<=64"`, `"Vector3"`, `"Vector2"`, `"CFrame"`, `"Color3"`, `"EnumItem"`, `"UDim2"`, `"Instance"`, `"Instance:Tool"`, `"table"`, `"table<=20"`; add `?` for optional and `|` for either. Numbers are always real (no NaN, no infinity), strings valid text.
+
+## Tuning for your game
+
+1. Install, start it with your sprint speed, and play in Studio as a normal player. Studio only logs and sets back.
+2. Watch the output for `[Vigil] flag` lines during fair play. Each says the detector and why (`studs`, `over`, `depth`, `wall`...).
+3. A fair-play flag means your game does something Vigil doesn't know about: raise `walkSpeed` or `burst`, add a `passable` name, call `Vigil.authorize` where your game launches players, or return a reason from `movement.exempt`.
+4. Then try cheating yourself from a client script (move the root by CFrame, set WalkSpeed, add a BodyVelocity, fire a decoy) and watch it get caught.
+
+## Tested
+
+Vigil was built against Cyrannus (a roleplay game with a gun kit, dodges, dives, cover, ladders, sleeping, transit and a menu) and tested there in Studio playtests, as an ordinary untrusted player:
+
+**Fair play, no flags:** sprinting at the game's run speed, jumping, five dodges in a row into walls and benches, three dives, sitting by holding a prompt, climbing a 34-stud ladder, a 274-stud fall at 319 studs a second, standing on a wall's ledge, being moved by the server, and all of that again on a simulated bad 3G connection (371 ms ping, jitter and loss).
+
+**Cheats, caught:**
+
+| Cheat | Result |
+| --- | --- |
+| Teleport 120 studs up / 300 studs sideways | Flagged and set back within a quarter of a second |
+| Speed hack (WalkSpeed 60) | Flagged every half second; covered 80 studs in 5 s against a fair sprinter's 100 |
+| Fly (BodyVelocity) | Flagged and put back on the ground after 1.5 s |
+| Noclip through a 9-stud wall | Flagged ten times in 4 s, never got through, kick score reached |
+| Super jump | Flagged and set back |
+| Spin fling (300 rad/s) | Flagged, kick score reached |
+| Remote flood (2,400 calls a second) | Flagged after 2 s at the highest weight |
+| 40 arguments, a 200 KB string, NaN | Flagged |
+| Firing a decoy admin remote | Permanent ban (logged only in Studio) |
+| Prompt triggered with its hold set to 0 | Refused and flagged |
+| WalkSpeed 100 on the client | Reported by the tripwire within one challenge |
+| Teleport on a 3G connection | Flagged once, set back, settled cleanly |
+
+The unit tests (74 cases) cover the scoring, the enforcement ladder, every movement check on a test rig (walls, corners, doors, lag catch-up, setbacks taken and refused), remotes, prompts, clicks and hits.
+
+### Running the tests
+
+The tests are ModuleScripts that return `function(t)`, using `t.test(name, fn)` and `t.expect`. With Rojo, `rojo serve test.project.json` puts Vigil in ServerScriptService and the tests in ServerStorage.UnitTest. Start a playtest, then run this in the server's command bar:
+
+```lua
+require(game.ServerStorage.UnitTest.RunUnitTest)()
+```
+
+Each case prints `[PASS]` or `[FAIL]`, then a `[SUMMARY]`. The tests build their own rig on a floor far from your map and remove it after; no real bans are made (the ban API is stubbed).
+
+## Limits
+
+Server-side checks see what reaches the server. Being honest about what that leaves:
+
+- **Aim and vision.** Aimbots that aim like a good player, and wallhacks that only draw things on the cheater's own screen, look like fair play to a server. Vigil catches hits that are impossible (through walls, too far, too fast, at someone who wasn't there), not hits that are merely too good.
+- **Thin walls.** A wall thinner than `noclipDepth` (0.9 studs) can be walked through without a flag.
+- **Seats and vehicles.** A seated player isn't judged; vehicles are your game's to validate.
+- **The client tripwire** can be answered correctly by a determined cheater. It weighs little for that reason.
+- **RemoteFunctions** can't be watched without taking over their handler: use `Vigil.guard` for those.
+- **Lag switches** (holding back updates, then catching up) gain no more ground than walking would have covered, but they aren't flagged on their own.
+- **Physics fidelity.** Rays and physics can disagree about a mesh's shape; Vigil confirms every wall and ground verdict against the physics shapes, but a mesh whose collision shape has holes the art doesn't will let players (and cheaters) through those holes.
+
+## Repository
+
+```
+src/server/                 Vigil (the ModuleScript and its children)
+  init.luau                 the API
+  Config.luau               every setting, with its reason
+  Ledger.luau               scores, flags, caps, exemptions
+  Enforcer.luau             alerts, kicks, the ban ladder, records
+  Schema.luau               argument specs for guard
+  Util.luau                 shared helpers
+  Detectors/                Movement, Remotes, Prompts, Combat, Props, Pulse (+ its client script)
+adapters/cyrannus/          the Cyrannus start-up script: an example of fitting Vigil to a game
+tests/                      the unit tests, their helpers and a runner
+```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
+```
+
+`adapters/cyrannus/README.md`:
+
+```md
+# The Cyrannus adapter
+
+How Vigil is fitted to Cyrannus: an example of what a game adds around it. Vigil itself is untouched; everything
+game-specific is in one start-up script, [`VigilCyrannus.server.luau`](VigilCyrannus.server.luau), which sits next
+to Vigil in `ServerScriptService.Security`.
+
+## The start-up script
+
+- **Movement:** the gun kit's run is 20 studs a second, so `movement.walkSpeed = 20`. The dodge (24 studs a
+  second for 0.4 s) and the dive (up to 32 for 0.34 s, with a hop) fit inside the default burst.
+- **Exempt:** a player who is down or cuffed is moved by others (dragged, escorted), so the movement checks pause
+  for them. The game's own moves (teleports, transit, sleep, the menu's deploy, staff commands) need nothing:
+  Vigil recognises server-side moves by itself.
+- **Trusted:** senior staff and the owner. Their level is read once when they join (reading it can wait on
+  Roblox's group service), so Vigil never waits for it.
+- **Staff:** alerts, kicks and bans go to the game's staff log channel, and alerts reach every moderator in the
+  server as a toast.
+- **Combat:** who killed someone comes from the game's hit log (the gun kit's culprit), with the creator tag as a
+  fallback. The longest gun reaches 1,900 studs, so `combat.maxRange = 2000`.
+- **Query:** staff tools reach the running Vigil through a server-only BindableFunction,
+  `Security.VigilQuery`: `("status", player)`, `("relevel", player)`, `("exempt", player, detector, seconds)`,
+  `("authorize", player, seconds)`, `("unban", userId)`.
+
+## One line in the game's handlers
+
+Vigil checks every prompt trigger and flags what's wrong, whoever handles it. To refuse a bad trigger, a handler
+asks first:
+
+```lua
+if not Vigil.promptOk(player, prompt) then
+	return
+end
+```
+
+In Cyrannus that line is at the top of the prompt handlers of the city kit (every tagged prompt: shops, stores,
+work, loot), the economy, the work stations, passports, NPC conversations, gestures, jobs, the blast doors, the
+checkpoint doors and desks, waking a sleeper, the border gate, and the armour and helmet givers.
+
+Hits reach Vigil from the game's hit log, which every weapon already reports to:
+
+```lua
+Vigil.observeHit(by, humanoid, tool and tool.Name or what, hitpos)
+```
+
+## What the playtests found, and what changed because of them
+
+- **Meshes:** the citadel's wall panels and the quarters' locker banks are meshes whose shape for rays is fuller
+  than their shape for collisions. A player standing on a wall's skirting was "flying" (no floor under the ray),
+  and one stepping into a locker bay was "inside a wall". Vigil now confirms every ground and wall verdict
+  against the physics shapes.
+- **Setbacks:** a speed cheat that was set back again and again still averaged 28 studs a second against the fair
+  20. After a setback the player now resumes from the setback spot with nothing in reserve; the same cheat
+  managed 16.
+- **Floods:** a remote flooded at 2,400 calls a second was missed, because a call let through by the bucket
+  restarted the flood timer. The timer now only resets after a second without refusals.
+- **Server state:** the server does see a character's Humanoid state (Running, Climbing, Swimming) once the
+  player has deployed; in the menu it's None on both sides.
+
+```
+
+`adapters/cyrannus/VigilCyrannus.server.luau`:
+
+```luau
+--[[
+	VigilCyrannus (server): starts Vigil, the anti-cheat (ServerScriptService > Security > Vigil), with what
+	Cyrannus needs. An example of an adapter: everything game-specific lives here, Vigil itself is untouched.
+
+	movement   the gun kit's run is 20 studs a second (AdvancedOTS LocomotionConfig RunSpeed); the dodge (24 for
+	           0.4 s) and the dive (32 for 0.34 s) fit inside the burst
+	trusted    senior staff and the owner (Admin > Staff > Core.levelOf at SENIOR or above): logged, never
+	           acted on. Read once when they join (Core can wait on Roblox), so Vigil never waits for it.
+	exempt     down (Caido) or cuffed (Algemado): others move them; the server's own moves (teleports, transit,
+	           sleep, the menu) are seen by Vigil itself
+	staff      alerts, kicks and bans go to the staff log channel (Admin > GameLogs "staff") and, as a toast,
+	           to every moderator in the server
+	combat     who killed someone: GameLogs.lastHit (the gun kit's culprit), else the creator tag; the longest
+	           gun (the sniper) reaches 1900 studs
+	pulse      the client's WalkSpeed tops out at the run (20) and the cover and crouch speeds below it
+	query      staff tools reach the running Vigil through Security > VigilQuery (a BindableFunction, server
+	           only): ("status", player), ("relevel", player), ("exempt", player, detector, seconds),
+	           ("authorize", player, seconds), ("unban", userId)
+]]
+
+local Players = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local Vigil = require(script.Parent:WaitForChild("Vigil"))
+local Admin = ServerScriptService:WaitForChild("Admin")
+local GameLogs = require(Admin:WaitForChild("GameLogs"))
+local Staff = Admin:WaitForChild("Staff")
+local Core = require(Staff:WaitForChild("Core"))
+local StaffConfig = require(Staff:WaitForChild("Config"))
+local Kit = require(ServerScriptService:WaitForChild("Gameplay"):WaitForChild("CityKit"))
+
+-- staff levels, read once a player joins (Core.levelOf can wait on Roblox's group service)
+local levels = {} -- [Player] = level
+local function readLevel(player: Player)
+	local ok, level = pcall(Core.levelOf, player)
+	if ok and type(level) == "number" and player.Parent then
+		levels[player] = level
+	end
+end
+Players.PlayerAdded:Connect(function(player)
+	task.spawn(readLevel, player)
+end)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(readLevel, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	levels[player] = nil
+end)
+
+local function staffInServer(): { Player }
+	local list = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		if (levels[player] or 0) >= StaffConfig.MODERATOR then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
+local function stance(character: Model, name: string): boolean
+	local saude = character:FindFirstChild("Saude")
+	local stances = saude and saude:FindFirstChild("Stances")
+	local value = stances and stances:FindFirstChild(name)
+	return value ~= nil and value:IsA("BoolValue") and value.Value
+end
+
+Vigil.start({
+	trusted = function(player)
+		return (levels[player] or 0) >= StaffConfig.SENIOR
+	end,
+	movement = {
+		walkSpeed = 20,
+		exempt = function(_player, character)
+			if stance(character, "Caido") then
+				return "down"
+			end
+			if stance(character, "Algemado") then
+				return "cuffed"
+			end
+			return nil
+		end,
+	},
+	combat = {
+		maxRange = 2000,
+		killerOf = function(humanoid)
+			local hit = GameLogs.lastHit(humanoid)
+			if hit and hit.by and os.clock() - hit.at < 10 then
+				return hit.by
+			end
+			return nil
+		end,
+	},
+	pulse = {
+		maxWalkSpeed = 26,
+	},
+	hooks = {
+		alert = function(player, summary)
+			GameLogs.add("staff", "[Vigil] watch " .. summary)
+			for _, member in ipairs(staffInServer()) do
+				Kit.tell(member, ("Anti-cheat: %s is doing what fair play can't (%s)."):format(player.DisplayName, summary:match(": (.*)$") or summary), "info")
+			end
+		end,
+		action = function(player, action, info)
+			if action == "kick" then
+				GameLogs.add("staff", ("[Vigil] kicked %s: %s"):format(GameLogs.who(player), tostring(info and info.summary)))
+			elseif action == "ban" then
+				local seconds = info and info.seconds or 0
+				GameLogs.add("staff", ("[Vigil] banned %s %s: %s"):format(GameLogs.who(player), seconds < 0 and "for good" or ("for %d h"):format(seconds // 3600), tostring(info and info.private)))
+			end
+		end,
+	},
+})
+
+-- staff tools (and tests) reach the running Vigil here; ServerScriptService never reaches a client
+local query = script.Parent:FindFirstChild("VigilQuery") or Instance.new("BindableFunction")
+query.Name = "VigilQuery"
+query.OnInvoke = function(action, ...)
+	local args = { ... }
+	if action == "status" then
+		return Vigil.status(args[1])
+	elseif action == "relevel" then
+		readLevel(args[1])
+		return levels[args[1]]
+	elseif action == "exempt" then
+		Vigil.exempt(args[1], args[2], args[3])
+		return true
+	elseif action == "authorize" then
+		Vigil.authorize(args[1], args[2])
+		return true
+	elseif action == "unban" then
+		Vigil.unban(args[1])
+		return true
+	end
+	return nil
+end
+query.Parent = script.Parent
+
+```
+
+`default.project.json`:
+
+```json
+{
+	"name": "Vigil",
+	"tree": {
+		"$path": "src/server"
+	}
+}
+
+```
+
+`src/server/Config.luau`:
+
+```luau
+--[[
+	Vigil > Config
+
+	Every number Vigil judges by, with the reason for it. A game passes its own values to Vigil.start({...}); they
+	are merged over these (dictionaries key by key, anything else replaced). Distances are studs, times seconds.
+
+	How Vigil decides: each check that fails is a flag with a severity. A player's score is the sum of their flags'
+	severities, fading at score.decayPerSecond. Movement flags also put the player back where they last stood
+	legitimately (a setback), whatever the score. At score.alertStaff the game's staff hear of it; at score.kick the
+	player is removed. Bans come only from certainties (a decoy remote no game code fires) and from repeated kicks.
+
+	The defaults are set so that ordinary play on a default Roblox character never scores. A game whose players
+	move faster than Roblox's defaults (sprinting, dashes, launch pads) says so here (movement.walkSpeed, burst)
+	or tells Vigil when it moves them itself (Vigil.authorize, Vigil.exempt, movement.exempt). Run it in Studio
+	first: there it logs and sets back, and never kicks or bans (enforceInStudio).
+]]
+
+local Config = {}
+
+Config.enabled = true
+
+-- In Studio: detect, set back and log; kicks and bans only if this is true
+Config.enforceInStudio = false
+
+-- players the game trusts (its staff): their flags are logged, never acted on (no setbacks, kicks or bans).
+-- function(player): boolean
+Config.trusted = nil
+
+Config.score = {
+	decayPerSecond = 0.5, -- 30 points fade a minute: a one-off mistake is gone in seconds, cheating isn't
+	alertStaff = 40, -- the game's staff are told (Config.hooks.alert), at most once a minute a player
+	kick = 100,
+}
+
+Config.enforce = {
+	setback = true, -- movement checks put the player back where they last stood legitimately
+	kick = true,
+	ban = true,
+}
+
+Config.ban = {
+	honeypot = -1, -- seconds; -1 is permanent. Nothing in the game fires a decoy: whoever does is running a cheat
+	-- a player kicked `count` times within `window` seconds is banned, each time longer
+	repeat_ = { window = 86400, count = 3, durations = { 86400, 3 * 86400, 7 * 86400, 30 * 86400 } },
+	excludeAltAccounts = false, -- false: Roblox bans the alt accounts it links to them too
+	applyDeviceBlock = false,
+	displayReason = "Removed by the anti-cheat. If you think this is a mistake, appeal through the game's community.",
+	-- where Vigil keeps its own records (kicks, bans when Roblox's ban API is off); false: in memory only
+	dataStore = "Vigil",
+}
+
+-- per-detector cap on the points one detector adds in a minute (noisy, low-certainty checks can't kick alone)
+Config.caps = {
+	nonfinite = 12,
+	["pulse.missed"] = 20,
+	["pulse.values"] = 30,
+	["prompt.los"] = 15,
+	["prompt.spam"] = 10,
+	["combat.wallbang"] = 30,
+	["combat.ghost"] = 20,
+	["combat.killRate"] = 30,
+}
+
+-- log lines: at most one a player a detector in this many seconds (the flag hook still sees every flag)
+Config.logEvery = 5
+
+-- at start, warn about place settings that leave holes no script can close
+Config.audit = true
+
+Config.movement = {
+	enabled = true,
+	rate = 10, -- checks a second a player
+	-- the fastest a player moves on foot for long (sprinting); the server Humanoid's WalkSpeed is used if higher
+	walkSpeed = 16,
+	tolerance = 0.18, -- above walkSpeed before it counts
+	burst = 14, -- extra studs a dash, dive or knock may cover at once
+	-- a stall: no position arrives while the player was moving at least this fast; when it ends, the time lost
+	-- (up to maxStall) is allowed as catch-up at walking pace (and climbing at stallClimb)
+	stallSpeed = 6,
+	maxStall = 4,
+	stallClimb = 15,
+	pingShare = 0.5, -- of a ping's worth of movement added to what may be covered at once
+	teleportStuds = 40, -- a move this far beyond what was allowed is a teleport, not speed
+	-- highest jump: from the server Humanoid (JumpPower or JumpHeight) unless set; plus the tolerance
+	jumpHeight = nil,
+	jumpTolerance = 2.5,
+	climbRate = 60, -- upward studs a second (a jump leaves the ground near 50)
+	climbReserve = 9, -- upward studs at once
+	airTime = 1.4, -- seconds off the ground without falling before it is flying
+	fallingSpeed = -12, -- going down faster than this (studs a second) is falling, not flying
+	noclip = true,
+	noclipDepth = 0.9, -- studs of solid a move must pass through to be through a wall
+	insideTime = 0.35, -- seconds the root may stay inside something solid
+	spin = 60, -- radians a second the root may turn at (flings spin far faster)
+	spinChecks = 3, -- checks in a row over it
+	speedLimit = 600, -- studs a second of sideways or upward velocity (flings move far faster; falling is free)
+	bodyReach = 12, -- studs the head may be from the root (cheats that take the body apart to move it)
+	integrity = true, -- a live character that loses its Humanoid or root is flagged
+	-- grace: no movement checks for this long after a spawn, a move by the game's server, a seat
+	graceSpawn = 2.5,
+	graceServerMove = 1.5,
+	graceSeat = 1.5,
+	setbackWait = 0.6, -- after a setback: seconds (plus the round trip) for the client to take it before it's refusing
+	-- states in which the body is thrown about (ragdolls, explosions), and PlatformStand: the limits loosen for at
+	-- most looseMax seconds (a client can claim these states itself)
+	looseStates = { "Ragdoll", "Physics", "FallingDown" },
+	looseFactor = 4,
+	looseMax = 6,
+	-- parts a move may pass through (doors and gates): a part counts if it, or a model just above it, has one of
+	-- these words in its name ("BlastDoor", "Gate2", "door_frame"), or anything above it has the tag or attribute
+	passable = { names = { "Door", "Gate" }, tag = "VigilPassable", attribute = "VigilPassable" },
+	-- game hook: function(player, character, humanoid): string? -- a reason means: don't judge this player now
+	exempt = nil,
+	severity = {
+		speed = 6, teleport = 22, climb = 10, fly = 12, highJump = 10, noclip = 18, spin = 25, fling = 25, nan = 40,
+		refused = 15, integrity = 50, detached = 25,
+	},
+}
+
+Config.remotes = {
+	enabled = true,
+	-- calls a second (and the most at once) a player may send to one remote, and to all remotes together. The
+	-- defaults leave room for a remote fired every frame at a high frame rate; floods that hurt a server are far
+	-- above them. Remotes a game knows to be rarer get their own limits below.
+	perRemote = { rate = 400, burst = 800 },
+	perPlayer = { rate = 1200, burst = 2400 },
+	-- overrides by the remote's path below its service ("ACS_Engine.Eventos.HeadRot") or its name
+	limits = {},
+	maxArgs = 32,
+	maxString = 100000,
+	maxTableEntries = 20000,
+	maxDepth = 12,
+	floodSeconds = 2, -- over the limit for this long before it is a flood
+	severity = { flood = 10, malformed = 8, oversize = 12, nonfinite = 2, guard = 6 },
+	roots = { "ReplicatedStorage", "Workspace", "Players" },
+	watchDelay = 2, -- seconds before Vigil listens to a remote, so the game's own handler is first to connect
+}
+
+-- decoys: remotes with the names cheats look for, that no game code fires
+Config.honeypots = {
+	enabled = true,
+	folder = "AdminRemotes", -- in ReplicatedStorage; never one the game already has
+	events = { "Kick", "Ban", "GiveCurrency", "SetRank", "Announce", "Teleport" },
+	functions = { "RunCommand" },
+}
+
+Config.prompts = {
+	enabled = true,
+	block = true, -- Vigil.promptOk and Vigil.clickOk refuse what fails a hard check
+	extraReach = 4, -- studs over MaxActivationDistance (measured to the nearest point of the prompt's part)
+	holdShare = 0.75, -- of HoldDuration that must have passed
+	holdSlack = 0.15,
+	minInterval = 0.2, -- the same prompt by the same player, faster than this, is spam
+	clicks = true, -- ClickDetectors too (Roblox checks nothing on the server for them)
+	severity = { disabled = 20, instant = 15, reach = 15, los = 4, spam = 3, click = 15 },
+}
+
+Config.combat = {
+	enabled = true,
+	maxRange = 1500, -- studs from the attacker's head to a hit (a game's longest weapon, plus some)
+	maxHitsPerSecond = 25,
+	maxKillsPer30s = 8,
+	wallDepth = 1.5, -- studs of solid between the head and a hit before it's through a wall
+	-- a hit's position may be this far from the victim (plus how far they could move in both players' lag)
+	ghostReach = 12,
+	maxTools = 1, -- tools held at once
+	-- game hook: function(humanoid): Player? -- who killed this humanoid
+	killerOf = nil,
+	severity = { range = 10, wallbang = 6, hitRate = 10, killRate = 15, tools = 8, ghost = 6 },
+}
+
+-- loose parts: the server keeps physics ownership of unanchored parts not attached to a character, so no client
+-- can grab a prop and throw it at people. Seats and vehicles are left to Roblox, as is anything with the
+-- attribute VigilClientOwned (on it or a model above it).
+Config.props = {
+	enabled = true,
+	every = 30, -- seconds between sweeps (new parts are taken as they appear; this catches parts unanchored later)
+}
+
+-- the client tripwire (Vigil's LocalScript): it answers a challenge now and then and reports a few values a
+-- cheat changes. Easy to fool for a determined cheater; it catches the careless ones, and weighs little.
+Config.pulse = {
+	enabled = true,
+	every = 12,
+	missedBeforeFlag = 3, -- challenges in a row without an answer
+	remote = "VigilPulse", -- a RemoteEvent in ReplicatedStorage
+	-- the most a legitimate client reports (the server Humanoid's own values, with room, are allowed if higher)
+	maxWalkSpeed = 26,
+	maxJumpPower = 60,
+	maxJumpHeight = 9,
+	gravity = { 150, 250 },
+	maxHipHeight = 4,
+	severity = { missed = 5, values = 15 },
+}
+
+-- what Vigil tells the game. Each is optional.
+--   log(text)                              one line (the default prints it)
+--   alert(player, summary, flag)           staff should know (score at alertStaff)
+--   flag(player, flag)                     every flag
+--   action(player, action, info)           a setback, kick or ban
+Config.hooks = {}
+
+return Config
+
+```
+
+`src/server/Detectors/Combat.luau`:
+
+```luau
+--[[
+	Vigil > Detectors > Combat
+
+	Weapons are the game's; this watches what they report and what happens to people, for what no weapon can do:
+
+	- hits from too far (Config.combat.maxRange, or a weapon's own range), or through solid walls thicker than a
+	  weapon goes through (Config.combat.wallDepth): the game calls Vigil.observeHit(attacker, humanoid, weapon,
+	  hitPosition, options?) from its hit handling (one line)
+	- hits placed far from where the victim is (more than ghostReach plus how far they could have moved while
+	  both players' lag lasted): a forged hit on someone who wasn't there
+	- too many hits a second (aimbots and triggerbots, scripts firing a remote in a loop)
+	- too many kills in thirty seconds (Config.combat.killerOf(humanoid) tells Vigil who killed someone)
+	- more than Config.combat.maxTools tools held at once
+
+	Glass and parts more than half transparent don't count as walls (windows), nor anything loose.
+]]
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Util = require(script.Parent.Parent.Util)
+
+local Combat = {}
+Combat.__index = Combat
+
+function Combat.new(vigil)
+	local self = setmetatable({}, Combat)
+	self.vigil = vigil
+	self.config = vigil.config.combat
+	self.hits = {} -- [Player] = bucket
+	self.kills = {} -- [Player] = { os.clock(), ... }
+	self.watchedHumanoids = setmetatable({}, { __mode = "k" })
+	return self
+end
+
+function Combat:start()
+	local vigil = self.vigil
+	local function watchCharacter(player: Player, character: Model)
+		vigil:own(player, character.ChildAdded:Connect(function(child)
+			if child:IsA("Tool") then
+				-- a moment later: switching tools can show both for an instant
+				task.delay(0.5, function()
+					if character.Parent and player.Character == character then
+						self:checkTools(player, character)
+					end
+				end)
+			end
+		end))
+	end
+	local function watchPlayer(player: Player)
+		vigil:own(player, player.CharacterAdded:Connect(function(character)
+			watchCharacter(player, character)
+		end))
+		if player.Character then
+			watchCharacter(player, player.Character)
+		end
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		watchPlayer(player)
+	end
+	table.insert(vigil.connections, Players.PlayerAdded:Connect(watchPlayer))
+	table.insert(vigil.connections, Players.PlayerRemoving:Connect(function(player)
+		self.hits[player] = nil
+		self.kills[player] = nil
+	end))
+	-- deaths of everything with a Humanoid in the world (players and NPCs alike can be killed)
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if d:IsA("Humanoid") then
+			self:watchHumanoid(d)
+		end
+	end
+	table.insert(vigil.connections, Workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("Humanoid") then
+			self:watchHumanoid(d)
+		end
+	end))
+end
+
+function Combat:watchHumanoid(humanoid: Humanoid)
+	if self.watchedHumanoids[humanoid] then
+		return
+	end
+	self.watchedHumanoids[humanoid] = true
+	humanoid.Died:Connect(function()
+		self:died(humanoid)
+	end)
+end
+
+function Combat:killerOf(humanoid: Humanoid): Player?
+	local fn = self.config.killerOf
+	if fn then
+		local ok, who = pcall(fn, humanoid)
+		if ok and typeof(who) == "Instance" and who:IsA("Player") then
+			return who
+		end
+	end
+	local tag = humanoid:FindFirstChild("creator")
+	if tag and tag:IsA("ObjectValue") and typeof(tag.Value) == "Instance" and tag.Value:IsA("Player") then
+		return tag.Value
+	end
+	return nil
+end
+
+function Combat:died(humanoid: Humanoid)
+	if not self.config.enabled or not self.vigil.running then
+		return
+	end
+	local killer = self:killerOf(humanoid)
+	if not killer or not killer.Parent then
+		return
+	end
+	local now = os.clock()
+	local list = self.kills[killer] or {}
+	self.kills[killer] = list
+	table.insert(list, now)
+	while list[1] and now - list[1] > 30 do
+		table.remove(list, 1)
+	end
+	if #list > self.config.maxKillsPer30s then
+		self.vigil:flag(killer, "combat.killRate", self.config.severity.killRate, { kills = #list, seconds = 30 })
+	end
+end
+
+function Combat:checkTools(player: Player, character: Model)
+	local n = 0
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Tool") then
+			n += 1
+		end
+	end
+	if n > self.config.maxTools then
+		self.vigil:flag(player, "combat.tools", self.config.severity.tools, { tools = n })
+	end
+end
+
+local function isWall(part: BasePart): boolean
+	return part:IsGrounded() and part.Material ~= Enum.Material.Glass and part.Transparency <= 0.5
+end
+
+-- the first wall along a ray (windows and loose things are looked through)
+local function firstWall(origin: Vector3, direction: Vector3, params: RaycastParams): RaycastResult?
+	local length = direction.Magnitude
+	if length < 1e-3 then
+		return nil
+	end
+	local unit = direction / length
+	local from, left = origin, length
+	for _ = 1, 6 do
+		local hit = Workspace:Raycast(from, unit * left, params)
+		if not hit then
+			return nil
+		end
+		if isWall(hit.Instance) then
+			return hit
+		end
+		left -= (hit.Position - from).Magnitude + 0.05
+		from = hit.Position + unit * 0.05
+		if left <= 0 then
+			return nil
+		end
+	end
+	return nil
+end
+
+-- is a point inside the physics shape of a wall (not just its shape for rays)?
+local probe: Part? = nil
+local function solidAt(point: Vector3, skip: { Instance }): boolean
+	if not probe then
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.Size = Vector3.new(0.4, 0.4, 0.4)
+		probe = p
+	end
+	local box = probe :: Part
+	box.CFrame = CFrame.new(point)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = skip
+	params.RespectCanCollide = true
+	params.MaxParts = 16
+	for _, part in ipairs(Workspace:GetPartsInPart(box, params)) do
+		if isWall(part) then
+			return true
+		end
+	end
+	return false
+end
+
+-- for the game: a hit its weapon code accepted. options: { maxRange = number? } (a melee weapon's reach)
+function Combat:observeHit(attacker: Player, humanoid: Humanoid?, weapon: string?, hitPosition: Vector3?, options)
+	local config = self.config
+	if not config.enabled or not self.vigil.running or not Util.isPlayer(attacker) then
+		return
+	end
+	local now = os.clock()
+	local bucket = self.hits[attacker]
+	if not bucket then
+		bucket = Util.bucket(config.maxHitsPerSecond, config.maxHitsPerSecond * 1.5, now)
+		self.hits[attacker] = bucket
+	end
+	if not Util.take(bucket, 1, now) then
+		self.vigil:flag(attacker, "combat.hitRate", config.severity.hitRate, { weapon = weapon })
+	end
+	local character = attacker.Character
+	local head = character and character:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") or not Util.finiteVector(hitPosition) then
+		return
+	end
+	local from = head.Position
+	local hit = hitPosition :: Vector3
+	local distance = (hit - from).Magnitude
+	local maxRange = (type(options) == "table" and tonumber(options.maxRange)) or config.maxRange
+	local ping = Util.ping(attacker)
+	if distance > maxRange + 25 * ping then
+		self.vigil:flag(attacker, "combat.range", config.severity.range, { weapon = weapon, studs = Util.round(distance), max = maxRange })
+		return
+	end
+	-- a hit far from where the victim is (forged), allowing for the time both players' lag covers
+	local victim = humanoid and humanoid.Parent
+	local victimRoot = humanoid and humanoid.RootPart
+	if victimRoot and humanoid.Health > 0 then
+		local victimPlayer = Players:GetPlayerFromCharacter(victim)
+		local lag = ping + (victimPlayer and Util.ping(victimPlayer) or 0) + 0.1
+		local slack = config.ghostReach + math.max(16, humanoid.WalkSpeed) * 1.5 * lag
+		local off = (hit - victimRoot.Position).Magnitude
+		if off > slack then
+			self.vigil:flag(attacker, "combat.ghost", config.severity.ghost, { weapon = weapon, studs = Util.round(off), allowed = Util.round(slack) })
+		end
+	end
+	-- through walls: how much solid lies between the head and the hit (fixed geometry only, windows aside)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip = { character }
+	if victim then
+		table.insert(skip, victim)
+	end
+	params.FilterDescendantsInstances = skip
+	params.RespectCanCollide = true
+	local dir = hit - from
+	local forward = firstWall(from, dir, params)
+	if forward then
+		local back = firstWall(hit, -dir, params)
+		if back then
+			local entry = (forward.Position - from).Magnitude
+			local exit = (hit - back.Position).Magnitude
+			local depth = distance - entry - exit
+			local unit = dir.Unit
+			if
+				depth >= config.wallDepth
+				and forward.Normal:Dot(back.Normal) < -0.5
+				and (solidAt(forward.Position + unit * 0.3, skip) or solidAt((forward.Position + back.Position) / 2, skip))
+			then
+				self.vigil:flag(attacker, "combat.wallbang", config.severity.wallbang, {
+					weapon = weapon, depth = Util.round(depth), wall = forward.Instance:GetFullName(),
+				})
+			end
+		end
+	end
+end
+
+return Combat
+
+```
+
+`src/server/Detectors/Movement.luau`:
+
+```luau
+--[[
+	Vigil > Detectors > Movement
+
+	Clients move their own characters (they own their physics), so a cheat can move a character anywhere at any
+	speed. The server only sees where the character ends up. This checks that, ten times a second a player:
+
+	- speed and teleports: a leaky bucket of horizontal distance. It fills at the fastest walking pace (plus a
+	  tolerance) and holds a little more than a second's worth plus a burst (a dash, a dive); every move takes
+	  from it. When a client's updates stop while it was moving (a lag spike), the time lost is given back as
+	  catch-up at walking pace, so a laggy player isn't punished for arriving late; standing still earns nothing.
+	- climbing: the same for upward distance (a jump's launch, a climb, stairs).
+	- flying: off the ground for longer than any jump, without falling.
+	- high jumps: higher than the Humanoid can jump (from its JumpPower or JumpHeight), plus a tolerance.
+	- walls: each move is cast both ways from the last spot that wasn't inside anything. It went through a wall
+	  when it entered one face and came out of the opposite one deep enough (cutting a corner meets two faces at
+	  an angle, so it never counts), or when it ended inside something solid. Doors and gates (by name, tag or
+	  attribute), loose parts and characters are looked through.
+
+	Rays and physics don't always agree on a shape: a mesh's shape for rays can be fuller than its shape for
+	collisions (open shells, insets, decimated hulls), so a body can stand on a ledge a ray from its centre
+	doesn't find, or step into a bay a ray calls solid. So nothing is judged on rays alone: a body with no
+	ground under it by rays is asked about by the physics shapes just under its feet, and a wall found by rays
+	must also be solid to the physics shapes inside it before it counts.
+	- spinning and flinging: spin, or sideways or upward speed, far beyond anything a character does (falling is
+	  never counted).
+	- broken numbers: NaN or infinite positions and velocities (used to fling other players).
+	- the body: a live character whose Humanoid or root vanished, or whose head is far from its root (cheats
+	  that take their body apart to move it freely).
+
+	What the game does itself never counts. The server's own moves of a character (a door's teleport, an admin
+	command, a respawn: anything that sets the root's CFrame on the server) fire the root's CFrame signal on the
+	server, which a client's moves never do, so Vigil sees them as the game's and starts again from there. An
+	anchored root (the game holding a player still), seats, spawns and the game's exemption hook
+	(Config.movement.exempt) pause the checks; ragdoll and platform-stand states loosen them for a while (a
+	client can claim those states, so only for a while).
+
+	On a violation the player is put back where they last stood legitimately (a setback) and the flag goes to the
+	ledger. The setback waits for the client to take it: positions it sent before the setback reached it are
+	expected and ignored, and only a client that still isn't there after the round trip and setbackWait is
+	refusing.
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Util = require(script.Parent.Parent.Util)
+
+local Movement = {}
+Movement.__index = Movement
+
+local DOWN_OFFSETS = {
+	Vector3.zero,
+	Vector3.new(0.9, 0, 0),
+	Vector3.new(-0.9, 0, 0),
+	Vector3.new(0, 0, 0.9),
+	Vector3.new(0, 0, -0.9),
+}
+
+-- the words of a name, lower case: "BlastDoor" is blast + door, "door_frame2" door + frame, "Outdoors" outdoors
+local function words(name: string): { [string]: boolean }
+	local spaced = name:gsub("(%l)(%u)", "%1 %2"):gsub("(%u)(%u%l)", "%1 %2")
+	local set = {}
+	for w in spaced:lower():gmatch("%a+") do
+		set[w] = true
+	end
+	return set
+end
+Movement.words = words
+
+function Movement.new(vigil)
+	local self = setmetatable({}, Movement)
+	self.vigil = vigil
+	self.config = vigil.config.movement
+	self.trackers = {} -- [Player] = tracker
+	self.characters = {} -- every player's character, for raycasts to leave out
+	self.passableCache = setmetatable({}, { __mode = "k" })
+	self.cacheAt = os.clock()
+	self.looseStates = {}
+	for _, name in ipairs(self.config.looseStates or {}) do
+		local ok, state = pcall(function()
+			return (Enum.HumanoidStateType :: any)[name]
+		end)
+		if ok and state then
+			self.looseStates[state] = true
+		end
+	end
+	self.passNames = {}
+	for _, n in ipairs((self.config.passable or {}).names or {}) do
+		self.passNames[n:lower()] = true
+	end
+	self.errorLog = Util.throttle(10)
+	return self
+end
+
+function Movement:start()
+	local vigil = self.vigil
+	for _, player in ipairs(Players:GetPlayers()) do
+		self:watch(player)
+	end
+	table.insert(vigil.connections, Players.PlayerAdded:Connect(function(player)
+		self:watch(player)
+	end))
+	table.insert(vigil.connections, Players.PlayerRemoving:Connect(function(player)
+		self:detach(player)
+		self.trackers[player] = nil
+	end))
+	table.insert(vigil.connections, RunService.Heartbeat:Connect(function()
+		self:tick()
+	end))
+end
+
+function Movement:watch(player: Player)
+	self.vigil:own(player, player.CharacterAdded:Connect(function(character)
+		self:attach(player, character)
+	end))
+	if player.Character then
+		self:attach(player, player.Character)
+	end
+end
+
+function Movement:detach(player: Player)
+	local t = self.trackers[player]
+	if t then
+		for _, c in ipairs(t.conns) do
+			c:Disconnect()
+		end
+		t.conns = {}
+	end
+	self.characters[player] = nil
+end
+
+function Movement:attach(player: Player, character: Model)
+	self:detach(player)
+	local now = os.clock()
+	local t = {
+		player = player,
+		character = character,
+		humanoid = nil,
+		root = nil,
+		conns = {},
+		grace = now + self.config.graceSpawn,
+		next = now + math.random() / self.config.rate,
+		budgetH = 0,
+		budgetV = self.config.climbReserve,
+		history = Util.ring(12),
+		spins = 0,
+		alive = false,
+		serverMoves = 0,
+		serverMovesAt = now,
+	}
+	self.trackers[player] = t
+	self.characters[player] = character
+end
+
+-- the root's CFrame signal fires on the server only when the server sets it: the game moved this character
+function Movement:bindRoot(t, root: BasePart)
+	if t.root == root then
+		return
+	end
+	t.root = root
+	table.insert(t.conns, root:GetPropertyChangedSignal("CFrame"):Connect(function()
+		local now = os.clock()
+		local own = t.ownMove
+		if own and now - own.at < 1 and (root.Position - own.position).Magnitude < 0.5 then
+			return -- Vigil's own setback (the signal may come late, after the setback returned)
+		end
+		local ping = Util.ping(t.player)
+		t.grace = math.max(t.grace, now + self.config.graceServerMove + 2 * ping)
+		t.awaiting = nil
+		t.last = nil
+		-- a game that moves a character from the server all the time leaves nothing to judge: say so, once in a while
+		if now - t.serverMovesAt > 10 then
+			if t.serverMoves > 50 and self.errorLog(t.player, "serverMoves") then
+				self.vigil:log(("the game's server moved %s %d times in %d seconds: their movement can't be judged meanwhile"):format(Util.who(t.player), t.serverMoves, math.floor(now - t.serverMovesAt)))
+			end
+			t.serverMoves = 0
+			t.serverMovesAt = now
+		end
+		t.serverMoves += 1
+	end))
+end
+
+function Movement:tick()
+	local now = os.clock()
+	if now - self.cacheAt > 20 then
+		table.clear(self.passableCache) -- names, tags and attributes can change
+		self.cacheAt = now
+	end
+	local interval = 1 / self.config.rate
+	for player, t in pairs(self.trackers) do
+		if now >= t.next then
+			t.next = now + interval
+			local ok, err = pcall(self.step, self, t, now)
+			if not ok and self.errorLog(player, "step") then
+				self.vigil:log("movement check failed for " .. Util.who(player) .. ": " .. tostring(err))
+			end
+		end
+	end
+end
+
+function Movement:jumpHeight(humanoid: Humanoid): number
+	if self.config.jumpHeight then
+		return self.config.jumpHeight
+	end
+	if humanoid.UseJumpPower then
+		return humanoid.JumpPower ^ 2 / (2 * Workspace.Gravity)
+	end
+	return humanoid.JumpHeight
+end
+
+-- from the root's centre down to the feet
+function Movement:standing(t): number
+	local humanoid, root = t.humanoid, t.root
+	local legs = humanoid.RigType == Enum.HumanoidRigType.R6 and 2 or 0
+	return humanoid.HipHeight + root.Size.Y / 2 + legs
+end
+
+function Movement:groundParams(t)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { t.character }
+	params.RespectCanCollide = true
+	params.IgnoreWater = true
+	if t.root then
+		params.CollisionGroup = t.root.CollisionGroup
+	end
+	return params
+end
+
+function Movement:wallParams(t)
+	local list = {}
+	for _, c in pairs(self.characters) do
+		table.insert(list, c)
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = list
+	params.RespectCanCollide = true
+	params.IgnoreWater = true
+	if t.root then
+		params.CollisionGroup = t.root.CollisionGroup
+	end
+	return params
+end
+
+-- the ground under a position: { hit, part, y, position }
+function Movement:probe(t, pos: Vector3)
+	local standing = self:standing(t)
+	local reach = standing + 2.5
+	local params = self:groundParams(t)
+	for _, offset in ipairs(DOWN_OFFSETS) do
+		local r = Workspace:Raycast(pos + offset, Vector3.new(0, -reach, 0), params)
+		if r then
+			return { hit = true, part = r.Instance, y = r.Position.Y, position = r.Position }
+		end
+	end
+	-- rays can miss what a body stands on (a ledge inside a mesh's ray shape): ask the physics shapes under the feet
+	local feet = pos - Vector3.new(0, standing, 0)
+	local part = self:overlap(t, CFrame.new(feet - Vector3.new(0, 0.5, 0)), Vector3.new(2, 1.6, 2), false, true)
+	if part then
+		return { hit = true, part = part, y = feet.Y, position = feet }
+	end
+	return { hit = false }
+end
+
+function Movement:inWater(pos: Vector3): boolean
+	local ok, yes = pcall(function()
+		local region = Region3.new(pos - Vector3.new(3, 3, 3), pos + Vector3.new(3, 3, 3)):ExpandToGrid(4)
+		local materials, occupancies = Workspace.Terrain:ReadVoxels(region, 4)
+		local size = materials.Size
+		for x = 1, size.X do
+			for y = 1, size.Y do
+				for z = 1, size.Z do
+					if materials[x][y][z] == Enum.Material.Water and occupancies[x][y][z] > 0.05 then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end)
+	return ok and yes
+end
+
+-- climbing needs something to climb: a truss, a ladder, a wall with holds (anything solid close by)
+function Movement:nearClimbable(t, pos: Vector3): boolean
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { t.character }
+	params.RespectCanCollide = true
+	if t.root then
+		params.CollisionGroup = t.root.CollisionGroup
+	end
+	params.MaxParts = 1
+	return #Workspace:GetPartBoundsInRadius(pos, 3.5, params) > 0
+end
+
+-- the physics shapes in a box: the first collidable part that overlaps it (characters left out; with
+-- `solid`, passable parts too). `own` leaves out only this player's character (other bodies count as ground).
+function Movement:overlap(t, cframe: CFrame, size: Vector3, solid: boolean, own: boolean?): BasePart?
+	local probe = self.probePart
+	if not probe then
+		probe = Instance.new("Part")
+		probe.Anchored = true
+		probe.CanCollide = false
+		probe.CanTouch = false
+		self.probePart = probe
+	end
+	probe.Size = size
+	probe.CFrame = cframe
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	if own then
+		params.FilterDescendantsInstances = { t.character }
+	else
+		local list = {}
+		for _, c in pairs(self.characters) do
+			table.insert(list, c)
+		end
+		params.FilterDescendantsInstances = list
+	end
+	params.RespectCanCollide = true
+	if t.root then
+		params.CollisionGroup = t.root.CollisionGroup
+	end
+	params.MaxParts = 16
+	for _, part in ipairs(Workspace:GetPartsInPart(probe, params)) do
+		if not solid or not self:passable(part) then
+			return part
+		end
+	end
+	return nil
+end
+
+-- is there physics-solid matter along a stretch a ray called solid (just past where it went in, the middle,
+-- just before where it came out)?
+function Movement:solidAlong(t, a: Vector3, b: Vector3): boolean
+	local d = b - a
+	local len = d.Magnitude
+	if len < 0.05 then
+		return self:overlap(t, CFrame.new(a), Vector3.new(0.4, 0.4, 0.4), true) ~= nil
+	end
+	local unit = d / len
+	local inset = math.min(0.3, len / 3)
+	for _, p in ipairs({ a + unit * inset, a + d / 2, b - unit * inset }) do
+		if self:overlap(t, CFrame.new(p), Vector3.new(0.4, 0.4, 0.4), true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- may a move pass through this part (doors and gates, things that move, other characters)?
+function Movement:passable(part: BasePart): boolean
+	if not part:IsGrounded() then
+		return true -- loose: it moves, and anything can push it
+	end
+	local cached = self.passableCache[part]
+	if cached ~= nil then
+		return cached
+	end
+	local spec = self.config.passable or {}
+	local yes = false
+	local node: Instance? = part
+	local depth = 0
+	while node and node ~= Workspace and depth < 8 do
+		if spec.tag and CollectionService:HasTag(node, spec.tag) then
+			yes = true
+		elseif spec.attribute and node:GetAttribute(spec.attribute) then
+			yes = true
+		elseif node:IsA("Model") and node:FindFirstChildOfClass("Humanoid") then
+			yes = true
+		elseif depth <= 2 then
+			for w in pairs(words(node.Name)) do
+				if self.passNames[w] or (w:sub(-1) == "s" and self.passNames[w:sub(1, -2)]) then
+					yes = true
+					break
+				end
+			end
+		end
+		if yes then
+			break
+		end
+		node = node.Parent
+		depth += 1
+	end
+	self.passableCache[part] = yes
+	return yes
+end
+
+-- the first thing along a ray that isn't passable (doors and the like are looked through)
+function Movement:firstSolid(origin: Vector3, direction: Vector3, params: RaycastParams): RaycastResult?
+	local length = direction.Magnitude
+	if length < 1e-3 then
+		return nil
+	end
+	local unit = direction / length
+	local from = origin
+	local left = length
+	for _ = 1, 6 do
+		local hit = Workspace:Raycast(from, unit * left, params)
+		if not hit then
+			return nil
+		end
+		if not self:passable(hit.Instance) then
+			return hit
+		end
+		left -= (hit.Position - from).Magnitude + 0.05
+		from = hit.Position + unit * 0.05
+		if left <= 0 then
+			return nil
+		end
+	end
+	return nil
+end
+
+-- the move from the last clear spot to here: through a wall, or into one? (a violation, or nil)
+function Movement:wallCheck(t, now: number, pos: Vector3, loose: boolean)
+	local config = self.config
+	local from = t.clear or t.last.pos
+	local dir = pos - from
+	local len = dir.Magnitude
+	local needed = config.noclipDepth * (loose and 2 or 1)
+	if len < 0.3 then
+		if t.insideSince and now - t.insideSince >= config.insideTime then
+			return { "noclip", config.severity.noclip, { inside = true, seconds = Util.round(now - t.insideSince) } }
+		end
+		return nil
+	end
+	local params = self:wallParams(t)
+	local forward = self:firstSolid(from, dir, params)
+	if not forward then
+		t.clear = pos
+		t.insideSince = nil
+		return nil
+	end
+	local entry = (forward.Position - from).Magnitude
+	local back = self:firstSolid(pos, -dir, params)
+	if back then
+		-- came out of something: through it if the faces are opposite (a wall), not if they meet (a corner),
+		-- and if the physics shapes are solid where the rays said
+		t.insideSince = nil
+		local exit = (pos - back.Position).Magnitude
+		local depth = len - entry - exit
+		if depth >= needed and forward.Normal:Dot(back.Normal) < -0.5 and self:solidAlong(t, forward.Position, back.Position) then
+			return { "noclip", config.severity.noclip, {
+				depth = Util.round(depth), studs = Util.round(len), wall = forward.Instance:GetFullName(),
+			} }
+		end
+		t.clear = pos
+		return nil
+	end
+	-- never came out: the root is inside something, if the physics shapes agree
+	if not self:overlap(t, CFrame.new(pos), Vector3.new(0.6, 0.6, 0.6), true) then
+		t.clear = pos
+		t.insideSince = nil
+		return nil
+	end
+	t.insideSince = t.insideSince or now
+	local depth = len - entry
+	if depth >= needed or now - t.insideSince >= config.insideTime then
+		return { "noclip", config.severity.noclip, {
+			inside = true, depth = Util.round(depth), wall = forward.Instance:GetFullName(),
+		} }
+	end
+	return nil
+end
+
+-- starts the checks over from where the player is now (spawns, the game's own moves, seats, exemptions)
+function Movement:reset(t, now: number)
+	local root = t.root
+	t.last = { pos = root.Position, t = now, vel = root.AssemblyLinearVelocity }
+	t.clear = root.Position
+	t.insideSince = nil
+	t.budgetH = math.huge -- filled to its cap at the next check
+	t.budgetV = self.config.climbReserve
+	t.air = nil
+	t.stallSince = nil
+	t.spins = 0
+	t.anchor = root.CFrame
+	local ground = self:probe(t, root.Position)
+	if ground.hit then
+		t.groundAnchor = root.CFrame
+		t.groundY = ground.y
+	else
+		t.groundY = root.Position.Y - self:standing(t)
+	end
+end
+
+-- after a setback the client took: carry on from the spot it was put back on, with nothing in reserve (so
+-- whatever it moved since counts, and a cheat gains nothing from the back and forth)
+function Movement:resume(t, now: number, from: Vector3)
+	local root = t.root
+	t.last = { pos = from, t = now, vel = root.AssemblyLinearVelocity }
+	t.clear = from
+	t.insideSince = nil
+	t.budgetH = 0
+	t.air = nil
+	t.stallSince = nil
+	t.spins = 0
+end
+
+function Movement:verticalSpeed(t, now: number, y: number): number
+	-- from the sample about half a second ago
+	local best
+	for _, h in ipairs(Util.list(t.history)) do
+		best = h
+		if now - h.t >= 0.45 then
+			break
+		end
+	end
+	if not best or now - best.t < 0.05 then
+		return 0
+	end
+	return (y - best.y) / (now - best.t)
+end
+
+function Movement:step(t, now: number)
+	local config = self.config
+	local player, character = t.player, t.character
+	if not config.enabled or not character.Parent or not character:IsDescendantOf(Workspace) then
+		t.last = nil
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = humanoid and humanoid.RootPart or character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") then
+		-- it was alive with both: a client took them away (to dodge damage and these checks)
+		if config.integrity and t.alive and (not t.integrityAt or now - t.integrityAt >= 5) then
+			t.integrityAt = now
+			self.vigil:flag(player, "integrity", config.severity.integrity, { missing = humanoid and "root" or "Humanoid" })
+		end
+		t.last = nil
+		return
+	end
+	if humanoid.Health <= 0 then
+		t.alive = false
+		t.last = nil
+		return
+	end
+	t.alive = true
+	t.humanoid = humanoid
+	self:bindRoot(t, root)
+
+	local vigil = self.vigil
+	if vigil.ledger:isExempt(player, "movement") then
+		self:reset(t, now)
+		return
+	end
+	if config.exempt then
+		local ok, reason = pcall(config.exempt, player, character, humanoid)
+		if ok and reason then
+			self:reset(t, now)
+			return
+		end
+	end
+	if humanoid.SeatPart then
+		t.seatedUntil = now + config.graceSeat
+		self:reset(t, now)
+		return
+	end
+	local assembly = root.AssemblyRootPart
+	if assembly and assembly ~= root and not assembly:IsDescendantOf(character) then
+		-- welded to something else by the server (carried, dragged, strapped in): that thing moves it
+		t.seatedUntil = now + config.graceSeat
+		self:reset(t, now)
+		return
+	end
+	if root.Anchored or now < t.grace or now < (t.seatedUntil or 0) then
+		self:reset(t, now)
+		return
+	end
+
+	local pos = root.Position
+	local vel = root.AssemblyLinearVelocity
+	local spin = root.AssemblyAngularVelocity
+	if not (Util.finiteVector(pos) and Util.finiteVector(vel) and Util.finiteVector(spin)) then
+		self:violate(t, now, { { "nan", config.severity.nan, { what = "position or velocity" } } }, true)
+		return
+	end
+
+	-- after a setback: wait for the client to take it (what it sent before it got it is still arriving)
+	if t.awaiting then
+		local a = t.awaiting
+		if now >= a.earliest and (pos - a.position).Magnitude <= 5 then
+			a.seen += 1
+			if a.seen >= 2 then
+				t.awaiting = nil
+				self:resume(t, now, a.position)
+			end
+		else
+			a.seen = 0
+			if now > a.deadline then
+				self:violate(t, now, { { "refused", config.severity.refused, { tries = a.tries } } }, true)
+			end
+		end
+		return
+	end
+
+	if not t.last then
+		self:reset(t, now)
+		return
+	end
+
+	local state = humanoid:GetState()
+	local looseNow = self.looseStates[state] == true or humanoid.PlatformStand
+	if looseNow then
+		t.looseSince = t.looseSince or now
+	else
+		t.looseSince = nil
+	end
+	local loose = looseNow and now - t.looseSince <= config.looseMax
+	local factor = loose and config.looseFactor or 1
+	local dt = math.max(now - t.last.t, 1 / 120)
+	local hitch = math.max(0, dt - 0.25) -- the server itself stalled: what could be covered meanwhile
+	local d = pos - t.last.pos
+	local ground = self:probe(t, pos)
+
+	-- standing on something that moves: its movement isn't the player's
+	local carried = Vector3.zero
+	if ground.hit and ground.part then
+		local ok, v = pcall(ground.part.GetVelocityAtPosition, ground.part, ground.position)
+		if ok and Util.finiteVector(v) and v.Magnitude < config.speedLimit then
+			carried = v
+		end
+	end
+	local move = d - carried * dt
+	local dh = Util.flat(move).Magnitude
+	local dy = move.Y
+
+	local violations = {}
+	local ping = Util.ping(player)
+
+	-- speed and teleports
+	local base = math.max(config.walkSpeed, humanoid.WalkSpeed)
+	local rate = base * (1 + config.tolerance) * factor
+	local cap = rate + config.burst * factor + rate * ping * config.pingShare + rate * hitch
+	local climbCap = (config.climbReserve + config.climbRate * hitch) * factor
+	if dh < 0.05 then
+		if not t.stallSince and Util.flat(t.last.vel).Magnitude >= config.stallSpeed then
+			t.stallSince = t.last.t
+		end
+	elseif t.stallSince then
+		-- updates resumed after a stall: the time lost may be made up
+		local lost = math.min(config.maxStall, now - t.stallSince)
+		cap += lost * base
+		t.budgetH = math.min(t.budgetH, cap) + lost * base
+		climbCap += lost * config.stallClimb
+		t.budgetV += lost * config.stallClimb
+		t.stallSince = nil
+	end
+	t.budgetH = math.min(cap, t.budgetH + rate * dt)
+	if dh > t.budgetH + 0.01 then
+		local over = dh - t.budgetH
+		local teleport = over > config.teleportStuds
+		table.insert(violations, {
+			teleport and "teleport" or "speed",
+			teleport and config.severity.teleport or math.min(30, config.severity.speed + over / 5),
+			{ studs = Util.round(dh), over = Util.round(over), seconds = Util.round(dt, 2), ping = Util.round(ping, 2) },
+		})
+		t.budgetH = 0
+	else
+		t.budgetH -= dh
+	end
+
+	-- rising
+	t.budgetV = math.min(climbCap, t.budgetV + config.climbRate * factor * dt)
+	if dy > 0 then
+		if dy > t.budgetV + 0.01 then
+			local over = dy - t.budgetV
+			local teleport = over > config.teleportStuds
+			table.insert(violations, {
+				teleport and "teleport" or "climb",
+				teleport and config.severity.teleport or config.severity.climb,
+				{ studs = Util.round(dy), over = Util.round(over) },
+			})
+			t.budgetV = 0
+		else
+			t.budgetV -= dy
+		end
+	end
+
+	-- in the air
+	local standing = self:standing(t)
+	local swimming = state == Enum.HumanoidStateType.Swimming and self:inWater(pos)
+	local climbing = state == Enum.HumanoidStateType.Climbing and self:nearClimbable(t, pos)
+	if ground.hit or swimming or climbing then
+		t.air = nil
+		t.groundY = ground.hit and ground.y or (pos.Y - standing)
+	else
+		if not t.air then
+			t.air = { since = now, from = t.groundY or (pos.Y - standing), apex = pos.Y }
+		end
+		local air = t.air
+		air.apex = math.max(air.apex, pos.Y)
+		local rise = air.apex - standing - air.from
+		local allowed = (self:jumpHeight(humanoid) + config.jumpTolerance) * factor
+		if not air.flaggedJump and rise > allowed then
+			air.flaggedJump = true
+			table.insert(violations, { "highJump", config.severity.highJump, { rise = Util.round(rise), allowed = Util.round(allowed) } })
+		end
+		local vy = self:verticalSpeed(t, now, pos.Y)
+		if now - air.since > config.airTime * (loose and 2 or 1) and vy > config.fallingSpeed then
+			if not air.flyFlagged or now - air.flyFlagged > 1 then
+				air.flyFlagged = now
+				table.insert(violations, { "fly", config.severity.fly, { seconds = Util.round(now - air.since), vy = Util.round(vy) } })
+			end
+		end
+	end
+
+	-- through walls
+	if config.noclip then
+		local v = self:wallCheck(t, now, pos, loose)
+		if v then
+			table.insert(violations, v)
+		end
+	end
+
+	-- spinning, flinging
+	if not loose then
+		if spin.Magnitude > config.spin then
+			t.spins += 1
+			if t.spins >= config.spinChecks then
+				table.insert(violations, { "spin", config.severity.spin, { radians = Util.round(spin.Magnitude) } })
+			end
+		else
+			t.spins = 0
+		end
+	end
+	local limit = config.speedLimit * (loose and 2 or 1)
+	if Util.flat(vel).Magnitude > limit or vel.Y > limit then
+		table.insert(violations, { "fling", config.severity.fling, { velocity = Util.round(vel.Magnitude) } })
+	end
+
+	-- the body in one piece
+	if config.bodyReach and not loose then
+		local head = character:FindFirstChild("Head")
+		if head and head:IsA("BasePart") and (head.Position - pos).Magnitude > config.bodyReach then
+			table.insert(violations, { "detached", config.severity.detached, { studs = Util.round((head.Position - pos).Magnitude) } })
+		end
+	end
+
+	if #violations > 0 then
+		self:violate(t, now, violations, false)
+		return
+	end
+	if not t.insideSince then
+		t.anchor = root.CFrame
+		if ground.hit then
+			t.groundAnchor = root.CFrame
+		end
+	end
+	t.last = { pos = pos, t = now, vel = vel }
+	Util.push(t.history, { t = now, y = pos.Y })
+end
+
+-- flags each violation, and puts the player back (unless the game trusts them, or nothing moved them)
+function Movement:violate(t, now: number, violations, broken: boolean)
+	local vigil = self.vigil
+	local airborne, moved = false, false
+	for _, v in ipairs(violations) do
+		vigil:flag(t.player, v[1], v[2], v[3])
+		if v[1] == "fly" or v[1] == "highJump" or v[1] == "climb" then
+			airborne = true
+		end
+		if v[1] ~= "detached" then
+			moved = true
+		end
+	end
+	if not moved or not vigil.config.enforce.setback or vigil.enforcer:trusted(t.player) or not t.player.Parent then
+		if t.root then
+			t.last = { pos = t.root.Position, t = now, vel = t.root.AssemblyLinearVelocity }
+			t.clear = t.root.Position
+			t.insideSince = nil
+			t.air = nil
+			t.budgetH = math.max(t.budgetH, 0)
+		end
+		return
+	end
+	local target = (airborne or broken) and (t.groundAnchor or t.anchor) or (t.anchor or t.groundAnchor)
+	self:setback(t, target, now)
+end
+
+function Movement:setback(t, target: CFrame?, now: number)
+	if not target or not t.root then
+		return
+	end
+	local ping = Util.ping(t.player)
+	t.ownMove = { at = os.clock(), position = target.Position }
+	pcall(function()
+		t.root.CFrame = target -- the root carries everything welded to it (the anchors are the root's own CFrames)
+		t.root.AssemblyLinearVelocity = Vector3.zero
+		t.root.AssemblyAngularVelocity = Vector3.zero
+	end)
+	local tries = (t.awaiting and t.awaiting.tries or 0) + 1
+	t.awaiting = {
+		position = target.Position,
+		earliest = now + 2 * ping + 0.1,
+		deadline = now + self.config.setbackWait + 2 * ping + 0.1,
+		tries = tries,
+		seen = 0,
+	}
+	t.last = { pos = target.Position, t = now, vel = Vector3.zero }
+	t.clear = target.Position
+	t.insideSince = nil
+	t.budgetH = 0
+	t.budgetV = self.config.climbReserve
+	t.air = nil
+	t.stallSince = nil
+	t.spins = 0
+	self.vigil:emit("action", t.player, "setback", { to = target.Position, tries = tries })
+end
+
+-- for the game: a grace period in which this player's movement isn't judged (e.g. a client-driven cutscene)
+function Movement:authorize(player: Player, seconds: number)
+	local t = self.trackers[player]
+	if t then
+		t.grace = math.max(t.grace, os.clock() + seconds)
+		t.awaiting = nil
+		t.last = nil
+	end
+end
+
+-- where a player's checks stand (for staff tools and tests)
+function Movement:state(player: Player)
+	local t = self.trackers[player]
+	if not t then
+		return nil
+	end
+	return {
+		budget = t.budgetH,
+		climb = t.budgetV,
+		airborne = t.air ~= nil,
+		awaiting = t.awaiting ~= nil,
+		graceLeft = math.max(0, t.grace - os.clock()),
+		inside = t.insideSince ~= nil,
+	}
+end
+
+return Movement
+
+```
+
+`src/server/Detectors/Prompts.luau`:
+
+```luau
+--[[
+	Vigil > Detectors > Prompts
+
+	Roblox checks one thing on the server when a ProximityPrompt is triggered: that the player was within reach.
+	It doesn't check that the prompt was enabled (a client can trigger a disabled one), nor that it was held for its
+	HoldDuration (a client can set it to 0 and trigger at once), nor line of sight. For ClickDetectors it checks
+	nothing at all. Cheats use that to farm work stations, shops and loot from anywhere, instantly. This checks
+	every trigger and click on the server:
+
+	- the prompt was enabled (on the server), if the server   prompt.disabled   refused
+	  ever enabled it (a prompt the server never enables is
+	  one the game shows to some players from their clients)
+	- the player was within reach (with room for lag),        prompt.reach      refused
+	  measured to the nearest point of the prompt's part
+	- it was held long enough (from the server's own record   prompt.instant    refused
+	  of when the hold began)
+	- line of sight, if the prompt requires it                prompt.los        flagged only
+	- the same prompt again too soon                          prompt.spam       flagged only
+	- a ClickDetector clicked from beyond its reach           click.reach       refused
+
+	Every trigger and click is checked and flagged, whoever handles it. A handler that calls
+	Vigil.promptOk(player, prompt) or Vigil.clickOk(player, detector) first also refuses what fails a hard check
+	(Config.prompts.block): put that one line at the top of the game's handlers.
+]]
+
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local Workspace = game:GetService("Workspace")
+
+local Util = require(script.Parent.Parent.Util)
+
+local Prompts = {}
+Prompts.__index = Prompts
+
+function Prompts.new(vigil)
+	local self = setmetatable({}, Prompts)
+	self.vigil = vigil
+	self.config = vigil.config.prompts
+	self.holds = {} -- [Player] = { [prompt] = os.clock() the hold began }
+	self.lastAt = {} -- [Player] = { [prompt] = os.clock() of the last trigger }
+	self.verdicts = {} -- [Player] = { [prompt or detector] = { at, ok, reason } }
+	self.clicks = setmetatable({}, { __mode = "k" })
+	self.serverEnabled = setmetatable({}, { __mode = "k" }) -- prompts the server has had enabled
+	return self
+end
+
+-- prompts the server enables itself: for those, a trigger while disabled is a client that shouldn't see one
+function Prompts:track(prompt: Instance)
+	if not prompt:IsA("ProximityPrompt") or self.serverEnabled[prompt] ~= nil then
+		return
+	end
+	self.serverEnabled[prompt] = prompt.Enabled
+	if not prompt.Enabled then
+		local conn
+		conn = prompt:GetPropertyChangedSignal("Enabled"):Connect(function()
+			if prompt.Enabled then
+				self.serverEnabled[prompt] = true
+				conn:Disconnect()
+			end
+		end)
+	end
+end
+
+local function bag(t, player: Player)
+	local b = t[player]
+	if not b then
+		b = setmetatable({}, { __mode = "k" })
+		t[player] = b
+	end
+	return b
+end
+
+function Prompts:start()
+	local connections = self.vigil.connections
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if d:IsA("ProximityPrompt") then
+			self:track(d)
+		end
+	end
+	table.insert(connections, Workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("ProximityPrompt") then
+			task.defer(function() -- once the script that made it has set it up
+				if d.Parent then
+					self:track(d)
+				end
+			end)
+		end
+	end))
+	table.insert(connections, ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, player)
+		bag(self.holds, player)[prompt] = os.clock()
+	end))
+	table.insert(connections, ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, player)
+		-- let go before the end: the next trigger needs a new hold (the record stays until a trigger uses it,
+		-- since the end of a completed hold can arrive just before its trigger)
+		local holds = self.holds[player]
+		local began = holds and holds[prompt]
+		if began and os.clock() - began < prompt.HoldDuration * self.config.holdShare - self.config.holdSlack - 0.5 then
+			holds[prompt] = nil
+		end
+	end))
+	table.insert(connections, ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+		self:judge(player, prompt)
+	end))
+	table.insert(connections, Players.PlayerRemoving:Connect(function(player)
+		self.holds[player] = nil
+		self.lastAt[player] = nil
+		self.verdicts[player] = nil
+	end))
+	if self.config.clicks then
+		local function watch(d: Instance)
+			if d:IsA("ClickDetector") and not self.clicks[d] then
+				self.clicks[d] = true
+				d.MouseClick:Connect(function(player)
+					if self.vigil.running then
+						self:judgeClick(player, d)
+					end
+				end)
+			end
+		end
+		for _, d in ipairs(Workspace:GetDescendants()) do
+			watch(d)
+		end
+		table.insert(connections, Workspace.DescendantAdded:Connect(watch))
+	end
+end
+
+local function holderOf(thing: Instance): Instance?
+	local parent = thing.Parent
+	if parent and (parent:IsA("BasePart") or parent:IsA("Attachment") or parent:IsA("Model")) then
+		return parent
+	end
+	return nil
+end
+
+local function body(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = humanoid and (humanoid.RootPart or character:FindFirstChild("HumanoidRootPart"))
+	if not root or humanoid.Health <= 0 or not character:IsDescendantOf(Workspace) then
+		return nil
+	end
+	return character, root
+end
+
+-- checks a trigger once (the game's handler and Vigil's own listener may both ask in the same moment)
+function Prompts:judge(player: Player, prompt: ProximityPrompt): (boolean, string?)
+	if not self.vigil.running or not self.config.enabled then
+		return true
+	end
+	local now = os.clock()
+	local verdicts = bag(self.verdicts, player)
+	local cached = verdicts[prompt]
+	if cached and now - cached.at < 0.25 then
+		return cached.ok, cached.reason
+	end
+	local ok, reason = self:check(player, prompt, now)
+	verdicts[prompt] = { at = now, ok = ok, reason = reason }
+	return ok, reason
+end
+
+function Prompts:check(player: Player, prompt: ProximityPrompt, now: number): (boolean, string?)
+	local vigil = self.vigil
+	local config = self.config
+	local severity = config.severity
+	local character, root = body(player)
+	if not character then
+		return false, "no living character"
+	end
+	local name = prompt:GetFullName()
+	local hard = nil
+
+	if not prompt.Enabled and self.serverEnabled[prompt] then
+		vigil:flag(player, "prompt.disabled", severity.disabled, { prompt = name })
+		hard = "disabled"
+	end
+
+	local holder = holderOf(prompt)
+	local ping = Util.ping(player)
+	local nearest = holder and Util.closestPoint(holder, root.Position)
+	if nearest then
+		local distance = (root.Position - nearest).Magnitude
+		local reach = prompt.MaxActivationDistance + config.extraReach + 20 * ping
+		if distance > reach then
+			vigil:flag(player, "prompt.reach", severity.reach, { prompt = name, distance = Util.round(distance), reach = Util.round(reach) })
+			hard = hard or "out of reach"
+		end
+		if prompt.RequiresLineOfSight then
+			local head = character:FindFirstChild("Head")
+			local from = head and head:IsA("BasePart") and head.Position or root.Position
+			local at = holder:IsA("Attachment") and holder.WorldPosition or (holder:IsA("BasePart") and holder.Position) or nearest
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			local skip = { character }
+			local model = prompt:FindFirstAncestorOfClass("Model")
+			if model and model ~= Workspace then
+				table.insert(skip, model)
+			elseif holder:IsA("BasePart") then
+				table.insert(skip, holder)
+			end
+			params.FilterDescendantsInstances = skip
+			params.RespectCanCollide = true
+			local hit = Workspace:Raycast(from, at - from, params)
+			if hit and (hit.Position - at).Magnitude > 1.5 then
+				vigil:flag(player, "prompt.los", severity.los, { prompt = name, blocker = hit.Instance:GetFullName() })
+			end
+		end
+	end
+
+	if prompt.HoldDuration > 0.05 then
+		local holds = bag(self.holds, player)
+		local began = holds[prompt]
+		holds[prompt] = nil
+		local held = began and (now - began) or 0
+		local needed = prompt.HoldDuration * config.holdShare - config.holdSlack - ping
+		if held < needed then
+			vigil:flag(player, "prompt.instant", severity.instant, { prompt = name, held = Util.round(held, 2), needed = Util.round(prompt.HoldDuration, 2) })
+			hard = hard or "not held"
+		end
+	end
+
+	local lastAt = bag(self.lastAt, player)
+	local last = lastAt[prompt]
+	lastAt[prompt] = now
+	if last and now - last < config.minInterval then
+		vigil:flag(player, "prompt.spam", severity.spam, { prompt = name, seconds = Util.round(now - last, 2) })
+	end
+
+	if hard and config.block and not vigil.enforcer:trusted(player) then
+		return false, hard
+	end
+	return true
+end
+
+-- a click on a ClickDetector: within its reach?
+function Prompts:judgeClick(player: Player, detector: ClickDetector): (boolean, string?)
+	if not self.vigil.running or not self.config.enabled then
+		return true
+	end
+	local now = os.clock()
+	local verdicts = bag(self.verdicts, player)
+	local cached = verdicts[detector]
+	if cached and now - cached.at < 0.25 then
+		return cached.ok, cached.reason
+	end
+	local ok, reason = true, nil
+	local character, root = body(player)
+	if not character then
+		ok, reason = false, "no living character"
+	else
+		local holder = holderOf(detector)
+		local nearest = holder and Util.closestPoint(holder, root.Position)
+		if nearest then
+			local distance = (root.Position - nearest).Magnitude
+			local reach = detector.MaxActivationDistance + self.config.extraReach + 20 * Util.ping(player)
+			if distance > reach then
+				self.vigil:flag(player, "click.reach", self.config.severity.click, {
+					detector = detector:GetFullName(), distance = Util.round(distance), reach = Util.round(reach),
+				})
+				if self.config.block and not self.vigil.enforcer:trusted(player) then
+					ok, reason = false, "out of reach"
+				end
+			end
+		end
+	end
+	verdicts[detector] = { at = now, ok = ok, reason = reason }
+	return ok, reason
+end
+
+return Prompts
+
+```
+
+`src/server/Detectors/Props.luau`:
+
+```luau
+--[[
+	Vigil > Detectors > Props
+
+	Roblox hands the physics of loose (unanchored) parts to nearby clients, and a client that owns a part can move
+	it anywhere at any speed: cheats grab props and throw them at people, or carry them through walls. This keeps
+	the server as the owner of every loose part in the world that isn't attached to a character (characters, what
+	they carry and what is welded to them stay with their players, as Roblox needs), taking new ones as they
+	appear and sweeping every Config.props.every seconds for parts unanchored later.
+
+	Left to Roblox: anything with a Seat or VehicleSeat in it (a driver must own the vehicle they drive), parts on
+	automatic ownership only (a part the game gives a player itself, SetNetworkOwner(player), keeps that owner),
+	and anything with the attribute VigilClientOwned on it or a model above it.
+]]
+
+local Workspace = game:GetService("Workspace")
+
+local Props = {}
+Props.__index = Props
+
+function Props.new(vigil)
+	local self = setmetatable({}, Props)
+	self.vigil = vigil
+	self.config = vigil.config.props
+	self.count = 0
+	self.skip = setmetatable({}, { __mode = "k" }) -- assembly roots left alone
+	return self
+end
+
+local function inCharacter(root: BasePart): boolean
+	local node: Instance? = root
+	while node and node ~= Workspace do
+		if node:IsA("Model") and node:FindFirstChildOfClass("Humanoid") then
+			return true -- a player's character or an NPC: left to Roblox
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+local function markedClient(part: BasePart): boolean
+	local node: Instance? = part
+	while node and node ~= Workspace do
+		if node:GetAttribute("VigilClientOwned") then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- may Vigil take this assembly (by its root part)?
+function Props:eligible(root: BasePart): boolean
+	if self.skip[root] ~= nil then
+		return not self.skip[root]
+	end
+	local leave = inCharacter(root) or markedClient(root)
+	if not leave then
+		for _, p in ipairs(root:GetConnectedParts(true)) do
+			if p:IsA("Seat") or p:IsA("VehicleSeat") or inCharacter(p) or markedClient(p) then
+				leave = true
+				break
+			end
+		end
+	end
+	self.skip[root] = leave
+	return not leave
+end
+
+function Props:claim(part: Instance)
+	if not part:IsA("BasePart") or part.Anchored or not part:IsDescendantOf(Workspace) then
+		return
+	end
+	local root = part:GetRootPart() or part
+	if root.Anchored or not self:eligible(root) then
+		return
+	end
+	local ok, can = pcall(root.CanSetNetworkOwnership, root)
+	if not ok or not can then
+		return
+	end
+	local okAuto, auto = pcall(root.GetNetworkOwnershipAuto, root)
+	if okAuto and auto then
+		if pcall(root.SetNetworkOwner, root, nil) then
+			self.count += 1
+		end
+	end
+end
+
+function Props:sweep()
+	local n = 0
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if d:IsA("BasePart") and not d.Anchored then
+			self:claim(d)
+			n += 1
+			if n % 2000 == 0 then
+				task.wait()
+			end
+		end
+	end
+end
+
+function Props:start()
+	if not self.config.enabled then
+		return
+	end
+	table.insert(self.vigil.connections, Workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") and not d.Anchored then
+			task.delay(0.5, function() -- once it's put together (welds, seats)
+				if self.vigil.running then
+					self:claim(d)
+				end
+			end)
+		end
+	end))
+	task.spawn(function()
+		while self.vigil.running do
+			self:sweep()
+			task.wait(self.config.every)
+		end
+	end)
+end
+
+return Props
+
+```
+
+`src/server/Detectors/Pulse/Client.meta.json`:
+
+```json
+{
+	"properties": {
+		"RunContext": "Client"
+	}
+}
+
+```
+
+`src/server/Detectors/Pulse/Client.server.luau`:
+
+```luau
+--[[
+	Vigil > Pulse > Client
+
+	Runs on every client (a Script with RunContext Client: Vigil copies it next to its remote in
+	ReplicatedStorage when it starts). It answers the server's challenge with a few values the server can't see:
+	the Humanoid's WalkSpeed, JumpPower, JumpHeight and HipHeight, and the gravity, as this client has them.
+]]
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local remote = script.Parent
+if not remote:IsA("RemoteEvent") then
+	return -- the template inside Vigil, not the copy that runs
+end
+
+local player = Players.LocalPlayer
+
+remote.OnClientEvent:Connect(function(nonce)
+	if type(nonce) ~= "string" then
+		return
+	end
+	local report = { gravity = Workspace.Gravity }
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		report.walkSpeed = humanoid.WalkSpeed
+		report.jumpPower = humanoid.JumpPower
+		report.jumpHeight = humanoid.JumpHeight
+		report.hipHeight = humanoid.HipHeight
+	end
+	remote:FireServer(nonce, report)
+end)
+
+```
+
+`src/server/Detectors/Pulse/init.luau`:
+
+```luau
+--[[
+	Vigil > Detectors > Pulse
+
+	A tripwire on the client. Every Config.pulse.every seconds the server sends each player a fresh random
+	challenge; Vigil's client script (Pulse > Client, which Vigil puts in ReplicatedStorage itself, so there is
+	nothing to install) answers it with a few values a careless cheat changes on its own client: the Humanoid's
+	WalkSpeed, JumpPower, JumpHeight and HipHeight, and the gravity.
+
+	- pulse.missed: no answer to Config.pulse.missedBeforeFlag challenges in a row (the script was deleted or
+	  stopped). Weighs little and is capped: a frozen or very slow client misses too.
+	- pulse.values: a value beyond what the game allows (the server Humanoid's own values, with room, are allowed
+	  if higher than the configured ones), or an answer that isn't numbers at all.
+
+	A determined cheater answers the pulse correctly; it is there for the careless ones, and the server-side
+	checks don't depend on it.
+]]
+
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Util = require(script.Parent.Parent.Util)
+
+local Pulse = {}
+Pulse.__index = Pulse
+
+function Pulse.new(vigil)
+	local self = setmetatable({}, Pulse)
+	self.vigil = vigil
+	self.config = vigil.config.pulse
+	self.state = {} -- [Player] = { nonce, previous, sentAt, missed, joinedAt, answers }
+	return self
+end
+
+function Pulse:start()
+	local config = self.config
+	if not config.enabled then
+		return
+	end
+	local vigil = self.vigil
+	local remote = ReplicatedStorage:FindFirstChild(config.remote)
+	if remote and not remote:IsA("RemoteEvent") then
+		vigil:log(("ReplicatedStorage.%s isn't a RemoteEvent: the pulse is off"):format(config.remote))
+		return
+	end
+	if not remote then
+		remote = Instance.new("RemoteEvent")
+		remote.Name = config.remote
+		remote.Parent = ReplicatedStorage
+	end
+	self.remote = remote
+	-- the client half: a Script that runs on clients (RunContext Client), so it runs from ReplicatedStorage
+	local template = script:FindFirstChild("Client")
+	if template and not remote:FindFirstChild("Client") then
+		local copy = template:Clone()
+		copy:SetAttribute("Remote", config.remote)
+		copy.Parent = remote
+	end
+	table.insert(vigil.connections, remote.OnServerEvent:Connect(function(player, nonce, report)
+		if vigil.running then
+			self:answer(player, nonce, report)
+		end
+	end))
+	table.insert(vigil.connections, Players.PlayerRemoving:Connect(function(player)
+		self.state[player] = nil
+	end))
+	task.spawn(function()
+		while vigil.running do
+			task.wait(config.every)
+			if not vigil.running then
+				break
+			end
+			for _, player in ipairs(Players:GetPlayers()) do
+				local ok, err = pcall(self.challenge, self, player)
+				if not ok then
+					vigil:log("pulse failed for " .. Util.who(player) .. ": " .. tostring(err))
+				end
+			end
+		end
+	end)
+end
+
+function Pulse:stateOf(player: Player)
+	local s = self.state[player]
+	if not s then
+		s = { missed = 0, joinedAt = os.clock(), answers = 0 }
+		self.state[player] = s
+	end
+	return s
+end
+
+function Pulse:challenge(player: Player)
+	local config = self.config
+	local s = self:stateOf(player)
+	local now = os.clock()
+	-- the last one went unanswered (counted once the client has had time to load)
+	if s.nonce and now - s.joinedAt > config.every * 2 then
+		s.missed += 1
+		if s.missed >= config.missedBeforeFlag then
+			self.vigil:flag(player, "pulse.missed", config.severity.missed, { missed = s.missed, answered = s.answers })
+		end
+	end
+	s.previous = s.nonce
+	s.nonce = HttpService:GenerateGUID(false)
+	s.sentAt = now
+	self.remote:FireClient(player, s.nonce)
+end
+
+local function number(x: any): boolean
+	return Util.finite(x)
+end
+
+function Pulse:answer(player: Player, nonce: any, report: any)
+	local config = self.config
+	local s = self:stateOf(player)
+	if type(nonce) ~= "string" or (nonce ~= s.nonce and nonce ~= s.previous) then
+		return -- late, repeated or made up: the next challenge counts
+	end
+	if nonce == s.nonce then
+		s.nonce = nil
+	else
+		s.previous = nil
+	end
+	s.missed = 0
+	s.answers += 1
+	if type(report) ~= "table" then
+		self.vigil:flag(player, "pulse.values", config.severity.values, { why = "an answer that isn't a report" })
+		return
+	end
+	if not number(report.gravity) then
+		self.vigil:flag(player, "pulse.values", config.severity.values, { why = "no gravity" })
+		return
+	end
+	local over = {}
+	local g = report.gravity
+	local lo, hi = config.gravity[1], config.gravity[2]
+	if g < lo or g > hi or math.abs(g - Workspace.Gravity) > Workspace.Gravity * 0.2 then
+		table.insert(over, ("gravity %s"):format(Util.round(g)))
+	end
+	if report.walkSpeed ~= nil then
+		for _, key in ipairs({ "walkSpeed", "jumpPower", "jumpHeight", "hipHeight" }) do
+			if not number(report[key]) then
+				self.vigil:flag(player, "pulse.values", config.severity.values, { why = "a report that isn't numbers" })
+				return
+			end
+		end
+		local character = player.Character
+		local h = character and character:FindFirstChildOfClass("Humanoid")
+		local walk = math.max(config.maxWalkSpeed, (h and h.WalkSpeed or 0) * 1.25 + 2)
+		local power = math.max(config.maxJumpPower, (h and h.JumpPower or 0) * 1.25 + 2)
+		local height = math.max(config.maxJumpHeight, (h and h.JumpHeight or 0) * 1.25 + 1)
+		local hip = math.max(config.maxHipHeight, (h and h.HipHeight or 0) + 1)
+		if report.walkSpeed > walk then
+			table.insert(over, ("WalkSpeed %s (at most %s)"):format(Util.round(report.walkSpeed), Util.round(walk)))
+		end
+		if report.jumpPower > power then
+			table.insert(over, ("JumpPower %s (at most %s)"):format(Util.round(report.jumpPower), Util.round(power)))
+		end
+		if report.jumpHeight > height then
+			table.insert(over, ("JumpHeight %s (at most %s)"):format(Util.round(report.jumpHeight), Util.round(height)))
+		end
+		if report.hipHeight > hip then
+			table.insert(over, ("HipHeight %s (at most %s)"):format(Util.round(report.hipHeight), Util.round(hip)))
+		end
+	end
+	if #over > 0 then
+		self.vigil:flag(player, "pulse.values", config.severity.values, { values = table.concat(over, ", ") })
+	end
+end
+
+return Pulse
+
+```
+
+`src/server/Detectors/Remotes.luau`:
+
+```luau
+--[[
+	Vigil > Detectors > Remotes
+
+	Remotes are how a cheat talks to the server, so every RemoteEvent (and UnreliableRemoteEvent) the game has is
+	watched, without changing how the game handles it:
+
+	- floods: a token bucket per player per remote and one per player for all remotes together; staying over the
+	  limit for Config.remotes.floodSeconds is a flood (scripts that spam remotes to lag a server or farm something)
+	- malformed calls: too many arguments, strings and tables far bigger than any game sends, NaN and infinite
+	  numbers (they slip past every comparison a handler makes)
+	- decoys (Config.honeypots): remotes with the names cheats look for, that no game code fires. Firing one is
+	  proof; Vigil bans for it. Vigil only ever plants them in a folder it made itself.
+
+	And for new or rewritten handlers, Vigil.guard(remote, spec, handler) puts a rate limit and a check of every
+	argument (Vigil > Schema) in front of the handler, which then only ever sees what it expects (Vigil's main
+	module has it; its bad calls are reported through Remotes:report like any other).
+
+	Repeated offences on one remote are added up and flagged at most once a second, so a flood of bad calls
+	costs the server one flag a second, not one a call. Vigil listens to a remote a moment after it appears
+	(Config.remotes.watchDelay), so the game's own handler is the first to connect: a RemoteEvent holds the
+	calls that arrive before anything listens and gives them to the first listener.
+	RemoteFunctions can't be watched without taking over their handler: use Vigil.guard for those.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Util = require(script.Parent.Parent.Util)
+
+local Remotes = {}
+Remotes.__index = Remotes
+
+local DECOY_MARK = "VigilDecoys"
+
+-- remotes behind Vigil.guard (which does their checking): never watched a second time
+Remotes.guarded = setmetatable({}, { __mode = "k" })
+
+function Remotes.new(vigil)
+	local self = setmetatable({}, Remotes)
+	self.vigil = vigil
+	self.config = vigil.config.remotes
+	self.watched = setmetatable({}, { __mode = "k" })
+	self.decoys = setmetatable({}, { __mode = "k" })
+	self.state = {} -- [Player] = { all = bucket, per = { [remote] = bucket }, over = { [remote] = {...} }, reports = {} }
+	self.counts = { watched = 0 }
+	return self
+end
+
+-- a remote's name as the config's limits know it: its path below its service ("ACS_Engine.Eventos.HeadRot")
+local function keyOf(remote: Instance): string
+	local parts = {}
+	local node: Instance? = remote
+	while node and node.Parent and node.Parent ~= game do
+		table.insert(parts, 1, node.Name)
+		node = node.Parent
+	end
+	return table.concat(parts, ".")
+end
+Remotes.keyOf = keyOf
+
+function Remotes:start()
+	local vigil = self.vigil
+	self:plantDecoys()
+	table.insert(vigil.connections, Players.PlayerRemoving:Connect(function(player)
+		self.state[player] = nil
+	end))
+	if not self.config.enabled then
+		return
+	end
+	local delay = self.config.watchDelay or 2
+	for _, rootName in ipairs(self.config.roots) do
+		local ok, root = pcall(game.GetService, game, rootName)
+		if ok and root then
+			task.delay(delay, function()
+				if not vigil.running then
+					return
+				end
+				for _, d in ipairs(root:GetDescendants()) do
+					self:watch(d)
+				end
+			end)
+			table.insert(vigil.connections, root.DescendantAdded:Connect(function(d)
+				if d:IsA("RemoteEvent") or d:IsA("UnreliableRemoteEvent") then
+					task.delay(delay, function()
+						if vigil.running and d.Parent then
+							self:watch(d)
+						end
+					end)
+				end
+			end))
+		end
+	end
+end
+
+function Remotes:watch(remote: Instance)
+	if self.watched[remote] or self.decoys[remote] or Remotes.guarded[remote] then
+		return
+	end
+	if not (remote:IsA("RemoteEvent") or remote:IsA("UnreliableRemoteEvent")) then
+		return
+	end
+	self.watched[remote] = true
+	self.counts.watched += 1
+	local key = keyOf(remote)
+	local limit = self.config.limits[key] or self.config.limits[remote.Name] or self.config.perRemote
+	;(remote :: any).OnServerEvent:Connect(function(player, ...)
+		if self.vigil.running then
+			self:observe(player, remote, key, limit, ...)
+		end
+	end)
+end
+
+function Remotes:stateOf(player: Player)
+	local s = self.state[player]
+	if not s then
+		local all = self.config.perPlayer
+		s = { all = Util.bucket(all.rate, all.burst), per = {}, over = {}, reports = {} }
+		self.state[player] = s
+	end
+	return s
+end
+
+-- a bad call: flagged at once, then added up and flagged at most once a second per remote and kind
+function Remotes:report(player: Player, detector: string, severity: number, info, key: string)
+	local s = self:stateOf(player)
+	local id = detector .. "|" .. key
+	local r = s.reports[id]
+	local now = os.clock()
+	if not r then
+		r = { at = -math.huge, pending = 0 }
+		s.reports[id] = r
+	end
+	r.pending += 1
+	if now - r.at >= 1 then
+		local n = r.pending
+		r.at = now
+		r.pending = 0
+		info.calls = n
+		self.vigil:flag(player, detector, severity * math.min(n, 3), info)
+	end
+end
+
+local function scanTable(t, limits, depth: number, budget): string?
+	if depth > limits.maxDepth then
+		return "nested too deep"
+	end
+	for k, v in pairs(t) do
+		budget.n += 1
+		if budget.n > limits.maxTableEntries then
+			return "too many entries"
+		end
+		if type(k) == "string" and #k > limits.maxString then
+			return "a key too long"
+		end
+		local tv = type(v)
+		if tv == "string" then
+			budget.bytes += #v
+			if #v > limits.maxString or budget.bytes > limits.maxString * 4 then
+				return "strings too long"
+			end
+		elseif tv == "table" then
+			local why = scanTable(v, limits, depth + 1, budget)
+			if why then
+				return why
+			end
+		end
+	end
+	return nil
+end
+
+function Remotes:observe(player: Player, remote: Instance, key: string, limit, ...)
+	if not Util.isPlayer(player) then
+		return
+	end
+	local config = self.config
+	local severity = config.severity
+	local now = os.clock()
+	local s = self:stateOf(player)
+
+	local bucket = s.per[remote]
+	if not bucket then
+		bucket = Util.bucket(limit.rate, limit.burst, now)
+		s.per[remote] = bucket
+	end
+	local okOne = Util.take(bucket, 1, now)
+	local okAll = Util.take(s.all, 1, now)
+	if okOne and okAll then
+		-- under the limit again: the flood is over once no call has been refused for a second (a bucket at its
+		-- limit lets a call through now and then, which mustn't restart the count)
+		local over = s.over[remote]
+		if over and now - over.lastRefused > 1 then
+			s.over[remote] = nil
+		end
+	else
+		local over = s.over[remote]
+		if not over then
+			over = { since = now, count = 0, flaggedAt = 0, lastRefused = now }
+			s.over[remote] = over
+		end
+		over.count += 1
+		over.lastRefused = now
+		if now - over.since >= config.floodSeconds and now - over.flaggedAt >= 1 then
+			local rate = okOne and config.perPlayer.rate or limit.rate
+			local weight = math.clamp(over.count / math.max(1, rate * (now - over.since)), 1, 4)
+			over.flaggedAt = now
+			self.vigil:flag(player, "flood", severity.flood * weight, { remote = key, calls = over.count, seconds = Util.round(now - over.since) })
+		end
+	end
+
+	local n = select("#", ...)
+	if n > config.maxArgs then
+		self:report(player, "malformed", severity.malformed, { remote = key, arguments = n }, key)
+		return
+	end
+	for i = 1, n do
+		local v = select(i, ...)
+		local t = typeof(v)
+		if t == "number" then
+			if not Util.finite(v) then
+				self:report(player, "nonfinite", severity.nonfinite, { remote = key, argument = i, value = Util.describe(v) }, key)
+			end
+		elseif t == "string" then
+			if #v > config.maxString then
+				self:report(player, "oversize", severity.oversize, { remote = key, argument = i, bytes = #v }, key)
+			end
+		elseif t == "Vector3" then
+			if not Util.finiteVector(v) then
+				self:report(player, "nonfinite", severity.nonfinite, { remote = key, argument = i, value = Util.describe(v) }, key)
+			end
+		elseif t == "CFrame" then
+			if not Util.finiteCFrame(v) then
+				self:report(player, "nonfinite", severity.nonfinite, { remote = key, argument = i }, key)
+			end
+		elseif t == "table" then
+			local why = scanTable(v, config, 1, { n = 0, bytes = 0 })
+			if why then
+				self:report(player, "oversize", severity.oversize, { remote = key, argument = i, why = why }, key)
+			end
+		end
+	end
+end
+
+-- the decoys: in ReplicatedStorage[Config.honeypots.folder], a folder Vigil makes and marks. A folder of that
+-- name the game made itself is never touched (its remotes are real): the decoys are left out, with a warning.
+function Remotes:plantDecoys()
+	local spec = self.vigil.config.honeypots
+	if not spec.enabled then
+		return
+	end
+	local folder = ReplicatedStorage:FindFirstChild(spec.folder)
+	if folder and not folder:GetAttribute(DECOY_MARK) then
+		self.vigil:log(("ReplicatedStorage.%s is the game's own: no decoys planted (name another folder in Config.honeypots.folder)"):format(spec.folder))
+		return
+	end
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = spec.folder
+		folder:SetAttribute(DECOY_MARK, true)
+		folder.Parent = ReplicatedStorage
+	end
+	self.decoyFolder = folder
+	local function caught(player: Player, name: string, ...)
+		if not self.vigil.running then
+			return
+		end
+		local args = {}
+		for i = 1, math.min(select("#", ...), 4) do
+			table.insert(args, Util.describe((select(i, ...))))
+		end
+		self.vigil:flag(player, "honeypot", 1000, { remote = spec.folder .. "." .. name, args = table.concat(args, ", ") })
+	end
+	for _, name in ipairs(spec.events or {}) do
+		local remote = folder:FindFirstChild(name)
+		if not remote then
+			remote = Instance.new("RemoteEvent")
+			remote.Name = name
+			remote.Parent = folder
+		end
+		if remote:IsA("RemoteEvent") and not self.decoys[remote] then
+			self.decoys[remote] = true
+			table.insert(self.vigil.connections, remote.OnServerEvent:Connect(function(player, ...)
+				caught(player, name, ...)
+			end))
+		end
+	end
+	for _, name in ipairs(spec.functions or {}) do
+		local remote = folder:FindFirstChild(name)
+		if not remote then
+			remote = Instance.new("RemoteFunction")
+			remote.Name = name
+			remote.Parent = folder
+		end
+		if remote:IsA("RemoteFunction") and not self.decoys[remote] then
+			self.decoys[remote] = true
+			remote.OnServerInvoke = function(player, ...)
+				caught(player, name, ...)
+				return nil
+			end
+		end
+	end
+end
+
+return Remotes
+
+```
+
+`src/server/Enforcer.luau`:
+
+```luau
+--[[
+	Vigil > Enforcer
+
+	What happens after a flag: staff are told at score.alertStaff, a player is removed at score.kick, a decoy
+	remote earns a ban, and kicks that keep coming (Config.ban.repeat_) earn bans that grow longer. Bans go through
+	Roblox's ban API (Players:BanAsync: alt accounts too, every server at once); if that is off or fails, Vigil
+	keeps the ban in its own data store and turns the player away when they come back. Players the game trusts
+	(Config.trusted) are only ever logged. In Studio nothing is kicked or banned unless Config.enforceInStudio.
+
+	The player is removed first and the records are written after (a data store can take a while): the kick
+	count that decides between a kick and a ban comes from the record read when they joined.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Util = require(script.Parent.Util)
+
+local Enforcer = {}
+Enforcer.__index = Enforcer
+
+local LABELS = {
+	speed = "moving too fast",
+	teleport = "teleporting",
+	climb = "rising too fast",
+	fly = "flying",
+	highJump = "jumping too high",
+	noclip = "passing through walls",
+	spin = "spinning",
+	fling = "flinging",
+	nan = "a broken position",
+	refused = "refusing corrections",
+	integrity = "a broken character",
+	detached = "a broken character",
+	flood = "flooding the server",
+	malformed = "malformed requests",
+	oversize = "oversized requests",
+	nonfinite = "malformed requests",
+	honeypot = "using a cheat",
+	prompt = "interacting from too far or too fast",
+	click = "interacting from too far",
+	combat = "impossible hits",
+	pulse = "a modified client",
+	client = "a modified client",
+}
+
+local function label(detector: string): string
+	return LABELS[detector] or LABELS[detector:match("^(%a+)") or ""] or detector
+end
+
+function Enforcer.new(vigil)
+	local self = setmetatable({}, Enforcer)
+	self.vigil = vigil
+	self.config = vigil.config
+	self.memory = {} -- [userId] = record, when there is no data store
+	self.joined = {} -- [userId] = the record as read when they joined
+	self.store = nil
+	-- Roblox's ban API, through these two so a test can put stubs in their place
+	self.banAsync = function(args)
+		return Players:BanAsync(args)
+	end
+	self.unbanAsync = function(args)
+		return Players:UnbanAsync(args)
+	end
+	if self.config.ban.dataStore then
+		local ok, store = pcall(DataStoreService.GetDataStore, DataStoreService, self.config.ban.dataStore)
+		if ok then
+			self.store = store
+		end
+	end
+	return self
+end
+
+function Enforcer:enforcing(): boolean
+	return not RunService:IsStudio() or self.config.enforceInStudio == true
+end
+
+function Enforcer:trusted(player: Player): boolean
+	local fn = self.config.trusted
+	if not fn then
+		return false
+	end
+	local ok, yes = pcall(fn, player)
+	return ok and yes == true
+end
+
+-- the player's record across servers: { kicks = { os.time(), ... }, bans = n, ban = { till, reason, at }? }
+function Enforcer:readRecord(userId: number)
+	if self.store then
+		for attempt = 1, 3 do
+			local ok, value = pcall(self.store.GetAsync, self.store, "u" .. userId)
+			if ok then
+				return type(value) == "table" and value or {}
+			end
+			if attempt < 3 then
+				task.wait(1)
+			end
+		end
+	end
+	return self.memory[userId] or {}
+end
+
+function Enforcer:updateRecord(userId: number, fn: (any) -> any)
+	if self.store then
+		for attempt = 1, 3 do
+			local ok = pcall(self.store.UpdateAsync, self.store, "u" .. userId, function(old)
+				return fn(type(old) == "table" and old or {})
+			end)
+			if ok then
+				return
+			end
+			if attempt < 3 then
+				task.wait(1)
+			end
+		end
+	end
+	self.memory[userId] = fn(self.memory[userId] or {})
+end
+
+function Enforcer:log(text: string)
+	self.vigil:log(text)
+end
+
+-- called by Vigil for every flag
+function Enforcer:onFlag(player: Player, flag)
+	local ledger = self.vigil.ledger
+	local record = ledger:get(player)
+	if record.acted or self:trusted(player) then
+		return
+	end
+	local config = self.config
+	if flag.detector == "honeypot" then
+		self:ban(player, config.ban.honeypot, "honeypot", ("fired the decoy %s"):format(tostring(flag.info and flag.info.remote)))
+		return
+	end
+	local score = flag.score
+	if score >= config.score.alertStaff and os.clock() - record.alertedAt > 60 then
+		record.alertedAt = os.clock()
+		local summary = ("%s: %s"):format(Util.who(player), ledger:summary(player))
+		self:log("alert " .. summary)
+		self.vigil:emit("alert", player, summary, flag)
+	end
+	if score >= config.score.kick then
+		self:kick(player, flag.detector)
+	end
+end
+
+-- kicks within the window, counting the one about to happen, from what was read when they joined
+local function kicksInWindow(record, now: number, window: number): number
+	local n = 1
+	for _, t in ipairs(record and record.kicks or {}) do
+		if now - t <= window then
+			n += 1
+		end
+	end
+	return n
+end
+
+function Enforcer:kick(player: Player, detector: string)
+	local ledger = self.vigil.ledger
+	local record = ledger:get(player)
+	local summary = ledger:summary(player)
+	self:log(("kick %s for %s: %s"):format(Util.who(player), label(detector), summary))
+	if not (self.config.enforce.kick and self:enforcing()) then
+		self:log(("(not kicked: %s)"):format(self:enforcing() and "kicks are off" or "Studio"))
+		record.score = 0
+		return
+	end
+	record.acted = true
+	local now = os.time()
+	local window = self.config.ban.repeat_
+	local known = self.joined[player.UserId] or {}
+	local n = kicksInWindow(known, now, window.window)
+	if self.config.enforce.ban and n >= window.count then
+		local seconds = window.durations[math.min((known.bans or 0) + 1, #window.durations)]
+		self:ban(player, seconds, detector, ("%d kicks in %d hours, the last for %s: %s"):format(n, window.window // 3600, label(detector), summary), now)
+		return
+	end
+	self.vigil:emit("action", player, "kick", { detector = detector, summary = summary })
+	player:Kick(("Removed by the anti-cheat: %s. If this was a mistake, just rejoin. Repeated removals lead to a ban."):format(label(detector)))
+	task.spawn(function()
+		self:updateRecord(player.UserId, function(r)
+			r.kicks = r.kicks or {}
+			table.insert(r.kicks, now)
+			while #r.kicks > 20 do
+				table.remove(r.kicks, 1)
+			end
+			return r
+		end)
+	end)
+end
+
+function Enforcer:ban(player: Player, seconds: number, detector: string, private: string, kickedAt: number?)
+	local ledger = self.vigil.ledger
+	local record = ledger:get(player)
+	record.acted = true
+	local summary = ledger:summary(player)
+	self:log(("ban %s for %s (%s): %s; %s"):format(Util.who(player), seconds < 0 and "good" or ("%d h"):format(seconds // 3600), label(detector), private, summary))
+	if not (self.config.enforce.ban and self:enforcing()) then
+		self:log(("(not banned: %s)"):format(self:enforcing() and "bans are off" or "Studio"))
+		record.acted = false
+		record.score = 0
+		return
+	end
+	self.vigil:emit("action", player, "ban", { detector = detector, seconds = seconds, private = private })
+	local config = self.config.ban
+	local userId = player.UserId
+	if player.Parent then
+		player:Kick(config.displayReason)
+	end
+	task.spawn(function()
+		local ok, err = pcall(self.banAsync, {
+			UserIds = { userId },
+			ApplyToUniverse = true,
+			Duration = seconds,
+			DisplayReason = config.displayReason:sub(1, 400),
+			PrivateReason = ("Vigil: %s; %s"):format(private, summary):sub(1, 1000),
+			ExcludeAltAccounts = config.excludeAltAccounts,
+			ApplyDeviceBlock = config.applyDeviceBlock,
+		})
+		if not ok then
+			self:log("Roblox's ban API didn't take it (" .. tostring(err):sub(1, 120) .. "): Vigil's own record keeps them out")
+		end
+		self:updateRecord(userId, function(r)
+			if kickedAt then
+				r.kicks = r.kicks or {}
+				table.insert(r.kicks, kickedAt)
+			end
+			r.bans = (r.bans or 0) + 1
+			r.ban = { till = seconds < 0 and -1 or os.time() + seconds, reason = label(detector), at = os.time() }
+			return r
+		end)
+	end)
+end
+
+-- on joining: the record is read (for the kick ladder), and a ban in it that hasn't run out turns them away
+function Enforcer:checkJoin(player: Player)
+	local record = self:readRecord(player.UserId)
+	self.joined[player.UserId] = record
+	if not self:enforcing() then
+		return
+	end
+	local ban = record.ban
+	if type(ban) == "table" and (ban.till == -1 or (tonumber(ban.till) or 0) > os.time()) then
+		self:log(("turned away %s: banned (%s)"):format(Util.who(player), tostring(ban.reason)))
+		self.vigil.ledger:get(player).acted = true
+		player:Kick(self.config.ban.displayReason)
+	end
+end
+
+function Enforcer:forget(player: Player)
+	self.joined[player.UserId] = nil
+end
+
+-- staff tools: lift Vigil's own ban (Roblox's own is lifted with Players:UnbanAsync)
+function Enforcer:unban(userId: number)
+	self:updateRecord(userId, function(r)
+		r.ban = nil
+		r.kicks = {}
+		return r
+	end)
+	pcall(self.unbanAsync, { UserIds = { userId }, ApplyToUniverse = true })
+end
+
+Enforcer.label = label
+
+return Enforcer
+
+```
+
+`src/server/Ledger.luau`:
+
+```luau
+--[[
+	Vigil > Ledger
+
+	What Vigil knows about each player in this server: their score (the sum of their flags' severities, fading over
+	time), their latest flags, how many points each detector added this minute (so a noisy check can't pile up
+	alone), and the windows in which a detector leaves them alone (Vigil.exempt).
+]]
+
+local Util = require(script.Parent.Util)
+
+local Ledger = {}
+Ledger.__index = Ledger
+
+export type Flag = {
+	detector: string,
+	severity: number,
+	added: number, -- points actually added (after the detector's cap)
+	at: number, -- os.clock()
+	time: number, -- os.time()
+	info: { [string]: any }?,
+	score: number, -- the score after it
+}
+
+function Ledger.new(config)
+	local self = setmetatable({}, Ledger)
+	self.config = config
+	self.records = {} :: { [Player]: any }
+	return self
+end
+
+function Ledger:get(player: Player)
+	local r = self.records[player]
+	if not r then
+		r = {
+			player = player,
+			score = 0,
+			at = os.clock(),
+			peak = 0,
+			flags = Util.ring(60),
+			minute = {}, -- [detector] = { window, points }
+			counts = {}, -- [detector] = flags this session
+			exempt = {}, -- [detector or "*"] = os.clock() it ends
+			alertedAt = -math.huge,
+			acted = false, -- kicked or banned: nothing more to do
+		}
+		self.records[player] = r
+	end
+	return r
+end
+
+function Ledger:forget(player: Player)
+	self.records[player] = nil
+end
+
+-- the score now, after its decay
+function Ledger:score(player: Player): number
+	local r = self:get(player)
+	local now = os.clock()
+	r.score = math.max(0, r.score - (now - r.at) * self.config.score.decayPerSecond)
+	r.at = now
+	return r.score
+end
+
+function Ledger:exempt(player: Player, detector: string?, seconds: number)
+	local r = self:get(player)
+	local key = detector or "*"
+	r.exempt[key] = math.max(r.exempt[key] or 0, os.clock() + seconds)
+end
+
+function Ledger:isExempt(player: Player, detector: string): boolean
+	local r = self.records[player]
+	if not r then
+		return false
+	end
+	local now = os.clock()
+	local family = detector:match("^(%a+)")
+	return (r.exempt["*"] or 0) > now or (r.exempt[detector] or 0) > now or (family and (r.exempt[family] or 0) > now) or false
+end
+
+-- adds a flag: returns the flag record (with the points added and the new score)
+function Ledger:add(player: Player, detector: string, severity: number, info: { [string]: any }?): Flag
+	local r = self:get(player)
+	local score = self:score(player)
+	local added = math.max(0, severity)
+	local cap = self.config.caps[detector]
+	if cap then
+		local window = math.floor(os.clock() / 60)
+		local m = r.minute[detector]
+		if not m or m.window ~= window then
+			m = { window = window, points = 0 }
+			r.minute[detector] = m
+		end
+		added = math.clamp(cap - m.points, 0, added)
+		m.points += added
+	end
+	r.score = score + added
+	r.peak = math.max(r.peak, r.score)
+	r.counts[detector] = (r.counts[detector] or 0) + 1
+	local flag: Flag = {
+		detector = detector,
+		severity = severity,
+		added = added,
+		at = os.clock(),
+		time = os.time(),
+		info = info,
+		score = r.score,
+	}
+	Util.push(r.flags, flag)
+	return flag
+end
+
+-- a short account of a player's flags: "speed x4, noclip x1 (score 52)"
+function Ledger:summary(player: Player): string
+	local r = self.records[player]
+	if not r then
+		return "nothing"
+	end
+	local parts = {}
+	for detector, n in pairs(r.counts) do
+		table.insert(parts, { detector, n })
+	end
+	table.sort(parts, function(a, b)
+		return a[2] > b[2]
+	end)
+	local text = {}
+	for i = 1, math.min(#parts, 6) do
+		table.insert(text, ("%s x%d"):format(parts[i][1], parts[i][2]))
+	end
+	return ("%s (score %d)"):format(#text > 0 and table.concat(text, ", ") or "nothing", math.floor(self:score(player) + 0.5))
+end
+
+return Ledger
+
+```
+
+`src/server/Schema.luau`:
+
+```luau
+--[[
+	Vigil > Schema
+
+	Checks what a client sent against a short description of what it may send, for remotes handled through
+	Vigil.guard. One description per argument:
+
+		"any"                   anything
+		"nil"                   nothing
+		"boolean"
+		"number"                a real number (never NaN or infinite)
+		"number[0,100]"         within a range (ends included; spaces allowed)
+		"int", "int[1,50]"      a whole number
+		"string", "string<=64"  valid UTF-8, at most so many bytes (default 4096)
+		"Vector3", "Vector2", "CFrame"   with real numbers only
+		"Color3", "EnumItem", "UDim2"
+		"Instance"              any instance; "Instance:Tool" one that IsA Tool
+		"table", "table<=20"    at most so many entries (default 256), nested at most 4 deep, nothing NaN or broken
+		"?" at the end          may also be nil
+		"a|b"                   either
+
+	Schema.check(specs, ...) -> ok, reason
+]]
+
+local Util = require(script.Parent.Util)
+
+local Schema = {}
+
+local cache: { [string]: (any) -> (boolean, string?) } = {}
+
+local SIMPLE = {
+	boolean = "boolean",
+	Color3 = "Color3",
+	EnumItem = "EnumItem",
+	UDim2 = "UDim2",
+}
+
+local function checkTable(t: any, maxEntries: number, depth: number, budget: { n: number }): (boolean, string?)
+	if depth > 4 then
+		return false, "nested too deep"
+	end
+	for k, v in pairs(t) do
+		budget.n += 1
+		if budget.n > maxEntries then
+			return false, "too many entries"
+		end
+		if type(k) == "number" and not Util.finite(k) then
+			return false, "a broken key"
+		end
+		if type(k) == "string" and (#k > 256 or utf8.len(k) == nil) then
+			return false, "a broken key"
+		end
+		local tv = typeof(v)
+		if tv == "number" and not Util.finite(v) then
+			return false, "a number that isn't one"
+		elseif tv == "string" and (#v > 4096 or utf8.len(v) == nil) then
+			return false, "a broken string"
+		elseif tv == "Vector3" and not Util.finiteVector(v) then
+			return false, "a broken vector"
+		elseif tv == "CFrame" and not Util.finiteCFrame(v) then
+			return false, "a broken CFrame"
+		elseif tv == "table" then
+			local ok, why = checkTable(v, maxEntries, depth + 1, budget)
+			if not ok then
+				return false, why
+			end
+		end
+	end
+	return true
+end
+
+local function compileOne(spec: string): (any) -> (boolean, string?)
+	-- "number[0,100]" -> base "number", bounds; "string<=64"; "Instance:Tool"; "table<=20"
+	if spec == "any" then
+		return function()
+			return true
+		end
+	elseif spec == "nil" then
+		return function(v)
+			return v == nil, "not nil"
+		end
+	elseif SIMPLE[spec] then
+		local want = SIMPLE[spec]
+		return function(v)
+			return typeof(v) == want, "not a " .. want
+		end
+	end
+	local base, lo, hi = spec:match("^(%a+)%[%s*([%-%d%.]+)%s*,%s*([%-%d%.]+)%s*%]$")
+	if not base then
+		base = spec:match("^(%a+)$")
+	end
+	if base == "number" or base == "int" then
+		local low, high = tonumber(lo), tonumber(hi)
+		local whole = base == "int"
+		return function(v)
+			if type(v) ~= "number" or not Util.finite(v) then
+				return false, "not a real number"
+			end
+			if whole and v % 1 ~= 0 then
+				return false, "not a whole number"
+			end
+			if low and v < low or high and v > high then
+				return false, "out of range"
+			end
+			return true
+		end
+	end
+	local strMax = spec:match("^string<=(%d+)$")
+	if spec == "string" or strMax then
+		local max = tonumber(strMax) or 4096
+		return function(v)
+			if type(v) ~= "string" then
+				return false, "not a string"
+			end
+			if #v > max then
+				return false, "too long"
+			end
+			if utf8.len(v) == nil then
+				return false, "not valid text"
+			end
+			return true
+		end
+	end
+	if spec == "Vector3" then
+		return function(v)
+			return Util.finiteVector(v), "not a real Vector3"
+		end
+	elseif spec == "Vector2" then
+		return function(v)
+			return typeof(v) == "Vector2" and Util.finite(v.X) and Util.finite(v.Y), "not a real Vector2"
+		end
+	elseif spec == "CFrame" then
+		return function(v)
+			return Util.finiteCFrame(v), "not a real CFrame"
+		end
+	end
+	local class = spec:match("^Instance:(%w+)$")
+	if spec == "Instance" or class then
+		return function(v)
+			if typeof(v) ~= "Instance" then
+				return false, "not an instance"
+			end
+			if class and not v:IsA(class) then
+				return false, "not a " .. class
+			end
+			return true
+		end
+	end
+	local tabMax = spec:match("^table<=(%d+)$")
+	if spec == "table" or tabMax then
+		local max = tonumber(tabMax) or 256
+		return function(v)
+			if type(v) ~= "table" then
+				return false, "not a table"
+			end
+			return checkTable(v, max, 1, { n = 0 })
+		end
+	end
+	error(("Vigil.Schema: no such type %q"):format(spec), 3)
+end
+
+-- a description (with "?" and "|") made into a check, once
+function Schema.compile(spec: string): (any) -> (boolean, string?)
+	local hit = cache[spec]
+	if hit then
+		return hit
+	end
+	local optional = spec:sub(-1) == "?"
+	local body = optional and spec:sub(1, -2) or spec
+	local parts = {}
+	for piece in body:gmatch("[^|]+") do
+		table.insert(parts, compileOne(piece))
+	end
+	local fn = function(v)
+		if v == nil and optional then
+			return true
+		end
+		local why
+		for _, p in ipairs(parts) do
+			local ok, reason = p(v)
+			if ok then
+				return true
+			end
+			why = reason
+		end
+		return false, why
+	end
+	cache[spec] = fn
+	return fn
+end
+
+-- checks the arguments a client sent (after the player) against the descriptions; more arguments than
+-- descriptions is a failure
+function Schema.check(specs: { string }, ...: any): (boolean, string?)
+	local n = select("#", ...)
+	if n > #specs then
+		return false, ("%d arguments, at most %d"):format(n, #specs)
+	end
+	for i, spec in ipairs(specs) do
+		local ok, why = Schema.compile(spec)((select(i, ...)))
+		if not ok then
+			return false, ("argument %d: %s"):format(i, why or "wrong")
+		end
+	end
+	return true
+end
+
+return Schema
+
+```
+
+`src/server/Util.luau`:
+
+```luau
+--[[
+	Vigil > Util
+
+	Small pieces every part of Vigil shares: finite-number checks (NaN and infinity get past every comparison),
+	token buckets, ring buffers, a deep merge for configuration, and the way a player is written in logs.
+]]
+
+local Util = {}
+
+local HUGE = math.huge
+
+-- true for a real number: not NaN (the only value not equal to itself) and not +/- infinity
+function Util.finite(x: any): boolean
+	return type(x) == "number" and x == x and x ~= HUGE and x ~= -HUGE
+end
+
+function Util.finiteVector(v: any): boolean
+	return typeof(v) == "Vector3" and Util.finite(v.X) and Util.finite(v.Y) and Util.finite(v.Z)
+end
+
+function Util.finiteCFrame(cf: any): boolean
+	if typeof(cf) ~= "CFrame" then
+		return false
+	end
+	for _, c in ipairs({ cf:GetComponents() }) do
+		if not Util.finite(c) then
+			return false
+		end
+	end
+	return true
+end
+
+-- the horizontal part of a vector (the ground plane: x and z)
+function Util.flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+function Util.clamp(x: number, lo: number, hi: number): number
+	if x < lo then
+		return lo
+	elseif x > hi then
+		return hi
+	end
+	return x
+end
+
+function Util.round(x: number, places: number?): number
+	local m = 10 ^ (places or 1)
+	return math.floor(x * m + 0.5) / m
+end
+
+-- a token bucket: refills `rate` tokens a second, holds at most `burst`
+export type Bucket = { rate: number, burst: number, tokens: number, at: number }
+
+function Util.bucket(rate: number, burst: number, now: number?): Bucket
+	return { rate = rate, burst = burst, tokens = burst, at = now or os.clock() }
+end
+
+-- takes n tokens if there are that many; returns whether it could
+function Util.take(b: Bucket, n: number?, now: number?): boolean
+	now = now or os.clock()
+	local cost = n or 1
+	b.tokens = math.min(b.burst, b.tokens + (now - b.at) * b.rate)
+	b.at = now
+	if b.tokens >= cost then
+		b.tokens -= cost
+		return true
+	end
+	return false
+end
+
+-- a fixed-size ring of the latest records, newest first when listed
+export type Ring = { size: number, items: { any }, head: number, count: number }
+
+function Util.ring(size: number): Ring
+	return { size = size, items = {}, head = 0, count = 0 }
+end
+
+function Util.push(r: Ring, item: any)
+	r.head = r.head % r.size + 1
+	r.items[r.head] = item
+	r.count = math.min(r.size, r.count + 1)
+end
+
+function Util.list(r: Ring): { any }
+	local out = {}
+	for i = 0, r.count - 1 do
+		local k = (r.head - i - 1) % r.size + 1
+		table.insert(out, r.items[k])
+	end
+	return out
+end
+
+-- merges `from` into `into`: dictionaries are merged key by key, anything else (arrays, values, functions) replaces
+function Util.deepMerge(into: { [any]: any }, from: { [any]: any }): { [any]: any }
+	for k, v in pairs(from) do
+		local here = into[k]
+		if type(v) == "table" and type(here) == "table" and next(v) ~= nil and #v == 0 and #here == 0 then
+			Util.deepMerge(here, v)
+		else
+			into[k] = v
+		end
+	end
+	return into
+end
+
+function Util.copy(t: any): any
+	if type(t) ~= "table" then
+		return t
+	end
+	local out = {}
+	for k, v in pairs(t) do
+		out[k] = Util.copy(v)
+	end
+	return out
+end
+
+-- a Player (or, in tests, something that says it is one)
+function Util.isPlayer(x: any): boolean
+	if typeof(x) == "Instance" then
+		return x:IsA("Player")
+	end
+	return type(x) == "table" and type(x.IsA) == "function" and x:IsA("Player") == true
+end
+
+function Util.who(player: Player): string
+	return ("@%s (%d)"):format(player.Name, player.UserId)
+end
+
+-- the one-way latency of a player in seconds, as Roblox measures it, kept within reason
+function Util.ping(player: Player): number
+	local ok, ping = pcall(player.GetNetworkPing, player)
+	if not ok or not Util.finite(ping) then
+		return 0.15
+	end
+	return Util.clamp(ping, 0, 1)
+end
+
+-- the point of a part (its box), or of a model's bounding box, nearest to a position
+function Util.closestPoint(target: Instance, point: Vector3): Vector3?
+	local cf, size
+	if target:IsA("BasePart") then
+		cf, size = target.CFrame, target.Size
+	elseif target:IsA("Model") then
+		local ok, c, s = pcall(target.GetBoundingBox, target)
+		if not ok then
+			return nil
+		end
+		cf, size = c, s
+	elseif target:IsA("Attachment") then
+		return target.WorldPosition
+	else
+		return nil
+	end
+	local p = cf:PointToObjectSpace(point)
+	local h = size / 2
+	return cf:PointToWorldSpace(Vector3.new(Util.clamp(p.X, -h.X, h.X), Util.clamp(p.Y, -h.Y, h.Y), Util.clamp(p.Z, -h.Z, h.Z)))
+end
+
+-- true at most once every `seconds` for a key (for log lines that could otherwise come ten times a second)
+function Util.throttle(seconds: number)
+	local last = setmetatable({}, { __mode = "k" })
+	return function(owner: any, key: string): boolean
+		local now = os.clock()
+		local byOwner = last[owner]
+		if not byOwner then
+			byOwner = {}
+			last[owner] = byOwner
+		end
+		if byOwner[key] and now - byOwner[key] < seconds then
+			return false
+		end
+		byOwner[key] = now
+		return true
+	end
+end
+
+-- a short, safe description of a value a client sent (for logs: never the whole of a huge string or table)
+function Util.describe(value: any, depth: number?): string
+	local t = typeof(value)
+	if t == "string" then
+		local s = value:sub(1, 40):gsub("%c", "?")
+		return ("%q%s"):format(s, #value > 40 and ("...(%d)"):format(#value) or "")
+	elseif t == "number" then
+		if value ~= value then
+			return "NaN"
+		end
+		return tostring(value)
+	elseif t == "table" then
+		if (depth or 0) >= 1 then
+			return "{...}"
+		end
+		local n = 0
+		for _ in pairs(value) do
+			n += 1
+			if n > 1000 then
+				break
+			end
+		end
+		return ("{%d entries}"):format(n)
+	elseif t == "Instance" then
+		local ok, name = pcall(function()
+			return value:GetFullName()
+		end)
+		return ok and name or "Instance"
+	elseif t == "Vector3" then
+		return ("(%s, %s, %s)"):format(Util.describe(value.X, 1), Util.describe(value.Y, 1), Util.describe(value.Z, 1))
+	end
+	return t
+end
+
+return Util
+
+```
+
+`src/server/init.luau`:
+
+```luau
+--[[
+	Vigil: a server-authoritative anti-cheat for Roblox.
+
+	Nothing a client says is taken on trust. Vigil watches what the server itself can see (where characters go,
+	what remotes are sent, which prompts and clicks are used, who gets hit and killed, who owns loose parts),
+	scores what can't happen in fair play, puts players back when they move where they couldn't, tells staff, and
+	removes or bans only on a high score or a certainty. A short client tripwire adds a little.
+
+		local Vigil = require(path.to.Vigil)
+		Vigil.start({
+			movement = { walkSpeed = 20 },                  -- your game's sprint speed
+			trusted = function(player) return isStaff(player) end,
+			hooks = { alert = function(player, summary) tellStaff(summary) end },
+		})
+
+	Put one line at the top of handlers that matter:
+		if not Vigil.promptOk(player, prompt) then return end         -- ProximityPrompt.Triggered
+		if not Vigil.clickOk(player, detector) then return end        -- ClickDetector.MouseClick
+		Vigil.observeHit(attacker, humanoid, weaponName, hitPosition)  -- where a weapon's hit is accepted
+	And for remotes whose arguments matter:
+		Vigil.guard(remote, { args = { "string<=32", "int[1,99]" }, rate = 5 }, function(player, name, amount) ... end)
+	When the game moves a player in a way a client does (a launch pad, a client cutscene):
+		Vigil.authorize(player, seconds)    or    Vigil.exempt(player, "movement", seconds)
+
+	Everything else is in Config (each value with its reason) and in the README.
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Config = require(script.Config)
+local Util = require(script.Util)
+local Ledger = require(script.Ledger)
+local Enforcer = require(script.Enforcer)
+local Schema = require(script.Schema)
+
+local Movement = require(script.Detectors.Movement)
+local Remotes = require(script.Detectors.Remotes)
+local Prompts = require(script.Detectors.Prompts)
+local Combat = require(script.Detectors.Combat)
+local Props = require(script.Detectors.Props)
+local Pulse = require(script.Detectors.Pulse)
+
+local Vigil = {}
+Vigil.__index = Vigil
+Vigil.VERSION = "1.0.0"
+Vigil.Schema = Schema
+Vigil.Config = Config -- the defaults (read only: pass changes to start)
+
+local current = nil -- the running instance
+
+local function describeInfo(info: any): string
+	if type(info) ~= "table" then
+		return ""
+	end
+	local keys = {}
+	for k in pairs(info) do
+		table.insert(keys, tostring(k))
+	end
+	table.sort(keys)
+	local parts = {}
+	for _, k in ipairs(keys) do
+		local v = info[k]
+		local s
+		if type(v) == "number" then
+			s = tostring(Util.round(v, 2))
+		elseif type(v) == "string" then
+			s = #v > 90 and (v:sub(1, 87) .. "...") or v
+		elseif typeof(v) == "Vector3" then
+			s = ("(%d, %d, %d)"):format(math.floor(v.X), math.floor(v.Y), math.floor(v.Z))
+		else
+			s = tostring(v)
+		end
+		table.insert(parts, k .. "=" .. s)
+	end
+	return #parts > 0 and (" {" .. table.concat(parts, ", ") .. "}") or ""
+end
+
+local function new(options)
+	assert(RunService:IsServer(), "Vigil runs on the server")
+	local config = Util.deepMerge(Util.copy(Config), options or {})
+	local self = setmetatable({}, Vigil)
+	self.config = config
+	self.running = false
+	self.connections = {}
+	self.owned = {} -- [Player] = { RBXScriptConnection }
+	self.listeners = {} -- [kind] = { fn }
+	self.logThrottle = Util.throttle(config.logEvery or 5)
+	self.ledger = Ledger.new(config)
+	self.enforcer = Enforcer.new(self)
+	self.movement = Movement.new(self)
+	self.remotes = Remotes.new(self)
+	self.prompts = Prompts.new(self)
+	self.combat = Combat.new(self)
+	self.props = Props.new(self)
+	self.pulse = Pulse.new(self)
+	return self
+end
+
+-- what Vigil tells the game: the hook in the config, then anyone listening through Vigil.on
+function Vigil:emit(kind: string, ...)
+	local hook = self.config.hooks and self.config.hooks[kind]
+	if hook then
+		local ok, err = pcall(hook, ...)
+		if not ok then
+			if kind == "log" then
+				print((...))
+			end
+			print("[Vigil] the " .. kind .. " hook failed: " .. tostring(err))
+		end
+	elseif kind == "log" then
+		print((...))
+	end
+	for _, fn in ipairs(self.listeners[kind] or {}) do
+		task.spawn(pcall, fn, ...)
+	end
+end
+
+function Vigil:log(text: string)
+	self:emit("log", "[Vigil] " .. text)
+end
+
+-- a connection that belongs to a player: dropped when they leave
+function Vigil:own(player: Player, connection: RBXScriptConnection)
+	local list = self.owned[player]
+	if not list then
+		list = {}
+		self.owned[player] = list
+	end
+	table.insert(list, connection)
+end
+
+-- a check failed: into the ledger, the log (at most every logEvery seconds a player a detector), the flag hook
+-- and the enforcer
+function Vigil:flag(player: Player, detector: string, severity: number, info: { [string]: any }?)
+	if not self.running or typeof(player) ~= "Instance" or not player:IsA("Player") or not player.Parent then
+		return nil
+	end
+	if type(detector) ~= "string" or self.ledger:isExempt(player, detector) then
+		return nil
+	end
+	if not Util.finite(severity) then
+		severity = 0
+	end
+	local flag = self.ledger:add(player, detector, severity, info)
+	if self.logThrottle(player, detector) then
+		self:log(("flag %s %s +%s (score %d)%s"):format(Util.who(player), detector, tostring(Util.round(flag.added)), math.floor(flag.score + 0.5), describeInfo(info)))
+	end
+	self:emit("flag", player, flag)
+	self.enforcer:onFlag(player, flag)
+	return flag
+end
+
+-- place settings no script can make up for
+function Vigil:audit()
+	local function read(fn)
+		local ok, value = pcall(fn)
+		return ok, value
+	end
+	local ok, banning = read(function()
+		return Players.BanningEnabled
+	end)
+	if ok and banning == false then
+		self:log("audit: Roblox's ban API is off for this place (Players.BanningEnabled): bans fall back to Vigil's own data store")
+	end
+	local okSound, respect = read(function()
+		return game:GetService("SoundService").RespectFilteringEnabled
+	end)
+	if okSound and respect == false then
+		self:log("audit: SoundService.RespectFilteringEnabled is off: any client can play sounds every player hears")
+	end
+	local okReject, reject = read(function()
+		return (workspace :: any).RejectCharacterDeletions
+	end)
+	if okReject and reject == Enum.RejectCharacterDeletions.Disabled then
+		self:log("audit: Workspace.RejectCharacterDeletions is off: clients can delete parts of their own character for everyone")
+	end
+	if RunService:IsStudio() and not self.config.enforceInStudio then
+		self:log("in Studio: flags, logs and setbacks only; nobody is kicked or banned")
+	end
+end
+
+function Vigil:startInstance()
+	if self.running then
+		return self
+	end
+	self.running = true
+	if not self.config.enabled then
+		self:log("off (Config.enabled is false)")
+		self.running = false
+		return self
+	end
+	if self.config.audit then
+		self:audit()
+	end
+	local function joined(player: Player)
+		task.spawn(function()
+			local ok, err = pcall(self.enforcer.checkJoin, self.enforcer, player)
+			if not ok then
+				self:log("couldn't read the record of " .. Util.who(player) .. ": " .. tostring(err))
+			end
+		end)
+	end
+	table.insert(self.connections, Players.PlayerAdded:Connect(joined))
+	for _, player in ipairs(Players:GetPlayers()) do
+		joined(player)
+	end
+	table.insert(self.connections, Players.PlayerRemoving:Connect(function(player)
+		task.defer(function()
+			self.ledger:forget(player)
+			self.enforcer:forget(player)
+			for _, c in ipairs(self.owned[player] or {}) do
+				c:Disconnect()
+			end
+			self.owned[player] = nil
+		end)
+	end))
+	local config = self.config
+	if config.movement.enabled then
+		self.movement:start()
+	end
+	self.remotes:start() -- decoys have their own switch (honeypots.enabled), watching remotes.enabled
+	if config.prompts.enabled then
+		self.prompts:start()
+	end
+	if config.combat.enabled then
+		self.combat:start()
+	end
+	if config.props.enabled then
+		self.props:start()
+	end
+	if config.pulse.enabled then
+		self.pulse:start()
+	end
+	self:log(("Vigil %s watching"):format(Vigil.VERSION))
+	return self
+end
+
+function Vigil:stopInstance()
+	self.running = false
+	for _, c in ipairs(self.connections) do
+		c:Disconnect()
+	end
+	self.connections = {}
+	for _, list in pairs(self.owned) do
+		for _, c in ipairs(list) do
+			c:Disconnect()
+		end
+	end
+	self.owned = {}
+	for _, t in pairs(self.movement.trackers) do
+		for _, c in ipairs(t.conns) do
+			c:Disconnect()
+		end
+	end
+	self.movement.trackers = {}
+end
+
+---------------------------------------------------------------------------------------------------------------
+-- The API (module functions: they act on the running Vigil, and do nothing harmful when there is none)
+---------------------------------------------------------------------------------------------------------------
+
+-- starts Vigil with the game's settings over the defaults; once per server
+function Vigil.start(options: { [string]: any }?)
+	if current and current.running then
+		current:log("already running: Vigil.start was called again (the second call's settings are ignored)")
+		return current
+	end
+	current = new(options)
+	return current:startInstance()
+end
+
+function Vigil.stop()
+	if current then
+		current:stopInstance()
+		current = nil
+	end
+end
+
+function Vigil.isRunning(): boolean
+	return current ~= nil and current.running
+end
+
+-- the running instance (its ledger, detectors and config), for tools and tests
+function Vigil.get()
+	return current
+end
+
+-- the game's own checks can flag too (an economy that sees an impossible sale, say)
+function Vigil.report(player: Player, detector: string, severity: number, info: { [string]: any }?)
+	return current and current:flag(player, detector, severity, info)
+end
+
+-- true unless the trigger fails a hard check (disabled, out of reach, not held): put first in Triggered handlers
+function Vigil.promptOk(player: Player, prompt: ProximityPrompt): boolean
+	if not current or not current.running or not current.config.prompts.enabled then
+		return true
+	end
+	local ok = current.prompts:judge(player, prompt)
+	return ok
+end
+
+-- true unless the click came from beyond the detector's reach
+function Vigil.clickOk(player: Player, detector: ClickDetector): boolean
+	if not current or not current.running or not current.config.prompts.enabled then
+		return true
+	end
+	local ok = current.prompts:judgeClick(player, detector)
+	return ok
+end
+
+-- a hit the game's weapon code accepted: options = { maxRange = studs } for a melee weapon's reach
+function Vigil.observeHit(attacker: Player, humanoid: Humanoid?, weapon: string?, hitPosition: Vector3?, options: { [string]: any }?)
+	if current and current.running then
+		current.combat:observeHit(attacker, humanoid, weapon, hitPosition, options)
+	end
+end
+
+-- no flags from this detector ("speed"), family ("movement", "prompt", "combat") or all ("*" or nil) for a while
+function Vigil.exempt(player: Player, detector: string?, seconds: number)
+	if current then
+		current.ledger:exempt(player, detector, seconds)
+	end
+end
+
+-- the game is about to move this player the way a client would: their movement isn't judged for a while
+function Vigil.authorize(player: Player, seconds: number?)
+	if current then
+		current.movement:authorize(player, seconds or 2)
+	end
+end
+
+-- moves a player from the server (Vigil starts its checks again from there)
+function Vigil.teleport(player: Player, cframe: CFrame)
+	local character = player.Character
+	local root = character and (character:FindFirstChild("HumanoidRootPart") :: BasePart?)
+	if root then
+		root.CFrame = cframe
+		root.AssemblyLinearVelocity = Vector3.zero
+	elseif character then
+		character:PivotTo(cframe)
+	end
+end
+
+-- where a player stands: score, peak, a summary, the latest flags (newest first), the movement checks
+function Vigil.status(player: Player)
+	if not current then
+		return nil
+	end
+	local ledger = current.ledger
+	local record = ledger:get(player)
+	return {
+		score = ledger:score(player),
+		peak = record.peak,
+		summary = ledger:summary(player),
+		flags = Util.list(record.flags),
+		movement = current.movement:state(player),
+	}
+end
+
+-- lifts a ban (Vigil's own record and Roblox's)
+function Vigil.unban(userId: number)
+	if current then
+		current.enforcer:unban(userId)
+	end
+end
+
+-- listens to what Vigil tells the game ("log", "alert", "flag", "action"), beside the config's hooks
+function Vigil.on(kind: string, fn: (...any) -> ())
+	assert(current, "Vigil.on: start Vigil first")
+	current.listeners[kind] = current.listeners[kind] or {}
+	table.insert(current.listeners[kind], fn)
+end
+
+-- a remote handler behind a rate limit and a check of every argument (see Vigil > Schema). Works before
+-- Vigil starts (the checks begin once it runs). spec: { args = { "string<=64", "int[1,10]" }, rate = 5, burst = 10 }
+function Vigil.guard(remote: Instance, spec: { [string]: any }, handler: (Player, ...any) -> ...any)
+	assert(typeof(remote) == "Instance" and (remote:IsA("RemoteEvent") or remote:IsA("UnreliableRemoteEvent") or remote:IsA("RemoteFunction")), "Vigil.guard: not a remote")
+	assert(type(handler) == "function", "Vigil.guard: no handler")
+	local specs = spec.args or {}
+	for _, s in ipairs(specs) do
+		Schema.compile(s) -- a typo in a spec fails here, at the start, not on the first call
+	end
+	local rate = spec.rate or 10
+	local burst = spec.burst or rate * 2
+	local key = Remotes.keyOf(remote)
+	local buckets = setmetatable({}, { __mode = "k" })
+	Remotes.guarded[remote] = true
+	local function allowed(player: Player, ...): boolean
+		local vigil = current
+		if not vigil or not vigil.running then
+			return true
+		end
+		local b = buckets[player]
+		if not b then
+			b = Util.bucket(rate, burst)
+			buckets[player] = b
+		end
+		if not Util.take(b) then
+			vigil.remotes:report(player, "flood", 1, { remote = key, guard = true }, key)
+			return false
+		end
+		local ok, why = Schema.check(specs, ...)
+		if not ok then
+			vigil.remotes:report(player, "malformed", vigil.config.remotes.severity.guard, { remote = key, why = why }, key)
+			return false
+		end
+		return true
+	end
+	if remote:IsA("RemoteFunction") then
+		(remote :: RemoteFunction).OnServerInvoke = function(player, ...)
+			if not allowed(player, ...) then
+				return nil
+			end
+			return handler(player, ...)
+		end
+		return nil
+	end
+	return (remote :: any).OnServerEvent:Connect(function(player, ...)
+		if allowed(player, ...) then
+			handler(player, ...)
+		end
+	end)
+end
+
+return Vigil
+
+```
+
+`test.project.json`:
+
+```json
+{
+	"name": "Vigil tests",
+	"tree": {
+		"$className": "DataModel",
+		"ServerScriptService": {
+			"Vigil": {
+				"$path": "src/server"
+			}
+		},
+		"ServerStorage": {
+			"UnitTest": {
+				"$path": "tests"
+			}
+		}
+	}
+}
+
+```
+
+`tests/Cases/Core_Test.luau`:
+
+```luau
+-- Tests for Vigil's pure building blocks: Util, Schema and Ledger.
+-- Covers number checks, buckets, rings, merging, nearest points, throttles, argument specs, scores and caps.
+return function(t)
+	local Helpers = require(script.Parent.Parent.Helpers)
+	local Util = Helpers.require("Util")
+	local Schema = Helpers.require("Schema")
+	local Ledger = Helpers.require("Ledger")
+	local expect = t.expect
+
+	-- NaN and both infinities are not real numbers; ordinary numbers are.
+	t.test("finite rejects NaN and infinities", function()
+		expect.falsy(Util.finite(0 / 0))
+		expect.falsy(Util.finite(math.huge))
+		expect.falsy(Util.finite(-math.huge))
+		expect.falsy(Util.finite("1"))
+		expect.truthy(Util.finite(-12.5))
+	end)
+
+	-- A vector or CFrame with one broken component is broken.
+	t.test("finite vectors and CFrames", function()
+		expect.falsy(Util.finiteVector(Vector3.new(0, 0 / 0, 0)))
+		expect.truthy(Util.finiteVector(Vector3.new(1, 2, 3)))
+		expect.falsy(Util.finiteCFrame(CFrame.new(math.huge, 0, 0)))
+		expect.truthy(Util.finiteCFrame(CFrame.new(1, 2, 3)))
+	end)
+
+	-- A bucket gives out its burst at once, then refuses until time refills it.
+	t.test("bucket gives its burst then refills with time", function()
+		local b = Util.bucket(2, 3, 0)
+		expect.truthy(Util.take(b, 1, 0))
+		expect.truthy(Util.take(b, 1, 0))
+		expect.truthy(Util.take(b, 1, 0))
+		expect.falsy(Util.take(b, 1, 0))
+		expect.truthy(Util.take(b, 1, 0.5)) -- half a second at 2 a second is one token
+		expect.falsy(Util.take(b, 1, 0.5))
+	end)
+
+	-- A bucket never holds more than its burst, however long it waits.
+	t.test("bucket never overfills", function()
+		local b = Util.bucket(10, 2, 0)
+		expect.truthy(Util.take(b, 2, 100))
+		expect.falsy(Util.take(b, 1, 100))
+	end)
+
+	-- A ring keeps the latest items, newest first.
+	t.test("ring lists the latest items newest first", function()
+		local r = Util.ring(3)
+		for i = 1, 5 do
+			Util.push(r, i)
+		end
+		expect.deepEqual(Util.list(r), { 5, 4, 3 })
+	end)
+
+	-- Dictionaries merge key by key; arrays and values replace; the source isn't changed.
+	t.test("deepMerge merges dictionaries and replaces arrays", function()
+		local base = { a = { x = 1, y = 2 }, list = { 1, 2, 3 }, v = 1 }
+		local merged = Util.deepMerge(Util.copy(base), { a = { y = 5 }, list = { 9 }, v = 2 })
+		expect.equal(merged.a.x, 1)
+		expect.equal(merged.a.y, 5)
+		expect.deepEqual(merged.list, { 9 })
+		expect.equal(merged.v, 2)
+		expect.equal(base.a.y, 2)
+	end)
+
+	-- The nearest point of a part's box is on its surface, or the point itself when inside.
+	t.test("closestPoint clamps to the box", function()
+		local p = Instance.new("Part")
+		p.Size = Vector3.new(4, 2, 10)
+		p.CFrame = CFrame.new(0, 0, 0)
+		local outside = Util.closestPoint(p, Vector3.new(10, 0, 3)) :: Vector3
+		expect.near(outside.X, 2, 1e-4)
+		expect.near(outside.Z, 3, 1e-4)
+		local inside = Util.closestPoint(p, Vector3.new(1, 0, 1)) :: Vector3
+		expect.near((inside - Vector3.new(1, 0, 1)).Magnitude, 0, 1e-4)
+		p:Destroy()
+	end)
+
+	-- A throttle lets a key through once, then holds it back within the window.
+	t.test("throttle lets one through per window", function()
+		local th = Util.throttle(60)
+		local owner = {}
+		expect.truthy(th(owner, "speed"))
+		expect.falsy(th(owner, "speed"))
+		expect.truthy(th(owner, "noclip"))
+	end)
+
+	-- Ranges include both ends and refuse what's outside, NaN and fractions for int.
+	t.test("schema ranges", function()
+		expect.truthy((Schema.check({ "int[1,10]" }, 1)))
+		expect.truthy((Schema.check({ "int[1, 10]" }, 10)))
+		expect.falsy((Schema.check({ "int[1,10]" }, 11)))
+		expect.falsy((Schema.check({ "int[1,10]" }, 2.5)))
+		expect.falsy((Schema.check({ "number" }, 0 / 0)))
+	end)
+
+	-- More arguments than specs is refused; a missing optional argument is fine.
+	t.test("schema argument counts and optionals", function()
+		expect.falsy((Schema.check({ "string" }, "a", "b")))
+		expect.truthy((Schema.check({ "string", "int?" }, "a")))
+		expect.falsy((Schema.check({ "string", "int" }, "a")))
+	end)
+
+	-- Strings are limited in bytes and must be valid text.
+	t.test("schema strings", function()
+		expect.falsy((Schema.check({ "string<=3" }, "abcd")))
+		expect.truthy((Schema.check({ "string<=3" }, "abc")))
+		expect.falsy((Schema.check({ "string" }, "\255\254")))
+	end)
+
+	-- Unions accept either type; instances can be required to be a class.
+	t.test("schema unions and instance classes", function()
+		expect.truthy((Schema.check({ "string|number" }, 5)))
+		expect.falsy((Schema.check({ "string|number" }, true)))
+		local part = Instance.new("Part")
+		expect.truthy((Schema.check({ "Instance:BasePart" }, part)))
+		expect.falsy((Schema.check({ "Instance:Tool" }, part)))
+		part:Destroy()
+	end)
+
+	-- Tables are limited in entries and depth, and may not hide broken numbers.
+	t.test("schema tables", function()
+		expect.falsy((Schema.check({ "table<=2" }, { 1, 2, 3 })))
+		expect.falsy((Schema.check({ "table" }, { a = { b = { c = { d = { e = 1 } } } } })))
+		expect.falsy((Schema.check({ "table" }, { x = 0 / 0 })))
+		expect.truthy((Schema.check({ "table" }, { x = 1, y = "two" })))
+	end)
+
+	-- A typo in a spec fails when it's compiled, not on the first call.
+	t.test("schema typos fail at compile", function()
+		expect.throws(function()
+			Schema.compile("strng")
+		end)
+	end)
+
+	-- A flag adds its severity to the score; the peak follows.
+	t.test("ledger adds severity to the score", function()
+		local ledger = Ledger.new(Helpers.config())
+		local player = Helpers.fakePlayer()
+		local f = ledger:add(player, "speed", 10, nil)
+		expect.near(f.score, 10, 0.1)
+		expect.near(ledger:get(player).peak, 10, 0.1)
+	end)
+
+	-- A capped detector adds no more than its cap in a minute.
+	t.test("ledger caps a detector per minute", function()
+		local ledger = Ledger.new(Helpers.config({ caps = { test = 12 } }))
+		local player = Helpers.fakePlayer()
+		expect.equal(ledger:add(player, "test", 10).added, 10)
+		expect.equal(ledger:add(player, "test", 10).added, 2)
+		expect.equal(ledger:add(player, "test", 10).added, 0)
+	end)
+
+	-- Negative severities add nothing.
+	t.test("ledger ignores negative severity", function()
+		local ledger = Ledger.new(Helpers.config())
+		local player = Helpers.fakePlayer()
+		expect.equal(ledger:add(player, "x", -5).added, 0)
+	end)
+
+	-- An exemption covers the detector, its family and "*".
+	t.test("ledger exemptions by name, family and all", function()
+		local ledger = Ledger.new(Helpers.config())
+		local a, b, c = Helpers.fakePlayer(), Helpers.fakePlayer(), Helpers.fakePlayer()
+		ledger:exempt(a, "prompt", 60)
+		ledger:exempt(b, "speed", 60)
+		ledger:exempt(c, nil, 60)
+		expect.truthy(ledger:isExempt(a, "prompt.reach"))
+		expect.falsy(ledger:isExempt(a, "speed"))
+		expect.truthy(ledger:isExempt(b, "speed"))
+		expect.falsy(ledger:isExempt(b, "fly"))
+		expect.truthy(ledger:isExempt(c, "anything"))
+	end)
+
+	-- The summary names the most frequent detectors and the score.
+	t.test("ledger summary", function()
+		local ledger = Ledger.new(Helpers.config())
+		local player = Helpers.fakePlayer()
+		ledger:add(player, "speed", 1)
+		ledger:add(player, "speed", 1)
+		ledger:add(player, "noclip", 1)
+		local s = ledger:summary(player)
+		expect.truthy(s:find("speed x2", 1, true))
+		expect.truthy(s:find("noclip x1", 1, true))
+		expect.truthy(s:find("(score 3)", 1, true))
+	end)
+end
+
+```
+
+`tests/Cases/Enforcer_Test.luau`:
+
+```luau
+-- Tests for Vigil > Enforcer: what a score or a decoy leads to.
+-- Covers trusted players, decoy bans, kicks at the threshold, the repeat-kick ban ladder, staff alerts,
+-- Studio's log-only mode and turning away banned players on join. No real bans: the ban API is stubbed.
+return function(t)
+	local Helpers = require(script.Parent.Parent.Helpers)
+	local expect = t.expect
+
+	-- a vigil with the real ledger and enforcer, enforcing in Studio, records in memory, the ban API stubbed
+	local function setup(overrides)
+		local base = { enforceInStudio = true, ban = { dataStore = false } }
+		for k, v in pairs(overrides or {}) do
+			base[k] = v
+		end
+		local vigil = Helpers.fakeVigil(base, { ledger = true, enforcer = true })
+		local bans = {}
+		vigil.enforcer.banAsync = function(args)
+			table.insert(bans, args)
+		end
+		vigil.enforcer.unbanAsync = function() end
+		return vigil, bans
+	end
+
+	-- A trusted player is never kicked, whatever the score.
+	t.test("trusted players are never acted on", function()
+		local vigil = setup({ trusted = function()
+			return true
+		end })
+		local player = Helpers.fakePlayer()
+		vigil:flag(player, "teleport", 500)
+		expect.equal(#player.kicks, 0)
+	end)
+
+	-- Firing a decoy bans for good and removes the player at once.
+	t.test("a decoy earns a permanent ban", function()
+		local vigil, bans = setup()
+		local player = Helpers.fakePlayer()
+		vigil:flag(player, "honeypot", 1000, { remote = "AdminRemotes.GiveCurrency" })
+		expect.equal(#player.kicks, 1)
+		task.wait() -- the ban call runs in its own thread
+		expect.equal(#bans, 1)
+		expect.equal(bans[1].Duration, -1)
+		expect.equal(bans[1].UserIds[1], player.UserId)
+	end)
+
+	-- Below the kick score nothing happens; reaching it removes the player.
+	t.test("a kick at the kick score, not before", function()
+		local vigil = setup()
+		local player = Helpers.fakePlayer()
+		vigil:flag(player, "speed", 60)
+		expect.equal(#player.kicks, 0)
+		vigil:flag(player, "speed", 45)
+		expect.equal(#player.kicks, 1)
+		expect.truthy(player.kicks[1]:find("moving too fast", 1, true))
+	end)
+
+	-- Once acted on, further flags change nothing.
+	t.test("no second action after a kick", function()
+		local vigil = setup()
+		local player = Helpers.fakePlayer()
+		vigil:flag(player, "teleport", 150)
+		player.Parent = game:GetService("Players") -- as if still here
+		vigil:flag(player, "teleport", 150)
+		expect.equal(#player.kicks, 1)
+	end)
+
+	-- The third kick inside the window is a one-day ban instead.
+	t.test("the third kick in a day is a ban", function()
+		local vigil, bans = setup()
+		local player = Helpers.fakePlayer()
+		vigil.enforcer.joined[player.UserId] = { kicks = { os.time() - 3600, os.time() - 60 } }
+		vigil:flag(player, "noclip", 150)
+		task.wait()
+		expect.equal(#bans, 1)
+		expect.equal(bans[1].Duration, 86400)
+	end)
+
+	-- Old kicks outside the window don't count towards a ban.
+	t.test("old kicks don't count", function()
+		local vigil, bans = setup()
+		local player = Helpers.fakePlayer()
+		vigil.enforcer.joined[player.UserId] = { kicks = { os.time() - 200000, os.time() - 100000 } }
+		vigil:flag(player, "noclip", 150)
+		task.wait()
+		expect.equal(#bans, 0)
+		expect.equal(#player.kicks, 1)
+	end)
+
+	-- After earlier bans, the next one is longer.
+	t.test("bans grow longer", function()
+		local vigil, bans = setup()
+		local player = Helpers.fakePlayer()
+		vigil.enforcer.joined[player.UserId] = { kicks = { os.time() - 10, os.time() - 5 }, bans = 1 }
+		vigil:flag(player, "fly", 150)
+		task.wait()
+		expect.equal(bans[1].Duration, 3 * 86400)
+	end)
+
+	-- Staff hear of a player once at the alert score, not on every flag after.
+	t.test("one staff alert a minute", function()
+		local vigil = setup()
+		local player = Helpers.fakePlayer()
+		vigil:flag(player, "speed", 45)
+		vigil:flag(player, "speed", 5)
+		local alerts = 0
+		for _, e in ipairs(vigil.emits) do
+			if e.kind == "alert" then
+				alerts += 1
+			end
+		end
+		expect.equal(alerts, 1)
+	end)
+
+	-- In Studio without enforceInStudio: logged, not kicked, and the score starts again.
+	t.test("Studio only logs", function()
+		local vigil = setup({ enforceInStudio = false })
+		local player = Helpers.fakePlayer()
+		vigil:flag(player, "teleport", 150)
+		expect.equal(#player.kicks, 0)
+		expect.near(vigil.ledger:score(player), 0, 0.5)
+	end)
+
+	-- A player whose record holds a running ban is turned away when they join.
+	t.test("a banned player is turned away on join", function()
+		local vigil = setup()
+		local player = Helpers.fakePlayer()
+		vigil.enforcer.memory[player.UserId] = { ban = { till = os.time() + 3600, reason = "flying" } }
+		vigil.enforcer:checkJoin(player)
+		expect.equal(#player.kicks, 1)
+	end)
+
+	-- A ban that has run out doesn't turn anyone away.
+	t.test("an expired ban lets them in", function()
+		local vigil = setup()
+		local player = Helpers.fakePlayer()
+		vigil.enforcer.memory[player.UserId] = { ban = { till = os.time() - 1, reason = "flying" } }
+		vigil.enforcer:checkJoin(player)
+		expect.equal(#player.kicks, 0)
+	end)
+
+	-- Detector names read as plain reasons.
+	t.test("labels", function()
+		local Enforcer = Helpers.require("Enforcer")
+		expect.equal(Enforcer.label("noclip"), "passing through walls")
+		expect.equal(Enforcer.label("prompt.reach"), "interacting from too far or too fast")
+		expect.equal(Enforcer.label("unknown.thing"), "unknown.thing")
+	end)
+end
+
+```
+
+`tests/Cases/Movement_Test.luau`:
+
+```luau
+-- Tests for Vigil > Detectors > Movement, on a test rig standing on a floor far from the map.
+-- Each case moves the rig's root the way a client would report it and runs the check ten times a second.
+-- Covers fair walking and sprinting, lag catch-up, speed, teleports, flying, walls (through, into, a corner,
+-- a door), setbacks taken and refused, the game's own moves and exemptions.
+return function(t)
+	local Helpers = require(script.Parent.Parent.Helpers)
+	local expect = t.expect
+
+	local function run(overrides, fn)
+		local env = Helpers.movement(overrides)
+		local ok, err = pcall(fn, env)
+		env.cleanup()
+		if not ok then
+			error(err, 0)
+		end
+	end
+
+	local FEET = 3 -- the rig's root stands 3 studs above the floor
+
+	-- Walking at 16 studs a second for three seconds is never flagged.
+	t.test("walking is fair", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(1.6, 0, 0), 30)
+			expect.equal(#env.vigil.flags, 0)
+		end)
+	end)
+
+	-- A sprint at the game's walkSpeed (20) is fair when the game says so.
+	t.test("the game's sprint is fair", function()
+		run({ movement = { walkSpeed = 20 } }, function(env)
+			env.walk(Vector3.new(2, 0, 0), 40)
+			expect.equal(#env.vigil.flags, 0)
+		end)
+	end)
+
+	-- A dodge (24 studs a second for 0.4 s) inside a sprint fits the burst.
+	t.test("a dodge fits the burst", function()
+		run({ movement = { walkSpeed = 20 } }, function(env)
+			env.walk(Vector3.new(2, 0, 0), 10)
+			env.walk(Vector3.new(2.4, 0, 0), 4)
+			env.walk(Vector3.new(2, 0, 0), 10)
+			expect.equal(#env.vigil.flags, 0)
+		end)
+	end)
+
+	-- Twice the walking speed is flagged as speed, and the player is put back.
+	t.test("double speed is flagged and set back", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(3.2, 0, 0), 30)
+			expect.truthy(env.vigil:count("speed") >= 1)
+			expect.truthy(env.t.awaiting ~= nil)
+		end)
+	end)
+
+	-- A jump of 100 studs in one check is a teleport.
+	t.test("a teleport", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(1, 0, 0), 5)
+			env.at(env.root.Position + Vector3.new(100, 0, 0))
+			expect.equal(env.vigil:count("teleport"), 1)
+		end)
+	end)
+
+	-- A frozen client (moving at walking speed, then no updates) catching up afterwards isn't flagged.
+	t.test("lag catch-up is fair", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(1.6, 0, 0), 10)
+			local frozen = env.root.Position
+			for _ = 1, 15 do
+				env.at(frozen, 0.1, Vector3.new(16, 0, 0)) -- the server keeps the last velocity it heard
+			end
+			env.at(frozen + Vector3.new(24, 0, 0), 0.1, Vector3.new(16, 0, 0)) -- 1.5 s of walking, at once
+			expect.equal(#env.vigil.flags, 0)
+		end)
+	end)
+
+	-- Hovering above the ground without falling for two seconds is flying.
+	t.test("hovering is flying", function()
+		run(nil, function(env)
+			local above = env.box.origin + Vector3.new(0, FEET + 6, 0)
+			env.at(env.box.origin + Vector3.new(0, FEET, 0))
+			for i = 1, 25 do
+				env.at(above + Vector3.new(i * 0.2, 0, 0))
+			end
+			expect.truthy(env.vigil:count("fly") >= 1 or env.vigil:count("climb") >= 1)
+		end)
+	end)
+
+	-- A fall is never flying.
+	t.test("falling is not flying", function()
+		run(nil, function(env)
+			-- a hole in the world: start high above nothing and fall at gravity
+			env.box.floor.Size = Vector3.new(4, 1, 4)
+			local y = env.box.origin.Y + 400
+			local x = env.box.origin.X + 60
+			env.t.groundY = y - FEET
+			env.at(Vector3.new(x, y, env.box.origin.Z))
+			local vy = 0
+			for _ = 1, 30 do
+				vy -= 196.2 * 0.1
+				y += vy * 0.1
+				env.at(Vector3.new(x, y, env.box.origin.Z), 0.1, Vector3.new(0, vy, 0))
+			end
+			expect.equal(env.vigil:count("fly"), 0)
+			expect.equal(env.vigil:count("fling"), 0)
+		end)
+	end)
+
+	-- Stepping through a two-stud wall in one move is noclip.
+	t.test("through a wall", function()
+		run(nil, function(env)
+			local o = env.box.origin
+			env.box.wall("Wall", CFrame.new(o + Vector3.new(4, 5, 0)), Vector3.new(2, 10, 20))
+			env.at(o + Vector3.new(2, FEET, 0))
+			env.at(o + Vector3.new(6.5, FEET, 0))
+			expect.equal(env.vigil:count("noclip"), 1)
+		end)
+	end)
+
+	-- Walking slowly into a wall and staying inside it is noclip too.
+	t.test("into a wall", function()
+		run(nil, function(env)
+			local o = env.box.origin
+			env.box.wall("Wall", CFrame.new(o + Vector3.new(4, 5, 0)), Vector3.new(4, 10, 20))
+			env.at(o + Vector3.new(1, FEET, 0))
+			env.at(o + Vector3.new(2.8, FEET, 0))
+			env.at(o + Vector3.new(3.6, FEET, 0))
+			env.at(o + Vector3.new(4.2, FEET, 0))
+			env.at(o + Vector3.new(4.4, FEET, 0))
+			env.at(o + Vector3.new(4.4, FEET, 0))
+			expect.truthy(env.vigil:count("noclip") >= 1)
+		end)
+	end)
+
+	-- Cutting a corner of a wall (a laggy step past its edge) is not noclip.
+	t.test("a corner is not a wall", function()
+		run(nil, function(env)
+			local o = env.box.origin
+			-- a block whose corner points at (+x, +z): solid where x < 0 and z < 0 near the origin
+			env.box.wall("Block", CFrame.new(o + Vector3.new(-5, 5, -5)), Vector3.new(10, 10, 10))
+			env.at(o + Vector3.new(-2, FEET, 0.6))
+			env.at(o + Vector3.new(0.6, FEET, -2))
+			expect.equal(env.vigil:count("noclip"), 0)
+		end)
+	end)
+
+	-- A door can be walked through (the server's copy may still be closed when a client's is open).
+	t.test("doors are passable", function()
+		run(nil, function(env)
+			local o = env.box.origin
+			env.box.wall("BlastDoor", CFrame.new(o + Vector3.new(4, 5, 0)), Vector3.new(2, 10, 20))
+			env.at(o + Vector3.new(2, FEET, 0))
+			env.at(o + Vector3.new(6.5, FEET, 0))
+			expect.equal(env.vigil:count("noclip"), 0)
+		end)
+	end)
+
+	-- "Outdoors" isn't a door: a wall under that name still counts.
+	t.test("names are matched by word", function()
+		run(nil, function(env)
+			local o = env.box.origin
+			env.box.wall("OutdoorWall", CFrame.new(o + Vector3.new(4, 5, 0)), Vector3.new(2, 10, 20))
+			env.at(o + Vector3.new(2, FEET, 0))
+			env.at(o + Vector3.new(6.5, FEET, 0))
+			expect.equal(env.vigil:count("noclip"), 1)
+		end)
+	end)
+
+	-- After a setback, positions the client sent before it got it are ignored; arriving at the spot resumes.
+	t.test("a setback the client takes", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(1, 0, 0), 5)
+			env.at(env.root.Position + Vector3.new(100, 0, 0))
+			local target = env.t.awaiting.position
+			local flagsAfter = #env.vigil.flags
+			env.at(target + Vector3.new(100, 0, 0)) -- stale: sent before the setback arrived
+			for _ = 1, 6 do
+				env.at(target)
+			end
+			expect.equal(env.t.awaiting, nil)
+			expect.equal(#env.vigil.flags, flagsAfter)
+		end)
+	end)
+
+	-- A client that never comes back to the setback spot is refusing.
+	t.test("a setback refused", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(1, 0, 0), 5)
+			local away = env.root.Position + Vector3.new(100, 0, 0)
+			env.at(away)
+			for _ = 1, 15 do
+				env.at(away)
+			end
+			expect.truthy(env.vigil:count("refused") >= 1)
+		end)
+	end)
+
+	-- The game's own move (the server setting the root's CFrame) is never judged.
+	t.test("the game's own moves are not judged", function()
+		run(nil, function(env)
+			env.t.root = nil
+			env.walk(Vector3.new(1, 0, 0), 3) -- binds the CFrame listener; these first moves count as the game's
+			local before = #env.vigil.flags
+			env.root.CFrame = CFrame.new(env.root.Position + Vector3.new(300, 0, 0)) -- a server teleport
+			env.now += 0.1
+			env.movement:step(env.t, env.now)
+			expect.equal(#env.vigil.flags, before)
+			expect.truthy(env.t.grace > env.now)
+		end)
+	end)
+
+	-- The game's exemption hook pauses the checks.
+	t.test("the exemption hook pauses checks", function()
+		run({ movement = { exempt = function()
+			return "cutscene"
+		end } }, function(env)
+			env.walk(Vector3.new(10, 0, 0), 10)
+			expect.equal(#env.vigil.flags, 0)
+		end)
+	end)
+
+	-- A NaN position can't slip past: the engine turns it into a point far away, which is a teleport (or,
+	-- should a NaN ever get through, a broken position).
+	t.test("a NaN position is still caught", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(1, 0, 0), 3)
+			env.at(Vector3.new(0 / 0, 0, 0))
+			expect.truthy(env.vigil:count("teleport") + env.vigil:count("nan") >= 1)
+		end)
+	end)
+
+	-- A huge sideways velocity is a fling.
+	t.test("a fling", function()
+		run(nil, function(env)
+			env.walk(Vector3.new(1, 0, 0), 3)
+			env.at(env.root.Position, 0.1, Vector3.new(5000, 0, 0))
+			expect.equal(env.vigil:count("fling"), 1)
+		end)
+	end)
+
+	-- Words of a name, for the passable check.
+	t.test("words split CamelCase, digits and underscores", function()
+		local Movement = Helpers.require("Movement")
+		local w = Movement.words("BlastDoor_frame2")
+		expect.truthy(w.blast and w.door and w.frame)
+		expect.falsy(Movement.words("Outdoors").door)
+	end)
+end
+
+```
+
+`tests/Cases/Watchers_Test.luau`:
+
+```luau
+-- Tests for Vigil's remote, prompt and combat watchers, with stand-in players and parts on a test floor.
+-- Covers malformed and oversized remote calls, floods, decoy folders, prompts (reach, hold, disabled, the
+-- client-shown kind), clicks, and hits (range, walls, windows, forged positions, rate).
+return function(t)
+	local Helpers = require(script.Parent.Parent.Helpers)
+	local expect = t.expect
+	local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+	---------------------------------------------------------------------------------------------- remotes
+
+	local function remotes(overrides)
+		local vigil = Helpers.fakeVigil(overrides)
+		local Remotes = Helpers.require("Remotes")
+		local r = Remotes.new(vigil)
+		local remote = Instance.new("RemoteEvent")
+		remote.Name = "TestRemote"
+		local limit = vigil.config.remotes.perRemote
+		return vigil, r, remote, limit
+	end
+
+	-- A NaN number in a call is flagged as nonfinite.
+	t.test("remote: NaN arguments are flagged", function()
+		local vigil, r, remote, limit = remotes()
+		r:observe(Helpers.fakePlayer() :: any, remote, "TestRemote", limit, 1, 0 / 0)
+		expect.equal(vigil:count("nonfinite"), 1)
+	end)
+
+	-- More arguments than anyone sends is malformed.
+	t.test("remote: too many arguments", function()
+		local vigil, r, remote, limit = remotes()
+		local args = table.create(40, 1)
+		r:observe(Helpers.fakePlayer() :: any, remote, "TestRemote", limit, table.unpack(args))
+		expect.equal(vigil:count("malformed"), 1)
+	end)
+
+	-- A string bigger than the limit is oversize.
+	t.test("remote: oversize strings", function()
+		local vigil, r, remote, limit = remotes({ remotes = { maxString = 100 } })
+		r:observe(Helpers.fakePlayer() :: any, remote, "TestRemote", limit, string.rep("x", 101))
+		expect.equal(vigil:count("oversize"), 1)
+	end)
+
+	-- A table nested deeper than the limit is oversize.
+	t.test("remote: deep tables", function()
+		local vigil, r, remote, limit = remotes({ remotes = { maxDepth = 3 } })
+		r:observe(Helpers.fakePlayer() :: any, remote, "TestRemote", limit, { { { { {} } } } })
+		expect.equal(vigil:count("oversize"), 1)
+	end)
+
+	-- Ordinary calls are never flagged.
+	t.test("remote: ordinary calls pass", function()
+		local vigil, r, remote, limit = remotes()
+		local player = Helpers.fakePlayer()
+		for _ = 1, 50 do
+			r:observe(player :: any, remote, "TestRemote", limit, "hello", 3, Vector3.new(1, 2, 3), { a = 1 })
+		end
+		expect.equal(#vigil.flags, 0)
+	end)
+
+	-- Many bad calls in one moment make one flag, not one each.
+	t.test("remote: bad calls are added up", function()
+		local vigil, r, remote, limit = remotes()
+		local player = Helpers.fakePlayer()
+		for _ = 1, 200 do
+			r:observe(player :: any, remote, "TestRemote", limit, 0 / 0)
+		end
+		expect.equal(vigil:count("nonfinite"), 1)
+	end)
+
+	-- Staying over a remote's limit is a flood.
+	t.test("remote: floods", function()
+		local vigil, r, remote = remotes({ remotes = { floodSeconds = 0 } })
+		local player = Helpers.fakePlayer()
+		local limit = { rate = 5, burst = 5 }
+		for _ = 1, 20 do
+			r:observe(player :: any, remote, "TestRemote", limit)
+		end
+		expect.truthy(vigil:count("flood") >= 1)
+	end)
+
+	-- A folder the game made itself under the decoy name is left alone.
+	t.test("decoys never take the game's own folder", function()
+		local vigil, r = remotes({ honeypots = { folder = "VigilTestRealRemotes" } })
+		local folder = Instance.new("Folder")
+		folder.Name = "VigilTestRealRemotes"
+		local real = Instance.new("RemoteEvent")
+		real.Name = "Kick"
+		real.Parent = folder
+		folder.Parent = ReplicatedStorage
+		r:plantDecoys()
+		local ok = r.decoys[real] == nil and #folder:GetChildren() == 1
+		folder:Destroy()
+		expect.truthy(ok)
+		expect.truthy(#vigil.logs >= 1)
+	end)
+
+	-- Decoys are planted in a folder Vigil marks as its own.
+	t.test("decoys are planted and marked", function()
+		local _, r = remotes({ honeypots = { folder = "VigilTestDecoys" } })
+		r:plantDecoys()
+		local folder = ReplicatedStorage:FindFirstChild("VigilTestDecoys")
+		local ok = folder ~= nil and folder:GetAttribute("VigilDecoys") == true and folder:FindFirstChild("GiveCurrency") ~= nil
+		if folder then
+			folder:Destroy()
+		end
+		expect.truthy(ok)
+	end)
+
+	---------------------------------------------------------------------------------------------- prompts
+
+	local function prompts(overrides)
+		local vigil = Helpers.fakeVigil(overrides)
+		local Prompts = Helpers.require("Prompts")
+		local box = Helpers.sandbox()
+		local model = Helpers.rig(box, box.origin)
+		local player = Helpers.fakePlayer(model)
+		local p = Prompts.new(vigil)
+		local part = box.wall("Station", CFrame.new(box.origin + Vector3.new(0, 3, 0)), Vector3.new(2, 2, 2))
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.HoldDuration = 0
+		prompt.Parent = part
+		p:track(prompt)
+		return vigil, p, player, prompt, part, box
+	end
+
+	-- A trigger within reach of an enabled prompt passes.
+	t.test("prompt: in reach passes", function()
+		local vigil, p, player, prompt, part, box = prompts()
+		part.CFrame = CFrame.new(box.origin + Vector3.new(6, 3, 0))
+		local ok = p:judge(player :: any, prompt)
+		box.cleanup()
+		expect.truthy(ok)
+		expect.equal(#vigil.flags, 0)
+	end)
+
+	-- A trigger from far beyond reach is refused and flagged.
+	t.test("prompt: out of reach is refused", function()
+		local vigil, p, player, prompt, part, box = prompts()
+		part.CFrame = CFrame.new(box.origin + Vector3.new(60, 3, 0))
+		local ok = p:judge(player :: any, prompt)
+		box.cleanup()
+		expect.falsy(ok)
+		expect.equal(vigil:count("prompt.reach"), 1)
+	end)
+
+	-- A hold prompt triggered without the hold is refused.
+	t.test("prompt: no hold is refused", function()
+		local vigil, p, player, prompt, part, box = prompts()
+		part.CFrame = CFrame.new(box.origin + Vector3.new(4, 3, 0))
+		prompt.HoldDuration = 2
+		local ok = p:judge(player :: any, prompt)
+		box.cleanup()
+		expect.falsy(ok)
+		expect.equal(vigil:count("prompt.instant"), 1)
+	end)
+
+	-- A hold that lasted the HoldDuration passes.
+	t.test("prompt: a full hold passes", function()
+		local vigil, p, player, prompt, part, box = prompts()
+		part.CFrame = CFrame.new(box.origin + Vector3.new(4, 3, 0))
+		prompt.HoldDuration = 2
+		p.holds[player] = setmetatable({ [prompt] = os.clock() - 2.05 }, { __mode = "k" })
+		local ok = p:judge(player :: any, prompt)
+		box.cleanup()
+		expect.truthy(ok)
+		expect.equal(#vigil.flags, 0)
+	end)
+
+	-- A prompt the server enabled and then disabled can't be triggered.
+	t.test("prompt: a disabled prompt is refused", function()
+		local vigil, p, player, prompt, part, box = prompts()
+		part.CFrame = CFrame.new(box.origin + Vector3.new(4, 3, 0))
+		prompt.Enabled = false
+		local ok = p:judge(player :: any, prompt)
+		box.cleanup()
+		expect.falsy(ok)
+		expect.equal(vigil:count("prompt.disabled"), 1)
+	end)
+
+	-- A prompt the server never enables (the game shows it from some clients) is not "disabled".
+	t.test("prompt: a client-shown prompt passes", function()
+		local vigil = Helpers.fakeVigil()
+		local p = Helpers.require("Prompts").new(vigil)
+		local box = Helpers.sandbox()
+		local model = Helpers.rig(box, box.origin)
+		local player = Helpers.fakePlayer(model)
+		local part = box.wall("Desk", CFrame.new(box.origin + Vector3.new(4, 3, 0)), Vector3.new(2, 2, 2))
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Enabled = false
+		prompt.HoldDuration = 0
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = part
+		p:track(prompt)
+		local ok = p:judge(player :: any, prompt)
+		box.cleanup()
+		expect.truthy(ok)
+		expect.equal(vigil:count("prompt.disabled"), 0)
+	end)
+
+	-- A trusted player's bad trigger is flagged but not refused.
+	t.test("prompt: trusted players aren't refused", function()
+		local vigil, p, player, prompt, part, box = prompts()
+		vigil.enforcer.trusted = function()
+			return true
+		end
+		part.CFrame = CFrame.new(box.origin + Vector3.new(60, 3, 0))
+		local ok = p:judge(player :: any, prompt)
+		box.cleanup()
+		expect.truthy(ok)
+		expect.equal(vigil:count("prompt.reach"), 1)
+	end)
+
+	-- A click from beyond a ClickDetector's reach is refused.
+	t.test("click: out of reach is refused", function()
+		local vigil = Helpers.fakeVigil()
+		local p = Helpers.require("Prompts").new(vigil)
+		local box = Helpers.sandbox()
+		local model = Helpers.rig(box, box.origin)
+		local player = Helpers.fakePlayer(model)
+		local part = box.wall("Lamp", CFrame.new(box.origin + Vector3.new(80, 3, 0)), Vector3.new(1, 1, 1))
+		local cd = Instance.new("ClickDetector")
+		cd.MaxActivationDistance = 32
+		cd.Parent = part
+		local ok = p:judgeClick(player :: any, cd)
+		box.cleanup()
+		expect.falsy(ok)
+		expect.equal(vigil:count("click.reach"), 1)
+	end)
+
+	---------------------------------------------------------------------------------------------- combat
+
+	local function combat(overrides)
+		local vigil = Helpers.fakeVigil(overrides)
+		local c = Helpers.require("Combat").new(vigil)
+		local box = Helpers.sandbox()
+		local shooter = Helpers.rig(box, box.origin)
+		local target, targetRoot, targetHumanoid = Helpers.rig(box, box.origin + Vector3.new(40, 0, 0))
+		local player = Helpers.fakePlayer(shooter)
+		return vigil, c, player, targetHumanoid, targetRoot, box
+	end
+
+	-- A clean hit across open ground isn't flagged.
+	t.test("hit: a clean hit passes", function()
+		local vigil, c, player, humanoid, root, box = combat()
+		c:observeHit(player :: any, humanoid, "Rifle", root.Position)
+		box.cleanup()
+		expect.equal(#vigil.flags, 0)
+	end)
+
+	-- A hit through a thick wall is a wallbang.
+	t.test("hit: through a wall", function()
+		local vigil, c, player, humanoid, root, box = combat()
+		box.wall("Wall", CFrame.new(box.origin + Vector3.new(20, 5, 0)), Vector3.new(3, 12, 30))
+		c:observeHit(player :: any, humanoid, "Rifle", root.Position)
+		box.cleanup()
+		expect.equal(vigil:count("combat.wallbang"), 1)
+	end)
+
+	-- Glass doesn't count as a wall.
+	t.test("hit: through glass passes", function()
+		local vigil, c, player, humanoid, root, box = combat()
+		box.wall("Window", CFrame.new(box.origin + Vector3.new(20, 5, 0)), Vector3.new(3, 12, 30), { Material = Enum.Material.Glass })
+		c:observeHit(player :: any, humanoid, "Rifle", root.Position)
+		box.cleanup()
+		expect.equal(vigil:count("combat.wallbang"), 0)
+	end)
+
+	-- A melee weapon's reach is its own range.
+	t.test("hit: beyond a weapon's range", function()
+		local vigil, c, player, humanoid, root, box = combat()
+		c:observeHit(player :: any, humanoid, "Knife", root.Position, { maxRange = 8 })
+		box.cleanup()
+		expect.equal(vigil:count("combat.range"), 1)
+	end)
+
+	-- A hit placed far from where the victim stands is forged.
+	t.test("hit: a forged position", function()
+		local vigil, c, player, humanoid, root, box = combat()
+		c:observeHit(player :: any, humanoid, "Rifle", root.Position + Vector3.new(0, 0, 60))
+		box.cleanup()
+		expect.equal(vigil:count("combat.ghost"), 1)
+	end)
+
+	-- Far more hits a second than any weapon fires is flagged.
+	t.test("hit: too many a second", function()
+		local vigil, c, player, humanoid, root, box = combat({ combat = { maxHitsPerSecond = 5 } })
+		for _ = 1, 20 do
+			c:observeHit(player :: any, humanoid, "Rifle", root.Position)
+		end
+		box.cleanup()
+		expect.truthy(vigil:count("combat.hitRate") >= 1)
+	end)
+end
+
+```
+
+`tests/Helpers.luau`:
+
+```luau
+--[[
+	Test helpers for Vigil's unit tests (ServerStorage > UnitTest > Helpers in Studio).
+
+	- vigilModule(): Vigil's ModuleScript, wherever it was installed under ServerScriptService
+	- fakeVigil(overrides): the object every detector is built with, with a merged config and a recorder of
+	  flags, emits and logs instead of the real ledger and enforcer (unless asked for)
+	- fakePlayer(character?): a table that stands in for a Player (Name, UserId, Parent, Character, Kick)
+	- sandbox(): a folder far from the map with a 200x200 floor whose top is at Y = 5000; cleanup() removes it
+	- rig(sandbox, position): a minimal R15 character (root, head, Humanoid with HipHeight 2) standing at position
+]]
+
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+local Helpers = {}
+
+function Helpers.vigilModule(): ModuleScript
+	local found = ServerScriptService:FindFirstChild("Vigil", true)
+	assert(found and found:IsA("ModuleScript"), "Vigil isn't installed under ServerScriptService")
+	return found
+end
+
+function Helpers.require(name: string)
+	local root = Helpers.vigilModule()
+	local node = root:FindFirstChild(name) or root.Detectors:FindFirstChild(name)
+	assert(node, "no Vigil module " .. name)
+	return require(node)
+end
+
+function Helpers.config(overrides)
+	local Util = Helpers.require("Util")
+	local Config = Helpers.require("Config")
+	return Util.deepMerge(Util.copy(Config), overrides or {})
+end
+
+-- the object detectors are built with. flags/emits/logs record what they were given.
+function Helpers.fakeVigil(overrides, options)
+	options = options or {}
+	local config = Helpers.config(overrides)
+	local vigil = {
+		config = config,
+		running = true,
+		connections = {},
+		flags = {},
+		emits = {},
+		logs = {},
+	}
+	function vigil:flag(player, detector, severity, info)
+		local flag = { player = player, detector = detector, severity = severity, info = info }
+		table.insert(self.flags, flag)
+		if self.ledger and self.realLedger then
+			local f = self.ledger:add(player, detector, severity, info)
+			if self.enforcer and self.realEnforcer then
+				self.enforcer:onFlag(player, f)
+			end
+		end
+		return flag
+	end
+	function vigil:emit(kind, ...)
+		table.insert(self.emits, { kind = kind, args = { ... } })
+	end
+	function vigil:log(text)
+		table.insert(self.logs, text)
+	end
+	function vigil:own(_player, connection)
+		table.insert(self.connections, connection)
+	end
+	function vigil:count(detector)
+		local n = 0
+		for _, f in ipairs(self.flags) do
+			if f.detector == detector then
+				n += 1
+			end
+		end
+		return n
+	end
+	if options.ledger then
+		vigil.ledger = Helpers.require("Ledger").new(config)
+		vigil.realLedger = true
+	else
+		vigil.ledger = {
+			isExempt = function()
+				return false
+			end,
+		}
+	end
+	if options.enforcer then
+		vigil.enforcer = Helpers.require("Enforcer").new(vigil)
+		vigil.realEnforcer = true
+	else
+		vigil.enforcer = {
+			trusted = function()
+				return false
+			end,
+		}
+	end
+	return vigil
+end
+
+local nextId = 900000000
+function Helpers.fakePlayer(character: Model?)
+	nextId += 1
+	local player = {
+		Name = "Tester" .. nextId,
+		UserId = nextId,
+		DisplayName = "Tester",
+		Parent = game:GetService("Players"),
+		Character = character,
+		kicks = {},
+	}
+	function player:Kick(message)
+		table.insert(self.kicks, message or "")
+		self.Parent = nil
+	end
+	function player:IsA(class)
+		return class == "Player" or class == "Instance"
+	end
+	return player
+end
+
+function Helpers.sandbox()
+	local folder = Instance.new("Folder")
+	folder.Name = "VigilTestSandbox"
+	local floor = Instance.new("Part")
+	floor.Name = "Floor"
+	floor.Anchored = true
+	floor.Size = Vector3.new(200, 1, 200)
+	floor.CFrame = CFrame.new(5000, 4999.5, 5000)
+	floor.Parent = folder
+	folder.Parent = Workspace
+	local box = { folder = folder, floor = floor, origin = Vector3.new(5000, 5000, 5000) }
+	function box.wall(name: string, cframe: CFrame, size: Vector3, props)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.Size = size
+		p.CFrame = cframe
+		for k, v in pairs(props or {}) do
+			(p :: any)[k] = v
+		end
+		p.Parent = folder
+		return p
+	end
+	function box.cleanup()
+		folder:Destroy()
+	end
+	return box
+end
+
+-- a minimal R15 body standing with its feet at `feet`
+function Helpers.rig(box, feet: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "TestRig"
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 2, 1)
+	root.CFrame = CFrame.new(feet + Vector3.new(0, 3, 0))
+	root.Parent = model
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Size = Vector3.new(1, 1, 1)
+	head.Massless = true
+	head.CanCollide = false
+	head.CFrame = root.CFrame * CFrame.new(0, 2.5, 0)
+	head.Parent = model
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = head
+	weld.Parent = root
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.HipHeight = 2
+	humanoid.Parent = model
+	model.PrimaryPart = root
+	model.Parent = box.folder
+	return model, root, humanoid
+end
+
+-- a Movement detector watching one rig, with its tracker ready to step (no CFrame listener: in a test every
+-- CFrame set stands for where a client says it is)
+function Helpers.movement(overrides, options)
+	local Movement = Helpers.require("Movement")
+	local vigil = Helpers.fakeVigil(overrides, options)
+	local box = Helpers.sandbox()
+	local model, root, humanoid = Helpers.rig(box, box.origin)
+	local player = Helpers.fakePlayer(model)
+	local movement = Movement.new(vigil)
+	vigil.movement = movement
+	movement:attach(player, model)
+	local t = movement.trackers[player]
+	t.root = root
+	t.humanoid = humanoid
+	t.grace = 0
+	humanoid:ChangeState(Enum.HumanoidStateType.Running)
+	local env = { vigil = vigil, box = box, model = model, root = root, humanoid = humanoid, player = player, movement = movement, t = t, now = os.clock() }
+	-- puts the root at a position (as a client would) and runs one check `dt` seconds after the last
+	function env.at(position: Vector3, dt: number?, velocity: Vector3?)
+		root.CFrame = CFrame.new(position)
+		root.AssemblyLinearVelocity = velocity or Vector3.zero
+		env.now += dt or 0.1
+		movement:step(t, env.now)
+	end
+	-- a walk from the root's position by `step` each check, `count` times
+	function env.walk(step: Vector3, count: number, dt: number?)
+		for _ = 1, count do
+			env.at(root.Position + step, dt, step / (dt or 0.1))
+		end
+	end
+	function env.cleanup()
+		box.cleanup()
+	end
+	return env
+end
+
+return Helpers
+
+```
+
+`tests/RunUnitTest.luau`:
+
+```luau
+--[[
+	RunUnitTest: runs Vigil's unit tests (ServerStorage > UnitTest > Cases) in a Play session, on the server.
+
+		require(game.ServerStorage.UnitTest.RunUnitTest)(filter?, timeout?)
+
+	Each case module returns function(t), registering cases with t.test(name, fn) and asserting with t.expect.
+	Results print one line a case ([PASS], [FAIL], [TIMEOUT]) and a [SUMMARY]; the totals are returned too.
+]]
+
+local ServerStorage = game:GetService("ServerStorage")
+
+local function show(v: any): string
+	if type(v) == "string" then
+		return ("%q"):format(v)
+	end
+	return tostring(v)
+end
+
+local expect = {}
+
+function expect.equal(actual, wanted)
+	if actual ~= wanted then
+		error(("expected %s, got %s"):format(show(wanted), show(actual)), 2)
+	end
+end
+
+function expect.truthy(value)
+	if not value then
+		error(("expected something truthy, got %s"):format(show(value)), 2)
+	end
+end
+
+function expect.falsy(value)
+	if value then
+		error(("expected something falsy, got %s"):format(show(value)), 2)
+	end
+end
+
+function expect.near(actual, wanted, within)
+	within = within or 1e-6
+	if type(actual) ~= "number" or math.abs(actual - wanted) > within then
+		error(("expected %s within %s of %s"):format(show(actual), show(within), show(wanted)), 2)
+	end
+end
+
+function expect.throws(fn)
+	local ok, err = pcall(fn)
+	if ok then
+		error("expected an error, but it returned", 2)
+	end
+	return err
+end
+
+local function same(a, b): boolean
+	if a == b then
+		return true
+	end
+	if type(a) ~= "table" or type(b) ~= "table" then
+		return false
+	end
+	for k, v in pairs(a) do
+		if not same(v, b[k]) then
+			return false
+		end
+	end
+	for k in pairs(b) do
+		if a[k] == nil then
+			return false
+		end
+	end
+	return true
+end
+
+function expect.deepEqual(actual, wanted)
+	if not same(actual, wanted) then
+		error("the tables differ", 2)
+	end
+end
+
+-- one case in its own thread, given `timeout` seconds if it yields
+local function runCase(fn, timeout: number): (string, number, string?)
+	local finished, ok, err = false, false, nil
+	local started = os.clock()
+	task.spawn(function()
+		ok, err = pcall(fn)
+		finished = true
+	end)
+	local waited = 0
+	while not finished and waited < timeout do
+		waited += task.wait()
+	end
+	local took = os.clock() - started
+	if not finished then
+		return "TIMEOUT", took, ("over %.1fs"):format(timeout)
+	end
+	return ok and "PASS" or "FAIL", took, (not ok) and tostring(err) or nil
+end
+
+return function(filter: string?, timeout: number?)
+	local limit = timeout or 5
+	local totals = { run = 0, passed = 0, failed = 0 }
+	local began = os.clock()
+	for _, module in ipairs(ServerStorage.UnitTest.Cases:GetDescendants()) do
+		if module:IsA("ModuleScript") and (not filter or module.Name:find(filter, 1, true)) then
+			local loaded, cases = pcall(require, module)
+			if not loaded or type(cases) ~= "function" then
+				totals.run += 1
+				totals.failed += 1
+				warn(("[FAIL] %s | doesn't return a function: %s"):format(module.Name, tostring(cases)))
+			else
+				local t = { expect = expect }
+				function t.test(name: string, fn)
+					totals.run += 1
+					local status, took, message = runCase(fn, limit)
+					if status == "PASS" then
+						totals.passed += 1
+						print(("[PASS] %s > %s (%.3fs)"):format(module.Name, name, took))
+					else
+						totals.failed += 1
+						warn(("[%s] %s > %s (%.3fs) | %s"):format(status, module.Name, name, took, message or ""))
+					end
+				end
+				local built, err = pcall(cases, t)
+				if not built then
+					totals.run += 1
+					totals.failed += 1
+					warn(("[FAIL] %s | while building its cases: %s"):format(module.Name, tostring(err)))
+				end
+			end
+		end
+	end
+	print(("[SUMMARY] %d run, %d passed, %d failed, %.3fs"):format(totals.run, totals.passed, totals.failed, os.clock() - began))
+	return totals
+end
+
+```

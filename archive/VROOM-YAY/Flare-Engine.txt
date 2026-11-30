@@ -1,0 +1,3545 @@
+Project Path: arc_VROOM-YAY_Flare-Engine_v1lofed1
+
+Source Tree:
+
+```txt
+arc_VROOM-YAY_Flare-Engine_v1lofed1
+├── README.md
+├── assets
+├── bin
+├── build.ps1
+├── installer
+│   ├── Common.cs
+│   ├── Setup.cs
+│   └── Uninstall.cs
+├── src
+│   ├── MainForm.cs
+│   ├── Native.cs
+│   ├── Scanner.cs
+│   ├── Tracker.cs
+│   └── UI.cs
+├── test
+│   ├── SelfTest.cs
+│   └── Target.cs
+└── update.bat
+
+```
+
+`README.md`:
+
+```md
+# Flare Engine
+
+A memory scanner and editor for Windows games, with **Insight**: it watches values and predicts
+what they are (player HP, currency, ammo, speed, position, timers, damage, enemy HP) from how they behave.
+
+Run `bin\FlareEngine.exe`, or install it with `dist\Flare Engine Setup.exe` (per-user, no administrator rights;
+it adds shortcuts and an entry in Windows Settings > Apps, and puts `Uninstall Flare Engine.exe` next to `Flare Engine.exe`).
+Rebuild everything with `build.ps1` (uses the C# compiler that ships with Windows);
+`build.ps1 -Test` also runs the end-to-end self-test against `bin\Target.exe`, a small stand-in game.
+
+## Scanning
+
+1. **Select process**, type the value you see in game, **First Scan**.
+2. Change the value in game, then **Next Scan** (exact, increased, decreased, changed, unchanged, increased/decreased by, between).
+3. Don't know the number? Use **Unknown initial value**, then narrow with increased / decreased / changed.
+4. Double-click a result to put it in the address list. There you can edit it or tick **Freeze**.
+
+The window is laid out like Cheat Engine: results left, scan controls right, address list underneath.
+Drag the bar above the address list to resize it, and drag rows in the list to reorder them.
+
+Value types: Byte, 2, 4 and 8 Bytes, Float, Double. A float typed as `100` matches 99.5 to 100.5; `1.25` matches 1.245 to 1.255.
+
+## Insight
+
+Open the **INSIGHT** tab with a result list (up to 100,000 values) and press **Start tracking**, then play.
+Behaviour alone only gives an unconfirmed guess (about 40 to 60%). Three things make it accurate:
+
+- **Expected range.** Type the lowest and highest the value can be in this game (0 to 5 for five hearts,
+  0 to 100 for 100 HP). Anything that ever leaves the range is dropped, and a value that tops out exactly
+  at your maximum scores higher. Nothing else in the scoring depends on how big the numbers are.
+- **Idle** (Ctrl+Alt+5). Turn it on while nothing is happening: stand still at full health, spend nothing.
+  Whatever still changes is background noise and is filtered out. Values that change in bulk together
+  with many others are scored down the same way.
+- **Marks.** Press a hotkey when something happens. One mark already counts; three make it solid:
+
+| Hotkey | Mark | Finds |
+| --- | --- | --- |
+| Ctrl+Alt+1 | I took damage | Player HP |
+| Ctrl+Alt+2 | I dealt damage | Damage dealt, enemy HP |
+| Ctrl+Alt+3 | Money changed | Currency / score |
+| Ctrl+Alt+4 | Moving on / off | Speed, position |
+| Ctrl+Alt+5 | Idle on / off | Filters background noise |
+
+A mark counts only if the value changes at marks more often than chance explains, so a value that
+changes all the time does not score just for being busy.
+
+What it cannot do: a value that never changes while tracked (a fixed damage or max-speed stat) has no
+behaviour to read. Find those with a normal scan.
+
+## Footprint
+
+- Scan results are kept on disk (temp folder), not in RAM. An unknown-initial-value scan needs as much temp disk as the game's writable memory.
+- Scan threads run below normal priority and use at most half the cores (max 4).
+- Insight samples 20 times a second and only does work for values that changed. Its sample rate drops automatically so sampling never exceeds about 8% of one core.
+
+## Limits
+
+- 64-bit Windows. Games protected by anti-cheat will refuse to be opened, and using a tool like this in online games gets accounts banned. Use it on single-player games.
+- No pointer scanner, debugger, disassembler, speedhack or scripting.
+
+```
+
+`build.ps1`:
+
+```ps1
+# Builds Flare Engine with the C# compiler that ships with Windows (no SDK needed).
+param([switch]$Test)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+New-Item -ItemType Directory -Force "$root\bin" | Out-Null
+
+# Icon: give the gear a white outline so it stays visible on dark backgrounds, then
+# pack it into a multi-size .ico. assets\flare.png is the untouched source art; the
+# outlined 512px copy (assets\flare_outlined.png) is what the apps embed as their logo.
+Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System; using System.Drawing; using System.Drawing.Drawing2D; using System.Drawing.Imaging; using System.Runtime.InteropServices;
+public static class FlareOutline
+{
+    // Scales the art into the square inset by the outline width, then lays a #FFFFFF
+    // outline of that width (anti-aliased) behind every non-transparent pixel.
+    public static Bitmap Render(Image src, int size)
+    {
+        int t = Math.Max(1, (int)Math.Round(size / 32.0));
+        Bitmap art = new Bitmap(size, size, PixelFormat.Format32bppArgb);
+        using (Graphics g = Graphics.FromImage(art))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.DrawImage(src, new Rectangle(t, t, size - 2 * t, size - 2 * t));
+        }
+        Rectangle rect = new Rectangle(0, 0, size, size);
+        BitmapData d = art.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        int[] px = new int[size * size];
+        Marshal.Copy(d.Scan0, px, 0, px.Length);
+        int[] res = new int[px.Length];
+        int R = t + 1;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                double o = 0;
+                for (int dy = -R; dy <= R && o < 1; dy++)
+                {
+                    int ny = y + dy; if (ny < 0 || ny >= size) continue;
+                    for (int dx = -R; dx <= R; dx++)
+                    {
+                        int nx = x + dx; if (nx < 0 || nx >= size) continue;
+                        int a = (px[ny * size + nx] >> 24) & 255; if (a == 0) continue;
+                        // Small icons: square kernel so diagonals stay solid; large: round, anti-aliased.
+                        double cov = t <= 2 ? (Math.Max(Math.Abs(dx), Math.Abs(dy)) <= t ? 1 : 0)
+                                            : Math.Min(1, Math.Max(0, t + 1 - Math.Sqrt(dx * dx + dy * dy)));
+                        // Half-transparent edge pixels still count as solid, so the outline stays pure white.
+                        o = Math.Max(o, cov * Math.Min(1, a / 128.0));
+                    }
+                }
+                int p = px[y * size + x];
+                double A = ((p >> 24) & 255) / 255.0;
+                double outA = A + o * (1 - A);
+                if (outA <= 0) { res[y * size + x] = 0; continue; }
+                double w = o * (1 - A) * 255;
+                int r = (int)Math.Round((((p >> 16) & 255) * A + w) / outA);
+                int gr = (int)Math.Round((((p >> 8) & 255) * A + w) / outA);
+                int b = (int)Math.Round(((p & 255) * A + w) / outA);
+                res[y * size + x] = ((int)Math.Round(outA * 255) << 24) | (Math.Min(255, r) << 16) | (Math.Min(255, gr) << 8) | Math.Min(255, b);
+            }
+        Marshal.Copy(res, 0, d.Scan0, res.Length);
+        art.UnlockBits(d);
+        return art;
+    }
+}
+'@
+$png = "$root\assets\flare.png"; $ico = "$root\assets\flare.ico"; $logo = "$root\assets\flare_outlined.png"
+$src = [System.Drawing.Image]::FromFile($png)
+$big = [FlareOutline]::Render($src, 512); $big.Save($logo, [System.Drawing.Imaging.ImageFormat]::Png); $big.Dispose()
+$sizes = 256, 64, 48, 32, 24, 16
+$blobs = foreach ($s in $sizes) {
+    $bmp = [FlareOutline]::Render($src, $s)
+    $ms = New-Object System.IO.MemoryStream
+    $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
+    , $ms.ToArray()
+}
+$src.Dispose()
+$out = New-Object System.IO.MemoryStream
+$bw = New-Object System.IO.BinaryWriter $out
+$bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]$sizes.Count)
+$offset = 6 + 16 * $sizes.Count
+for ($i = 0; $i -lt $sizes.Count; $i++) {
+    $bw.Write([byte]($sizes[$i] % 256)); $bw.Write([byte]($sizes[$i] % 256)); $bw.Write([byte]0); $bw.Write([byte]0)
+    $bw.Write([uint16]1); $bw.Write([uint16]32); $bw.Write([uint32]$blobs[$i].Length); $bw.Write([uint32]$offset)
+    $offset += $blobs[$i].Length
+}
+foreach ($b in $blobs) { $bw.Write($b) }
+[System.IO.File]::WriteAllBytes($ico, $out.ToArray())
+
+$core = "$root\src\Native.cs", "$root\src\Scanner.cs", "$root\src\Tracker.cs"
+$ui = Get-ChildItem "$root\src\*.cs" | Where-Object { $core -notcontains $_.FullName } | ForEach-Object FullName
+
+if ($ui) {
+    & $csc /nologo /target:winexe /platform:x64 /optimize+ /unsafe "/out:$root\bin\FlareEngine.exe" `
+        "/win32icon:$ico" "/resource:$logo,flare.png" /r:System.Windows.Forms.dll /r:System.Drawing.dll $core $ui
+    if ($LASTEXITCODE) { throw 'FlareEngine build failed' }
+
+    # Installer: "dist\Flare Engine Setup.exe" carries FlareEngine.exe and Uninstall.exe inside itself;
+    # it installs them as "Flare Engine.exe" and "Uninstall Flare Engine.exe".
+    $shared = "$root\src\Native.cs", "$root\src\Scanner.cs", "$root\src\UI.cs", "$root\installer\Common.cs"
+    New-Item -ItemType Directory -Force "$root\dist" | Out-Null
+    & $csc /nologo /target:winexe /platform:x64 /optimize+ /unsafe "/out:$root\bin\Uninstall.exe" `
+        "/win32icon:$ico" "/resource:$logo,flare.png" /r:System.Windows.Forms.dll /r:System.Drawing.dll $shared "$root\installer\Uninstall.cs"
+    if ($LASTEXITCODE) { throw 'Uninstall build failed' }
+    & $csc /nologo /target:winexe /platform:x64 /optimize+ /unsafe "/out:$root\dist\Flare Engine Setup.exe" `
+        "/win32icon:$ico" "/resource:$logo,flare.png" "/resource:$root\bin\FlareEngine.exe,FlareEngine.exe" "/resource:$root\bin\Uninstall.exe,Uninstall.exe" `
+        /r:System.Windows.Forms.dll /r:System.Drawing.dll $shared "$root\installer\Setup.cs"
+    if ($LASTEXITCODE) { throw 'Setup build failed' }
+}
+if ($Test) {
+    & $csc /nologo /target:exe /platform:x64 /optimize+ /unsafe "/out:$root\bin\Target.exe" "$root\test\Target.cs"
+    if ($LASTEXITCODE) { throw 'Target build failed' }
+    & $csc /nologo /target:exe /platform:x64 /optimize+ /unsafe "/out:$root\bin\SelfTest.exe" $core "$root\test\SelfTest.cs"
+    if ($LASTEXITCODE) { throw 'SelfTest build failed' }
+    & "$root\bin\SelfTest.exe" "$root\bin\Target.exe"
+}
+
+```
+
+`installer/Common.cs`:
+
+```cs
+using System;
+using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
+
+namespace Flare
+{
+    /// <summary>Facts shared by the installer and the uninstaller, so they always agree on what was put where.</summary>
+    static class App
+    {
+        public const string Name = "Flare Engine";
+        public const string Exe = "Flare Engine.exe", Uninstaller = "Uninstall Flare Engine.exe";
+        /// <summary>File names used by older versions; removed on reinstall and uninstall.</summary>
+        public static readonly string[] Legacy = { "FlareEngine.exe", "Uninstall.exe" };
+        public const string RegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\FlareEngine";
+
+        public static string DefaultDir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Name); } }
+        public static string DesktopLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Name + ".lnk"); } }
+        public static string StartLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), Name + ".lnk"); } }
+
+        public static bool Has(string[] args, string flag) { return Array.IndexOf(args, flag) >= 0; }
+
+        public static string Arg(string[] args, string name)
+        {
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+    }
+
+    /// <summary>The window both wizards share: Flare header, a progress rule, a body, and a button row.</summary>
+    class SetupWindow : Form
+    {
+        protected const int W = 560, BodyH = 250;
+        protected readonly Panel Body = new Panel(), Foot = new Panel();
+        protected readonly Bar Progress = new Bar();
+        public string Shot; // hidden switch: save a picture of the window and close
+        Bitmap logo;
+
+        protected SetupWindow(string title, string subtitle)
+        {
+            Theme.Window(this);
+            Text = title;
+            ClientSize = new Size(W, 68 + BodyH + 54);
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            try
+            {
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                using (Stream s = typeof(SetupWindow).Assembly.GetManifestResourceStream("flare.png")) logo = new Bitmap(s);
+            }
+            catch { }
+
+            Panel head = new Panel();
+            head.SetBounds(0, 0, W, 64); head.BackColor = Theme.Black;
+            Font big = new Font("Segoe UI", 16f, FontStyle.Bold);
+            head.Paint += delegate(object s, PaintEventArgs e)
+            {
+                if (logo != null)
+                {
+                    e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                    e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    using (SolidBrush w = new SolidBrush(Theme.White)) e.Graphics.FillEllipse(w, Theme.S(18), Theme.S(8), Theme.S(48), Theme.S(48));
+                    e.Graphics.DrawImage(logo, Theme.S(22), Theme.S(12), Theme.S(40), Theme.S(40));
+                }
+                int tw = TextRenderer.MeasureText(e.Graphics, "FLARE", big, Size.Empty, TextFormatFlags.NoPadding).Width;
+                TextRenderer.DrawText(e.Graphics, "FLARE", big, new Point(Theme.S(78), Theme.S(6)), Theme.Orange, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(e.Graphics, "ENGINE", big, new Point(Theme.S(78) + tw + Theme.S(7), Theme.S(6)), Theme.White, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(e.Graphics, subtitle, Theme.Ui, new Point(Theme.S(79), Theme.S(38)), Theme.White, TextFormatFlags.NoPadding);
+            };
+            Progress.SetBounds(0, 64, W, 4);
+            Body.SetBounds(0, 68, W, BodyH); Body.BackColor = Theme.Black;
+            Foot.SetBounds(0, 68 + BodyH, W, 54); Foot.BackColor = Theme.Black;
+            Foot.Paint += delegate(object s, PaintEventArgs e)
+            {
+                using (SolidBrush o = new SolidBrush(Theme.Orange)) e.Graphics.FillRectangle(o, 0, 0, Foot.Width, 1);
+            };
+            Controls.Add(head); Controls.Add(Progress); Controls.Add(Body); Controls.Add(Foot);
+        }
+
+        /// <summary>A button in the bottom row; slot 0 is the rightmost.</summary>
+        protected FlareButton FootButton(string text, int slot, bool primary)
+        {
+            FlareButton b = new FlareButton(text, W - 24 - 108 - slot * 116, 13, 108, 28, primary);
+            Foot.Controls.Add(b);
+            return b;
+        }
+
+        protected static Panel Page()
+        {
+            Panel p = new Panel();
+            p.SetBounds(0, 0, W, BodyH); p.BackColor = Theme.Black; p.Visible = false;
+            return p;
+        }
+
+        protected static Label Para(Panel page, string text, int y, int h, Color color, Font font)
+        {
+            Label l = new Label();
+            l.SetBounds(24, y, W - 48, h); l.Text = text;
+            l.ForeColor = color; l.BackColor = Theme.Black; l.Font = font;
+            page.Controls.Add(l);
+            return l;
+        }
+
+        protected static readonly Font Heading = new Font("Segoe UI", 13f, FontStyle.Bold);
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (Shot == null) return;
+            TopMost = true;
+            Timer t = new Timer();
+            t.Interval = 700;
+            t.Tick += delegate
+            {
+                t.Stop();
+                using (Bitmap b = new Bitmap(Width, Height))
+                {
+                    Activate(); Refresh();
+                    using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(Location, Point.Empty, Size);
+                    b.Save(Shot, System.Drawing.Imaging.ImageFormat.Png);
+                }
+                Close();
+            };
+            t.Start();
+        }
+
+        public static void Boot()
+        {
+            try { Native.SetProcessDPIAware(); } catch { }
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Theme.K = g.DpiX / 96f;
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+        }
+    }
+
+    static class Shortcut
+    {
+        /// <summary>Writes a .lnk through the Windows Script Host, which every Windows has.</summary>
+        public static void Create(string lnk, string target, string dir)
+        {
+            // Always recreate: drop any existing shortcut so a stale target or icon never survives
+            if (File.Exists(lnk)) { File.SetAttributes(lnk, FileAttributes.Normal); File.Delete(lnk); }
+            Type t = Type.GetTypeFromProgID("WScript.Shell");
+            object shell = Activator.CreateInstance(t);
+            object sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+            Type st = sc.GetType();
+            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { target });
+            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { dir });
+            st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "Flare Engine" });
+            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+        }
+    }
+}
+
+```
+
+`installer/Setup.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace Flare
+{
+    /// <summary>Flare Engine Setup.exe: carries Flare Engine.exe and Uninstall Flare Engine.exe inside itself and installs
+    /// them for the current user. Nothing here needs administrator rights.</summary>
+    sealed class SetupForm : SetupWindow
+    {
+        Panel pOptions = Page(), pWork = Page(), pDone = Page(), pError = Page();
+        Field fldDir;
+        CheckBox chkDesktop, chkStart, chkLaunch;
+        Label lblStep, lblError;
+        FlareButton btnInstall, btnCancel, btnBack, btnFinish;
+        string dir;
+
+        // An existing install (registered with Windows and its exe still there) makes this a reinstall
+        static readonly string OldDir = Installer.FindInstalled();
+        static bool IsReinstall { get { return OldDir != null; } }
+
+        public SetupForm() : base(App.Name + (IsReinstall ? " Reinstall" : " Setup"), IsReinstall ? "Reinstall" : "Setup")
+        {
+            // options
+            Para(pOptions, (IsReinstall ? "Reinstall " : "Install ") + App.Name, 14, 28, Theme.White, Heading);
+            Para(pOptions, "A memory scanner and editor for single-player games, with Insight to predict what each value is.", 46, 40, Theme.White, Theme.Ui);
+            Para(pOptions, "Install to", 96, 18, Theme.White, Theme.Ui);
+            fldDir = new Field(24, 117, W - 48 - 104);
+            fldDir.Value = OldDir ?? App.DefaultDir;
+            FlareButton browse = new FlareButton("Browse...", W - 24 - 96, 116, 96, 28, false);
+            browse.Click += delegate
+            {
+                using (FolderBrowserDialog d = new FolderBrowserDialog())
+                {
+                    d.Description = "Choose where to install " + App.Name;
+                    if (d.ShowDialog(this) == DialogResult.OK) fldDir.Value = Path.Combine(d.SelectedPath, App.Name);
+                }
+            };
+            pOptions.Controls.Add(fldDir); pOptions.Controls.Add(browse);
+            chkDesktop = Theme.Check("Create a desktop shortcut", 24, 156, true);
+            chkStart = Theme.Check("Add to the Start menu", 24, 180, true);
+            pOptions.Controls.Add(chkDesktop); pOptions.Controls.Add(chkStart);
+            Para(pOptions, IsReinstall ? App.Name + " is already installed. Setup will reinstall it." : "Installs for your account only. No administrator rights needed.", 216, 20, Theme.Orange, Theme.Ui);
+
+            // progress
+            Para(pWork, IsReinstall ? "Reinstalling..." : "Installing...", 14, 28, Theme.White, Heading);
+            lblStep = Para(pWork, "", 50, 18, Theme.White, Theme.Ui);
+
+            // finished
+            Para(pDone, App.Name + (IsReinstall ? " is reinstalled" : " is installed"), 14, 28, Theme.White, Heading);
+            Para(pDone, "You can remove it at any time from Windows Settings > Apps, or with \"" + App.Uninstaller.Replace(".exe", "") + "\" in the install folder.", 46, 40, Theme.White, Theme.Ui);
+            chkLaunch = Theme.Check("Start " + App.Name + " now", 24, 100, true);
+            pDone.Controls.Add(chkLaunch);
+
+            // failed
+            Para(pError, "Setup could not finish", 14, 28, Theme.Orange, Heading);
+            lblError = Para(pError, "", 50, 120, Theme.White, Theme.Ui);
+
+            Body.Controls.Add(pOptions); Body.Controls.Add(pWork); Body.Controls.Add(pDone); Body.Controls.Add(pError);
+
+            btnCancel = FootButton("Cancel", 0, false);
+            btnInstall = FootButton(IsReinstall ? "Reinstall" : "Install", 1, true);
+            btnBack = FootButton("Back", 1, false);
+            btnFinish = FootButton("Finish", 0, true);
+            btnCancel.Click += delegate { Close(); };
+            btnInstall.Click += delegate { Begin(); };
+            btnBack.Click += delegate { Show(pOptions); };
+            btnFinish.Click += delegate
+            {
+                if (chkLaunch.Checked) try { Process.Start(Path.Combine(dir, App.Exe)); } catch { }
+                Close();
+            };
+            AcceptButton = btnInstall; CancelButton = btnCancel;
+            Show(pOptions);
+        }
+
+        void Show(Panel page)
+        {
+            foreach (Panel p in new Panel[] { pOptions, pWork, pDone, pError }) p.Visible = p == page;
+            btnInstall.Visible = page == pOptions;
+            btnCancel.Visible = page == pOptions || page == pError;
+            btnCancel.Text = page == pError ? "Close" : "Cancel";
+            btnBack.Visible = page == pError;
+            btnFinish.Visible = page == pDone;
+            if (page != pWork) Progress.Value = page == pDone ? 1 : 0;
+        }
+
+        // The install is a short list of steps run one per timer tick, so the window stays alive and the bar moves.
+        void Begin()
+        {
+            try { dir = Path.GetFullPath(fldDir.Value.Trim()); }
+            catch { Fail("That is not a folder name Windows accepts."); return; }
+            bool desktop = chkDesktop.Checked, start = chkStart.Checked;
+            Show(pWork);
+            List<KeyValuePair<string, Action>> steps = Installer.Steps(dir, desktop, start);
+            int i = 0;
+            Timer t = new Timer();
+            t.Interval = 140;
+            t.Tick += delegate
+            {
+                if (i == steps.Count) { t.Stop(); t.Dispose(); Show(pDone); return; }
+                lblStep.Text = steps[i].Key;
+                lblStep.Refresh();
+                try { steps[i].Value(); }
+                catch (Exception ex) { t.Stop(); t.Dispose(); Fail(Installer.Explain(ex, dir)); return; }
+                i++;
+                Progress.Value = (double)i / steps.Count;
+            };
+            t.Start();
+        }
+
+        void Fail(string why) { lblError.Text = why; Show(pError); }
+    }
+
+    static class Installer
+    {
+        /// <summary>The folder of an existing install, or null when there is none (or its exe is gone).</summary>
+        public static string FindInstalled()
+        {
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(App.RegKey))
+                {
+                    string d = k == null ? null : k.GetValue("InstallLocation") as string;
+                    return !string.IsNullOrEmpty(d) && File.Exists(Path.Combine(d, App.Exe)) ? d : null;
+                }
+            }
+            catch { return null; }
+        }
+
+        public static List<KeyValuePair<string, Action>> Steps(string dir, bool desktop, bool start)
+        {
+            string exe = Path.Combine(dir, App.Exe), un = Path.Combine(dir, App.Uninstaller);
+            List<KeyValuePair<string, Action>> s = new List<KeyValuePair<string, Action>>();
+            s.Add(Step("Creating the folder...", delegate { Directory.CreateDirectory(dir); }));
+            s.Add(Step("Copying " + App.Exe + "...", delegate
+            {
+                foreach (string old in App.Legacy)
+                    try { File.Delete(Path.Combine(dir, old)); } catch { }
+                Extract("FlareEngine.exe", exe);
+            }));
+            s.Add(Step("Copying the uninstaller...", delegate { Extract("Uninstall.exe", un); }));
+            if (desktop) s.Add(Step("Creating the desktop shortcut...", delegate { Shortcut.Create(App.DesktopLink, exe, dir); }));
+            if (start) s.Add(Step("Adding to the Start menu...", delegate { Shortcut.Create(App.StartLink, exe, dir); }));
+            s.Add(Step("Registering with Windows...", delegate
+            {
+                using (RegistryKey k = Registry.CurrentUser.CreateSubKey(App.RegKey))
+                {
+                    k.SetValue("DisplayName", App.Name);
+                    k.SetValue("Publisher", App.Name);
+                    k.SetValue("InstallLocation", dir);
+                    k.SetValue("DisplayIcon", exe);
+                    k.SetValue("UninstallString", "\"" + un + "\"");
+                    k.SetValue("QuietUninstallString", "\"" + un + "\" --silent");
+                    k.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                    k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                    long kb = (new FileInfo(exe).Length + new FileInfo(un).Length) / 1024;
+                    k.SetValue("EstimatedSize", (int)kb, RegistryValueKind.DWord);
+                }
+            }));
+            return s;
+        }
+
+        static KeyValuePair<string, Action> Step(string label, Action act) { return new KeyValuePair<string, Action>(label, act); }
+
+        static void Extract(string resource, string path)
+        {
+            using (Stream src = typeof(Installer).Assembly.GetManifestResourceStream(resource))
+            using (FileStream dst = new FileStream(path, FileMode.Create, FileAccess.Write))
+                src.CopyTo(dst);
+        }
+
+        public static string Explain(Exception ex, string dir)
+        {
+            if (ex is UnauthorizedAccessException)
+                return "Windows would not let setup write to\n" + dir + "\n\nGo back and pick a folder you own, or run setup as administrator.";
+            if (ex is IOException)
+                return ex.Message + "\n\nIf " + App.Name + " is running, close it and try again.";
+            return ex.Message;
+        }
+    }
+
+    static class SetupProgram
+    {
+        [STAThread]
+        static int Main(string[] args)
+        {
+            // --silent [--dir <folder>] [--no-shortcuts | --keep-shortcuts] installs without a window, for scripted setups.
+            // --keep-shortcuts refreshes only the shortcuts that already exist (used by update.bat).
+            if (App.Has(args, "--silent"))
+            {
+                string dir = Path.GetFullPath(App.Arg(args, "--dir") ?? App.DefaultDir);
+                bool desktop = !App.Has(args, "--no-shortcuts"), start = desktop;
+                if (App.Has(args, "--keep-shortcuts")) { desktop = File.Exists(App.DesktopLink); start = File.Exists(App.StartLink); }
+                try { foreach (KeyValuePair<string, Action> s in Installer.Steps(dir, desktop, start)) s.Value(); }
+                catch { return 1; }
+                return 0;
+            }
+            SetupWindow.Boot();
+            SetupForm f = new SetupForm();
+            f.Shot = App.Arg(args, "--shot");
+            Application.Run(f);
+            return 0;
+        }
+    }
+}
+
+```
+
+`installer/Uninstall.cs`:
+
+```cs
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Threading;
+using System.Windows.Forms;
+using Microsoft.Win32;
+
+namespace Flare
+{
+    /// <summary>Uninstall Flare Engine.exe. A program cannot delete its own file while it runs, so the copy in the
+    /// install folder only relaunches itself from the temp folder; that copy does the work.</summary>
+    sealed class UninstallForm : SetupWindow
+    {
+        Panel pAsk = Page(), pDone = Page();
+        Label lblResult;
+        FlareButton btnRemove, btnCancel, btnClose;
+        readonly string dir;
+
+        public UninstallForm(string dir) : base("Uninstall " + App.Name, "Uninstall")
+        {
+            this.dir = dir;
+            Para(pAsk, "Remove " + App.Name + "?", 14, 28, Theme.White, Heading);
+            Para(pAsk, "Removes the program, its shortcuts and its Windows entry from:", 46, 18, Theme.White, Theme.Ui);
+            Para(pAsk, dir, 68, 36, Theme.Orange, Theme.Mono).AutoEllipsis = true;
+            Para(pAsk, "Tables you saved (.flare files) are yours and are left where they are.", 116, 18, Theme.White, Theme.Ui);
+
+            Para(pDone, App.Name + " was removed", 14, 28, Theme.White, Heading);
+            lblResult = Para(pDone, "", 50, 120, Theme.White, Theme.Ui);
+            Body.Controls.Add(pAsk); Body.Controls.Add(pDone);
+
+            btnCancel = FootButton("Cancel", 0, false);
+            btnRemove = FootButton("Uninstall", 1, true);
+            btnClose = FootButton("Close", 0, true);
+            btnCancel.Click += delegate { Close(); };
+            btnClose.Click += delegate { Close(); };
+            btnRemove.Click += delegate { Run(); };
+            CancelButton = btnCancel;
+            pAsk.Visible = true; btnClose.Visible = false;
+        }
+
+        void Run()
+        {
+            if (Remover.AppRunning(dir))
+            {
+                Para(pAsk, App.Name + " is still running. Close it, then press Uninstall again.", 150, 36, Theme.Orange, Theme.Bold);
+                return;
+            }
+            btnRemove.Enabled = btnCancel.Enabled = false;
+            Progress.Value = 0.3; Progress.Refresh();
+            string left = Remover.Remove(dir);
+            Progress.Value = 1;
+            lblResult.Text = left == null ? "Everything was removed. Thanks for trying " + App.Name + "."
+                                          : "Removed, except for:\n" + left + "\n\nYou can delete that by hand.";
+            pAsk.Visible = false; pDone.Visible = true;
+            btnRemove.Visible = btnCancel.Visible = false; btnClose.Visible = true;
+            AcceptButton = btnClose; CancelButton = btnClose;
+        }
+    }
+
+    static class Remover
+    {
+        public static bool AppRunning(string dir)
+        {
+            string exe = Path.Combine(dir, App.Exe);
+            foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(App.Exe)))
+            {
+                try { if (string.Equals(p.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase)) return true; }
+                catch { }
+                finally { p.Dispose(); }
+            }
+            return false;
+        }
+
+        /// <summary>Deletes only the files setup put there, never the folder's other contents.
+        /// Returns what could not be removed, or null when nothing is left.</summary>
+        public static string Remove(string dir)
+        {
+            string left = null;
+            foreach (string name in new string[] { App.Exe, App.Uninstaller, App.Legacy[0], App.Legacy[1] })
+            {
+                string f = Path.Combine(dir, name);
+                // The copy that launched us may still be letting go of its own file.
+                for (int i = 0; i < 30 && File.Exists(f); i++)
+                {
+                    try { File.Delete(f); } catch { Thread.Sleep(100); }
+                }
+                if (File.Exists(f)) left = (left == null ? "" : left + "\n") + f;
+            }
+            try { if (Directory.Exists(dir) && Directory.GetFileSystemEntries(dir).Length == 0) Directory.Delete(dir); } catch { }
+            foreach (string lnk in new string[] { App.DesktopLink, App.StartLink })
+                try { File.Delete(lnk); } catch { }
+            try { Registry.CurrentUser.DeleteSubKeyTree(App.RegKey, false); } catch { }
+            return left;
+        }
+    }
+
+    static class UninstallProgram
+    {
+        [STAThread]
+        static int Main(string[] args)
+        {
+            string self = Application.ExecutablePath;
+            string dir = App.Arg(args, "--dir");
+            bool silent = App.Has(args, "--silent");
+            // Explorer starts us with the install folder as the working directory; a process sitting
+            // in a folder keeps Windows from deleting it, so step out of it straight away.
+            try { Environment.CurrentDirectory = Path.GetTempPath(); } catch { }
+            if (dir == null)
+            {
+                // First hop: run from a temp copy so the install folder can be emptied.
+                string temp = Path.Combine(Path.GetTempPath(), "FlareUninstall_" + Process.GetCurrentProcess().Id + ".exe");
+                File.Copy(self, temp, true);
+                ProcessStartInfo psi = new ProcessStartInfo(temp, "--dir \"" + Path.GetDirectoryName(self).TrimEnd('\\') + "\"" + (silent ? " --silent" : ""));
+                psi.UseShellExecute = false;
+                psi.WorkingDirectory = Path.GetTempPath();
+                Process.Start(psi).Dispose(); // no waiting: this file can only be deleted once this process is gone
+                return 0;
+            }
+
+            int code = 0;
+            // Only ever act on a folder that really holds an install.
+            bool real = File.Exists(Path.Combine(dir, App.Exe)) || File.Exists(Path.Combine(dir, App.Uninstaller));
+            if (silent) { if (real && !Remover.AppRunning(dir)) code = Remover.Remove(dir) == null ? 0 : 1; else code = 1; }
+            else if (real)
+            {
+                SetupWindow.Boot();
+                UninstallForm f = new UninstallForm(dir);
+                f.Shot = App.Arg(args, "--shot");
+                Application.Run(f);
+            }
+
+            // Tidy up once this process has ended (and only if this really is the temp copy): delete this
+            // exe, and take the install folder too if it is empty by then (rmdir without /s never removes
+            // anything but an empty folder). Retries every second for up to 30 s, then gives up quietly.
+            if (Path.GetFileName(self).StartsWith("FlareUninstall_", StringComparison.OrdinalIgnoreCase))
+            try
+            {
+                string me = "\"" + self + "\"", folder = "\"" + dir.TrimEnd('\\') + "\"";
+                ProcessStartInfo del = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                    "/d /c for /l %i in (1,1,30) do @(ping 127.0.0.1 -n 2 >nul & del /f /q " + me + " 2>nul & rmdir " + folder +
+                    " 2>nul & if not exist " + me + " exit)");
+                del.CreateNoWindow = true; del.UseShellExecute = false; del.WindowStyle = ProcessWindowStyle.Hidden;
+                del.WorkingDirectory = Path.GetTempPath();
+                Process.Start(del).Dispose();
+            }
+            catch { }
+            return code;
+        }
+    }
+}
+
+```
+
+`src/MainForm.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace Flare
+{
+    sealed class Entry
+    {
+        public ulong Addr;
+        public ValType Type;
+        public string Desc = "";
+        public bool Frozen;
+        public long FrozenBits;
+        public ListViewItem Item;
+    }
+
+    sealed class MainForm : Form
+    {
+        const int ShowMax = 5000;     // rows listed from a scan
+        const int TrackMax = 100000;   // values Insight will watch at once
+
+        Proc proc;
+        Scanner scanner;
+        Tracker tracker = new Tracker();
+        Thread scanThread;
+        bool firstDone;
+        List<Found> shown = new List<Found>();
+        List<Entry> table = new List<Entry>();
+        List<Cand> insight = new List<Cand>();
+        int ticks;
+
+        Bitmap logo;
+        Bar bar = new Bar();
+        Label lblProc, lblFound, lblStatus, lblAnd, lblInsight;
+        FlareButton btnProcess, btnFirst, btnNext, btnCancel, btnTrack, btnMove, btnIdle, tabTable, tabInsight;
+        Field fldValue, fldValue2, fldMin, fldMax;
+        FlareSplit split = new FlareSplit();
+        ToolTip tip = new ToolTip();
+        bool reordering, draggingRows;
+        FlareCombo cmbScan, cmbType, cmbFilter;
+        CheckBox chkFast, chkWritable, chkMapped, chkPause;
+        FlareList lvFound = new FlareList(), lvTable = new FlareList(), lvInsight = new FlareList();
+        Panel pnlTable = new Panel(), pnlInsight = new Panel();
+        System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+
+        static readonly string[] ScanNames = { "Exact value", "Bigger than", "Smaller than", "Value between", "Unknown initial value",
+            "Increased value", "Decreased value", "Changed value", "Unchanged value", "Increased by", "Decreased by" };
+        List<Cmp> scanChoices = new List<Cmp>();
+
+        // Hidden switches used to capture screenshots of a scripted session.
+        public int DemoPid; public string DemoBetween, DemoShot; public bool DemoTrack; public int DemoDelay = 1500;
+
+        public MainForm()
+        {
+            Theme.Window(this);
+            Text = "Flare Engine";
+            ClientSize = new Size(1100, 760);
+            MinimumSize = new Size(960, 600);
+            StartPosition = FormStartPosition.CenterScreen;
+            try
+            {
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                using (Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("flare.png")) logo = new Bitmap(s);
+            }
+            catch { }
+            Build();
+            PopulateScanTypes();
+            SetTab(false);
+            UpdateUi();
+            timer.Interval = 100;
+            timer.Tick += delegate { OnTick(); };
+            timer.Start();
+            // Opens maximized (set after the layout is built, so anchors stretch from the
+            // 1100x760 design size; that size is what Restore goes back to).
+            WindowState = FormWindowState.Maximized;
+        }
+
+        // ------------------------------------------------------------------ layout
+
+        static Panel Pane(DockStyle dock, int w, int h)
+        {
+            Panel p = new Panel();
+            p.Size = new Size(w, h); p.Dock = dock; p.BackColor = Theme.Black;
+            return p;
+        }
+
+        // Laid out like Cheat Engine: results on the left, scan controls on the right, and underneath,
+        // across the whole width, the address list. The bar between the two halves drags up and down.
+        void Build()
+        {
+            int W = ClientSize.Width, H = ClientSize.Height;
+            const AnchorStyles TL = AnchorStyles.Top | AnchorStyles.Left, TR = AnchorStyles.Top | AnchorStyles.Right;
+            const AnchorStyles TLR = TL | AnchorStyles.Right;
+
+            // WinForms docks the last-added control first, so every Fill control is added before its neighbours.
+            split.Size = new Size(W, H - 52);
+            Controls.Add(split);
+            bar.Size = new Size(W, 4); bar.Dock = DockStyle.Top;
+            Controls.Add(bar);
+
+            // ---- header
+            Panel head = Pane(DockStyle.Top, W, 48);
+            Font big = new Font("Segoe UI", 14f, FontStyle.Bold);
+            head.Paint += delegate(object s, PaintEventArgs e)
+            {
+                if (logo != null)
+                {
+                    // The mark is pixel art: scale it without smoothing. It is black on black here, so back it with a white disc.
+                    e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+                    e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    using (SolidBrush w = new SolidBrush(Theme.White)) e.Graphics.FillEllipse(w, Theme.S(8), Theme.S(5), Theme.S(38), Theme.S(38));
+                    e.Graphics.DrawImage(logo, Theme.S(11), Theme.S(8), Theme.S(32), Theme.S(32));
+                }
+                int tw = TextRenderer.MeasureText(e.Graphics, "FLARE", big, Size.Empty, TextFormatFlags.NoPadding).Width;
+                TextRenderer.DrawText(e.Graphics, "FLARE", big, new Point(Theme.S(56), Theme.S(2)), Theme.Orange, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(e.Graphics, "ENGINE", big, new Point(Theme.S(56) + tw + Theme.S(6), Theme.S(2)), Theme.White, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(e.Graphics, "memory scanner with behaviour insight", Theme.Ui, new Point(Theme.S(57), Theme.S(27)), Theme.White, TextFormatFlags.NoPadding);
+            };
+            btnProcess = new FlareButton("Select process", W - 148, 9, 136, 30, true);
+            btnProcess.Anchor = TR;
+            btnProcess.Click += delegate { PickProcess(); };
+            lblProc = new Label();
+            lblProc.SetBounds(W - 580, 15, 420, 18); lblProc.Anchor = TR; lblProc.TextAlign = ContentAlignment.MiddleRight;
+            lblProc.ForeColor = Theme.White; lblProc.BackColor = Theme.Black; lblProc.Text = "No process opened";
+            head.Controls.Add(btnProcess); head.Controls.Add(lblProc);
+            Controls.Add(head);
+
+            // ---- top half, left: found list
+            Panel pnlFound = Pane(DockStyle.Fill, 600, 300);
+            pnlFound.Padding = new Padding(10, 6, 2, 0);
+            Panel foundTop = Pane(DockStyle.Top, 600, 22), foundBottom = Pane(DockStyle.Bottom, 600, 36);
+            lblFound = Theme.Text("Found: 0", 0, 2); lblFound.Font = Theme.Bold;
+            foundTop.Controls.Add(lblFound);
+            lvFound.Dock = DockStyle.Fill;
+            lvFound.Cols("Address", 150, "Value", 170, "At last scan", 170);
+            lvFound.VirtualMode = true;
+            lvFound.RetrieveVirtualItem += FoundItem;
+            lvFound.DoubleClick += delegate { AddFoundToTable(); };
+            FlareButton btnAdd = new FlareButton("Add selected to address list", 0, 5, 220, 28, false);
+            btnAdd.Click += delegate { AddFoundToTable(); };
+            foundBottom.Controls.Add(btnAdd);
+            pnlFound.Controls.Add(lvFound); pnlFound.Controls.Add(foundBottom); pnlFound.Controls.Add(foundTop);
+
+            // ---- top half, right: scan controls
+            Panel pnlScan = Pane(DockStyle.Right, 500, 300);
+            int x = 12, x2 = 264;
+            btnFirst = new FlareButton("First Scan", x, 6, 124, 32, true);
+            btnNext = new FlareButton("Next Scan", x + 130, 6, 124, 32, false);
+            btnCancel = new FlareButton("Cancel", x + 260, 6, 96, 32, false);
+            btnFirst.Click += delegate { if (firstDone) NewScan(); else StartScan(true); };
+            btnNext.Click += delegate { StartScan(false); };
+            btnCancel.Click += delegate { if (scanner != null) scanner.Cancel = true; };
+            pnlScan.Controls.Add(btnFirst); pnlScan.Controls.Add(btnNext); pnlScan.Controls.Add(btnCancel);
+            pnlScan.Controls.Add(Theme.Text("Value", x, 46));
+            fldValue = new Field(x, 66, 236);
+            lblAnd = Theme.Text("and", x + 244, 71);
+            fldValue2 = new Field(x + 276, 66, 200);
+            fldValue.Box.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;
+                if (firstDone) StartScan(false); else StartScan(true);
+            };
+            pnlScan.Controls.Add(fldValue); pnlScan.Controls.Add(lblAnd); pnlScan.Controls.Add(fldValue2);
+            pnlScan.Controls.Add(Theme.Text("Scan type", x, 100));
+            cmbScan = new FlareCombo(x, 120, 236);
+            cmbScan.SelectedIndexChanged += delegate { UpdateUi(); };
+            pnlScan.Controls.Add(cmbScan);
+            pnlScan.Controls.Add(Theme.Text("Value type", x2, 100));
+            cmbType = new FlareCombo(x2, 120, 160);
+            foreach (string n in Val.Names) cmbType.Items.Add(n);
+            cmbType.SelectedIndex = (int)ValType.Int32;
+            pnlScan.Controls.Add(cmbType);
+            chkFast = Theme.Check("Fast scan (aligned addresses)", x, 156, true);
+            chkWritable = Theme.Check("Writable memory only", x, 180, true);
+            chkMapped = Theme.Check("Include mapped files", x2, 156, false);
+            chkPause = Theme.Check("Pause the game while scanning", x2, 180, false);
+            pnlScan.Controls.Add(chkFast); pnlScan.Controls.Add(chkWritable); pnlScan.Controls.Add(chkMapped); pnlScan.Controls.Add(chkPause);
+            lblStatus = new Label();
+            lblStatus.SetBounds(x, 212, 476, 84); lblStatus.Anchor = TLR | AnchorStyles.Bottom;
+            lblStatus.ForeColor = Theme.White; lblStatus.BackColor = Theme.Black;
+            lblStatus.Text = "Open a process, type the value you see in the game and press First Scan.";
+            pnlScan.Controls.Add(lblStatus);
+            split.Panel1.Controls.Add(pnlFound); split.Panel1.Controls.Add(pnlScan);
+
+            // ---- bottom half: tabs
+            split.Panel2.Padding = new Padding(10, 2, 10, 10);
+            Panel tabs = Pane(DockStyle.Top, 600, 36);
+            tabTable = new FlareButton("ADDRESS LIST", 0, 2, 140, 28, true);
+            tabInsight = new FlareButton("INSIGHT", 144, 2, 140, 28, false);
+            tabTable.Click += delegate { SetTab(false); };
+            tabInsight.Click += delegate { SetTab(true); };
+            tabs.Controls.Add(tabTable); tabs.Controls.Add(tabInsight);
+
+            // ---- address list
+            pnlTable.Dock = DockStyle.Fill; pnlTable.BackColor = Theme.Black;
+            Panel tools = Pane(DockStyle.Top, 900, 34);
+            string[] names = { "Add address", "Edit value", "Edit description", "Remove", "Save table", "Load table" };
+            EventHandler[] acts = { delegate { AddManual(); }, delegate { EditValue(); }, delegate { EditDesc(); },
+                delegate { RemoveSelected(); }, delegate { SaveTable(); }, delegate { LoadTable(); } };
+            for (int i = 0; i < names.Length; i++)
+            {
+                FlareButton b = new FlareButton(names[i], i * 140, 0, 134, 28, false);
+                b.Click += acts[i];
+                tools.Controls.Add(b);
+            }
+            lvTable.Dock = DockStyle.Fill;
+            lvTable.CheckBoxes = true;
+            lvTable.Cols("Freeze", 64, "Description", 300, "Address", 160, "Type", 90, "Value", 180);
+            lvTable.ItemChecked += delegate(object s, ItemCheckedEventArgs e)
+            {
+                Entry en = e.Item.Tag as Entry;
+                if (en == null || reordering) return;
+                en.Frozen = e.Item.Checked;
+                if (en.Frozen && proc != null) proc.ReadVal(en.Addr, en.Type, out en.FrozenBits);
+            };
+            lvTable.DoubleClick += delegate { EditValue(); };
+            lvTable.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.KeyCode == Keys.Delete) RemoveSelected();
+                if (e.KeyCode == Keys.Enter) EditValue();
+            };
+            // Rows can be dragged up and down to reorder them.
+            lvTable.AllowDrop = true;
+            lvTable.ItemDrag += delegate
+            {
+                if (lvTable.SelectedItems.Count == 0) return;
+                draggingRows = true;
+                try { lvTable.DoDragDrop("flare-rows", DragDropEffects.Move); }
+                finally { draggingRows = false; lvTable.DropLine = -1; }
+            };
+            lvTable.DragOver += delegate(object s, DragEventArgs e)
+            {
+                if (!draggingRows) { e.Effect = DragDropEffects.None; return; }
+                e.Effect = DragDropEffects.Move;
+                lvTable.DropLine = DropIndex(e);
+            };
+            lvTable.DragLeave += delegate { lvTable.DropLine = -1; };
+            lvTable.DragDrop += delegate(object s, DragEventArgs e)
+            {
+                if (draggingRows) MoveRows(DropIndex(e));
+                lvTable.DropLine = -1;
+            };
+            pnlTable.Controls.Add(lvTable); pnlTable.Controls.Add(tools);
+
+            // ---- insight
+            pnlInsight.Dock = DockStyle.Fill; pnlInsight.BackColor = Theme.Black;
+            Panel ins = Pane(DockStyle.Top, 1000, 110);
+            btnTrack = new FlareButton("Start tracking", 0, 0, 130, 28, true);
+            btnTrack.Click += delegate { ToggleTracking(); };
+            ins.Controls.Add(btnTrack);
+            string[] marks = { "Took damage", "Dealt damage", "Money changed" };
+            for (int i = 0; i < 3; i++)
+            {
+                int ev = i;
+                FlareButton b = new FlareButton(marks[i], 136 + i * 134, 0, 128, 28, false);
+                b.Click += delegate { tracker.Mark(ev); };
+                ins.Controls.Add(b);
+            }
+            btnMove = new FlareButton("Moving: not set", 538, 0, 132, 28, false);
+            btnMove.Click += delegate { ToggleMoving(); };
+            ins.Controls.Add(btnMove);
+            btnIdle = new FlareButton("Idle: off", 676, 0, 100, 28, false);
+            btnIdle.Click += delegate { ToggleIdle(); };
+            ins.Controls.Add(btnIdle);
+            tip.SetToolTip(btnIdle, "Turn on while nothing is happening: stand still, take no hits, spend nothing.\nAnything that still changes is background noise and gets filtered out.");
+
+            ins.Controls.Add(Theme.Text("Expected range", 0, 40));
+            fldMin = new Field(116, 35, 92);
+            ins.Controls.Add(Theme.Text("to", 216, 40));
+            fldMax = new Field(240, 35, 92);
+            fldMin.Box.TextChanged += delegate { ApplyRange(); };
+            fldMax.Box.TextChanged += delegate { ApplyRange(); };
+            ins.Controls.Add(fldMin); ins.Controls.Add(fldMax);
+            string rangeTip = "The lowest and highest the value you are hunting can be in this game, e.g. 0 to 5 for five hearts\nor 0 to 100 for 100 HP. Values that ever leave the range are dropped. Leave empty for no limit.";
+            tip.SetToolTip(fldMin.Box, rangeTip); tip.SetToolTip(fldMax.Box, rangeTip);
+            cmbFilter = new FlareCombo(344, 36, 170);
+            cmbFilter.Items.Add("Predictions only"); cmbFilter.Items.Add("Everything");
+            for (Kind k = Kind.Health; k <= Kind.Flag; k++) cmbFilter.Items.Add(Tracker.Label(k));
+            cmbFilter.SelectedIndex = 0;
+            cmbFilter.SelectedIndexChanged += delegate { RefreshInsight(); };
+            ins.Controls.Add(cmbFilter);
+            FlareButton btnInsAdd = new FlareButton("Add to address list", 520, 34, 160, 28, false);
+            btnInsAdd.Click += delegate { AddInsightToTable(); };
+            ins.Controls.Add(btnInsAdd);
+            lblInsight = new Label();
+            lblInsight.SetBounds(0, 68, 1000, 19); lblInsight.Anchor = TLR;
+            lblInsight.ForeColor = Theme.White; lblInsight.BackColor = Theme.Black;
+            lblInsight.Text = "Run a scan, set the range the value can have, start tracking, then play and mark what happens.";
+            ins.Controls.Add(lblInsight);
+            Label hint = new Label();
+            hint.SetBounds(0, 88, 1000, 19); hint.Anchor = TLR;
+            hint.ForeColor = Theme.Orange; hint.BackColor = Theme.Black;
+            hint.Text = "Hotkeys in game:  Ctrl+Alt+1 took damage   Ctrl+Alt+2 dealt damage   Ctrl+Alt+3 money changed   Ctrl+Alt+4 moving on/off   Ctrl+Alt+5 idle on/off";
+            ins.Controls.Add(hint);
+            lvInsight.Dock = DockStyle.Fill;
+            lvInsight.Cols("Address", 150, "Value", 120, "Prediction", 170, "Confidence", 96, "Why", 470);
+            lvInsight.VirtualMode = true;
+            lvInsight.RetrieveVirtualItem += InsightItem;
+            lvInsight.DoubleClick += delegate { AddInsightToTable(); };
+            pnlInsight.Controls.Add(lvInsight); pnlInsight.Controls.Add(ins);
+
+            split.Panel2.Controls.Add(pnlTable); split.Panel2.Controls.Add(pnlInsight); split.Panel2.Controls.Add(tabs);
+            try { split.Panel1MinSize = 250; split.Panel2MinSize = 130; split.SplitterDistance = 320; } catch { }
+        }
+
+        int DropIndex(DragEventArgs e)
+        {
+            Point p = lvTable.PointToClient(new Point(e.X, e.Y));
+            ListViewItem it = lvTable.GetItemAt(p.X, p.Y);
+            if (it == null) return lvTable.Items.Count;
+            Rectangle r = it.Bounds;
+            return p.Y > r.Top + r.Height / 2 ? it.Index + 1 : it.Index;
+        }
+
+        /// <summary>Moves the selected rows so they sit before row <paramref name="at"/>.</summary>
+        void MoveRows(int at)
+        {
+            List<Entry> sel = new List<Entry>();
+            int before = 0;
+            foreach (ListViewItem it in lvTable.Items)
+                if (it.Selected) { sel.Add((Entry)it.Tag); if (it.Index < at) before++; }
+            if (sel.Count == 0) return;
+            table.RemoveAll(delegate(Entry en) { return sel.Contains(en); });
+            table.InsertRange(Math.Max(0, Math.Min(table.Count, at - before)), sel);
+            reordering = true;
+            lvTable.BeginUpdate();
+            lvTable.Items.Clear();
+            foreach (Entry en in table)
+            {
+                lvTable.Items.Add(en.Item);
+                en.Item.Checked = en.Frozen;
+                en.Item.Selected = sel.Contains(en);
+            }
+            lvTable.EndUpdate();
+            reordering = false;
+        }
+
+        void SetTab(bool showInsight)
+        {
+            pnlInsight.Visible = showInsight; pnlTable.Visible = !showInsight;
+            tabInsight.Primary = showInsight; tabTable.Primary = !showInsight;
+        }
+
+        bool Scanning { get { return scanThread != null; } }
+
+        void UpdateUi()
+        {
+            bool open = proc != null, busy = Scanning;
+            Cmp c = CurrentCmp();
+            bool needs = c == Cmp.Exact || c == Cmp.Bigger || c == Cmp.Smaller || c == Cmp.Between || c == Cmp.IncreasedBy || c == Cmp.DecreasedBy;
+            fldValue.Enabled = needs && !busy;
+            lblAnd.Visible = fldValue2.Visible = c == Cmp.Between;
+            btnFirst.Text = firstDone ? "New Scan" : "First Scan";
+            btnFirst.Enabled = open && !busy;
+            btnNext.Enabled = open && firstDone && !busy;
+            btnCancel.Visible = busy;
+            cmbType.Enabled = !firstDone && !busy;
+            cmbScan.Enabled = !busy;
+            btnTrack.Text = tracker.Running ? "Stop tracking" : "Start tracking";
+        }
+
+        void PopulateScanTypes()
+        {
+            Cmp keep = CurrentCmp();
+            scanChoices.Clear();
+            cmbScan.Items.Clear();
+            for (Cmp c = Cmp.Exact; c <= Cmp.DecreasedBy; c++)
+            {
+                if (firstDone ? c == Cmp.Unknown : c > Cmp.Unknown) continue;
+                scanChoices.Add(c);
+                cmbScan.Items.Add(ScanNames[(int)c]);
+            }
+            int i = scanChoices.IndexOf(keep);
+            cmbScan.SelectedIndex = i < 0 ? 0 : i;
+        }
+
+        Cmp CurrentCmp()
+        {
+            int i = cmbScan == null ? -1 : cmbScan.SelectedIndex;
+            return i < 0 || i >= scanChoices.Count ? Cmp.Exact : scanChoices[i];
+        }
+
+        // ------------------------------------------------------------------ process
+
+        void PickProcess()
+        {
+            if (Scanning) return;
+            using (ProcessDialog d = new ProcessDialog())
+                if (d.ShowDialog(this) == DialogResult.OK) Attach(d.Pid, d.ProcName);
+        }
+
+        void Attach(int pid, string name)
+        {
+            Detach();
+            Proc p = Proc.Open(pid, name);
+            if (p == null)
+            {
+                lblStatus.Text = "Could not open " + name + ". Try running Flare Engine as administrator. Games protected by anti-cheat block this on purpose.";
+                return;
+            }
+            proc = p;
+            scanner = new Scanner(p);
+            lblProc.Text = name + "  (PID " + pid + ")" + (p.CanWrite ? "" : "  read-only");
+            lblStatus.Text = "Opened " + name + ". Type the value you see in the game and press First Scan.";
+            UpdateUi();
+        }
+
+        void Detach()
+        {
+            StopTracking();
+            if (scanner != null)
+            {
+                scanner.Cancel = true;
+                if (scanThread != null) { scanThread.Join(); scanThread = null; }
+                scanner.Dispose(); scanner = null;
+            }
+            if (proc != null) { proc.Dispose(); proc = null; }
+            firstDone = false;
+            shown = new List<Found>();
+            lvFound.VirtualListSize = 0;
+            lblFound.Text = "Found: 0";
+            lblProc.Text = "No process opened";
+            bar.Value = 0;
+            PopulateScanTypes();
+            UpdateUi();
+        }
+
+        // ------------------------------------------------------------------ scanning
+
+        bool BuildSpec(ScanSpec s)
+        {
+            s.Type = (ValType)cmbType.SelectedIndex;
+            s.Cmp = CurrentCmp();
+            s.Aligned = chkFast.Checked; s.WritableOnly = chkWritable.Checked; s.Mapped = chkMapped.Checked;
+            bool needs = s.Cmp == Cmp.Exact || s.Cmp == Cmp.Bigger || s.Cmp == Cmp.Smaller || s.Cmp == Cmp.Between || s.Cmp == Cmp.IncreasedBy || s.Cmp == Cmp.DecreasedBy;
+            if (!needs) return true;
+            long bits; double tol;
+            if (!Val.TryParse(s.Type, fldValue.Value, out bits, out tol)) { lblStatus.Text = "That is not a valid " + Val.Names[(int)s.Type] + " value."; return false; }
+            s.A = bits; s.DA = Val.ToDouble(s.Type, bits); s.Tol = tol;
+            if (s.Cmp == Cmp.Between)
+            {
+                if (!Val.TryParse(s.Type, fldValue2.Value, out bits, out tol)) { lblStatus.Text = "The second value is not valid."; return false; }
+                s.B = bits; s.DB = Val.ToDouble(s.Type, bits);
+                if (s.B < s.A) { long t = s.A; s.A = s.B; s.B = t; }
+                if (s.DB < s.DA) { double t = s.DA; s.DA = s.DB; s.DB = t; }
+            }
+            return true;
+        }
+
+        void StartScan(bool first)
+        {
+            if (proc == null || Scanning) return;
+            ScanSpec s = new ScanSpec();
+            if (!BuildSpec(s)) return;
+            bool pause = chkPause.Checked;
+            Scanner sc = scanner; Proc p = proc;
+            DateTime t0 = DateTime.UtcNow;
+            lblStatus.Text = "Scanning...";
+            scanThread = new Thread(delegate()
+            {
+                if (pause) p.Suspend();
+                try { if (first) sc.First(s); else sc.Next(s); }
+                catch (Exception ex) { sc.Error = ex.Message; }
+                finally { if (pause) p.Resume(); }
+                scanMs = (DateTime.UtcNow - t0).TotalMilliseconds;
+            });
+            scanThread.IsBackground = true;
+            scanThread.Start();
+            UpdateUi();
+        }
+
+        double scanMs;
+
+        void ScanFinished()
+        {
+            scanThread = null;
+            bar.Value = 0;
+            ResultSet rs = scanner.Results;
+            if (scanner.Error != null) lblStatus.Text = "Scan failed: " + scanner.Error;
+            else if (scanner.Cancel) lblStatus.Text = "Scan cancelled. Previous results kept.";
+            firstDone = rs != null;
+            ShowResults();
+            if (rs != null && scanner.Error == null && !scanner.Cancel)
+            {
+                string n = rs.Count.ToString("N0", CultureInfo.InvariantCulture);
+                double mb = scanner.Total / 1048576.0;
+                if (rs.Snapshot)
+                    lblStatus.Text = "Captured " + n + " candidates (" + mb.ToString("F0") + " MB) in " + scanMs.ToString("F0") +
+                        " ms. Change the value in game, then use Next Scan with Increased, Decreased, Changed or Unchanged.";
+                else
+                    lblStatus.Text = n + " matches in " + scanMs.ToString("F0") + " ms." +
+                        (rs.Count > 50 ? " Change the value in game and run Next Scan to narrow it down, or let Insight sort them by behaviour." :
+                         rs.Count > 0 ? " Double-click a row to add it to the address list." : " Nothing matched. Try another value type, or New Scan.");
+            }
+            PopulateScanTypes();
+            UpdateUi();
+        }
+
+        void ShowResults()
+        {
+            ResultSet rs = scanner == null ? null : scanner.Results;
+            shown = rs == null ? new List<Found>() : scanner.Peek(ShowMax);
+            lvFound.VirtualListSize = shown.Count;
+            lvFound.Invalidate();
+            long count = rs == null ? 0 : rs.Count;
+            lblFound.Text = "Found: " + count.ToString("N0", CultureInfo.InvariantCulture) +
+                (rs != null && rs.Snapshot ? "  (not listed until narrowed)" : count > ShowMax ? "  (showing first " + ShowMax.ToString("N0", CultureInfo.InvariantCulture) + ")" : "");
+        }
+
+        void NewScan()
+        {
+            if (scanner != null) scanner.Reset();
+            firstDone = false;
+            ShowResults();
+            PopulateScanTypes();
+            lblStatus.Text = "Ready for a new scan.";
+            UpdateUi();
+        }
+
+        ValType ScanType { get { return scanner != null && scanner.Results != null ? scanner.Results.Type : (ValType)cmbType.SelectedIndex; } }
+
+        void FoundItem(object sender, RetrieveVirtualItemEventArgs e)
+        {
+            Found f = e.ItemIndex < shown.Count ? shown[e.ItemIndex] : new Found();
+            ValType t = ScanType;
+            long live = 0;
+            bool ok = proc != null && proc.ReadVal(f.Addr, t, out live);
+            e.Item = new ListViewItem(new string[] { f.Addr.ToString("X"), ok ? Val.Format(t, live) : "??", Val.Format(t, f.Bits) });
+            e.Item.ForeColor = ok && live != f.Bits ? Theme.Orange : Theme.White; // orange = changed since the scan
+        }
+
+        // ------------------------------------------------------------------ address list
+
+        void AddEntry(ulong addr, ValType t, string desc)
+        {
+            foreach (Entry x in table) if (x.Addr == addr && x.Type == t) return;
+            Entry en = new Entry();
+            en.Addr = addr; en.Type = t; en.Desc = desc;
+            en.Item = new ListViewItem(new string[] { "", desc, addr.ToString("X"), Val.Names[(int)t], "" });
+            en.Item.Tag = en;
+            table.Add(en);
+            lvTable.Items.Add(en.Item);
+        }
+
+        void AddFoundToTable()
+        {
+            ValType t = ScanType;
+            foreach (int i in lvFound.SelectedIndices) if (i < shown.Count) AddEntry(shown[i].Addr, t, "No description");
+            SetTab(false);
+        }
+
+        void AddInsightToTable()
+        {
+            foreach (int i in lvInsight.SelectedIndices)
+                if (i < insight.Count) AddEntry(insight[i].Addr, tracker.Type, Tracker.Label(insight[i].Kind) + " (" + insight[i].Conf + "%)");
+            SetTab(false);
+        }
+
+        void AddManual()
+        {
+            string s = Prompt.Ask(this, "Add address", "Address (hex), stored as " + Val.Names[cmbType.SelectedIndex] + ":", "");
+            if (s == null) return;
+            ulong a;
+            s = s.Trim();
+            if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) s = s.Substring(2);
+            if (ulong.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out a)) AddEntry(a, (ValType)cmbType.SelectedIndex, "No description");
+        }
+
+        void EditValue()
+        {
+            if (lvTable.SelectedItems.Count == 0 || proc == null) return;
+            Entry first = (Entry)lvTable.SelectedItems[0].Tag;
+            long cur;
+            string init = proc.ReadVal(first.Addr, first.Type, out cur) ? Val.Format(first.Type, cur) : "";
+            string s = Prompt.Ask(this, "Change value", "New value:", init);
+            if (s == null) return;
+            foreach (ListViewItem it in lvTable.SelectedItems)
+            {
+                Entry en = (Entry)it.Tag;
+                long bits; double tol;
+                if (!Val.TryParse(en.Type, s, out bits, out tol)) continue;
+                if (!proc.WriteVal(en.Addr, en.Type, bits)) lblStatus.Text = "Write failed at " + en.Addr.ToString("X") + " (memory is read-only or the process is protected).";
+                en.FrozenBits = bits;
+            }
+        }
+
+        void EditDesc()
+        {
+            if (lvTable.SelectedItems.Count == 0) return;
+            Entry en = (Entry)lvTable.SelectedItems[0].Tag;
+            string s = Prompt.Ask(this, "Description", "Description:", en.Desc);
+            if (s == null) return;
+            en.Desc = s; en.Item.SubItems[1].Text = s;
+        }
+
+        void RemoveSelected()
+        {
+            List<ListViewItem> sel = new List<ListViewItem>();
+            foreach (ListViewItem it in lvTable.SelectedItems) sel.Add(it);
+            foreach (ListViewItem it in sel) { table.Remove((Entry)it.Tag); lvTable.Items.Remove(it); }
+        }
+
+        void SaveTable()
+        {
+            using (SaveFileDialog d = new SaveFileDialog())
+            {
+                d.Filter = "Flare table (*.flare)|*.flare"; d.FileName = (proc == null ? "table" : proc.Name) + ".flare";
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                List<string> lines = new List<string>();
+                foreach (Entry en in table) lines.Add(en.Addr.ToString("X") + "\t" + (int)en.Type + "\t" + en.Desc.Replace('\t', ' '));
+                File.WriteAllLines(d.FileName, lines.ToArray());
+            }
+        }
+
+        void LoadTable()
+        {
+            using (OpenFileDialog d = new OpenFileDialog())
+            {
+                d.Filter = "Flare table (*.flare)|*.flare";
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                foreach (string line in File.ReadAllLines(d.FileName))
+                {
+                    string[] p = line.Split('\t');
+                    ulong a; int t;
+                    if (p.Length < 3 || !ulong.TryParse(p[0], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out a)) continue;
+                    if (!int.TryParse(p[1], out t) || t < 0 || t > 5) continue;
+                    AddEntry(a, (ValType)t, p[2]);
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------ insight
+
+        void ToggleTracking()
+        {
+            if (tracker.Running) { StopTracking(); UpdateUi(); return; }
+            if (proc == null) { lblInsight.Text = "Open a process first."; return; }
+            List<Found> list;
+            ValType t = ScanType;
+            if (scanner.Results != null && !scanner.Results.Snapshot && scanner.Results.Count > 0) list = scanner.Peek(TrackMax);
+            else
+            {
+                list = new List<Found>();
+                foreach (Entry en in table) if (en.Type == t) { Found f; f.Addr = en.Addr; f.Bits = 0; list.Add(f); }
+            }
+            if (list.Count == 0)
+            {
+                lblInsight.Text = "Nothing to track yet. Run a scan that lists results first (after Unknown initial value, do one Next Scan), or add addresses to the address list.";
+                return;
+            }
+            tracker.Start(proc, list, t);
+            for (int i = 0; i < 5; i++) Native.RegisterHotKey(Handle, 100 + i, 0x1 | 0x2, (uint)('1' + i)); // Ctrl+Alt+1..5
+            btnMove.Text = "Moving: not set";
+            btnIdle.Text = "Idle: off"; btnIdle.Primary = false;
+            UpdateUi();
+        }
+
+        void StopTracking()
+        {
+            if (!tracker.Running) return;
+            tracker.Stop();
+            if (IsHandleCreated) for (int i = 0; i < 5; i++) Native.UnregisterHotKey(Handle, 100 + i);
+        }
+
+        void ToggleIdle()
+        {
+            if (!tracker.Running) return;
+            tracker.Idle = !tracker.Idle;
+            btnIdle.Text = tracker.Idle ? "Idle: ON" : "Idle: off";
+            btnIdle.Primary = tracker.Idle;
+        }
+
+        /// <summary>Reads the expected-range boxes. An empty or unreadable box means no limit on that side.</summary>
+        void ApplyRange()
+        {
+            double lo, hi;
+            if (!double.TryParse(fldMin.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out lo)) lo = double.NegativeInfinity;
+            if (!double.TryParse(fldMax.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out hi)) hi = double.PositiveInfinity;
+            if (hi < lo) { double t = lo; lo = hi; hi = t; }
+            tracker.RangeLo = lo; tracker.RangeHi = hi;
+            RefreshInsight();
+        }
+
+        void ToggleMoving()
+        {
+            if (!tracker.Running) return;
+            tracker.SetMoving(!tracker.Moving);
+            btnMove.Text = tracker.Moving ? "Moving: YES" : "Moving: no";
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x312) // WM_HOTKEY
+            {
+                int id = m.WParam.ToInt32() - 100;
+                if (id >= 0 && id < 3) tracker.Mark(id);
+                else if (id == 3) ToggleMoving();
+                else if (id == 4) ToggleIdle();
+            }
+            base.WndProc(ref m);
+        }
+
+        void RefreshInsight()
+        {
+            if (tracker.C.Length == 0) return;
+            int f = cmbFilter.SelectedIndex;
+            List<Cand> v = new List<Cand>();
+            IList<Cand> src;
+            if (f == 1) { tracker.ClassifyAll(); src = tracker.C; } // "Everything" is the only view that needs the static ones
+            else src = tracker.ClassifyActive();
+            foreach (Cand c in src)
+            {
+                bool keep = f == 0 ? c.Kind != Kind.Unknown && c.Kind != Kind.Static
+                          : f == 1 ? true
+                          : c.Kind == (Kind)(f - 2 + (int)Kind.Health);
+                if (keep) v.Add(c);
+            }
+            v.Sort(delegate(Cand a, Cand b)
+            {
+                int ra = a.Kind == Kind.Static || a.Kind == Kind.Unknown ? 1 : 0, rb = b.Kind == Kind.Static || b.Kind == Kind.Unknown ? 1 : 0;
+                if (ra != rb) return ra - rb;
+                if (b.Conf != a.Conf) return b.Conf - a.Conf;
+                return a.Changes != b.Changes ? a.Changes - b.Changes : a.Addr.CompareTo(b.Addr); // quieter values first
+            });
+            if (v.Count > 2000) v.RemoveRange(2000, v.Count - 2000);
+            insight = v;
+            lvInsight.VirtualListSize = v.Count;
+            lvInsight.Invalidate();
+            int[] mk = tracker.Marks;
+            lblInsight.Text = (tracker.Running ? "Tracking " : "Stopped. Tracked ") + tracker.C.Length.ToString("N0", CultureInfo.InvariantCulture) + " values for " +
+                (int)tracker.Clock.Elapsed.TotalSeconds + " s at " + (1000 / tracker.Period) + " samples/s, " + tracker.CostMs.ToString("F2", CultureInfo.InvariantCulture) + " ms per pass.   Marks: " +
+                mk[0] + " took damage, " + mk[1] + " dealt damage, " + mk[2] + " money.   Idle: " + (tracker.IdleTicks * tracker.Period / 1000) + " s.   Showing " + v.Count.ToString("N0", CultureInfo.InvariantCulture) + ".";
+        }
+
+        void InsightItem(object sender, RetrieveVirtualItemEventArgs e)
+        {
+            if (e.ItemIndex >= insight.Count) { e.Item = new ListViewItem(new string[] { "", "", "", "", "" }); return; }
+            Cand c = insight[e.ItemIndex];
+            string val = Val.IsFloat(tracker.Type) ? c.Last.ToString("G7", CultureInfo.InvariantCulture) : ((long)c.Last).ToString(CultureInfo.InvariantCulture);
+            e.Item = new ListViewItem(new string[] { c.Addr.ToString("X"), val, Tracker.Label(c.Kind), c.Conf + "%", c.Why });
+            e.Item.ForeColor = c.Conf >= 70 && c.Kind != Kind.Static ? Theme.Orange : Theme.White;
+        }
+
+        // ------------------------------------------------------------------ heartbeat
+
+        void OnTick()
+        {
+            ticks++;
+            if (Scanning)
+            {
+                bar.Value = Math.Max(0.01, scanner.Progress);
+                if (!scanThread.IsAlive) ScanFinished();
+            }
+            if (proc == null) return;
+            foreach (Entry en in table) if (en.Frozen) proc.WriteVal(en.Addr, en.Type, en.FrozenBits);
+            if (ticks % 5 == 0)
+            {
+                if (!Scanning && !proc.Alive)
+                {
+                    string n = proc.Name;
+                    Detach();
+                    lblStatus.Text = n + " has closed.";
+                    return;
+                }
+                foreach (Entry en in table)
+                {
+                    long bits;
+                    string s = proc.ReadVal(en.Addr, en.Type, out bits) ? Val.Format(en.Type, bits) : "??";
+                    if (en.Item.SubItems[4].Text != s) en.Item.SubItems[4].Text = s;
+                }
+                if (shown.Count > 0 && !Scanning) lvFound.Invalidate();
+            }
+            if (ticks % 10 == 0 && tracker.Running && pnlInsight.Visible) RefreshInsight();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            try { split.Panel1MinSize = Theme.S(250); split.Panel2MinSize = Theme.S(130); } catch { } // sizes WinForms does not scale itself
+            if (DemoPid == 0) return;
+            if (DemoShot != null) TopMost = true;
+            Attach(DemoPid, "Target");
+            if (DemoBetween != null)
+            {
+                string[] ab = DemoBetween.Split(':');
+                cmbScan.SelectedIndex = scanChoices.IndexOf(Cmp.Between);
+                fldValue.Value = ab[0]; fldValue2.Value = ab[1];
+                StartScan(true);
+                while (Scanning) { Thread.Sleep(20); OnTick(); }
+            }
+            if (DemoTrack) { SetTab(true); ToggleTracking(); }
+            System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
+            t.Interval = DemoDelay;
+            t.Tick += delegate
+            {
+                t.Stop();
+                if (DemoTrack) RefreshInsight();
+                if (DemoShot != null)
+                    using (Bitmap b = new Bitmap(Width, Height))
+                    {
+                        Activate(); Refresh();
+                        using (Graphics g = Graphics.FromImage(b)) g.CopyFromScreen(Location, Point.Empty, Size);
+                        b.Save(DemoShot, System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                Close();
+            };
+            t.Start();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            timer.Stop();
+            Detach();
+            base.OnFormClosing(e);
+        }
+    }
+
+    static class Program
+    {
+        [STAThread]
+        static void Main(string[] args)
+        {
+            try { Native.SetProcessDPIAware(); } catch { }
+            using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) Theme.K = g.DpiX / 96f;
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            MainForm f = new MainForm();
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (args[i] == "--pid" && i + 1 < args.Length) f.DemoPid = int.Parse(args[++i]);
+                else if (args[i] == "--between" && i + 1 < args.Length) f.DemoBetween = args[++i];
+                else if (args[i] == "--shot" && i + 1 < args.Length) f.DemoShot = args[++i];
+                else if (args[i] == "--delay" && i + 1 < args.Length) f.DemoDelay = int.Parse(args[++i]);
+                else if (args[i] == "--track") f.DemoTrack = true;
+            }
+            Application.Run(f);
+        }
+    }
+}
+
+```
+
+`src/Native.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+namespace Flare
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MemInfo
+    {
+        public ulong BaseAddress;
+        public ulong AllocationBase;
+        public uint AllocationProtect;
+        public uint Pad1;
+        public ulong RegionSize;
+        public uint State;
+        public uint Protect;
+        public uint Type;
+        public uint Pad2;
+    }
+
+    public struct Region
+    {
+        public ulong Base;
+        public ulong Size;
+    }
+
+    public static unsafe class Native
+    {
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")]
+        public static extern bool CloseHandle(IntPtr h);
+        [DllImport("kernel32.dll")]
+        public static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte* buf, UIntPtr size, out UIntPtr read);
+        [DllImport("kernel32.dll")]
+        public static extern bool WriteProcessMemory(IntPtr h, IntPtr addr, byte* buf, UIntPtr size, out UIntPtr written);
+        [DllImport("kernel32.dll")]
+        public static extern UIntPtr VirtualQueryEx(IntPtr h, IntPtr addr, out MemInfo info, UIntPtr len);
+        [DllImport("kernel32.dll")]
+        public static extern uint WaitForSingleObject(IntPtr h, uint ms);
+        [DllImport("ntdll.dll")]
+        public static extern int NtSuspendProcess(IntPtr h);
+        [DllImport("ntdll.dll")]
+        public static extern int NtResumeProcess(IntPtr h);
+        [DllImport("user32.dll")]
+        public static extern bool RegisterHotKey(IntPtr hwnd, int id, uint mods, uint vk);
+        [DllImport("user32.dll")]
+        public static extern bool UnregisterHotKey(IntPtr hwnd, int id);
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        public static extern int SetWindowTheme(IntPtr hwnd, string app, string idList);
+        [DllImport("user32.dll")]
+        public static extern bool SetProcessDPIAware();
+        [DllImport("user32.dll")]
+        public static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+    }
+
+    /// <summary>An opened target process: thin wrapper over read/write/query.</summary>
+    public sealed unsafe class Proc : IDisposable
+    {
+        public IntPtr H;
+        public int Pid;
+        public string Name;
+        public bool CanWrite;
+
+        const uint VM_OPERATION = 0x8, VM_READ = 0x10, VM_WRITE = 0x20, QUERY = 0x400, SUSPEND = 0x800, SYNCHRONIZE = 0x100000;
+
+        public static Proc Open(int pid, string name)
+        {
+            Proc p = new Proc();
+            p.Pid = pid;
+            p.Name = name;
+            p.H = Native.OpenProcess(VM_OPERATION | VM_READ | VM_WRITE | QUERY | SUSPEND | SYNCHRONIZE, false, pid);
+            p.CanWrite = p.H != IntPtr.Zero;
+            if (p.H == IntPtr.Zero)
+                p.H = Native.OpenProcess(VM_READ | QUERY | SYNCHRONIZE, false, pid);
+            return p.H == IntPtr.Zero ? null : p;
+        }
+
+        public bool Alive
+        {
+            get { return H != IntPtr.Zero && Native.WaitForSingleObject(H, 0) == 0x102; }
+        }
+
+        public bool Read(ulong addr, byte* buf, int len)
+        {
+            UIntPtr got;
+            return Native.ReadProcessMemory(H, new IntPtr((long)addr), buf, new UIntPtr((uint)len), out got) && (int)got.ToUInt32() == len;
+        }
+
+        public bool Write(ulong addr, byte* buf, int len)
+        {
+            UIntPtr got;
+            return Native.WriteProcessMemory(H, new IntPtr((long)addr), buf, new UIntPtr((uint)len), out got) && (int)got.ToUInt32() == len;
+        }
+
+        public bool ReadVal(ulong addr, ValType t, out long bits)
+        {
+            byte* b = stackalloc byte[8];
+            bits = 0;
+            if (!Read(addr, b, Val.Size(t))) return false;
+            bits = Val.Load(t, b);
+            return true;
+        }
+
+        public bool WriteVal(ulong addr, ValType t, long bits)
+        {
+            byte* b = stackalloc byte[8];
+            Val.Store(t, bits, b);
+            return Write(addr, b, Val.Size(t));
+        }
+
+        public void Suspend() { if (CanWrite) Native.NtSuspendProcess(H); }
+        public void Resume() { if (CanWrite) Native.NtResumeProcess(H); }
+
+        /// <summary>Committed, readable regions of the target, lowest address first.</summary>
+        public List<Region> Regions(bool writableOnly, bool includeMapped)
+        {
+            const uint MEM_COMMIT = 0x1000, MEM_MAPPED = 0x40000;
+            const uint PAGE_NOACCESS = 0x1, PAGE_GUARD = 0x100;
+            const uint WRITABLE = 0x04 | 0x08 | 0x40 | 0x80; // RW, WRITECOPY, EXEC_RW, EXEC_WRITECOPY
+            List<Region> list = new List<Region>(512);
+            ulong addr = 0x10000;
+            ulong end = 0x7FFFFFFEFFFFUL;
+            MemInfo mi;
+            UIntPtr sz = new UIntPtr((uint)sizeof(MemInfo));
+            while (addr < end)
+            {
+                if (Native.VirtualQueryEx(H, new IntPtr((long)addr), out mi, sz) == UIntPtr.Zero) break;
+                if (mi.RegionSize == 0) break;
+                bool ok = mi.State == MEM_COMMIT
+                    && (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) == 0
+                    && mi.Protect != 0
+                    && (!writableOnly || (mi.Protect & WRITABLE) != 0)
+                    && (includeMapped || mi.Type != MEM_MAPPED);
+                if (ok)
+                {
+                    Region r;
+                    r.Base = mi.BaseAddress;
+                    r.Size = mi.RegionSize;
+                    list.Add(r);
+                }
+                addr = mi.BaseAddress + mi.RegionSize;
+            }
+            return list;
+        }
+
+        public void Dispose()
+        {
+            if (H != IntPtr.Zero) { Native.CloseHandle(H); H = IntPtr.Zero; }
+        }
+    }
+}
+
+```
+
+`src/Scanner.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+
+namespace Flare
+{
+    public enum ValType { Byte = 0, Int16 = 1, Int32 = 2, Int64 = 3, Float = 4, Double = 5 }
+
+    // Order matters: everything up to Unknown needs no previous value.
+    public enum Cmp { Exact, Bigger, Smaller, Between, Unknown, Increased, Decreased, Changed, Unchanged, IncreasedBy, DecreasedBy }
+
+    public struct Found
+    {
+        public ulong Addr;
+        public long Bits; // integers: sign-extended value. Float/Double: the bits of a double.
+    }
+
+    public static unsafe class Val
+    {
+        public static readonly string[] Names = { "Byte", "2 Bytes", "4 Bytes", "8 Bytes", "Float", "Double" };
+
+        public static int Size(ValType t)
+        {
+            switch (t)
+            {
+                case ValType.Byte: return 1;
+                case ValType.Int16: return 2;
+                case ValType.Int32: return 4;
+                case ValType.Float: return 4;
+                default: return 8;
+            }
+        }
+
+        public static bool IsFloat(ValType t) { return t == ValType.Float || t == ValType.Double; }
+
+        public static long Load(ValType t, byte* p)
+        {
+            switch (t)
+            {
+                case ValType.Byte: return *p;
+                case ValType.Int16: return *(short*)p;
+                case ValType.Int32: return *(int*)p;
+                case ValType.Int64: return *(long*)p;
+                case ValType.Float: { double d = *(float*)p; return *(long*)&d; }
+                default: return *(long*)p;
+            }
+        }
+
+        public static void Store(ValType t, long bits, byte* p)
+        {
+            switch (t)
+            {
+                case ValType.Byte: *p = (byte)bits; break;
+                case ValType.Int16: *(short*)p = (short)bits; break;
+                case ValType.Int32: *(int*)p = (int)bits; break;
+                case ValType.Int64: *(long*)p = bits; break;
+                case ValType.Float: *(float*)p = (float)(*(double*)&bits); break;
+                default: *(long*)p = bits; break;
+            }
+        }
+
+        public static double ToDouble(ValType t, long bits)
+        {
+            return IsFloat(t) ? *(double*)&bits : (double)bits;
+        }
+
+        public static string Format(ValType t, long bits)
+        {
+            if (t == ValType.Float) return ((float)(*(double*)&bits)).ToString("G7", CultureInfo.InvariantCulture);
+            if (t == ValType.Double) return (*(double*)&bits).ToString("G12", CultureInfo.InvariantCulture);
+            return bits.ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Parses user text. For floats, tol is half a unit of the last typed digit
+        /// ("100" matches 99.5..100.5, "1.25" matches 1.245..1.255).</summary>
+        public static bool TryParse(ValType t, string s, out long bits, out double tol)
+        {
+            bits = 0; tol = 0;
+            if (s == null) return false;
+            s = s.Trim().Replace(',', '.');
+            if (s.Length == 0) return false;
+            if (IsFloat(t))
+            {
+                double d;
+                if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) return false;
+                int dot = s.IndexOf('.');
+                int decimals = dot < 0 || s.IndexOfAny(new char[] { 'e', 'E' }) >= 0 ? 0 : s.Length - dot - 1;
+                tol = 0.5 * Math.Pow(10, -decimals);
+                bits = *(long*)&d;
+                return true;
+            }
+            long v;
+            if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!long.TryParse(s.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v)) return false;
+            }
+            else if (!long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v)) return false;
+            // Let unsigned-looking input address the same bit pattern.
+            if (t == ValType.Int32 && v > int.MaxValue && v <= uint.MaxValue) v = (int)(uint)v;
+            if (t == ValType.Int16 && v > short.MaxValue && v <= ushort.MaxValue) v = (short)(ushort)v;
+            if (t == ValType.Byte) v &= 0xFF;
+            bits = v;
+            return true;
+        }
+    }
+
+    public sealed class ScanSpec
+    {
+        public ValType Type = ValType.Int32;
+        public Cmp Cmp = Cmp.Exact;
+        public long A, B;        // integer operands
+        public double DA, DB;    // float operands
+        public double Tol;       // float tolerance
+        public bool Aligned = true;
+        public bool WritableOnly = true;
+        public bool Mapped = false;
+        public int Threads = Math.Max(1, Math.Min(4, Environment.ProcessorCount / 2));
+    }
+
+    /// <summary>Results live on disk, never in RAM: either raw memory snapshots
+    /// (after "unknown initial value") or 16-byte address/value records.</summary>
+    public sealed class ResultSet
+    {
+        public bool Snapshot;
+        public ValType Type;
+        public int Step;
+        public List<string> Files = new List<string>();
+        public long Count;
+    }
+
+    sealed unsafe class RecWriter : IDisposable
+    {
+        FileStream fs;
+        byte[] buf = new byte[1 << 16];
+        int pos;
+        public long Count;
+
+        public RecWriter(string path)
+        {
+            fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.SequentialScan);
+        }
+
+        public void Add(ulong addr, long bits)
+        {
+            if (pos + 16 > buf.Length) Flush();
+            fixed (byte* b = &buf[pos]) { *(ulong*)b = addr; *(long*)(b + 8) = bits; }
+            pos += 16;
+            Count++;
+        }
+
+        public void Raw(byte[] data, int len)
+        {
+            Flush();
+            fs.Write(data, 0, len);
+        }
+
+        void Flush()
+        {
+            if (pos > 0) { fs.Write(buf, 0, pos); pos = 0; }
+        }
+
+        public void Dispose()
+        {
+            Flush();
+            fs.Dispose();
+        }
+    }
+
+    public sealed unsafe class Scanner : IDisposable
+    {
+        const int CHUNK = 1 << 20;   // bytes read from the target per call
+        const int OVER = 8;          // overlap so unaligned values straddling a chunk are seen
+        const int SPAN = 1 << 16;    // max span of one grouped read during a next scan
+
+        readonly Proc proc;
+        readonly string dir;
+        int fileSeq;
+
+        public ResultSet Results;
+        public long Total = 1, Done;
+        public volatile bool Cancel;
+        public string Error;
+
+        public Scanner(Proc p)
+        {
+            proc = p;
+            dir = Path.Combine(Path.GetTempPath(), "FlareEngine", System.Diagnostics.Process.GetCurrentProcess().Id.ToString());
+            Directory.CreateDirectory(dir);
+        }
+
+        string NewFile() { return Path.Combine(dir, "scan" + Interlocked.Increment(ref fileSeq) + ".bin"); }
+
+        public double Progress { get { long t = Total; return t <= 0 ? 0 : Math.Min(1.0, (double)Interlocked.Read(ref Done) / t); } }
+
+        public void Reset()
+        {
+            Drop(Results);
+            Results = null;
+        }
+
+        static void Drop(ResultSet rs)
+        {
+            if (rs == null) return;
+            foreach (string f in rs.Files) { try { File.Delete(f); } catch { } }
+        }
+
+        public void Dispose()
+        {
+            Reset();
+            try { Directory.Delete(dir, true); } catch { }
+        }
+
+        static void RunAll(int n, Action<int> body)
+        {
+            Thread[] ts = new Thread[n];
+            for (int i = 0; i < n; i++)
+            {
+                int k = i;
+                ts[i] = new Thread(delegate() { body(k); });
+                ts[i].IsBackground = true;
+                ts[i].Priority = ThreadPriority.BelowNormal; // never fight the game for CPU
+                ts[i].Start();
+            }
+            for (int i = 0; i < n; i++) ts[i].Join();
+        }
+
+        // ---------------------------------------------------------------- first scan
+
+        public void First(ScanSpec s)
+        {
+            Error = null; Cancel = false; Done = 0;
+            if (s.Cmp > Cmp.Unknown) { Error = "That scan type needs a previous scan."; return; }
+            Reset();
+            List<Region> regions = proc.Regions(s.WritableOnly, s.Mapped);
+            long total = 0;
+            foreach (Region r in regions) total += (long)r.Size;
+            Total = Math.Max(1, total);
+
+            // Split the address space into contiguous slices of roughly equal size, one per thread.
+            int n = Math.Max(1, Math.Min(s.Threads, regions.Count));
+            List<Region>[] groups = new List<Region>[n];
+            for (int i = 0; i < n; i++) groups[i] = new List<Region>();
+            long per = total / n + 1, acc = 0;
+            foreach (Region r in regions)
+            {
+                int g = (int)Math.Min(n - 1, acc / per);
+                groups[g].Add(r);
+                acc += (long)r.Size;
+            }
+
+            string[] files = new string[n];
+            long[] counts = new long[n];
+            for (int i = 0; i < n; i++) files[i] = NewFile();
+            int size = Val.Size(s.Type);
+            int step = s.Aligned ? Math.Min(size, 4) : 1;
+            bool snap = s.Cmp == Cmp.Unknown;
+
+            RunAll(n, delegate(int i)
+            {
+                try { counts[i] = FirstWorker(groups[i], files[i], s, step, snap); }
+                catch (Exception ex) { Error = ex.Message; }
+            });
+
+            ResultSet rs = new ResultSet();
+            rs.Snapshot = snap; rs.Type = s.Type; rs.Step = step;
+            rs.Files.AddRange(files);
+            for (int i = 0; i < n; i++) rs.Count += counts[i];
+            if (Cancel || Error != null) { Drop(rs); return; }
+            Results = rs;
+        }
+
+        long FirstWorker(List<Region> regions, string file, ScanSpec s, int step, bool snap)
+        {
+            byte[] buf = new byte[CHUNK + OVER];
+            byte[] head = new byte[16];
+            int size = Val.Size(s.Type);
+            long count = 0;
+            using (RecWriter w = new RecWriter(file))
+            fixed (byte* b = buf)
+            fixed (byte* hb = head)
+            {
+                foreach (Region r in regions)
+                {
+                    for (ulong off = 0; off < r.Size; off += CHUNK)
+                    {
+                        if (Cancel) return 0;
+                        ulong left = r.Size - off;
+                        int scanLen = (int)Math.Min((ulong)CHUNK, left);
+                        int dataLen = (int)Math.Min((ulong)(CHUNK + OVER), left);
+                        ulong at = r.Base + off;
+                        if (!proc.Read(at, b, dataLen))
+                        {
+                            dataLen = scanLen;
+                            if (!proc.Read(at, b, dataLen)) { Interlocked.Add(ref Done, scanLen); continue; }
+                        }
+                        if (snap)
+                        {
+                            *(ulong*)hb = at; *(int*)(hb + 8) = scanLen; *(int*)(hb + 12) = dataLen;
+                            w.Raw(head, 16);
+                            w.Raw(buf, dataLen);
+                            int last = Math.Min(scanLen - 1, dataLen - size);
+                            if (last >= 0) count += last / step + 1;
+                        }
+                        else ScanBuf(b, null, scanLen, dataLen, step, s, at, w);
+                        Interlocked.Add(ref Done, scanLen);
+                    }
+                }
+                if (!snap) count = w.Count;
+            }
+            return count;
+        }
+
+        // ---------------------------------------------------------------- next scan
+
+        public void Next(ScanSpec s)
+        {
+            Error = null; Cancel = false; Done = 0;
+            ResultSet old = Results;
+            if (old == null) { Error = "Run a first scan."; return; }
+            s.Type = old.Type;
+            long total = 0;
+            foreach (string f in old.Files) total += new FileInfo(f).Length;
+            Total = Math.Max(1, total);
+
+            int n = old.Files.Count;
+            string[] files = new string[n];
+            long[] counts = new long[n];
+            for (int i = 0; i < n; i++) files[i] = NewFile();
+
+            RunAll(n, delegate(int i)
+            {
+                try
+                {
+                    counts[i] = old.Snapshot
+                        ? NextFromSnapshot(old.Files[i], files[i], s, old.Step)
+                        : NextFromList(old.Files[i], files[i], s);
+                }
+                catch (Exception ex) { Error = ex.Message; }
+            });
+
+            ResultSet rs = new ResultSet();
+            rs.Type = old.Type; rs.Step = old.Step;
+            rs.Files.AddRange(files);
+            for (int i = 0; i < n; i++) rs.Count += counts[i];
+            if (Cancel || Error != null) { Drop(rs); return; } // keep the previous results
+            Drop(old);
+            Results = rs;
+        }
+
+        static bool Fill(Stream fs, byte[] b, int len)
+        {
+            int got = 0;
+            while (got < len)
+            {
+                int r = fs.Read(b, got, len - got);
+                if (r <= 0) return false;
+                got += r;
+            }
+            return true;
+        }
+
+        long NextFromSnapshot(string inFile, string outFile, ScanSpec s, int step)
+        {
+            byte[] oldBuf = new byte[CHUNK + OVER];
+            byte[] curBuf = new byte[CHUNK + OVER];
+            byte[] head = new byte[16];
+            using (FileStream fs = new FileStream(inFile, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan))
+            using (RecWriter w = new RecWriter(outFile))
+            fixed (byte* ob = oldBuf)
+            fixed (byte* cb = curBuf)
+            fixed (byte* hb = head)
+            {
+                while (!Cancel && Fill(fs, head, 16))
+                {
+                    ulong at = *(ulong*)hb;
+                    int scanLen = *(int*)(hb + 8), dataLen = *(int*)(hb + 12);
+                    if (!Fill(fs, oldBuf, dataLen)) break;
+                    if (proc.Read(at, cb, dataLen)) ScanBuf(cb, ob, scanLen, dataLen, step, s, at, w);
+                    Interlocked.Add(ref Done, dataLen + 16);
+                }
+                return w.Count;
+            }
+        }
+
+        long NextFromList(string inFile, string outFile, ScanSpec s)
+        {
+            const int BATCH = 4096;
+            byte[] rec = new byte[BATCH * 16];
+            byte[] mem = new byte[SPAN + 16];
+            int size = Val.Size(s.Type);
+            ValType t = s.Type;
+            using (FileStream fs = new FileStream(inFile, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan))
+            using (RecWriter w = new RecWriter(outFile))
+            fixed (byte* rb = rec)
+            fixed (byte* mb = mem)
+            {
+                while (!Cancel)
+                {
+                    int got = 0, r;
+                    while (got < rec.Length && (r = fs.Read(rec, got, rec.Length - got)) > 0) got += r;
+                    int n = got / 16;
+                    if (n == 0) break;
+                    Found* f = (Found*)rb;
+                    int j = 0;
+                    while (j < n)
+                    {
+                        // Group neighbours so one ReadProcessMemory serves many records.
+                        ulong a0 = f[j].Addr;
+                        int k = j;
+                        while (k + 1 < n && f[k + 1].Addr >= a0 && f[k + 1].Addr + (ulong)size - a0 <= SPAN) k++;
+                        int len = (int)(f[k].Addr + (ulong)size - a0);
+                        if (proc.Read(a0, mb, len))
+                        {
+                            for (int q = j; q <= k; q++)
+                            {
+                                long v = Val.Load(t, mb + (f[q].Addr - a0));
+                                if (Match(s, v, f[q].Bits)) w.Add(f[q].Addr, v);
+                            }
+                        }
+                        else
+                        {
+                            for (int q = j; q <= k; q++)
+                            {
+                                if (!proc.Read(f[q].Addr, mb, size)) continue;
+                                long v = Val.Load(t, mb);
+                                if (Match(s, v, f[q].Bits)) w.Add(f[q].Addr, v);
+                            }
+                        }
+                        j = k + 1;
+                    }
+                    Interlocked.Add(ref Done, got);
+                }
+                return w.Count;
+            }
+        }
+
+        // ---------------------------------------------------------------- comparison
+
+        static bool Sane(double v)
+        {
+            if (!(v - v == 0)) return false; // NaN / Inf
+            double a = v < 0 ? -v : v;
+            return a <= 1e15 && (a >= 1e-9 || v == 0);
+        }
+
+        static bool Match(ScanSpec s, long vb, long ob)
+        {
+            if (Val.IsFloat(s.Type))
+            {
+                double v = *(double*)&vb, o = *(double*)&ob;
+                if (!Sane(v)) return false;
+                switch (s.Cmp)
+                {
+                    case Cmp.Exact: return v >= s.DA - s.Tol && v <= s.DA + s.Tol;
+                    case Cmp.Bigger: return v > s.DA;
+                    case Cmp.Smaller: return v < s.DA;
+                    case Cmp.Between: return v >= s.DA && v <= s.DB;
+                    case Cmp.Unknown: return true;
+                    case Cmp.Increased: return v > o;
+                    case Cmp.Decreased: return v < o;
+                    case Cmp.Changed: return v != o;
+                    case Cmp.Unchanged: return v == o;
+                    case Cmp.IncreasedBy: return Math.Abs((v - o) - s.DA) <= s.Tol;
+                    default: return Math.Abs((o - v) - s.DA) <= s.Tol;
+                }
+            }
+            switch (s.Cmp)
+            {
+                case Cmp.Exact: return vb == s.A;
+                case Cmp.Bigger: return vb > s.A;
+                case Cmp.Smaller: return vb < s.A;
+                case Cmp.Between: return vb >= s.A && vb <= s.B;
+                case Cmp.Unknown: return true;
+                case Cmp.Increased: return vb > ob;
+                case Cmp.Decreased: return vb < ob;
+                case Cmp.Changed: return vb != ob;
+                case Cmp.Unchanged: return vb == ob;
+                case Cmp.IncreasedBy: return vb - ob == s.A;
+                default: return ob - vb == s.A;
+            }
+        }
+
+        /// <summary>The hot loop. cur = fresh bytes, old = snapshot bytes (may be null).</summary>
+        static void ScanBuf(byte* cur, byte* old, int scanLen, int dataLen, int step, ScanSpec s, ulong at, RecWriter w)
+        {
+            ValType t = s.Type;
+            int size = Val.Size(t);
+            int last = Math.Min(scanLen - 1, dataLen - size);
+            if (last < 0) return;
+            Cmp c = s.Cmp;
+
+            if (!Val.IsFloat(t))
+            {
+                long a = s.A, b = s.B;
+                if (t == ValType.Int32 && c == Cmp.Exact && step == 4)
+                {
+                    // Most common scan by far: tight loop, nothing but a compare.
+                    int target = (int)a;
+                    int* p = (int*)cur;
+                    int cnt = last / 4 + 1;
+                    for (int i = 0; i < cnt; i++)
+                        if (p[i] == target) w.Add(at + (ulong)(i * 4), target);
+                    return;
+                }
+                for (int i = 0; i <= last; i += step)
+                {
+                    long v;
+                    switch (size)
+                    {
+                        case 1: v = cur[i]; break;
+                        case 2: v = *(short*)(cur + i); break;
+                        case 4: v = *(int*)(cur + i); break;
+                        default: v = *(long*)(cur + i); break;
+                    }
+                    bool m;
+                    if (c <= Cmp.Unknown)
+                    {
+                        switch (c)
+                        {
+                            case Cmp.Exact: m = v == a; break;
+                            case Cmp.Bigger: m = v > a; break;
+                            case Cmp.Smaller: m = v < a; break;
+                            case Cmp.Between: m = v >= a && v <= b; break;
+                            default: m = true; break;
+                        }
+                    }
+                    else
+                    {
+                        long o;
+                        switch (size)
+                        {
+                            case 1: o = old[i]; break;
+                            case 2: o = *(short*)(old + i); break;
+                            case 4: o = *(int*)(old + i); break;
+                            default: o = *(long*)(old + i); break;
+                        }
+                        switch (c)
+                        {
+                            case Cmp.Increased: m = v > o; break;
+                            case Cmp.Decreased: m = v < o; break;
+                            case Cmp.Changed: m = v != o; break;
+                            case Cmp.Unchanged: m = v == o; break;
+                            case Cmp.IncreasedBy: m = v - o == a; break;
+                            default: m = o - v == a; break;
+                        }
+                    }
+                    if (m) w.Add(at + (ulong)i, v);
+                }
+                return;
+            }
+
+            double da = s.DA, db = s.DB, tol = s.Tol;
+            double lo = da - tol, hi = da + tol;
+            for (int i = 0; i <= last; i += step)
+            {
+                double v = size == 4 ? *(float*)(cur + i) : *(double*)(cur + i);
+                if (!(v - v == 0)) continue;
+                double av = v < 0 ? -v : v;
+                if (av > 1e15 || (av < 1e-9 && v != 0)) continue; // not a plausible game value
+                bool m;
+                if (c <= Cmp.Unknown)
+                {
+                    switch (c)
+                    {
+                        case Cmp.Exact: m = v >= lo && v <= hi; break;
+                        case Cmp.Bigger: m = v > da; break;
+                        case Cmp.Smaller: m = v < da; break;
+                        case Cmp.Between: m = v >= da && v <= db; break;
+                        default: m = true; break;
+                    }
+                }
+                else
+                {
+                    double o = size == 4 ? *(float*)(old + i) : *(double*)(old + i);
+                    switch (c)
+                    {
+                        case Cmp.Increased: m = v > o; break;
+                        case Cmp.Decreased: m = v < o; break;
+                        case Cmp.Changed: m = v != o; break;
+                        case Cmp.Unchanged: m = v == o; break;
+                        case Cmp.IncreasedBy: { double d = (v - o) - da; m = d <= tol && d >= -tol; break; }
+                        default: { double d = (o - v) - da; m = d <= tol && d >= -tol; break; }
+                    }
+                }
+                if (m) w.Add(at + (ulong)i, *(long*)&v);
+            }
+        }
+
+        // ---------------------------------------------------------------- reading results
+
+        /// <summary>The first max results, in address order. Snapshots have no list yet.</summary>
+        public List<Found> Peek(int max)
+        {
+            List<Found> list = new List<Found>();
+            ResultSet rs = Results;
+            if (rs == null || rs.Snapshot) return list;
+            byte[] buf = new byte[1 << 16];
+            fixed (byte* b = buf)
+            {
+                foreach (string file in rs.Files)
+                {
+                    if (list.Count >= max) break;
+                    using (FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    {
+                        int got;
+                        while (list.Count < max && (got = fs.Read(buf, 0, buf.Length)) >= 16)
+                        {
+                            Found* f = (Found*)b;
+                            int n = got / 16;
+                            for (int i = 0; i < n && list.Count < max; i++) list.Add(f[i]);
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+    }
+}
+
+```
+
+`src/Tracker.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+
+namespace Flare
+{
+    public enum Kind { Unknown, Static, Health, Currency, Ammo, Speed, Position, Timer, Damage, EnemyHealth, Flag }
+
+    /// <summary>One watched address. Only running statistics are kept (no history), so a
+    /// candidate costs a fixed amount of memory no matter how long it is tracked, and it is
+    /// only touched on the samples where its value actually changed.</summary>
+    public sealed class Cand
+    {
+        public ulong Addr;
+        public bool Dead;
+        public double First, Last, Min, Max;
+        public int Changes, Inc, Dec, UnitDec, Flips, LastDir, JumpsToMax, ReturnsToZero, Streak, MaxStreak, Distinct;
+        public double D0, D1, D2, MaxInc, MaxDec;
+        public bool AllInt = true;
+        public int LastUpTick = -100000, LastDownTick = -100000;
+        // Time accounting is done per interval: these describe the stretch since the value last changed.
+        public int SinceTick, MovAt, StillAt;
+        public int AtMax, AtZero, MovChg, StillChg, MovNonZero, StillZero;
+        public int IdleChg; // changes seen while the player said nothing was happening
+        public int Herd;    // changes that came in the same sample as a crowd of other values
+        public int[] M; // 8 per event: marks hit, hit going up, hit going down, changes near marks, drops near marks, then the last mark credited for each of the first three
+        public Kind Kind = Kind.Static;
+        public int Conf;
+        public string Why = "never changed";
+    }
+
+    /// <summary>Insight: samples candidates at a low rate and guesses what each value is
+    /// from how it behaves, optionally sharpened by events the player marks.</summary>
+    public sealed unsafe class Tracker
+    {
+        public const int EvTookDamage = 0, EvDealtDamage = 1, EvMoney = 2;
+        public const int PeriodMs = 50;
+        // Mark windows are set in time, not samples, so they stay the same width when sampling slows down.
+        int Pre { get { return Math.Max(1, 500 / Period); } }  // ticks before a mark that still count (people press late)
+        int Post { get { return Math.Max(1, 200 / Period); } } // ticks after a mark; short, so marks stay sharp when hits come fast
+        const int SPAN = 1 << 16;
+
+        public Cand[] C = new Cand[0];
+        public ValType Type;
+        public int Tick;
+        public int[] Marks = new int[3];
+        public volatile bool Moving;
+        public volatile bool MovingKnown;
+        public volatile bool Running;
+        /// <summary>The player says nothing is happening right now (standing still, not hit, not spending).
+        /// Whatever changes anyway is background noise, and is scored down.</summary>
+        public volatile bool Idle;
+        public int IdleTicks;
+        /// <summary>Expected range of the value being hunted. Anything that ever leaves it is not a prediction.
+        /// Games differ (5 hearts here, 100 HP there), so this is the player's to set; infinite = no limit.</summary>
+        public double RangeLo = double.NegativeInfinity, RangeHi = double.PositiveInfinity;
+        public double CostMs;        // smoothed cost of one sampling pass
+        public int Period = PeriodMs; // stretches if needed so sampling stays under ~8% of one core
+        public readonly Stopwatch Clock = new Stopwatch();
+
+        Proc proc;
+        Thread thread;
+        ulong[] addr;      // dense copies used by the sampling loop, so an unchanged value
+        long[] lastBits;   // costs one compare and never touches its Cand object
+        int[] groupStart, groupEnd;
+        volatile int pendingMark = -1;
+        int[] markTick = { -100000, -100000, -100000 };
+        int[] markSeq = new int[3];
+        int movTicks, stillTicks;
+        readonly List<Cand> active = new List<Cand>(); // candidates that have changed at least once
+        readonly List<Cand> changed = new List<Cand>(); // candidates that changed in the current sample
+        bool idleNow;
+
+        public void Start(Proc p, List<Found> addrs, ValType t)
+        {
+            Stop();
+            proc = p; Type = t; Tick = 0; CostMs = 0; Period = PeriodMs;
+            Marks = new int[3]; MovingKnown = false; Moving = false; Idle = false; IdleTicks = 0;
+            markTick = new int[] { -100000, -100000, -100000 }; markSeq = new int[3]; pendingMark = -1;
+            movTicks = stillTicks = 0;
+            lock (active) active.Clear();
+            addrs.Sort(delegate(Found a, Found b) { return a.Addr.CompareTo(b.Addr); });
+            Cand[] c = new Cand[addrs.Count];
+            addr = new ulong[c.Length];
+            lastBits = new long[c.Length];
+            List<int> gs = new List<int>(), ge = new List<int>();
+            int size = Val.Size(t);
+            int start = 0;
+            for (int i = 0; i < c.Length; i++)
+            {
+                c[i] = new Cand();
+                c[i].Addr = addr[i] = addrs[i].Addr;
+                if (i > start && addr[i] + (ulong)size - addr[start] > SPAN)
+                {
+                    gs.Add(start); ge.Add(i - 1); start = i;
+                }
+            }
+            if (c.Length > 0) { gs.Add(start); ge.Add(c.Length - 1); }
+            groupStart = gs.ToArray(); groupEnd = ge.ToArray();
+            C = c;
+            Running = true;
+            Clock.Restart();
+            thread = new Thread(Loop);
+            thread.IsBackground = true;
+            thread.Priority = ThreadPriority.BelowNormal;
+            thread.Start();
+        }
+
+        public void Stop()
+        {
+            Running = false;
+            Clock.Stop();
+            if (thread != null) { thread.Join(1000); thread = null; }
+        }
+
+        public void Mark(int ev) { if (Running) pendingMark = ev; }
+
+        public void SetMoving(bool moving) { Moving = moving; MovingKnown = true; }
+
+        void Loop()
+        {
+            byte[] buf = new byte[SPAN + 16];
+            Stopwatch sw = new Stopwatch();
+            fixed (byte* b = buf)
+            {
+                while (Running)
+                {
+                    sw.Restart();
+                    Sample(b);
+                    double ms = sw.Elapsed.TotalMilliseconds;
+                    CostMs = CostMs == 0 ? ms : CostMs * 0.9 + ms * 0.1;
+                    Period = Math.Max(PeriodMs, (int)(CostMs * 12));
+                    int wait = Period - (int)ms;
+                    Thread.Sleep(wait < 1 ? 1 : wait);
+                }
+            }
+        }
+
+        void Sample(byte* b)
+        {
+            Cand[] c = C;
+            int tick = ++Tick;
+            int size = Val.Size(Type);
+            ValType t = Type;
+            bool mk = MovingKnown, mv = Moving;
+            int movBefore = movTicks, stillBefore = stillTicks;
+            if (mk) { if (mv) movTicks++; else stillTicks++; }
+            idleNow = Idle;
+            if (idleNow) IdleTicks++;
+            changed.Clear();
+
+            int pm = pendingMark;
+            if (pm >= 0)
+            {
+                pendingMark = -1;
+                int prevMark = markTick[pm];
+                markSeq[pm]++; markTick[pm] = tick; Marks[pm]++;
+                // Credit values that changed just before the key press.
+                for (int i = 0; i < c.Length; i++)
+                {
+                    Cand k = c[i];
+                    if (tick - k.LastUpTick <= Pre) Credit(k, pm, 1, k.LastUpTick - prevMark > Post);
+                    if (tick - k.LastDownTick <= Pre) Credit(k, pm, -1, k.LastDownTick - prevMark > Post);
+                }
+            }
+            int window = 0;
+            for (int e = 0; e < 3; e++) if (tick - markTick[e] <= Post) window |= 1 << e;
+
+            bool first = tick == 1;
+            fixed (ulong* ad = addr)
+            fixed (long* lb = lastBits)
+            {
+                for (int g = 0; g < groupStart.Length; g++)
+                {
+                    int s = groupStart[g], e = groupEnd[g];
+                    ulong a0 = ad[s];
+                    int len = (int)(ad[e] + (ulong)size - a0);
+                    if (proc.Read(a0, b, len))
+                    {
+                        for (int i = s; i <= e; i++)
+                        {
+                            long bits = Val.Load(t, b + (ad[i] - a0));
+                            if (bits == lb[i] && !first) continue; // the common case
+                            lb[i] = bits;
+                            Update(c[i], Val.ToDouble(t, bits), tick, mk, mv, movBefore, stillBefore, window);
+                        }
+                    }
+                    else
+                    {
+                        // Part of the span is unreadable (a freed or guarded page). Retry page by page,
+                        // so the cost stays one call per page rather than one per value.
+                        int j = s;
+                        while (j <= e)
+                        {
+                            ulong p0 = ad[j], pageEnd = (p0 & ~0xFFFUL) + 0x1000;
+                            int q = j;
+                            while (q + 1 <= e && ad[q + 1] + (ulong)size <= pageEnd) q++;
+                            bool ok = proc.Read(p0, b, (int)(ad[q] + (ulong)size - p0));
+                            for (int i = j; i <= q; i++)
+                            {
+                                if (!ok) { c[i].Dead = true; continue; }
+                                long bits = Val.Load(t, b + (ad[i] - p0));
+                                if (bits == lb[i] && !first) continue;
+                                lb[i] = bits;
+                                Update(c[i], Val.ToDouble(t, bits), tick, mk, mv, movBefore, stillBefore, window);
+                            }
+                            j = q + 1;
+                        }
+                    }
+                }
+            }
+            // A real game value changes with a handful of copies of itself. A crowd changing in the
+            // same sample is the engine doing bookkeeping (buffers, pools, frame data).
+            if (changed.Count >= HerdSize(c.Length))
+                for (int i = 0; i < changed.Count; i++) changed[i].Herd++;
+        }
+
+        static int HerdSize(int tracked) { return Math.Max(32, tracked / 100); }
+
+        void Credit(Cand k, int ev, int dir, bool countNear)
+        {
+            if (k.M == null) k.M = new int[24];
+            int o = ev * 8, seq = markSeq[ev], d = dir > 0 ? 1 : 2;
+            if (countNear) { k.M[o + 3]++; if (dir < 0) k.M[o + 4]++; }
+            // At most one hit per mark, counted separately for "any", "up" and "down".
+            if (k.M[o + 5] != seq) { k.M[o + 5] = seq; k.M[o]++; }
+            if (k.M[o + 5 + d] != seq) { k.M[o + 5 + d] = seq; k.M[o + d]++; }
+        }
+
+        static bool IsZero(double v) { return v < 1e-6 && v > -1e-6; }
+
+        /// <summary>Called only when a value changed (or on the first sample).</summary>
+        void Update(Cand k, double v, int tick, bool movKnown, bool moving, int movBefore, int stillBefore, int window)
+        {
+            if (k.SinceTick == 0)
+            {
+                k.First = k.Last = k.Min = k.Max = v;
+                k.D0 = v; k.Distinct = 1;
+                k.AllInt = v == Math.Floor(v);
+                k.SinceTick = tick; k.MovAt = movBefore; k.StillAt = stillBefore;
+                return;
+            }
+            // Close the interval during which the value sat at k.Last.
+            int dur = tick - k.SinceTick;
+            bool wasZero = IsZero(k.Last);
+            if (k.Last == k.Max) k.AtMax += dur;
+            if (wasZero) { k.AtZero += dur; k.StillZero += stillBefore - k.StillAt; }
+            else k.MovNonZero += movBefore - k.MovAt;
+            if (movKnown) { if (moving) k.MovChg++; else k.StillChg++; }
+
+            double d = v - k.Last;
+            int dir = d > 0 ? 1 : -1;
+            if (k.Changes == 0) lock (active) active.Add(k);
+            k.Changes++;
+            changed.Add(k);
+            if (idleNow) k.IdleChg++;
+            if (dir > 0) { k.Inc++; if (d > k.MaxInc) k.MaxInc = d; k.LastUpTick = tick; }
+            else { k.Dec++; if (-d > k.MaxDec) k.MaxDec = -d; if (d == -1) k.UnitDec++; k.LastDownTick = tick; }
+            if (k.LastDir != 0 && dir != k.LastDir) k.Flips++;
+            k.LastDir = dir;
+            k.Streak = dur == 1 ? k.Streak + 1 : 1; // consecutive samples that all changed
+            if (k.Streak > k.MaxStreak) k.MaxStreak = k.Streak;
+            if (IsZero(v)) k.ReturnsToZero++;
+            if (dir > 0 && v == k.Max && k.Dec > 0 && d > 1) k.JumpsToMax++; // snapped back to an earlier peak
+            if (k.AllInt && v != Math.Floor(v)) k.AllInt = false;
+            if (k.Distinct < 4 && v != k.D0 && (k.Distinct < 2 || v != k.D1) && (k.Distinct < 3 || v != k.D2))
+            {
+                if (k.Distinct == 1) k.D1 = v; else if (k.Distinct == 2) k.D2 = v;
+                k.Distinct++;
+            }
+            if (window != 0)
+                for (int e = 0; e < 3; e++) if ((window & (1 << e)) != 0) Credit(k, e, dir, true);
+            if (v < k.Min) k.Min = v;
+            if (v > k.Max) k.Max = v;
+            k.Last = v;
+            k.SinceTick = tick; k.MovAt = movBefore; k.StillAt = stillBefore;
+        }
+
+        // ---------------------------------------------------------------- classification
+
+        public void ClassifyAll()
+        {
+            Cand[] c = C;
+            bool isFloatType = Val.IsFloat(Type);
+            int tick = Tick, mov = movTicks, still = stillTicks;
+            for (int i = 0; i < c.Length; i++) Classify(c[i], isFloatType, tick, mov, still);
+        }
+
+        /// <summary>Classifies only the values that have ever changed and returns them. The rest are
+        /// static by definition, so a list of 100,000 mostly-idle values costs next to nothing.</summary>
+        public List<Cand> ClassifyActive()
+        {
+            List<Cand> a;
+            lock (active) a = new List<Cand>(active);
+            bool isFloatType = Val.IsFloat(Type);
+            int tick = Tick, mov = movTicks, still = stillTicks;
+            for (int i = 0; i < a.Count; i++) Classify(a[i], isFloatType, tick, mov, still);
+            return a;
+        }
+
+        static double Hit(Cand k, int ev, int col, int marks)
+        {
+            return k.M == null || marks == 0 ? 0 : Math.Min(1.0, (double)k.M[ev * 8 + col] / marks);
+        }
+
+        /// <summary>0 = this value's changes land in mark windows no more than chance would,
+        /// 1 = they happen only at marks. Loses power when marks cover most of the session.</summary>
+        double Ex(Cand k, int ev, bool drops, int N)
+        {
+            int m = Marks[ev];
+            double tot = drops ? k.Dec : k.Changes;
+            if (k.M == null || m == 0 || tot == 0) return 0;
+            double cov = Math.Min(0.9, m * (double)(Pre + Post) / N);
+            double near = Math.Min(1.0, k.M[ev * 8 + (drops ? 4 : 3)] / tot);
+            return Math.Max(0, (near - cov) / (1 - cov)) * Math.Min(1.0, (1 - cov) / 0.5);
+        }
+
+        /// <summary>Stats like HP and money change a few times a second at most. Busier values are scored down.</summary>
+        static double Calm(double chg) { return chg <= 0.15 ? 1.0 : Math.Max(0.4, 1.0 - (chg - 0.15) * 2); }
+
+        /// <summary>One mark can be a coincidence; three are a pattern.</summary>
+        static double Trust(int marks) { return marks >= 3 ? 1.0 : marks == 2 ? 0.85 : 0.7; }
+
+        void Classify(Cand k, bool floatType, int tick, int movN, int stillN)
+        {
+            if (k.Dead) { Set(k, Kind.Unknown, 0, "address no longer readable"); return; }
+            int N = tick;
+            if (N < 20 || k.SinceTick == 0) { Set(k, Kind.Unknown, 0, "collecting samples"); return; }
+            if (k.Changes == 0) { Set(k, Kind.Static, Math.Min(90, N / 4), "never changed"); return; }
+            if (k.Min < RangeLo || k.Max > RangeHi) { Set(k, Kind.Unknown, 0, "left your expected range"); return; }
+            bool peak = k.Max == RangeHi; // tops out exactly at the maximum the player typed
+
+            // Totals including the interval that is still open.
+            int open = tick - k.SinceTick + 1;
+            bool zeroNow = IsZero(k.Last);
+            int atMax = k.AtMax + (k.Last == k.Max ? open : 0);
+            int atZero = k.AtZero + (zeroNow ? open : 0);
+            int movNonZero = k.MovNonZero + (zeroNow ? 0 : movN - k.MovAt);
+            int stillZero = k.StillZero + (zeroNow ? stillN - k.StillAt : 0);
+
+            double chg = k.Changes / (double)(N - 1);
+            bool isInt = !floatType || k.AllInt;
+            double zeroFrac = atZero / (double)N;
+            double mono = Math.Max(k.Inc, k.Dec) / (double)k.Changes;
+
+            // Many small rises between a few big drops: something refilling itself, which money does not do.
+            bool regen = k.Dec >= 2 && k.Inc > k.Dec && k.MaxInc < k.MaxDec;
+
+            Kind best = Kind.Unknown; double bs = 0; string why = "";
+
+            // Timer / counter: ticks along almost every sample in one direction.
+            if (chg > 0.7 && mono > 0.9)
+            {
+                double s = 0.4 + 0.5 * chg * mono;
+                if (s > bs) { bs = s; best = Kind.Timer; why = "changes every sample in one direction"; }
+            }
+
+            // Health: never negative, starts or rests at its peak, drops now and then. Nothing here depends
+            // on how big the number is or how big a hit is: 5 hearts and 100,000 HP score the same.
+            if (k.Min >= 0 && k.Max <= 1e7 && k.Dec >= 1 && chg < 0.5)
+            {
+                double h = 0.15;
+                if (k.First == k.Max) h += 0.10;
+                h += 0.10 * Math.Min(1.0, 1.5 * atMax / N);
+                if (k.JumpsToMax > 0 || (k.Inc > 0 && k.MaxInc < k.MaxDec)) h += 0.10;
+                h += 0.10 * Math.Min(1.0, k.Dec / 3.0); // one drop is weak evidence, three are solid
+                if (k.Distinct >= 4) h += 0.05;
+                if (regen) h += 0.10;
+                if (peak) h += 0.15;
+                if (k.Distinct <= 2) h *= 0.6;
+                h *= Calm(chg);
+                string w = "drops in steps" + (k.First == k.Max ? ", started at its peak" : "") + (k.Inc > 0 && k.MaxInc < k.MaxDec ? ", slow regen" : "") +
+                    (peak ? ", peaks at your max" : "") + "; unconfirmed, mark a hit you take";
+                int m = Marks[EvTookDamage];
+                if (m >= 1)
+                {
+                    double sd = Hit(k, EvTookDamage, 2, m) * Ex(k, EvTookDamage, true, N) * Trust(m);
+                    h = 0.3 * Math.Min(1.0, h / 0.6) + 0.7 * sd;
+                    w = "dropped on " + (k.M == null ? 0 : k.M[2]) + "/" + m + " damage marks" + (peak ? ", peaks at your max" : "");
+                }
+                if (h > bs) { bs = h; best = Kind.Health; why = w; }
+            }
+
+            // Ammo / consumable: whole number that goes down by exactly one.
+            if (isInt && k.Min >= 0 && k.Max <= 100000 && k.Dec >= 3 && chg < 0.6 && k.UnitDec >= 0.7 * k.Dec)
+            {
+                double a = 0.35 + 0.2 * k.UnitDec / k.Dec + (k.JumpsToMax > 0 ? 0.15 : 0);
+                if (a > bs) { bs = a; best = Kind.Ammo; why = "counts down by 1" + (k.JumpsToMax > 0 ? ", refills to max" : ""); }
+            }
+
+            // Currency / score: whole number, rare discrete changes, grows past its start.
+            if (isInt && k.Min >= 0 && k.Max <= 1e12 && chg < 0.25)
+            {
+                double c = 0.15;
+                if (k.Max > k.First) c += 0.20;              // a wallet grows past where it started; HP does not
+                if (k.Inc >= k.Dec) c += 0.10;
+                if (k.JumpsToMax == 0) c += 0.05;
+                if (k.UnitDec * 2 < k.Changes) c += 0.10;
+                if (regen) c -= 0.15;
+                c *= Math.Min(1.0, 0.25 + 0.25 * k.Changes); // a single change proves little
+                if (k.Distinct <= 2) c *= 0.5;               // two values only is a flag, not a wallet
+                c *= Calm(chg);
+                string w = "whole number, occasional jumps" + (k.Max > k.First ? ", grew past start" : "") + "; unconfirmed, mark when it changes";
+                int m = Marks[EvMoney];
+                if (m >= 1)
+                {
+                    double sm = Hit(k, EvMoney, 0, m) * Ex(k, EvMoney, false, N) * Trust(m);
+                    c = 0.3 * Math.Min(1.0, c / 0.6) + 0.7 * sm;
+                    w = "changed on " + (k.M == null ? 0 : k.M[16]) + "/" + m + " money marks";
+                }
+                if (c > bs) { bs = c; best = Kind.Currency; why = w; }
+            }
+
+            // Speed: rests at zero, ramps smoothly, comes back to zero.
+            bool haveMove = movN >= 20 && stillN >= 20;
+            if (!isInt && Math.Abs(k.Max) < 1e5 && Math.Abs(k.Min) < 1e5)
+            {
+                double s = 0;
+                string w = "rests at 0 and ramps smoothly";
+                if (k.ReturnsToZero >= 1 && zeroFrac >= 0.05 && zeroFrac <= 0.97 && k.MaxStreak >= 2)
+                {
+                    s = 0.35;
+                    if (k.ReturnsToZero >= 2) s += 0.2;
+                    if (zeroFrac >= 0.2 && zeroFrac <= 0.9) s += 0.15;
+                }
+                if (haveMove)
+                {
+                    double m = (movNonZero / (double)movN) * (stillZero / (double)stillN);
+                    s = 0.3 * s / 0.7 + 0.7 * m;
+                    w = "non-zero while moving, zero while still";
+                }
+                if (s > bs) { bs = s; best = Kind.Speed; why = w; }
+            }
+
+            // Position: fractional, moves in smooth runs, never parks at zero.
+            if (!isInt && zeroFrac < 0.2 && !(chg > 0.7 && mono > 0.9))
+            {
+                double p = 0;
+                string w = "smooth runs of movement";
+                if (k.MaxStreak >= 4)
+                {
+                    p = 0.30;
+                    if (k.Flips > 0) p += 0.15;
+                    if (k.Max - k.Min > 1) p += 0.10;
+                    if (chg > 0.1 && chg < 0.9) p += 0.10;
+                }
+                if (haveMove)
+                {
+                    double m = Math.Min(1.0, k.MovChg / (double)movN) * (1 - Math.Min(1.0, k.StillChg / (double)stillN));
+                    p = 0.3 * p / 0.65 + 0.7 * m;
+                    w = "changes only while moving";
+                }
+                if (p > bs) { bs = p; best = Kind.Position; why = w; }
+            }
+
+            // Things that react when the player lands a hit.
+            {
+                int m = Marks[EvDealtDamage];
+                if (m >= 1)
+                {
+                    double s = Hit(k, EvDealtDamage, 0, m) * Ex(k, EvDealtDamage, false, N) * Trust(m);
+                    if (s > bs && s > 0.3)
+                    {
+                        bool down = k.M[10] >= 0.8 * k.M[8] && k.M[9] * 2 <= k.M[8] && k.Min >= 0;
+                        bs = s;
+                        best = down ? Kind.EnemyHealth : Kind.Damage;
+                        why = "changed on " + k.M[8] + "/" + m + " hit marks" + (down ? ", always down" : "");
+                    }
+                }
+            }
+
+            if (isInt && k.Distinct <= 2 && k.Changes >= 2 && chg < 0.3 && bs < 0.45)
+            {
+                bs = 0.45; best = Kind.Flag; why = "toggles between two values";
+            }
+
+            // Background noise. Games keep plenty of values churning that look like HP or money on shape
+            // alone; what gives them away is that they change when nothing happens, or change in crowds.
+            if (best != Kind.Unknown && best != Kind.Timer)
+            {
+                double q = k.IdleChg >= 3 ? 0.2 : k.IdleChg == 2 ? 0.45 : k.IdleChg == 1 ? 0.7 : 1.0;
+                string n = q < 1 ? "changes while idle" : null;
+                if (k.Herd * 2 > k.Changes) { q *= 0.6; n = n == null ? "changes in bulk with many others" : n + " and in bulk"; }
+                if (q < 1)
+                {
+                    bs *= q;
+                    if (bs < 0.3) { Set(k, Kind.Unknown, (int)(bs * 100), "background noise: " + n); return; }
+                    why += "; " + n;
+                }
+            }
+            if (bs < 0.3) { Set(k, Kind.Unknown, (int)(bs * 100), "changing, no clear pattern yet"); return; }
+            Set(k, best, (int)Math.Round(Math.Min(0.99, bs) * 100), why);
+        }
+
+        static void Set(Cand k, Kind kind, int conf, string why)
+        {
+            k.Kind = kind; k.Conf = conf; k.Why = why;
+        }
+
+        public static string Label(Kind k)
+        {
+            switch (k)
+            {
+                case Kind.Health: return "Player HP";
+                case Kind.Currency: return "Currency / score";
+                case Kind.Ammo: return "Ammo / consumable";
+                case Kind.Speed: return "Speed";
+                case Kind.Position: return "Position";
+                case Kind.Timer: return "Timer / counter";
+                case Kind.Damage: return "Damage dealt";
+                case Kind.EnemyHealth: return "Enemy HP";
+                case Kind.Flag: return "Flag / state";
+                case Kind.Static: return "Static";
+                default: return "Unknown";
+            }
+        }
+    }
+}
+
+```
+
+`src/UI.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace Flare
+{
+    /// <summary>The whole palette: #000000, #FF6400, #FFFFFF.</summary>
+    static class Theme
+    {
+        public static readonly Color Black = Color.FromArgb(0, 0, 0);
+        public static readonly Color Orange = Color.FromArgb(0xFF, 0x64, 0x00);
+        public static readonly Color White = Color.FromArgb(255, 255, 255);
+        public static readonly Font Ui = new Font("Segoe UI", 9f);
+        public static readonly Font Bold = new Font("Segoe UI", 9f, FontStyle.Bold);
+        public static readonly Font Mono = new Font("Consolas", 9.75f);
+
+        /// <summary>Display scale (1.0 at 96 DPI). Layout is written for 96 DPI and scaled by WinForms;
+        /// S() covers the few sizes WinForms does not scale itself.</summary>
+        public static float K = 1f;
+        public static int S(int px) { return (int)Math.Round(px * K); }
+
+        public static void Window(Form f)
+        {
+            f.AutoScaleDimensions = new SizeF(96f, 96f);
+            f.AutoScaleMode = AutoScaleMode.Dpi;
+            f.BackColor = Black; f.ForeColor = White; f.Font = Ui;
+            f.HandleCreated += delegate
+            {
+                try
+                {
+                    int on = 1, black = 0x000000, orange = 0x0064FF, white = 0xFFFFFF; // COLORREF is BGR
+                    Native.DwmSetWindowAttribute(f.Handle, 20, ref on, 4);     // dark title bar
+                    Native.DwmSetWindowAttribute(f.Handle, 35, ref black, 4);  // caption colour (Win11)
+                    Native.DwmSetWindowAttribute(f.Handle, 34, ref orange, 4); // border colour
+                    Native.DwmSetWindowAttribute(f.Handle, 36, ref white, 4);  // caption text
+                }
+                catch { }
+            };
+        }
+
+        public static Label Text(string s, int x, int y)
+        {
+            Label l = new Label();
+            l.Text = s; l.AutoSize = true; l.Location = new Point(x, y);
+            l.ForeColor = White; l.BackColor = Black;
+            return l;
+        }
+
+        public static CheckBox Check(string s, int x, int y, bool on)
+        {
+            CheckBox c = new CheckBox();
+            c.Text = s; c.AutoSize = true; c.Location = new Point(x, y); c.Checked = on;
+            c.FlatStyle = FlatStyle.Flat; c.ForeColor = White; c.BackColor = Black;
+            c.FlatAppearance.BorderColor = Orange;
+            c.FlatAppearance.CheckedBackColor = Black;
+            c.FlatAppearance.MouseOverBackColor = Black;
+            c.FlatAppearance.MouseDownBackColor = Orange;
+            return c;
+        }
+    }
+
+    sealed class FlareButton : Button
+    {
+        bool primary, hover;
+
+        public FlareButton(string text, int x, int y, int w, int h, bool primary)
+        {
+            this.primary = primary;
+            Text = text; SetBounds(x, y, w, h);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderColor = Theme.Orange;
+            FlatAppearance.BorderSize = 1;
+            Font = primary ? Theme.Bold : Theme.Ui;
+            Cursor = Cursors.Hand;
+            Paint2();
+        }
+
+        public bool Primary { get { return primary; } set { primary = value; Paint2(); } }
+
+        void Paint2()
+        {
+            bool fill = primary != hover; // primary inverts on hover, secondary fills on hover
+            Color bg = fill ? Theme.Orange : Theme.Black;
+            if (primary && hover) bg = Theme.White;
+            BackColor = bg;
+            ForeColor = bg == Theme.Black ? Theme.White : Theme.Black;
+            FlatAppearance.MouseOverBackColor = bg;
+            FlatAppearance.MouseDownBackColor = Theme.White;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Paint2(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Paint2(); base.OnMouseLeave(e); }
+    }
+
+    /// <summary>Black text box with a 1px orange frame.</summary>
+    sealed class Field : Panel
+    {
+        public TextBox Box = new TextBox();
+
+        public Field(int x, int y, int w)
+        {
+            SetBounds(x, y, w, 26);
+            BackColor = Theme.Orange;
+            Padding = new Padding(1);
+            Panel inner = new Panel();
+            inner.Dock = DockStyle.Fill; inner.BackColor = Theme.Black; inner.Padding = new Padding(5, 4, 5, 0);
+            Box.BorderStyle = BorderStyle.None; Box.BackColor = Theme.Black; Box.ForeColor = Theme.White;
+            Box.Font = Theme.Mono; Box.Dock = DockStyle.Fill;
+            inner.Controls.Add(Box);
+            Controls.Add(inner);
+        }
+
+        public string Value { get { return Box.Text; } set { Box.Text = value; } }
+    }
+
+    sealed class FlareCombo : ComboBox
+    {
+        public FlareCombo(int x, int y, int w)
+        {
+            SetBounds(x, y, w, 24);
+            DropDownStyle = ComboBoxStyle.DropDownList;
+            FlatStyle = FlatStyle.Flat;
+            DrawMode = DrawMode.OwnerDrawFixed;
+            ItemHeight = Theme.S(18);
+            BackColor = Theme.Black; ForeColor = Theme.White;
+        }
+
+        protected override void OnDrawItem(DrawItemEventArgs e)
+        {
+            bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
+            using (SolidBrush b = new SolidBrush(sel ? Theme.Orange : Theme.Black)) e.Graphics.FillRectangle(b, e.Bounds);
+            if (e.Index >= 0)
+                TextRenderer.DrawText(e.Graphics, Items[e.Index].ToString(), Font, e.Bounds, sel ? Theme.Black : Theme.White,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    /// <summary>Progress line: a thin orange rule that fills while a scan runs.</summary>
+    sealed class Bar : Control
+    {
+        double v;
+        public Bar() { DoubleBuffered = true; BackColor = Theme.Black; }
+        public double Value { get { return v; } set { if (value != v) { v = value; Invalidate(); } } }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using (SolidBrush b = new SolidBrush(Theme.Orange))
+            {
+                e.Graphics.FillRectangle(b, 0, Height - 1, Width, 1);
+                if (v > 0) e.Graphics.FillRectangle(b, 0, 0, (int)(Width * v), Height);
+            }
+        }
+    }
+
+    /// <summary>Details-view list drawn entirely in the palette.</summary>
+    class FlareList : ListView
+    {
+        public FlareList()
+        {
+            View = View.Details; FullRowSelect = true; HideSelection = false; MultiSelect = true;
+            BackColor = Theme.Black; ForeColor = Theme.White; BorderStyle = BorderStyle.FixedSingle;
+            Font = Theme.Mono; OwnerDraw = true; DoubleBuffered = true;
+            HeaderStyle = ColumnHeaderStyle.Nonclickable;
+        }
+
+        public void Cols(params object[] nameWidth)
+        {
+            for (int i = 0; i < nameWidth.Length; i += 2) Columns.Add((string)nameWidth[i], Theme.S((int)nameWidth[i + 1]));
+        }
+
+        bool filling;
+        int dropLine = -1;
+
+        /// <summary>Row index a drag would insert before (Items.Count = after the last row), -1 for none.</summary>
+        public int DropLine { get { return dropLine; } set { if (value != dropLine) { dropLine = value; Invalidate(); } } }
+
+        /// <summary>Stretch the last column so no unthemed header strip is left over.</summary>
+        void FillLast()
+        {
+            if (filling || !IsHandleCreated || Columns.Count == 0) return;
+            filling = true;
+            int w = Width - SystemInformation.VerticalScrollBarWidth - 4; // always leave room for the scrollbar
+            for (int i = 0; i < Columns.Count - 1; i++) w -= Columns[i].Width;
+            if (w > Theme.S(60) && Columns[Columns.Count - 1].Width != w) Columns[Columns.Count - 1].Width = w;
+            filling = false;
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); FillLast(); }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                Native.SetWindowTheme(Handle, "DarkMode_Explorer", null); // dark scrollbars
+                IntPtr header = Native.SendMessage(Handle, 0x101F, IntPtr.Zero, IntPtr.Zero);
+                if (header != IntPtr.Zero) Native.SetWindowTheme(header, "DarkMode_ItemsView", null);
+            }
+            catch { }
+            FillLast();
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            // A double click should edit, not toggle the freeze box.
+            if (m.Msg == 0x203 && CheckBoxes) { OnDoubleClick(EventArgs.Empty); return; }
+            base.WndProc(ref m);
+        }
+
+        protected override void OnDrawColumnHeader(DrawListViewColumnHeaderEventArgs e)
+        {
+            using (SolidBrush b = new SolidBrush(Theme.Black)) e.Graphics.FillRectangle(b, e.Bounds);
+            using (SolidBrush o = new SolidBrush(Theme.Orange)) e.Graphics.FillRectangle(o, e.Bounds.X, e.Bounds.Bottom - 1, e.Bounds.Width, 1);
+            Rectangle r = e.Bounds; r.X += 4; r.Width -= 4;
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, Theme.Bold, r, Theme.Orange,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+
+        protected override void OnDrawItem(DrawListViewItemEventArgs e) { }
+
+        protected override void OnDrawSubItem(DrawListViewSubItemEventArgs e)
+        {
+            bool sel = e.Item.Selected;
+            Color fg = sel ? Theme.Black : e.Item.ForeColor;
+            using (SolidBrush b = new SolidBrush(sel ? Theme.Orange : Theme.Black)) e.Graphics.FillRectangle(b, e.Bounds);
+            Rectangle r = e.Bounds;
+            if (e.ColumnIndex == 0 && CheckBoxes)
+            {
+                int bs = Theme.S(12);
+                Rectangle box = new Rectangle(r.X + 4, r.Y + (r.Height - bs) / 2, bs, bs);
+                using (Pen p = new Pen(sel ? Theme.Black : Theme.Orange)) e.Graphics.DrawRectangle(p, box);
+                if (e.Item.Checked)
+                    using (SolidBrush b = new SolidBrush(sel ? Theme.Black : Theme.Orange))
+                        e.Graphics.FillRectangle(b, box.X + 3, box.Y + 3, bs - 5, bs - 5);
+                r.X += bs + 8; r.Width -= bs + 8;
+            }
+            r.X += 4; r.Width -= 4;
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, Font, r, fg,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            if (dropLine >= 0 && !VirtualMode)
+            {
+                bool above = e.ItemIndex == dropLine, below = dropLine >= Items.Count && e.ItemIndex == Items.Count - 1;
+                if (above || below)
+                    using (SolidBrush b = new SolidBrush(Theme.White))
+                        e.Graphics.FillRectangle(b, e.Bounds.X, above ? e.Bounds.Y : e.Bounds.Bottom - 2, e.Bounds.Width, 2);
+            }
+        }
+    }
+
+    /// <summary>Two stacked panes with a bar between them that can be dragged up and down.</summary>
+    sealed class FlareSplit : SplitContainer
+    {
+        bool hover;
+
+        public FlareSplit()
+        {
+            Orientation = Orientation.Horizontal; Dock = DockStyle.Fill; TabStop = false;
+            BackColor = Theme.Black; Panel1.BackColor = Theme.Black; Panel2.BackColor = Theme.Black;
+            SplitterWidth = 7;
+            DoubleBuffered = true;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Rectangle r = SplitterRectangle;
+            using (SolidBrush o = new SolidBrush(Theme.Orange))
+            {
+                if (hover) { e.Graphics.FillRectangle(o, r); return; }
+                int mid = r.Y + r.Height / 2, grip = Theme.S(48);
+                e.Graphics.FillRectangle(o, r.X, mid, r.Width, 1);
+                e.Graphics.FillRectangle(o, r.X + (r.Width - grip) / 2, mid - 1, grip, 3);
+            }
+        }
+    }
+
+    static class Prompt
+    {
+        public static string Ask(IWin32Window owner, string title, string label, string initial)
+        {
+            using (Form f = new Form())
+            {
+                Theme.Window(f);
+                f.Text = title; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.StartPosition = FormStartPosition.CenterParent;
+                f.MinimizeBox = false; f.MaximizeBox = false; f.ShowInTaskbar = false; f.ClientSize = new Size(360, 116);
+                Field box = new Field(14, 36, 332);
+                box.Value = initial;
+                FlareButton ok = new FlareButton("OK", 166, 76, 86, 28, true);
+                FlareButton cancel = new FlareButton("Cancel", 260, 76, 86, 28, false);
+                ok.DialogResult = DialogResult.OK; cancel.DialogResult = DialogResult.Cancel;
+                f.AcceptButton = ok; f.CancelButton = cancel;
+                f.Controls.Add(Theme.Text(label, 12, 12)); f.Controls.Add(box); f.Controls.Add(ok); f.Controls.Add(cancel);
+                f.Shown += delegate { box.Box.Focus(); box.Box.SelectAll(); };
+                return f.ShowDialog(owner) == DialogResult.OK ? box.Value : null;
+            }
+        }
+    }
+
+    sealed class ProcessDialog : Form
+    {
+        struct Row { public int Pid; public string Name, Title; }
+
+        List<Row> all = new List<Row>(), view = new List<Row>();
+        FlareList list = new FlareList();
+        Field filter = new Field(12, 12, 436);
+        public int Pid;
+        public string ProcName;
+
+        public ProcessDialog()
+        {
+            Theme.Window(this);
+            Text = "Select process"; StartPosition = FormStartPosition.CenterParent; ClientSize = new Size(460, 480);
+            MinimizeBox = false; MaximizeBox = false; ShowInTaskbar = false; FormBorderStyle = FormBorderStyle.FixedDialog;
+            list.SetBounds(12, 46, 436, 384);
+            list.Cols("Process", 150, "PID", 60, "Window", 200);
+            list.MultiSelect = false; list.VirtualMode = true;
+            list.RetrieveVirtualItem += delegate(object s, RetrieveVirtualItemEventArgs e)
+            {
+                Row r = view[e.ItemIndex];
+                e.Item = new ListViewItem(new string[] { r.Name, r.Pid.ToString(), r.Title });
+                e.Item.ForeColor = r.Title.Length > 0 ? Theme.White : Theme.Orange;
+            };
+            list.DoubleClick += delegate { Accept(); };
+            FlareButton ok = new FlareButton("Open", 268, 440, 86, 28, true);
+            FlareButton cancel = new FlareButton("Cancel", 362, 440, 86, 28, false);
+            ok.Click += delegate { Accept(); };
+            cancel.DialogResult = DialogResult.Cancel; CancelButton = cancel; AcceptButton = ok;
+            Controls.Add(filter); Controls.Add(list); Controls.Add(ok); Controls.Add(cancel);
+            Controls.Add(Theme.Text("White = has a window. Type to filter.", 12, 446));
+            filter.Box.TextChanged += delegate { Apply(); };
+
+            int me = Process.GetCurrentProcess().Id;
+            foreach (Process p in Process.GetProcesses())
+            {
+                try
+                {
+                    if (p.Id <= 4 || p.Id == me) continue;
+                    Row r; r.Pid = p.Id; r.Name = p.ProcessName; r.Title = p.MainWindowTitle ?? "";
+                    all.Add(r);
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+            all.Sort(delegate(Row a, Row b)
+            {
+                int wa = a.Title.Length > 0 ? 0 : 1, wb = b.Title.Length > 0 ? 0 : 1;
+                return wa != wb ? wa - wb : string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+            Apply();
+            Shown += delegate { filter.Box.Focus(); };
+        }
+
+        void Apply()
+        {
+            string q = filter.Value.Trim();
+            view.Clear();
+            foreach (Row r in all)
+                if (q.Length == 0 || r.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 || r.Title.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
+                    view.Add(r);
+            list.VirtualListSize = view.Count;
+            list.Invalidate();
+        }
+
+        void Accept()
+        {
+            int i = list.SelectedIndices.Count > 0 ? list.SelectedIndices[0] : (view.Count == 1 ? 0 : -1);
+            if (i < 0) return;
+            Pid = view[i].Pid; ProcName = view[i].Name;
+            DialogResult = DialogResult.OK;
+        }
+    }
+}
+
+```
+
+`test/SelfTest.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+using Flare;
+
+// Headless end-to-end check of the scan core and the Insight classifier against Target.exe.
+static class SelfTest
+{
+    static int fails;
+    static void Check(bool ok, string what) { Console.WriteLine((ok ? "PASS  " : "FAIL  ") + what); if (!ok) fails++; }
+
+    static bool Has(Scanner sc, ulong addr)
+    {
+        foreach (Found f in sc.Peek(1 << 22)) if (f.Addr == addr) return true;
+        return false;
+    }
+
+    static int Main(string[] args)
+    {
+        ProcessStartInfo psi = new ProcessStartInfo(args[0]);
+        psi.UseShellExecute = false; psi.RedirectStandardOutput = true; psi.CreateNoWindow = true;
+        Process game = Process.Start(psi);
+        try
+        {
+            string[] first = game.StandardOutput.ReadLine().Split(' ');
+            ulong m = Convert.ToUInt64(first[1], 16);
+            ulong aHp = m, aGold = m + 4, aAmmo = m + 8, aSpeed = m + 12, aPos = m + 16, aTimer = m + 20;
+            Proc p = Proc.Open(game.Id, "Target");
+            Check(p != null && p.CanWrite, "open process with write access");
+            Scanner sc = new Scanner(p);
+            Tracker tr = new Tracker();
+
+            // Feed the target's own event log to the tracker as if the player pressed the hotkeys.
+            bool useMarks = false;
+            Thread reader = new Thread(delegate()
+            {
+                string line;
+                while ((line = game.StandardOutput.ReadLine()) != null)
+                {
+                    if (!useMarks) continue;
+                    if (line == "E0") tr.Mark(Tracker.EvTookDamage);
+                    else if (line == "E2") tr.Mark(Tracker.EvMoney);
+                    else if (line == "M1") tr.SetMoving(true);
+                    else if (line == "M0") tr.SetMoving(false);
+                }
+            });
+            reader.IsBackground = true; reader.Start();
+
+            // --- exact scan + narrowing, the classic workflow
+            long gold; p.ReadVal(aGold, ValType.Int32, out gold);
+            ScanSpec s = new ScanSpec(); s.Type = ValType.Int32; s.Cmp = Cmp.Exact; s.A = gold;
+            Stopwatch sw = Stopwatch.StartNew();
+            sc.First(s);
+            double mb = sc.Total / 1048576.0;
+            Console.WriteLine("      first scan: {0:F0} MB in {1} ms ({2:F0} MB/s), {3} hits", mb, sw.ElapsedMilliseconds, mb / sw.Elapsed.TotalSeconds, sc.Results.Count);
+            Check(sc.Error == null && Has(sc, aGold), "exact Int32 scan finds gold");
+            long g2 = gold;
+            for (int i = 0; i < 100 && g2 == gold; i++) { Thread.Sleep(100); p.ReadVal(aGold, ValType.Int32, out g2); }
+            s = new ScanSpec(); s.Cmp = Cmp.Exact; s.A = g2;
+            sc.Next(s);
+            Console.WriteLine("      next scan: " + sc.Results.Count + " hits");
+            Check(Has(sc, aGold) && sc.Results.Count <= 4, "next scan narrows to gold");
+
+            // --- unknown initial value -> changed/unchanged on floats
+            s = new ScanSpec(); s.Type = ValType.Float; s.Cmp = Cmp.Unknown;
+            sw.Restart(); sc.First(s);
+            Console.WriteLine("      unknown float scan: {0} candidates in {1} ms", sc.Results.Count, sw.ElapsedMilliseconds);
+            Thread.Sleep(300);
+            s = new ScanSpec(); s.Cmp = Cmp.Increased; sc.Next(s);
+            Console.WriteLine("      increased: " + sc.Results.Count + " hits");
+            Check(Has(sc, aTimer), "unknown -> increased keeps the timer");
+            Thread.Sleep(300);
+            s = new ScanSpec(); s.Cmp = Cmp.Increased; sc.Next(s);
+            Check(Has(sc, aTimer) && !Has(sc, aGold), "second increased scan still has the timer");
+
+            // --- float exact with rounding tolerance, then write
+            long pb; p.ReadVal(aTimer, ValType.Float, out pb);
+            s = new ScanSpec(); s.Type = ValType.Float; s.Cmp = Cmp.Between;
+            s.DA = Val.ToDouble(ValType.Float, pb); s.DB = s.DA + 2; sc.First(s);
+            Check(Has(sc, aTimer), "float between scan finds the timer");
+            long bits, tol; double tl;
+            Val.TryParse(ValType.Int32, "77", out bits, out tl);
+            p.WriteVal(aAmmo, ValType.Int32, bits);
+            p.ReadVal(aAmmo, ValType.Int32, out tol);
+            Check(tol == 77 || tol == 76, "write value");
+
+            // --- Insight, behaviour only
+            Console.WriteLine("\nInsight without marks (14 s)...");
+            RunInsight(tr, p, m, ValType.Int32, 14000, new ulong[] { aHp, aGold, aAmmo }, new Kind[] { Kind.Health, Kind.Currency, Kind.Ammo });
+            RunInsight(tr, p, m, ValType.Float, 14000, new ulong[] { aSpeed, aPos, aTimer }, new Kind[] { Kind.Speed, Kind.Position, Kind.Timer });
+
+            Console.WriteLine("\nInsight with marks (14 s)...");
+            useMarks = true;
+            RunInsight(tr, p, m, ValType.Int32, 14000, new ulong[] { aHp, aGold, aAmmo }, new Kind[] { Kind.Health, Kind.Currency, Kind.Ammo });
+            RunInsight(tr, p, m, ValType.Float, 14000, new ulong[] { aSpeed, aPos, aTimer }, new Kind[] { Kind.Speed, Kind.Position, Kind.Timer });
+
+            // --- expected range: 0..100 keeps HP (and notices it peaks at the max), drops gold
+            Console.WriteLine("\nInsight with an expected range of 0 to 100, then with idle on (8 s each)...");
+            useMarks = false;
+            List<Found> block = new List<Found>();
+            for (ulong a = m; a < m + 4096; a += 4) { Found f; f.Addr = a; f.Bits = 0; block.Add(f); }
+            tr.RangeLo = 0; tr.RangeHi = 100;
+            tr.Start(p, block, ValType.Int32);
+            Thread.Sleep(8000);
+            tr.ClassifyAll(); tr.Stop();
+            Cand hp = Array.Find(tr.C, delegate(Cand c) { return c.Addr == aHp; }), gd = Array.Find(tr.C, delegate(Cand c) { return c.Addr == aGold; });
+            Console.WriteLine("      hp   {0,-18} {1,3}%  {2}\n      gold {3,-18} {4,3}%  {5}", Tracker.Label(hp.Kind), hp.Conf, hp.Why, Tracker.Label(gd.Kind), gd.Conf, gd.Why);
+            Check(hp.Kind == Kind.Health, "range 0..100 keeps HP");
+            Check(gd.Kind == Kind.Unknown, "range 0..100 drops gold");
+            tr.RangeLo = double.NegativeInfinity; tr.RangeHi = double.PositiveInfinity;
+
+            // --- idle: whatever changes while the player says nothing is happening is noise
+            tr.Start(p, block, ValType.Int32);
+            tr.Idle = true;
+            Thread.Sleep(8000);
+            tr.ClassifyAll(); tr.Stop();
+            int loud = 0;
+            foreach (Cand c in tr.C) if (c.Kind != Kind.Static && c.Kind != Kind.Unknown && c.Kind != Kind.Timer) loud++;
+            Check(loud == 0, "values that change while idle are treated as background noise");
+
+            sc.Dispose(); p.Dispose();
+        }
+        finally { try { game.Kill(); } catch { } }
+        Console.WriteLine(fails == 0 ? "\nALL PASSED" : "\n" + fails + " FAILED");
+        return fails;
+    }
+
+    static void RunInsight(Tracker tr, Proc p, ulong m, ValType t, int ms, ulong[] want, Kind[] kinds)
+    {
+        // Track the whole 4 KB block (1024 candidates), like a real unnarrowed list.
+        List<Found> list = new List<Found>();
+        for (ulong a = m; a < m + 4096; a += 4) { Found f; f.Addr = a; f.Bits = 0; list.Add(f); }
+        tr.Start(p, list, t);
+        Thread.Sleep(ms);
+        tr.ClassifyAll();
+        double cost = tr.CostMs;
+        tr.Stop();
+        int wrong = 0;
+        foreach (Cand c in tr.C)
+        {
+            int idx = Array.IndexOf(want, c.Addr);
+            if (idx >= 0)
+            {
+                Console.WriteLine("      +{0,-3} {1,-18} {2,3}%  {3}", c.Addr - m, Tracker.Label(c.Kind), c.Conf, c.Why);
+                Check(c.Kind == kinds[idx], Val.Names[(int)t] + " +" + (c.Addr - m) + " classified as " + kinds[idx]);
+            }
+            else if (c.Kind != Kind.Static && c.Kind != Kind.Unknown && c.Conf >= 50 && c.Addr >= m + 24) wrong++;
+        }
+        Check(wrong == 0, "no confident false positives among idle memory");
+        Console.WriteLine("      sampling cost {0:F3} ms per pass, {1} candidates, 20 passes/s", cost, tr.C.Length);
+    }
+}
+
+```
+
+`test/Target.cs`:
+
+```cs
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+// A stand-in "game" for testing Flare Engine: a few values that behave like the real thing.
+static unsafe class Target
+{
+    static void Main()
+    {
+        byte* m = (byte*)Marshal.AllocHGlobal(4096);
+        for (int i = 0; i < 4096; i++) m[i] = 0;
+        int* hp = (int*)m; int* gold = (int*)(m + 4); int* ammo = (int*)(m + 8);
+        float* speed = (float*)(m + 12); float* pos = (float*)(m + 16); float* timer = (float*)(m + 20);
+        *hp = 100; *gold = 250; *ammo = 30; *pos = 12.5f;
+        Console.WriteLine(Process.GetCurrentProcess().Id + " " + ((ulong)m).ToString("X"));
+        Random r = new Random(7);
+        Stopwatch sw = Stopwatch.StartNew();
+        double nextDmg = 1.7, nextRegen = 0.5, nextGold = 2.3, nextAmmo = 0.4, nextPhase = 3;
+        bool moving = false; float dir = 1;
+        Console.WriteLine("M0");
+        while (true)
+        {
+            Thread.Sleep(16);
+            double t = sw.Elapsed.TotalSeconds;
+            *timer = (float)t;
+            if (t >= nextPhase) { nextPhase += 3; moving = !moving; if (moving) dir = -dir; Console.WriteLine(moving ? "M1" : "M0"); }
+            float want = moving ? 6.5f : 0f;
+            if (*speed < want) *speed = Math.Min(want, *speed + 0.5f);
+            if (*speed > want) *speed = Math.Max(want, *speed - 0.5f);
+            *pos += *speed * 0.016f * dir;
+            if (t >= nextDmg) { nextDmg += 1.3 + r.NextDouble(); *hp -= r.Next(5, 21); if (*hp <= 0) *hp = 100; Console.WriteLine("E0"); }
+            if (t >= nextRegen) { nextRegen += 0.5; if (*hp < 100) (*hp)++; }
+            if (t >= nextGold) { nextGold += 1.8 + r.NextDouble(); if (r.Next(5) == 0 && *gold >= 50) *gold -= 50; else *gold += r.Next(10, 150); Console.WriteLine("E2"); }
+            if (t >= nextAmmo) { nextAmmo += 0.4; if (*ammo > 0) (*ammo)--; else *ammo = 30; }
+        }
+    }
+}
+
+```
+
+`update.bat`:
+
+```bat
+@echo off
+rem Rebuilds Flare Engine from this folder and updates the installed copy in place.
+rem Run it after every change: build, close the running app, reinstall silently, done.
+setlocal
+cd /d "%~dp0"
+
+echo [1/3] Building...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1"
+if errorlevel 1 (
+    echo.
+    echo Build failed. Nothing was installed.
+    goto :end
+)
+
+echo [2/3] Closing Flare Engine if it is running...
+tasklist /fi "imagename eq Flare Engine.exe" | find /i "Flare Engine.exe" >nul
+if not errorlevel 1 (
+    taskkill /im "Flare Engine.exe" /f >nul
+    timeout /t 1 /nobreak >nul
+)
+
+rem Install where it is already installed; if it never was, use the default folder and add shortcuts.
+set "DIR="
+for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FlareEngine' -ErrorAction SilentlyContinue).InstallLocation"`) do set "DIR=%%D"
+
+echo [3/3] Installing...
+if defined DIR (
+    "%~dp0dist\Flare Engine Setup.exe" --silent --dir "%DIR%" --keep-shortcuts
+) else (
+    "%~dp0dist\Flare Engine Setup.exe" --silent
+)
+if errorlevel 1 (
+    echo.
+    echo Install failed. If Flare Engine is still open, close it and run this again.
+    goto :end
+)
+
+echo.
+if defined DIR (echo Flare Engine is updated in "%DIR%".) else (echo Flare Engine is installed.)
+
+:end
+echo.
+pause
+endlocal
+
+```
