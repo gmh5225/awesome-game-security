@@ -2264,6 +2264,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/fosdickio/binary_ninja_mcp [MCP for Binary_Ninja]
 - https://github.com/Invoke-RE/binja-lattice-mcp [MCP for Binary_Ninja]
 - https://github.com/mrphrazer/obfuscation_analysis [Binary Ninja plugin to analyze and simplify obfuscated code]
+- https://github.com/y637f9qq2x/boilerplate-hider [Binary Ninja HLIL render-layer plugin that hides MSVC/GS, stack canaries, CFG checks, and stack probes without mutating the database]
 - https://github.com/ScriptWare-Software/native-predicate-solver [Binary Ninja plugin for removing opaque predicates]
 - https://github.com/MZHeader/binja-d810 [Binary Ninja plugin inspired by D-810/d810-ng that simplifies MBA obfuscation, opaque predicates, and OLLVM-style control-flow flattening in MLIL/HLIL]
 - https://github.com/buzzer-re/Rikugan [A reverse-engineering agent for IDA Pro and Binary Ninja that integrates a multi-provider LLM directly into your analysis UI]
@@ -4837,6 +4838,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Ether2023/Ether-Uprotector
 - https://github.com/badApple001/Il2cppEncrtypt
 - https://github.com/focus-creative-games/obfuz
+- https://github.com/zoogies/struct-entropy [Unity 6 DOTS IL post-processor that relocates IComponentData fields to break stable struct layouts and AOB assumptions (DEF CON 34)]
 - https://github.com/kingsjoys/kingsSafe [Open Unity game-hardening research: asset protection, memory protection, and logic obfuscation with documented threat model and unity-build-probe experiments]
 - https://github.com/talsec/Free-RASP-Unity-POC [Unity freeRASP plugin for mobile root/jailbreak, Frida, tamper, and integrity detection]
 - https://github.com/phajmvawnsix/com.sipvlib.anticheat [Unity UPM anti-cheat: server-verified GameTime plus root/jailbreak/emulator/debugger checks]
