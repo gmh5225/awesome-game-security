@@ -3992,6 +3992,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [stitch](entities/stitch.md) — x86 binary rewriting / obfuscation framework (function relocation, global ref patching, branch handling; CMake examples; badhive)
 - [stripped-binary](entities/stripped-binary.md) — Ghidra decompiler-output function-name prediction (Docker gcc/clang ELF twins; leakage-aware decomp export; TF-IDF kNN/LoRA/API baselines; FastAPI + Ghidra ranked renames; keshav0045; Cheat / RE Tools)
 - [strolle](entities/strolle.md) — Rust real-time renderer (dynamic GI; ReSTIR; wgpu standalone or Bevy plugin; consumer GPU; Game Engine / Real-time rendering engine)
+- [struct-entropy](entities/struct-entropy.md) — zoogies Unity 6 DOTS IL post-processor; compile-time `IComponentData` field relocation; breaks stable layouts/AOB scans; CE Lua demo; DEF CON 34; Anti Cheat / Game Engine Protection)
 - [static-analyzer-factory](entities/static-analyzer-factory.md) — Rust LLVM IR static analysis (C/C++; pointer/value-flow/taint/IFDS; abstract interpretation, points-to, call graphs; Python SDK, CLI, SARIF/HTML export)
 - [sts2-kitlib](entities/sts2-kitlib.md) — Slay the Spire 2 in-game mod dev toolkit (C# Harmony; dev rail, cheat presets, Harmony analysis, hooks, MCP bridge; WRXinYue; cheat / Game Develop)
 - [stp-vanguard](entities/stp-vanguard.md) — SA-MP client–server anti-cheat (FOCUSGAMERCH; C++ client ASI RakNet hooks + HWID/memory/filesystem/module scans; SA-MP server plugin + Pawn + optional MySQL signatures; CLEO vs no-CLEO builds; Anti Cheat / game:sa-mp)

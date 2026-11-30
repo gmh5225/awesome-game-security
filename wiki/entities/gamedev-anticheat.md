@@ -26,4 +26,4 @@ Zero-dependency **Unity client reference toolkit** for detecting **BepInEx-based
 
 ## Related
 
-[[overviews/anti-cheat]] · [[overviews/game-engine]] · [[bepinex]] · [[indie-anticheat]] · [[anticheat-lab-senolbasyigit]] · [[game-release-guard]] · [[peak-mode-anticheat-sentinel]] · [[au-anticheat]]
+[[overviews/anti-cheat]] · [[overviews/game-engine]] · [[bepinex]] · [[indie-anticheat]] · [[struct-entropy]] · [[anticheat-lab-senolbasyigit]] · [[game-release-guard]] · [[peak-mode-anticheat-sentinel]] · [[au-anticheat]]
