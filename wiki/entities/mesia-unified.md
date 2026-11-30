@@ -20,4 +20,4 @@ The workspace covers PE loading, import thunks, GPU command and descriptor handl
 
 ## Related
 
-[[velox]] · [[victory-fork]] · [[xenia]] · [[nxbox]] · [[overviews/graphics-api]] · [[overviews/reverse-engineering]] · [[overviews/game-engine]]
+[[velox]] · [[vesper]] · [[victory-fork]] · [[xenia]] · [[nxbox]] · [[overviews/graphics-api]] · [[overviews/reverse-engineering]] · [[overviews/game-engine]]

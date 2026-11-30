@@ -20,4 +20,4 @@ A built-in sandbox applies memory isolation, page guards, and API whitelisting b
 
 ## Related
 
-[[mesia-unified]] · [[victory-fork]] · [[xenia]] · [[nxbox]] · [[overviews/graphics-api]] · [[overviews/reverse-engineering]] · [[overviews/game-engine]]
+[[mesia-unified]] · [[vesper]] · [[victory-fork]] · [[xenia]] · [[nxbox]] · [[overviews/graphics-api]] · [[overviews/reverse-engineering]] · [[overviews/game-engine]]
