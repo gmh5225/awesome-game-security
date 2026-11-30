@@ -3194,6 +3194,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/tgillam/HumanMouseMovement
 - https://github.com/AsfhtgkDavid/windmouse [Human-like mouse movement using WindMouse algorithm]
 - https://github.com/Chaoses-Ib/IbInputSimulator [Simulating keyboard, mouse]
+- https://github.com/LegendaryGaoZheng/Cross-Game-Recoil-Control [Open-source C# Windows recoil-compensation assistant with per-game profiles, hotkeys, optional DXGI image recognition, releases, and docs for CS2, PUBG, and Delta Force]
 - https://github.com/guvenada/Titanium-Macro [Kernel-level input automation engine using an Interception driver wrapper to inject HID events with microsecond timing, aimed at bypassing user-mode input restrictions imposed by anti-cheat and game engines]
 - https://github.com/ekknod/logitech-cve [logitech]
 - https://github.com/gmh5225/razer-rzctl [Razer]
