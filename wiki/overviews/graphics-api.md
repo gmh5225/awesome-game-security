@@ -62,6 +62,7 @@ sources:
   - wiki/sources/descriptions/hadevn__apex_full_cheat.md
   - wiki/sources/descriptions/aleko2144__KoTR_Modern_Patch.md
   - wiki/sources/descriptions/ales-drnz__vocem-overlay.md
+  - wiki/sources/descriptions/alishobeiri__gamecube-webgpu.md
   - wiki/sources/descriptions/sorche942__VkHook.md
   - wiki/sources/descriptions/gmh5225__ayypex.md
   - wiki/sources/descriptions/gmh5225__apex_legends_sdk.md
@@ -407,7 +408,7 @@ sources:
   - wiki/sources/descriptions/MESIA-Unified__MESIA-Unified.md
   - wiki/sources/descriptions/TwilightMaharaja__PUBG-Radar.md
   - wiki/sources/descriptions/xeno646__windows-game-shader-injector.md
-updated: 2026-11-29
+updated: 2026-11-30
 confidence: high
 ---
 
@@ -558,6 +559,7 @@ Windows documents `SwapBuffers` through GDI; do not assume a similarly named wra
 - Series retail PE without full CPU emulation via [[velox]] (ajendras; Rust; unmodified x86-64 PE/DLL in sandboxed controlled process; console GPU bytecode→DXIL + disk cache; pluggable GPU/audio/input backends with D3D12 default; memory isolation/page guards/API whitelist; Axum HTTP FPS/memory telemetry + remote commands; dynamic plugins on frame/input/shader without binary patches; BCPack/Zlib parallel asset streaming; preservation/modding/test harness—not Present-hook overlay research) (source: wiki/sources/descriptions/ajendras__velox.md)
 - VIctory downstream fork via [[victory-fork]] (fxceless; GPL WIP of Marvisak VIctory; Rust workspace—PE loader, Xbox runtime HLE, console asset decoders; D3D12 with on-demand console shader→DXIL recompile; GPU/memory/rendering fixes for in-world playback and frame stability on real hardware; tracks upstream; BYO game files; Series platform + graphics-pipeline translation RE—not Present-hook overlay research) (source: wiki/sources/descriptions/fxceless__victory-fork.md)
 - Scarlett clean-room D3D12 renderer port via [[vesper]] (monte-alt; Rust modular workspace; HLE + PE load; GPU command translation + ahead-of-time shader conversion to native PC D3D12—not per-frame shared-memory GPU emulation; console memory mapping, descriptors, indirect draws, barriers, command lists; CLI inspection/census/replay/telemetry perf analysis; BYO lawful Series dumps; Scarlett binary + console→desktop D3D12 RE—not Present-hook overlay research) (source: wiki/sources/descriptions/monte-alt__vesper.md)
+- Browser tab GameCube emulation via [[gamecube-webgpu]] (alishobeiri; Dolphin port; WASM PowerPC JIT + custom WebGPU/WGSL graphics backend + Web Audio; local user-supplied disc images/homebrew without server upload; Emscripten/CMake; shared-memory GPU command streaming; save states and bundled homebrew demos; cross-origin-isolated dev server—console GPU/WASM stack study beside [[bottleship]]/[[orthros]], not Present-hook overlay research) (source: wiki/sources/descriptions/alishobeiri__gamecube-webgpu.md)
 
 ## Related concepts
 
