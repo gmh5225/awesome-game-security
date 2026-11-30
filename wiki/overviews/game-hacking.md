@@ -644,6 +644,7 @@ sources:
   - wiki/sources/descriptions/pascua28__android_kernel_samsung_sm7150.md
   - wiki/sources/descriptions/gmh5225__A146B-KSU.md
   - wiki/sources/descriptions/yabinc__simpleperf_demo.md
+  - wiki/sources/descriptions/y637F9QQ2x__boilerplate-hider.md
   - wiki/sources/descriptions/yellowbyte__opaque-predicates-detective.md
   - wiki/sources/descriptions/yaxinsn__vermagic.md
   - wiki/sources/descriptions/marin-m__vmlinux-to-elf.md
@@ -2374,6 +2375,7 @@ C++ Unity cheat frameworks such as [[unityresolve-hpp]] (rendering / physics / m
 - Decompilation-time deobfuscation via [[d810-ng]] (d810 next-gen) also sits in the Cheat Fix OLLVM lane. (source: wiki/sources/descriptions/w00tzenheimer__d810-ng.md)
 - Opt-in IDA Pro 9.x OLLVM CFF recovery via [[oo0l1ivvmm]] (MIN/MAX modes; unflat + D-810 orchestration; jmp-reg chain walking; Cheat / Fix OLLVM) also sits in that lane. (source: wiki/sources/descriptions/woye969__Oo0l1IVvMm.md)
 - Binary Ninja MLIL/HLIL deobfuscation via [[binja-d810]] (MZHeader; D-810/d810-ng-inspired MBA, opaque predicates, and OLLVM CFF recovery; optional [[cobra]]; Z3-gated rewrites; Cheat / Fix OLLVM) also sits in that lane. (source: wiki/sources/descriptions/MZHeader__binja-d810.md)
+- Binary Ninja HLIL boilerplate cleanup via [[boilerplate-hider]] (reversible render layer for `/GS`, canaries, CFG checks, stack probes; non-mutating unless prototype-fix; Cheat / Binary Ninja Plugins) complements deobfuscation plugins when reading protector-wrapped game binaries. (source: wiki/sources/descriptions/y637F9QQ2x__boilerplate-hider.md)
 - IDA client + Go backend for OBPO deobfuscation via [[obpo-plugin]] (closed core; open plugin) also sits in the Cheat Fix OLLVM lane. (source: wiki/sources/descriptions/obpo-project__obpo-plugin.md)
 - Fix VMP / VTIL demos such as [[vmdevirt-vtil]] (broken VTIL compile path; multi-`vmenter` → jmp into compiled VTIL for IDA) sit in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/xtremegamer1__vmdevirt-vtil.md)
 - Python VMProtect deobfuscation via [[novmpy]] (symbolic exec of handler chains; reconstruct original insn sequence; Triton) also sits in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/wallds__NoVmpy.md)
