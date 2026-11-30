@@ -934,6 +934,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/eteran/edb-debugger [For Linux]
 - https://github.com/korcankaraokcu/PINCE [For Linux]
 - https://github.com/Petru101/ferret [Linux GTK4/Rust single-player memory editor: OCR-click on-screen values, interactive narrow scans, freeze/set, and auto re-resolve after restarts (Cheat Engine–style)]
+- https://github.com/wolfyrion/Wolf-CE [Linux memory scanner, debugger, and trainer for native and Wine/Proton games; loads Cheat Engine tables with Lua/Auto Assembler and engine-specific targets]
 - https://github.com/delfianto/pika [Rust daemon/CLI memory scanner and editor for Wine/Proton games on Linux using process_vm_readv/writev (no ptrace SIGSTOP), with SIMD scans, AOB/pointer chains, and JSON-RPC]
 - https://github.com/djolertrk/kLLDB [LLDB based debugger for Linux Kernel]
 - https://github.com/mrexodia/TitanHide
