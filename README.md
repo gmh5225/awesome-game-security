@@ -3875,6 +3875,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/clouddss/cs2-internal-sdk [Internal]
 - https://github.com/gniesporek/internal-sdk [Minimal CS2 internal cheat SDK (C++/VS) with screenshots and version-tagged game support]
 - https://github.com/W1lliam1337/cstrike2-hack [Rust-based internal]
+- https://github.com/xant1nne/wallbang-rust [Rust CS2 internal cheat workspace with manual-map loader, D3D11 rendering, feature modules, and Lua scripting]
 - https://github.com/eden13378/CS2-DMA-Cheat [DMA]
 - https://github.com/gmh5225/CS2-Dma-Radar [DMA]
 - https://github.com/chao-shushu/CS2-DMA [Open-source CS2 DMA external (FPGA/LeechCore) with ESP, radar, and grenade helper on a second machine]
