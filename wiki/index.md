@@ -1674,6 +1674,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [FrankensteinAPCInjection](entities/frankenstein-apc-injection.md) — low-footprint Windows APC injection PoC (leaked handles + natural RWX + NtQueueApcThreadEx2; avoids VirtualAllocEx/CreateRemoteThread; S12cybersecurity; injection:windows)
 - [frinja](entities/frinja.md) — Binary Ninja Frida plugin (BinRida continuation; static+dynamic RE bridge; dzervas; cheat / Binary Ninja plugins)
 - [frinet](entities/frinet.md) — IDA Pro plugin: Frida dynamic instrumentation ↔ static analysis sync (memory/args/returns; cheat / Frida-based tracer)
+- [flare-engine](entities/flare-engine.md) — VROOM-YAY C#/.NET WinForms Windows CE-style memory scanner/editor (exact/increased/decreased/unknown scans, freeze, disk-backed results; Insight behavioral HP/currency/ammo typing via samples, ranges, marks/hotkeys; per-user installer; offline single-player; cheat / memory scanner)
 - [flare-vm](entities/flare-vm.md) — Mandiant Windows analysis VM (Chocolatey/Boxstarter; malware/IR/RE lab provisioning)
 
 
