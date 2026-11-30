@@ -1,0 +1,297 @@
+Project Path: arc_hearhellacopters_IDAProAutoSave_871b07vt
+
+Source Tree:
+
+```txt
+arc_hearhellacopters_IDAProAutoSave_871b07vt
+├── README.md
+├── autosave.py
+└── imgs
+
+```
+
+`README.md`:
+
+```md
+# IDA Pro Auto Save Plugin
+
+IDA Pro plugin script for auto saving your database every 10 mins. You can change the interval in the script directly or per session using the dropdown menu (changing it to 0 disables it for the session).
+
+![img](./imgs/1.png)
+
+## Install
+
+Place the `autosave.py` scirpt in your IDA Pro / plugin install directory.
+
+Tested on IDA Pro 9.
+```
+
+`autosave.py`:
+
+```py
+# -*- coding: utf-8 -*-
+
+import idaapi
+import ida_kernwin
+import idc
+import ida_diskio
+import os
+import shutil
+import threading
+import time
+
+VERSION = "0.2"
+auto_save_enabled = True
+auto_save_interval_minutes = 10
+auto_save_timer = None
+
+# --- Backup settings -------------------------------------------------------
+# The backup sits next to the IDB and keeps the same extension, so it can be
+# opened directly in IDA, e.g.:
+#   libDelta.so.i64  ->  libDelta.so.autosave-backup.i64
+BACKUP_SUFFIX = ".autosave-backup"
+# Every .idb / .i64 file starts with "IDA0", "IDA1" or "IDA2".
+IDB_MAGIC_PREFIX = b"IDA"
+# Anything smaller than this can't be a real database.
+IDB_MIN_SIZE = 1024
+
+try:
+    class AutoSavePlugin(idaapi.action_handler_t):
+        def __init__(self):
+            idaapi.action_handler_t.__init__(self)
+
+        @classmethod
+        def get_name(self):
+            return self.__name__
+
+        @classmethod
+        def get_label(self):
+            return self.label
+
+        @classmethod
+        def register(self, plugin, label):
+            self.plugin = plugin
+            self.label = label
+            instance = self()
+            return idaapi.register_action(idaapi.action_desc_t(
+                self.get_name(),  # Name. Acts as an ID. Must be unique.
+                instance.get_label(),  # Label. That's what users see.
+                instance  # Handler. Called when activated, and for updating
+            ))
+
+        @classmethod
+        def unregister(self):
+            """Unregister the action.
+            After unregistering the class cannot be used.
+            """
+            idaapi.unregister_action(self.get_name())
+
+        @classmethod
+        def activate(self, ctx):
+            # dummy method
+            return 1
+
+        @classmethod
+        def update(self, ctx):
+            # if ctx.widget_type == idaapi.BWN_DISASM:
+            #     return idaapi.AST_ENABLE_FOR_WIDGET
+            # return idaapi.AST_DISABLE_FOR_WIDGET
+            return idaapi.AST_ENABLE_FOR_WIDGET
+
+    class MenuOption(AutoSavePlugin):
+        def activate(self, ctx):
+            self.plugin.menuItem()
+            return 1
+
+except:
+    pass
+
+
+p_initialized = False
+
+#--------------------------------------------------------------------------
+# Plugin
+#--------------------------------------------------------------------------
+class AutoSave_Plugin_t(idaapi.plugin_t):
+    comment = "Autosave Plugin"
+    help = "Enables periodic saving of the IDB, keeping a backup of the last good save."
+    wanted_name = "Auto Save"
+    flags = idaapi.PLUGIN_KEEP
+
+    def init(self):
+        global p_initialized
+
+        # register popup menu handlers
+        try:
+            MenuOption.register(self, "Auto Save")
+        except:
+            pass
+
+        if p_initialized is False:
+            p_initialized = True
+            auto_save_start()
+            idaapi.register_action(idaapi.action_desc_t(
+                "Auto Save",
+                "Auto Save Interval...",
+                MenuOption(),
+                None,
+                None,
+                0))
+            idaapi.attach_action_to_menu("File/Save", "Auto Save", idaapi.SETMENU_APP)
+
+        return idaapi.PLUGIN_KEEP
+
+    def term(self):
+        pass
+
+    def menuItem(self):
+        global auto_save_interval_minutes, auto_save_enabled
+        user_input = ida_kernwin.ask_long(
+            auto_save_interval_minutes,
+            f"Enter auto-save interval in minutes (current is {auto_save_interval_minutes}, set 0 to disable):"
+        )
+        if user_input is None:
+            print("Cancelled. Auto-save interval remains unchanged.")
+            return
+        if user_input < 0:
+            print("Invalid input. Auto-save interval remains unchanged.")
+            return
+
+        auto_save_interval_minutes = user_input
+        if auto_save_interval_minutes == 0:
+            auto_save_enabled = False
+            auto_save_stop()
+            print("Auto-save interval disabled.")
+        else:
+            auto_save_enabled = True
+            save_database()
+            # Restart the timer so the new interval takes effect right away.
+            auto_save_stop()
+            auto_save_start()
+            print(f"Auto-save interval set to {auto_save_interval_minutes} minutes.")
+
+    def run(self, arg):
+        self.menuItem()
+
+#--------------------------------------------------------------------------
+# Backup helpers
+#--------------------------------------------------------------------------
+def get_backup_path(idb_path):
+    base, ext = os.path.splitext(idb_path)
+    return base + BACKUP_SUFFIX + ext
+
+def looks_like_valid_idb(path):
+    """Quick sanity check: the file exists, isn't tiny, and starts with the IDA header."""
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) < IDB_MIN_SIZE:
+            return False
+        with open(path, "rb") as f:
+            return f.read(len(IDB_MAGIC_PREFIX)) == IDB_MAGIC_PREFIX
+    except OSError:
+        return False
+
+def copy_to_backup(src, dst):
+    """
+    Copy src over dst without ever leaving dst half-written.
+    The copy goes to a temp file first, gets checked, and only then replaces
+    the old backup in one step. If anything fails, the old backup is untouched.
+    """
+    tmp = dst + ".tmp"
+    try:
+        shutil.copy2(src, tmp)
+        if not looks_like_valid_idb(tmp):
+            raise IOError("copied file failed validation")
+        os.replace(tmp, dst)
+        return True
+    except Exception as e:
+        print(f"[AutoSave] Backup copy failed: {e}")
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+        return False
+
+#--------------------------------------------------------------------------
+# Saving
+#--------------------------------------------------------------------------
+def auto_save_handler():
+    """
+    Timer callback to save the database.
+    """
+    global auto_save_timer
+    if not auto_save_enabled or auto_save_interval_minutes <= 0:
+        # Returning -1 unregisters the timer. (Returning 0 would make it fire
+        # again immediately, over and over.)
+        auto_save_timer = None
+        return -1
+    if idaapi.get_root_filename():
+        idaapi.execute_sync(save_database, idaapi.MFF_WRITE)
+    return 1000 * 60 * auto_save_interval_minutes
+
+def save_database():
+    """
+    Save the IDB and keep a backup of the last good save.
+
+    1. If there's no good backup yet, copy the IDB currently on disk (the
+       last save) to the backup before anything overwrites it.
+    2. Save the database.
+    3. If the save worked and the new file checks out, refresh the backup
+       from it. If the save failed, leave the backup alone; it's still the
+       last good copy.
+    """
+    # disable this print just for testing
+    print("Auto-save running...")
+    if not auto_save_enabled:
+        return 0
+
+    idb_path = idc.get_idb_path()
+    backup_path = get_backup_path(idb_path)
+
+    # Step 1: make sure a good copy exists before we overwrite the IDB.
+    if not looks_like_valid_idb(backup_path) and looks_like_valid_idb(idb_path):
+        if copy_to_backup(idb_path, backup_path):
+            print(f"[AutoSave] Created initial backup: {backup_path}")
+
+    # Step 2: save.
+    try:
+        ok = idc.save_database("", 1)
+    except Exception as e:
+        print(f"[AutoSave] Exception while saving: {e}")
+        ok = False
+
+    # Step 3: refresh the backup only from a save that checks out.
+    if ok and looks_like_valid_idb(idb_path):
+        print("Database saved successfully.")
+        if copy_to_backup(idb_path, backup_path):
+            print(f"[AutoSave] Backup updated: {backup_path}")
+        else:
+            print("[AutoSave] Backup NOT updated; the previous backup was kept.")
+        return 1
+
+    print("Failed to save the database.")
+    if looks_like_valid_idb(backup_path):
+        print(f"[AutoSave] Last good copy is safe at: {backup_path}")
+    else:
+        print("[AutoSave] WARNING: no valid backup exists yet. Save manually (Ctrl+W) as soon as possible.")
+    return 0
+
+def auto_save_start():
+    global auto_save_timer
+    if auto_save_enabled and auto_save_interval_minutes > 0:
+        print(f"Auto-save enabled. Saving every {auto_save_interval_minutes} minutes.")
+        auto_save_timer = ida_kernwin.register_timer(1000 * 60 * auto_save_interval_minutes, auto_save_handler)
+    else:
+        print("Auto-save disabled.")
+
+def auto_save_stop():
+    global auto_save_timer
+    if auto_save_timer is not None:
+        ida_kernwin.unregister_timer(auto_save_timer)
+        auto_save_timer = None
+
+# register IDA plugin
+def PLUGIN_ENTRY():
+    return AutoSave_Plugin_t()
+
+```
