@@ -4617,6 +4617,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [woody_woodpacker](entities/woody-woodpacker.md) — ELF binary packer (outputs “woody”; Anti Cheat → Binary Packer)
 - [wrappe](entities/wrappe.md) — Rust cross-platform app bundler (executable + resource dir → single binary; Zstandard; parallel pack/unpack; streaming decompression; metadata/resource transfer; portable one-file deployment; Anti Cheat → Binary Packer `[Rust]`; Systemcluster)
 - [writemem](entities/writemem.md) — Java memory utility library for rooted Android (range search, offset filter, read/write, periodic freeze across `/proc` maps; map parsing, socket server; game memory experimentation/automation; ExploitTheLoop)
+- [writeups](entities/writeups.md) — protovisionrun ProtoTTD instruction-indexed trace writeups (Denuvo VM, EAC bootstrap/kernel, Steam packers, Themida/VMProtect crackmes; bounded MCP; forensic RE / Anti Tamper)
 - [WoWDumpFix](entities/wowdumpfix.md) — x64dbg plugin; removes anti-dump obstacles from protected Blizzard/WoW processes; Scylla import/dump repair; attach-time breakpoint restore (C/C++; cheat / game:wow / Dump Fix)
 - [wow-IAT-fix](entities/wow-iat-fix.md) — WoW client IAT repair (C/C++; plugin / modding / SDK generation; cheat / game:wow)
 - [WoW Launcher](entities/wow-launcher.md) — WoW custom-server client launcher (Arctium; C#/.NET; TLS routing; multi-branch client versions + CDN endpoints; public build omits dev mode/mod loading; private-server ops + compatibility testing; cheat / game:wow [wow launcher])
