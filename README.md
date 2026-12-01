@@ -603,6 +603,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/AnonymoDGH/cheat-mcp [C++17 MCP server for Windows game memory R/W, scanning, DLL injection, IAT hooking, speedhack, and anti-cheat detection]
 - https://github.com/CorruptedAng3l/llm-game-automation-mcp [MCP server and vinput DLL for per-process background Windows game automation: DXGI/Vulkan/GL capture, in-process input hooks, and optional anti-cheat process refusal]
 - https://github.com/0111-0222/uc-mcp [Read-only, date-aware MCP server for searching UnknownCheats forum threads via your own session cookies]
+- https://github.com/rahmoongats/reversing-knowledge-mcp [Local stdio MCP server to search and read allowlisted reversing and game-hacking web sources, with SSRF guards and Playwright fallback]
 - https://github.com/zinja-coder/apktool-mcp-server [A MCP Server for APK Tool (Part of Android Reverse Engineering MCP Suites)]
 - https://github.com/xjoker/delamain [Headless JADX MCP server for AI-driven Android APK/DEX/AAB reverse engineering]
 - https://github.com/FlyPhantomFly/android-re-mcp [PyPI MCP server with 89 Android RE tools: apktool/jadx, Frida hooking, mitmproxy traffic, smali/dex patch, packer ID, and protection/RASP workflows]
