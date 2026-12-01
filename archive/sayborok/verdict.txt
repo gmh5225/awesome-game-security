@@ -1,0 +1,5080 @@
+Project Path: arc_sayborok_verdict_k29nxk7t
+
+Source Tree:
+
+```txt
+arc_sayborok_verdict_k29nxk7t
+├── Directory.Build.props
+├── LICENSE
+├── README.md
+├── SECURITY.md
+├── Verdict.sln
+├── docs
+│   ├── driver-signing.md
+│   └── kernel-dev-setup.md
+├── src
+│   ├── Driver
+│   │   ├── Callbacks.c
+│   │   ├── Driver.h
+│   │   ├── DriverEntry.c
+│   │   ├── HardwareId.c
+│   │   ├── ProcessProtect.c
+│   │   ├── SharedProtocol.h
+│   │   ├── VerdictDrv.inf
+│   │   └── VerdictDrv.vcxproj
+│   ├── Verdict.Agent
+│   │   ├── Bridge
+│   │   │   ├── IKernelBridge.cs
+│   │   │   ├── RealKernelBridge.cs
+│   │   │   └── UserModeFallbackBridge.cs
+│   │   ├── Hardware
+│   │   │   └── WindowsHwidCollector.cs
+│   │   ├── Program.cs
+│   │   ├── Scanners
+│   │   │   ├── DriverBlacklistScanner.cs
+│   │   │   ├── ISecurityScanner.cs
+│   │   │   ├── MemoryIntegrityScanner.cs
+│   │   │   ├── ModuleIntegrityScanner.cs
+│   │   │   └── OverlayScanner.cs
+│   │   ├── Services
+│   │   │   └── AgentEngine.cs
+│   │   └── Verdict.Agent.csproj
+│   ├── Verdict.ClientSdk
+│   │   ├── AntiCheatClient.cs
+│   │   ├── NativeExports.cs
+│   │   └── Verdict.ClientSdk.csproj
+│   ├── Verdict.DemoGame
+│   │   ├── Program.cs
+│   │   └── Verdict.DemoGame.csproj
+│   ├── Verdict.RedTeamLab
+│   │   ├── Program.cs
+│   │   └── Verdict.RedTeamLab.csproj
+│   ├── Verdict.Server
+│   │   ├── Models
+│   │   │   └── ServerEntities.cs
+│   │   ├── Program.cs
+│   │   ├── Services
+│   │   │   ├── BanService.cs
+│   │   │   ├── HwidMatchingEngine.cs
+│   │   │   └── SessionHeartbeatService.cs
+│   │   ├── Storage
+│   │   │   └── IBanRepository.cs
+│   │   ├── Verdict.Server.csproj
+│   │   └── appsettings.json
+│   └── Verdict.Shared
+│       ├── Constants
+│       │   └── DriverIoctlCodes.cs
+│       ├── Models
+│       │   ├── Enums.cs
+│       │   ├── ProtocolModels.cs
+│       │   └── TelemetryModels.cs
+│       ├── Security
+│       │   ├── HwidHasher.cs
+│       │   └── MessageSigner.cs
+│       └── Verdict.Shared.csproj
+└── tests
+    └── Verdict.UnitTests
+        ├── HwidAndSecurityTests.cs
+        └── Verdict.UnitTests.csproj
+
+```
+
+`Directory.Build.props`:
+
+```props
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Authors>sayborok</Authors>
+    <RepositoryUrl>https://github.com/sayborok/verdict</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+</Project>
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 sayborok
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Verdict
+
+Hybrid open-source anti-cheat for Windows x64 built with **C# (.NET 10)** and a small **WDK kernel driver**.
+
+Windows does not run the .NET runtime in Ring 0, so Verdict splits the work cleanly: a minimal C driver handles `ObRegisterCallbacks`, process/thread/image notifications, and SMBIOS queries, while everything else—user-mode scanners, named-pipe IPC, HWID hashing, heartbeat attestation, and the ban backend—is written in .NET 10.
+
+If the driver isn't loaded (no WDK installed, or running on a normal dev box without test signing), the agent drops into user-mode fallback automatically so you can still build, run, and test the full .NET stack.
+
+## Architecture
+
+```text
+Game Process (C# / Unity / Godot / NativeAOT C++)
+   │
+   ├─► Verdict.ClientSdk ──(Signed Named Pipe)──► Verdict.Agent (.NET 10)
+   │                                                   │
+   │                                       ┌───────────┴────────────┐
+   │                                       ▼                        ▼
+   │                            VerdictDrv.sys (Ring 0)      User-Mode Scanners
+   │                            - ObRegisterCallbacks        - Unbacked RWX / PE check
+   │                            - Remote thread monitor      - Main module hash check
+   │                            - Image load monitor         - BYOVD driver blacklist
+   │                            - SMBIOS HWID query          - WinVerifyTrust / Overlays
+   │                                       │
+   └───────────────────────────────────────┴──(HTTP + Rotating Nonce)──► Verdict.Server (.NET 10)
+                                                                          - Weighted HWID matcher
+                                                                          - Instant & wave bans
+                                                                          - Ban evasion linking
+```
+
+## What's Included
+
+- **`src/Driver`** (`VerdictDrv.sys`) — WDM kernel driver in C. Strips `PROCESS_VM_READ`, `PROCESS_VM_WRITE`, `PROCESS_VM_OPERATION`, `PROCESS_CREATE_THREAD`, `THREAD_SET_CONTEXT`, and `THREAD_SUSPEND_RESUME` on handles opened against the protected game PID. Built with `/INTEGRITYCHECK`, `POOL_NX_OPTIN`, `ExAllocatePool2`, and an SDDL ACL limiting device access to `SYSTEM` and `Administrators`.
+- **`src/Verdict.Agent`** — Local agent bridging `\\.\VerdictDrv` over `DeviceIoControl` (with `UserModeFallbackBridge` when no driver is present). Runs memory integrity checks, Authenticode verification (`WinVerifyTrust`), BYOVD driver checks, and overlay window scans.
+- **`src/Verdict.ClientSdk`** — Client library for .NET games, plus `[UnmanagedCallersOnly]` C-ABI exports in `NativeExports.cs` if you want to publish a NativeAOT DLL for C++ / Unreal / Godot.
+- **`src/Verdict.Server`** — ASP.NET Core (.NET 10) backend. Handles rotating challenge-response heartbeats, HMAC-SHA256 HWID profiles, weighted fuzzy matching to catch partial spoofers, instant bans, and queued ban waves.
+- **`src/Verdict.DemoGame`** & **`src/Verdict.RedTeamLab`** — Sample target process and a locked-down local self-test harness (only targets `Verdict.DemoGame`) to verify handle stripping.
+- **`tests/Verdict.UnitTests`** — xUnit tests covering HWID placeholder filtering, fuzzy matching, ban evasion, ban waves, heartbeat verification, and driver blacklisting.
+
+## Quick Start
+
+Requires the .NET 10 runtime/SDK on Windows.
+
+```powershell
+git clone https://github.com/sayborok/verdict.git
+cd verdict
+
+dotnet test Verdict.sln
+```
+
+Run the local stack across three terminals:
+
+```powershell
+# Terminal 1 - Ban & HWID backend (http://localhost:5290)
+dotnet run --project src/Verdict.Server
+
+# Terminal 2 - Local agent (auto-connects to VerdictDrv if loaded, otherwise user-mode fallback)
+dotnet run --project src/Verdict.Agent
+
+# Terminal 3 - Protected demo game
+dotnet run --project src/Verdict.DemoGame -- player_01
+```
+
+Optionally run the self-test harness in a fourth terminal to verify `OpenProcess` / `ReadProcessMemory` behavior against `Verdict.DemoGame`:
+
+```powershell
+dotnet run --project src/Verdict.RedTeamLab
+```
+
+## Configuration
+
+Set these environment variables before deploying anywhere outside local dev:
+
+| Variable | Used By | Purpose |
+| :--- | :--- | :--- |
+| `VERDICT_SHARED_SECRET` | Agent, DemoGame, Server | HMAC key for IPC and heartbeat attestation |
+| `VERDICT_HWID_SALT` | Agent | Deployment salt for one-way hardware component hashing |
+| `VERDICT_SERVER_URL` | DemoGame / SDK | Base URL for `Verdict.Server` (default `http://localhost:5290`) |
+
+Raw hardware serials are hashed locally with `HMAC-SHA256` before leaving the client, and generic OEM placeholders (`To Be Filled By O.E.M.`, `00000000-...`, etc.) are dropped so they don't cause false HWID collisions.
+
+## Kernel Driver & Signing
+
+- Building and testing `VerdictDrv.sys` in a VM: [docs/kernel-dev-setup.md](docs/kernel-dev-setup.md)
+- How signing works for open-source/indie deployments (test signing vs. BYOS EV Attestation): [docs/driver-signing.md](docs/driver-signing.md)
+
+## Disclaimer
+
+This repository is strictly for defensive game protection and security research on software you own or have permission to test. See [SECURITY.md](SECURITY.md) for vulnerability reporting and anti-BYOVD rules.
+
+## License
+
+[MIT](LICENSE) — Copyright (c) 2026 [sayborok](https://github.com/sayborok)
+
+```
+
+`SECURITY.md`:
+
+```md
+# Security Policy
+
+## Scope
+
+Verdict is a defensive anti-cheat and security research project meant for software you own or have explicit authorization to test.
+
+## Kernel Driver Rules
+
+Pull requests touching `src/Driver` will be rejected if they introduce:
+
+- Arbitrary virtual or physical memory read/write IOCTLs
+- Arbitrary process termination or handle elevation IOCTLs
+- PatchGuard-incompatible hooks (SSDT, IDT, inline kernel patches)
+- Executable non-paged pool allocations (must remain HVCI compatible)
+
+## Reporting a Vulnerability
+
+If you find a security issue—especially a privilege escalation, pool corruption, or IOCTL bug in `src/Driver`, or an attestation bypass in `Verdict.Server`—please report it privately via GitHub Security Advisories on `sayborok/verdict` instead of opening a public issue.
+
+Include the affected component, reproduction steps, and any suggested fix if you have one.
+
+```
+
+`Verdict.sln`:
+
+```sln
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Verdict.Shared", "src\Verdict.Shared\Verdict.Shared.csproj", "{41F64786-C67F-4B2B-85A1-946D808114C9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Verdict.Server", "src\Verdict.Server\Verdict.Server.csproj", "{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Verdict.Agent", "src\Verdict.Agent\Verdict.Agent.csproj", "{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Verdict.ClientSdk", "src\Verdict.ClientSdk\Verdict.ClientSdk.csproj", "{17F9CD1E-5505-480C-8E19-F39298EEDB2D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Verdict.DemoGame", "src\Verdict.DemoGame\Verdict.DemoGame.csproj", "{E97D1E60-BF95-476A-B0A3-B6252B550C8C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Verdict.RedTeamLab", "src\Verdict.RedTeamLab\Verdict.RedTeamLab.csproj", "{400E5C87-69B3-451D-B338-18D09E525192}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Verdict.UnitTests", "tests\Verdict.UnitTests\Verdict.UnitTests.csproj", "{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Debug|x64.Build.0 = Debug|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Debug|x86.Build.0 = Debug|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Release|x64.ActiveCfg = Release|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Release|x64.Build.0 = Release|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Release|x86.ActiveCfg = Release|Any CPU
+		{41F64786-C67F-4B2B-85A1-946D808114C9}.Release|x86.Build.0 = Release|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Debug|x64.Build.0 = Debug|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Debug|x86.Build.0 = Debug|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Release|x64.ActiveCfg = Release|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Release|x64.Build.0 = Release|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Release|x86.ActiveCfg = Release|Any CPU
+		{1D094DD4-CCE6-48D6-AF6B-CA548E3FFBB1}.Release|x86.Build.0 = Release|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Debug|x64.Build.0 = Debug|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Debug|x86.Build.0 = Debug|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Release|x64.ActiveCfg = Release|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Release|x64.Build.0 = Release|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Release|x86.ActiveCfg = Release|Any CPU
+		{FFFC8CCB-2FF0-44AA-92C4-8389B5F24ACD}.Release|x86.Build.0 = Release|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Debug|x64.Build.0 = Debug|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Debug|x86.Build.0 = Debug|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Release|x64.ActiveCfg = Release|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Release|x64.Build.0 = Release|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Release|x86.ActiveCfg = Release|Any CPU
+		{17F9CD1E-5505-480C-8E19-F39298EEDB2D}.Release|x86.Build.0 = Release|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Debug|x64.Build.0 = Debug|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Debug|x86.Build.0 = Debug|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Release|x64.ActiveCfg = Release|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Release|x64.Build.0 = Release|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Release|x86.ActiveCfg = Release|Any CPU
+		{E97D1E60-BF95-476A-B0A3-B6252B550C8C}.Release|x86.Build.0 = Release|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Debug|x64.Build.0 = Debug|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Debug|x86.Build.0 = Debug|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Release|Any CPU.Build.0 = Release|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Release|x64.ActiveCfg = Release|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Release|x64.Build.0 = Release|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Release|x86.ActiveCfg = Release|Any CPU
+		{400E5C87-69B3-451D-B338-18D09E525192}.Release|x86.Build.0 = Release|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Debug|x64.Build.0 = Debug|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Debug|x86.Build.0 = Debug|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Release|x64.ActiveCfg = Release|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Release|x64.Build.0 = Release|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Release|x86.ActiveCfg = Release|Any CPU
+		{4BFCC0B8-7984-4B5B-A50C-4AF8A04C8E62}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
+
+```
+
+`docs/driver-signing.md`:
+
+```md
+# Driver Signing Guide
+
+64-bit Windows 10 and 11 enforce Driver Signature Enforcement (DSE), so an unsigned `.sys` file won't load on a normal end-user machine. If you're shipping Verdict with a real game, you need to understand how signing works and why this repo does not distribute a pre-signed binary.
+
+## Why Bring Your Own Signing (BYOS)?
+
+Publishing a single pre-signed open-source kernel driver for everyone to reuse is a bad idea for anti-cheat work:
+
+1. **BYOVD exposure.** If anyone finds a bug or abusable primitive in a widely distributed signed driver, malware authors will bundle it to attack security software. Microsoft then adds the driver to the Vulnerable Driver Blocklist and can revoke the signing certificate.
+2. **Isolated trust boundary.** When a studio builds and signs its own binary, it can change the device name, SDDL, ObRegisterCallbacks altitude, and agent verification checks to match its own game binary.
+3. **Microsoft Partner Center rules.** Attestation Signing for kernel drivers requires a verified organization (company/LLC/foundation) with an EV Code Signing certificate. Individual GitHub developers cannot enroll directly.
+
+## Deployment Modes
+
+| Mode | Who It's For | Signing Needed |
+| :--- | :--- | :--- |
+| **User-Mode Fallback** | Indie games, prototypes, contributors | None for kernel. Optional user-mode signing (e.g. SignPath) to quiet SmartScreen. |
+| **Test Signing (VM only)** | Local driver development and debugging | Free self-signed cert + `bcdedit /set testsigning on` inside an isolated VM. |
+| **Production Kernel (BYOS)** | Studios shipping Ring 0 protection to players | Your own EV certificate + Microsoft Partner Center Attestation Signing. |
+
+## Local Test Signing (VM Only)
+
+Do not leave test signing enabled on your daily machine—other games with kernel anti-cheats will refuse to launch. Always test inside Hyper-V or VMware.
+
+1. Enable test signing inside the VM and reboot:
+   ```powershell
+   bcdedit /set testsigning on
+   shutdown /r /t 0
+   ```
+2. Create and trust a local test certificate:
+   ```powershell
+   $cert = New-SelfSignedCertificate `
+       -Type CodeSigningCert `
+       -Subject "CN=Verdict Dev Test" `
+       -CertStoreLocation Cert:\CurrentUser\My
+
+   Export-Certificate -Cert $cert -FilePath .\VerdictTest.cer
+   Import-Certificate -FilePath .\VerdictTest.cer -CertStoreLocation Cert:\LocalMachine\Root
+   Import-Certificate -FilePath .\VerdictTest.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
+   ```
+3. Sign the compiled driver:
+   ```powershell
+   signtool sign /v /s My /n "Verdict Dev Test" /fd SHA256 /t http://timestamp.digicert.com VerdictDrv.sys
+   ```
+
+## Production Attestation Signing (Studios)
+
+Before submitting a build to Microsoft Partner Center:
+
+1. Request your own filter/object altitude from Microsoft and update `g_ObAltitude` in `src/Driver/ProcessProtect.c`.
+2. Replace `g_AcDeviceClassGuid` in `src/Driver/DriverEntry.c` and customize the device/symlink names in `src/Driver/SharedProtocol.h` and `src/Verdict.Shared/Constants/DriverIoctlCodes.cs`.
+3. Rotate `VERDICT_SHARED_SECRET` and `VERDICT_HWID_SALT` via environment variables or your secrets manager.
+4. Package `VerdictDrv.sys`, `VerdictDrv.inf`, and the `.pdb` into a `.cab` file, sign the `.cab` with your EV certificate, and submit it under **Hardware → Attestation Signing** in Partner Center.
+5. Ship the Microsoft-signed `.sys` and `.cat` files with your game installer.
+
+## Anti-BYOVD Design Rules
+
+`VerdictDrv.sys` intentionally omits any primitive that could turn it into a generic attack tool:
+
+- No arbitrary virtual or physical memory read/write IOCTLs.
+- No arbitrary process termination IOCTLs.
+- Device access is locked down via `IoCreateDeviceSecure` (`D:P(A;;GA;;;SY)(A;;GA;;;BA)`).
+- HVCI-compatible allocations (`ExAllocatePool2` with `POOL_FLAG_NON_PAGED`, `POOL_NX_OPTIN=1`, `/guard:cf`, `/INTEGRITYCHECK`).
+
+```
+
+`docs/kernel-dev-setup.md`:
+
+```md
+# Kernel Driver Development & VM Setup
+
+Notes for compiling `src/Driver/VerdictDrv.vcxproj` and testing it safely inside a Windows VM.
+
+## Build Machine Prerequisites
+
+- Visual Studio 2022 or newer with the **Desktop development with C++** workload and **MSVC x64 Spectre-mitigated libraries**
+- Windows SDK (10.0.22621+ or 10.0.26100+)
+- Windows Driver Kit (WDK) matching your installed Windows SDK version
+- .NET 10 SDK
+
+## Building the Driver
+
+Open a Developer PowerShell for Visual Studio and run:
+
+```powershell
+msbuild src\Driver\VerdictDrv.vcxproj /p:Configuration=Release /p:Platform=x64
+```
+
+`/INTEGRITYCHECK` is already enabled in the `.vcxproj` (required by Windows before `ObRegisterCallbacks` will succeed).
+
+## Loading and Testing in a VM
+
+1. Enable test signing on the VM (`bcdedit /set testsigning on`), reboot, and sign `VerdictDrv.sys` as described in [driver-signing.md](driver-signing.md).
+2. Copy `VerdictDrv.sys` into the VM (for example `C:\Verdict\VerdictDrv.sys`).
+3. Register and start the kernel service from an elevated shell:
+   ```powershell
+   sc.exe create VerdictDrv type= kernel start= demand binPath= "C:\Verdict\VerdictDrv.sys"
+   sc.exe start VerdictDrv
+   ```
+4. Turn on Driver Verifier to catch pool leaks, IRQL mistakes, or HVCI violations early:
+   ```powershell
+   verifier /standard /driver VerdictDrv.sys
+   ```
+5. Start `Verdict.Server`, run `Verdict.Agent` as Administrator (it should print `Connected to Ring 0 Kernel Driver`), start `Verdict.DemoGame`, and run `Verdict.RedTeamLab` to confirm `ReadProcessMemory` is blocked.
+6. Tear down cleanly after testing:
+   ```powershell
+   sc.exe stop VerdictDrv
+   sc.exe delete VerdictDrv
+   ```
+
+```
+
+`src/Driver/Callbacks.c`:
+
+```c
+#include "Driver.h"
+
+static VOID AcProcessNotifyCallback(
+    _Inout_ PEPROCESS Process,
+    _In_ HANDLE ProcessId,
+    _Inout_opt_ PPS_CREATE_NOTIFY_INFO CreateInfo)
+{
+    UNREFERENCED_PARAMETER(Process);
+
+    // Clear protection automatically when the protected game process exits
+    if (CreateInfo == NULL) {
+        ULONG exitingPid = (ULONG)(ULONG_PTR)ProcessId;
+        InterlockedCompareExchange(&g_AcState.ProtectedPid, 0, (LONG)exitingPid);
+    }
+}
+
+static VOID AcThreadNotifyCallback(
+    _In_ HANDLE ProcessId,
+    _In_ HANDLE ThreadId,
+    _In_ BOOLEAN Create)
+{
+    UNREFERENCED_PARAMETER(ThreadId);
+
+    if (!Create) {
+        return;
+    }
+
+    ULONG protectedPid = (ULONG)InterlockedCompareExchange(&g_AcState.ProtectedPid, 0, 0);
+    if (protectedPid == 0) {
+        return;
+    }
+
+    ULONG targetPid = (ULONG)(ULONG_PTR)ProcessId;
+    ULONG creatorPid = (ULONG)(ULONG_PTR)PsGetCurrentProcessId();
+
+    // Flag remote thread creation targeting the protected process
+    if (targetPid == protectedPid && creatorPid != protectedPid && creatorPid > 4) {
+        AcPushEvent(
+            AC_EVENT_REMOTE_THREAD,
+            creatorPid,
+            targetPid,
+            0,
+            0,
+            0,
+            "Remote thread creation detected targeting protected process");
+    }
+}
+
+static VOID AcImageLoadNotifyCallback(
+    _In_opt_ PUNICODE_STRING FullImageName,
+    _In_ HANDLE ProcessId,
+    _In_ PIMAGE_INFO ImageInfo)
+{
+    ULONG protectedPid = (ULONG)InterlockedCompareExchange(&g_AcState.ProtectedPid, 0, 0);
+    if (protectedPid == 0) {
+        return;
+    }
+
+    ULONG targetPid = (ULONG)(ULONG_PTR)ProcessId;
+    if (targetPid != protectedPid || ImageInfo == NULL) {
+        return;
+    }
+
+    // Report non-system image loads into the protected game process for Agent signature audit
+    if (FullImageName != NULL && FullImageName->Buffer != NULL) {
+        ANSI_STRING ansiName = { 0 };
+        if (NT_SUCCESS(RtlUnicodeStringToAnsiString(&ansiName, FullImageName, TRUE))) {
+            // Simple prefix filter to skip standard Windows system paths
+            if (ansiName.Length > 0 &&
+                strstr(ansiName.Buffer, "\\Windows\\System32\\") == NULL &&
+                strstr(ansiName.Buffer, "\\Windows\\SysWOW64\\") == NULL) {
+                AcPushEvent(
+                    AC_EVENT_SUSPICIOUS_IMAGE,
+                    targetPid,
+                    targetPid,
+                    0,
+                    0,
+                    (ULONGLONG)(ULONG_PTR)ImageInfo->ImageBase,
+                    ansiName.Buffer);
+            }
+            RtlFreeAnsiString(&ansiName);
+        }
+    }
+}
+
+NTSTATUS AcRegisterSystemCallbacks(VOID)
+{
+    NTSTATUS status;
+
+    status = PsSetCreateProcessNotifyRoutineEx(AcProcessNotifyCallback, FALSE);
+    if (NT_SUCCESS(status)) {
+        g_AcState.ProcessCallbackRegistered = TRUE;
+    }
+
+    status = PsSetCreateThreadNotifyRoutine(AcThreadNotifyCallback);
+    if (NT_SUCCESS(status)) {
+        g_AcState.ThreadCallbackRegistered = TRUE;
+    }
+
+    status = PsSetLoadImageNotifyRoutine(AcImageLoadNotifyCallback);
+    if (NT_SUCCESS(status)) {
+        g_AcState.ImageCallbackRegistered = TRUE;
+    }
+
+    return STATUS_SUCCESS;
+}
+
+VOID AcUnregisterSystemCallbacks(VOID)
+{
+    if (g_AcState.ImageCallbackRegistered) {
+        PsRemoveLoadImageNotifyRoutine(AcImageLoadNotifyCallback);
+        g_AcState.ImageCallbackRegistered = FALSE;
+    }
+
+    if (g_AcState.ThreadCallbackRegistered) {
+        PsRemoveCreateThreadNotifyRoutine(AcThreadNotifyCallback);
+        g_AcState.ThreadCallbackRegistered = FALSE;
+    }
+
+    if (g_AcState.ProcessCallbackRegistered) {
+        PsSetCreateProcessNotifyRoutineEx(AcProcessNotifyCallback, TRUE);
+        g_AcState.ProcessCallbackRegistered = FALSE;
+    }
+}
+
+```
+
+`src/Driver/Driver.h`:
+
+```h
+#pragma once
+
+#include <ntddk.h>
+#include <wdmsec.h>
+#include <aux_klib.h>
+#include <ntstrsafe.h>
+#include "SharedProtocol.h"
+
+#define AC_POOL_TAG         'rDcA' // 'AcDr'
+#define AC_EVENT_QUEUE_CAP  128
+
+// Standard process/thread access masks we strip from unauthorized callers
+#define AC_PROCESS_VM_OPERATION     0x0008
+#define AC_PROCESS_VM_READ          0x0010
+#define AC_PROCESS_VM_WRITE         0x0020
+#define AC_PROCESS_CREATE_THREAD    0x0002
+#define AC_THREAD_SUSPEND_RESUME    0x0002
+#define AC_THREAD_SET_CONTEXT       0x0010
+
+typedef struct _AC_GLOBAL_STATE {
+    PDEVICE_OBJECT DeviceObject;
+    PVOID ObCallbackHandle;
+    BOOLEAN HandleCallbackRegistered;
+    BOOLEAN ProcessCallbackRegistered;
+    BOOLEAN ThreadCallbackRegistered;
+    BOOLEAN ImageCallbackRegistered;
+
+    volatile LONG ProtectedPid;
+    volatile LONG AuthorizedAgentPid;
+    volatile LONG64 BlockedHandleAttempts;
+
+    KSPIN_LOCK EventQueueLock;
+    AC_DRIVER_EVENT EventQueue[AC_EVENT_QUEUE_CAP];
+    ULONG QueueHead;
+    ULONG QueueTail;
+    ULONG QueueCount;
+} AC_GLOBAL_STATE, *PAC_GLOBAL_STATE;
+
+extern AC_GLOBAL_STATE g_AcState;
+
+// Telemetry ring buffer
+VOID AcPushEvent(
+    _In_ ULONG EventType,
+    _In_ ULONG SourcePid,
+    _In_ ULONG TargetPid,
+    _In_ ULONG DesiredAccess,
+    _In_ ULONG StrippedAccess,
+    _In_ ULONGLONG MemoryAddress,
+    _In_z_ PCSTR Details);
+
+ULONG AcDrainEvents(
+    _Out_writes_(MaxEvents) PAC_DRIVER_EVENT OutBuffer,
+    _In_ ULONG MaxEvents);
+
+// Process & Handle Protection (ObRegisterCallbacks)
+NTSTATUS AcRegisterHandleProtection(VOID);
+VOID AcUnregisterHandleProtection(VOID);
+
+// Process / Thread / Image Callbacks
+NTSTATUS AcRegisterSystemCallbacks(VOID);
+VOID AcUnregisterSystemCallbacks(VOID);
+
+// Ring 0 Hardware Identification (SMBIOS)
+NTSTATUS AcQueryHardwareIdentifiers(_Out_ PAC_HWID_RESPONSE Response);
+
+```
+
+`src/Driver/DriverEntry.c`:
+
+```c
+#include "Driver.h"
+
+AC_GLOBAL_STATE g_AcState = { 0 };
+
+// SDDL restricting device access strictly to SYSTEM and Built-in Administrators.
+// Prevents unprivileged user processes from opening \\.\VerdictDrv.
+static UNICODE_STRING g_DeviceSddl = RTL_CONSTANT_STRING(L"D:P(A;;GA;;;SY)(A;;GA;;;BA)");
+// Custom GUID for IoCreateDeviceSecure
+static const GUID g_AcDeviceClassGuid =
+    { 0x8a4e91c2, 0x3b71, 0x4f0e, { 0x9c, 0x15, 0x62, 0xd4, 0xa8, 0x71, 0xe3, 0x09 } };
+
+VOID AcPushEvent(
+    _In_ ULONG EventType,
+    _In_ ULONG SourcePid,
+    _In_ ULONG TargetPid,
+    _In_ ULONG DesiredAccess,
+    _In_ ULONG StrippedAccess,
+    _In_ ULONGLONG MemoryAddress,
+    _In_z_ PCSTR Details)
+{
+    KIRQL oldIrql;
+    LARGE_INTEGER now;
+    KeQuerySystemTimePrecise(&now);
+
+    KeAcquireSpinLock(&g_AcState.EventQueueLock, &oldIrql);
+
+    PAC_DRIVER_EVENT slot = &g_AcState.EventQueue[g_AcState.QueueTail];
+    RtlZeroMemory(slot, sizeof(AC_DRIVER_EVENT));
+    slot->EventType = EventType;
+    slot->SourcePid = SourcePid;
+    slot->TargetPid = TargetPid;
+    slot->DesiredAccess = DesiredAccess;
+    slot->StrippedAccess = StrippedAccess;
+    slot->MemoryAddress = MemoryAddress;
+    slot->TimestampFileTime = now.QuadPart;
+
+    if (Details != NULL) {
+        RtlStringCbCopyA(slot->Details, sizeof(slot->Details), Details);
+    }
+
+    g_AcState.QueueTail = (g_AcState.QueueTail + 1) % AC_EVENT_QUEUE_CAP;
+    if (g_AcState.QueueCount == AC_EVENT_QUEUE_CAP) {
+        // Drop oldest event when queue is full
+        g_AcState.QueueHead = (g_AcState.QueueHead + 1) % AC_EVENT_QUEUE_CAP;
+    } else {
+        g_AcState.QueueCount++;
+    }
+
+    KeReleaseSpinLock(&g_AcState.EventQueueLock, oldIrql);
+}
+
+ULONG AcDrainEvents(
+    _Out_writes_(MaxEvents) PAC_DRIVER_EVENT OutBuffer,
+    _In_ ULONG MaxEvents)
+{
+    KIRQL oldIrql;
+    ULONG drained = 0;
+
+    KeAcquireSpinLock(&g_AcState.EventQueueLock, &oldIrql);
+
+    while (drained < MaxEvents && g_AcState.QueueCount > 0) {
+        RtlCopyMemory(
+            &OutBuffer[drained],
+            &g_AcState.EventQueue[g_AcState.QueueHead],
+            sizeof(AC_DRIVER_EVENT));
+
+        g_AcState.QueueHead = (g_AcState.QueueHead + 1) % AC_EVENT_QUEUE_CAP;
+        g_AcState.QueueCount--;
+        drained++;
+    }
+
+    KeReleaseSpinLock(&g_AcState.EventQueueLock, oldIrql);
+    return drained;
+}
+
+static NTSTATUS AcDispatchCreateClose(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PIRP Irp)
+{
+    UNREFERENCED_PARAMETER(DeviceObject);
+    PIO_STACK_LOCATION stack = IoGetCurrentIrpStackLocation(Irp);
+
+    if (stack->MajorFunction == IRP_MJ_CREATE) {
+        // Track the authorized elevated agent PID when it opens the control device
+        InterlockedExchange(&g_AcState.AuthorizedAgentPid, (LONG)(ULONG_PTR)PsGetCurrentProcessId());
+    } else if (stack->MajorFunction == IRP_MJ_CLOSE) {
+        ULONG closingPid = (ULONG)(ULONG_PTR)PsGetCurrentProcessId();
+        InterlockedCompareExchange(&g_AcState.AuthorizedAgentPid, 0, (LONG)closingPid);
+    }
+
+    Irp->IoStatus.Status = STATUS_SUCCESS;
+    Irp->IoStatus.Information = 0;
+    IoCompleteRequest(Irp, IO_NO_INCREMENT);
+    return STATUS_SUCCESS;
+}
+
+static NTSTATUS AcDispatchDeviceControl(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PIRP Irp)
+{
+    UNREFERENCED_PARAMETER(DeviceObject);
+    PIO_STACK_LOCATION stack = IoGetCurrentIrpStackLocation(Irp);
+    ULONG ioctl = stack->Parameters.DeviceIoControl.IoControlCode;
+    ULONG inLen = stack->Parameters.DeviceIoControl.InputBufferLength;
+    ULONG outLen = stack->Parameters.DeviceIoControl.OutputBufferLength;
+    PVOID buffer = Irp->AssociatedIrp.SystemBuffer;
+
+    NTSTATUS status = STATUS_INVALID_DEVICE_REQUEST;
+    ULONG_PTR bytesReturned = 0;
+
+    switch (ioctl) {
+    case IOCTL_AC_SET_PROTECTED_PID:
+        if (buffer != NULL && inLen >= sizeof(AC_PROTECT_PID_REQUEST)) {
+            PAC_PROTECT_PID_REQUEST req = (PAC_PROTECT_PID_REQUEST)buffer;
+            InterlockedExchange(&g_AcState.ProtectedPid, (LONG)req->ProcessId);
+            status = STATUS_SUCCESS;
+        } else {
+            status = STATUS_BUFFER_TOO_SMALL;
+        }
+        break;
+
+    case IOCTL_AC_CLEAR_PROTECTED:
+        InterlockedExchange(&g_AcState.ProtectedPid, 0);
+        status = STATUS_SUCCESS;
+        break;
+
+    case IOCTL_AC_GET_STATUS:
+        if (buffer != NULL && outLen >= sizeof(AC_DRIVER_STATUS)) {
+            PAC_DRIVER_STATUS outStatus = (PAC_DRIVER_STATUS)buffer;
+            RtlZeroMemory(outStatus, sizeof(AC_DRIVER_STATUS));
+            outStatus->VersionMajor = AC_VERSION_MAJOR;
+            outStatus->VersionMinor = AC_VERSION_MINOR;
+            outStatus->VersionPatch = AC_VERSION_PATCH;
+            outStatus->ProtectedPid = (ULONG)InterlockedCompareExchange(&g_AcState.ProtectedPid, 0, 0);
+            outStatus->HandleCallbackRegistered = g_AcState.HandleCallbackRegistered ? 1 : 0;
+            outStatus->BlockedHandleAttempts = (ULONGLONG)InterlockedCompareExchange64(&g_AcState.BlockedHandleAttempts, 0, 0);
+            bytesReturned = sizeof(AC_DRIVER_STATUS);
+            status = STATUS_SUCCESS;
+        } else {
+            status = STATUS_BUFFER_TOO_SMALL;
+        }
+        break;
+
+    case IOCTL_AC_POLL_EVENTS:
+        if (buffer != NULL && outLen >= sizeof(AC_DRIVER_EVENT)) {
+            ULONG maxEvents = outLen / sizeof(AC_DRIVER_EVENT);
+            ULONG count = AcDrainEvents((PAC_DRIVER_EVENT)buffer, maxEvents);
+            bytesReturned = (ULONG_PTR)count * sizeof(AC_DRIVER_EVENT);
+            status = STATUS_SUCCESS;
+        } else {
+            status = STATUS_BUFFER_TOO_SMALL;
+        }
+        break;
+
+    case IOCTL_AC_QUERY_HWID:
+        if (buffer != NULL && outLen >= sizeof(AC_HWID_RESPONSE)) {
+            status = AcQueryHardwareIdentifiers((PAC_HWID_RESPONSE)buffer);
+            if (NT_SUCCESS(status)) {
+                bytesReturned = sizeof(AC_HWID_RESPONSE);
+            }
+        } else {
+            status = STATUS_BUFFER_TOO_SMALL;
+        }
+        break;
+
+    default:
+        status = STATUS_INVALID_DEVICE_REQUEST;
+        break;
+    }
+
+    Irp->IoStatus.Status = status;
+    Irp->IoStatus.Information = bytesReturned;
+    IoCompleteRequest(Irp, IO_NO_INCREMENT);
+    return status;
+}
+
+static VOID DriverUnload(_In_ PDRIVER_OBJECT DriverObject)
+{
+    UNICODE_STRING symLink = RTL_CONSTANT_STRING(AC_SYMBOLIC_LINK);
+
+    AcUnregisterSystemCallbacks();
+    AcUnregisterHandleProtection();
+
+    IoDeleteSymbolicLink(&symLink);
+    if (DriverObject->DeviceObject != NULL) {
+        IoDeleteDevice(DriverObject->DeviceObject);
+    }
+
+    KdPrint(("[VerdictDrv] Unloaded cleanly.\n"));
+}
+
+NTSTATUS DriverEntry(_In_ PDRIVER_OBJECT DriverObject, _In_ PUNICODE_STRING RegistryPath)
+{
+    UNREFERENCED_PARAMETER(RegistryPath);
+
+    // Enable NX non-paged pool opt-in (HVCI / Memory Integrity best practice)
+    ExInitializeDriverRuntime(DrvRtPoolNxOptIn);
+    KeInitializeSpinLock(&g_AcState.EventQueueLock);
+
+    NTSTATUS status = AuxKlibInitialize();
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
+    UNICODE_STRING deviceName = RTL_CONSTANT_STRING(AC_DEVICE_NAME);
+    UNICODE_STRING symLink = RTL_CONSTANT_STRING(AC_SYMBOLIC_LINK);
+
+    status = IoCreateDeviceSecure(
+        DriverObject,
+        0,
+        &deviceName,
+        FILE_DEVICE_UNKNOWN,
+        FILE_DEVICE_SECURE_OPEN,
+        FALSE,
+        &g_DeviceSddl,
+        &g_AcDeviceClassGuid,
+        &g_AcState.DeviceObject);
+
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[VerdictDrv] IoCreateDeviceSecure failed: 0x%08X\n", status));
+        return status;
+    }
+
+    status = IoCreateSymbolicLink(&symLink, &deviceName);
+    if (!NT_SUCCESS(status)) {
+        IoDeleteDevice(g_AcState.DeviceObject);
+        return status;
+    }
+
+    DriverObject->MajorFunction[IRP_MJ_CREATE] = AcDispatchCreateClose;
+    DriverObject->MajorFunction[IRP_MJ_CLOSE] = AcDispatchCreateClose;
+    DriverObject->MajorFunction[IRP_MJ_DEVICE_CONTROL] = AcDispatchDeviceControl;
+    DriverObject->DriverUnload = DriverUnload;
+
+    status = AcRegisterHandleProtection();
+    if (!NT_SUCCESS(status)) {
+        // Non-fatal in dev builds without /INTEGRITYCHECK, still log clearly
+        KdPrint(("[VerdictDrv] ObRegisterCallbacks failed: 0x%08X (ensure /INTEGRITYCHECK)\n", status));
+    }
+
+    status = AcRegisterSystemCallbacks();
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[VerdictDrv] System callback registration partial/failed: 0x%08X\n", status));
+    }
+
+    KdPrint(("[VerdictDrv] Initialized successfully (v%u.%u.%u).\n",
+        AC_VERSION_MAJOR, AC_VERSION_MINOR, AC_VERSION_PATCH));
+    return STATUS_SUCCESS;
+}
+
+```
+
+`src/Driver/HardwareId.c`:
+
+```c
+#include "Driver.h"
+
+#define AC_FIRMWARE_RSMB    'RSMB'
+
+#pragma pack(push, 1)
+typedef struct _RAW_SMBIOS_HEADER {
+    UCHAR Used20CallingMethod;
+    UCHAR SMBIOSMajorVersion;
+    UCHAR SMBIOSMinorVersion;
+    UCHAR DmiRevision;
+    ULONG Length;
+    UCHAR SMBIOSTableData[1];
+} RAW_SMBIOS_HEADER, *PRAW_SMBIOS_HEADER;
+
+typedef struct _SMBIOS_STRUCT_HEADER {
+    UCHAR Type;
+    UCHAR Length;
+    USHORT Handle;
+} SMBIOS_STRUCT_HEADER, *PSMBIOS_STRUCT_HEADER;
+#pragma pack(pop)
+
+static VOID AcCopySmbiosString(
+    _In_reads_bytes_(TableEnd - StructStart) const UCHAR* StructStart,
+    _In_ UCHAR StructLength,
+    _In_ const UCHAR* TableEnd,
+    _In_ UCHAR StringIndex,
+    _Out_writes_(OutSize) PCHAR OutBuffer,
+    _In_ SIZE_T OutSize)
+{
+    if (StringIndex == 0 || OutSize == 0) {
+        return;
+    }
+
+    const UCHAR* cursor = StructStart + StructLength;
+    UCHAR current = 1;
+
+    while (cursor < TableEnd && *cursor != 0) {
+        const UCHAR* strStart = cursor;
+        while (cursor < TableEnd && *cursor != 0) {
+            cursor++;
+        }
+
+        if (current == StringIndex) {
+            SIZE_T len = (SIZE_T)(cursor - strStart);
+            if (len >= OutSize) {
+                len = OutSize - 1;
+            }
+            RtlCopyMemory(OutBuffer, strStart, len);
+            OutBuffer[len] = '\0';
+            return;
+        }
+
+        cursor++; // skip null terminator
+        current++;
+    }
+}
+
+NTSTATUS AcQueryHardwareIdentifiers(_Out_ PAC_HWID_RESPONSE Response)
+{
+    RtlZeroMemory(Response, sizeof(AC_HWID_RESPONSE));
+
+    ULONG bufferSize = 0;
+    NTSTATUS status = AuxKlibGetSystemFirmwareTable(AC_FIRMWARE_RSMB, 0, NULL, 0, &bufferSize);
+    if (status != STATUS_BUFFER_TOO_SMALL || bufferSize < sizeof(RAW_SMBIOS_HEADER) || bufferSize > 1024 * 1024) {
+        return STATUS_SUCCESS; // Return empty fields rather than failing IOCTL
+    }
+
+    // HVCI-compliant non-paged zeroed allocation
+    PVOID rawBuffer = ExAllocatePool2(POOL_FLAG_NON_PAGED, bufferSize, AC_POOL_TAG);
+    if (rawBuffer == NULL) {
+        return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    status = AuxKlibGetSystemFirmwareTable(AC_FIRMWARE_RSMB, 0, rawBuffer, bufferSize, &bufferSize);
+    if (NT_SUCCESS(status)) {
+        PRAW_SMBIOS_HEADER header = (PRAW_SMBIOS_HEADER)rawBuffer;
+        ULONG tableLen = header->Length;
+        const UCHAR* cursor = header->SMBIOSTableData;
+        const UCHAR* tableEnd = header->SMBIOSTableData + tableLen;
+
+        if ((ULONG_PTR)(tableEnd - (const UCHAR*)rawBuffer) <= bufferSize) {
+            while (cursor + sizeof(SMBIOS_STRUCT_HEADER) <= tableEnd) {
+                PSMBIOS_STRUCT_HEADER sh = (PSMBIOS_STRUCT_HEADER)cursor;
+                if (sh->Length < sizeof(SMBIOS_STRUCT_HEADER) || cursor + sh->Length > tableEnd) {
+                    break;
+                }
+
+                // Type 1: System Information -> UUID at offset 0x08 (16 bytes)
+                if (sh->Type == 1 && sh->Length >= 24) {
+                    const UCHAR* u = cursor + 8;
+                    RtlStringCbPrintfA(
+                        Response->SmbiosUuid,
+                        sizeof(Response->SmbiosUuid),
+                        "%02X%02X%02X%02X-%02X%02X-%02X%02X-%02X%02X-%02X%02X%02X%02X%02X%02X",
+                        u[3], u[2], u[1], u[0],
+                        u[5], u[4],
+                        u[7], u[6],
+                        u[8], u[9],
+                        u[10], u[11], u[12], u[13], u[14], u[15]);
+                }
+
+                // Type 2: Baseboard Information -> Serial Number string index at offset 0x07
+                if (sh->Type == 2 && sh->Length >= 8) {
+                    UCHAR serialIdx = cursor[7];
+                    AcCopySmbiosString(
+                        cursor,
+                        sh->Length,
+                        tableEnd,
+                        serialIdx,
+                        Response->MotherboardSerial,
+                        sizeof(Response->MotherboardSerial));
+                }
+
+                // Advance past string section terminated by double null (\0\0)
+                cursor += sh->Length;
+                while (cursor + 1 < tableEnd && !(cursor[0] == 0 && cursor[1] == 0)) {
+                    cursor++;
+                }
+                cursor += 2;
+            }
+        }
+    }
+
+    ExFreePoolWithTag(rawBuffer, AC_POOL_TAG);
+    return STATUS_SUCCESS;
+}
+
+```
+
+`src/Driver/ProcessProtect.c`:
+
+```c
+#include "Driver.h"
+
+// Registered altitude for open-source anti-cheat testing.
+// Commercial releases MUST request an official altitude from Microsoft.
+static UNICODE_STRING g_ObAltitude = RTL_CONSTANT_STRING(L"327540");
+
+static OB_PREOP_CALLBACK_STATUS AcPreOperationCallback(
+    _In_ PVOID RegistrationContext,
+    _Inout_ POB_PRE_OPERATION_INFORMATION OperationInformation)
+{
+    UNREFERENCED_PARAMETER(RegistrationContext);
+
+    // Never interfere with kernel-mode handles
+    if (OperationInformation->KernelHandle) {
+        return OB_PREOP_SUCCESS;
+    }
+
+    ULONG protectedPid = (ULONG)InterlockedCompareExchange(&g_AcState.ProtectedPid, 0, 0);
+    if (protectedPid == 0) {
+        return OB_PREOP_SUCCESS;
+    }
+
+    ULONG callerPid = (ULONG)(ULONG_PTR)PsGetCurrentProcessId();
+    ULONG agentPid = (ULONG)InterlockedCompareExchange(&g_AcState.AuthorizedAgentPid, 0, 0);
+
+    // Allow System (PID 4), the game itself, and the authorized Verdict.Agent service
+    if (callerPid <= 4 || callerPid == protectedPid || (agentPid != 0 && callerPid == agentPid)) {
+        return OB_PREOP_SUCCESS;
+    }
+
+    ACCESS_MASK* desiredAccessPtr = NULL;
+    if (OperationInformation->Operation == OB_OPERATION_HANDLE_CREATE) {
+        desiredAccessPtr = &OperationInformation->Parameters->CreateHandleInformation.DesiredAccess;
+    } else if (OperationInformation->Operation == OB_OPERATION_HANDLE_DUPLICATE) {
+        desiredAccessPtr = &OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess;
+    } else {
+        return OB_PREOP_SUCCESS;
+    }
+
+    if (OperationInformation->ObjectType == *PsProcessType) {
+        PEPROCESS targetProcess = (PEPROCESS)OperationInformation->Object;
+        ULONG targetPid = (ULONG)(ULONG_PTR)PsGetProcessId(targetProcess);
+
+        if (targetPid == protectedPid) {
+            const ACCESS_MASK blockedMask =
+                AC_PROCESS_VM_READ |
+                AC_PROCESS_VM_WRITE |
+                AC_PROCESS_VM_OPERATION |
+                AC_PROCESS_CREATE_THREAD;
+
+            ACCESS_MASK original = *desiredAccessPtr;
+            ACCESS_MASK stripped = original & blockedMask;
+            if (stripped != 0) {
+                *desiredAccessPtr &= ~blockedMask;
+                InterlockedIncrement64(&g_AcState.BlockedHandleAttempts);
+
+                AcPushEvent(
+                    AC_EVENT_HANDLE_STRIPPED,
+                    callerPid,
+                    targetPid,
+                    original,
+                    stripped,
+                    0,
+                    "Process handle memory/injection rights stripped");
+            }
+        }
+    } else if (OperationInformation->ObjectType == *PsThreadType) {
+        PETHREAD targetThread = (PETHREAD)OperationInformation->Object;
+        ULONG targetPid = (ULONG)(ULONG_PTR)PsGetThreadProcessId(targetThread);
+
+        if (targetPid == protectedPid) {
+            const ACCESS_MASK blockedMask =
+                AC_THREAD_SUSPEND_RESUME |
+                AC_THREAD_SET_CONTEXT;
+
+            ACCESS_MASK original = *desiredAccessPtr;
+            ACCESS_MASK stripped = original & blockedMask;
+            if (stripped != 0) {
+                *desiredAccessPtr &= ~blockedMask;
+                InterlockedIncrement64(&g_AcState.BlockedHandleAttempts);
+
+                AcPushEvent(
+                    AC_EVENT_HANDLE_STRIPPED,
+                    callerPid,
+                    targetPid,
+                    original,
+                    stripped,
+                    0,
+                    "Thread handle context/suspend rights stripped");
+            }
+        }
+    }
+
+    return OB_PREOP_SUCCESS;
+}
+
+NTSTATUS AcRegisterHandleProtection(VOID)
+{
+    OB_OPERATION_REGISTRATION opRegs[2] = { 0 };
+    OB_CALLBACK_REGISTRATION cbReg = { 0 };
+
+    opRegs[0].ObjectType = PsProcessType;
+    opRegs[0].Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
+    opRegs[0].PreOperation = AcPreOperationCallback;
+
+    opRegs[1].ObjectType = PsThreadType;
+    opRegs[1].Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
+    opRegs[1].PreOperation = AcPreOperationCallback;
+
+    cbReg.Version = OB_FLT_REGISTRATION_VERSION;
+    cbReg.OperationRegistrationCount = 2;
+    cbReg.Altitude = g_ObAltitude;
+    cbReg.RegistrationContext = NULL;
+    cbReg.OperationRegistration = opRegs;
+
+    NTSTATUS status = ObRegisterCallbacks(&cbReg, &g_AcState.ObCallbackHandle);
+    if (NT_SUCCESS(status)) {
+        g_AcState.HandleCallbackRegistered = TRUE;
+    }
+
+    return status;
+}
+
+VOID AcUnregisterHandleProtection(VOID)
+{
+    if (g_AcState.HandleCallbackRegistered && g_AcState.ObCallbackHandle != NULL) {
+        ObUnRegisterCallbacks(g_AcState.ObCallbackHandle);
+        g_AcState.ObCallbackHandle = NULL;
+        g_AcState.HandleCallbackRegistered = FALSE;
+    }
+}
+
+```
+
+`src/Driver/SharedProtocol.h`:
+
+```h
+#pragma once
+
+// Shared binary IOCTL protocol between Ring 0 driver (src/Driver)
+// and Ring 3 .NET 10 Agent (src/Verdict.Agent/Bridge/RealKernelBridge.cs).
+
+#ifdef _KERNEL_MODE
+#include <ntddk.h>
+#else
+#include <windows.h>
+#include <winioctl.h>
+#endif
+
+#define AC_VERSION_MAJOR 1
+#define AC_VERSION_MINOR 0
+#define AC_VERSION_PATCH 0
+
+#define AC_DEVICE_NAME      L"\\Device\\VerdictDrv"
+#define AC_SYMBOLIC_LINK    L"\\DosDevices\\VerdictDrv"
+
+// Must stay strictly synchronized with src/Verdict.Shared/Constants/DriverIoctlCodes.cs
+#define IOCTL_AC_SET_PROTECTED_PID  CTL_CODE(FILE_DEVICE_UNKNOWN, 0x801, METHOD_BUFFERED, FILE_READ_ACCESS | FILE_WRITE_ACCESS)
+#define IOCTL_AC_CLEAR_PROTECTED    CTL_CODE(FILE_DEVICE_UNKNOWN, 0x802, METHOD_BUFFERED, FILE_READ_ACCESS | FILE_WRITE_ACCESS)
+#define IOCTL_AC_GET_STATUS         CTL_CODE(FILE_DEVICE_UNKNOWN, 0x803, METHOD_BUFFERED, FILE_READ_ACCESS)
+#define IOCTL_AC_POLL_EVENTS        CTL_CODE(FILE_DEVICE_UNKNOWN, 0x804, METHOD_BUFFERED, FILE_READ_ACCESS)
+#define IOCTL_AC_QUERY_HWID         CTL_CODE(FILE_DEVICE_UNKNOWN, 0x805, METHOD_BUFFERED, FILE_READ_ACCESS)
+
+#define AC_EVENT_NONE               0
+#define AC_EVENT_HANDLE_STRIPPED    1
+#define AC_EVENT_REMOTE_THREAD      2
+#define AC_EVENT_SUSPICIOUS_IMAGE   3
+#define AC_EVENT_UNBACKED_MEMORY    4
+#define AC_EVENT_HEARTBEAT          5
+
+#pragma pack(push, 1)
+
+typedef struct _AC_PROTECT_PID_REQUEST {
+    ULONG ProcessId;
+} AC_PROTECT_PID_REQUEST, *PAC_PROTECT_PID_REQUEST;
+
+typedef struct _AC_DRIVER_STATUS {
+    ULONG VersionMajor;
+    ULONG VersionMinor;
+    ULONG VersionPatch;
+    ULONG ProtectedPid;
+    UCHAR HandleCallbackRegistered;
+    ULONGLONG BlockedHandleAttempts;
+} AC_DRIVER_STATUS, *PAC_DRIVER_STATUS;
+
+typedef struct _AC_DRIVER_EVENT {
+    ULONG EventType;
+    ULONG SourcePid;
+    ULONG TargetPid;
+    ULONG DesiredAccess;
+    ULONG StrippedAccess;
+    ULONGLONG MemoryAddress;
+    LONGLONG TimestampFileTime;
+    CHAR Details[128];
+} AC_DRIVER_EVENT, *PAC_DRIVER_EVENT;
+
+typedef struct _AC_HWID_RESPONSE {
+    CHAR SmbiosUuid[64];
+    CHAR MotherboardSerial[64];
+    CHAR DiskSerial[64];
+} AC_HWID_RESPONSE, *PAC_HWID_RESPONSE;
+
+#pragma pack(pop)
+
+```
+
+`src/Driver/VerdictDrv.inf`:
+
+```inf
+;
+; VerdictDrv.inf - Minimal WDM Service INF for Verdict Kernel Driver
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ManufacturerName%
+CatalogFile = VerdictDrv.cat
+DriverVer   = 12/01/2026,1.0.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+VerdictDrv.sys = 1,,
+
+[DefaultInstall.NTamd64]
+CopyFiles = @VerdictDrv.sys
+
+[DefaultInstall.NTamd64.Services]
+AddService = VerdictDrv,,Verdict_Service_Inst
+
+[Verdict_Service_Inst]
+DisplayName    = %ServiceName%
+ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
+StartType      = 3               ; SERVICE_DEMAND_START
+ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %13%\VerdictDrv.sys
+
+[Strings]
+ManufacturerName = "Verdict Open Source"
+ServiceName      = "Verdict Kernel Protection Driver"
+DiskName         = "Verdict Driver Installation Disk"
+
+```
+
+`src/Driver/VerdictDrv.vcxproj`:
+
+```vcxproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7C4D8C11-94B2-4F8B-AE61-5E290F3B9D10}</ProjectGuid>
+    <TemplateGuid>{dd38f7fc-d7bd-488b-9242-7d8754cde80d}</TemplateGuid>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+    <MinimumVisualStudioVersion>12.0</MinimumVisualStudioVersion>
+    <Configuration>Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <RootNamespace>VerdictDrv</RootNamespace>
+    <TargetName>VerdictDrv</TargetName>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <TargetVersion>Windows10</TargetVersion>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>WDM</DriverType>
+    <Driver_SpectreMitigation>Spectre</Driver_SpectreMitigation>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>POOL_NX_OPTIN=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <ControlFlowGuard>Guard</ControlFlowGuard>
+    </ClCompile>
+    <Link>
+      <!-- Required for ObRegisterCallbacks & HVCI -->
+      <AdditionalOptions>/INTEGRITYCHECK %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalDependencies>wdmsec.lib;aux_klib.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClInclude Include="SharedProtocol.h" />
+    <ClInclude Include="Driver.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="DriverEntry.c" />
+    <ClCompile Include="ProcessProtect.c" />
+    <ClCompile Include="Callbacks.c" />
+    <ClCompile Include="HardwareId.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <Inf Include="VerdictDrv.inf" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
+
+```
+
+`src/Verdict.Agent/Bridge/IKernelBridge.cs`:
+
+```cs
+using Verdict.Shared.Models;
+
+namespace Verdict.Agent.Bridge;
+
+/// <summary>
+/// Abstraction over the Ring 0 kernel driver.
+/// Allows seamless switching between RealKernelBridge (IOCTL to .sys)
+/// and UserModeFallbackBridge (for local dev / non-kernel deployments).
+/// </summary>
+public interface IKernelBridge : IDisposable
+{
+    bool IsKernelModeConnected { get; }
+    bool TryConnect();
+    bool SetProtectedProcess(uint processId);
+    bool ClearProtectedProcess();
+    DriverProtectionStatus GetStatus();
+    IReadOnlyList<DriverEvent> PollEvents();
+    IReadOnlyList<(HardwareComponentType Type, string RawValue)> QueryKernelHardwareIds();
+}
+
+```
+
+`src/Verdict.Agent/Bridge/RealKernelBridge.cs`:
+
+```cs
+using System.Runtime.InteropServices;
+using System.Text;
+using Verdict.Shared.Constants;
+using Verdict.Shared.Models;
+using Microsoft.Win32.SafeHandles;
+
+namespace Verdict.Agent.Bridge;
+
+/// <summary>
+/// Communicates directly with the Verdict Ring 0 driver (\\.\VerdictDrv)
+/// via Win32 DeviceIoControl using binary layouts synchronized with src/Driver/SharedProtocol.h.
+/// </summary>
+public sealed partial class RealKernelBridge : IKernelBridge
+{
+    private const uint GenericRead = 0x80000000;
+    private const uint GenericWrite = 0x40000000;
+    private const uint OpenExisting = 3;
+    private const uint FileAttributeNormal = 0x80;
+
+    private SafeFileHandle? _deviceHandle;
+
+    public bool IsKernelModeConnected => _deviceHandle is { IsInvalid: false, IsClosed: false };
+
+    public bool TryConnect()
+    {
+        if (IsKernelModeConnected)
+        {
+            return true;
+        }
+
+        var handle = CreateFileW(
+            DriverIoctlCodes.DeviceSymbolicLink,
+            GenericRead | GenericWrite,
+            0,
+            nint.Zero,
+            OpenExisting,
+            FileAttributeNormal,
+            nint.Zero);
+
+        if (handle.IsInvalid)
+        {
+            handle.Dispose();
+            return false;
+        }
+
+        _deviceHandle = handle;
+        return true;
+    }
+
+    public unsafe bool SetProtectedProcess(uint processId)
+    {
+        if (!IsKernelModeConnected)
+        {
+            return false;
+        }
+
+        var request = new NativeProtectPidRequest { ProcessId = processId };
+        return DeviceIoControl(
+            _deviceHandle!,
+            DriverIoctlCodes.SetProtectedPid,
+            &request,
+            (uint)sizeof(NativeProtectPidRequest),
+            null,
+            0,
+            out _,
+            nint.Zero);
+    }
+
+    public unsafe bool ClearProtectedProcess()
+    {
+        if (!IsKernelModeConnected)
+        {
+            return false;
+        }
+
+        return DeviceIoControl(
+            _deviceHandle!,
+            DriverIoctlCodes.ClearProtectedPid,
+            null,
+            0,
+            null,
+            0,
+            out _,
+            nint.Zero);
+    }
+
+    public unsafe DriverProtectionStatus GetStatus()
+    {
+        if (!IsKernelModeConnected)
+        {
+            return new DriverProtectionStatus(false, false, 0, "disconnected", 0, DateTimeOffset.UtcNow);
+        }
+
+        var status = new NativeDriverStatus();
+        var ok = DeviceIoControl(
+            _deviceHandle!,
+            DriverIoctlCodes.GetStatus,
+            null,
+            0,
+            &status,
+            (uint)sizeof(NativeDriverStatus),
+            out _,
+            nint.Zero);
+
+        if (!ok)
+        {
+            return new DriverProtectionStatus(false, false, 0, "ioctl-error", 0, DateTimeOffset.UtcNow);
+        }
+
+        return new DriverProtectionStatus(
+            IsKernelModeActive: true,
+            IsHandleProtectionEnabled: status.HandleCallbackRegistered != 0,
+            ProtectedProcessId: status.ProtectedPid,
+            DriverVersion: $"{status.VersionMajor}.{status.VersionMinor}.{status.VersionPatch}",
+            TotalBlockedHandleAttempts: status.BlockedHandleAttempts,
+            ReportedAtUtc: DateTimeOffset.UtcNow);
+    }
+
+    public unsafe IReadOnlyList<DriverEvent> PollEvents()
+    {
+        if (!IsKernelModeConnected)
+        {
+            return [];
+        }
+
+        const int maxEvents = 32;
+        var buffer = new NativeDriverEvent[maxEvents];
+        uint bytesReturned;
+
+        fixed (NativeDriverEvent* pBuf = buffer)
+        {
+            var ok = DeviceIoControl(
+                _deviceHandle!,
+                DriverIoctlCodes.PollEvents,
+                null,
+                0,
+                pBuf,
+                (uint)(sizeof(NativeDriverEvent) * maxEvents),
+                out bytesReturned,
+                nint.Zero);
+
+            if (!ok || bytesReturned == 0)
+            {
+                return [];
+            }
+        }
+
+        var count = (int)(bytesReturned / (uint)sizeof(NativeDriverEvent));
+        var results = new List<DriverEvent>(count);
+
+        for (var i = 0; i < count; i++)
+        {
+            var evt = buffer[i];
+            var details = Encoding.ASCII.GetString(MemoryMarshal.CreateReadOnlySpan(ref evt.Details[0], 128)).TrimEnd('\0');
+            var timestamp = evt.TimestampFileTime > 0
+                ? DateTimeOffset.FromFileTime(evt.TimestampFileTime)
+                : DateTimeOffset.UtcNow;
+
+            results.Add(new DriverEvent(
+                EventType: (DriverEventType)evt.EventType,
+                SourceProcessId: evt.SourcePid,
+                TargetProcessId: evt.TargetPid,
+                DesiredAccess: evt.DesiredAccess,
+                StrippedAccess: evt.StrippedAccess,
+                MemoryAddress: evt.MemoryAddress,
+                Details: details,
+                TimestampUtc: timestamp));
+        }
+
+        return results;
+    }
+
+    public unsafe IReadOnlyList<(HardwareComponentType Type, string RawValue)> QueryKernelHardwareIds()
+    {
+        if (!IsKernelModeConnected)
+        {
+            return [];
+        }
+
+        var hwid = new NativeHardwareIdResponse();
+        var ok = DeviceIoControl(
+            _deviceHandle!,
+            DriverIoctlCodes.QueryHardwareId,
+            null,
+            0,
+            &hwid,
+            (uint)sizeof(NativeHardwareIdResponse),
+            out _,
+            nint.Zero);
+
+        if (!ok)
+        {
+            return [];
+        }
+
+        var list = new List<(HardwareComponentType, string)>();
+        AddIfPresent(list, HardwareComponentType.SmbiosSystemUuid, hwid.SmbiosUuid, 64);
+        AddIfPresent(list, HardwareComponentType.MotherboardSerial, hwid.MotherboardSerial, 64);
+        AddIfPresent(list, HardwareComponentType.SystemDiskSerial, hwid.DiskSerial, 64);
+        return list;
+    }
+
+    private static unsafe void AddIfPresent(
+        List<(HardwareComponentType, string)> list,
+        HardwareComponentType type,
+        byte* buffer,
+        int maxLen)
+    {
+        var value = Encoding.ASCII.GetString(new ReadOnlySpan<byte>(buffer, maxLen)).TrimEnd('\0').Trim();
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            list.Add((type, value));
+        }
+    }
+
+    public void Dispose()
+    {
+        _deviceHandle?.Dispose();
+        _deviceHandle = null;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct NativeProtectPidRequest
+    {
+        public uint ProcessId;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct NativeDriverStatus
+    {
+        public uint VersionMajor;
+        public uint VersionMinor;
+        public uint VersionPatch;
+        public uint ProtectedPid;
+        public byte HandleCallbackRegistered;
+        public ulong BlockedHandleAttempts;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private unsafe struct NativeDriverEvent
+    {
+        public uint EventType;
+        public uint SourcePid;
+        public uint TargetPid;
+        public uint DesiredAccess;
+        public uint StrippedAccess;
+        public ulong MemoryAddress;
+        public long TimestampFileTime;
+        public fixed byte Details[128];
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private unsafe struct NativeHardwareIdResponse
+    {
+        public fixed byte SmbiosUuid[64];
+        public fixed byte MotherboardSerial[64];
+        public fixed byte DiskSerial[64];
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial SafeFileHandle CreateFileW(
+        string lpFileName,
+        uint dwDesiredAccess,
+        uint dwShareMode,
+        nint lpSecurityAttributes,
+        uint dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        nint hTemplateFile);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool DeviceIoControl(
+        SafeFileHandle hDevice,
+        uint dwIoControlCode,
+        void* lpInBuffer,
+        uint nInBufferSize,
+        void* lpOutBuffer,
+        uint nOutBufferSize,
+        out uint lpBytesReturned,
+        nint lpOverlapped);
+}
+
+```
+
+`src/Verdict.Agent/Bridge/UserModeFallbackBridge.cs`:
+
+```cs
+using System.Collections.Concurrent;
+using Verdict.Shared.Models;
+
+namespace Verdict.Agent.Bridge;
+
+/// <summary>
+/// User-Mode fallback bridge used when the Ring 0 driver is not loaded
+/// (e.g., open-source local development without WDK/test-signing or indie games opting for User-Mode only).
+/// </summary>
+public sealed class UserModeFallbackBridge : IKernelBridge
+{
+    private readonly ConcurrentQueue<DriverEvent> _syntheticEvents = new();
+    private uint _protectedPid;
+
+    public bool IsKernelModeConnected => false;
+
+    public bool TryConnect() => false;
+
+    public bool SetProtectedProcess(uint processId)
+    {
+        _protectedPid = processId;
+        return true;
+    }
+
+    public bool ClearProtectedProcess()
+    {
+        _protectedPid = 0;
+        return true;
+    }
+
+    public DriverProtectionStatus GetStatus() => new(
+        IsKernelModeActive: false,
+        IsHandleProtectionEnabled: false,
+        ProtectedProcessId: _protectedPid,
+        DriverVersion: "user-mode-fallback-1.0.0",
+        TotalBlockedHandleAttempts: 0,
+        ReportedAtUtc: DateTimeOffset.UtcNow);
+
+    public IReadOnlyList<DriverEvent> PollEvents()
+    {
+        var events = new List<DriverEvent>();
+        while (_syntheticEvents.TryDequeue(out var evt))
+        {
+            events.Add(evt);
+        }
+
+        return events;
+    }
+
+    public IReadOnlyList<(HardwareComponentType Type, string RawValue)> QueryKernelHardwareIds() => [];
+
+    public void Dispose()
+    {
+    }
+}
+
+```
+
+`src/Verdict.Agent/Hardware/WindowsHwidCollector.cs`:
+
+```cs
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Verdict.Agent.Bridge;
+using Verdict.Shared.Models;
+using Verdict.Shared.Security;
+using Microsoft.Win32;
+
+namespace Verdict.Agent.Hardware;
+
+/// <summary>
+/// Collects multi-factor hardware identifiers from Ring 0 (when available) and native Windows APIs
+/// (raw SMBIOS firmware table, Registry cryptography MachineGuid, physical NIC MAC, BIOS identifiers),
+/// returning a privacy-safe HMAC-hashed HardwareProfile.
+/// </summary>
+public sealed partial class WindowsHwidCollector
+{
+    private const uint FirmwareTableProviderRsmb = 0x52534D42; // 'RSMB'
+
+    private readonly HwidHasher _hasher;
+    private readonly IKernelBridge _kernelBridge;
+
+    public WindowsHwidCollector(HwidHasher hasher, IKernelBridge kernelBridge)
+    {
+        _hasher = hasher;
+        _kernelBridge = kernelBridge;
+    }
+
+    public HardwareProfile Collect()
+    {
+        var raw = new List<(HardwareComponentType Type, string RawValue, bool FromKernel)>();
+
+        // 1. Prefer Ring 0 hardware readings whenever the kernel driver is active
+        if (_kernelBridge.IsKernelModeConnected)
+        {
+            foreach (var (type, value) in _kernelBridge.QueryKernelHardwareIds())
+            {
+                raw.Add((type, value, true));
+            }
+        }
+
+        // 2. Native SMBIOS firmware table (direct Win32 API, avoids WMI spoofing)
+        var smbiosFingerprint = TryReadSmbiosFirmwareFingerprint();
+        if (!string.IsNullOrWhiteSpace(smbiosFingerprint))
+        {
+            raw.Add((HardwareComponentType.SmbiosSystemUuid, smbiosFingerprint, false));
+        }
+
+        // 3. Motherboard / BIOS Registry info
+        var boardInfo = TryReadBiosBoardIdentifier();
+        if (!string.IsNullOrWhiteSpace(boardInfo))
+        {
+            raw.Add((HardwareComponentType.MotherboardSerial, boardInfo, false));
+        }
+
+        // 4. Primary physical network interface MAC
+        var mac = TryReadPhysicalMacAddress();
+        if (!string.IsNullOrWhiteSpace(mac))
+        {
+            raw.Add((HardwareComponentType.PermanentMacAddress, mac, false));
+        }
+
+        // 5. OS MachineGuid (low weight fallback signal)
+        var machineGuid = TryReadRegistryString(
+            RegistryHive.LocalMachine,
+            @"SOFTWARE\Microsoft\Cryptography",
+            "MachineGuid");
+        if (!string.IsNullOrWhiteSpace(machineGuid))
+        {
+            raw.Add((HardwareComponentType.OsMachineGuid, machineGuid, false));
+        }
+
+        // 6. GPU / Display adapter hardware identifier from registry
+        var gpuId = TryReadGpuIdentifier();
+        if (!string.IsNullOrWhiteSpace(gpuId))
+        {
+            raw.Add((HardwareComponentType.GpuPciIdentifier, gpuId, false));
+        }
+
+        return _hasher.BuildProfile(raw);
+    }
+
+    private static string? TryReadSmbiosFirmwareFingerprint()
+    {
+        try
+        {
+            var requiredSize = GetSystemFirmwareTable(FirmwareTableProviderRsmb, 0, nint.Zero, 0);
+            if (requiredSize == 0 || requiredSize > 1024 * 1024)
+            {
+                return null;
+            }
+
+            var buffer = new byte[requiredSize];
+            var handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+            try
+            {
+                var written = GetSystemFirmwareTable(FirmwareTableProviderRsmb, 0, handle.AddrOfPinnedObject(), requiredSize);
+                if (written == 0)
+                {
+                    return null;
+                }
+            }
+            finally
+            {
+                handle.Free();
+            }
+
+            // Hash the raw SMBIOS table bytes into a stable hardware fingerprint
+            var digest = SHA256.HashData(buffer);
+            return Convert.ToHexString(digest);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string? TryReadBiosBoardIdentifier()
+    {
+        var manufacturer = TryReadRegistryString(RegistryHive.LocalMachine, @"HARDWARE\DESCRIPTION\System\BIOS", "BaseBoardManufacturer");
+        var product = TryReadRegistryString(RegistryHive.LocalMachine, @"HARDWARE\DESCRIPTION\System\BIOS", "BaseBoardProduct");
+        var biosVendor = TryReadRegistryString(RegistryHive.LocalMachine, @"HARDWARE\DESCRIPTION\System\BIOS", "BIOSVendor");
+
+        var combined = $"{manufacturer}|{product}|{biosVendor}".Trim('|');
+        return string.IsNullOrWhiteSpace(combined) ? null : combined;
+    }
+
+    private static string? TryReadGpuIdentifier()
+    {
+        return TryReadRegistryString(
+            RegistryHive.LocalMachine,
+            @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000",
+            "MatchingDeviceId");
+    }
+
+    private static string? TryReadPhysicalMacAddress()
+    {
+        try
+        {
+            var nic = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n =>
+                    n.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211 &&
+                    !n.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase) &&
+                    !n.Description.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase) &&
+                    !n.Description.Contains("VMware", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(n => n.Id, StringComparer.Ordinal)
+                .FirstOrDefault();
+
+            var bytes = nic?.GetPhysicalAddress().GetAddressBytes();
+            return bytes is { Length: >= 6 } ? Convert.ToHexString(bytes) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string? TryReadRegistryString(RegistryHive hive, string subKey, string valueName)
+    {
+        try
+        {
+            using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
+            using var key = baseKey.OpenSubKey(subKey);
+            return key?.GetValue(valueName)?.ToString();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial uint GetSystemFirmwareTable(
+        uint firmwareTableProviderSignature,
+        uint firmwareTableId,
+        nint pFirmwareTableBuffer,
+        uint bufferSize);
+}
+
+```
+
+`src/Verdict.Agent/Program.cs`:
+
+```cs
+using Verdict.Agent.Bridge;
+using Verdict.Agent.Hardware;
+using Verdict.Agent.Scanners;
+using Verdict.Agent.Services;
+using Verdict.Shared.Security;
+
+Console.WriteLine("==============================================");
+Console.WriteLine("  Verdict.Agent (.NET 10 Hybrid Agent)");
+Console.WriteLine("==============================================");
+
+var deploymentSalt = Environment.GetEnvironmentVariable("VERDICT_HWID_SALT")
+                     ?? "DEV_HWID_DEPLOYMENT_SALT_CHANGE_IN_PROD";
+var sharedSecret = Environment.GetEnvironmentVariable("VERDICT_SHARED_SECRET")
+                   ?? "DEV_ONLY_REPLACE_WITH_ENV_VAR_SECRET_KEY_2026!";
+
+IKernelBridge bridge = new RealKernelBridge();
+if (bridge.TryConnect())
+{
+    Console.WriteLine("[+] Connected to Ring 0 Kernel Driver (\\\\.\\VerdictDrv).");
+}
+else
+{
+    bridge.Dispose();
+    bridge = new UserModeFallbackBridge();
+    Console.WriteLine("[!] Kernel driver not loaded. Running in User-Mode Fallback Mode.");
+}
+
+var hasher = new HwidHasher(deploymentSalt);
+var collector = new WindowsHwidCollector(hasher, bridge);
+var scanners = new ISecurityScanner[]
+{
+    new DriverBlacklistScanner(flagTestSigning: false),
+    new MemoryIntegrityScanner(),
+    new ModuleIntegrityScanner(),
+    new OverlayScanner()
+};
+
+var signer = new MessageSigner(sharedSecret);
+using var engine = new AgentEngine(bridge, collector, scanners, signer);
+
+var profile = engine.CollectHardwareProfile();
+Console.WriteLine($"[+] Local Composite HWID : {profile.CompositeHwid[..24]}... ({profile.Components.Count} components, KernelAttested={profile.IsKernelAttested})");
+Console.WriteLine($"[+] Listening on Named Pipe: \\\\.\\pipe\\Verdict.Agent.Ipc.v1");
+Console.WriteLine("[+] Press Ctrl+C to stop the agent.");
+
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    cts.Cancel();
+};
+
+await engine.RunNamedPipeServerAsync(cts.Token);
+Console.WriteLine("[+] Agent stopped gracefully.");
+
+```
+
+`src/Verdict.Agent/Scanners/DriverBlacklistScanner.cs`:
+
+```cs
+using System.Runtime.InteropServices;
+using System.Text;
+using Verdict.Shared.Models;
+
+namespace Verdict.Agent.Scanners;
+
+/// <summary>
+/// Checks loaded Windows kernel drivers against a configurable BYOVD (Bring Your Own Vulnerable Driver)
+/// blocklist and queries system security posture (Kernel Debugger / Code Integrity Test Signing).
+/// </summary>
+public sealed partial class DriverBlacklistScanner : ISecurityScanner
+{
+    private const int SystemKernelDebuggerInformation = 0x23;
+    private const int SystemCodeIntegrityInformation = 0x67;
+    private const uint CodeIntegrityOptionTestsign = 0x00000002;
+
+    private readonly HashSet<string> _blacklistedDrivers;
+    private readonly bool _flagTestSigning;
+
+    public string Name => nameof(DriverBlacklistScanner);
+
+    public DriverBlacklistScanner(IEnumerable<string>? customBlacklist = null, bool flagTestSigning = false)
+    {
+        _flagTestSigning = flagTestSigning;
+        _blacklistedDrivers = new HashSet<string>(
+            customBlacklist ?? DefaultVulnerableDrivers,
+            StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Well-known vulnerable/abused signed drivers frequently used for Ring 0 cheat mapping (LOLDrivers).
+    /// </summary>
+    public static readonly string[] DefaultVulnerableDrivers =
+    [
+        "iqvw64e.sys",
+        "dbutil_2_3.sys",
+        "rtcore64.sys",
+        "capcom.sys",
+        "gdrv.sys",
+        "eneio64.sys",
+        "asrdrv106.sys",
+        "procexp152.sys",
+        "dbk64.sys",
+        "kprocesshacker.sys"
+    ];
+
+    public IReadOnlyList<ViolationReport> Scan(ScanContext context)
+    {
+        var violations = new List<ViolationReport>();
+
+        var loadedDrivers = EnumerateLoadedKernelDrivers();
+        foreach (var violation in EvaluateDriverNames(loadedDrivers, context))
+        {
+            violations.Add(violation);
+        }
+
+        if (IsKernelDebuggerAttached())
+        {
+            violations.Add(new ViolationReport(
+                ReportId: Guid.NewGuid(),
+                SessionId: context.SessionId,
+                PlayerId: context.PlayerId,
+                Type: ViolationType.KernelDebuggerActive,
+                Severity: ViolationSeverity.High,
+                SourceModule: Name,
+                Summary: "Active Windows kernel debugger detected via NtQuerySystemInformation.",
+                Metadata: null,
+                DetectedAtUtc: DateTimeOffset.UtcNow));
+        }
+
+        if (_flagTestSigning && IsTestSigningEnabled())
+        {
+            violations.Add(new ViolationReport(
+                ReportId: Guid.NewGuid(),
+                SessionId: context.SessionId,
+                PlayerId: context.PlayerId,
+                Type: ViolationType.TestSigningEnabled,
+                Severity: ViolationSeverity.Medium,
+                SourceModule: Name,
+                Summary: "Windows Test Signing (CODEINTEGRITY_OPTION_TESTSIGN) is enabled.",
+                Metadata: null,
+                DetectedAtUtc: DateTimeOffset.UtcNow));
+        }
+
+        return violations;
+    }
+
+    public IReadOnlyList<ViolationReport> EvaluateDriverNames(
+        IEnumerable<string> driverNames,
+        ScanContext context)
+    {
+        var matches = new List<ViolationReport>();
+        foreach (var driver in driverNames)
+        {
+            if (_blacklistedDrivers.Contains(driver))
+            {
+                matches.Add(new ViolationReport(
+                    ReportId: Guid.NewGuid(),
+                    SessionId: context.SessionId,
+                    PlayerId: context.PlayerId,
+                    Type: ViolationType.VulnerableDriverDetected,
+                    Severity: ViolationSeverity.High,
+                    SourceModule: Name,
+                    Summary: $"Blacklisted / BYOVD kernel driver loaded: {driver}",
+                    Metadata: new Dictionary<string, string> { ["DriverName"] = driver },
+                    DetectedAtUtc: DateTimeOffset.UtcNow));
+            }
+        }
+
+        return matches;
+    }
+
+    public static IReadOnlyList<string> EnumerateLoadedKernelDrivers()
+    {
+        var results = new List<string>();
+        var addresses = new nint[1024];
+
+        if (!EnumDeviceDrivers(addresses, (uint)(addresses.Length * nint.Size), out var needed))
+        {
+            return results;
+        }
+
+        var count = Math.Min(addresses.Length, (int)(needed / (uint)nint.Size));
+        var nameBuffer = new char[260];
+
+        for (var i = 0; i < count; i++)
+        {
+            var len = GetDeviceDriverBaseNameW(addresses[i], nameBuffer, (uint)nameBuffer.Length);
+            if (len > 0)
+            {
+                results.Add(new string(nameBuffer, 0, (int)len));
+            }
+        }
+
+        return results;
+    }
+
+    public static bool IsKernelDebuggerAttached()
+    {
+        var info = new KernelDebuggerInfo();
+        var status = NtQuerySystemInformation(
+            SystemKernelDebuggerInformation,
+            ref info,
+            (uint)Marshal.SizeOf<KernelDebuggerInfo>(),
+            out _);
+
+        return status == 0 && (info.DebuggerEnabled != 0 && info.DebuggerNotPresent == 0);
+    }
+
+    public static bool IsTestSigningEnabled()
+    {
+        var info = new CodeIntegrityInfo { Length = (uint)Marshal.SizeOf<CodeIntegrityInfo>() };
+        var status = NtQuerySystemInformation(
+            SystemCodeIntegrityInformation,
+            ref info,
+            info.Length,
+            out _);
+
+        return status == 0 && (info.CodeIntegrityOptions & CodeIntegrityOptionTestsign) != 0;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KernelDebuggerInfo
+    {
+        public byte DebuggerEnabled;
+        public byte DebuggerNotPresent;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CodeIntegrityInfo
+    {
+        public uint Length;
+        public uint CodeIntegrityOptions;
+    }
+
+    [LibraryImport("psapi.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool EnumDeviceDrivers(
+        [Out] nint[] lpImageBase,
+        uint cb,
+        out uint lpcbNeeded);
+
+    [LibraryImport("psapi.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint GetDeviceDriverBaseNameW(
+        nint imageBase,
+        [Out] char[] lpBaseName,
+        uint nSize);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(
+        int systemInformationClass,
+        ref KernelDebuggerInfo systemInformation,
+        uint systemInformationLength,
+        out uint returnLength);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(
+        int systemInformationClass,
+        ref CodeIntegrityInfo systemInformation,
+        uint systemInformationLength,
+        out uint returnLength);
+}
+
+```
+
+`src/Verdict.Agent/Scanners/ISecurityScanner.cs`:
+
+```cs
+using Verdict.Shared.Models;
+
+namespace Verdict.Agent.Scanners;
+
+public sealed record ScanContext(
+    Guid SessionId,
+    string PlayerId,
+    uint TargetProcessId);
+
+public interface ISecurityScanner
+{
+    string Name { get; }
+    IReadOnlyList<ViolationReport> Scan(ScanContext context);
+}
+
+```
+
+`src/Verdict.Agent/Scanners/MemoryIntegrityScanner.cs`:
+
+```cs
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Verdict.Shared.Models;
+
+namespace Verdict.Agent.Scanners;
+
+/// <summary>
+/// Scans the protected process's virtual address space for:
+/// 1) Unbacked private RWX executable memory regions (shellcode / manual mapping indicator)
+/// 2) Code section (.text) hash drift / runtime patching on the main executable image.
+/// </summary>
+public sealed partial class MemoryIntegrityScanner : ISecurityScanner
+{
+    private const uint ProcessQueryInformation = 0x0400;
+    private const uint ProcessVmRead = 0x0010;
+    private const uint MemCommit = 0x1000;
+    private const uint MemPrivate = 0x20000;
+    private const uint PageExecuteReadWrite = 0x40;
+    private const uint PageExecuteWriteCopy = 0x80;
+
+    private readonly Dictionary<uint, string> _baselineMainModuleHashes = new();
+
+    public string Name => nameof(MemoryIntegrityScanner);
+
+    public IReadOnlyList<ViolationReport> Scan(ScanContext context)
+    {
+        if (context.TargetProcessId == 0)
+        {
+            return [];
+        }
+
+        var violations = new List<ViolationReport>();
+        var hProcess = OpenProcess(ProcessQueryInformation | ProcessVmRead, false, context.TargetProcessId);
+        if (hProcess == nint.Zero)
+        {
+            return violations;
+        }
+
+        try
+        {
+            ScanForUnbackedRwxRegions(hProcess, context, violations);
+            ScanMainModuleHeaderIntegrity(hProcess, context, violations);
+        }
+        finally
+        {
+            CloseHandle(hProcess);
+        }
+
+        return violations;
+    }
+
+    private static unsafe void ScanForUnbackedRwxRegions(
+        nint hProcess,
+        ScanContext context,
+        List<ViolationReport> violations)
+    {
+        ulong address = 0;
+        const ulong maxUserAddress = 0x00007FFFFFFEFFFFUL;
+        var rwxRegionCount = 0;
+
+        while (address < maxUserAddress)
+        {
+            var result = VirtualQueryEx(
+                hProcess,
+                unchecked((nint)address),
+                out var mbi,
+                (nuint)sizeof(MemoryBasicInformation));
+
+            if (result == 0 || mbi.RegionSize == 0)
+            {
+                break;
+            }
+
+            var isUnbackedRwx =
+                mbi.State == MemCommit &&
+                mbi.Type == MemPrivate &&
+                (mbi.Protect == PageExecuteReadWrite || mbi.Protect == PageExecuteWriteCopy);
+
+            if (isUnbackedRwx)
+            {
+                rwxRegionCount++;
+                // Check for embedded PE header ("MZ") inside private RWX memory (strong manual-map signal)
+                var header = new byte[2];
+                if (ReadProcessMemory(hProcess, mbi.BaseAddress, header, 2, out var bytesRead) &&
+                    bytesRead == 2 &&
+                    header[0] == (byte)'M' &&
+                    header[1] == (byte)'Z')
+                {
+                    violations.Add(new ViolationReport(
+                        ReportId: Guid.NewGuid(),
+                        SessionId: context.SessionId,
+                        PlayerId: context.PlayerId,
+                        Type: ViolationType.ManualMappedModule,
+                        Severity: ViolationSeverity.Critical,
+                        SourceModule: nameof(MemoryIntegrityScanner),
+                        Summary: $"PE header detected in unbacked private RWX memory at 0x{mbi.BaseAddress:X}.",
+                        Metadata: new Dictionary<string, string>
+                        {
+                            ["BaseAddress"] = $"0x{mbi.BaseAddress:X}",
+                            ["RegionSize"] = mbi.RegionSize.ToString(),
+                            ["Protect"] = $"0x{mbi.Protect:X}"
+                        },
+                        DetectedAtUtc: DateTimeOffset.UtcNow));
+                }
+            }
+
+            var next = address + (ulong)mbi.RegionSize;
+            if (next <= address)
+            {
+                break;
+            }
+
+            address = next;
+        }
+
+        // Note: .NET processes legitimately use JIT RWX pages, so pure RWX count is only flagged
+        // when unusually high or accompanied by manual-mapped PE signatures.
+        if (rwxRegionCount > 64)
+        {
+            violations.Add(new ViolationReport(
+                ReportId: Guid.NewGuid(),
+                SessionId: context.SessionId,
+                PlayerId: context.PlayerId,
+                Type: ViolationType.UnbackedExecutableMemory,
+                Severity: ViolationSeverity.Medium,
+                SourceModule: nameof(MemoryIntegrityScanner),
+                Summary: $"Elevated number of unbacked private RWX regions detected ({rwxRegionCount}).",
+                Metadata: new Dictionary<string, string>
+                {
+                    ["RwxRegionCount"] = rwxRegionCount.ToString()
+                },
+                DetectedAtUtc: DateTimeOffset.UtcNow));
+        }
+    }
+
+    private void ScanMainModuleHeaderIntegrity(
+        nint hProcess,
+        ScanContext context,
+        List<ViolationReport> violations)
+    {
+        try
+        {
+            using var proc = Process.GetProcessById((int)context.TargetProcessId);
+            var mainModule = proc.MainModule;
+            if (mainModule is null)
+            {
+                return;
+            }
+
+            var readSize = Math.Min(mainModule.ModuleMemorySize, 4096);
+            var buffer = new byte[readSize];
+            if (!ReadProcessMemory(hProcess, mainModule.BaseAddress, buffer, (nuint)buffer.Length, out var read) || read == 0)
+            {
+                return;
+            }
+
+            var hash = Convert.ToHexString(SHA256.HashData(buffer.AsSpan(0, (int)read)));
+            if (!_baselineMainModuleHashes.TryGetValue(context.TargetProcessId, out var baseline))
+            {
+                _baselineMainModuleHashes[context.TargetProcessId] = hash;
+                return;
+            }
+
+            if (!string.Equals(baseline, hash, StringComparison.Ordinal))
+            {
+                violations.Add(new ViolationReport(
+                    ReportId: Guid.NewGuid(),
+                    SessionId: context.SessionId,
+                    PlayerId: context.PlayerId,
+                    Type: ViolationType.CodeSectionTampering,
+                    Severity: ViolationSeverity.Critical,
+                    SourceModule: nameof(MemoryIntegrityScanner),
+                    Summary: "Main module memory hash diverged from initial baseline.",
+                    Metadata: new Dictionary<string, string>
+                    {
+                        ["ModuleName"] = mainModule.ModuleName,
+                        ["ExpectedHash"] = baseline,
+                        ["ObservedHash"] = hash
+                    },
+                    DetectedAtUtc: DateTimeOffset.UtcNow));
+            }
+        }
+        catch
+        {
+            // Target process may have exited or require higher privilege
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryBasicInformation
+    {
+        public nint BaseAddress;
+        public nint AllocationBase;
+        public uint AllocationProtect;
+        public ushort PartitionId;
+        public nuint RegionSize;
+        public uint State;
+        public uint Protect;
+        public uint Type;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nint OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwProcessId);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint hObject);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nuint VirtualQueryEx(
+        nint hProcess,
+        nint lpAddress,
+        out MemoryBasicInformation lpBuffer,
+        nuint dwLength);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ReadProcessMemory(
+        nint hProcess,
+        nint lpBaseAddress,
+        [Out] byte[] lpBuffer,
+        nuint nSize,
+        out nuint lpNumberOfBytesRead);
+}
+
+```
+
+`src/Verdict.Agent/Scanners/ModuleIntegrityScanner.cs`:
+
+```cs
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Verdict.Shared.Models;
+
+namespace Verdict.Agent.Scanners;
+
+/// <summary>
+/// Inspects modules loaded inside the target game process and verifies Authenticode signatures
+/// using Windows WinVerifyTrust. Flags unsigned third-party DLLs injected from outside trusted paths.
+/// </summary>
+public sealed class ModuleIntegrityScanner : ISecurityScanner
+{
+    private static readonly Guid WintrustActionGenericVerifyV2 =
+        new("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+
+    private readonly string[] _trustedDirectoryPrefixes;
+
+    public string Name => nameof(ModuleIntegrityScanner);
+
+    public ModuleIntegrityScanner(IEnumerable<string>? trustedDirectories = null)
+    {
+        var defaults = new List<string>
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
+        };
+
+        if (trustedDirectories is not null)
+        {
+            defaults.AddRange(trustedDirectories);
+        }
+
+        _trustedDirectoryPrefixes = defaults
+            .Where(d => !string.IsNullOrWhiteSpace(d))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    public IReadOnlyList<ViolationReport> Scan(ScanContext context)
+    {
+        var violations = new List<ViolationReport>();
+        if (context.TargetProcessId == 0)
+        {
+            return violations;
+        }
+
+        try
+        {
+            using var proc = Process.GetProcessById((int)context.TargetProcessId);
+            var gameDir = Path.GetDirectoryName(proc.MainModule?.FileName);
+
+            foreach (ProcessModule module in proc.Modules)
+            {
+                var path = module.FileName;
+                if (string.IsNullOrWhiteSpace(path))
+                {
+                    continue;
+                }
+
+                // Skip modules located inside the game's own directory or trusted system directories
+                if (!string.IsNullOrWhiteSpace(gameDir) &&
+                    path.StartsWith(gameDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (_trustedDirectoryPrefixes.Any(prefix =>
+                        path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                if (!HasValidAuthenticodeSignature(path))
+                {
+                    violations.Add(new ViolationReport(
+                        ReportId: Guid.NewGuid(),
+                        SessionId: context.SessionId,
+                        PlayerId: context.PlayerId,
+                        Type: ViolationType.UnsignedModuleInjected,
+                        Severity: ViolationSeverity.High,
+                        SourceModule: Name,
+                        Summary: $"Unsigned external module loaded into protected process: {module.ModuleName}",
+                        Metadata: new Dictionary<string, string>
+                        {
+                            ["ModuleName"] = module.ModuleName,
+                            ["FilePath"] = path
+                        },
+                        DetectedAtUtc: DateTimeOffset.UtcNow));
+                }
+            }
+        }
+        catch
+        {
+            // Ignore transient process-exit or access-denied errors
+        }
+
+        return violations;
+    }
+
+    public static bool HasValidAuthenticodeSignature(string filePath)
+    {
+        if (!File.Exists(filePath))
+        {
+            return false;
+        }
+
+        var fileInfo = new WintrustFileInfo
+        {
+            cbStruct = (uint)Marshal.SizeOf<WintrustFileInfo>(),
+            pcwszFilePath = Marshal.StringToCoTaskMemUni(filePath),
+            hFile = nint.Zero,
+            pgKnownSubject = nint.Zero
+        };
+
+        var fileInfoPtr = Marshal.AllocCoTaskMem(Marshal.SizeOf<WintrustFileInfo>());
+        try
+        {
+            Marshal.StructureToPtr(fileInfo, fileInfoPtr, false);
+
+            var data = new WintrustData
+            {
+                cbStruct = (uint)Marshal.SizeOf<WintrustData>(),
+                dwUIChoice = 2, // WTD_UI_NONE
+                fdwRevocationChecks = 0, // WTD_REVOKE_NONE (fast offline verify)
+                dwUnionChoice = 1, // WTD_CHOICE_FILE
+                pFile = fileInfoPtr,
+                dwStateAction = 0, // WTD_STATEACTION_IGNORE
+                dwProvFlags = 0x00001000 // WTD_CACHE_ONLY_URL_RETRIEVAL
+            };
+
+            var action = WintrustActionGenericVerifyV2;
+            var result = WinVerifyTrust(nint.Zero, ref action, ref data);
+            return result == 0;
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(fileInfoPtr);
+            if (fileInfo.pcwszFilePath != nint.Zero)
+            {
+                Marshal.FreeCoTaskMem(fileInfo.pcwszFilePath);
+            }
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WintrustFileInfo
+    {
+        public uint cbStruct;
+        public nint pcwszFilePath;
+        public nint hFile;
+        public nint pgKnownSubject;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct WintrustData
+    {
+        public uint cbStruct;
+        public nint pPolicyCallbackData;
+        public nint pSIPClientData;
+        public uint dwUIChoice;
+        public uint fdwRevocationChecks;
+        public uint dwUnionChoice;
+        public nint pFile;
+        public uint dwStateAction;
+        public nint hWVTStateData;
+        public nint pwszURLReference;
+        public uint dwProvFlags;
+        public uint dwUIContext;
+        public nint pSignatureSettings;
+    }
+
+    [DllImport("wintrust.dll", ExactSpelling = true, SetLastError = false, CharSet = CharSet.Unicode)]
+    private static extern int WinVerifyTrust(nint hwnd, ref Guid pgActionID, ref WintrustData pWVTData);
+}
+
+```
+
+`src/Verdict.Agent/Scanners/OverlayScanner.cs`:
+
+```cs
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Verdict.Shared.Models;
+
+namespace Verdict.Agent.Scanners;
+
+/// <summary>
+/// Detects suspicious transparent, topmost, click-through overlay windows commonly used
+/// by external ESP / Wallhack cheats.
+/// </summary>
+public sealed partial class OverlayScanner : ISecurityScanner
+{
+    private const int GwlExStyle = -20;
+    private const long WsExTopMost = 0x00000008L;
+    private const long WsExTransparent = 0x00000020L;
+    private const long WsExLayered = 0x00080000L;
+
+    private static readonly HashSet<string> KnownBenignOverlayProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "explorer",
+        "dwm",
+        "SearchHost",
+        "ShellExperienceHost",
+        "Discord",
+        "NVIDIA Share",
+        "GameBar",
+        "steamwebhelper",
+        "RTSS"
+    };
+
+    public string Name => nameof(OverlayScanner);
+
+    public IReadOnlyList<ViolationReport> Scan(ScanContext context)
+    {
+        var violations = new List<ViolationReport>();
+
+        EnumWindows((hwnd, _) =>
+        {
+            if (!IsWindowVisible(hwnd))
+            {
+                return true;
+            }
+
+            var exStyle = GetWindowLongPtrW(hwnd, GwlExStyle).ToInt64();
+            var isSuspiciousOverlay =
+                (exStyle & WsExTopMost) != 0 &&
+                (exStyle & WsExLayered) != 0 &&
+                (exStyle & WsExTransparent) != 0;
+
+            if (!isSuspiciousOverlay)
+            {
+                return true;
+            }
+
+            GetWindowThreadProcessId(hwnd, out var ownerPid);
+            if (ownerPid == 0 || ownerPid == context.TargetProcessId)
+            {
+                return true;
+            }
+
+            var processName = TryGetProcessName(ownerPid);
+            if (KnownBenignOverlayProcesses.Contains(processName))
+            {
+                return true;
+            }
+
+            if (GetWindowRect(hwnd, out var rect))
+            {
+                var width = rect.Right - rect.Left;
+                var height = rect.Bottom - rect.Top;
+
+                // Ignore tiny tooltips / notification popups
+                if (width >= 600 && height >= 400)
+                {
+                    violations.Add(new ViolationReport(
+                        ReportId: Guid.NewGuid(),
+                        SessionId: context.SessionId,
+                        PlayerId: context.PlayerId,
+                        Type: ViolationType.SuspiciousOverlayWindow,
+                        Severity: ViolationSeverity.Low,
+                        SourceModule: Name,
+                        Summary: $"Large topmost click-through overlay detected from '{processName}' (PID {ownerPid}).",
+                        Metadata: new Dictionary<string, string>
+                        {
+                            ["OwnerPid"] = ownerPid.ToString(),
+                            ["ProcessName"] = processName,
+                            ["Dimensions"] = $"{width}x{height}"
+                        },
+                        DetectedAtUtc: DateTimeOffset.UtcNow));
+                }
+            }
+
+            return true;
+        }, nint.Zero);
+
+        return violations;
+    }
+
+    private static string TryGetProcessName(uint pid)
+    {
+        try
+        {
+            using var proc = Process.GetProcessById((int)pid);
+            return proc.ProcessName;
+        }
+        catch
+        {
+            return "unknown";
+        }
+    }
+
+    private delegate bool EnumWindowsProc(nint hwnd, nint lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool IsWindowVisible(nint hWnd);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static partial nint GetWindowLongPtrW(nint hWnd, int nIndex);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowRect(nint hWnd, out Rect lpRect);
+}
+
+```
+
+`src/Verdict.Agent/Services/AgentEngine.cs`:
+
+```cs
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json;
+using Verdict.Agent.Bridge;
+using Verdict.Agent.Hardware;
+using Verdict.Agent.Scanners;
+using Verdict.Shared.Constants;
+using Verdict.Shared.Models;
+using Verdict.Shared.Security;
+
+namespace Verdict.Agent.Services;
+
+/// <summary>
+/// Core background coordinator for the User-Mode Anti-Cheat Agent.
+/// Bridges the Ring 0 driver (or fallback), executes periodic scanners,
+/// and serves authenticated IPC commands from the Game Client SDK.
+/// </summary>
+public sealed class AgentEngine : IDisposable
+{
+    private readonly IKernelBridge _bridge;
+    private readonly WindowsHwidCollector _hwidCollector;
+    private readonly IReadOnlyList<ISecurityScanner> _scanners;
+    private readonly MessageSigner _ipcSigner;
+
+    private uint _protectedPid;
+    private Guid _activeSessionId;
+    private string _activePlayerId = "unassigned";
+
+    public AgentEngine(
+        IKernelBridge bridge,
+        WindowsHwidCollector hwidCollector,
+        IReadOnlyList<ISecurityScanner> scanners,
+        MessageSigner ipcSigner)
+    {
+        _bridge = bridge;
+        _hwidCollector = hwidCollector;
+        _scanners = scanners;
+        _ipcSigner = ipcSigner;
+    }
+
+    public DriverProtectionStatus GetStatus() => _bridge.GetStatus();
+
+    public HardwareProfile CollectHardwareProfile() => _hwidCollector.Collect();
+
+    public bool StartProtecting(uint processId, Guid sessionId, string playerId)
+    {
+        _protectedPid = processId;
+        _activeSessionId = sessionId;
+        _activePlayerId = playerId;
+        return _bridge.SetProtectedProcess(processId);
+    }
+
+    public void StopProtecting()
+    {
+        _bridge.ClearProtectedProcess();
+        _protectedPid = 0;
+        _activeSessionId = Guid.Empty;
+    }
+
+    public IReadOnlyList<ViolationReport> RunFullScan()
+    {
+        var results = new List<ViolationReport>();
+        var context = new ScanContext(_activeSessionId, _activePlayerId, _protectedPid);
+
+        // 1. Drain Ring 0 kernel telemetry events
+        foreach (var evt in _bridge.PollEvents())
+        {
+            results.Add(ConvertDriverEvent(evt, context));
+        }
+
+        // 2. Run all User-Mode security scanners
+        foreach (var scanner in _scanners)
+        {
+            results.AddRange(scanner.Scan(context));
+        }
+
+        return results;
+    }
+
+    public async Task RunNamedPipeServerAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            await using var server = new NamedPipeServerStream(
+                PipeConstants.AgentPipeName,
+                PipeDirection.InOut,
+                NamedPipeServerStream.MaxAllowedServerInstances,
+                PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous);
+
+            try
+            {
+                await server.WaitForConnectionAsync(ct);
+                using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
+                await using var writer = new StreamWriter(server, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
+
+                var line = await reader.ReadLineAsync(ct);
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                var response = HandleIpcRequest(line);
+                await writer.WriteLineAsync(JsonSerializer.Serialize(response));
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[Agent IPC] Error handling client: {ex.Message}");
+            }
+        }
+    }
+
+    private IpcResponse HandleIpcRequest(string rawJson)
+    {
+        var req = JsonSerializer.Deserialize<IpcRequest>(rawJson);
+        if (req is null)
+        {
+            return new IpcResponse(false, "{}", "Malformed IPC request.");
+        }
+
+        var canonical = $"{req.Command}:{req.PayloadJson}:{req.TimestampUtc.ToUnixTimeSeconds()}";
+        if (!_ipcSigner.Verify(canonical, req.Signature))
+        {
+            return new IpcResponse(false, "{}", "Invalid IPC signature.");
+        }
+
+        switch (req.Command)
+        {
+            case PipeConstants.CmdGetStatus:
+                return new IpcResponse(true, JsonSerializer.Serialize(GetStatus()), null);
+
+            case PipeConstants.CmdGetHwid:
+                return new IpcResponse(true, JsonSerializer.Serialize(CollectHardwareProfile()), null);
+
+            case PipeConstants.CmdProtectProcess:
+                var payload = JsonSerializer.Deserialize<ProtectProcessCommand>(req.PayloadJson);
+                if (payload is null)
+                {
+                    return new IpcResponse(false, "{}", "Invalid protect command payload.");
+                }
+
+                var ok = StartProtecting(payload.ProcessId, payload.SessionId, payload.PlayerId);
+                return new IpcResponse(ok, JsonSerializer.Serialize(GetStatus()), ok ? null : "Failed to protect process.");
+
+            case PipeConstants.CmdRunScan:
+                var findings = RunFullScan();
+                return new IpcResponse(true, JsonSerializer.Serialize(findings), null);
+
+            case PipeConstants.CmdStopProtection:
+                StopProtecting();
+                return new IpcResponse(true, "{}", null);
+
+            default:
+                return new IpcResponse(false, "{}", $"Unknown IPC command: {req.Command}");
+        }
+    }
+
+    private static ViolationReport ConvertDriverEvent(DriverEvent evt, ScanContext ctx)
+    {
+        var (type, severity) = evt.EventType switch
+        {
+            DriverEventType.HandleStripped => (ViolationType.UnauthorizedHandleAccess, ViolationSeverity.Medium),
+            DriverEventType.RemoteThreadDetected => (ViolationType.RemoteThreadInjection, ViolationSeverity.High),
+            DriverEventType.SuspiciousImageLoaded => (ViolationType.UnsignedModuleInjected, ViolationSeverity.High),
+            DriverEventType.UnbackedMemoryDetected => (ViolationType.UnbackedExecutableMemory, ViolationSeverity.Critical),
+            _ => (ViolationType.Unknown, ViolationSeverity.Info)
+        };
+
+        return new ViolationReport(
+            ReportId: Guid.NewGuid(),
+            SessionId: ctx.SessionId,
+            PlayerId: ctx.PlayerId,
+            Type: type,
+            Severity: severity,
+            SourceModule: "KernelDriver",
+            Summary: $"[Ring 0] {evt.EventType}: SrcPID={evt.SourceProcessId} -> DstPID={evt.TargetProcessId} ({evt.Details})",
+            Metadata: new Dictionary<string, string>
+            {
+                ["SourcePid"] = evt.SourceProcessId.ToString(),
+                ["TargetPid"] = evt.TargetProcessId.ToString(),
+                ["DesiredAccess"] = $"0x{evt.DesiredAccess:X}",
+                ["StrippedAccess"] = $"0x{evt.StrippedAccess:X}",
+                ["MemoryAddress"] = $"0x{evt.MemoryAddress:X}"
+            },
+            DetectedAtUtc: evt.TimestampUtc);
+    }
+
+    public void Dispose()
+    {
+        _bridge.Dispose();
+    }
+
+    public sealed record ProtectProcessCommand(uint ProcessId, Guid SessionId, string PlayerId);
+}
+
+```
+
+`src/Verdict.Agent/Verdict.Agent.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Verdict.Agent</RootNamespace>
+    <AssemblyName>Verdict.Agent</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Verdict.Shared\Verdict.Shared.csproj" />
+  </ItemGroup>
+</Project>
+
+```
+
+`src/Verdict.ClientSdk/AntiCheatClient.cs`:
+
+```cs
+using System.IO.Pipes;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Verdict.Shared.Constants;
+using Verdict.Shared.Models;
+using Verdict.Shared.Security;
+
+namespace Verdict.ClientSdk;
+
+public sealed record AntiCheatClientOptions(
+    Uri ServerBaseUri,
+    string SharedAttestationSecret,
+    string GameVersion = "1.0.0",
+    int IpcTimeoutMs = 3000);
+
+/// <summary>
+/// High-level Game SDK for .NET / Unity / Godot (and NativeAOT C-ABI) clients.
+/// Talks to the local Verdict.Agent over signed Named Pipe IPC and attests sessions with Verdict.Server.
+/// </summary>
+public sealed class AntiCheatClient : IDisposable
+{
+    private readonly AntiCheatClientOptions _options;
+    private readonly MessageSigner _signer;
+    private readonly HttpClient _http;
+    private readonly bool _ownsHttpClient;
+
+    public Guid? ActiveSessionId { get; private set; }
+    public string? ActiveChallengeNonce { get; private set; }
+    public int HeartbeatIntervalSeconds { get; private set; } = 15;
+
+    public event Action<ViolationReport>? ViolationDetected;
+    public event Action<string>? SessionTerminated;
+
+    public AntiCheatClient(AntiCheatClientOptions options, HttpClient? httpClient = null)
+    {
+        _options = options;
+        _signer = new MessageSigner(options.SharedAttestationSecret);
+        _ownsHttpClient = httpClient is null;
+        _http = httpClient ?? new HttpClient { BaseAddress = options.ServerBaseUri };
+    }
+
+    public async Task<DriverProtectionStatus> GetAgentStatusAsync(CancellationToken ct = default)
+    {
+        var json = await SendIpcCommandAsync(PipeConstants.CmdGetStatus, "{}", ct);
+        return JsonSerializer.Deserialize<DriverProtectionStatus>(json)
+               ?? throw new InvalidOperationException("Failed to deserialize agent status.");
+    }
+
+    public async Task<HardwareProfile> GetHardwareProfileAsync(CancellationToken ct = default)
+    {
+        var json = await SendIpcCommandAsync(PipeConstants.CmdGetHwid, "{}", ct);
+        return JsonSerializer.Deserialize<HardwareProfile>(json)
+               ?? throw new InvalidOperationException("Failed to deserialize hardware profile.");
+    }
+
+    public async Task<SessionStartResponse> StartProtectedSessionAsync(
+        string playerId,
+        uint? gameProcessId = null,
+        CancellationToken ct = default)
+    {
+        var pid = gameProcessId ?? (uint)Environment.ProcessId;
+        var hwid = await GetHardwareProfileAsync(ct);
+        var status = await GetAgentStatusAsync(ct);
+
+        var startReq = new SessionStartRequest(
+            PlayerId: playerId,
+            GameVersion: _options.GameVersion,
+            HardwareProfile: hwid,
+            ProtectionStatus: status,
+            ClientNonce: MessageSigner.GenerateNonce(16));
+
+        using var httpResponse = await _http.PostAsJsonAsync("/api/v1/sessions/start", startReq, ct);
+        var result = await httpResponse.Content.ReadFromJsonAsync<SessionStartResponse>(cancellationToken: ct)
+                     ?? throw new InvalidOperationException("Empty session start response from server.");
+
+        if (!result.Allowed || result.SessionId is null)
+        {
+            SessionTerminated?.Invoke(result.DenialReason ?? "Access denied by anti-cheat server.");
+            return result;
+        }
+
+        ActiveSessionId = result.SessionId;
+        ActiveChallengeNonce = result.InitialChallengeNonce;
+        HeartbeatIntervalSeconds = result.HeartbeatIntervalSeconds;
+
+        // Instruct local agent + Ring 0 driver to protect our game PID
+        var protectPayload = JsonSerializer.Serialize(new
+        {
+            ProcessId = pid,
+            SessionId = result.SessionId.Value,
+            PlayerId = playerId
+        });
+
+        await SendIpcCommandAsync(PipeConstants.CmdProtectProcess, protectPayload, ct);
+        return result;
+    }
+
+    public async Task<HeartbeatResponse> SendHeartbeatAsync(CancellationToken ct = default)
+    {
+        if (ActiveSessionId is null || string.IsNullOrWhiteSpace(ActiveChallengeNonce))
+        {
+            throw new InvalidOperationException("No active anti-cheat session. Call StartProtectedSessionAsync first.");
+        }
+
+        var status = await GetAgentStatusAsync(ct);
+        var signature = _signer.SignHeartbeatChallenge(
+            ActiveSessionId.Value,
+            ActiveChallengeNonce,
+            status.IsKernelModeActive,
+            status.ProtectedProcessId);
+
+        var request = new HeartbeatRequest(
+            SessionId: ActiveSessionId.Value,
+            ChallengeNonce: ActiveChallengeNonce,
+            ChallengeSignature: signature,
+            ProtectionStatus: status,
+            ActiveScannerCount: 4,
+            ClientTimestampUtc: DateTimeOffset.UtcNow);
+
+        using var response = await _http.PostAsJsonAsync("/api/v1/sessions/heartbeat", request, ct);
+        var payload = await response.Content.ReadFromJsonAsync<HeartbeatResponse>(cancellationToken: ct)
+                      ?? new HeartbeatResponse(false, true, "Empty heartbeat response.", null);
+
+        if (payload.Valid && payload.NextChallenge is not null)
+        {
+            ActiveChallengeNonce = payload.NextChallenge.ChallengeNonce;
+        }
+        else if (payload.ShouldTerminate)
+        {
+            SessionTerminated?.Invoke(payload.Reason ?? "Heartbeat rejected.");
+        }
+
+        return payload;
+    }
+
+    public async Task<IReadOnlyList<ViolationReport>> TriggerScanAndReportAsync(CancellationToken ct = default)
+    {
+        var json = await SendIpcCommandAsync(PipeConstants.CmdRunScan, "{}", ct);
+        var violations = JsonSerializer.Deserialize<List<ViolationReport>>(json) ?? [];
+
+        foreach (var violation in violations)
+        {
+            ViolationDetected?.Invoke(violation);
+            using var resp = await _http.PostAsJsonAsync("/api/v1/telemetry/violations", violation, ct);
+            if (resp.IsSuccessStatusCode)
+            {
+                var action = await resp.Content.ReadFromJsonAsync<ViolationSubmissionResponse>(cancellationToken: ct);
+                if (action?.ActionTaken is BanPolicyAction.InstantBan or BanPolicyAction.KickSession)
+                {
+                    SessionTerminated?.Invoke(action.Message);
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    public async Task StopProtectionAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            await SendIpcCommandAsync(PipeConstants.CmdStopProtection, "{}", ct);
+        }
+        finally
+        {
+            ActiveSessionId = null;
+            ActiveChallengeNonce = null;
+        }
+    }
+
+    private async Task<string> SendIpcCommandAsync(string command, string payloadJson, CancellationToken ct)
+    {
+        await using var client = new NamedPipeClientStream(
+            ".",
+            PipeConstants.AgentPipeName,
+            PipeDirection.InOut,
+            PipeOptions.Asynchronous);
+
+        await client.ConnectAsync(_options.IpcTimeoutMs, ct);
+
+        var timestamp = DateTimeOffset.UtcNow;
+        var canonical = $"{command}:{payloadJson}:{timestamp.ToUnixTimeSeconds()}";
+        var ipcReq = new IpcRequest(command, payloadJson, _signer.Sign(canonical), timestamp);
+
+        await using var writer = new StreamWriter(client, Encoding.UTF8, leaveOpen: true) { AutoFlush = true };
+        using var reader = new StreamReader(client, Encoding.UTF8, leaveOpen: true);
+
+        await writer.WriteLineAsync(JsonSerializer.Serialize(ipcReq));
+        var line = await reader.ReadLineAsync(ct)
+                   ?? throw new IOException("Agent closed pipe without responding.");
+
+        var ipcResp = JsonSerializer.Deserialize<IpcResponse>(line)
+                      ?? throw new InvalidOperationException("Invalid IPC response JSON.");
+
+        if (!ipcResp.Success)
+        {
+            throw new InvalidOperationException($"Agent IPC error: {ipcResp.Error}");
+        }
+
+        return ipcResp.PayloadJson;
+    }
+
+    public void Dispose()
+    {
+        if (_ownsHttpClient)
+        {
+            _http.Dispose();
+        }
+    }
+}
+
+```
+
+`src/Verdict.ClientSdk/NativeExports.cs`:
+
+```cs
+using System.Runtime.InteropServices;
+
+namespace Verdict.ClientSdk;
+
+/// <summary>
+/// C-ABI entry points enabling NativeAOT compilation (dotnet publish -r win-x64 /p:PublishAot=true)
+/// so C++ / Unreal / Godot games can integrate Verdict.ClientSdk as a native DLL.
+/// </summary>
+public static class NativeExports
+{
+    private static AntiCheatClient? _client;
+
+    [UnmanagedCallersOnly(EntryPoint = "ac_initialize")]
+    public static int Initialize(nint serverUrlUtf8, nint sharedSecretUtf8)
+    {
+        try
+        {
+            var url = Marshal.PtrToStringUTF8(serverUrlUtf8);
+            var secret = Marshal.PtrToStringUTF8(sharedSecretUtf8);
+            if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(secret))
+            {
+                return -1;
+            }
+
+            _client?.Dispose();
+            _client = new AntiCheatClient(new AntiCheatClientOptions(new Uri(url), secret));
+            return 0;
+        }
+        catch
+        {
+            return -2;
+        }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "ac_get_hwid")]
+    public static int GetCompositeHwid(nint outBuffer, int bufferLength)
+    {
+        try
+        {
+            if (_client is null || outBuffer == nint.Zero || bufferLength < 65)
+            {
+                return -1;
+            }
+
+            var profile = _client.GetHardwareProfileAsync().GetAwaiter().GetResult();
+            var bytes = System.Text.Encoding.UTF8.GetBytes(profile.CompositeHwid);
+            var copyLen = Math.Min(bytes.Length, bufferLength - 1);
+            Marshal.Copy(bytes, 0, outBuffer, copyLen);
+            Marshal.WriteByte(outBuffer, copyLen, 0);
+            return copyLen;
+        }
+        catch
+        {
+            return -2;
+        }
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "ac_shutdown")]
+    public static void Shutdown()
+    {
+        _client?.Dispose();
+        _client = null;
+    }
+}
+
+```
+
+`src/Verdict.ClientSdk/Verdict.ClientSdk.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Verdict.ClientSdk</RootNamespace>
+    <AssemblyName>Verdict.ClientSdk</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Verdict.Shared\Verdict.Shared.csproj" />
+  </ItemGroup>
+</Project>
+
+```
+
+`src/Verdict.DemoGame/Program.cs`:
+
+```cs
+using Verdict.ClientSdk;
+
+Console.WriteLine("==============================================");
+Console.WriteLine("  Verdict.DemoGame (Protected Target)");
+Console.WriteLine($"  PID: {Environment.ProcessId}");
+Console.WriteLine("==============================================");
+
+var playerId = args.Length > 0 ? args[0] : "player_demo_01";
+var serverUrl = Environment.GetEnvironmentVariable("VERDICT_SERVER_URL") ?? "http://localhost:5290";
+var sharedSecret = Environment.GetEnvironmentVariable("VERDICT_SHARED_SECRET")
+                   ?? "DEV_ONLY_REPLACE_WITH_ENV_VAR_SECRET_KEY_2026!";
+
+using var client = new AntiCheatClient(new AntiCheatClientOptions(
+    new Uri(serverUrl),
+    sharedSecret,
+    GameVersion: "1.0.0-demo"));
+
+client.ViolationDetected += v =>
+    Console.WriteLine($"[!] VIOLATION DETECTED: [{v.Severity}] {v.Type} - {v.Summary}");
+
+client.SessionTerminated += reason =>
+    Console.WriteLine($"[X] SESSION TERMINATED BY SERVER: {reason}");
+
+try
+{
+    Console.WriteLine($"[*] Connecting to local Agent and Verdict.Server ({serverUrl})...");
+    var start = await client.StartProtectedSessionAsync(playerId);
+
+    if (!start.Allowed)
+    {
+        Console.WriteLine($"[X] Access denied! Reason: {start.DenialReason} (BanId={start.ActiveBanId})");
+        return;
+    }
+
+    Console.WriteLine($"[+] Protected session started! SessionId={start.SessionId}");
+    Console.WriteLine("[+] Entering game loop (heartbeats + periodic scans). Press Ctrl+C to exit.");
+
+    using var cts = new CancellationTokenSource();
+    Console.CancelKeyPress += (_, e) =>
+    {
+        e.Cancel = true;
+        cts.Cancel();
+    };
+
+    var tick = 0;
+    while (!cts.IsCancellationRequested)
+    {
+        tick++;
+        var hb = await client.SendHeartbeatAsync(cts.Token);
+        Console.WriteLine($"[Heartbeat #{tick}] Valid={hb.Valid} ShouldTerminate={hb.ShouldTerminate}");
+
+        if (hb.ShouldTerminate)
+        {
+            break;
+        }
+
+        var findings = await client.TriggerScanAndReportAsync(cts.Token);
+        if (findings.Count == 0)
+        {
+            Console.WriteLine($"[Scan #{tick}] Clean.");
+        }
+
+        await Task.Delay(TimeSpan.FromSeconds(Math.Min(start.HeartbeatIntervalSeconds, 5)), cts.Token);
+    }
+
+    await client.StopProtectionAsync();
+}
+catch (OperationCanceledException)
+{
+    await client.StopProtectionAsync();
+}
+catch (Exception ex)
+{
+    Console.WriteLine($"[!] DemoGame error: {ex.Message}");
+    Console.WriteLine("    Make sure Verdict.Server and Verdict.Agent are running first.");
+}
+
+```
+
+`src/Verdict.DemoGame/Verdict.DemoGame.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Verdict.DemoGame</RootNamespace>
+    <AssemblyName>Verdict.DemoGame</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Verdict.ClientSdk\Verdict.ClientSdk.csproj" />
+    <ProjectReference Include="..\Verdict.Shared\Verdict.Shared.csproj" />
+  </ItemGroup>
+</Project>
+
+```
+
+`src/Verdict.RedTeamLab/Program.cs`:
+
+```cs
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+// Defensive verification harness ONLY.
+// Strictly restricted to targeting "Verdict.DemoGame" to verify ObRegisterCallbacks handle stripping.
+const string AllowedTargetProcessName = "Verdict.DemoGame";
+const uint ProcessVmRead = 0x0010;
+const uint ProcessVmWrite = 0x0020;
+const uint ProcessVmOperation = 0x0008;
+
+Console.WriteLine("=========================================================");
+Console.WriteLine("  Verdict.RedTeamLab (Defensive Self-Test Harness)");
+Console.WriteLine("=========================================================");
+
+var targets = Process.GetProcessesByName(AllowedTargetProcessName);
+if (targets.Length == 0)
+{
+    Console.WriteLine($"[!] Target '{AllowedTargetProcessName}' is not running.");
+    Console.WriteLine("    Start Server -> Agent -> DemoGame first, then run this test harness.");
+    return;
+}
+
+var target = targets[0];
+Console.WriteLine($"[*] Found {AllowedTargetProcessName} (PID={target.Id}). Testing OpenProcess(VM_READ | VM_WRITE | VM_OPERATION)...");
+
+var hProcess = NativeMethods.OpenProcess(ProcessVmRead | ProcessVmWrite | ProcessVmOperation, false, (uint)target.Id);
+if (hProcess == nint.Zero)
+{
+    var err = Marshal.GetLastWin32Error();
+    Console.WriteLine($"[+] PASS: OpenProcess denied (Win32 Error {err}).");
+    return;
+}
+
+try
+{
+    var probe = new byte[16];
+    var baseAddr = target.MainModule?.BaseAddress ?? nint.Zero;
+    var readOk = NativeMethods.ReadProcessMemory(hProcess, baseAddr, probe, (nuint)probe.Length, out var bytesRead);
+
+    if (!readOk || bytesRead == 0)
+    {
+        Console.WriteLine($"[+] PASS: Kernel driver stripped VM_READ access! ReadProcessMemory failed (Win32 Error {Marshal.GetLastWin32Error()}).");
+    }
+    else
+    {
+        Console.WriteLine($"[!] INFO: ReadProcessMemory succeeded ({bytesRead} bytes).");
+        Console.WriteLine("    Expected in User-Mode Fallback mode; in Kernel Mode this means the driver is not active/protecting this PID.");
+    }
+}
+finally
+{
+    NativeMethods.CloseHandle(hProcess);
+}
+
+internal static partial class NativeMethods
+{
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static partial nint OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwProcessId);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ReadProcessMemory(
+        nint hProcess,
+        nint lpBaseAddress,
+        [Out] byte[] lpBuffer,
+        nuint nSize,
+        out nuint lpNumberOfBytesRead);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CloseHandle(nint hObject);
+}
+
+```
+
+`src/Verdict.RedTeamLab/Verdict.RedTeamLab.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Verdict.RedTeamLab</RootNamespace>
+    <AssemblyName>Verdict.RedTeamLab</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>
+
+```
+
+`src/Verdict.Server/Models/ServerEntities.cs`:
+
+```cs
+using Verdict.Shared.Models;
+
+namespace Verdict.Server.Models;
+
+public sealed class BanEntity
+{
+    public Guid BanId { get; init; } = Guid.NewGuid();
+    public required string PlayerId { get; init; }
+    public required string CompositeHwid { get; init; }
+    public List<HardwareComponent> HardwareComponents { get; init; } = [];
+    public required string Reason { get; init; }
+    public ViolationType ViolationType { get; init; }
+    public BanStatus Status { get; set; } = BanStatus.Active;
+    public DateTimeOffset CreatedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ExpiresAtUtc { get; set; }
+    public DateTimeOffset? ExecutedAtUtc { get; set; }
+    public DateTimeOffset? RevokedAtUtc { get; set; }
+    public string? RevocationReason { get; set; }
+    public bool IsBanEvasionDerived { get; init; }
+    public Guid? ParentBanId { get; init; }
+
+    public bool IsEffectiveNow(DateTimeOffset now)
+    {
+        if (Status != BanStatus.Active)
+        {
+            return false;
+        }
+
+        return ExpiresAtUtc is null || ExpiresAtUtc > now;
+    }
+
+    public BanRecordDto ToDto() => new(
+        BanId,
+        PlayerId,
+        CompositeHwid,
+        Reason,
+        ViolationType,
+        Status,
+        CreatedAtUtc,
+        ExpiresAtUtc,
+        ExecutedAtUtc,
+        IsBanEvasionDerived,
+        ParentBanId);
+}
+
+public sealed class ActiveSession
+{
+    public Guid SessionId { get; init; } = Guid.NewGuid();
+    public required string PlayerId { get; init; }
+    public required string SessionToken { get; init; }
+    public required HardwareProfile HardwareProfile { get; init; }
+    public required DriverProtectionStatus LastProtectionStatus { get; set; }
+    public required HeartbeatChallenge CurrentChallenge { get; set; }
+    public DateTimeOffset StartedAtUtc { get; init; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset LastHeartbeatUtc { get; set; } = DateTimeOffset.UtcNow;
+    public bool IsTerminated { get; set; }
+    public string? TerminationReason { get; set; }
+}
+
+public sealed class ServerSecurityOptions
+{
+    public string SharedAttestationSecret { get; set; } = "CHANGE_ME_IN_PRODUCTION_32_BYTE_SECRET_KEY!";
+    public int HwidMatchThreshold { get; set; } = 60;
+    public int HeartbeatIntervalSeconds { get; set; } = 15;
+    public int HeartbeatGraceSeconds { get; set; } = 30;
+    public bool RequireKernelMode { get; set; } = false;
+    public string BanStorePath { get; set; } = "data/bans.json";
+}
+
+```
+
+`src/Verdict.Server/Program.cs`:
+
+```cs
+using Verdict.Server.Models;
+using Verdict.Server.Services;
+using Verdict.Server.Storage;
+using Verdict.Shared.Models;
+using Verdict.Shared.Security;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var securityOptions = builder.Configuration
+    .GetSection("Verdict")
+    .Get<ServerSecurityOptions>() ?? new ServerSecurityOptions();
+
+builder.Services.AddSingleton(securityOptions);
+builder.Services.AddSingleton(new MessageSigner(securityOptions.SharedAttestationSecret));
+builder.Services.AddSingleton(new HwidMatchingEngine(securityOptions.HwidMatchThreshold));
+builder.Services.AddSingleton<IBanRepository>(_ => new JsonFileBanRepository(securityOptions.BanStorePath));
+builder.Services.AddSingleton<BanService>();
+builder.Services.AddSingleton<SessionHeartbeatService>();
+
+var app = builder.Build();
+
+app.MapGet("/health", () => Results.Ok(new
+{
+    Status = "Healthy",
+    Service = "Verdict.Server",
+    Runtime = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
+    TimestampUtc = DateTimeOffset.UtcNow
+}));
+
+var api = app.MapGroup("/api/v1");
+
+// Session & Heartbeat endpoints
+api.MapPost("/sessions/start", async (
+    SessionStartRequest request,
+    SessionHeartbeatService sessions,
+    CancellationToken ct) =>
+{
+    var response = await sessions.StartSessionAsync(request, ct);
+    return response.Allowed ? Results.Ok(response) : Results.Json(response, statusCode: StatusCodes.Status403Forbidden);
+});
+
+api.MapPost("/sessions/heartbeat", (
+    HeartbeatRequest request,
+    SessionHeartbeatService sessions) =>
+{
+    var response = sessions.ProcessHeartbeat(request);
+    return response.Valid ? Results.Ok(response) : Results.Json(response, statusCode: StatusCodes.Status401Unauthorized);
+});
+
+// Telemetry & Violation reporting
+api.MapPost("/telemetry/violations", async (
+    ViolationReport report,
+    SessionHeartbeatService sessions,
+    CancellationToken ct) =>
+{
+    var response = await sessions.SubmitViolationAsync(report, ct);
+    return Results.Ok(response);
+});
+
+api.MapGet("/telemetry/violations", (SessionHeartbeatService sessions) =>
+    Results.Ok(sessions.GetRecentViolations()));
+
+// HWID matching & Ban administration
+api.MapPost("/hwid/evaluate", async (
+    HardwareProfile profile,
+    BanService banService,
+    CancellationToken ct) =>
+{
+    var match = await banService.EvaluateHwidAsync(profile, ct);
+    return Results.Ok(match);
+});
+
+api.MapGet("/admin/bans", async (BanService banService, CancellationToken ct) =>
+    Results.Ok(await banService.ListBansAsync(ct)));
+
+api.MapPost("/admin/bans", async (
+    CreateBanRequest request,
+    BanService banService,
+    CancellationToken ct) =>
+{
+    var ban = await banService.CreateBanAsync(request, ct);
+    return Results.Created($"/api/v1/admin/bans/{ban.BanId}", ban.ToDto());
+});
+
+api.MapPost("/admin/bans/{banId:guid}/revoke", async (
+    Guid banId,
+    RevokeBanRequest request,
+    BanService banService,
+    CancellationToken ct) =>
+{
+    var revoked = await banService.RevokeBanAsync(banId, request.Reason, ct);
+    return revoked ? Results.Ok(new { BanId = banId, Revoked = true }) : Results.NotFound();
+});
+
+api.MapPost("/admin/ban-waves/execute", async (BanService banService, CancellationToken ct) =>
+{
+    var executedCount = await banService.ExecuteBanWaveAsync(ct);
+    return Results.Ok(new { ExecutedBans = executedCount, ExecutedAtUtc = DateTimeOffset.UtcNow });
+});
+
+app.Run();
+
+public sealed record RevokeBanRequest(string Reason);
+
+// Required for WebApplicationFactory integration testing
+public partial class Program;
+
+```
+
+`src/Verdict.Server/Services/BanService.cs`:
+
+```cs
+using Verdict.Server.Models;
+using Verdict.Server.Storage;
+using Verdict.Shared.Models;
+
+namespace Verdict.Server.Services;
+
+public sealed class BanService
+{
+    private readonly IBanRepository _repository;
+    private readonly HwidMatchingEngine _matchingEngine;
+
+    public BanService(IBanRepository repository, HwidMatchingEngine matchingEngine)
+    {
+        _repository = repository;
+        _matchingEngine = matchingEngine;
+    }
+
+    public async Task<IReadOnlyList<BanRecordDto>> ListBansAsync(CancellationToken ct = default)
+    {
+        var all = await _repository.GetAllAsync(ct);
+        return all.OrderByDescending(b => b.CreatedAtUtc).Select(b => b.ToDto()).ToList();
+    }
+
+    public async Task<BanEntity?> CheckAccessAsync(
+        string playerId,
+        HardwareProfile hardwareProfile,
+        CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var allBans = await _repository.GetAllAsync(ct);
+
+        // 1. Direct account ban check
+        var accountBan = allBans.FirstOrDefault(b =>
+            b.IsEffectiveNow(now) &&
+            string.Equals(b.PlayerId, playerId, StringComparison.OrdinalIgnoreCase));
+
+        if (accountBan is not null)
+        {
+            return accountBan;
+        }
+
+        // 2. HWID fuzzy match check (Ban Evasion detection)
+        var hwidMatch = _matchingEngine.Evaluate(hardwareProfile, allBans, now);
+        if (!hwidMatch.IsMatch || hwidMatch.MatchedBanId is null)
+        {
+            return null;
+        }
+
+        // Automatically link & ban the new account attempting HWID ban evasion
+        var evasionBan = new BanEntity
+        {
+            PlayerId = playerId,
+            CompositeHwid = hardwareProfile.CompositeHwid,
+            HardwareComponents = hardwareProfile.Components.ToList(),
+            Reason = $"HWID Ban Evasion detected (Score {hwidMatch.MatchedScore}/{hwidMatch.Threshold}, matched ban {hwidMatch.MatchedBanId:N}).",
+            ViolationType = ViolationType.BanEvasionDetected,
+            Status = BanStatus.Active,
+            ExecutedAtUtc = now,
+            IsBanEvasionDerived = true,
+            ParentBanId = hwidMatch.MatchedBanId
+        };
+
+        await _repository.UpsertAsync(evasionBan, ct);
+        return evasionBan;
+    }
+
+    public async Task<BanEntity> CreateBanAsync(CreateBanRequest request, CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var entity = new BanEntity
+        {
+            PlayerId = request.PlayerId,
+            CompositeHwid = request.HardwareProfile?.CompositeHwid ?? string.Empty,
+            HardwareComponents = request.HardwareProfile?.Components.ToList() ?? [],
+            Reason = request.Reason,
+            ViolationType = request.ViolationType,
+            Status = request.QueueForBanWave ? BanStatus.PendingWave : BanStatus.Active,
+            ExpiresAtUtc = request.ExpiresAtUtc,
+            ExecutedAtUtc = request.QueueForBanWave ? null : now
+        };
+
+        await _repository.UpsertAsync(entity, ct);
+        return entity;
+    }
+
+    public async Task<int> ExecuteBanWaveAsync(CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var all = await _repository.GetAllAsync(ct);
+        var executed = 0;
+
+        foreach (var ban in all.Where(b => b.Status == BanStatus.PendingWave))
+        {
+            ban.Status = BanStatus.Active;
+            ban.ExecutedAtUtc = now;
+            await _repository.UpsertAsync(ban, ct);
+            executed++;
+        }
+
+        return executed;
+    }
+
+    public async Task<bool> RevokeBanAsync(Guid banId, string reason, CancellationToken ct = default)
+    {
+        var existing = await _repository.GetByIdAsync(banId, ct);
+        if (existing is null)
+        {
+            return false;
+        }
+
+        existing.Status = BanStatus.Revoked;
+        existing.RevokedAtUtc = DateTimeOffset.UtcNow;
+        existing.RevocationReason = reason;
+        await _repository.UpsertAsync(existing, ct);
+        return true;
+    }
+
+    public async Task<HardwareMatchResult> EvaluateHwidAsync(
+        HardwareProfile profile,
+        CancellationToken ct = default)
+    {
+        var all = await _repository.GetAllAsync(ct);
+        return _matchingEngine.Evaluate(profile, all);
+    }
+
+    public static BanPolicyAction DeterminePolicy(ViolationReport report) => report.Type switch
+    {
+        ViolationType.CodeSectionTampering => BanPolicyAction.InstantBan,
+        ViolationType.ManualMappedModule => BanPolicyAction.QueueBanWave,
+        ViolationType.UnbackedExecutableMemory => BanPolicyAction.QueueBanWave,
+        ViolationType.RemoteThreadInjection => BanPolicyAction.QueueBanWave,
+        ViolationType.VulnerableDriverDetected => BanPolicyAction.KickSession,
+        ViolationType.KernelDebuggerActive => BanPolicyAction.KickSession,
+        ViolationType.UnauthorizedHandleAccess => BanPolicyAction.LogOnly,
+        ViolationType.SuspiciousOverlayWindow => BanPolicyAction.LogOnly,
+        ViolationType.HeartbeatTampered => BanPolicyAction.KickSession,
+        _ when report.Severity == ViolationSeverity.Critical => BanPolicyAction.QueueBanWave,
+        _ when report.Severity == ViolationSeverity.High => BanPolicyAction.KickSession,
+        _ => BanPolicyAction.LogOnly
+    };
+}
+
+```
+
+`src/Verdict.Server/Services/HwidMatchingEngine.cs`:
+
+```cs
+using Verdict.Server.Models;
+using Verdict.Shared.Models;
+
+namespace Verdict.Server.Services;
+
+/// <summary>
+/// Evaluates a hardware profile against active HWID bans using weighted fuzzy matching.
+/// Resists partial spoofing (e.g., swapping a single disk or spoofing MAC) while avoiding false positives
+/// when legitimate users upgrade a single component.
+/// </summary>
+public sealed class HwidMatchingEngine
+{
+    private readonly int _matchThreshold;
+
+    public HwidMatchingEngine(int matchThreshold = 60)
+    {
+        if (matchThreshold <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(matchThreshold));
+        }
+
+        _matchThreshold = matchThreshold;
+    }
+
+    public HardwareMatchResult Evaluate(
+        HardwareProfile candidate,
+        IEnumerable<BanEntity> existingBans,
+        DateTimeOffset? nowUtc = null)
+    {
+        var now = nowUtc ?? DateTimeOffset.UtcNow;
+        var candidateMap = candidate.Components.ToDictionary(c => c.Type, c => c);
+        var totalPossible = candidate.Components.Sum(c => c.Weight);
+
+        HardwareMatchResult? bestMatch = null;
+
+        foreach (var ban in existingBans)
+        {
+            if (!ban.IsEffectiveNow(now))
+            {
+                continue;
+            }
+
+            // Fast path: exact composite HWID match
+            if (!string.IsNullOrWhiteSpace(candidate.CompositeHwid) &&
+                string.Equals(candidate.CompositeHwid, ban.CompositeHwid, StringComparison.OrdinalIgnoreCase))
+            {
+                return new HardwareMatchResult(
+                    IsMatch: true,
+                    MatchedScore: Math.Max(totalPossible, _matchThreshold),
+                    TotalPossibleScore: totalPossible,
+                    Threshold: _matchThreshold,
+                    MatchedBanId: ban.BanId,
+                    MatchedPlayerId: ban.PlayerId,
+                    MatchedComponents: candidate.Components.Select(c => c.Type).ToList());
+            }
+
+            // Fuzzy weighted component comparison
+            var matchedScore = 0;
+            var matchedComponents = new List<HardwareComponentType>();
+
+            foreach (var bannedComponent in ban.HardwareComponents)
+            {
+                if (candidateMap.TryGetValue(bannedComponent.Type, out var candidateComponent) &&
+                    string.Equals(candidateComponent.HashedValue, bannedComponent.HashedValue, StringComparison.OrdinalIgnoreCase))
+                {
+                    var effectiveWeight = Math.Max(bannedComponent.Weight, candidateComponent.Weight);
+                    // Slight bonus when both readings are kernel-attested
+                    if (bannedComponent.CollectedFromKernel && candidateComponent.CollectedFromKernel)
+                    {
+                        effectiveWeight += 5;
+                    }
+
+                    matchedScore += effectiveWeight;
+                    matchedComponents.Add(bannedComponent.Type);
+                }
+            }
+
+            if (bestMatch is null || matchedScore > bestMatch.MatchedScore)
+            {
+                bestMatch = new HardwareMatchResult(
+                    IsMatch: matchedScore >= _matchThreshold,
+                    MatchedScore: matchedScore,
+                    TotalPossibleScore: totalPossible,
+                    Threshold: _matchThreshold,
+                    MatchedBanId: matchedScore >= _matchThreshold ? ban.BanId : null,
+                    MatchedPlayerId: matchedScore >= _matchThreshold ? ban.PlayerId : null,
+                    MatchedComponents: matchedComponents);
+            }
+        }
+
+        return bestMatch ?? new HardwareMatchResult(
+            IsMatch: false,
+            MatchedScore: 0,
+            TotalPossibleScore: totalPossible,
+            Threshold: _matchThreshold,
+            MatchedBanId: null,
+            MatchedPlayerId: null,
+            MatchedComponents: []);
+    }
+}
+
+```
+
+`src/Verdict.Server/Services/SessionHeartbeatService.cs`:
+
+```cs
+using System.Collections.Concurrent;
+using Verdict.Server.Models;
+using Verdict.Shared.Models;
+using Verdict.Shared.Security;
+
+namespace Verdict.Server.Services;
+
+public sealed class SessionHeartbeatService
+{
+    private readonly ConcurrentDictionary<Guid, ActiveSession> _sessions = new();
+    private readonly ConcurrentQueue<ViolationReport> _violationLog = new();
+    private readonly BanService _banService;
+    private readonly MessageSigner _signer;
+    private readonly ServerSecurityOptions _options;
+
+    public SessionHeartbeatService(
+        BanService banService,
+        MessageSigner signer,
+        ServerSecurityOptions options)
+    {
+        _banService = banService;
+        _signer = signer;
+        _options = options;
+    }
+
+    public async Task<SessionStartResponse> StartSessionAsync(
+        SessionStartRequest request,
+        CancellationToken ct = default)
+    {
+        if (_options.RequireKernelMode && !request.ProtectionStatus.IsKernelModeActive)
+        {
+            return new SessionStartResponse(
+                Allowed: false,
+                SessionId: null,
+                SessionToken: null,
+                DenialReason: "Kernel protection driver is required by server policy.",
+                ActiveBanId: null,
+                HeartbeatIntervalSeconds: _options.HeartbeatIntervalSeconds,
+                InitialChallengeNonce: null);
+        }
+
+        var activeBan = await _banService.CheckAccessAsync(request.PlayerId, request.HardwareProfile, ct);
+        if (activeBan is not null)
+        {
+            return new SessionStartResponse(
+                Allowed: false,
+                SessionId: null,
+                SessionToken: null,
+                DenialReason: activeBan.Reason,
+                ActiveBanId: activeBan.BanId,
+                HeartbeatIntervalSeconds: _options.HeartbeatIntervalSeconds,
+                InitialChallengeNonce: null);
+        }
+
+        var sessionId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var nonce = MessageSigner.GenerateNonce();
+        var challenge = new HeartbeatChallenge(
+            SessionId: sessionId,
+            ChallengeNonce: nonce,
+            IssuedAtUtc: now,
+            ExpiresAtUtc: now.AddSeconds(_options.HeartbeatIntervalSeconds + _options.HeartbeatGraceSeconds));
+
+        var session = new ActiveSession
+        {
+            SessionId = sessionId,
+            PlayerId = request.PlayerId,
+            SessionToken = MessageSigner.GenerateNonce(32),
+            HardwareProfile = request.HardwareProfile,
+            LastProtectionStatus = request.ProtectionStatus,
+            CurrentChallenge = challenge
+        };
+
+        _sessions[sessionId] = session;
+
+        return new SessionStartResponse(
+            Allowed: true,
+            SessionId: sessionId,
+            SessionToken: session.SessionToken,
+            DenialReason: null,
+            ActiveBanId: null,
+            HeartbeatIntervalSeconds: _options.HeartbeatIntervalSeconds,
+            InitialChallengeNonce: nonce);
+    }
+
+    public HeartbeatResponse ProcessHeartbeat(HeartbeatRequest request)
+    {
+        if (!_sessions.TryGetValue(request.SessionId, out var session))
+        {
+            return new HeartbeatResponse(false, true, "Unknown or expired session.", null);
+        }
+
+        if (session.IsTerminated)
+        {
+            return new HeartbeatResponse(false, true, session.TerminationReason ?? "Session terminated.", null);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (now > session.CurrentChallenge.ExpiresAtUtc)
+        {
+            TerminateSession(session, "Heartbeat challenge expired.");
+            return new HeartbeatResponse(false, true, "Heartbeat challenge expired.", null);
+        }
+
+        if (!string.Equals(session.CurrentChallenge.ChallengeNonce, request.ChallengeNonce, StringComparison.Ordinal))
+        {
+            TerminateSession(session, "Heartbeat nonce mismatch.");
+            return new HeartbeatResponse(false, true, "Heartbeat nonce mismatch.", null);
+        }
+
+        var validSignature = _signer.VerifyHeartbeatChallenge(
+            request.SessionId,
+            request.ChallengeNonce,
+            request.ProtectionStatus.IsKernelModeActive,
+            request.ProtectionStatus.ProtectedProcessId,
+            request.ChallengeSignature);
+
+        if (!validSignature)
+        {
+            TerminateSession(session, "Invalid heartbeat attestation signature.");
+            return new HeartbeatResponse(false, true, "Invalid heartbeat attestation signature.", null);
+        }
+
+        if (_options.RequireKernelMode && !request.ProtectionStatus.IsKernelModeActive)
+        {
+            TerminateSession(session, "Kernel protection became inactive during session.");
+            return new HeartbeatResponse(false, true, "Kernel protection became inactive.", null);
+        }
+
+        session.LastHeartbeatUtc = now;
+        session.LastProtectionStatus = request.ProtectionStatus;
+
+        var nextChallenge = new HeartbeatChallenge(
+            SessionId: session.SessionId,
+            ChallengeNonce: MessageSigner.GenerateNonce(),
+            IssuedAtUtc: now,
+            ExpiresAtUtc: now.AddSeconds(_options.HeartbeatIntervalSeconds + _options.HeartbeatGraceSeconds));
+
+        session.CurrentChallenge = nextChallenge;
+
+        return new HeartbeatResponse(true, false, null, nextChallenge);
+    }
+
+    public async Task<ViolationSubmissionResponse> SubmitViolationAsync(
+        ViolationReport report,
+        CancellationToken ct = default)
+    {
+        _violationLog.Enqueue(report);
+        _sessions.TryGetValue(report.SessionId, out var session);
+
+        var action = BanService.DeterminePolicy(report);
+        Guid? banId = null;
+
+        switch (action)
+        {
+            case BanPolicyAction.InstantBan:
+            case BanPolicyAction.QueueBanWave:
+                var created = await _banService.CreateBanAsync(new CreateBanRequest(
+                    PlayerId: report.PlayerId,
+                    Reason: $"{report.Type}: {report.Summary}",
+                    ViolationType: report.Type,
+                    HardwareProfile: session?.HardwareProfile,
+                    QueueForBanWave: action == BanPolicyAction.QueueBanWave), ct);
+                banId = created.BanId;
+
+                if (action == BanPolicyAction.InstantBan && session is not null)
+                {
+                    TerminateSession(session, $"Instant ban triggered: {report.Type}");
+                }
+                break;
+
+            case BanPolicyAction.KickSession:
+                if (session is not null)
+                {
+                    TerminateSession(session, $"Session kicked due to {report.Type}");
+                }
+                break;
+        }
+
+        return new ViolationSubmissionResponse(
+            Accepted: true,
+            ActionTaken: action,
+            BanId: banId,
+            Message: $"Violation recorded. Policy action: {action}.");
+    }
+
+    public IReadOnlyList<ViolationReport> GetRecentViolations(int maxCount = 100)
+        => _violationLog.Reverse().Take(maxCount).ToList();
+
+    private static void TerminateSession(ActiveSession session, string reason)
+    {
+        session.IsTerminated = true;
+        session.TerminationReason = reason;
+    }
+}
+
+```
+
+`src/Verdict.Server/Storage/IBanRepository.cs`:
+
+```cs
+using System.Text.Json;
+using Verdict.Server.Models;
+
+namespace Verdict.Server.Storage;
+
+public interface IBanRepository
+{
+    Task<IReadOnlyList<BanEntity>> GetAllAsync(CancellationToken ct = default);
+    Task<BanEntity?> GetByIdAsync(Guid banId, CancellationToken ct = default);
+    Task UpsertAsync(BanEntity ban, CancellationToken ct = default);
+}
+
+public sealed class InMemoryBanRepository : IBanRepository
+{
+    private readonly Dictionary<Guid, BanEntity> _bans = new();
+    private readonly Lock _lock = new();
+
+    public Task<IReadOnlyList<BanEntity>> GetAllAsync(CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult<IReadOnlyList<BanEntity>>(_bans.Values.ToList());
+        }
+    }
+
+    public Task<BanEntity?> GetByIdAsync(Guid banId, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            _bans.TryGetValue(banId, out var ban);
+            return Task.FromResult(ban);
+        }
+    }
+
+    public Task UpsertAsync(BanEntity ban, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            _bans[ban.BanId] = ban;
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Thread-safe, atomic JSON file repository for zero-configuration local deployment.
+/// Can be swapped with PostgreSQL/EF Core via IBanRepository.
+/// </summary>
+public sealed class JsonFileBanRepository : IBanRepository
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly string _filePath;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private Dictionary<Guid, BanEntity>? _cache;
+
+    public JsonFileBanRepository(string filePath)
+    {
+        _filePath = filePath;
+    }
+
+    public async Task<IReadOnlyList<BanEntity>> GetAllAsync(CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var store = await LoadUnsafeAsync(ct);
+            return store.Values.ToList();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task<BanEntity?> GetByIdAsync(Guid banId, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var store = await LoadUnsafeAsync(ct);
+            store.TryGetValue(banId, out var entity);
+            return entity;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public async Task UpsertAsync(BanEntity ban, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var store = await LoadUnsafeAsync(ct);
+            store[ban.BanId] = ban;
+            await PersistUnsafeAsync(store, ct);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<Dictionary<Guid, BanEntity>> LoadUnsafeAsync(CancellationToken ct)
+    {
+        if (_cache is not null)
+        {
+            return _cache;
+        }
+
+        if (!File.Exists(_filePath))
+        {
+            _cache = new Dictionary<Guid, BanEntity>();
+            return _cache;
+        }
+
+        await using var stream = File.OpenRead(_filePath);
+        var items = await JsonSerializer.DeserializeAsync<List<BanEntity>>(stream, JsonOptions, ct) ?? [];
+        _cache = items.ToDictionary(b => b.BanId);
+        return _cache;
+    }
+
+    private async Task PersistUnsafeAsync(Dictionary<Guid, BanEntity> store, CancellationToken ct)
+    {
+        var directory = Path.GetDirectoryName(_filePath);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var tempPath = $"{_filePath}.tmp";
+        await using (var stream = File.Create(tempPath))
+        {
+            await JsonSerializer.SerializeAsync(stream, store.Values.ToList(), JsonOptions, ct);
+        }
+
+        File.Move(tempPath, _filePath, overwrite: true);
+    }
+}
+
+```
+
+`src/Verdict.Server/Verdict.Server.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Verdict.Server</RootNamespace>
+    <AssemblyName>Verdict.Server</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Verdict.Shared\Verdict.Shared.csproj" />
+  </ItemGroup>
+</Project>
+
+```
+
+`src/Verdict.Server/appsettings.json`:
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "Verdict": {
+    "SharedAttestationSecret": "DEV_ONLY_REPLACE_WITH_ENV_VAR_SECRET_KEY_2026!",
+    "HwidMatchThreshold": 60,
+    "HeartbeatIntervalSeconds": 15,
+    "HeartbeatGraceSeconds": 30,
+    "RequireKernelMode": false,
+    "BanStorePath": "data/bans.json"
+  },
+  "Urls": "http://localhost:5290"
+}
+
+```
+
+`src/Verdict.Shared/Constants/DriverIoctlCodes.cs`:
+
+```cs
+namespace Verdict.Shared.Constants;
+
+/// <summary>
+/// IOCTL control codes synchronized with src/Driver/SharedProtocol.h.
+/// </summary>
+public static class DriverIoctlCodes
+{
+    public const string DeviceSymbolicLink = @"\\.\VerdictDrv";
+
+    // FILE_DEVICE_UNKNOWN (0x00000022), METHOD_BUFFERED (0), FILE_ANY_ACCESS (0) / FILE_READ_ACCESS / FILE_WRITE_ACCESS
+    private const uint FileDeviceUnknown = 0x00000022;
+    private const uint MethodBuffered = 0;
+    private const uint FileReadAccess = 1;
+    private const uint FileWriteAccess = 2;
+
+    private static uint CtlCode(uint deviceType, uint function, uint method, uint access)
+        => (deviceType << 16) | (access << 14) | (function << 2) | method;
+
+    public static readonly uint SetProtectedPid =
+        CtlCode(FileDeviceUnknown, 0x801, MethodBuffered, FileReadAccess | FileWriteAccess);
+
+    public static readonly uint ClearProtectedPid =
+        CtlCode(FileDeviceUnknown, 0x802, MethodBuffered, FileReadAccess | FileWriteAccess);
+
+    public static readonly uint GetStatus =
+        CtlCode(FileDeviceUnknown, 0x803, MethodBuffered, FileReadAccess);
+
+    public static readonly uint PollEvents =
+        CtlCode(FileDeviceUnknown, 0x804, MethodBuffered, FileReadAccess);
+
+    public static readonly uint QueryHardwareId =
+        CtlCode(FileDeviceUnknown, 0x805, MethodBuffered, FileReadAccess);
+}
+
+public static class PipeConstants
+{
+    public const string AgentPipeName = "Verdict.Agent.Ipc.v1";
+
+    public const string CmdGetStatus = "GET_STATUS";
+    public const string CmdGetHwid = "GET_HWID";
+    public const string CmdProtectProcess = "PROTECT_PROCESS";
+    public const string CmdRunScan = "RUN_SCAN";
+    public const string CmdStopProtection = "STOP_PROTECTION";
+}
+
+```
+
+`src/Verdict.Shared/Models/Enums.cs`:
+
+```cs
+namespace Verdict.Shared.Models;
+
+/// <summary>
+/// Categories of anti-cheat detections across Ring 0 (Kernel) and Ring 3 (User-Mode).
+/// </summary>
+public enum ViolationType
+{
+    Unknown = 0,
+    UnauthorizedHandleAccess = 1,
+    UnbackedExecutableMemory = 2,
+    ManualMappedModule = 3,
+    CodeSectionTampering = 4,
+    UnsignedModuleInjected = 5,
+    RemoteThreadInjection = 6,
+    VulnerableDriverDetected = 7,
+    KernelDebuggerActive = 8,
+    TestSigningEnabled = 9,
+    SuspiciousOverlayWindow = 10,
+    ApiInlineHookDetected = 11,
+    HeartbeatTampered = 12,
+    HwidSpoofAnomaly = 13,
+    BanEvasionDetected = 14
+}
+
+public enum ViolationSeverity
+{
+    Info = 0,
+    Low = 1,
+    Medium = 2,
+    High = 3,
+    Critical = 4
+}
+
+public enum BanPolicyAction
+{
+    LogOnly = 0,
+    KickSession = 1,
+    QueueBanWave = 2,
+    InstantBan = 3
+}
+
+public enum BanStatus
+{
+    Active = 0,
+    PendingWave = 1,
+    Revoked = 2,
+    Expired = 3
+}
+
+public enum HardwareComponentType
+{
+    TpmEndorsementKey = 1,
+    SmbiosSystemUuid = 2,
+    MotherboardSerial = 3,
+    SystemDiskSerial = 4,
+    GpuPciIdentifier = 5,
+    PermanentMacAddress = 6,
+    OsMachineGuid = 7
+}
+
+public enum DriverEventType : uint
+{
+    None = 0,
+    HandleStripped = 1,
+    RemoteThreadDetected = 2,
+    SuspiciousImageLoaded = 3,
+    UnbackedMemoryDetected = 4,
+    DriverHeartbeat = 5
+}
+
+```
+
+`src/Verdict.Shared/Models/ProtocolModels.cs`:
+
+```cs
+namespace Verdict.Shared.Models;
+
+public sealed record SessionStartRequest(
+    string PlayerId,
+    string GameVersion,
+    HardwareProfile HardwareProfile,
+    DriverProtectionStatus ProtectionStatus,
+    string ClientNonce);
+
+public sealed record SessionStartResponse(
+    bool Allowed,
+    Guid? SessionId,
+    string? SessionToken,
+    string? DenialReason,
+    Guid? ActiveBanId,
+    int HeartbeatIntervalSeconds,
+    string? InitialChallengeNonce);
+
+public sealed record HeartbeatChallenge(
+    Guid SessionId,
+    string ChallengeNonce,
+    DateTimeOffset IssuedAtUtc,
+    DateTimeOffset ExpiresAtUtc);
+
+public sealed record HeartbeatRequest(
+    Guid SessionId,
+    string ChallengeNonce,
+    string ChallengeSignature,
+    DriverProtectionStatus ProtectionStatus,
+    int ActiveScannerCount,
+    DateTimeOffset ClientTimestampUtc);
+
+public sealed record HeartbeatResponse(
+    bool Valid,
+    bool ShouldTerminate,
+    string? Reason,
+    HeartbeatChallenge? NextChallenge);
+
+public sealed record ViolationSubmissionResponse(
+    bool Accepted,
+    BanPolicyAction ActionTaken,
+    Guid? BanId,
+    string Message);
+
+public sealed record CreateBanRequest(
+    string PlayerId,
+    string Reason,
+    ViolationType ViolationType,
+    HardwareProfile? HardwareProfile,
+    bool QueueForBanWave = false,
+    DateTimeOffset? ExpiresAtUtc = null);
+
+public sealed record BanRecordDto(
+    Guid BanId,
+    string PlayerId,
+    string CompositeHwid,
+    string Reason,
+    ViolationType ViolationType,
+    BanStatus Status,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? ExpiresAtUtc,
+    DateTimeOffset? ExecutedAtUtc,
+    bool IsBanEvasionDerived,
+    Guid? ParentBanId);
+
+public sealed record IpcRequest(
+    string Command,
+    string PayloadJson,
+    string Signature,
+    DateTimeOffset TimestampUtc);
+
+public sealed record IpcResponse(
+    bool Success,
+    string PayloadJson,
+    string? Error);
+
+```
+
+`src/Verdict.Shared/Models/TelemetryModels.cs`:
+
+```cs
+namespace Verdict.Shared.Models;
+
+/// <summary>
+/// Represents a single hashed hardware identifier component.
+/// Raw hardware serials are NEVER stored or transmitted in plaintext.
+/// </summary>
+public sealed record HardwareComponent(
+    HardwareComponentType Type,
+    string HashedValue,
+    bool CollectedFromKernel,
+    int Weight);
+
+/// <summary>
+/// Multi-factor hardware fingerprint profile for fuzzy matching and ban-evasion detection.
+/// </summary>
+public sealed record HardwareProfile(
+    string CompositeHwid,
+    IReadOnlyList<HardwareComponent> Components,
+    DateTimeOffset CollectedAtUtc,
+    bool IsKernelAttested);
+
+/// <summary>
+/// Result of evaluating a player's hardware profile against existing banned hardware records.
+/// </summary>
+public sealed record HardwareMatchResult(
+    bool IsMatch,
+    int MatchedScore,
+    int TotalPossibleScore,
+    int Threshold,
+    Guid? MatchedBanId,
+    string? MatchedPlayerId,
+    IReadOnlyList<HardwareComponentType> MatchedComponents);
+
+/// <summary>
+/// Detection report generated by either Ring 0 telemetry or Ring 3 scanners.
+/// </summary>
+public sealed record ViolationReport(
+    Guid ReportId,
+    Guid SessionId,
+    string PlayerId,
+    ViolationType Type,
+    ViolationSeverity Severity,
+    string SourceModule,
+    string Summary,
+    IReadOnlyDictionary<string, string>? Metadata,
+    DateTimeOffset DetectedAtUtc,
+    string? Signature = null);
+
+/// <summary>
+/// Normalized telemetry event received from the kernel driver (or fallback bridge).
+/// </summary>
+public sealed record DriverEvent(
+    DriverEventType EventType,
+    uint SourceProcessId,
+    uint TargetProcessId,
+    uint DesiredAccess,
+    uint StrippedAccess,
+    ulong MemoryAddress,
+    string Details,
+    DateTimeOffset TimestampUtc);
+
+/// <summary>
+/// Current protection state reported by the kernel driver or fallback bridge.
+/// </summary>
+public sealed record DriverProtectionStatus(
+    bool IsKernelModeActive,
+    bool IsHandleProtectionEnabled,
+    uint ProtectedProcessId,
+    string DriverVersion,
+    ulong TotalBlockedHandleAttempts,
+    DateTimeOffset ReportedAtUtc);
+
+```
+
+`src/Verdict.Shared/Security/HwidHasher.cs`:
+
+```cs
+using System.Security.Cryptography;
+using System.Text;
+using Verdict.Shared.Models;
+
+namespace Verdict.Shared.Security;
+
+/// <summary>
+/// Privacy-preserving, deterministic hardware fingerprint hasher.
+/// Uses HMAC-SHA256 with a deployment-specific salt so raw serial numbers are never exposed.
+/// </summary>
+public sealed class HwidHasher
+{
+    private readonly byte[] _saltKey;
+
+    public static readonly IReadOnlyDictionary<HardwareComponentType, int> DefaultWeights =
+        new Dictionary<HardwareComponentType, int>
+        {
+            [HardwareComponentType.TpmEndorsementKey] = 35,
+            [HardwareComponentType.SmbiosSystemUuid] = 20,
+            [HardwareComponentType.MotherboardSerial] = 15,
+            [HardwareComponentType.SystemDiskSerial] = 15,
+            [HardwareComponentType.GpuPciIdentifier] = 10,
+            [HardwareComponentType.PermanentMacAddress] = 5,
+            [HardwareComponentType.OsMachineGuid] = 5
+        };
+
+    public HwidHasher(string deploymentSalt)
+    {
+        if (string.IsNullOrWhiteSpace(deploymentSalt))
+        {
+            throw new ArgumentException("Deployment salt cannot be empty.", nameof(deploymentSalt));
+        }
+
+        _saltKey = Encoding.UTF8.GetBytes(deploymentSalt);
+    }
+
+    public string HashComponent(HardwareComponentType type, string rawValue)
+    {
+        var normalized = NormalizeRawValue(rawValue);
+        var payload = $"{(int)type}:{normalized}";
+        var hash = HMACSHA256.HashData(_saltKey, Encoding.UTF8.GetBytes(payload));
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
+
+    public HardwareProfile BuildProfile(
+        IEnumerable<(HardwareComponentType Type, string RawValue, bool FromKernel)> rawComponents)
+    {
+        var components = new List<HardwareComponent>();
+        var seenTypes = new HashSet<HardwareComponentType>();
+
+        foreach (var (type, rawValue, fromKernel) in rawComponents)
+        {
+            if (IsPlaceholderSerial(rawValue) || !seenTypes.Add(type))
+            {
+                continue;
+            }
+
+            var weight = DefaultWeights.GetValueOrDefault(type, 5);
+            var hashed = HashComponent(type, rawValue);
+            components.Add(new HardwareComponent(type, hashed, fromKernel, weight));
+        }
+
+        var ordered = components.OrderBy(c => c.Type).ToList();
+        var compositeInput = string.Join("|", ordered.Select(c => $"{(int)c.Type}={c.HashedValue}"));
+        var compositeHash = Convert.ToHexString(
+            HMACSHA256.HashData(_saltKey, Encoding.UTF8.GetBytes(compositeInput))).ToLowerInvariant();
+
+        var isKernelAttested = ordered.Any(c => c.CollectedFromKernel);
+
+        return new HardwareProfile(
+            CompositeHwid: compositeHash,
+            Components: ordered,
+            CollectedAtUtc: DateTimeOffset.UtcNow,
+            IsKernelAttested: isKernelAttested);
+    }
+
+    public static string NormalizeRawValue(string value)
+    {
+        return value.Trim().ToUpperInvariant().Replace(" ", string.Empty);
+    }
+
+    /// <summary>
+    /// Filters out generic OEM placeholder strings that would cause false-positive HWID collisions.
+    /// </summary>
+    public static bool IsPlaceholderSerial(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return true;
+        }
+
+        var normalized = NormalizeRawValue(value);
+        if (normalized.Length < 4)
+        {
+            return true;
+        }
+
+        return normalized is
+            "TOBEFILLEDBYO.E.M." or
+            "TOBEFILLEDBYOEM" or
+            "DEFAULTSTRING" or
+            "NONE" or
+            "UNKNOWN" or
+            "SYSTEMSERIALNUMBER" or
+            "00000000" or
+            "0000000000000000" or
+            "FFFFFFFFFFFFFFFF" or
+            "00000000-0000-0000-0000-000000000000" or
+            "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF" or
+            "123456789";
+    }
+}
+
+```
+
+`src/Verdict.Shared/Security/MessageSigner.cs`:
+
+```cs
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Verdict.Shared.Security;
+
+/// <summary>
+/// Provides constant-time HMAC-SHA256 message signing and challenge-response attestation
+/// for IPC and client-server heartbeats.
+/// </summary>
+public sealed class MessageSigner
+{
+    private readonly byte[] _secretKey;
+
+    public MessageSigner(string sharedSecret)
+    {
+        if (string.IsNullOrWhiteSpace(sharedSecret))
+        {
+            throw new ArgumentException("Shared secret cannot be empty.", nameof(sharedSecret));
+        }
+
+        _secretKey = Encoding.UTF8.GetBytes(sharedSecret);
+    }
+
+    public string Sign(string payload)
+    {
+        var mac = HMACSHA256.HashData(_secretKey, Encoding.UTF8.GetBytes(payload));
+        return Convert.ToHexString(mac).ToLowerInvariant();
+    }
+
+    public bool Verify(string payload, string? providedSignature)
+    {
+        if (string.IsNullOrWhiteSpace(providedSignature))
+        {
+            return false;
+        }
+
+        var expected = Sign(payload);
+        var expectedBytes = Encoding.UTF8.GetBytes(expected);
+        var providedBytes = Encoding.UTF8.GetBytes(providedSignature.Trim().ToLowerInvariant());
+
+        return expectedBytes.Length == providedBytes.Length &&
+               CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes);
+    }
+
+    public string SignHeartbeatChallenge(
+        Guid sessionId,
+        string challengeNonce,
+        bool isKernelActive,
+        uint protectedPid)
+    {
+        var canonical = $"{sessionId:N}:{challengeNonce}:{(isKernelActive ? 1 : 0)}:{protectedPid}";
+        return Sign(canonical);
+    }
+
+    public bool VerifyHeartbeatChallenge(
+        Guid sessionId,
+        string challengeNonce,
+        bool isKernelActive,
+        uint protectedPid,
+        string? signature)
+    {
+        var canonical = $"{sessionId:N}:{challengeNonce}:{(isKernelActive ? 1 : 0)}:{protectedPid}";
+        return Verify(canonical, signature);
+    }
+
+    public static string GenerateNonce(int byteLength = 24)
+    {
+        var buffer = RandomNumberGenerator.GetBytes(byteLength);
+        return Convert.ToHexString(buffer).ToLowerInvariant();
+    }
+}
+
+```
+
+`src/Verdict.Shared/Verdict.Shared.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Verdict.Shared</RootNamespace>
+    <AssemblyName>Verdict.Shared</AssemblyName>
+  </PropertyGroup>
+</Project>
+
+```
+
+`tests/Verdict.UnitTests/HwidAndSecurityTests.cs`:
+
+```cs
+using Verdict.Agent.Scanners;
+using Verdict.Server.Models;
+using Verdict.Server.Services;
+using Verdict.Server.Storage;
+using Verdict.Shared.Models;
+using Verdict.Shared.Security;
+using Xunit;
+
+namespace Verdict.UnitTests;
+
+public sealed class HwidAndSecurityTests
+{
+    private readonly HwidHasher _hasher = new("UNIT_TEST_DEPLOYMENT_SALT_2026");
+
+    private HardwareProfile CreateSampleProfile(
+        string tpm = "TPM-EK-99887766",
+        string smbios = "550E8400-E29B-41D4-A716-446655440000",
+        string board = "MB-ASUS-Z790-12345",
+        string disk = "NVME-SAMSUNG-990PRO-5555",
+        string gpu = "PCI\\VEN_10DE&DEV_2684",
+        string mac = "A4BB6D112233",
+        bool fromKernel = true)
+    {
+        return _hasher.BuildProfile(
+        [
+            (HardwareComponentType.TpmEndorsementKey, tpm, false),
+            (HardwareComponentType.SmbiosSystemUuid, smbios, fromKernel),
+            (HardwareComponentType.MotherboardSerial, board, fromKernel),
+            (HardwareComponentType.SystemDiskSerial, disk, fromKernel),
+            (HardwareComponentType.GpuPciIdentifier, gpu, false),
+            (HardwareComponentType.PermanentMacAddress, mac, false)
+        ]);
+    }
+
+    [Fact]
+    public void HwidHasher_FiltersGenericOemPlaceholders()
+    {
+        var profile = _hasher.BuildProfile(
+        [
+            (HardwareComponentType.MotherboardSerial, "To Be Filled By O.E.M.", true),
+            (HardwareComponentType.SmbiosSystemUuid, "00000000-0000-0000-0000-000000000000", true),
+            (HardwareComponentType.SystemDiskSerial, "REAL-NVME-SERIAL-9981", true)
+        ]);
+
+        Assert.Single(profile.Components);
+        Assert.Equal(HardwareComponentType.SystemDiskSerial, profile.Components[0].Type);
+        Assert.DoesNotContain("REAL-NVME-SERIAL-9981", profile.CompositeHwid, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void HwidMatchingEngine_CatchesPartialSpoofBanEvasion()
+    {
+        var originalProfile = CreateSampleProfile();
+        // Cheater spoofs Disk Serial and MAC address, keeping TPM, SMBIOS, Board, GPU unchanged
+        var spoofedProfile = CreateSampleProfile(
+            disk: "SPOOFED-DISK-999999",
+            mac: "DEADBEEF0001");
+
+        var ban = new BanEntity
+        {
+            PlayerId = "cheater_acc_1",
+            CompositeHwid = originalProfile.CompositeHwid,
+            HardwareComponents = originalProfile.Components.ToList(),
+            Reason = "ManualMappedModule",
+            ViolationType = ViolationType.ManualMappedModule,
+            Status = BanStatus.Active
+        };
+
+        var engine = new HwidMatchingEngine(matchThreshold: 60);
+        var match = engine.Evaluate(spoofedProfile, [ban]);
+
+        Assert.True(match.IsMatch);
+        Assert.Equal(ban.BanId, match.MatchedBanId);
+        Assert.True(match.MatchedScore >= 60);
+    }
+
+    [Fact]
+    public void HwidMatchingEngine_DoesNotFalsePositiveOnDifferentMachine()
+    {
+        var bannedMachine = CreateSampleProfile();
+        var innocentMachine = CreateSampleProfile(
+            tpm: "TPM-EK-DIFFERENT-111",
+            smbios: "11111111-2222-3333-4444-555555555555",
+            board: "MB-MSI-B650-98765",
+            disk: "NVME-WD-BLACK-0001",
+            // Even if they own the exact same GPU model PCI ID
+            gpu: "PCI\\VEN_10DE&DEV_2684",
+            mac: "102030405060");
+
+        var ban = new BanEntity
+        {
+            PlayerId = "cheater_acc_1",
+            CompositeHwid = bannedMachine.CompositeHwid,
+            HardwareComponents = bannedMachine.Components.ToList(),
+            Reason = "Tampering",
+            ViolationType = ViolationType.CodeSectionTampering,
+            Status = BanStatus.Active
+        };
+
+        var engine = new HwidMatchingEngine(matchThreshold: 60);
+        var match = engine.Evaluate(innocentMachine, [ban]);
+
+        Assert.False(match.IsMatch);
+        Assert.True(match.MatchedScore < 60);
+    }
+
+    [Fact]
+    public async Task BanService_BanWaveQueuesThenEnforcesAndDetectsEvasion()
+    {
+        var repo = new InMemoryBanRepository();
+        var banService = new BanService(repo, new HwidMatchingEngine(60));
+        var hwid = CreateSampleProfile();
+
+        // Queue ban in pending wave
+        var pending = await banService.CreateBanAsync(new CreateBanRequest(
+            PlayerId: "wave_target",
+            Reason: "UnbackedExecutableMemory",
+            ViolationType: ViolationType.UnbackedExecutableMemory,
+            HardwareProfile: hwid,
+            QueueForBanWave: true));
+
+        Assert.Equal(BanStatus.PendingWave, pending.Status);
+        // Should still be allowed until wave executes
+        Assert.Null(await banService.CheckAccessAsync("wave_target", hwid));
+
+        // Execute ban wave
+        var count = await banService.ExecuteBanWaveAsync();
+        Assert.Equal(1, count);
+
+        // Original account is now blocked
+        var blocked = await banService.CheckAccessAsync("wave_target", hwid);
+        Assert.NotNull(blocked);
+        Assert.Equal(pending.BanId, blocked!.BanId);
+
+        // New alt account on same PC triggers automatic HWID Ban Evasion ban
+        var altBlocked = await banService.CheckAccessAsync("alt_evader_account", hwid);
+        Assert.NotNull(altBlocked);
+        Assert.True(altBlocked!.IsBanEvasionDerived);
+        Assert.Equal(pending.BanId, altBlocked.ParentBanId);
+    }
+
+    [Fact]
+    public async Task SessionHeartbeatService_VerifiesChallengeAndRejectsTamperedSignature()
+    {
+        var repo = new InMemoryBanRepository();
+        var banService = new BanService(repo, new HwidMatchingEngine(60));
+        var signer = new MessageSigner("TEST_SECRET_KEY_FOR_HEARTBEAT!");
+        var options = new ServerSecurityOptions { HeartbeatIntervalSeconds = 15, HeartbeatGraceSeconds = 30 };
+        var service = new SessionHeartbeatService(banService, signer, options);
+
+        var status = new DriverProtectionStatus(true, true, 4242, "1.0.0", 0, DateTimeOffset.UtcNow);
+        var start = await service.StartSessionAsync(new SessionStartRequest(
+            PlayerId: "legit_player",
+            GameVersion: "1.0.0",
+            HardwareProfile: CreateSampleProfile(),
+            ProtectionStatus: status,
+            ClientNonce: MessageSigner.GenerateNonce()));
+
+        Assert.True(start.Allowed);
+        Assert.NotNull(start.SessionId);
+        Assert.NotNull(start.InitialChallengeNonce);
+
+        // Valid signed heartbeat succeeds and rotates challenge nonce
+        var validSig = signer.SignHeartbeatChallenge(start.SessionId!.Value, start.InitialChallengeNonce!, true, 4242);
+        var hb1 = service.ProcessHeartbeat(new HeartbeatRequest(
+            start.SessionId.Value,
+            start.InitialChallengeNonce!,
+            validSig,
+            status,
+            4,
+            DateTimeOffset.UtcNow));
+
+        Assert.True(hb1.Valid);
+        Assert.False(hb1.ShouldTerminate);
+        Assert.NotNull(hb1.NextChallenge);
+        Assert.NotEqual(start.InitialChallengeNonce, hb1.NextChallenge!.ChallengeNonce);
+
+        // Tampered heartbeat signature terminates the session
+        var hb2 = service.ProcessHeartbeat(new HeartbeatRequest(
+            start.SessionId.Value,
+            hb1.NextChallenge.ChallengeNonce,
+            "deadbeef_tampered_signature",
+            status,
+            4,
+            DateTimeOffset.UtcNow));
+
+        Assert.False(hb2.Valid);
+        Assert.True(hb2.ShouldTerminate);
+    }
+
+    [Fact]
+    public void DriverBlacklistScanner_FlagsKnownVulnerableDrivers()
+    {
+        var scanner = new DriverBlacklistScanner();
+        var ctx = new ScanContext(Guid.NewGuid(), "player_1", 1234);
+
+        var findings = scanner.EvaluateDriverNames(
+            ["ntoskrnl.exe", "hal.dll", "iqvw64e.sys", "dbutil_2_3.sys"],
+            ctx);
+
+        Assert.Equal(2, findings.Count);
+        Assert.All(findings, f => Assert.Equal(ViolationType.VulnerableDriverDetected, f.Type));
+    }
+}
+
+```
+
+`tests/Verdict.UnitTests/Verdict.UnitTests.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Verdict.UnitTests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Verdict.Shared\Verdict.Shared.csproj" />
+    <ProjectReference Include="..\..\src\Verdict.Server\Verdict.Server.csproj" />
+    <ProjectReference Include="..\..\src\Verdict.Agent\Verdict.Agent.csproj" />
+    <ProjectReference Include="..\..\src\Verdict.ClientSdk\Verdict.ClientSdk.csproj" />
+  </ItemGroup>
+</Project>
+
+```

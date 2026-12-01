@@ -1,0 +1,2826 @@
+Project Path: arc_protovisionrun_writeups_cd3u45by
+
+Source Tree:
+
+```txt
+arc_protovisionrun_writeups_cd3u45by
+├── README.md
+├── aegis-themida
+│   └── README.md
+├── aegis-vmprotect
+│   └── README.md
+├── denuvo
+│   └── README.md
+├── easy-anti-cheat
+│   └── README.md
+├── img
+└── steam-launcher
+    └── README.md
+
+```
+
+`README.md`:
+
+```md
+![Protovision write-ups: what a protector does, read from one recording](https://raw.githubusercontent.com/protovisionrun/writeups/main/img/banner.png)
+
+# Protovision write-ups
+
+Analyses of real program executions. Each one is made from a **single recording** of the program running (a trace), and every claim is tied to an instruction number and a value read from that trace.
+
+> [!IMPORTANT]
+> **How these were made.** Each write-up was produced with ProtoTTD's **analysis mode** and its **MCP server**, with **several AI agents working in parallel** on the same recording, each taking a different question (start-up, decoding, checks, network, ...). The agents read the trace through bounded queries; every claim in the text is tied to an instruction number and a value, so it can be checked by opening the same recording.
+
+## Index
+
+| Write-up | Kind | What it covers |
+|---|---|---|
+| [Denuvo: analysis of a VM-based protector](https://github.com/protovisionrun/writeups/blob/main/denuvo/README.md) | Commercial anti-tamper, one full launch | Position-keyed bytecode VM, direct syscalls from clean ntdll copies, debugger probes, hypervisor probing, hardware-ID collection, masked telemetry, the online login that gates the title |
+| [Easy Anti-Cheat: analysis of the launcher](https://github.com/protovisionrun/writeups/blob/main/easy-anti-cheat/README.md) | Anti-cheat: bootstrapper, service, driver | Keyless 33 MB decode, masked-pointer calls, keyed state machine, the kernel driver it carries, the service handshake and control requests |
+| [A packed launcher that talks to Steam](https://github.com/protovisionrun/writeups/blob/main/steam-launcher/README.md) | Packer, integrity, private IPC | XTEA and CRC packer stub, RSA-signed SHA-1 integrity check, Winsock provider hook, the client side of Steam's private channel |
+| [Aegis crackme under Themida](https://github.com/protovisionrun/writeups/blob/main/aegis-themida/README.md) | Challenge | Threaded-code VM with a 657-entry handler table, 17-opcode licence checker |
+| [Aegis crackme under VMProtect](https://github.com/protovisionrun/writeups/blob/main/aegis-vmprotect/README.md) | Challenge | Loader VM, inner VM, LZMA restore, Feistel checker |
+
+The two Aegis write-ups are about a public crackme: [aegis-crackme](https://github.com/AntoineBlaud/aegis-crackme).
+
+## Protovision
+
+**ProtoTTD** is a time-travel debugger and trace analyser for Windows programs (64- and 32-bit; no driver, no administrator rights). Record a run once, then step through it forwards and backwards, see who wrote a value, list functions, read memory and registers at any instant, or let an AI agent do it through MCP.
+
+The recording never leaves your machine: only bounded answers do.
+
+Website, download and documentation: **https://protovisionrun.dev**
+
+## What is published
+
+Mechanisms and measurements observed by running software on the author's own machine. No key, no constant of a protector (symbols stand for them), no bypass, no tool, no copy of protected code. The legal basis and the limits are on https://protovisionrun.dev/reports. The protector named in a report is the analyst's attribution, not a finding.
+
+Corrections are welcome: open an issue.
+
+```
+
+`aegis-themida/README.md`:
+
+```md
+![Aegis under Themida write-up](https://raw.githubusercontent.com/protovisionrun/writeups/main/img/aegis-themida.png)
+
+# Aegis crackme under Themida
+
+A threaded-code VM with a 657-entry handler table and a 17-opcode licence checker, analysed from a single recording (131,692,631 instructions) and reviewed against the source of the crackme ([aegis-crackme](https://github.com/AntoineBlaud/aegis-crackme), public).
+
+Same write-up on the site: https://protovisionrun.dev/reports/aegis-themida
+
+Every instant `@N` is an instruction number in the recording; every value was read from the trace.
+
+---
+
+**Vocabulary — read this first.**
+
+| Term | Meaning |
+|---|---|
+| @N | Instruction number in the trace, from 0 to 131,692,630. |
+| Themida VM | The protector's virtual machine. It runs the protected code as bytecode records stored in the image. |
+| ctx | The Themida VM's register file, at `0x7ff68a5c3004`. Its 8-byte slots are the virtual registers. |
+| vip | The virtual instruction pointer, at `ctx+0xb2`. |
+| License checker | A second, smaller stack machine that runs a 324-byte program over the 8 decoded key bytes. |
+| G | An image dword, `0x7ff68a5b2008`, that the VM writes twice (`0x759af2b5`, then `0x64649e26`) and later compares. |
+| T | The checker's constant table, at `0x7ff68a5a76d0`. |
+| FNV value | `0x18c991cd`, an FNV-1a-style hash of 44 static bytes. |
+
+**The run in 7 stages.**
+
+| Range | Stage |
+|---|---|
+| [0..86734] | C runtime start-up and command line |
+| [86735..283725] | The VM starts: format check, hex decode, license checker |
+| [283726..1423232] | Setup: hash of static bytes and PEB tests |
+| [1423233..131623232] | The 200,000-iteration loop |
+| [131623233..131673466] | The verdict |
+| [131673467..131681098] | Output: “Invalid license.” |
+| [131681099..131692630] | Exit with code 1 |
+
+## [0..86734] C runtime start-up and command line
+> **In one sentence.** The C runtime initialises itself, copies the command line into a heap array (`argv[1]` is the license) and calls the VM entry stub with `argc=2`.
+
+**What happens.**
+1. The runtime sets up the security cookie, locks, FLS slots, locale tables and standard handles.
+2. `parse_command_line` copies each argument character by character; the license `AEGIS-1234-5678-ABCD-6321` lands in a heap buffer at `0x21f17185126`.
+3. At @86734 it calls the VM entry stub with `rcx=2` (argc) and `rdx=0x21f171850f0` (argv).
+
+| Instant | Event | Value |
+|---|---|---|
+| @0 | Program entry | `rax=0x7ff68a5920c0` |
+| @19973 | First byte of the license copied | `al=0x41` (`A`), `rbx=0x21f17185126` |
+| @86734 | Call into the VM entry stub | `rcx=2`, `rdx=0x21f171850f0` |
+
+## [86735..283725] The VM starts: format check, hex decode, license checker
+> **In one sentence.** The Themida VM rebases its handler table, checks the key's format, decodes it to 8 bytes and runs the license checker, which returns 0.
+
+**What happens.**
+1. `themida_vm_entry_with_reloc_init` jumps into the VM and adds the image base to each of the 657 qwords of the handler table (@87587 to @103994). The first record is at `0x7ff68a647e66`, inside the image: the bytecode is static and never decrypted.
+2. The VM walks the key: the `AEGIS-` prefix, four groups of four characters and their separators (from @109606), then the length `0x19` = 25 (ZF=1 at @197500).
+3. It converts each character (minus `0x30`) and stores the 8 bytes `12 34 56 78 AB CD 63 21` in an image buffer (`0x12` @152236, `0xab` @163506, `0x21` @172326).
+4. The bytes go to a 32-byte stack buffer and the license checker runs (@263236 to @269285): 8 rounds of a Feistel-style mixer over `12 34 56 78 AB`, then a comparison of the result with `CD 63 21`. The residue is `0xfe`, so it stores **0**.
+5. The VM compares that result with 1 (@271267, ZF=0). The JZ at @271323 falls through, and the next record loads `0x2b77e081`, which is XORed with the seed `0x5eed1234`: `G = 0x759af2b5` (@274536).
+
+| Instant | Event | Value |
+|---|---|---|
+| @87587 | Handler-table fix-up | 657 qwords, `rcx=0x7ff68a590000` |
+| @197500 | Length compare | `0x19`, ZF=1 |
+| @263236 | License checker starts | `rdx=0x7ff68a5a7710`, `r9=0xec32d8fd88` |
+| @269264 | Checker result stored | `eax=0` |
+| @271267 | `cmp [0xec32d8fd70], 1` | 0 vs 1, flags `0x297` |
+| @274536 | Store to G | `0x759af2b5` |
+
+**Keep in mind.** Which 8 bytes would make the residue 0 is not derived here: only opcode classes and round outputs were decoded. The success continuation of the JZ is unread bytecode.
+
+## [283726..1423232] Setup: hash of static bytes and PEB tests
+> **In one sentence.** The VM hashes 44 static bytes and reads two debugger flags in the PEB; the analysis finds that neither result reaches the verdict.
+
+**What happens.**
+1. `themida_vm_license_check_and_200k_mix_loop` starts at @283726 and calls the enter-dispatch stub 374 times (each call saves the native registers, takes a lock and jumps through the handler table).
+2. A 44-byte FNV-1a hash of the table at `0x7ff68a5a76d0` runs from the basis `0x811c9dc5` (@1259734) to `0x18c991cd` (@1390591). It is pushed and popped through VM slots and never compared.
+3. `PEB+2` (`BeingDebugged`) and `PEB+0xbc` (`NtGlobalFlag`, mask `0x70`) both read 0, so both JZ handlers are taken.
+4. No timing source, `int3`, `IsDebuggerPresent`-style call or image hashing was found.
+
+| Instant | Event | Value |
+|---|---|---|
+| @1259734 | FNV basis stored | `0x811c9dc5` |
+| @1390591 | Last hash write | `0x18c991cd` |
+| @1413624 | `test` of `PEB+2` | 0, ZF=1 |
+| @1416479 | `test` of `PEB+0xbc` with `0x70` | 0, ZF=1 |
+
+## [1423233..131623232] The 200,000-iteration loop
+> **In one sentence.** The VM runs 200,000 iterations of 11 operations (651 native instructions each) that compute `acc = 0x9e3779b1·n(n−1)/2` and discard it.
+
+**What happens.**
+1. One iteration is: load, `SUB32`, `ADD32I` of `0x61c8864f`, two moves, `STORE32`, `SUB64I` on the counter, `JCC`, `RESET`, two moves. There is no multiply handler: `0x61c8864f` is −`0x9e3779b1`, so `acc −= step; step −= 0x9e3779b1`.
+2. The counter (`ctx+0x10`) starts at `0x30d40` = 200,000. The last decrement is at @131622883; the JNE falls through at @131622976.
+3. The last accumulator, `0x07e99360`, matches the closed form and is overwritten unread at @131628630.
+4. The loop uses no PEB, timing or `cpuid` instruction.
+
+| Instant | Event | Value |
+|---|---|---|
+| @1423233 | Loop start | 651 native instructions per turn |
+| @131622842 | Last store of the accumulator | `0x07e99360` |
+| @131622883 | Counter decremented to 0 | `rsi=1` |
+
+**Why it matters.** The loop is pure arithmetic whose result is discarded, so the 130 million instructions are padding for the verdict.
+
+## [131623233..131673466] The verdict
+> **In one sentence.** After the loop the VM overwrites the accumulator, compares G with the seed, gets 0 from the failed compare and takes a backward JE to the failure path.
+
+**What happens.**
+1. The value `0x907bb4` is converted to a double, multiplied and divided, and `comisd` gives flags `0x202` (@131642011). The JBE after it is not taken (@131643694) and a second jump, JB, is not taken either (@131652167). The analysis finds that neither tests the loop result.
+2. The record at `0x7ff68a6338f6` loads the bytecode immediate `0x11fe6c93`, XORed into G at @131646649: `0x759af2b5 ^ 0x11fe6c93 = 0x64649e26`, stored at @131646870.
+3. The VM compares G with `0x5eed1234` (@131657899): different, ZF=0. A native `sete al` yields 0 (@131658737).
+4. `test vreg0, vreg0` gives ZF=1 and the JE (selector `0x8f`) is taken backward by `0x71b` (@131663080): the failure path.
+5. No taint path from the license, `argv` or the loop accumulator reaches an operand of this compare chain.
+
+| Instant | Event | Value |
+|---|---|---|
+| @131642011 | `comisd` on the converted value | flags `0x202` |
+| @131646870 | Store to G | `0x64649e26` |
+| @131657899 | G compared with the seed | `0x64649e26` vs `0x5eed1234`, ZF=0 |
+| @131663080 | JE taken, vip −= `0x71b` | to the failure path |
+
+**Why it matters.** The analysis concludes that the verdict is fixed by bytecode constants: `0x64649e26` differs from `0x5eed1234` because `0x2b77e081 ^ 0x11fe6c93 = 0x3a898c12` is not 0, and the license text has no visible influence on this compare.
+
+**Keep in mind.** The other side of the JE (records at `0x7ff68a6474b6..bb`) was never read, so what a passing compare would do is not decidable here.
+
+## [131673467..131681098] Output: “Invalid license.”
+> **In one sentence.** The VM returns to native code, which prints `Invalid license.` (17 bytes with the newline).
+
+`locked_format_to_stream` is entered at @131673467 with the string at `0x7ff68a5a76b8` and returns `0x11` at @131675387. The VM epilogue then loads the constant 1 as the return value (@131679975).
+
+## [131681099..131692630] Exit with code 1
+> **In one sentence.** `main` returns 1, the C runtime runs its exit handlers and closes the streams, and the process ends with exit code 1.
+
+`exit_stub_zero_args` is entered at @131681124 with `ecx=1`; the last instruction of the trace, @131692630, has `rax=rcx=1`.
+
+## The Themida VM
+> **In one sentence.** A threaded-code interpreter with no opcode byte: each bytecode record names the next handler by an index and carries a signed delta for `vip`.
+
+### Architecture
+
+| Element | Value |
+|---|---|
+| Context `ctx` (register `rbp`) | `0x7ff68a5c3004` (image base `0x7ff68a590000` + `0x33004`) |
+| Virtual registers | 8-byte slots: +0x0 rax, +0x8 rbx, +0x10 rcx, +0x18 rdx, +0x20 rsi, +0x28 rdi, +0x30 rbp, +0x38 copy of rsp, +0x40 flags, +0x48..+0x80 r8..r15, +0x88 data pointer |
+| `vip` | `ctx+0xb2`, an absolute pointer into the image; first value `0x7ff68a647e66` |
+| Handler table | `[ctx+0xd7]` = `0x7ff68a5d867c`: 657 relocated qwords, 69 ever dispatched; each entry is a `jmp handler` trampoline |
+| Other fields | +0xba "jump taken"; +0xbb image base; +0xd3 reentrancy lock; +0xeb exit hook; +0x107/+0x10b immediate scratch; +0x134 cached next handler |
+| Virtual stack | the native stack; PUSH, POP and ADD_RSP mirror ±8 into a slot |
+
+### Record format and how to decode it
+A record has no opcode. It holds u16 slot offsets, immediates, the **u16 index of the next handler** and a **signed s32 delta** for `vip`. No automatic decoder was written: the steps below were applied by hand on instants of the trace.
+
+1. Take the current handler: the first one is reached by `jmp [rax]` at @104032, then the index in the previous record.
+2. Read the record with that handler's layout (table below). A u16 is a byte offset into `ctx`; immediates are inline.
+3. Next handler = `*(table + idx*8)`; `vip += delta` (for JMP and JCC the sign bit of the u32 means backward).
+4. If the record's "save" byte is non-zero, the native flags (`pushfq`) go to the named slot, in practice `ctx+0x40`.
+5. Ignore the noise: junk arithmetic in every handler, and the RESET handler that zeroes `ctx+0xfb..0x12d` between records.
+6. VM exits (`ret` to native code) resume only through an entry stub that re-derives `vip` and the index from the native frame.
+
+### Handlers seen in this run
+
+| Handler | Effect | Record layout | Runs |
+|---|---|---|---|
+| `SUB32` `5f9c2e` | `vd.d -= vs.d` | +0 dst, +2 src, +4 idx, +6 off | 200,000 |
+| `ADD32I` `5fd492` | `vd.d += imm32`, flags saved | +0 dst, +2 imm32, +6 flag slot, +8 idx, +0xa save, +0xb off | 200,000 |
+| `SUB64I` `5f4149` | `vd -= imm32`, flags saved | same as `ADD32I` | 200,007 |
+| `ADD64I` `60cc42` | `vd += imm32` | +0 dst, +2 imm, +6 idx, +8 off | 400,130 |
+| `MOV64` `60b0fe` | `vd = vs` | +0 dst, +2 src, +4 idx, +6 off | 400,644 |
+| `LOAD32` `61a386` | `vd.d = *(u32*)vp` | +0 dst, +2 ptr, +4 idx, +6 off | 200,005 |
+| `STORE32` `5bc272` | `*(u32*)vp = vv.d` | +0 ptr, +2 val, +4 idx, +6 off | 200,004 |
+| `JCC` `5e9c2d` | conditional jump on the saved flags | 17 bytes: taken idx/delta, flag slot, selector, not-taken idx/delta | 200,661 |
+| `RESET` `60c490` | clears the scratch slots | +0 idx, +2 off | 200,968 |
+| `PUSH64` / `POP64` | push / pop a virtual register | slot ids, idx, off | 6,897 / 6,872 |
+| `CMP` / `TEST` families | compare or test, flags saved | +0 a, +2 b or imm, +4 flag slot, +6 idx | 1 to 381 |
+| Exit variants (5) | patch the return address, `lock sub [ctx+0xd3],1`, pop 15 registers, `popfq`, `ret` | | 429 |
+
+### Conditional-jump selectors
+
+| Selector | Condition | Selector | Condition |
+|---|---|---|---|
+| `0x8f`, `0xca` | JE (ZF=1) | `0x21` | JB (CF=1) |
+| `0xd2` | JNE (ZF=0) | `0x77` | JBE (CF or ZF) |
+| `0x66` | JA | `0x72` | JGE |
+| `0xf1` | JAE | `0x8d` | JS |
+
+Eight more selectors (`0x94`, `0xa9`, `0xf3`, `0x67`, `0x17`, `0x4c`, `0x04` and the second `0xca`) never ran, so their conditions are unresolved.
+
+### One loop iteration, decoded
+
+```
+op1  SUB32   ctx[0]  = (u32)(ctx[0] - ctx[8])        # acc -= step
+op2  ADD32I  ctx[8] += 0x61c8864f                    # step -= 0x9e3779b1, flags -> ctx[0x40]
+op3  MOV64   ctx[0x88] = ctx[0x38]                   # frame pointer = native rsp mirror
+op4  ADD64I  ctx[0x88] += 0x40
+op5  STORE32 *(u32*)ctx[0x88] = ctx[0]               # spill acc
+op6  SUB64I  ctx[0x10] -= 1                          # counter, flags -> ctx[0x40]
+op7  JCC     selector 0xd2 (JNE), taken: vip -= 0x1b6c
+op8  RESET   zero ctx+0xfb..0x12d
+op9  MOV64   / op10 ADD64I  (as op3, op4)
+op11 LOAD32  ctx[0] = *(u32*)ctx[0x88]               # reload acc, back to op1
+```
+
+## The license checker
+> **In one sentence.** A native stack machine with 17 opcodes that runs a 324-byte program once over the 8 key bytes: 8 unrolled Feistel-style rounds, then a 3-byte compare.
+
+The Themida VM leaves through a VM exit (`ret 0`, @263235) into this interpreter at `0x7ff68a5912c0`, which runs from @263236 to @269285.
+
+| Element | Value |
+|---|---|
+| Program | 324 bytes (`0x144`) at `0x7ff68a5a7710`, 175 operations |
+| Constants `T` | 11 dwords at `0x7ff68a5a76d0`, right before the program |
+| Workspace `B` | 32 bytes on the stack at `0xec32d8fd88` |
+| Stack and limits | 32 dwords, 100,000-step cap |
+| Dispatch | opcode byte through a jump table at image+`0x17ac` |
+| Input in `B` | `B[0..4]` = `12 34 56 78 AB`, `B[0xc..0xe]` = `CD 63 21` |
+
+### Opcodes
+
+| Op | Name | Encoding | Effect | Runs |
+|---|---|---|---|---|
+| 0 | `POP_OUT` | 1 byte | pop into `*out`, stop | 1 |
+| 1 | `PUSH_CONST` | op, idx | push `T[idx]` | 17 |
+| 2 | `PUSH_B32` | op, idx | push the little-endian dword `B[idx..]` | 48 |
+| 3 | `STORE_B32` | op, idx | pop into `B[idx..]` | 40 |
+| 4 | `PUSH_B8` | op, idx | push the byte `B[idx]` | 6 |
+| 6 | `XOR` | 1 byte | `a ^= b` | 27 |
+| 8 | `MUL` | 1 byte | `a * b mod 2^32` | 8 |
+| 9 | `OR` | 1 byte | `a OR b` | 2 |
+| 10 | `ROL_IMM` | op, n | `rol32(a, n)` | 8 |
+| 11 | `SHR_IMM` | op, n | `a >> n` | 8 |
+| 14 | `JZ_ABS16` | op, lo, hi | pop; jump if zero | 1 |
+| 15 | `JMP_ABS16` | op, lo, hi | jump | 1 |
+| 16 | `PUSH_IMM8` | op, pad, imm | push `imm` (scratch) | 8 |
+
+Opcodes 5, 7, 12 and 13 exist in the jump table but never ran, so they are not decoded. The counts above add up to the 175 dispatches.
+
+### The program
+
+Eight rounds of 20 operations at a `0x25`-byte stride, then a 15-operation tail:
+
+```
+round r = 1..8 (offset 0x25*(r-1)):
+  PUSH_IMM8 imm_r ; STORE_B32 0x10           # scratch, never read back
+  PUSH_B32 4 ; PUSH_CONST r ; XOR ; ROL_IMM 5
+  PUSH_CONST 0 ; MUL ; STORE_B32 8           # m = rol32(v1 ^ T[r], 5) * T[0]
+  PUSH_B32 8 ; SHR_IMM 15 ; PUSH_B32 8 ; XOR # (m >> 15) ^ m
+  PUSH_B32 0 ; XOR ; STORE_B32 8             # ... ^ v0
+  PUSH_B32 4 ; STORE_B32 0                   # v0 = old v1
+  PUSH_B32 8 ; STORE_B32 4                   # v1 = new value
+
+tail (offset 0x128):
+  PUSH_B8 0 ; PUSH_B8 0xc ; XOR
+  PUSH_B8 1 ; PUSH_B8 0xd ; XOR ; OR
+  PUSH_B8 2 ; PUSH_B8 0xe ; XOR ; OR         # residue over the low 3 bytes
+  JZ_ABS16 0x0141                            # residue == 0 -> success stub (never read)
+  PUSH_CONST 9 ; JMP_ABS16 0x0143            # residue != 0 -> push T[9] = 0
+  POP_OUT                                    # *out = 0
+```
+
+The table is `T[0] = 0x9e3779b1` (used every round) and `T[1..8] = 0xc0ffee42, 0x2dd0d69f, 0x9d01d822, 0x5c67e35e, 0x83c0655e, 0x144bbd51, 0x54907d71, 0x36b882c8`, then `T[9] = 0`.
+
+### The algorithm, in pseudo-code
+
+```
+v0, v1 = u32le(B[0:4]), B[4]                  # 0x78563412, 0xab
+for r in 1..8:
+    m = rol32(v1 ^ T[r], 5) * T[0] & 0xffffffff
+    v0, v1 = v1, ((m >> 15) ^ m) ^ v0
+residue = OR over i < 3 of (byte(v0, i) ^ B[0xc + i])     # 03 c9 9b vs cd 63 21 -> 0xfe
+return 1 if residue == 0 else 0
+```
+
+### Python verification simulator
+
+A recomputation of the checker that reproduces the trace at the eight round boundaries (`0x4b4b3990`, `0xeb84178c`, …, `0x4639048f`). It does not solve for any input:
+
+```python
+M = 0xFFFFFFFF
+T = [0x9E3779B1, 0xC0FFEE42, 0x2DD0D69F, 0x9D01D822, 0x5C67E35E,
+     0x83C0655E, 0x144BBD51, 0x54907D71, 0x36B882C8, 0x00000000, 0x00000001]
+
+def rol32(x, n):
+    return ((x << n) | (x >> (32 - n))) & M
+
+B = bytes.fromhex("12345678ab") + bytes(7) + bytes.fromhex("cd6321")   # the trace's buffer
+v0, v1 = int.from_bytes(B[:4], "little"), B[4]
+for r in range(1, 9):
+    m = (rol32(v1 ^ T[r], 5) * T[0]) & M
+    v0, v1 = v1, ((m >> 15) ^ m) ^ v0
+    print(r, hex(v1))                       # matches the trace at each round
+residue = 0
+for i in range(3):
+    residue |= ((v0 >> (8 * i)) & 0xFF) ^ B[12 + i]
+print(hex(v0 & 0xFFFFFF), hex(residue))     # 0x9bc903 -> low bytes 03 c9 9b, residue 0xfe
+```
+
+## Key functions
+> **In one sentence.** The pseudo-code of the functions that carry the logic.
+
+### `main()`
+
+```
+def main(argc=2, argv=0x21f171850f0, envp=0x21f170e98a0):
+    crt_entry_common_main(argc, argv, envp)               # stage 1: argv[1] copied to the heap
+    themida_vm_entry_with_reloc_init(argc, argv, envp)    # stage 2: rebase the table, enter the VM
+    #   validate the format, hex-decode to 12 34 56 78 AB CD 63 21
+    #   checker(B) -> 0 ; cmp [out], 1 -> ZF=0, the JZ falls through   (@271267)
+    themida_vm_license_check_and_200k_mix_loop(license=argv[1])        # stages 3-5
+    locked_format_to_stream("Invalid license.\n")                      # returns 0x11
+    exit_stub_zero_args(1)                                             # exit code 1
+```
+
+### `themida_vm_license_check_and_200k_mix_loop`
+
+```
+vip = 0x7ff68a647e66                     # first record, static bytecode
+assert len(license) == 0x19 and license_format_ok(license)
+B = hex_decode(license)                  # 12 34 56 78 AB CD 63 21
+out = license_checker(B)                 # 175 ops, 8 rounds, 3-byte compare -> 0
+if out == 1: goto unread_bytecode_0x7ff68a65db6a
+G = 0x5eed1234 ^ 0x2b77e081              # 0x759af2b5, stored @274536
+fnv = fnv1a(44 bytes at 0x7ff68a5a76d0)  # 0x18c991cd, never compared
+peb.BeingDebugged == 0 and peb.NtGlobalFlag & 0x70 == 0
+acc = step = 0
+for _ in range(200000): acc -= step; step -= 0x9e3779b1     # 0x07e99360, unused
+G ^= 0x11fe6c93                          # 0x64649e26, bytecode constants only
+equal = (G == 0x5eed1234)                # False -> sete al = 0 -> JE taken
+locked_format_to_stream("Invalid license.\n") ; return 1
+```
+
+### `themida_vm_entry_with_reloc_init`
+
+```
+vm_enter(0xc0a14)                        # jmp @86735
+table = image_base + 0x48684 ; count = 0x291          # 657 qwords
+while count: *(u64*)table += image_base ; table += 8 ; count -= 1     # exits @103994
+call themida_vm_license_check_and_200k_mix_loop      # @283725
+```
+
+## Decisions
+
+| Decision | Where | Taken here | What would flip it (the analysis) |
+|---|---|---|---|
+| License checker result | `cmp [out], 1` @271267, JZ `0x8f` @271323 | 0: falls through, loads `0x2b77e081` | The checker stores 1, i.e. the residue over the 3 bytes is 0; which license gives that is not derived |
+| Verdict | `cmp G, 0x5eed1234` @131657899, JE `0x8f` @131663080 | Different: “Invalid license.” | G equal to the seed, which the analysis finds impossible with the fixed constants |
+| Anti-debug flags | `test` @1413624 and @1416479 | Both 0: two JZ taken | `BeingDebugged` is 1 or `NtGlobalFlag` has a bit of `0x70`; nothing shows either selects the failure path |
+| Loop exit | JNE `0xd2` @131622976 | Falls through after 200,000 turns | The counter is non-zero after the decrement |
+| Exit code | constant loaded @131679975 | 1 | The verdict compare succeeds |
+
+## Inputs and outputs
+
+| | What | Where it is used |
+|---|---|---|
+| Input | `argv[1]` = `AEGIS-1234-5678-ABCD-6321` | Copied @19973, format-checked, hex-decoded to 8 bytes, run through the license checker |
+| Input | `PEB+2`, `PEB+0xbc` | Two JZ tests @1413624 and @1416479, both 0 |
+| Input | Image tables (`T`, program, 44-byte hash input) | The license checker and the FNV hash |
+| Input | Bytecode immediates `0x5eed1234`, `0x2b77e081`, `0x11fe6c93` | The XOR chain and the verdict compare |
+| Input | Timing sources | None observed |
+| Output | `Invalid license.` on stdout | 17 bytes, printed @131673467 |
+| Output | Exit code 1 | A constant loaded by the VM @131679975, seen at @131692630 |
+
+## Limits
+- The trace only records the path taken: the success side of the JZ (`0x7ff68a65db6a`) and of the JE (`0x7ff68a6474b6`) were never read.
+- Which license passes the checker is not derived.
+- Eight conditional-jump selectors never ran, and 587 of the 657 handler-table entries were never dispatched.
+- The FNV origin of `0x18c991cd` is inferred from the basis and the XOR/multiply pattern; a search for the constants found nothing.
+- The doubles of the `comisd` (near `0x7ff68a5a7870`) were not read.
+- Forward taint saturates inside the VM's context save, so independence claims rest on state history and register reads at chosen instants.
+
+## Cost
+
+| Item | Estimate | Basis |
+|---|---|---|
+| Sonnet 5 API | ≈ €55 | The model's tokens over the 1 h 30 session. |
+| Protovision tool calls (MCP) | 2,000 credits ≈ €15 | About 4,000 calls at 0.5 credit, i.e. ≈ €0.004 per call (Pro pack: 6,000 credits for $49, $1 ≈ €0.92). |
+| Opening the trace | 500 credits ≈ €4 | Capture and indexing are local; the model never reads the 131.7M instructions, only the answers to its queries. |
+| **Total** | **≈ €74** | ≈ €49 per hour, ≈ €0.56 per million instructions. |
+
+Prompts: the default analysis protocol, then one follow-up: “analyse the VM in detail”. Estimates.
+
+```
+
+`aegis-vmprotect/README.md`:
+
+```md
+![Aegis under VMProtect write-up](https://raw.githubusercontent.com/protovisionrun/writeups/main/img/aegis-vmprotect.png)
+
+# Aegis crackme under VMProtect
+
+The same crackme, protected by VMProtect (loader VM, LZMA restore of the image, inner VM, licence checker), analysed from a single recording (2,117,197,279 instructions).
+
+Same write-up on the site: https://protovisionrun.dev/reports/aegis-vmprotect
+
+Every instant `@N` is an instruction number in the recording; every value was read from the trace.
+
+---
+
+**Vocabulary — read this first.**
+
+| Term | Meaning |
+|---|---|
+| @N | Instruction number in the trace, from 0 to 2,117,197,278. |
+| Loader VM | VMProtect's outer packer VM. It starts the run at `0x140781d9a`, resolves the native API the protector needs, and ends the run at @2,117,197,273. |
+| Inner VM | The Aegis protector's own threaded virtual machine, `vm_interpreter` (44,517 blocks), entered by the loader at @160,491,323. |
+| Checker | The crackme's own native stack machine (`bytecode_vm_interpreter`), which runs the 324-byte licence program at `0x140017730` over the 8 key bytes. |
+| G | The dword `g_license_magic` at `0x140022008`. It starts at `0x5eed1234` and is XORed with `0x2b77e081` on a failed checker result. |
+| K | The checker's constant table: `K[0]=0x9e3779b1`, `K[1..8]` one per round. |
+| FNV value | `0x18c991cd`, an FNV-1a hash of the 324-byte licence program, computed in stage 8. |
+
+**The run in 10 stages.** The trace records several execution contexts interleaved (the loader, the decoder, the program); stage bounds are the first and last instants read for each activity, so neighbouring stages overlap in time.
+
+| Range | Stage |
+|---|---|
+| [0..31052237] | Loader start: API resolution, ntdll version scan |
+| [31052238..160491320] | Loader table checksums |
+| [160491321..609210841] | Inner VM start and protector initialisation |
+| [609210842..1270889370] | LZMA restore of the image sections |
+| [1270889371..1371817277] | Anti-debug strings and ntdll inline hooks |
+| [1371817278..1372066176] | Original entry point and CRT start-up |
+| [1372066177..1372558571] | `main` parses the key |
+| [1372558572..1375749777] | Licence check |
+| [1375749778..2100454012] | Verdict, exit path, decoder finishing |
+| [2100454013..2117197278] | Import-table fill and loader exit |
+
+## [0..31052237] Loader start: API resolution, ntdll version scan
+> **In one sentence.** VMProtect's loader VM resolves the `ntdll` calls it needs, reads ntdll's version resource, maps and unmaps a second copy of ntdll, and runs two anti-analysis system calls.
+
+**What happens.**
+1. The loader VM starts at @0 at `0x140781d9a`: `GetModuleHandleA("kernel32.dll")` (@475084), then `("ntdll.dll")` (@492233).
+2. A hand-written export resolver walks ntdll's export directory by comparing encrypted names byte by byte; names are identified by the RVA returned, not read directly.
+3. A second ntdll copy is section-mapped at `0x54760000`, scanned for its version resource, then unmapped (`NtUnmapViewOfSection(-1, 0x54760000)`, @27632618).
+4. `ZwSetInformationProcess` class `0x28` (@28426605) and `ZwQuerySystemInformation` classes `0x23`/`0x0b` (@30916877, @31290226) run; no debugger was present.
+
+| Instant | Event | Value |
+|---|---|---|
+| @475084 | `GetModuleHandleA("kernel32.dll")` | Loader VM entry at `0x140781d9a` |
+| @13133956 | Resolve `NtQueryVirtualMemory` | RVA `0x161210` |
+| @27632618 | Unmap the second ntdll copy | `NtUnmapViewOfSection(-1, 0x54760000)` |
+| @28426605 | `ZwSetInformationProcess` | Class `0x28` |
+| @30916877 | `ZwQuerySystemInformation` | Class `0x23` |
+
+**Keep in mind.** Nine of the resolved `Nt*` names are inferred from a fixed RVA layout, not read directly; six are confirmed by labelled calls.
+
+## [31052238..160491320] Loader table checksums
+> **In one sentence.** VMProtect computes two table-driven CRC-32 checksums over ranges inside its own image and stores the result as VM data; this is the packer protecting itself, not the crackme's licence check.
+
+**What happens.**
+1. One region (2,789 blocks) runs once from @31052238, with a rolling-key stack machine.
+2. The first checksum covers 141 bytes from `0x140744f4b` (from @150747597); the second covers about 27,274 bytes from about @151316173.
+3. Each byte does `edx = (edx >> 8) ^ table[(byte ^ edx) & 0xff]`, then `edx ^= 0x3bb72a94`, table at `0x1408c3480`, then a final `not`.
+4. The result is stored at `0x15f5b0` and handed to the next handler as data.
+
+| Instant | Event | Value |
+|---|---|---|
+| @150747597 | First checksum loop | 141 bytes from `0x140744f4b` |
+| @151776526 | Second checksum loop, near its end | `r8 = 0x14069eec2` |
+
+**Why it matters.** This is VMProtect's own self-integrity CRC over its loader image, a packer feature. It is not the crackme's `checkpoint_integrity` — that one runs later, in stage 8, over the licence bytecode and constants.
+
+**Keep in mind.** Which later handler reads the stored result, and what a mismatch would do, was not derived.
+
+## [160491321..609210841] Inner VM start and protector initialisation
+> **In one sentence.** The loader calls VMProtect's start-up stub, which enters the Aegis protector's own inner VM for the first time; the inner VM sets a security cookie, runs more CRC loops and enumerates the process's threads.
+
+**What happens.**
+1. The loader runs `call rax` at `0x1407a85c8` (@160491321); the inner VM is entered at @160491323, dispatch hub at `0x14033157f`.
+2. The security cookie is initialised (@160818119) through obfuscated `GetSystemTimeAsFileTime`/`QueryPerformanceCounter` thunks, masked to 48 bits.
+3. CRC #A runs over data at `0x1401559d1` (@163414623, result `0x7cdcefb7`); CRC #B adds a whitening constant `0x61911fea` (@363494965).
+4. A thread-enumeration loop starts around @163M: `CreateToolhelp32Snapshot(4, 0)`, then `Thread32Next` runs 7,025 times.
+
+| Instant | Event | Value |
+|---|---|---|
+| @160491323 | First inner-VM entry | Called from `0x1407a85c8` |
+| @160818119 | Security cookie init | Default `0x2b992ddfa233` |
+| @163414623 | CRC #A | `0x7cdcefb7` |
+
+**Keep in mind.** The inner VM's CRC results flow into handlers that were not decoded; their consumer and effect are not proven.
+
+## [609210842..1270889370] LZMA restore of the image sections
+> **In one sentence.** A native LZMA decoder, running inside the inner VM, decompresses six streams back into the image; every byte checked matches what was already there.
+
+**What happens.**
+1. The decoder is entered six times (@609210842 .. @671722981), reading compressed streams between `0x14036b700` and `0x140769d8f`, with an 11-bit probability model in a heap buffer.
+2. Output is written back into the image at `bb:0x140780307`; sizes at the exits are `0x15800` (.text), `0xb000` (.rdata), `0xc00`, `0x1400`, `0x200`, and `0x335c00` (the protector section, finishing at @2,100,454,013).
+3. The first literal decodes to `0x48`, the byte already held at `0x140001000` (@58384791).
+
+| Instant | Event | Value |
+|---|---|---|
+| @609211141 | First `DecodeBit` | `range 0x7ffffc00`, `prob 0x400` |
+| @609211404 | First output byte | `0x140001000 = 0x48` |
+| @649301218 | Stream 1 exit | Size `0x15800` |
+
+**Why it matters.** This restores or verifies the protected image; it does not decrypt new code.
+
+**Keep in mind.** Five of the six destinations were checked against the earlier image at sample addresses only, not byte for byte.
+
+## [1270889371..1371817277] Anti-debug strings and ntdll inline hooks
+> **In one sentence.** VMProtect decrypts three API names, freezes its own threads, and writes five-byte patches into ntdll, twice.
+
+**What happens.**
+1. `alloc_and_xor_decrypt_blob` runs three times: `dst[i] = src[i] ^ ((rol32(0x4e8e16fd, i) + i) & 0xff)`, decoding `ntdll.dll`, `NtProtectVirtualMemory` and `DbgUiRemoteBreakin`.
+2. Two thread handles are suspended, `VirtualAlloc` (RWX) is probed page by page 604 times, then five bytes are written at ntdll+`0x1617b0` and into the newly allocated page.
+3. `memmove` copies 3–4 bytes at @1312926560 and @1363190045; the threads are resumed and the handles closed.
+
+| Instant | Event | Value |
+|---|---|---|
+| @1270889371 | Decrypt 1 | `ntdll.dll` |
+| @1272349433 | Decrypt 2 | `NtProtectVirtualMemory` |
+| @1316008079 | Decrypt 3 | `DbgUiRemoteBreakin` |
+
+**Why it matters.** The patched entry sits at the resolver's own `NtProtectVirtualMemory` RVA, so this looks like VMProtect inline-hooking that routine for its own memory protection.
+
+**Keep in mind.** Which code consumes the decrypted strings, and what the hooked routines do afterwards, was not derived (forward taint saturated).
+
+## [1371817278..1372066176] Original entry point and CRT start-up
+> **In one sentence.** The loader jumps to the program's real entry point, and the CRT start-up initialises locks, the code page, `argv` and the environment before calling `main`.
+
+**What happens.**
+1. The loader VM jumps to the original entry point `0x140002090` at @1371817278.
+2. The CRT initialises its first critical section (spin count `0xfa0`, @1371817513), sets the multibyte code page (@1371823175), registers the atexit callback (@1371880692) and parses `argv` (@1371881053, argc = 2).
+3. It builds the environment block from 53 strings (@1371903723), then calls `main` with `argc=2`, `argv=0x4abe2290` (@1372066177).
+
+| Instant | Event | Value |
+|---|---|---|
+| @1371817278 | Jump to OEP | `0x140002090` |
+| @1371881053 | `argv` parsed | argc = 2 |
+| @1372066177 | `main` called | `argv = 0x4abe2290` |
+
+**Why it matters.** This confirms `argv[1]` exists, so the licence path runs instead of a usage error.
+
+## [1372066177..1372558571] `main` parses the key
+> **In one sentence.** `main` screens `argv[1]`, decodes it to 8 key bytes and enters the virtualised stub that leads to the licence check.
+
+**What happens.**
+1. `argv[1]` fails the dev-checksum option comparison, so the `--dump-checksums` branch is skipped.
+2. `parse_hex_key_string` skips a case-insensitive `AEGIS-` prefix, ignores `-`, takes at most 16 hex digits and stores 8 bytes at `0x140023c40` (@1372066486..662).
+3. The key is `AEGIS-12345678-ABCD-6321`, i.e. `12 34 56 78 ab cd 63 21`.
+4. `vm_protected_entry_stub` runs the virtualised routine, which first calls a key-format check at `0x1400017e0` (@1372450234).
+
+| Instant | Event | Value |
+|---|---|---|
+| @1372066177 | `main` called | argc = 2 |
+| @1372066486 | Key buffer written | `0x140023c40` |
+| @1372450234 | Key-format check | Function `0x1400017e0` |
+
+**Keep in mind.** The virtual routine behind `vm_protected_entry_stub` is not decoded; only its native calls and its exit were read.
+
+## [1372558572..1375749777] Licence check
+> **In one sentence.** The native wrapper feeds the key to the licence checker; the 8-round Feistel check fails for this key, so the wrapper XORs a poison into G.
+
+**What happens.**
+1. The wrapper at `0x140001970` builds a 32-byte scratch (`key[0..4]` at offsets 0..4, `key[5..7]` at 0xc..0xe) and calls the checker, which runs the 324-byte program.
+2. Eight Feistel rounds run; the final check value is `0xfe`, the conditional jump is not taken, and the checker returns 0 (@1372564636).
+3. The wrapper reads G = `0x5eed1234` (@1372564664) and writes G = `0x5eed1234 ^ 0x2b77e081 = 0x759af2b5` (@1372564666).
+4. An FNV-1a hash of the 324-byte licence program runs, ending at `0x18c991cd` (@1372820112); a timing/anti-debug routine is entered at @1372918979.
+5. The virtual code exits into `main` (@1375749776).
+
+| Instant | Event | Value |
+|---|---|---|
+| @1372558872 | Round-1 multiply | `0x331d6bb8` |
+| @1372564555 | Final check value | `0xfe`, jump not taken |
+| @1372564636 | Checker returns | 0 |
+| @1372564666 | G written | `0x759af2b5` |
+| @1372820112 | FNV-1a of the licence program | `0x18c991cd` |
+
+**Why it matters.** All of the licence logic is this native checker, not VMProtect's or the inner Aegis VM; the last three key bytes are a checksum of the first five.
+
+**Keep in mind.** `0x18c991cd` equals one of two constants a `--dump-checksums` dev branch compares against; that branch never ran, so what it checks was not confirmed from execution.
+
+## [1375749778..2100454012] Verdict, exit path and the decoder running to its end
+> **In one sentence.** The verdict compare fails, `main` prints `Invalid license.`, and the CRT exit path runs while the decoder context finishes its last stream.
+
+**What happens.**
+1. The verdict routine reads G and compares with `0x5eed1234`: `0x759af2b5` ≠ `0x5eed1234`, `sete al` gives 0 (@1375749778).
+2. `main` calls `printf` with `Invalid license.` (@1375749783..787); the exit code is 1.
+3. The CRT exit path runs its onexit tables, decoding atexit pointers with the security cookie.
+4. `ExitProcess` is reached through an obfuscated thunk (≈@1375763825).
+
+| Instant | Event | Value |
+|---|---|---|
+| @1375749778 | Verdict compare | G `0x759af2b5`, fails |
+| @1375749787 | `printf` | `Invalid license.` |
+| @1375763825 | Exit path | `ExitProcess` via obfuscated thunk |
+| @2100454013 | Decoder stream 6 ends | Size `0x335c00` |
+
+**Why it matters.** The verdict depends only on the value G was given in stage 8.
+
+**Keep in mind.** The long stretch after the exit path is the decoder context, recorded after the program context finished; the cause of the context switch is not identified.
+
+## [2100454013..2117197278] Import-table fill and loader exit
+> **In one sentence.** The loader resolves about 190 kernel32 exports, following forwarders into ntdll, then pops its saved registers to leave the VM.
+
+`GetModuleHandleA` runs three more times; the resolver runs 190 times over kernel32 (17 forwarders go through a composite resolver unit); the last resolve is @2117077288, and the loader VM pops its saved registers (@2117197241..273) and returns to `0x140781d8c` at @2117197273.
+
+| Instant | Event | Value |
+|---|---|---|
+| @2100692238 | `GetModuleHandleA` | kernel32 `0x7ffe00bb0000` |
+| @2117077288 | Last resolve | — |
+| @2117197273 | Loader exit | `ret` to `0x140781d8c` |
+
+**Keep in mind.** Where each resolved address is stored was not identified; it returns into the VM as data.
+
+## The VMProtect loader VM
+> **In one sentence.** A re-entry-stub VM with no single dispatch table: each step is a native routine reached through `push imm32 ; call <vm routine>`, the immediate encoding the next instruction pointer.
+
+### Architecture
+
+| Element | Value |
+|---|---|
+| Context | `rsp 0x15f5c8`, `rbp 0x15f620` at every re-entry stub |
+| Entry | @0 at `0x140781d9a`; registers saved there, popped at exit @2,117,197,241..273 |
+| Re-entry stubs | `0x140781bd0`..`0x140781d77`: `push imm32 ; call <vm routine>` |
+| Native helpers | `GetModuleHandleA` via the IAT, the export resolver, the version scanner, an inline `wcslen` |
+| Dispatch table | None identified — each stub is its own routine, not a shared table |
+
+### Record format and how to decode it
+Each step is a VM routine reached through a re-entry stub carrying an encoded instruction pointer. No decoder was written for this VM; the steps below were applied by hand.
+
+1. Find the stub's `push imm32`.
+2. Take the native target from the popped qword under the stub.
+3. Read the target's arguments in `rcx`/`rdx`.
+4. Treat the native return as data pushed back into the VM.
+
+### Handlers seen in this run
+
+| Stub group | Native target | Effect | Runs |
+|---|---|---|---|
+| `0x140781bba`, `bc5` | `GetModuleHandleA` | Module base for kernel32/ntdll | 2 |
+| `bd0`, `bf1..c28`, `c49..ca1` | Export resolver | Resolve one `Nt*` export | ≈20 |
+| `bdb`, `be6`, `c33`, `c3e` | Version scanner | `FileVersion`/`ProductVersion` | 6 |
+| `cac`, `ccd` | Export resolver | `NtSetInformationProcess`, `NtQuerySystemInformation` | 2 |
+| `d61`, `d77` | Export resolver | Import-table burst | 191 |
+
+## The Aegis inner VM
+> **In one sentence.** A threaded interpreter wrapped inside VMProtect's own virtualization, dispatching through a rotate-and-add formula instead of a flat table.
+
+### Architecture
+
+| Element | Value |
+|---|---|
+| Unit | `vm_interpreter`, 44,517 blocks, 8 direct calls |
+| Dispatch hub | `0x14033157f`: `key = low32(rdi)`; `delta = rol32(dword[rdi] ^ key, 0x16) + 0x68a45297`; jump to `0x14033159c + sext(delta)` |
+| Stacks | Data stack at `rdi` (4-byte slots, key = its own pointer); operand stream at `r10`; virtual register file at `[rsp + idx]` |
+| Re-entry stubs | 60, at `0x140355bd4`..`0x140356a0f`; hottest one runs 7,025 times |
+
+### Record format and how to decode it
+The virtual program is an encoded stack of handler deltas, rebuilt per call; no decoder for the virtual programs was written.
+
+1. Locate the VM data stack pointer (`rdi`) at the hub.
+2. Pop the dword below it and XOR it with the low 32 bits of `rdi`.
+3. Rotate left by `0x16` and add `0x68a45297`.
+4. Add the sign-extended result to `0x14033159c` to get the handler.
+5. Read the handler's real effect; the tail pops the next delta the same way.
+
+### Handlers seen in this run
+
+| Handler | Effect | Runs |
+|---|---|---|
+| LOADIMM | `[rsp+idx] = pop qword from r10` | ≈56.6K per copy |
+| STORE | `[rsp+idx] = reg` | ≈56.6K per copy |
+| PUSH | Push `[rsp+idx]` | not counted |
+| MOVE | Pop qword, XOR with key, fold into key | not counted |
+| Dispatch tail | `xor [rsp], delta` (key fold), `add rdi, delta`, `push rdi ; ret` | every handler |
+| CRC step | `crc = (crc >> 8) ^ T[(crc ^ b) & 0xff]`, whitened per byte | ≈741K |
+
+**Keep in mind.** Handler registers rotate per instance and the junk differs per copy, so blocks cannot be matched by raw bytes. 30,414 handler blocks (21.6% of the run) were not decoded one by one.
+
+## The licence checker
+> **In one sentence.** A native stack machine with 17 opcodes that runs a 324-byte program once over the 8 key bytes: 8 unrolled Feistel-style rounds, then a 3-byte compare.
+
+| Element | Value |
+|---|---|
+| Program | 324 bytes at `0x140017730` |
+| Constants `K` | 11 entries at `0x1400176f8`, right before the program |
+| Workspace | 32-byte scratch at `[rsp+0x10]` |
+| Stack and limits | 32-slot dword stack, `0x186a0` step fuel |
+| Dispatch | Jump table at image+`0x1788`, 17 entries, 12 ever executed |
+| Input | `mem[0..4]` = `12 34 56 78 ab`, `mem[0xc..0xe]` = `cd 63 21` |
+
+### Opcodes
+
+| Op | Name | Encoding | Effect | Runs |
+|---|---|---|---|---|
+| 00 | HALT | `00` | Result = pop, return 0 | 1 |
+| 01 | LDK | `01 k` | Push `K[k]` | 17 |
+| 02 | LD32 | `02 a` | Push dword `mem[a]` | 48 |
+| 03 | ST32 | `03 a` | `mem[a] = pop` | 40 |
+| 04 | LD8 | `04 a` | Push byte `mem[a]` | 6 |
+| 06 | XOR | `06` | `push(pop ^ pop)` | 27 |
+| 08 | MUL | `08` | `push(imul32(pop, pop))` | 8 |
+| 09 | OR | `09` | `push(pop OR pop)` | 2 |
+| 0a | ROL | `0a n` | `push(rol32(pop, n))` | 8 |
+| 0b | SHR | `0b n` | `push(pop >> n)` | 8 |
+| 0e | JZ | `0e lo hi` | Jump if popped value is 0 | 1 |
+| 0f | JMP | `0f lo hi` | Jump | 1 |
+| 10 | PUSH8 | `10 xx vv` | Push `vv` | 8 |
+
+Opcodes `05`, `07`, `0c`, `0d` exist in the jump table but never ran, so they are not decoded by execution.
+
+### The program
+
+Eight rounds of the same shape, then a tail:
+
+```
+round r = 1..8:
+  decoy push + store to scratch 0x10 (never read)
+  XOR with round constant K[r] ; ROL 5 ; MUL by K[0] (0x9e3779b1)
+  SHR 15 ; XOR twice (m >> 15) ^ m, then ^ v0
+  ST32: v0 = old v1, v1 = new value
+
+tail:
+  LD8 (x6) over the final left half and key[5..7], XOR pairwise, OR the three differences
+  JZ success (never read) ; else PUSH8 K[9]=0 ; HALT
+```
+
+### The algorithm, in pseudo-code
+
+```
+L = key[0..3] (little-endian); R = key[4]
+for k in K[1..8]:
+    t = imul32(rol32(R ^ k, 5), 0x9e3779b1)
+    t = t ^ (t >> 15) ^ L
+    L, R = R, t
+diff = (L.b0 ^ key[5]) | (L.b1 ^ key[6]) | (L.b2 ^ key[7])
+result = 1 if diff == 0 else 0
+```
+
+### Python verification simulator
+
+Reproduces the trace at the round boundaries; it also evaluates the untested key `12345678ab03c99b`, without this being stated as the fix:
+
+```python
+M = 0xFFFFFFFF; C = 0x9E3779B1
+K = [0xC0FFEE42, 0x2DD0D69F, 0x9D01D822, 0x5C67E35E,
+     0x83C0655E, 0x144BBD51, 0x54907D71, 0x36B882C8]
+rol = lambda x, n: ((x << n) | (x >> (32 - n))) & M
+
+def feistel(key):
+    L = int.from_bytes(bytes(key[0:4]), "little"); R = key[4]
+    for k in K:
+        t = (rol(R ^ k, 5) * C) & M
+        t = t ^ (t >> 15) ^ L
+        L, R = R, t
+    return L, R
+
+def diff(key):
+    L = feistel(key)[0]
+    d = 0
+    for i in range(3):
+        d |= ((L >> 8 * i) & 0xFF) ^ key[5 + i]
+    return d
+
+tk = [0x12, 0x34, 0x56, 0x78, 0xAB, 0xCD, 0x63, 0x21]
+print(hex(diff(tk)))                                       # 0xfe, matches the trace
+print(diff([0x12, 0x34, 0x56, 0x78, 0xAB, 0x03, 0xC9, 0x9B]))  # 0, not stated as a solve
+```
+
+## Key functions
+> **In one sentence.** The pseudo-code of the functions that carry the logic.
+
+### `main()`
+
+```
+def main(argc=2, argv=0x4abe2290):
+    crt_startup(argc, argv)                     # stage 6
+    parse_hex_key_string(argv[1], key)           # stage 7: 12 34 56 78 ab cd 63 21
+    vm_protected_entry_stub()                    # virtualised, ends in the wrapper below
+    #   license_check_wrapper(key):
+    #     rc = bytecode_vm_interpreter(program, key)   # 8 rounds, 0
+    #     if rc != 1: G ^= 0x2b77e081                  # 0x759af2b5
+    if G == 0x5eed1234: accepted path             # not taken
+    else: printf("Invalid license.") ; return 1   # taken, @1375749787
+```
+
+### `license_check_wrapper`
+
+```
+scratch = zeros(32)
+scratch[0..4] = key[0..4]; scratch[0xc..0xe] = key[5..7]
+rc = bytecode_vm_interpreter(program=0x140017730, len=324, consts=0x1400176f8, mem=scratch)
+if rc != 1:
+    G ^= 0x2b77e081          # -> 0x759af2b5, written @1372564666
+# on success the XOR is skipped and G stays 0x5eed1234
+```
+
+### `bytecode_vm_interpreter`
+
+```
+def run(program, consts, mem, fuel=0x186a0):
+    pc, sp = 0, 0
+    while fuel:
+        op = program[pc]; pc += 1
+        if op > 0x10 or pc > len(program): return FAULT
+        dispatch through the 17-entry jump table at image+0x1788
+        if op == 0: return 0                      # result = pop
+    return FAULT
+```
+
+## Decisions
+
+### Licence verdict
+- **Guard**: `cmp ecx, 0x5eed1234 ; sete al` on G at @1375749778.
+- **Tested**: The dword at `0x140022008` against `0x5eed1234`; it held `0x759af2b5`.
+- **Taken**: Rejected; `Invalid license.` and exit code 1.
+- **Alternative**: Accepted; the program prints `accepted.` and exits 0 (read from the code; this branch did not run).
+- **Flips when**: The wrapper skips the XOR, which happens when the checker returns 1, i.e. the low three bytes of the final left half equal `key[5..7]`.
+
+### Feistel check inside the licence program
+- **Guard**: `JZ` on the popped check value at @1372564555.
+- **Tested**: `OR` of the three byte differences between the final left half and `key[5..7]`; the value was `0xfe`.
+- **Taken**: Not taken; `HALT` returns 0 (@1372564636).
+- **Alternative**: Taken; `PUSH8 1` then `HALT`, result 1 (read from the program, not executed).
+- **Flips when**: `key[5..7]` equals the low three bytes of the final left half.
+
+### Debugger and timing checks
+- **Guard**: Not located as a single compare; observed calls are `CheckRemoteDebuggerPresent`, inline PEB `BeingDebugged`/`NtGlobalFlag` reads, a 200,000-iteration timing loop, and two `Zw*` information-class calls in stage 1.
+- **Tested**: Whether a debugger or an instrumentation callback is present; no debugger was attached in this run.
+- **Taken**: No reaction was observed; the run continued to the normal verdict.
+- **Alternative**: Not shown; the consequence of a detection is not in the trace.
+- **Flips when**: A debugger is attached or the timing slips; not shown.
+
+### Integrity checksums
+- **Guard**: Not located; the loader stores a CRC at `0x15f5b0` (stage 2) and the inner VM computes three more loops (stage 3); a separate FNV-1a over the licence program runs in stage 8, ending at `0x18c991cd`.
+- **Tested**: Unknown for the loader/inner-VM CRCs (consumer handlers undecoded); the FNV-1a value matches one of two constants a dev-only `--dump-checksums` branch compares against.
+- **Taken**: No divergence was visible; the run continued.
+- **Alternative**: Unknown; the mismatch path is not in the trace.
+- **Flips when**: A checksummed range differs from what was recorded.
+
+## Inputs
+- **`argv[1]` = `AEGIS-12345678-ABCD-6321`**: consumed by `parse_hex_key_string` at @1372066486..662, which writes the 8 key bytes `12 34 56 78 ab cd 63 21`; read once by the wrapper (@1372558581..601).
+- **Environment block (53 strings)**: consumed by the environment builder at @1371903723; no later use was followed.
+- **ntdll's version resource**: consumed by the loader's version scanner at @1423385.
+- **Image bytes**: consumed by the LZMA decoder (@609211141) and the table-CRC loops (@150747597, @163414623).
+
+## Outputs
+- **Console message `Invalid license.`**: printed at @1375749787 from the string at `0x1400176c8`; exit code 1 decided by the failed verdict compare at @1375749778.
+- **Restored image sections**: six LZMA streams written back into the image; the first byte written is `0x48` at @609211404.
+- **Inline hooks in ntdll**: five-byte writes at ntdll+`0x1617b0` and into `VirtualAlloc`ed pages, between @1312926560 and @1363819330.
+- **Filled import table**: kernel32 exports resolved between @2100790726 and @2117077288; storage not followed.
+
+## Limits
+- The handlers of the Aegis inner VM are polymorphic per call; 30,414 of its blocks (21.6% of the run) were not decoded one by one.
+- Which license passes the checker is not stated as a conclusion, even though the verification simulator computes it.
+- No decoder was written for either the loader VM or the inner VM's virtual programs; both were read by hand at chosen instants.
+- The success branch of the licence verdict, and of the Feistel check's JZ, were never read.
+- Consumers of the loader's and inner VM's CRC results were not found; what a mismatch would do is not known.
+- The 795-instruction loop over `0x14012c0b8` inside the inner VM runs 56.6K times; what it computes was not identified.
+- API names for nine `Nt*` exports and several thread/allocation calls are inferred from argument shape and call order, not read directly.
+
+## Cost
+
+| Item | Estimate | Basis |
+|---|---|---|
+| Sonnet 5 API | ≈ €100 | The model's tokens over the 2 h session. |
+| Protovision tool calls (MCP) | 1,800 credits ≈ €13.52 | Pro pack rate: 6,000 credits for $49, $1 ≈ €0.92. |
+| Opening the trace | 500 credits ≈ €3.76 | Capture and indexing are local; the model never reads the 2.12B instructions, only the answers to its queries. |
+| **Total** | **≈ €117.28** | ≈ €58.64 per hour, ≈ €0.06 per million instructions — about 9x cheaper per instruction than the Themida run, despite the ≈16x heavier trace (VMProtect Ultra's two nested VMs vs the free Themida demo edition's single, lighter one), because most of this capture's extra instructions are the loader's own padding (LZMA restore, the inner VM's 200K-iteration-shaped loops) rather than extra tool calls against the trace. |
+
+```
+
+`denuvo/README.md`:
+
+```md
+![Denuvo write-up](https://raw.githubusercontent.com/protovisionrun/writeups/main/img/denuvo.png)
+
+Same report on the site: https://protovisionrun.dev/reports/denuvo
+
+---
+
+# Denuvo: analysis of a VM-based protector
+
+Dynamic analysis of one fully traced launch of a protected PC title. Audience: reverse engineers who already know bytecode VMs, direct syscalls and Windows internals. The report states mechanisms and measurements. Trace-specific positions (instants, addresses, handles, identifiers, hostnames) are not reproduced, and the protector's keys and constants are written as symbols (K1, K2, K3, TABLE).
+
+> **Attribution.** The protector is treated as Denuvo. The program carries no product name; that is the analyst's context, not a finding. One execution only: "not seen" never means "absent".
+
+## Summary
+
+Three independent layers share the process:
+
+- **The protector** hides the code behind VMs, calls the kernel directly, hashes about a hundred driver and module files and builds a masked document that describes the process and the machine. Nothing in the run is decided from it, and it is never found in a request.
+- **The online service** of the title is the only licence-like exchange: a platform ticket is sent at login and the answer carries a configuration, account privileges and a gateway token. No licence API, activation token or hardware-bound check is found locally.
+- **A third-party anti-cheat analytics SDK** posts the machine configuration and input sequences to its own service, independently of the protector.
+
+Run permission therefore appears to rest on the server login, with the protector acting as an integrity and environment reporter. Not settled: where the protector's document goes, and whether a periodic online check exists.
+
+## How the pieces fit
+
+The protector is a small number of blocks that hand data to each other. This map is the key to the chapters: each chapter below starts with a "Role" line that says what it uses and what it feeds, and the annexes at the end hold the instruction-level detail.
+
+```text
+entry stub (§1)
+ └─► VM A: APIs resolved by name (§2, Annex H) ─► hidden threads run VM C and D (§1)
+      └─► kernel calls through syscall gateways (§5)
+           numbers read from clean ntdll / win32u copies (§5)
+           ├─► debugger probes, sweeps, neutralisation (§5)
+           ├─► machine identity (§7)
+           ├─► platform ticket and user id (§3)
+           └─► integrity visits, parent launcher first (§4)
+                    │  each of these writes members of
+                    ▼
+           telemetry document, one page (§8)
+                    │  VM B rewrites each byte (§2, Annex F)
+                    │  with a keystream (§9), then page copy + journal (§9)
+                    ▼  the document itself is not seen leaving
+
+game tables ─► serializer ─► report batches (§11) ─► OS TLS (§10) ─► server
+server answer ─► typed tree ─► countdown ─► next batch (§11, §12)
+login answer ─► gateway token ─► own TLS client ─► WebSocket (§10)
+analytics SDK ─► its own request (§10)
+```
+
+| Block | What it is | Takes from | Gives to |
+|---|---|---|---|
+| Entry stub, VM A | resolves APIs by name, runs the first SHA-256, starts the hidden threads | the image tables | every later block (they call APIs through it) |
+| Syscall gateways | `syscall ; ret` blocks reused for every kernel call | service numbers read from the clean copies | all of §4, §5, §7 |
+| Clean copies of `ntdll` and `win32u` | a disk copy mapped only to read `mov eax, N` from each `Nt*` stub | the files on disk | the gateways (numbers) |
+| Probes, sweeps, neutralisation | debugger and tool checks, thread and window enumeration, two functions rewritten | gateways | VM stack cells (decisions stay in bytecode) |
+| Identity collection | registry values, firmware table, volume serial, CPU data | gateways, `cpuid` blocks | document members (§8) |
+| Integrity loop | one file per visit: signature check, SHA-256, hex text | VM B file reads | document members and the journal (§8, §9) |
+| Document | one page of `"key":value` members | all of the above | VM B rewrite, page copy, journal |
+| Byte program and keystream | the 66-pass VM B program and the ChaCha-family mask | the document, the cipher state | the masked document |
+| Report batches | 16-byte records built by an image serializer from game tables | game tables (not the document) | the TLS request |
+| Server answer | typed tree, dictionary, countdown | the response body | the polling thread and the next batch |
+| Analytics SDK | machine configuration and input sequences posted to a third-party service | its own collection (not the document) | its own HTTPS request (§10) |
+
+Reading order for someone new to the protector: §1, then §2 with Annexes A to C (how a word becomes a handler), then Annex F (one concrete program), then §5 to §8 for what the VMs do, then §9 to §11 for what leaves the machine.
+
+## 1. Launch structure
+
+> **Role.** The frame everything else hangs on: which threads and VMs exist, and in what order they start. **Feeds:** §2 (the VMs it starts), §5 (the sweeps and probes those threads run).
+
+The image is a ~1.2 GB PE with 16 sections. The recording starts at the entry stub.
+
+| Stage | Behaviour |
+|---|---|
+| Stub | sets up the stack, clears the trap flag (TF), jumps into the protected code |
+| Imports | resolved by VM A, name by name: names are written to memory one character at a time, so no import table or plaintext list lists them |
+| Hidden threads | two threads created through a direct `ZwCreateThreadEx` with flags `0x44` (hide from debugger); they run VMs C and D and carry out the process, thread and window sweeps of §5 |
+| Library loading | `wintrust` is loaded, the platform library's signature is verified with `WinVerifyTrust`, then the platform library is loaded |
+| Worker threads | the C runtime starts and the title creates a large set of worker threads |
+| Main | the original `WinMain` runs only after all of the above |
+
+| Measure | Value |
+|---|---|
+| Threads | 141 `CreateThread` (78 from the image), 2 `ZwCreateThreadEx`, 4 `_beginthreadex` |
+| Allocations | ~7.9 k `VirtualAlloc` from protected code, all read-write: no executable page is created by allocation |
+| API call forms | six: slot `call`, relay, register `call`, computed jump, `ret` used as a jump, `jmp` with a forged return |
+
+Some image functions are replaced at each call by a body generated on the spot (a "trampoline"): an emitter in the image writes a few hundred dwords into a fresh region from image tables and enters it with push/ret. The body re-encodes its argument slots, loads a pointer from a cell and jumps back into the image. Observed ones: a two-lock handler constructor, an animation easing-curve setter, and a 95-entry search loop. None reads a response body, and none is selected by data received from a server.
+
+**What the two hidden threads do.** Each is created with a zero argument and enters its VM at once. Told apart by their stacks, they issue only read-only queries, through the shared syscall gateways of §5. Which of them runs VM C and which VM D is not established.
+
+| Thread | Work |
+|---|---|
+| First | the system process list once (class 5: size probe, then snapshot); then one `NtUserBuildHwndList` per thread id, asking first for the window count with a zero-size buffer (one late call with a real buffer); `NtUserGetClassName` and `NtUserInternalGetWindowText` on the handles found; work buffers allocated and freed around them. The window lists come in about 45 bursts until near the end of the run |
+| Second | the thread sweep of §5: the process list, then for each thread an open (`access 0x800`), two name queries (size, then read) and a close, the client ids rising through the list in one pass; then a window scan (window list, class name, title, foreground window, owner process of a window), the class names seen on the stack including input-method, tooltip, list-view and graphics-driver helper windows. The sweep comes first and the window scan takes the rest of the run |
+
+Neither thread issues a delay, wait or yield call: their pace is the work itself, not a timer. No exit service is seen from either. The kernel's answers (names, titles, handles) are not in the trace, so the matching against internal digests stays inside the VM (§5) and the decision made on a match is not visible.
+
+## 2. The virtual machines
+
+> **Role.** The engine. The logic of every other chapter runs as bytecode in these four VMs, so this chapter explains how one bytecode word becomes a handler, what the handlers do, and one complete program (the per-byte rewrite that §8 and §9 depend on). **Uses:** the tables and handlers of the image. **Feeds:** all chapters (every API call goes through the thunk described here). **Detail:** Annexes A to H.
+
+Four dispatch loops, A to D. The word is keyed by its own position, so the same word at two positions reaches two handlers.
+
+| VM | Role |
+|---|---|
+| A | import resolution, first isolated SHA-256 |
+| B | builds and rewrites the telemetry document, file reads for the integrity loop, driver signature checks |
+| C | thread created hidden |
+| D | thread created hidden |
+
+D uses an addition where the others use the xor in the keyed index.
+
+| Register | Role |
+|---|---|
+| `r15` | bytecode pointer (ip) |
+| `r14` | bytecode base |
+| `r13` | base of the local-variable frame |
+| `rsp` | VM stack = native stack |
+
+| Rule | Value |
+|---|---|
+| VM pointer | bit 63 set |
+| Handler entry | 21 instructions after the start of the pass |
+| `r15` advance | done by the handler itself: 2 for a word, 10 for a 64-bit immediate, 0x22 only at three absolute jumps |
+| Byte load/store through a pointer | xored with an 8-bit constant specific to the handler |
+| Locals | encoded cell by cell |
+
+```c
+typedef struct {
+    const uint8_t *ip;          /* r15 */
+    const uint8_t *code_base;   /* r14 */
+    uint64_t      *sp;          /* rsp */
+    uint8_t       *frame;       /* r13 */
+} Vm;
+#define VM_POINTER (1ULL << 63)
+
+void run(Vm *vm) {
+    for (;;) {
+        uint16_t word  = *(const uint16_t *)vm->ip;
+        uint64_t pos   = vm->ip - vm->code_base;
+        uint16_t index = word - (uint16_t)(K1 ^ pos);   /* only the low 16 bits of K1 */
+        uint32_t entry = TABLE[index] ^ K2;             /* 4 bytes per entry */
+        ((Handler)(IMAGE_BASE + entry))(vm);            /* the handler moves ip */
+    }
+}
+```
+
+The same operation exists under several code addresses ("copies"); the dispatcher can reach any copy for the same bytecode meaning, which is the polymorphism. The last column counts those copies.
+
+| Operation | What it does | Stack effect | Copies of the handler |
+|---|---|---|---|
+| `xor` | bitwise a XOR b | pops 2, pushes 1 | 1 |
+| `and` | bitwise a AND b | pops 2, pushes 1 | 2 |
+| `or` | bitwise a OR b | pops 2, pushes 1 | 1 |
+| `shl` | shifts left by a count (bit 7 of the count cleared, then mod 64) | pops 2, pushes 1 | 1 |
+| `add` | a + b | pops 2, pushes 1 | 1 |
+| `dup` | copies the top cell | pushes 1 | 3 |
+| `swap` | exchanges the two top cells | pops 2, pushes 2 | 3 |
+| `drop` | discards the top cell | pops 1 | 1 |
+| push 64-bit constant | pushes the constant stored after the word, decrypted by its position | pushes 1 | 2 |
+| push local pointer | pushes the address of a frame variable (`r13 − offset`, bit 63 set) | pushes 1 | at least 6 (one per variable offset) |
+| load 64 bits / 1 byte | replaces a pointer with the value it points to | pops 1, pushes 1 | 3 / 2 |
+| store 64 bits / 1 byte | writes a value through a pointer | pops 2 | 3 / 2 |
+| `select` | `A != 0 ? B : C` | pops 3, pushes 1 | 2 |
+| absolute jump | sets `ip = code base + popped value` | pops 1 | 1 |
+| unary one-bit | replaces the top with a single bit (parity, not proved) | pops 1, pushes 1 | 1 |
+
+```c
+void op_xor(Vm *vm) { uint64_t a = pop(vm), b = pop(vm); push(vm, a ^ b); vm->ip += 2; }
+void op_shl(Vm *vm) {
+    uint64_t count = pop(vm) & 0x7F;     /* bit 7 cleared first */
+    uint64_t value = pop(vm);
+    push(vm, value << (count & 63));     /* hardware shift mod 64 */
+    vm->ip += 2;
+}
+void op_push_imm64(Vm *vm) {
+    uint64_t raw = *(const uint64_t *)(vm->ip + 2);
+    uint64_t pos = (vm->ip + 2) - vm->code_base;
+    push(vm, raw - (K3 ^ pos));          /* immediate encrypted by its position */
+    vm->ip += 10;
+}
+void op_push_local(Vm *vm, unsigned offset) {   /* offset 8, 0x50, 0x70 or 0x78 per handler */
+    push(vm, (uint64_t)(vm->frame - offset) | VM_POINTER);
+    vm->ip += 2;
+}
+void op_load8(Vm *vm) {
+    uint64_t p = pop(vm);
+    uint8_t  b = (p & VM_POINTER) ? (*(uint8_t *)(p & ~VM_POINTER) ^ HANDLER_CONST8) : *(uint8_t *)p;
+    push(vm, b);  vm->ip += 2;
+}
+void op_store8(Vm *vm) {
+    uint8_t b = (uint8_t)pop(vm);  uint64_t p = pop(vm);
+    if (p & VM_POINTER) *(uint8_t *)(p & ~VM_POINTER) = b ^ HANDLER_CONST8;
+    else                *(uint8_t *)p = b;
+    vm->ip += 2;
+}
+void op_select(Vm *vm) { uint64_t A = pop(vm), B = pop(vm), C = pop(vm); push(vm, A ? B : C); vm->ip += 2; }
+void op_jump(Vm *vm)   { vm->ip = vm->code_base + pop(vm); }
+```
+
+No conditional jump exists. A test is: push condition, push target-taken, push target-next, `select`, `jump`. `jae` / `jb` to the same address are noise.
+
+**Reaching the outside.** A VM calls an API through a thunk: the API returns into the VM, not into a native caller.
+
+```text
+VM B: load masked slot (xor) ─► caller stub ─► thunk: pop return address, switch stack,
+      set a computed continuation ─► jmp API ─► API ret ─► continuation inside the VM
+```
+
+**Reading a byte.** A small basic block of B (22 instructions) replaces the pointer on top of the VM stack with the byte it points to (`mov dil, byte ptr [rsi]`).
+
+**The per-byte program.** One pass = one turn of the loop = one handler. Byte 0 of a member takes 66 passes; byte 1 takes 68 (same operations in the same order, other handlers).
+
+```c
+void process_one_byte(uint8_t *doc_byte, uint8_t *mask_cell, uint64_t *flags_cell) {
+    uint8_t mask   = *mask_cell;          /* loaded just before: next keystream byte */
+    uint8_t result = *doc_byte ^ mask;    /* pass 1: the XOR */
+
+    /* passes 2..51: rebuild the flags an x86 XOR sets */
+    *flags_cell = 0x202;                  /* 2-7:  clear CF|OF */
+    /* 8-14:  skip the "set ZF" block if result != 0           (reading: ZF) */
+    /* 15-36: mask the cell; skip the "set PF" block if parity is odd (reading: PF) */
+    if (result & 0x80) *flags_cell |= 0x80;   /* 37-51 (reading: SF)  0x202 -> 0x282 */
+
+    *mask_cell = result;                  /* pass 52: scratch copy (store8 into the mask cell) */
+    /* 53-61: destination = (V50 << n) + V70;  62-63: push an immediate, drop it (noise) */
+    *doc_byte = *mask_cell;               /* 64-66: reload, then store8 */
+}
+```
+
+The flags reading fits all observed values; the exact meaning of each of the three tests is not proved. It is the EFLAGS image of a virtualised `xor al, mask`.
+
+| Fact | Value |
+|---|---|
+| Mask cell | temporary buffer for the output byte (read again at pass 65) |
+| Final write | `store8` of pass 66 |
+| Write instructions | 4 encodings of the same `store8`, chosen by a selector drawn from `rdtsc` |
+| Control flow | three absolute jumps in byte 0 (passes 14, 30, 45) |
+
+| Technique | Effect |
+|---|---|
+| Position-keyed immediates | the same literal has different bytes at different places |
+| Per-handler local encoding | separate constants for byte load and byte store |
+| Algebraic noise | `a xor b` as `a + b − 2(a & b)`, cancelling push/pop pairs, opaque predicates |
+| Two program copies | even and odd positions run two copies far apart in the bytecode |
+| Clock-selected store | `rdtsc` picks one of four equivalent stores; the result never depends on it |
+
+Decoding method: take the handler 21 instructions after the pass start, measure the stack before and after, keep the operation only when values agree; stack depth checked on every pass; two independent checkers re-derived a sample.
+
+## 3. Platform integration and licence
+
+> **Role.** The one external service the title relies on for identity: a ticket and a user id. **Uses:** VM A's API resolution (§2). **Feeds:** the `steamAppTicket`, `steamPersonaName` and `steamUserId` members of the document (§8). No licence API is executed, so nothing here decides whether the title may run.
+
+The title uses the platform client in four ways, all succeeding; no licence API is executed.
+
+| Use | Detail |
+|---|---|
+| Restart gate | reads the application-id environment variable (7 characters), converts it, returns 0 |
+| Initialisations | three |
+| Identity | one read (the 64-bit user id, then written to the document) |
+| Signature | verification of the platform library |
+| Ticket and name | calls through interface vtables, no export name |
+
+```text
+env: three application / game / overlay id variables are read
+pass 1 (VM):       restart-gate ─► 0 ─► InitSafe ─► IsSteamRunning ─► SetBreakpadAppID
+pass 2 (loader):   restart-gate ─► 0 ─► InitFlat            (after WinVerifyTrust = 0)
+pass 3 (callback): restart-gate ─► 0 ─► SteamInternal_SteamAPI_Init ─► 9 × RegisterCallback ─► RunCallbacks loop
+```
+
+**The application ticket is not built by the program.** It is requested from the platform client over a local pipe; the title's VM only base64-encodes it.
+
+```text
+title:   async request (ISteamUser vtable idx 21) ─► completion test (Utils idx 11) ─► read (idx 22)
+client:  WriteFile (request) ─► ReadFile 4 bytes ─► ReadFile 149 bytes (pipe)
+         ─► memcpy 149 ─► 6 header bytes dropped ─► 143 bytes copied to the caller
+title VM: alphabet written, then 192 base64 characters written one at a time
+```
+
+The 143 bytes decode as a 15-byte header (protobuf-like fields 1 to 4, tags `0x08 0x10 0x18 0x20`, then field 5, tag `0x2a`) plus a 128-byte block whose length is coded on 2 bytes. The player name takes the same path (a 24-byte reply, 28 base64 characters without padding).
+
+The title asks for the ticket twice: once for the document and once for the login request. The two tickets have the same envelope (same fixed bytes, same field markers) and different values, so the login does not reuse what the document holds.
+
+**Signature check of the platform library.**
+
+```c
+LoadLibraryW(L"wintrust");        /* WinVerifyTrust resolved by 64-bit FNV-1a over export names (stops at the 148th of 165) */
+verdict = WinVerifyTrust(action = 1);   /* returned 0 */
+WinVerifyTrust(action = 2);             /* close */
+if (verdict == TRUST_E_NOSIGNATURE) { /* not signed */ } else if (verdict == 0) { /* valid */ }
+FreeLibrary(wintrust);
+LoadLibraryW(L"steam_api64");
+```
+
+Other facts: the EOS anti-cheat-client-null variable is absent; a companion updater executable is launched 5 times by a vendor DLL; 4 `MoveFileExW` calls rename temporaries.
+
+## 4. Integrity and SHA-256
+
+> **Role.** Hashes the process's neighbourhood (the launcher, drivers and modules) and publishes the digests. **Uses:** VM B for the file reads and the hex conversion, the gateways of §5 for the file calls. **Feeds:** the `parentProcessSHA256` member and the journal records of §9 (§8 shows their place in the document). The digests are reported, not compared inside the run.
+
+An import-free SHA-256 routine, called by the VM, runs in two forms.
+
+| Form | Detail |
+|---|---|
+| Isolated call | the platform library (a few hundred KB), read by direct `NtReadFile` |
+| 108 visits | the parent launcher (visit 1) + 107 driver and module files, ~290 MB in total (35 KB to 120 MB per file). Counting calls rather than visits, the routine returns 239 times and `WinVerifyTrust` is entered 489 times (485 of them on open handles of driver files, the others on the platform library): how the two relate to the 108 visits is not established |
+| Before visits 2 to 108 | a `WinVerifyTrust` |
+| Digest | 32 bytes re-read one by one by the VM, 64 uppercase hex characters written into the document |
+
+The isolated digest is an exception: the VM consumes its 32 bytes one by one, overwrites the last-byte variable without re-reading it, finds no comparison, and drops the result with no lasting effect.
+
+```c
+sha256_isolated(platform_lib);
+for (int visit = 1; visit <= 108; visit++) {
+    if (visit >= 2) WinVerifyTrust(file[visit], open_file_handle);
+
+    hour        = utc_hour(*(uint64_t *)KUSER_SHARED_DATA_SYSTEMTIME);   /* 0x7ffe0014 */
+    branch_case = hour & 3;                    /* only case 3 runs */
+
+    digest = sha256(buffer[visit], length[visit]);
+
+    if (*guard_cell == GUARD) raise_alarm();         /* never taken */
+
+    hex64 = vm_read_bytes(digest);
+    write_report_member(hex64);                      /* parentProcessSHA256 or sha256 */
+}
+```
+
+```text
+file ─► WinVerifyTrust ─► in-memory copy ─► SHA-256 ─► 32 bytes ─► VM reads them ─► 64 hex ─► document member
+```
+
+| Buffer hashed | How it is read |
+|---|---|
+| isolated call, visit 1 | direct `NtReadFile` |
+| visits 2, 3 and 24 | file views made by the system |
+
+**Visit 1: the parent launcher, to the document.**
+
+```text
+NtQueryInformationProcess(process handle, class 0x2b): size probe (0x62 bytes)
+  ─► launcher path typed into a page ─► NtCreateFile ─► NtQueryInformationFile (size)
+  ─► NtReadFile in one call into a fresh buffer ─► SHA-256 (same base, same length)
+  ─► 64 uppercase hex ─► member parentProcessSHA256 ─► path ─► member parentProcessPath
+```
+
+Checks: recomputing the SHA-256 off-trace on the launcher file gives the value read from the page; no comparator of that digest exists in the trace. The digest is a document member; any verdict is outside the trace.
+
+| Measure | Value |
+|---|---|
+| UTC hour reads | 83, all in the same hour: the visits span ~20 minutes |
+| Cadence | median 4.8 s between visits |
+| `BCryptHashData` | ~21 k entries, all from Windows DLLs |
+| `BCryptVerifySignature` | ~480 entries, `CRYPT32.dll` and `rsaenh.dll` |
+
+**Journal record**, one per visit, appended to the document copy (see §9):
+
+```json
+{ "path": "<path>", "size": 0, "sha256": "<hex 64>", "impHash": "<...>", "signature": "<...>",
+  "internalName": "<...>", "image": "<...>", "name": "<...>" }
+```
+
+## 5. Process protections and anti-debug
+
+> **Role.** The defensive layer and the kernel interface of the whole protector: direct system calls, debugger probes, neutralised debug functions, thread and window sweeps. **Uses:** gateways whose service numbers come from the clean copies described at the end of this chapter. **Feeds:** VM stack cells (the probe answers; the decisions stay in bytecode) and the hashed name checks. §6, §7 and §4 call the kernel through the gateways introduced here.
+
+The protected code calls the kernel itself, not through ntdll exports.
+
+| Element | Value |
+|---|---|
+| Service number | in `rax` |
+| Arguments | `r10`, `rdx`, `r8`, `r9` |
+| Target | a two-instruction `syscall ; ret` gateway, or a block generated at run time |
+| Service names | the local `ntdll.dll` (same build, same numbering as the trace) |
+| Loaded DLLs (Steam overlay, NVIDIA, Windows) | install hooks and test for a debugger on their own |
+
+```text
+gateway:   pop rax (number) ─► r10, rdx, r8, r9 ─► jmp ─► syscall ; ret ─► back into the VM
+           ~230 gateway blocks in the image; ~18 000 passes through them
+generated block (outside the image):
+           gs:[0x60] ─► PEB+0x18 ─► Ldr+0x30 ─► module list (53 or 146 turns)
+           number rebuilt by arithmetic ─► syscall ─► ret     (14 calls: 0x36 ×7, 0x152 ×7)
+```
+
+Direct system calls, by number:
+
+| No. | Name | Use |
+|---|---|---|
+| `0xd` | `NtSetInformationThread` | class `0x11`: hide a thread from the debugger (6 threads) |
+| `0x19` | `NtQueryInformationProcess` | debug port (7), debug flags (`0x1f`), debug object (`0x1e`); class `0x2b`: image path of the parent launcher |
+| `0x10` | `NtQueryObject` | class 3 in two calls: size probe, then a walk of the list of 73 types |
+| `0x50` | `NtProtectVirtualMemory` | make three places of the loaded `ntdll.dll` writable, then restore |
+| `0x55 0x11 0x18 0x6 0x1e 0xf` | open, size, buffer, read, free, close | file reads from disk; the debugger-evasion driver device (fails) |
+| `0x4a 0x28 0x2a` | section, map, unmap | clean copies of `ntdll.dll` and `win32u.dll`, read for their service numbers |
+| `0x23` | `NtQueryVirtualMemory` | name of the module containing an address (class 2), then image (class 6) |
+| `0x12 0x17` | `NtOpenKey`, `NtQueryValueKey` | identity values from the registry (§7), plus two display EDIDs |
+| `0x36` | `NtQuerySystemInformation` | process list (class 5); class 0 from generated blocks |
+| `0x13a 0x25 0xf` | `NtOpenThread`, `NtQueryInformationThread`, `NtClose` | thread sweep, 4 687 turns |
+| `0x101 0xfb` | `NtGetNextThread`, `NtGetContextThread` | enumerate own threads; read a thread context |
+| `0xba 0x4 0x20 0xc9` | mutant, wait, release, create thread | three anonymous mutexes (internal locks); a thread created with flags `0x44` |
+| `0x152` | `NtQueryFullAttributesFile` | attributes of `ntdll.dll` on disk |
+| `0x100e`–`0x1074` | graphics services | enumeration and description of windows |
+
+| Mechanism | Count | Who |
+|---|---|---|
+| Direct `syscall` through gateway or isolated block | ~18 000 passes + ~190 blocks | VM code |
+| Direct `syscall` from generated blocks | 14 (7 + 7) | unlabelled blocks |
+| `cpuid` | 38 (25 + 9 + 4) | see §6 |
+| `DeviceIoControl` | 36 | 11 sites, USB hubs, codes `0x220408`, `0x220410`, `0x220448` |
+| `IsDebuggerPresent` | 6 | DLLs only, returns 0 |
+| `NtSetInformationThread` through ntdll | ~126 k | class `0x38`, current thread |
+| `VirtualProtect` | 111 | DLLs (Steam overlay, SETUPAPI, D3D12Core, ...) |
+| `WriteProcessMemory` | 27 | Steam overlay, 5-byte `E9` jump |
+| `EnumerateLoadedModules` | 88 | the title's module, a table of ~60 names per turn |
+| `FindWindowA` | ~14 k | a screen-capture DLL |
+
+The Steam overlay hook pattern is `VirtualProtect(addr, 1, 0x40); WriteProcessMemory(addr, E9+rel32, 5); VirtualProtect(addr, 1, 0x20)`. TF is cleared twice. No call reads another process's memory.
+
+**Anti-debug actions** (what the direct calls show):
+
+| Action | Detail |
+|---|---|
+| Current thread hidden | `ThreadHideFromDebugger`, first system call of the run |
+| Five other threads hidden | via thread handles, later in start-up |
+| Debug port read | process, early |
+| Debug flags and debug object read | process |
+| Object types asked | 73 types, two calls, walked one by one |
+| `DbgBreakPoint`, `DbgUiRemoteBreakin` | made to return in the loaded `ntdll.dll`, one byte each |
+| Exception callback | an 8-byte cell of `.mrdata`, called by `KiUserExceptionDispatcher` before any handler |
+| Thread context | read with the debug-register flag (`NtGetContextThread`), plus three other passes |
+| Debugger-evasion driver | direct `NtCreateFile` on its device name; the handle output cell stays 0 |
+| Hidden creation | two threads with flags `0x44`, TF cleared |
+
+| Probe | Answer | What the code does next |
+|---|---|---|
+| Debug port (class 7) | 0 | value loaded 7 times onto the VM stack |
+| Debug flags (`0x1f`) | 1 (no debugger) | mixed into a VM stack cell |
+| Debug object (`0x1e`) | 0 | loaded, back to the dispatcher |
+| Dr0 to Dr3 | all 0 | read by the VM loader |
+| `ThreadHideFromDebugger` | status not tested | `rax` overwritten with a constant |
+| Object types (class 3) | 73 types | list walked, name of the debug type read |
+
+| Finding | Value |
+|---|---|
+| Return codes | written by the kernel, outside the index |
+| Values read | by traced instructions |
+| Real jump depending on these values | none: the test is VM bytecode |
+| Path executed | "no debugger" only, to the end |
+
+**Process and thread sweep.** Run by the second hidden thread of §1; the window sweeps below are run by both hidden threads.
+
+```c
+NtQuerySystemInformation(class = 5, size_probe);
+NtQuerySystemInformation(class = 5, buffer);
+
+for (entry = first; entry; entry += entry->NextEntryOffset) {
+    for (i = 0; i < entry->name_length; i++)
+        compare_with_internal_digests(hash_char(name[i]));    /* VM hash block */
+
+    for (each (pid, tid) pair read) {                         /* 4 687 rounds */
+        thread = NtOpenThread(access = 0x800, pid, tid);
+        length = NtQueryInformationThread(thread, class = 0x26, buffer16);
+        if (length != 0x10) read_and_hash_name(thread, length);   /* 0x10 = unnamed thread */
+        NtClose(thread);                                      /* ~60 ms per round (8 to 226 ms) */
+    }
+}
+```
+
+No plaintext tool list exists in this code. The internal name digest is a 64-bit value computed character by character in the VM block and compared there with internal reference values.
+
+| Search | Value |
+|---|---|
+| Named window | `PROCMON_WINDOW_CLASS` through `NtUserFindWindowEx`, the only by-name window search; the name is typed right after the debug-port probe |
+| Window sweeps | by thread id (`NtUserBuildHwndList`), 1 699 then 712 calls |
+| Class name and text reads | 124 pairs |
+| Effect of a match | none visible; the run continues to its end |
+
+**Clean copies of system libraries and file reads.**
+
+```text
+ntdll.dll  : NtCreateFile ─► NtCreateSection ─► NtMapViewOfSection ─► NtUnmapViewOfSection
+win32u.dll : NtCreateFile ─► NtCreateSection ─► NtMapViewOfSection  (view kept until the last reads)
+files      : NtCreateFile ─► NtQueryInformationFile (size) ─► NtAllocateVirtualMemory ─► NtReadFile
+             ─► NtFreeVirtualMemory ─► NtClose
+```
+
+| Step | Value |
+|---|---|
+| Walk | PE header, then export names |
+| Per `Nt*` function | first dword of the stub (`4c8bd1b8`, read 7 times), then the immediate of `mov eax, N` |
+| Use | feeds the `syscall ; ret` gateways |
+| Numbers `0x152` and `0x13a` | come only from the clean copy |
+| Loaded `ntdll` stubs | not read for these functions; no cross-comparison, no read of the view's `.text` range, no write from the view to the loaded ntdll (scope checked) |
+
+The two clean copies serve only to read service numbers: nothing is compared or restored.
+
+## 6. Environment and hypervisor probing
+
+> **Role.** Environment fingerprint: `cpuid` data and the hypervisor bit, folded into VM state rather than tested. **Uses:** `cpuid` blocks and generated code. **Feeds:** the `processorFeatures` and `cpuid_8000001F_EAX` members (§8) and the VM context.
+
+38 `cpuid` executions.
+
+| Origin | Count |
+|---|---|
+| `cpuid ; ret` blocks | 25 (23 addresses) |
+| generated blocks | 9 |
+| in clear in one image function | 4 |
+
+| Leaf | Reads |
+|---|---|
+| 0 | 1 |
+| 1 | 9 |
+| 7 | 1 |
+| `0x80000000` | 1 |
+| `0x80000002`–`0x80000004` | 26 |
+| `0xb`, `0x4000000x`, `0x80000001`, `0x8000001F` | never |
+
+| Fact | Value |
+|---|---|
+| Only code that branches on the result | the CRT ISA initialisation (vendor, SSE4.2, AVX/OSXSAVE, ERMS) and the test of the maximum extended leaf `0x80000004` |
+| Hypervisor bit of `ecx` (leaf 1, present at all 9 reads) | never tested: masked at one site, or mixed into VM state |
+| `CheckHypervisorType` text | data inside a graphics-driver file that the SHA-256 reads: no block of that region executes |
+| Member `cpuid_8000001F_EAX` | fabricated by a VM loop, with no matching `cpuid` in the trace |
+| Timing | no `cpuid` is timed; no `QueryPerformanceCounter` within 9 000 instructions of one |
+
+```c
+ecx = cpuid(leaf = 1).ecx;      /* bit 31 = 1 */
+ecx &= MASK;                    /* bit 31 cleared */
+ecx ^= CONSTANT;
+vm_context = mix(ecx);          /* add, imul */
+/* no bt, test or cmp on the bit */
+```
+
+Folded without a branch is not without effect: a value mixed into VM state can alter later behaviour.
+
+## 7. Hardware ID
+
+> **Role.** Machine identity: the values that §8 stores as fingerprints. **Uses:** the direct registry and firmware calls of §5. **Feeds:** the identity members of the document (`volumeSerial`, the CRC-64 fields, `cpuHWID`, the EDID list, the hardware object).
+
+The program collects identity in three passes. Values are not reproduced.
+
+| Pass | Content |
+|---|---|
+| 1 | `GetUserNameW`, `GetVolumeInformationW`, `GetComputerNameW` read into one scratch buffer; nothing reaches the document. The same three calls are repeated later with other buffers |
+| 2 | VM B writes the identity fields: names, volume serial (`GetVolumeInformationA`), four CRC-64 fingerprints from the NT registry, install date, `cpuHWID` |
+| 3 | `GetSystemFirmwareTable('RSMB')` twice, then a receiver fills the hardware object |
+
+| Value | Source | Document field |
+|---|---|---|
+| volume serial | `GetVolumeInformationA` | `volumeSerial` (9 digits) |
+| `DigitalProductId` | NT registry | `windowsProductIdCRC64` |
+| `ClientHWID` | NT registry | `msLicensingHwidCRC64` (value name only) |
+| `SMBiosData` | NT registry | `smBiosDataCRC64` |
+| `MachineGuid` | NT registry | `cryptMachineGuidCRC64` |
+| `InstallDate` | NT registry | `windowsInstallDate` (10 digits) |
+| two display EDIDs | NT registry, relative opens, before the identifiers | `displayEDIDs` |
+| name decoded by an internal routine | protected code | `cpuHWID` (9 digits) |
+
+Registry access is direct, by raw `syscall`: the reads have the shape of a value query (a key handle and a value name); `NtOpenKey` is not located, and the two display-EDID queries pass a null data pointer. The value names are formed one after another in a work buffer (a later name overlays the tail of the previous one). The fingerprints are CRC-64 values computed in the VM over the raw registry values; the common CRC-64 constants do not appear as immediates, so the polynomial is not identified.
+
+```c
+struct hw_object {                 /* filled in pass 3 */
+    char s0[36];                   /* built after the SMBIOS table read    */
+    char s1[23];                   /* built after a registry string read   */
+    char s2[26];                   /* built after the RtlGetVersion call   */
+    int  cpu_count;                /* GetSystemInfo                        */
+    int  registry_dword;
+    char cpu_brand[47];            /* processor brand string               */
+    int  last_dword;
+};
+```
+
+The SMBIOS table (~5.9 KB, with its 8-byte header) is parsed for the baseboard (type 2) and chassis (type 3) records. `cpuHWID` is the one identifier whose source name is hidden: its registry or API name is decoded by an internal routine before use. USB state is read through `DeviceIoControl` calls on hubs (8 calls, then 28 later, and a further group of about a dozen; at least 48 are visible). The walk is by hand: only the two structures are kept, the chassis type byte is dispatched through a jump table, and the result is moved into an object whose later consumers are not identified.
+
+## 8. Telemetry document
+
+> **Role.** The data object where the outputs of §3, §4, §6 and §7 meet. **Uses:** the writes of those chapters. **Feeds:** the VM B rewrite (§2, Annex F) with the keystream of §9, then the page copy and the journal. The document is **not** found in the requests of §10 and §11.
+
+A JSON-like document, re-read and rewritten in place by VM B, fits in one memory page.
+
+| Item | Value |
+|---|---|
+| Size | ~8 KB (8 169 bytes) |
+| Member | head byte written once, then `"key":value` |
+| Layout | contiguous members, no separator |
+| Rewrite | VM B, member by member, byte by byte, in place |
+| Final sweep | reads the whole 8 192-byte page |
+
+```text
+[head]"eventID":0[head]"eventSubID":0 ... [head]"field":"value"[head]"field":"value" ...
+ 1 byte, written once                    contiguous members, no separator
+```
+
+**Member life cycle.**
+
+```text
+1. head byte written (traced store)        2. member text appears (no traced write)
+3. read A: each byte read once
+4. rewrite B: read, 66 to 68 passes of the VM B byte program, write back to the same place
+5. sweep C: re-reads everything, writes nothing in the page
+```
+
+Writes come in two bursts (a long first one, a shorter second one later). For identity members only the head byte is a traced store: the rest appears at its first read.
+
+```text
+source value (API, registry, kernel) ─► VM work buffer
+bare key name, no quotes              ─► formed in a work buffer
+member text (quote, key, ':', digits) ─► deposited in the page by an unindexed write
+head byte                              ─► traced store (the same store instruction as the rewrite pass)
+```
+
+```json
+{
+  "eventID": 0, "eventSubID": 0, "eventIndex": 0, "eventSum": 0,
+  "steamAppTicket": "<base64 192>", "steamPersonaName": "<base64 28>",
+  "parentProcessSHA256": "<hex 64>", "parentProcessPath": "<path>",
+  "runningOnWine": 0, "runningOnARM64": 0, "utcTimezone": "<1 digit>",
+  "cpuMakeModel": "<make>", "processorFeatures": "<64 bits 0/1>", "cpuid_8000001F_EAX": "<32 bits 0/1>",
+  "computerName": "<name>", "userName": "<name>", "displayEDIDs": ["<19 digits>", "<18 digits>"],
+  "isForeground": 0, "processId": "<5 digits>", "startupTime": "<10 digits>",
+  "steamUserId": "<17 digits>", "steamAppId": "<7 digits>", "volumeSerial": "<9 digits>",
+  "windowsProductIdCRC64": "<19>", "msLicensingHwidCRC64": "<signed 20>", "smBiosDataCRC64": "<signed 20>",
+  "cryptMachineGuidCRC64": "<19>", "windowsInstallDate": "<10>", "gameDataCRC64": "<signed 20>",
+  "cpuHWID": "<9 digits>", "memScanCount": 0,
+  "usbControllers": [ { "productName": "", "manufacturer": "", "serialNumber": "<hex>", "speed": 0,
+      "usbClass": 0, "usbSubClass": 0, "vendorId": 0, "productId": 0, "bcdDevice": 0,
+      "config": { "totalLength": 0, "attributes": 0, "maxPower": 0,
+        "interfaces": [ { "interfaceNumber": 0, "alternateSetting": 0, "interfaceClass": 0,
+          "interfaceSubClass": 0, "protocol": 0,
+          "endpoints": [ { "address": 0, "attributes": 0, "maxPacketSize": 0, "interval": 0 } ] } ] } } ],
+  "handleCount": "<6 digits>",
+  "services": [ { "name": "", "signature": "", "image": { "path": "", "sha256": "<hex 64>" }, "internalName": "" } ],
+  "impHash": "<...>", "path": "<...>"
+}
+```
+
+**Members, in the order they are written.** Values are not reproduced.
+
+| Member | Form and origin |
+|---|---|
+| `eventID`, `eventSubID`, `eventIndex`, `eventSum` | constants `0`, written first |
+| `steamAppTicket` | 192 base64 characters; the platform ticket, spelled in a separate work buffer first, then copied into the page |
+| `steamPersonaName` | base64 of the platform display name (28 characters) |
+| `parentProcessSHA256`, `parentProcessPath` | 64 hex characters, then the path of the process that started the title |
+| `runningOnWine`, `runningOnARM64`, `utcTimezone` | one digit each |
+| `cpuMakeModel` | processor brand string, with trailing spaces |
+| `processorFeatures` | 64 characters `0`/`1` |
+| `cpuid_8000001F_EAX` | 32 characters `0`/`1` |
+| `computerName`, `userName` | text |
+| `displayEDIDs` | two numbers of 18 and 19 digits |
+| `isForeground`, `processId`, `startupTime` | digits |
+| `steamUserId`, `steamAppId` | 17 and 7 digits |
+| `volumeSerial` | 9 digits |
+| `windowsProductIdCRC64` | 19 digits |
+| `msLicensingHwidCRC64` | signed, 20 characters; the key name is spelled in a table of image data before the member is written |
+| `smBiosDataCRC64` | signed CRC-64 of the firmware table value `SMBiosData` (NT registry) |
+| `cryptMachineGuidCRC64` | CRC-64 of the registry value `MachineGuid` |
+| `windowsInstallDate` | 10 digits, registry value `InstallDate` |
+| `gameDataCRC64` | signed CRC-64; its input was not identified |
+| `cpuHWID` | 9 digits, from a name decoded by an internal routine (§7) |
+| `memScanCount` | counter, `0` when written |
+| `usbControllers` | list of devices read by `DeviceIoControl` on the hubs: product name, manufacturer, serial number, speed, class, subclass, vendor id, product id, device release, then the configuration (total length, attributes, maximum power) with its interfaces and endpoints |
+| `handleCount` | 6 digits |
+| `services` | list of services: name, signature, image path and SHA-256, internal name |
+| `impHash`, `path` | closing members of the document |
+
+The members come in groups: the constants, then the platform ticket and name, then the process and machine members, then the platform identifiers and the registry fingerprints, then the USB list and the rest. Each member is complete in clear for a short time after it is deposited; the rewrite of §9 then masks it from the left, byte by byte, so the whole document is never readable in clear at one instant.
+
+**Copies.** The members sit at fixed positions in the order of the listing above, and the `usbControllers` entries are written device by device. Values are formed in place, digit by digit. The page is built over the first part of the run; the VM B byte loop reads each byte and writes it back masked, and a first sequential read of the whole page ends that construction, well before most of the title requests. Late in the run, a sweep reads the whole 8 192-byte page again and copies it byte by byte into a second heap buffer of the same size. The closing members (`impHash` and `path`) are then deposited in clear after the copied bytes, and the same VM B loop masks them in turn: the second buffer is the document being completed, not an inert copy. A journal of module records is appended to a further copy (§9).
+
+None of the request bodies read carries the document, and no `BCryptEncrypt`, `WSASend` or `WinHttpWriteData` takes the page or its copies as input. The destination of the document is therefore not established; this does not exclude a send by a path that was not recorded.
+
+## 9. The mask: a stream cipher, and the journal
+
+> **Role.** The masking primitive used by the byte program of §2 on the document of §8, plus the journal that extends the page copy. **Uses:** the cipher context in VM state. **Feeds:** the masked document and the growing journal; no reader of either appears in the trace.
+
+Pass B rewrites each byte of the document by xor with the keystream of a ChaCha-family cipher.
+
+| Element | Value |
+|---|---|
+| Mask | byte of the cipher's output block |
+| Sweep | copies the page into another heap buffer |
+| Journal | that copy grows past 20 000 bytes (one module record per integrity visit) |
+| Report batches | built by an image serializer from a typed tree, not from the document |
+
+The buffer holds the context and the output block of the cipher, not a stand-alone mask buffer. Words are 32-bit.
+
+```c
+struct stream_context {              /* 16 words */
+    uint32_t constants[4];           /* the 4 constants of "expand 32-byte k" */
+    uint32_t key[8];                 /* set once; values not copied */
+    uint64_t counter;                /* block number, +1 per block */
+    uint64_t nonce;                  /* fixed for the whole trace; value not copied */
+};
+uint8_t output_block[64];            /* word i = work word i + context word i (final addition) */
+```
+
+```c
+struct cipher_params {               /* ChaCha family */
+    int      rounds;                 /* 20: 10 iterations of a double round */
+    uint32_t key[8];                 /* computed once by the VM: ARX sequence over program constants and handler immediates */
+    uint64_t nonce;                  /* computed the same way, copied through a VM local */
+    uint64_t block_index;            /* page offset / 64, block computed on demand */
+    /* sources: an image dword + immediates; never identity, digest, API, ticket or registry */
+};
+```
+
+```c
+/* pass B, member position i */
+clear = *a;                          /* read through the byte-load block */
+mask  = output_block[offset_in_page % 64];   /* new block at every multiple of 64 page bytes */
+out   = clear ^ mask;                /* pass 1 of the 66-pass program */
+/* the mask depends on the block rank only: not on the member, the time or the previous output */
+```
+
+Whether key and nonce repeat across runs is untested: single run.
+
+**Journal.** One module record per integrity visit (about 109 visits) is appended to the copy by a copy the index does not see; the hex digest is ready in a work buffer before the deposit. The record is then read (A), re-read and rewritten masked in place (B) in the same pass as the document. No indexed reader and no send is traced.
+
+## 10. Network
+
+> **Role.** The transport. **Uses:** the operating system's TLS provider. **Feeds:** the server, with requests built by the serializer of §11 from game tables. Nothing in the document of §8 is found in the requests.
+
+Five channels.
+
+| Channel | Volume | Chain |
+|---|---|---|
+| The title, HTTPS | 21 requests in a full session | `WinHttpWriteData`, Schannel encrypts, `webio.dll` sends with `WSASend` (26 sends, 10 `WSARecv`, all from `webio.dll`) |
+| The title, WebSocket | 4 raw `connect` to port 443 | the game's own TLS 1.2 client over its own sockets: a plain upgrade request (`GET` of a gateway path with a long opaque token, `Upgrade: websocket`, `Sec-WebSocket-Version: 13`), then records encrypted and decrypted by game code, not by Schannel |
+| Epic SDK | 3 `connect` (one to loopback, two to the platform), 8 `InitializeSecurityContextA`, 11 `recv`, 22 `DecryptMessage` | `socket`, `connect`, Schannel (TLS 1.3) |
+| Windows | 76 certificate-status retrievals | `cryptnet.dll`, plain HTTP to OCSP responders |
+| Analytics SDK | one request (about 1.5 KB) | `WinHttpSendRequest` with the body as optional data, TLS by Schannel; the host belongs to a third-party cheat-detection service |
+
+```text
+title:  WinHttpWriteData ─► webio ─► SealMessage ─► SslEncryptPacket ─► BCryptEncrypt (AES-GCM) ─► WSASend
+        three server classes (session, services, telemetry), one connection per request, port 443 for the telemetry and a different high port per service
+gateway: socket/connect ─► game HTTP client ─► upgrade request ─► 101 ─► records
+EOSSDK: socket/connect ─► InitializeSecurityContextA ×8 ─► EncryptMessage / DecryptMessage
+cryptnet: CryptRetrieveObjectByUrlW ─► plain HTTP (OCSP request in the path) ─► response
+```
+
+```c
+/* title record, TLS 1.2 (AES-GCM) */
+struct tls12_record {
+    uint8_t  header[3];          /* 17 03 03 */
+    uint16_t length;
+    uint8_t  explicit_nonce[8];  /* explicit counter */
+    uint8_t  ciphertext[n];      /* same size as the plaintext */
+    uint8_t  tag[16];
+};
+/* WSABUF size = n + 29 */
+
+/* Epic SDK record, TLS 1.3: size = 5 (header) + plaintext + 1 (type byte) + 16 (tag) = plaintext + 22 */
+```
+
+The title requests are POSTs from one game function, in this order at the start of a session (`application/octet-stream`, one connection each):
+
+| Request | Purpose | Plaintext |
+|---|---|---|
+| 1 | session login (session server) | 728 bytes |
+| 2 | report batch (services) | 822 bytes |
+| 3 | account fetch (services) | 336 bytes |
+| 4 | debug-log push | 804 bytes |
+| 5 | telemetry event | 399 bytes |
+| 6 | report batch | 738 bytes |
+| 7 and after | session updates, further batches | about 340 bytes and up |
+
+Each service has its own high port, and the path is named after the service (login, account fetch, report batch, event processor, debug-log push, session update); only the telemetry server uses port 443. Every request after the login carries a query parameter `x`: it is not computed by the game. It is a 64-bit number the server returns in the first record of the login response (a record whose item is a response tag and whose value is the number); the game byte-swaps it, prints it in decimal (20 digits) and appends it to the URL of every following request. It is a session identifier, the same in all of them.
+
+Each request follows one sequence:
+
+```c
+WinHttpCrackUrl(...);              /* the URL is cut into host, port, path */
+new_connection_object(session);    /* same session */
+WinHttpSendRequest(POST, /* no headers */);
+WinHttpWriteData(body);
+/* own connection, one per request */
+```
+
+Epic SDK: `POST /telemetry/...`, 491-byte header, no `Authorization` line, no signature; `NCryptSignHash` and `BCryptSignHash` never run. Its requests go through the platform's own TLS, whose records are encrypted by `BCryptEncrypt` with the plaintext in place (the input buffer sits 13 bytes after the start of the record: 5 header bytes and the 8-byte explicit nonce). Read at the entry of seven of the thirteen `BCryptEncrypt` calls:
+
+| Request | Content |
+|---|---|
+| `GET /sdk/v1/default?platformId=WIN` | configuration fetch; headers carry a correlation id and the SDK user agent with the Windows build |
+| `POST /auth/v1/oauth/token` | `grant_type=client_credentials` and a deployment id; the `Authorization: Basic` line holds the SDK client credentials of the title (not a player credential, not reproduced) |
+| two `POST /telemetry/data/datarouter/...` | JSON `SessionStart` and `SessionEnd` events: product name, product version, product id, calling language; the user id is empty |
+
+The remaining six calls carry the title's own requests below.
+
+**A third-party analytics request (WinHttp).** Eleven `WinHttpOpenRequest` calls run in total: the six title requests, four Windows certificate-status requests (an OCSP request and a certificate revocation list fetch, made by the platform's certificate chain code), and one more, `POST /v1/record`, whose host belongs to an analytics SDK linked into the title (its module names appear in plain C++ code of the main thread during start-up). The vendor describes the service as detecting cheating from device and sensor data (scripts, emulators, input devices, hotkeys, shared accounts). The request body is passed directly to `WinHttpSendRequest` as the optional data (1 525 bytes, no `WinHttpWriteData`) and is a JSON object with an application token, the build GUID, a device id (a UUID), a model code, `env: "prod"`, `platform: 5`, an SDK version, a segment name `INIT`, a session id and a `payload` field. The payload is base64 of a gzip member (855 bytes, 1 490 bytes inflated) holding a JSON document of 34 members:
+
+| Group | Members (values not reproduced) |
+|---|---|
+| Application | token, version name, device id, file version, window and screen size, flavor, mode, platform, wrapper |
+| `meta_windows.system_info` | board manufacturer, board number, board product, board version, device type, **machine GUID**, operating system and family, processor count, frequency and type, **Windows product id**, system memory size |
+| `meta_windows.graphics` | the active GPU names |
+| Session | session id, segment id and name, start, end and SDK-init times, uptimes, resolution and window position |
+| Input sequences (all empty) | keyboard, mouse, gamepad (accelerometer, button, gyro, thumbs, trigger), life, resolution |
+
+This document is built by the analytics SDK's own code, not by the protected image, and it is **not** the document of §8: it carries the raw machine GUID and Windows product id, where §8 carries CRC-64 values of the same registry values, and none of the members of §8 (the platform ticket, the process hashes, the USB list, the services) appears in it. The two collections are independent, and the analytics request leaves the machine as a regular HTTPS request.
+
+Each body starts with the same 8-byte tag and continues with 32-bit words separated by a constant dword; the login and the account fetch end with the platform display name as text. The login answer is a 24 868-byte `application/octet-stream` (`Connection: close`); the answer to request 5 is 32 bytes (`keep-alive`).
+
+**Records sent by the game's own record layer.** Not every send goes through `WSASend`. Behind the first six title requests, the sends that follow on the main thread bypass WinHttp, Schannel and `WSASend`: the game builds a TLS 1.2 record itself and calls `send` of the Winsock library directly (the call is reached by a return-address jump from protection code). Every send of the run, whatever its caller, ends in the same block of the Winsock helper library, which issues the AFD send control code `0x1201f`: 36 sends in all, 30 of them entered through `send` and 5 through `WSASend`.
+
+```c
+/* 31-byte record, main thread, one every ~40 s */
+struct game_record {
+    uint8_t  header[5];          /* 17 03 03 00 1a                            */
+    uint64_t explicit_nonce_be;  /* 6, then 7 to 11 on the five later records */
+    uint8_t  ciphertext[2];      /* 2 plaintext bytes                         */
+    uint8_t  tag[16];
+};
+/* WSABUF size = 2 + 29 = 31 */
+for (i = 0; i < n; i++)
+    out[i] = plain[i] ^ stream[i];   /* byte loop in the image; a mode flag of the connection object (offset 0x198) selects the operand order */
+```
+
+- The ciphertext is produced by that byte loop of the image, not by `BCryptEncrypt`: the last `BCryptEncrypt` call precedes these records.
+- Six such records are sent: the first with nonce 6 (a counter of 6 means that records 0 to 5 of the same connection were sent earlier), then five more about 40 s apart, carrying the nonces 7 to 11 in sequence. The five later records come from one stack region and always the same heap buffer.
+- The plaintext is two bytes long and is the constant `8a 00`: it is stored by an immediate store (`mov word ptr [rcx], 0x8a`) into a scratch buffer before each record, with no run-time source. The record carries no document, no page data and no identifier. The two bytes are a WebSocket **Pong** header (FIN set, opcode 10, length 0); the answers the game decrypts just before each send start with `89 00`, a WebSocket **Ping** (opcode 9, length 0). The sixth record is therefore the reply to a server ping, not a message of its own.
+- The stream applied by the XOR loop is read from a stack buffer filled by AES-128 rounds of the image (key schedule with 10 rounds, round keys in a 176-byte area, S-box and round constants written at run time just before the first key schedule). The key comes from a SHA-256 based expansion keyed by a 32-byte secret, with the label `key expansion` and a 19-byte seed in the message block: the shape of the TLS 1.2 pseudo-random function. No link to the identity page or to its copy was found; the root of the 32-byte secret was not reached.
+
+**The game's own TLS 1.2 client and its WebSocket.** The records above are the end of a complete TLS 1.2 session that the game runs itself, over `send` and `recv` of the Winsock library:
+
+| Record | Size on the wire | Content |
+|---|---|---|
+| 1 | 318 | handshake record (`16 03 01 01 39 ...`): ClientHello, version 0x0303, list of suites with ChaCha20, GCM and CCM |
+| 2 | 75 | handshake record (`16 03 03 00 46 10 00 00 42 41 04 ...`): ClientKeyExchange, a 65-byte uncompressed EC point |
+| 3 | 6 | change cipher spec |
+| 4 | 45 | Finished (explicit nonce 0) |
+| 5 | 840 | application data, nonce 1: an HTTP request, see below |
+| 6 to 8 | 55 each | application data, nonces 2 to 4: a masked WebSocket binary frame (26 plaintext bytes, payload 20) |
+| 9 | 147 | application data, nonce 5: a masked binary frame (118 plaintext bytes, payload 112) |
+| 10 and later | 31 each | WebSocket pongs, nonces 6 to 11 |
+
+The 811-byte plaintext of record 5 is a WebSocket upgrade: `GET /<title path>/gateway/edge/api/<opaque URL-safe token of 552 characters> HTTP/1.1` with `Upgrade: websocket`, `Connection: Upgrade`, a `Sec-WebSocket-Key`, `Sec-WebSocket-Protocol: chat, superchat`, `Sec-WebSocket-Version: 13`, a gateway host name of the title's cloud and the studio's site as `Origin`. The token is 552 characters of the URL-safe alphabet with no separator, and it is server-provided. It comes from the 24 868-byte answer to the login: a gzip member starting 777 bytes into the body (12 162 bytes) is copied, then a table-driven bit-stream decoder (one table lookup per symbol, one output byte per step) writes a 616-byte template made of a 37-byte fixed prefix, a 27-byte path and the 552-byte token. The template is then passed through five buffer-to-buffer copies, the last of which builds the request text. No byte of the identity page or of its copy is read anywhere in that chain (the page is not read during that chain). One input of the decoder's table construction, a stack value with no writer in the index, was not resolved. Server frames received afterwards begin with `89 00` (ping) or `82 xx` (binary frame of `xx` bytes); the game decrypts each answer with the same XOR loop (one call per 16-byte block), compares a 16-byte tag (the branch is taken on a match for the one answer examined) and dispatches on the low nibble of the first plaintext byte through a jump table.
+
+**Frames after the upgrade (decoded structure, no payload content).**
+
+| Direction | Frames |
+|---|---|
+| Client to server | four masked binary frames (nonces 2 to 5): payloads of 20, 20, 20 and 112 bytes. Each begins with a 4-byte value, then a little-endian counter 1, 2, 3, 4; the 112-byte frame repeats a fixed 4-byte value at payload offsets 20, 36, 52, 68 and 84 and holds two runs of zeros |
+| Server to client | 13 records in the window: the `101` answer, six pings (`89 00`), five binary frames of 64, 48, 50, 32 and 32 bytes (one is all zero, one holds a counter and 16 zero bytes), and one record whose type was not read |
+| Client to server, later | six pongs, one per ping, written right after the ping header |
+
+The ping path stores the constant `8a 00` into a zeroed slot and copies it into the send buffer; it has no masking step, so the pong goes out unmasked. A binary frame triggers no client reply and is handed to code behind a critical section; its payload was not followed further. The dispatch is a jump table on the low nibble of the first byte (nibble 9 for a ping, 2 for a binary frame).
+
+A last send, of one raw byte, leaves from the platform SDK library (not from the image) on another thread, through `send`, just before the process kills itself (§12). The byte is the literal `1`; the send is taken when a field of its connection object is zero and the socket handle is valid. What sets that field was not established.
+
+**Reading the plaintext.** The request body is readable just before encryption: it is assembled by `memcpy` calls of the C runtime from staging bytes written by the serializer of §11, then one `memmove` of the runtime copies the whole body into the input buffer of `BCryptEncrypt`. No `ntdll` copy is involved in these chains.
+
+- The binary bodies start with the 16-byte records of §11 (big-endian item, image marker, big-endian value). The first item word and the marker are image immediates loaded into registers just before the serializer stores them, so the 8-byte prefix shared by these bodies is a constant of the serializer, not a machine value.
+- The compressed bodies are a binary header of 144 or 160 bytes followed by a gzip stream.
+- No readable member is named like a hardware identifier. The 8 KB document of §8 is not copied into a request body: the bytes sampled in the page are read only by VM code until after the last title request is sent.
+- The login body (728 bytes) holds, besides constants and zero records, the platform user id (a 64-bit value in a record of its own), the platform display name as text, a 143-byte platform auth ticket envelope, and a few time-like values; the account fetch and the session updates repeat the user id and the display name. None of the hardware values of chapter 7 (volume serial, install date, the CRC-64 fingerprints, `cpuHWID`), nor the computer name or the user name, appears in any request body read, as text or as integer, in any byte order.
+- The report batches and the debug-log push are gzip streams that inflate to JSON log records (build id, boot id, a unique id, a device type, call stacks, assertion and feature-code names, a table of overrides keyed by CRC-32 of names); the telemetry event inflates to a small JSON object (an identity provider, a session key, a product id, a device type). They carry no integrity verdict, signature or anti-cheat term.
+
+## 11. Report batches, responses, countdown
+
+> **Role.** What is actually sent, and what the answer does: a typed tree, a dictionary, and a countdown that schedules the next batch. **Uses:** §10 for the transport. **Feeds:** the polling thread, which starts the next send.
+
+**Batch cycle.**
+
+```c
+trigger();
+batch = batch_constructor();         /* reads a QPC and stores it in the batch */
+task  = run_task();
+worker_thread();                     /* send only */
+EnumerateLoadedModules();
+report_batch_dispatch();             /* status gate, caller, send driver */
+report_post_wrapper();               /* -> WinHttpSendRequest */
+serialize();                         /* memcpy(dst_WriteData, src, n) just before the send */
+WinHttpWriteData(request, dst, n);   /* ... -> WSASend */
+WinHttpQueryHeaders(...);            /* x3 */
+WinHttpReadData(...);
+check_status(request);               /* status 2xx? -> log; frees the body */
+/* body copied into a sink -> format test -> deserializer -> typed tree -> virtual call by request type */
+```
+
+Triggers: batches 1, 6, 7, 8 come from the timer pass; batches 2 to 5 each have their own constructor caller.
+
+```c
+struct batch_record {              /* one source record of a batch, 16 bytes */
+    uint32_t item_big_endian;      /* big-endian dword (bswap), image key */
+    uint32_t marker;               /* image immediate (the same one for 64-bit value cells) */
+    uint64_t value_big_endian;     /* big-endian value (dword or qword by type); next record at +0x10 */
+};
+/* source: a tagged tree (5 type bits, 26 count bits) -> 16-byte records */
+```
+
+Batch 1 (728 bytes): a 16-byte header and 712 bytes written as dword stores by a serializer loop (18 descriptors). Two byte blobs have no indexed writer (240 and 143 bytes); the 143-byte blob is identical to the decoded ticket. Contents read at the copy source: game-mode setting names, a version string, asset names; the only document member that appears is the platform user id (a 64-bit value in the first records, big-endian, and again inside the ticket blob); none of the hardware values of chapter 7 (volume serial, install date, the CRC-64 fingerprints, `cpuHWID`) appears in the body, as decimal text, as hexadecimal text or as a 32-bit or 64-bit integer in either byte order.
+
+**Response handling.**
+
+```c
+status = WinHttpQueryHeaders(numeric_status_code);     /* 200 */
+WinHttpQueryHeaders(all_headers);                      /* x2: size, then copy */
+n = WinHttpReadData(buffer, 0x8000);                   /* body read by the system API */
+sink_append(sink, buffer, n);                          /* body appended to a heap stream */
+check_status(request);                                 /* 200 <= status <= 299; log(CRC-32 category); does not read the body */
+raw = !(dword(sink) == 'ZLIB' || byte0(sink) == 0x1f); /* format test: no match -> raw body */
+tree = deserialize(sink, n);                           /* items with 5 type bits, 26 count bits */
+call [vtable(task + 0x78) + 0x88];                     /* handler set by the request type (image table) */
+walk(tree);                                            /* jmp table[type & 0x1f], 21 image entries, refuse > 0x14 */
+```
+
+| Response data | Value |
+|---|---|
+| Bodies received (bytes) | 24 868 (login), 919, 32, 297, 297, ... |
+| Parses | 11: 8 responses, one local, two extra in cycle 1 |
+| Choice of code | fixed before the send by image addresses; only response data (item types, values) vary |
+| Executable page created after the first read | none among the allocations read (all read-write); about 350 of the allocation calls and 216 inline `syscall` sites were not read; the bytecode words of B do not change |
+| Code first executed outside the image after the responses | trampolines and graphics-driver code |
+
+A trampoline is the replaced body of an image function, generated at each call by an image emitter from image tables. None reads a response body.
+
+What each response handler does:
+
+| Cycle | Handling |
+|---|---|
+| 1, 3, 6, 7, 8 | tree copied into a dictionary sorted by key (a 21-routine switch), then logged |
+| 1 (login, 28 entries) | observer callback (1 byte read once); the polling thread reads the dictionary by binary search |
+| 2, 5 | free the request object, values unused |
+| 3 | copy + a consumer that looks up account fields by key |
+| 4 | logged; a result code picks the request entry, counter −1, `SetEvent` (wakes the waiting thread) |
+| 6 to 8 | same loading as cycle 1, observer callback skipped (flag already 1) |
+
+```c
+/* cycle 1: the polling thread applies the dictionary */
+delay          = clamp(B - A, minimum, maximum);   /* float bounded by a minimum and a maximum */
+manager.fields = int64_values;                     /* 64-bit integers -> handler fields */
+copy_string_to_heap();                             /* one string */
+verify_record_by_fingerprint();                    /* one record */
+apply_blob_to_records(decoded_blob, 450, 14);      /* applied to 450 records through 14 fixed targets */
+```
+
+**The login response** (24 868 bytes) starts with a table of 29 records of 16 bytes (big-endian fields: an id, a 4-byte tag, two values) ended by a zero record; its first record carries the session id used in the `x` parameter of chapter 10. The compressed members that the table addresses follow (eight, from 14 bytes to about 12 KB, all starting with the gzip magic). One member inflates to a table of about 30 settings (timers of 50 to 1 800 s, limits); another inflates to a table of 450 rows of 14 items (the table of `apply_blob_to_records` above) and to about 50 request descriptors: the URLs, hosts and ports of the title's services, and the entries of the websocket gateway, each with a long opaque suffix, one of which becomes the token of the gateway request (§10). The other members were not read. Nothing in the part read is used as a key, a mask, a jump target or code, and no licence name, expiry or duration was found in the readable bytes.
+
+The title keeps a plain-JSON server configuration in its local data folder: content seasons, team-mode settings, logging filters, a list of telemetry events to drop, and a section of account privileges by age group (store, multiplayer, user content and communications allowed or not). It holds no licence, ticket, token or expiry field, and no licence state is written to the disk or the registry by the recorded threads.
+
+**Countdown (batches 1, 6, 7, 8).**
+
+```c
+/* polling thread, about 60 times per second */
+Sleep(16 /* ms, approx. */);
+now = QPC();
+countdown[manager + OFFSET] -= (now - last_pass);
+if (countdown > 0) { /* waiting */ }
+else {
+    run_pass();                           /* reads 20 fields of the manager object */
+    batch_constructor(); send(); receive_response();
+}
+/* response (297 bytes): A, B = two big-endian 64-bit integers (ms) */
+countdown = (B - A + 500) / 1000;         /* = 308.0 */
+/* reloaded as a float in the manager; polling resumes */
+```
+
+Measured intervals: batch 1 to 6, 307.97 s (five intervals); 6 to 7, 307.95 s; 7 to 8, 307.99 s. Batches 2 to 5 have intervals of 14 s, 18 s, 2 s, 29 s, then 245 s before batch 6.
+
+**Code from the server?** Three checks, all negative on the traced accesses: no read of a body by the VM, no executable allocation or protection change after the first response, no write to bytecode words. Copies by system code are invisible to the index: this is a statement about what the trace shows.
+
+The body of the first response (24 868 bytes) is appended to the sink by a `rep movsb` inside the C runtime's `memcpy`. The copy length equals the body size, but the stored bytes of a `rep` copy are not recorded: the sink content can only be read where it is loaded later.
+
+## 12. Recurrence and timing
+
+> **Role.** Puts every mechanism of the previous chapters on one time axis: what is bounded, what repeats, what runs once.
+
+Seconds are interpolated between 14 counter reads; the run covers about 1 240 s after the title's main starts.
+
+| Action | Nature | Measure |
+|---|---|---|
+| Thread sweep (4 687 opens) | bounded | median 60 ms (8 to 226 ms), ~15 per second, ~280 s |
+| Second window loop (712 + 362 + 128 calls) | bounded | median 66 ms; starts ~5 s after the thread sweep |
+| `NtUserBuildHwndList`, first series (1 699 calls) | bursts then isolated calls, to the end | 142 bursts; 36 ms inside a burst; median 1.2 s mid-run, 2 s at the end |
+| `GetClassName` / `GetWindowText` (124 + 124) | unbounded | median 1.9 s; gaps over 100 s |
+| Syscalls of the integrity visits | once per visit | median 4.9 s |
+| SHA-256 visits (108) | list loop | gate: UTC hour mod 4; median 4.8 s |
+| Batches 1, 6, 7, 8 | 308 s countdown fixed by the response | see §11 |
+| Batches 2 to 5 | own caller each (title events) | see §11 |
+| 30 s hold | threshold of 30.0 s | 6 entries, one empty `SendInput` |
+| Game loop | periodic | ~14 500 passes (`GetKeyboardState`, `FindWindowA`) |
+| Main-thread wait loop | periodic | 7 956 passes after the last title request: `Sleep(16)`, one counter read, one elapsed-time test per pass |
+| Game-side WebSocket pong (§10) | periodic | about 40 s between two records; one per server ping |
+| USB `DeviceIoControl` | occasional | 8 calls, then 28 |
+| Debug probes, thread hiding, process list, parent launcher | single, early | no recurrence: one pass each |
+
+
+**Time sources and their consumers.** The title reads the clock very often (about 208 000 `RtlQueryPerformanceCounter` calls, about 2.3 M `rdtsc`), but almost none of these reads is a measurement compared with a limit.
+
+| Source | What reads it | What is done with the value |
+|---|---|---|
+| `RtlQueryPerformanceCounter`, one helper | half of the calls come from one function that is a one-hour cache: it refreshes only when the counter has moved by one hour, which happens once; every other call returns the cached value (3 600 000, supplied by a protector stub, not by the counter). About 94 000 calls compute an elapsed value that is discarded because a gate global is not null | cache, discarded scope timer |
+| same helper, loop functions | a polling loop that calls `Sleep(16)` until an elapsed time reaches a threshold (the threshold register holds the largest float, so the loop exits only when its callback pointer is null: 900 passes, not the 18 000 of a 308 s countdown); a per-frame function computes the frame time and sets a long-frame flag | game timing |
+| `rdtsc` and `QueryPerformanceCounter` together | a calibration: 100 rounds around a 50 000-iteration loop give the TSC frequency (about 3.29 GHz) in a global; the only comparison is the unsigned-conversion guard against 2^63; no reader of the result was found | infrastructure |
+| `rdtsc` in two VM handlers (about 1.2 M and 1.1 M runs) | the low 3 or 4 bits select one of a few VM paths through a compare chain; no difference of two readings, no threshold | dispatch randomisation |
+| `rdtsc` in system libraries | an atomic maximum of the counter into a global | none visible |
+| `rdtscp` | only the processor number, used to index a per-CPU table | none |
+| `GetSystemTimeAsFileTime` | only system DLLs (certificate and signature time checks); no call from the image | none |
+| `GetSystemTime`, one call in the image | the fields feed a seed field of an object | seed |
+| `Date` header of the responses | not requested: the `WinHttpQueryHeaders` calls read ask for the status code | none |
+
+No comparison of an elapsed time with a small threshold around a system call, a `cpuid` or a `rdtsc` pair was found in the recorded threads, and no reaction to time (flag, counter, exit) is visible. This is a statement about the threads that were recorded: the hidden threads of §1 and the bytecode of the VMs are not readable here. `NtQuerySystemTime` is not a system call on the build analysed (it reads the shared user data page), and no `NtQueryPerformanceCounter` or `NtDelayExecution` appears among the services issued by the recorded threads. The session timers in the login response (50 to 1 800 s) have no matching constant in the image; the 60 s and 30 s values found are WinHTTP timeouts (resolve and connect 30 s, send and receive 60 s).
+
+**The wait loop of the main thread.** After the last title request the main thread runs one loop, read at two executions of its test:
+
+```c
+for (;;) {
+    Sleep(16666 / 1000);                       /* 16 ms: a thunk divides the argument by 1000 */
+    now     = QPC();                           /* wrapper over RtlQueryPerformanceCounter, returns ticks */
+    elapsed = (float)((now - start) * 1e-7);   /* seconds: the constant 1e-7 sits in a data global, so the counter runs at 10 MHz */
+    if (elapsed < limit) { service_callbacks(); continue; }   /* taken at every pass read */
+    break;
+}
+```
+
+The block after the elapsed-time test has a single successor in all 7 956 passes: the loop never leaves through the timeout path. The elapsed value read at one pass is 0.12 s. The vector register that should hold the limit reads as zero in the index, which contradicts the branch taken; the limit itself was therefore not read. No other consumer of these readings was found: nothing is compared with a small limit around a system call.
+
+**End of the recording.** The title calls `TerminateProcess` on its own process (handle −1, exit code 0, read from the object the call site loads) from image code. The next executed instruction is not in `kernel32`: it is protection code in the image, so the call is redirected there. A short tail follows, then the recording ends on a worker thread of the certificate-retrieval library calling `FreeLibraryAndExitThread`. What runs in that tail was not read.
+
+## Annex A. The four dispatch variants
+
+Role: shows how the same idea (read a word, index a table, decrypt the entry, jump) is written four different ways. Read it with §2.
+
+Common form: read the 16-bit word, compute a 16-bit index `p`, read the 4-byte table entry at `T + 4·p`, decrypt it with a constant, add the image base, jump. The index range is 0 to 65 535, so a table has at most 65 536 entries.
+
+| | VM A | VM B | VM C | VM D |
+|---|---|---|---|---|
+| Basic blocks in the unit | ~8 300 | ~7 300 | ~1 900 | ~3 100 |
+| Distinct handlers reached | 807 | 670 | 187 | 314 |
+| Instructions of the decode part | 41 | 21 | 33 | 43 |
+| Pointer / base registers | `rax` / `rdi` | `r15` / `r14` | `rdi` / `rbp` | `r13` / `rbx` |
+| Index `p` | word − low16(K ^ position) | word − low16(K ^ position) | word ^ low16(K − base + ip), written with `not`/`or`/`and` | word + low16(K − base + ip) |
+| Entry decrypt | `xor` with X | `xor` with X | `xor` with X | XNOR with X, written with `and`/`or`/`not` |
+| Jump | `jmp rdx` | `jmp rax` | `jmp r9` | `jmp rdx` (after a detour through `lodsd`) |
+| First instruction of the handler | after the jump | 21 instructions after the pass start | after the jump | after the jump |
+
+Facts that hold for the four: the bytecode and the four tables live in the image; the trace holds only the bytecode words that were actually loaded; the same word at two positions gives two indices; VM B has no conditional branch between reading the word and the jump. The 16 first bytes of the A, C and D tables are never written in the trace; of B's, only entry 1 is known.
+
+Entry points: A is entered from one five-instruction block that ends with `lea rdx, [rip − X]` then `call rdx`; the first instruction of the callee is `lea rsp, [rsp + 8]`, so the `call` is only a jump. A ran from the very first instruction; C and D start together at the creation of the two hidden threads, and B starts before them. D stops last; B stops shortly before the end.
+
+## Annex B. One dispatch pass, step by step
+
+Role: one concrete pass (VM A, the first one), to make the formula of Annex A readable as instructions.
+
+| Step | Instructions | Effect |
+|---|---|---|
+| 1 | `mov r14,r15` / `add r14,r15` / `and r15,r15` / `shl r15,1` / `sub r14,r15` / `mov r15,r14` | rewrites the work register to 0 without a plain `xor` |
+| 2 | `mov r15w, [rax]` | reads the 16-bit word at the ip |
+| 3 | `push rax`, two `mov dword [rsp…]`, `pop rdx` | builds the 64-bit constant K in `rdx` |
+| 4 | `mov r14, rax` / `sub r14, rdi` | `r14 = position` (ip − base) |
+| 5 | `push rdi` / `mov rdi,rdx` / `add rdi,r14` / `and rdx,r14` / `shl rdx,1` / `sub rdi,rdx` / `mov rdx,rdi` / `pop rdi` | `rdx = K ^ position`, using `a ^ b = a + b − 2(a & b)` |
+| 6 | `push r15w` / `sub word [rsp], dx` / `pop r15w` | `p = (word − low16(rdx)) mod 2^16`; CF = borrow |
+| 7 | `jae` | taken ~87 % of the time; both paths converge on the same block |
+| 8 | `lea rdx,[rip+d]` / `lea rdx,[rdx + r15*4]` / `mov r15d,[rdx]` | `rdx = T + 4p`; `r15d = entry` |
+| 9 | `xor r15d, X` | decrypts the 32-bit entry |
+| 10 | `lea rdx,[rip−d]` / `add rdx, r15` / `jmp rdx` | `rdx = image base + entry`, then the jump |
+| 11 | first handler: `lea rax,[rax−c]` / `add rax, c+2` | ip + 2 |
+
+The handler address is never in clear. It depends on the word, on its position (the position enters the key), on the table and on two constants.
+
+## Annex C. Interpreter state and stack conventions
+
+Role: the conventions the handlers share, which explain why the traced instructions look like ordinary x86 with odd arithmetic.
+
+| Element | Detail |
+|---|---|
+| Program pointer | ip equals the base at the first pass in all four VMs; then it advances by 2 per word (10 for a 64-bit immediate) |
+| Program words | the words that were loaded are the only bytecode bytes visible in the trace |
+| Stack | the VM stack is the native stack: `push` is `lea rsp,[rsp−8]` then `mov [rsp], v`, `pop` is `mov v,[rsp]` then `lea rsp,[rsp+8]` |
+| Frame change | `lea rsp,[rsp + reg]` (a few handlers of A) |
+| Flags | `lea` does not touch the flags, so no CF or SF is cleared between two arithmetic handlers |
+| Registers | the native registers serve as virtual registers |
+| Boolean identities | `a + b = (a ^ b) + 2(a & b)`; `a ^ b = (a OR b) & NOT(a & b)` |
+| Composed constants | e.g. the constant 2 is `X ^ (X − 2)` of two immediates |
+| Conditional branches | a `jae` of VM A has both branches converge; `jns`, `jae` seen in the trace are taken and change nothing |
+| Opaque predicates | `jae` then `jb` to one address; `dec`/`je` chains on a register that never branches; a test derived from a constant `gs:` slot |
+| Real data tests | only bit 63 of a pointer (`bt [rsp],63 ; jb`) and "cell non-zero" (`jne`) |
+
+## Annex D. Handler forms and the traffic they carry
+
+Role: what handlers look like and how the work is distributed among them, for anyone reading the code of a handler.
+
+A handler does one stack or register operation, then returns to the head of the loop. Three return forms exist:
+
+| Return form | Example |
+|---|---|
+| direct `jmp` to the head | VM A, VM D handlers |
+| `ret` to an address the handler just pushed | `push rsi ; ret`, often after `lea rsp,[rsp+rsi]` |
+| a chain of blocks joined by `jmp` | longer handlers with noise |
+
+| Handler shape | Behaviour |
+|---|---|
+| ip + 2, then read a qword operand | pushes a position-encrypted immediate (VM B), or `push qword [r13]` after ip + 2 (VM D) |
+| ip + 2 only | pops two values, ANDs them, pushes the result, jumps to the head (VM D example) |
+| `clc ; adc rax, 2` | the same ip + 2 written with a carry (VM A) |
+| ip modified | `rax − const` through `xchg`, then two taken `jns`; or `xor rax,−1` then a taken `jae` |
+| calls a helper | `lea rdi,[rip+d] ; call rdi`; the helper's first two instructions (`mov rdi,[rsp]`, `lea rsp,[rsp+8]`) consume the return address as data |
+| stack byte read | `cmp byte [rsp + 0x38], 0` then `mov r11b, [rsp + 0x38]` |
+
+| VM | Handlers that carry most passes | Share of the passes carried by the 32 most used |
+|---|---|---|
+| A | 32 of 807 | ~57 % |
+| B | 32 of 670 | ~87 % |
+| C | 32 of 187 | ~88 % |
+| D | 32 of 314 | ~85 % |
+
+The distinct (VM, handler) pairs total 1 978. In VM B the most frequent handlers are a second form of 64-bit constant push and the absolute jump.
+
+## Annex E. Instruction set of VM B, with encodings
+
+Role: the full table behind the short one in §2, with how the encodings differ and how sure the reading is.
+
+| Operation | How the encodings differ | Stack | ip advance | Confidence |
+|---|---|---|---|---|
+| `xor` | computed as `a + b − 2(a & b)` | 2 → 1 | +2 | high (values re-read, first pass) |
+| `and` | one in clear, one by De Morgan through a helper | 2 → 1 | +2 | high |
+| `or` | computed as `a + b − (a & b)` | 2 → 1 | +2 | high; proved by the code and by a value |
+| `shl` | second << (top mod 64), bit 7 of the count cleared | 2 → 1 | +2 | medium: only the "bit 7 set" branch is read |
+| `add` | plain | 2 → 1 | +2 | high by the code; the read operand is 0, so values cannot tell it from `or` or `xor` |
+| `dup` | three encodings | 1 → 2 | +2 | high |
+| `swap` | three encodings, one with a separate body | 2 → 2 | +2 | high |
+| `drop` | one | 1 → 0 | +2 | high |
+| push 64-bit constant | two encodings; the operand follows its word | 0 → 1 | +10 | high |
+| push local pointer | one encoding per offset (`r13 − 8`, `− 0x50`, `− 0x70`, `− 0x78` for the mask cell); some go through a trampoline and set bit 63 with `stc ; rcr` | 0 → 1 | +2 | high |
+| load 64 bits | real test of bit 63; rewrites the cell with the same coded value; decoded by `xor` with a 64-bit constant of the handler | 1 → 1 | +2 | high; medium for one encoding |
+| load 1 byte | direct branch when bit 63 is clear; one encoding has a ~290-instruction noise prologue | 1 → 1 | +2 | high; medium for the noisy one |
+| store 64 bits | xor with a 64-bit handler constant when bit 63 is set (~500 instructions); another codes the value as `K − v` | 2 → 0 | +2 | high; medium for the second |
+| store 1 byte | xor with an 8-bit handler constant when bit 63 is set, direct write otherwise | 2 → 0 | +2 | high; medium for the second encoding (the observed stack goes 3 → 1) |
+| `select` | two encodings | 3 → 1 | +2 | high; medium for the second (branch A = 0 not read) |
+| absolute jump | `r15 = r14 + popped value`, through a helper that discards a return address and scrambles `r8` and `r15` with dead constants | 1 → 0 | computed | high |
+| unary one-bit | replaces the top with one bit | 1 → 1 | +2 | low: one pass, function not established |
+
+Dispatch recap for B: the pass starts with the 21-instruction block; `position = r15 − r14`; `cx = low16(K1 ^ position)`; `index = (word − cx) mod 2^16`; `handler = image base + (T[index] ^ K2)`; the dispatch has no effect on the VM stack and does not move `r15`.
+
+Constants and cells: a 64-bit immediate pushes `raw − (K3 ^ (A − r14))` with `A` the address of its operand; K3 is rebuilt in pieces inside the handler, so the value depends on the place of the operand. The same handler serves for an immediate and for a jump target. Local variables are 8-byte cells coded one by one (`xor` or `K − v`); a byte read or written through a pointer is xored with an 8-bit constant of the handler. A pointer with bit 63 set is cleared (`rol`/`shr` or `shl`/`shr`) and gets the local coding; a pointer with bit 63 clear is a real address (the first read of the document is raw).
+
+## Annex F. The byte program, pass by pass
+
+Role: one complete virtual program, so that the table of §2 becomes something that runs. It rewrites one document byte (byte 0 of a member) in 66 passes. Stack depth is measured by `rsp` and agrees with the effect of every handler on every pass.
+
+State before pass 1: stack (top first) = document byte, mask byte, VM pointer to the mask cell, frame cell. The mask byte was loaded into the mask cell by a previous pass; the document byte was read raw by pass 0.
+
+| Passes | What they do |
+|---|---|
+| 1 | `x = document ^ mask` |
+| 2 to 7 | push the pointer of local L1, `dup`, load L1 (0x202 in the observed run), push a mask that clears CF and OF, `and`, store L1 |
+| 8 to 14 | first test (reading: ZF): `dup` x, push two targets, `swap`, `select`, absolute jump (+0x22 bytes); x ≠ 0 so the "set ZF" block is skipped |
+| 15 to 20 | same as 2 to 7 with another mask; L1 stays 0x202 |
+| 21 to 30 | second test (reading: PF): `dup` x, push the low-byte mask, `and`, the one-bit unary (result 1 on the one value read), push two targets, `swap`, `select`, absolute jump |
+| 31 to 36 | a third clearing of L1 (value coded `K − v`, 0x202 unchanged) |
+| 37 to 45 | third test (reading: SF): `dup` x, push the sign-bit mask, `and`, push two targets, `swap`, `select`, absolute jump |
+| 46 to 51 | set the sign bit in L1: push pointer, `dup`, load, push the sign bit, `or`, store: L1 goes from 0x202 to 0x282 |
+| 52 | `store8`: x into the mask cell (the cell doubles as a temporary buffer for the output byte) |
+| 53 to 61 | compute the address: push the pointer of variable V50, load, push the two halves of the shift count, `or`, `shl`, push the pointer of V70, load, `add`: (V50 << n) + V70 = the address of the document byte |
+| 62 to 63 | noise: push an immediate, `drop` |
+| 64 to 66 | push the pointer of the mask cell, `load8` (decoded), `store8` to the computed address |
+
+| Pass | Operation | Stack before > after |
+|---|---|---|
+| 1 | `xor` | 4>3 |
+| 2 | push pointer L1 | 3>4 |
+| 3 | `dup` | 4>5 |
+| 4 | load L1 | 5>5 |
+| 5 | push constant (mask) | 5>6 |
+| 6 | `and` | 6>5 |
+| 7 | store L1 | 5>3 |
+| 8 | `dup` x | 3>4 |
+| 9 | push constant (fall-through target) | 4>5 |
+| 10 | `swap` | 5>5 |
+| 11 | push constant (taken target) | 5>6 |
+| 12 | `swap` | 6>6 |
+| 13 | `select` | 6>4 |
+| 14 | absolute jump (+0x22 bytes) | 4>3 |
+| 15–20 | as 2 to 7 | 3>4 … 5>3 |
+| 21 | `dup` x | 3>4 |
+| 22 | push constant (low-byte mask) | 4>5 |
+| 23 | `and` | 5>4 |
+| 24 | unary one-bit | 4>4 |
+| 25 | push constant (target) | 4>5 |
+| 26 | `swap` | 5>5 |
+| 27 | push constant (target) | 5>6 |
+| 28 | `swap` | 6>6 |
+| 29 | `select` | 6>4 |
+| 30 | absolute jump | 4>3 |
+| 31–36 | as 2 to 7 (store coded `K − v`) | 3>4 … 5>3 |
+| 37 | `dup` x | 3>4 |
+| 38 | push constant (sign mask) | 4>5 |
+| 39 | `and` | 5>4 |
+| 40 | push constant (target) | 4>5 |
+| 41 | `swap` | 5>5 |
+| 42 | push constant (target) | 5>6 |
+| 43 | `swap` | 6>6 |
+| 44 | `select` | 6>4 |
+| 45 | absolute jump | 4>3 |
+| 46 | push pointer L1 | 3>4 |
+| 47 | `dup` | 4>5 |
+| 48 | load L1 | 5>5 |
+| 49 | push constant (sign bit) | 5>6 |
+| 50 | `or` → 0x282 | 6>5 |
+| 51 | store L1 | 5>3 |
+| 52 | `store8` x into the mask cell | 3>1 |
+| 53 | push pointer V50 | 1>2 |
+| 54 | load V50 | 2>2 |
+| 55 | push constant (first half of the shift count) | 2>3 |
+| 56 | push constant (second half) | 3>4 |
+| 57 | `or` | 4>3 |
+| 58 | `shl` | 3>2 |
+| 59 | push pointer V70 | 2>3 |
+| 60 | load V70 | 3>3 |
+| 61 | `add` → document address | 3>2 |
+| 62 | push constant (noise) | 2>3 |
+| 63 | `drop` (noise) | 3>2 |
+| 64 | push pointer of the mask cell | 2>3 |
+| 65 | `load8` from the mask cell | 3>3 |
+| 66 | `store8` to the document address | 3>1 |
+
+Facts that complete the table:
+
+| Point | Detail |
+|---|---|
+| Reading of the flags | L1 goes 0x202 → 0x282: the EFLAGS image of an `xor` whose result has the sign bit set, is non-zero and has odd parity |
+| Limit of that reading | the values alone do not prove the meaning of the three tests; the constants of passes 9, 11, 22, 25, 27, 38, 40, 42 and 49 are not all read; pass 24's function is seen on one value |
+| Clearing passes | passes 7, 20 and 36 rewrite L1 with the same coded value; only the `or` of pass 50 changes L1 |
+| Shift of pass 58 | the count is the `or` of two small constants with bit 7 set then cleared by `btr` (a `jb` is taken): the effective shift is 0 and the variable passes unchanged |
+| Final store | the store of pass 66 writes to the address read at pass 0: the update is in place; that address appears only as the result of pass 61 |
+| Size of passes | the 51 → 52 passes are far apart (a long handler), against a few hundred instructions for the same operation at passes 7, 20 and 36 |
+| Not in the index | only stack depths are verified on all 66 passes; most values written by the stores are not in the index |
+
+**Byte 1 against byte 0.** Byte 1 takes 68 passes and runs the same operations in the same order up to pass 49, with other handlers (`xor` is the same handler; the others differ). The three jumps of byte 0 advance ip by 0x22 bytes; at pass 45 byte 1 advances ip by only 2 bytes, so the sign test is not taken and the block that byte 0 skips is executed. Its pass 50 is an `and` instead of the `or`: it clears the bit instead of setting it, consistent with a byte whose sign bit is 0 (reading, not proved). Byte 1 adds two passes (52: a constant; 53: an absolute jump of +0x16 bytes) that jump over the six passes of the "set bit" block; from its pass 54 (pass 52 of byte 0) it runs the same tail with two extra passes: pass 65 is an `add` where byte 0 `drop`s a constant (unexplained), and the final `store8` is another encoding of the same operation.
+
+## Annex G. Control flow of the bytecode
+
+Role: how a bytecode "if" is built, since the VM has no conditional jump (§2).
+
+| Fact | Detail |
+|---|---|
+| ip advance | +2 per word; +10 for a 64-bit constant push; the +0x22-byte absolute jumps (16 words skipped) are the only other change |
+| Absolute jump | `r15 = 0 − [rsp]` then `neg`, `rsp += 8`, `r15 += r14`: the target is an absolute offset from the base, taken from the stack |
+| Conditional branch | push [condition, target taken, target next], `select`, absolute jump |
+| Target next | the position of the word that follows the jump (pass 9: operand position + 0x1a) |
+| Target taken | that position + 0x20 |
+| Branches of byte 0 | three (passes 13–14, 29–30, 44–45), all with a non-zero condition: x ≠ 0, the parity test deduced from the jump, the sign bit |
+| What is skipped | 16 words that were neither executed nor read: the A = 0 variant does not exist in this run |
+| `select` | does not change `r15` conditionally; its real decision is `test rcx,rcx ; jne` on A, after a `jae` on the carry of an earlier `and` that is always taken |
+| Choice at pass 13 | with the `swap` of pass 12 the kept value is the constant of pass 11 |
+
+## Annex H. How a VM reaches the outside
+
+Role: how bytecode that has no `call` still resolves names and calls Windows APIs (§2 "Reaching the outside" and §5 use this).
+
+**Import resolution by VM A.** From the first instructions, A's handlers write names of libraries and APIs into one work buffer, one character at a time. Intermediate states are visible (`Creael32.dll`, then `CreateMu.dll`, then `CreateMutexA`). Names seen: `kernel32.dll`, `CreateMutexA`, `GetCurrentDirectoryA`, `user32.dll`, `MessageBoxW`, `ntdll.dll`, `NtAccessCheckAndAuditAlarm`, `NtCreateThreadEx`, `InternetSetOptionA`, `GetCommandLineA`, `GetCurrentProcess`. A's unit holds 11 direct call sites to KERNEL32 imports, each executed once; seven entries `ret` into an import pointer read from memory (including `GetProcAddress` and `LoadLibraryA`), four `jmp` through the import slot. `LoadLibraryA` is called four times and `GetProcAddress` seven times during start-up, plus two more later. Thirty-nine instructions after one `GetProcAddress` return, `pushfq / and word [rsp],0xfeff / push [rsp] / popfq` clears bit 8 of the saved flags (TF) before reloading them.
+
+**One API call by VM B: `WinVerifyTrust`** (the first of 108 identical paths).
+
+| Step | Effect |
+|---|---|
+| 1 | `mov rax,[r13 + rdx]` with `rdx = −0x40` reads the masked qword |
+| 2 | `or / and / neg / dec / and` apply an xor with a 64-bit register: `rax` becomes the entry of `WinVerifyTrust` |
+| 3 | `lea rdx,[rip − d] ; call rdx` to a caller stub (10 blocks); its first instruction `lea rsp,[rsp+8]` discards the return address |
+| 4 | `lea rdx,[rip − d] ; call rdx` to a thunk (4 blocks, ~102 instructions per execution): the first `pop rdx` removes the return address, a second removes a slot, then ~80 instructions of manipulation |
+| 5 | `lea rdx,[rip − d] ; jmp rdx`, then `mov rsp,[rsp]` switches stack |
+| 6 | a continuation address is computed by a relative `lea` plus corrections and written into the stack slot the API will return to |
+| 7 | `pop rsi ; jmp rax`: the API starts with `rcx = 0` and `r8` pointing at the work buffer |
+| 8 | the API's `ret` lands on the computed continuation, not on the instruction after the `call` |
+
+The path repeats 108 times, once per integrity visit (§4).
+
+**Other large functions.** The import-free SHA-256 routine (§4) is called by VM A's stub exactly once for the isolated hash; a game-code range scan, called many times over the run, is ordinary compiled code with a normal prologue; a function of a Windows image-help DLL is called about 100 times.
+
+```
+
+`easy-anti-cheat/README.md`:
+
+```md
+![Easy Anti-Cheat write-up](https://raw.githubusercontent.com/protovisionrun/writeups/main/img/easy-anti-cheat.png)
+
+Same report on the site: https://protovisionrun.dev/reports/easy-anti-cheat
+
+---
+
+# Easy Anti-Cheat: analysis of the launcher
+
+Dynamic analysis of one traced run of the Easy Anti-Cheat (EAC) bootstrapper that starts a protected PC title, completed by static work on the files it uses. Audience: reverse engineers who already know PE loading, Windows services and kernel-driver basics. The report states mechanisms and measurements. Trace-specific positions (instants, addresses, process ids, product identifiers, hostnames) are not reproduced, and keys and constants are written as symbols (K, KEY, TABLE).
+
+## 1. Overview
+
+The recorded file is a launcher. It starts the protected process once, unsuspended, polls it, waits for its window, and exits after the anti-cheat log line "Terminating with: 0".
+
+| Stage | Behaviour |
+|---|---|
+| Local verification | SHA-1 of a ~33 MB module compared with the line of a local catalogue |
+| Update check | conditional request for the module; the server answers "304 Not Modified" with no body |
+| Decode | the module is decoded in place by a keyless recurrence into a complete PE image |
+| Driver delivery | the image carries a kernel driver; it is encoded into a shared section and handed to a service |
+| Device handshake | two control requests to the driver's device |
+| Launch | `CreateProcessW` of the protected title, then window polling |
+| Display | a splash screen (91 % of the executed instructions) |
+| Exit | log line, handles closed, `FreeLibraryAndExitThread(0)` |
+
+| Measure | Value |
+|---|---|
+| Executed-instruction index | ~24.7 G instructions |
+| Download | none: the module comes from local files |
+| Process creation | one, `CreateProcessW`, flags without `CREATE_SUSPENDED` |
+| Remote writes | none: no `WriteProcessMemory`, no `CreateRemoteThread`, no `ResumeThread` |
+| Outgoing channels | four TLS 1.2 sessions to the vendor, 24 sends, one JSON telemetry, one final 2-byte alert; two control requests to the driver device |
+
+## 2. Local verification and conditional update
+
+```c
+expected = read_line(local_catalogue, "sha1=");          /* 40 hex characters */
+actual   = sha1(read_whole_file(module, 33_445_816));    /* hashed in memory */
+verdict  = equal_ignore_case(expected, actual);          /* 1 on equality */
+store(control_record + 0x20, verdict);
+```
+
+The comparison is a text equality against a local catalogue, not a server-side check. The verdict is stored in a control record and no later memory read of that byte is traced; a register read happens at the end of the routine. Identified outside the trace: the hashed file is the module file in the roaming-profile cache, the catalogue is its `.metadata` companion, and the catalogue's entity tag is the one sent in the request.
+
+| Step | Detail |
+|---|---|
+| Request | carries the local ETag in `If-None-Match`, copied byte by byte into the request buffer |
+| Response | `HTTP/1.1 304 Not Modified`, no body; the bootstrapper logs "No update needed" |
+| Method | not readable in the trace; the log confirms the destination is the module CDN |
+| Cache file | a GUID-named file is created under the profile cache, filled with the 33 MB block read from the local module file, decoded, reopened, header-checked, deleted |
+
+A later second SHA-1 is computed after a control file is written; it is not followed by any visible comparison.
+
+## 3. Layer 1: the keyless decode
+
+The 33 MB block is decoded in place by a backward recurrence with no key and no external input. Each byte gets a value that depends only on its position plus the already-decoded byte after it.
+
+```c
+for (j = n - 2; j >= 1; j--) {                 /* 33 445 813 passes */
+    k = (j * 0xFD) & 0xFF;                     /* 0xFD == -3 mod 256 */
+    buf[j] = buf[j] + k - buf[j + 1];          /* in place, no key */
+}
+buf[0] = buf[0] - buf[1];                      /* first byte last */
+/* before the loop: the last byte receives + (3 - 3*n) mod 256 */
+```
+
+The product is a complete PE: `MZ` magic and `e_lfanew = 0x78`. A memory-index read earlier showed other bytes at these two places; redoing the decode off-trace on the source file gives the header the check reads, so the index read was wrong, not the decode.
+
+| Header check | Value |
+|---|---|
+| Magic compare | `0x5A4D`, branch taken |
+| `e_lfanew` | `0x78`, then PE signature and machine type |
+| Image reservation | `VirtualAlloc` of ~33.7 MB, sections copied, then `protect_one_section` × 7 |
+| Entry | through the CFG gate |
+
+| Section | Size | Rights | Remark |
+|---|---|---|---|
+| 1 | ~944 KB | RX | code |
+| 2 | ~99 KB | R | export table, error messages, communication names |
+| 3 | ~31.9 MB | RW | `.data`: carries the kernel-driver stream |
+| 4–6 | small | R | relocation entries (DIR64) in 6 |
+| 7 | ~790 KB | RX | last code section, state-machine handler |
+
+The image is `a.dll` with five exports named `a` to `e`. The launcher resolves the export-by-index routine four times (indices 0, 1, 2, 4): indices 0 and 1 run, 2 is resolved but never executed, 3 is never resolved.
+
+## 4. Layer 2: runtime imports and masked calls
+
+The image resolves its imports one at a time, from ASCII names written on the stack. The resolver pointer is stored encrypted and decrypted at each call (`sub rax, key_per_call`).
+
+```text
+mov rax, [rip + encrypted_resolver]
+sub rax, rsi                      ; per-call key
+lea r8, [rsp + ascii_name]        ; "WSAStartup", "RegOpenKeyExW", "GetDC", ...
+call rax
+```
+
+API calls of the image go through a table of masked pointers: the code loads `[rip + table]`, subtracts a product `constant × function_key`, then calls the register. No direct API call exists in the image.
+
+| API named by the tracer | Executions |
+|---|---|
+| `LdrLoadDll` | 9 |
+| `NtOpenFile` | 2 |
+| `ZwCreateSection` | 1 |
+| `NtProtectVirtualMemory` | 12 |
+| `SetWindowsHookExW` | 31 |
+
+No `NtLoadDriver` is called: the service loads the driver. Memory protection changes total 48 (36 `VirtualProtect`, 12 `NtProtectVirtualMemory`); CFG validates ~900 000 indirect calls against ~540 targets, all accepted, the reject branch never taken. `SetUnhandledExceptionFilter` is installed at startup and never reached.
+
+## 5. The keyed state machine
+
+The image contains what looks like a virtual machine. It is a 64-bit keyed state machine with no bytecode stream.
+
+```c
+turn(ctx) {
+    S = ctx.S;  K = ctx.K;                    /* state and key */
+    f1 = K > T1;  f2 = K > T2;                /* two thresholds */
+    G  = f1 && (is_zero(mix(S)) || (K & 1));  /* gate */
+    if (G) { S, M, T, B = mix(K, S, P); }     /* only on gated turns */
+    K  = recompute(K);                        /* every turn */
+    work = f1 ? stack_word : (P + c) ^ K;     /* one write per turn */
+    jump (d == 1 ? save_context : restore_context);   /* computed: ip + constant */
+}
+```
+
+| Fact | Value |
+|---|---|
+| Entries | three (A, B, C), each loading its own 64-bit key, through one common handler of 225 instructions |
+| Executions | ~1.3 M handler passes, three per turn; a replay of the handler on two passes reproduces the outputs |
+| Exit | A jumps to a computed target outside the trace; the visible continuation returns 0 |
+| Callers | six routines test the status, then reuse the final key to build the next call |
+| Result | status 0 and the success path |
+
+> **Correction.** An earlier reading took three routines executed ~440 000 times each for a 64-bit hash of ntdll export names. Read in the trace, they are the state machine's context save / restore, once per turn from ~550 call sites. The same order of magnitude appears for `RtlAllocateHeap` / `RtlSizeHeap` / `RtlFreeHeap` called from one loop: a C++ vector growth at each turn, not name hashing.
+
+## 6. Layer 3: the kernel driver
+
+The `.data` section of the image carries the vendor's kernel driver, encoded by the same recurrence as layer 1 (multiplier `0xFD`) and then compressed with Oodle Kraken. After decode and decompression it is byte-identical to the driver file installed on disk.
+
+| Property | Value |
+|---|---|
+| Format | PE64 AMD64, native subsystem, nine sections, ~44 MB image |
+| Signature | valid Authenticode, vendor certificate (extended validation) |
+| Build | LLD toolchain; the loading image links with MSVC |
+| Imports | one: `FltRegisterFilter` (file-system minifilter); everything else resolved at load |
+| Readable strings | kernel and secure-kernel image names, the Windows Intel and AMD hypervisor image names, a measured-boot log marker, a table of kernel pool tags, and Oodle messages (the driver embeds a decompressor) |
+| Code | one executable section of ~41 MB; its first bytes disassemble as `mov`, `xor`, `imul`, shifts, consistent with obfuscated code but not proved |
+
+The driver's behaviour is not analysed. The launcher never loads it itself.
+
+## 7. The service and the delivery handshake
+
+A short explanation of the service, without digging.
+
+The launcher starts a Windows service (own process, manual start, LocalSystem, a 32-bit non-obfuscated executable with libcurl and SChannel statically linked). The service is given the launcher's process id as its argument and waits for that process to end. Its job is to decode the driver the launcher hands over, write it to disk, verify its signature, create and start the kernel-driver service, and clean up afterwards. It does not read the protected process's memory, enumerate its modules, snapshot processes or create processes. The kernel-driver service exists only while the title runs: it is created at each launch and deleted at the end.
+
+```text
+launcher: OpenSCManagerW ─► OpenServiceW (first name: absent) ─► OpenServiceW (service) ─► QueryServiceStatus (stopped)
+          ─► StartServiceW(argument = launcher process id)
+          ─► OpenEventW × 3 ─► OpenFileMappingW(shared section) ─► MapViewOfFile
+          ─► copy the driver into the view + in-place encoding (a cumulative-sum pass, ~4 G instructions)
+          ─► SetEvent(module) ─► WaitForSingleObject(driver, 60 s)
+service:  decode in place, end to start (inverse of the launcher pass) ─► write the .sys ─► WinVerifyTrust
+          ─► check signer name ─► CreateServiceW(kernel driver) ─► StartServiceW
+          ─► write result in the view ─► SetEvent(driver)
+launcher: CreateFile(device) ─► IOCTL 1 (4-byte output) ─► IOCTL 2 (~10.9 MB buffer)
+```
+
+The encoding pass rewrites a 44 MB buffer: each byte becomes the sum of itself, the previous byte and a counter. It runs once, weighs ~5.4 % of the run and is the exact inverse of the service's decode.
+
+**Shared section** (named, ~96 MiB, plus three named events: module, driver, game):
+
+| Offset | Writer | Reader | Content |
+|---|---|---|---|
+| +0x00 | service (1) | launcher, which requires the masked value | state flag |
+| +0x04 | service | launcher | section capacity |
+| +0x10 | launcher (zeroed after reading the result) | service | process-id slot of the "game" branch |
+| +0x14 | service: 1 success, 0 failure | launcher, which requires 1 | result code |
+| +0x18 | launcher | service (refused if 0 or too large) | payload size |
+| +0x1C… | launcher | service | encoded driver; on failure the service writes an ASCII error text here |
+
+The header is 28 bytes. `EventModule` is the request, `EventDriver` the reply, `EventGame` serves another operation (tracking the process in +0x10). The service never receives the id of the protected process.
+
+**Checks by the service.**
+
+| Check | Detail |
+|---|---|
+| Signature | `WinVerifyTrust` (generic verify v2) on the written file, then the signer's displayed name compared with five hard-coded strings; no thumbprint |
+| Telemetry | exactly one event type is sent (a bugcheck detail), by libcurl, JSON, success on 2xx, result ignored |
+| Crash lookup | reads the system event log (up to 24 h) to find a bugcheck |
+| TPM | far less than the imports suggest: the only TPM 2.0 command built is an evict-control at uninstall; no quote, no PCR read, nothing sent |
+
+Security observations: the service object grants "Everyone" read-descriptor, start and stop; the section and events grant full access to guests and anonymous users and read-write-execute to authenticated users; a fixed 16-byte buffer overflows if a registry value is longer (needs write access to the machine-wide hive); trust rests on the signer name and revocation checking is disabled.
+
+## 8. Device control and the large buffer
+
+| Request | Input | Output | Condition |
+|---|---|---|---|
+| IOCTL 1 | none | 4 bytes, must read `0x451` | prerequisite of the second |
+| IOCTL 2 | one buffer of ~10.9 MB (method "neither") | same buffer | sent only after the first succeeds |
+
+The return codes are not read, but the output of the first and the reply of the second are.
+
+**Layout of the buffer.**
+
+| Offset | Size | Content |
+|---|---|---|
+| +0x000 | 568 bytes | header encrypted with XXTEA (142 words, 6 rounds, delta `0x9E3779B9`) |
+| +0x238 | ~10.9 MB | a block of the image's `.data`, copied with `memcpy` |
+| end | 64 bytes | static tail of the image, random-looking (not a hash of the block, the compressed stream or the decompressed DLL) |
+
+XXTEA key (128 bits): `ptr_low ^ KEY0`, `ptr_high ^ KEY1`, `pid ^ KEY2`, `KEY3`, where `ptr` is the buffer address and `pid` the launcher's process id read from the TEB. The key is recovered by brute force on the pid: a single value gives the expected product id at the right offset.
+
+The header holds a fixed call id, four strings of up to 64 bytes, integers from the launcher's context object, two user-mode pointers (a code address of the image and the launcher's C++ object), sizes, and three identifiers (product, sandbox, deployment). **No executable name, path or digest of the protected process is sent to the driver.**
+
+**The block is the vendor's client module.** It starts with its decompressed size (~24 MB) followed by an Oodle Kraken stream of 92 chunks whose chaining lands exactly on its end. Decompressed in memory with the Oodle library from the title's folder (nothing written to disk), it yields a PE64 DLL.
+
+**The driver's reply** is decrypted with the same key. First word = code (switch on 0 to 0xB); if the word at +4 is `0x16`, or the first is `0xA` and the second at least `0x1F4`, the string at +8 is copied into the launcher's result structure as an error message. In the observed run the code is 0. The reply echoes the header (product, sandbox, deployment ids, a constant, the block size, the tail size) with three pointers and one integer that change per launch.
+
+What the driver does with the module (mapping into the title's process, writing, return) is not read.
+
+## 9. Launching and watching the protected process
+
+```c
+CreateProcessW(title, flags = 0x04000400);          /* not suspended */
+OpenProcess(0x101001, pid);                         /* SYNCHRONIZE | QUERY_LIMITED | TERMINATE */
+repeat (151 times, every ~70 M instructions) {
+    code = GetExitCodeProcess(child);               /* 0x103 = still active */
+    EnumWindows(cb);                                /* callback not traced */
+    if (window_of_title_visible) { flag = 1; break; }
+}
+```
+
+The launcher duplicates the process handle twice, probes state and windows, and never writes into another process.
+
+**Window and hook cycle.** The bootstrapper creates its own window (800 × 450, `WS_POPUP`), installs a `WH_CALLWNDPROC` hook on its own thread, probes the window with `SendMessageTimeoutW` (a private message), then removes the hook; the cycle repeats 31 times. The owner of the window is the traced process, by pid comparison.
+
+**Splash screen.** 329 frames of 800 × 450 are copied with `BitBlt` (SRCCOPY). Each frame gets a veil toward white on all three channels, applied to a fraction of the pixels:
+
+```c
+out = floor(c * k / 255) + b;            /* k = 0x8D, b = 114 for R, G, B; division by 255 via 0x80808081 */
+/* last frame: k = 0, b = plain blue, just before the cut */
+```
+
+About 91 % of the executed instructions are this four-channel blend, in the launcher's own code (hot blocks of 77 instructions executed ~25 M times, with per-channel lookup tables). It is a compositing loop, not protection logic.
+
+**Exit.** The anti-cheat log ends with "Terminating with: 0"; the launcher closes its handles, waits one handle, and calls `FreeLibraryAndExitThread(0)`. No `ExitProcess` or `TerminateProcess` is seen.
+
+## 10. Does the driver refuse a different child?
+
+The bootstrapper was redirected to create another process instead of the title (a patch rule rewriting the arguments of `CreateProcessW` after the `cmova` that selects them). The creation call itself succeeds; the bootstrapper still refuses.
+
+| Point | Real child | Redirected child |
+|---|---|---|
+| Launcher result | success code (module loaded into the title) | failure code ("failed to execute the game process") |
+| IOCTLs | same two, before `CreateProcessW` | exactly the same, same order |
+| Driver reply to the second | code 0, echo of the identifiers | identical byte for byte, except three pointers and one integer |
+| After `CreateProcessW` | `OpenProcess`, `AllowSetForegroundWindow`, `CloseHandle` × 2, `DuplicateHandle`, 151 polls | same calls up to the handle copies; then the pid is never read again, no `GetExitCodeProcess`, an error window is flashed |
+| Module thread | same | same: 99 % identical first 30 000 calls, same blocks, same waits |
+
+| Finding | Detail |
+|---|---|
+| The child is created but runs nothing | a script child never executed its first line |
+| No call targets the child | no image-name query, `ReadProcessMemory`, `GetExitCodeProcess` before the result in either run |
+| Result slot | `[r15 + 0x590]` has no addressable writer in either run: written by an untraced copy or a string instruction |
+| Early divergence | a failed cache-file open leaves one byte at 0 in the redirected run: no effect on the result |
+| Bootstrapper | has no failure path of its own; relays a value |
+
+Hypothesis (not established): the driver, told of the child's creation by the kernel (the launcher's pid is registered), refuses a child that is not the title before its first instruction, and the verdict reaches the launcher by a path the trace does not see (a Windows pool thread, or the service). Candidate mechanisms: a process-creation notify routine, or the minifilter (`FltRegisterFilter`, the driver's only import) refusing the image. No patch rule in the bootstrapper can make it accept another child: there is no check to neutralise and no decision to force inside the process. The `QueryFullProcessImageNameW` call seen before the launch belongs to CRYPT32 (a registry-driven diagnostic filter on the current process), not to the child.
+
+## 11. Launch environment gate
+
+Started outside the platform client, the title re-launches itself through the platform (a `steam://run/<appid>` URL) about 9 s after starting, then exits with code -1; the bootstrapper logs "Fatal error, game process handle … exit code: 4294967295". The platform then starts a new bootstrapper natively.
+
+| Condition | Result |
+|---|---|
+| application-id and game-id environment variables missing from the title's environment | re-launch through the platform |
+| both set | window shown, EAC success, no re-launch |
+
+The title inherits the bootstrapper's environment (`lpEnvironment = NULL`), which inherits its launcher's. There is no application-id file next to the executable. Patch rules in the bootstrapper do not cause the re-launch. The launcher also passes the title a launcher-directory variable (set by the image) and an overlay variable (set by the bootstrapper ~500 instructions before the call), the creation path and the command line.
+
+## 12. Protection summary
+
+| Protection | Observed | Result |
+|---|---|---|
+| Conditional update | ETag in `If-None-Match` | 304, local copy kept |
+| Local SHA-1 | 33 MB hashed, compared with the catalogue text | equal; verdict stored, no traced memory read |
+| Authenticode | chain policy returns 0; chain key compared with three trust keys | none matches; the stored 0 has no reader |
+| Keyless decode | backward recurrence over 33 MB | complete PE |
+| CFG | ~900 k indirect calls, ~540 targets | all accepted |
+| Function pointers | `EncodePointer` on a stack of ten slots | one pointer stored; cookie key not established |
+| Keyed state machine | ~1.3 M handler passes | status 0, success path |
+| Masked calls | pointer tables minus `constant × function_key` | names not readable statically |
+| Anti-debug | no debugging API named; the message "Debugger has been detected" is read in `.rdata` and used only for a status returned by the service or driver | never triggered; the test is in the driver (not analysed) |
+| Anti-VM | hypervisor bit set (leaf 1, ECX bit 31); a "cannot run under a virtual machine" message exists; the driver holds the hypervisor image names | never tested by the launcher; the check is in the driver |
+| Clock | 16 ms countdown, `GetTickCount` ~370 times | expires at each pass (329), no exit |
+| Injection | no code, mapping or DLL written into another process | one window hook on its own thread, installed 31 times |
+
+```
+
+`steam-launcher/README.md`:
+
+```md
+![Steam launcher write-up](https://raw.githubusercontent.com/protovisionrun/writeups/main/img/steam-launcher.png)
+
+Same report on the site: https://protovisionrun.dev/reports/steam-launcher
+
+---
+
+# A packed launcher that talks to Steam
+
+Dynamic analysis of one traced run of a small packed launcher executable. Audience: reverse engineers who already know PE packers, Winsock internals and inter-process handles. The report states mechanisms and measurements. Trace-specific positions (instants, addresses, process ids) are not reproduced, and keys and constants are written as symbols (K, KEY, CRC_POLY).
+
+## 1. Overview
+
+The executable decrypts and maps its real launcher image, hides its thread from debuggers, checks that a Steam client is running, verifies a ~26 MB module with an RSA-signed SHA-1, probes the Winsock provider (a name check and a byte-pattern scan, no hit), and then talks to the running Steam process over named shared memory, two events and two pipes: ten request/answer messages. No packet is sent on the network and no process is started. The trace ends in the wait for the answer to the tenth message.
+
+| # | Stage | Weight |
+|---|---|---|
+| 1 | Packer stub: descriptor decrypt, XTEA unpack, CRC check, image mapping | small |
+| 2 | Launcher C runtime start-up | small |
+| 3 | Stub tail: work-buffer wipe and hand-off | small |
+| 4 | Anti-debug gate and Steam client probe | small |
+| 5 | Integrity check: file read, header zeroing, RSA recovery, SHA-1 of ~26 MB | 92 % of the run |
+| 6 | Steam client library init: named slots, allocator, environment | small |
+| 7 | Winsock start-up and UDP socket creation | small |
+| 8 | Provider hook: name check and pattern scan (no hit) | small |
+| 9 | Winsock provider start-up, probe sockets, import-slot patching | small |
+| 10 | Method-name registry of the Steam client library (54 names) | small |
+| 11 | Steam IPC hand-shake: named shared memory, events, pipes | small |
+| 12 | Steam exchange: 10 messages, then wait; trace cut | small |
+
+| Term | Meaning |
+|---|---|
+| Packer stub | the outer code that decrypts and maps the real launcher |
+| Launch descriptor | a 240-byte block the stub decrypts by chained XOR: magic, flags, XTEA key, CRC |
+| Launcher | the mapped image that runs after the stub |
+| Steam client library | the ~26 MB module whose on-disk file the integrity check hashes (identified by inference as the Steam client DLL: it holds the `CreateInterface` entry the probe resolves, registers Steam unified-service method names, contains `SteamNetworkingSockets` code and runs the client side of Steam's IPC) |
+| Steam IPC | the private channel to the running Steam process: a named event and a named file mapping, two events and two anonymous pipes, carrying framed request/answer messages |
+
+## 2. Packer stub
+
+The stub decrypts its own launch descriptor, XTEA-decrypts a ~215 KB PE, verifies a CRC32 over it and maps it as the launcher image.
+
+```c
+/* 1. chained XOR over the descriptor blob: each cipher dword is XORed with the previous one */
+magic, length, flags, expected_crc, key[4] = descriptor_decode(blob);   /* flags fixed by the file */
+
+/* 2. XTEA over the payload */
+for (blk = 0; blk < length / 8; blk++)           /* ~26 900 blocks */
+    xtea_decrypt(&buf[blk * 8], key, 32 /* rounds */);
+
+/* 3. CRC32 with the descriptor's CRC field zeroed */
+saved = desc.crc;  desc.crc = 0;
+crc = crc32_bitwise(buf, length, CRC_POLY);      /* custom polynomial */
+desc.crc = saved;
+if (crc != expected_crc) fail();                 /* never taken; behaviour unread */
+
+/* 4. map headers, copy the single code section, wipe the plaintext */
+map_headers(); copy_section(); 
+```
+
+| Fact | Detail |
+|---|---|
+| Descriptor | magic, payload length, flags byte (written once, fixed by the file), expected CRC, four XTEA key words |
+| Compare input | only bytes inside the stub image (blob, key words, CRC dword): no time, registry, environment or flags reach it, so the same executable always passes |
+| Mapping | the single code section is copied into place; later sections, relocations and imports are not read |
+| After return | the stub wipes the whole decrypted buffer byte by byte (~11 instructions per byte): the plaintext PE copy does not stay in memory, only the mapped image |
+
+After mapping, the stub calls the launcher entry with the image base and mode 1: the Microsoft C runtime initialises (`init_security_cookie`, `crt_scrt_initialize`, `init_cpu_features`, lock and FLS set-up, lazy API resolvers, a CFG dispatch trampoline, locale tables, command line, environment, low-level I/O table, init tables, atexit tables) and returns 1. No launcher logic runs there.
+
+## 3. Anti-debug gate
+
+```c
+if (desc.magic == MAGIC && !(desc.flags & 0x20)) {   /* bit 0x20 = skip switch, not a detection path */
+    IsDebuggerPresent();                              /* untraced import: verdict is the next branch only */
+    ZwSetInformationThread(current, ThreadHideFromDebugger);   /* status unread */
+    t = GetTickCount();                               /* captured, never used */
+}
+if (desc.flags & 2) goto launcher_main_stage;
+```
+
+Flags value 6: bit `0x20` clear, bit 2 set. Bit `0x20` would skip both `IsDebuggerPresent` and the thread hiding. The debugger verdict is carried by a branch only; no memory cell stores it. The debugger fall-through and the block right after it never ran.
+
+## 4. Steam client probe
+
+```c
+pid  = RegQueryDword(HKCU, "Software\\Valve\\Steam\\ActiveProcess", "pid");
+proc = OpenProcess(pid);
+GetExitCodeProcess(proc, &code);          /* STILL_ACTIVE inferred from the branch that follows */
+dll  = RegQuery(..., "SteamClientDll");
+steamclient_CreateInterface();            /* returns a SteamClient017 and a SteamClient014 pointer */
+```
+
+| Fact | Detail |
+|---|---|
+| Alive check | the exit code is never visible; the Steam-alive verdict decides whether the `SteamClientDll` read and `CreateInterface` are reached at all |
+| Pointers | the SteamClient017 cell is never read later; the SteamClient014 pointer is the one handed to the library in stage 6 and to the final call |
+| Nature | live machine state (registry value, process state), not a property of the file |
+| Confirmation | that the registry pid really is Steam is confirmed in stage 12: Steam's own answer to the first message carries the same pid |
+
+## 5. Integrity check
+
+The launcher re-reads the on-disk file of the ~26 MB module, zeroes three header fields, recovers a digest from an RSA signature, hashes ~26 MB with SHA-1 and passes when both digests are equal. This stage is 92 % of the run.
+
+```c
+buf = map_file(module_on_disk);                       /* ~26 MB into a heap buffer */
+len = header.hash_length;                             /* ~26 MB, read from a custom header */
+save_and_zero(signature /*128 bytes*/, pe_checksum, security_directory_entry);
+
+ok = sha1_verify_buffer(buf, len, signature, 0x80) {
+    digest = rsa_pkcs1_sha1_digest_recover(embedded_der_key /* RSA-1024, e = 17 */, signature);
+    if (!digest) return 0;                            /* a failed recovery skips the whole hash */
+    for (i = 0; i < len / 64 + 1; i++) sha1_compress_block(ctx);   /* ~411 200 blocks + 1 for padding */
+    for (w = 0; w < 5; w++) if (ctx.h[w] != digest[w]) return 0;   /* exits at the first unequal dword */
+    return 1;                                         /* verdict register = 1 */
+}
+restore the three fields;
+return ok ? 0 : error;
+```
+
+| Fact | Detail |
+|---|---|
+| Verdict | a register boolean; no memory cell |
+| Inputs | hashed file bytes (with the three zeroed fields), embedded signature, public key, length field; nothing else |
+| Not hashed | the tail after the hashed range (the security directory content) |
+| Never ran | RSA-failure path, hash-mismatch path |
+| Key table | count 2, first entry empty: whether a second key could be supplied is not proved |
+
+## 6. Steam client library init
+
+Control enters the Steam client library, which registers named slots, sets up an snmalloc-style allocator and reads the environment. A TLS-gated init thunk calls the module init; `register_named_slot` runs 46 times with allocation, realloc, span and page-map routines; no memory error path is entered. A `getenv` search runs over the environment block (the variable is not established). The stage ends with a stream-flag test just before the first socket open. The 46 slots are probably the entries of the id-indexed table that the request-object factories of stage 12 look up by id (inference).
+
+## 7. Winsock start-up and the hook trigger
+
+The module opens a UDP socket, which makes WS2_32 start up, read its catalogs (provider, 14-entry protocol, namespace) from the registry and load the MSWSOCK.dll provider.
+
+```text
+ws2_probe_open_socket ─► WSAStartup ─► read catalogs ─► socket(AF_INET, SOCK_DGRAM, UDP) ─► WSASocketW
+  ─► catalog walk ─► ws2_provider_entry_module_check ─► load provider ─► its GetProcAddress import slot  ◄── trigger of the hook scan
+```
+
+Winsock initialisation spans ~13.6 thousand traced instants with no `GetTickCount` or `QueryPerformanceCounter` call. The program triggers the hook scan by creating the socket.
+
+## 8. Provider hook: name check and pattern scan
+
+A `GetProcAddress` hook for MSWSOCK.dll checks the DLL file name against a static 25-entry table, then scans the DLL image for four fixed strings. The scan runs to its end and finds nothing.
+
+```c
+module_name_match_then_register(m) {
+    if (export_name_qword_matches(m)) { ... }          /* rejects the plain export */
+    else check_module_name_and_scan(m);
+}
+check_module_name_and_scan(m) {
+    GetProcAddress(m, "WSPStartup");                   /* non-zero, check continues */
+    GetModuleFileNameA(m);                             /* "MSWSOCK.dll" */
+    for (i = 0; i < 25; i++) if (strcasecmp(base, names[i]) == 0) { /* never */ }
+    K32GetModuleInformation(m);                        /* image size */
+    scan_region_for_patterns(base, size);              /* 3 committed regions, 4 patterns */
+}
+scan(base, size) {
+    for (region in VirtualQuery(base .. base + size))
+        for (off = 0; off < region.size; off++)         /* one-byte slide */
+            for (p in patterns[0..3])
+                if (memcmp_sign(region + off, p, len(p)) == 0) return 1;
+    return 0;
+}
+```
+
+| Fact | Detail |
+|---|---|
+| Compares | ~2 million signed compares, every observed result non-zero; the 25 name compares never match (only entry 0 is actually read) |
+| Strings | four fixed strings: SSL-hijack log text of a known family and an RTTI name (Komodia-style; attribution is an inference) |
+| Meaning | a check of the Winsock provider, not a tracer detector (inference) |
+| Dependence | the provider file name and the loaded DLL bytes; here it passes and the run continues into the Steam stages |
+| Never ran | the hit path and the name-match path; the text of 24 of the 25 table entries is unread |
+
+## 9. Provider start-up, probe sockets, import-slot patching
+
+After the scan the hook returns and MSWSOCK's provider start-up runs: TLS get/set, product-type query, handle-context table, a named event, heap allocation, a critical-section-guarded list insert; four functions read the registry (the usual Winsock catalog configuration, inferred); one queries the process token. Per socket creation the AFD device is opened with `ZwCreateFile`, driven with `NtDeviceIoControlFile` and waited on.
+
+| Action | Detail |
+|---|---|
+| Probe sockets | two `socket(AF_INET, SOCK_STREAM, IPPROTO_TCP)` and two `closesocket` |
+| Import-slot patching | the hooking module resolves imports by name and uses `find_import_iat_slot` plus `VirtualProtect` to patch one pointer inside WS2_32 and one inside MSWSOCK (import-slot hooking, inferred; values not read) |
+| Extension functions | `SetHandleInformation`, then two `WSAIoctl(SIO_GET_EXTENSION_FUNCTION_POINTER)` calls with 16-byte GUIDs; MSWSOCK searches its extension table (ConnectEx, AcceptEx and similar, inferred) and returns the matching pointer |
+| Not present anywhere | no `send`, `sendto`, `recv`, `connect`, `WSASend` or HTTP code: the only networking calls are `socket`, `closesocket`, `WSAIoctl` |
+
+## 10. Method-name registry of the Steam client library
+
+The library registers 54 Steam unified-service method names (`Service.Method#1`) in a case-insensitive hash map, each with an init callback; nothing is sent.
+
+```c
+for (e in descriptor_array) {                  /* {descriptor pointer, init thunk pointer} */
+    len  = strlen(e.name);
+    h    = murmur3_32_ci(e.name, len, SEED);   /* standard murmur3 constants, bytes masked to upper case */
+    rec  = alloc();  copy_descriptor(rec, e);
+    e.init_thunk(rec);
+    map_insert(h, rec);                        /* 54 inserts; the map grows 1.5x during the stage */
+}
+```
+
+| Fact | Detail |
+|---|---|
+| Names | five of 54 read: chat-room, friend-message, notification and broadcast client notifications |
+| Init thunks | 5–6 instructions each; type A sets a flag and registers one handler (notification-like), type B clears a flag and registers two handlers (request/response-like), inferred |
+| Imports in range | only `GetLastError`, `TlsGetValue`, `SetLastError`: no networking, process, file or registry call |
+
+## 11. Steam IPC hand-shake
+
+The client connects to the running Steam process through the named event `Steam3Master_SharedMemLock` and the named file mapping `Steam3Master_SharedMemFile` (names formatted with the CRT `snprintf`, no `Global\` prefix), creates two events and two pipes, gives their handles to Steam with `DuplicateHandle`, and Steam answers by writing its own pipe handles into the shared view.
+
+```c
+handshake(client, steam_pid_from_view) {
+    lock = OpenEventA("Steam3Master_SharedMemLock");
+    map  = OpenFileMappingA("Steam3Master_SharedMemFile");
+    WaitForSingleObject(lock, 5000) == 0;
+    view = MapViewOfFile(map);
+    view.our_pid = GetCurrentProcessId(); view.state = 1;
+    steam = OpenProcess(PROCESS_DUP_HANDLE, view.steam_pid);
+    for (ev in (reply_ready, request_ready)) view.ev = DuplicateHandle(self, ev, steam);
+    for ((pipe, access) in (pipe1 write end, pipe2 read end)) {
+        CreatePipe(8 KB);  view.pipe = DuplicateHandle(self, end, steam, access);
+    }
+    while (view.state != 2) Sleep(25);          /* Steam answers, up to 5000 ms */
+    client.read_pipe  = view.pipe_read;         /* values written by Steam */
+    client.write_pipe = view.pipe_write;
+    close local pipe handles;  view.state = 3;  client.connected = 1;
+    UnmapViewOfFile(view); CloseHandle(map); CloseHandle(lock);
+}
+```
+
+| Field of the view | Content |
+|---|---|
+| state | we write 1; Steam writes 2 (read in a 25 ms sleep loop, up to 5 s); we write 3 |
+| steam pid | written by Steam |
+| our pid | `GetCurrentProcessId` |
+| pipe slot 1 | we write our second pipe's read end; Steam overwrites it with its own value |
+| pipe slot 2 | we write our first pipe's write end; Steam overwrites it with its own value |
+| event slots | Steam-side duplicates of the reply-ready and request-ready events |
+| flag | 1 = all duplications succeeded |
+
+The request-ready and reply-ready events are unnamed and manual-reset; the client object is built with two critical sections. The local pipe handles are closed and replaced by the values Steam wrote back. The values Steam writes are untraced (Steam's process), so those rows are read from the later reads. The pid equals the value the probe read from the registry, and answer 1 returns it: the peer is the running Steam client, not a new process.
+
+## 12. The exchange: ten messages
+
+**Framing.** Each message is written to the write pipe in two chunks: a 5-byte header (u32 total length + 1-byte type), then the body (chunks of at most 1 MB, or 1 KB when a flag is set). Then `SetEvent` on request-ready, a wait on reply-ready (timeout halved by a wrapper: 90 s), `ResetEvent`, and a read from the read pipe (4-byte length, then the body in 1 KB chunks).
+
+```c
+call(client, type, body) {                     /* runs ten times */
+    header = u32(1 + len(body)); type;         /* 5 bytes */
+    WriteFile(client.write_pipe, header); WriteFile(client.write_pipe, body);
+    SetEvent(client.request_ready);
+    WaitForSingleObject(client.reply_ready, timeout / 2);   /* 90 s */
+    ResetEvent(client.reply_ready);
+    len = ReadFile(client.read_pipe, 4); answer = ReadFile(client.read_pipe, len);
+    return answer;                             /* message 10: not returned, the trace ends in its wait */
+}
+```
+
+Serializers: `write_byte`, `write_bytes`, `write_u32`; strings are a length byte counting the NUL, then the text. Readers: `read_byte`, `read_u32`.
+
+| # | Type + body | Content | Answer |
+|---|---|---|---|
+| 1 | `0x09`, 12 bytes | hello: protocol 1, our pid, our thread id | Steam's pid and two more ids |
+| 2 | `0x01`, 13 | method call: two 32-bit ids | ok (u32 1) |
+| 3 | `0x01`, 13 | method call | the Steam install path (31 bytes) |
+| 4 | `0x01`, 13 | method call | ok |
+| 5 | `0x01`, 13 | method call | a u32 whose bytes read as a two-letter country code (inference) |
+| 6 | `0x01`, 13 | method call | a u32 that decodes to a UTC timestamp: Steam server time (inference; the code right after subtracts the local clock, a clock-offset computation) |
+| 7 | `0x03`, 1 byte | the only type-3 message, no method id | a non-zero handle: matches `ConnectToGlobalUser(HSteamPipe)` (inference) |
+| 8 | `0x01`, 18 | method call with one extra field | ok (0); triggers the environment fallback below |
+| 9 | `0x01`, 13 | method call | ok (0), masked and tested as a status (inference) |
+| 10 | `0x01`, 35 | method call asking for the `SteamUtils007` / `Utils` interface | not read |
+
+The type bytes (`0x09` hello, `0x01` method call, `0x03` session control) and the 32-bit ids are not defined by any read protocol; the ids are immediates in each generated stub, i.e. per-method identifiers, not tokens, counters or handles. Message 10 goes through a wrapper matching `GetISteamUtils(pipe, "SteamUtils007")` (strong inference: the interface name is in the message). The answer would be read as type + handle and returned to the launcher.
+
+**Side effects.**
+
+- After message 8, a failed config lookup leads to a full `getenv` scan of the environment block (nothing found) and `SetEnvironmentVariableA` sets a default variable (name index 3 of a 5-entry table; names and values not readable).
+- After message 7, the library registers the new session: a small object is stored in a map, then ~46 per-method request-object factories run; each looks up its id in the slot table of stage 6 and allocates a request object.
+- A `SteamNetworkingSockets` lock-wait warning is formatted and sanitised character by character, but the final branch skips its emission.
+
+The reply to message 1 carries Steam's pid, which differs from ours; the code compares them and takes the not-equal branch, then continues normally (what the branch decides is inference only).
+
+## 13. Decision points
+
+| Decision | Guard | Taken | Flips when |
+|---|---|---|---|
+| Stub CRC32 compare | computed CRC32 vs descriptor CRC field | equal: map the launcher image | any byte of the blob, any key word or the CRC dword differs; no run-time input reaches it |
+| Flags and `IsDebuggerPresent` gate | flags bit `0x20`, then the verdict, then flags bit 2 | bit clear, no debugger (branch only), thread hidden, bit 2 routes to the main stage | the flags byte differs in the file, or a debugger is attached |
+| Steam alive check | `GetExitCodeProcess` of the registry pid vs `STILL_ACTIVE` | alive (inferred) | Steam closed, registry pid absent or stale, process exited: live machine state |
+| RSA / SHA-1 compare | RSA recovery success, then 5 digest dwords | recovery ok, all equal, verdict 1 | any hashed file byte (except the three zeroed fields), the signature, the public key or the length field differs |
+| Module name check and hit test | provider basename vs 25-entry table; each pattern compare vs 0 | no name match, no hit, the hook returns | provider name equals a table entry, or the image holds one of the 4 patterns |
+| Hand-shake gate | lock wait must succeed; view state must reach 2 within 5 s | both succeed | Steam not running or not set up in time: live machine state |
+| Answer 1 vs our pid | first u32 of Steam's answer vs our pid | not equal | the first answer field equals our own pid |
+| Message 8 answer and fallback | u32 answer (0), then a config lookup returning null | `getenv` scan finds nothing, default variable set | Steam answers differently, or the environment already holds the variable |
+
+## 14. Inputs and outputs
+
+| Inputs | Consumed by |
+|---|---|
+| Encrypted launch descriptor (stub image data) | the stub: chained-XOR decode into magic, flags, key words; the CRC compare depends only on these bytes |
+| Registry `HKCU\Software\Valve\Steam` (`ActiveProcess` pid, `SteamClientDll`) | the Steam probe |
+| Steam process state | the alive check |
+| On-disk file of the ~26 MB module | the integrity check |
+| Embedded DER public key, image-header signature | the RSA recovery |
+| Winsock registry catalogs, MSWSOCK.dll path and loaded bytes | the provider check and pattern scan |
+| Named shared memory, event, Steam's process and the handles it writes | the IPC hand-shake |
+| Steam's answers (pid, install path, server time, status words) | the readers of messages 1 to 9 |
+| Environment block | `getenv` scan after message 8 |
+
+| Outputs | Detail |
+|---|---|
+| Mapped launcher image | written by the unpack stage; everything later runs from it |
+| Steam interface pointers | SteamClient017 stored but never read; SteamClient014 passed to the library and to the message-10 call |
+| Integrity verdict | register boolean; no memory cell |
+| Network stack | one UDP socket request, two probe TCP sockets, two extension-function lookups, import-slot patches in WS2_32 and MSWSOCK |
+| Registered names | 54 Steam method names in a hash map |
+| IPC channel | two events and two pipe ends duplicated into Steam's process |
+| Messages | 10 framed messages to Steam and a final wait |
+| Environment | one variable set |
+| Exit | none: there is no exit call; the trace stops right after the Steam wait |
+
+```

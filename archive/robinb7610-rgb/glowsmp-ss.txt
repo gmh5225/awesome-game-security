@@ -1,0 +1,1723 @@
+Project Path: arc_robinb7610-rgb_glowsmp-ss_ls2r_p_p
+
+Source Tree:
+
+```txt
+arc_robinb7610-rgb_glowsmp-ss_ls2r_p_p
+├── GlowSS.ps1
+└── README.md
+
+```
+
+`GlowSS.ps1`:
+
+```ps1
+# =====================================================================
+#  GlowSS v2 - outil de screenshare Minecraft (LECTURE SEULE)
+#
+#  Lancement (PowerShell en administrateur, Minecraft OUVERT) :
+#    commande donnee par le bot Discord (/ss) : $GlowCode='...'; irm 'URL' | iex
+#
+#  Ce que fait l'outil : il REGARDE seulement (fichiers, registre, memoire du jeu),
+#  affiche ce qui est suspect dans une fenetre et envoie le rapport dans le salon SS du joueur.
+#  Ce qu'il ne fait PAS :
+#    - il ne modifie, ne supprime, ne lance et n'installe RIEN
+#    - il n'envoie RIEN d'autre que le rapport, et seulement au salon SS (code unique du bot /ss)
+#    - il ne touche PAS a l'antivirus (ni lecture, ni exclusion, ni desactivation)
+#    - il ne lit ni mots de passe, ni tokens, ni cookies
+#  Fichiers crees : le rapport .txt sur le Bureau (+ une copie temporaire pour la relance admin, supprimee a la fin).
+#
+#  Garder ce fichier en UTF-8 SANS BOM (un BOM casse "irm | iex").
+# =====================================================================
+
+$GS_Version = '2.2'
+# Adresse "raw" GitHub de ce fichier : sert a se relancer tout seul en administrateur.
+$GS_Url = 'https://raw.githubusercontent.com/robinb7610-rgb/glowsmp-ss/main/GlowSS.ps1'
+# Code unique donne par le bot Discord (/ss) dans la commande : $GlowCode='...'; irm ... | iex
+# C'est la cle du salon SS du joueur : le rapport y est envoye, puis le bot detruit le code (une seule utilisation).
+$GS_Code = "$GlowCode".Trim()
+$GS_Webhook = $null
+
+# =====================================================================
+#  CODE DU SCAN (tourne en arriere-plan pendant que la fenetre s'affiche)
+# =====================================================================
+$GS_CodeScan = {
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$GS_Heures     = 48   # fenetre "recent"
+$GS_MinutesUsb = 30   # cle debranchee moins de X min avant le scan = alerte rouge
+$GS_Depuis     = (Get-Date).AddHours(-$GS_Heures)
+$GS_Admin      = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$GS_ChronoFichiers = [Diagnostics.Stopwatch]::StartNew()
+
+function Add-Res {
+    param([string]$Cat, [string]$Niveau, [string]$Titre, [string]$Detail = '', [string]$Chemin = '', [string]$Cheat = '')
+    $o = [pscustomobject]@{ Cat = $Cat; Niveau = $Niveau; Titre = $Titre; Detail = $Detail; Chemin = $Chemin; Cheat = $Cheat }
+    if ($GS_Sync) { $GS_Sync.Queue.Enqueue($o); return }
+    $c = @{ ROUGE = 'Red'; ORANGE = 'Yellow'; OK = 'Green'; INFO = 'Gray' }[$Niveau]
+    Write-Host ("  [{0,-6}] {1}{2}" -f $Niveau, $(if ($Cheat) { "<$Cheat> " }), $Titre) -ForegroundColor $c
+    if ($Detail) { Write-Host "           $Detail" -ForegroundColor DarkGray }
+}
+function Set-Etape([int]$Pct, [string]$Txt) {
+    if ($GS_Sync) { $GS_Sync.Pct = $Pct; $GS_Sync.Etape = $Txt } else { Write-Host ''; Write-Host "=== $Txt ===" -ForegroundColor Cyan }
+}
+function Set-Stat([string]$Cle, $Valeur) { if ($GS_Sync) { $GS_Sync.Stats[$Cle] = $Valeur } }
+function Format-Date($d) { if ($d) { '{0:dd/MM/yyyy HH:mm}' -f $d } else { '?' } }
+function Format-Duree([TimeSpan]$t) {
+    if ($t.TotalHours -lt 1) { return ('{0} min' -f [int]$t.TotalMinutes) }
+    if ($t.TotalDays -lt 1) { return ('{0} h {1} min' -f [int][Math]::Floor($t.TotalHours), $t.Minutes) }
+    '{0} j {1} h' -f $t.Days, $t.Hours
+}
+
+# =====================================================================
+#  BASE DE CHEATS CONNUS
+#  S 'Nom' 'Type' 'regex du nom de fichier' @('traces dans le code / la memoire')
+#  Les traces viennent des projets open source grind-scanner, GprzSS, OpenOcean
+#  (licence MIT) et des chemins de classes publics des clients.
+#  hex:... = empreinte binaire. -PasMemoire = cherche seulement dans les fichiers.
+# =====================================================================
+$GS_Sigs = New-Object System.Collections.Generic.List[object]
+function S {
+    param([string]$Nom, [string]$Type, [string]$Fichier, [string[]]$Motifs = @(), [switch]$PasMemoire)
+    $GS_Sigs.Add([pscustomobject]@{ Nom = $Nom; Type = $Type; Fichier = $Fichier; Motifs = $Motifs; Memoire = -not $PasMemoire })
+}
+# --- Cheats injectables (exe / dll, souvent sur cle USB) ---
+S 'Vape Lite' Injection '(?i)vape.?lite' @('Vape Lite', '144.217.241.181')
+S 'Vape V4' Injection '(?i)vape' @('vape.gg', 'Vape V4 Launcher', 'Vape V4 Loader', 'Vape4/Launcher', 'vape.gg/app-auth', '.vapeclient', 'Vape421Native', 'cn/gov/vape', 'Failed to find Vape jar', 'Vape Launcher', 'Allows the autoclicker to work within the inventory', 'Enables the use of a different autoclicker randomization', 'How many jitter events should I call per tick', 'hex:52 69 63 68 3E AD 76 C3')
+S 'Vape (ancienne version)' Injection '' @('com/sun/jna/z/Main', '74.91.125.194')
+S 'Slinky' Injection '(?i)slinky' @('slinky.gg', 'slinkyhook.dll', 'slinky_library.dll')
+S 'Doomsday' Injection '(?i)doomsday' @('hex:18 f9 55 95 4e e4 58 64 86 2d 32 98 21 9e 8f 25 b7 36 10 05 4f dd cf 5c 5f e8 c5 d4 c7 92 33 2d d3 67 7d b8 82 68 38 73 86 3c 1a c2 00 30 1b 80', 'hex:43 00 fb 82 21 94 50 23 02 bb f1 c4 9b b8 e4 67 7f ea 03 c2 d7 4c 49 d3 41 3a c6 f9 6b 49 b9 c2 33 ba 48 c8 8c 33 30 33 1d 18 06 79 1c 3b 3e 04', 'hex:39 ff 32 b7 c5 72 17 eb d6 5a 6e 6c cc 14 40 d5 51 58 6d 2b dd c2 35 af ca 67 01 91 ac f9 2a ac c0 51 3d 35 f9 77 f5 a2 ed 3f 20 93 c8 f2 eb ec', 'hex:b2 0b 03 f5 1c d7 46 30 ce 0a 5f 8f 70 a1 b7 f7 9b 73 3c 25 f0 86 f6 dc 23 9f 08 b5 d5 2e 30 2f 60 a8 15 4d f5 00 09 8f 30 28 a0 9f af 82 08 26')
+S 'Prestige' Injection '(?i)prestige' @('dev/zprestige', 'prestigeclient.vip', 'filename=prestige.jar', 'Prestige Client theme', 'Rolls this chance on each extended-reach hit', 'Rolls this chance on each Breach swap opportunity', '/injectorNewDownload', 'hex:52 69 63 68 6C 71 F1 AB')
+S 'Koid' Injection '(?i)koid' @('www.koid.es', 'koid.es/')
+S 'Exodus' Injection '' @('Exodus.codes', 'client-top\x64\Release\top-external.pdb', 'client-top\x64\Release\top-internal.pdb')
+S 'Breeze' Injection '' @('breeze.rip', 'breeze.dll')
+S 'Lithium Client (cheat)' Injection '(?i)lithium.?client' @('lithiumclient.wtf')
+S 'Monolith Lite' Injection '(?i)monolith.?lite' @('Monolith Lite')
+S 'Unicorn Client' Injection '(?i)unicorn.?client' @('UNICORN CLIENT')
+S 'UwU Client' Injection '(?i)uwu.?client' @('UwU Client')
+S 'Drip Lite' Injection '(?i)drip.?(lite|client)' @()
+S 'Entropy' Injection '(?i)entropy.?client' @()
+S 'Whiteout' Injection '(?i)whiteout' @()
+S 'Krypton' Injection '(?i)krypton.?client' @()
+S 'Dream Injector' Injection '(?i)dream.?inject' @('dream-injector', 'Gebruiker.EGON\source\repos\Injector') -PasMemoire
+S 'Crim' Injection '(?i)\bcrim\b' @('sugma-cheat.pdb', 'Crim v1.01', 'sugma-launcher') -PasMemoire
+S 'Skript.gg' Injection '(?i)skript\.gg' @('skript.gg', 'skript.dll') -PasMemoire
+S 'TZX' Injection '' @('Projets\TZX\x64\Release\Module.pdb') -PasMemoire
+S 'Moon DLL' Injection '' @('StarDLL\x64\Release\MoonDLL.pdb') -PasMemoire
+S 'Fox' Injection '' @('Fox v2\x64\Release\Fox.pdb') -PasMemoire
+S 'IceTea' Injection '' @('icetea_dx9_final.pdb') -PasMemoire
+S 'Kangaroo (crack)' Injection '' @('Cracked by Kangaroo')
+S 'Augustus' Client '(?i)augustus' @('nick/AugustusClassLoader')
+S 'Rise' Client '(?i)rise.?client' @('com/riseclient', 'riseclient.xyz')
+S 'Haru' Client '' @('assets/minecraft/haru/')
+S 'Sakura' Client '' @('assets/minecraft/sakura/')
+S 'Bape (1.8)' Injection '' @('trumpclientftw_bape')
+S 'Drek (1.8)' Injection '' @('dg82fo.pw')
+S 'Gucci (1.8)' Injection '' @('G0ttaDipMen.java')
+S 'Incognito (1.8)' Injection '' @('czaarek99')
+S 'Spooky (1.8)' Injection '' @('bspkrs.IlIIIlIlIllIIlllIllIllIII')
+S 'Zuiy (1.8)' Injection '' @('0SO1Lk2KASxzsd')
+S 'Vea (1.8)' Injection '' @('/tcpnodelaymod/COM1')
+S 'AVIX (1.8)' Injection '' @('/AVIX-Config')
+# --- Clients de triche (jar / mod) ---
+S 'Meteor Client' Client '(?i)meteor' @('meteordevelopment/meteorclient', 'meteordevelopment.meteorclient', 'meteorclient.com', 'key.meteor-client', 'meteor-client.mixins.json', '"meteor-client"')
+S 'Wurst' Client '(?i)wurst' @('net/wurstclient', 'net.wurstclient', 'wurstclient.net')
+S 'LiquidBounce' Client '(?i)liquid.?bounce' @('net/ccbluex', 'net.ccbluex', 'liquidbounce.net', 'LiquidChat')
+S 'RusherHack' Client '(?i)rusher.?hack' @('org/rusherhack', 'rusherhack.org')
+S 'Future' Client '(?i)future.?client' @('net/futureclient', 'futureclient.net')
+S 'Impact' Client '(?i)impact.?client' @('net/impactclient', 'impactclient.net')
+S 'Aristois' Client '(?i)aristois' @('me/aristois', 'net/aristois', 'aristois.net')
+S 'Novoline' Client '(?i)novoline' @('cc/novoline', 'novoline.cc')
+S 'Astolfo' Client '(?i)astolfo' @('com/astolfo', 'astolfo.dev')
+S 'Konas' Client '(?i)konas' @('client/konas', 'konasclient', 'konas.cc')
+S 'KAMI / Lambda' Client '(?i)kami.?blue|lambda.?client' @('me/zeroeightsix/kami', 'wtf/kamiblue', 'com/lambda/client')
+S 'BleachHack' Client '(?i)bleach.?hack' @('org/bleachhack', 'bleach/hack')
+S 'ThunderHack' Client '(?i)thunder.?hack' @('thunder/hack', 'com/thunderhack', 'thunderhack.cc')
+S 'Boze' Client '(?i)boze' @('dev/boze')
+S 'OyVey / Phobos' Client '(?i)oyvey|phobos' @('me/alpha432/oyvey')
+S 'Earthhack' Client '(?i)earthhack' @('me/earth/earthhack')
+S 'Sigma' Client '(?i)sigma.?client' @('sigmaclient.net')
+S 'Tenacity' Client '(?i)tenacity' @('tenacity.dev', 'tenacityclient')
+S 'Pandaware' Client '(?i)pandaware' @('dev/pandaware', 'pandaware.cc')
+S 'MatHax' Client '(?i)mathax' @('me/mathax')
+S 'Argon' Client '(?i)argon' @('dev/lvstrng/argon', 'dev.lvstrng.argon', 'wtf/argon', 'argonclient')
+S 'Sober Client' Client '(?i)sober.?client' @('dev/sober/', 'soberclient.mixins.json', 'discord.gg/soberclient')
+S 'Astral' Client '(?i)astral' @('epstein_house/', 'epstein.client.mixins.json', 'epstein/killaura_circle')
+S 'Calcium (DClient)' Client '(?i)calcium|dclient' @('com/dclient/', 'dclient.mixins.json', 'key.dclient.opengui')
+S 'Dqrkis' Client '(?i)dqrkis' @('com/target/mod/compat/a/b/d', 'TrilliumSolutions', 'I''m getting SS''ed')
+S 'Evhate' Client '(?i)evhate' @('juxxl/evhate')
+S 'Grim Client (cheat)' Client '' @('ignoreItemSlowdownInAiStep', 'ignoreSprintHunger')
+S 'Marlow' Client '(?i)marlow' @('com/eclipseware/imnotcheatingyouare', 'Marlowwww Client')
+S 'Noxx' Client '(?i)noxx' @('com/example/NoxxClient', 'Noxx Client')
+S 'Orchard' Client '(?i)orchard' @('$orchard$', 'orchard_subversion', 'orchardclient')
+S 'Pulse' Client '(?i)pulse.?client' @('cc/pulse/PulseClient', 'PulseEventBus')
+S '22qq (CubesWithoutBorders)' Client '' @('dev/kir/cubeswithoutborders')
+S 'Vengeance' Client '(?i)vengeance' @('com/vengeance/vengeanceclient', 'vengeance-client.mixins.json', 'vengeance-auth.vercel.app')
+S 'VoilLoader' Client '(?i)voil.?loader' @('lol/lwes/voilloader', 'lol/lwes/voil/')
+S 'Water Client' Client '(?i)water.?client' @('COMBAT/Auto Crystal/', 'COMBAT/Hover Totem/', 'COMBAT/Anchor Macro/', 'COMBAT/Double Anchor/')
+S 'Xenon' Client '(?i)xenon.?client' @('xenonclient')
+S 'Hellion' Client '(?i)hellion' @('hellionclient', 'fun/hellion')
+S 'Asteria' Client '(?i)asteria' @('asteriaclient', 'fun/asteria')
+S 'x1r Client' Client '(?i)x1r' @('x1rclient')
+# --- Autoclickers et macros ---
+S 'OP Auto Clicker' Autoclick '(?i)op.?auto.?click' @('OP Auto Clicker') -PasMemoire
+S 'GS Auto Clicker' Autoclick '(?i)gs.?auto.?click' @('GS Auto Clicker') -PasMemoire
+S 'Speed AutoClicker' Autoclick '(?i)speed.?auto.?click' @() -PasMemoire
+S 'Murgee Auto Clicker' Autoclick '(?i)murgee' @() -PasMemoire
+S 'Klicker' Autoclick '(?i)klicker' @() -PasMemoire
+S 'Sapphire Lite Clicker' Autoclick '(?i)sapphire.?(lite|click)' @('Sapphire LITE Clicker') -PasMemoire
+S 'Vroom Clicker' Autoclick '(?i)vroom' @('VROOMCLICKER') -PasMemoire
+S 'Dope Clicker' Autoclick '(?i)dope.?click' @('DopeClicker') -PasMemoire
+S 'Adidas / Kattinto Clicker' Autoclick '' @('kattinto', 'AdidasClicker') -PasMemoire
+S 'PP Clicker' Autoclick '' @('ppclicker') -PasMemoire
+S 'b1scoito Clicker' Autoclick '' @('b1scoito') -PasMemoire
+S 'Autoclicker (inconnu)' Autoclick '(?i)auto.?click|clicker' @('Autoclicker Delay', 'Set autoclicker toggle key', 'Left mouse clicker', 'Right mouse clicker', 'Jitter force', 'Blockhit chance', 'Hide from OBS', 'Destructed Succesfully') -PasMemoire
+S 'Autoclicker Java (JNativeHook)' Macro '(?i)jnativehook' @('JNativeHook')
+S 'TinyTask' Macro '(?i)tinytask' @() -PasMemoire
+S 'AutoHotkey' Macro '(?i)autohotkey' @() -PasMemoire
+S 'Pulover Macro Creator' Macro '(?i)pulover|macro.?creator' @() -PasMemoire
+S 'X-Mouse Button Control' Macro '(?i)xmouse' @() -PasMemoire
+S 'Jitbit Macro Recorder' Macro '(?i)jitbit' @() -PasMemoire
+# --- Nettoyeurs de traces anti-SS ---
+S 'String Cleaner' Nettoyeur '(?i)string.?clean|stringless' @('String Cleaner', 'stringlessLogoScanning', 'Cleaner-main\obj\x64\Release') -PasMemoire
+S 'Logiciel de nettoyage' Nettoyage '(?i)bleachbit|ccleaner|privazer|eraser' @() -PasMemoire
+# --- Outils (pas forcement de la triche, a demander) ---
+S 'Cheat Engine' Outil '(?i)cheat.?engine' @('Cheat Engine') -PasMemoire
+S 'Process Hacker / System Informer' Outil '(?i)process.?hacker|system.?informer' @() -PasMemoire
+S 'Recaf (editeur de jar)' Outil '(?i)recaf' @() -PasMemoire
+S 'Clumsy (lag switch)' Outil '(?i)clumsy' @('clumsy-master') -PasMemoire
+S 'KeyAuth (protection de cheat payant)' Outil '' @('keyauth.win', 'keyauth.cc') -PasMemoire
+# --- Mods interdits (triche) ---
+S 'Baritone (bot)' Interdit '(?i)baritone' @('baritone/')
+S 'Freecam' Interdit '(?i)freecam' @('net/xolt/freecam')
+S 'X-Ray' Interdit '(?i)x-?ray' @()
+S 'Seed Cracker' Interdit '(?i)seed.?crack' @('kaptainwutax/seedcracker')
+S 'AutoTotem (mod)' Interdit '(?i)auto.?totem' @()
+S 'Elytra Fly (mod)' Interdit '(?i)elytra.?fly' @()
+S 'Tweakeroo (freecam integre)' Outil '(?i)tweakeroo' @('fi/dy/masa/tweakeroo')
+
+$GS_TypeNiveau = @{ Client = 'ROUGE'; Injection = 'ROUGE'; Autoclick = 'ROUGE'; Nettoyeur = 'ROUGE'; Macro = 'ORANGE'; Outil = 'ORANGE'; Interdit = 'ROUGE'; Nettoyage = 'ORANGE' }
+$GS_TypeTexte  = @{ Client = 'client de triche'; Injection = 'cheat injectable (clé USB / injection)'; Autoclick = 'autoclicker'; Nettoyeur = 'nettoyeur de traces anti-SS'; Macro = 'logiciel de macro'; Outil = 'outil a demander au joueur'; Interdit = 'mod interdit (triche)'; Nettoyage = 'logiciel de nettoyage' }
+
+# Generique (cheat pas encore dans la base)
+$GS_RegexModule    = '(?i)(^|/)(KillAura|TriggerBot|AimAssist|AimBot|AutoClicker|CrystalAura|AutoCrystal|AnchorAura|AutoAnchor|AutoTotem|HoverTotem|Scaffold|Nuker|Reach|Velocity|AntiKnockback|NoFall|Flight|Criticals|XRay|SelfDestruct|AutoPot|ElytraFly|ClickGui|FastPlace|Tracers|ShieldDisabler|AutoDoubleHand)(Module|Hack|Feature)?(\$[^/]*)?\.class$'
+$GS_RegexStructure = '(?i)/modules?/(combat|movement|render|player|misc|world|exploit|ghost)/'
+$GS_RegexNom       = '(?i)(cheat|hack|inject|ghost.?client|kill.?aura|trigger.?bot|aim.?assist|self.?destruct|bypass)'
+$GS_RegexExec      = '(?i)\.(exe|jar|dll|bat|cmd|ps1|vbs|ahk)$'
+$GS_RegexDllOk     = '(?i)(lwjgl|glfw|openal|jemalloc|freetype|harfbuzz|tinyfd|shaderc|spvc|meshoptimizer|jnidispatch|jna|jinput|sqlite|zstd|netty|lz4|discord|nvidia|nvd3d|nvogl|nvldumd|nvapi|nvgpucomp|graphics-hook|obs|steam|gameoverlay|overwolf|rtss|medal|amd|atio|atig|igd|intel|razer|mumble|vulkan|afterburner|nahimic|(opus|rnnoise|speex|lame)4j)'
+$GS_RegexJeu       = '(?i)minecraft|fabric|forge|quilt|lunar|feather|badlion|labymod'
+$GS_RegexTheseus   = '(?i)\\Temp\\\.tmp\w+\\theseus\.jar$'
+$GS_RegexSouris    = '(?i)^(lghub|lghub_agent|razer.*|rzsynapse.*|steelseriesgg|icue|bloody\d*|glorious.*|roccat.*)\.exe$'
+$GS_DossierSysteme = '(?i)^[A-Z]:\\(Windows|Program Files|Program Files \(x86\)|ProgramData\\Microsoft)\\|\\WindowsApps\\'
+$GS_MemStructure   = @('/modules/combat/', '/module/combat/', '/modules/movement/', '/module/movement/', '/modules/ghost/', '/hacks/combat/', '/features/combat/')
+$GS_MemMots        = @('killaura', 'triggerbot', 'aimassist', 'autocrystal', 'crystalaura', 'anchoraura', 'autoanchor', 'autoclicker', 'clickgui', 'selfdestruct', 'hovertotem', 'legittotem', 'autodoublehand', 'shielddisabler')
+
+# =====================================================================
+#  Fonctions natives (LECTURE SEULE : aucune ecriture dans un autre programme)
+# =====================================================================
+$GS_Natif = @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+
+// Cherche beaucoup de motifs d'un coup (ASCII + UTF-16, sans tenir compte des majuscules)
+public class GlowChercheur {
+    static readonly byte[] bas = new byte[256];
+    static GlowChercheur() { for (int i = 0; i < 256; i++) bas[i] = (byte)((i >= 65 && i <= 90) ? i + 32 : i); }
+    readonly byte[][] m; readonly List<int>[] table = new List<int>[65536]; readonly int nb; readonly int maxLen;
+
+    public GlowChercheur(string[] motifs) {
+        nb = motifs.Length; m = new byte[nb * 2][];
+        Encoding latin = Encoding.GetEncoding(28591);
+        for (int p = 0; p < m.Length; p++) {
+            string s = motifs[p % nb];
+            byte[] b = p < nb ? latin.GetBytes(s) : Encoding.Unicode.GetBytes(s);
+            for (int i = 0; i < b.Length; i++) b[i] = bas[b[i]];
+            m[p] = b; if (b.Length > maxLen) maxLen = b.Length;
+            if (b.Length < 2) continue;
+            int k = (b[0] << 8) | b[1];
+            if (table[k] == null) table[k] = new List<int>();
+            table[k].Add(p);
+        }
+    }
+
+    void Compter(byte[] buf, int n, int[] res) {
+        for (int i = 0; i < n - 1; i++) {
+            List<int> l = table[(bas[buf[i]] << 8) | bas[buf[i + 1]]];
+            if (l == null) continue;
+            for (int j = 0; j < l.Count; j++) {
+                byte[] mt = m[l[j]];
+                if (i + mt.Length > n) continue;
+                int x = 2;
+                while (x < mt.Length && bas[buf[i + x]] == mt[x]) x++;
+                if (x == mt.Length) res[l[j] % nb]++;
+            }
+        }
+    }
+
+    public int[] Texte(string s) { int[] r = new int[nb]; byte[] b = Encoding.UTF8.GetBytes(s ?? ""); Compter(b, b.Length, r); return r; }
+
+    public int[] Fichier(string chemin, long max) {
+        int[] r = new int[nb];
+        try {
+            using (FileStream fs = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+                if (fs.Length == 0 || fs.Length > max) return null;
+                byte[] buf = new byte[8 * 1024 * 1024 + maxLen];
+                int garde = 0;
+                while (true) {
+                    int n = fs.Read(buf, garde, buf.Length - garde);
+                    if (n <= 0) break;
+                    int total = garde + n;
+                    Compter(buf, total, r);
+                    garde = Math.Min(maxLen - 1, total);
+                    System.Buffer.BlockCopy(buf, total - garde, buf, 0, garde);
+                }
+            }
+        } catch { return null; }
+        return r;
+    }
+
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool i, int pid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr h, IntPtr adr, byte[] buf, IntPtr taille, out IntPtr lus);
+    [DllImport("kernel32.dll")] static extern IntPtr VirtualQueryEx(IntPtr h, IntPtr adr, out MBI m, IntPtr taille);
+    [StructLayout(LayoutKind.Sequential)]
+    struct MBI { public IntPtr BaseAddress; public IntPtr AllocationBase; public uint AllocationProtect; public uint Pad1; public IntPtr RegionSize; public uint State; public uint Protect; public uint Type; public uint Pad2; }
+
+    // Lecture seule de la memoire d'un programme (droits demandes : lire + infos)
+    public int[] Memoire(int pid, long maxOctets, int maxSecondes, out long lus, out string erreur) {
+        lus = 0; erreur = null;
+        int[] r = new int[nb];
+        IntPtr h = OpenProcess(0x0410, false, pid);
+        if (h == IntPtr.Zero) { erreur = "acces refuse (lancer en administrateur)"; return null; }
+        Stopwatch chrono = Stopwatch.StartNew();
+        byte[] buf = new byte[16 * 1024 * 1024];
+        long adr = 0;
+        try {
+            while (true) {
+                MBI z;
+                if (VirtualQueryEx(h, new IntPtr(adr), out z, new IntPtr(Marshal.SizeOf(typeof(MBI)))) == IntPtr.Zero) break;
+                long debut = z.BaseAddress.ToInt64(), taille = z.RegionSize.ToInt64();
+                if (taille <= 0) break;
+                bool lisible = z.State == 0x1000 && z.Protect != 0 && (z.Protect & 0x101) == 0;
+                for (long off = 0; lisible && off < taille; off += buf.Length) {
+                    if (chrono.Elapsed.TotalSeconds > maxSecondes) { erreur = "temps limite atteint"; return r; }
+                    if (lus >= maxOctets) { erreur = "taille limite atteinte"; return r; }
+                    int len = (int)Math.Min(buf.Length, taille - off);
+                    IntPtr got;
+                    if (!ReadProcessMemory(h, new IntPtr(debut + off), buf, new IntPtr(len), out got)) continue;
+                    int n = got.ToInt32(); lus += n;
+                    Compter(buf, n, r);
+                }
+                adr = debut + taille;
+            }
+        } finally { CloseHandle(h); }
+        return r;
+    }
+}
+
+public static class GlowNatif {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint QueryDosDevice(string nom, StringBuilder sb, int max);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenThread(uint a, bool i, uint tid);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("ntdll.dll")] static extern int NtQueryInformationThread(IntPtr h, int cls, out IntPtr info, int taille, IntPtr ret);
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint a);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder sb, int max);
+
+    public static string DosDevice(string lettre) { StringBuilder sb = new StringBuilder(1024); return QueryDosDevice(lettre, sb, 1024) > 0 ? sb.ToString() : null; }
+
+    // Adresse de depart d'un thread (-1 si illisible)
+    public static long DebutThread(uint tid) {
+        IntPtr h = OpenThread(0x0040, false, tid);
+        if (h == IntPtr.Zero) return -1;
+        try { IntPtr a; return NtQueryInformationThread(h, 9, out a, IntPtr.Size, IntPtr.Zero) == 0 ? a.ToInt64() : -1; }
+        finally { CloseHandle(h); }
+    }
+
+    // Fenetres exclues des captures d'ecran (stream-proof) : "pid|affinite|visible|titre"
+    public static string[] FenetresCachees() {
+        List<string> l = new List<string>();
+        EnumWindows(delegate (IntPtr h, IntPtr p) {
+            uint a;
+            if (GetWindowDisplayAffinity(h, out a) && a != 0) {
+                uint pid; GetWindowThreadProcessId(h, out pid);
+                StringBuilder sb = new StringBuilder(256); GetWindowText(h, sb, 256);
+                l.Add(pid + "|" + a + "|" + (IsWindowVisible(h) ? 1 : 0) + "|" + sb.ToString());
+            }
+            return true;
+        }, IntPtr.Zero);
+        return l.ToArray();
+    }
+}
+'@
+if (-not ('GlowChercheur' -as [type])) { Add-Type -TypeDefinition $GS_Natif }
+
+# ---------- Index des motifs ----------
+function Convert-Motif([string]$m) {
+    if ($m -notlike 'hex:*') { return $m }
+    -join ($m.Substring(4) -split '\s+' | Where-Object { $_ } | ForEach-Object { [char][Convert]::ToByte($_, 16) })
+}
+$GS_MotifsTout = New-Object System.Collections.Generic.List[string]; $GS_InfosTout = New-Object System.Collections.Generic.List[object]
+$GS_MotifsJeu  = New-Object System.Collections.Generic.List[string]; $GS_InfosJeu  = New-Object System.Collections.Generic.List[object]
+foreach ($s in $GS_Sigs) {
+    foreach ($m in $s.Motifs) {
+        $v = Convert-Motif $m
+        $GS_MotifsTout.Add($v); $GS_InfosTout.Add([pscustomobject]@{ Genre = 'sig'; Sig = $s })
+        # les noms de touches (key.xxx) peuvent etre en memoire parce que le serveur les sonde : pas une preuve
+        if ($s.Memoire -and $m -notlike 'key.*' -and $m -notlike '"*') { $GS_MotifsJeu.Add($v); $GS_InfosJeu.Add([pscustomobject]@{ Genre = 'sig'; Sig = $s }) }
+    }
+}
+foreach ($w in $GS_MemStructure) { $GS_MotifsJeu.Add($w); $GS_InfosJeu.Add([pscustomobject]@{ Genre = 'struct'; Sig = $null }) }
+foreach ($w in $GS_MemMots) { $GS_MotifsJeu.Add($w); $GS_InfosJeu.Add([pscustomobject]@{ Genre = 'mot'; Sig = $null }) }
+$GS_ChTout = [GlowChercheur]::new([string[]]$GS_MotifsTout)
+$GS_ChJeu  = [GlowChercheur]::new([string[]]$GS_MotifsJeu)
+
+# Transforme les compteurs en liste de cheats identifies (+ preuves)
+function Get-Trouves($Nb, $Infos, $Motifs) {
+    $r = [ordered]@{}
+    if (-not $Nb) { return @() }
+    for ($i = 0; $i -lt $Nb.Length; $i++) {
+        if ($Nb[$i] -le 0 -or $Infos[$i].Genre -ne 'sig') { continue }
+        $n = $Infos[$i].Sig.Nom
+        if (-not $r.Contains($n)) { $r[$n] = [pscustomobject]@{ Sig = $Infos[$i].Sig; Preuves = New-Object System.Collections.Generic.List[string]; Bruts = New-Object System.Collections.Generic.List[string] } }
+        $m = $Motifs[$i]
+        $r[$n].Bruts.Add($m)
+        $r[$n].Preuves.Add($(if ($m -match '[^\x20-\x7E]') { 'empreinte binaire' } else { "'$m'" + $(if ($Nb[$i] -gt 1) { " x$($Nb[$i])" }) }))
+    }
+    @($r.Values)
+}
+function Find-CheatFichier([string]$Chemin) {
+    if ($GS_ChronoFichiers.Elapsed.TotalSeconds -gt 150) { return @() }
+    Get-Trouves ($GS_ChTout.Fichier($Chemin, 80MB)) $GS_InfosTout $GS_MotifsTout
+}
+# inject-helper = outil de capture de Medal / OBS (accroche l'enregistrement au jeu) : normal si l'un d'eux est installe
+function Test-OutilCapture([string]$Nom) {
+    $Nom -match '(?i)^inject-helper(32|64)?(-v2)?(\.exe)?$' -and ((Test-Path "$env:LOCALAPPDATA\Medal") -or (Test-Path "$env:ProgramFiles\obs-studio") -or (Test-Path "${env:ProgramFiles(x86)}\obs-studio"))
+}
+function Find-CheatNom([string]$Nom) { foreach ($s in $GS_Sigs) { if ($s.Fichier -and $Nom -match $s.Fichier) { return $s } }; $null }
+function Get-CatSig($Sig, [string]$Cat) { if ($Sig.Type -eq 'Autoclick' -or $Sig.Type -eq 'Macro') { return 'Macros' }; $Cat }
+
+# Signale un cheat identifie par son contenu
+function Add-Cheat {
+    param([string]$Cat, $Trouve, [string]$Ou, [string]$Chemin = '', [string]$Extra = '', [switch]$Faible)
+    $s = $Trouve.Sig
+    $niv = $GS_TypeNiveau[$s.Type]
+    $det = 'Identifié : ' + $GS_TypeTexte[$s.Type] + ' | preuves : ' + (($Trouve.Preuves | Select-Object -First 4) -join ', ')
+    if ($Faible) { $niv = 'ORANGE'; $det += ' | simple mention (peut venir du chat du serveur)' }
+    Add-Res (Get-CatSig $s $Cat) $niv "$($s.Nom) : $Ou" ($det + $Extra) $Chemin $s.Nom
+}
+
+# \Device\HarddiskVolumeX -> C:   (volume absent = lecteur debranche)
+$GS_Volumes = @{}
+foreach ($l in [char[]](65..90)) { $d = [GlowNatif]::DosDevice("$($l):"); if ($d) { $GS_Volumes[$d.ToLower()] = "$($l):" } }
+function Convert-Chemin([string]$p) {
+    if ($p -match '^(\\Device\\[^\\]+)(\\.*)$') { $v = $GS_Volumes[$Matches[1].ToLower()]; if ($v) { return $v + $Matches[2] }; return $null }
+    $p
+}
+
+# Lecteurs USB branches (cles + disques externes)
+$GS_Usb = @()
+foreach ($d in @(Get-CimInstance Win32_DiskDrive | Where-Object { $_.InterfaceType -eq 'USB' -or $_.PNPDeviceID -like 'USBSTOR*' })) {
+    foreach ($p in @(Get-CimAssociatedInstance -InputObject $d -ResultClassName Win32_DiskPartition)) {
+        foreach ($ld in @(Get-CimAssociatedInstance -InputObject $p -ResultClassName Win32_LogicalDisk)) { $GS_Usb += $ld.DeviceID.ToUpper() }
+    }
+}
+$GS_Usb += @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2' | ForEach-Object { $_.DeviceID.ToUpper() })
+$GS_Usb = @($GS_Usb | Sort-Object -Unique)
+function Test-SurUsb([string]$c) { $c -and $c.Length -ge 2 -and $GS_Usb -contains $c.Substring(0, 2).ToUpper() }
+
+# =====================================================================
+#  Analyse d'un jar (noms de classes + fichiers de config, sans l'executer)
+# =====================================================================
+function Read-Zip($Zip, $a, [int]$Prof) {
+    foreach ($e in $Zip.Entries) {
+        $n = $e.FullName
+        [void]$a.Noms.Append($n).Append("`n")
+        if ($n.EndsWith('.class')) {
+            $a.Classes++
+            if ([IO.Path]::GetFileNameWithoutExtension($n).Split('$')[0].Length -le 2) { $a.Obf++ }
+            if ($n -match $GS_RegexModule) { $a.Modules[$Matches[2]] = 1 }
+            if ($n -match $GS_RegexStructure) { $a.Structure++ }
+            if ($n -match '^net/java/[a-z]\.class$') { $a.Doomsday++ }
+            continue
+        }
+        if ($Prof -eq 0 -and $e.Length -lt 300KB -and $n -match '(?i)^(fabric\.mod\.json|quilt\.mod\.json|META-INF/MANIFEST\.MF|META-INF/(neoforge\.)?mods\.toml|mcmod\.info|[^/]*mixins?[^/]*\.json)$') {
+            $r = New-Object IO.StreamReader($e.Open()); $txt = $r.ReadToEnd(); $r.Dispose()
+            [void]$a.Noms.Append($txt).Append("`n")
+            if ($n -match '(?i)\.mod\.json$|mods\.toml$|mcmod\.info$') { $a.Meta = $true }
+            if ($n -eq 'fabric.mod.json' -and $txt -match '"id"\s*:\s*"([^"]+)"') { $a.ModId = $Matches[1] }
+            if ($n -match 'MANIFEST' -and $txt -match '(?im)^(Premain-Class|Agent-Class|Launcher-Agent-Class):') { $a.Agent = $true }
+        } elseif ($n.EndsWith('.jar') -and $Prof -eq 0) {
+            if ($n -match '(?i)imgui') { $a.ImGui = $true }
+            try {
+                $ms = New-Object IO.MemoryStream; $s = $e.Open(); $s.CopyTo($ms); $s.Dispose(); $ms.Position = 0
+                $sub = New-Object IO.Compression.ZipArchive($ms); Read-Zip $sub $a 1; $sub.Dispose(); $ms.Dispose()
+            } catch { }
+        }
+    }
+}
+
+function Test-Jar([string]$Chemin, [bool]$DansMods) {
+    $a = @{ Classes = 0; Obf = 0; Modules = @{}; Structure = 0; Meta = $false; Agent = $false; ImGui = $false; ModId = $null; Doomsday = 0; Noms = (New-Object Text.StringBuilder) }
+    try { $zip = [IO.Compression.ZipFile]::OpenRead($Chemin) } catch { return [pscustomobject]@{ Niveau = 'ORANGE'; Raisons = 'jar illisible (corrompu ou faux .jar)'; ModId = $null; Trouves = @() } }
+    try { Read-Zip $zip $a 0 } finally { $zip.Dispose() }
+    $tr = @(Get-Trouves ($GS_ChTout.Texte($a.Noms.ToString())) $GS_InfosTout $GS_MotifsTout)
+    if ($a.Doomsday -ge 5) {
+        $dd = [pscustomobject]@{ Sig = ($GS_Sigs | Where-Object Nom -eq 'Doomsday' | Select-Object -First 1); Preuves = @("classes net/java/<lettre>.class x$($a.Doomsday)"); Bruts = @('net/java/') }
+        $tr = @($dd) + $tr
+    }
+    $niv = $null; $r = @()
+    $mods = @($a.Modules.Keys)
+    if ($mods.Count -ge 3 -or ($mods.Count -ge 1 -and $a.Structure -ge 3)) { $niv = 'ROUGE'; $r += 'modules de triche : ' + ($mods -join ', ') }
+    elseif ($mods.Count) { $niv = 'ORANGE'; $r += 'classe au nom suspect : ' + ($mods -join ', ') }
+    elseif ($a.Structure -ge 3) { $niv = 'ORANGE'; $r += 'rangement de client de triche (modules/combat...)' }
+    if ($a.Classes -ge 30 -and $a.Obf / $a.Classes -ge 0.4) { if (-not $niv) { $niv = 'ORANGE' }; $r += ('code obfusqué ({0:N0} % des classes)' -f (100 * $a.Obf / $a.Classes)) }
+    if ($a.ImGui) { if (-not $niv) { $niv = 'ORANGE' }; $r += 'contient ImGui (menu utilisé par beaucoup de cheats)' }
+    if ($a.Agent) { if (-not $niv) { $niv = 'ORANGE' }; $r += 'fait pour être injecté (agent Java)' }
+    if ($DansMods -and -not $a.Meta) { if (-not $niv) { $niv = 'ORANGE' }; $r += 'pas un vrai mod (ni fabric.mod.json ni mods.toml)' }
+    if ((Split-Path $Chemin -Leaf) -match $GS_RegexNom) { if (-not $niv) { $niv = 'ORANGE' }; $r += "nom suspect ('$($Matches[1])')" }
+    [pscustomobject]@{ Niveau = $niv; Raisons = ($r -join ' ; '); ModId = $a.ModId; Trouves = $tr }
+}
+
+# Analyse + signale un jar. Renvoie le resultat de Test-Jar.
+function Write-Jar([string]$Cat, [string]$Chemin, [bool]$DansMods, [string]$Ou, [string]$NivDefaut = '') {
+    $a = Test-Jar $Chemin $DansMods
+    $nom = Split-Path $Chemin -Leaf
+    if ($a.Trouves.Count) {
+        foreach ($t in $a.Trouves) { Add-Cheat $Cat $t "$Ou $nom" $Chemin $(if ($a.Raisons) { ' | ' + $a.Raisons }) }
+    } elseif ($a.Niveau) {
+        $s = Find-CheatNom $nom
+        $ch = $(if ($s) { "$($s.Nom) (nom)" } else { '' })
+        Add-Res $Cat $a.Niveau "$Ou suspect : $nom" ($a.Raisons + ' | cheat pas encore dans la base (nouveau ou renommé)') $Chemin $ch
+    } elseif ($NivDefaut) {
+        Add-Res $Cat $NivDefaut "$Ou $nom" 'rien reconnu dans le jar' $Chemin
+    }
+    $a
+}
+
+# Analyse + signale n'importe quel fichier. Renvoie $true si quelque chose a ete signale.
+function Test-Fichier([string]$Cat, [string]$Chemin, [string]$Ou, [string]$NivDefaut = '', [string]$Extra = '') {
+    $nom = Split-Path $Chemin -Leaf
+    if ($Chemin -match '(?i)\.jar$') { $a = Write-Jar $Cat $Chemin $false $Ou $NivDefaut; return [bool]($a.Trouves.Count -or $a.Niveau -or $NivDefaut) }
+    $tr = @(Find-CheatFichier $Chemin)
+    if ($tr.Count) { foreach ($t in $tr) { Add-Cheat $Cat $t "$Ou $nom" $Chemin $Extra }; return $true }
+    $s = Find-CheatNom $nom
+    if ($s) { Add-Res (Get-CatSig $s $Cat) ORANGE "Nom de $($s.Nom) : $nom" ("$Ou | le nom correspond a $($s.Nom) ($($GS_TypeTexte[$s.Type])), contenu non reconnu" + $Extra) $Chemin "$($s.Nom) (nom)"; return $true }
+    if ($nom -match $GS_RegexNom -and -not (Test-OutilCapture $nom)) { Add-Res $Cat ORANGE "Nom suspect : $nom" ("$Ou | contient '$($Matches[1])', cheat non identifié" + $Extra) $Chemin; return $true }
+    if ($NivDefaut) { Add-Res $Cat $NivDefaut "$Ou $nom" ('rien reconnu dans le fichier' + $Extra) $Chemin; return $true }
+    $false
+}
+
+function Read-Log([string]$Chemin) {
+    try {
+        $fs = New-Object IO.FileStream($Chemin, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        $st = $(if ($Chemin -match '\.gz$') { New-Object IO.Compression.GZipStream($fs, [IO.Compression.CompressionMode]::Decompress) } else { $fs })
+        $r = New-Object IO.StreamReader($st)
+        $buf = New-Object char[] (20MB); $n = $r.ReadBlock($buf, 0, $buf.Length); $r.Dispose(); $fs.Dispose()
+        return [string]::new($buf, 0, $n)
+    } catch { return '' }
+}
+
+# =====================================================================
+#  SCANS
+# =====================================================================
+function Invoke-ScanSysteme {
+    Set-Etape 3 'Informations système...'
+    $os = Get-CimInstance Win32_OperatingSystem
+    Add-Res Systeme INFO 'PC / session' "$env:COMPUTERNAME / $env:USERNAME"
+    Add-Res Systeme INFO 'Windows' "$($os.Caption) ($($os.Version))"
+    Set-Stat Admin $GS_Admin
+    # Empreinte anonyme du PC (hachage de l'identifiant Windows) : le bot repere un meme PC scanne pour plusieurs joueurs
+    $guid = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography').MachineGuid
+    if ($guid) { Set-Stat PcId (-join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes("glowsmp:$guid")) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })) }
+    if ($GS_Admin) { Add-Res Systeme OK 'Mode administrateur' 'Scan complet.' }
+    else { Add-Res Systeme ORANGE 'PAS en administrateur' 'BAM et Prefetch (programmes lancés) ne sont pas lus. Relance PowerShell en administrateur pour un scan complet.' }
+    $up = (Get-Date) - $os.LastBootUpTime
+    if ($up.TotalMinutes -lt 15) { Add-Res Systeme ORANGE 'PC redémarré il y a moins de 15 min' ('Démarré le ' + (Format-Date $os.LastBootUpTime) + ' : un redemarrage efface la mémoire et des traces.') }
+    else { Add-Res Systeme INFO 'Démarrage du PC' ((Format-Date $os.LastBootUpTime) + ' (il y a ' + (Format-Duree $up) + ')') }
+    Add-Res Systeme INFO 'Base de cheats' "$($GS_Sigs.Count) cheats connus, $($GS_MotifsTout.Count) traces recherchées."
+    Add-Res Systeme INFO 'Confidentialité' 'Lecture seule. Seul ce rapport est envoyé, dans le salon SS du joueur. L''antivirus n''est pas touché.'
+}
+
+function Invoke-ScanTraces {
+    Set-Etape 8 'Effacement de traces...'
+    $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+    $n = 0
+    foreach ($nom in 'SysMain', 'PcaSvc', 'DPS', 'EventLog', 'Dnscache') {
+        $s = Get-CimInstance Win32_Service -Filter "Name='$nom'"
+        if (-not $s) { continue }
+        if ($s.State -ne 'Running') { $n++; Add-Res Traces ORANGE "Service $nom arrêté ($($s.StartMode))" 'Ce service garde des traces de ce qui a été lancé. Certains le coupent pour cacher un cheat.'; continue }
+        $pr = Get-CimInstance Win32_Process -Filter "ProcessId=$($s.ProcessId)"
+        if ($pr -and $pr.CreationDate -gt $boot.AddMinutes(10) -and @(Get-CimInstance Win32_Service -Filter "ProcessId=$($s.ProcessId)").Count -le 2) {
+            $n++; Add-Res Traces ORANGE "Service $nom redémarré apres le démarrage du PC" ('Relancé le ' + (Format-Date $pr.CreationDate) + ' : technique connue pour vider ses traces en mémoire.')
+        }
+    }
+    if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\bam').Start -eq 4) { $n++; Add-Res Traces ROUGE 'Service BAM désactivé' 'BAM enregistre les programmes lancés : désactivé volontairement.' }
+    if ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters').EnablePrefetcher -eq 0) { $n++; Add-Res Traces ORANGE 'Prefetch désactivé' 'Windows ne garde plus la liste des programmes lancés.' }
+    foreach ($j in @(@{ L = 'System'; I = 104 }, @{ L = 'Security'; I = 1102 })) {
+        $ev = @(Get-WinEvent -FilterHashtable @{ LogName = $j.L; Id = $j.I; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 5)
+        if ($ev.Count) { $n++; Add-Res Traces ROUGE "Journal Windows '$($j.L)' efface" ('Le ' + (Format-Date $ev[0].TimeCreated) + ' : quelqu''un a vide les journaux.') }
+    }
+    $rec = @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent\*.lnk" -Force)
+    if ($rec.Count -lt 10) { $n++; Add-Res Traces ORANGE "Fichiers récents presque vides ($($rec.Count))" 'L''historique des fichiers ouverts a peut-être été vide.' }
+    $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $rb = Get-Item -LiteralPath "$env:SystemDrive\`$Recycle.Bin\$sid" -Force
+    $nbRb = @((New-Object -ComObject Shell.Application).Namespace(10).Items()).Count
+    if ($rb -and $nbRb -eq 0 -and $rb.LastWriteTime -gt $GS_Depuis) { $n++; Add-Res Traces ORANGE 'Corbeille vidée récemment' ('Vers le ' + (Format-Date $rb.LastWriteTime) + ' : demander ce qu''il y avait dedans.') }
+
+    # Historique PowerShell : commandes d'effacement et noms de cheats
+    $hist = "$env:APPDATA\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt"
+    if (Test-Path -LiteralPath $hist) {
+        $txt = Read-Log $hist
+        $wipe = '(?im)^.*(wevtutil\s+(cl|clear-log)|Clear-EventLog|fsutil\s+usn\s+deletejournal|vssadmin\s+delete|Remove-Item[^\r\n]*(Prefetch|\.pf\b|\\Recent|Recycle)|\bdel\b[^\r\n]*(Prefetch|\.pf\b)|Stop-Service[^\r\n]*(SysMain|PcaSvc|DPS|EventLog|bam)|\bsc(\.exe)?\s+(stop|config)\s+(SysMain|PcaSvc|DPS|EventLog|bam)).*$'
+        $l = @([regex]::Matches($txt, $wipe) | ForEach-Object { $_.Value.Trim() } | Select-Object -Last 5)
+        if ($l.Count) { $n++; Add-Res Traces ROUGE 'Commandes d''effacement de traces tapées dans PowerShell' ($l -join '  ||  ') $hist }
+        foreach ($t in @(Get-Trouves ($GS_ChTout.Texte($txt)) $GS_InfosTout $GS_MotifsTout)) { $n++; Add-Cheat Traces $t 'mentionné dans l''historique PowerShell' $hist }
+    }
+    if (-not $n) { Add-Res Traces OK 'Aucune trace d''effacement' 'Services, journaux, Prefetch, fichiers récents, corbeille et historique PowerShell normaux.' }
+}
+
+function Invoke-ScanUsb {
+    Set-Etape 14 'Cles USB...'
+    $script:GS_NbUsb = 0
+    foreach ($l in $GS_Usb) {
+        $f = @(Get-ChildItem -LiteralPath "$l\" -Recurse -Depth 4 -File -Force | Where-Object { $_.Name -match $GS_RegexExec } | Select-Object -First 300)
+        Add-Res Usb ORANGE "Lecteur USB branche : $l" "$($f.Count) fichier(s) executable(s) dessus. Demander au joueur ce que c'est."
+        foreach ($x in $f) { [void](Test-Fichier Usb $x.FullName "Sur la clé $l :" 'ORANGE' (' | ' + (Format-Date $x.LastWriteTime))) }
+    }
+    if (-not $GS_Usb.Count) { Add-Res Usb OK 'Aucun lecteur USB branche' }
+
+    foreach ($d in @(Get-CimInstance Win32_DiskDrive | Where-Object { $_.Model -match '(?i)virtual|veracrypt|imdisk|arsenal' })) {
+        Add-Res Usb ORANGE "Disque virtuel monte : $($d.Model)" 'Un disque virtuel (VHD, VeraCrypt...) peut cacher un cheat comme une clé USB.'
+    }
+
+    # Historique : quand chaque cle a ete branchee / debranchee
+    $n = 0
+    foreach ($d in @(Get-PnpDevice | Where-Object { $_.InstanceId -like 'USBSTOR\*' })) {
+        $script:GS_NbUsb++
+        $p = @(Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName 'DEVPKEY_Device_LastArrivalDate', 'DEVPKEY_Device_LastRemovalDate')
+        $arr = ($p | Where-Object KeyName -like '*Arrival*').Data
+        $ret = ($p | Where-Object KeyName -like '*Removal*').Data
+        $det = 'branchée ' + (Format-Date $arr) + ' | débranchée ' + (Format-Date $ret)
+        if ($ret -and $ret -gt $arr -and ((Get-Date) - $ret).TotalMinutes -lt $GS_MinutesUsb) {
+            $n++; Add-Res Usb ROUGE ("Clé USB débranchée il y a $([int]((Get-Date) - $ret).TotalMinutes) min : $($d.FriendlyName)") ($det + ' | juste avant le scan : demander pourquoi. Technique classique du cheat sur clé.')
+        } elseif (($ret -and $ret -gt $GS_Depuis) -or ($arr -and $arr -gt $GS_Depuis)) {
+            $n++; Add-Res Usb ORANGE ("Clé USB utilisée récemment : $($d.FriendlyName)") $det
+        }
+    }
+    Set-Stat Usb $script:GS_NbUsb
+    if (-not $n) { Add-Res Usb OK "Aucune clé USB branchée/débranchée depuis $GS_Heures h" "$script:GS_NbUsb clé(s) connue(s) au total." }
+}
+
+function Invoke-ScanJeu {
+    Set-Etape 22 'Minecraft (injection)...'
+    $script:GS_JeuxPids = @(); $script:GS_DossiersJeu = @(); $script:GS_DossiersActifs = @(); $script:GS_Comptes = @()
+    $javas = @(Get-CimInstance Win32_Process -Filter "Name='javaw.exe' OR Name='java.exe'")
+    $jeux = @($javas | Where-Object { $_.CommandLine -match $GS_RegexJeu })
+    if (-not $jeux.Count) {
+        Set-Stat Jeu 'FERME'
+        Add-Res Jeu ROUGE 'Minecraft n''est PAS lancé' 'Le joueur doit garder le jeu ouvert pendant tout le SS (fermer le jeu = esquive de SS). Injection et mémoire non vérifiées : fais-le relancer puis relance le scan.'
+    } else {
+        Set-Stat Jeu ('Ouvert (PID ' + (($jeux | ForEach-Object ProcessId) -join ', ') + ')')
+        # heure de demarrage du plus ancien Minecraft ouvert : le bot verifie qu'il n'a pas ete relance pendant le SS
+        Set-Stat JeuDebut (($jeux | ForEach-Object CreationDate | Sort-Object | Select-Object -First 1))
+    }
+
+    foreach ($p in $jeux) {
+        $script:GS_JeuxPids += $p.ProcessId
+        $cmd = "$($p.CommandLine)"; $t = "PID $($p.ProcessId)"
+        $age = (Get-Date) - $p.CreationDate
+        $ver = $(if ($cmd -match '--version\s+(\S+)') { $Matches[1] } else { '?' })
+        Add-Res Jeu INFO "Minecraft ouvert ($t) - version $ver" ('Lancé depuis ' + (Format-Duree $age) + ' | ' + $p.ExecutablePath) $p.ExecutablePath
+        # Compte Minecraft connecte dans ce jeu (donne par le launcher) : le bot verifie que c'est bien celui du joueur
+        $pseudo = $(if ($cmd -match '--username\s+(\S+)') { $Matches[1] }); $uuid = $(if ($cmd -match '--uuid\s+([0-9a-fA-F-]{32,36})') { $Matches[1] })
+        if ($pseudo -or $uuid) {
+            $script:GS_Comptes += [pscustomobject]@{ nom = $pseudo; uuid = $uuid }
+            Add-Res Jeu INFO "Compte Minecraft connecté : $pseudo" "UUID $uuid"
+        } else { Add-Res Jeu ORANGE 'Compte Minecraft du jeu introuvable' 'Le launcher ne donne pas le pseudo : le staff doit vérifier à la main que c''est bien le compte du joueur.' }
+        if ($age.TotalMinutes -lt 5) { Add-Res Jeu ORANGE 'Jeu relancé juste avant le scan' "Démarré il y a $([int]$age.TotalMinutes) min : relancer le jeu efface sa mémoire (et un cheat injecté)." }
+        if ($cmd -match '--gameDir\s+(?:"([^"]+)"|(\S+))') {
+            $gd = $Matches[1] + $Matches[2]; $script:GS_DossiersJeu += $gd
+            $gi = Get-Item -LiteralPath $gd -Force; if ($gi) { $script:GS_DossiersActifs += $gi.FullName.ToLower() }
+        }
+
+        # 1. Ce qui est injecte par la ligne de commande
+        foreach ($m in [regex]::Matches($cmd, '-javaagent:([^"\r\n]*?\.jar)')) {
+            $c = $m.Groups[1].Value
+            if ($c -match $GS_RegexTheseus) { Add-Res Jeu OK 'Agent Java du Modrinth App' 'theseus.jar : normal' $c; continue }
+            if (-not (Test-Path -LiteralPath $c)) { Add-Res Jeu ROUGE ('Agent Java disparu : ' + (Split-Path $c -Leaf)) 'Chargé au lancement du jeu puis supprimé (ou clé USB retiree).' $c; continue }
+            $a = Write-Jar Jeu $c $false 'Agent Java injecté au lancement :' $(if ((Test-SurUsb $c) -or $c -match '(?i)\\(temp|downloads|t.l.chargements|desktop|bureau)\\') { 'ROUGE' } else { 'ORANGE' })
+        }
+        foreach ($m in [regex]::Matches($cmd, '-agent(path|lib):(\S+)')) { Add-Res Jeu ROUGE ('Agent natif chargé dans le jeu : ' + $m.Groups[2].Value) 'DLL chargée par Java au démarrage.' $m.Groups[2].Value }
+        foreach ($o in '-Xbootclasspath/[ap]:\S+', '(?<!\S)(-noverify|-Xverify:none)', '-Djava\.system\.class\.loader=\S+', '(?i)-Dfabric\.addMods=\S+') {
+            foreach ($m in [regex]::Matches($cmd, $o)) { Add-Res Jeu ORANGE ('Option de lancement suspecte : ' + $m.Value) 'Permet de charger du code en plus dans le jeu.' }
+        }
+
+        $gp = Get-Process -Id $p.ProcessId
+        if (-not $gp.Modules) { Add-Res Jeu INFO 'DLL / mémoire du jeu illisibles' 'Relance en administrateur.'; continue }
+        $mods = @($gp.Modules)
+
+        # 2. DLL etrangeres chargees dans le jeu
+        Set-Etape 26 'Minecraft (DLL injectees)...'
+        $javaDir = Split-Path (Split-Path $p.ExecutablePath -Parent) -Parent
+        $dlls = @($mods | Where-Object { $_.FileName -and -not $_.FileName.StartsWith($env:windir, 'OrdinalIgnoreCase') -and -not $_.FileName.StartsWith($javaDir, 'OrdinalIgnoreCase') -and $_.FileName -notmatch $GS_RegexDllOk })
+        foreach ($d in $dlls) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $d.FileName
+            if ($sig.Status -eq 'Valid') { Add-Res Jeu INFO ('DLL signée dans le jeu : ' + $d.ModuleName) ($sig.SignerCertificate.Subject + ' | ' + $d.FileName) $d.FileName; continue }
+            # fausse extension (.tmp...) = DLL deguisee, technique typique des injecteurs
+            $deguise = $d.FileName -notmatch '(?i)\.dll$'
+            $niv = $(if ($deguise -or (Test-SurUsb $d.FileName) -or $d.FileName -match '(?i)\\(temp|downloads|t.l.chargements|desktop|bureau)\\') { 'ROUGE' } else { 'ORANGE' })
+            [void](Test-Fichier Jeu $d.FileName $(if ($deguise) { 'DLL DÉGUISÉE injectée dans le jeu :' } else { 'DLL NON signée injectée dans le jeu :' }) $niv)
+        }
+        if (-not $dlls.Count) { Add-Res Jeu OK "DLL du jeu : $($mods.Count) vérifiées, aucune etrangere" }
+
+        # 3. Threads qui ne demarrent dans aucune DLL (injection manuelle)
+        $plages = @($mods | ForEach-Object { , @($_.BaseAddress.ToInt64(), ($_.BaseAddress.ToInt64() + $_.ModuleMemorySize)) })
+        $sus = @(); $lus = 0
+        foreach ($th in @($gp.Threads)) {
+            $a = [GlowNatif]::DebutThread([uint32]$th.Id)
+            if ($a -le 0) { continue }
+            $lus++
+            $dedans = $false
+            foreach ($pl in $plages) { if ($a -ge $pl[0] -and $a -lt $pl[1]) { $dedans = $true; break } }
+            if (-not $dedans) { $sus += ('thread {0} -> 0x{1:X}' -f $th.Id, $a) }
+        }
+        if ($sus.Count) { Add-Res Jeu ROUGE "Threads injectés dans le jeu : $($sus.Count)" ('Ils ne demarrent dans aucune DLL (injection manuelle / manual map) : ' + (($sus | Select-Object -First 5) -join ', ')) }
+        elseif ($lus) { Add-Res Jeu OK "Threads du jeu : $lus vérifiés, tous normaux" }
+
+        # 4. Memoire du jeu : le code d'un cheat y reste meme si la cle a ete retiree
+        Set-Etape 30 'Minecraft (lecture de la mémoire, jusqu''a 90 s)...'
+        $lu = 0L; $err = $null
+        $nb = $GS_ChJeu.Memoire([int]$p.ProcessId, 32GB, 90, [ref]$lu, [ref]$err)
+        if ($null -eq $nb) { Add-Res Jeu INFO 'Mémoire du jeu illisible' $err; continue }
+        $tr = @(Get-Trouves $nb $GS_InfosJeu $GS_MotifsJeu)
+        $forts = @()
+        foreach ($x in $tr) {
+            # preuve forte = chemin de classe / fichier de config du cheat. Une simple mention (nom, site) peut venir du chat ou d'OpSec.
+            if (@($x.Bruts | Where-Object { $_ -match '[/$]|mixins|\.json|[^\x20-\x7E]' }).Count) { $forts += $x; Add-Cheat Jeu $x 'chargé dans la mémoire du jeu' '' " | $t" }
+            else { Add-Res Jeu INFO "Simple mention de $($x.Sig.Nom) en mémoire (ignorée)" ('preuves : ' + ($x.Preuves -join ', ') + ' | normal avec OpSec ou si quelqu''un en parle dans le chat') }
+        }
+        $tr = $forts
+        $str = @(); $mots = @()
+        for ($i = 0; $i -lt $nb.Length; $i++) {
+            if (-not $nb[$i]) { continue }
+            if ($GS_InfosJeu[$i].Genre -eq 'struct') { $str += "$($GS_MotifsJeu[$i]) (x$($nb[$i]))" }
+            if ($GS_InfosJeu[$i].Genre -eq 'mot') { $mots += "$($GS_MotifsJeu[$i]) (x$($nb[$i]))" }
+        }
+        # cheat deja identifie : les noms de modules ne font que le confirmer (pas de doublon dans les alertes)
+        $confirme = $(if ($tr.Count) { ' | confirme ' + (($tr | ForEach-Object { $_.Sig.Nom }) -join ', ') })
+        if ($str.Count) { Add-Res Jeu $(if ($tr.Count) { 'INFO' } else { 'ROUGE' }) 'Classes rangées comme un client de triche en mémoire' (($str -join ', ') + $confirme + " | $t") }
+        if ($mots.Count) { Add-Res Jeu $(if ($tr.Count) { 'INFO' } elseif ($mots.Count -ge 3 -or $str.Count) { 'ROUGE' } else { 'ORANGE' }) "Noms de modules de triche en mémoire : $($mots.Count)" (($mots -join ', ') + $(if ($confirme) { $confirme } else { ' | 1 ou 2 mots seuls peuvent venir du chat' })) }
+        $partiel = $(if ($err) { " (partiel : $err)" } else { '' })
+        if (-not ($tr.Count -or $str.Count -or $mots.Count)) { Add-Res Jeu OK ('Mémoire du jeu : {0:N1} Go lus, aucun cheat{1}' -f ($lu / 1GB), $partiel) }
+        else { Add-Res Jeu INFO ('Mémoire du jeu : {0:N1} Go lus{1}' -f ($lu / 1GB), $partiel) }
+    }
+
+    # Autres programmes Java (injecteurs / clients Java lances a part)
+    Set-Etape 45 'Autres programmes Java...'
+    foreach ($p in @($javas | Where-Object { $script:GS_JeuxPids -notcontains $_.ProcessId })) {
+        $cmd = "$($p.CommandLine)"
+        if ($cmd -match '(?i)jetbrains|gradle|eclipse|vscode|languageserver|sonarlint') { continue }
+        Add-Res Jeu ORANGE "Autre programme Java ouvert (PID $($p.ProcessId))" $cmd $p.ExecutablePath
+        if ($cmd -match '-jar\s+"?([^"]+?\.jar)') { [void](Write-Jar Jeu $Matches[1] $false 'Programme Java lancé a cote du jeu :') }
+        $lu = 0L; $err = $null
+        foreach ($x in @(Get-Trouves ($GS_ChTout.Memoire([int]$p.ProcessId, 2GB, 15, [ref]$lu, [ref]$err)) $GS_InfosTout $GS_MotifsTout)) { Add-Cheat Jeu $x "programme Java PID $($p.ProcessId)" $p.ExecutablePath }
+    }
+    Set-Stat Comptes @($script:GS_Comptes)
+
+    # Fenetres invisibles sur les captures (menus de cheat "stream-proof")
+    Set-Etape 48 'Fenêtres cachées aux captures...'
+    foreach ($f in [GlowNatif]::FenetresCachees()) {
+        $x = $f.Split('|', 4); $fp = [int]$x[0]
+        if ($fp -eq $PID) { continue }
+        $pr = Get-CimInstance Win32_Process -Filter "ProcessId=$fp"
+        $exe = "$($pr.ExecutablePath)"
+        $sig = $(if ($exe) { Get-AuthenticodeSignature -LiteralPath $exe })
+        $niv = $(if ($sig.Status -eq 'Valid') { 'ORANGE' } else { 'ROUGE' })
+        $vis = $(if ($x[2] -eq '1') { 'visible' } else { 'cachée' })
+        $tr = @(); if ($exe) { $tr = @(Find-CheatFichier $exe) }
+        foreach ($t in $tr) { Add-Cheat Jeu $t "fenêtre stream-proof de $($pr.Name)" $exe }
+        if (-not $tr.Count) { Add-Res Jeu $niv "Fenêtre cachée aux captures d'écran : $($pr.Name)" ("titre '$($x[3])' ($vis) | invisible sur OBS / Discord : typique des menus de cheat | " + $(if ($sig.Status -eq 'Valid') { 'signé ' + $sig.SignerCertificate.Subject } else { 'NON signé' })) $exe }
+    }
+}
+
+function Invoke-ScanMods {
+    Set-Etape 55 'Mods...'
+    $script:GS_DossiersJeu += "$env:APPDATA\.minecraft"
+    $script:GS_DossiersJeu += @(Get-Item "$env:APPDATA\ModrinthApp\profiles\*", "$env:APPDATA\com.modrinth.theseus\profiles\*", "$env:USERPROFILE\curseforge\minecraft\Instances\*", "$env:APPDATA\PrismLauncher\instances\*\*minecraft", "$env:APPDATA\.feather\*", "$env:USERPROFILE\.lunarclient\offline\multiver" -Force | Where-Object PSIsContainer | ForEach-Object FullName)
+    $script:GS_DossiersJeu = @($script:GS_DossiersJeu | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | ForEach-Object { (Get-Item -LiteralPath $_ -Force).FullName } | Sort-Object -Unique)
+    $script:GS_ModIds = @{}
+    $total = 0; $alertes = 0
+    $dossiersCheat = @{ 'meteor-client' = 'Meteor Client'; 'wurst' = 'Wurst'; 'liquidbounce' = 'LiquidBounce'; 'rusherhack' = 'RusherHack'; 'thunderhack' = 'ThunderHack'; 'futureclient' = 'Future'; 'impact' = 'Impact'; 'aristois' = 'Aristois'; 'konas' = 'Konas'; 'novoline' = 'Novoline'; 'sigma' = 'Sigma'; 'rise' = 'Rise'; 'bleach' = 'BleachHack'; 'boze' = 'Boze'; 'vape' = 'Vape V4'; 'argon' = 'Argon'; 'prestige' = 'Prestige' }
+    foreach ($dj in $script:GS_DossiersJeu) {
+        # Dossiers de configuration laisses par des clients de triche
+        foreach ($sd in @(Get-ChildItem -LiteralPath $dj -Directory -Force)) {
+            $c = $dossiersCheat[$sd.Name.ToLower()]
+            if ($c) { $alertes++; Add-Res Mods $(if ($sd.LastWriteTime -gt $GS_Depuis) { 'ROUGE' } else { 'ORANGE' }) "$c : dossier de configuration '$($sd.Name)'" ('Créé par le client de triche quand il a été lancé | modifié le ' + (Format-Date $sd.LastWriteTime)) $sd.FullName $c }
+        }
+        $dos = Join-Path $dj 'mods'
+        if (-not (Test-Path -LiteralPath $dos)) { continue }
+        $ids = @{}
+        $jars = @(Get-ChildItem -LiteralPath $dos -File -Force | Where-Object { $_.Name -match '(?i)\.jar(\.disabled)?$' })
+        $total += $jars.Count
+        foreach ($j in $jars) {
+            $a = Write-Jar Mods $j.FullName $true 'Mod'
+            if ($a.ModId) { $ids[$a.ModId] = 1 }
+            if ($a.Trouves.Count -or $a.Niveau) { $alertes++ }
+        }
+        $script:GS_ModIds[$dj.ToLower()] = $ids
+        # Jars de version : un client modifie (cheat colle dans le jar du jeu) se cache ici
+        foreach ($vj in @(Get-ChildItem -LiteralPath (Join-Path $dj 'versions') -Recurse -Depth 1 -Filter *.jar -File -Force | Sort-Object LastWriteTime -Descending | Select-Object -First 8)) {
+            foreach ($t in @((Test-Jar $vj.FullName $false).Trouves)) { $alertes++; Add-Cheat Mods $t "dans le jar de version $($vj.Name)" $vj.FullName ' | client Minecraft modifie' }
+        }
+        $recent = @($jars | Where-Object { $_.LastWriteTime -gt $GS_Depuis }).Count
+        Add-Res Mods INFO "Dossier mods : $($jars.Count) jar(s), $recent modifié(s) depuis $GS_Heures h" '' $dos
+    }
+    $lp = "$env:APPDATA\.minecraft\launcher_profiles.json"
+    if ((Read-Log $lp) -match '"javaArgs"\s*:\s*"([^"]*-javaagent[^"]*)"') { $alertes++; Add-Res Mods ORANGE 'Agent Java dans un profil du launcher Minecraft' $Matches[1] $lp }
+    Set-Stat Mods $total
+    if (-not $alertes) { Add-Res Mods OK "$total mod(s) analysé(s), aucun suspect" }
+}
+
+function Invoke-ScanLogs {
+    Set-Etape 65 'Logs du jeu...'
+    $n = 0
+    $regexTouche = '(?i)key\.[\w-]+\.(killaura|kill_aura|triggerbot|trigger_bot|aimassist|aim_assist|autoclicker|auto_clicker|autocrystal|auto_crystal|autototem|auto_totem|clickgui|click_gui|selfdestruct)'
+    foreach ($dj in $script:GS_DossiersJeu) {
+        foreach ($l in @(Get-ChildItem -LiteralPath (Join-Path $dj 'logs') -File -Force | Where-Object { $_.Name -match '\.log(\.gz)?$' -and $_.LastWriteTime -gt (Get-Date).AddDays(-7) } | Sort-Object LastWriteTime -Descending | Select-Object -First 40)) {
+            $txt = Read-Log $l.FullName
+            # On retire les lignes qui CITENT un cheat sans prouver qu'il est installe :
+            # le chat, et les mods anti-sondes (OpSec...) qui notent les touches "key.meteor-client..." que le SERVEUR teste.
+            $sansChat = $txt -replace "(?im)^.*(\[CHAT\]|opsec|\[translation:|\[keybind:|translation.?(exploit|probe|guard|protect)|sign.?(exploit|translation)|'key\.[^']+'\s*->).*$", ''
+            foreach ($t in @(Get-Trouves ($GS_ChTout.Texte($sansChat)) $GS_InfosTout $GS_MotifsTout)) {
+                $m = $t.Bruts[0]; $i = $sansChat.IndexOf($m, [StringComparison]::OrdinalIgnoreCase)
+                $ligne = $(if ($i -ge 0) { $d = $sansChat.LastIndexOf("`n", $i) + 1; $f = $sansChat.IndexOf("`n", $i); if ($f -lt 0) { $f = $sansChat.Length }; $sansChat.Substring($d, [Math]::Min(220, $f - $d)).Trim() })
+                $n++; Add-Cheat Logs $t "trace dans le log $($l.Name)" $l.FullName (" | ligne : $ligne | " + (Format-Date $l.LastWriteTime))
+            }
+            $tm = @([regex]::Matches($sansChat, $regexTouche) | ForEach-Object Value | Sort-Object -Unique)
+            if ($tm.Count) { $n++; Add-Res Logs ROUGE "Raccourcis de modules de triche dans $($l.Name)" (($tm | Select-Object -First 6) -join ', ') $l.FullName }
+        }
+        # Mods charges par le jeu mais supprimes du dossier depuis
+        $latest = Join-Path $dj 'logs\latest.log'
+        $ids = $script:GS_ModIds[$dj.ToLower()]
+        if ($ids -and $script:GS_DossiersActifs -contains $dj.ToLower() -and (Test-Path -LiteralPath $latest)) {
+            $txt = Read-Log $latest
+            $bloc = [regex]::Match($txt, '(?s)Loading \d+ mods:\s*\r?\n(.*?)(\r?\n\S)')
+            if ($bloc.Success) {
+                foreach ($m in [regex]::Matches($bloc.Groups[1].Value, '(?m)^\s+-\s+([a-z0-9_.\-]+)\s')) {
+                    $id = $m.Groups[1].Value
+                    if ($ids[$id] -or $id -match '^(minecraft|java|fabricloader|mixinextras)$') { continue }
+                    $s = Find-CheatNom $id
+                    $n++; Add-Res Logs $(if ($s) { 'ROUGE' } else { 'ORANGE' }) "Mod chargé par le jeu mais plus dans le dossier : $id" ('Présent au lancement (latest.log) puis retiré du dossier mods : supprimé pendant la partie ?' + $(if ($s) { " | correspond a $($s.Nom)" })) $latest $(if ($s) { $s.Nom })
+                }
+            }
+        }
+    }
+    if (-not $n) { Add-Res Logs OK 'Logs du jeu : rien de suspect' "$(@($script:GS_DossiersJeu).Count) dossier(s) de jeu, logs des 7 derniers jours (hors chat)." }
+}
+
+function Invoke-ScanProgrammes {
+    Set-Etape 72 'Programmes ouverts...'
+    $n = 0; $vus = @{}; $profonds = @()
+    foreach ($p in @(Get-CimInstance Win32_Process)) {
+        $x = "$($p.ExecutablePath)"
+        if (-not $x -or $vus[$x.ToLower()] -or $script:GS_JeuxPids -contains $p.ProcessId) { continue }
+        $vus[$x.ToLower()] = 1
+        if ($p.Name -match $GS_RegexSouris) { Add-Res Macros $(if ($p.Name -match '(?i)bloody') { 'ORANGE' } else { 'INFO' }) "Logiciel de souris ouvert : $($p.Name)" 'Peut faire des macros / du clic automatique : regarder ses profils avec le joueur.' $x }
+        if (Test-SurUsb $x) { $n++; Add-Res Programmes ROUGE ('Programme lancé depuis une clé USB : ' + $p.Name) $x $x; [void](Test-Fichier Programmes $x 'Programme ouvert depuis la clé :'); continue }
+        if (-not (Test-Path -LiteralPath $x)) { $n++; Add-Res Programmes ROUGE ('Programme ouvert dont le fichier a disparu : ' + $p.Name) 'Le fichier a été supprimé pendant qu''il tournait (ou était sur une clé retiree).' $x; continue }
+        if ($x -match $GS_DossierSysteme) { continue }
+        if ((Get-AuthenticodeSignature -LiteralPath $x).Status -ne 'Valid') { $profonds += $p }
+        elseif (Find-CheatNom $p.Name) { $n++; [void](Test-Fichier Programmes $x 'Programme ouvert :') }
+    }
+    # Programmes non signes : on lit leur fichier et leur memoire pour reconnaitre le cheat meme renomme
+    Set-Etape 76 'Programmes non signes (mémoire)...'
+    foreach ($p in @($profonds | Select-Object -First 15)) {
+        $x = $p.ExecutablePath
+        if (Test-Fichier Programmes $x "Programme ouvert (PID $($p.ProcessId)) :") { $n++; continue }
+        $lu = 0L; $err = $null
+        $tr = @(Get-Trouves ($GS_ChTout.Memoire([int]$p.ProcessId, 512MB, 6, [ref]$lu, [ref]$err)) $GS_InfosTout $GS_MotifsTout)
+        foreach ($t in $tr) { $n++; Add-Cheat Programmes $t "programme ouvert $($p.Name) (reconnu dans sa mémoire)" $x }
+    }
+    if (-not $n) { Add-Res Programmes OK "Programmes ouverts : rien de suspect ($(@($profonds).Count) non signé(s) analysé(s))" }
+
+    if (-not $GS_Admin) { Add-Res Programmes ORANGE 'BAM / Prefetch non vérifiés' 'Il faut lancer le scan en administrateur.'; return }
+
+    # BAM : chaque programme lance + heure, meme supprime ou lance depuis une cle
+    Set-Etape 80 'Programmes lancés (BAM)...'
+    $n = 0
+    foreach ($k in @(Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\bam\State\UserSettings', 'HKLM:\SYSTEM\CurrentControlSet\Services\bam\UserSettings')) {
+        foreach ($v in $k.GetValueNames()) {
+            if ($v -notlike '\Device\*') { continue }
+            $b = $k.GetValue($v)
+            if ($b -isnot [byte[]] -or $b.Length -lt 8) { continue }
+            $quand = [DateTime]::FromFileTime([BitConverter]::ToInt64($b, 0))
+            if ($quand -lt $GS_Depuis) { continue }
+            $c = Convert-Chemin $v; $det = ' | lancé le ' + (Format-Date $quand)
+            $nom = Split-Path $v -Leaf; $s = Find-CheatNom $nom
+            if (-not $c) { $n++; Add-Res Programmes ROUGE ('Lancé depuis un lecteur qui n''est PLUS branche : ' + $nom) ("Typique d'un cheat sur clé USB" + $det + $(if ($s) { " | le nom correspond a $($s.Nom)" })) $v $(if ($s) { "$($s.Nom) (nom)" }) }
+            elseif (Test-SurUsb $c) { $n++; [void](Test-Fichier Programmes $c 'Lancé depuis une clé USB :' 'ROUGE' $det) }
+            elseif (-not (Test-Path -LiteralPath $c)) {
+                if ($s) { $n++; Add-Res (Get-CatSig $s Programmes) ORANGE "$($s.Nom) lancé puis supprimé : $nom" ("le nom correspond a $($s.Nom)" + $det) $c "$($s.Nom) (nom)" }
+                elseif ($c -notmatch '(?i)\\(Windows|Program Files[^\\]*|AppData\\Local\\Temp|WindowsApps)\\' -and -not ((Test-OutilCapture $nom) -and $c -match '(?i)\\(Medal|obs-studio)\\')) { $n++; Add-Res Programmes ORANGE ('Programme lancé puis supprimé : ' + $nom) ('A demander au joueur' + $det) $c }
+            }
+            elseif ($c -notmatch $GS_DossierSysteme -and (Get-AuthenticodeSignature -LiteralPath $c).Status -ne 'Valid') { if (Test-Fichier Programmes $c 'Programme lancé :' '' $det) { $n++ } }
+        }
+    }
+    if (-not $n) { Add-Res Programmes OK "BAM : rien de suspect depuis $GS_Heures h" }
+
+    # Prefetch
+    $pf = @(Get-ChildItem 'C:\Windows\Prefetch' -Filter *.pf -Force)
+    if ($pf.Count -lt 20) { Add-Res Traces ROUGE "Prefetch presque vide ($($pf.Count) fichiers)" 'Le dossier a probablement été vide pour cacher des traces.' }
+    $n = 0
+    foreach ($f in ($pf | Where-Object { $_.LastWriteTime -gt $GS_Depuis })) {
+        $exe = $f.Name -replace '-[0-9A-F]{8}\.pf$', ''
+        $s = Find-CheatNom $exe
+        if ($s) { $n++; Add-Res (Get-CatSig $s Programmes) ORANGE "Prefetch : $($s.Nom) lancé ($exe)" ("dernier lancement " + (Format-Date $f.LastWriteTime)) $f.FullName "$($s.Nom) (nom)" }
+        elseif ($exe -match $GS_RegexNom -and -not (Test-OutilCapture $exe)) { $n++; Add-Res Programmes ORANGE "Prefetch : $exe" ("nom suspect | dernier lancement " + (Format-Date $f.LastWriteTime)) $f.FullName }
+    }
+    if (-not $n) { Add-Res Programmes OK "Prefetch : $($pf.Count) fichiers, rien de suspect" }
+}
+
+function Invoke-ScanFichiers {
+    Set-Etape 86 'Fichiers récents...'
+    $n = 0
+    # Raccourcis "Recent" : fichiers ouverts, meme depuis une cle retiree depuis
+    $sh = New-Object -ComObject WScript.Shell
+    foreach ($l in @(Get-ChildItem "$env:APPDATA\Microsoft\Windows\Recent\*.lnk" -Force | Where-Object { $_.LastWriteTime -gt $GS_Depuis })) {
+        $c = $sh.CreateShortcut($l.FullName).TargetPath
+        if ($c -notmatch '^[A-Za-z]:\\') { continue }
+        $det = ' | ouvert le ' + (Format-Date $l.LastWriteTime)
+        $exec = $c -match $GS_RegexExec
+        $nom = Split-Path $c -Leaf; $s = Find-CheatNom $nom
+        if (-not (Test-Path -LiteralPath ($c.Substring(0, 3)))) { $n++; Add-Res Fichiers $(if ($exec) { 'ROUGE' } else { 'ORANGE' }) ('Ouvert depuis un lecteur qui n''existe plus : ' + $nom) ($c + $det) $c $(if ($s) { "$($s.Nom) (nom)" }) }
+        elseif (Test-SurUsb $c) { $n++; Add-Res Fichiers $(if ($exec) { 'ROUGE' } else { 'ORANGE' }) ('Ouvert depuis une clé USB : ' + $nom) ($c + $det) $c $(if ($s) { "$($s.Nom) (nom)" }) }
+        elseif ($exec -and (Test-Path -LiteralPath $c) -and ($c -match '(?i)\.jar$' -or (Get-AuthenticodeSignature -LiteralPath $c).Status -ne 'Valid')) { if (Test-Fichier Fichiers $c 'Fichier ouvert récemment :' '' $det) { $n++ } }
+    }
+
+    # Jars / exe / dll recents dans Telechargements, Bureau, Documents, Temp
+    $telech = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders').'{374DE290-123F-4565-9164-39C4925E467B}'
+    foreach ($r in @($telech, [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'), $env:TEMP) | Where-Object { $_ } | Sort-Object -Unique) {
+        # jars et zips : quel que soit leur age (un cheat telecharge il y a un mois compte aussi) ; exe/dll : 30 jours
+        $limite = (Get-Date).AddDays(-30)
+        foreach ($f in @(Get-ChildItem -LiteralPath $r -Recurse -Depth 3 -File -Force | Where-Object { ($_.Name -match '(?i)\.(jar|zip)$' -and $_.Length -lt 200MB) -or ($_.Name -match '(?i)\.(exe|dll|ahk)$' -and $_.LastWriteTime -gt $limite) } | Sort-Object LastWriteTime -Descending | Select-Object -First 600)) {
+            if ($f.FullName -match $GS_RegexTheseus) { continue }
+            if ($f.Extension -eq '.zip') { foreach ($t in @((Test-Jar $f.FullName $false).Trouves)) { $n++; Add-Cheat Fichiers $t "Archive zip : $($f.Name)" $f.FullName (' | ' + (Format-Date $f.LastWriteTime)) }; continue }
+            if ($f.Extension -eq '.ahk') { $n++; Add-Res Macros ORANGE "Script AutoHotkey récent : $($f.Name)" ('Peut faire du clic automatique : ouvrir le script avec le joueur | ' + (Format-Date $f.LastWriteTime)) $f.FullName; continue }
+            if ($f.Extension -ne '.jar' -and (Get-AuthenticodeSignature -LiteralPath $f.FullName).Status -eq 'Valid') { continue }
+            if (Test-Fichier Fichiers $f.FullName 'Fichier trouvé :' '' (' | ' + (Format-Date $f.LastWriteTime))) { $n++ }
+        }
+    }
+
+    # Corbeille
+    foreach ($i in @((New-Object -ComObject Shell.Application).Namespace(10).Items())) {
+        if ($i.Path -notmatch $GS_RegexExec) { continue }
+        $quand = $i.ExtendedProperty('System.Recycle.DateDeleted')
+        if ($quand -and $quand -lt $GS_Depuis) { continue }
+        $det = ' | supprimé le ' + (Format-Date $quand) + ' depuis ' + $i.ExtendedProperty('System.Recycle.DeletedFrom')
+        if (Test-Fichier Fichiers $i.Path "Dans la corbeille ($($i.Name)) :" $(if ($i.Path -match '(?i)\.jar$') { 'ORANGE' } else { 'INFO' }) $det) { $n++ }
+    }
+    if (-not $n) { Add-Res Fichiers OK 'Rien de suspect' 'Téléchargements, Bureau, Documents, Temp (jars et zips de tout âge, exe des 30 derniers jours), fichiers récents et corbeille.' }
+}
+
+# =====================================================================
+#  Lancement du scan
+# =====================================================================
+try {
+    Invoke-ScanSysteme
+    Invoke-ScanTraces
+    Invoke-ScanUsb
+    Invoke-ScanJeu
+    Invoke-ScanMods
+    Invoke-ScanLogs
+    Invoke-ScanProgrammes
+    Invoke-ScanFichiers
+    # Le jeu a-t-il ete ferme pendant le scan ?
+    foreach ($id in $script:GS_JeuxPids) {
+        if (-not (Get-Process -Id $id)) { Add-Res Jeu ROUGE 'Minecraft a été FERME pendant le scan' "Le jeu (PID $id) s'est ferme pendant le SS : esquive de SS ?"; Set-Stat Jeu 'FERME pendant le scan'; Set-Stat JeuDebut $null }
+    }
+    Set-Etape 100 'Scan termine.'
+} catch {
+    if ($GS_Sync) { $GS_Sync.Erreur = "$_" } else { Write-Host "ERREUR : $_" -ForegroundColor Red }
+} finally {
+    if ($GS_Sync) { $GS_Sync.Fini = $true }
+}
+}   # fin de $GS_CodeScan
+
+# =====================================================================
+#  FENETRE
+# =====================================================================
+$GS_Cats = [ordered]@{
+    Resume = 'Résumé'; Cheats = 'Cheats identifiés'; Systeme = 'Système'; Traces = 'Effacement de traces'
+    Jeu = 'Minecraft / injection'; Mods = 'Mods'; Logs = 'Logs du jeu'; Programmes = 'Programmes'
+    Macros = 'Macros / autoclick'; Usb = 'USB'; Fichiers = 'Fichiers / corbeille'
+}
+$GS_Icones = @{ Resume = 0xE80F; Cheats = 0xEA18; Systeme = 0xE770; Traces = 0xE74D; Jeu = 0xE7FC; Mods = 0xE7B8; Logs = 0xE8A5; Programmes = 0xE71D; Macros = 0xE962; Usb = 0xE88E; Fichiers = 0xE8B7 }
+$GS_Rang = @{ ROUGE = 0; ORANGE = 1; INFO = 2; OK = 3 }
+$GS_Couleurs = @{ ROUGE = '#FF5A5F'; ORANGE = '#FFB020'; OK = '#3DD68C'; INFO = '#8A8174' }
+$GS_Fonds = @{ ROUGE = '#2EFF5A5F'; ORANGE = '#2EFFB020'; OK = '#263DD68C'; INFO = '#1FFFFFFF' }
+$GS_NivTexte = @{ ROUGE = 'ALERTE'; ORANGE = 'À VÉRIFIER'; OK = 'OK'; INFO = 'INFO' }
+
+$GS_Xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Glow SMP SS" Width="1380" Height="870" MinWidth="1100" MinHeight="640"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Background="#0E0C09" Foreground="#F2EDE4" FontFamily="Segoe UI" UseLayoutRounding="True">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="64" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </WindowChrome.WindowChrome>
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#F2EDE4"/>
+      <Setter Property="Background" Value="#1D1912"/>
+      <Setter Property="BorderBrush" Value="#3A3122"/>
+      <Setter Property="Padding" Value="16,9"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="9" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#FFC83D"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="BtnFenetre" TargetType="Button">
+      <Setter Property="Foreground" Value="#BDB3A2"/>
+      <Setter Property="Width" Value="48"/>
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="FontSize" Value="10"/>
+      <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#2C251A"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="BtnFermer" TargetType="Button" BasedOn="{StaticResource BtnFenetre}">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#E81123"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Etiquette" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#8A8174"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style x:Key="Icone" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Puce" TargetType="Border">
+      <Setter Property="Background" Value="#1AFFFFFF"/>
+      <Setter Property="BorderBrush" Value="#22FFFFFF"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="15"/>
+      <Setter Property="Padding" Value="12,5"/>
+      <Setter Property="Margin" Value="0,0,8,0"/>
+    </Style>
+    <Style x:Key="Carte" TargetType="Border">
+      <Setter Property="Background" Value="#16120D"/>
+      <Setter Property="BorderBrush" Value="#2A2319"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="16,14"/>
+      <Setter Property="Margin" Value="0,0,12,0"/>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="9"/>
+      <Setter Property="MinWidth" Value="9"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" IsDirectionReversed="True" Focusable="False">
+              <Track.Thumb>
+                <Thumb>
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb">
+                      <Border x:Name="T" Background="#3E3424" CornerRadius="4" Margin="2,0,2,0"/>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Background" Value="#FFC83D"/></Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Border x:Name="Racine" BorderBrush="#3A3020" BorderThickness="1" Background="#0E0C09">
+    <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="64"/><RowDefinition/></Grid.RowDefinitions>
+
+      <!-- EN-TETE -->
+      <Border>
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#4A2E06" Offset="0"/><GradientStop Color="#22180A" Offset="0.35"/><GradientStop Color="#120F0B" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center">
+            <Viewbox Width="40" Height="40">
+              <Canvas Width="100" Height="100">
+                <Canvas.Effect><DropShadowEffect Color="#FFC83D" BlurRadius="26" ShadowDepth="0" Opacity="0.8"/></Canvas.Effect>
+                <Polygon Points="18,8 82,8 89,64 11,64" Fill="#FFE97A"/>
+                <Polygon Points="18,8 52,8 13,50" Fill="#FFF6C4" Opacity="0.75"/>
+                <Polygon Points="11,64 89,64 80,80 20,80" Fill="#F7941D"/>
+                <Polygon Points="20,80 80,80 76,88 24,88" Fill="#E05A23"/>
+                <Rectangle Canvas.Left="31" Canvas.Top="28" Width="9" Height="14" Fill="#5A3A12"/>
+                <Rectangle Canvas.Left="35" Canvas.Top="28" Width="5" Height="6" Fill="#FFFFFF"/>
+                <Rectangle Canvas.Left="60" Canvas.Top="28" Width="9" Height="14" Fill="#9C7A3A"/>
+                <Rectangle Canvas.Left="64" Canvas.Top="28" Width="5" Height="6" Fill="#FFFFFF"/>
+                <Rectangle Canvas.Left="40" Canvas.Top="46" Width="5" Height="5" Fill="#9C7A3A"/>
+                <Rectangle Canvas.Left="55" Canvas.Top="46" Width="5" Height="5" Fill="#9C7A3A"/>
+                <Rectangle Canvas.Left="44" Canvas.Top="50" Width="12" Height="5" Fill="#9C7A3A"/>
+              </Canvas>
+            </Viewbox>
+            <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
+              <TextBlock FontSize="21" FontWeight="Black"><Run Text="GLOW" Foreground="#FFD54A"/><Run Text=" SMP" Foreground="#FFFFFF"/></TextBlock>
+              <TextBlock Text="SCREENSHARE  •  ANTI-CHEAT" Foreground="#F7941D" FontSize="9.5" FontWeight="Bold" Margin="1,0,0,0"/>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border Style="{StaticResource Puce}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE7F4;" Foreground="#FFC83D"/><TextBlock x:Name="TxtMachine" Margin="8,0,0,0" FontFamily="Consolas" FontSize="12"/></StackPanel></Border>
+            <Border Style="{StaticResource Puce}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE72E;" Foreground="#FFC83D"/><TextBlock x:Name="TxtDroits" Margin="8,0,0,0" FontFamily="Consolas" FontSize="12" Text="..."/></StackPanel></Border>
+            <Border Style="{StaticResource Puce}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE7FC;" Foreground="#FFC83D"/><TextBlock x:Name="TxtJeu" Margin="8,0,0,0" FontFamily="Consolas" FontSize="12" Text="Minecraft : ..."/></StackPanel></Border>
+            <Border Style="{StaticResource Puce}"><TextBlock x:Name="TxtVersion" FontFamily="Consolas" FontSize="12" Foreground="#BDB3A2"/></Border>
+          </StackPanel>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
+            <Button x:Name="BtnMin" Style="{StaticResource BtnFenetre}" Content="&#xE921;"/>
+            <Button x:Name="BtnMax" Style="{StaticResource BtnFenetre}" Content="&#xE922;"/>
+            <Button x:Name="BtnFermer" Style="{StaticResource BtnFermer}" Content="&#xE8BB;"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Border Height="2" VerticalAlignment="Bottom">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#FFE97A" Offset="0"/><GradientStop Color="#F7941D" Offset="0.4"/><GradientStop Color="#00F7941D" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+
+      <!-- CORPS -->
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="236"/><ColumnDefinition/></Grid.ColumnDefinitions>
+
+        <Border Background="#110E0A" BorderBrush="#241E15" BorderThickness="0,0,1,0">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="NAVIGATION" Style="{StaticResource Etiquette}" Margin="24,20,0,8"/>
+            <Border DockPanel.Dock="Bottom" Margin="14" Padding="14,12" CornerRadius="12" Background="#14211A" BorderBrush="#24402F" BorderThickness="1">
+              <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Style="{StaticResource Icone}" Text="&#xEA18;" Foreground="#3DD68C" FontSize="14"/>
+                  <TextBlock Text="LECTURE SEULE" Foreground="#3DD68C" FontSize="11" FontWeight="Bold" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" Foreground="#9FB5A6" FontSize="11.5" Margin="0,6,0,0"
+                           Text="Rien n'est modifié, installé ni supprimé. Seul le rapport du scan est envoyé, uniquement dans ton salon SS. L'antivirus n'est pas touché."/>
+              </StackPanel>
+            </Border>
+            <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+              <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                  <Setter Property="Cursor" Value="Hand"/>
+                  <Setter Property="Template">
+                    <Setter.Value>
+                      <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="9" Margin="10,1,10,1" Padding="12,9,10,9">
+                          <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1C1711"/></Trigger>
+                          <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Bd" Property="Background">
+                              <Setter.Value>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#40FFC83D" Offset="0"/><GradientStop Color="#08FFC83D" Offset="1"/></LinearGradientBrush>
+                              </Setter.Value>
+                            </Setter>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Setter.Value>
+                  </Setter>
+                </Style>
+              </ListBox.ItemContainerStyle>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Icone}" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{Binding IconeCouleur}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Nom}" Foreground="{Binding Couleur}" FontSize="13.5" VerticalAlignment="Center"/>
+                    <Border Grid.Column="2" Visibility="{Binding RougeVis}" Background="#33FF5A5F" CornerRadius="8" Padding="7,1" Margin="6,0,0,0">
+                      <TextBlock Text="{Binding Rouge}" Foreground="#FF7A7E" FontSize="11" FontWeight="Bold"/>
+                    </Border>
+                    <Border Grid.Column="3" Visibility="{Binding OrangeVis}" Background="#33FFB020" CornerRadius="8" Padding="7,1" Margin="4,0,0,0">
+                      <TextBlock Text="{Binding Orange}" Foreground="#FFC24D" FontSize="11" FontWeight="Bold"/>
+                    </Border>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+        </Border>
+
+        <Grid Grid.Column="1" Margin="24,20,20,10">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+          <!-- VERDICT + ACTIONS -->
+          <Grid Margin="0,0,4,0">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="210"/></Grid.ColumnDefinitions>
+            <Grid Margin="0,0,16,8">
+              <Border x:Name="Lueur" CornerRadius="16" Background="#16120D">
+                <Border.Effect><DropShadowEffect x:Name="LueurEffet" Color="#FFC83D" BlurRadius="30" ShadowDepth="0" Opacity="0.35"/></Border.Effect>
+              </Border>
+              <Border x:Name="BoxVerdict" CornerRadius="16" BorderThickness="1" BorderBrush="#FFC83D" Padding="22,18">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#221A0E" Offset="0"/><GradientStop Color="#15110C" Offset="1"/></LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Border x:Name="RondVerdict" Width="64" Height="64" CornerRadius="32" Background="#26FFC83D" VerticalAlignment="Top">
+                    <TextBlock x:Name="IconeVerdict" Style="{StaticResource Icone}" Text="&#xE721;" FontSize="28" Foreground="#FFC83D"/>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="18,0,0,0">
+                    <TextBlock Text="VERDICT" Style="{StaticResource Etiquette}"/>
+                    <TextBlock x:Name="TxtVerdict" Text="SCAN EN COURS" FontSize="30" FontWeight="Black" Foreground="#FFD54A" Margin="0,1,0,0"/>
+                    <TextBlock x:Name="TxtVerdictDetail" Text="Garde Minecraft ouvert pendant tout le scan." Foreground="#C2B8A6" FontSize="13" TextWrapping="Wrap"/>
+                    <Grid Margin="0,14,0,0">
+                      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                      <!-- largeur en proportions (etoiles) : la barre suit la taille de la fenetre -->
+                      <Grid x:Name="BarreGrille" Height="6" VerticalAlignment="Center">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="0*"/><ColumnDefinition Width="100*"/></Grid.ColumnDefinitions>
+                        <Border Grid.ColumnSpan="2" Background="#2A2319" CornerRadius="3"/>
+                        <Border CornerRadius="3">
+                          <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FFE97A" Offset="0"/><GradientStop Color="#F7941D" Offset="1"/></LinearGradientBrush></Border.Background>
+                          <Border.Effect><DropShadowEffect Color="#FFB020" BlurRadius="10" ShadowDepth="0" Opacity="0.8"/></Border.Effect>
+                        </Border>
+                      </Grid>
+                      <TextBlock x:Name="TxtPct" Grid.Column="1" Text="0 %" Foreground="#FFD54A" FontFamily="Consolas" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock x:Name="TxtStatut" Text="Démarrage..." Foreground="#8A8174" FontFamily="Consolas" FontSize="11.5" Margin="0,6,0,0"/>
+                  </StackPanel>
+                </Grid>
+              </Border>
+            </Grid>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <Button x:Name="BtnCopier" IsEnabled="False" ToolTip="Copie le rapport complet : colle-le à Claude ou au staff pour vérification.">
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE8C8;" Foreground="#FFC83D"/><TextBlock Text="Copier pour analyse" Margin="10,0,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="BtnOuvrir" IsEnabled="False">
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE8A5;" Foreground="#FFC83D"/><TextBlock Text="Ouvrir le rapport" Margin="10,0,0,0"/></StackPanel>
+              </Button>
+              <Button x:Name="BtnRelancer" IsEnabled="False" BorderBrush="#FFC83D" Foreground="#1A1206">
+                <Button.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FFD54A" Offset="0"/><GradientStop Color="#F7941D" Offset="1"/></LinearGradientBrush></Button.Background>
+                <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icone}" Text="&#xE72C;"/><TextBlock Text="Relancer le scan" Margin="10,0,0,0" FontWeight="Bold"/></StackPanel>
+              </Button>
+            </StackPanel>
+          </Grid>
+
+          <!-- CHIFFRES -->
+          <UniformGrid Grid.Row="1" Columns="5" Margin="0,10,-8,0">
+            <Border Style="{StaticResource Carte}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Width="42" Height="42" CornerRadius="21" Background="#26FF5A5F"><TextBlock Style="{StaticResource Icone}" Text="&#xE7BA;" Foreground="#FF5A5F" FontSize="17"/></Border>
+              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="StatRouge" Text="0" FontSize="24" FontWeight="Bold" Foreground="#FF5A5F"/><TextBlock Text="Alertes" Foreground="#8A8174" FontSize="12"/></StackPanel></Grid></Border>
+            <Border Style="{StaticResource Carte}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Width="42" Height="42" CornerRadius="21" Background="#26FFB020"><TextBlock Style="{StaticResource Icone}" Text="&#xE9CE;" Foreground="#FFB020" FontSize="17"/></Border>
+              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="StatOrange" Text="0" FontSize="24" FontWeight="Bold" Foreground="#FFB020"/><TextBlock Text="À vérifier" Foreground="#8A8174" FontSize="12"/></StackPanel></Grid></Border>
+            <Border Style="{StaticResource Carte}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Width="42" Height="42" CornerRadius="21" Background="#26FFC83D"><TextBlock Style="{StaticResource Icone}" Text="&#xEA18;" Foreground="#FFC83D" FontSize="17"/></Border>
+              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="StatCheats" Text="0" FontSize="24" FontWeight="Bold" Foreground="#FFD54A"/><TextBlock x:Name="StatCheatsNoms" Text="Cheats identifiés" Foreground="#8A8174" FontSize="12" TextTrimming="CharacterEllipsis"/></StackPanel></Grid></Border>
+            <Border Style="{StaticResource Carte}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Width="42" Height="42" CornerRadius="21" Background="#1FFFFFFF"><TextBlock Style="{StaticResource Icone}" Text="&#xE7B8;" Foreground="#E9E1D3" FontSize="17"/></Border>
+              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="StatMods" Text="-" FontSize="24" FontWeight="Bold"/><TextBlock Text="Mods fouillés" Foreground="#8A8174" FontSize="12"/></StackPanel></Grid></Border>
+            <Border Style="{StaticResource Carte}"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <Border Width="42" Height="42" CornerRadius="21" Background="#1FFFFFFF"><TextBlock Style="{StaticResource Icone}" Text="&#xE88E;" Foreground="#E9E1D3" FontSize="17"/></Border>
+              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock x:Name="StatUsb" Text="-" FontSize="24" FontWeight="Bold"/><TextBlock Text="Clés USB connues" Foreground="#8A8174" FontSize="12"/></StackPanel></Grid></Border>
+          </UniformGrid>
+
+          <Grid Grid.Row="2" Margin="0,22,4,10">
+            <StackPanel Orientation="Horizontal">
+              <Border Width="4" Height="16" CornerRadius="2" Background="#FFC83D" Margin="0,0,10,0"/>
+              <TextBlock x:Name="TxtVue" Text="POINTS À EXAMINER AVEC LE JOUEUR" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock x:Name="TxtNb" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#8A8174" FontFamily="Consolas" FontSize="11.5"/>
+          </Grid>
+
+          <ListBox x:Name="Liste" Grid.Row="3" Background="Transparent" BorderThickness="0"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" HorizontalContentAlignment="Stretch">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                      <Border x:Name="Bd" Background="#15110C" BorderBrush="#251F16" BorderThickness="1" CornerRadius="12" Margin="0,0,6,8">
+                        <ContentPresenter/>
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1A150F"/><Setter TargetName="Bd" Property="BorderBrush" Value="#3A3020"/></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#8A6A2A"/></Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="4"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                  <Border Background="{Binding Couleur}" CornerRadius="12,0,0,12"/>
+                  <StackPanel Grid.Column="1" Margin="16,12,18,13">
+                    <StackPanel Orientation="Horizontal">
+                      <Border Background="{Binding NiveauFond}" CornerRadius="10" Padding="9,2" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding NiveauTxt}" Foreground="{Binding Couleur}" FontSize="10.5" FontWeight="Bold"/>
+                      </Border>
+                      <Border Background="#14FFFFFF" CornerRadius="10" Padding="9,2" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding CatNom}" Foreground="#B5AC9C" FontSize="10.5"/>
+                      </Border>
+                      <Border Visibility="{Binding BadgeVis}" Background="#2EFFC83D" BorderBrush="#FFC83D" BorderThickness="1" CornerRadius="10" Padding="9,1">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Style="{StaticResource Icone}" Text="&#xEA18;" FontSize="10" Foreground="#FFD54A"/>
+                          <TextBlock Text="{Binding Cheat}" Foreground="#FFE08A" FontWeight="Bold" FontSize="11.5" Margin="5,0,0,0"/>
+                        </StackPanel>
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Titre}" Margin="0,8,0,0" FontSize="14.5" FontWeight="SemiBold" Foreground="#F7F2E8" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Detail}" Visibility="{Binding DetailVis}" Foreground="#ABA293" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Text="{Binding Chemin}" Visibility="{Binding CheminVis}" Foreground="#8FB0EA" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" LineHeight="18"/>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <Grid Grid.Row="4" Margin="0,8,4,0">
+            <TextBlock x:Name="TxtPied" Foreground="#6E665A" FontFamily="Consolas" FontSize="11.5"/>
+            <TextBlock HorizontalAlignment="Right" Foreground="#6E665A" FontSize="11.5" Text="double-clic : ouvrir l'emplacement   •   clic droit : copier la ligne"/>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>
+'@
+
+# ---------- Lignes affichees (un cheat = une seule ligne, avec tous ses emplacements) ----------
+function New-Ligne($o) {
+    [pscustomobject]@{
+        Idx = $script:GS_Tous.Count; Cats = @($o.Cat); CatNom = $GS_Cats[$o.Cat]; Niveau = $o.Niveau
+        NiveauTxt = $GS_NivTexte[$o.Niveau]; Couleur = $GS_Couleurs[$o.Niveau]; NiveauFond = $GS_Fonds[$o.Niveau]
+        Titre = $o.Titre; Detail = $o.Detail; Chemin = $o.Chemin; Ouvrir = $o.Chemin; Cheat = $o.Cheat
+        Lieux = (New-Object System.Collections.Generic.List[object])
+        BadgeVis = $(if ($o.Cheat) { 'Visible' } else { 'Collapsed' }); DetailVis = $(if ($o.Detail) { 'Visible' } else { 'Collapsed' }); CheminVis = $(if ($o.Chemin) { 'Visible' } else { 'Collapsed' })
+    }
+}
+function Set-Niveau($l, [string]$n) { $l.Niveau = $n; $l.NiveauTxt = $GS_NivTexte[$n]; $l.Couleur = $GS_Couleurs[$n]; $l.NiveauFond = $GS_Fonds[$n] }
+function Update-Fusion($l) {
+    $cle = $l.Cheat -replace ' \(nom\)$', ''
+    if ($l.Lieux.Count -eq 1) { $l.Titre = "$cle : " + $l.Lieux[0].Texte; $l.Chemin = $l.Lieux[0].Chemin }
+    else {
+        $l.Titre = "$cle : trouvé à $($l.Lieux.Count) endroits"
+        $l.Chemin = ($l.Lieux | ForEach-Object { '›  ' + $_.Texte + $(if ($_.Chemin) { "`n     " + $_.Chemin }) }) -join "`n"
+    }
+    $l.CatNom = ($l.Cats | ForEach-Object { $GS_Cats[$_] }) -join ' + '
+    $l.Ouvrir = ($l.Lieux | Where-Object Chemin | Select-Object -First 1).Chemin
+    $l.CheminVis = $(if ($l.Chemin) { 'Visible' } else { 'Collapsed' })
+}
+function Add-Ligne($o) {
+    $cle = "$($o.Cheat)" -replace ' \(nom\)$', ''
+    if (-not $cle -or ($o.Niveau -ne 'ROUGE' -and $o.Niveau -ne 'ORANGE')) { $script:GS_Tous.Add((New-Ligne $o)); return }
+    $lieu = [pscustomobject]@{ Texte = ($o.Titre -replace ('^' + [regex]::Escape($o.Cheat) + ' : '), ''); Chemin = $o.Chemin }
+    $l = $script:GS_ParCheat[$cle]
+    if (-not $l) { $l = New-Ligne $o; $script:GS_ParCheat[$cle] = $l; $script:GS_Tous.Add($l) }
+    else {
+        if ($l.Cats -notcontains $o.Cat) { $l.Cats += $o.Cat }
+        $fiable = $o.Cheat -notlike '*(nom)'
+        if ($GS_Rang[$o.Niveau] -lt $GS_Rang[$l.Niveau] -or ($fiable -and $l.Cheat -like '*(nom)')) { Set-Niveau $l $o.Niveau; $l.Cheat = $o.Cheat; $l.Detail = $o.Detail; $l.DetailVis = $(if ($o.Detail) { 'Visible' } else { 'Collapsed' }) }
+        $script:GS_Force = $true
+    }
+    $l.Lieux.Add($lieu)
+    Update-Fusion $l
+}
+
+function Get-Rapport {
+    $r = @($script:GS_Tous | Where-Object Niveau -eq 'ROUGE').Count
+    $o = @($script:GS_Tous | Where-Object Niveau -eq 'ORANGE').Count
+    $st = $script:GS_Sync.Stats
+    $l = New-Object System.Collections.Generic.List[string]
+    $ligne = {
+        param($x)
+        $l.Add(('- [{0}] [{1}] {2}' -f $x.Niveau, $x.CatNom, $x.Titre))
+        if ($x.Detail) { $l.Add('    ' + $x.Detail) }
+        if ($x.Chemin) { foreach ($c in ($x.Chemin -split "`n")) { $l.Add('    ' + $c.Trim()) } }
+    }
+    $l.Add("===== RAPPORT GLOW SMP SS v$GS_Version =====")
+    $l.Add('A coller tel quel a Claude ou au staff Glow SMP pour analyse.')
+    $l.Add('')
+    $l.Add('CONTEXTE')
+    $l.Add("- PC / session : $env:COMPUTERNAME / $env:USERNAME")
+    $l.Add('- Date du scan : ' + ('{0:dd/MM/yyyy HH:mm}' -f $script:GS_Debut) + " (duree $([int]((Get-Date) - $script:GS_Debut).TotalSeconds) s)")
+    $l.Add('- Droits administrateur : ' + $(if ($st.Admin) { 'oui (scan complet)' } else { 'NON (BAM et Prefetch non lus)' }))
+    $l.Add('- Minecraft : ' + $(if ($st.Jeu) { $st.Jeu } else { '?' }))
+    $l.Add("- Mods analyses : $($st.Mods) | cles USB connues : $($st.Usb)")
+    $l.Add('')
+    $l.Add("VERDICT : $script:GS_Verdict ($r alerte(s) rouge(s), $o a verifier)")
+    $sur = @($script:GS_Tous | Where-Object { $_.Cheat -and $_.Cheat -notlike '*(nom)' -and $_.Niveau -eq 'ROUGE' } | ForEach-Object Cheat | Sort-Object -Unique)
+    $noms = @($script:GS_Tous | Where-Object { $_.Cheat -and ($_.Cheat -like '*(nom)' -or $_.Niveau -eq 'ORANGE') } | ForEach-Object Cheat | Sort-Object -Unique)
+    $l.Add('Cheats reconnus par leur CONTENU (fiable) : ' + $(if ($sur.Count) { $sur -join ', ' } else { 'aucun' }))
+    $l.Add('Noms ou mentions a verifier (moins fiable) : ' + $(if ($noms.Count) { $noms -join ', ' } else { 'aucun' }))
+    $l.Add('')
+    $l.Add('ALERTES ROUGES')
+    $g = @($script:GS_Tous | Where-Object Niveau -eq 'ROUGE' | Sort-Object Idx); if ($g.Count) { foreach ($x in $g) { & $ligne $x } } else { $l.Add('- aucune') }
+    $l.Add('')
+    $l.Add('A VERIFIER AVEC LE JOUEUR')
+    $g = @($script:GS_Tous | Where-Object Niveau -eq 'ORANGE' | Sort-Object Idx); if ($g.Count) { foreach ($x in $g) { & $ligne $x } } else { $l.Add('- rien') }
+    $l.Add('')
+    $l.Add('CE QUI A ETE VERIFIE (INFO / OK)')
+    foreach ($x in @($script:GS_Tous | Where-Object { $_.Niveau -eq 'INFO' -or $_.Niveau -eq 'OK' } | Sort-Object Idx)) { & $ligne $x }
+    $l.Add('')
+    $l.Add('COMMENT LIRE')
+    $l.Add('- ROUGE = preuve forte (code du cheat trouve, fichier lance depuis une cle retiree, jeu ferme pendant le SS...).')
+    $l.Add('- ORANGE = a demander au joueur ; peut etre legitime.')
+    $l.Add('- Un cheat apparait UNE fois, avec la liste de tous les endroits ou il a ete trouve.')
+    $l.Add('- "(nom)" = seulement le nom du fichier correspond, le contenu n''a pas ete reconnu.')
+    $l.Add('- Faux positifs connus : mods anti-sondes (OpSec...) qui citent des touches de cheats, chat du serveur, outils de streaming.')
+    $l.Add('- Aide a la decision, pas une preuve absolue : un cheat inconnu peut passer.')
+    $l -join "`r`n"
+}
+
+function Get-Vue([string]$k) {
+    if ($k -eq 'Resume') { return @($script:GS_Tous | Where-Object { $_.Niveau -eq 'ROUGE' -or $_.Niveau -eq 'ORANGE' }) }
+    if ($k -eq 'Cheats') { return @($script:GS_Tous | Where-Object Cheat) }
+    @($script:GS_Tous | Where-Object { $_.Cats -contains $k })
+}
+
+function Update-Interface {
+    $ui = $script:GS_UI
+    $nav = foreach ($k in $GS_Cats.Keys) {
+        $src = Get-Vue $k
+        $r = @($src | Where-Object Niveau -eq 'ROUGE').Count; $o = @($src | Where-Object Niveau -eq 'ORANGE').Count
+        $actif = $k -eq 'Cheats' -and $src.Count
+        [pscustomobject]@{ Cle = $k; Nom = $GS_Cats[$k]; Icone = [string][char]$GS_Icones[$k]; IconeCouleur = $(if ($actif) { '#FFD54A' } elseif ($r) { '#FF7A7E' } else { '#8A8174' })
+            Rouge = "$r"; Orange = "$o"; RougeVis = $(if ($r) { 'Visible' } else { 'Collapsed' }); OrangeVis = $(if ($o) { 'Visible' } else { 'Collapsed' }); Couleur = $(if ($actif) { '#FFE08A' } else { '#DED7C9' }) }
+    }
+    $script:GS_MajNav = $true
+    $ui.Nav.ItemsSource = @($nav)
+    $ui.Nav.SelectedIndex = [array]::IndexOf(@($GS_Cats.Keys), $script:GS_Vue)
+    $script:GS_MajNav = $false
+    $ui.StatRouge.Text = "$(@($script:GS_Tous | Where-Object Niveau -eq 'ROUGE').Count)"
+    $ui.StatOrange.Text = "$(@($script:GS_Tous | Where-Object Niveau -eq 'ORANGE').Count)"
+    $ch = @($script:GS_Tous | Where-Object { $_.Cheat -and $_.Cheat -notlike '*(nom)' -and $_.Niveau -eq 'ROUGE' } | ForEach-Object Cheat | Sort-Object -Unique)
+    $ui.StatCheats.Text = "$($ch.Count)"
+    $ui.StatCheatsNoms.Text = $(if ($ch.Count) { $ch -join ', ' } else { 'Cheats identifiés' })
+    $ui.StatCheatsNoms.Foreground = $(if ($ch.Count) { '#FFE08A' } else { '#8A8174' })
+    $st = $script:GS_Sync.Stats
+    if ($null -ne $st.Mods) { $ui.StatMods.Text = "$($st.Mods)" }
+    if ($null -ne $st.Usb) { $ui.StatUsb.Text = "$($st.Usb)" }
+    if ($null -ne $st.Admin) { $ui.TxtDroits.Text = $(if ($st.Admin) { 'Administrateur' } else { 'Utilisateur (limité)' }); $ui.TxtDroits.Foreground = $(if ($st.Admin) { '#F2EDE4' } else { '#FFB020' }) }
+    if ($st.Jeu) { $ui.TxtJeu.Text = "Minecraft : $($st.Jeu)"; $ui.TxtJeu.Foreground = $(if ($st.Jeu -like 'FERM*') { '#FF7A7E' } else { '#5BE3A0' }) }
+    Update-Liste
+}
+
+function Update-Liste {
+    $ui = $script:GS_UI; $v = $script:GS_Vue
+    $l = @(Get-Vue $v | Sort-Object { $GS_Rang[$_.Niveau] }, Idx)
+    $ui.TxtVue.Text = $(if ($v -eq 'Resume') { 'POINTS À EXAMINER AVEC LE JOUEUR' } elseif ($v -eq 'Cheats') { 'CHEATS RECONNUS PAR LEUR NOM' } else { $GS_Cats[$v].ToUpper() })
+    # ne pas recharger (et faire sauter le defilement) si rien n'a change dans cette vue
+    if (-not $script:GS_Force -and $script:GS_VueAffichee -eq $v -and $script:GS_NbAffiche -eq $l.Count) { return }
+    $script:GS_VueAffichee = $v; $script:GS_NbAffiche = $l.Count; $script:GS_Force = $false
+    $ui.Liste.ItemsSource = $l
+    $ui.TxtNb.Text = "$($l.Count) entrée(s)"
+}
+
+function Set-Verdict([string]$Texte, [string]$Couleur, [int]$Icone, [string]$Detail) {
+    $ui = $script:GS_UI
+    $ui.TxtVerdict.Text = $Texte; $ui.TxtVerdict.Foreground = $Couleur; $ui.BoxVerdict.BorderBrush = $Couleur
+    $ui.IconeVerdict.Text = [string][char]$Icone; $ui.IconeVerdict.Foreground = $Couleur
+    $ui.RondVerdict.Background = '#2E' + $Couleur.Substring(1)
+    $ui.LueurEffet.Color = [Windows.Media.ColorConverter]::ConvertFromString($Couleur)
+    $ui.TxtVerdictDetail.Text = $Detail
+}
+
+function Start-ScanUi {
+    $ui = $script:GS_UI
+    $script:GS_Tous = New-Object System.Collections.Generic.List[object]
+    $script:GS_ParCheat = @{}
+    $script:GS_Vue = 'Resume'; $script:GS_Fini = $false; $script:GS_Rapport = $null; $script:GS_VueAffichee = $null; $script:GS_Force = $false
+    $script:GS_Sync = [hashtable]::Synchronized(@{ Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'; Pct = 0; Etape = 'Démarrage...'; Fini = $false; Erreur = $null; Stats = [hashtable]::Synchronized(@{}) })
+    foreach ($b in 'BtnCopier', 'BtnOuvrir', 'BtnRelancer') { $ui[$b].IsEnabled = $false }
+    Set-Verdict 'SCAN EN COURS' '#FFD54A' 0xE721 'Garde Minecraft ouvert pendant tout le scan.'
+    $ui.TxtPied.Text = ''
+    # Annonce le lancement dans le salon SS : le premier lancement reserve le code (un 2e serait refuse par le bot)
+    if ($script:GS_Webhook) {
+        $script:GS_Run = [guid]::NewGuid().ToString('N').Substring(0, 12)
+        $depart = [ordered]@{ username = 'Glow SMP SS'; content = "Scan lancé · run:$($script:GS_Run)"; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Compress
+        try { [void](Invoke-RestMethod $script:GS_Webhook -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($depart)) -ContentType 'application/json; charset=utf-8' -TimeoutSec 20 -ErrorAction Stop) }
+        catch {
+            Set-Verdict 'CODE REFUSÉ' '#FF5A5F' 0xE7BA 'Ton code ne marche plus (déjà utilisé ou expiré) : demande un nouveau scan au staff Glow SMP.'
+            $ui.TxtStatut.Text = 'Scan non lancé.'
+            return
+        }
+    }
+    $rs = [runspacefactory]::CreateRunspace(); $rs.ApartmentState = 'STA'; $rs.Open()
+    $rs.SessionStateProxy.SetVariable('GS_Sync', $script:GS_Sync)
+    $script:GS_Ps = [powershell]::Create(); $script:GS_Ps.Runspace = $rs
+    [void]$script:GS_Ps.AddScript($GS_CodeScan.ToString())
+    [void]$script:GS_Ps.BeginInvoke()
+    $script:GS_Debut = Get-Date
+    Update-Interface
+    $script:GS_Timer.Start()
+}
+
+# Envoie le rapport (texte + resume JSON pour le bot) dans le salon SS du joueur, sans bloquer la fenetre.
+function Send-Rapport {
+    Add-Type -AssemblyName System.Net.Http
+    $st = $script:GS_Sync.Stats
+    $sur = @($script:GS_Tous | Where-Object { $_.Cheat -and $_.Cheat -notlike '*(nom)' -and $_.Niveau -eq 'ROUGE' })
+    $resume = [ordered]@{
+        version = $GS_Version; verdict = $script:GS_Verdict
+        rouge = @($script:GS_Tous | Where-Object Niveau -eq 'ROUGE').Count; orange = @($script:GS_Tous | Where-Object Niveau -eq 'ORANGE').Count
+        admin = [bool]$st.Admin; jeu = "$($st.Jeu)"; pc = "$env:COMPUTERNAME / $env:USERNAME"; duree = [int]((Get-Date) - $script:GS_Debut).TotalSeconds
+        run = $script:GS_Run; jeuOuvert = [bool]$st.JeuDebut
+        # age du jeu mesure maintenant, sur ce PC : le bot en deduit l'heure de demarrage sans dependre de l'horloge du joueur
+        jeuDepuisSec = $(if ($st.JeuDebut) { [int]((Get-Date) - $st.JeuDebut).TotalSeconds } else { $null })
+        comptes = @($st.Comptes | Where-Object { $_ } | ForEach-Object { [ordered]@{ nom = $_.nom; uuid = $_.uuid } })
+        pcId = $st.PcId
+        cheats = @($sur | ForEach-Object { [ordered]@{
+            nom = $_.Cheat; endroits = [Math]::Max(1, $_.Lieux.Count); preuve = $_.Detail
+            # ou il a ete trouve : envoye au joueur en MP avec son ban (preuves)
+            lieux = @($_.Lieux | ForEach-Object { if ($_.Chemin) { "$($_.Texte) ($($_.Chemin))" } else { $_.Texte } })
+        } })
+        alertes = @($script:GS_Tous | Where-Object { $_.Niveau -eq 'ROUGE' -and $sur -notcontains $_ } | Select-Object -First 10 | ForEach-Object Titre)
+        aVerifier = @($script:GS_Tous | Where-Object Niveau -eq 'ORANGE' | Select-Object -First 10 | ForEach-Object Titre)
+    }
+    $fichier = {
+        param([string]$Texte, [string]$Type)
+        $c = New-Object System.Net.Http.ByteArrayContent -ArgumentList (, [Text.Encoding]::UTF8.GetBytes($Texte))
+        $c.Headers.ContentType = [System.Net.Http.Headers.MediaTypeHeaderValue]::Parse("$Type; charset=utf-8")
+        $c
+    }
+    $mp = New-Object System.Net.Http.MultipartFormDataContent
+    $payload = [ordered]@{ username = 'Glow SMP SS'; content = "Rapport du scan : **$($script:GS_Verdict)** · run:$($script:GS_Run)"; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Compress
+    $mp.Add((New-Object System.Net.Http.StringContent($payload, [Text.Encoding]::UTF8, 'application/json')), 'payload_json')
+    $mp.Add((& $fichier (Get-Rapport) 'text/plain'), 'files[0]', 'rapport.txt')
+    $mp.Add((& $fichier ($resume | ConvertTo-Json -Depth 5) 'application/json'), 'files[1]', 'resultat.json')
+    $script:GS_Envoi = (New-Object System.Net.Http.HttpClient).PostAsync($script:GS_Webhook, $mp)
+    $script:GS_UI.TxtPied.Text = 'Envoi du rapport au staff Glow SMP...'
+}
+
+function Invoke-Tick {
+    $ui = $script:GS_UI; $sync = $script:GS_Sync
+    if ($script:GS_Envoi -and $script:GS_Envoi.IsCompleted) {
+        $t = $script:GS_Envoi; $script:GS_Envoi = $null; $script:GS_Timer.Stop()
+        if ($t.Status -eq 'RanToCompletion' -and $t.Result.IsSuccessStatusCode) { $ui.TxtPied.Text = 'Rapport envoyé au staff Glow SMP (ton salon SS). Tu peux fermer cette fenêtre.'; $ui.TxtPied.Foreground = '#5BE3A0' }
+        else {
+            $err = $(if ($t.Status -eq 'RanToCompletion') { "erreur $([int]$t.Result.StatusCode) (code déjà utilisé ou expiré ?)" } else { $t.Exception.InnerException.Message })
+            $ui.TxtPied.Text = "Rapport NON envoyé : $err. Clique sur « Copier pour analyse » et colle-le dans ton salon SS."; $ui.TxtPied.Foreground = '#FF7A7E'
+        }
+        return
+    }
+    $o = $null; $neuf = $false
+    while ($sync.Queue.TryDequeue([ref]$o)) { Add-Ligne $o; $neuf = $true }
+    $pct = [Math]::Min(100, $sync.Pct)
+    $ui.BarreGrille.ColumnDefinitions[0].Width = New-Object Windows.GridLength($pct, 'Star')
+    $ui.BarreGrille.ColumnDefinitions[1].Width = New-Object Windows.GridLength((100 - $pct), 'Star')
+    $ui.TxtPct.Text = "$pct %"
+    $ui.TxtStatut.Text = $sync.Etape
+    if ($neuf) { Update-Interface }
+    if ($sync.Fini -and -not $script:GS_Fini) {
+        $script:GS_Fini = $true
+        $r = @($script:GS_Tous | Where-Object Niveau -eq 'ROUGE').Count; $or = @($script:GS_Tous | Where-Object Niveau -eq 'ORANGE').Count
+        if ($r) { $script:GS_Verdict = 'SUSPECT'; Set-Verdict 'SUSPECT' '#FF5A5F' 0xE7BA "$r alerte(s) et $or point(s) à vérifier : triche probable, regarde le détail ci-dessous." }
+        elseif ($or) { $script:GS_Verdict = 'À VÉRIFIER'; Set-Verdict 'À VÉRIFIER' '#FFB020' 0xE9CE "$or point(s) à voir avec le joueur, rien de certain." }
+        else { $script:GS_Verdict = 'PROPRE'; Set-Verdict 'PROPRE' '#3DD68C' 0xE73E 'Rien de suspect trouvé.' }
+        if ($sync.Erreur) { $ui.TxtVerdictDetail.Text += " (erreur pendant le scan : $($sync.Erreur))" }
+        $ui.TxtStatut.Text = ('Scan terminé à {0:HH:mm:ss} en {1} s' -f (Get-Date), [int]((Get-Date) - $script:GS_Debut).TotalSeconds)
+        $script:GS_Rapport = Join-Path ([Environment]::GetFolderPath('Desktop')) ('GlowSMP-SS_{0:yyyy-MM-dd_HH-mm}.txt' -f (Get-Date))
+        try { [IO.File]::WriteAllText($script:GS_Rapport, (Get-Rapport), (New-Object Text.UTF8Encoding $true)); $ui.TxtPied.Text = "Rapport enregistré : $script:GS_Rapport" } catch { $ui.TxtPied.Text = 'Rapport non enregistré : ' + $_.Exception.Message }
+        foreach ($b in 'BtnCopier', 'BtnOuvrir', 'BtnRelancer') { $ui[$b].IsEnabled = $true }
+        try { $script:GS_Ps.Runspace.Dispose(); $script:GS_Ps.Dispose() } catch { }
+        $script:GS_Force = $true
+        Update-Interface
+        # le minuteur continue tant que l'envoi au salon SS n'est pas termine
+        if ($script:GS_Webhook) { try { Send-Rapport } catch { $script:GS_Timer.Stop(); $ui.TxtPied.Text = "Rapport NON envoyé : $($_.Exception.Message)" } }
+        else { $script:GS_Timer.Stop() }
+    }
+}
+
+function Open-Emplacement([string]$c) {
+    if (-not $c) { return }
+    if (Test-Path -LiteralPath $c -PathType Leaf) { Start-Process explorer.exe -ArgumentList ('/select,"' + $c + '"') }
+    elseif (Test-Path -LiteralPath $c) { Start-Process explorer.exe -ArgumentList ('"' + $c + '"') }
+    elseif ($c -match '^[A-Za-z]:\\' -and (Test-Path -LiteralPath (Split-Path $c -Parent))) { Start-Process explorer.exe -ArgumentList ('"' + (Split-Path $c -Parent) + '"') }
+}
+
+function Update-PleinEcran {
+    $w = $script:GS_UI.Win
+    $src = [Windows.PresentationSource]::FromVisual($w)
+    if ($src) {
+        $zone = [Windows.Forms.Screen]::FromHandle((New-Object Windows.Interop.WindowInteropHelper $w).Handle).WorkingArea
+        $m = $src.CompositionTarget.TransformToDevice
+        $w.MaxWidth = $zone.Width / $m.M11 + 14; $w.MaxHeight = $zone.Height / $m.M22 + 14
+    }
+    $max = $w.WindowState -eq 'Maximized'
+    $script:GS_UI.Racine.Margin = $(if ($max) { 7 } else { 0 })
+    $script:GS_UI.BtnMax.Content = [string][char]$(if ($max) { 0xE923 } else { 0xE922 })
+}
+
+function Start-Interface {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+    $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader ([xml]$GS_Xaml)))
+    $ui = @{ Win = $win }
+    foreach ($n in 'Racine', 'Nav', 'TxtMachine', 'TxtDroits', 'TxtJeu', 'TxtVersion', 'BtnMin', 'BtnMax', 'BtnFermer', 'BoxVerdict', 'LueurEffet', 'RondVerdict', 'IconeVerdict', 'TxtVerdict', 'TxtVerdictDetail', 'TxtStatut', 'TxtPct', 'BarreGrille', 'BtnCopier', 'BtnOuvrir', 'BtnRelancer', 'StatRouge', 'StatOrange', 'StatCheats', 'StatCheatsNoms', 'StatMods', 'StatUsb', 'TxtVue', 'TxtNb', 'Liste', 'TxtPied') { $ui[$n] = $win.FindName($n) }
+    $script:GS_UI = $ui
+    $ui.TxtMachine.Text = "$env:COMPUTERNAME / $env:USERNAME"
+    $ui.TxtVersion.Text = "v$GS_Version"
+    if ($script:GS_Webhook) { $ui.BtnRelancer.Visibility = 'Collapsed' } # code a usage unique : un nouveau scan se demande au staff
+    $script:GS_Timer = New-Object Windows.Threading.DispatcherTimer
+    $script:GS_Timer.Interval = [TimeSpan]::FromMilliseconds(200)
+    $script:GS_Timer.Add_Tick({ Invoke-Tick })
+    $ui.BtnMin.Add_Click({ $script:GS_UI.Win.WindowState = 'Minimized' })
+    $ui.BtnMax.Add_Click({ $w = $script:GS_UI.Win; $w.WindowState = $(if ($w.WindowState -eq 'Maximized') { 'Normal' } else { 'Maximized' }) })
+    $ui.BtnFermer.Add_Click({ $script:GS_UI.Win.Close() })
+    # fenetre sans bordure Windows : en plein ecran elle couvrirait la barre des taches (et deborde de 7 px).
+    # On la limite a la zone utile de l'ecran ou elle se trouve (marche aussi avec plusieurs ecrans).
+    $win.Add_StateChanged({ Update-PleinEcran })
+    $win.Add_LocationChanged({ if ($script:GS_UI.Win.WindowState -ne 'Maximized') { Update-PleinEcran } })
+    $ui.Nav.Add_SelectionChanged({ if (-not $script:GS_MajNav -and $script:GS_UI.Nav.SelectedItem) { $script:GS_Vue = $script:GS_UI.Nav.SelectedItem.Cle; Update-Liste } })
+    $ui.Liste.Add_MouseDoubleClick({ $i = $script:GS_UI.Liste.SelectedItem; if ($i) { Open-Emplacement $i.Ouvrir } })
+    $ui.Liste.Add_MouseRightButtonUp({ $i = $script:GS_UI.Liste.SelectedItem; if ($i) { [Windows.Clipboard]::SetText((@($i.Titre, $i.Detail, $i.Chemin) | Where-Object { $_ }) -join "`r`n") } })
+    $ui.BtnCopier.Add_Click({ [Windows.Clipboard]::SetText((Get-Rapport)); $script:GS_UI.TxtPied.Text = 'Rapport copié : colle-le à Claude ou au staff.' })
+    $ui.BtnOuvrir.Add_Click({ if ($script:GS_Rapport -and (Test-Path -LiteralPath $script:GS_Rapport)) { Start-Process notepad.exe -ArgumentList ('"' + $script:GS_Rapport + '"') } })
+    $ui.BtnRelancer.Add_Click({ Start-ScanUi })
+    $win.Add_ContentRendered({ $this.Topmost = $true; $this.Activate(); $this.Topmost = $false; Start-ScanUi })
+    $win.Add_Closing({ $script:GS_Timer.Stop(); if (-not $script:GS_Fini -and $script:GS_Ps) { try { [void]$script:GS_Ps.BeginStop($null, $null) } catch { } } })
+    [void]$win.ShowDialog()
+}
+
+# =====================================================================
+#  Demarrage : fenetre, ou texte dans la console si la fenetre est impossible
+# =====================================================================
+# Sans les droits admin, une partie des traces (BAM, Prefetch) est illisible :
+# on se relance tout seul en administrateur (Windows demande "Oui" au joueur).
+function Start-EnAdmin {
+    if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $false }
+    Write-Host ''
+    Write-Host '  Glow SMP SS a besoin des droits administrateur pour un scan complet.' -ForegroundColor Yellow
+    Write-Host '  Windows va demander l''autorisation : clique sur OUI.' -ForegroundColor Yellow
+    try {
+        # Pas de "irm ... | iex" dans la ligne de commande : l'antivirus prend cette forme pour un virus.
+        # On copie le script dans le dossier Temp (supprime a la fin) et on le relance en admin depuis ce fichier.
+        if ($PSCommandPath) { $code = [IO.File]::ReadAllText($PSCommandPath, [Text.Encoding]::UTF8) }
+        else { $code = Invoke-RestMethod $GS_Url -ErrorAction Stop }
+        $fichier = Join-Path $env:TEMP 'GlowSMP-SS.ps1'
+        if ($GS_Code) { $code = "`$GlowCode = '$GS_Code'`r`n" + $code } # le code unique suit dans la fenetre admin
+        [IO.File]::WriteAllText($fichier, $code, (New-Object Text.UTF8Encoding $true))
+        Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $fichier + '"') -ErrorAction Stop
+        Write-Host '  Le scan s''ouvre dans une nouvelle fenetre. Tu peux fermer celle-ci.' -ForegroundColor Green
+        return $true
+    } catch {
+        Write-Host '  Autorisation refusee : scan limite (le staff le verra dans le rapport).' -ForegroundColor Red
+        return $false
+    }
+}
+
+# Le scan ne se lance qu'avec un code valide donne par le bot (/ss) : personne ne peut reutiliser une vieille commande.
+function Test-CodeSS {
+    $ok = $false
+    if ($GS_Code -notmatch '^\d{15,22}/[\w-]{40,100}$') {
+        Write-Host ''
+        Write-Host '  Ce scan se lance uniquement avec la commande donnée par le staff Glow SMP.' -ForegroundColor Yellow
+        Write-Host '  Demande un /ss au staff sur Discord : tu recevras ta commande avec un code unique.' -ForegroundColor Yellow
+    } else {
+        $script:GS_Webhook = 'https://discord.com/api/webhooks/' + $GS_Code
+        try { [void](Invoke-RestMethod $script:GS_Webhook -TimeoutSec 20 -ErrorAction Stop); $ok = $true }
+        catch {
+            Write-Host ''
+            Write-Host '  Code invalide, expiré ou déjà utilisé : demande un nouveau scan au staff Glow SMP.' -ForegroundColor Red
+        }
+    }
+    if (-not $ok -and $PSCommandPath) { Start-Sleep 10 } # fenetre admin : laisser le temps de lire
+    $ok
+}
+
+if ((Test-CodeSS) -and -not (Start-EnAdmin)) {
+    try { Start-Interface }
+    catch {
+        Write-Host "Fenetre impossible ($($_.Exception.Message)) : resultats dans la console." -ForegroundColor Yellow
+        $GS_Sync = $null
+        & $GS_CodeScan
+    }
+    # copie temporaire creee pour la relance en admin : on la supprime
+    if ($PSCommandPath -and $PSCommandPath -eq (Join-Path $env:TEMP 'GlowSMP-SS.ps1')) { Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue }
+}
+
+```
+
+`README.md`:
+
+```md
+# Glow SMP SS
+
+Outil de screenshare anti-cheat du serveur Minecraft **Glow SMP**.
+
+## Comment se passe un screenshare
+
+1. Un membre du staff tape `/ss @joueur` sur le Discord Glow SMP.
+2. Le bot ouvre un salon privé et donne au joueur **sa commande, avec un code unique** :
+   ```powershell
+   $GlowCode='…'; irm 'https://raw.githubusercontent.com/robinb7610-rgb/glowsmp-ss/main/GlowSS.ps1' | iex
+   ```
+3. Le joueur garde Minecraft ouvert, colle la commande dans PowerShell et clique **Oui** quand Windows demande les droits administrateur.
+4. Le rapport arrive tout seul dans le salon et le bot annonce le verdict.
+
+Le code ne marche **qu'une fois** et expire après 30 minutes : sans code valide, le scan ne démarre pas.
+
+## Ce que fait l'outil
+
+Il **regarde** seulement : mods, mémoire du jeu, programmes lancés, clés USB, logs, fichiers récents.
+Il reconnaît plus de 100 cheats par leur nom (clients, cheats injectables, autoclickers, nettoyeurs de traces).
+
+Il ne modifie, ne supprime et n'installe **rien**. Il ne lit ni mots de passe, ni comptes, ni cookies.
+Il ne touche **pas** à l'antivirus. Il n'envoie **que le rapport du scan**, et seulement dans le salon SS du joueur.
+
+Le code est lisible ici même : [GlowSS.ps1](GlowSS.ps1).
+
+```

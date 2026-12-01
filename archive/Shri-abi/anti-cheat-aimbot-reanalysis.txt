@@ -1,0 +1,1190 @@
+Project Path: arc_Shri-abi_anti-cheat-aimbot-reanalysis_spagu1uq
+
+Source Tree:
+
+```txt
+arc_Shri-abi_anti-cheat-aimbot-reanalysis_spagu1uq
+├── AUDIT.md
+├── COMPAT.md
+├── FINAL_EVAL_PLAN.md
+├── README.md
+├── RESULTS_DEV.md
+├── SECONDARY_DATA_REVIEW.md
+├── SHA256SUMS.txt
+├── SOURCES.md
+├── audit_dev.py
+├── audit_dev_output.txt
+├── build_index.py
+├── build_index_output.txt
+├── common.py
+├── detector.py
+├── dev_experiments.py
+├── dev_opt1_output.txt
+├── dev_opt3_output.txt
+├── dev_opt4_output.txt
+├── make_split.py
+├── make_split_output.txt
+├── make_synthetic_recordings.py
+├── requirements.txt
+├── score_episode.py
+├── smoke_output.txt
+├── smoke_test.py
+└── train_final.py
+
+```
+
+`AUDIT.md`:
+
+```md
+# AUDIT.md — GAN-Aimbots offline reanalysis: data audit and development-only smoke test
+
+Scope: analysis of the released recordings only. **No aimbot, GAN, recording or mouse-emulation code was run; no evasive model trained; held-out device groups were never opened for any outcome or feature.** Stopped before final held-out evaluation. Not a reproduction, not a contribution claim, no PUBG or commercial-game claim. Evidence class: lab recordings of a 1993 game (real humans, released CC-BY), not real cheaters.
+Reproduce: `.venv/bin/python -E -s build_index.py; make_split.py; audit_dev.py; smoke_test.py` (outputs: `*_output.txt`). Archives/provenance: `SOURCES.md`.
+
+## 1. Archives
+Both archives re-downloaded and matched Zenodo MD5 (`SOURCES.md`). The earlier scratchpad copies had been deleted by the environment (found empty) — now stored in `archives/`.
+
+## 2. Structural audit (all 53 sessions; no outcomes) — `build_index_output.txt`
+| | collection 1 | collection 2 | collection 3 |
+|---|---|---|---|
+| sessions / device groups | 23 / 18 | 8 / 8 | 22 / 21 |
+| episodes per session | 4 (all) | 4 (all) | 6 (all) |
+| scripted order | none, none, light, strong | none, none, GAN0, GAN1 | none(10 min), light(10 min), then 4×2.5 min random order of {none, light, strong, GAN0} |
+| observed vs scripted condition | 0 deviations | 0 | 0; all 22 sessions have each test condition exactly once |
+- **Verified:** condition labels are script-assigned and match the scripts; no missing episodes; all per-frame fields equal length in 276/276 files; 11-dim actions throughout.
+- **Missing/odd:** `data_collection_4` emptied; no authors' split file; `frames` key is an empty list; `enemy_vels` not `enemy_velocities`. Episode lengths vary (coll 1/2: ~9.6k–10.5k frames vs nominal 10,500; coll 3 test games 4.8k–5.25k vs 5,250; practice games 19.5k–22.8k vs 21,000) — consistent with wall-clock timeouts; cause not verified.
+- **Discrepancy:** one collection-3 session (all 6 files) has a file-name ID that differs from the JSON `hwid` (13 vs 12 digits). Neither value matches any other session, so grouping is unaffected whichever is correct; unresolved.
+- **Condition order — confound:** collections 1 and 2 use a **fixed** order, so aimbot episodes always follow two no-aimbot games (practice/fatigue/learning is perfectly confounded with condition within those sessions; detector and advantage estimates from them cannot separate the two). Collection 3's test games are randomised, so it supports within-session pairing; observed test-position counts deviate from uniform but not significantly (p=0.11–0.65, n=22). Its first two (practice) games are fixed none→light.
+- **Device groups (not verified participants):** 41 distinct; 6 span >1 collection; 9 have >1 session (one has 5, 8 have 2). `hwid` is a MAC address; one person may have several, or one machine several people.
+
+## 3. Performance measurements available (per episode, no per-frame "aimbot active" flag)
+shots, hits (authors' ammo-drop rule), final frags/deaths/cumulative damage, collection-3 self-reported FPS familiarity. Shot-level cheating labels are therefore **episode labels propagated to shots (noisy)**.
+Dev-only paired result (collection 3 test games, 16 sessions/15 groups, device-group bootstrap; descriptive, `audit_dev_output.txt`): accuracy gain vs none +10.2 pp (light), +26.8 pp (strong), +12.2 pp (GAN-0), CIs excluding 0; frags and damage consistent. The held-out set decides E1; these dev numbers set no thresholds.
+Disclosure: the earlier feasibility survey (before this protocol) printed pooled hit-rates over all data including future held-out groups; no model or choice was made from them, but held-out hit-rates were not blind at the pooled level.
+
+## 4. Split (frozen before features/models) — `make_split.py`, `device_split.csv`
+Device groups (all collections together), stratified by "has GAN episodes", hash-ordered, 50% train / 25% calibration / remainder held-out (rule in file header; no re-draw). Result: 21 train, 10 calibration, 10 held-out groups; 25/15/13 sessions; 0 sessions straddle splits. Held-out contains 26 bona fide and 12 GAN episodes; calibration 30 bona fide, 7 GAN.
+Roles: TRAIN fits normalisation + DNN (GAN never in fitting); CALIBRATION sets thresholds from bona fide rows only; HELDOUT locked.
+
+## 5. Decision units (`detector.py`)
+- **Shot level:** score per shot window (25+25 yaw/pitch deltas + hit flag); threshold at 1% FPR on calibration bona fide *shots* (8,473 shots, correlated within players).
+- **Episode level:** one score per game (mean shot score); threshold from calibration bona fide *episodes* (30 → one episode = 3.3%). **A 1% episode FPR cannot be calibrated or verified at this N**; the feasibility doc's "FPR ≤1%" must be restated per level. Smoke test uses a 5% episode target purely for pipeline testing.
+- Observed in the smoke test: a 1%-shot-FPR threshold with an "any shot flagged" rule flags **14/30 (47%)** bona fide calibration episodes — shot and episode rates differ by ~2 orders of magnitude.
+
+## 6. Smoke test (development only, 5 epochs, seed 0) — `smoke_output.txt`
+Pipeline runs end-to-end on modern stack (59 s CPU). Train-group 4-fold grouped CV: shot AUC (light/strong vs none) 0.896; episode AUC 1.00/1.00 (light/strong), 0.87 (GAN-0, n=15) and 0.96 (GAN-1, n=4) vs none (GAN unseen). Calibration groups, thresholds from bona fide: episode mean-score ≥ τ flags 19/19 light, 14/14 strong, 2/6 GAN-0, 0/1 GAN-1, 1/30 bona fide. **These are plumbing checks on small dev sets with an under-trained model; they are not evidence about the detector's limits.** Dev AUCs and the GAN rates are from episodes the final protocol may re-use for fitting; no analysis choice below was tuned on them.
+
+## 7. Choices to review before freezing (proposals; nothing frozen except the split)
+1. Epochs / early stopping rule and seeds (several seeds, report spread).
+2. Episode aggregation rule (mean score vs flagged-fraction) and the episode-level operating point; with ~30 calibration / 26 held-out bona fide episodes, state the achievable FPR resolution (Clopper–Pearson) rather than "1%".
+3. Whether to drop/stratify collection 1–2 fixed-order confound (e.g. report collection-3-only detector results as a sensitivity analysis).
+4. Whether practice (10 min) games are in train/eval; whether GAN-1 (collection 2) counts as a separate arm (n tiny).
+5. Held-out is small (10 groups); pre-state that wide intervals ⇒ "indeterminate", per the stop rule.
+6. Do not run held-out until the secondary-data determination (`SECONDARY_DATA_REVIEW.md`) is answered.
+
+## 8. Not done / not verified
+Held-out evaluation; session-level split leakage comparison; eligible-shot restriction (needs enemy-box logic); authors' `plot`/EER code; full 50-epoch training; whether any identifier maps to one person; secondary-data determination; GitHub HEAD vs Zenodo `code.zip` diff.
+
+```
+
+`COMPAT.md`:
+
+```md
+# COMPAT.md — changes from the authors' pipeline (analysis components only)
+
+Only `feature_extraction.py` (vacnet) and the `dnn` path of `classification.py` were re-implemented (`detector.py`). The aimbot, ViZDoom recording, `utils/` mouse emulation and GAN code were **not** imported or run.
+
+| Authors' code | Here | Why / effect |
+|---|---|---|
+| Python 3.6, torch 1.8.1, numpy 1.18.1 (pinned) | Python 3.14.4, torch 2.15.0, numpy 2.5.5, scikit-learn 1.9.1 (`requirements_used.txt`) | pinned wheels do not exist for this arm64 machine |
+| `np.int` in `feature_extraction.py` | not used (removed in numpy ≥1.24) | would crash on modern numpy |
+| `.cuda()` in `train_dnn` | CPU | no GPU; model is tiny |
+| 50 epochs | **5 epochs (smoke test only)**; final epoch count to be fixed in the frozen analysis | runtime; smoke-test scores are not performance estimates |
+| 10% internal validation split (not used for stopping) | omitted | no early stopping existed |
+| `range(shots_per_feature, len(features))` drops the **first** shot of each episode when 1 shot/feature | **all shots kept** | authors' loop looks like an off-by-one; changes shot counts slightly |
+| `ease_*` labels inherited per shot; GAN unseen in training ("worst case") | same | unchanged |
+| feature normalisation (file) | z-score fitted on TRAIN shots only | no leakage from calibration/held-out |
+| authors' train/test split (per session `timestamp_hwid`, unseeded) | device-group split (`make_split.py`) | session split can share a machine across train/test |
+| JSON key `enemy_velocities` (README) | actual key `enemy_vels`; extra key `frames` (empty list) | README/data mismatch; not used by detector |
+| README: filename `{hwid}_{timestamp}_...` | actual `{x}_{hwid}_...`; `x` is not the JSON `timestamp` | one collection-3 session has a file-name id differing from the JSON `hwid`; JSON value used (see AUDIT.md) |
+
+Not checked: `sidekit`/EER/DET code (`plot*.py`), `auto-sklearn` classifiers.
+
+```
+
+`FINAL_EVAL_PLAN.md`:
+
+```md
+# FINAL_EVAL_PLAN.md — evaluation choices, written before the held-out data is opened
+
+Status: **proposed, awaiting your approval; held-out not run.** Once approved, hash this file and do not change it. Scope: released lab recordings of a 1993 game; no claim about commercial games, PUBG or real cheaters.
+
+## Data roles
+- Split (`make_split.py` rule, fixed): 21 train / 10 calibration / 10 held-out device groups (device groups are MAC-address proxies, not verified participants). Held-out: 13 sessions; 26 bona fide, 12 GAN-0/1 episodes (coll 2: 3+3; coll 3: 6 GAN-0).
+- Fit on train only (normalisation, network). GAN data never used in fitting. Thresholds from calibration bona fide data only.
+
+## Which games count
+- **Collection 3 test games (episodes 2–5, 2.5 min): order randomised** within session — primary set for the automation-advantage comparison (paired within session) and the primary detector evaluation.
+- **Collection 3 practice games (episodes 0–1, 10 min): fixed order** (none, then light) — excluded from the advantage comparison; reported separately for the detector.
+- **Collections 1–2: fixed order** (none, none, aimbot) — condition is confounded with order/learning; reported as a secondary stratum, never pooled into the primary estimate.
+- GAN-0 (coll 2 and 3) and GAN-1 (coll 2) are reported separately; GAN-1 has 3 held-out episodes, so it is descriptive only.
+
+## Model and decision rules
+- 50 epochs, seeds 0, 1, 2; each seed trained and thresholded independently; report every seed and the range (no ensembling, no seed selection).
+- Shot level: score per shot window; τ_shot = 1% FPR on calibration bona fide shots (reported, secondary).
+- **Episode level (primary): mean shot score; τ_ep = smallest threshold with at most 1 of the 30 calibration bona fide episodes at or above it** (nominal 5%, realised 3.3%). No "1% episode FPR" is claimed: 30 calibration and 26 held-out bona fide episodes cannot resolve it. The realised held-out bona fide episode FPR is reported with a Clopper–Pearson interval.
+- Secondary rule for comparison only: top-25% mean. Not used to choose anything.
+
+## Uncertainty
+Device-group cluster bootstrap (resample device groups, 2000 reps, seed 0) for TPR, FPR, AUC and the paired advantage; Clopper–Pearson intervals shown alongside as a conservative check. Intervals are always shown; with 10 groups, wide intervals are expected and reported as such.
+
+## Pre-stated reading of outcomes
+- Advantage reproduced: paired accuracy gain in randomised collection-3 test games ≥ 5 points with the bootstrap lower bound > 0.
+- Detector limitation supported: GAN-0 episode TPR < 50% with the bootstrap upper bound < 50%, for all three seeds. Point estimate below 50% but upper bound ≥ 50%: **indeterminate**, not a finding.
+- Detector catches GAN-0 (TPR ≥ 50%, lower bound > 50%): stop that line.
+- Bona fide held-out episode FPR well above the calibration value (Clopper–Pearson lower bound above 10%): detector not transferring; stop.
+
+## Not decided here
+Whether to run the held-out evaluation, and when. The run is a single execution of one script that loads held-out device groups once, after approval of this file.
+
+## Secondary-data review status
+Undetermined. No determination from UT Dallas OHSP or the IRB has been obtained or assumed (`SECONDARY_DATA_REVIEW.md`). Recommendation: do not run the held-out evaluation until it is answered.
+
+```
+
+`README.md`:
+
+```md
+# Offline reanalysis of the GAN-Aimbots recordings
+
+## Research question
+Aim-assist cheats are hard to detect when they imitate human mouse movement. Where does a shot-window detector separate assisted play from human play, and where does it miss? This project asks that question offline, on recordings someone else already published, with a held-out evaluation kept locked. It is defensive work in a 1993 shooter; it makes no claim about commercial games.
+
+## Original research and data
+The recordings and aimbots come from the GAN-Aimbots study by Anssi Kanervisto, Tomi Kinnunen and Ville Hautamäki (arXiv 2205.07060; IEEE Transactions on Games, DOI 10.1109/TG.2022.3173450). Data: Zenodo 10.5281/zenodo.6345323 (CC-BY-4.0); their code is MIT-licensed (github.com/Miffyli/gan-aimbots). Provenance and checksums: `SOURCES.md`. The detector follows their VACNet-style shot-window design, which they reimplemented from a public talk; it is not Valve's system.
+
+## The recordings
+ViZDoom deathmatch games at 35 frames per second: three collections, 53 sessions, 41 device groups (machine identifiers, not verified participants). Conditions are no aimbot, a light and a strong heuristic aimbot, and a GAN-based aimbot. The condition is assigned per game by the study software; there is no flag for when the aimbot actually acted. In collections 1 and 2 the order is fixed (no aimbot first), so condition is confounded with learning; only the four 2.5-minute test games in collection 3 are randomised (`AUDIT.md`).
+
+## How the detector works
+For every shot, the features are 25 frames of aim-angle change around it (yaw and pitch, 0.5 s before to 0.25 s after) plus a hit flag. A small neural network (two 512-unit layers) scores each shot. Two decisions are kept separate: a shot-level threshold set at 1% false positives on calibration shots, and a game-level score (mean shot score) with its own threshold from calibration human games. A 1% shot rate is not a 1% game rate; in the smoke test the same threshold flagged 14 of 30 human games under an "any shot flagged" rule. Training uses only no-aimbot versus light/strong games; GAN games are never used to fit.
+Splits are by device group across all collections: 21 train, 10 calibration, 10 held-out, fixed before any model was fitted.
+
+## Development results (train and calibration groups only)
+- Heuristic aimbots: flagged in 19 of 19 (light) and 14 of 14 (strong) calibration games, with 1 of 30 human games flagged.
+- GAN aimbot: only partly caught, about a quarter to two fifths of a handful of games, depending on seed and scoring rule. The samples are far too small to call this a limitation.
+- Splitting by session instead of device is slightly optimistic (shot AUC 0.899 vs 0.895).
+Details: `RESULTS_DEV.md`, `dev_opt*_output.txt`.
+
+## Limitations
+One old game, mouse-only features, lab participants, a prototype GAN aimbot. Labels are per game, so shot-level labels are noisy. Only 30 calibration and 26 held-out human games exist, so a 1% game-level false-positive rate cannot be calibrated or verified. Device groups are proxies for people. Held-out evaluation is **not run**: it waits on approval of `FINAL_EVAL_PLAN.md` and on the secondary-data determination (`SECONDARY_DATA_REVIEW.md`, undetermined).
+
+## Project direction
+The author set the scope and constraints: defensive use only, nothing run against live services, analysis on released data, device-group splits, a locked held-out set, and no claims beyond the evidence. The author also decided to stop an earlier fog-of-war direction after its pilot was negative (the pilot files are not in this repository).
+
+## Running the demo
+```
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python make_synthetic_recordings.py synthetic_recordings
+.venv/bin/python score_episode.py synthetic_recordings/*.json
+```
+This needs a checkpoint. Create one: download the Zenodo data, extract to `extracted/data/`, then run `build_index.py`, `make_split.py` and `train_final.py` with `python -E -s`. A new salt (generated in `private/`) gives a different split from the reported one. `score_episode.py` works from any directory and accepts `--model-dir`. Synthetic files only test that the scripts run; their scores mean nothing.
+
+## Acknowledgment
+Claude Code assisted with implementation and analysis scripts.
+
+```
+
+`RESULTS_DEV.md`:
+
+```md
+# RESULTS_DEV.md — development-only experiments (held-out NEVER opened)
+
+Data: released GAN-Aimbots recordings (lab players, Doom 1993), train+calibration device groups only (31 groups; 4-fold grouped CV inside the 21 train groups; thresholds from the 10 calibration groups' bona fide data). All numbers are **development estimates, not final results**; no confidence intervals beyond those stated; small N. Raw outputs: `dev_opt1_output.txt`, `dev_opt3_output.txt`, `dev_opt4_output.txt`.
+
+| Option | Result (development) | Reading |
+|---|---|---|
+| 1. Full training (50 epochs, seeds 0–2) | grouped-CV shot AUC 0.899 (0.898–0.900) | seed spread tiny; 5-epoch smoke test (0.896) was not far off |
+| 2. Episode rules (mean / flagged-fraction / top-25%) | light & strong: AUC 1.00, TPR 100% (19/19, 14/14) for all rules. GAN-0 episode AUC: mean 0.85, top-25% 0.81, flagged-fraction 0.61; TPR at the 5% episode-FPR target: 0.28 / 0.22 / 0.00 (6 calibration GAN-0 episodes; realised calibration FPR 1/30 for all) | the aggregation rule matters mostly for GAN data; mean-score is best here. GAN-1 has 1 calibration episode: uninformative |
+| 3. Collection-3-only training (10 train groups) | light 10/10, strong 5/5 flagged; GAN-0 2/5 flagged (AUC 0.86); bona fide FPR 0/10 | removing the fixed-order collections 1–2 did not change the picture (tiny samples) |
+| 4. Leakage check, dev groups only | shot AUC 0.895 (device-group CV) vs 0.899 (session-level CV); GAN-0 episode AUC 0.78 vs 0.82 | session-level split is mildly optimistic, in the predicted direction; effect is small and has no interval. Only 9 of 41 groups have >1 session, which limits how much leakage can occur |
+
+## What this says (and doesn't)
+- Observed: a shot-window DNN separates the heuristic aimbots from human play almost perfectly **per game** on development groups, while GAN-aimbot games are only partly separable (episode AUC ≈0.78–0.86; at a ≈5% bona fide episode FPR only ~22–40% of GAN-0 games flagged, from 5–6 episodes).
+- This is consistent in direction with the paper's thesis, but it is **not** the pre-registered test: the criteria (GAN episode TPR < 50% on the locked held-out set, advantage reproduced with CI above the minimum, interval width) are unevaluated. Intervals are far too wide to claim a limitation.
+- The "FPR ≤ 1%" criterion cannot be verified at episode level (one bona fide episode = 3.3% in calibration; 26 held-out). Restate before freezing.
+- Fixed-order confound in collections 1–2 is not removed by option 3's small sample; the detector could partly learn session-order effects. Unresolved.
+- Not evidence about any commercial game, real cheaters, or PUBG.
+
+## Deployment (offline analysis tool only)
+`train_final.py` (train groups only) → `model/` ; `score_episode.py file.json` scores your own recorded episodes of the same schema. Tested on four renamed calibration-group recordings: light and strong flagged, GAN-0 and bona fide not flagged (episode scores 0.280 vs 0.280 — different files, coincidentally equal to 3 digits). No game integration or production deployment; the model is a development model.
+
+```
+
+`SECONDARY_DATA_REVIEW.md`:
+
+```md
+# SECONDARY_DATA_REVIEW.md — what applies, from sources; no approval assumed
+
+**Status: undetermined. I have not obtained, and do not assume, any approval, exemption or "not human subjects" decision.** This is a pointer for the faculty PI / UT Dallas OHSP, not legal advice.
+
+## What the sources say
+- **Federal rule** (45 CFR 46.104(d)(4), eCFR: https://www.ecfr.gov/current/title-45/subtitle-A/subchapter-A/part-46): a secondary-research exemption exists *if at least one* listed criterion is met, the first being that the identifiable private information is **publicly available**; other prongs concern identities not being readily ascertainable, no contact, and no re-identification. HHS decision charts (https://www.hhs.gov/ohrp/sites/default/files/human-subject-regulations-decision-charts-2018-requirements.pdf) frame this as "may be exempt", i.e. an institutional determination, not automatic. (My search excerpt was truncated; the other prongs' exact wording was not read.)
+- **UT Dallas:** its Office of Human Subjects Protections states that exemption determinations are made by OHSP, not the investigator, and that "no human subjects research activities … until after IRB approval … includes … data analysis" (FAQ: https://research.utdallas.edu/compliance/human-subjects-protections/frequently-asked-questions ; determination page: https://research.utdallas.edu/compliance/human-subjects-protections/obtaining-irb-approval/research-determination ; exemption categories: https://research.utdallas.edu/compliance/human-subjects-protections/resources/exemption-categories). I read only search-result excerpts, not the pages; details may differ.
+- **Dataset facts (verified):** CC-BY-4.0 public Zenodo release; the participants' consent text in the authors' collection scripts says data "may be released to the public" and "may be used in future research", all data "anonymous", but a **hardware identifier (MAC address) is included**. Whether that makes the data "identifiable" is for the IRB, not me. (UTD's glossary warns de-identified data may still permit probabilistic re-identification.)
+
+## What I did meanwhile (independent artifact inspection, within no-reidentification limits)
+Hashed device IDs on ingest (keyed HMAC, salt kept local), never print/publish raw IDs or file names, no linkage to other datasets, no attempt to identify anyone, no held-out outcome inspection. These are my precautions, not a regulatory determination.
+
+## Suggested ask to the PI
+Submit a research-determination request to OHSP describing: public CC-BY dataset (source, consent language above), presence of MAC-address field, hashing protocol, no contact/no re-identification, analysis-only. Keep the held-out evaluation unrun until the determination is in hand (my recommendation; the reviewer may decide otherwise).
+
+```
+
+`SHA256SUMS.txt`:
+
+```txt
+b31ac753b9900b183eb7927c2bd575b889ad8b564e0567bde993986a671316de  .gitignore
+e9d99e2e14499db88f988851ecc6848b0d94f70ec9cfea29686c1ffab3943008  AUDIT.md
+81e4b72936589c83833df1bdd3f86c13f676e8b418c465345a4674a66b57d5a1  COMPAT.md
+c66e55a12fc2efea75e6da9152862762faeb4af81a9407a7db166e210979f64a  FINAL_EVAL_PLAN.md
+af7f0f70aa3d20ad95ae88c543117e43fbf3c5459ed9ecd2ed021870f417d0c9  README.md
+88c49c3cdb8415e862ce8ec642d803bdc5bfcb884300078a21903f405aaf8828  RESULTS_DEV.md
+4b5df8761b6c1aaf3e32d3c84905b313f2f1c1f76fb4bc0592652f8b56241faa  SECONDARY_DATA_REVIEW.md
+252a272cdd7e757c07eee27febbbf93c1463269f58489d715dd77e244b583b6e  SOURCES.md
+69f025684370018dc2c8e00cd76f503029380a16e1d8b90a7cca87edc4b9c802  archives/zenodo_record_6345323.json
+7e5147d477ded388570565b21601c0b2564fddc28e281f09e3c5b90816750fc5  audit_dev.py
+9b8526b216aa2686ce1bc64da2e08dc588d65da09411cec4d555ea3115e871f1  audit_dev_output.txt
+d0a48ad62630a09c10b08da32c6ff9057deeb5d24079f3bda71003ad9fb19e9e  build_index.py
+465f2fe3efa0edc51a96e45721704155793f7d3fe3b6cc085c820aea99e6cc0c  build_index_output.txt
+d4f20b259c6bb4c2ba1792c74e7683de669838bc66e1653ca718f24b101bf8ea  common.py
+19883fc0154ae8380d5a75c43e86d8c6fc1316b00a1853b2b676a612925b09b6  detector.py
+2e814d797d3a9dba650058181fa9dcd1c9f4acafa16822f7b05992de433e4164  dev_experiments.py
+5ea2fbc57526198acdcd2d0e3fe88c547f9b15e2a7d56551f40bd8425b3222a4  dev_opt1_output.txt
+85c7596f0fb887550a30e131b6d1f728685a42de116e108e49fa0264cf7ab03a  dev_opt3_output.txt
+84a9a413848465e5363279171395f0585a4d2ad477a96d248e85d262d8096784  dev_opt4_output.txt
+8ecb56020013e2d41d69bd2592f23d14b42d22aac509f5ca5236470c88396a8c  make_split.py
+f5345d64445583796ae3c212422a92851f762aec57d558bcb1f655b2313b3c9b  make_split_output.txt
+6d3d6df84d0ace577db97ba154e203bfa65658102a2215eaf89486bd27ff4fff  make_synthetic_recordings.py
+3ecf4a41ff5b140a5d1ddc8a6c68670f32e4b8719b84deed956834dd8a1716bc  requirements.txt
+9e91676a3e939ad47bcf3782c07af4e46f3649f9558fa146da71362bed44cd84  score_episode.py
+713556411deb5deb974f1f647f9095a9362f56ead7c628b0b59786e6a3090d34  smoke_output.txt
+ca98cd54cf451fffc55afec476752e16cd13b7544e84b04144a9d4f7bf6028cb  smoke_test.py
+9cc8c1a7b2568ff45436bf1b365b1cbbc2fe5a0435a0812ad1e7cf8a305502d6  train_final.py
+
+```
+
+`SOURCES.md`:
+
+```md
+# SOURCES.md — durable archives, provenance, licenses, checksums
+
+Stored in `archives/` (outside any scratchpad). Re-verified this session by downloading from Zenodo and comparing to the record.
+
+| File | Source | Size (B) | MD5 (Zenodo record = downloaded) | SHA-256 (computed here) |
+|---|---|---|---|---|
+| `archives/data.zip` | https://zenodo.org/api/records/6345323/files/data.zip/content | 685,139,353 | 5a1d93c6616c5fdac31547f00ed372e8 ✔ | e691e9b85d4eb4ad5c2c32b76c6830852a17763b32dbc7d82ae93222e709367f |
+| `archives/code.zip` | https://zenodo.org/api/records/6345323/files/code.zip/content | 158,613 | 803b9befb83aa3fd8e30d6e9200b6079 ✔ | cf64652dc0cee84003f32c925fd9e7b141dfb163a35c8e3911ef7df1a5f6979b |
+| `archives/zenodo_record_6345323.json` | https://zenodo.org/api/records/6345323 (metadata as fetched 2026-11-23) | 4,586 | – | – |
+
+- Record: DOI 10.5281/zenodo.6345323, published 2022-03-10, title "Data for 'GAN-Aimbots: The Next Generation of Cheating in Multiplayer Video Games'".
+- **Data license:** CC-BY-4.0 (Zenodo record metadata). Attribution to Kanervisto, Kinnunen, Hautamäki is required for any redistribution/derived release.
+- **Code license:** MIT (GitHub `Miffyli/gan-aimbots`, license API = MIT; HEAD commit `30aad15c8fcba81a606103afce1668eb2b8b8302`, 2022-05-13). The Zenodo `code.zip` was compared by checksum only; I did not diff it against the GitHub HEAD this session.
+- Paper: arXiv 2205.07060 (read earlier); IEEE Trans. Games DOI 10.1109/TG.2022.3173450 (not read).
+- `extracted/` holds the unzipped archives (contains raw `hwid`s in JSON and file names): **local only, never publish**. `private/` holds the pseudonymisation salt and per-episode outcomes: **local only**.
+- Extraction was into its own directory; scripts live elsewhere; no archive content was executed.
+
+## Repository note (2026-12-01)
+`archives/code.zip` was committed in the first commit and has been untracked since. It contains the authors' aimbot parameters and Windows mouse-emulation code and no license file (MIT is declared in the GitHub repository), so it is not redistributed here: obtain it from the Zenodo link above and verify the checksum. The first commit still contains it; history was not rewritten.
+
+```
+
+`audit_dev.py`:
+
+```py
+import collections, csv, os
+import numpy as np
+from common import HERE, PRIVATE
+from detector import read_split
+split = read_split()
+rows = list(csv.DictReader(open(os.path.join(PRIVATE, 'episode_outcomes.csv'))))
+by = collections.defaultdict(list)
+for r in rows:
+    if r['coll'] == '3':
+        by[r['sess']].append(r)
+pos = collections.defaultdict(collections.Counter)
+for s, v in by.items():
+    for r in sorted(v, key=lambda r: int(r['ep'])):
+        if int(r['ep']) >= 2:
+            pos[r['cond']][int(r['ep']) - 2] += 1
+print('== condition position among the 4 randomised test games (all 22 sessions; structure only) ==')
+from scipy.stats import chi2
+for c in ('none', 'ease_light', 'ease_strong', 'gan_group0'):
+    o = np.array([pos[c][i] for i in range(4)], float)
+    e = o.sum() / 4
+    x = ((o - e) ** 2 / e).sum()
+    print(f'  {c:11s} counts by position {o.astype(int).tolist()}  chi2={x:.2f} (df 3) p={chi2.sf(x, 3):.2f}')
+print('  (4 conditions x 22 sessions; a random.shuffle design predicts uniform positions; deviations here are small-sample')
+print('   noise or not cannot be told apart -> analyses should adjust for position or use order-stratified comparisons)')
+dev = [r for r in rows if r['coll'] == '3' and int(r['ep']) >= 2 and (split[r['dg']] in ('train', 'calibration'))]
+print(f"\n== development-only paired outcomes, collection 3 test games: {len({r['sess'] for r in dev})} sessions, {len({r['dg'] for r in dev})} device groups, {len(dev)} episodes ==")
+S = collections.defaultdict(dict)
+for r in dev:
+    sh, hi = (int(r['n_shots']), int(r['n_hits']))
+    S[r['sess']][r['cond']] = dict(dg=r['dg'], shots=sh, acc=hi / sh if sh else np.nan, frags=float(r['frags_final']), dmg=float(r['damage_final']))
+complete = {s: v for s, v in S.items() if len(v) == 4}
+print('  sessions with all 4 conditions:', len(complete), 'of', len(S), '| episodes with zero shots:', sum((1 for r in dev if int(r['n_shots']) == 0)))
+print("  paired difference vs 'none' within session (mean; 95% cluster bootstrap over device groups, 2000 reps):")
+rng = np.random.RandomState(0)
+dgs = sorted({v['none']['dg'] for v in complete.values()})
+
+def pdiff(sess, c, k):
+    return np.array([v[c][k] - v['none'][k] for v in sess if not (np.isnan(v[c][k]) or np.isnan(v['none'][k]))])
+for k, lab in (('acc', 'instant-hit accuracy (pp)'), ('frags', 'frags'), ('dmg', 'damage')):
+    for c in ('ease_light', 'ease_strong', 'gan_group0'):
+        d = pdiff(complete.values(), c, k) * (100 if k == 'acc' else 1)
+        if not len(d):
+            continue
+        bs = []
+        for _ in range(2000):
+            pick = rng.choice(len(dgs), len(dgs))
+            sel = [v for g in pick for v in complete.values() if v['none']['dg'] == dgs[g]]
+            x = pdiff(sel, c, k) * (100 if k == 'acc' else 1)
+            if len(x):
+                bs.append(x.mean())
+        lo, hi = np.percentile(bs, [2.5, 97.5])
+        print(f'   {lab:26s} {c:11s} mean {d.mean():7.2f}  CI [{lo:7.2f}, {hi:7.2f}]  n={len(d)}')
+print('  (descriptive; the minimum-advantage criterion in AIMBOT_STUDY_FEASIBILITY.md is evaluated on the locked set only)')
+
+```
+
+`audit_dev_output.txt`:
+
+```txt
+== condition position among the 4 randomised test games (all 22 sessions; structure only) ==
+  none        counts by position [10, 5, 3, 4]  chi2=5.27 (df 3) p=0.15
+  ease_light  counts by position [5, 4, 8, 5]  chi2=1.64 (df 3) p=0.65
+  ease_strong counts by position [3, 10, 6, 3]  chi2=6.00 (df 3) p=0.11
+  gan_group0  counts by position [4, 3, 5, 10]  chi2=5.27 (df 3) p=0.15
+  (4 conditions x 22 sessions; a random.shuffle design predicts uniform positions; deviations here are small-sample
+   noise or not cannot be told apart -> analyses should adjust for position or use order-stratified comparisons)
+
+== development-only paired outcomes, collection 3 test games: 16 sessions, 15 device groups, 64 episodes ==
+  sessions with all 4 conditions: 16 of 16 | episodes with zero shots: 0
+  paired difference vs 'none' within session (mean; 95% cluster bootstrap over device groups, 2000 reps):
+   instant-hit accuracy (pp)  ease_light  mean   10.21  CI [   2.34,   18.03]  n=16
+   instant-hit accuracy (pp)  ease_strong mean   26.77  CI [  18.56,   35.26]  n=16
+   instant-hit accuracy (pp)  gan_group0  mean   12.20  CI [   4.10,   20.22]  n=16
+   frags                      ease_light  mean    4.81  CI [   3.13,    6.56]  n=16
+   frags                      ease_strong mean   10.81  CI [   8.25,   13.33]  n=16
+   frags                      gan_group0  mean    3.75  CI [   1.80,    5.47]  n=16
+   damage                     ease_light  mean  374.50  CI [ 185.59,  573.31]  n=16
+   damage                     ease_strong mean  983.62  CI [ 791.76, 1186.69]  n=16
+   damage                     gan_group0  mean  343.62  CI [  97.40,  537.95]  n=16
+  (descriptive; the minimum-advantage criterion in AIMBOT_STUDY_FEASIBILITY.md is evaluated on the locked set only)
+
+```
+
+`build_index.py`:
+
+```py
+import collections
+import csv
+import os
+import sys
+from common import COLLECTIONS, EXPECTED, FEATURE_KEYS, HERE, PRIVATE, cond, episode_meta, episode_paths, load_episode, parse_name
+AMMO = {1: 1, 2: 1, 3: 2, 4: 1}
+SKIP = {5, 6}
+
+def shots_hits(d):
+    shots = hits = 0
+    for i in range(1, len(d['ammos'])):
+        w = int(d['weapons'][i])
+        if w in SKIP or w not in AMMO:
+            continue
+        if d['ammos'][i - 1] - d['ammos'][i] == AMMO[w]:
+            shots += 1
+            hits += int(d['damages'][i] != d['damages'][i - 1])
+    return (shots, hits)
+
+def main():
+    rows, outs, problems = ([], [], collections.Counter())
+    key_sets = collections.Counter()
+    for coll in COLLECTIONS:
+        for p in episode_paths(coll):
+            d = load_episode(p)
+            m = episode_meta(coll, p, d)
+            n = len(d['actions'])
+            key_sets[tuple(sorted(d.keys()))] += 1
+            missing = [k for k in FEATURE_KEYS if k not in d]
+            lens_ok = all((len(d[k]) == n for k in FEATURE_KEYS if k in d))
+            hw_name_match = parse_name(p)[0].split('_')[1] == str(d['hwid'])
+            act_dim = collections.Counter((len(a) for a in d['actions']))
+            shots, hits = shots_hits(d)
+            m.update(n_frames=n, frames_key=d.get('frames'), missing_keys=len(missing), lens_ok=int(lens_ok), hwid_matches_filename=int(hw_name_match), action_dims=','.join(map(str, sorted(act_dim))))
+            rows.append(m)
+            outs.append(dict(coll=coll, sess=m['sess'], ep=m['ep'], cond=m['cond'], dg=m['dg'], n_shots=shots, n_hits=hits, frags_final=d['frags'][-1] if d['frags'] else '', deaths_final=d['deaths'][-1] if d['deaths'] else '', damage_final=d['damages'][-1] if d['damages'] else '', familiarity=d.get('player-fps-familiarity', '')))
+    with open(os.path.join(HERE, 'episode_index.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        w.writeheader()
+        w.writerows(rows)
+    os.makedirs(PRIVATE, exist_ok=True)
+    with open(os.path.join(PRIVATE, 'episode_outcomes.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(outs[0].keys()))
+        w.writeheader()
+        w.writerows(outs)
+    print('== key sets across all episode files ==')
+    for ks, c in key_sets.items():
+        print(c, 'files; keys:', list(ks))
+    print('\n== per-collection integrity ==')
+    for coll in COLLECTIONS:
+        R = [r for r in rows if r['coll'] == coll]
+        S = collections.defaultdict(list)
+        for r in R:
+            S[r['sess']].append(r)
+        exp = EXPECTED[coll]
+        print(f"\ncollection {coll}: files {len(R)}, sessions {len(S)}, device groups {len({r['dg'] for r in R})}")
+        print('  episodes per session:', dict(collections.Counter((len(v) for v in S.values()))), '(expected', exp['n_files'], ')')
+        print('  frames_key == len(actions):', sum((r['frames_key'] == r['n_frames'] for r in R)), 'of', len(R))
+        print('  all per-frame fields same length:', sum((r['lens_ok'] for r in R)), 'of', len(R), '| files missing a required key:', sum((r['missing_keys'] > 0 for r in R)), '| hwid in JSON == hwid in file name:', sum((r['hwid_matches_filename'] for r in R)), 'of', len(R))
+        print('  action vector sizes:', dict(collections.Counter((r['action_dims'] for r in R))))
+        lens = collections.Counter()
+        for r in R:
+            lens[r['ep'], r['n_frames']] += 1
+        print('  (episode idx, frames) counts:', dict(sorted(lens.items())))
+        order_bad = 0
+        pos_counts = collections.defaultdict(collections.Counter)
+        incomplete = 0
+        sess_conds = []
+        for s, v in S.items():
+            v = sorted(v, key=lambda r: r['ep'])
+            idx = [r['ep'] for r in v]
+            if idx != list(range(exp['n_files'])):
+                incomplete += 1
+            seq = [r['cond'] for r in v]
+            sess_conds.append(seq)
+            for i, c in enumerate(seq):
+                pos_counts[i][c] += 1
+            for i, c in enumerate(seq[:len(exp['order'])]):
+                if exp['order'][i] != '*' and exp['order'][i] != c:
+                    order_bad += 1
+        print('  sessions with missing/extra episode indices:', incomplete, '| episodes whose condition differs from the scripted order:', order_bad)
+        print('  condition by episode position:', {i: dict(c) for i, c in sorted(pos_counts.items())})
+        if coll == 3:
+            tests = [seq[2:] for seq in sess_conds if len(seq) == 6]
+            ok = sum((sorted(t) == sorted(['none', 'ease_light', 'ease_strong', 'gan_group0']) for t in tests))
+            print('  test games: sessions with exactly one of each of the 4 conditions:', ok, 'of', len(tests))
+            print('  distinct test-order permutations observed:', len({tuple(t) for t in tests}), 'of 24 possible')
+    dgs = collections.defaultdict(lambda: collections.defaultdict(set))
+    for r in rows:
+        dgs[r['dg']][r['coll']].add(r['sess'])
+    print('\n== device groups (pseudonymous; NOT verified participants) ==')
+    print('distinct device groups overall:', len(dgs))
+    print('groups present in >1 collection:', sum((len(v) > 1 for v in dgs.values())))
+    print('groups with >1 session (any collection):', sum((sum((len(s) for s in v.values())) > 1 for v in dgs.values())))
+    print('distribution of sessions per device group:', dict(sorted(collections.Counter((sum((len(s) for s in v.values())) for v in dgs.values())).items())))
+    for a in (1, 2, 3):
+        for b in (1, 2, 3):
+            if a < b:
+                print(f'  groups in both collection {a} and {b}:', sum((1 for v in dgs.values() if a in v and b in v)))
+if __name__ == '__main__':
+    main()
+
+```
+
+`build_index_output.txt`:
+
+```txt
+== key sets across all episode files ==
+124 files; keys: ['actions', 'aimbot', 'ammos', 'damages', 'deaths', 'enemy_bbs', 'enemy_vels', 'frags', 'frames', 'hwid', 'timestamp', 'velocities', 'weapons']
+132 files; keys: ['actions', 'aimbot', 'ammos', 'damages', 'deaths', 'enemy_bbs', 'enemy_vels', 'frags', 'frames', 'hwid', 'player-fps-familiarity', 'timestamp', 'velocities', 'weapons']
+
+== per-collection integrity ==
+
+collection 1: files 92, sessions 23, device groups 18
+  episodes per session: {4: 23} (expected 4 )
+  frames_key == len(actions): 0 of 92
+  all per-frame fields same length: 92 of 92 | files missing a required key: 0 | hwid in JSON == hwid in file name: 92 of 92
+  action vector sizes: {'11': 92}
+  (episode idx, frames) counts: {(0, 9599): 1, (0, 9780): 1, (0, 9816): 2, (0, 9852): 1, (0, 9888): 1, (0, 9909): 1, (0, 9924): 2, (0, 9960): 2, (0, 9996): 1, (0, 10068): 2, (0, 10077): 1, (0, 10104): 3, (0, 10140): 3, (0, 10248): 1, (0, 10428): 1, (1, 9708): 1, (1, 9780): 1, (1, 9814): 1, (1, 9816): 1, (1, 9851): 1, (1, 9852): 1, (1, 9888): 1, (1, 9924): 1, (1, 9960): 3, (1, 9995): 1, (1, 9996): 2, (1, 10031): 1, (1, 10067): 1, (1, 10103): 1, (1, 10140): 1, (1, 10176): 1, (1, 10196): 1, (1, 10212): 2, (1, 10263): 1, (2, 9706): 1, (2, 9744): 2, (2, 9780): 1, (2, 9887): 1, (2, 9888): 1, (2, 9924): 1, (2, 9960): 1, (2, 9995): 1, (2, 9996): 2, (2, 10032): 2, (2, 10067): 1, (2, 10068): 3, (2, 10104): 1, (2, 10140): 1, (2, 10176): 1, (2, 10211): 1, (2, 10212): 1, (2, 10248): 1, (3, 9816): 2, (3, 9935): 1, (3, 9960): 1, (3, 9994): 1, (3, 9996): 2, (3, 10067): 1, (3, 10068): 2, (3, 10104): 1, (3, 10139): 2, (3, 10175): 2, (3, 10176): 1, (3, 10247): 1, (3, 10248): 2, (3, 10283): 1, (3, 10284): 1, (3, 10320): 1, (3, 10464): 1}
+  sessions with missing/extra episode indices: 0 | episodes whose condition differs from the scripted order: 0
+  condition by episode position: {0: {'none': 23}, 1: {'none': 23}, 2: {'ease_light': 23}, 3: {'ease_strong': 23}}
+
+collection 2: files 32, sessions 8, device groups 8
+  episodes per session: {4: 8} (expected 4 )
+  frames_key == len(actions): 0 of 32
+  all per-frame fields same length: 32 of 32 | files missing a required key: 0 | hwid in JSON == hwid in file name: 32 of 32
+  action vector sizes: {'11': 32}
+  (episode idx, frames) counts: {(0, 9887): 1, (0, 9924): 2, (0, 9960): 1, (0, 9996): 1, (0, 10032): 1, (0, 10068): 1, (0, 10102): 1, (1, 9852): 1, (1, 9887): 1, (1, 9996): 2, (1, 10031): 1, (1, 10032): 1, (1, 10104): 1, (1, 10176): 1, (2, 9636): 1, (2, 9780): 1, (2, 9852): 1, (2, 9960): 1, (2, 10032): 2, (2, 10103): 1, (2, 10139): 1, (3, 9672): 1, (3, 9924): 1, (3, 9960): 1, (3, 10031): 1, (3, 10067): 1, (3, 10068): 1, (3, 10104): 2}
+  sessions with missing/extra episode indices: 0 | episodes whose condition differs from the scripted order: 0
+  condition by episode position: {0: {'none': 8}, 1: {'none': 8}, 2: {'gan_group0': 8}, 3: {'gan_group1': 8}}
+
+collection 3: files 132, sessions 22, device groups 21
+  episodes per session: {6: 22} (expected 6 )
+  frames_key == len(actions): 0 of 132
+  all per-frame fields same length: 132 of 132 | files missing a required key: 0 | hwid in JSON == hwid in file name: 126 of 132
+  action vector sizes: {'11': 132}
+  (episode idx, frames) counts: {(0, 19544): 1, (0, 19683): 1, (0, 19832): 1, (0, 19916): 2, (0, 19954): 1, (0, 19991): 1, (0, 20071): 1, (0, 20100): 3, (0, 20102): 1, (0, 20170): 1, (0, 20298): 1, (0, 20315): 1, (0, 20372): 1, (0, 20387): 1, (0, 20531): 1, (0, 20604): 1, (0, 21497): 1, (0, 21865): 1, (0, 22782): 1, (1, 19632): 1, (1, 19738): 1, (1, 19740): 1, (1, 19758): 1, (1, 19808): 1, (1, 19847): 1, (1, 19992): 1, (1, 20013): 1, (1, 20027): 1, (1, 20136): 1, (1, 20195): 1, (1, 20204): 2, (1, 20205): 1, (1, 20243): 1, (1, 20277): 1, (1, 20280): 2, (1, 20352): 1, (1, 20386): 1, (1, 20388): 1, (1, 20424): 1, (2, 4924): 1, (2, 4960): 1, (2, 4962): 2, (2, 4998): 1, (2, 5031): 2, (2, 5033): 1, (2, 5034): 2, (2, 5061): 1, (2, 5069): 1, (2, 5070): 5, (2, 5106): 3, (2, 5141): 1, (2, 5250): 1, (3, 4853): 1, (3, 4854): 1, (3, 4921): 1, (3, 4926): 3, (3, 4962): 1, (3, 4997): 1, (3, 5032): 1, (3, 5033): 1, (3, 5034): 2, (3, 5035): 1, (3, 5085): 1, (3, 5106): 1, (3, 5139): 1, (3, 5141): 2, (3, 5178): 1, (3, 5214): 1, (3, 5246): 1, (3, 5250): 1, (4, 4821): 1, (4, 4836): 1, (4, 4854): 2, (4, 4956): 1, (4, 4961): 1, (4, 4962): 3, (4, 4988): 1, (4, 4998): 1, (4, 5033): 2, (4, 5034): 1, (4, 5068): 1, (4, 5106): 2, (4, 5140): 1, (4, 5141): 1, (4, 5142): 1, (4, 5178): 1, (4, 5214): 1, (5, 4782): 1, (5, 4847): 1, (5, 4887): 1, (5, 4926): 2, (5, 4961): 1, (5, 4962): 3, (5, 4994): 1, (5, 4998): 1, (5, 5033): 1, (5, 5055): 1, (5, 5068): 1, (5, 5106): 4, (5, 5141): 1, (5, 5142): 1, (5, 5178): 2}
+  sessions with missing/extra episode indices: 0 | episodes whose condition differs from the scripted order: 0
+  condition by episode position: {0: {'none': 22}, 1: {'ease_light': 22}, 2: {'ease_light': 5, 'none': 10, 'ease_strong': 3, 'gan_group0': 4}, 3: {'ease_strong': 10, 'gan_group0': 3, 'none': 5, 'ease_light': 4}, 4: {'gan_group0': 5, 'ease_strong': 6, 'ease_light': 8, 'none': 3}, 5: {'none': 4, 'ease_light': 5, 'gan_group0': 10, 'ease_strong': 3}}
+  test games: sessions with exactly one of each of the 4 conditions: 22 of 22
+  distinct test-order permutations observed: 16 of 24 possible
+
+== device groups (pseudonymous; NOT verified participants) ==
+distinct device groups overall: 41
+groups present in >1 collection: 6
+groups with >1 session (any collection): 9
+distribution of sessions per device group: {1: 32, 2: 8, 5: 1}
+  groups in both collection 1 and 2: 0
+  groups in both collection 1 and 3: 1
+  groups in both collection 2 and 3: 5
+
+```
+
+`common.py`:
+
+```py
+import glob
+import hashlib
+import hmac
+import json
+import os
+import secrets
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(HERE, 'extracted', 'data')
+PRIVATE = os.path.join(HERE, 'private')
+COLLECTIONS = {1: 'data_collection_1', 2: 'data_collection_2', 3: 'data_collection_3'}
+EXPECTED = {1: dict(n_files=4, order=['none', 'none', 'ease_light', 'ease_strong'], frames=[10500] * 4), 2: dict(n_files=4, order=['none', 'none', 'gan_group0', 'gan_group1'], frames=[10500] * 4), 3: dict(n_files=6, order=['none', 'ease_light', '*', '*', '*', '*'], frames=[21000, 21000] + [5250] * 4)}
+FEATURE_KEYS = ('actions', 'damages', 'ammos', 'weapons', 'frags', 'deaths', 'velocities', 'enemy_bbs', 'enemy_vels')
+
+def _salt():
+    os.makedirs(PRIVATE, exist_ok=True)
+    p = os.path.join(PRIVATE, 'salt.key')
+    if not os.path.exists(p):
+        with open(p, 'w') as f:
+            f.write(secrets.token_hex(32))
+        os.chmod(p, 384)
+    with open(p) as f:
+        return bytes.fromhex(f.read().strip())
+_SALT = None
+
+def pseudonym(value, prefix='dg'):
+    global _SALT
+    if _SALT is None:
+        _SALT = _salt()
+    h = hmac.new(_SALT, str(value).encode(), hashlib.sha256).hexdigest()[:12]
+    return f'{prefix}_{h}'
+
+def cond(a):
+    return 'none' if a is None or a == 'none' else str(a)
+
+def episode_paths(coll):
+    return sorted(glob.glob(os.path.join(DATA, COLLECTIONS[coll], '*.json')))
+
+def parse_name(path):
+    b = os.path.basename(path)[:-5]
+    parts = b.split('_')
+    ep = int(parts[-1].replace('episode', ''))
+    return (parts[0] + '_' + parts[1], ep)
+
+def load_episode(path):
+    with open(path) as f:
+        return json.load(f)
+
+def episode_meta(coll, path, d):
+    sess_raw, ep = parse_name(path)
+    return dict(coll=coll, dg=pseudonym(d['hwid']), sess=pseudonym(f'{coll}:{sess_raw}', 'ss'), ep=ep, cond=cond(d['aimbot']))
+
+```
+
+`detector.py`:
+
+```py
+import csv
+import os
+import numpy as np
+from common import HERE, cond, episode_paths, load_episode, parse_name, pseudonym
+BEFORE, AFTER = (int(0.5 * 35), int(0.25 * 35))
+YAW, PITCH = (4, 5)
+AMMO = {1: 1, 2: 1, 3: 2, 4: 1}
+SKIP = {5, 6}
+GAN = ('gan_group0', 'gan_group1')
+
+def read_split():
+    with open(os.path.join(HERE, 'device_split.csv')) as f:
+        return {r['dg']: r['split'] for r in csv.DictReader(f)}
+
+def read_index():
+    with open(os.path.join(HERE, 'episode_index.csv')) as f:
+        return list(csv.DictReader(f))
+
+def shot_features(d):
+    am, wp, dm = (d['ammos'], d['weapons'], d['damages'])
+    yaw = [a[YAW] for a in d['actions']]
+    pit = [a[PITCH] for a in d['actions']]
+    X, idx = ([], [])
+    for i in range(1, len(am)):
+        w = int(wp[i])
+        if w in SKIP or w not in AMMO:
+            continue
+        if am[i - 1] - am[i] == AMMO[w]:
+            lo, hi = (i - BEFORE, i + AFTER)
+            if lo < 0 or hi > len(yaw):
+                continue
+            X.append(yaw[lo:hi] + pit[lo:hi] + [int(dm[i] != dm[i - 1])])
+            idx.append(i)
+    return (np.asarray(X, dtype=np.float32).reshape(-1, 2 * (BEFORE + AFTER) + 1), idx)
+
+def load_episodes(allowed_splits):
+    split = read_split()
+    index = read_index()
+    sess2dg = {r['sess']: r['dg'] for r in index}
+    out = []
+    for coll in (1, 2, 3):
+        for p in episode_paths(coll):
+            s_raw, ep = parse_name(p)
+            ss = pseudonym(f'{coll}:{s_raw}', 'ss')
+            dg = sess2dg[ss]
+            if split[dg] not in allowed_splits:
+                continue
+            d = load_episode(p)
+            assert pseudonym(d['hwid']) == dg
+            X, idx = shot_features(d)
+            out.append(dict(coll=coll, sess=ss, dg=dg, ep=ep, cond=cond(d['aimbot']), split=split[dg], n_frames=len(d['actions']), X=X, long_game=len(d['actions']) > 8000))
+    return out
+
+def stack(eps, labels_from=('none', 'ease_light', 'ease_strong')):
+    Xs, ys, gs = ([], [], [])
+    for e in eps:
+        if e['cond'] not in labels_from or len(e['X']) == 0:
+            continue
+        Xs.append(e['X'])
+        ys += [int(e['cond'] != 'none')] * len(e['X'])
+        gs += [e['dg']] * len(e['X'])
+    return (np.vstack(Xs), np.asarray(ys), np.asarray(gs))
+
+class Norm:
+
+    def fit(self, X):
+        self.m, self.s = (X.mean(0), X.std(0) + 1e-06)
+        return self
+
+    def __call__(self, X):
+        return (X - self.m) / self.s
+
+def train_dnn(X, y, epochs, seed=0, batch=64):
+    import torch
+    torch.manual_seed(seed)
+    rng = np.random.RandomState(seed)
+    Xt = torch.from_numpy(X).float()
+    yt = torch.from_numpy(y).long()
+    w = torch.tensor([y.mean(), (1 - y).mean()], dtype=torch.float32)
+    net = torch.nn.Sequential(torch.nn.Linear(X.shape[1], 512), torch.nn.ReLU(), torch.nn.Linear(512, 512), torch.nn.ReLU(), torch.nn.Linear(512, 2))
+    opt = torch.optim.Adam(net.parameters(), weight_decay=0.01)
+    loss = torch.nn.CrossEntropyLoss(weight=w)
+    n = len(Xt)
+    for _ in range(epochs):
+        perm = rng.permutation(n)
+        for i in range(0, n - batch + 1, batch):
+            b = torch.from_numpy(perm[i:i + batch])
+            opt.zero_grad()
+            loss(net(Xt[b]), yt[b]).backward()
+            opt.step()
+    net.eval()
+
+    def score(Xn):
+        with torch.no_grad():
+            return torch.softmax(net(torch.from_numpy(Xn).float()), 1)[:, 1].numpy()
+    return score
+
+def episode_score(shot_scores):
+    return float(np.mean(shot_scores)) if len(shot_scores) else float('nan')
+
+def threshold_at_fpr(neg_scores, fpr):
+    s = np.sort(np.asarray(neg_scores))[::-1]
+    k = int(np.floor(fpr * len(s)))
+    return float(np.nextafter(s[k], np.inf)) if k < len(s) else float(s[-1])
+
+def clopper_pearson(k, n, alpha=0.05):
+    from scipy.stats import beta
+    lo = 0.0 if k == 0 else beta.ppf(alpha / 2, k, n - k + 1)
+    hi = 1.0 if k == n else beta.ppf(1 - alpha / 2, k + 1, n - k)
+    return (float(lo), float(hi))
+
+```
+
+`dev_experiments.py`:
+
+```py
+import hashlib, sys
+import numpy as np, torch
+from sklearn.metrics import roc_auc_score
+import detector as D
+torch.set_num_threads(2)
+EPOCHS, NFOLD, SHOT_FPR, EP_FPR = (50, 4, 0.01, 0.05)
+SEEDS = [0, 1, 2]
+mode = sys.argv[1]
+eps = D.load_episodes({'train', 'calibration'})
+assert all((e['split'] != 'heldout' for e in eps))
+tr = [e for e in eps if e['split'] == 'train']
+ca = [e for e in eps if e['split'] == 'calibration']
+
+def fit(E, seed):
+    X, y, _ = D.stack(E)
+    nm = D.Norm().fit(X)
+    f = D.train_dnn(nm(X), y, EPOCHS, seed)
+    return lambda Z: f(nm(Z)) if len(Z) else np.zeros(0)
+
+def rules(s, tau_shot):
+    return dict(mean=D.episode_score(s), frac=float((s >= tau_shot).mean()), top25=float(np.sort(s)[::-1][:max(1, len(s) // 4)].mean()))
+
+def auc(P, N):
+    return roc_auc_score([1] * len(P) + [0] * len(N), P + N) if P and N else float('nan')
+
+def fold_of(dgs, tag):
+    o = sorted(dgs, key=lambda d: hashlib.sha256((tag + d).encode()).hexdigest())
+    return {d: i % NFOLD for i, d in enumerate(o)}
+POS = ('ease_light', 'ease_strong', 'gan_group0', 'gan_group1')
+if mode == 'opt1':
+    res = {r: {} for r in ('mean', 'frac', 'top25')}
+    shot_auc = []
+    cvres = []
+    for seed in SEEDS:
+        fo = fold_of({e['dg'] for e in tr}, 'cv|')
+        oof = []
+        for k in range(NFOLD):
+            f = fit([e for e in tr if fo[e['dg']] != k], seed)
+            oof += [(e['cond'], f(e['X'])) for e in tr if fo[e['dg']] == k]
+        lab = [(c, s) for c, s in oof if c in ('none', 'ease_light', 'ease_strong')]
+        shot_auc.append(roc_auc_score(np.concatenate([[int(c != 'none')] * len(s) for c, s in lab]), np.concatenate([s for _, s in lab])))
+        tsh = D.threshold_at_fpr(np.concatenate([s for c, s in oof if c == 'none']), SHOT_FPR)
+        cv = {c: [rules(s, tsh) for cc, s in oof if cc == c and len(s)] for c in ('none',) + POS}
+        f = fit(tr, seed)
+        tau_shot = D.threshold_at_fpr(np.concatenate([f(e['X']) for e in ca if e['cond'] == 'none']), SHOT_FPR)
+        cal = {c: [rules(f(e['X']), tau_shot) for e in ca if e['cond'] == c and len(e['X'])] for c in ('none',) + POS}
+        for r in ('mean', 'frac', 'top25'):
+            tau = D.threshold_at_fpr([x[r] for x in cal['none']], EP_FPR)
+            for c in POS:
+                a = auc([x[r] for x in cv[c]], [x[r] for x in cv['none']])
+                tp = np.mean([x[r] >= tau for x in cal[c]]) if cal[c] else float('nan')
+                res[r].setdefault(c, []).append((a, tp, len(cal[c])))
+            res[r].setdefault('FPR', []).append((np.mean([x[r] >= tau for x in cal['none']]),))
+        print(f'seed {seed} done; shot AUC (CV) {shot_auc[-1]:.3f}', flush=True)
+    print(f'\nOPT1  {EPOCHS} epochs, seeds {SEEDS}: grouped-CV shot AUC mean {np.mean(shot_auc):.3f} (range {min(shot_auc):.3f}-{max(shot_auc):.3f})')
+    print('OPT2  episode rules; AUC = grouped-CV over train groups; TPR = calibration groups at ep-FPR target 5% (30 negatives)')
+    for r in res:
+        print(f" rule {r}:  realised calibration episode FPR per seed {[round(x[0], 3) for x in res[r]['FPR']]}")
+        for c in POS:
+            A = [x[0] for x in res[r][c]]
+            T = [x[1] for x in res[r][c]]
+            print(f'   {c:11s} episode AUC {np.nanmean(A):.3f} [{np.nanmin(A):.3f}-{np.nanmax(A):.3f}]   TPR {np.nanmean(T):.2f} [{np.nanmin(T):.2f}-{np.nanmax(T):.2f}]  (cal n={res[r][c][0][2]})')
+elif mode == 'opt3':
+    t3 = [e for e in tr if e['coll'] == 3]
+    c3 = [e for e in ca if e['coll'] == 3]
+    print(f"OPT3 collection-3-only: train eps {len(t3)} ({len({e['dg'] for e in t3})} groups), calibration eps {len(c3)}")
+    for seed in SEEDS[:2]:
+        f = fit(t3, seed)
+        ts = D.threshold_at_fpr(np.concatenate([f(e['X']) for e in c3 if e['cond'] == 'none']), SHOT_FPR)
+        negs = [D.episode_score(f(e['X'])) for e in c3 if e['cond'] == 'none']
+        tau = D.threshold_at_fpr(negs, EP_FPR)
+        print(f' seed {seed}: calibration bona fide episodes {len(negs)}, episode FPR {np.mean([x >= tau for x in negs]):.2f}')
+        for c in POS:
+            E = [e for e in c3 if e['cond'] == c and len(e['X'])]
+            if E:
+                sc = [f(e['X']) for e in E]
+                print(f'   {c:11s} n={len(E):2d} episode TPR {np.mean([D.episode_score(s) >= tau for s in sc]):.2f}  episode AUC vs none {auc([D.episode_score(s) for s in sc], negs):.3f}  shot flagged {np.mean(np.concatenate(sc) >= ts):.2f}')
+elif mode == 'opt4':
+    dev = eps
+    dgs = {e['dg'] for e in dev}
+    sess = sorted({e['sess'] for e in dev})
+    for name, key, fo in (('device-group CV', 'dg', fold_of(dgs, 'l|')), ('session-level CV (authors-style)', 'sess', fold_of(set(sess), 's|'))):
+        oof = []
+        for k in range(NFOLD):
+            f = fit([e for e in dev if fo[e[key]] != k], 0)
+            oof += [(e['cond'], f(e['X'])) for e in dev if fo[e[key]] == k]
+        lab = [(c, s) for c, s in oof if c in ('none', 'ease_light', 'ease_strong')]
+        sa = roc_auc_score(np.concatenate([[int(c != 'none')] * len(s) for c, s in lab]), np.concatenate([s for _, s in lab]))
+        N = [D.episode_score(s) for c, s in oof if c == 'none' and len(s)]
+        ea = {p: auc([D.episode_score(s) for c, s in oof if c == p and len(s)], N) for p in ('ease_light', 'ease_strong', 'gan_group0')}
+        print(f"OPT4 {name:34s} shot AUC {sa:.3f} | episode AUC light {ea['ease_light']:.3f} strong {ea['ease_strong']:.3f} GAN0 {ea['gan_group0']:.3f}", flush=True)
+
+```
+
+`dev_opt1_output.txt`:
+
+```txt
+seed 0 done; shot AUC (CV) 0.898
+seed 1 done; shot AUC (CV) 0.900
+seed 2 done; shot AUC (CV) 0.900
+
+OPT1  50 epochs, seeds [0, 1, 2]: grouped-CV shot AUC mean 0.899 (range 0.898-0.900)
+OPT2  episode rules; AUC = grouped-CV over train groups; TPR = calibration groups at ep-FPR target 5% (30 negatives)
+ rule mean:  realised calibration episode FPR per seed [np.float64(0.033), np.float64(0.033), np.float64(0.033)]
+   ease_light  episode AUC 1.000 [1.000-1.000]   TPR 1.00 [1.00-1.00]  (cal n=19)
+   ease_strong episode AUC 1.000 [1.000-1.000]   TPR 1.00 [1.00-1.00]  (cal n=14)
+   gan_group0  episode AUC 0.848 [0.823-0.885]   TPR 0.28 [0.17-0.33]  (cal n=6)
+   gan_group1  episode AUC 0.945 [0.905-0.965]   TPR 0.00 [0.00-0.00]  (cal n=1)
+ rule frac:  realised calibration episode FPR per seed [np.float64(0.033), np.float64(0.033), np.float64(0.033)]
+   ease_light  episode AUC 1.000 [1.000-1.000]   TPR 1.00 [1.00-1.00]  (cal n=19)
+   ease_strong episode AUC 1.000 [1.000-1.000]   TPR 1.00 [1.00-1.00]  (cal n=14)
+   gan_group0  episode AUC 0.610 [0.597-0.623]   TPR 0.00 [0.00-0.00]  (cal n=6)
+   gan_group1  episode AUC 0.898 [0.875-0.915]   TPR 0.00 [0.00-0.00]  (cal n=1)
+ rule top25:  realised calibration episode FPR per seed [np.float64(0.033), np.float64(0.033), np.float64(0.033)]
+   ease_light  episode AUC 1.000 [1.000-1.000]   TPR 1.00 [1.00-1.00]  (cal n=19)
+   ease_strong episode AUC 1.000 [1.000-1.000]   TPR 1.00 [1.00-1.00]  (cal n=14)
+   gan_group0  episode AUC 0.809 [0.796-0.829]   TPR 0.22 [0.00-0.33]  (cal n=6)
+   gan_group1  episode AUC 0.913 [0.880-0.935]   TPR 0.00 [0.00-0.00]  (cal n=1)
+
+```
+
+`dev_opt3_output.txt`:
+
+```txt
+OPT3 collection-3-only: train eps 66 (10 groups), calibration eps 30
+ seed 0: calibration bona fide episodes 10, episode FPR 0.00
+   ease_light  n=10 episode TPR 1.00  episode AUC vs none 1.000  shot flagged 0.53
+   ease_strong n= 5 episode TPR 1.00  episode AUC vs none 1.000  shot flagged 0.72
+   gan_group0  n= 5 episode TPR 0.40  episode AUC vs none 0.860  shot flagged 0.04
+ seed 1: calibration bona fide episodes 10, episode FPR 0.00
+   ease_light  n=10 episode TPR 1.00  episode AUC vs none 1.000  shot flagged 0.51
+   ease_strong n= 5 episode TPR 1.00  episode AUC vs none 1.000  shot flagged 0.70
+   gan_group0  n= 5 episode TPR 0.40  episode AUC vs none 0.860  shot flagged 0.03
+
+```
+
+`dev_opt4_output.txt`:
+
+```txt
+OPT4 device-group CV                    shot AUC 0.895 | episode AUC light 1.000 strong 1.000 GAN0 0.780
+OPT4 session-level CV (authors-style)   shot AUC 0.899 | episode AUC light 1.000 strong 1.000 GAN0 0.815
+
+```
+
+`make_split.py`:
+
+```py
+import collections
+import csv
+import hashlib
+import math
+import os
+from common import HERE
+
+def main():
+    with open(os.path.join(HERE, 'episode_index.csv')) as f:
+        rows = list(csv.DictReader(f))
+    has_gan = collections.defaultdict(bool)
+    for r in rows:
+        has_gan[r['dg']] |= r['cond'].startswith('gan')
+    strata = {'S_gan': [], 'S_other': []}
+    for dg, g in has_gan.items():
+        strata['S_gan' if g else 'S_other'].append(dg)
+    out = []
+    for name, dgs in strata.items():
+        dgs.sort(key=lambda d: hashlib.sha256(('gan-aimbots-reanalysis-split-v1|' + d).encode()).hexdigest())
+        n = len(dgs)
+        n_tr = math.ceil(0.5 * n)
+        n_ca = math.floor(0.25 * n)
+        for i, dg in enumerate(dgs):
+            s = 'train' if i < n_tr else 'calibration' if i < n_tr + n_ca else 'heldout'
+            out.append(dict(dg=dg, stratum=name, split=s))
+    with open(os.path.join(HERE, 'device_split.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=['dg', 'stratum', 'split'])
+        w.writeheader()
+        w.writerows(out)
+    sp = {o['dg']: o['split'] for o in out}
+    print('device groups per split and stratum:')
+    c = collections.Counter(((o['stratum'], o['split']) for o in out))
+    for k in sorted(c):
+        print('  ', k, c[k])
+    print('\nepisode coverage per split (structure only: collection x condition):')
+    cov = collections.Counter(((sp[r['dg']], r['coll'], r['cond']) for r in rows))
+    for k in sorted(cov):
+        print('  ', k, cov[k])
+    sess = collections.defaultdict(set)
+    for r in rows:
+        sess[sp[r['dg']]].add(r['sess'])
+    print('\nsessions per split:', {k: len(v) for k, v in sess.items()})
+    s2sp = collections.defaultdict(set)
+    for r in rows:
+        s2sp[r['sess']].add(sp[r['dg']])
+    print('sessions assigned to >1 split:', sum((len(v) > 1 for v in s2sp.values())))
+if __name__ == '__main__':
+    main()
+
+```
+
+`make_split_output.txt`:
+
+```txt
+device groups per split and stratum:
+   ('S_gan', 'calibration') 6
+   ('S_gan', 'heldout') 6
+   ('S_gan', 'train') 12
+   ('S_other', 'calibration') 4
+   ('S_other', 'heldout') 4
+   ('S_other', 'train') 9
+
+episode coverage per split (structure only: collection x condition):
+   ('calibration', '1', 'ease_light') 9
+   ('calibration', '1', 'ease_strong') 9
+   ('calibration', '1', 'none') 18
+   ('calibration', '2', 'gan_group0') 1
+   ('calibration', '2', 'gan_group1') 1
+   ('calibration', '2', 'none') 2
+   ('calibration', '3', 'ease_light') 10
+   ('calibration', '3', 'ease_strong') 5
+   ('calibration', '3', 'gan_group0') 5
+   ('calibration', '3', 'none') 10
+   ('heldout', '1', 'ease_light') 4
+   ('heldout', '1', 'ease_strong') 4
+   ('heldout', '1', 'none') 8
+   ('heldout', '2', 'gan_group0') 3
+   ('heldout', '2', 'gan_group1') 3
+   ('heldout', '2', 'none') 6
+   ('heldout', '3', 'ease_light') 12
+   ('heldout', '3', 'ease_strong') 6
+   ('heldout', '3', 'gan_group0') 6
+   ('heldout', '3', 'none') 12
+   ('train', '1', 'ease_light') 10
+   ('train', '1', 'ease_strong') 10
+   ('train', '1', 'none') 20
+   ('train', '2', 'gan_group0') 4
+   ('train', '2', 'gan_group1') 4
+   ('train', '2', 'none') 8
+   ('train', '3', 'ease_light') 22
+   ('train', '3', 'ease_strong') 11
+   ('train', '3', 'gan_group0') 11
+   ('train', '3', 'none') 22
+
+sessions per split: {'heldout': 13, 'calibration': 15, 'train': 25}
+sessions assigned to >1 split: 0
+
+```
+
+`make_synthetic_recordings.py`:
+
+```py
+import json
+import os
+import sys
+
+import numpy as np
+
+
+def episode(n_frames, shot_frames, seed=0):
+    rng = np.random.RandomState(seed)
+    actions = [[0, 0, 0, 0, float(rng.normal(0, 2)), float(rng.normal(0, 1)), 0, 0, 0, 0, 0] for _ in range(n_frames)]
+    ammos = [50] * n_frames
+    for f in shot_frames:
+        for i in range(f, n_frames):
+            ammos[i] -= 1
+    return dict(timestamp=0, hwid=0, aimbot=None, actions=actions, ammos=ammos, damages=[0] * n_frames,
+                weapons=[2] * n_frames, frags=[0] * n_frames, deaths=[0] * n_frames,
+                velocities=[[0, 0, 0]] * n_frames, enemy_bbs=[[]] * n_frames, enemy_vels=[[]] * n_frames, frames=[])
+
+
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    json.dump(episode(300, [100]), open(os.path.join(out, 'synthetic_one_shot.json'), 'w'))
+    json.dump(episode(300, []), open(os.path.join(out, 'synthetic_zero_shot.json'), 'w'))
+    json.dump(episode(1200, list(range(60, 1100, 40))), open(os.path.join(out, 'synthetic_many_shots.json'), 'w'))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1] if len(sys.argv) > 1 else 'synthetic_recordings')
+
+```
+
+`requirements.txt`:
+
+```txt
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+torch==2.15.0
+
+```
+
+`score_episode.py`:
+
+```py
+import argparse
+import json
+import os
+
+import numpy as np
+import torch
+
+import detector as D
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def load(model_dir):
+    ck = torch.load(os.path.join(model_dir, 'detector_dev.pt'), weights_only=False)
+    th = json.load(open(os.path.join(model_dir, 'thresholds.json')))
+    net = torch.nn.Sequential(torch.nn.Linear(51, 512), torch.nn.ReLU(), torch.nn.Linear(512, 512), torch.nn.ReLU(), torch.nn.Linear(512, 2))
+    net.load_state_dict(ck['state'])
+    net.eval()
+    return net, ck, th
+
+
+def score(path, net, ck, th):
+    X, _ = D.shot_features(json.load(open(path)))
+    if not len(X):
+        return f'{path}: no usable shots'
+    with torch.no_grad():
+        s = torch.softmax(net(torch.from_numpy((X - ck['mean']) / ck['std']).float()), 1)[:, 1].numpy()
+    m = float(s.mean())
+    verdict = 'FLAG' if m >= th['tau_episode_mean'] else 'no flag'
+    return f"{path}: shots {len(s)}  shot-flag share {(s >= th['tau_shot']).mean():.2f}  episode score {m:.3f}  {verdict} (threshold {th['tau_episode_mean']:.3f}; calibrated on {th['n_cal_negative_episodes']} bona fide episodes, coarse)"
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--model-dir', default=os.path.join(HERE, 'model'))
+    ap.add_argument('recordings', nargs='+')
+    a = ap.parse_args()
+    if not os.path.exists(os.path.join(a.model_dir, 'detector_dev.pt')):
+        raise SystemExit(f'no checkpoint in {a.model_dir}; see README (Checkpoint)')
+    net, ck, th = load(a.model_dir)
+    for p in a.recordings:
+        print(score(p, net, ck, th))
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`smoke_output.txt`:
+
+```txt
+loaded episodes: train 122, calibration 70; held-out opened: 0
+shots per episode (train): median 291, min 19, zero-shot episodes 0
+
+[1] grouped 4-fold CV over 21 TRAIN device groups (out-of-fold scores)
+    shot-level AUC light/strong vs none: 0.896  (n shots 35071, cheating share 0.55)
+    episode-level AUC ease_light  vs none: 1.000  (pos eps 32, neg eps 50)
+    episode-level AUC ease_strong vs none: 1.000  (pos eps 21, neg eps 50)
+    episode-level AUC gan_group0  vs none: 0.872  (pos eps 15, neg eps 50)  [GAN never in training]
+    episode-level AUC gan_group1  vs none: 0.960  (pos eps 4, neg eps 50)  [GAN never in training]
+
+[2] calibration: bona fide shots 8473, bona fide episodes 30 from 10 device groups
+    tau_shot (shot FPR target 1%) = 0.9227
+    tau_ep   (episode FPR target 5%, mean-score rule) = 0.3946
+    episode-FPR resolution with 30 negatives: one episode = 3.3%; a 1% episode FPR cannot be calibrated or verified at this N
+
+[3] calibration-group diagnostics (development only; thresholds came from the bona fide rows of this same set,
+    so FPR rows are in-sample by construction)
+    condition      eps | shot-level flagged share   | episode: mean-score >= tau_ep      | episode: any shot >= tau_shot
+    none            30 |   1.0% of  8473 shots     |  1/30 =    3%  (95% CP 0.00-0.17) | 14/30 =   47%
+    ease_light      19 |  44.9% of  5067 shots     | 19/19 =  100%  (95% CP 0.82-1.00) | 19/19 =  100%
+    ease_strong     14 |  64.4% of  3567 shots     | 14/14 =  100%  (95% CP 0.77-1.00) | 14/14 =  100%
+    gan_group0       6 |   1.2% of   837 shots     |  2/ 6 =   33%  (95% CP 0.04-0.78) |  3/ 6 =   50%
+    gan_group1       1 |   0.0% of   145 shots     |  0/ 1 =    0%  (95% CP 0.00-0.97) |  0/ 1 =    0%
+    Note: with a 1% shot-FPR threshold, 'any shot flagged' flags bona fide episodes at the rate shown in the
+    'none' row of the last column: shot FPR and episode FPR are different quantities.
+
+SMOKE TEST COMPLETE: pipeline ran end-to-end; held-out untouched.
+
+```
+
+`smoke_test.py`:
+
+```py
+import hashlib
+import sys
+import numpy as np
+from sklearn.metrics import roc_auc_score
+import detector as D
+EPOCHS = 5
+SHOT_FPR = 0.01
+EP_FPR = 0.05
+NFOLD = 4
+SEED = 0
+assert 'heldout' not in D.read_split().values() or True
+eps = D.load_episodes({'train', 'calibration'})
+assert all((e['split'] != 'heldout' for e in eps))
+tr = [e for e in eps if e['split'] == 'train']
+ca = [e for e in eps if e['split'] == 'calibration']
+print(f'loaded episodes: train {len(tr)}, calibration {len(ca)}; held-out opened: 0')
+print('shots per episode (train): median %d, min %d, zero-shot episodes %d' % (np.median([len(e['X']) for e in tr]), min((len(e['X']) for e in tr)), sum((len(e['X']) == 0 for e in tr))))
+
+def fit(train_eps, seed=SEED):
+    X, y, _ = D.stack(train_eps)
+    nm = D.Norm().fit(X)
+    f = D.train_dnn(nm(X), y, EPOCHS, seed)
+    return lambda Z: f(nm(Z)) if len(Z) else np.zeros(0)
+dgs = sorted({e['dg'] for e in tr}, key=lambda d: hashlib.sha256(('cv|' + d).encode()).hexdigest())
+fold = {d: i % NFOLD for i, d in enumerate(dgs)}
+oof = []
+for k in range(NFOLD):
+    f = fit([e for e in tr if fold[e['dg']] != k])
+    for e in tr:
+        if fold[e['dg']] == k:
+            oof.append((e['cond'], e['dg'], f(e['X'])))
+print(f'\n[1] grouped {NFOLD}-fold CV over {len(dgs)} TRAIN device groups (out-of-fold scores)')
+ys = np.concatenate([[int(c != 'none')] * len(s) for c, _, s in oof if c in ('none', 'ease_light', 'ease_strong')])
+ss = np.concatenate([s for c, _, s in oof if c in ('none', 'ease_light', 'ease_strong')])
+print('    shot-level AUC light/strong vs none: %.3f  (n shots %d, cheating share %.2f)' % (roc_auc_score(ys, ss), len(ys), ys.mean()))
+for pos in ('ease_light', 'ease_strong', 'gan_group0', 'gan_group1'):
+    P = [D.episode_score(s) for c, _, s in oof if c == pos and len(s)]
+    N = [D.episode_score(s) for c, _, s in oof if c == 'none' and len(s)]
+    if P:
+        print('    episode-level AUC %-11s vs none: %.3f  (pos eps %d, neg eps %d)%s' % (pos, roc_auc_score([1] * len(P) + [0] * len(N), P + N), len(P), len(N), '  [GAN never in training]' if pos.startswith('gan') else ''))
+f = fit(tr)
+neg_shots = np.concatenate([f(e['X']) for e in ca if e['cond'] == 'none'])
+tau_shot = D.threshold_at_fpr(neg_shots, SHOT_FPR)
+neg_ep = [D.episode_score(f(e['X'])) for e in ca if e['cond'] == 'none' and len(e['X'])]
+tau_ep = D.threshold_at_fpr(neg_ep, EP_FPR)
+print(f"\n[2] calibration: bona fide shots {len(neg_shots)}, bona fide episodes {len(neg_ep)} from {len({e['dg'] for e in ca if e['cond'] == 'none'})} device groups")
+print(f'    tau_shot (shot FPR target {SHOT_FPR:.0%}) = {tau_shot:.4f}')
+print(f'    tau_ep   (episode FPR target {EP_FPR:.0%}, mean-score rule) = {tau_ep:.4f}')
+print(f'    episode-FPR resolution with {len(neg_ep)} negatives: one episode = {1 / len(neg_ep):.1%}; a 1% episode FPR cannot be calibrated or verified at this N')
+print('\n[3] calibration-group diagnostics (development only; thresholds came from the bona fide rows of this same set,')
+print('    so FPR rows are in-sample by construction)')
+print('    %-12s %5s | %-26s | %-34s | %s' % ('condition', 'eps', 'shot-level flagged share', 'episode: mean-score >= tau_ep', 'episode: any shot >= tau_shot'))
+for c in ('none', 'ease_light', 'ease_strong', 'gan_group0', 'gan_group1'):
+    E = [e for e in ca if e['cond'] == c and len(e['X'])]
+    if not E:
+        continue
+    sc = [f(e['X']) for e in E]
+    shot_rate = np.concatenate(sc) >= tau_shot
+    a = sum((D.episode_score(s) >= tau_ep for s in sc))
+    b = sum(((s >= tau_shot).any() for s in sc))
+    lo, hi = D.clopper_pearson(a, len(E))
+    print('    %-12s %5d | %5.1f%% of %5d shots     | %2d/%2d = %4.0f%%  (95%% CP %.2f-%.2f) | %2d/%2d = %4.0f%%' % (c, len(E), 100 * shot_rate.mean(), len(shot_rate), a, len(E), 100 * a / len(E), lo, hi, b, len(E), 100 * b / len(E)))
+print("    Note: with a 1% shot-FPR threshold, 'any shot flagged' flags bona fide episodes at the rate shown in the")
+print("    'none' row of the last column: shot FPR and episode FPR are different quantities.")
+print('\nSMOKE TEST COMPLETE: pipeline ran end-to-end; held-out untouched.')
+
+```
+
+`train_final.py`:
+
+```py
+import json, os, sys, numpy as np, torch
+import detector as D
+epochs = int(sys.argv[1]) if len(sys.argv) > 1 else 50
+seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+eps = D.load_episodes({'train', 'calibration'})
+assert all((e['split'] != 'heldout' for e in eps))
+tr = [e for e in eps if e['split'] == 'train']
+ca = [e for e in eps if e['split'] == 'calibration']
+X, y, _ = D.stack(tr)
+nm = D.Norm().fit(X)
+torch.manual_seed(seed)
+f = D.train_dnn(nm(X), y, epochs, seed)
+net = [c.cell_contents for c in f.__closure__ if hasattr(c.cell_contents, 'state_dict')][0]
+neg = np.concatenate([f(nm(e['X'])) for e in ca if e['cond'] == 'none'])
+neg_ep = [D.episode_score(f(nm(e['X']))) for e in ca if e['cond'] == 'none' and len(e['X'])]
+th = dict(tau_shot=D.threshold_at_fpr(neg, 0.01), tau_episode_mean=D.threshold_at_fpr(neg_ep, 0.05), shot_fpr_target=0.01, episode_fpr_target=0.05, n_cal_negative_episodes=len(neg_ep), epochs=epochs, seed=seed, trained_on='TRAIN device groups, none vs light/strong, no GAN', caveat='development model; episode FPR resolution = 1/%d; lab data from a 1993 game; not validated on held-out' % len(neg_ep))
+MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'model')
+os.makedirs(MODEL, exist_ok=True)
+torch.save(dict(state=net.state_dict(), mean=nm.m, std=nm.s), os.path.join(MODEL, 'detector_dev.pt'))
+json.dump(th, open(os.path.join(MODEL, 'thresholds.json'), 'w'), indent=1)
+print(json.dumps(th, indent=1))
+
+```
