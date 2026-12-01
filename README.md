@@ -2803,6 +2803,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Brattlof/kdmapper-1909 [iqvw64e.sys]
 - https://github.com/paysonism/saturn-mapper [iqvw64e.sys]
 - https://github.com/rmccrystal/kdmapper-rs [A kdmapper library for Rust]
+- https://github.com/scandicbo7/umbral [ROB RUN sources: iqvw64e BYOVD manual map, 22-IOCTL kernel driver, D3D11 overlay, IL2CPP tooling, and EAC/Focus write-ups with telemetry]
 - https://github.com/kkent030315/MsIoExploit [MsIo64.sys]
 - https://github.com/gmh5225/VulnerableKernel_Driver [MsIo64.sys]
 - https://github.com/kkent030315/evil-mhyprot-cli [Mhyprot2.sys]
