@@ -4898,6 +4898,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/prob1st/chess-sentinel [Chrome MV3 extension: local Bayesian cheat-probability HUD on Chess.com using PGN clock metronome, CAPS2 Elo calibration, and six-signal forensic telemetry]
 - https://github.com/XX-Batsu/bevy-personal-test [Rust Bevy multiplayer framework with sandboxed Rhai script VM, rollback netcode, and shadow-VM anti-cheat verification]
 - https://github.com/anas1412/bootleg16 [Counter-Strike 1.6-style FPS rebuilt in Rust/Bevy with matchmaking, official servers, and server-side anti-cheat]
+- https://github.com/Chasteful/Left-4-Anti-Cheat [Server-side Left 4 Dead 2 anti-cheat: MetaMod Source extension and Rust detector over shared-memory rings, scoring usercmd-based aim/movement rules without client hooks]
 - https://github.com/joeltco/ff3mmo [Browser-based NES FF3 MMO with server-authoritative PvE/PvP/economy arbiters, inventory mirror anti-dup, wire validation, and moderation tooling]
 - https://github.com/nocoo/pew-game [Browser twin-stick shooter with server-side HMAC session tokens, replay protection, and score/wave plausibility checks for leaderboard anti-cheat]
 - https://github.com/multiplayeragent/chompchomp-io [Browser snake .io source with server-authoritative room logic, documented anti-cheat design, and Multiplayer Agent deployment]
