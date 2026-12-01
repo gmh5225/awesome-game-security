@@ -2210,6 +2210,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [List of IDA Plugins](entities/list-of-ida-plugins.md) — categorized IDA Pro plugin index (language / last-updated / categories; gmh5225; cheat / IDA Plugins)
 - [Libre Hardware Monitor](entities/libre-hardware-monitor.md) — OSS hardware telemetry (C# WinForms + .NET library; CPU/GPU/storage temps, fans, voltages, loads, clocks; game performance / environment-aware tooling; LibreHardwareMonitor)
 - [LibreMaple Client](entities/libremaple-client.md) — MapleStory GMS v83 custom C++17 client (JourneyClient fork; Roboto fonts; classic protocol/mechanics; Game Develop / source / game:maplestory; gmh5225)
+- [LoneMS](entities/lonems.md) — MapleStory GMS-162.4 C++ private-server emulator (async TCP dispatch/crypto; login/channel/chat + combat/skills/quests/bosses/economy/guilds; TOML + WZ + Luau; MariaDB; anti-macro; client authhook; Bratah123; Private Server-GMS-162.4 / game:maplestory)
 - [Lost Ark](entities/lost-ark.md) — Lost Ark MMORPG client cheat/mod tool (ESP, automation, memory manipulation; gmh5225)
 - [Lost Ark Dumper](entities/lost-ark-dumper.md) — Lost Ark UE client memory/SDK dumper (classes, entity layouts, offsets; gmh5225)
 - [LOST-ARK-SDK](entities/lost-ark-sdk.md) — Lost Ark generated full-game UE SDK (GObjects/GNames/ProcessEvent/UEngine/UWorld for EFEngine.dll; LA_Basic/LA_Core headers; KN4CK3R sdkgen; gmh5225)
