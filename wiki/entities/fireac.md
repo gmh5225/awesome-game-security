@@ -32,4 +32,4 @@ Targets **FiveM server owners and administrators** who want practical cheat dete
 
 ## Related
 
-[[dead-anticheat]] · [[phoenix-ac]] · [[mf-antiesp]] · [[fivem-backdoor-scanner]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]]
+[[secureserve-ac]] · [[dead-anticheat]] · [[phoenix-ac]] · [[mf-antiesp]] · [[fivem-backdoor-scanner]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]]
