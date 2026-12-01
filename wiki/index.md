@@ -3696,6 +3696,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [reverify](entities/reverify.md) — Python AI-assisted RE toolkit; PE/ELF/Mach-O parse/disasm/emulate; Capstone/Unicorn/LIEF; deterministic VERIFIED/REFUTED/INCONCLUSIVE claim verifier + reconstruction-agent loop with established-facts ledger; Frida hook gen; MCP + CLI (2akouwu; Cheat RE Tools)
 - [Retract](entities/retract.md) — Go static binary workbench (PE/ELF/Mach-O; disasm, CFG, pseudocode, YARA; browser UI)
 - [reverse-engineering](entities/reverse-engineering.md) — curated RE awesome list (networking / editors; Cheat guide lane)
+- [reversing-knowledge-mcp](entities/reversing-knowledge-mcp.md) — rahmoongats; Python stdio MCP; allowlisted DuckDuckGo search + Markdown fetch for RE/game-hacking sites/forums; httpx + optional Playwright; SSRF URL guards + optional cookies; no paid APIs; Cursor/Claude Desktop/VS Code (Cheat / community-knowledge)
 - [revert-mapper](entities/revert-mapper.md) — post-execution cleanup for manually mapped kernel drivers
 - [rezygisk](entities/rezygisk.md) — standalone open-source C Zygisk API stack; Magisk/KernelSU/APatch; lighter binaries, module packaging (PerformanC; Transparent implementation of Zygisk)
 - [RescueX](entities/rescuex.md) — Magisk/KernelSU/APatch boot-loop auto-rescue (watchdog, module snapshots, WebUI recovery)
