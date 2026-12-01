@@ -4,7 +4,8 @@ kind: entity
 topics: [anti-cheat, reverse-engineering, game-hacking]
 sources:
   - wiki/sources/descriptions/LordeTyrael__PokeAllianceAntiCheatAnalysis.md
-updated: 2026-09-10
+  - wiki/sources/descriptions/Trimethylcyclohexane__PokeAllianceRebuiltBinary.md
+updated: 2026-12-01
 confidence: medium
 ---
 
@@ -35,4 +36,4 @@ Targets game security researchers, reverse engineers, and anti-cheat analysts st
 
 ## Related
 
-[[overviews/anti-cheat]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[frida]] · [[dynamic-binary-instrumentation]] · [[hwid-spoofing]] · [[ff-ace-anticheat-analysis]] · [[research-rigor]]
+[[overviews/anti-cheat]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[poke-alliance-rebuilt-binary]] · [[frida]] · [[dynamic-binary-instrumentation]] · [[hwid-spoofing]] · [[ff-ace-anticheat-analysis]] · [[research-rigor]]
