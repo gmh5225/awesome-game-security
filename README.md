@@ -875,6 +875,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/april-ivy/Apwil [Rust Windows gamehacking library, internal & external; process/memory/module/scan/hook/render/syscall/input/window]
 - https://github.com/Omega172/OmegaWare-Framework [Multi-engine internal cheat framework (Unity/Unreal/generic) with D3D11/D3D12 hooking, ImGui UI, feature plugins, and config system]
 - https://github.com/rdbo/libmem [Cross-platform game hacking library (memory, hooking, injection) for C/C++/Rust/Python]
+- https://github.com/Wverit/MMOD [Windows memory scanner and offline single-player modding workbench with pointer chains, UE/Unity/Godot introspection, decompiler, and trainer export]
 - https://github.com/qb-0/pymew [Python external cheat library for cross-platform process memory access and a target-attached overlay render loop on Windows and Linux]
 - https://github.com/WangXuan95/Xilinx-FPGA-PCIe-XDMA-Tutorial [DMA Tutorial]
 - https://github.com/NetKingJ/awesome-android-security [Android (Samsung) Security Research References]
@@ -1598,6 +1599,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/miticollo/xpc-tracer [A tracer based on frida for XPC messages in iOS and macOS]
 - https://github.com/0xCD4/SSL-bypass [Root Detection & SSL Bypass Script]
 - https://github.com/Ishanoshada/Ultimate-Frida-Bypass [Frida script bypassing Talsec/freeRASP, SSL pinning, root/emulator/Frida detection on Android]
+- https://github.com/Ishanoshada/Frida-Toolkit [Organized collection of 650+ Frida scripts with native anti-tamper bypasses for Android and iOS security research]
 - https://github.com/infosecrajesh/Auto-generate-Frida-bypass-scripts-for-SSL-pinning-root-detection-on-Android-iOS [Static-analysis Frida script generator for Android/iOS SSL pinning and root/jailbreak bypass]
 - https://github.com/3v1lC0d3/Root_Detection_Low_level [Frida script that hooks java.io.File and Runtime.exec to log suspicious paths/commands and Java stack traces for Android root-detection behavior analysis]
 - https://github.com/moaaz01/nightowl [Unified Android APK analysis CLI with framework detection (Unity/Flutter/RN), RASP defense profiling, and auto-generated Frida bypass scripts]
@@ -5090,6 +5092,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [User-mode C++ Anti-Cheat written for German Roleplay Server GVMP.de](https://github.com/divodeuxsevres/gvmp-anticheat)
 - https://github.com/ricardoofnl/open.mp-anticheat [Native open.mp C++ component that detects client mods via self-memory reads vs known cheat signatures]
 - https://github.com/AmirrezaJaberi/FIREAC [Free FiveM anti-cheat resource with client and server checks for ESX, QBCore, and standalone servers, plus admin tooling]
+- https://github.com/peleg-development/SecureServe-AC [Open-source FiveM anti-cheat resource with client and server detections for executors, entity abuse, and common client exploits]
 - https://github.com/adem-hosni/AtomicShieldClient [Multi-layered FiveM anti-cheat client with tray agent, manual-map loader, and runtime guards]
 - https://github.com/Dead-Scripts/Dead_antiCheat [FiveM server-side Lua anti-cheat detecting noclip, spectate abuse, fake chat, and blacklisted prop spawns with Discord webhook logging]
 - https://github.com/MitologicoDev/mf_antiesp [Standalone FiveM client resource that conceals occluded players with NetworkConcealPlayer so ESP cheats cannot draw through walls]
