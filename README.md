@@ -1293,6 +1293,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Hendi48/Magicmida [Themida auto-unpacker for 32/64-bit apps with dump and section restore helpers]
 - https://github.com/guoxing2024/magicmida-rs [Rust reimplementation of Magicmida Themida unpacker with IAT rebuild and OEP discovery]
 - https://github.com/pkochubey/Unmida [Go CLI Themida unpacker for PE32/PE32+ with debugger-driven in-memory dump, OEP/IAT reconstruction, and ScyllaHide integration]
+- https://github.com/trimethylcyclohexane/pokealliancerebuiltbinary [Themida-unpacked in-memory image of PokeAlliance_gl.exe with rebuilt PE header for static disassembly (hashes and ImageBase documented)]
 - https://github.com/bobalkkagi/bobalkkagi [Themida 3.x unpacking/unwrapping via API-hook emulation (Tiger red64)]
 - https://github.com/stuxnet147/Themida-Research [Themida 3.x research]
 - https://github.com/arcticbyp/seb-re-toolkit [Python RE toolkit for Themida-protected Safe Exam Browser seb_x64.dll: PE/static analysis, packer detection, BSTR export calls, Frida tracing, and GUI]
