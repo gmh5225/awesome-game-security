@@ -3561,6 +3561,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/maplestory-v83MaplestoryCPP [Private Server-GMS-083 C++]
 - https://github.com/Fraysa/Destiny [Private Server-GMS-083 C#]
 - https://github.com/Bratah123/ElectronMS [Private Server-KMS-316]
+- https://github.com/Bratah123/LoneMS [Private Server-GMS-162.4 C++; Luau scripting, MariaDB, client authhook]
 - https://github.com/gmh5225/MapleStory-v113-Server-Eimulator [Private Server-TMS-113]
 - https://github.com/izarooni/MapleEzorsia [v83 edits for creating a custom resolution client]
 - https://github.com/Bratah123/BattleAnalysis176 [Battle Analysis]
