@@ -447,6 +447,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Source2ZE/CS2Fixes [CS2 mod]
 - https://github.com/gmh5225/Game-GTA-re3 [Reversed GTA III, Vice City]
 - https://github.com/gmh5225/reGTA [Reverse Engineered GTA III and GTA VC]
+- https://github.com/Polarrrris/reLCS [Reverse-engineered GTA Liberty City Stories for Linux and handhelds with SDL2 and Vulkan (librw); BYO PS2-converted assets]
 - https://github.com/gta-reversed/gta-reversed-modern [Reimplementation of GTA:SA 1.0 US]
 - https://github.com/monstercameron/LibertyFlux [GTA IV RAGE engine Rust reimplementation via Ghidra-assisted reverse engineering for 64-bit Windows, Windows on ARM, and macOS; no game assets]
 - https://github.com/ThirteenAG/GTAIV.EFLC.FusionFix [GTA IV: Complete Edition fixes and modern-feature patch (graphics, FPS, QoL, scripting, widescreen)]
@@ -1185,6 +1186,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jmars125/xcx-recomp [Static recompilation of Xenoblade Chronicles X: Definitive Edition (Switch) to native Windows x86-64 with Vulkan renderer; fork of TotK Recomp, BYO game assets]
 - https://github.com/AksharDP/xc2-recomp [Static recompilation of Xenoblade Chronicles 2 (Switch) to native Windows x86-64 with a Vulkan renderer; fork of XCX Recomp, BYO NSP/keys, no game assets in repo]
 - https://github.com/centollOS/SwitchWakerHD [Wind Waker HD (Wii U) static recompilation to Nintendo Switch with deko3d renderer; BYO game dump, no assets in repo]
+- https://github.com/Thaolia/FZeroGX-nx [Native Nintendo Switch port of F-Zero GX (libnx, deko3d) from fzero-gx-decomp with launcher, GX→deko3d renderer, and porting tools; BYO disc]
 - https://github.com/Jstar269/nakagawa-recomp [Static recompiler and runtime lifting PSP (MIPS) games to native Windows with Vulkan/SDL3; BYO disc assets, paired with hst-decomp RE workflow]
 - https://github.com/MaryNCRT/Ultimate-Mortal-Kombat-3-iOS-Decompiled [Clean-room Ghidra decompilation of Ultimate Mortal Kombat 3 (iOS v1.2.59) with differential verification and a native cross-platform PC port (OpenGL/Vulkan/D3D12)]
 - https://github.com/sosso33/omikron-tns-omk-engine [From-scratch C++20 reimplementation of Omikron: The Nomad Soul (1999) with documented format reverse engineering and evidence-backed asset readers]
@@ -1757,6 +1759,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Ctapchuk/android_bootable_recovery-OFRP [OrangeFox Recovery]
 
 > Android Device Trees
+- https://github.com/Miustone/ANI-DeviceTree-Forge [On-device TWRP/OrangeFox/PBRP recovery and AOSP/LineageOS device tree generator via ANI touch GUI and GitHub Actions from compact dumps]
 - https://github.com/MiCode/kernel_devicetree [xiaomi device trees]
 - https://github.com/cupid-development/ [xiaomi device trees]
 - https://github.com/PixelOS-AOSP/official_devices [PixelOS device trees]
