@@ -1,0 +1,1444 @@
+Project Path: arc_cvt2s_Roblox-Script-MDs_pvkvpp97
+
+Source Tree:
+
+```txt
+arc_cvt2s_Roblox-Script-MDs_pvkvpp97
+├── Arsenal.md
+└── bloxsrike.md
+
+```
+
+`Arsenal.md`:
+
+```md
+# Arsenal (Roblox) — Complete Game Recon
+> **Place ID:** 286090429 | **Version:** 12855 | **Scripts:** 264 | **Failed decompiles:** 0  
+> Ripped live from the client. Everything here is verified against actual decompiled source.
+
+---
+
+## What This Doc Is
+
+A complete teardown of Arsenal's client-side architecture. Covers networking, bullet system, damage model, anti-cheat status, state management, and every module that matters. Written so you can understand exactly how the game works at a code level and exploit that knowledge intelligently.
+
+---
+
+## Table of Contents
+
+1. [The Short Version (TL;DR)](#the-short-version-tldr)
+2. [Anti-Cheat Status](#anti-cheat-status)
+3. [Script Map](#script-map)
+4. [Networking — NetClient Protocol](#networking--netclient-protocol)
+5. [Event ID Table](#event-id-table)
+6. [How Bullets Work](#how-bullets-work)
+7. [HitPart Packet — Exact Wire Format](#hitpart-packet--exact-wire-format)
+8. [Client-Authoritative Damage (The Big One)](#client-authoritative-damage-the-big-one)
+9. [State Module — Every Field](#state-module--every-field)
+10. [Bridge Signal Bus](#bridge-signal-bus)
+11. [Character System](#character-system)
+12. [Dead Detection — The Correct Way](#dead-detection--the-correct-way)
+13. [Team Check](#team-check)
+14. [Spread System](#spread-system)
+15. [Built-in Aim Assist (Game's Own System)](#built-in-aim-assist-games-own-system)
+16. [GeneralFunctions.cast — The GC Hook Target](#generalfunctionscast--the-gc-hook-target)
+17. [NewMouse Module](#newmouse-module)
+18. [ModCheck — Not What You Think](#modcheck--not-what-you-think)
+19. [ModeVariables & All Gametype Strings](#modevariables--all-gametype-strings)
+20. [Weapon System Overview](#weapon-system-overview)
+21. [Silent Aim — Full Implementation Plan](#silent-aim--full-implementation-plan)
+
+---
+
+## The Short Version (TL;DR)
+
+- **No client-side anti-cheat exists.** Zero. The only "security" module (`ModCheck`) just checks Roblox group rank for mods/devs.
+- **Damage is 100% client-authoritative.** The client tells the server "I hit this Part", server applies damage, no trajectory validation.
+- **The bullet raycast goes through a function called `cast` in `GeneralFunctions`.** Hook it via `getgc()`, redirect the ray to any head hitbox, game sends the correct packet automatically.
+- **Dead detection via `Humanoid.Health` is broken.** Health stays at 100 when dead. Use `character:GetAttribute("DIED") == nil` AND `LowerTorso.Transparency < 1`.
+- **Team check via `player.Team.Name` is broken.** In FFA all players show "TBC". Use `TeamCheck.isteam(localPlayer, targetCharacter)`.
+- **NetClient is a custom binary protocol**, not standard Roblox remotes. All game data goes through one `FireServer("###zzz###", buffer, instanceTable)` per Heartbeat.
+
+---
+
+## Anti-Cheat Status
+
+**Result: None.**
+
+264 scripts scanned. Zero exploit detection found. Here's what was checked and what it actually does:
+
+| Module | What You'd Expect | What It Actually Does |
+|---|---|---|
+| `ModCheck` | Exploit detection, kick logic | Checks Roblox group rank (group ID 2613928). Returns `isMod()`, `isIntern()`, `isDev()`. That's it. |
+| `TeamCheck` | Possibly cheat flagging | Team membership check for friendly fire. No exploit logic. |
+| Kick remotes | Ban on detection | Only callable by players with group rank ≥ 251 (moderators). Useless to normal players. |
+| Speed/noclip checks | Movement validation | Not present anywhere in client scripts. |
+| Raycast validation | Server checks your aim | Not present. Server trusts client hit data completely. |
+
+The game has no integrity checking, no memory scanning hooks, no namecall monitoring, no executor fingerprinting. It was not built with cheating in mind as a threat.
+
+---
+
+## Script Map
+
+The game has 264 scripts. The ones that actually matter:
+
+```
+ReplicatedFirst/Client/
+├── Game/
+│   ├── AimAssistController/          -- Game's own built-in aim assist (yes, it has one)
+│   │   ├── AimAdjuster     (docId 25)
+│   │   ├── AimConstants    (docId 27)
+│   │   ├── DebugVisualizer (docId 28)
+│   │   └── TargetSelector  (docId 29) ← dead detection lives here too
+│   ├── BulletsAndProjectiles (docId 34)  ← 5017 lines. ALL bullet logic.
+│   ├── Character             (docId 59)  ← 4557 lines. Spawn, death, movement.
+│   ├── Mouse                 (docId 86)  ← fires Bridge.FireBullet signal
+│   └── Weapons               (docId 92)  ← 3338 lines. Gun equip, ammo, spells.
+└── Utility/
+    ├── Bridge        (docId 141)  ← signal bus connecting all modules
+    ├── ClientFunctions (docId 142) ← 1358 lines. Second HitPart send path.
+    ├── NetClient     (docId 145)  ← custom binary network protocol
+    └── State         (docId 148)  ← shared mutable state table
+
+ReplicatedStorage/Modules/
+├── Events           (docId 183)  ← event ID numbers
+├── GeneralFunctions (docId 185)  ← cast() function — GC hook target
+├── HumanoidInstanceWrapper       ← wraps humanoid/character lookups
+├── ItemUtil                      ← item/gun utility functions
+├── KillEffects      (docId 195)  ← visual death effects
+├── ModCheck         (docId 199)  ← group rank checker (NOT anti-cheat)
+├── ModeVariables    (docId 200)  ← gametype detection
+├── NewMouse         (docId 202)  ← custom mouse module
+├── Signal                        ← signal implementation used by Bridge
+├── Sound                         ← sound system
+├── Spread           (docId 210)  ← bullet spread calculation
+└── TeamCheck        (docId 217)  ← team membership check
+```
+
+---
+
+## Networking — NetClient Protocol
+
+Arsenal does **not** use standard `RemoteEvent:FireServer()` for gameplay data. It uses a custom binary protocol called NetClient that batches everything into one send per frame.
+
+### How It Works
+
+Every module that needs to send data calls NetClient functions to write into a shared binary buffer. Once per `RunService.Heartbeat`, the entire buffer gets sent as one packet:
+
+```
+FireServer("###zzz###", buffer, instanceTable)
+```
+
+The RemoteEvent is literally named `"###zzz###"` — stored in `ReplicatedStorage`.
+
+### Writing Data
+
+NetClient exposes typed write functions that append directly to the buffer:
+
+| Function | What It Writes |
+|---|---|
+| `NetClient.u8(value)` | 1-byte unsigned int |
+| `NetClient.u16(value)` | 2-byte unsigned int |
+| `NetClient.u32(value)` | 4-byte unsigned int |
+| `NetClient.f32(value)` | 4-byte float |
+| `NetClient.f64(value)` | 8-byte float |
+| `NetClient.str(value)` | string |
+| `NetClient.inst(instance)` | writes a u8 index into the instance table |
+
+### Instance Table
+
+Roblox Instances can't go into a binary buffer directly. NetClient keeps a separate array called `u46` (the instance table). When you call `NetClient.inst(someInstance)`, it:
+1. Does `table.find(u46, someInstance)` to check if it's already indexed
+2. If not, appends it and assigns the next u8 index
+3. Writes that u8 index into the buffer
+
+The server receives both the buffer AND the instance table as separate arguments, so it can reconstruct which Instance corresponds to which buffer slot.
+
+### lock() / prioritylock() / unlock() — All Empty
+
+This trips people up. These three functions look like they should do something (synchronize writes, maybe?) but they're completely empty:
+
+```lua
+function NetClient.lock() end
+function NetClient.prioritylock() end
+function NetClient.unlock() end
+```
+
+They're no-ops. Left over from an older design. You can ignore them entirely — they have zero effect on the buffer.
+
+### The Heartbeat Flush
+
+```lua
+RunService.Heartbeat:Connect(function()
+    if u38 ~= 0 and not u47 then
+        u47 = true
+        local v1 = create(u38)         -- allocate exact-size buffer
+        copy(v1, 0, u42, 0, u38)       -- copy accumulated data into it
+        FireServer(u35, v1, u46)        -- send it
+        u38 = 0                         -- reset write offset
+        u39 = 64                        -- reset capacity
+        u42 = create(64)               -- fresh buffer
+        u43 = 0                         -- reset instance count
+        clear(u46)                      -- clear instance table
+        u47 = false
+    end
+end)
+```
+
+Key upvalue names:
+- `u42` — the accumulation buffer
+- `u38` — current write offset (0 means empty)
+- `u39` — current buffer capacity
+- `u46` — instance table array
+- `u43` — instance count
+- `u35` — the `"###zzz###"` RemoteEvent reference
+- `u47` — flush-in-progress lock
+
+### Server → Client
+
+Incoming data comes through `u35.OnClientEvent`. The buffer is dispatched to handler functions stored in a table `u36`, populated when modules call `NetClient.hook(eventId, handlerFunction)`.
+
+### Handshake
+
+On init, NetClient sends: `FireServer(u35, "OK")` — a plain string, not a binary buffer.
+
+---
+
+## Event ID Table
+
+Full contents of `ReplicatedStorage.Modules.Events` (docId 183):
+
+```lua
+{
+    HitPart = 0,
+    TrailBounce = 1,
+    BulletHoleBounce = 2,
+    ExplosionParticleBounce = 3,
+    MuzzleParticleBounce = 4,
+    ImpactParticleBounce = 5,
+    HitDebug = 6,
+    DoKillcam = 7,
+    ThrowGrenade = 8,
+    CreateFire = 9,
+    ThrowBall = 10,
+    BurnMe = 11,
+    BurnEnemy = 12,
+    DoFlames = 13,
+    SetSpinUpState = 14,
+    BuildBrickbattleWall = 15,
+    ReplicateProjectile = 16,
+    ReplicateSound = 17,
+    StopReplicatedSound = 18,
+    CreateProjectile = 19,
+    PlayVoice = 20,
+    DoubleJumpEffect = 21,
+    ApplyGun = 22,
+    HealBoy = 23,
+    ExtraGearReplication = 24,
+    GearRemoval = 25,
+    EmoteDebris = 26,
+    RemovePartner = 27,
+    ReplicateGear = 28,
+    DoEmoteSunglasses = 29,
+    AcceptPartnerTaunt = 30,
+    CoOpMyPlayer = 31,
+    JoinTeam = 32,
+    ForceTeam = 33,
+    LoadCharacter = 34,
+    ControlCharacterTurn = 35,
+    ControlCharacterLook = 36,
+    SetServerDevice = 37,
+    KillMe = 38,
+    SpawnMe = 39,
+    UpdatePing = 40,
+    NewZone = 41,
+    RequestAssets = 42,
+}
+```
+
+**HitPart = 0** is the one that matters for damage. It's the event that tells the server "my bullet hit this Part".
+
+---
+
+## How Bullets Work
+
+The flow from mouse click to damage packet:
+
+```
+Mouse.lua
+  └─ detects mouse1 held
+  └─ fires Bridge.FireBullet signal (with optional arg for special cases)
+
+BulletsAndProjectiles.lua
+  └─ Bridge.FireBullet:Connect(function(a1) ...)
+  └─ calls GeneralFunctions.cast() to do the raycast
+  └─ receives hit result (what part, where, normal, material)
+  └─ determines hit part → resolves to HeadHB or PrimaryPart
+  └─ sends HitPart packet via NetClient
+```
+
+There are **two** places HitPart gets sent:
+
+1. **`BulletsAndProjectiles` ~line 3306** — standard bullet hits (most weapons)
+2. **`ClientFunctions` ~line 1227** — a second path for specific weapon types / secondary hit scenarios
+
+Both paths write the same packet structure. Both use `workspace.CurrentCamera.CFrame:GetComponents()` immediately before the send.
+
+### Raycast
+
+All raycasts go through `GeneralFunctions.cast(ray, filterDescendantsInstances)`. This is a wrapper around `workspace.Raycast` that sets up RaycastParams automatically.
+
+The game's own aim assist (`AimAssistController`) also calls `GeneralFunctions.cast()` directly for visibility checks:
+```lua
+return GeneralFunctions.cast(Ray.new(a2:GetPivot().Position, a4), v1) == nil
+```
+
+---
+
+## HitPart Packet — Exact Wire Format
+
+This is what gets written to the NetClient buffer when a bullet hits something:
+
+```
+u16(0)              -- Events.HitPart = 0
+inst(hitPart)       -- the Part that was hit, as a u8 instance table index
+u8(gun:GetAttribute("Id"))   -- gun ID number
+u8(flags)           -- packed flags: hit type bits, additional metadata
+u8(0)               -- padding / reserved
+f32(cameraCFrame.X)         -- camera position X
+f32(cameraCFrame.Y)         -- camera position Y
+f32(cameraCFrame.Z)         -- camera position Z
+f32(cameraLookVector.X)     -- camera look X
+f32(cameraLookVector.Y)     -- camera look Y
+f32(cameraLookVector.Z)     -- camera look Z
+f32(cameraRightVector.X)
+f32(cameraRightVector.Y)
+f32(cameraRightVector.Z)
+f32(cameraUpVector.X)       -- (12 total f32 values = full CFrame components)
+f32(cameraUpVector.Y)
+f32(cameraUpVector.Z)
+f32(hitPosition.X)          -- world position of hit
+f32(hitPosition.Y)
+f32(hitPosition.Z)
+f32(distance)               -- distance to hit
+```
+
+The camera CFrame components come from `workspace.CurrentCamera.CFrame:GetComponents()` called **immediately before** the lock/write sequence.
+
+**What the server uses:**
+- The `inst` value — which Part was hit. This determines hit location and damage type (headshot vs bodyshot).
+- The gun ID.
+- The camera data (likely for killcam and spectator replication).
+
+**What the server does NOT validate:**
+- Whether the raycast direction actually aligns with the camera.
+- Whether the hit position is geometrically possible.
+- Whether the hit Part is within range.
+
+---
+
+## Client-Authoritative Damage (The Big One)
+
+This is the most important architectural fact about Arsenal:
+
+**The server receives the hit Part Instance from the client and applies damage based on what the client says it hit. There is no server-side trajectory validation.**
+
+The client sends `inst(HeadHB)` or `inst(Head)` and the server gives a headshot. The client sends `inst(LowerTorso)` and the server gives a body shot. The client sends `inst(HumanoidRootPart)` for a different part. The server trusts all of it.
+
+This is why silent aim works in Arsenal without any packet forging. If you redirect the raycast to hit the head hitbox, the game's own code runs `inst(HeadHB)` and sends it normally. The packet is legitimate in every way — the game wrote it, not you.
+
+---
+
+## State Module — Every Field
+
+`ReplicatedFirst.Client.Utility.State` (docId 148) is the shared mutable state table used by every module. It's protected by a metatable that errors on access to undefined fields — so you can't just index random stuff on it.
+
+**All valid fields:**
+
+```lua
+-- Player / session state
+VREnabled          -- bool
+DISABLED           -- bool
+died               -- bool (local tracking, unreliable — use DIED attribute instead)
+defaultfov         -- number (70)
+respawntime        -- number
+istouch            -- bool
+deployed           -- bool
+showme             -- number
+dontshowme         -- number
+lastused           -- number
+lastmtick          -- number
+active             -- bool
+disarmed           -- bool
+roundend           -- bool
+thirdperson        -- bool
+specmode           -- string
+currentplayer      -- string
+currentnum         -- number
+
+-- Input
+Held1              -- bool (mouse1 held)
+Held2              -- bool (mouse2 held)
+cancelme           -- bool
+
+-- Movement
+jumping            -- bool
+forcejump          -- bool
+landing            -- bool
+lastjtick          -- number
+strafability       -- number
+takencontrol       -- bool
+ctrlcrouch         -- bool
+backwards          -- bool
+direction          -- string ("Forward"/"Backward"/"Left"/"Right")
+prevdirection      -- string
+rstick             -- number
+
+-- Spawn
+randspawn          -- number
+endPosition        -- Vector3
+airjumps           -- number
+
+-- Animations
+anims              -- table (animation track references)
+animtype           -- string ("Default")
+s2p                -- table
+
+-- Weapon / combat
+primaryslot        -- string (weapon name)
+secondaryslot      -- string
+meleeslot          -- string
+alt                -- number (1)
+mode               -- string ("automatic"/"semi")
+gun                -- Instance (current gun Model) ← most important
+currentSpell       -- number (1/2/3)
+superpower         -- bool
+speedboost         -- bool
+ads                -- bool   ← is aiming down sights
+debounceads        -- bool
+adsoffset          -- CFrame
+zoomadsmodifier    -- number
+equipped           -- string ("none"/weapon name)
+equipping          -- bool
+equipallowed       -- bool
+reloading          -- bool
+selectedweapon     -- number (1=primary, 2=secondary, 3=melee)
+currentTool        -- number
+prevTool           -- number
+gunreroll          -- bool
+flashcf            -- CFrame
+arrowused          -- bool
+lunged             -- bool
+currentspread      -- number
+bombused           -- bool
+btick              -- number
+thrown             -- bool
+
+-- Ammo
+primarystored      -- number (stored ammo for primary)
+primarymode        -- string
+primarygrenades    -- number
+storedgrenades     -- number
+secondarystored    -- number
+ammocount          -- number (current mag count)
+ammo2count         -- number
+overheat           -- number
+ohtick             -- number
+oncooldown         -- bool
+
+-- Taunt / social
+nobueno            -- bool
+taunting           -- bool
+tauntend           -- bool
+ftauntend          -- bool
+partnert           -- bool
+selectedtaunt      -- any
+numero             -- string
+
+-- Misc
+inventorydebounce  -- bool
+rj                 -- any
+idbrj              -- number
+mgn                -- number
+lastjiggle         -- CFrame
+bones              -- Folder instance (in ReplicatedStorage.Common)
+```
+
+`State.gun` is the current equipped weapon Model. `State.ads` is whether the player is scoped/aiming. `State.currentSpell` is the weapon mode (1/2/3 depending on weapon).
+
+---
+
+## Bridge Signal Bus
+
+`ReplicatedFirst.Client.Utility.Bridge` (docId 141) is a pub/sub bus that connects all modules without direct dependencies.
+
+**Every signal:**
+
+```lua
+Bridge.UpdateHPGui          -- health bar update
+Bridge.StateChange          -- generic state change notification
+Bridge.JoinTeam             -- team join event
+Bridge.UpdateADS            -- ADS state changed
+Bridge.UpdateGun            -- gun changed
+Bridge.MapWeaponSkin        -- skin applied
+Bridge.ChangeSpell          -- spell/mode changed
+Bridge.StopInspect          -- stop inspect animation
+Bridge.StopReload           -- stop reload
+Bridge.AutoReload           -- trigger auto reload
+Bridge.CountAmmo            -- update ammo count
+Bridge.AutoEquip            -- auto-equip logic
+Bridge.HitObject            -- hit an object (non-player)
+Bridge.ShootProjectile      -- shoot a projectile weapon
+Bridge.FireBullet           -- *** FIRE A BULLET *** (Mouse → BulletsAndProjectiles)
+Bridge.GiveTools            -- give tools to player
+Bridge.EquipGun             -- equip a gun
+Bridge.Mouse1Down           -- mouse1 pressed
+Bridge.QuickSwitch          -- quick switch weapons
+Bridge.SetCrouched          -- crouch state
+Bridge.ChangeAnimType       -- change animation type
+Bridge.SetCharacter         -- set character reference
+Bridge.AssignCharacter      -- assign character to modules
+Bridge.SetVelocityZero      -- zero out velocity
+Bridge.InduceFallDamage     -- apply fall damage
+Bridge.SetReviveMe          -- revive request
+Bridge.Died200              -- death event (200ms delay)
+Bridge.LoadTaunt            -- load a taunt
+Bridge.DoTaunt              -- execute taunt
+Bridge.ChangeUIColor        -- UI color change
+Bridge.ToggleTeamSelection  -- show/hide team select
+Bridge.DisableMapVote       -- disable map voting
+Bridge.MakeInvisible        -- make character invisible
+Bridge.UpdateInventory      -- inventory changed
+Bridge.SetViewportCharacter -- viewport model
+Bridge.MenuFrameOpened      -- menu opened
+Bridge.MenuColorChanged     -- menu color
+Bridge.UpdateTracker        -- tracker update
+Bridge.ChangeVisibleCharacter
+Bridge.SetCurrentFrame
+Bridge.OpenFrame
+Bridge.KitSelect
+Bridge.CloseMenu
+Bridge.MenuReturn
+Bridge.MenuNavigate
+Bridge.LockerViewItems
+Bridge.LockerPreviewVoiceline
+Bridge.MenuCharacterPlayAnimation
+Bridge.SettingsWindowUpdate
+Bridge.SetSpectatingState
+```
+
+**The critical one for bullet scripting:**
+
+```
+Mouse.lua fires:   Bridge.FireBullet:Fire(optionalArg)
+BulletsAndProjectiles.lua listens: Bridge.FireBullet:Connect(function(a1) ... end)
+```
+
+If you want to intercept the bullet pipeline without touching `cast()`, you could hook into Bridge signals. But hooking `cast()` via GC is cleaner.
+
+---
+
+## Character System
+
+`ReplicatedFirst.Client.Game.Character` (docId 59) — 4557 lines.
+
+Handles: spawn, death, movement, camera roll, ADS, crouch, animation, gravity.
+
+**Relevant internals for scripting:**
+
+```lua
+-- Character reference acquired at module load:
+local Character = LocalPlayer.Character
+if not Character then
+    Character = LocalPlayer.CharacterAdded:Wait()
+end
+
+-- Health tracking (internal):
+local u223 = 100   -- local health mirror (not Humanoid.Health)
+local u224 = 100   -- previous health
+
+-- Movement constants:
+local u238 = 0.6168  -- some speed constant
+
+-- Character body parts used:
+-- HumanoidRootPart  — position/movement root
+-- LowerTorso        — transparency-based death check
+-- Head              — fallback headshot target
+-- HeadHB            — actual head hitbox Part (preferred for headshots)
+```
+
+**Gravity:** Reads from `ReplicatedStorage.CurrentGrav`. Can be altered per-gamemode.
+
+**Camera roll:** `RollPunch(amount)` function that rotates camera briefly on punch hits.
+
+**PrimaryPart:** Set to `HumanoidRootPart` by the KillEffects module:
+```lua
+a1.PrimaryPart = a1.HumanoidRootPart
+```
+
+---
+
+## Dead Detection — The Correct Way
+
+**DO NOT use `Humanoid.Health`.** Arsenal sets health to 100 on death for game logic reasons. Health stays 100 when the player is dead.
+
+**DO NOT use `player.Status.Alive.Value` alone.** It needs to be combined.
+
+**The correct check (from Arsenal's own TargetSelector source):**
+
+```lua
+local function isAlive(character)
+    if not character then return false end
+    if not character:FindFirstChild("LowerTorso") then return false end
+    if character.LowerTorso.Transparency >= 1 then return false end
+    if character:GetAttribute("DIED") ~= nil then return false end
+    return true
+end
+```
+
+Exact logic from `TargetSelector` docId 29:
+```lua
+local Value = i5.Status.Alive.Value
+if Value then
+    Value = false
+    if i5.Character.LowerTorso.Transparency < 1 then
+        Value = i5.Character:GetAttribute("DIED") == nil
+    end
+end
+```
+
+Translation:
+- `Status.Alive.Value` must be true (a BoolValue under the Player)
+- `LowerTorso.Transparency` must be less than 1 (not faded out)
+- `character:GetAttribute("DIED")` must return nil (attribute is set on death)
+
+All three conditions must pass for the player to be considered alive and targetable.
+
+---
+
+## Team Check
+
+`ReplicatedStorage.Modules.TeamCheck` (docId 217) — full source:
+
+```lua
+function v1.isteam(a1, a2)  -- a1 = Player object, a2 = character Model
+    if not a2:IsA("Model") then return false end
+    local PlayerFromCharacter = game.Players:GetPlayerFromCharacter(a2)
+    if a2:FindFirstChild("Bot") then return false end  -- bots are never teammates
+    if PlayerFromCharacter ~= nil and wkspc.gametype.Value == "New Years" then return true end
+    if wkspc.BF.Value == true and PlayerFromCharacter and PlayerFromCharacter ~= a1 then return true end
+    if PlayerFromCharacter and PlayerFromCharacter == a1 then return false end  -- never target self
+    if not a1:FindFirstChild("IsJugg") then
+        if PlayerFromCharacter and PlayerFromCharacter:FindFirstChild("IsJugg") and a1:FindFirstChild("IsJugg") == nil then
+            return false  -- don't target juggernauts if you're not one
+        end
+        if wkspc.BR.Value == true and PlayerFromCharacter and PlayerFromCharacter.DesignColor.Value ~= a1.DesignColor.Value then
+            return false  -- BR mode team color check
+        end
+        if a1:FindFirstChild("FriendlyFire") and a1.FriendlyFire.Value == true then
+            return false  -- friendly fire mode
+        end
+        if PlayerFromCharacter ~= nil then
+            if PlayerFromCharacter.Status.Team.Value ~= a1.Status.Team.Value then
+                return false  -- different teams = not teammate
+            end
+            return true  -- same team
+        end
+    end
+    return false
+end
+```
+
+**Signature:** `TeamCheck.isteam(localPlayer, targetCharacter)`
+- First arg: **Player object** (not character)
+- Second arg: **character Model**
+- Returns true if they're on the same team (meaning: don't shoot them)
+
+**Why `player.Team.Name` is broken:** In FFA modes, all players are assigned to a team named `"TBC"`. Every player appears to be on the same team. The TeamCheck module bypasses this using `Status.Team.Value` (a custom IntValue) and gamemode-specific logic.
+
+**Bot detection:** `a2:FindFirstChild("Bot")` — if the character Model has a child named "Bot", TeamCheck returns false (not teammate). Bots are always valid targets regardless of team.
+
+---
+
+## Spread System
+
+`ReplicatedStorage.Modules.Spread` (docId 210) — 96 lines.
+
+**Signature:** `Spread.calcspread(amount, gun, currentSpell, ads, character, unknown, bulletIndex, unknown2)`
+
+Called from BulletsAndProjectiles:
+```lua
+Spread.calcspread(currentspread, State.gun, State.currentSpell, State.ads, Character, a1, i8, Value)
+```
+
+**Rules:**
+
+| Condition | Effect |
+|---|---|
+| `ads == true` | Halves spread |
+| `ads == true` AND gun has `MaxSpread` attribute AND gun has `Scoped` attribute AND `AIMING` attribute present | Zero spread |
+| Gun has `Melee` attribute OR name contains "Mop" | Zero spread |
+| Gun has `Backstab` attribute | Zero spread |
+| Tavor weapon, `currentSpell == 2` | Divide spread by 3 |
+| Tavor weapon, `currentSpell == 3` | Multiply spread by 1.8 |
+| `gun.Bullets.Value >= 6` (pellet weapon like shotgun) | Fixed angular pattern per `bulletIndex` |
+| Standard weapon | Random spread: `math.rad(amount / 10)` radius, `math.random()^0.5` distribution |
+
+**Returns:** A direction offset in terms of angle and radius. Applied to the ray before casting.
+
+**For silent aim:** You bypass spread entirely by directly targeting the head hitbox. The spread system only affects where the initial raycast goes — once your hook redirects it, spread is irrelevant.
+
+---
+
+## Built-in Aim Assist (Game's Own System)
+
+Arsenal has its **own built-in aim assist** in `AimAssistController`. This is the game's legitimate aim assist, not an exploit.
+
+**Modules:**
+- `AimConstants` (docId 27) — constants like `AIM_ASSIST_TARGET_TAG = "Target"`, bind names
+- `AimAdjuster` (docId 25) — adjusts aim toward target
+- `TargetSelector` (docId 29) — selects the best target from visible players
+- `DebugVisualizer` (docId 28) — draws the aim assist range circle (dev tool)
+
+**TargetSelector logic:**
+1. Iterates `Players:GetPlayers()`
+2. Skips local player
+3. Applies team check (`TeamCheck.isteam`)
+4. Applies alive check (LowerTorso + DIED attribute)
+5. Checks visibility using `GeneralFunctions.cast()` — same raycast function bullets use
+6. Collects target "points" on the character (bone positions)
+7. `selectTarget()` picks the best based on angle and distance
+
+This is useful context because it tells you exactly how the game itself checks for valid targets — your own targeting logic can follow the same pattern.
+
+---
+
+## GeneralFunctions.cast — The GC Hook Target
+
+`ReplicatedStorage.Modules.GeneralFunctions` (docId 185), around line 214.
+
+```lua
+local Raycast = workspace.Raycast  -- upvalue 1
+
+function u0.cast(a1, a2)  -- a1: Ray, a2: FilterDescendantsInstances table
+    -- sets up RaycastParams
+    -- calls workspace.Raycast with the ray origin and direction
+    -- returns result
+end
+```
+
+**GC Fingerprint for `hookfunction`:**
+
+The `cast` function has exactly:
+- **17 constants** in its proto:
+  - Strings: `"RaycastParams"`, `"new"`, `"Enum"`, `"RaycastFilterType"`, `"Exclude"`, `"FilterType"`, `"FilterDescendantsInstances"`, `"IgnoreWater"`, `"Origin"`, `"Direction"`, `"Instance"`, `"Position"`, `"Normal"`, `"Material"`
+  - EnumItem: `Enum.RaycastFilterType.Exclude`
+  - Vector3: `Vector3.new(1, 0, 0)`
+- **2 upvalues:** `Raycast` (function), `_workspace` (Instance)
+- **2 parameters:** `a1` (Ray), `a2` (table)
+
+This is unique enough to find reliably with `getgc(true)`.
+
+**How callers use it:**
+```lua
+-- From TargetSelector:
+GeneralFunctions.cast(Ray.new(origin, direction), filterList)
+
+-- From BulletsAndProjectiles (via GeneralFunctions alias):
+cast(Ray.new(Camera.CFrame.p, direction), hitlist)
+```
+
+The hook replaces the `a1` Ray argument with a ray pointing at the target's head hitbox. The rest of the function runs normally, the result points at HeadHB, and the game sends `inst(HeadHB)` in the HitPart packet.
+
+---
+
+## NewMouse Module
+
+`ReplicatedStorage.Modules.NewMouse` (docId 202)
+
+Arsenal uses a custom mouse module instead of the standard `Players.LocalPlayer:GetMouse()`. This provides consistent behavior across platforms.
+
+**Fields:**
+```lua
+mouse.Origin     -- CFrame: ray origin (usually camera CFrame)
+mouse.UnitRay    -- Ray: normalized mouse ray
+mouse.Hit        -- CFrame: what the mouse is pointing at
+mouse.Target     -- Instance: what the mouse is hovering over
+mouse.TargetFilter  -- FilterDescendantsInstances
+mouse.X          -- screen X
+mouse.Y          -- screen Y
+mouse.ViewSizeX  -- viewport width
+mouse.ViewSizeY  -- viewport height
+```
+
+**Update schedule:** Runs at `RunService:BindToRenderStep("NewMouse", 0, ...)` — priority 0 (runs every frame before rendering).
+
+**Override approach:** You can override `mouse.Origin` each frame at a higher priority (e.g., 201) to redirect where the mouse thinks it's pointing. Writing to `mouse.Origin` does not error.
+
+This is Approach B for silent aim. Less reliable than the GC hook because NewMouse runs every frame and may conflict with camera-relative calculations elsewhere.
+
+---
+
+## ModCheck — Not What You Think
+
+`ReplicatedStorage.Modules.ModCheck` (docId 199) — full source:
+
+```lua
+local u2 = {[77104113] = 253, [52187831] = 253, [9623710] = 251}  -- hardcoded user IDs for devs/mods
+
+local function getRankInGroup(player)
+    -- cached in u1 table by player name
+    -- calls player:GetRankInGroup(2613928)  -- Arsenal's Roblox group
+    -- returns rank number
+end
+
+function v1.isMod(player)    return 251 <= getRankInGroup(player) end
+function v1.isIntern(player) return 252 <= getRankInGroup(player) end
+function v1.isDev(player)    return 253 <= getRankInGroup(player) end
+```
+
+That's it. It checks if a player is in Arsenal's Roblox group (ID 2613928) with rank ≥ 251. Used to gate kick remotes and admin features. Has nothing to do with detecting exploiters.
+
+**Group ID:** 2613928  
+**Mod rank:** 251  
+**Intern rank:** 252  
+**Dev rank:** 253  
+**Hardcoded dev user IDs:** 77104113, 52187831, 9623710
+
+---
+
+## ModeVariables & All Gametype Strings
+
+`ReplicatedStorage.Modules.ModeVariables` (docId 200) — 165 lines.
+
+**All gametype strings** (from `ReplicatedStorage.wkspc.gametype.Value`):
+
+| Gametype | Notes |
+|---|---|
+| `"Boss Rush"` | event mode |
+| `"Hackula"` | event mode |
+| `"Hackula DX"` | event mode |
+| `"Rogue"` | event mode |
+| `"Slaughter"` | event mode |
+| `"Op Infil"` | event mode |
+| `"Op Exfil"` | event mode |
+| `"The Classic"` | event mode |
+| `"Custom"` | custom mode (checks FreezeRoundTimer attr) |
+| `"Co-op"` | cooperative mode |
+| `"cXVlc3Q="` | base64 for "quest" — quest mode |
+| `"New Years"` | event (all players treated as teammates) |
+| `"Zombies"` | zombie mode |
+| `"TrickOrTreat"` | event mode |
+| `"Concussion Mania 2"` | (from prior context) |
+| `"Monkey Business"` | (from prior context) |
+| `"OddBall"` | (from prior context) |
+| `"Bombfest"` | (from prior context) |
+| `"Juggernaut"` | implied by IsJugg checks |
+
+**Standard FFA:** gametype is typically an empty string or a standard map name. `player.Team.Name` returns `"TBC"` for everyone in this mode.
+
+**Useful checks:**
+```lua
+-- Does this gamemode use event ammo?
+ModeVariables.UsesEventAmmo()
+
+-- Is this an event mode?
+ModeVariables.IsEventMode()
+
+-- Should the top bar be hidden?
+ModeVariables.ShouldHideTopBar()
+```
+
+**Workspace attributes relevant to game logic:**
+- `workspace:GetAttribute("AllowWeapons")` — bool, whether weapons are enabled
+- `ReplicatedStorage.wkspc:GetAttribute("FreezeRoundTimer")` — round timer frozen
+- `ReplicatedStorage.wkspc.BF.Value` — BF (friendly fire) mode
+- `ReplicatedStorage.wkspc.BR.Value` — BR (battle royale?) mode — uses DesignColor team check
+- `ReplicatedStorage.wkspc.gametype` — StringValue
+- `ReplicatedStorage.wkspc.Status.MapName` — current map name
+
+---
+
+## Weapon System Overview
+
+`ReplicatedFirst.Client.Game.Weapons` (docId 92) — 3338 lines.
+
+**Dependencies (all required at top of file):**
+```lua
+Events, HumanoidInstanceWrapper, BulletHoles, Viewmodels, Scheduler,
+Announcer, General, Bridge, Input, State, NetClient, Particles,
+AimAssistController, AimConstants, AimAssistEnum, Sound, ModeVariables
+```
+
+**Key references:**
+```lua
+local State = require(script.Parent.Parent.Utility.State)
+-- State.gun is set by this module when a weapon is equipped
+
+local wkspc = ReplicatedStorage:WaitForChild("wkspc")
+local TimeScale = wkspc:WaitForChild("TimeScale")  -- slowmo/speedup multiplier
+```
+
+**Weapon data location:** `ReplicatedStorage.Weapons[weaponName]`  
+**Ammo:** `ReplicatedStorage.Weapons[State.primaryslot].StoredAmmo.Value`  
+**Gun ID:** `gun:GetAttribute("Id")` — u8, used in HitPart packet  
+**Gun attributes relevant to spread:**
+- `Bullets.Value` — pellet count (≥6 = shotgun pattern)
+- `Scoped` — bool, used for zero-spread when ADS
+- `MaxSpread` — number, max spread override
+- `Backstab` — bool, zero spread melee
+- `Melee` — bool, melee weapon
+
+**Spells (currentSpell):** Some weapons have alternate fire modes accessed via spell keys. `State.currentSpell` is 1, 2, or 3. Affects spread calculations and weapon behavior.
+
+**Golden Knife:** Hardcoded as `local u176 = "Golden Knife"` — special handling for this weapon.
+
+**Arcade mode:** When `ReplicatedStorage.Arcade.Value == true`, stored ammo is set to 0 for display purposes (infinite ammo).
+
+---
+
+## Silent Aim — Full Implementation Plan
+
+This section puts everything above together into a complete implementation guide.
+
+### The Goal
+
+When you shoot, the bullet hits the enemy's head hitbox (`HeadHB` Part, or `Head` as fallback) regardless of where your mouse is actually pointing. No visible mouse movement. The game sends a 100% legitimate HitPart packet because the game's own code ran normally — you just redirected the raycast.
+
+### How It Works (Approach A — GC Hook on cast)
+
+1. Scan `getgc(true)` for the `cast` function using its constant/upvalue fingerprint
+2. `hookfunction(cast, ourReplacementFunction)`
+3. In our hook: find the nearest enemy head, calculate a ray from camera to their HeadHB
+4. Call the original `cast` with the redirected ray instead of the original ray
+5. Game receives a hit result pointing at HeadHB, sends `inst(HeadHB)` in HitPart packet
+6. Server applies headshot damage
+
+### Finding the Target
+
+```lua
+-- Iterate players
+for _, player in Players:GetPlayers() do
+    if player == LocalPlayer then continue end
+    if not player.Character then continue end
+    local character = player.Character
+
+    -- Dead check (THE CORRECT WAY)
+    if not character:FindFirstChild("LowerTorso") then continue end
+    if character.LowerTorso.Transparency >= 1 then continue end
+    if character:GetAttribute("DIED") ~= nil then continue end
+
+    -- Team check (THE CORRECT WAY)
+    if TeamCheck.isteam(LocalPlayer, character) then continue end
+
+    -- Get head hitbox
+    local headHitbox = character:FindFirstChild("HeadHB") or character:FindFirstChild("Head")
+    if not headHitbox then continue end
+
+    -- FOV check (optional but recommended)
+    local screenPosition, onScreen = camera:WorldToScreenPoint(headHitbox.Position)
+    if not onScreen then continue end
+    local screenCenter = Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
+    local distanceFromCenter = (Vector2.new(screenPosition.X, screenPosition.Y) - screenCenter).Magnitude
+    if distanceFromCenter > fieldOfViewRadius then continue end
+
+    -- This is a valid target — aim at headHitbox.Position
+end
+```
+
+### The Hook
+
+```lua
+-- Find cast function
+local originalCast
+for _, func in getgc(true) do
+    if type(func) ~= "function" then continue end
+    local info = debug.getinfo(func)
+    if info.nups ~= 2 then continue end
+    if info.nparams ~= 2 then continue end
+    -- verify constant count or specific upvalue type
+    local upvalue1 = debug.getupvalue(func, 1)
+    if typeof(upvalue1) ~= "function" then continue end  -- Raycast function
+    -- additional checks...
+    originalCast = func
+    break
+end
+
+-- Hook it
+hookfunction(originalCast, function(ray, filterList)
+    local target = getClosestTarget()  -- your target selection function
+    if target then
+        local origin = ray.Origin  -- keep original origin
+        local direction = (target.Position - origin).Unit * ray.Direction.Magnitude
+        return originalCast(Ray.new(origin, direction), filterList)
+    end
+    return originalCast(ray, filterList)
+end)
+```
+
+### HeadHB vs Head
+
+`HeadHB` is a separate Part inside the character Model, approximately 1.45 × 1.3 × 1.3 studs. It's the actual hitbox the game uses for headshot detection. It's slightly larger than the visual `Head` part.
+
+Always prefer `HeadHB`. Fall back to `Head` only if `HeadHB` doesn't exist.
+
+```lua
+local headHitbox = character:FindFirstChild("HeadHB") or character:FindFirstChild("Head")
+```
+
+### Why Approach A Is Better Than Alternatives
+
+| Approach | How | Why It's Worse |
+|---|---|---|
+| **A — GC hook on cast** | Redirect ray in cast() | ✅ Game sends legitimate packet, natural camera data, works for all weapons |
+| B — NewMouse override | Overwrite mouse.Origin each frame | ❌ Fragile, doesn't affect all weapons, may desync with camera-relative math |
+| C — NetClient buffer | Inspect buffer, swap inst() index | ❌ Massively complex, lock/unlock are NOPs so no context, __newindex guard on table, inst() sends u8 index not Instance directly |
+
+Approach A is the right call. The game's own HitPart code runs completely normally. You're just changing where the ray points before it fires.
+
+### Edge Cases
+
+**Melee weapons:** Have zero spread and may use different hit detection paths. Test separately.
+
+**Projectile weapons:** `Bridge.ShootProjectile` path in BulletsAndProjectiles. The cast hook may not apply — projectiles have their own travel simulation.
+
+**Backstab weapons:** Zero spread, special damage multiplier on back hits. HitPart still applies.
+
+**Juggernaut mode:** `IsJugg` attribute on Player. TeamCheck has special logic — juggernauts don't have teammates in the normal sense.
+
+**New Years mode:** All players are treated as teammates. Skip targeting entirely in this mode.
+
+**Bot characters:** `character:FindFirstChild("Bot")` — bots are always valid targets, never filtered by TeamCheck.
+
+---
+
+## Notes / Misc
+
+- **Place version 12855** — Arsenal is actively maintained. Module structure could change between updates. The GC fingerprint on `cast` (17 constants, 2 upvalues) is relatively stable since it reflects the function's logic, not its name.
+
+- **No `InvokeServer` calls** found in BulletsAndProjectiles. Zero `FireUnreliableServer` calls. All communication goes through NetClient's binary protocol.
+
+- **Only 2 standard FireServer calls** in BulletsAndProjectiles (5017 lines):
+  - Line ~1266: Stun ability
+  - Line ~2985: Whizz notification (bullet-near-miss sound for other players)
+
+- **`ReplicatedStorage.wkspc`** is the main workspace config object. All game state variables live here as Values or Attributes.
+
+- **`HumanoidInstanceWrapper`** is used throughout — it's a wrapper that caches lookups like `character:FindFirstChildOfClass("Humanoid")`. Used via `HumanoidInstanceWrapper.Get(character, "Gun")` for the equipped gun tool.
+
+- **Script index was built from 2760 scripts found in client memory** (some are duplicates/shared — unique scripts = 264).
+
+---
+
+*Recon performed live against Place ID 286090429, Version 12855. All source from actual decompiled client scripts.*
+
+```
+
+`bloxsrike.md`:
+
+```md
+# BloxStrike Reverse Engineered
+---
+
+
+## Entry Point
+
+`Players.LocalPlayer.PlayerScripts.Startup`  
+- Loads every ModuleScript in `RS.Controllers:GetChildren()` via a phased startup system
+- Each controller gets `Initialize` called synchronously, then `Start` queued on a background thread
+- Uses `RS.Shared.Profiler` for perf marks
+
+---
+
+## Module Paths (all confirmed)
+
+```
+RS.Components.Common.PlayerHitPrediction   ← hit record/consume anti-rewind
+RS.Components.Common.CharacterResolver
+RS.Components.Common.GetCharacterVelocity
+RS.Components.Common.Participants
+RS.Components.Common.ReplicateCharacterAction
+
+RS.Components.Weapon                       ← full weapon logic entry
+RS.Components.Weapon.Classes.Bullet        ← BulletClass (sub-module of Weapon)
+RS.Components.C4                           ← C4 plant/defuse logic
+
+RS.Controllers.CameraController            ← spring-based sway + recoil
+RS.Controllers.AimAssistController         ← recoil assist scale
+RS.Controllers.ESPController               ← game's own ESP (exists client-side)
+
+RS.Classes.WeaponComponent                 ← base weapon class
+
+RS.Database.Components.GameState           ← workspace-attribute game state
+RS.Database.Components.Common.RecoilPatterns ← deterministic spray patterns
+RS.Database.Custom.Weapons.SprayPatterns   ← folder of Parts (spray keyframes)
+RS.Database.Custom.Types
+
+RS.Database.Security.Remotes               ← AC remote wrapper (wraps BAC)
+RS.Database.Security.Router                ← AC routing layer
+RS.Database.Security.Network               ← BufferCodec child — packet encoding
+
+RS.Shared.Profiler
+RS.Packages.Observers
+```
+
+---
+
+## PlayerHitPrediction (RS.Components.Common.PlayerHitPrediction)
+
+Simple ring buffer — records predicted hits, consumes them on server confirmation.
+
+```lua
+-- Record(shotSeq, victimUserId, hitPartName, position)
+--   Stores up to 64 entries, prunes entries older than 1 second
+v1.Record(shotSeq, victimUserId, hitPartName, position)
+
+-- Consume(shotSeq, victimUserId, hitPartName, position) → boolean
+--   Returns true if a matching record exists within 6 studs, removes it
+v1.Consume(shotSeq, victimUserId, hitPartName, position)
+```
+
+**Key limits**: 64-entry cap, 1-second TTL, 6-stud position tolerance.  
+This is NOT an AC — it's the weapon system's lag compensation bookkeeping.
+
+---
+
+## GameState (RS.Database.Components.GameState)
+
+State stored as `workspace:GetAttribute("GameState")`.
+
+**Valid states**:
+```
+"Map Voting"
+"Game Ending"
+"Warmup"
+"Round In Progress"
+"Buy Period"
+"Intermission"
+```
+
+**Other workspace attributes**:
+- `ScheduledGameState` — next state queued
+- `ScheduledGameStateServerTime` — when it triggers
+- `PreviousGameState` — last state
+- `GameStateTransitionServerTime` — transition timestamp
+
+**Read from client**:
+```lua
+workspace:GetAttribute("GameState")  -- current state string
+```
+
+---
+
+## Character Structure
+
+**Rig**: R15 + extras. **NO Humanoid instance.**  
+Health is attribute-based on the character Model.
+
+**Bones (all confirmed)**:
+```
+Head
+UpperTorso
+LowerTorso
+HumanoidRootPart
+LeftFoot, LeftLowerLeg, LeftUpperLeg
+RightFoot, RightLowerLeg, RightUpperLeg
+LeftHand, LeftLowerArm, LeftUpperArm
+RightHand, RightLowerArm, RightUpperArm
+CameraPart          ← extra, ~0.5 studs above Head
+```
+
+**Character children (non-bones)**:
+```
+CharacterArmor      (Model)
+WeaponModel         (Folder)
+WeaponAttachments   (Folder)
+AnimationController
+```
+
+**Position reference** (approximate, standing):
+- HumanoidRootPart: ~Y 11.5
+- Head: ~Y 12.92
+- CameraPart: ~Y 13.41
+
+---
+
+## Player Attributes (all confirmed)
+
+Read from `player.Character:GetAttribute(key)` or `player:GetAttribute(key)`.  
+Health/combat attrs are on the **Character Model**, not the Player instance.
+
+| Attribute | Type | Notes |
+|-----------|------|-------|
+| Health | number string | Current HP |
+| MaxHealth | number string | Max HP |
+| Armor | JSON | `{"Health":100,"Type":"Kevlar + Helmet"}` |
+| Dead | bool string | "true"/"false" |
+| Team | string | "Terrorists" or "Counter-Terrorists" |
+| Kills | number string | |
+| Deaths | number string | |
+| Assists | number string | |
+| Score | number string | |
+| Money | number string | |
+| Ping | number string | |
+| IsCrouching | bool string | |
+| IsJumping | bool string | |
+| IsWalking | bool string | |
+| IsClimbing | bool string | |
+| IsSniperScoped | bool string | |
+| IsSpectating | bool string | |
+| SpectatePerspective | bool string | |
+| Spectators | number string | count of spectators on this player |
+| HasDefuseKit | bool string | |
+| HasRescueKit | bool string | |
+| CurrentEquipped | JSON | `{"Identifier":"...","_id":"T Knife_Stock","Name":"T Knife","Skin":"Stock","Float":0,"Charm":false,"StatTrack":false,"NameTag":false,"Stickers":[]}` |
+| Slot2 | JSON | `{"Weapon":"Glock-18","Skin":"Stock","Charm":false,...}` |
+| Slot3 | JSON | knife slot |
+| PresentationCharacterName | string | skin/model name e.g. "Anarchist" |
+| PresentationEquippedGloves | JSON | `{"Name":"T Glove","Skin":"Stock","SkinIdentifier":"...","Float":0}` |
+| PresentationSpawnPosition | Vector3 string | |
+| PresentationSpawnYaw | number string | |
+| PresentationGeneration | number string | |
+| CharacterGeneration | number string | increments on respawn |
+| SpawnIndex | number string | |
+| SK | bool string | (unknown, likely stat-track flag) |
+| ScopeIncrement | number string | zoom level |
+| BuyMenu | bool string | whether buy menu is open |
+| CanUseVIPMenu | bool string | |
+| DataLoaded | bool string | |
+| PinVerified | bool string | |
+| MinimumNextRoundIncome | number string | |
+| DailyMissionCreditRewardMultiplier | number string | |
+| HourlyMissionCreditRewardMultiplier | number string | |
+| WeeklyMissionCreditRewardMultiplier | number string | |
+| MonthlyMissionCreditRewardMultiplier | number string | |
+
+---
+
+## Workspace Structure
+
+```
+Workspace
+├── Characters
+│   ├── Terrorists          ← folder of character Models
+│   ├── Counter-Terrorists  ← folder of character Models
+│   ├── Hostages
+│   └── <username>          ← local player's own character
+├── Debris
+│   ├── __PreparedRagdoll_<name>
+│   ├── __PooledRagdoll
+│   ├── Magazines
+│   ├── BulletMarkers
+│   └── ImpactMarkers
+├── Map
+│   ├── Geometry            ← 3297+ parts
+│   └── Ambience
+└── Camera                  ← contains Glock-18 viewmodel
+```
+
+**Locating enemies**:
+```lua
+-- All enemy characters are under their team folder
+workspace.Characters["Terrorists"]       -- or "Counter-Terrorists"
+-- Each child is a character Model with the player's display name
+-- Check player:GetAttribute("Dead") == "false" before drawing
+```
+
+**C4 bomb sites**: Parts tagged `"PlantArea"` with attribute `"Site"` (string, site name).  
+Raycast from character position downward -5Y to detect valid plant zone.
+
+---
+
+## C4 System (RS.Components.C4)
+
+**Plant detection**: Raycast down 5 studs, check for `CollectionService:HasTag("PlantArea")` and `instance:GetAttribute("Site")`.
+
+**Plant remote sequence**:
+```lua
+Remotes.C4.Start.Send(identifier)       -- begin plant animation
+-- ... animation completes ...
+Remotes.C4.Planted.Send(identifier)     -- confirm plant
+```
+
+**All C4 remotes** (`RS.NetworkRemotes.C4.*`):
+```
+Planted
+Cancel
+ForceCancel
+Start
+StartDefuse
+Defused
+CancelDefuse
+```
+
+**C4 ESP approach**: Listen to `RS.NetworkRemotes.C4.Planted` inbound (FireServer call) to track when/where C4 is planted. Scan workspace for planted C4 model after event fires.
+
+---
+
+## RecoilPatterns (RS.Database.Components.Common.RecoilPatterns)
+
+Deterministic spray — NOT random. Returns a function per weapon.
+
+**Data source**: `RS.Database.Custom.Weapons.SprayPatterns` — folder of Parts per weapon.  
+Each Part's WorldCFrame position encodes the spray offset as X/Z → Vector2.
+
+**Usage**:
+```lua
+local patterns = require(RS.Database.Components.Common.RecoilPatterns)
+-- patterns["Glock-18"] = function(weaponData) → function(elapsedTime) → Vector2
+local getOffset = patterns[weaponName](weaponData)
+local offset = getOffset(elapsedTime)  -- Vector2 recoil offset at given time
+```
+
+**weaponData** needs `FireRate` and `Rounds` fields.
+
+---
+
+## Security / AC Layer
+
+**AC remote**: `RS.Remotes.BAC` (single RemoteEvent)  
+**Network layer**: `RS.Database.Security.Network` (has `BufferCodec` child)  
+**Router**: `RS.Database.Security.Router`  
+**Remotes wrapper**: `RS.Database.Security.Remotes` — all game remotes go through this
+
+**Key rule**: Never fire `RS.Remotes.BAC` directly. All normal remotes go through the Security.Remotes wrapper which handles encoding. Calling raw `:FireServer()` on game remotes bypasses the codec and trips the AC.
+
+---
+
+## All RemoteEvents
+
+### Anti-Cheat
+- `RS.Remotes.BAC`
+
+### C4
+`RS.NetworkRemotes.C4.{Planted, Cancel, ForceCancel, Start, StartDefuse, Defused, CancelDefuse}`
+
+### Weapons / Inventory
+```
+ShootWeapon, ReloadWeapon, DropWeapon, PickupWeapon
+BuyMenuPurchase, ReturnBuyMenuPurchase, LoadoutResponse
+CreateMagazine, EquipSpecialItem, WeaponEquipResolved
+UpdateWeaponSuppressor, UpdateScopeIncrement
+CreateGameLoadout, CleanupGameLoadout, RefillAmmo
+UpdateStatTrack, UpdateWeaponCharm, RemoveWeaponCharm
+SwapLoadoutSkins, EquipLoadoutSkin
+SpectatedPlayerInventory, RequestSpectatedPlayerInventory
+NewInventoryItem, RemoveInventoryItem
+```
+
+### Character
+`CharacterDied, CharacterDamaged, Action`
+
+### Projectile
+`Resolve, Bounce, Spawn`
+
+### VFX
+```
+CreateMarker, ReplicateFinisher, CreateBloodSplatter
+BreakGlass, FlashPlayer, CreateTracer
+CreateCharacterMuzzleFlash, CreateImpact
+CreateVoxelFire, CreateVoxelSmoke, DestroyVoxelFire, DestroyVoxelSmoke
+DisruptVoxelSmoke, CleanupDebris, UpdateVoxelFire
+```
+
+### Player
+```
+ReportPlayerConnect, PressedPlay, AFKTeleport
+UpdatePlayerSettings, SubmitPlayerReport, BlankRequest
+SetViewmodelHand, MarkTutorialPrompted, MarkShopVersionViewed
+NewInventoryItemsSeen, SubmitUserPlatformAnalytics, UpdateMobileButtons
+```
+
+### UI
+```
+RoundMVP, UIPlayerKilled, ShowDeathCard, ShowNotification
+CreateDamageIndicator, RoundDamageMatrix, RoundWinner
+TeammateGrenades, CreateMenuNotification
+EquipCreatorCode, UpdateCreatorCode
+```
+
+### Match / Map Vote
+`EndScreen, UpdateMapVote, SubmitMapVote, StartMapVote, RequestMapVote, EndMapVote`
+
+### Sound
+`StopSoundAtPosition, ReplicateSound`
+
+### Hostage
+`StartRescue, PickedUp, CancelRescue`
+
+### Spectate
+`StopSpectating, SpectatePlayer, SetSpectatePerspective, StartSpectating`
+
+### Vote Kick
+`CallVote, StartVote, EndVote, VoteYes, VoteNo, VoteYesUpdate, VoteNoUpdate`
+
+### Chat
+```
+ChatPlayerLeave, ChatPlayerBanned, ChatGrenadeThrow, ChatTeamJoin
+ServerChat, ClientChat, ServerTeamChat, ChatSystemMessage
+ChatDefuseStart, ChatMoneyReward, ChatPlayerKilled, ChatTradeUp
+ChatCaseOpened, ChatTeamDamage
+```
+
+### VIP
+`ExecuteAction, SyncState, SetSetting, RequestData, DataResponse`
+
+### Ping / Position
+`CreatePlayerPositionPing`
+
+### Modes / Servers
+`SendPlayerCounts, FetchServers, SelectGamemode, FetchPlayerCounts`
+
+### Bomb Site Hints
+`BombSiteExited, BombSiteEntered, ClearHint`
+
+### Entity
+`InteractWithEntity, CreateEntity, DestroyEntity`
+
+### Survival Mode
+`CollectCandy, StartRevive, CancelRevive, CandyVacuum, CandyDrop`
+
+### Horde Mode
+`Clear, Remove, Sync, Hit, Death, Spawn`  
+`HordeStream` (UnreliableRemoteEvent)
+
+### Halloween
+`Spin, SpinResult`
+
+### Career / Stats
+`MatchDetails, Statistics, RequestStatistics, RequestMatchDetails`
+
+### Store / Marketplace
+`OpenCase, PurchaseCase, TradeUpItems`  
+`GlobalMarketplace.*` (multiple)
+
+---
+
+## CameraController Notes (RS.Controllers.CameraController)
+
+- Spring-based camera sway system
+- Base CFrame stored as `u88` internally
+- Multiple Spring instances compose final camera CFrame
+- Uses `AimAssistController` to scale recoil assist
+- **Do not hook this for aimbot** — recoil compensation should be done at the offset level (RecoilPatterns), not by fighting the spring system
+
+---
+
+## Require Fixes for bloxstrike.lua
+
+Three broken requires at top of script. Correct paths:
+
+```lua
+-- WRONG (old):
+-- local BulletClass = require(RS.BulletClass)           -- didn't exist
+-- local WeaponClass = require(RS.WeaponClass)           -- didn't exist
+-- local CameraController = require(RS.CameraController) -- wrong path
+
+-- CORRECT:
+local BulletClass = require(RS.Components.Weapon.Classes.Bullet)
+local WeaponClass = require(RS.Classes.WeaponComponent)
+local CameraController = require(RS.Controllers.CameraController)
+```
+
+```
