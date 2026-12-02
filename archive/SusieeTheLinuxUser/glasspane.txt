@@ -1,0 +1,3162 @@
+Project Path: arc_SusieeTheLinuxUser_glasspane_gpvzzcal
+
+Source Tree:
+
+```txt
+arc_SusieeTheLinuxUser_glasspane_gpvzzcal
+├── AGENTS.md
+├── Cargo.lock
+├── Cargo.toml
+├── LICENSE
+├── README.md
+├── data
+│   ├── io.github.SusieeTheLinuxUser.Glasspane.desktop
+│   └── panel.html
+└── src
+    ├── config.rs
+    ├── game.rs
+    ├── history.rs
+    ├── main.rs
+    └── web.rs
+
+```
+
+`AGENTS.md`:
+
+```md
+# AGENTS.md
+
+Notes for coding agents and fresh sessions working on Glasspane.
+
+## What this is
+
+An Overwolf-style in-game overlay for Linux. Rust. First target: KDE Plasma 6, Wayland.
+
+## Design rules
+
+- **No injection into games.** No Vulkan/OpenGL layers, no LD_PRELOAD, no reading game memory. The overlay is its own Wayland layer-shell surface on the `overlay` layer. This keeps anti-cheat games (EAC, BattlEye) safe.
+- Click-through by default (empty input region). A global hotkey (XDG GlobalShortcuts portal) toggles interactive mode.
+- Panels are HTML/JS pages rendered in a webview.
+- Game detection: read `/proc`. For Proton/Wine games the real `.exe` is in the command line, and Wine rewrites argv after start, so re-read it on every poll.
+- No Python. Podman, never Docker.
+
+## UI stack: gtk4 + gtk4-layer-shell (+ webkit6 for HTML panels)
+
+Options weighed (2026-12-02):
+
+- **(a) gtk4 + gtk4-layer-shell + webkit6** — picked.
+  - Layer-shell, input regions and keyboard modes are one call each (`gtk4-layer-shell` crate, `gdk::Surface::set_input_region`).
+  - WebKitGTK 6 is a GTK4 widget, so HTML panels drop into the same window later. Maintained gtk-rs bindings.
+  - Cost: system libs (gtk4, gtk4-layer-shell, later webkitgtk-6.0) must be installed.
+- (b) smithay-client-toolkit + own rendering: full control, but we'd write text, layout and input ourselves, and there's no webview to host HTML panels. Too much work for the "panels are web pages" goal.
+- (c) wry/webkit2gtk + gtk3 layer-shell: wry is nice, but it's stuck on GTK3, and the gtk3-rs bindings are unmaintained. A dead end.
+
+The info box is an HTML page (`data/panel.html`) in a `webkit6::WebView` since milestone 3. The native GTK box stays as a fallback: it shows until the page finishes loading, and takes over for the rest of the run if the load fails or the web process dies.
+
+## Layout
+
+- `src/main.rs`: layer-shell window, mode switching, GlobalShortcuts portal (`ashpd`, `async-io` runtime on the GLib main loop). Two flags drive everything through `Overlay::apply()`: `interactive` (Shift+F2: panel shown, dimmed, takes clicks and keys) and `pinned` (Shift+F3: panel shown as a click-through HUD, no dimming). Panel visible = either flag; input region and keyboard grab = `interactive` only. Escape clears `interactive` only, so closing interactive mode while pinned goes back to the HUD.
+- `src/history.rs`: play sessions in `$XDG_DATA_HOME/glasspane/sessions.jsonl`, one JSON object per line (`game`, `app_id`, `start`, `end` in unix seconds). Saved every 30 s and on exit by an atomic rewrite (`.tmp` + fsync + rename); a torn line is skipped on load. Picked JSON lines over SQLite: no C build (bundled SQLite would be a slow compile), human-readable, and the file stays tiny. The same game that started before the last session's end + 60 s continues that session, so sessions never overlap and totals never double count. `today_start` / `week_start` (Monday) use the local timezone via `glib::DateTime`.
+- `src/config.rs`: settings in `$XDG_CONFIG_HOME/glasspane/config.ini` (glib `KeyFile`, atomic save). Holds `[hud] pinned` (written by Shift+F3) and `[display] monitor` (set by hand, a connector name like `DP-1`; the app never writes it). An unknown name prints the connected connectors and falls back to the default output.
+- `src/game.rs`: game detection from `/proc` + Steam manifests, session time formatting, game icon lookup (`steam_icon`: the top-level `<40 hex>.jpg` 32x32 file in `<steam root>/appcache/librarycache/<appid>/`; other art there has fixed names or sits in hex-named subfolders). Unit tests live here.
+- `data/*.desktop`: desktop entry. The portal ties shortcuts to the app ID `io.github.SusieeTheLinuxUser.Glasspane`.
+- `src/web.rs` + `data/panel.html`: the HTML info box. Rust pushes a `PanelData` JSON (serde_json, so text is escaped) into `window.glasspane.update()` on every refresh; the page sets text with `textContent` only. Panels are local-only: ephemeral network session, a CSP meta tag (`default-src 'none'`, images only as `data:` URIs, so the Steam icon is base64-inlined), and `decide-policy` blocks every navigation except the initial `about:blank` page and every new window. Keep it that way: no remote URLs in panels.
+
+## Build and run
+
+- Arch deps: `sudo pacman -S --needed gtk4 gtk4-layer-shell webkitgtk-6.0`.
+- `cargo build --release`, then `install -Dm755 target/release/glasspane ~/.local/bin/glasspane` (the desktop entry runs `glasspane` from `PATH`).
+- `install -Dm644 data/io.github.SusieeTheLinuxUser.Glasspane.desktop ~/.local/share/applications/` so the portal can match the app ID and the launcher shows Glasspane.
+- Run `glasspane` from a Plasma Wayland session (or pick it in the app launcher).
+- First run: KDE asks to confirm the shortcuts (defaults **Shift+F2** interactive panel, **Shift+F3** pin HUD). A newly added shortcut triggers that confirm once more. Change it later in System Settings → Shortcuts → Glasspane.
+- Agents: never launch the overlay on the user's desktop. Build and test headless (`nice -n 19 cargo test`).
+- CI (`.github/workflows/ci.yml`) runs fmt, clippy and tests in an `archlinux` container because Ubuntu 24.04 has no gtk4-layer-shell package. `ci-ok` is the required check.
+
+## Branches
+
+`dev` is the default branch and every PR goes into it. `main` is prod; a release is a PR from `dev` into `main`. Squash or merge commits are both fine.
+
+## Status
+
+- 2026-12-02: repo created.
+- 2026-12-02: milestone 1 (proof of concept) code done: click-through overlay, Shift+F2 toggles a panel showing "Game · 2h 13m". Not yet tried on a real desktop.
+  - Session time = since the game's earliest process started (`/proc/<pid>/stat`), so it survives overlay restarts.
+  - Known gaps: Escape also closes interactive mode.
+- 2026-12-02: milestone 1 tested live in Deadlock by the user: works.
+- 2026-12-02: milestone 2 pinned HUD: Shift+F3 pins the info box as a click-through HUD (no dimming, all input goes to the game). The pinned state survives restarts.
+- 2026-12-02: play time history: sessions are tracked every 30 s even while the panel is hidden; the info box shows "Today … · This week …" for the running game.
+- 2026-12-02: nicer info box: game icon (from the Steam library cache) next to the name, "Session …" and "Today … · This week …". The icon is loaded once per game; if Steam has not cached it yet, it shows from the next game launch.
+- 2026-12-02: milestone 3 first HTML panel: the info box is rendered by WebKitGTK 6 from a local page fed by Rust, with the native box as fallback. Not yet tried on a real desktop.
+- 2026-12-02: monitor setting: `[display] monitor = DP-1` in config.ini picks the output. Following the game's monitor automatically is not possible: Wayland does not tell other apps which output a window is on (it would need a KWin script).
+
+```
+
+`Cargo.lock`:
+
+```lock
+# This file is automatically @generated by Cargo.
+# It is not intended for manual editing.
+version = 4
+
+[[package]]
+name = "ashpd"
+version = "0.14.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b60a01f4fbcba6a522ec4d285893bd0ce36f5987a8b3bf636e6aeb2d2acdf8ac"
+dependencies = [
+ "bitflags",
+ "futures-util",
+ "getrandom",
+ "serde",
+ "zbus",
+]
+
+[[package]]
+name = "async-trait"
+version = "0.1.92"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82f6aeea286b8eb4dd3431a1be1b59d290ace00f5bfd8e2a159bc2a05e2c1667"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "autocfg"
+version = "1.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
+
+[[package]]
+name = "bitflags"
+version = "2.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
+
+[[package]]
+name = "bumpalo"
+version = "3.20.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
+
+[[package]]
+name = "cairo-rs"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62bf7f026ae17fe688938438ec1da2b69f69832f1428a17258f6ee9a7f6e1815"
+dependencies = [
+ "bitflags",
+ "cairo-sys-rs",
+ "glib",
+ "libc",
+]
+
+[[package]]
+name = "cairo-sys-rs"
+version = "0.22.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee548131103ad8f698c6725669647b9c757b3b66992dd6a026037596417bee21"
+dependencies = [
+ "glib-sys",
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "cfg-expr"
+version = "0.20.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "edd44d82755fb9210fb10d9daf8dd7e522da0efe1d5f263cffc5db07725663ff"
+dependencies = [
+ "smallvec",
+ "target-lexicon",
+]
+
+[[package]]
+name = "cfg-if"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+
+[[package]]
+name = "endi"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
+
+[[package]]
+name = "equivalent"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
+
+[[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
+name = "fastrand"
+version = "2.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "field-offset"
+version = "0.3.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "38e2275cc4e4fc009b0669731a1e5ab7ebf11f469eaede2bab9309a5b4d6057f"
+dependencies = [
+ "memoffset",
+ "rustc_version",
+]
+
+[[package]]
+name = "futures-channel"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
+dependencies = [
+ "futures-core",
+]
+
+[[package]]
+name = "futures-core"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+
+[[package]]
+name = "futures-executor"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "031b47cf1a3c6cc8bc2fc76cd437f521619387907d469316e7c0bc278f1f5432"
+dependencies = [
+ "futures-core",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
+name = "futures-io"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
+
+[[package]]
+name = "futures-macro"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "futures-task"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cd417de3d1d015fc3bfd2b1ea46dfc7bab72ef86f1cc7cc9c78e728b34a6d1fd"
+
+[[package]]
+name = "futures-util"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
+dependencies = [
+ "futures-core",
+ "futures-io",
+ "futures-macro",
+ "futures-task",
+ "memchr",
+ "pin-project-lite",
+ "slab",
+]
+
+[[package]]
+name = "gdk-pixbuf"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aabb44971913eb9f7bf6747f6e88889386007d8ce8cfd1ca2735751b664e7079"
+dependencies = [
+ "gdk-pixbuf-sys",
+ "gio",
+ "glib",
+ "libc",
+]
+
+[[package]]
+name = "gdk-pixbuf-sys"
+version = "0.22.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5209294ba3775f9b650bf78bfadeba4332089f2329b3e2f6ce0a4957a45bff"
+dependencies = [
+ "gio-sys",
+ "glib-sys",
+ "gobject-sys",
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "gdk4"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e77c579bac9eff8b84c0625d5f533da6d69988c063062fe92c2e955ede8f28eb"
+dependencies = [
+ "cairo-rs",
+ "gdk-pixbuf",
+ "gdk4-sys",
+ "gio",
+ "gl",
+ "glib",
+ "libc",
+ "pango",
+]
+
+[[package]]
+name = "gdk4-sys"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3eff6238a30c1f198fb3c8d3d445fa7faf211d11d9075af0772e6e0ca32ae001"
+dependencies = [
+ "cairo-sys-rs",
+ "gdk-pixbuf-sys",
+ "gio-sys",
+ "glib-sys",
+ "gobject-sys",
+ "libc",
+ "pango-sys",
+ "pkg-config",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "getrandom"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "r-efi",
+]
+
+[[package]]
+name = "gio"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "536990682bab3b8bf68a78d298ccae69702a114290b096edf2bec6eb2e4013b3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-io",
+ "futures-util",
+ "gio-sys",
+ "glib",
+ "libc",
+ "pin-project-lite",
+ "smallvec",
+]
+
+[[package]]
+name = "gio-sys"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b9c253490f9a475047f109bf6ccb68c407e9d186b7bfab01849188f4e669e669"
+dependencies = [
+ "glib-sys",
+ "gobject-sys",
+ "libc",
+ "system-deps 9.0.1",
+ "windows-sys",
+]
+
+[[package]]
+name = "gl"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a94edab108827d67608095e269cf862e60d920f144a5026d3dbcfd8b877fb404"
+dependencies = [
+ "gl_generator",
+]
+
+[[package]]
+name = "gl_generator"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a95dfc23a2b4a9a2f5ab41d194f8bfda3cabec42af4e39f08c339eb2a0c124d"
+dependencies = [
+ "khronos_api",
+ "log",
+ "xml-rs",
+]
+
+[[package]]
+name = "glasspane"
+version = "0.1.0"
+dependencies = [
+ "ashpd",
+ "futures-util",
+ "gtk4",
+ "gtk4-layer-shell",
+ "serde",
+ "serde_json",
+ "webkit6",
+]
+
+[[package]]
+name = "glib"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c9c4cbf1972a07741ae5ce9b23a582a90efc69745fc713f8b037b8d962f604da"
+dependencies = [
+ "bitflags",
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-task",
+ "futures-util",
+ "gio-sys",
+ "glib-macros",
+ "glib-sys",
+ "gobject-sys",
+ "libc",
+ "memchr",
+ "smallvec",
+]
+
+[[package]]
+name = "glib-macros"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4014e54e2049108c93cf278b64e89f490849402e09b455a25dfa2098cc35093"
+dependencies = [
+ "heck",
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "glib-sys"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b01e8b94529c2698b98f765b887f1e001b76195c1e25d1139aa9336019e745d"
+dependencies = [
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "gobject-sys"
+version = "0.22.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "07595c9ba696bd9819cb6a8df39f08078f3dd679508fe052dd558492c2053834"
+dependencies = [
+ "glib-sys",
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "graphene-rs"
+version = "0.22.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb856b9c558971c3f13ab692358926da710b046932a4e087aedcc35b040d7dff"
+dependencies = [
+ "glib",
+ "graphene-sys",
+]
+
+[[package]]
+name = "graphene-sys"
+version = "0.22.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "97842c7543828f98aa5583aa54fcda28aa84fa2b0f8c556142177f7bbb638057"
+dependencies = [
+ "glib-sys",
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "gsk4"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eee23d7425c5281ec5a2f40f7b69384aac66c15861d990d248e9d9c9368be464"
+dependencies = [
+ "cairo-rs",
+ "gdk4",
+ "glib",
+ "graphene-rs",
+ "gsk4-sys",
+ "libc",
+ "pango",
+]
+
+[[package]]
+name = "gsk4-sys"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27900c92e47df410bbe43b51818104051e3409da43fb88547a41c0bafddfd39c"
+dependencies = [
+ "cairo-sys-rs",
+ "gdk4-sys",
+ "glib-sys",
+ "gobject-sys",
+ "graphene-sys",
+ "libc",
+ "pango-sys",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "gtk4"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0f8226c94dd0b65ba2e8fcd8ff402d380e890f6e5a6488e652a0158e827b9bf"
+dependencies = [
+ "cairo-rs",
+ "field-offset",
+ "futures-channel",
+ "gdk-pixbuf",
+ "gdk4",
+ "gio",
+ "glib",
+ "graphene-rs",
+ "gsk4",
+ "gtk4-macros",
+ "gtk4-sys",
+ "libc",
+ "pango",
+]
+
+[[package]]
+name = "gtk4-layer-shell"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc070e72e5e2cf5deab2adc68b7c8cd759ca99b4f9044a6578c84001cf7f9db0"
+dependencies = [
+ "gdk4",
+ "glib",
+ "gtk4",
+ "gtk4-layer-shell-sys",
+]
+
+[[package]]
+name = "gtk4-layer-shell-sys"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "58f38ce9d3abb33f7a37567b713fca1d6a6ed9d7751e96a62b48795a93ca9e38"
+dependencies = [
+ "gdk4-sys",
+ "glib-sys",
+ "gtk4-sys",
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "gtk4-macros"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb906c98f0b4cc9002594e337e83f40492aa6dca22c97242f13be5b046c5f338"
+dependencies = [
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "gtk4-sys"
+version = "0.11.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd14af0137f269bdecee73404157d2a852f9651af7d68bd1023d3b8b914a14c3"
+dependencies = [
+ "cairo-sys-rs",
+ "gdk-pixbuf-sys",
+ "gdk4-sys",
+ "gio-sys",
+ "glib-sys",
+ "gobject-sys",
+ "graphene-sys",
+ "gsk4-sys",
+ "libc",
+ "pango-sys",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "hashbrown"
+version = "0.17.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
+
+[[package]]
+name = "heck"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
+
+[[package]]
+name = "hex"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
+
+[[package]]
+name = "indexmap"
+version = "2.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
+dependencies = [
+ "equivalent",
+ "hashbrown",
+]
+
+[[package]]
+name = "itoa"
+version = "1.0.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
+
+[[package]]
+name = "javascriptcore6"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d8d4f64d976c6dc6068723b6ef7838acf954d56b675f376c826f7e773362ddb"
+dependencies = [
+ "glib",
+ "javascriptcore6-sys",
+ "libc",
+]
+
+[[package]]
+name = "javascriptcore6-sys"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2b9787581c8949a7061c9b8593c4d1faf4b0fe5e5643c6c7793df20dbe39cf6"
+dependencies = [
+ "glib-sys",
+ "gobject-sys",
+ "libc",
+ "system-deps 7.0.8",
+]
+
+[[package]]
+name = "js-sys"
+version = "0.3.107"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8dc09d2154098bbf4ef54eab6b117a3c24cbbffe94046b16ee6d6d4510584d3a"
+dependencies = [
+ "cfg-if",
+ "futures-util",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "khronos_api"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
+
+[[package]]
+name = "libc"
+version = "0.2.191"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "linux-raw-sys"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
+name = "log"
+version = "0.4.35"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "memchr"
+version = "2.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+
+[[package]]
+name = "memoffset"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
+dependencies = [
+ "autocfg",
+]
+
+[[package]]
+name = "once_cell"
+version = "1.21.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "ordered-stream"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
+dependencies = [
+ "futures-core",
+ "pin-project-lite",
+]
+
+[[package]]
+name = "pango"
+version = "0.22.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b2022dbbd82e1c42bd950a6f1df9b98c796e725dce5ec275e03cbf9772e4efa"
+dependencies = [
+ "gio",
+ "glib",
+ "pango-sys",
+]
+
+[[package]]
+name = "pango-sys"
+version = "0.22.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd6be7bdb6cde4c49703315c1818a14382ce500dce57179a8d05f1c5efe4955f"
+dependencies = [
+ "glib-sys",
+ "gobject-sys",
+ "libc",
+ "system-deps 9.0.1",
+]
+
+[[package]]
+name = "pin-project-lite"
+version = "0.2.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+
+[[package]]
+name = "pkg-config"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "proc-macro-crate"
+version = "3.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e67ba7e9b2b56446f1d419b1d807906278ffa1a658a8a5d8a39dcb1f5a78614f"
+dependencies = [
+ "toml_edit",
+]
+
+[[package]]
+name = "proc-macro2"
+version = "1.0.107"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
+dependencies = [
+ "unicode-ident",
+]
+
+[[package]]
+name = "quote"
+version = "1.0.47"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001"
+dependencies = [
+ "proc-macro2",
+]
+
+[[package]]
+name = "r-efi"
+version = "6.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
+
+[[package]]
+name = "rustc_version"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cfcb3a22ef46e85b45de6ee7e79d063319ebb6594faafcf1c225ea92ab6e9b92"
+dependencies = [
+ "semver",
+]
+
+[[package]]
+name = "rustix"
+version = "1.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+dependencies = [
+ "bitflags",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+ "windows-sys",
+]
+
+[[package]]
+name = "rustversion"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "semver"
+version = "1.0.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+
+[[package]]
+name = "serde"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+dependencies = [
+ "serde_core",
+ "serde_derive",
+]
+
+[[package]]
+name = "serde_core"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+dependencies = [
+ "serde_derive",
+]
+
+[[package]]
+name = "serde_derive"
+version = "1.0.229"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.154"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+dependencies = [
+ "itoa",
+ "memchr",
+ "serde",
+ "serde_core",
+ "zmij",
+]
+
+[[package]]
+name = "serde_repr"
+version = "0.1.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d3b1629de253c70a0508c3899572da79ca359fdab27c7920ff00406df418906"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+]
+
+[[package]]
+name = "serde_spanned"
+version = "1.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "slab"
+version = "0.4.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+
+[[package]]
+name = "smallvec"
+version = "1.16.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+
+[[package]]
+name = "socket2"
+version = "0.6.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
+name = "soup3"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "92d38b59ff6d302538efd337e15d04d61c5b909ec223c60ae4061d74605a962a"
+dependencies = [
+ "futures-channel",
+ "gio",
+ "glib",
+ "libc",
+ "soup3-sys",
+]
+
+[[package]]
+name = "soup3-sys"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79d5d25225bb06f83b78ff8cc35973b56d45fcdd21af6ed6d2bbd67f5a6f9bea"
+dependencies = [
+ "gio-sys",
+ "glib-sys",
+ "gobject-sys",
+ "libc",
+ "system-deps 7.0.8",
+]
+
+[[package]]
+name = "syn"
+version = "3.0.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "unicode-ident",
+]
+
+[[package]]
+name = "system-deps"
+version = "7.0.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "396a35feb67335377e0251fcbc1092fc85c484bd4e3a7a54319399da127796e7"
+dependencies = [
+ "cfg-expr",
+ "heck",
+ "pkg-config",
+ "toml",
+ "version-compare",
+]
+
+[[package]]
+name = "system-deps"
+version = "9.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "db551ad38aac61d5e0343e0eeeb0163be3115c4e23b6a025959570ee0c03c67d"
+dependencies = [
+ "cfg-expr",
+ "heck",
+ "pkg-config",
+ "toml",
+ "version-compare",
+]
+
+[[package]]
+name = "target-lexicon"
+version = "0.13.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "adb6935a6f5c20170eeceb1a3835a49e12e19d792f6dd344ccc76a985ca5a6ca"
+
+[[package]]
+name = "tempfile"
+version = "3.27.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
+dependencies = [
+ "fastrand",
+ "getrandom",
+ "once_cell",
+ "rustix",
+ "windows-sys",
+]
+
+[[package]]
+name = "toml"
+version = "1.2.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
+dependencies = [
+ "indexmap",
+ "serde_core",
+ "serde_spanned",
+ "toml_datetime",
+ "toml_parser",
+ "toml_writer",
+ "winnow",
+]
+
+[[package]]
+name = "toml_datetime"
+version = "1.1.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
+name = "toml_edit"
+version = "0.25.21+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "88497dab46de5bf343ec66b05c251e48c6213f3e9170c70a70a823f7abe886a4"
+dependencies = [
+ "indexmap",
+ "toml_datetime",
+ "toml_parser",
+ "winnow",
+]
+
+[[package]]
+name = "toml_parser"
+version = "1.1.7+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
+dependencies = [
+ "winnow",
+]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
+
+[[package]]
+name = "uds_windows"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
+dependencies = [
+ "memoffset",
+ "tempfile",
+ "windows-sys",
+]
+
+[[package]]
+name = "unicode-ident"
+version = "1.0.27"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "uuid"
+version = "1.29.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+dependencies = [
+ "js-sys",
+ "serde_core",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "version-compare"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "03c2856837ef78f57382f06b2b8563a2f512f7185d732608fd9176cb3b8edf0e"
+
+[[package]]
+name = "wasm-bindgen"
+version = "0.2.130"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0181c14ddd6c7b8b0b0132a5f1ea2f32be0d893cd3ea97b6e3b28886b8a3d1c"
+dependencies = [
+ "cfg-if",
+ "rustversion",
+ "wasm-bindgen-macro",
+ "wasm-bindgen-shared",
+]
+
+[[package]]
+name = "wasm-bindgen-macro"
+version = "0.2.130"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e931a02a39abdbf66966fc35902b5ed58344750a70885bed4ebb3d8eaf28ed9"
+dependencies = [
+ "quote",
+ "wasm-bindgen-macro-support",
+]
+
+[[package]]
+name = "wasm-bindgen-macro-support"
+version = "0.2.130"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2ca4b54280e455bd831e33a6b8e734baf432fe63fbc35c42ac14ce67a043a53a"
+dependencies = [
+ "bumpalo",
+ "proc-macro2",
+ "quote",
+ "syn",
+ "wasm-bindgen-shared",
+]
+
+[[package]]
+name = "wasm-bindgen-shared"
+version = "0.2.130"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b1f9c3798725016c6ee5f2f57869ec0831e8bbc0ab0310a86e787e97f41389e"
+dependencies = [
+ "unicode-ident",
+]
+
+[[package]]
+name = "webkit6"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4959dd2a92813d4b2ae134e71345a03030bcff189b4f79cd131e9218aba22b70"
+dependencies = [
+ "gdk4",
+ "gio",
+ "glib",
+ "gtk4",
+ "javascriptcore6",
+ "libc",
+ "soup3",
+ "webkit6-sys",
+]
+
+[[package]]
+name = "webkit6-sys"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "236078ce03ff041bf87904c8257e6a9b0e9e0f957267c15f9c1756aadcf02581"
+dependencies = [
+ "gdk4-sys",
+ "gio-sys",
+ "glib-sys",
+ "gobject-sys",
+ "gtk4-sys",
+ "javascriptcore6-sys",
+ "libc",
+ "soup3-sys",
+ "system-deps 7.0.8",
+]
+
+[[package]]
+name = "windows-link"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
+
+[[package]]
+name = "windows-sys"
+version = "0.61.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
+dependencies = [
+ "windows-link",
+]
+
+[[package]]
+name = "winnow"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "xml-rs"
+version = "0.8.29"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
+
+[[package]]
+name = "zbus"
+version = "6.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e0ea2f1a9da0558d47969ca08a4bb5397aa0a2d1e700e599c72f2064b2c0abe"
+dependencies = [
+ "async-trait",
+ "bitflags",
+ "endi",
+ "futures-core",
+ "hex",
+ "libc",
+ "ordered-stream",
+ "rustix",
+ "serde",
+ "serde_repr",
+ "socket2",
+ "uds_windows",
+ "uuid",
+ "windows-sys",
+ "winnow",
+ "zbus_macros",
+ "zbus_utils",
+ "zcheapstr",
+ "zruntime",
+]
+
+[[package]]
+name = "zbus_macros"
+version = "6.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6101224e3a5ff01f23f19510837e30aae926060869781b79f7b230203420c26"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn",
+ "zbus_utils",
+]
+
+[[package]]
+name = "zbus_utils"
+version = "6.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b180774785a9d3ae6695dbf0d0baac91eb4facef62f7be0007d3e3965d86fc6"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde",
+ "syn",
+ "winnow",
+]
+
+[[package]]
+name = "zcheapstr"
+version = "1.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2da34e7164b75d803c3197b86e6cf61b874106fbd472c5082575a8bc5fbd0907"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "zmij"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zruntime"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac67096b97c00742108c4674db6bb6178adb78c4b66a506b0e4a7a9593aa5d9e"
+dependencies = [
+ "futures-core",
+ "futures-io",
+ "rustix",
+ "socket2",
+ "windows-sys",
+]
+
+```
+
+`Cargo.toml`:
+
+```toml
+[package]
+name = "glasspane"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "An in-game overlay for Linux (Wayland layer-shell, no injection)"
+repository = "https://github.com/SusieeTheLinuxUser/glasspane"
+
+[dependencies]
+gtk4 = { version = "0.11", features = ["v4_12"] }
+gtk4-layer-shell = "0.9"
+webkit6 = "0.6"
+ashpd = { version = "0.14", default-features = false, features = ["async-io", "global_shortcuts"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 SusieeTheLinuxUser
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Glasspane
+
+An in-game overlay for Linux, in the spirit of Overwolf. Press a hotkey and see-through panels show up on top of your game: stats, notes, timers, guides.
+
+**Status:** early proof of concept. See AGENTS.md for how to build and run it.
+
+## How it works (plan)
+
+- Panels live in a Wayland layer-shell window above the game. Glasspane never injects into the game, so anti-cheat (EAC, BattlEye) has nothing to flag.
+- Clicks pass through to the game until you open the overlay with the hotkey.
+- Panels are small web pages (HTML/JS), so anyone can make one.
+- Written in Rust. KDE Plasma 6 on Wayland is the first target.
+
+## License
+
+MIT
+
+```
+
+`data/io.github.SusieeTheLinuxUser.Glasspane.desktop`:
+
+```desktop
+[Desktop Entry]
+Type=Application
+Name=Glasspane
+Comment=In-game overlay (click-through, no injection)
+Exec=glasspane
+Icon=applications-games
+Categories=Game;Utility;
+Terminal=false
+
+```
+
+`data/panel.html`:
+
+```html
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Glasspane panel</title>
+<style>
+html, body { background: transparent; margin: 0; }
+body { font-family: system-ui, sans-serif; }
+#box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: rgba(20, 20, 28, 0.88);
+  color: #f2f2f7;
+  border-radius: 12px;
+  padding: 14px 22px;
+}
+body.pinned #box { background: rgba(20, 20, 28, 0.6); }
+#icon { width: 48px; height: 48px; }
+#text { display: flex; flex-direction: column; gap: 2px; }
+#title { font-weight: bold; font-size: 20px; }
+#session { font-size: 16px; }
+#totals { opacity: 0.75; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="box">
+  <img id="icon" alt="" hidden>
+  <div id="text">
+    <div id="title"></div>
+    <div id="session"></div>
+    <div id="totals"></div>
+  </div>
+</div>
+<script>
+window.glasspane = {
+  update: function (data) {
+    var title = document.getElementById('title');
+    var session = document.getElementById('session');
+    var totals = document.getElementById('totals');
+    var icon = document.getElementById('icon');
+    title.textContent = data.title || 'No game detected';
+    session.hidden = data.session == null;
+    if (data.session != null) session.textContent = data.session;
+    totals.hidden = data.totals == null;
+    if (data.totals != null) totals.textContent = data.totals;
+    if (data.icon && data.icon.indexOf('data:image/') === 0) {
+      icon.src = data.icon;
+      icon.hidden = false;
+    } else {
+      icon.removeAttribute('src');
+      icon.hidden = true;
+    }
+    document.body.classList.toggle('pinned', !!data.pinned);
+  }
+};
+window.glasspane.update({ title: 'No game detected', session: null, totals: null, icon: null, pinned: false });
+</script>
+</body>
+</html>
+
+```
+
+`src/config.rs`:
+
+```rs
+//! Persisted HUD state in `$XDG_CONFIG_HOME/glasspane/config.ini` (glib KeyFile).
+
+use std::path::{Path, PathBuf};
+
+use gtk4::glib;
+
+const GROUP: &str = "hud";
+const KEY_PINNED: &str = "pinned";
+const GROUP_DISPLAY: &str = "display";
+const KEY_MONITOR: &str = "monitor";
+
+/// The config file path, honoring XDG_CONFIG_HOME.
+fn config_path() -> PathBuf {
+    glib::user_config_dir().join("glasspane").join("config.ini")
+}
+
+/// Loads the persisted `pinned` flag; `false` if missing or unreadable.
+pub fn load_pinned() -> bool {
+    load_pinned_from(&config_path())
+}
+
+/// Persists the `pinned` flag, keeping any other keys already in the file.
+pub fn save_pinned(pinned: bool) {
+    if let Err(e) = save_pinned_to(&config_path(), pinned) {
+        eprintln!("glasspane: could not save config: {e}");
+    }
+}
+
+/// Loads the KeyFile at `path`; `None` if the file is missing or unreadable.
+fn load(path: &Path) -> Option<glib::KeyFile> {
+    let file = glib::KeyFile::new();
+    file.load_from_file(path, glib::KeyFileFlags::NONE).ok()?;
+    Some(file)
+}
+
+/// `false` if the file is missing, unreadable, or has no valid `pinned` key.
+pub fn load_pinned_from(path: &Path) -> bool {
+    load(path)
+        .and_then(|file| file.boolean(GROUP, KEY_PINNED).ok())
+        .unwrap_or(false)
+}
+
+/// Loads the monitor connector name set by hand in `[display] monitor`
+/// (e.g. "DP-1"); `None` if unset.
+pub fn load_monitor() -> Option<String> {
+    load_monitor_from(&config_path())
+}
+
+/// `None` if the file is missing, unreadable, or the key is empty after trimming.
+fn load_monitor_from(path: &Path) -> Option<String> {
+    let value = load(path)?.string(GROUP_DISPLAY, KEY_MONITOR).ok()?;
+    let trimmed = value.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+/// Writes `pinned` to `path`, creating the parent dir; existing keys are kept.
+pub fn save_pinned_to(path: &Path, pinned: bool) -> Result<(), std::io::Error> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Load first so other groups, keys, comments and translations survive the
+    // rewrite. Only a missing file starts empty; a broken file is left alone.
+    let file = glib::KeyFile::new();
+    let flags = glib::KeyFileFlags::KEEP_COMMENTS | glib::KeyFileFlags::KEEP_TRANSLATIONS;
+    if let Err(e) = file.load_from_file(path, flags)
+        && !e.matches(glib::FileError::Noent)
+    {
+        return Err(std::io::Error::other(e));
+    }
+    file.set_boolean(GROUP, KEY_PINNED, pinned);
+    file.save_to_file(path).map_err(std::io::Error::other)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Unique temp dir per test (pid + test name); the caller removes it.
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("glasspane-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn missing_file_is_false() {
+        let dir = temp_dir("missing");
+        assert!(!load_pinned_from(&dir.join("config.ini")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_true_then_load_is_true() {
+        let dir = temp_dir("save-true");
+        let path = dir.join("config.ini");
+        save_pinned_to(&path, true).unwrap();
+        assert!(load_pinned_from(&path));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_false_is_false() {
+        let dir = temp_dir("save-false");
+        let path = dir.join("config.ini");
+        save_pinned_to(&path, true).unwrap();
+        save_pinned_to(&path, false).unwrap();
+        assert!(!load_pinned_from(&path));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn garbage_file_is_false() {
+        let dir = temp_dir("garbage");
+        let path = dir.join("config.ini");
+        std::fs::write(&path, "this is not a [keyfile\nat all {{{").unwrap();
+        assert!(!load_pinned_from(&path));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_refuses_to_overwrite_broken_file() {
+        let dir = temp_dir("broken");
+        let path = dir.join("config.ini");
+        let garbage = "not a keyfile {{{\n[other]\nfoo = bar\n";
+        std::fs::write(&path, garbage).unwrap();
+        assert!(save_pinned_to(&path, true).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), garbage);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_keeps_unrelated_keys() {
+        let dir = temp_dir("keeps-keys");
+        let path = dir.join("config.ini");
+        std::fs::write(&path, "# note\n[other]\nfoo = bar\ntitle[de] = Deutsch\n").unwrap();
+        save_pinned_to(&path, true).unwrap();
+        let file = glib::KeyFile::new();
+        file.load_from_file(&path, glib::KeyFileFlags::NONE)
+            .unwrap();
+        assert_eq!(file.string("other", "foo").unwrap(), "bar");
+        assert!(load_pinned_from(&path));
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# note") && text.contains("title[de]=Deutsch"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_file_monitor_is_none() {
+        let dir = temp_dir("monitor-missing");
+        assert_eq!(load_monitor_from(&dir.join("config.ini")), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn monitor_value_is_read_trimmed() {
+        let dir = temp_dir("monitor-value");
+        let path = dir.join("config.ini");
+        std::fs::write(&path, "[display]\nmonitor = DP-2\n").unwrap();
+        assert_eq!(load_monitor_from(&path).as_deref(), Some("DP-2"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn monitor_empty_is_none() {
+        let dir = temp_dir("monitor-empty");
+        let path = dir.join("config.ini");
+        std::fs::write(&path, "[display]\nmonitor =\n").unwrap();
+        assert_eq!(load_monitor_from(&path), None);
+        std::fs::write(&path, "[display]\nmonitor =   \n").unwrap();
+        assert_eq!(load_monitor_from(&path), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn monitor_and_pinned_coexist() {
+        let dir = temp_dir("monitor-coexist");
+        let path = dir.join("config.ini");
+        std::fs::write(
+            &path,
+            "[hud]\npinned = true\n[display]\nmonitor = HDMI-A-1\n",
+        )
+        .unwrap();
+        assert!(load_pinned_from(&path));
+        assert_eq!(load_monitor_from(&path).as_deref(), Some("HDMI-A-1"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_pinned_keeps_monitor_key() {
+        let dir = temp_dir("monitor-save-keeps");
+        let path = dir.join("config.ini");
+        std::fs::write(&path, "[display]\nmonitor = DP-2\n").unwrap();
+        save_pinned_to(&path, true).unwrap();
+        assert_eq!(load_monitor_from(&path).as_deref(), Some("DP-2"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+```
+
+`src/game.rs`:
+
+```rs
+//! Game detection by scanning /proc. No injection, no game memory access.
+
+use std::path::{Path, PathBuf};
+
+pub struct Game {
+    pub name: String,
+    /// Steam app id when known, None for the non-Steam .exe path.
+    pub app_id: Option<u32>,
+    pub elapsed_secs: u64,
+}
+
+struct ProcInfo {
+    name: String,
+    app_id: Option<u32>,
+    rss_pages: u64,
+    starttime: u64,
+    is_exe: bool,
+}
+
+/// Scans /proc and returns the currently running game, if any.
+pub fn detect() -> Option<Game> {
+    let procs = scan_procs();
+
+    // Steam games: the largest-RSS process carrying an app id is the game
+    // (launchers, reaper, wineserver are small).
+    let steam = procs
+        .iter()
+        .filter(|p| p.app_id.is_some())
+        .max_by_key(|p| p.rss_pages);
+    if let Some(biggest) = steam {
+        let app_id = biggest.app_id?;
+        let name = steam_game_name(app_id).unwrap_or_else(|| biggest.name.clone());
+        let earliest = procs
+            .iter()
+            .filter(|p| p.app_id == Some(app_id))
+            .map(|p| p.starttime)
+            .min()
+            .unwrap_or(0);
+        return Some(Game {
+            name,
+            app_id: Some(app_id),
+            elapsed_secs: elapsed_since(earliest),
+        });
+    }
+
+    // Wine/Proton game outside Steam: largest-RSS process whose argv[0] is a .exe.
+    let proc = procs
+        .iter()
+        .filter(|p| p.is_exe)
+        .max_by_key(|p| p.rss_pages)?;
+    Some(Game {
+        name: proc.name.clone(),
+        app_id: None,
+        elapsed_secs: elapsed_since(proc.starttime),
+    })
+}
+
+/// Formats seconds as e.g. "2h 13m", "13m", "0m".
+pub fn format_elapsed(secs: u64) -> String {
+    let hours = secs / 3600;
+    let mins = (secs % 3600) / 60;
+    if hours > 0 {
+        format!("{hours}h {mins}m")
+    } else {
+        format!("{mins}m")
+    }
+}
+
+fn scan_procs() -> Vec<ProcInfo> {
+    let mut out = Vec::new();
+    let entries = match std::fs::read_dir("/proc") {
+        Ok(e) => e,
+        Err(_) => return out,
+    };
+    for entry in entries.flatten() {
+        let file_name = entry.file_name();
+        let file_name = file_name.to_string_lossy();
+        if file_name.parse::<u32>().is_err() {
+            continue;
+        }
+        let dir = entry.path();
+        let Ok(environ) = std::fs::read(dir.join("environ")) else {
+            continue;
+        };
+        let Ok(cmdline) = std::fs::read(dir.join("cmdline")) else {
+            continue;
+        };
+        let Ok(statm) = std::fs::read_to_string(dir.join("statm")) else {
+            continue;
+        };
+        let Ok(stat) = std::fs::read_to_string(dir.join("stat")) else {
+            continue;
+        };
+        let rss_pages = statm
+            .split_whitespace()
+            .nth(1)
+            .and_then(|f| f.parse().ok())
+            .unwrap_or(0);
+        let starttime = stat_starttime(&stat).unwrap_or(0);
+        let name = match process_name(&cmdline) {
+            Some(n) => n,
+            None => match std::fs::read_to_string(dir.join("comm")) {
+                Ok(comm) => comm.trim().to_string(),
+                Err(_) => continue,
+            },
+        };
+        out.push(ProcInfo {
+            name,
+            app_id: steam_app_id(&environ),
+            rss_pages,
+            starttime,
+            is_exe: ends_with_exe(argv0(&cmdline)),
+        });
+    }
+    out
+}
+
+fn argv0(cmdline: &[u8]) -> &[u8] {
+    let end = cmdline
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(cmdline.len());
+    &cmdline[..end]
+}
+
+fn ends_with_exe(argv0: &[u8]) -> bool {
+    argv0.len() >= 4 && argv0[argv0.len() - 4..].eq_ignore_ascii_case(b".exe")
+}
+
+fn elapsed_since(starttime_ticks: u64) -> u64 {
+    let uptime_secs = std::fs::read_to_string("/proc/uptime")
+        .ok()
+        .and_then(|text| text.split_whitespace().next()?.parse::<f64>().ok())
+        .unwrap_or(0.0);
+    // ponytail: USER_HZ hardcoded to 100 (true on x86/arm64); use sysconf(_SC_CLK_TCK) if another arch needs it
+    let started_secs = starttime_ticks as f64 / 100.0;
+    (uptime_secs - started_secs).max(0.0) as u64
+}
+
+/// Steam installation roots: the home-relative candidates (default, symlink,
+/// flatpak), canonicalized and de-duplicated.
+fn steam_roots() -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    let Some(home) = std::env::var_os("HOME") else {
+        return roots;
+    };
+    let home = PathBuf::from(home);
+    for rel in [
+        ".local/share/Steam",
+        ".steam/steam",
+        ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+    ] {
+        let root = home.join(rel);
+        let root = std::fs::canonicalize(&root).unwrap_or(root);
+        if !roots.contains(&root) {
+            roots.push(root);
+        }
+    }
+    roots
+}
+
+fn steam_libraries() -> Vec<PathBuf> {
+    let mut libraries: Vec<PathBuf> = Vec::new();
+    for root in steam_roots() {
+        libraries.push(root.clone());
+        let vdf_path = root.join("steamapps").join("libraryfolders.vdf");
+        if let Ok(text) = std::fs::read_to_string(vdf_path) {
+            for path in vdf_values(&text, "path") {
+                let lib = std::fs::canonicalize(path).unwrap_or_else(|_| PathBuf::from(path));
+                if !libraries.contains(&lib) {
+                    libraries.push(lib);
+                }
+            }
+        }
+    }
+    libraries
+}
+
+/// Small square game icon from the Steam library cache:
+/// `<root>/appcache/librarycache/<app_id>/<40 hex chars>.jpg`. No fallback to
+/// header.jpg (that is a wide banner, not an icon).
+pub fn steam_icon(app_id: u32) -> Option<PathBuf> {
+    for root in steam_roots() {
+        let dir = root
+            .join("appcache")
+            .join("librarycache")
+            .join(app_id.to_string());
+        if let Some(icon) = find_icon_in(&dir) {
+            return Some(icon);
+        }
+    }
+    None
+}
+
+/// First regular file in `dir` whose name is a library-cache icon; fixed-name
+/// art (header.jpg, logo.png) and 40-hex subdirectories are skipped.
+fn find_icon_in(dir: &Path) -> Option<PathBuf> {
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
+        let is_file = entry.file_type().map(|t| t.is_file()).unwrap_or(false);
+        if is_file && is_icon_name(&entry.file_name().to_string_lossy()) {
+            return Some(entry.path());
+        }
+    }
+    None
+}
+
+/// A library-cache icon file name: exactly 40 ASCII hex digits + ".jpg".
+fn is_icon_name(name: &str) -> bool {
+    let Some(hex) = name.strip_suffix(".jpg") else {
+        return false;
+    };
+    hex.len() == 40 && hex.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn steam_game_name(app_id: u32) -> Option<String> {
+    for library in steam_libraries() {
+        let manifest = library
+            .join("steamapps")
+            .join(format!("appmanifest_{app_id}.acf"));
+        if let Ok(text) = std::fs::read_to_string(manifest)
+            && let Some(name) = vdf_values(&text, "name").first()
+        {
+            return Some((*name).to_string());
+        }
+    }
+    None
+}
+
+/// Collects the values of `key` from a Valve KeyValues text: on any line with
+/// exactly two double-quoted tokens whose first token equals `key`
+/// (case-insensitive), the second token is a value.
+fn vdf_values<'a>(text: &'a str, key: &str) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        let tokens = quoted_tokens(line);
+        if tokens.len() == 2 && tokens[0].eq_ignore_ascii_case(key) {
+            out.push(tokens[1]);
+        }
+    }
+    out
+}
+
+fn quoted_tokens(line: &str) -> Vec<&str> {
+    let mut tokens = Vec::new();
+    let mut rest = line;
+    while let Some(start) = rest.find('"') {
+        let after = &rest[start + 1..];
+        match after.find('"') {
+            Some(end) => {
+                tokens.push(&after[..end]);
+                rest = &after[end + 1..];
+            }
+            None => break,
+        }
+    }
+    tokens
+}
+
+/// Reads the Steam app id from a NUL-separated environ block. SteamAppId wins
+/// over STEAM_COMPAT_APP_ID; zero or unparsable values are ignored.
+fn steam_app_id(environ: &[u8]) -> Option<u32> {
+    let mut compat = None;
+    for entry in environ.split(|&b| b == 0) {
+        let entry = String::from_utf8_lossy(entry);
+        let Some((key, value)) = entry.split_once('=') else {
+            continue;
+        };
+        let parsed = value.parse::<u32>().ok().filter(|&id| id != 0);
+        if key == "SteamAppId" {
+            if let Some(id) = parsed {
+                return Some(id);
+            }
+        } else if key == "STEAM_COMPAT_APP_ID" && parsed.is_some() {
+            compat = parsed;
+        }
+    }
+    compat
+}
+
+/// Process name from a NUL-separated cmdline: basename of argv[0] (splitting
+/// on '/' and '\'), with a trailing .exe stripped case-insensitively. None if
+/// argv[0] is empty.
+fn process_name(cmdline: &[u8]) -> Option<String> {
+    let argv0 = argv0(cmdline);
+    if argv0.is_empty() {
+        return None;
+    }
+    let argv0 = String::from_utf8_lossy(argv0);
+    let base = argv0.rsplit(['/', '\\']).next().unwrap_or(&argv0);
+    let name = match base.get(base.len().saturating_sub(4)..) {
+        Some(suffix) if suffix.eq_ignore_ascii_case(".exe") => &base[..base.len() - 4],
+        _ => base,
+    };
+    Some(name.to_string())
+}
+
+/// starttime (field 22) from /proc/<pid>/stat. Fields are parsed after the
+/// LAST ')' because comm may contain spaces and parens; after the ')' the
+/// first field is field 3, so starttime is index 19 of the whitespace split.
+fn stat_starttime(stat: &str) -> Option<u64> {
+    let close = stat.rfind(')')?;
+    stat[close + 1..].split_whitespace().nth(19)?.parse().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LIBRARYFOLDERS_VDF: &str = r#"
+"libraryfolders"
+{
+	"0"
+	{
+		"path"		"/home/alice/.local/share/Steam"
+		"label"		""
+		"apps"
+		{
+			"1422450"		"123456789"
+			"440"		"987654321"
+		}
+	}
+	"1"
+	{
+		"path"		"/mnt/games/SteamLibrary"
+		"label"		"Games"
+		"apps"
+		{
+			"730"		"555555555"
+		}
+	}
+}
+"#;
+
+    const APPMANIFEST_1422450_ACF: &str = r#"
+"AppState"
+{
+	"appid"		"1422450"
+	"Universe"		"1"
+	"name"		"Deadlock"
+	"StateFlags"		"4"
+	"UserConfig"
+	{
+		"language"		"english"
+	}
+	"InstalledDepots"
+	{
+		"1422451"
+		{
+			"manifest"		"111222333"
+		}
+	}
+}
+"#;
+
+    #[test]
+    fn vdf_values_libraryfolders() {
+        assert_eq!(
+            vdf_values(LIBRARYFOLDERS_VDF, "path"),
+            vec!["/home/alice/.local/share/Steam", "/mnt/games/SteamLibrary"]
+        );
+    }
+
+    #[test]
+    fn vdf_values_appmanifest_name() {
+        let names = vdf_values(APPMANIFEST_1422450_ACF, "name");
+        assert_eq!(names.first(), Some(&"Deadlock"));
+    }
+
+    #[test]
+    fn steam_app_id_prefers_steam_app_id() {
+        assert_eq!(
+            steam_app_id(b"SteamAppId=123\0STEAM_COMPAT_APP_ID=730\0"),
+            Some(123)
+        );
+    }
+
+    #[test]
+    fn steam_app_id_compat_fallback() {
+        assert_eq!(
+            steam_app_id(b"PATH=/usr/bin\0STEAM_COMPAT_APP_ID=730\0"),
+            Some(730)
+        );
+    }
+
+    #[test]
+    fn steam_app_id_zero_ignored() {
+        assert_eq!(steam_app_id(b"SteamAppId=0\0"), None);
+        assert_eq!(
+            steam_app_id(b"SteamAppId=0\0STEAM_COMPAT_APP_ID=730\0"),
+            Some(730)
+        );
+    }
+
+    #[test]
+    fn steam_app_id_unparsable_or_missing() {
+        assert_eq!(steam_app_id(b"SteamAppId=abc\0"), None);
+        assert_eq!(steam_app_id(b"HOME=/home/alice\0"), None);
+        assert_eq!(steam_app_id(b""), None);
+    }
+
+    #[test]
+    fn process_name_windows_path() {
+        assert_eq!(
+            process_name(b"C:\\Games\\Deadlock\\project8.exe\0--arg\0"),
+            Some("project8".to_string())
+        );
+    }
+
+    #[test]
+    fn process_name_unix_path() {
+        assert_eq!(process_name(b"/usr/bin/foo\0"), Some("foo".to_string()));
+    }
+
+    #[test]
+    fn process_name_exe_suffix_case_insensitive() {
+        assert_eq!(process_name(b"Z:\\x\\Game.EXE"), Some("Game".to_string()));
+    }
+
+    #[test]
+    fn process_name_empty_argv0() {
+        assert_eq!(process_name(b""), None);
+        assert_eq!(process_name(b"\0foo\0"), None);
+    }
+
+    #[test]
+    fn stat_starttime_with_parens_and_spaces_in_comm() {
+        let mut tokens = vec!["S".to_string()];
+        for field in 4..22 {
+            tokens.push(field.to_string());
+        }
+        tokens.push("98765".to_string());
+        let stat = format!("1234 (weird) comm (x)) {}", tokens.join(" "));
+        assert_eq!(stat_starttime(&stat), Some(98765));
+    }
+
+    #[test]
+    fn stat_starttime_plain() {
+        let mut tokens = vec!["S".to_string()];
+        for field in 4..22 {
+            tokens.push(field.to_string());
+        }
+        tokens.push("42".to_string());
+        let stat = format!("7 (bash) {}", tokens.join(" "));
+        assert_eq!(stat_starttime(&stat), Some(42));
+    }
+
+    #[test]
+    fn format_elapsed_examples() {
+        assert_eq!(format_elapsed(7980), "2h 13m");
+        assert_eq!(format_elapsed(780), "13m");
+        assert_eq!(format_elapsed(59), "0m");
+        assert_eq!(format_elapsed(3600), "1h 0m");
+    }
+
+    #[test]
+    fn is_icon_name_accepts_library_cache_icon() {
+        assert!(is_icon_name("f6da1420a173324d49bcd470fa3eee781ad0fa5e.jpg"));
+    }
+
+    #[test]
+    fn is_icon_name_rejects_other_files() {
+        assert!(!is_icon_name("header.jpg"));
+        assert!(!is_icon_name("logo.png"));
+        // 39 hex chars: too short.
+        assert!(!is_icon_name("f6da1420a173324d49bcd470fa3eee781ad0fa5.jpg"));
+        // 40 hex chars but not .jpg.
+        assert!(!is_icon_name(
+            "f6da1420a173324d49bcd470fa3eee781ad0fa5e.png"
+        ));
+        // 40 chars but not hex.
+        let not_hex = format!("{}.jpg", "z".repeat(40));
+        assert!(!is_icon_name(&not_hex));
+    }
+
+    #[test]
+    fn find_icon_in_skips_dirs_and_fixed_names() {
+        let dir =
+            std::env::temp_dir().join(format!("glasspane-test-find-icon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // A 40-hex-named SUBDIRECTORY must be skipped.
+        std::fs::create_dir_all(dir.join("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg")).unwrap();
+        std::fs::write(dir.join("header.jpg"), b"banner").unwrap();
+        let icon = dir.join("f6da1420a173324d49bcd470fa3eee781ad0fa5e.jpg");
+        std::fs::write(&icon, b"icon").unwrap();
+        assert_eq!(find_icon_in(&dir), Some(icon));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn find_icon_in_missing_dir() {
+        let dir = std::env::temp_dir().join(format!(
+            "glasspane-test-find-icon-missing-{}",
+            std::process::id()
+        ));
+        assert_eq!(find_icon_in(&dir), None);
+    }
+}
+
+```
+
+`src/history.rs`:
+
+```rs
+//! Play session history in `$XDG_DATA_HOME/glasspane/sessions.jsonl` (one JSON
+//! object per line, atomic rewrite on save).
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use gtk4::glib;
+use serde::{Deserialize, Serialize};
+
+/// A game that started at most this long after the last session ended
+/// continues it (two 30 s polls; a quick relaunch counts as one session).
+const SAME_SESSION_SLACK_SECS: i64 = 60;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Session {
+    pub game: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_id: Option<u32>,
+    /// Unix seconds.
+    pub start: i64,
+    /// Unix seconds.
+    pub end: i64,
+}
+
+pub struct History {
+    path: PathBuf,
+    sessions: Vec<Session>,
+    dirty: bool,
+    /// The file exists but couldn't be read: never save over it this run.
+    read_failed: bool,
+}
+
+impl History {
+    /// History at the default path: `$XDG_DATA_HOME/glasspane/sessions.jsonl`.
+    pub fn open_default() -> History {
+        History::open(
+            glib::user_data_dir()
+                .join("glasspane")
+                .join("sessions.jsonl"),
+        )
+    }
+
+    /// Loads the file; blank or unparsable lines are skipped (a crash may leave
+    /// a torn last line, even one cut inside a multibyte game name, so the file
+    /// is read as bytes, not UTF-8 text), a missing file means an empty
+    /// history. Any other read error (permissions, I/O) disables saving for
+    /// this run, so an empty in-memory history never overwrites the real file.
+    /// Never panics.
+    pub fn open(path: PathBuf) -> History {
+        let mut sessions = Vec::new();
+        let mut read_failed = false;
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                for line in bytes.split(|b| *b == b'\n') {
+                    if line.iter().all(|b| b.is_ascii_whitespace()) {
+                        continue;
+                    }
+                    if let Ok(session) = serde_json::from_slice::<Session>(line) {
+                        sessions.push(session);
+                    }
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                eprintln!(
+                    "glasspane: could not read play history {}: {e}; not saving this run",
+                    path.display()
+                );
+                read_failed = true;
+            }
+        }
+        History {
+            path,
+            sessions,
+            dirty: false,
+            read_failed,
+        }
+    }
+
+    /// Records an observation: `(name, app_id, start_unix)` of the running game,
+    /// or None when no game is running (then nothing changes). The same game
+    /// that started before the last session's end (plus slack for the poll
+    /// interval) extends that session: this covers the start time moving when
+    /// a launcher process exits, and an overlay restart (the start comes from
+    /// /proc). Anything else starts a new session whose start is clamped to at
+    /// least the previous session's end, so sessions never overlap (a new
+    /// session starts no earlier than the previous one ended).
+    pub fn observe(&mut self, now: i64, game: Option<(&str, Option<u32>, i64)>) {
+        let Some((name, app_id, start)) = game else {
+            return;
+        };
+        if let Some(last) = self.sessions.last_mut()
+            && last.game == name
+            && start <= last.end + SAME_SESSION_SLACK_SECS
+        {
+            let end = last.end.max(now);
+            if end != last.end {
+                last.end = end;
+                self.dirty = true;
+            }
+            return;
+        }
+        // The game may have switched back and forth, so the reported start can
+        // precede the previous session's end; clamp so sessions never overlap.
+        let start = match self.sessions.last() {
+            Some(last) => start.max(last.end),
+            None => start,
+        };
+        self.sessions.push(Session {
+            game: name.to_string(),
+            app_id,
+            start,
+            end: now,
+        });
+        self.dirty = true;
+    }
+
+    /// Total seconds of `game` played within [from, to], clipped at both ends.
+    pub fn total_between(&self, game: &str, from: i64, to: i64) -> i64 {
+        self.sessions
+            .iter()
+            .filter(|s| s.game == game)
+            .map(|s| (s.end.min(to) - s.start.max(from)).max(0))
+            .sum()
+    }
+
+    /// Persists all sessions if anything changed since the last save.
+    pub fn save_if_dirty(&mut self) {
+        if !self.dirty || self.read_failed {
+            return;
+        }
+        match write_sessions(&self.path, &self.sessions) {
+            Ok(()) => self.dirty = false,
+            Err(e) => eprintln!("glasspane: could not save play history: {e}"),
+        }
+    }
+}
+
+// ponytail: the whole file is rewritten on each save — fine for thousands of
+// sessions; switch to append-only if it ever grows huge.
+fn write_sessions(path: &Path, sessions: &[Session]) -> std::io::Result<()> {
+    let dir = path
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(dir)?;
+    let mut tmp_name = path.file_name().unwrap_or_default().to_owned();
+    tmp_name.push(".tmp");
+    let tmp = path.with_file_name(tmp_name);
+    let mut file = std::fs::File::create(&tmp)?;
+    for session in sessions {
+        let mut line = serde_json::to_string(session).map_err(std::io::Error::other)?;
+        line.push('\n');
+        file.write_all(line.as_bytes())?;
+    }
+    file.sync_all()?;
+    std::fs::rename(&tmp, path)?;
+    // fsync the directory too, so the rename itself survives a power cut.
+    std::fs::File::open(dir)?.sync_all()?;
+    Ok(())
+}
+
+/// Unix time of midnight at the start of `now_local`'s day, in `now_local`'s
+/// own timezone.
+pub fn today_start(now_local: &glib::DateTime) -> i64 {
+    midnight(now_local, 0).to_unix()
+}
+
+/// Unix time of midnight of this week's Monday (day_of_week: 1 = Monday), in
+/// `now_local`'s own timezone; add_days keeps wall-clock time, so DST is handled.
+pub fn week_start(now_local: &glib::DateTime) -> i64 {
+    midnight(now_local, -(now_local.day_of_week() - 1)).to_unix()
+}
+
+/// Midnight of the day `day_offset` days away from `now_local`'s day.
+/// Falls back to `now_local` itself rather than panicking in a UI timer.
+fn midnight(now_local: &glib::DateTime, day_offset: i32) -> glib::DateTime {
+    glib::DateTime::new(
+        &now_local.timezone(),
+        now_local.year(),
+        now_local.month(),
+        now_local.day_of_month(),
+        0,
+        0,
+        0.0,
+    )
+    .and_then(|day| day.add_days(day_offset))
+    .unwrap_or_else(|_| now_local.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Unique temp dir per test (pid + test name); the caller removes it.
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("glasspane-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn session(game: &str, start: i64, end: i64) -> Session {
+        Session {
+            game: game.to_string(),
+            app_id: None,
+            start,
+            end,
+        }
+    }
+
+    #[test]
+    fn observe_extend_and_new_sessions() {
+        let dir = temp_dir("observe");
+        let mut h = History::open(dir.join("sessions.jsonl"));
+        h.observe(1000, Some(("Deadlock", Some(1422450), 900)));
+        assert_eq!(
+            h.sessions,
+            vec![Session {
+                game: "Deadlock".to_string(),
+                app_id: Some(1422450),
+                start: 900,
+                end: 1000,
+            }]
+        );
+        // Same game, start jittered by a second: extends end.
+        h.observe(1100, Some(("Deadlock", Some(1422450), 901)));
+        assert_eq!(h.sessions.len(), 1);
+        assert_eq!(h.sessions[0].end, 1100);
+        // Earlier now never shrinks end.
+        h.observe(1050, Some(("Deadlock", Some(1422450), 901)));
+        assert_eq!(h.sessions[0].end, 1100);
+        // Launcher exited, so the earliest start moved later: still one session.
+        h.observe(1130, Some(("Deadlock", Some(1422450), 960)));
+        assert_eq!(h.sessions.len(), 1);
+        assert_eq!((h.sessions[0].start, h.sessions[0].end), (900, 1130));
+        // Started well after the last session ended: a second session.
+        h.observe(2000, Some(("Deadlock", Some(1422450), 1500)));
+        assert_eq!(h.sessions.len(), 2);
+        assert_eq!(h.sessions[1].start, 1500);
+        // A different game: another new session.
+        h.observe(2100, Some(("Other", None, 2050)));
+        assert_eq!(h.sessions.len(), 3);
+        // None changes nothing.
+        h.observe(2200, None);
+        assert_eq!(h.sessions.len(), 3);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn total_between_clips_and_filters() {
+        let dir = temp_dir("total");
+        let mut h = History::open(dir.join("sessions.jsonl"));
+        h.sessions = vec![
+            session("A", 100, 200),
+            session("A", 300, 500),
+            session("B", 0, 1000),
+        ];
+        // Overlap clipped at both ends: [100,200]∩[150,350] + [300,500]∩[150,350].
+        assert_eq!(h.total_between("A", 150, 350), 100);
+        // Sessions fully outside contribute 0.
+        assert_eq!(h.total_between("A", 600, 700), 0);
+        // Other games are ignored.
+        assert_eq!(h.total_between("B", 250, 350), 100);
+        assert_eq!(h.total_between("A", 0, 1000), 300);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_open_roundtrip() {
+        let dir = temp_dir("roundtrip");
+        let path = dir.join("sessions.jsonl");
+        let mut h = History::open(path.clone());
+        h.observe(1000, Some(("Deadlock", Some(1422450), 900)));
+        h.observe(2000, Some(("Other", None, 1900)));
+        h.save_if_dirty();
+        // No .tmp file is left behind.
+        assert!(!dir.join("sessions.jsonl.tmp").exists());
+        // app_id is omitted when None.
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.lines().next().unwrap().contains("\"app_id\":1422450"));
+        assert!(!text.lines().nth(1).unwrap().contains("app_id"));
+        // Round-trips.
+        let h2 = History::open(path.clone());
+        assert_eq!(h2.sessions, h.sessions);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn open_tolerates_torn_last_line_and_missing_file() {
+        let dir = temp_dir("torn");
+        let path = dir.join("sessions.jsonl");
+        let mut h = History::open(path.clone());
+        h.observe(1000, Some(("Deadlock", Some(1422450), 900)));
+        h.observe(2000, Some(("Other", None, 1900)));
+        h.save_if_dirty();
+        // Simulate a crash mid-write: append a torn line.
+        let mut text = std::fs::read_to_string(&path).unwrap();
+        text.push_str("{\"game\": \"tor");
+        std::fs::write(&path, text).unwrap();
+        let h2 = History::open(path.clone());
+        assert_eq!(h2.sessions.len(), 2);
+        // Missing file = empty history.
+        let h3 = History::open(dir.join("missing.jsonl"));
+        assert!(h3.sessions.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn open_tolerates_line_with_invalid_utf8() {
+        let dir = temp_dir("utf8");
+        let path = dir.join("sessions.jsonl");
+        // Two valid lines, then a torn line cut inside a multibyte char.
+        let mut bytes = Vec::new();
+        for s in [session("Alpha", 100, 200), session("Beta", 300, 400)] {
+            bytes.extend_from_slice(serde_json::to_string(&s).unwrap().as_bytes());
+            bytes.push(b'\n');
+        }
+        bytes.extend_from_slice(b"{\"game\":\"Caf\xc3");
+        bytes.push(b'\n');
+        std::fs::write(&path, bytes).unwrap();
+        let h = History::open(path);
+        assert_eq!(
+            h.sessions,
+            vec![session("Alpha", 100, 200), session("Beta", 300, 400)]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn observe_clamps_new_session_start_to_previous_end() {
+        let dir = temp_dir("clamp");
+        let mut h = History::open(dir.join("sessions.jsonl"));
+        // Game switches A -> B -> A while both run; starts go backwards.
+        h.observe(200, Some(("A", None, 100)));
+        h.observe(220, Some(("B", None, 150)));
+        h.observe(240, Some(("A", None, 100)));
+        assert_eq!(h.sessions.len(), 3);
+        assert_eq!(
+            (h.sessions[0].start, h.sessions[0].end),
+            (100, 200),
+            "first A session is untouched"
+        );
+        assert_eq!(
+            (
+                h.sessions[1].game.as_str(),
+                h.sessions[1].start,
+                h.sessions[1].end
+            ),
+            ("B", 200, 220),
+            "B starts no earlier than A ended"
+        );
+        assert_eq!(
+            (
+                h.sessions[2].game.as_str(),
+                h.sessions[2].start,
+                h.sessions[2].end
+            ),
+            ("A", 220, 240),
+            "second A starts no earlier than B ended"
+        );
+        // No overlaps: 100..200 plus 220..240.
+        assert_eq!(h.total_between("A", 0, 300), 120);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_failure_keeps_dirty() {
+        let dir = temp_dir("dirty");
+        // A regular file where the parent dir should be: create_dir_all fails,
+        // the error propagates out of write_sessions, and dirty stays true.
+        let blocker = dir.join("blocker");
+        std::fs::write(&blocker, b"not a dir").unwrap();
+        let mut h = History::open(blocker.join("sessions.jsonl"));
+        h.observe(1000, Some(("Deadlock", None, 900)));
+        assert!(h.dirty);
+        h.save_if_dirty();
+        assert!(h.dirty, "a failed save must not clear dirty");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unreadable_file_is_never_overwritten() {
+        let dir = temp_dir("unreadable");
+        // A directory at the path: reading fails with an error other than
+        // NotFound, so saving must be skipped instead of replacing it.
+        let path = dir.join("sessions.jsonl");
+        std::fs::create_dir_all(path.join("keep")).unwrap();
+        let mut h = History::open(path.clone());
+        assert!(h.read_failed);
+        h.observe(1000, Some(("Deadlock", None, 900)));
+        h.save_if_dirty();
+        assert!(path.join("keep").is_dir(), "original must be untouched");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn today_and_week_start_in_utc() {
+        let tz = glib::TimeZone::utc();
+        // Wednesday 2026-12-02 15:30 UTC.
+        let now = glib::DateTime::new(&tz, 2026, 12, 2, 15, 30, 0.0).unwrap();
+        assert_eq!(now.day_of_week(), 3);
+        let today = glib::DateTime::new(&tz, 2026, 12, 2, 0, 0, 0.0)
+            .unwrap()
+            .to_unix();
+        let monday = glib::DateTime::new(&tz, 2026, 11, 30, 0, 0, 0.0)
+            .unwrap()
+            .to_unix();
+        assert_eq!(today, 1796169600);
+        assert_eq!(monday, 1795996800);
+        assert_eq!(today_start(&now), today);
+        assert_eq!(week_start(&now), monday);
+        // Sunday 2026-12-06 belongs to the week that started Monday 2026-11-30.
+        let sunday = glib::DateTime::new(&tz, 2026, 12, 6, 10, 0, 0.0).unwrap();
+        assert_eq!(week_start(&sunday), monday);
+        // Monday itself starts its own week.
+        let monday_dt = glib::DateTime::new(&tz, 2026, 11, 30, 8, 0, 0.0).unwrap();
+        assert_eq!(week_start(&monday_dt), monday);
+    }
+}
+
+```
+
+`src/main.rs`:
+
+```rs
+//! Glasspane: a click-through overlay on the Wayland `overlay` layer.
+//! Global shortcuts (XDG GlobalShortcuts portal): Shift+F2 toggles an interactive
+//! panel, Shift+F3 pins/unpins a click-through HUD.
+
+mod config;
+mod game;
+mod history;
+mod web;
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use ashpd::desktop::global_shortcuts::{GlobalShortcuts, NewShortcut};
+use futures_util::StreamExt;
+use gtk4::{self as gtk, cairo, gdk, glib, prelude::*};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use webkit6::prelude::*;
+
+const APP_ID: &str = "io.github.SusieeTheLinuxUser.Glasspane";
+const SHORTCUT_ID: &str = "toggle";
+const DEFAULT_TRIGGER: &str = "SHIFT+F2";
+const PIN_SHORTCUT_ID: &str = "pin";
+const PIN_TRIGGER: &str = "SHIFT+F3";
+
+const CSS: &str = "
+window { background: transparent; }
+window.interactive { background: rgba(0, 0, 0, 0.35); }
+.panel {
+  background: rgba(20, 20, 28, 0.88);
+  color: #f2f2f7;
+  border-radius: 12px;
+  padding: 14px 22px;
+  font-size: 16px;
+}
+.pinned .panel { background: rgba(20, 20, 28, 0.6); }
+.panel .title { font-weight: bold; font-size: 20px; }
+.panel .dim { opacity: 0.75; font-size: 15px; }
+";
+
+fn main() -> glib::ExitCode {
+    let app = gtk::Application::builder().application_id(APP_ID).build();
+    app.connect_activate(build);
+    app.run()
+}
+
+struct Overlay {
+    window: gtk::ApplicationWindow,
+    panel: gtk::Box,
+    /// Native fallback box (the "panel" css class lives here now).
+    native: gtk::Box,
+    /// HTML info box; hidden until its page finished loading.
+    web_view: webkit6::WebView,
+    icon: gtk::Image,
+    title: gtk::Label,
+    session: gtk::Label,
+    totals: gtk::Label,
+    /// App id whose icon is currently loaded in `icon` (None = not loaded).
+    icon_app: Cell<Option<u32>>,
+    /// Icon of `icon_app` as a data: URI for the HTML panel.
+    icon_uri: RefCell<Option<String>>,
+    /// The HTML panel finished loading and is usable.
+    web_ready: Cell<bool>,
+    /// The HTML panel failed for good (load error or web process died).
+    web_failed: Cell<bool>,
+    /// Interactive: panel shown, dimmed, whole surface takes clicks and keys.
+    interactive: Cell<bool>,
+    /// Pinned: panel shown but still click-through (never takes clicks or keys).
+    pinned: Cell<bool>,
+    /// Play history, updated on every detection and saved every 30 s.
+    history: RefCell<history::History>,
+}
+
+impl Overlay {
+    /// Derives everything from the two flags: panel visible = interactive || pinned,
+    /// dimming + keyboard grab + full input region = interactive only.
+    fn apply(&self) {
+        let interactive = self.interactive.get();
+        let pinned = self.pinned.get();
+        if interactive || pinned {
+            self.refresh();
+        }
+        if interactive {
+            self.window.add_css_class("interactive");
+        } else {
+            self.window.remove_css_class("interactive");
+        }
+        if self.pinned_hud() {
+            self.window.add_css_class("pinned");
+        } else {
+            self.window.remove_css_class("pinned");
+        }
+        self.panel.set_visible(interactive || pinned);
+        self.window.set_keyboard_mode(if interactive {
+            KeyboardMode::Exclusive
+        } else {
+            KeyboardMode::None
+        });
+        set_input_region(&self.window, interactive);
+    }
+
+    fn refresh(&self) {
+        let data = match detect_and_record(&self.history) {
+            None => {
+                self.icon_app.set(None);
+                self.icon_uri.replace(None);
+                self.icon.set_visible(false);
+                self.title.set_text("No game detected");
+                self.session.set_text("");
+                self.session.set_visible(false);
+                self.totals.set_text("");
+                self.totals.set_visible(false);
+                web::PanelData {
+                    title: "No game detected".to_string(),
+                    session: None,
+                    totals: None,
+                    icon: None,
+                    pinned: self.pinned_hud(),
+                }
+            }
+            Some(g) => {
+                let now = unix_now();
+                let now_local = local_date_time(now);
+                let (today, week) = {
+                    let h = self.history.borrow();
+                    (
+                        h.total_between(&g.name, history::today_start(&now_local), now),
+                        h.total_between(&g.name, history::week_start(&now_local), now),
+                    )
+                };
+                // Reload the icon only when the game changes.
+                if self.icon_app.get() != g.app_id {
+                    self.icon_app.set(g.app_id);
+                    let path = g.app_id.and_then(game::steam_icon);
+                    self.icon_uri
+                        .replace(path.as_deref().and_then(web::icon_data_uri));
+                    match path {
+                        Some(path) => {
+                            self.icon.set_from_file(Some(path));
+                            self.icon.set_visible(true);
+                        }
+                        None => self.icon.set_visible(false),
+                    }
+                }
+                let session_text = format!("Session {}", game::format_elapsed(g.elapsed_secs));
+                let totals_text = format!(
+                    "Today {} · This week {}",
+                    game::format_elapsed(today as u64),
+                    game::format_elapsed(week as u64),
+                );
+                self.title.set_text(&g.name);
+                self.session.set_text(&session_text);
+                self.session.set_visible(true);
+                self.totals.set_text(&totals_text);
+                self.totals.set_visible(true);
+                web::PanelData {
+                    title: g.name.clone(),
+                    session: Some(session_text),
+                    totals: Some(totals_text),
+                    icon: self.icon_uri.borrow().clone(),
+                    pinned: self.pinned_hud(),
+                }
+            }
+        };
+        if self.web_ready.get() {
+            let script = web::update_script(&data);
+            self.web_view.evaluate_javascript(
+                &script,
+                None,
+                None,
+                None::<&gtk::gio::Cancellable>,
+                |_| {},
+            );
+        }
+    }
+
+    /// Pinned look (lighter box): pinned and not interactive, same as the native css class.
+    fn pinned_hud(&self) -> bool {
+        self.pinned.get() && !self.interactive.get()
+    }
+
+    /// The HTML panel is unusable for the rest of the run: show the native box again.
+    fn web_fallback(&self) {
+        self.web_ready.set(false);
+        self.web_failed.set(true);
+        self.web_view.set_visible(false);
+        self.native.set_visible(true);
+    }
+}
+
+/// Current unix time in seconds.
+fn unix_now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// `now` as a DateTime in the local timezone (UTC fallback).
+fn local_date_time(now: i64) -> glib::DateTime {
+    glib::DateTime::from_unix_local(now)
+        .unwrap_or_else(|_| glib::DateTime::from_unix_utc(now).expect("unix time in range"))
+}
+
+/// Detects the running game and records it in the history (start comes from
+/// /proc, so a session survives an overlay restart).
+fn detect_and_record(history: &RefCell<history::History>) -> Option<game::Game> {
+    let g = game::detect()?;
+    let now = unix_now();
+    let start = now - g.elapsed_secs as i64;
+    history
+        .borrow_mut()
+        .observe(now, Some((&g.name, g.app_id, start)));
+    Some(g)
+}
+
+/// `None` = the whole surface takes input; an empty region = fully click-through.
+fn set_input_region(window: &gtk::ApplicationWindow, whole: bool) {
+    if let Some(surface) = window.surface() {
+        surface.set_input_region((!whole).then(cairo::Region::create).as_ref());
+    }
+}
+
+/// Finds the connected monitor whose connector name matches `name` (e.g. "DP-1").
+/// `Err` holds the connected connector names, for the "not found" warning.
+fn find_monitor(name: &str) -> Result<gdk::Monitor, Vec<String>> {
+    let display = gdk::Display::default().expect("no display");
+    let monitors = display.monitors();
+    let mut connected = Vec::new();
+    for i in 0..monitors.n_items() {
+        let Some(monitor) = monitors
+            .item(i)
+            .and_then(|item| item.downcast::<gdk::Monitor>().ok())
+        else {
+            continue;
+        };
+        let connector = monitor.connector().unwrap_or_default();
+        if connector.as_str() == name {
+            return Ok(monitor);
+        }
+        connected.push(connector.to_string());
+    }
+    Err(connected)
+}
+
+fn build(app: &gtk::Application) {
+    // A second launch re-activates this instance; keep the one overlay we have.
+    if !app.windows().is_empty() {
+        return;
+    }
+    if !gtk4_layer_shell::is_supported() {
+        eprintln!("glasspane: this compositor has no wlr-layer-shell support (Wayland needed)");
+        app.quit();
+        return;
+    }
+
+    let css = gtk::CssProvider::new();
+    css.load_from_string(CSS);
+    gtk::style_context_add_provider_for_display(
+        &gdk::Display::default().expect("no display"),
+        &css,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+
+    let window = gtk::ApplicationWindow::new(app);
+    window.init_layer_shell();
+    window.set_layer(Layer::Overlay);
+    window.set_namespace(Some("glasspane"));
+    // -1: cover the whole output, ignoring panels' reserved space.
+    window.set_exclusive_zone(-1);
+    for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+        window.set_anchor(edge, true);
+    }
+    window.set_keyboard_mode(KeyboardMode::None);
+
+    // Info box: game icon on the left, title/session/totals stacked on the right.
+    let icon = gtk::Image::new();
+    icon.set_pixel_size(48);
+    icon.set_valign(gtk::Align::Center);
+    icon.set_visible(false);
+
+    let title = gtk::Label::new(None);
+    title.add_css_class("title");
+    let session = gtk::Label::new(None);
+    let totals = gtk::Label::new(None);
+    totals.add_css_class("dim");
+    for label in [&title, &session, &totals] {
+        label.set_halign(gtk::Align::Start);
+        label.set_xalign(0.0);
+    }
+
+    let text_box = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    text_box.append(&title);
+    text_box.append(&session);
+    text_box.append(&totals);
+
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 14);
+    row.append(&icon);
+    row.append(&text_box);
+
+    // Outer box only positions and shows/hides; the "panel" look is either the
+    // native fallback box or the HTML page (webview) beside it.
+    let panel = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    panel.set_halign(gtk::Align::Center);
+    panel.set_valign(gtk::Align::Start);
+    panel.set_margin_top(48);
+
+    let native = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    native.add_css_class("panel");
+    native.append(&row);
+
+    let web_view = web::new_panel_view();
+    web_view.set_visible(false);
+
+    panel.append(&native);
+    panel.append(&web_view);
+    panel.set_visible(false);
+    window.set_child(Some(&panel));
+
+    let overlay = Rc::new(Overlay {
+        window,
+        panel,
+        native,
+        web_view,
+        icon,
+        title,
+        session,
+        totals,
+        icon_app: Cell::new(None),
+        icon_uri: RefCell::new(None),
+        web_ready: Cell::new(false),
+        web_failed: Cell::new(false),
+        interactive: Cell::new(false),
+        // A pinned HUD comes back after a restart.
+        pinned: Cell::new(config::load_pinned()),
+        history: RefCell::new(history::History::open_default()),
+    });
+    overlay.apply();
+
+    // The native box stays until the HTML page finished loading; if the web
+    // process dies or the load fails, the native box takes over for the run.
+    let o = overlay.clone();
+    overlay.web_view.connect_load_changed(move |view, event| {
+        // WebKit also emits Finished right after load-failed; stay on the native box then.
+        if event == webkit6::LoadEvent::Finished && !o.web_ready.get() && !o.web_failed.get() {
+            o.web_ready.set(true);
+            o.native.set_visible(false);
+            view.set_visible(true);
+            // Push the current data once the page can receive it.
+            o.refresh();
+        }
+    });
+    let o = overlay.clone();
+    overlay.web_view.connect_load_failed(move |_, _, uri, err| {
+        eprintln!("glasspane: HTML panel failed, using the native panel: {uri}: {err}");
+        o.web_fallback();
+        true
+    });
+    let o = overlay.clone();
+    overlay.web_view.connect_web_process_terminated(move |_, reason| {
+        eprintln!(
+            "glasspane: HTML panel failed, using the native panel: web process terminated ({reason:?})"
+        );
+        o.web_fallback();
+    });
+
+    // Persist the play history on shutdown.
+    let o = overlay.clone();
+    app.connect_shutdown(move |_| {
+        o.history.borrow_mut().save_if_dirty();
+    });
+
+    // The surface exists only after realize (and is recreated if outputs change):
+    // re-apply the mode, which starts as click-through (pinned HUDs stay click-through).
+    let o = overlay.clone();
+    overlay.window.connect_realize(move |_| o.apply());
+
+    // Place the overlay on the monitor named in the config, if any.
+    if let Some(name) = config::load_monitor() {
+        match find_monitor(&name) {
+            Ok(monitor) => overlay.window.set_monitor(Some(&monitor)),
+            Err(connected) => eprintln!(
+                "glasspane: monitor \"{name}\" not found, using the default; connected: {}",
+                connected.join(", ")
+            ),
+        }
+    }
+    overlay.window.present();
+
+    // Escape leaves interactive mode too, so the keyboard grab is never a trap.
+    let keys = gtk::EventControllerKey::new();
+    let o = overlay.clone();
+    keys.connect_key_pressed(move |_, key, _, _| {
+        if key == gdk::Key::Escape && o.interactive.get() {
+            o.interactive.set(false);
+            o.apply();
+            return glib::Propagation::Stop;
+        }
+        glib::Propagation::Proceed
+    });
+    overlay.window.add_controller(keys);
+
+    let o = overlay.clone();
+    glib::timeout_add_seconds_local(2, move || {
+        if o.interactive.get() || o.pinned.get() {
+            o.refresh();
+        }
+        glib::ControlFlow::Continue
+    });
+
+    // Track play time even while the panel is hidden; save every 30 s.
+    let o = overlay.clone();
+    glib::timeout_add_seconds_local(30, move || {
+        detect_and_record(&o.history);
+        o.history.borrow_mut().save_if_dirty();
+        glib::ControlFlow::Continue
+    });
+
+    let o = overlay.clone();
+    let app = app.clone();
+    glib::spawn_future_local(async move {
+        let dispatch = move |id: &str| match id {
+            SHORTCUT_ID => {
+                o.interactive.set(!o.interactive.get());
+                o.apply();
+            }
+            PIN_SHORTCUT_ID => {
+                o.pinned.set(!o.pinned.get());
+                config::save_pinned(o.pinned.get());
+                o.apply();
+            }
+            _ => {}
+        };
+        if let Err(e) = listen_for_shortcut(dispatch).await {
+            eprintln!("glasspane: global shortcut portal failed: {e}");
+            app.quit();
+        }
+    });
+}
+
+async fn listen_for_shortcut(on_shortcut: impl Fn(&str)) -> ashpd::Result<()> {
+    // Host (non-Flatpak) apps must tell the portal who they are; KDE keys shortcuts by app ID.
+    if let Err(e) = ashpd::register_host_app(APP_ID.parse()?).await {
+        eprintln!("glasspane: could not register app ID with the portal (continuing): {e}");
+    }
+    let portal = GlobalShortcuts::new().await?;
+    let session = portal.create_session(Default::default()).await?;
+    let shortcuts = [
+        NewShortcut::new(SHORTCUT_ID, "Toggle the Glasspane overlay")
+            .preferred_trigger(DEFAULT_TRIGGER),
+        NewShortcut::new(PIN_SHORTCUT_ID, "Pin or unpin the Glasspane HUD")
+            .preferred_trigger(PIN_TRIGGER),
+    ];
+    portal
+        .bind_shortcuts(&session, &shortcuts, None, Default::default())
+        .await?
+        .response()?;
+    let mut activated = portal.receive_activated().await?;
+    while let Some(event) = activated.next().await {
+        on_shortcut(event.shortcut_id());
+    }
+    Ok(())
+}
+
+```
+
+`src/web.rs`:
+
+```rs
+//! The HTML info box: the data pushed to the page and the WebView hosting it.
+
+use std::path::Path;
+
+use gtk4::{gdk, glib, prelude::*};
+use webkit6::prelude::*;
+
+/// One refresh of the info box, serialized to the panel page as JSON.
+#[derive(serde::Serialize)]
+pub struct PanelData {
+    pub title: String,
+    pub session: Option<String>,
+    pub totals: Option<String>,
+    pub icon: Option<String>,
+    pub pinned: bool,
+}
+
+/// JS snippet that pushes `data` into `window.glasspane.update` on the panel page.
+pub fn update_script(data: &PanelData) -> String {
+    format!(
+        "window.glasspane && window.glasspane.update({});",
+        serde_json::to_string(data).expect("PanelData serializes")
+    )
+}
+
+/// A small icon file as a `data:` URI for the page's <img> (256 KiB cap).
+pub fn icon_data_uri(path: &Path) -> Option<String> {
+    const MAX_BYTES: u64 = 256 * 1024;
+    if std::fs::metadata(path).ok()?.len() > MAX_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(path).ok()?;
+    let mime = match path.extension().and_then(|e| e.to_str()) {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        _ => return None,
+    };
+    Some(format!(
+        "data:{mime};base64,{}",
+        glib::base64_encode(&bytes)
+    ))
+}
+
+/// The WebView hosting data/panel.html. Ephemeral network session, transparent
+/// background, and the page may never navigate anywhere but its initial load.
+pub fn new_panel_view() -> webkit6::WebView {
+    let settings = webkit6::Settings::new();
+    settings.set_enable_javascript(true);
+    settings.set_enable_developer_extras(false);
+    settings.set_allow_file_access_from_file_urls(false);
+    settings.set_allow_universal_access_from_file_urls(false);
+    settings.set_enable_page_cache(false);
+
+    let session = webkit6::NetworkSession::new_ephemeral();
+    let view = webkit6::WebView::builder()
+        .network_session(&session)
+        .settings(&settings)
+        .build();
+    view.set_background_color(&gdk::RGBA::TRANSPARENT);
+
+    // Only our own page (about:blank) may load: no other navigation, no new
+    // windows. Responses only follow an allowed navigation, so they pass.
+    view.connect_decide_policy(|_, decision, kind| {
+        let uri = decision
+            .clone()
+            .downcast::<webkit6::NavigationPolicyDecision>()
+            .ok()
+            .and_then(|nav| nav.navigation_action())
+            .and_then(|action| action.request())
+            .and_then(|request| request.uri());
+        let allowed = match kind {
+            webkit6::PolicyDecisionType::NavigationAction => uri.as_deref() == Some("about:blank"),
+            webkit6::PolicyDecisionType::Response => true,
+            _ => false,
+        };
+        if allowed {
+            decision.use_();
+        } else {
+            decision.ignore();
+        }
+        true
+    });
+
+    view.load_html(include_str!("../data/panel.html"), None);
+    // ponytail: fixed size; measure document height via JS if panels grow.
+    view.set_size_request(440, 110);
+    view
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn update_script_escapes_json_safely() {
+        let data = PanelData {
+            title: "Game </script> \"quoted\" \\ back".to_string(),
+            session: Some("Session 1h 2m".to_string()),
+            totals: None,
+            icon: None,
+            pinned: true,
+        };
+        let script = update_script(&data);
+        let json = script
+            .strip_prefix("window.glasspane && window.glasspane.update(")
+            .and_then(|s| s.strip_suffix(");"))
+            .expect("script wrapper");
+        let back: serde_json::Value = serde_json::from_str(json).expect("valid JSON");
+        assert_eq!(back["title"], "Game </script> \"quoted\" \\ back");
+        assert_eq!(back["session"], "Session 1h 2m");
+        assert!(back["totals"].is_null());
+        assert_eq!(back["pinned"], true);
+    }
+
+    #[test]
+    fn icon_data_uri_reads_jpg_and_skips_missing() {
+        let dir =
+            std::env::temp_dir().join(format!("glasspane-test-{}-icon-uri", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let jpg = dir.join("icon.jpg");
+        std::fs::write(&jpg, b"\xff\xd8\xff fake jpg").unwrap();
+        let uri = icon_data_uri(&jpg).expect("jpg icon");
+        assert!(uri.starts_with("data:image/jpeg;base64,"));
+        assert!(icon_data_uri(&dir.join("missing.jpg")).is_none());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn panel_html_is_self_contained() {
+        let html = include_str!("../data/panel.html");
+        assert!(html.contains(
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'\">"
+        ));
+        assert!(!html.contains("http://"));
+        assert!(!html.contains("https://"));
+        assert!(!html.contains("innerHTML"));
+    }
+}
+
+```

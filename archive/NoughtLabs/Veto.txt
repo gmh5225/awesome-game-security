@@ -1,0 +1,298 @@
+Project Path: arc_NoughtLabs_Veto_tzk8vshy
+
+Source Tree:
+
+```txt
+arc_NoughtLabs_Veto_tzk8vshy
+├── GNUmakefile
+├── LICENSE
+├── README.md
+├── include
+│   ├── sim
+│   │   └── sim_player.h
+│   └── veto.h
+└── src
+    ├── client
+    │   ├── sim_player.c
+    │   └── veto_client.c
+    └── server
+        └── veto_server.c
+
+```
+
+`GNUmakefile`:
+
+```
+BUILD ?= debug
+CC    ?= cc
+AR    ?= ar
+
+rwildcard = $(foreach d,$(wildcard $(1:=/*)),$(call rwildcard,$d,$2) $(filter $(subst *,%,$2),$d))
+
+CLIENT_SRC := $(call rwildcard,src/client,*.c)
+SERVER_SRC := $(call rwildcard,src/server,*.c)
+
+CLIENT_OBJ := $(patsubst %.c,build/client/%.o,$(CLIENT_SRC))
+SERVER_OBJ := $(patsubst %.c,build/server/%.o,$(SERVER_SRC))
+
+CLIENT_A := veto_client.a
+SERVER_A := veto_server.a
+
+CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -ffp-contract=off -Iinclude -Isrc
+ifeq ($(BUILD),release)
+  CFLAGS += -O2
+else
+  CFLAGS += -O0 -g -DDEBUG
+endif
+
+.PHONY: all client server clean
+
+all: client server
+client: $(CLIENT_A)
+server: $(SERVER_A)
+
+$(CLIENT_A): $(CLIENT_OBJ)
+	$(AR) rcs $@ $^
+
+$(SERVER_A): $(SERVER_OBJ)
+	$(AR) rcs $@ $^
+
+build/client/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+build/server/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
+
+clean:
+	rm -rf build $(CLIENT_A) $(SERVER_A)
+
+-include $(CLIENT_OBJ:.o=.d) $(SERVER_OBJ:.o=.d)
+
+```
+
+`LICENSE`:
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2026, NoughtLabs
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+```
+
+`README.md`:
+
+```md
+# Veto
+Veto is an anticheat designed to be used with the Skim game engine, however it can (in theory) be used with any engine that allows custom C code.
+
+```
+
+`include/sim/sim_player.h`:
+
+```h
+// sim_player.h -- the RULES for player movement.
+// No raylib in here, no GetFrameTime(). Fixed dt only.
+// Coordinates: Y is up, ground is y = 0, (x, y, z) is the player's FEET.
+
+#ifndef SIM_PLAYER_H
+#define SIM_PLAYER_H
+
+#include <stdbool.h>
+
+#define SIM_TICK_DT       (1.0f / 60.0f)
+
+#define SIM_GRAVITY       9.81f
+#define SIM_JUMP_SPEED    4.0f
+#define SIM_WALK_SPEED    4.5f
+#define SIM_SPRINT_SPEED  7.0f
+#define SIM_GROUND_ACCEL  50.0f
+#define SIM_AIR_ACCEL     8.0f
+#define SIM_EYE_HEIGHT    1.7f
+
+/**
+ * @brief Player structure and its info
+ * 
+ */
+typedef struct {
+    float x, y, z;       // position (feet)
+    float vx, vy, vz;    // velocity
+    float yaw, pitch;    // last view angles (radians)
+    bool  on_ground;
+} SimPlayer;
+
+/**
+ * @brief What the player WANTS to do this tick
+ * 
+ */
+typedef struct {
+    float move_x;        // -1 left .. +1 right
+    float move_y;        // -1 back .. +1 forward
+    float yaw, pitch;    // view angles (radians)
+    bool jump;
+    bool sprint;
+    // Used for Q & E input to tilt head & body
+    bool tilt_left;
+    bool tilt_right;
+
+    // Fire
+    bool fire; // Fires gun
+    bool zoom; // ADS
+} SimInput;
+
+/**
+ * @brief Sets up the simulator for a player
+ * 
+ * @param p The player
+ * @param x X position for the player (when spawned)
+ * @param y Y position for the player (when spawned)
+ * @param z Z position for the player (when spawned)
+ */
+void sim_player_init(SimPlayer *p, float x, float y, float z);
+
+/**
+ * @brief Ticks the simulator
+ * 
+ * @param p Player info
+ * @param in Input from the player
+ * @param dt How many seconds for this tick
+ */
+void sim_player_tick(SimPlayer *p, const SimInput *in, float dt);
+
+#endif
+```
+
+`include/veto.h`:
+
+```h
+#ifndef VETO_H
+#define VETO_H
+
+typedef enum {
+    VETO_MODE_STRICT = 0,
+    VETO_MODE_PERMISSIVE,
+    VETO_MODE_OFF
+} VetoMode;
+
+void veto_client_init(void);
+void veto_server_init(VetoMode mode);
+
+#endif
+```
+
+`src/client/sim_player.c`:
+
+```c
+// Going to replace this with ACTUAL stuff that lets the server do it later, but this is an early WIP lol
+
+#include <sim/sim_player.h>
+#include <math.h>
+
+static float approach(float cur, float target, float delta) {
+    if (cur < target) {
+        cur += delta;
+        if (cur > target) cur = target;
+    } else {
+        cur -= delta;
+        if (cur < target) cur = target;
+    }
+    return cur;
+}
+
+void sim_player_init(SimPlayer *p, float x, float y, float z) {
+    *p = (SimPlayer){0};
+    p->x = x;
+    p->y = y;
+    p->z = z;
+    p->on_ground = (y <= 0.0f);
+}
+
+void sim_player_tick(SimPlayer *p, const SimInput *in, float dt) {
+    p->yaw   = in->yaw;
+    p->pitch = in->pitch;
+
+    // Flat forward/right vectors from yaw (Y-up, yaw 0 faces +Z).
+    float fx =  sinf(in->yaw), fz = cosf(in->yaw);
+    float rx = -cosf(in->yaw), rz = sinf(in->yaw);
+
+    // Wish direction
+    float wx = rx * in->move_x + fx * in->move_y;
+    float wz = rz * in->move_x + fz * in->move_y;
+    float len = sqrtf(wx * wx + wz * wz);
+    if (len > 1.0f) { wx /= len; wz /= len; }   // no faster diagonals
+
+    float speed = in->sprint ? SIM_SPRINT_SPEED : SIM_WALK_SPEED;
+    float accel = (p->on_ground ? SIM_GROUND_ACCEL : SIM_AIR_ACCEL) * dt;
+
+    p->vx = approach(p->vx, wx * speed, accel);
+    p->vz = approach(p->vz, wz * speed, accel);
+
+    // Jump
+    if (in->jump && p->on_ground) {
+        p->vy = SIM_JUMP_SPEED;
+        p->on_ground = false;
+    }
+
+    // Gravity + integrate
+    p->vy -= SIM_GRAVITY * dt;
+    p->x  += p->vx * dt;
+    p->y  += p->vy * dt;
+    p->z  += p->vz * dt;
+
+    // Flat ground at y = 0
+    if (p->y <= 0.0f) {
+        p->y = 0.0f;
+        p->vy = 0.0f;
+        p->on_ground = true;
+    } else {
+        p->on_ground = false;
+    }
+}
+```
+
+`src/client/veto_client.c`:
+
+```c
+#include "veto.h"
+
+void veto_client_init(void) {
+}
+
+```
+
+`src/server/veto_server.c`:
+
+```c
+#include "veto.h"
+
+void veto_server_init(VetoMode mode) {
+    (void)mode;
+}
+
+```
