@@ -2567,6 +2567,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jsherman212/xnuspy [an iOS kernel function hooking framework for checkra1n'able devices]
 - https://github.com/Firejumper93/Ghost-Recon-Wildlands-First-Person-No-EAC [First-person camera mod for Ghost Recon Wildlands via dxgi proxy DLL, ThunkHook, and in-process memory writes on current EAC builds]
 - https://github.com/winstxnhdw/lc-hax [Harmony-based internal cheat for Lethal Company (Unity mono) with CI, docs, and portable CLI workflow]
+- https://github.com/AmrEmirate/vaxel-game-translator [Windows real-time game translator with SQLite translation packs, UE4SS and BepInEx named-pipe subtitle hooks, click-through overlay, and OCR fallback profiles for anti-cheat titles]
 
 > ROP Finder
 - https://github.com/0vercl0k/rp [rp++ is a fast C++ ROP gadget finder for PE/ELF/Mach-O x86/x64/ARM/ARM64 binaries]
