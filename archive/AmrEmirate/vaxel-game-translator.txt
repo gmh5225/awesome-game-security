@@ -1,0 +1,2827 @@
+Project Path: arc_AmrEmirate_vaxel-game-translator_h9wtxkdj
+
+Source Tree:
+
+```txt
+arc_AmrEmirate_vaxel-game-translator_h9wtxkdj
+├── GameTranslatorApp
+│   ├── GameTranslator.sln
+│   ├── adapters
+│   │   ├── bepinex
+│   │   │   └── GameTranslatorBepInExPlugin.cs
+│   │   ├── ocr_fallback
+│   │   │   └── README.md
+│   │   └── ue4ss
+│   │       └── ue4ss_subtitle_pipe.lua
+│   ├── packs
+│   │   ├── lis_remastered
+│   │   │   └── profile.json
+│   │   ├── skyrim_se
+│   │   │   └── profile.json
+│   │   └── valorant_ocr
+│   │       └── profile.json
+│   ├── src
+│   │   ├── GameTranslator.App
+│   │   │   ├── App.xaml
+│   │   │   ├── App.xaml.cs
+│   │   │   ├── GameTranslator.App.csproj
+│   │   │   ├── Services
+│   │   │   │   ├── OcrFallbackService.cs
+│   │   │   │   ├── PackManagerService.cs
+│   │   │   │   └── ProcessWatcherService.cs
+│   │   │   ├── Views
+│   │   │   │   ├── MainWindow.xaml
+│   │   │   │   ├── MainWindow.xaml.cs
+│   │   │   │   ├── OverlayWindow.xaml
+│   │   │   │   └── OverlayWindow.xaml.cs
+│   │   │   └── catalog.json
+│   │   └── GameTranslator.Core
+│   │       ├── GameTranslator.Core.csproj
+│   │       ├── Models
+│   │       │   └── GameProfile.cs
+│   │       └── Services
+│   │           ├── NamedPipeServerService.cs
+│   │           └── TranslationDatabaseService.cs
+│   └── tests
+│       └── GameTranslator.Tests
+│           ├── CoreTests.cs
+│           └── GameTranslator.Tests.csproj
+├── README.md
+├── pack-builder
+│   ├── build_pack.py
+│   └── samples
+└── website
+    ├── Dockerfile
+    └── index.html
+
+```
+
+`GameTranslatorApp/GameTranslator.sln`:
+
+```sln
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GameTranslator.Core", "src\GameTranslator.Core\GameTranslator.Core.csproj", "{B4C5A1E1-1D2E-4F3A-8B9C-100000000003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GameTranslator.App", "src\GameTranslator.App\GameTranslator.App.csproj", "{B4C5A1E1-1D2E-4F3A-8B9C-100000000001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GameTranslator.Tests", "tests\GameTranslator.Tests\GameTranslator.Tests.csproj", "{B4C5A1E1-1D2E-4F3A-8B9C-100000000002}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000003}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C5A1E1-1D2E-4F3A-8B9C-100000000002}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
+
+```
+
+`GameTranslatorApp/adapters/bepinex/GameTranslatorBepInExPlugin.cs`:
+
+```cs
+// Vaxel Game Translator - BepInEx 5/6 + Harmony Adapter untuk Game Unity
+// Kompilasi sebagai Class Library (.NET Framework 4.7.2 / netstandard2.0) dengan referensi BepInEx & UnityEngine.UI / TMPro,
+// lalu taruh DLL-nya di <GameDir>\BepInEx\plugins\VaxelUnityPipe.dll
+
+using System;
+using System.IO;
+using System.IO.Pipes;
+using System.Text;
+using BepInEx;
+using HarmonyLib;
+
+namespace VaxelUnityPipe;
+
+[BepInPlugin("id.my.vaxel.gametranslator.unitypipe", "Vaxel Unity Subtitle Pipe", "1.0.0")]
+public class VaxelPlugin : BaseUnityPlugin
+{
+    private static string _lastText = string.Empty;
+
+    private void Awake()
+    {
+        var harmony = new Harmony("id.my.vaxel.gametranslator.unitypipe");
+        harmony.PatchAll();
+        Logger.LogInfo("[VaxelUnityPipe] Harmony hooks initialized -> \\\\.\\pipe\\GameTranslatorPipe");
+    }
+
+    internal static void SendToPipe(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var sanitized = text.Replace("\r", " ").Replace("\n", " ").Trim();
+        if (sanitized == _lastText) return;
+
+        try
+        {
+            using var client = new NamedPipeClientStream(".", "GameTranslatorPipe", PipeDirection.Out);
+            client.Connect(50);
+            var bytes = Encoding.UTF8.GetBytes(sanitized + "\n");
+            client.Write(bytes, 0, bytes.Length);
+            client.Flush();
+            _lastText = sanitized;
+        }
+        catch
+        {
+            // Abaikan jika launcher belum dibuka
+        }
+    }
+}
+
+// Contoh patch untuk TextMeshPro (TMPro.TMP_Text.set_text)
+[HarmonyPatch("TMPro.TMP_Text", "set_text")]
+internal static class TmpTextPatch
+{
+    private static void Postfix(object __instance, string value)
+    {
+        // Filter opsional berdasarkan nama GameObject subtitle/dialog
+        VaxelPlugin.SendToPipe(value);
+    }
+}
+
+```
+
+`GameTranslatorApp/adapters/ocr_fallback/README.md`:
+
+```md
+# Safe OCR Fallback Mode (`has_anticheat: true`)
+
+Mode ini **wajib** digunakan pada game online kompetitif / ber-Anti-Cheat (seperti Valorant, Genshin Impact, Apex Legends).
+
+## Prinsip Keamanan
+1. **Zero Memory Access**: Tidak ada DLL injection, tidak ada `ReadProcessMemory`, dan tidak ada hook ke proses game.
+2. **Screen Capture + `Windows.Media.Ocr`**: Membaca area subtitle di layar menggunakan Windows Graphics Capture / GDI BitBlt, lalu menerjemahkan secara lokal (CTranslate2 / NLLB / MarianMT offline atau kamus lokal).
+3. **Hard-Lock di Aplikasi**: Ketika `profile.json` memiliki `"has_anticheat": true`, `GameTranslator.exe` otomatis menonaktifkan listener hook untuk game tersebut dan mengunci mode ke `OcrSafe`.
+
+```
+
+`GameTranslatorApp/adapters/ue4ss/ue4ss_subtitle_pipe.lua`:
+
+```lua
+-- Vaxel Game Translator - UE4SS Subtitle Pipe Adapter (Unreal Engine 4 / 5)
+-- Taruh folder ini di: <GameDir>\Binaries\Win64\Mods\VaxelSubtitlePipe\Scripts\main.lua
+-- Pastikan game offline / tanpa Anti-Cheat ("has_anticheat": false).
+
+local PIPE_PATH = "\\\\.\\pipe\\GameTranslatorPipe"
+local last_sent_text = ""
+
+local function send_to_pipe(text)
+    if not text or text == "" or text == last_sent_text then
+        return
+    end
+
+    -- Bersihkan newline agar 1 baris = 1 pesan di Named Pipe
+    local sanitized = text:gsub("[\r\n]+", " "):match("^%s*(.-)%s*$")
+    if sanitized == "" or sanitized == last_sent_text then
+        return
+    end
+
+    local pipe = io.open(PIPE_PATH, "w")
+    if pipe then
+        pipe:write(sanitized .. "\n")
+        pipe:flush()
+        pipe:close()
+        last_sent_text = sanitized
+    end
+end
+
+-- Hook umum UTextBlock::SetText pada widget UMG Subtitle Unreal Engine
+RegisterHook("/Script/UMG.TextBlock:SetText", function(Context, InText)
+    local widget = Context:get()
+    if widget and widget:IsValid() then
+        local name = widget:GetFName():ToString()
+        if string.find(string.lower(name), "subtitle") or string.find(string.lower(name), "dialogue") then
+            local ok, str = pcall(function() return InText:get():ToString() end)
+            if ok and str then
+                send_to_pipe(str)
+            end
+        end
+    end
+end)
+
+print("[VaxelSubtitlePipe] UE4SS Hook loaded -> " .. PIPE_PATH)
+
+```
+
+`GameTranslatorApp/packs/lis_remastered/profile.json`:
+
+```json
+{
+  "game_id": "lis_remastered",
+  "title": "Life is Strange Remastered",
+  "process_name": "LIS.exe",
+  "engine": "unreal4",
+  "has_anticheat": false,
+  "recommended_mode": "direct_hook",
+  "hook_adapter": "ue4ss_subtitle_pipe",
+  "version": "1.0.0",
+  "entry_count": 7
+}
+```
+
+`GameTranslatorApp/packs/skyrim_se/profile.json`:
+
+```json
+{
+  "game_id": "skyrim_se",
+  "title": "The Elder Scrolls V: Skyrim SE",
+  "process_name": "SkyrimSE.exe",
+  "engine": "creation",
+  "has_anticheat": false,
+  "recommended_mode": "direct_hook",
+  "hook_adapter": "skse_subtitle_pipe",
+  "version": "1.0.0",
+  "entry_count": 7
+}
+```
+
+`GameTranslatorApp/packs/valorant_ocr/profile.json`:
+
+```json
+{
+  "game_id": "valorant_ocr",
+  "title": "VALORANT (Anti-Cheat Protected)",
+  "process_name": "VALORANT-Win64-Shipping.exe",
+  "engine": "unreal4",
+  "has_anticheat": true,
+  "recommended_mode": "ocr_safe",
+  "hook_adapter": "windows_media_ocr",
+  "version": "1.0.0",
+  "entry_count": 6
+}
+```
+
+`GameTranslatorApp/src/GameTranslator.App/App.xaml`:
+
+```xaml
+<Application x:Class="GameTranslator.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="Views/MainWindow.xaml">
+    <Application.Resources>
+        <Style TargetType="Button" x:Key="PrimaryBtn">
+            <Setter Property="Background" Value="#38BDF8"/>
+            <Setter Property="Foreground" Value="#0B0F19"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Button" x:Key="SecondaryBtn">
+            <Setter Property="Background" Value="#1E293B"/>
+            <Setter Property="Foreground" Value="#E2E8F0"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="BorderBrush" Value="#334155"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Application.Resources>
+</Application>
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/App.xaml.cs`:
+
+```cs
+using System.Windows;
+
+namespace GameTranslator.App;
+
+public partial class App : Application
+{
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/GameTranslator.App.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>GameTranslator</AssemblyName>
+    <RootNamespace>GameTranslator.App</RootNamespace>
+    <Version>1.1.0</Version>
+    <Company>Vaxel</Company>
+    <Product>Vaxel Real-Time Game Translator</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GameTranslator.Core\GameTranslator.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="catalog.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/Services/OcrFallbackService.cs`:
+
+```cs
+using System.IO;
+using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Web;
+using GameTranslator.Core.Services;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+using Windows.Storage.Streams;
+
+namespace GameTranslator.App.Services;
+
+/// <summary>
+/// Safe Screen OCR Mode untuk game ber-Anti-Cheat (has_anticheat: true).
+/// Menggunakan Win32 GDI BitBlt + WinRT Windows.Media.Ocr tanpa menyentuh memori game.
+/// Jika teks belum ada di SQLite lokal, opsional menerjemahkan via Google Translate endpoint.
+/// </summary>
+public sealed class OcrFallbackService : IDisposable
+{
+    private readonly TranslationDatabaseService _db;
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private readonly OcrEngine? _ocrEngine;
+    private CancellationTokenSource? _cts;
+    private Task? _loopTask;
+    private string _lastOcrText = string.Empty;
+
+    public event Action<TranslationLookupResult>? OcrSubtitleTranslated;
+    public event Action<string>? StatusChanged;
+
+    public bool IsRunning { get; private set; }
+    public bool UseOnlineFallback { get; set; } = true;
+
+    // Region layar default: area subtitle bawah-tengah (rasio 0..1 dari resolusi layar)
+    public double RegionLeftRatio { get; set; } = 0.15;
+    public double RegionTopRatio { get; set; } = 0.72;
+    public double RegionWidthRatio { get; set; } = 0.70;
+    public double RegionHeightRatio { get; set; } = 0.22;
+
+    public OcrFallbackService(TranslationDatabaseService db)
+    {
+        _db = db;
+        try
+        {
+            _ocrEngine = OcrEngine.TryCreateFromLanguage(new Windows.Globalization.Language("en-US"))
+                         ?? OcrEngine.TryCreateFromUserProfileLanguages();
+        }
+        catch
+        {
+            _ocrEngine = null;
+        }
+    }
+
+    public void Start(int pollIntervalMs = 650)
+    {
+        if (IsRunning) return;
+        if (_ocrEngine is null)
+        {
+            StatusChanged?.Invoke("Windows.Media.Ocr English language pack not available.");
+            return;
+        }
+
+        _cts = new CancellationTokenSource();
+        IsRunning = true;
+        StatusChanged?.Invoke("Safe OCR Mode active (Windows.Media.Ocr, zero memory access)");
+        _loopTask = Task.Run(() => CaptureLoopAsync(pollIntervalMs, _cts.Token));
+    }
+
+    public async Task StopAsync()
+    {
+        if (!IsRunning) return;
+        IsRunning = false;
+        _cts?.Cancel();
+        if (_loopTask is not null)
+        {
+            try { await _loopTask; } catch (OperationCanceledException) { }
+        }
+        _cts?.Dispose();
+        _cts = null;
+        StatusChanged?.Invoke("Safe OCR Mode stopped");
+    }
+
+    public async Task<TranslationLookupResult> ProcessCapturedTextAsync(string capturedText, CancellationToken ct = default)
+    {
+        var result = _db.Translate(capturedText);
+        if (!result.Found && UseOnlineFallback && !string.IsNullOrWhiteSpace(capturedText))
+        {
+            var online = await TryTranslateOnlineAsync(capturedText, ct);
+            if (!string.IsNullOrWhiteSpace(online))
+            {
+                _db.UpsertTranslation(capturedText, online, "ocr-cache");
+                result = new TranslationLookupResult(capturedText, online, true, result.LatencyMs);
+            }
+        }
+
+        OcrSubtitleTranslated?.Invoke(result);
+        return result;
+    }
+
+    private async Task CaptureLoopAsync(int pollIntervalMs, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var text = await CaptureAndRecognizeAsync(ct);
+                if (!string.IsNullOrWhiteSpace(text) && !string.Equals(text, _lastOcrText, StringComparison.Ordinal))
+                {
+                    _lastOcrText = text;
+                    await ProcessCapturedTextAsync(text, ct);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch
+            {
+                // Keep polling safely
+            }
+
+            await Task.Delay(pollIntervalMs, ct);
+        }
+    }
+
+    private async Task<string?> CaptureAndRecognizeAsync(CancellationToken ct)
+    {
+        if (_ocrEngine is null) return null;
+
+        int screenW = GetSystemMetrics(0); // SM_CXSCREEN
+        int screenH = GetSystemMetrics(1); // SM_CYSCREEN
+        if (screenW <= 0 || screenH <= 0) return null;
+
+        int x = Math.Max(0, (int)(screenW * RegionLeftRatio));
+        int y = Math.Max(0, (int)(screenH * RegionTopRatio));
+        int w = Math.Max(100, Math.Min(screenW - x, (int)(screenW * RegionWidthRatio)));
+        int h = Math.Max(40, Math.Min(screenH - y, (int)(screenH * RegionHeightRatio)));
+
+        byte[] bmpBytes = CaptureScreenRegionAsBmp(x, y, w, h);
+        using var ras = new InMemoryRandomAccessStream();
+        await ras.WriteAsync(bmpBytes.AsBufferCompat());
+        ras.Seek(0);
+
+        var decoder = await BitmapDecoder.CreateAsync(ras);
+        using var softwareBitmap = await decoder.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
+        var ocrResult = await _ocrEngine.RecognizeAsync(softwareBitmap);
+        ct.ThrowIfCancellationRequested();
+
+        var recognized = ocrResult?.Text?.Trim();
+        return string.IsNullOrWhiteSpace(recognized) ? null : recognized;
+    }
+
+    private async Task<string?> TryTranslateOnlineAsync(string text, CancellationToken ct)
+    {
+        try
+        {
+            var encoded = Uri.EscapeDataString(text);
+            var url = $"https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=id&dt=t&q={encoded}";
+            var json = await _http.GetStringAsync(url, ct);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0) return null;
+
+            var sb = new System.Text.StringBuilder();
+            foreach (var seg in root[0].EnumerateArray())
+            {
+                if (seg.ValueKind == JsonValueKind.Array && seg.GetArrayLength() > 0)
+                {
+                    sb.Append(seg[0].GetString());
+                }
+            }
+            return sb.ToString().Trim();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static byte[] CaptureScreenRegionAsBmp(int x, int y, int width, int height)
+    {
+        IntPtr hdcScreen = GetDC(IntPtr.Zero);
+        IntPtr hdcMem = CreateCompatibleDC(hdcScreen);
+        IntPtr hBitmap = CreateCompatibleBitmap(hdcScreen, width, height);
+        IntPtr hOld = SelectObject(hdcMem, hBitmap);
+
+        try
+        {
+            BitBlt(hdcMem, 0, 0, width, height, hdcScreen, x, y, 0x00CC0020); // SRCCOPY
+
+            var bmi = new BITMAPINFOHEADER
+            {
+                biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(),
+                biWidth = width,
+                biHeight = -height, // top-down
+                biPlanes = 1,
+                biBitCount = 32,
+                biCompression = 0 // BI_RGB
+            };
+
+            int imageSize = width * height * 4;
+            byte[] pixels = new byte[imageSize];
+            GetDIBits(hdcMem, hBitmap, 0, (uint)height, pixels, ref bmi, 0);
+
+            using var ms = new MemoryStream(54 + imageSize);
+            using var bw = new BinaryWriter(ms);
+            // BITMAPFILEHEADER (14 bytes)
+            bw.Write((ushort)0x4D42); // "BM"
+            bw.Write(54 + imageSize);
+            bw.Write((ushort)0);
+            bw.Write((ushort)0);
+            bw.Write(54);
+            // BITMAPINFOHEADER (40 bytes)
+            bw.Write(bmi.biSize);
+            bw.Write(bmi.biWidth);
+            bw.Write(bmi.biHeight);
+            bw.Write(bmi.biPlanes);
+            bw.Write(bmi.biBitCount);
+            bw.Write(bmi.biCompression);
+            bw.Write(imageSize);
+            bw.Write(0);
+            bw.Write(0);
+            bw.Write(0);
+            bw.Write(0);
+            bw.Write(pixels);
+            return ms.ToArray();
+        }
+        finally
+        {
+            SelectObject(hdcMem, hOld);
+            DeleteObject(hBitmap);
+            DeleteDC(hdcMem);
+            ReleaseDC(IntPtr.Zero, hdcScreen);
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _http.Dispose();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
+
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int nIndex);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int nWidth, int nHeight);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr hObject);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr hdcDest, int xDest, int yDest, int wDest, int hDest, IntPtr hdcSrc, int xSrc, int ySrc, int rop);
+    [DllImport("gdi32.dll")] private static extern int GetDIBits(IntPtr hdc, IntPtr hbm, uint start, uint cLines, [Out] byte[] lpvBits, ref BITMAPINFOHEADER lpbmi, uint usage);
+}
+
+internal static class BufferCompatExtensions
+{
+    public static Windows.Storage.Streams.IBuffer AsBufferCompat(this byte[] bytes)
+        => System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsBuffer(bytes);
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/Services/PackManagerService.cs`:
+
+```cs
+using System.IO;
+using System.IO.Compression;
+using System.Net.Http;
+using System.Text.Json;
+using GameTranslator.Core.Models;
+using GameTranslator.Core.Services;
+
+namespace GameTranslator.App.Services;
+
+public sealed class PackManagerService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true
+    };
+
+    private readonly HttpClient _httpClient = new();
+
+    public string AppBaseDirectory { get; }
+    public string PacksDirectory { get; }
+    public string AdaptersDirectory { get; }
+    public string LocalCatalogPath { get; }
+
+    public PackManagerService(string? baseDir = null)
+    {
+        AppBaseDirectory = baseDir ?? AppContext.BaseDirectory;
+        PacksDirectory = Path.Combine(AppBaseDirectory, "packs");
+        AdaptersDirectory = Path.Combine(AppBaseDirectory, "adapters");
+        LocalCatalogPath = Path.Combine(AppBaseDirectory, "catalog.json");
+        Directory.CreateDirectory(PacksDirectory);
+    }
+
+    public async Task<CatalogManifest> LoadCatalogAsync(string? remoteCatalogUrl = null)
+    {
+        if (!string.IsNullOrWhiteSpace(remoteCatalogUrl))
+        {
+            try
+            {
+                var json = await _httpClient.GetStringAsync(remoteCatalogUrl);
+                var remote = JsonSerializer.Deserialize<CatalogManifest>(json, JsonOptions);
+                if (remote is not null) return remote;
+            }
+            catch
+            {
+                // Fallback to local catalog when offline
+            }
+        }
+
+        if (File.Exists(LocalCatalogPath))
+        {
+            var json = await File.ReadAllTextAsync(LocalCatalogPath);
+            return JsonSerializer.Deserialize<CatalogManifest>(json, JsonOptions) ?? new CatalogManifest();
+        }
+
+        return new CatalogManifest();
+    }
+
+    public List<GameProfile> GetInstalledPacks()
+    {
+        var list = new List<GameProfile>();
+        if (!Directory.Exists(PacksDirectory)) return list;
+
+        foreach (var dir in Directory.GetDirectories(PacksDirectory))
+        {
+            var profilePath = Path.Combine(dir, "profile.json");
+            if (!File.Exists(profilePath)) continue;
+
+            try
+            {
+                var json = File.ReadAllText(profilePath);
+                var profile = JsonSerializer.Deserialize<GameProfile>(json, JsonOptions);
+                if (profile is not null)
+                {
+                    list.Add(profile);
+                }
+            }
+            catch
+            {
+                // Skip malformed pack profile
+            }
+        }
+
+        return list;
+    }
+
+    public string GetPackDatabasePath(string gameId)
+        => Path.Combine(PacksDirectory, gameId, "translations.db");
+
+    public bool IsPackInstalled(string gameId)
+        => File.Exists(Path.Combine(PacksDirectory, gameId, "profile.json"))
+           && File.Exists(GetPackDatabasePath(gameId));
+
+    public async Task<string> DownloadAndInstallPackAsync(GameProfile profile, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(profile.PackUrl))
+            throw new InvalidOperationException($"Pack URL belum dikonfigurasi untuk {profile.Title}.");
+
+        var targetDir = Path.Combine(PacksDirectory, profile.GameId);
+        Directory.CreateDirectory(targetDir);
+
+        var tempZip = Path.Combine(Path.GetTempPath(), $"{profile.GameId}_pack.zip");
+        using (var response = await _httpClient.GetAsync(profile.PackUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+        {
+            response.EnsureSuccessStatusCode();
+            var totalBytes = response.Content.Headers.ContentLength ?? -1L;
+
+            await using var contentStream = await response.Content.ReadAsStreamAsync(ct);
+            await using var fileStream = new FileStream(tempZip, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true);
+
+            var buffer = new byte[81920];
+            long totalRead = 0;
+            int read;
+            while ((read = await contentStream.ReadAsync(buffer, ct)) > 0)
+            {
+                await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
+                totalRead += read;
+                if (totalBytes > 0)
+                {
+                    progress?.Report((double)totalRead / totalBytes * 100.0);
+                }
+            }
+        }
+
+        ZipFile.ExtractToDirectory(tempZip, targetDir, overwriteFiles: true);
+        File.Delete(tempZip);
+
+        var profilePath = Path.Combine(targetDir, "profile.json");
+        if (!File.Exists(profilePath))
+        {
+            await File.WriteAllTextAsync(profilePath, JsonSerializer.Serialize(profile, JsonOptions), ct);
+        }
+
+        return targetDir;
+    }
+
+    /// <summary>
+    /// Mengimpor file CSV lokal (kolom: source_text,target_text,context atau dipisah koma/tab)
+    /// langsung menjadi Game Pack (profile.json + translations.db) di folder packs/.
+    /// </summary>
+    public async Task<int> ImportCsvAsPackAsync(string csvPath, GameProfile profile)
+    {
+        var targetDir = Path.Combine(PacksDirectory, profile.GameId);
+        Directory.CreateDirectory(targetDir);
+
+        var dbPath = Path.Combine(targetDir, "translations.db");
+        using var db = new TranslationDatabaseService();
+        db.Open(dbPath, preloadIntoMemory: false);
+
+        int count = 0;
+        var lines = await File.ReadAllLinesAsync(csvPath);
+        foreach (var rawLine in lines.Skip(1))
+        {
+            if (string.IsNullOrWhiteSpace(rawLine)) continue;
+            var parts = ParseCsvLine(rawLine);
+            if (parts.Count < 2) continue;
+
+            var src = parts[0].Trim();
+            var tgt = parts[1].Trim();
+            var ctx = parts.Count >= 3 ? parts[2].Trim() : null;
+            if (string.IsNullOrEmpty(src) || string.IsNullOrEmpty(tgt)) continue;
+
+            db.UpsertTranslation(src, tgt, string.IsNullOrEmpty(ctx) ? null : ctx);
+            count++;
+        }
+
+        profile.EntryCount = count;
+        var profilePath = Path.Combine(targetDir, "profile.json");
+        await File.WriteAllTextAsync(profilePath, JsonSerializer.Serialize(profile, JsonOptions));
+        return count;
+    }
+
+    public string InstallUe4ssLuaAdapter(string gameBinariesWin64Dir)
+    {
+        var sourceLua = Path.Combine(AdaptersDirectory, "ue4ss", "ue4ss_subtitle_pipe.lua");
+        if (!File.Exists(sourceLua))
+            throw new FileNotFoundException("File adapter ue4ss_subtitle_pipe.lua tidak ditemukan.", sourceLua);
+
+        var modDir = Path.Combine(gameBinariesWin64Dir, "Mods", "VaxelSubtitlePipe");
+        var scriptsDir = Path.Combine(modDir, "Scripts");
+        Directory.CreateDirectory(scriptsDir);
+
+        var destLua = Path.Combine(scriptsDir, "main.lua");
+        File.Copy(sourceLua, destLua, overwrite: true);
+        File.WriteAllText(Path.Combine(modDir, "enabled.txt"), string.Empty);
+        return modDir;
+    }
+
+    public static string InstallUnrealPakMod(string sourcePakPath, string gameContentPaksDir)
+    {
+        if (!File.Exists(sourcePakPath))
+            throw new FileNotFoundException("File mod .pak tidak ditemukan.", sourcePakPath);
+
+        var modsDir = Path.Combine(gameContentPaksDir, "~mods");
+        Directory.CreateDirectory(modsDir);
+
+        var destPath = Path.Combine(modsDir, Path.GetFileName(sourcePakPath));
+        File.Copy(sourcePakPath, destPath, overwrite: true);
+        return destPath;
+    }
+
+    private static List<string> ParseCsvLine(string line)
+    {
+        var result = new List<string>();
+        bool inQuotes = false;
+        var current = new System.Text.StringBuilder();
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            char c = line[i];
+            if (c == '"')
+            {
+                if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                {
+                    current.Append('"');
+                    i++;
+                }
+                else
+                {
+                    inQuotes = !inQuotes;
+                }
+            }
+            else if (c == ',' && !inQuotes)
+            {
+                result.Add(current.ToString());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+        result.Add(current.ToString());
+        return result;
+    }
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/Services/ProcessWatcherService.cs`:
+
+```cs
+using System.Diagnostics;
+using System.IO;
+using System.Windows.Threading;
+using GameTranslator.Core.Models;
+
+namespace GameTranslator.App.Services;
+
+public sealed class ProcessWatcherService : IDisposable
+{
+    private readonly DispatcherTimer _timer;
+    private IReadOnlyList<GameProfile> _profiles = Array.Empty<GameProfile>();
+    private string? _activeGameId;
+
+    public event Action<GameProfile>? GameDetected;
+    public event Action<string>? GameExited;
+
+    public ProcessWatcherService(TimeSpan? interval = null)
+    {
+        _timer = new DispatcherTimer
+        {
+            Interval = interval ?? TimeSpan.FromSeconds(2)
+        };
+        _timer.Tick += OnTick;
+    }
+
+    public void SetProfiles(IEnumerable<GameProfile> profiles)
+    {
+        _profiles = profiles.ToList();
+    }
+
+    public void Start() => _timer.Start();
+    public void Stop() => _timer.Stop();
+
+    private void OnTick(object? sender, EventArgs e)
+    {
+        if (_profiles.Count == 0) return;
+
+        HashSet<string> runningNames;
+        try
+        {
+            runningNames = Process.GetProcesses()
+                .Select(p =>
+                {
+                    try { return p.ProcessName; }
+                    catch { return string.Empty; }
+                })
+                .Where(n => !string.IsNullOrEmpty(n))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return;
+        }
+
+        GameProfile? matched = null;
+        foreach (var profile in _profiles)
+        {
+            var targetName = Path.GetFileNameWithoutExtension(profile.ProcessName);
+            if (!string.IsNullOrWhiteSpace(targetName) && runningNames.Contains(targetName))
+            {
+                matched = profile;
+                break;
+            }
+        }
+
+        if (matched is not null)
+        {
+            if (_activeGameId != matched.GameId)
+            {
+                _activeGameId = matched.GameId;
+                GameDetected?.Invoke(matched);
+            }
+        }
+        else if (_activeGameId is not null)
+        {
+            var old = _activeGameId;
+            _activeGameId = null;
+            GameExited?.Invoke(old);
+        }
+    }
+
+    public void Dispose() => _timer.Stop();
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/Views/MainWindow.xaml`:
+
+```xaml
+<Window x:Class="GameTranslator.App.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Vaxel Game Translator"
+        Height="760" Width="1180"
+        MinHeight="640" MinWidth="960"
+        Background="#0F1117"
+        Foreground="#F1F5F9"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="34"/>
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Sidebar -->
+            <Border Grid.Column="0" Background="#141720" BorderBrush="#232836" BorderThickness="0,0,1,0" Padding="16,20">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="Vaxel Translator" FontSize="17" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Subtitle Game Real-Time" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,22"/>
+
+                        <Button x:Name="BtnNavCatalog" Content="Daftar Game &amp; Pack" Style="{StaticResource PrimaryBtn}" Margin="0,0,0,8" HorizontalContentAlignment="Left" Click="NavCatalog_Click"/>
+                        <Button x:Name="BtnNavMonitor" Content="Live OCR &amp; Monitor" Style="{StaticResource SecondaryBtn}" Margin="0,0,0,8" HorizontalContentAlignment="Left" Click="NavMonitor_Click"/>
+                        <Button x:Name="BtnNavSettings" Content="Overlay &amp; Pasang Mod" Style="{StaticResource SecondaryBtn}" Margin="0,0,0,8" HorizontalContentAlignment="Left" Click="NavSettings_Click"/>
+
+                        <Border Background="#1A1E2B" BorderBrush="#2A3042" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,20,0,0">
+                            <StackPanel>
+                                <TextBlock Text="GAME AKTIF" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                                <TextBlock x:Name="SidebarActiveGame" Text="Belum dipilih" FontSize="13" FontWeight="SemiBold" Foreground="#F8FAFC" TextWrapping="Wrap" Margin="0,4,0,4"/>
+                                <TextBlock x:Name="SidebarActiveMode" Text="Mode: Menunggu" FontSize="11" Foreground="#38BDF8"/>
+                                <TextBlock x:Name="SidebarDbStats" Text="0 baris terjemahan" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <Button x:Name="ToggleOverlayBtn" Content="Tampilkan Overlay" Style="{StaticResource SecondaryBtn}" Margin="0,0,0,8" Click="ToggleOverlay_Click"/>
+                        <Button x:Name="DragOverlayBtn" Content="Atur Posisi Overlay" Style="{StaticResource SecondaryBtn}" Click="ToggleDragOverlay_Click"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Main Content Area -->
+            <Grid Grid.Column="1" Margin="24,20">
+                <!-- Panel 1: Catalog & Import -->
+                <Grid x:Name="CatalogPanel" Visibility="Visible">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <StackPanel DockPanel.Dock="Left">
+                            <TextBlock Text="Daftar Game &amp; Pack Terjemahan" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                            <TextBlock Text="Aktifkan pack yang tersedia, unduh dari server, atau impor file CSV Anda sendiri." FontSize="12" Foreground="#94A3B8" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Content="+ Impor CSV / Game Baru" Style="{StaticResource PrimaryBtn}" Margin="0,0,8,0" Click="ToggleImportForm_Click"/>
+                            <Button Content="Muat Ulang" Style="{StaticResource SecondaryBtn}" Click="RefreshCatalog_Click"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Search + Inline Import Form -->
+                    <StackPanel Grid.Row="1" Margin="0,0,0,14">
+                        <TextBox x:Name="SearchGameBox" TextChanged="SearchGameBox_TextChanged" Background="#141720" Foreground="#F8FAFC" BorderBrush="#2A3042" BorderThickness="1" Padding="10,8" FontSize="13" ToolTip="Cari nama game atau proses (.exe)..."/>
+
+                        <Border x:Name="ImportPackForm" Visibility="Collapsed" Background="#141720" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,12,0,0">
+                            <StackPanel>
+                                <TextBlock Text="Tambah Game &amp; Impor Pack CSV Lokal" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,10"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                        <TextBlock Text="Nama Game" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="NewGameTitleBox" Text="My Game" Background="#0F1117" Foreground="#F8FAFC" BorderBrush="#2A3042" Padding="8,6"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                        <TextBlock Text="Nama Proses (.exe)" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="NewGameProcessBox" Text="Game.exe" Background="#0F1117" Foreground="#F8FAFC" BorderBrush="#2A3042" Padding="8,6"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Engine" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                        <ComboBox x:Name="NewGameEngineBox" SelectedIndex="0" Padding="8,6">
+                                            <ComboBoxItem Content="unreal4"/>
+                                            <ComboBoxItem Content="unity"/>
+                                            <ComboBoxItem Content="win32"/>
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <CheckBox x:Name="NewGameAnticheatBox" Content="Game ini memakai Anti-Cheat (kunci ke Mode OCR Aman)" Foreground="#F59E0B" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                    <Button Content="Pilih File CSV &amp; Buat Pack" Style="{StaticResource PrimaryBtn}" Margin="0,0,8,0" Click="ImportCsvPack_Click"/>
+                                    <Button Content="Batal" Style="{StaticResource SecondaryBtn}" Click="ToggleImportForm_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="GamesItemsControl">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="420" Background="#141720" BorderBrush="#232836" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,14,14">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,6">
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" DockPanel.Dock="Left" TextTrimming="CharacterEllipsis" MaxWidth="310"/>
+                                                <Border Background="#1E2433" CornerRadius="5" Padding="7,3" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                                                    <TextBlock Text="{Binding Engine}" FontSize="10" Foreground="#38BDF8" FontWeight="SemiBold"/>
+                                                </Border>
+                                            </DockPanel>
+
+                                            <TextBlock Text="{Binding Description}" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" MinHeight="34" Margin="0,0,0,10"/>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                                <Border Background="#0F1117" CornerRadius="5" Padding="7,3" Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding ProcessName}" FontFamily="Consolas" FontSize="11" Foreground="#CBD5E1"/>
+                                                </Border>
+                                                <Border Background="{Binding ModeBadgeBg}" CornerRadius="5" Padding="7,3">
+                                                    <TextBlock Text="{Binding ModeBadgeText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding ModeBadgeFg}"/>
+                                                </Border>
+                                            </StackPanel>
+
+                                            <DockPanel>
+                                                <Button Content="{Binding ActionButtonText}" Style="{StaticResource PrimaryBtn}" DockPanel.Dock="Left" Tag="{Binding}" Click="GameAction_Click"/>
+                                                <TextBlock Text="{Binding PackStatusText}" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="11" Foreground="{Binding StatusColor}"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- Panel 2: Live OCR & Monitor -->
+                <Grid x:Name="MonitorPanel" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Live OCR &amp; Monitor Subtitle" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Jalankan pembaca layar otomatis (Windows OCR) untuk game online/tanpa hook, atau uji coba terjemahan langsung." FontSize="12" Foreground="#94A3B8" Margin="0,3,0,16"/>
+
+                        <Border Background="#141720" BorderBrush="#232836" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock Text="Mode OCR Layar (Windows.Media.Ocr — Aman Anti-Cheat)" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+                                    <Button x:Name="BtnToggleOcr" Content="Mulai Screen OCR" Style="{StaticResource PrimaryBtn}" DockPanel.Dock="Right" HorizontalAlignment="Right" Click="ToggleOcr_Click"/>
+                                </DockPanel>
+                                <CheckBox x:Name="ChkOnlineFallback" Content="Terjemahkan otomatis via Google Translate jika teks belum ada di Pack lokal (lalu simpan ke cache)" IsChecked="True" Foreground="#CBD5E1" FontSize="12"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#141720" BorderBrush="#232836" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Tes Terjemahan Cepat" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,8"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox x:Name="TestInputBox" Grid.Column="0" Text="Max, are you okay?" Background="#0F1117" Foreground="#F8FAFC" BorderBrush="#2A3042" BorderThickness="1" Padding="10,8" FontSize="13" Margin="0,0,10,0"/>
+                                    <Button Grid.Column="1" Content="Terjemahkan &amp; Tampilkan" Style="{StaticResource PrimaryBtn}" Click="TestTranslate_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="TestResultText" Text="Hasil terjemahan akan tampil di sini dan di Overlay." FontSize="12" Foreground="#38BDF8" Margin="0,10,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#141720" BorderBrush="#232836" BorderThickness="1" CornerRadius="10" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="Log Aktivitas" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,0,0,8"/>
+                                <ListBox x:Name="ActivityLogList" Height="230" Background="#0F1117" Foreground="#CBD5E1" BorderBrush="#2A3042" FontFamily="Consolas" FontSize="11"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Panel 3: Overlay & Mod Installer -->
+                <Grid x:Name="SettingsPanel" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Pengaturan Overlay &amp; Pemasang Mod" FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                        <TextBlock Text="Sesuaikan posisi dan ukuran subtitle, atau pasang adapter/mod langsung ke folder game." FontSize="12" Foreground="#94A3B8" Margin="0,3,0,16"/>
+
+                        <Border Background="#141720" BorderBrush="#232836" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Text="Tampilan &amp; Posisi Overlay" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                <TextBlock Text="Ukuran Huruf Subtitle" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <Slider x:Name="FontSizeSlider" Minimum="16" Maximum="40" Value="24" TickFrequency="2" IsSnapToTickEnabled="True" ValueChanged="OverlayStyle_Changed" Margin="0,0,0,10"/>
+
+                                <TextBlock Text="Transparansi Latar Belakang" FontSize="12" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <Slider x:Name="OpacitySlider" Minimum="0.3" Maximum="1.0" Value="0.92" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="OverlayStyle_Changed" Margin="0,0,0,12"/>
+
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Atur / Geser Posisi Overlay" Style="{StaticResource PrimaryBtn}" Margin="0,0,8,0" Click="ToggleDragOverlay_Click"/>
+                                    <Button Content="Reset ke Bawah-Tengah" Style="{StaticResource SecondaryBtn}" Click="ResetOverlayPos_Click"/>
+                                </StackPanel>
+                                <TextBlock Text="Tips: Agar overlay muncul di atas game, atur tampilan game ke Borderless Windowed (bukan Exclusive Fullscreen)." Foreground="#F59E0B" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#141720" BorderBrush="#232836" BorderThickness="1" CornerRadius="10" Padding="16">
+                            <StackPanel>
+                                <TextBlock Text="Pemasang Adapter &amp; Mod Sekali Klik (Unreal Engine)" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                <TextBlock Text="Pasang script UE4SS Direct Hook ke folder Binaries\Win64 game, atau pasang mod .pak ke Content\Paks\~mods." Foreground="#94A3B8" FontSize="12" Margin="0,0,0,12"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Pasang UE4SS Hook (Binaries\Win64)" Style="{StaticResource PrimaryBtn}" Margin="0,0,10,0" Click="InstallUe4ss_Click"/>
+                                    <Button Content="Pasang File .pak (~mods)" Style="{StaticResource SecondaryBtn}" Click="InstallPakMod_Click"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- Bottom Telemetry Bar -->
+        <Border Grid.Row="1" Background="#0A0C10" BorderBrush="#232836" BorderThickness="0,1,0,0" Padding="16,0">
+            <DockPanel VerticalAlignment="Center">
+                <TextBlock x:Name="PipeStatusText" Text="Pipe: Menunggu..." FontFamily="Consolas" FontSize="11" Foreground="#10B981" DockPanel.Dock="Left"/>
+                <TextBlock x:Name="WatcherStatusText" Text="Auto-Detect Game: Aktif" FontFamily="Consolas" FontSize="11" Foreground="#94A3B8" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/Views/MainWindow.xaml.cs`:
+
+```cs
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using GameTranslator.App.Services;
+using GameTranslator.Core.Models;
+using GameTranslator.Core.Services;
+using Microsoft.Win32;
+
+namespace GameTranslator.App.Views;
+
+public sealed class GameCardViewModel
+{
+    public required GameProfile Profile { get; init; }
+    public required bool IsInstalled { get; init; }
+    public string Title => Profile.Title;
+    public string Engine => Profile.Engine.ToUpperInvariant();
+    public string ProcessName => Profile.ProcessName;
+    public string Description => Profile.Description ?? $"Pack v{Profile.Version}";
+
+    public string ModeBadgeText => Profile.HasAnticheat
+        ? "OCR AMAN (ANTI-CHEAT)"
+        : $"DIRECT HOOK • {Profile.HookAdapter}";
+
+    public Brush ModeBadgeBg => new SolidColorBrush(
+        (Color)ColorConverter.ConvertFromString(Profile.HasAnticheat ? "#451A03" : "#064E3B"));
+
+    public Brush ModeBadgeFg => new SolidColorBrush(
+        (Color)ColorConverter.ConvertFromString(Profile.HasAnticheat ? "#F59E0B" : "#10B981"));
+
+    public string ActionButtonText => IsInstalled ? "Aktifkan Pack" : "Unduh Pack";
+    public string PackStatusText => IsInstalled ? "Terpasang (Siap)" : "Belum Diunduh";
+    public Brush StatusColor => new SolidColorBrush(
+        (Color)ColorConverter.ConvertFromString(IsInstalled ? "#10B981" : "#94A3B8"));
+}
+
+public partial class MainWindow : Window
+{
+    private readonly PackManagerService _packManager = new();
+    private readonly TranslationDatabaseService _db = new();
+    private readonly NamedPipeServerService _pipeServer;
+    private readonly OcrFallbackService _ocrFallback;
+    private readonly ProcessWatcherService _processWatcher = new();
+    private readonly OverlayWindow _overlay = new();
+
+    private List<GameCardViewModel> _allCards = new();
+    private GameProfile? _activeProfile;
+    private bool _overlayVisible;
+    private bool _isDragMode;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _pipeServer = new NamedPipeServerService(_db);
+        _ocrFallback = new OcrFallbackService(_db);
+        _pipeServer.SubtitleTranslated += OnPipeSubtitleTranslated;
+        _pipeServer.StatusChanged += msg => Dispatcher.Invoke(() =>
+        {
+            PipeStatusText.Text = msg;
+            AppendLog($"[PIPE] {msg}");
+        });
+
+        _ocrFallback.OcrSubtitleTranslated += res => Dispatcher.Invoke(() =>
+        {
+            _overlay.UpdateSubtitle(res.TranslatedText, res.LatencyMs, res.Found);
+            AppendLog($"[OCR {res.LatencyMs:F3}ms] \"{res.OriginalText}\" -> \"{res.TranslatedText}\"");
+        });
+        _ocrFallback.StatusChanged += msg => Dispatcher.Invoke(() => AppendLog($"[OCR] {msg}"));
+
+        _processWatcher.GameDetected += profile => Dispatcher.Invoke(() =>
+        {
+            AppendLog($"[WATCHER] Game terdeteksi: {profile.Title} ({profile.ProcessName})");
+            ActivateGameProfile(profile);
+        });
+
+        _processWatcher.GameExited += gameId => Dispatcher.Invoke(() =>
+        {
+            AppendLog($"[WATCHER] Game ditutup: {gameId}");
+        });
+
+        Loaded += async (_, _) => await InitializeAsync();
+        Closing += async (_, _) =>
+        {
+            _processWatcher.Stop();
+            await _ocrFallback.StopAsync();
+            await _pipeServer.StopAsync();
+            _overlay.Close();
+            _db.Dispose();
+        };
+    }
+
+    private async Task InitializeAsync()
+    {
+        _pipeServer.Start();
+        await LoadGamesAsync();
+        _processWatcher.Start();
+    }
+
+    private async Task LoadGamesAsync()
+    {
+        var catalog = await _packManager.LoadCatalogAsync();
+        var installed = _packManager.GetInstalledPacks();
+
+        var merged = new Dictionary<string, GameProfile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var g in catalog.Games) merged[g.GameId] = g;
+        foreach (var g in installed) merged[g.GameId] = g;
+
+        _allCards = merged.Values
+            .Select(p => new GameCardViewModel
+            {
+                Profile = p,
+                IsInstalled = _packManager.IsPackInstalled(p.GameId)
+            })
+            .ToList();
+
+        ApplyGameFilter();
+        _processWatcher.SetProfiles(installed);
+        AppendLog($"[CATALOG] {_allCards.Count} game dimuat ({installed.Count} pack terpasang).");
+    }
+
+    private void ApplyGameFilter()
+    {
+        var q = SearchGameBox?.Text?.Trim() ?? string.Empty;
+        GamesItemsControl.ItemsSource = string.IsNullOrEmpty(q)
+            ? _allCards
+            : _allCards.Where(c =>
+                c.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                c.ProcessName.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                c.Engine.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    private void ActivateGameProfile(GameProfile profile)
+    {
+        _activeProfile = profile;
+        var mode = profile.ResolveEffectiveMode();
+        var dbPath = _packManager.GetPackDatabasePath(profile.GameId);
+
+        if (File.Exists(dbPath))
+        {
+            _db.Open(dbPath, preloadIntoMemory: true);
+        }
+
+        SidebarActiveGame.Text = profile.Title;
+        SidebarActiveMode.Text = profile.HasAnticheat
+            ? "Mode: OCR Aman (Hook Dikunci)"
+            : $"Mode: {mode}";
+        SidebarDbStats.Text = $"{_db.CachedEntryCount:N0} baris terjemahan";
+
+        if (profile.HasAnticheat)
+        {
+            _ocrFallback.UseOnlineFallback = ChkOnlineFallback.IsChecked == true;
+            _ocrFallback.Start();
+            BtnToggleOcr.Content = "Hentikan Screen OCR";
+            AppendLog($"[SECURITY] Anti-Cheat terdeteksi pada {profile.Title}. Direct Hook dinonaktifkan; Screen OCR aktif.");
+        }
+        else
+        {
+            _ = _ocrFallback.StopAsync();
+            BtnToggleOcr.Content = "Mulai Screen OCR";
+            AppendLog($"[ACTIVE] {profile.Title} aktif ({_db.CachedEntryCount:N0} baris di RAM cache).");
+        }
+
+        if (!_overlayVisible)
+        {
+            ShowOverlay();
+        }
+    }
+
+    private void OnPipeSubtitleTranslated(TranslationLookupResult result)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (_activeProfile?.HasAnticheat == true)
+            {
+                AppendLog("[SECURITY] Pesan pipe diabaikan karena game aktif memiliki Anti-Cheat.");
+                return;
+            }
+
+            _overlay.UpdateSubtitle(result.TranslatedText, result.LatencyMs, result.Found);
+            AppendLog($"[SUBTITLE {result.LatencyMs:F3}ms] \"{result.OriginalText}\" -> \"{result.TranslatedText}\"");
+        });
+    }
+
+    private async void GameAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not GameCardViewModel vm) return;
+
+        if (vm.IsInstalled)
+        {
+            ActivateGameProfile(vm.Profile);
+            return;
+        }
+
+        btn.IsEnabled = false;
+        btn.Content = "Mengunduh...";
+        try
+        {
+            AppendLog($"[DOWNLOAD] Mengunduh pack untuk {vm.Title}...");
+            await _packManager.DownloadAndInstallPackAsync(vm.Profile);
+            await LoadGamesAsync();
+            ActivateGameProfile(vm.Profile);
+        }
+        catch (Exception ex)
+        {
+            btn.IsEnabled = true;
+            btn.Content = "Unduh Pack";
+            MessageBox.Show($"Gagal mengunduh pack: {ex.Message}", "Download Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void ImportCsvPack_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Pilih File CSV Terjemahan (source_text,target_text)",
+            Filter = "CSV Files (*.csv)|*.csv"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var title = string.IsNullOrWhiteSpace(NewGameTitleBox.Text) ? "Custom Game" : NewGameTitleBox.Text.Trim();
+        var proc = string.IsNullOrWhiteSpace(NewGameProcessBox.Text) ? "Game.exe" : NewGameProcessBox.Text.Trim();
+        var engine = (NewGameEngineBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "unreal4";
+        var gameId = string.Concat(title.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '_')).Trim('_');
+        if (string.IsNullOrEmpty(gameId)) gameId = "custom_game";
+
+        var profile = new GameProfile
+        {
+            GameId = gameId,
+            Title = title,
+            ProcessName = proc,
+            Engine = engine,
+            HasAnticheat = NewGameAnticheatBox.IsChecked == true,
+            RecommendedMode = NewGameAnticheatBox.IsChecked == true ? "ocr_safe" : "direct_hook",
+            HookAdapter = engine == "unity" ? "bepinex_tmp_pipe" : "ue4ss_subtitle_pipe",
+            Description = "Pack lokal hasil impor CSV pengguna."
+        };
+
+        try
+        {
+            int count = await _packManager.ImportCsvAsPackAsync(dlg.FileName, profile);
+            ImportPackForm.Visibility = Visibility.Collapsed;
+            await LoadGamesAsync();
+            ActivateGameProfile(profile);
+            MessageBox.Show($"Berhasil mengimpor {count:N0} baris terjemahan untuk {title}.", "Impor Berhasil", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Gagal mengimpor CSV: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void ToggleOcr_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ocrFallback.IsRunning)
+        {
+            await _ocrFallback.StopAsync();
+            BtnToggleOcr.Content = "Mulai Screen OCR";
+        }
+        else
+        {
+            _ocrFallback.UseOnlineFallback = ChkOnlineFallback.IsChecked == true;
+            _ocrFallback.Start();
+            BtnToggleOcr.Content = "Hentikan Screen OCR";
+            if (!_overlayVisible) ShowOverlay();
+        }
+    }
+
+    private async void TestTranslate_Click(object sender, RoutedEventArgs e)
+    {
+        var input = TestInputBox.Text;
+        if (string.IsNullOrWhiteSpace(input)) return;
+
+        _ocrFallback.UseOnlineFallback = ChkOnlineFallback.IsChecked == true;
+        var result = await _ocrFallback.ProcessCapturedTextAsync(input);
+        TestResultText.Text = result.Found
+            ? $"[{result.LatencyMs:F3} ms] {result.TranslatedText}"
+            : $"[{result.LatencyMs:F3} ms] (Belum ada di DB) {result.TranslatedText}";
+
+        if (!_overlayVisible) ShowOverlay();
+        _overlay.UpdateSubtitle(result.TranslatedText, result.LatencyMs, result.Found);
+    }
+
+    private void InstallUe4ss_Click(object sender, RoutedEventArgs e)
+    {
+        var folderDlg = new OpenFolderDialog
+        {
+            Title = "Pilih Folder Binaries\\Win64 Game Target (yang berisi UE4SS)"
+        };
+        if (folderDlg.ShowDialog() != true) return;
+
+        try
+        {
+            var dest = _packManager.InstallUe4ssLuaAdapter(folderDlg.FolderName);
+            MessageBox.Show($"Adapter UE4SS berhasil dipasang ke:\n{dest}", "Pemasangan Berhasil", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppendLog($"[ADAPTER] UE4SS Lua dipasang ke {dest}");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Gagal memasang adapter: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void InstallPakMod_Click(object sender, RoutedEventArgs e)
+    {
+        var fileDlg = new OpenFileDialog
+        {
+            Title = "Pilih File Mod Terjemahan (.pak)",
+            Filter = "Unreal Pak Files (*.pak)|*.pak"
+        };
+        if (fileDlg.ShowDialog() != true) return;
+
+        var folderDlg = new OpenFolderDialog
+        {
+            Title = "Pilih Folder Content\\Paks Game Target"
+        };
+        if (folderDlg.ShowDialog() != true) return;
+
+        try
+        {
+            var dest = PackManagerService.InstallUnrealPakMod(fileDlg.FileName, folderDlg.FolderName);
+            MessageBox.Show($"Mod berhasil dipasang ke:\n{dest}", "Mod Terpasang", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppendLog($"[MOD] File .pak dipasang ke {dest}");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Gagal memasang mod: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ToggleOverlay_Click(object sender, RoutedEventArgs e)
+    {
+        if (_overlayVisible)
+        {
+            _overlay.Hide();
+            _overlayVisible = false;
+            ToggleOverlayBtn.Content = "Tampilkan Overlay";
+        }
+        else
+        {
+            ShowOverlay();
+        }
+    }
+
+    private void ToggleDragOverlay_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_overlayVisible) ShowOverlay();
+        _isDragMode = !_isDragMode;
+        _overlay.SetEditMode(_isDragMode);
+        DragOverlayBtn.Content = _isDragMode ? "Kunci Posisi Overlay" : "Atur Posisi Overlay";
+    }
+
+    private void ResetOverlayPos_Click(object sender, RoutedEventArgs e)
+    {
+        _overlay.PositionAtBottomCenter();
+    }
+
+    private void ShowOverlay()
+    {
+        _overlay.Show();
+        _overlayVisible = true;
+        ToggleOverlayBtn.Content = "Sembunyikan Overlay";
+    }
+
+    private void OverlayStyle_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_overlay is null || FontSizeSlider is null || OpacitySlider is null) return;
+        _overlay.ApplyStyle(FontSizeSlider.Value, OpacitySlider.Value);
+    }
+
+    private void SearchGameBox_TextChanged(object sender, TextChangedEventArgs e) => ApplyGameFilter();
+    private async void RefreshCatalog_Click(object sender, RoutedEventArgs e) => await LoadGamesAsync();
+
+    private void ToggleImportForm_Click(object sender, RoutedEventArgs e)
+    {
+        ImportPackForm.Visibility = ImportPackForm.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void SetActiveNav(Button activeBtn)
+    {
+        var primary = (Style)FindResource("PrimaryBtn");
+        var secondary = (Style)FindResource("SecondaryBtn");
+        BtnNavCatalog.Style = activeBtn == BtnNavCatalog ? primary : secondary;
+        BtnNavMonitor.Style = activeBtn == BtnNavMonitor ? primary : secondary;
+        BtnNavSettings.Style = activeBtn == BtnNavSettings ? primary : secondary;
+    }
+
+    private void NavCatalog_Click(object sender, RoutedEventArgs e)
+    {
+        CatalogPanel.Visibility = Visibility.Visible;
+        MonitorPanel.Visibility = Visibility.Collapsed;
+        SettingsPanel.Visibility = Visibility.Collapsed;
+        SetActiveNav(BtnNavCatalog);
+    }
+
+    private void NavMonitor_Click(object sender, RoutedEventArgs e)
+    {
+        CatalogPanel.Visibility = Visibility.Collapsed;
+        MonitorPanel.Visibility = Visibility.Visible;
+        SettingsPanel.Visibility = Visibility.Collapsed;
+        SetActiveNav(BtnNavMonitor);
+    }
+
+    private void NavSettings_Click(object sender, RoutedEventArgs e)
+    {
+        CatalogPanel.Visibility = Visibility.Collapsed;
+        MonitorPanel.Visibility = Visibility.Collapsed;
+        SettingsPanel.Visibility = Visibility.Visible;
+        SetActiveNav(BtnNavSettings);
+    }
+
+    private void AppendLog(string message)
+    {
+        ActivityLogList.Items.Insert(0, $"[{DateTime.Now:HH:mm:ss}] {message}");
+        if (ActivityLogList.Items.Count > 150)
+        {
+            ActivityLogList.Items.RemoveAt(ActivityLogList.Items.Count - 1);
+        }
+    }
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/Views/OverlayWindow.xaml`:
+
+```xaml
+<Window x:Class="GameTranslator.App.Views.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Vaxel Subtitle Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        SizeToContent="Height"
+        Width="980">
+    <Grid Margin="16">
+        <Border x:Name="SubtitleContainer"
+                Background="#CC0B0F19"
+                BorderBrush="#6638BDF8"
+                BorderThickness="1"
+                CornerRadius="12"
+                Padding="22,14"
+                HorizontalAlignment="Center"
+                Visibility="Collapsed">
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" BlurRadius="18" ShadowDepth="2" Opacity="0.85"/>
+            </Border.Effect>
+            <StackPanel>
+                <TextBlock x:Name="SubtitleText"
+                           Text=""
+                           Foreground="#F8FAFC"
+                           FontFamily="Segoe UI"
+                           FontSize="24"
+                           FontWeight="SemiBold"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           MaxWidth="900"/>
+                <TextBlock x:Name="LatencyBadge"
+                           Text=""
+                           Foreground="#38BDF8"
+                           FontFamily="Consolas"
+                           FontSize="11"
+                           HorizontalAlignment="Center"
+                           Margin="0,6,0,0"
+                           Opacity="0.8"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/Views/OverlayWindow.xaml.cs`:
+
+```cs
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+
+namespace GameTranslator.App.Views;
+
+public partial class OverlayWindow : Window
+{
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_TRANSPARENT = 0x00000020;
+    private const int WS_EX_LAYERED = 0x00080000;
+    private const int WS_EX_TOOLWINDOW = 0x00000080;
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowLong(IntPtr hwnd, int index, int newStyle);
+
+    private readonly DispatcherTimer _autoHideTimer;
+    private bool _isEditMode;
+
+    public OverlayWindow()
+    {
+        InitializeComponent();
+
+        _autoHideTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(6)
+        };
+        _autoHideTimer.Tick += (_, _) =>
+        {
+            if (_isEditMode) return;
+            _autoHideTimer.Stop();
+            SubtitleContainer.Visibility = Visibility.Collapsed;
+        };
+
+        MouseLeftButtonDown += (_, e) =>
+        {
+            if (_isEditMode && e.LeftButton == MouseButtonState.Pressed)
+            {
+                DragMove();
+            }
+        };
+
+        PositionAtBottomCenter();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        ApplyClickThrough(true);
+    }
+
+    public void SetEditMode(bool enabled)
+    {
+        _isEditMode = enabled;
+        ApplyClickThrough(!enabled);
+        if (enabled)
+        {
+            _autoHideTimer.Stop();
+            SubtitleText.Text = "Geser kotak ini ke posisi subtitle game Anda, lalu klik 'Kunci Posisi Overlay'.";
+            LatencyBadge.Text = "EDIT MODE • DRAG TO MOVE";
+            SubtitleContainer.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            SubtitleContainer.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ApplyClickThrough(bool clickThrough)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        int exStyle = GetWindowLong(hwnd, GWL_EXSTYLE);
+        if (clickThrough)
+        {
+            SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOOLWINDOW);
+        }
+        else
+        {
+            SetWindowLong(hwnd, GWL_EXSTYLE, (exStyle & ~WS_EX_TRANSPARENT) | WS_EX_LAYERED | WS_EX_TOOLWINDOW);
+        }
+    }
+
+    public void PositionAtBottomCenter()
+    {
+        var workArea = SystemParameters.WorkArea;
+        Left = workArea.Left + (workArea.Width - Width) / 2;
+        Top = workArea.Bottom - 180;
+    }
+
+    public void UpdateSubtitle(string translatedText, double latencyMs = 0, bool matched = true)
+    {
+        if (string.IsNullOrWhiteSpace(translatedText))
+        {
+            if (!_isEditMode) SubtitleContainer.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        SubtitleText.Text = translatedText;
+        LatencyBadge.Text = matched
+            ? $"VAXEL LOCAL DB • {latencyMs:F3} ms"
+            : $"PASSTHROUGH • {latencyMs:F3} ms";
+        SubtitleContainer.Visibility = Visibility.Visible;
+
+        if (!_isEditMode)
+        {
+            _autoHideTimer.Stop();
+            _autoHideTimer.Start();
+        }
+    }
+
+    public void ApplyStyle(double fontSize, double opacity)
+    {
+        SubtitleText.FontSize = fontSize;
+        SubtitleContainer.Opacity = Math.Clamp(opacity, 0.2, 1.0);
+    }
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.App/catalog.json`:
+
+```json
+{
+  "catalog_version": "1.1.0",
+  "updated_at": "2026-12-02",
+  "games": [
+    {
+      "game_id": "lis_remastered",
+      "title": "Life is Strange Remastered",
+      "process_name": "LIS.exe",
+      "engine": "unreal4",
+      "has_anticheat": false,
+      "recommended_mode": "direct_hook",
+      "hook_adapter": "ue4ss_subtitle_pipe",
+      "version": "1.1.0",
+      "pack_url": "https://raw.githubusercontent.com/AmrEmirate/vaxel-game-translator/main/GameTranslatorApp/packs/lis_remastered_pack.zip",
+      "description": "Game naratif Unreal Engine 4. Mendukung Direct Hook UE4SS (< 1 ms) dan One-Click .pak Mod Installer."
+    },
+    {
+      "game_id": "skyrim_se",
+      "title": "The Elder Scrolls V: Skyrim SE",
+      "process_name": "SkyrimSE.exe",
+      "engine": "creation",
+      "has_anticheat": false,
+      "recommended_mode": "direct_hook",
+      "hook_adapter": "skse_subtitle_pipe",
+      "version": "1.1.0",
+      "pack_url": "https://raw.githubusercontent.com/AmrEmirate/vaxel-game-translator/main/GameTranslatorApp/packs/skyrim_se_pack.zip",
+      "description": "RPG Single-Player offline. Aman menggunakan Direct Hook dengan latensi database lokal < 1 ms."
+    },
+    {
+      "game_id": "valorant_ocr",
+      "title": "VALORANT (Anti-Cheat Protected)",
+      "process_name": "VALORANT-Win64-Shipping.exe",
+      "engine": "unreal4",
+      "has_anticheat": true,
+      "recommended_mode": "ocr_safe",
+      "hook_adapter": "windows_media_ocr",
+      "version": "1.1.0",
+      "pack_url": "https://raw.githubusercontent.com/AmrEmirate/vaxel-game-translator/main/GameTranslatorApp/packs/valorant_ocr_pack.zip",
+      "description": "Game Online dengan Vanguard Anti-Cheat. Direct Hook dikunci otomatis; hanya Mode OCR Aman yang diizinkan."
+    }
+  ]
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.Core/GameTranslator.Core.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+  </ItemGroup>
+
+</Project>
+
+```
+
+`GameTranslatorApp/src/GameTranslator.Core/Models/GameProfile.cs`:
+
+```cs
+using System.Text.Json.Serialization;
+
+namespace GameTranslator.Core.Models;
+
+public enum TranslationMode
+{
+    DirectHook,
+    ModInstaller,
+    OcrSafe
+}
+
+public sealed class GameProfile
+{
+    [JsonPropertyName("game_id")]
+    public string GameId { get; set; } = string.Empty;
+
+    [JsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonPropertyName("process_name")]
+    public string ProcessName { get; set; } = string.Empty;
+
+    [JsonPropertyName("engine")]
+    public string Engine { get; set; } = "unknown";
+
+    [JsonPropertyName("has_anticheat")]
+    public bool HasAnticheat { get; set; }
+
+    [JsonPropertyName("recommended_mode")]
+    public string RecommendedMode { get; set; } = "direct_hook";
+
+    [JsonPropertyName("hook_adapter")]
+    public string HookAdapter { get; set; } = string.Empty;
+
+    [JsonPropertyName("version")]
+    public string Version { get; set; } = "1.0.0";
+
+    [JsonPropertyName("pack_url")]
+    public string? PackUrl { get; set; }
+
+    [JsonPropertyName("description")]
+    public string? Description { get; set; }
+
+    [JsonPropertyName("entry_count")]
+    public int EntryCount { get; set; }
+
+    /// <summary>
+    /// Enforces Dual-Mode anti-ban security rule (BAB 5.1):
+    /// If has_anticheat is true, Direct Hook / memory reading is strictly blocked
+    /// and the mode is locked to Screen OCR.
+    /// </summary>
+    public TranslationMode ResolveEffectiveMode(TranslationMode? requestedMode = null)
+    {
+        if (HasAnticheat)
+        {
+            return TranslationMode.OcrSafe;
+        }
+
+        if (requestedMode.HasValue)
+        {
+            return requestedMode.Value;
+        }
+
+        return RecommendedMode.ToLowerInvariant() switch
+        {
+            "ocr_safe" => TranslationMode.OcrSafe,
+            "mod_installer" => TranslationMode.ModInstaller,
+            _ => TranslationMode.DirectHook
+        };
+    }
+
+    public bool IsHookAllowed => !HasAnticheat;
+}
+
+public sealed class CatalogManifest
+{
+    [JsonPropertyName("catalog_version")]
+    public string CatalogVersion { get; set; } = "1.0.0";
+
+    [JsonPropertyName("updated_at")]
+    public string UpdatedAt { get; set; } = string.Empty;
+
+    [JsonPropertyName("games")]
+    public List<GameProfile> Games { get; set; } = new();
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.Core/Services/NamedPipeServerService.cs`:
+
+```cs
+using System.IO.Pipes;
+using System.Text;
+
+namespace GameTranslator.Core.Services;
+
+public sealed class NamedPipeServerService : IDisposable
+{
+    public const string DefaultPipeName = "GameTranslatorPipe";
+
+    private readonly TranslationDatabaseService _db;
+    private readonly string _pipeName;
+    private CancellationTokenSource? _cts;
+    private Task? _listenTask;
+
+    public event Action<TranslationLookupResult>? SubtitleTranslated;
+    public event Action<string>? StatusChanged;
+
+    public bool IsRunning { get; private set; }
+
+    public NamedPipeServerService(TranslationDatabaseService db, string pipeName = DefaultPipeName)
+    {
+        _db = db;
+        _pipeName = pipeName;
+    }
+
+    public void Start()
+    {
+        if (IsRunning) return;
+        _cts = new CancellationTokenSource();
+        IsRunning = true;
+        StatusChanged?.Invoke($"Named Pipe listening on \\\\.\\pipe\\{_pipeName}");
+        _listenTask = Task.Run(() => ListenLoopAsync(_cts.Token));
+    }
+
+    public async Task StopAsync()
+    {
+        if (!IsRunning) return;
+        IsRunning = false;
+        _cts?.Cancel();
+        if (_listenTask is not null)
+        {
+            try { await _listenTask; } catch (OperationCanceledException) { }
+        }
+        _cts?.Dispose();
+        _cts = null;
+        StatusChanged?.Invoke("Named Pipe stopped");
+    }
+
+    private async Task ListenLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await using var pipeServer = new NamedPipeServerStream(
+                    _pipeName,
+                    PipeDirection.In,
+                    NamedPipeServerStream.MaxAllowedServerInstances,
+                    PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous);
+
+                await pipeServer.WaitForConnectionAsync(ct);
+                StatusChanged?.Invoke("Game hook connected via Named Pipe");
+
+                using var reader = new StreamReader(pipeServer, Encoding.UTF8);
+                while (!ct.IsCancellationRequested)
+                {
+                    var line = await reader.ReadLineAsync(ct);
+                    if (line is null) break;
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+
+                    var result = _db.Translate(line);
+                    SubtitleTranslated?.Invoke(result);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                StatusChanged?.Invoke($"Pipe error: {ex.Message}");
+                await Task.Delay(500, ct);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}
+
+```
+
+`GameTranslatorApp/src/GameTranslator.Core/Services/TranslationDatabaseService.cs`:
+
+```cs
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Data.Sqlite;
+
+namespace GameTranslator.Core.Services;
+
+public sealed record TranslationLookupResult(
+    string OriginalText,
+    string TranslatedText,
+    bool Found,
+    double LatencyMs);
+
+public sealed partial class TranslationDatabaseService : IDisposable
+{
+    private SqliteConnection? _connection;
+    private readonly ConcurrentDictionary<string, string> _memoryCache = new();
+    private bool _cacheLoaded;
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRegex();
+
+    [GeneratedRegex(@"<[^>]+>")]
+    private static partial Regex RichTextTagRegex();
+
+    public string? DatabasePath { get; private set; }
+    public int CachedEntryCount => _memoryCache.Count;
+
+    public void Open(string dbPath, bool preloadIntoMemory = true)
+    {
+        Close();
+        DatabasePath = dbPath;
+
+        var connString = new SqliteConnectionStringBuilder
+        {
+            DataSource = dbPath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Shared
+        }.ToString();
+
+        _connection = new SqliteConnection(connString);
+        _connection.Open();
+        EnsureSchema();
+
+        if (preloadIntoMemory)
+        {
+            LoadMemoryCache();
+        }
+    }
+
+    public void EnsureSchema()
+    {
+        if (_connection is null)
+            throw new InvalidOperationException("Database is not open.");
+
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE IF NOT EXISTS translations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                text_hash TEXT NOT NULL UNIQUE,
+                source_text TEXT NOT NULL,
+                target_text TEXT NOT NULL,
+                context TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_text_hash ON translations(text_hash);
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    public void LoadMemoryCache()
+    {
+        if (_connection is null) return;
+
+        _memoryCache.Clear();
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "SELECT text_hash, target_text FROM translations;";
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            var hash = reader.GetString(0);
+            var target = reader.GetString(1);
+            _memoryCache[hash] = target;
+        }
+        _cacheLoaded = true;
+    }
+
+    public void UpsertTranslation(string sourceText, string targetText, string? context = null)
+    {
+        if (_connection is null)
+            throw new InvalidOperationException("Database is not open.");
+
+        var hash = ComputeSha256(sourceText);
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO translations (text_hash, source_text, target_text, context)
+            VALUES ($hash, $source, $target, $ctx)
+            ON CONFLICT(text_hash) DO UPDATE SET
+                source_text = excluded.source_text,
+                target_text = excluded.target_text,
+                context = excluded.context;
+            """;
+        cmd.Parameters.AddWithValue("$hash", hash);
+        cmd.Parameters.AddWithValue("$source", sourceText.Trim());
+        cmd.Parameters.AddWithValue("$target", targetText.Trim());
+        cmd.Parameters.AddWithValue("$ctx", (object?)context ?? DBNull.Value);
+        cmd.ExecuteNonQuery();
+
+        if (_cacheLoaded)
+        {
+            _memoryCache[hash] = targetText.Trim();
+        }
+    }
+
+    public string? QueryTranslationByHash(string hash)
+    {
+        if (_cacheLoaded && _memoryCache.TryGetValue(hash, out var cached))
+        {
+            return cached;
+        }
+
+        if (_connection is null) return null;
+
+        using var cmd = _connection.CreateCommand();
+        cmd.CommandText = "SELECT target_text FROM translations WHERE text_hash = $hash LIMIT 1;";
+        cmd.Parameters.AddWithValue("$hash", hash);
+        var result = cmd.ExecuteScalar();
+        return result as string;
+    }
+
+    public TranslationLookupResult Translate(string originalText)
+    {
+        var sw = Stopwatch.StartNew();
+        if (string.IsNullOrWhiteSpace(originalText))
+        {
+            sw.Stop();
+            return new TranslationLookupResult(originalText, originalText, false, sw.Elapsed.TotalMilliseconds);
+        }
+
+        var hash = ComputeSha256(originalText);
+        var translated = QueryTranslationByHash(hash);
+        sw.Stop();
+
+        return translated is not null
+            ? new TranslationLookupResult(originalText, translated, true, sw.Elapsed.TotalMilliseconds)
+            : new TranslationLookupResult(originalText, originalText, false, sw.Elapsed.TotalMilliseconds);
+    }
+
+    public static string NormalizeText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        var stripped = RichTextTagRegex().Replace(text, string.Empty);
+        return WhitespaceRegex().Replace(stripped.Trim(), " ");
+    }
+
+    public static string ComputeSha256(string text)
+    {
+        var normalized = NormalizeText(text);
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(normalized));
+        return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    public void Close()
+    {
+        _memoryCache.Clear();
+        _cacheLoaded = false;
+        if (_connection is not null)
+        {
+            var conn = _connection;
+            _connection = null;
+            conn.Close();
+            conn.Dispose();
+            SqliteConnection.ClearPool(conn);
+        }
+        DatabasePath = null;
+    }
+
+    public void Dispose() => Close();
+}
+
+```
+
+`GameTranslatorApp/tests/GameTranslator.Tests/CoreTests.cs`:
+
+```cs
+using System.IO.Pipes;
+using System.Text;
+using GameTranslator.Core.Models;
+using GameTranslator.Core.Services;
+using Xunit;
+
+namespace GameTranslator.Tests;
+
+public class CoreTests
+{
+    [Fact]
+    public void AntiCheatProfile_AlwaysLocksToOcrSafe_AndDisablesHook()
+    {
+        var profile = new GameProfile
+        {
+            GameId = "valorant_ocr",
+            Title = "VALORANT",
+            ProcessName = "VALORANT-Win64-Shipping.exe",
+            HasAnticheat = true,
+            RecommendedMode = "direct_hook" // Even if misconfigured, must be overridden
+        };
+
+        Assert.False(profile.IsHookAllowed);
+        Assert.Equal(TranslationMode.OcrSafe, profile.ResolveEffectiveMode());
+        Assert.Equal(TranslationMode.OcrSafe, profile.ResolveEffectiveMode(TranslationMode.DirectHook));
+    }
+
+    [Fact]
+    public void OfflineProfile_AllowsDirectHook()
+    {
+        var profile = new GameProfile
+        {
+            GameId = "lis_remastered",
+            Title = "Life is Strange Remastered",
+            ProcessName = "LIS.exe",
+            HasAnticheat = false,
+            RecommendedMode = "direct_hook"
+        };
+
+        Assert.True(profile.IsHookAllowed);
+        Assert.Equal(TranslationMode.DirectHook, profile.ResolveEffectiveMode());
+    }
+
+    [Fact]
+    public void TranslationDatabase_NormalizesWhitespace_AndResolvesUnderOneMillisecond()
+    {
+        var tempDb = Path.Combine(Path.GetTempPath(), $"vaxel_test_{Guid.NewGuid():N}.db");
+        try
+        {
+            using (var db = new TranslationDatabaseService())
+            {
+                db.Open(tempDb, preloadIntoMemory: true);
+                db.UpsertTranslation("Max, are you okay?", "Max, kamu baik-baik saja?", "Episode 1");
+
+                // Warm-up JIT regex & SHA256 once, then verify < 1 ms lookup
+                _ = db.Translate("<tag>Warmup</tag>");
+                var res = db.Translate("  <color=#FFD700>Max</color>,   are you   okay? \n");
+
+                Assert.True(res.Found);
+                Assert.Equal("Max, kamu baik-baik saja?", res.TranslatedText);
+                Assert.True(res.LatencyMs < 1.0, $"Expected < 1 ms lookup, got {res.LatencyMs} ms");
+
+                // Missing entry falls back cleanly to original text
+                var miss = db.Translate("Unknown dialogue line");
+                Assert.False(miss.Found);
+                Assert.Equal("Unknown dialogue line", miss.TranslatedText);
+            }
+        }
+        finally
+        {
+            if (File.Exists(tempDb)) File.Delete(tempDb);
+        }
+    }
+
+    [Fact]
+    public async Task NamedPipeServer_ReceivesHookLine_AndTranslatesEndToEnd()
+    {
+        var tempDb = Path.Combine(Path.GetTempPath(), $"vaxel_pipe_{Guid.NewGuid():N}.db");
+        var pipeName = $"GameTranslatorTestPipe_{Guid.NewGuid():N}";
+        try
+        {
+            using (var db = new TranslationDatabaseService())
+            {
+                db.Open(tempDb, preloadIntoMemory: true);
+                db.UpsertTranslation("This action will have consequences.", "Tindakan ini akan memiliki konsekuensi.");
+
+                using var server = new NamedPipeServerService(db, pipeName);
+                var tcs = new TaskCompletionSource<TranslationLookupResult>();
+                server.SubtitleTranslated += r => tcs.TrySetResult(r);
+                server.Start();
+
+                await using (var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out))
+                {
+                    await client.ConnectAsync(2000);
+                    var bytes = Encoding.UTF8.GetBytes("This action will have consequences.\n");
+                    await client.WriteAsync(bytes);
+                    await client.FlushAsync();
+                }
+
+                var result = await tcs.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                Assert.True(result.Found);
+                Assert.Equal("Tindakan ini akan memiliki konsekuensi.", result.TranslatedText);
+
+                await server.StopAsync();
+            }
+        }
+        finally
+        {
+            if (File.Exists(tempDb)) File.Delete(tempDb);
+        }
+    }
+}
+
+```
+
+`GameTranslatorApp/tests/GameTranslator.Tests/GameTranslator.Tests.csproj`:
+
+```csproj
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\GameTranslator.Core\GameTranslator.Core.csproj" />
+  </ItemGroup>
+
+</Project>
+
+```
+
+`README.md`:
+
+```md
+# Vaxel Real-Time Game Translator (Windows)
+
+Implementasi perangkat lunak berdasarkan `Manual_Book_Game_Translator_Windows.docx` dengan arsitektur **Pre-Downloaded Translation Pack + Direct Engine Hook & Dual-Mode Overlay (< 1 ms)**.
+
+## Struktur Proyek
+
+```
+Sofware translate/
+├── .github/workflows/build-windows.yml   # CI/CD build otomatis GameTranslator.exe (win-x64)
+├── GameTranslatorApp/
+│   ├── GameTranslator.sln
+│   ├── src/
+│   │   ├── GameTranslator.Core/          # SQLite SHA-256 lookup (<1ms), Named Pipe Server, Anti-Cheat Policy
+│   │   └── GameTranslator.App/           # Aplikasi Windows (.NET 8 WPF) + Overlay Transparan Click-Through
+│   ├── tests/
+│   │   └── GameTranslator.Tests/         # Unit tests (xUnit)
+│   ├── adapters/
+│   │   ├── ue4ss/ue4ss_subtitle_pipe.lua # Hook Unreal Engine 4/5 -> Named Pipe
+│   │   ├── bepinex/                      # Hook Unity (BepInEx + Harmony) -> Named Pipe
+│   │   └── ocr_fallback/                 # Panduan Safe OCR Mode untuk game ber-Anti-Cheat
+│   └── packs/
+│       ├── lis_remastered/               # Sample pack Life is Strange Remastered (profile.json + translations.db)
+│       └── valorant_ocr/                 # Sample profil Anti-Cheat (ocr_safe lock)
+└── pack-builder/
+    ├── build_pack.py                     # CLI pembuat translations.db + .zip pack (support Gemini API)
+    └── samples/lis_remastered.csv
+```
+
+## Cara Build `.exe` untuk Windows
+
+1. Push folder ini ke repository GitHub (`main` branch), lalu GitHub Actions (`build-windows.yml`) akan otomatis menghasilkan artifact **`GameTranslator-win-x64.zip`** berisi `GameTranslator.exe` (self-contained, tanpa perlu install .NET di PC pengguna).
+2. Atau di Windows yang sudah terpasang .NET 8 SDK:
+   ```powershell
+   cd GameTranslatorApp
+   dotnet publish src/GameTranslator.App/GameTranslator.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
+   ```
+
+## Cara Membuat Game Pack Baru
+
+```bash
+python3 pack-builder/build_pack.py \
+  --input pack-builder/samples/lis_remastered.csv \
+  --game-id lis_remastered \
+  --title "Life is Strange Remastered" \
+  --process LIS.exe \
+  --engine unreal4 \
+  --out-dir GameTranslatorApp/packs/lis_remastered \
+  --zip \
+  --auto-translate
+```
+
+```
+
+`pack-builder/build_pack.py`:
+
+```py
+#!/usr/bin/env python3
+"""
+Vaxel Game Translator — Pack Builder CLI
+Mengonversi file CSV/JSON dialog game (misal hasil ekspor LocresStudio / Game.locres)
+menjadi Game Pack siap pakai: translations.db (SQLite + SHA-256 index) + profile.json + .zip.
+
+Mendukung batch-translation otomatis EN -> ID menggunakan Google Gemini API
+(mengambil GEMINI_API_KEY dari env atau /home/dgwolf/.credentials).
+"""
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import urllib.request
+import zipfile
+from pathlib import Path
+
+
+def normalize_text(text: str) -> str:
+    stripped = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\s+", " ", stripped.strip())
+
+
+def compute_sha256(text: str) -> str:
+    normalized = normalize_text(text)
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest().lower()
+
+
+def load_gemini_key() -> str | None:
+    if key := os.environ.get("GEMINI_API_KEY"):
+        return key.strip()
+    cred_path = Path("/home/dgwolf/.credentials")
+    if cred_path.exists():
+        for line in cred_path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("GEMINI_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"')
+    return None
+
+
+def translate_batch_gemini(texts: list[str], api_key: str) -> list[str]:
+    if not texts:
+        return []
+
+    prompt = (
+        "Translate the following video game dialogue lines from English to natural, "
+        "conversational Indonesian. Keep character names and formatting tags intact. "
+        "Return ONLY a JSON array of translated strings in the exact same order.\n\n"
+        + json.dumps(texts, ensure_ascii=False)
+    )
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.0-flash:generateContent?key={api_key}"
+    )
+    payload = json.dumps({
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    raw = data["candidates"][0]["content"]["parts"][0]["text"]
+    translated = json.loads(raw)
+    if not isinstance(translated, list) or len(translated) != len(texts):
+        raise ValueError("Gemini response length mismatch")
+    return [str(x) for x in translated]
+
+
+def build_sqlite_db(db_path: Path, rows: list[tuple[str, str, str | None]]) -> int:
+    if db_path.exists():
+        db_path.unlink()
+
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute("""
+            CREATE TABLE translations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                text_hash TEXT NOT NULL UNIQUE,
+                source_text TEXT NOT NULL,
+                target_text TEXT NOT NULL,
+                context TEXT
+            );
+        """)
+        conn.execute("CREATE INDEX idx_text_hash ON translations(text_hash);")
+
+        count = 0
+        for source, target, context in rows:
+            if not source.strip() or not target.strip():
+                continue
+            h = compute_sha256(source)
+            conn.execute(
+                """
+                INSERT INTO translations (text_hash, source_text, target_text, context)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(text_hash) DO UPDATE SET
+                    source_text = excluded.source_text,
+                    target_text = excluded.target_text,
+                    context = excluded.context
+                """,
+                (h, source.strip(), target.strip(), context),
+            )
+            count += 1
+
+        conn.commit()
+        return count
+    finally:
+        conn.close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build Game Translator Pack (.db + profile.json + .zip)")
+    parser.add_argument("--input", required=True, help="Path to CSV (columns: source_text,target_text,context)")
+    parser.add_argument("--game-id", required=True, help="Unique game ID, e.g. lis_remastered")
+    parser.add_argument("--title", required=True, help="Game title")
+    parser.add_argument("--process", required=True, help="Executable name, e.g. LIS.exe")
+    parser.add_argument("--engine", default="unreal4", help="Engine name (unreal4, unity, creation, win32)")
+    parser.add_argument("--anticheat", action="store_true", help="Set true for online games with Anti-Cheat")
+    parser.add_argument("--adapter", default="ue4ss_subtitle_pipe", help="Hook adapter name")
+    parser.add_argument("--out-dir", required=True, help="Output folder for pack files")
+    parser.add_argument("--zip", action="store_true", help="Also bundle <game_id>_pack.zip")
+    parser.add_argument("--auto-translate", action="store_true", help="Auto-translate empty target_text via Gemini API")
+    args = parser.parse_args()
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    rows: list[tuple[str, str, str | None]] = []
+    pending_indices: list[int] = []
+
+    with open(args.input, "r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            src = (row.get("source_text") or "").strip()
+            tgt = (row.get("target_text") or "").strip()
+            ctx = (row.get("context") or "").strip() or None
+            if not src:
+                continue
+            if not tgt:
+                pending_indices.append(len(rows))
+            rows.append((src, tgt, ctx))
+
+    if args.auto_translate and pending_indices:
+        api_key = load_gemini_key()
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY tidak ditemukan di environment maupun /home/dgwolf/.credentials")
+        batch_size = 25
+        for i in range(0, len(pending_indices), batch_size):
+            chunk_idx = pending_indices[i : i + batch_size]
+            chunk_texts = [rows[idx][0] for idx in chunk_idx]
+            translated = translate_batch_gemini(chunk_texts, api_key)
+            for idx, tr in zip(chunk_idx, translated):
+                src, _, ctx = rows[idx]
+                rows[idx] = (src, tr, ctx)
+
+    db_path = out_dir / "translations.db"
+    inserted = build_sqlite_db(db_path, rows)
+
+    profile = {
+        "game_id": args.game_id,
+        "title": args.title,
+        "process_name": args.process,
+        "engine": args.engine,
+        "has_anticheat": bool(args.anticheat),
+        "recommended_mode": "ocr_safe" if args.anticheat else "direct_hook",
+        "hook_adapter": "windows_media_ocr" if args.anticheat else args.adapter,
+        "version": "1.0.0",
+        "entry_count": inserted,
+    }
+    profile_path = out_dir / "profile.json"
+    profile_path.write_text(json.dumps(profile, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    if args.zip:
+        zip_path = out_dir.parent / f"{args.game_id}_pack.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.write(profile_path, arcname="profile.json")
+            zf.write(db_path, arcname="translations.db")
+        print(f"Created zip: {zip_path}")
+
+    print(f"Pack built: {out_dir} ({inserted} entries)")
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+`website/Dockerfile`:
+
+```
+FROM nginx:alpine
+COPY index.html /usr/share/nginx/html/index.html
+EXPOSE 80
+
+```
+
+`website/index.html`:
+
+```html
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vaxel Game Translator — Subtitle Game Bahasa Indonesia untuk Windows</title>
+  <meta name="description" content="Aplikasi desktop Windows (.NET 8) untuk menampilkan subtitle Bahasa Indonesia secara real-time di atas game menggunakan Pre-Downloaded Pack, Direct Hook, dan Safe Screen OCR." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background: #0B0D12; color: #E2E8F0; }
+    code, pre, .mono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Bar -->
+  <header class="border-b border-slate-800/80 bg-[#0B0D12]/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-4xl mx-auto px-5 h-14 flex items-center justify-between">
+      <a href="#" class="font-semibold text-white tracking-tight text-sm flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+        <span>Vaxel Game Translator</span>
+      </a>
+      <div class="flex items-center gap-5 text-xs text-slate-400">
+        <a href="#packs" class="hover:text-white transition">Daftar Pack</a>
+        <a href="#cara-kerja" class="hover:text-white transition">Cara Kerja</a>
+        <a href="https://github.com/AmrEmirate/vaxel-game-translator" target="_blank" rel="noopener" class="hover:text-white transition">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-5 py-14 space-y-16">
+
+    <!-- Hero -->
+    <section class="space-y-6">
+      <div class="inline-flex items-center gap-2 text-xs mono text-slate-400 bg-[#12151E] border border-slate-800 rounded-md px-2.5 py-1">
+        <span>v1.1.0</span>
+        <span class="text-slate-600">•</span>
+        <span>Windows 10 / 11 (x64)</span>
+        <span class="text-slate-600">•</span>
+        <span>Open Source</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white leading-snug max-w-2xl">
+        Subtitle game Bahasa Indonesia secara real-time, langsung dari database lokal.
+      </h1>
+
+      <p class="text-slate-400 text-base leading-relaxed max-w-2xl">
+        Vaxel menggabungkan <strong class="text-slate-200 font-medium">Pre-Downloaded Translation Pack</strong> (SQLite lokal) dengan <strong class="text-slate-200 font-medium">Direct Engine Hook</strong> untuk game offline, serta <strong class="text-slate-200 font-medium">Windows Screen OCR</strong> yang aman untuk game online ber-Anti-Cheat.
+      </p>
+
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a href="https://github.com/AmrEmirate/vaxel-game-translator/releases/latest/download/GameTranslator-win-x64.zip"
+           class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-semibold text-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+          <span>Download Windows x64 (.zip)</span>
+        </a>
+        <a href="https://github.com/AmrEmirate/vaxel-game-translator/releases" target="_blank" rel="noopener"
+           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#12151E] hover:bg-[#181C28] border border-slate-800 text-slate-200 font-medium text-sm transition">
+          <span>Catatan Rilis</span>
+        </a>
+      </div>
+
+      <p class="text-xs text-slate-500">
+        Ukuran ~65 MB (self-contained, tidak perlu install .NET). Pastikan game berjalan di mode <em>Borderless Windowed</em> agar overlay tampil di atas game.
+      </p>
+    </section>
+
+    <!-- What's Inside / Two Modes -->
+    <section id="cara-kerja" class="grid sm:grid-cols-2 gap-4">
+      <div class="p-5 rounded-xl bg-[#12151E] border border-slate-800/90 space-y-2">
+        <div class="text-xs mono text-emerald-400">GAME OFFLINE / SINGLE-PLAYER</div>
+        <h2 class="text-base font-semibold text-white">Direct Hook + SQLite Lokal</h2>
+        <p class="text-sm text-slate-400 leading-relaxed">
+          Adapter UE4SS (Unreal Engine) atau BepInEx (Unity) mengirim teks dialog ke <code class="text-slate-300">\\.\pipe\GameTranslatorPipe</code>. Terjemahan dicocokkan lewat indeks SHA-256 di RAM tanpa perlu internet.
+        </p>
+      </div>
+      <div class="p-5 rounded-xl bg-[#12151E] border border-slate-800/90 space-y-2">
+        <div class="text-xs mono text-amber-400">GAME ONLINE / ANTI-CHEAT</div>
+        <h2 class="text-base font-semibold text-white">Safe Screen OCR (Tanpa Hook)</h2>
+        <p class="text-sm text-slate-400 leading-relaxed">
+          Jika <code class="text-slate-300">has_anticheat: true</code>, aplikasi otomatis memblokir hook/memori dan membaca area subtitle layar memakai <code class="text-slate-300">Windows.Media.Ocr</code> bawaan Windows.
+        </p>
+      </div>
+    </section>
+
+    <!-- Available Packs -->
+    <section id="packs" class="space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <h2 class="text-lg font-semibold text-white">Translation Pack Tersedia</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Bisa diunduh langsung dari dalam aplikasi atau manual di bawah ini. Anda juga bisa mengimpor file CSV sendiri di aplikasi.</p>
+        </div>
+      </div>
+
+      <div class="divide-y divide-slate-800/80 rounded-xl border border-slate-800/90 bg-[#12151E] overflow-hidden text-sm">
+        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="font-medium text-white">Life is Strange Remastered</div>
+            <div class="text-xs text-slate-400 mono mt-0.5">LIS.exe • Unreal Engine 4 • Direct Hook</div>
+          </div>
+          <a href="https://raw.githubusercontent.com/AmrEmirate/vaxel-game-translator/main/GameTranslatorApp/packs/lis_remastered_pack.zip"
+             class="text-xs font-medium text-sky-400 hover:text-sky-300 shrink-0">Unduh Pack (.zip) →</a>
+        </div>
+
+        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="font-medium text-white">The Elder Scrolls V: Skyrim SE</div>
+            <div class="text-xs text-slate-400 mono mt-0.5">SkyrimSE.exe • Creation Engine • Direct Hook</div>
+          </div>
+          <a href="https://raw.githubusercontent.com/AmrEmirate/vaxel-game-translator/main/GameTranslatorApp/packs/skyrim_se_pack.zip"
+             class="text-xs font-medium text-sky-400 hover:text-sky-300 shrink-0">Unduh Pack (.zip) →</a>
+        </div>
+
+        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="font-medium text-white">VALORANT (Anti-Cheat Protected)</div>
+            <div class="text-xs text-amber-400/90 mono mt-0.5">VALORANT-Win64-Shipping.exe • Safe OCR Locked</div>
+          </div>
+          <a href="https://raw.githubusercontent.com/AmrEmirate/vaxel-game-translator/main/GameTranslatorApp/packs/valorant_ocr_pack.zip"
+             class="text-xs font-medium text-sky-400 hover:text-sky-300 shrink-0">Unduh Pack (.zip) →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Start -->
+    <section class="space-y-3">
+      <h2 class="text-lg font-semibold text-white">Cara Pakai Singkat</h2>
+      <ol class="space-y-2 text-sm text-slate-400 list-decimal list-inside">
+        <li>Ekstrak <code class="text-slate-200">GameTranslator-win-x64.zip</code> lalu jalankan <code class="text-slate-200">GameTranslator.exe</code>.</li>
+        <li>Pilih game di <strong class="text-slate-200 font-medium">Daftar Game &amp; Pack</strong> (atau klik <strong class="text-slate-200 font-medium">+ Impor CSV / Game Baru</strong> untuk game lain).</li>
+        <li>Klik <strong class="text-slate-200 font-medium">Atur Posisi Overlay</strong> untuk menggeser kotak subtitle ke posisi yang pas di layar Anda, lalu kunci kembali.</li>
+        <li>Untuk game Unreal Engine offline, pasang script UE4SS lewat menu <strong class="text-slate-200 font-medium">Overlay &amp; Pasang Mod</strong>.</li>
+      </ol>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800/80 py-6 px-5">
+    <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Vaxel Game Translator</span>
+      <a href="https://github.com/AmrEmirate/vaxel-game-translator" target="_blank" rel="noopener" class="hover:text-slate-300 transition">github.com/AmrEmirate/vaxel-game-translator</a>
+    </div>
+  </footer>
+
+</body>
+</html>
+
+```
