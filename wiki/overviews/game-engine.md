@@ -756,6 +756,7 @@ sources:
   - wiki/sources/descriptions/imjustadudegamer__Provenance-Elite-Force-II-decomp-Android-linux.md
   - wiki/sources/descriptions/ocornut__imgui_test_engine.md
   - wiki/sources/descriptions/Wverit__MMOD.md
+  - wiki/sources/descriptions/PipeKnight__drig-race-driver.md
 updated: 2026-12-02
 confidence: high
 ---
@@ -845,6 +846,7 @@ Editor-facing MCP bridges in the README's **MCP server** subcategory let AI agen
 - **y0x1Server** — [[y0x1-server]] Ace of Spades 0.75 piqueserver/pyspades dedicated server (uamo11; Python 3.10+ + Cython/C++ voxel/net path; HWID bans; server-side movement/combat validation scripts; Docker + ban pub/sub; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/uamo11__y0x1Server.md)
 - **LeviAntiCheat** — [[levi-anticheat]] C++ LeviLamina plugin for Minecraft Bedrock BDS (X-ray/fly/speed/reach/auto-click/invalid-inventory/malformed-packet checks; obfuscation Anti-Xray engine modes; violation-level ban/mute; item-dupe and crafter-crash fixes; JSON config + hot reload; LiteLDev; Anti Cheat / Open Source Anti Cheat System / game:minecraft) (source: wiki/sources/descriptions/LiteLDev__LeviAntiCheat.md)
 - **DayZ MCP** — [[dayz-mcp]] Enfusion mod-dev automation (Python MCP + Enforce Script bridge; 53 server-authoritative tools for addon pack/build, test instances, entity/vehicle control, telemetry, screenshots, structured state assertions; localhost session leases; willy92wins) (source: wiki/sources/descriptions/willy92wins__dayz-mcp.md)
+- **DRIG (Race Driver: GRID)** — [[drig-race-driver]] PipeKnight Rust/**Bevy**/**Vulkan** clean-room *Race Driver: GRID* (2008) engine reimplementation; shared **Ghidra** master workflow + Python decomp cache/symbol mining; proprietary asset parsers + physics/audio/deformation/render probes vs retail; **SDL3** desktop + Android playable builds; **WGSL** vehicle sim; BYO retail install; Game Engine / source) (source: wiki/sources/descriptions/PipeKnight__drig-race-driver.md)
 - **Quen MCP** — [[quen-mcp]] Rust MCP/CLI + C++/WitcherScript in-game bridge for agent-driven Witcher 3 mod dev and testing (single-session control: launch with temp settings/mod parking, load saves, screenshots, PresentMon frame-time A/Bs, memory reads/patches, staged mods; SQLite session/evidence ledger; restores game folder on every exit; Cursor/Claude Code/VS Code; Tracy/Nsight/RenderDoc/ReShade; snackbar92hypernova; Game Develop / MCP server) (source: wiki/sources/README-categories.md) (source: wiki/sources/descriptions/snackbar92hypernova__quen-mcp.md)
 - **Blender MCP** — [[blender-mcp]] DCC scene inspection/editing via addon + Python MCP server (object/material ops, scene queries, scripted execution; optional external/generated 3D assets) (source: wiki/sources/descriptions/ahujasid__blender-mcp.md)
 - **Figma Context MCP** — [[figma-context-mcp]] Framelink MCP for Figma; TypeScript server; simplified design metadata + referenced image download; stdio/HTTP transports; model-friendly layout/style context from Figma API for design-to-code UI automation (GLips) (source: wiki/sources/descriptions/GLips__Figma-Context-MCP.md)
