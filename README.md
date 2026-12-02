@@ -1013,6 +1013,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Zierax/Grafana-Final-Scanner [Grafana scanner with public CVE checks, version fingerprinting, and config analysis for easier Grafana security testing]
 - https://github.com/mentebinaria/retoolkit [Reverse Engineer's Toolkit]
 - https://github.com/lilyco-42/rev-tools-setup [One-click Windows RE toolchain installer (Scoop) with Cheat Engine MCP setup and AI agent pitfalls guide]
+- https://github.com/thanhprty234/reverse-tools [Windows x64 RE toolkit and agent skill: LIEF/Capstone triage, fail-closed patch verify, PyGhidra, trace diffing, SLEIGH/Z3 MBA proofs, and VMP/Themida unpack pipelines]
 - https://github.com/SenjuWoo/reverse-this [One-click Windows RE/modkit workbench with version-pinned Ghidra, Unity/Unreal tooling, stable sandbox/bin shims, and CI]
 - https://github.com/NetVar1337/echo-reverse [Windows Tauri/React live RE workbench on Echo: memory and disassembly, game-engine inspection, Frida, kernel/network tooling, and MCP for agents]
 - https://github.com/lightsnow-x/cfxf-physx-collision-reader [C++17 library that walks Messiah-engine scene memory on Android ARM64 and exports live PhysX rigid bodies and collision shapes for 超凡先锋 5.5]
@@ -3439,6 +3440,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/EasyAntiCheat-Reversing
 - https://github.com/BishopTopG/all-about-eac [Memflow-based external VM reverse-engineering dossier on a captured EasyAntiCheat_EOS.sys build, documenting kernel callbacks, minifilter policy, and device IPC with reproducible evidence]
 - https://github.com/jhon2f/fortnite-ac-reversal [Late-2026 Fortnite/EAC stack reversal: driver IOCTLs, rules.bin, HWID/fingerprint catalog, telemetry, trust-score model, and compilable EAC user-mode stub PoC]
+- https://github.com/tylerkenyon/eac-eos-fortnite-analysis [Fortnite prod-fn EAC EOS architecture RE: chain-ciphered runtime, EOS SDK ABI, r12-caged kernel driver, callbacks, and DMA/HWID telemetry]
 - https://github.com/AIN-sch/outlast-trials-cheat [The Outlast Trials UE4.27 SDK dump plus verified Easy Anti-Cheat kernel VM analysis and documented injection workflow notes]
 - https://github.com/19h/eac-analysis [eac.elf VM reconstruction: dlopen/trace harness, dispatch & VMTAIL probes, bytecode recover/IR/CFG, handler ISA, static path replay, MBA reducers; Linux ELF]
 - https://github.com/unicbda-droid/cachyos-eac-secure-boot [CachyOS dual UEFI boot paths: daily Secure Boot GRUB plus CachyOS-signed EAC kernel (lockdown=integrity, module.sig_enforce) for Easy Anti-Cheat Linux v2]
