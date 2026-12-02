@@ -1031,6 +1031,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/imjustadudegamer/Provenance-Elite-Force-II-decomp-Android-linux [Unofficial Android/Linux port of Star Trek: Voyager — Elite Force II (de-MOHAAd id Tech 3, GLES 3.2/Vulkan); no game data]
 - https://github.com/aspctt/scvk [Native Vulkan renderer DLL for SimCity 4 that replaces the legacy DirectX 7 path via the GZCOM plugin driver interface]
 - https://github.com/ling71671/open-reverselab [Agent-native RE lab with knowledge base, 100+ MCP tools, and APK/PE/game-cheating analysis workflows]
+- https://github.com/isneoz1/revelix [MCP, CLI, and web RE platform with bundled Ghidra decompiler (WASM), 135 tools, and multi-format binary analysis for agent-driven reversing]
 - https://github.com/ReSo7200/molt-dex [Claude skill pipeline for Android APK reverse engineering and modding: apktool/smali workflow, DexKit and Xposed hooks, Frida, and obfuscation-aware analysis]
 - https://github.com/zhuyansen/awesome-ai-reverse-engineering [Curated AI-agent RE stack: Ghidra/IDA MCP servers, mobile tooling (jadx, Frida), agent skills, and security-graded open-source RE projects]
 - https://github.com/fission-systems/fission-plugin-api [Rust plugin SDK and cross-tool host to run IDA, Ghidra, Binary Ninja, and angr scripts against the Fission analysis engine with a versioned JSON-lines protocol]
