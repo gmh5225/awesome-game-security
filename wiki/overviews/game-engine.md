@@ -28,6 +28,7 @@ sources:
   - wiki/sources/descriptions/gmh5225__interactive-feedback-macos-mcp.md
   - wiki/sources/descriptions/laaielichter__Reverseport.md
   - wiki/sources/descriptions/lannden1245__Void-Engine.md
+  - wiki/sources/descriptions/NoughtLabs__Veto.md
   - wiki/sources/descriptions/GloriousBrendon__rearguard.md
   - wiki/sources/descriptions/gamespice-platform__anticheat.md
   - wiki/sources/descriptions/gamespice-platform__server-security.md
@@ -755,7 +756,7 @@ sources:
   - wiki/sources/descriptions/imjustadudegamer__Provenance-Elite-Force-II-decomp-Android-linux.md
   - wiki/sources/descriptions/ocornut__imgui_test_engine.md
   - wiki/sources/descriptions/Wverit__MMOD.md
-updated: 2026-12-01
+updated: 2026-12-02
 confidence: high
 ---
 
@@ -830,6 +831,7 @@ Editor-facing MCP bridges in the README's **MCP server** subcategory let AI agen
 - **Unity Skills** — [[unity-skills]] editor plugin with AI automation skills for animator, audio, camera, materials, NavMesh, physics, rendering, shaders, terrain, UI, batch execution, and localization (Besty0728; Game Develop / AI Agents) (source: wiki/sources/descriptions/Besty0728__Unity-Skills.md)
 - **Godot MCP** — [[better-godot-mcp]] composite text/headless scene/GDScript tools + zeegzoog/[[godot-mcp]] Rust live-editor WebSocket bridge (undoable scene edits, play/stop, running-game debugger; loopback token + path/identifier validation; headless CLI fallback; Game Develop / MCP server) (source: wiki/sources/descriptions/zeegzoog__godot-mcp.md)
 - **Void Engine** — [[void-engine]] Godot 4.x plugin with WhiteVoid AntiCheat autoload (debugger/process/window detection, honeypot integrity checks, HWID ban enforcement), VoidNet multiplayer stack, and VoidForge editor tooling (lannden1245; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/lannden1245__Void-Engine.md)
+- **Veto** — [[veto]] C11 client/server static AC libraries for engines with custom C hooks (NoughtLabs; Skim-first; deterministic movement simulator for server-side validation; strict/permissive/off enforcement; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/NoughtLabs__Veto.md)
 - **Rearguard** — [[rearguard]] Godot 4 GDExtension + Rust server zero-access AC SDK (per-match server-seeded mouse/recoil input probes; aimbot/recoil-macro detection; telemetry pipeline + simulation/evaluation harness; Linux/Windows without kernel driver; GloriousBrendon; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/GloriousBrendon__rearguard.md)
 - **dot-server-security** — [[dot-server-security]] Godot 4 dedicated-server security addon (GDScript rule engine; movement re-simulation + shot validation; sliding-window rate limits; warn/gag/mute/kick/ban escalation; external ban feeds; dry-run default; modcommunity; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/modcommunity__dot-server-security.md)
 - **GameSpice Server Security** — [[server-security]] Godot 4 GameSpice dedicated-server rule-engine addon (GDScript; chat/connections/auth/console/AC surfaces; integrated warn/gag/mute/kick/ban stack; external ban feeds; dry-run default; GameSpice Core/Server hosts; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/gamespice-platform__server-security.md)
