@@ -1195,6 +1195,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/LyeDevGit/WonTree-RBLX-Dumper [Universal Roblox game analysis dumper: Luau decompile stack, remote call graph, live remote logger, framework and anti-cheat pattern detection, markdown/CSV reports]
 - https://github.com/aauuzy/XenoDLLRE [Static RE of Xeno Roblox executor v1.3.65: bytecode hijack attach, XOR+zstd resources, localhost protocol, YARA/score detector, and defensive IOC notes]
 - https://github.com/Leeksov/roblox-ios-research [Static IDA RE of Roblox iOS RobloxLib anti-tamper, bytecode integrity checks, and server-side validation (no native client anti-cheat on iOS)]
+- https://github.com/cvt2s/Roblox-Script-MDs [Per-game Roblox client recon markdown (e.g. Arsenal): decompiled script maps, NetClient wire formats, damage and bullet models, anti-cheat notes, and exploit surface breakdowns]
 - https://github.com/jlucaso1/unturned-godot [Godot 4 port that reverse-engineers Unturned Unity serialized formats from a Steam install and renders maps with terrain, objects, lighting, and multiplayer]
 - https://github.com/omochikaeri15/battle-cats-complete [Rust desktop toolkit for The Battle Cats: import .pack/.apk data, view cats/enemies/stages, render animations, and export assets]
 - https://github.com/gmh5225/compiler-binary-richprint [Print compiler information stored in Rich Header of PE executable]
