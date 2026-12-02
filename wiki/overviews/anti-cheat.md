@@ -964,6 +964,7 @@ sources:
   - wiki/sources/descriptions/nkga__cheat-driver.md
   - wiki/sources/descriptions/nikaiw__VMkatz.md
   - wiki/sources/descriptions/nickcano__RelocBonus.md
+  - wiki/sources/descriptions/nikitaxyxz__aegis-anti-cheat.md
   - wiki/sources/descriptions/nioney1277-lab__NavroProxy.md
   - wiki/sources/descriptions/caprinux__rel-fuscate.md
   - wiki/sources/descriptions/can1357__ThePerfectInjector.md
@@ -1320,6 +1321,7 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 - [[map-page]] — post-kdmapper mapped-driver memory trace reduction PoC; `MmFreePagesFromMdl` + pool cleanup; `NtUserGetObjectInformation` data-pointer comm channel; driver-mapping stealth / AC bypass research (EBalloon; cheat / `[NtUserGetObjectInformation]`) (source: wiki/sources/descriptions/EBalloon__MapPage.md)
 - [[mandragora]] — educational ring-3 usermode anti-cheat for Assault Cube (purposefully weak; unobfuscated source for RE practice; follow-up after Assault Cube hacking; gmh5225) (source: wiki/sources/descriptions/gmh5225__Mandragora.md)
 - [[kernel-ac]] — educational Windows kernel anti-cheat graduation project (LucasAlgera; KMDF driver + C++ SCM launcher; ObRegisterCallbacks on process/thread handle create/duplicate; strips dangerous access rights; trusted-process whitelist e.g. explorer.exe/discord.exe; IOCTL game-PID registration; learner-oriented) (source: wiki/sources/descriptions/LucasAlgera__Kernel-AC.md)
+- [[aegis-anti-cheat]] — Windows kernel-driver AC stack (nikitaxyxz; **Aegis.sys** process/thread/handle/image guards with handle ACL filtering; UM policy service via IOCTLs + named pipes; C in-game client SDK + CLI; driver memory scan, pattern match, SHA-256 integrity; INI config + architecture/detection docs; CMake/Visual Studio x64; Open Source Anti Cheat System) (source: wiki/sources/descriptions/nikitaxyxz__aegis-anti-cheat.md)
 - [[mini-anti-cheat-v2]] — educational Windows kernel anti-cheat PoC (Abdelnour2; user-mode game + kernel driver; IOCTL blacklist checks, game PID registration, shield disable; process-creation notify blocks Notepad.exe at start and runtime; V2 ObRegisterCallbacks memory shield strips VM read/write and terminate from other processes; learner-oriented; not production AC) (source: wiki/sources/descriptions/Abdelnour2__MiniAntiCheatV2.md)
 - [[win-kernel-telemetry]] — KMDF/WDM driver lab (dancing4am; incremental process/image-load telemetry + ObRegisterCallbacks process-protection examples with fake-game reader test harness; x64/ARM64 WDK; EDR/AC primitive teaching in isolated test-signing VM; Anti Cheat / Windows Ring0 Callback) (source: wiki/sources/descriptions/dancing4am__win-kernel-telemetry.md)
 - [[saturn-anti-cheat]] — educational Windows kernel anti-cheat for CS2 `-insecure` sessions (Optccopa; WDM driver + native GUI launcher; SCM service load + IOCTL heartbeat; process/thread/image-load callbacks; game/Steam/System32 module allowlists; logs remote threads with entry outside mapped PE images and unsigned or non-allowlisted DLL loads; CMake/WDK; custom AC design study; Anti Cheat) (source: wiki/sources/descriptions/Optccopa__SaturnAntiCheat.md)
