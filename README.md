@@ -753,6 +753,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/CnCNet/cnc-ddraw [Old Game]
 - https://github.com/openeggbert/free-direct [DirectX 3 (DirectDraw/DirectSound) subset reimplemented on SDL3 for running legacy 2D games]
 - https://github.com/elishacloud/dxwrapper [DirectX DLL wrapper for older games on Win10/11; Dd7to9/d3d8to9, DDrawCompat, ASI loader]
+- https://github.com/2kfi/openvoodoo [Clean-room FOSS shim layer exposing DirectDraw/D3D7–12 and Glide ABIs with software rasterizer, game-local proxy DLL bundle, C ABI, and Rust wrapper]
 - https://github.com/ShyVortex/dlss-unlocked [DirectX 12 DLL wrapper unlocking DLSS-G, multi-frame generation, and DLSS-NR on RTX 20xx/30xx/40xx in supported games (Windows and Proton)]
 - https://github.com/mesia-unified/mesia-unified [Rust Xbox Series DXGI/D3D12 compatibility layer for Windows (D3D12X HLE, DXIL translation, DirectStorage) enabling native Series builds on PC GPUs]
 - https://github.com/monte-alt/vesper [Rust clean-room Windows x64 DirectX 12 compatibility and renderer-porting runtime for Xbox Series executables (BYO lawful dumps)]
@@ -1593,6 +1594,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/vraj002/Frida-Scripts [Curated Frida scripts for Android/iOS client testing: universal root and anti-Frida hiding, SSL pinning bypass (OkHttp/Conscrypt/Flutter), and iOS-oriented bypass helpers]
 - https://github.com/marwaboualam/mobile_penetration_testing [Frida scripts for Android SSL pinning bypass, root detection bypass, and native/JNI hooking on lab APKs (AndroGoat, OWASP UnCrackable)]
 - https://github.com/apkunpacker/AntiFrida_Bypass [Bypass Some AntiFrida Checks]
+- https://github.com/renumeration/frida-hider [Rooted Android module that hides Frida-related files from games to evade common Frida presence checks (VR-focused, untested on phones)]
 - https://github.com/Abbbbbi/Frida-Seccomp [Frida-Seccomp]
 - https://github.com/rednaga/frida-stack [Getting better stacks and backtraces in Frida]
 - https://github.com/piotrbania/frida_usb_dump [Frida script that allows to sniff & dump USB traffic on macOS]
@@ -1682,6 +1684,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/dbcyyds/MemDbg [Android CE-style memory debugger with Vulkan+ImGui overlay, root engine, pointer scan, and Lua 5.4]
 - https://github.com/andoridcharlyroot-debug/charlyengine [Open-source Android Cheat Engine clone (Kotlin + NDK) with root memory scan, value inject/freeze, and saved sessions]
 - https://github.com/vastobb/sephile [Rooted Android memory scanner and editor (Compose UI, ptrace NDK) with search, freeze, live hex inspector, and CI-built APKs]
+- https://github.com/waqira8766/ac4-blackflag-android-mod [Build-your-own patch kit for the AC4 Black Flag Android port: native/Java hooks, Turnip HAL, performance profiles, and verified Atmosphere-style memory cheat programs with Ghidra-oriented docs]
 - https://github.com/gmh5225/Android-MemoryTool [RPM]
 - https://github.com/Anonym0usWork1221/C-Android-Memory-Tool [RPM]
 - https://github.com/Poko-Apps/MemKernel [RPM]
@@ -2713,6 +2716,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Deikus-LXXVII/Scorpio-Crosshair [Rust/Tauri 2 external crosshair overlay (click-through window) with CS2 share codes, game-foreground detection, and no memory reads, hooks, or injection]
 - https://github.com/ybreakless/x-hair [Pure Rust crosshair overlay via click-through OS window—no hooks, injection, or game memory reads—with per-game profiles and a community crosshair catalog]
 - https://github.com/miaoyu2233/Foxo [Windows zero-injection external OCR overlay translator for PC games that keeps translation UI outside the game process]
+- https://github.com/SusieeTheLinuxUser/glasspane [Rust Wayland layer-shell in-game overlay for Linux (KDE Plasma first): external panels above the game with no injection, aimed at EAC/BattlEye-safe use]
 - https://github.com/rabbanyhmm/ImOverlay-DX11 [Lightweight C++20 Win32/DirectX 11 transparent multi-window overlay framework with smart click-through and parent-child hierarchy]
 - https://github.com/lyk64/VolkDMAOverlay [Dear ImGui + DirectX 11 overlay framework for DMA-driven menus, settings INI profiles, and monitor-aware borderless rendering (companion to VolkDMA)]
 - https://github.com/husnaintariq577/kx-vision [C++ DirectX overlay for Guild Wars 2 with D3D render hooks, game offsets, and ESP-style world/player visualization]
@@ -4868,6 +4872,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/chztbby/RebirthGuard
 - https://github.com/GravitLauncher/Avanguard
 - https://github.com/Rycooop/Bloom-Anticheat
+- https://github.com/NoughtLabs/Veto [C anticheat with client/server components for the Skim engine (portable to other C-embeddable engines): sim player validation and veto hooks]
 - https://github.com/Vasieco/Kernel-Anticheat [Kernel Anticheat]
 - https://github.com/PatchRequest/PeregrineAntiCheat [Educational Windows anti-cheat: kernel minifilter, ObCallbacks, APC injection, MinHook API hooks, ETW-TI, YARA, Tauri GUI, cheat test suite]
 - https://github.com/sayborok/verdict [Hybrid Windows x64 open-source anti-cheat: WDK ObCallbacks driver, .NET 10 agent/SDK/server, fuzzy HWID bans, and red-team lab]
