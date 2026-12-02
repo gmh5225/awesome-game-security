@@ -1,0 +1,999 @@
+Project Path: arc_Leeksov_ios-mlbb-research_xd54qq6b
+
+Source Tree:
+
+```txt
+arc_Leeksov_ios-mlbb-research_xd54qq6b
+├── README.md
+├── docs
+│   ├── game-checks.md
+│   ├── navi-integrity-vm.md
+│   ├── request-signing-and-transport.md
+│   └── structures.md
+└── tools
+    ├── gsdk_decrypt.py
+    └── xgorgon_reimpl.py
+
+```
+
+`README.md`:
+
+```md
+# iOS MLBB Research
+
+Reverse-engineering notes on **Mobile Legends: Bang Bang** (`com.mobile.legends`, Moonton
+/ ByteDance GSDK) on iOS — the anti-cheat / integrity stack, its embedded **Navi integrity
+VM**, every game-side **detection check**, and the **reverse-engineered data structures**
+behind them.
+
+> **Scope & ethics.** Authorized security research on software the researcher owns a licensed
+> copy of, for interoperability and defensive understanding. No cheats, bypass tooling, or
+> attacks on live services are provided. Proprietary binaries, downloaded modules, and
+> live device captures are **never** committed (see `.gitignore`); all device identifiers are
+> redacted to placeholders. This repository is **MLBB-only** — the generic Navi VM toolkit and
+> other ByteDance apps live in a separate `ios-navi-research` repo.
+
+Primary subject: **MLBB 2.2.23** (`UnityFramework`, arm64). Earlier builds (2.1.61, 2.2.16)
+are referenced where an algorithm was confirmed identical across versions.
+
+---
+
+## The anti-cheat stack at a glance
+
+MLBB layers five independent integrity/detection systems, all funnelling into ByteDance GSDK
+transport:
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│  managed C# AC (il2cpp)   ACInterface · AntiCheatReporter · CheatAfkRep.  │  gameplay + integrity
+│         │  verdict map Dictionary<uint,string>  →  SendGameData(31859 GFP) │
+├─────────────────────────────────────────────────────────────────────────┤
+│  native game AC (C++)     sub_D2xxx–D4xxx cluster · PluginHelper          │  jailbreak/debugger/
+│         │  (OLLVM, encrypted strings, import-hiding)                       │  tamper/sandbox/env
+├─────────────────────────────────────────────────────────────────────────┤
+│  BDGP engine (Rust)       BDGPManager · probes P1–P6 · CgpaCheckSdkClient │  substrate/JB/debugger/
+│         │                                                                  │  simulator/dyld
+├─────────────────────────────────────────────────────────────────────────┤
+│  Navi integrity VM        navi_pbc_1185 · byteVMMain (server-gated)       │  loaded-image integrity
+│         │  XOR-fold hash + per-image vectors                               │  (downloaded bytecode)
+├─────────────────────────────────────────────────────────────────────────┤
+│  GSDK transport           protobuf → zlib → XTEA → (AES) → POST           │  /risk_ctl · /game/v1
+│                           signed X-Gorgon / X-Khronos / X-SS-STUB          │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+Every layer's verdict ends up in one of two encrypted report bodies POSTed to
+`gpsdk-sg.bytegsdk.com` (`/risk_ctl/report`, `/game/v1/report`) or the managed GFP channel
+(`SendGameData(31859)`), plus the compliance endpoint
+`compliance-vn.games.skystone.games/compliance/encrypt`.
+
+---
+
+## Contents
+
+| Doc | What's in it |
+|-----|--------------|
+| [docs/navi-integrity-vm.md](docs/navi-integrity-vm.md) | **The VM** — `navi_pbc_1185` / `byteVMMain`: delivery chain, the `config[304]` state machine, the three report records, the XOR-fold integrity hash (reproduced), the per-image `testFun135` vector, and the native host bridge. |
+| [docs/game-checks.md](docs/game-checks.md) | **All game checks** — a full detection matrix + reconstructed logic: native jailbreak/TrollStore/substrate/tamper/debugger/sandbox/simulator probes, the BDGP engine probes P1–P6, the hidden-syscall call-site map, the managed il2cpp AC (ACType taxonomy, battle reporters), and the confirmed **false positives**. |
+| [docs/structures.md](docs/structures.md) | **Reverse-engineered structures** — GSDK report protobuf schema, the wire-crypto envelope, il2cpp `CodeRegistration`/`MetadataRegistration` (v29.1) + MLBB's custom inline `Il2CppType` table, the metadata header obfuscation, the Navi IVNH packet + integrity buffers, and the X-Gorgon signing buffer. |
+| [docs/request-signing-and-transport.md](docs/request-signing-and-transport.md) | **Request signing + report transport** — X-Gorgon / X-Khronos / X-SS-STUB recipe and the two-/three-layer body crypto, with runnable reproductions. |
+
+### Tools
+
+| Script | Purpose |
+|--------|---------|
+| [tools/xgorgon_reimpl.py](tools/xgorgon_reimpl.py) | Offline reimplementation of the TTNet request signer (X-Gorgon / X-Khronos / X-SS-STUB), validated byte-for-byte against live traffic. |
+| [tools/gsdk_decrypt.py](tools/gsdk_decrypt.py) | Decryptor for the GSDK report bodies (AES → XTEA → zlib → protobuf). |
+
+---
+
+## Status
+
+| Area | State |
+|------|-------|
+| Request signing (X-Gorgon/Khronos/SS-STUB) | ✅ fully reversed, reproduced, prod-accepted |
+| GSDK report body crypto + schema | ✅ decrypted end-to-end (CRC-verified) |
+| Navi integrity VM (`navi_pbc_1185`) | ✅ checks enumerated, integrity hash reproduced |
+| Native game-AC check inventory | ✅ ~20 native check functions mapped (2.2.23) |
+| BDGP engine (P1–P6) + report sink | ✅ mapped; 2 false positives corrected |
+| Managed il2cpp AC (ACType, GFP channel) | ⚠️ from an older dump — behavior/shapes solid, names version-approximate |
+| il2cpp metadata obfuscation | ✅ reversed (version-spoof + header shift); dumper module published separately |
+
+Version-anchored facts are tagged **2.2.23** (`UnityFramework` DB hash `1dceef414ba7`); treat
+managed-layer class/method names as behavioral anchors, not literals (Moonton renumbers them
+per build).
+
+```
+
+`docs/game-checks.md`:
+
+```md
+# MLBB Game Checks — full detection inventory (2.2.23)
+
+Every integrity / environment / gameplay detection MLBB runs on iOS, reconstructed from
+decompilation (`UnityFramework` DB hash `1dceef414ba7`) + a decrypted-string sweep + live
+hook observation. Addresses are **2.2.23**. Results converge on three report channels:
+the native `CgpaCheckSdkClient` sink → `/risk_ctl/report`, the one-shot
+`-[BDGPManager reportRiskInfo:]`, and the managed GFP channel `SendGameData(31859)`, plus the
+compliance endpoint `compliance-vn.games.skystone.games/compliance/encrypt`.
+
+Detection lives in **four layers**:
+1. **Native game-AC** — a heavily OLLVM-obfuscated C++ cluster `sub_D2xxx–D4xxx` + `PluginHelper`.
+2. **BDGP engine (Rust)** — `BDGPManager` + probes P1–P6 → `CgpaCheckSdkClient`.
+3. **Navi integrity VM** — `navi_pbc_1185` (loaded-image integrity; see
+   [navi-integrity-vm.md](navi-integrity-vm.md)).
+4. **Managed il2cpp AC (C#)** — `ACInterface` + battle reporters → GFP channel.
+
+---
+
+## Master detection matrix
+
+| # | Check | Layer | Anchor (2.2.23) | Detects |
+|---|-------|-------|-----------------|---------|
+| 1 | Jailbreak file presence | native | `+[JailbreakDetection isJailbroken]` @0x9E3E0; `sub_D2F710`, `sub_D2DE40` | Cydia / MobileSubstrate / bash / sshd / apt / ssh / stash / Blackra1n / LaunchDaemons |
+| 2 | TrollStore + anti-tamper fingerprint | native | `sub_D3D130`, `sub_D3D9F0` | TrollStore install, injected images, KASLR slide, rootfs remount, provisioning-plist UUIDs, code-sign status |
+| 3 | MobileSubstrate tweak scan | native + BDGP (P1) | `sub_D2EE0C` (caller `sub_D39F98`) | a `.plist` under `DynamicLibraries/` whose Filter targets `com.apple.backboardd` |
+| 4 | Debugger / tracer | native + BDGP (P5) | `sub_D2FDF8` (P_TRACED), `+[PluginHelper isDebugged]`, `getppid`@`sub_D39F98` | `sysctl KERN_PROC` `P_TRACED`; launch-via-debugger (parent pid) |
+| 5 | Code-sign status | native | `sub_ACABB0` → `csops(getpid(),0,…)` (from `sub_D3D130`) | `CS_OPS_STATUS` / `CS_DEBUGGED` / code-sign flags |
+| 6 | Sandbox integrity | native | `sub_D2C5F8`, `sub_D2C348` | `security.mac.sandbox.sentinel` / sandbox-profile integrity |
+| 7 | Entitlement / resign | native | `sub_D2B214` | `application-identifier` / team-identifier mismatch |
+| 8 | Executable-dir file tamper | native | `sub_D2E394` (`_NSGetExecutablePath`+`stat`) | modified files next to the main executable |
+| 9 | Device / env fingerprint | native | `sub_D320AC` (HW_MODEL), `sub_D31508/D317F8/D31C08/D321F0/D46F78` (encrypted-name sysctlbyname) | device model + environment values |
+| 10 | Dyld injected-image enumeration | native + BDGP (P4) | `sub_D3D130/D3D9F0`; dyld imports @0x89F9D38 | foreign/injected images, vmaddr-slide anomalies |
+| 11 | Simulator | native + BDGP (P6) | `+[GULAppEnvironmentUtil isSimulator]` @0xDA6F94 | `deviceModel == "x86_64" \|\| "i386"` |
+| 12 | BDGP Rust jailbreak probe | BDGP (P3) | `-[BDGPManager isJailBroken]` @0xA36E64 → `sub_AC9AFC` | OLLVM-dispatched JB verdict |
+| 13 | Import self-repair / anti-hook | engine | `sub_806368` (`vm_protect`+`vm_read_overwrite`) | rebinds its own GOT/imports (defeats fishhook-style hooks) |
+| 14 | Loaded-image integrity (Navi VM) | VM | `navi_pbc_1185` / `byteVMMain` | per-image mach-header XOR-fold + injected-image list |
+| 15 | Managed-assembly integrity | managed | `ACType.CompleteDLLMD5=1` / `PartialDLLMD5=2` | Assembly-CSharp / il2cpp metadata MD5 (full + windowed) |
+| 16 | Native SO / method-entry integrity | managed | `ACType.SOAbnormal=3` / `MDLib=8` / `MetEntry=9..12` | `.dylib` tamper, module-load + method-entry probes |
+| 17 | C#/IL hook detection | managed | `ACType.CSHook=4`; `ACInterface.CheckHook()` | managed-layer method/IL hooking |
+| 18 | Cheat-plugin installed / running | managed | `ACType.PlugInstalled=6` / `PlugRuntime=7` | cheat plugin by presence vs runtime execution |
+| 19 | Signature / code-signing (managed) | managed | `ACType.Signature=5`; `GetSign*` | app signature check |
+| 20 | Speed / time-hack | managed | `EstimateGetSystemTime` vs `EstimateGetTimeOfDay` | diverging clock sources |
+| 21 | Asset tamper | managed | `GetHeroDefaultSkinMd5`, `EstimateResStatistic` | skin/asset MD5 + resource diff |
+| 22 | VPN / network-interface | managed | `m_vpnConfigs`, `IsNetInterfInConfig`, `SystemData.IsVpn` | VPN + carrier/wifi fingerprint |
+| 23 | Illegal skill-cast / aim | managed (battle) | `AntiCheatReporter` (12187) | skill-spam / illegal direction / aim-assist |
+| 24 | AFK / bot movement | managed (battle) | `CheatAfkReporter` (12189) | duplicate quantized positions |
+
+---
+
+## Native game-AC layer (`sub_D2xxx–D4xxx` + PluginHelper)
+
+Heavily OLLVM-obfuscated C++ with opaque-predicate control flow. All syscall names and
+suspicious paths are XOR/rotate-decrypted at first use into `qword_878Dxxx` globals from
+`byte_67Exxxx` key tables. The central collector **`sub_D39F98`** populates an environment
+struct (`obj+0x80`) from the leaf checks below, then appends jailbreak/path string lists.
+
+### Anti-tamper + TrollStore (`sub_D3D130` / `sub_D3D9F0`)
+Two JSON builders. `sub_D3D130` walks all `_dyld_image_count()` images, classifies by
+path/type, and emits:
+```c
+// {"isInstallByTrollStore":B,"frameworkCount":N,"bundleCount":N,
+//  "imageCount":N,"riskModsCount":N,"csstatus":N}
+for (i in 0..imageCount) {
+    name = _dyld_get_image_name(i);
+    if (name endswith ".framework/…") frameworkCount++;
+    if (name contains ".bundle")       bundleCount++;
+    if (is_suspicious_mod(name))        riskModsCount++;   // injected tweaks/dylibs
+}
+isInstallByTrollStore = detect_trollstore();
+csstatus = csops(getpid(),0,&flags,4);                     // via sub_ACABB0
+```
+`sub_D3D9F0` emits the boot/anti-replay fingerprint:
+```c
+// {"aslr":A,"bootHash":"..","MetaUUID1":"..","MetaUUID2":"..",
+//  "PTPSerialNumber":"..","MCMetaTime":".."}
+aslr = _dyld_get_image_vmaddr_slide(0);                    // main-image KASLR slide
+statfs("/", &sf); rootfs_tampered = strstr(sf.f_mntfromname, EXPECTED_ROOT) == NULL;
+MetaUUID1/2 = container-metadata.plist → MCMMetadataUUID;  // geod / lsd.iconscache
+MCMetaTime  = MCMeta.plist timestamp;  PTPSerialNumber = PTPDeviceInfoDataset.plist;
+```
+`detect_trollstore()` heuristics: a bundle with prefix `com.apple.os.update-` (TrollStore
+persistence helper), own bundle path containing `_TrollStore`, or a container-metadata UUID
+anomaly. The `strstr` root-mount needle and a stat'd path are LCG-decrypted at runtime.
+
+### Substrate tweak scan (`sub_D2EE0C`)
+```c
+dir = opendir("/Library/MobileSubstrate/DynamicLibraries/");
+for (f in dir) if (strcasestr(f.name, ".plist")) {         // needle1 (LCG-decrypted)
+    read(f, buf, 4096);
+    if (strcasestr(buf, "com.apple.backboardd"))            // needle2 (LCG-decrypted)
+        return f.name;                                      // tweak hooking SpringBoard/backboardd
+}
+```
+
+### Jailbreak file checks (`+[JailbreakDetection isJailbroken]` @0x9E3E0, plaintext)
+`/Applications/Cydia.app`, `/Library/MobileSubstrate/MobileSubstrate.dylib`, `/bin/bash`,
+`/usr/sbin/sshd`, `/etc/apt`, `/usr/bin/ssh`; `sub_D2F710` adds `/var/stash/…`,
+`/Applications/Blackra1n.app`; `sub_D2DE40` adds `/Library/LaunchDaemons/`. Checked via
+`stat`/`fopen`/`fileExistsAtPath`. (Confirmed live: `fopen` on Cydia/bash/sshd/apt/ssh.)
+
+### Debugger / sandbox / simulator / device
+- `sub_D2FDF8`: `sysctl {CTL_KERN,KERN_PROC,KERN_PROC_PID,getpid()}` → `p_flag & P_TRACED`.
+- `getppid`/`getuid` recorded in `sub_D39F98` (+164/+168) — launch-via-debugger.
+- `sub_D2C5F8`: `sysctlbyname("security.mac.sandbox.sentinel")` sandbox integrity;
+  `sub_D2C348`: encrypted-name `sysctlnametomib`+`sysctl`.
+- `sub_D320AC`: `{CTL_HW,HW_MODEL}` device model; `sub_D31508/D317F8/D31C08/D321F0/D46F78`:
+  encrypted-name `sysctlbyname` device/env readers.
+- simulator: `+[GULAppEnvironmentUtil isSimulator]` (`deviceModel == x86_64|i386`).
+
+### Hidden-syscall note (import-hiding)
+Most detection sites `BL` the normal libSystem stub directly (so stub-xref still works), but
+**`ptrace`, `mach_vm_read`, `proc_pidpath`, `proc_pidinfo`, `csops_audittoken`** are
+`dlsym`-resolved into a `__data` pointer table (base `off_7A7C000`, consumer ~`0xafd6f4`) by
+`InitFunc_64` and called through base-register indexing with **no address xref**. These, plus
+the table copy of `mach_vm_read_overwrite` (`0x7a7c0c0`), are static blind spots: recovering
+their call-sites needs microcode def-use slicing of the table consumers. (`csops` plain and
+`mach_vm_read_overwrite` do exist as normal imports; `sub_806368` uses the latter for GOT
+self-repair / anti-hook.)
+
+~20 distinct native game-AC check functions are identified; the central orchestrator is
+`sub_D39F98` (feeds the `/risk_ctl` env struct).
+
+---
+
+## BDGP engine (Rust) — probes P1–P6
+
+`-[BDGPManager startAntiCheat]` @0xAC5FE0 only inits a singleton, checks a one-time gate, and
+sets an enable flag; the real engine is wired through **`-[BDGPManager setUpWithConfig:]`**
+@0xA367C4 → `+[BDGPExternalManager sharedManager] installWithAid:Flavor:Region:` → Rust init
+`sub_AC67E4`. (`off_756AFA8` is just a Rust `Box<dyn>` drop/clone vtable, not the probes.)
+
+| Probe | Addr | Detects |
+|-------|------|---------|
+| **P1** substrate scan | `sub_D2EE0C` (caller `sub_D39F98`) | tweak `.plist` targeting `com.apple.backboardd` (needles LCG-encrypted) |
+| **P2** JB file checks | `+[JailbreakDetection isJailbroken]` @0x9E3E0 | Cydia / MobileSubstrate / bash (plaintext) |
+| **P3** Rust JB probe | `-[BDGPManager isJailBroken]` @0xA36E64 → `sub_AC9A0C→AC9A7C→AC9AFC` | OLLVM-dispatched JB verdict (runtime-computed fn ptr) |
+| **P4** dyld enumeration | dyld imports @0x89F9D38 | loaded-image / injected-dylib scan + add-image callback |
+| **P5** debugger / task | `_sysctl`, `_task_info`, `_task_threads`; Rust `sub_ACD6C4/D2C348/D2E150/…` | `P_TRACED`; task_info/threads memory & thread inspection |
+| **P6** simulator | `+[GULAppEnvironmentUtil isSimulator]` @0xDA6F94 | `deviceModel == x86_64|i386` |
+
+**Report sink:** one ObjC facade `qword_878B400` = `CgpaCheckSdkClient`. Rust→ObjC bridges
+`objc_msgSend(qword_878B400, "reportCheckInfo…")`:
+
+| bridge | selector |
+|--------|----------|
+| `sub_BAF3A8` | `reportCheckInfoVerInfo:withSdkVer:` |
+| `sub_BAF42C` | `reportCheckInfoInitInfo:withRegion:` |
+| `sub_BAF448` | `reportCheckInfoDeviceInfo:withIid:` |
+| `sub_BAF488` | `reportCheckInfoUserInfo:withOpenId:withRoleId:withWorldId:` |
+| `sub_BAF4AC` | `reportCheckInfoHostInfo:withUpdate:` |
+| `sub_BAF464` | `reportCheckInfoDownloadInfo:withName:withCache:withSha1:` |
+| `sub_BAF4C8` | `reportCheckInfoLogInfo:withText:` ← the generic detection-event log |
+
+Delivery: `-[CgpaCheckSdkClient reportCheckInfoHeartbeatInfo]` @0xB7D6FC + `loopFlushReport`
+@0xB7F87C (heartbeat + periodic flush). External one-shot: `-[BDGPManager reportRiskInfo:]`
+@0xA36E68 → Rust sink `loc_AC75CC`.
+
+**String decryption — ByteDance LCG (validated):** `state = 134775813*state + 1 (mod 2^32)`;
+keystream = consecutive little-endian dwords, **pre-advance**, XOR'd against ciphertext.
+Verified on the P1 needles: `byte_67E2E2B` → `.plist`; `byte_67E2E40` → `com.apple.backboardd`.
+Two OLLVM variants exist for log tags: CBC-XOR chained (`ks[i]=enc[i-1]^K`) and a static-key
+variant.
+
+---
+
+## Managed il2cpp AC layer (C#)
+
+> Names below are from an **older il2cpp dump**; Moonton renumbers/obfuscates managed classes
+> per build, so treat them as **behavioral anchors**, not literals to grep in 2.2.23.
+
+**`ACInterface`** (the core managed→native bridge, all-static) runs integrity/env probes,
+formats results, and ships verdicts. Its **`ACType` enum** is the detection taxonomy:
+
+```
+1  CompleteDLLMD5   full managed-DLL (Assembly-CSharp / metadata) MD5
+2  PartialDLLMD5    windowed / partial DLL MD5
+3  SOAbnormal       native .so/.dylib tamper
+4  CSHook           C#/IL hook detection
+5  Signature        app signature / code-sign
+6  PlugInstalled    cheat plugin installed (by presence)
+7  PlugRuntime      cheat plugin running (at runtime)
+8  MDLib            native module-load integrity
+9  MetEntry         native method-entry integrity
+10-12 MetEntry1/2/3  method-entry variants
+13 Max
+```
+
+Probe runners `Estimate*` (dispatched via `EstimateBySwith/ByIf/ByList/All`) include
+`EstimateGetSystemTime` vs `EstimateGetTimeOfDay` (time-source cross-check / speed-hack),
+`EstimateMemStatistic`, `EstimateResStatistic`, `EstimateGetABI`, `EstimateAppInstalled/Runtime`,
+`EstimateMDLib`, `EstimateMetEntry[1-3]`. Native shims: `MDLib`, `MetEntry*`, `CheckLib`,
+`GetSign*`, `ValidateMagic`, `shadowapp`, `auth`, `metins*`.
+
+Two battle-driven reporters (pure managed, no native string footprint):
+- **`AntiCheatReporter`** (12187) — records every skill cast with intended-vs-actual direction
+  and self/enemy positions → detects illegal skill targeting / skill-spam / aim-assist.
+  `ReportSkillInfo(StringBuilder)` → `ShowBattleControl.SetAntiCheatReport(string)`.
+- **`CheatAfkReporter`** (12189) — hashes quantized positions and counts duplicates → AFK /
+  scripted-bot detection.
+
+**Report channel:** verdicts ship via **`SendGameData(31859)`** =
+`Cmd_Act_SocialConfig_GetSocialGFPId_CS` (**GFP = Game Fair Play**; dedicated id
+`Cmd_GFP_GetSocialGFPId_CS = 11502`). Payload carries `mGFPData : Dictionary<uint,string>` =
+**{ key = probe cmd (ACType|value), value = base64 probe result }** — the managed→server
+anti-cheat evidence envelope (matches `GetIdentityMap`/`GetMagicMapData`/`GetSignMapData` shapes).
+
+---
+
+## Confirmed false positives (NOT anti-cheat)
+
+Several selectors/classes match naive grep terms but are **not** game-AC — important so they
+are not mistaken for live checks:
+
+| Item | What it really is |
+|------|-------------------|
+| `isTheApplicationTamperedWith` @0xDCAD2C | `+[NTESVCJailbreakCheck …]` — an 8-byte `return true;` NetEase SDK stub, not BDGP's integrity check |
+| `stopTrace` @0x8DC7C | `-[LDNetTraceRoute stopTrace]` — NetEase network traceroute stop (`isrunning=NO`), not anti-debug |
+| `MTML` / `FBSDKModelManager` | Facebook SDK on-device ML model manager, not a Moonton integrity check |
+| `Cheat : SingletonMonoBehaviour` (14168) | a developer GM/debug console (`gm`, `udp`, `ping`…), not detection |
+| `PerformanceDetection` / `PreformanceStrategy` | GPU/MD5/float **benchmarking** for graphics tiering; `TestMD5Performance` is a CPU benchmark, not integrity; `m_bEmulator` is a perf-tier hint |
+| `accelerate_rate*` on `LogicFramePerformanceData` | frame-pacing / logic-thread catch-up telemetry, not speedhack |
+| `GSDK*` recording/voice/login, `*BanChat`/`GMBan`, Wwise `AkBank*`, BCL `Debugger*`/`SecureString`, `ZawgyiDetector` | framework/engine/SDK features, unrelated to AC |
+
+```
+
+`docs/navi-integrity-vm.md`:
+
+```md
+# The Navi Integrity VM in MLBB (`navi_pbc_1185` / `byteVMMain`)
+
+MLBB's integrity/risk telemetry is driven by a **downloaded Navi bytecode module**, not by
+native code alone. Navi is ByteDance's WASM-derived VM; MLBB ships a tiny loader in
+`UnityFramework` and pulls the actual integrity logic as a server-delivered module. The
+active 2.2.23 integrity module is **`navi_pbc_1185`**
+(`navi_pbc_1185.e0.voice_plugin.plugin`); its entry `byteVMMain` produces the body that is
+encrypted and POSTed to `gpsdk-sg.bytegsdk.com/risk_ctl/report`.
+
+All VM behavior below was recovered by running the module inside a **sandboxed Python
+interpreter** (flat `bytearray`, modeled libc, no native execution, no syscalls) — the module
+file is never imported or run as code.
+
+---
+
+## 1. Delivery chain (how the bytecode arrives)
+
+The integrity logic is not in the IPA; it is fetched at runtime and unwrapped through a
+chain, then handed to the Navi loader:
+
+```
+GSDK manifest (GET /game/v1/send, signed)                 → list of modules + Sha1
+   │
+   ▼
+<name>_<id>.ccf  (BytePlus TOS CDN, public GET)           e.g. navi_pbc_1185_<id>.ccf
+   │   DEAD0CCF container → chained-XOR → protobuf → ZIP
+   ▼
+voice_plugin.plugin  (outer Navi plugin, magic 00 90 67 37)
+   │   per-section XOR, pkg version 0x10000000, pool record 0x55, remapped section IDs
+   ▼
+inner Navi module (magic 00 67 F9 F5)  →  byteVMMain + data/pool sections
+```
+
+The CDN object is public (no signature needed); the signed manifest fetch
+(`/game/v1/send`) only enumerates names + Sha1. Either path yields the `.ccf`, which unwraps
+to the Navi module.
+
+---
+
+## 2. `byteVMMain` is a single-check state machine
+
+The prologue reads one 32-bit word from the module's data section —
+`config[304]` = `mem32[global[1] + 0x130]` — and dispatches on it. **Each value runs exactly
+one check and emits one `testFun7` report record**, then recomputes the next state from the
+same word and loops. The server-pushed risk policy sets this word; the static template ships
+it as `0`, so only the summary check runs unless the server selects another.
+
+| `config[304]` | record emitted (`testFun7 cat/chk`) | meaning |
+|:---:|---|---|
+| **0** | `cat=2001 chk=2501030` | summary / integrity accumulator |
+| **1** | `cat=2002 chk=2501150` | non-system (injected) image list + per-image vectors |
+| **2** | `cat=2003 chk=2501020` | mach-header integrity fields |
+| **3** | *(no `testFun7`)* | bulk per-image integrity: 12 `testFun135` vectors |
+| **4** | *(no `testFun7`)* | `vm_region_64` memory probe + per-image vector |
+| 5–16 | *(none in this template)* | other check types / crypto-serialize paths |
+
+`cat`/`chk` are hard-coded pool constants, not input-dependent. Record emission is gated
+**solely** by `config[304]` — the return values of the native helpers (`testFun3/5/36/135/56`)
+do **not** gate any record (verified by sweeping each over `{0,1,0x7fffffff,0xffffffff}`).
+
+---
+
+## 3. The three report records
+
+`testFun7(category, checkid, ptr, len)` (module import 2, native handler `0x02fa16cc`) is the
+report sink. All three write the same scratch buffer at frame offset `+5504`.
+
+### Record A — summary / integrity accumulator (`2001 / 2501030`)
+- `snprintf` format `"%s,%s,%x,%x"` → `(strA, strB, integrity_xor32, count)`.
+- Template output `",,277cd757,0"`: the two `%s` are hex sub-digests filled by native handlers
+  (empty when stubbed); `%x[0]` = the XOR-fold integrity value (§4); `%x[1]` = a counter.
+
+### Record B — non-system (injected) image list (`2002 / 2501150`)
+- Built by manual byte copy with `'|'` separators.
+- Pipe-delimited identifiers of **non-system** loaded images; images under `/usr/lib` or
+  `/System/Library` are filtered out (the literal `/System/Library` prefix lives at data `+0x0`).
+- Example with a planted injected dylib: `"UnityFramework|libinject.dylib|"` (libSystem
+  filtered). This is the injected-dylib / foreign-image check. The data section also carries the
+  literal target `UnityFramework.framework/UnityFramework`.
+- After the list, it re-enumerates and calls **`testFun135` once per non-system image** with a
+  312-byte per-image integrity vector (§5).
+
+### Record C — mach-header integrity fields (`2003 / 2501020`)
+- `snprintf` format `"%d,%s,%s"`; `%d` = **`ncmds` of image 0's `mach_header_64`** (verified:
+  header `ncmds` 1/5/9 → `"1,,"`/`"5,,"`/`"9,,"`). Reads only image-0 header bytes `[16,40)`
+  (ncmds / sizeofcmds / flags / first load command).
+
+---
+
+## 4. The integrity hash — a seeded XOR-fold (reproduced byte-for-byte)
+
+The `%x` in Record A is **not** a cryptographic hash. The accumulator loop (byteVMMain
+ordinals 76–94) decodes to:
+
+```python
+acc = 0x9dc56789                       # fixed literal, pool[293]
+# L5 = an 8192-byte heap buffer = 512 × 16-byte records,
+# filled per enumerated image with that image's mach_header_64 + load commands:
+for i in range(0, 8192, 4):
+    acc ^= u32_le(L5[i:i+4])           # op 0x15 == XOR
+integrity32 = acc                      # == 0x277cd757  (MATCHES the module's emitted %x)
+```
+
+i.e. **`integrity32 = 0x9dc56789 XOR (XOR of every little-endian uint32 across the 8 KB
+mach_header+load-commands buffer)`**. Confirmed against a live 8 KB fold buffer (head dwords
+`feedfacf 0100000c 00000000 <filetype> <ncmds> <sizeofcmds> <flags> … 0x19(LC_SEGMENT_64)
+0x48 "__TEXT" …`) and reproduced in plain Python → `0x277cd757`, exact.
+
+Properties:
+- Image **body/segment payload bytes do not change the value** — only header + load-command
+  bytes and the image count/set do. It is deliberately a seeded fold, so it matches **no**
+  MurmurHash3 / CRC32 / plain sum (there are no such constants in the pool).
+- The module *also* contains SHA-256 (pool IVs `6a09e667 bb67ae85 3c6ef372 a54ff53a`) and
+  ChaCha20 (`"expand 32-byte k"`), but those sit on the later serialize/encrypt (wire) path,
+  not on these plaintext integrity records.
+
+This matches an independently-devirtualized version of the same algorithm.
+
+---
+
+## 5. Per-image integrity vector (`testFun135`)
+
+In selectors 1/3/4 the per-image detail is not a `testFun7` record; it is handed to the native
+sink **`testFun135`** (module import 15, native `0x02fa3524`) as a **312-byte = 39-slot
+uint32 vector**, once per non-system image:
+
+```
+image "UnityFramework":  39 u32 slots, 13 nonzero  (slots 0-4,8,12,13,16,20,21,22,28)
+image "libinject.dylib": 39 u32 slots, 13 nonzero  (same layout; slots 12,13,16,21,28 differ)
+```
+
+Slots are content-derived per image: structural slots match across images, while the slots
+that differ track per-image differences (filetype, name, header layout). The summary
+accumulator (§4) aggregates these. The vector is wrapped as an **IVNH** toy-RSA packet by the
+module's `f26` (see [structures.md](structures.md#navi-ivnh-packet)).
+
+---
+
+## 6. Native host bridge
+
+The VM reaches the report path through a fixed set of imported native handlers. Modeled for
+recovery as:
+
+| idx | import | role |
+|:---:|---|---|
+| 5 | `testFun53` → `_dyld_image_count` | image count |
+| 4 | `testFun55` → `_dyld_get_image_name(i)` | image name ptr |
+| 3 | `testFun54` → `_dyld_get_image_header(i)` | `mach_header_64` + LC ptr |
+| 0 | `testFun56` → `vm_region_64` | writes base/len, returns 0 |
+| 2 | `testFun7` | **report sink** `(cat, chk, bytes)` |
+| 15 | `testFun135` | **per-image sink** (39-slot vector) |
+| 6/7/8 | `testFun3` / `testFun36` / `testFun5` | device/context writers (200-byte buffers) |
+| 1 | `testFun98` | small int used in helper arg lists |
+| 9–19 | time / malloc / free / rand / srand / snprintf / calloc / exit / memset / memcpy | modeled libc |
+
+The native side supplies **all** raw data (image enumeration, headers, memory regions); the
+bytecode only enumerates, filters (`/usr/lib`, `/System/Library`), folds, formats, and emits.
+This is the key architectural point: **the integrity policy is downloadable and server-gated**
+(`config[304]`), while the data collection is native — so Moonton can change which integrity
+check runs, server-side, without shipping an app update.
+
+---
+
+## 7. Relationship to the GSDK report
+
+`byteVMMain`'s output is exactly what the native GSDK layer serializes into the
+`/risk_ctl/report` body (device/anti-cheat fingerprint) and encrypts. The loaded-image list +
+`vm_region_64` + integrity fold here correspond to the risk payload's loaded-image and
+anti-tamper fields documented in [structures.md](structures.md#gsdk-report-schema).
+
+```
+
+`docs/request-signing-and-transport.md`:
+
+```md
+# Request signing & report transport
+
+How MLBB authenticates its GSDK/TTNet traffic and ships the anti-cheat reports. The signer is
+**native** (statically linked into `UnityFramework`, segment `__BD_TEXT`), not Navi bytecode.
+Two builds were confirmed to use an **identical algorithm**: 2.1.61 (plaintext strings) and
+2.2.16 / 2.2.23 (OLLVM + MBA + encrypted strings).
+
+---
+
+## The three headers
+
+| Header | Value |
+|--------|-------|
+| `X-Khronos` | `str((uint32)unix_ts)` |
+| `X-SS-STUB` | `MD5(request_body)` uppercase hex — **POST only**; absent on GET (→ 16 zero bytes) |
+| `X-Gorgon` | 52-char hex of the 26-byte signature over `(url, cookie, stub, khronos)` |
+
+`X-SS-STUB` is both a standalone header **and** an input to X-Gorgon (its first 4 bytes feed
+the signing buffer). All three were validated byte-for-byte against live device traffic on
+2.2.23 and accepted by the production server.
+
+---
+
+## X-Gorgon algorithm
+
+Builder `sub_2DA75EC` (2.1.61) / `sub_D35124` (2.2.x) returns `{X-Gorgon, X-Khronos}` from
+`(url, headers)`:
+
+1. **Assemble 20-byte input** = `md5(query)[0:4] | stub[0:4] | md5(cookie)[0:4] |
+   md5(session_id)[0:4] | khronos_BE`, where
+   - `query` = `absoluteString` between `?` and `#`, `CC_MD5`'d;
+   - `stub` = hex-decoded `X-SS-STUB` (or 16 zeros);
+   - `session_id` = cookie `session_id=` value MD5 (or zeros).
+2. **Core** `sub_2DA6C58` / `sub_D339E8` — an RC4-like keystream with a **broken swap** (KSA &
+   PRGA do `S[i]=S[j]` but never write back `S[j]`, so stock RC4 does **not** match). Key:
+   ```c
+   key[8] = { 0xD9, flags_hi, (r>>8)&0xFF, 0, (r>>16)&0xFF, (r>>24)&0xFF, flags_lo, 0 };
+   // r = self-code hash (CRC poly 0x04C11DB7 over first 28 bytes of own code); per-build.
+   //     r = 0x0d4326d9 for 2.1.61.
+   ```
+3. **Per-byte finalize**: `nibble-swap(b) ^ next_byte`, then `n ^ ~reverse_bits(t)`.
+4. **Output** = 6-byte header `{0x83,0,0,0,flags_hi,flags_lo}` + 20 transformed bytes = 26 →
+   hex → 52 chars. `flags` observed = 0 on device.
+
+Reproduction: [`tools/xgorgon_reimpl.py`](../tools/xgorgon_reimpl.py)
+(`sign(url, cookie, x_ss_stub, khronos, flags=0, r=0x0d4326d9)`). No per-device secret is
+involved, so a valid signature can be minted entirely offline — confirmed by self-minting a
+fresh `X-Gorgon` that the production server accepted (returning the module manifest).
+
+---
+
+## Report body transport
+
+Reports go to `gpsdk-sg.bytegsdk.com`:
+- `/game/v1/report` — session telemetry — `protobuf → zlib → XTEA-CBC` (header byte `0x02`).
+- `/risk_ctl/report` — device/anti-cheat fingerprint — same, then an outer
+  `AES-128-CBC(PKCS7)` layer.
+
+Full key material, the XTEA package layout, the inner padding/CRC16 framing, and the decoded
+protobuf schemas are in [structures.md](structures.md#report-wire-crypto-envelope) and
+[structures.md](structures.md#gsdk-report-schema). Decryptor:
+[`tools/gsdk_decrypt.py`](../tools/gsdk_decrypt.py) (`python3 -I gsdk_decrypt.py <log with
+BODYB64>`), CRC16-verified end-to-end.
+
+Module manifests are fetched with `GET /game/v1/send` (signed as above); the modules
+themselves are public objects on the BytePlus TOS CDN (`*.ccf`, no signature required).
+
+```
+
+`docs/structures.md`:
+
+```md
+# Reverse-engineered structures
+
+Data layouts recovered across the MLBB stack. All device identifiers are **placeholders**
+(`<…>`); only algorithm constants derived from public values (app id `6571`, sdk version) are
+shown literally.
+
+- [GSDK report schema](#gsdk-report-schema)
+- [Report wire-crypto envelope](#report-wire-crypto-envelope)
+- [X-Gorgon signing buffer](#x-gorgon-signing-buffer)
+- [il2cpp registration structs (v29.1)](#il2cpp-registration-structs-v291)
+- [il2cpp metadata header obfuscation](#il2cpp-metadata-header-obfuscation)
+- [MLBB custom inline Il2CppType table](#mlbb-custom-inline-il2cpptype-table)
+- [Navi IVNH packet](#navi-ivnh-packet)
+
+---
+
+## GSDK report schema
+
+Two encrypted bodies are POSTed to `gpsdk-sg.bytegsdk.com` as `application/octet-stream`.
+Decoded protobuf (field numbers as on the wire):
+
+### `/risk_ctl/report` — device / anti-cheat fingerprint
+```proto
+message RiskReport {
+  string scope        = 1;   // "set_deviceid"
+  string sdk_version  = 2;   // "2.7.0"
+  string report_uuid  = 3;
+  string did          = 4;
+  int64  unix_ts      = 6;
+
+  message Hardware {         // f7
+    string product  = 3;     // "iPhone"
+    string board    = 5;     // e.g. "D84AP"
+    string screen   = 6;     // "2796,1290"
+    string model    = 8;     // "iPhone16,2"
+    int64  ram      = 11;
+    int64  disk_total = 12;
+    int64  disk_free  = 13;
+  }
+  message Identifiers {      // f8  (vendor id, IDFV/install UUIDs, sandbox id, keychain hash)
+    string vendor_id = 1; string idfv = 3; string install_uuid = 4; string uuid5 = 5;
+    string sandbox   = 6;    // ".sb-<id>"
+    string keychain  = 7;    // keychain hash
+  }
+  message App {              // f9
+    string bundle = 4;       // "com.mobile.legends"
+    string exe    = 5;       // "legends"
+    int32  aid    = 6;       // 6571
+    string ver    = 7;       // "2.2.23"
+    string vendor = 8;       // "Apple"
+    string region = 9;       // e.g. "SG"
+    string build  = 10;      // OS build
+    string os     = 11;      // "17.2.1"
+    string bundle_path = 12;
+    string team_id = 13;     // <TEAMID>
+  }
+  message ProcEnv {          // f10
+    // f2 bundle file-times {a,m,c,b}; f4 uid; f17[] all process environment vars
+    //   (HOME, TMPDIR, XPC_SERVICE_NAME=…[pid], PATH, USER, SHELL, MONO_*, …)
+  }
+  message Runtime {          // f11  tz, locale, "iOS", os ver, "ARM64E", UUID, dyld cache id, ts
+  }
+  message AntiTamper {       // f12.f4 (JSON string)
+    // {"aslr":<KASLR slide>,"bootHash":"<hash>@/dev/disk1s1","MetaUUID1":…,"MetaUUID2":…,
+    //  "PTPSerialNumber":…,"MCMetaTime":…}
+    // plus the sub_D3D130 JSON: {"isInstallByTrollStore","frameworkCount","bundleCount",
+    //  "imageCount","riskModsCount","csstatus"}
+  }
+  message Network {          // f13  f1{lan_ip,bcast,"wifi"} + VPN utun ifaces + accelerometer stream
+  }
+}
+```
+This is exactly what the Navi module `navi_pbc_1185` collects (dyld image enumeration +
+`vm_region_64` + integrity fold), serialized and encrypted by GSDK.
+
+### `/game/v1/report` — session telemetry (lighter)
+```proto
+message GameReport {
+  message Identity { // f9: aid, open_id, did, server, role, sdk "2.7.0", install_uuid, event_idx }
+  message Event    { // f10: device sub (os/model/sdk) + f2000 unix_ts + f2001 tz_offset }
+}
+```
+
+---
+
+## Report wire-crypto envelope
+
+```
+protobuf → zlib(compress2) → XTEA-CBC               → POST /game/v1/report   (hdr 0x02)
+protobuf → zlib → XTEA-CBC → AES-128-CBC(PKCS7)      → POST /risk_ctl/report
+```
+
+**AES-128-CBC** (risk_ctl only, outermost — strip first):
+- key = `SHA1("<app_id>")[:16]` = `SHA1("6571")[:16]` = `c2e97a2e92bc115500360ddbe2793cdd`
+- IV  = `SHA1("<sdk_version>")[:16]` = `SHA1("2.7.0")[:16]` = `d5191657a84fc8d54327e42ccdc17707`
+  - (2.1.61 used sdk `"2.5.0"` → IV `0456783a249ba3512f989caa6cb2764b`)
+
+**XTEA-CBC package** `[hdr:1][ciphertext][iv0: LE32 at end]`:
+```c
+uint32 key[4] = { 0x0101BADF, 0x00DBADF0, 0x0D0101CC, 0x010101DD };  // big-endian words
+uint32 delta  = 0x9E3779B9;
+int    rounds = 32 + 8 * (iv0 % 5);
+// CBC IV = iv0(LE32) ‖ CD AB 00 00 ;  hdr = 0x02 (game) / ct[0]^3 (risk)
+```
+**Inner plaintext** `[pad(low 3 bits = n)][(3-n)&3 junk bytes][data][crc16 hi,lo]`, zero-padded
+to 8; CRC16-CCITT. `data` → zlib inflate → protobuf.
+
+Keys/algorithm are **identical across 2.1.61 / 2.2.16 / 2.2.23** (XTEA core verified by
+emulation: `v0=0x3B96EC18 v1=0x48DB3B7B` on input `00..07`). Decryptor:
+[`tools/gsdk_decrypt.py`](../tools/gsdk_decrypt.py).
+
+---
+
+## X-Gorgon signing buffer
+
+TTNet requests are signed with **X-Gorgon + X-Khronos + X-SS-STUB** (see
+[request-signing-and-transport.md](request-signing-and-transport.md)). The signer builds a
+64-byte buffer (4 × 16-byte parts), takes the first 4 bytes of each part + the big-endian
+timestamp as a 20-byte input, runs a broken-swap RC4 + a per-byte finalize, and emits:
+
+```c
+struct XGorgon {              // 26 bytes → hex → 52-char header
+  uint8  header[6];           // { 0x83, 0, 0, 0, flags_hi, flags_lo }   (flags observed = 0)
+  uint8  transformed[20];     // nibble-swap ^ next ; then n ^ ~revbits(t)
+};
+// input20 = md5(query)[0:4] | stub[0:4] | md5(cookie)[0:4] | md5(session_id)[0:4] | khronos_BE
+//   query   = absoluteString between '?' and '#'   (CC_MD5)
+//   stub    = hex-decode of X-SS-STUB  ( = MD5(body).upper() for POST, else 16 zeros )
+//   session = cookie "session_id=" value MD5, else zeros
+// RC4 key = [0xD9, flags_hi, (r>>8), 0, (r>>16), (r>>24), flags_lo, 0]
+//   r = self-code CRC (poly 0x04C11DB7 over first 28 bytes of own code); 0x0d4326d9 for 2.1.61
+```
+`X-Khronos` = `str((uint32)unix_ts)`. Reimpl: [`tools/xgorgon_reimpl.py`](../tools/xgorgon_reimpl.py).
+
+---
+
+## il2cpp registration structs (v29.1)
+
+MLBB's il2cpp is **version 29.1**. The runtime registration stub (`sub_5DF2B04` in 2.2.23)
+calls `il2cpp_codegen_register(&CodeRegistration, &MetadataRegistration, &CodeGenOptions)`.
+
+```c
+// Il2CppCodeRegistration (v29.1) — ulong fields (counts + pointers), in order:
+struct Il2CppCodeRegistration {
+  u64 reversePInvokeWrapperCount,    reversePInvokeWrappers;
+  u64 genericMethodPointersCount,    genericMethodPointers;
+  u64 /* 29.1 */                     genericAdjustorThunks;      // extra ptr, shares count above
+  u64 invokerPointersCount,          invokerPointers;
+  u64 unresolvedVirtualCallCount;    // 29.1: unresolvedIndirectCallCount
+  u64 unresolvedVirtualCallPointers;
+  u64 /* 29.1 */                     unresolvedInstanceCallPointers, unresolvedStaticCallPointers;
+  u64 interopDataCount,              interopData;
+  u64 windowsRuntimeFactoryCount,    windowsRuntimeFactoryTable;
+  u64 codeGenModulesCount,           codeGenModules;             // count == number of assemblies
+};
+// Il2CppMetadataRegistration (v29) — the fieldOffsetsCount/typeDefinitionsSizesCount pair
+// both equal typeDefinitionsCount and are the reliable signature for locating it:
+struct Il2CppMetadataRegistration {
+  i64 genericClassesCount;   u64 genericClasses;
+  i64 genericInstsCount;     u64 genericInsts;
+  i64 genericMethodTableCount; u64 genericMethodTable;
+  i64 typesCount;            u64 types;              // ← see custom inline table below
+  i64 methodSpecsCount;      u64 methodSpecs;
+  i64 fieldOffsetsCount;     u64 fieldOffsets;       // == typeDefinitionsCount
+  i64 typeDefinitionsSizesCount; u64 typeDefinitionsSizes;  // == typeDefinitionsCount
+  u64 metadataUsagesCount;   u64 metadataUsages;     // unused for v29
+};
+// Il2CppType — 16 bytes on arm64:
+struct Il2CppType {
+  u64 data;          // pointer (class/generic), OR a small index for VAR/MVAR generic params
+  u32 bits;          // attrs:16 | type:8 | num_mods:5 | byref:1 | pinned:1 ...
+  u32 _pad;
+};
+```
+
+---
+
+## il2cpp metadata header obfuscation
+
+`global-metadata.dat` is **not encrypted** (magic `0xFAB11BAF` valid, body plaintext). Two
+lightweight tricks over stock **il2cpp v29**:
+
+```
+offset 0x00  u32 sanity   = 0xFAB11BAF
+offset 0x04  u32 version  = 0x00000400 (1024)   ← SPOOFED (real = 29)
+offset 0x08  u32 extra    = 1                    ← INSERTED junk dword
+offset 0x0C  (offset,size)[30]                   ← 30 section pairs start here, not at 0x08
+```
+The 30 pairs chain contiguously to EOF; first offset `0xFC` = header size. This build omits
+one tail section (`exportedTypeDefinitions`) vs stock v29's 31. **Transcode → standard v29:**
+drop the extra dword, add +4 to every section offset, write version 29, append an empty 31st
+section. (Published as a dumper module; details out of scope for this struct note.)
+
+---
+
+## MLBB custom inline Il2CppType table
+
+The one non-standard twist that blocks a stock il2cpp dumper: `MetadataRegistration.types`
+points **not** to an `Il2CppType**` pointer array (the il2cpp norm) but to an **inline array of
+16-byte `Il2CppType` structs**. Read as 8-byte pointers it looks like
+`[data_ptr, bits, data_ptr, bits, …]` — e.g. `0x07e72aa8, 0x00150000(GENERICINST),
+0x00000185(generic-param data), 0x001c0000, …`. Correct handling is `types[i] = types_base +
+i*sizeof(Il2CppType)`, i.e. read inline structs rather than dereference pointers.
+
+---
+
+## Navi IVNH packet
+
+The per-image integrity vector (`testFun135`, 39 × u32 = 312 bytes; see
+[navi-integrity-vm.md](navi-integrity-vm.md#5-per-image-integrity-vector-testfun135)) is wrapped
+by the module's `f26` into an **IVNH** toy-RSA packet:
+
+```c
+struct IVNH {
+  char   magic[4];     // "IVNH"
+  u32    modulus_a;    // 0x1111cd7d
+  u32    modulus_b;    // 0xd098ae0d
+  u32    exponent;     // 0xc8f3f801
+  // … RSA-wrapped 39-slot u32 integrity vector follows
+};
+```
+The summary record's integrity value is the seeded XOR-fold
+`0x9dc56789 XOR (XOR of all LE u32 over each image's 8 KB mach_header+load-commands buffer)`
+(seed = pool[293]); reproduced exactly as `0x277cd757`.
+
+```
+
+`tools/gsdk_decrypt.py`:
+
+```py
+import sys,base64,re,struct,zlib,hashlib,subprocess
+LOG=sys.argv[1]
+AES_KEY=hashlib.sha1(b"6571").hexdigest()[:32]
+AES_IV =hashlib.sha1(b"2.7.0").hexdigest()[:32]
+XK=[0x0101BADF,0x00DBADF0,0x0D0101CC,0x010101DD]
+M=0xffffffff
+def xtea_dec(v0,v1,rounds):
+    d=0x9E3779B9; s=(d*rounds)&M
+    for _ in range(rounds):
+        v1=(v1-((((v0<<4)&M ^ v0>>5)+v0 ^ (s+XK[(s>>11)&3]))&M))&M
+        s=(s-d)&M
+        v0=(v0-((((v1<<4)&M ^ v1>>5)+v1 ^ (s+XK[s&3]))&M))&M
+    return v0,v1
+def xtea_cbc_dec(ct, iv0):
+    rounds=32+8*(iv0%5)
+    iv=struct.pack('<I',iv0)+b'\xcd\xab\x00\x00'
+    prev=iv; out=bytearray()
+    for i in range(0,len(ct),8):
+        blk=ct[i:i+8]
+        v0,v1=struct.unpack('>II',blk)
+        d0,d1=xtea_dec(v0,v1,rounds)
+        pt=struct.pack('>II',d0,d1)
+        out+=bytes(a^b for a,b in zip(pt,prev))
+        prev=blk
+    return bytes(out)
+def aes_cbc_dec(data):
+    r=subprocess.run(["openssl","enc","-d","-aes-128-cbc","-K",AES_KEY,"-iv",AES_IV,"-nopad"],
+                     input=data,capture_output=True)
+    return r.stdout
+def unwrap_xtea_pkg(pkg):            # [hdr:1][ct][iv0 LE32]
+    ct=pkg[1:-4]; iv0=struct.unpack('<I',pkg[-4:])[0]
+    pt=xtea_cbc_dec(ct,iv0)
+    # find zlib stream
+    for off in range(0,min(len(pt),12)):
+        if pt[off]==0x78 and pt[off+1] in (0x01,0x9c,0xda):
+            try: return zlib.decompressobj().decompress(pt[off:]), off, iv0
+            except Exception: pass
+    return None, None, iv0
+def read_varint(d,i):
+    r=s=0
+    while i<len(d):
+        b=d[i]; i+=1; r|=(b&0x7f)<<s
+        if not b&0x80: return r,i
+        s+=7
+    return None,i
+def pb(d,depth=0):
+    out=[]; i=0
+    while i<len(d):
+        t,i=read_varint(d,i)
+        if t is None: break
+        f=t>>3; wt=t&7
+        if f==0 or wt in (3,4,6,7): break
+        if wt==0: v,i=read_varint(d,i); out.append((f,'int',v))
+        elif wt==2:
+            ln,i=read_varint(d,i)
+            if ln is None or i+ln>len(d): break
+            sub=d[i:i+ln]; i+=ln
+            if sub and all(32<=c<127 or c in (9,10,13) for c in sub): out.append((f,'str',sub.decode('latin1')))
+            elif depth<4 and sub:
+                n=pb(sub,depth+1); out.append((f,'msg',n) if n else (f,'bytes',sub.hex()[:40]))
+            else: out.append((f,'bytes',sub.hex()[:40]))
+        elif wt==5: out.append((f,'i32',struct.unpack('<I',d[i:i+4])[0])); i+=4
+        elif wt==1: out.append((f,'i64',struct.unpack('<Q',d[i:i+8])[0])); i+=8
+    return out
+def show(n,ind=2):
+    for f,t,v in n:
+        if t=='msg': print(' '*ind+f"f{f} {{"); show(v,ind+2); print(' '*ind+'}')
+        else: print(' '*ind+(f"f{f} {t}: {v!r}")[:200])
+
+txt=open(LOG).read()
+for b in txt.split("===== "):
+    if 'BODYB64=' not in b: continue
+    url=b.split('\n',1)[0]
+    ep=url.split('?')[0].split('/',3)[-1]
+    body=base64.b64decode(re.search(r'BODYB64=(\S+)',b).group(1))
+    print("\n"+"#"*70); print("EP:",ep,"len",len(body))
+    pkg=body
+    if 'risk_ctl' in ep:
+        aes_pt=aes_cbc_dec(body)
+        # strip PKCS7
+        if aes_pt and 1<=aes_pt[-1]<=16: aes_pt=aes_pt[:-aes_pt[-1]]
+        print("  AES-CBC decrypted:",len(aes_pt),"bytes, head",aes_pt[:8].hex())
+        pkg=aes_pt
+    data,off,iv0=unwrap_xtea_pkg(pkg)
+    print(f"  XTEA iv0={iv0:#x} rounds={32+8*(iv0%5)} zlib@+{off}")
+    if data is None: print("  !! zlib not found"); continue
+    print(f"  INFLATED protobuf: {len(data)} bytes")
+    print("  --- strings ---")
+    for m in re.finditer(rb'[\x20-\x7e]{3,}',data): print("   ",m.group().decode()[:120])
+    print("  --- protobuf ---")
+    show(pb(data))
+
+```
+
+`tools/xgorgon_reimpl.py`:
+
+```py
+#!/usr/bin/env python3
+"""X-Gorgon / X-Khronos reimplementation (MLBB TTNet, builds 2.1.61 & 2.2.16).
+Reconstructed from static RE of sub_2DA6C58 (core) and the 20-byte input builder.
+Core verified vs IDA emulation on input 00..13 (26 bytes). flags=0 default.
+"""
+import hashlib, struct, time
+
+R_2161 = 0x0d4326d9   # sub_2DA6A4C self-code hash constant (per-build; 2.2.16 differs)
+
+def _swnib(x): return ((x >> 4) | (x << 4)) & 0xff
+def _revbits(x): return int(f'{x & 0xff:08b}'[::-1], 2)
+
+def gorgon_core(data, flags=0, r=R_2161):
+    key = [0xD9, (flags >> 8) & 0xff, (r >> 8) & 0xff, 0,
+           (r >> 16) & 0xff, (r >> 24) & 0xff, flags & 0xff, 0]
+    S = list(range(256)); j = 0
+    for i in range(256):                       # KSA with BROKEN swap (S[j] not written)
+        j = (j + S[i] + key[i & 7]) & 0xff
+        S[i] = S[j]
+    d = bytearray(data); i = j = 0; n = len(d)
+    for k in range(n):                         # PRGA with same broken swap
+        i = (i + 1) & 0xff; j = (j + S[i]) & 0xff
+        S[i] = S[j]
+        d[k] ^= S[(S[i] + S[j]) & 0xff]
+    # final transform: nibble-swap ^ next byte, then n ^ ~revbits
+    t = _swnib(d[0]) ^ (d[1] if n >= 2 else 0)
+    d[0] = (n ^ ~_revbits(t)) & 0xff; first = d[0]
+    for k in range(n - 1):
+        nxt = d[k + 2] if k + 2 < n else (first if k == n - 2 else 0)
+        t = _swnib(d[k + 1]) ^ nxt
+        d[k + 1] = (n ^ ~_revbits(t)) & 0xff
+    hdr = bytes([0x83, 0x00, 0, 0, (flags >> 8) & 0xff, flags & 0xff])
+    return hdr + bytes(d)
+
+def _md5_4(b): return hashlib.md5(b).digest()[:4]
+
+def ss_stub(body):
+    """X-SS-STUB = MD5(request body), uppercase hex (verified on live POSTs)."""
+    return hashlib.md5(body if isinstance(body, (bytes, bytearray)) else body.encode()).hexdigest().upper()
+
+
+def build_input20(url, x_ss_stub, cookie, khronos):
+    # query = substring of absoluteString between '?' and '#'
+    q = ''
+    if '?' in url:
+        q = url.split('?', 1)[1].split('#', 1)[0]
+    p_query = _md5_4(q.encode())
+    # stub: hex-decode x-ss-stub (32 hex -> 16 bytes); take [0:4]; else zeros
+    if x_ss_stub and len(x_ss_stub) == 32:
+        try: p_stub = bytes.fromhex(x_ss_stub)[:4]
+        except ValueError: p_stub = b'\0\0\0\0'
+    else:
+        p_stub = b'\0\0\0\0'
+    p_cookie = _md5_4(cookie.encode()) if cookie else b'\0\0\0\0'
+    sid = ''
+    if cookie:
+        for part in cookie.replace(' ', '').split(';'):
+            if part.startswith('session_id='):
+                sid = part[len('session_id='):]; break
+    p_sid = _md5_4(sid.encode()) if sid else b'\0\0\0\0'
+    kb = struct.pack('>I', khronos & 0xffffffff)
+    return p_query + p_stub + p_cookie + p_sid + kb
+
+def sign(url, cookie=None, x_ss_stub=None, body=None, khronos=None, flags=0, r=R_2161):
+    if body is not None and x_ss_stub is None: x_ss_stub = ss_stub(body)
+    if khronos is None: khronos = int(time.time())
+    inp = build_input20(url, x_ss_stub, cookie, khronos)
+    g = gorgon_core(inp, flags, r)
+    out = {'X-Gorgon': g.hex(), 'X-Khronos': str(khronos), '_input20': inp.hex()}
+    if x_ss_stub: out['X-SS-STUB'] = x_ss_stub
+    return out
+
+if __name__ == '__main__':
+    tv = bytes(range(0x14))            # 00..13 test vector (20 bytes)
+    out = gorgon_core(tv, 0)
+    print('core(00..13, flags=0) =', out.hex(), f'({len(out)} bytes)')
+    print('core(00..13, flags=0x61) =', gorgon_core(tv, 0x61).hex())
+    print()
+    print('full sign example:')
+    import json
+    print(json.dumps(sign(
+        url='https://api.mobilelegends.com/sdk/api/1/user/login?aid=123&region=US',
+        cookie='session_id=DEADBEEF1234; uid=42',
+        x_ss_stub='00112233445566778899aabbccddeeff',
+        khronos=1788342639, flags=0), indent=2))
+
+```
