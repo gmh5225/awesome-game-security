@@ -4,8 +4,9 @@ kind: entity
 topics: [reverse-engineering, game-hacking]
 sources:
   - wiki/sources/descriptions/CheatEngineNet__CheatEngine.Client.md
+  - wiki/sources/descriptions/CheatEngineNet__CheatEngine.Mcp.md
   - wiki/sources/README-categories.md
-updated: 2026-11-03
+updated: 2026-12-03
 confidence: medium
 ---
 
@@ -13,7 +14,7 @@ confidence: medium
 
 **CheatEngine.Client** (CheatEngineNet/CheatEngine.Client) is the official high-level, **lifecycle-safe** C# library for building **in-process** plugins that run inside [[cheat-engine]] on **Windows x64**. It wraps **CheatEngine.SDK** with activation-scoped dependency injection, typed memory access, AOB and value scanning, process selection, address tables, assembly and Auto Assembler helpers, and generated Lua bindings—without exposing raw host handles to plugin code. (source: wiki/sources/descriptions/CheatEngineNet__CheatEngine.Client.md)
 
-Distinct from external orchestrators ([[harness-for-rea]], [[cheatengine-mcp-bridge]]) that drive CE from outside the process, and from hand-rolled SDK glue: this stack targets **maintainable, testable** plugin code for memory inspection, game modification, and reverse-engineering workflows.
+Distinct from external orchestrators ([[harness-for-rea]], [[cheatengine-mcp-bridge]], [[cheat-engine-mcp]]) that drive CE from outside or beside the process, and from hand-rolled SDK glue: this stack targets **maintainable, testable** plugin code for memory inspection, game modification, and reverse-engineering workflows. Companion MCP gateway [[cheat-engine-mcp]] exposes the live CE 7.7 runtime to AI clients via 200+ structured tools. (source: wiki/sources/descriptions/CheatEngineNet__CheatEngine.Mcp.md)
 
 ## Architecture
 
@@ -42,4 +43,4 @@ Distinct from external orchestrators ([[harness-for-rea]], [[cheatengine-mcp-bri
 
 ## Related
 
-[[cheat-engine]] · [[aitools]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]] · [[harness-for-rea]] · [[skid-factory]] · [[cheatengine-mcp-bridge]]
+[[cheat-engine]] · [[cheat-engine-mcp]] · [[aitools]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]] · [[harness-for-rea]] · [[skid-factory]] · [[cheatengine-mcp-bridge]]
