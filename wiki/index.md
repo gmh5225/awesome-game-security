@@ -1992,6 +1992,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [GTA5-DMA-CHEAT](entities/gta5-dma-cheat.md) — GTA V DMA cheat (MemProcFS/VMMDLL + ImGui/DX11; god mode / teleport / vehicle edits; Legacy + Enhanced; CE offset tables incl. BattlEye patches; cheat / game:gta5 [DMA]; fmc999)
 - [gta5view](entities/gta5view.md) — GTA V snapmatic photo & save viewer/editor (proprietary format parse; Viewer/Editor)
 - [gta-reversed-modern](entities/gta-reversed-modern.md) — GTA:SA 1.0 US binary-compatible C++ reimplementation (decompilation / RenderWare-era engine study)
+- [GTA VI PS5 Patches](entities/gta-vi-ps5-patches.md) — Eizovoid; PS Patch System XML for GTA VI PPSA38500 (versioned x86-64 byte/hook patches—FPS unlock, cheat-session/mission fixes, graphics/stability mods; PlayStation / console modding)
 - [LibertyFlux](entities/liberty-flux.md) — GTA IV RAGE engine Rust reimplementation (Ghidra-assisted function replacement; 64-bit Windows/ARM/macOS; checker workers + proxy DLL swap; no game assets; Game Develop / Source)
 - [GTAIII-DE-GoldHook](entities/gtaiii-de-goldhook.md) — GTA III Definitive Edition internal hook cheat (ImGui overlay via DirectX hook; gameplay mods / visual enhancements; gmh5225)
 - [GTAV_DragResize](entities/gtav-dragresize.md) — GTA V drag-to-resize mod (in-game UI/HUD overlay resizing; rendering + input hooks; gmh5225)
