@@ -1735,6 +1735,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass [Xiaomi HyperOS BootLoader Bypass]
 - https://github.com/atlas4381/qualcomm_avb_exploit_poc [Unlocking qualcomm bootloader]
 - https://github.com/AdaUnlocked/2026-All-Brands-Bootloader-Unlock-Status [Continuously updated reference guide to bootloader unlock, root, and iOS jailbreak status across major OEM brands for mobile modding research]
+- https://github.com/antiyro/param02 [Experimental Samsung (Qualcomm) boot-image patch setting param byte 0x02 so cold power-on enters TWRP recovery for headless root adb when Android no longer boots]
 
 > Android Key Attestation
 - https://github.com/quarkslab/android-hardware-attestation-demo [End-to-end PoC bypassing backend hardware Key Attestation by Frida-hooking KeystoreAttestation.generateAttestedKey and relaying the backend nonce to a clean, bootloader-locked device that returns a genuine TEE/StrongBox chain — no TEE tampering or forged certs]
@@ -2428,6 +2429,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/cheat-engine/aitools [Official CE extension integrating LLM agents via registerAITool callbacks, bundled RE skills (memory/pointer scan, Unreal, auto-assembler), and Google AI or local model backends]
 - https://github.com/lolidroid86/Cheat-Eninge-Frankenstien-Build [Custom Cheat Engine 7.5 build backporting HOOK/UNHOOK, ifdef/else/endif AA directives, and AOBSCANFUNCTION from newer CE, with patches, Inno Setup installer, and compat Lua layer]
 - https://github.com/CheatEngineNet/CheatEngine.Client [Official C#/.NET fluent client API for Cheat Engine plugin workflows built on CheatEngine.SDK (memory/AOB scanning, NuGet package)]
+- https://github.com/CheatEngineNet/CheatEngine.Mcp [Official CE 7.7 x64 MCP gateway and in-process plugin with 200+ tools for process attach, memory/AOB scan, pointers, disassembly, structures, Mono/.NET, and Lua via stdio]
 - https://github.com/palepine/GDDumper [Cheat Engine script to dump/inspect Godot 3.x/4.x runtime SceneTree and GDScript]
 - https://github.com/bbfox0703/Mydev-Cheat-Engine-Tables [CT]
 - https://github.com/Hexorg/CheatEngineTables [Collection of Cheat Engine tables curated from CE forums (offline-focused)]
@@ -4459,6 +4461,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/DVRT [DVRT]
 - https://areweanticheatyet.com [A list of games using anti-cheats]
 - https://github.com/AreWeAntiCheatYet/AreWeAntiCheatYet [Crowd-sourced source repo for tracking game anti-cheat support on GNU/Linux, Wine, and Proton]
+- https://github.com/jakub-charkiewicz/anti-cheat-database [CC BY 4.0 CSV/JSON dataset of anti-cheat systems for 72 PC games with kernel-level status, ban types, Steam Deck ratings, and Secure Boot/TPM publisher requirements]
 - https://github.com/jrv97/steam-ai-reporter [Browser extension and userscript that tags Steam store listings with Valve-reported anti-cheat (including kernel-level), AI disclosure, DRM, and related store metadata]
 - https://github.com/IZxMD/ac-compat-research [Vendor-agnostic feasibility study on hosting kernel anti-cheat components on Linux without virtualization, covering LSM, signing, isolation, and ABI constraints]
 - https://github.com/MarceloAlm/EAC-compliance [Arch Linux guide and check-eac-compliance.sh auditor for EAC Linux v2 (Secure Boot, TPM, kernel lockdown, DKMS signing) alongside NVIDIA and VirtualBox]
