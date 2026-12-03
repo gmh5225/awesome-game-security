@@ -755,6 +755,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/openeggbert/free-direct [DirectX 3 (DirectDraw/DirectSound) subset reimplemented on SDL3 for running legacy 2D games]
 - https://github.com/elishacloud/dxwrapper [DirectX DLL wrapper for older games on Win10/11; Dd7to9/d3d8to9, DDrawCompat, ASI loader]
 - https://github.com/2kfi/openvoodoo [Clean-room FOSS shim layer exposing DirectDraw/D3D7–12 and Glide ABIs with software rasterizer, game-local proxy DLL bundle, C ABI, and Rust wrapper]
+- https://github.com/EduApps-CDG/OpenDX [Open-source native DirectX/Direct3D stack for Linux (DRM-backed) to run DirectX games without Wine-style compatibility layers]
 - https://github.com/ShyVortex/dlss-unlocked [DirectX 12 DLL wrapper unlocking DLSS-G, multi-frame generation, and DLSS-NR on RTX 20xx/30xx/40xx in supported games (Windows and Proton)]
 - https://github.com/mesia-unified/mesia-unified [Rust Xbox Series DXGI/D3D12 compatibility layer for Windows (D3D12X HLE, DXIL translation, DirectStorage) enabling native Series builds on PC GPUs]
 - https://github.com/monte-alt/vesper [Rust clean-room Windows x64 DirectX 12 compatibility and renderer-porting runtime for Xbox Series executables (BYO lawful dumps)]
