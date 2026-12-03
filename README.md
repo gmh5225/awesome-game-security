@@ -4463,6 +4463,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://areweanticheatyet.com [A list of games using anti-cheats]
 - https://github.com/AreWeAntiCheatYet/AreWeAntiCheatYet [Crowd-sourced source repo for tracking game anti-cheat support on GNU/Linux, Wine, and Proton]
 - https://github.com/jakub-charkiewicz/anti-cheat-database [CC BY 4.0 CSV/JSON dataset of anti-cheat systems for 72 PC games with kernel-level status, ban types, Steam Deck ratings, and Secure Boot/TPM publisher requirements]
+- https://github.com/jakub-charkiewicz/anti-cheat-ban-report-2026 [CC BY 4.0 CSV/JSON of publisher-sourced 2026 anti-cheat ban figures with per-row source URLs and counting metadata]
 - https://github.com/jrv97/steam-ai-reporter [Browser extension and userscript that tags Steam store listings with Valve-reported anti-cheat (including kernel-level), AI disclosure, DRM, and related store metadata]
 - https://github.com/IZxMD/ac-compat-research [Vendor-agnostic feasibility study on hosting kernel anti-cheat components on Linux without virtualization, covering LSM, signing, isolation, and ABI constraints]
 - https://github.com/MarceloAlm/EAC-compliance [Arch Linux guide and check-eac-compliance.sh auditor for EAC Linux v2 (Secure Boot, TPM, kernel lockdown, DKMS signing) alongside NVIDIA and VirtualBox]
