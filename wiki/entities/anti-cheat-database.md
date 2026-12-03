@@ -29,7 +29,7 @@ Researchers can reuse the material in charts, tooling, and comparative studies w
 
 ## Audience and placement
 
-Targets game security analysts, anti-cheat researchers, and developers who need **comparable, citable** deployment data across titles. Complements dossier-style catalogs such as [[anti-cheat-observatory]] and structured research maps such as [[anti-cheat-research-index]]; overlaps host-requirement triage tools such as [[tuxgate]] and [[eac-compliance]] on Secure Boot/TPM dimensions.
+Targets game security analysts, anti-cheat researchers, and developers who need **comparable, citable** deployment data across titles. Sibling dataset [[anti-cheat-ban-report-2026]] covers publisher-disclosed 2026 ban figures with source URLs. Complements dossier-style catalogs such as [[anti-cheat-observatory]] and structured research maps such as [[anti-cheat-research-index]]; overlaps host-requirement triage tools such as [[tuxgate]] and [[eac-compliance]] on Secure Boot/TPM dimensions.
 
 Listed under **Anti Cheat** (Guide / dataset lane). (source: wiki/sources/README-categories.md)
 

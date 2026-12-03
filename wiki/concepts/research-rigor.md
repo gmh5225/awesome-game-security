@@ -17,6 +17,7 @@ sources:
   - wiki/sources/descriptions/0111-0222__uc-mcp.md
   - wiki/sources/descriptions/JoasASantos__REA-Prompts.md
   - wiki/sources/descriptions/ANTI-CHEAT-OBSERVATORY__ANTI-CHEAT-OBSERVATORY.github.io.md
+  - wiki/sources/descriptions/jakub-charkiewicz__anti-cheat-ban-report-2026.md
   - wiki/sources/descriptions/jakub-charkiewicz__anti-cheat-database.md
   - wiki/sources/descriptions/smoothjazzchazz__game-integrity-code.md
   - wiki/sources/descriptions/bgrubbs1__ida-proofmark.md
@@ -58,6 +59,8 @@ Architecture feasibility studies such as [[ac-compat-research]] (IZxMD; vendor-a
 Early formal game-semantics work such as [[game-integrity-code]] (smoothjazzchazz; Lean 4 manuscript mirror) models how an authoritative implementation might accept only histories matching an abstract legal state-transition spec under adversarial conditions—pair with [[research-rigor]] before treating exploratory definitions as deployment or security theorems. (source: wiki/sources/descriptions/smoothjazzchazz__game-integrity-code.md)
 
 Curated AC catalogs such as [[anti-cheat-observatory]] keep **version-scoped claims**, evidence origins, and dispute state explicit in Git-backed JSON rather than treating RSS or GitHub discovery hits as verified findings—use as a reference map, not as standalone proof of live product behavior. (source: wiki/sources/descriptions/ANTI-CHEAT-OBSERVATORY__ANTI-CHEAT-OBSERVATORY.github.io.md)
+
+Publisher enforcement transparency datasets such as [[anti-cheat-ban-report-2026]] (jakub-charkiewicz; CC BY 4.0 JSON/CSV of 2026 ban figures) record only **verbatim** publisher disclosures with per-row source URLs and counting metadata—do not conflate disclosed ban totals with blocked cheat attempts, device blocks, or cross-title rankings. (source: wiki/sources/descriptions/jakub-charkiewicz__anti-cheat-ban-report-2026.md)
 
 Comparable deployment datasets such as [[anti-cheat-database]] (jakub-charkiewicz; CC BY 4.0 JSON/CSV rows for ~72 PC titles) attach **official-source citations** and **last-verified** dates to kernel-level flags, ban/HWID policy, Steam Deck notes, and publisher Secure Boot/TPM statements; treat bundled **editorial detection-strength** ratings as comparative metadata, not operational detector scores. (source: wiki/sources/descriptions/jakub-charkiewicz__anti-cheat-database.md)
 
