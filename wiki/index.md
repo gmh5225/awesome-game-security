@@ -3509,6 +3509,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [proxmox-ve-anti-detection](entities/proxmox-ve-anti-detection.md) — Hidden PVE / QEMU-KVM anti-detection (kernel)
 - [procmap](entities/procmap.md) — C++14 Linux `/proc/pid/maps` parser (`MemorySegment`; layout analysis for forensics / game security)
 - [proton](entities/proton.md) — Valve Steam Play compatibility layer (Wine-based; Docker build infra, prefix config, Steam manifests, per-title fixups; Linux gaming / Windows-to-Linux translation; ValveSoftware; [Steam])
+- [Protegon](entities/protegon.md) — Project Zomboid dedicated-server Avrix Java AC; bytecode-mixin policy engine; combat/inventory/faction/packet-rate guards; VPN, chat, and privacy filters; YAML punishments; Discord webhooks (Brov3r; Anti Cheat)
 - [RunEXE](entities/runexe.md) — Python PE analyzer and Wine launcher (CDJuaum; import/manifest/.NET triage; flags EAC/BattlEye kernel AC from DLL signatures; Wine prefix + Winetricks auto-provisioning; Linux game-security RE)
 - [prowl](entities/prowl.md) — open-source C#/.NET 3D game engine with Unity-like editor (GameObject/MonoBehaviour; Prowl.Editor + Prowl.Runtime; PBR + post-processing; hot-reload C#; prefabs; MIT; Game Engine / source)
 - [protobuf-finder](entities/protobuf-finder.md) — Accenture IDA plugin (Python IDAPython; Google protobuf runtime; decodes embedded descriptors from compiled binaries; search action + custom result views; recover network/serialization `.proto` definitions; game/binary RE; README [Protobuf])

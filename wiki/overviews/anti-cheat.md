@@ -1148,6 +1148,7 @@ sources:
   - wiki/sources/descriptions/GprzSS__GprzSS.md
   - wiki/sources/descriptions/raphvallee__AntiCheat.md
   - wiki/sources/descriptions/Shri-abi__anti-cheat-aimbot-reanalysis.md
+  - wiki/sources/descriptions/Brov3r__Protegon.md
 updated: 2026-12-03
 confidence: high
 ---
@@ -1488,6 +1489,7 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 - [[server-security]] — Godot 4 GameSpice dedicated-server security addon (GDScript unified sliding-window rule engine across chat/connections/auth/console/AC; provable vs suspicious violation tiers; warn/gag/mute/kick/ban escalation; external ban feeds; `sec_why`/`sec_status` operator console; dry-run default; pairs with GameSpice Core/Server; gamespice-platform; Open Source Anti Cheat System) (source: wiki/sources/descriptions/gamespice-platform__server-security.md)
 - [[gamespice-anticheat]] — Godot 4.7+ GameSpice addon (GDScript; DotCommandSanity movement/look/command-rate checks; DotSuspicionWatch decaying per-player suspicion from speed/teleport/aim-snap reports; configurable warn/kick/ban escalation hooks without in-addon enforcement; layers on [[server-security]]; YAML/env config; headless dedicated-server friendly; gamespice-platform; Open Source Anti Cheat System) (source: wiki/sources/descriptions/gamespice-platform__anticheat.md)
 - [[guard-game]] — Node.js engine-agnostic server-side AC (Parko-Developer; clients report movement/actions; server validates against configurable world profiles; speed/jump/teleport/fly/hover, packet flood, timestamp/sequence spoofing, item/quest abuse; strike warnings + auto-ban; TCP JSON lines + HTTP ingest; optional HMAC frame signing; Unity/Godot/Roblox/JS SDKs; Docker; Open Source Anti Cheat System) (source: wiki/sources/descriptions/Parko-Developer__guard-game.md)
+- [[protegon]] — Project Zomboid dedicated-server **Avrix** Java module (Brov3r; bytecode-mixin policy engine; combat/stat, inventory/transaction, faction/ticket, client-command, and packet-rate guards; optional VPN lookup, chat filters, join/safehouse/map privacy filters; YAML punishments/bypass; Discord webhooks; Open Source Anti Cheat System) (source: wiki/sources/descriptions/Brov3r__Protegon.md)
 - [[y0x1-server]] — Ace of Spades 0.75 piqueserver/pyspades dedicated host (uamo11; Python 3.10+ + Cython/C++; persistent HWID bans; server-side speed/fly/teleport, reach, rapid-fire, snap-aim checks; optional anticheat/aimbot-heuristic scripts; Docker, ban pub/sub, votekick; Open Source Anti Cheat System) (source: wiki/sources/descriptions/uamo11__y0x1Server.md)
 - [[ricochet-deobfuscator]] — C/C++ Ricochet deobfuscator (driver / memory analysis; explore anticheat:ricochet) (source: wiki/sources/descriptions/weak1337__ricochet_deobfuscator.md)
 - [[aurum-re]] — Aurum RE Ricochet anti-cheat research (reverse engineering + driver development; explore anticheat:ricochet) (source: wiki/sources/descriptions/gmh5225__AurumRE.md)
