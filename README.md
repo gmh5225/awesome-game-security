@@ -1604,6 +1604,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/rednaga/frida-stack [Getting better stacks and backtraces in Frida]
 - https://github.com/piotrbania/frida_usb_dump [Frida script that allows to sniff & dump USB traffic on macOS]
 - https://github.com/hackcatml/frida-findJNINativeMethods [Find JNI native methods while the app is running]
+- https://github.com/nighthawkk/JNISleuth-MCP [MCP server for Android JNI RegisterNatives recovery, stripped ARM64 .so typing, OLLVM BR X8 patching, and Jadx/Ghidra/IDA sync with Frida/Dobby tracing]
 - https://github.com/miticollo/xpc-tracer [A tracer based on frida for XPC messages in iOS and macOS]
 - https://github.com/0xCD4/SSL-bypass [Root Detection & SSL Bypass Script]
 - https://github.com/Ishanoshada/Ultimate-Frida-Bypass [Frida script bypassing Talsec/freeRASP, SSL pinning, root/emulator/Frida detection on Android]
@@ -3542,6 +3543,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/arx-oioi/-AntiCheat-Anogs-Tencent- [Reverse-engineering notes on Tencent mobile protection (libanogs): detection loops, anti-debug/inject/dump, and reaction paths]
 - https://github.com/stuffed-cat/hide-ace-kernel [KernelSU module that bind-mounts empty files over Tencent ACE kernel `/proc/inte_*` integrity nodes to hide KO/syscall-table reports from user space]
 - https://github.com/Siselea/deltaforce-cleaner [Python GUI/CLI uninstaller that removes Delta Force and leftover Tencent ACE kernel services, drivers, registry, files, and WeGame traces on Windows]
+- https://github.com/Sunsy30/duet-night-abyss-ace-crash-report [Player-side Windows 0xA BSOD analysis tracing KeStackAttachProcess through ACE-BASE.sys after Duet Night Abyss launcher exit, with minidump artifacts]
 - https://github.com/mioolio/AntiCheatExpert [Reverse-engineering and byte-faithful rebuild documentation for Tencent AntiCheatExpert (18 PE/kernel components: drivers, SGuard, plugins, UEFI)]
 - https://github.com/Leeksov/ace-security-research [Authorized assessment of Tencent ACE intl.anticheatexpert.com console: mapped microservices and game IDs, IDOR/OAuth findings, and recon scripts]
 
