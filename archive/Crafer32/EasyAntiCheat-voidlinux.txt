@@ -1,0 +1,448 @@
+Project Path: arc_Crafer32_EasyAntiCheat-voidlinux_h655pakj
+
+Source Tree:
+
+```txt
+arc_Crafer32_EasyAntiCheat-voidlinux_h655pakj
+├── README.md
+├── eac-check.py
+├── install-kernel.sh
+├── install-service.sh
+└── shim
+    ├── eac-socket-activate.c
+    └── systemctl
+
+```
+
+`README.md`:
+
+```md
+# EasyAntiCheat-voidlinux
+
+Play Easy Anti-Cheat Linux v2 games (Fortnite) on **Void Linux**, which Epic does not support:
+Void's kernels are not signed by a key Epic trusts, and Void has no systemd.
+
+> ⚠️ **Not official. You could get banned.** Epic has not approved this setup. It only uses
+> official, unmodified binaries (CachyOS's signed kernel, Epic's EAC service), but Epic may
+> treat it as an unsupported system. Play at your own risk, and not on an account you care about.
+
+Tested on Void (glibc, x86_64) with an AMD Ryzen 9 5950X and a Radeon RX 5700 XT:
+EAC loads and Battle Royale matches work.
+
+## How
+
+1. **Kernel**: [`install-kernel.sh`](install-kernel.sh) installs CachyOS's EAC kernel and its
+   signed systemd-boot (both verified with the CachyOS GPG key), and adds the *CachyOS EAC CA*
+   to your Secure Boot db next to your own keys.
+2. **Service**: EAC's service expects systemd. [`install-service.sh`](install-service.sh) imitates the little it needs:
+   - `libsystemd.so.0`: a copy of elogind's `libelogind.so.0` (a complete libsystemd) with its SONAME renamed
+   - [`shim/eac-socket-activate.c`](shim/eac-socket-activate.c): listens on `@easyanticheat_eos` and starts the service when a game connects
+   - [`shim/systemctl`](shim/systemctl): answers only Epic's installer, mapping its calls to runit
+
+## Requirements
+
+UEFI, TPM 2.0, IOMMU, Secure Boot with your own keys (`sbctl`), systemd-boot, and
+`xbps-install sbctl efibootmgr dracut elogind gcc curl gnupg zstd python3`.
+
+## Install
+
+```sh
+sudo sh install-kernel.sh --main   # --main: the EAC kernel appears in your normal boot menu
+sudo sh install-service.sh 1000    # uid of the player
+```
+
+Then turn Secure Boot **on** in custom-keys mode (never "Standard" or factory keys: that wipes
+your keys and CachyOS's), boot **"Void Linux (CachyOS EAC kernel)"** and run
+`sudo python3 eac-check.py` → `All checks passed.` Play from the Epic Games Launcher or Heroic
+(AppImage, not Flatpak).
+
+- Re-run `install-kernel.sh` to update the kernel. Default boot entry: `default cachyos-eac.conf` in `loader/loader.conf`.
+- With Secure Boot on, other unsigned OSes stop booting: `sbctl sign -s` them.
+- Don't run `bootctl install/update` after `--main`, and never sign the EAC kernel or its systemd-boot with `sbctl`.
+
+## Errors seen
+
+| Message | Fix |
+|---|---|
+| *"…requiere que sysctl.kernel.kexec_load_disabled esté configurado en 1…"* | You booted the normal Void kernel. Boot the EAC entry. |
+| *"La instalación del servicio Easy Anti-Cheat ha fallado con el error 127"* | No `libsystemd.so.0`: run `install-service.sh`. |
+
+## Uninstall
+
+`sudo sh install-service.sh --remove && sudo sh install-kernel.sh --remove`
+
+Thanks to CachyOS for the signed EAC kernel and their [guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+
+```
+
+`eac-check.py`:
+
+```py
+#!/usr/bin/env python3
+"""Checks what Easy Anti-Cheat Linux v2 looks at. Run as root: sudo python3 eac-check.py
+
+- Secure Boot on, TPM 2.0, IOMMU, lockdown, signed modules only, kexec disabled
+- From the TPM event log: which Secure Boot db certificates verified the boot
+  (it must be only 'CachyOS EAC CA'; your own 'Database Key' there means EAC will refuse)
+- The Easy Anti-Cheat service socket
+"""
+import os
+import struct
+import subprocess
+
+EV_EFI_BOOT_SERVICES_APPLICATION = 0x80000003
+EV_EFI_VARIABLE_AUTHORITY = 0x800000E0
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append(ok)
+    print(f"[{'OK' if ok else 'FAIL'}] {name}" + (f": {detail}" if detail else ""))
+
+
+def read(path, default=""):
+    try:
+        with open(path, "rb") as f:
+            return f.read()
+    except OSError:
+        return default.encode() if isinstance(default, str) else default
+
+
+def cert_subject(der):
+    r = subprocess.run(["openssl", "x509", "-inform", "DER", "-noout", "-subject"],
+                       input=der, capture_output=True)
+    return r.stdout.decode().strip().removeprefix("subject=") or "(unknown certificate)"
+
+
+def boot_log():
+    """Yields (pcr, type, event data) from the TCG2 crypto-agile event log."""
+    d = read("/sys/kernel/security/tpm0/binary_bios_measurements", b"")
+    if not d:
+        return
+    size = struct.unpack_from("<I", d, 28)[0]
+    spec = d[32:32 + size]
+    algs = {}
+    for i in range(struct.unpack_from("<I", spec, 24)[0]):
+        alg, length = struct.unpack_from("<HH", spec, 28 + 4 * i)
+        algs[alg] = length
+    p = 32 + size
+    while p < len(d):
+        pcr, typ, count = struct.unpack_from("<III", d, p)
+        q = p + 12
+        for _ in range(count):
+            q += 2 + algs[struct.unpack_from("<H", d, q)[0]]
+        esize = struct.unpack_from("<I", d, q)[0]
+        yield pcr, typ, d[q + 4:q + 4 + esize]
+        p = q + 4 + esize
+
+
+sb = read("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c", b"")
+check("Secure Boot enabled", sb[-1:] == b"\x01")
+check("TPM 2.0", read("/sys/class/tpm/tpm0/tpm_version_major").strip() == b"2")
+check("IOMMU active", bool(os.listdir("/sys/class/iommu")) if os.path.isdir("/sys/class/iommu") else False)
+check("lockdown=integrity", b"[integrity]" in read("/sys/kernel/security/lockdown"))
+check("only signed modules", read("/sys/module/module/parameters/sig_enforce").strip() == b"Y")
+check("kexec disabled", read("/proc/sys/kernel/kexec_load_disabled").strip() == b"1")
+check("kernel", True, os.uname().release)
+
+authorities, apps = [], []
+for pcr, typ, ev in boot_log():
+    if typ == EV_EFI_VARIABLE_AUTHORITY:
+        name_len, data_len = struct.unpack_from("<QQ", ev, 16)
+        data = ev[32 + 2 * name_len:32 + 2 * name_len + data_len]
+        authorities.append(cert_subject(data[16:]))
+    elif typ == EV_EFI_BOOT_SERVICES_APPLICATION:
+        text = ev[32:].decode("utf-16-le", "ignore")
+        apps.append("".join(c for c in text if c.isprintable() and c < "\uff00").strip().split("\\", 1)[-1])
+if not authorities:
+    check("TPM event log", False, "no Secure Boot authorities found (is Secure Boot on?)")
+for a in authorities:
+    good = "CachyOS EAC CA" in a or "Microsoft" in a   # Microsoft = GPU firmware, accepted
+    check("boot verified by", good, a)
+for a in apps:
+    print(f"       loaded: \\{a}")
+
+socket_ok = "@easyanticheat_eos" in read("/proc/net/unix").decode(errors="ignore")
+check("EAC service socket @easyanticheat_eos", socket_ok)
+print("\nAll checks passed." if all(results) else "\nSome checks failed.")
+
+```
+
+`install-kernel.sh`:
+
+```sh
+#!/bin/sh
+# CachyOS's Easy Anti-Cheat kernel on Void, next to your Void kernels. Run as root; re-run to update.
+#   sudo sh install-kernel.sh [--main]   # --main: also replace your main systemd-boot
+#   sudo sh install-kernel.sh --remove
+# Never sign these files with your own key: EAC only accepts the CachyOS signature.
+set -eu
+
+MIRROR=${MIRROR:-https://mirror.cachyos.org/repo/x86_64/cachyos}
+# CachyOS package signing key (https://wiki.cachyos.org)
+CACHYOS_KEY=882DCFE48E2051D48E2562ABF3B607488DB35A47
+EAC_OPTIONS="lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
+PACKAGES="linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-signing-key"
+WORK=${WORK:-/var/cache/easyanticheat-voidlinux}   # downloads, backups (set WORK=... to change)
+
+MAIN=0
+DOWNLOAD_ONLY=0
+for arg; do
+  case "$arg" in
+    --main) MAIN=1 ;;
+    --download-only) DOWNLOAD_ONLY=1 ;;
+    --remove)
+      ESP=$(bootctl --print-esp-path)
+      num=$(efibootmgr | sed -n 's/^Boot\([0-9A-F]\{4\}\)\* CachyOS EAC.*/\1/p')
+      [ -n "$num" ] && efibootmgr -b "$num" -B >/dev/null
+      if [ -f "$WORK/systemd-bootx64.efi.yours" ]; then
+        cp "$WORK/systemd-bootx64.efi.yours" "$ESP/EFI/systemd/systemd-bootx64.efi"
+        sbctl sign -s "$ESP/EFI/systemd/systemd-bootx64.efi"
+      fi
+      rm -rf "$ESP/loader/entries/cachyos-eac.conf" "$ESP/EFI/cachyos-eac" /usr/lib/modules/*-cachyos-eac
+      echo "Removed (the CachyOS EAC CA stays in the db, harmless). Check loader.conf 'default'."
+      exit 0 ;;
+    *) echo "unknown option: $arg" >&2; exit 2 ;;
+  esac
+done
+
+say() { printf '\n==> %s\n' "$*"; }
+
+# --- 1. download and verify ---------------------------------------------------------------
+say "Downloading the CachyOS EAC packages to $WORK"
+mkdir -p "$WORK/db"
+curl -fsSL -o "$WORK/cachyos.db" "$MIRROR/cachyos.db"
+rm -rf "$WORK/db" && mkdir -p "$WORK/db"
+tar -xf "$WORK/cachyos.db" -C "$WORK/db"
+GNUPGHOME=$(mktemp -d); export GNUPGHOME
+trap 'rm -rf "$GNUPGHOME"' EXIT
+gpg -q --keyserver hkps://keyserver.ubuntu.com --recv-keys "$CACHYOS_KEY"
+for pkg in $PACKAGES; do
+  desc=$(ls -d "$WORK"/db/"$pkg"-[0-9]*/desc | sort -V | tail -n 1)
+  file=$(sed -n '/%FILENAME%/{n;p}' "$desc")
+  sum=$(sed -n '/%SHA256SUM%/{n;p}' "$desc")
+  [ -f "$WORK/$file" ] || curl -fsSL -o "$WORK/$file" "$MIRROR/$file"
+  curl -fsSL -o "$WORK/$file.sig" "$MIRROR/$file.sig"
+  echo "$sum  $WORK/$file" | sha256sum -c - >/dev/null
+  gpg -q --status-fd 1 --verify "$WORK/$file.sig" "$WORK/$file" 2>/dev/null \
+    | grep -q "VALIDSIG $CACHYOS_KEY" || { echo "BAD SIGNATURE: $file" >&2; exit 1; }
+  echo "   $file: checksum and CachyOS signature OK"
+  ln -sf "$file" "$WORK/$pkg.pkg.tar.zst"
+done
+[ "$DOWNLOAD_ONLY" = 1 ] && exit 0
+
+[ "$(id -u)" = 0 ] || { echo "Run as root (sudo)." >&2; exit 1; }
+for tool in sbctl efibootmgr dracut bootctl; do
+  command -v $tool >/dev/null || { echo "Missing: $tool (bootctl comes with systemd-boot)" >&2; exit 1; }
+done
+
+ESP=$(bootctl --print-esp-path)
+DEST=$ESP/EFI/cachyos-eac          # not /boot/vmlinuz-*: vkpurge deletes those
+VERSION=$(tar --zstd -tf "$WORK/linux-cachyos-eac.pkg.tar.zst" | sed -n 's|^usr/lib/modules/\([^/]*\)/vmlinuz$|\1|p')
+
+# --- 2. kernel, modules, initramfs ---------------------------------------------------------
+say "Kernel $VERSION: modules in /usr/lib/modules, kernel and initramfs in $DEST"
+if [ ! -d /usr/lib/modules/"$VERSION" ]; then
+  tar --zstd -xf "$WORK/linux-cachyos-eac.pkg.tar.zst" -C / "usr/lib/modules/$VERSION"
+fi
+depmod -a "$VERSION"
+mkdir -p "$DEST"
+install -m 644 /usr/lib/modules/"$VERSION"/vmlinuz "$DEST/vmlinuz"
+dracut --force --kver "$VERSION" "$DEST/initramfs.img"
+for old in /usr/lib/modules/*-cachyos-eac; do      # keep only the current EAC kernel
+  [ "$old" = /usr/lib/modules/"$VERSION" ] || rm -rf "$old"
+done
+
+# --- 3. CachyOS-signed systemd-boot ---------------------------------------------------------
+say "CachyOS-signed systemd-boot in $DEST and firmware entry 'CachyOS EAC'"
+tar --zstd -xOf "$WORK/systemd-boot-cachyos-signed.pkg.tar.zst" \
+  usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed > "$DEST/systemd-bootx64.efi"
+if ! efibootmgr | grep -q "CachyOS EAC"; then
+  part=$(findmnt -no SOURCE "$ESP")
+  disk=/dev/$(lsblk -no PKNAME "$part")
+  num=$(cat /sys/class/block/"$(basename "$part")"/partition)
+  efibootmgr --create-only --disk "$disk" --part "$num" --label "CachyOS EAC" \
+    --loader '\EFI\cachyos-eac\systemd-bootx64.efi' >/dev/null
+fi
+if [ "$MAIN" = 1 ]; then
+  main_sdboot=$ESP/EFI/systemd/systemd-bootx64.efi
+  if [ -f "$main_sdboot" ] && ! cmp -s "$DEST/systemd-bootx64.efi" "$main_sdboot"; then
+    [ -f "$WORK/systemd-bootx64.efi.yours" ] || cp "$main_sdboot" "$WORK/systemd-bootx64.efi.yours"
+    sbctl remove-file "$main_sdboot" >/dev/null 2>&1 || true   # a second signature breaks EAC
+    cp "$DEST/systemd-bootx64.efi" "$main_sdboot"
+    echo "   main systemd-boot replaced (yours saved in $WORK/systemd-bootx64.efi.yours)"
+  fi
+fi
+
+# --- 4. boot entry ---------------------------------------------------------------------------
+say "Boot entry $ESP/loader/entries/cachyos-eac.conf"
+base=$(tr ' ' '\n' < /proc/cmdline | grep -vE '^(BOOT_IMAGE|initrd|lsm|lockdown|module\.sig_enforce|iommu\.passthrough|intel_iommu|sysctl\.kernel\.kexec_load_disabled)=' | tr '\n' ' ')
+mkdir -p "$ESP/loader/entries"
+cat > "$ESP/loader/entries/cachyos-eac.conf" <<ENTRY
+title   Void Linux (CachyOS EAC kernel)
+linux   /EFI/cachyos-eac/vmlinuz
+initrd  /EFI/cachyos-eac/initramfs.img
+options ${base}${EAC_OPTIONS}
+ENTRY
+cat "$ESP/loader/entries/cachyos-eac.conf"
+
+# --- 5. CachyOS EAC CA in the Secure Boot db -------------------------------------------------
+say "CachyOS EAC CA certificate in the Secure Boot db (your keys stay)"
+mkdir -p /var/lib/sbctl/keys/custom/db
+tar --zstd -xOf "$WORK/cachyos-eac-signing-key.pkg.tar.zst" \
+  var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der > /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+if sbctl list-enrolled-keys | grep -q "CachyOS EAC CA"; then
+  echo "   already enrolled"
+else
+  cat /sys/firmware/efi/efivars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f > "$WORK/db-before-eac.efivar"
+  sbctl enroll-keys --append --partial db --custom --ignore-immutable
+fi
+
+say "Done. Next: Secure Boot ON (custom keys, NOT 'Standard'/factory keys), TPM and IOMMU on,"
+echo "    then boot 'Void Linux (CachyOS EAC kernel)' through the CachyOS-signed systemd-boot."
+echo "    Check with: sudo python3 eac-check.py"
+
+```
+
+`install-service.sh`:
+
+```sh
+#!/bin/sh
+# Easy Anti-Cheat service on Void (runit), using the shims in shim/. Run as root.
+#   sudo sh install-service.sh [uid]     # uid of the player (default 1000)
+#   sudo sh install-service.sh --remove
+set -eu
+DIR=$(dirname "$(readlink -f "$0")")/shim
+LIBEXEC=/usr/local/lib/eac-compat
+SETUP=$LIBEXEC/easyanticheat_eos_setup
+[ "$(id -u)" = 0 ] || { echo "Run as root." >&2; exit 1; }
+
+if [ "${1:-}" = --remove ]; then
+  [ -x $SETUP ] && PATH=/usr/local/bin:$PATH $SETUP uninstall standalone || true
+  rm -f /var/service/easyanticheat_eos; sleep 6
+  rm -rf /etc/sv/easyanticheat_eos $LIBEXEC
+  rm -f /usr/local/bin/systemctl /usr/local/lib/libsystemd.so.0; ldconfig
+  echo "Removed."; exit 0
+fi
+
+echo "1) libsystemd.so.0: elogind's libelogind.so.0 (a full libsystemd) renamed"
+# A partial libsystemd breaks other programs (Steam's libdbus), so use elogind's complete one.
+# Only the SONAME changes: both names are 15 characters, so the binary layout stays the same.
+LIBELOGIND=$(ldconfig -p | awk '$1 == "libelogind.so.0" {print $NF; exit}')
+[ -n "$LIBELOGIND" ] || { echo "Missing libelogind.so.0 (xbps-install elogind)" >&2; exit 1; }
+python3 -c 'import sys; d = open(sys.argv[1], "rb").read(); open(sys.argv[2], "wb").write(d.replace(b"libelogind.so.0\0", b"libsystemd.so.0\0", 1))' \
+  "$(readlink -f "$LIBELOGIND")" /usr/local/lib/libsystemd.so.0
+chmod 755 /usr/local/lib/libsystemd.so.0; ldconfig
+
+echo "2) Socket activator, fake systemctl and runit service"
+mkdir -p $LIBEXEC /etc/sv/easyanticheat_eos
+gcc -O2 -o $LIBEXEC/eac-socket-activate "$DIR/eac-socket-activate.c"
+install -m 755 "$DIR/systemctl" /usr/local/bin/systemctl
+cat > /etc/sv/easyanticheat_eos/run <<'EOF'
+#!/bin/sh
+exec 2>&1
+[ -x /usr/local/bin/easyanticheat_eos ] || exec sv down easyanticheat_eos
+exec /usr/local/lib/eac-compat/eac-socket-activate /usr/local/bin/easyanticheat_eos
+EOF
+chmod 755 /etc/sv/easyanticheat_eos/run
+
+echo "3) Epic's official EAC installer (standalone: for every game and launcher)"
+curl -fsSL -o $SETUP https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup
+chmod +x $SETUP
+PATH=/usr/local/bin:$PATH $SETUP install standalone --uid="${1:-1000}"
+sleep 6
+su -s /bin/sh "$(id -nu "${1:-1000}")" -c "$SETUP verify-installation standalone"
+
+```
+
+`shim/eac-socket-activate.c`:
+
+```c
+/* Does what systemd's easyanticheat_eos.socket does: listens on the abstract socket
+ * @easyanticheat_eos and, when a game connects, starts the Easy Anti-Cheat service with the
+ * socket as fd 3 (LISTEN_FDS=1). Run by runit; when the service exits, runit starts this again. */
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+int main(int argc, char **argv) {
+    static const char name[] = "easyanticheat_eos";
+    if (argc < 2) {
+        fprintf(stderr, "usage: %s /path/to/service [args]\n", argv[0]);
+        return 2;
+    }
+    int s = socket(AF_UNIX, SOCK_SEQPACKET, 0);
+    if (s < 0) { perror("socket"); return 1; }
+    struct sockaddr_un addr = {.sun_family = AF_UNIX};
+    memcpy(addr.sun_path + 1, name, sizeof name - 1);           /* leading 0 = abstract */
+    socklen_t len = offsetof(struct sockaddr_un, sun_path) + 1 + sizeof name - 1;
+    if (bind(s, (struct sockaddr *)&addr, len) < 0) { perror("bind @easyanticheat_eos"); return 1; }
+    if (listen(s, SOMAXCONN) < 0) { perror("listen"); return 1; }
+    if (s != 3) {
+        if (dup2(s, 3) < 0) { perror("dup2"); return 1; }
+        close(s);
+    }
+    fcntl(3, F_SETFL, fcntl(3, F_GETFL) | O_NONBLOCK);          /* NonBlocking=yes */
+    struct pollfd p = {.fd = 3, .events = POLLIN};
+    while (poll(&p, 1, -1) < 0)                                 /* wait for a game */
+        if (errno != EINTR) { perror("poll"); return 1; }
+    char pid[16];
+    snprintf(pid, sizeof pid, "%d", (int)getpid());
+    setenv("LISTEN_FDS", "1", 1);
+    setenv("LISTEN_PID", pid, 1);
+    setenv("LISTEN_FDNAMES", "easyanticheat_eos.socket", 1);
+    setenv("EAC_MODE_SERVICE", "1", 1);
+    execv(argv[1], argv + 1);
+    perror("execv");
+    return 1;
+}
+
+```
+
+`shim/systemctl`:
+
+```
+#!/bin/sh
+# Fake systemctl ONLY for the Easy Anti-Cheat installer (Void uses runit).
+# Any other program gets the usual "no systemd" answer, so nothing else is fooled.
+caller=$(tr 'A-Z' 'a-z' < /proc/$PPID/comm 2>/dev/null)
+case "$caller" in
+  easyanticheat*) ;;
+  *) echo "systemctl: this system uses runit, not systemd" >&2; exit 1 ;;
+esac
+SV=easyanticheat_eos
+verb=""
+unit=""
+for arg; do
+  case "$arg" in
+    --version) echo "systemd 257 (257.9)"; exit 0 ;;
+    -*) ;;
+    *) if [ -z "$verb" ]; then verb=$arg; else unit=$arg; fi ;;
+  esac
+done
+case "$verb" in
+  daemon-reload) exit 0 ;;
+  enable|start|restart|reload-or-restart|try-restart)
+    [ -e /var/service/$SV ] || ln -s /etc/sv/$SV /var/service/$SV
+    sleep 1; sv restart $SV >/dev/null 2>&1; exit 0 ;;
+  stop)
+    case "$unit" in
+      # like systemd: stopping only the .service leaves the socket listening
+      *.service) sv restart $SV >/dev/null 2>&1 ;;
+      *) sv down $SV >/dev/null 2>&1 ;;
+    esac
+    exit 0 ;;
+  disable) rm -f /var/service/$SV; exit 0 ;;
+  is-enabled) if [ -e /var/service/$SV ]; then echo enabled; exit 0; else echo disabled; exit 1; fi ;;
+  is-active) if sv status $SV 2>/dev/null | grep -q '^run:'; then echo active; exit 0; else echo inactive; exit 3; fi ;;
+  *) exit 0 ;;
+esac
+
+```
