@@ -73,6 +73,7 @@ Compiled knowledge catalog for awesome-game-security.
 ## Entities
 
 - [0xdea-frida-scripts](entities/0xdea-frida-scripts.md) — Frida JS instrumentation scripts for iOS/Android/Linux dynamic analysis; method tracing, class discovery, bypass-oriented snippets (0xdea; cheat / Frida; slug disambiguated from [[frida-scripts]])
+- [0xCr0ssCrush](entities/0xcrosscrush.md) — Rust BYOVD lab harness + IOCTL/RE docs for `DCRCVDrv.sys`/`Alinubx.sys` Cruciferra-loader kernel process termination; Sigma/YARA, driver registry, controlled blue/AC reproduction (DeathShotXD; cheat / `DCRCVDrv.sys+Alinubx.sys`)
 - [SSL-bypass](entities/ssl-bypass.md) — universal Frida JS script; Android root detection + SSL pinning bypass via Java/native library hooks; no per-app customization (0xCD4; cheat / Root Detection & SSL Bypass Script)
 - [1.6 C2](entities/1-6-c2.md) — CS1.6 cheat (C++; HL1 client DLL; ESP/aimbot/movement; GoldSrc hook patterns; cheat / game:cs1.6; eversinc33)
 - [2048.cpp](entities/2048-cpp.md) — terminal C++ 2048 (console board / merge scoring; Game Develop / source)
