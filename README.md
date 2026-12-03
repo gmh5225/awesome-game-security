@@ -3636,6 +3636,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/PointOfPressure/sunset-client [Rust utility client for Horizon (Minecraft 26.3) with 100+ combat, movement, render, and world modules, ClickGUI, and Meteor-inspired architecture]
 - https://github.com/Marcinator31/Vortex-Client [Open-source Fabric 1.21.11 Minecraft utility client with HUD, ESP, waypoints, combat helpers, and in-game preset configuration]
 - https://github.com/Gingerbeard5773/dino-printer [Meteor Client addon that prints Litematica schematics with BlockState simulation, raytracing, and anti-cheat-aware placement settings]
+- https://github.com/eabusham2/shama-addon [Fabric Meteor Client addon for Minecraft 1.21.11 with base-finding and utility modules, anti-ESP-oriented features, and CI-built releases]
 - https://github.com/bliper2/jsaclient [Multi-version Minecraft Java utility client (Gradle core/fabric/loader) with movement, visuals, and open-LAN modules; integrates with Meteor when installed]
 - https://github.com/xuanfeng0316/MCBotMod [Fabric mod exposing a live Minecraft Java client over TCP/JSON so external tools can drive native client methods for bots and automation]
 
