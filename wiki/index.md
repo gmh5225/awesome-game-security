@@ -1236,6 +1236,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zircon UE Dumper](entities/zircon-ue-dumper.md) — C++20 UE 4.22–5.7 runtime reflection toolkit (TheHolyOneZ; live/minidump/disk/static PE; dynamic offset derivation; cross-build diffing; C++ SDK, USMAP, IDA/Ghidra/BN types, Frida bindings, Python stubs, ReClass; GUI object browser + Blueprint decompile; cheat / SDK Dump)
 - [dumpwow](entities/dumpwow.md) — WoW client module unpacker (gmh5225 fork; C++/Python; namreeb lineage; cheat / game:wow)
 - [dumpy](entities/dumpy.md) — Rust LSASS dump via duplicated existing handles (native object/system APIs; XOR output + optional HTTP upload; detection-evasion research; Kudaes; Elevating Handle By LSASS)
+- [duet-night-abyss-ace-crash-report](entities/duet-night-abyss-ace-crash-report.md) — Sunsy30; player-side Windows 0xA BSOD bundle after Duet Night Abyss launcher exit; ACE-BASE.sys on KeStackAttachProcess; minidumps, event logs, UE crash artifacts, PE hash controls (Explore AntiCheat System:ACE / kernel AC stability)
 - [dynre-x86](entities/dynre-x86.md) — early x86 dynamic-recompilation learning codebase (C++; Zydis decode/operand inspect; Makefile + Docker; instruction-decoding / binary-translation pipeline study)
 - [DummyDlls NARAKA 1.9.21](entities/dummy-dlls-naraka-1-9-21.md) — NARAKA: BLADEPOINT v1.9.21 IL2CPP dummy DLL stubs (C# class/method metadata; modding/cheat/RE; gmh5225; `[Dump]`)
 - [Dopamine](entities/dopamine.md) — iOS 15.0–15.4.1 rootless jailbreak (PAC/PPL/AMFI; Sileo/procursus `/var/jb`)

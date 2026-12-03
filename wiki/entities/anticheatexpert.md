@@ -4,7 +4,8 @@ kind: entity
 topics: [anti-cheat, reverse-engineering, windows-kernel]
 sources:
   - wiki/sources/descriptions/mioolio__AntiCheatExpert.md
-updated: 2026-11-21
+  - wiki/sources/descriptions/Sunsy30__duet-night-abyss-ace-crash-report.md
+updated: 2026-12-03
 confidence: medium
 ---
 
@@ -16,7 +17,7 @@ Ships structured assembly sources, pack metadata, per-component reports, and Chi
 
 Listed in the README as reverse-engineering and byte-faithful rebuild documentation for Tencent AntiCheatExpert (drivers, SGuard, plugins, UEFI).
 
-Complements mobile-focused Tencent ACE RE such as [[ff-ace-anticheat-analysis]] and [[anticheat-anogs-tencent]], authorized ACE **console/CDN/backend** assessment [[ace-security-research]], host cleanup tooling such as [[deltaforce-cleaner]], and other full-stack commercial AC dossiers such as [[all-about-eac]] and [[fortnite-ac-reversal]].
+Complements mobile-focused Tencent ACE RE such as [[ff-ace-anticheat-analysis]] and [[anticheat-anogs-tencent]], authorized ACE **console/CDN/backend** assessment [[ace-security-research]], player-side kernel **BSOD** incident bundles such as [[duet-night-abyss-ace-crash-report]] (Duet Night Abyss; `ACE-BASE.sys` / `KeStackAttachProcess` 0xA after launcher exit; minidumps + PE hash controls), host cleanup tooling such as [[deltaforce-cleaner]], and other full-stack commercial AC dossiers such as [[all-about-eac]] and [[fortnite-ac-reversal]].
 
 ## Links
 
