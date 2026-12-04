@@ -1177,6 +1177,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/luvabyss/b3-express [Bayonetta 3 (Switch 1.2.0) native Windows port via ScarletNX static recompilation with NVN-on-Vulkan renderer and launcher; BYO dump, documented status and mod pipeline]
 - https://github.com/godofknife/TMSRecomp [Tokyo Mirage Sessions #FE Encore (Switch) static recompilation to native Windows with Vulkan renderer, documented lifting pipeline, saves/mods, and BYO dump workflow]
 - https://github.com/raulzrrs/letsgo-recomp [Native Windows port of Pokémon: Let's Go, Eevee!/Pikachu! (Switch 1.0.0) via static recompilation on LAS Recomp; BYO game dump, no assets in repo]
+- https://github.com/marcelkimo778-afk/LodeStar-Recomp [Static recompilation of Pokémon Legends: Arceus (1.0.0) to a native Windows build from a user dump, with Vulkan and documented reverse-engineering workflow]
 - https://github.com/didslima/pokev-recomp [Static recompilation of Pokémon Scarlet & Violet (Switch) to native Windows/Linux with Vulkan runtime, multi-game launcher, shared mods, independent saves, and launcher cheats workflow; BYO dump, no assets in repo]
 - https://github.com/finalpantasy/new-pokemon-snap-recomp [Static recompilation of New Pokémon Snap (Switch 2.0.1) to native Windows (AArch64→C) with NVN-on-Vulkan runtime and input remapping; BYO dump, no game assets in repo]
 - https://github.com/ilfforever/yw4recomp [Static recompilation of Yo-kai Watch 4++ (Switch 2.2.0) to native Windows/Linux with custom Vulkan renderer, launcher, and documented RE/recompiler pipeline; BYO game dump]
@@ -1269,6 +1270,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/VMProtect
 - https://github.com/wallds/NoVmpy
 - https://github.com/can1357/NoVmp [Static VMProtect x64 3.x devirtualizer powered by VTIL]
+- https://github.com/EGKrb/vmpeel [Unified VMProtect 3.x toolkit: NoVmp/MogVMP static devirt, Unicorn+Triton dynamic engine, emulated unpacker, and peel for native PE, .NET, Java, and scripts]
 - https://github.com/sexyiam/VMPLift [Emulation-first VMProtect 3.8–3.10+ x64 handler walker and lifter for VIP tracing, devirtualization, and closed-form recovery in IDA/Ghidra workflows]
 - https://github.com/Aetherx86/VMP_DEVIRT [Integrated research suite for 64-bit VMProtect 3.x, Themida 3.x, and Tigress: hybrid unpacking, Triton/concolic analysis, handler recovery, and LLVM IR lifting for devirtualization]
 - https://github.com/JonathanSalwan/VMProtect-devirtualization [Experimental VMProtect 3.x pure-function deobfuscation via symbolic execution and LLVM]
@@ -4990,6 +4992,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/AnNgTv/AntiCheatLag [Detection-only Paper 1.20.6 plugin that monitors horizontal movement over sliding windows and alerts staff after repeated suspicious samples (no teleport or fake-lag penalties)]
 - https://github.com/mrKozy/KozyAntiCheat [Server-side anti-cheat for Paper, Purpur, Folia, and Fabric Minecraft Java networks]
 - https://github.com/Fi3w0/Fiw-Anticheat [Shared-engine Minecraft server modpack verification, anti-cheat support, and admin enforcement across Fabric, Forge, and NeoForge]
+- https://github.com/puuzkay-max/StubAnticheat [GPL-3.0 Fabric/Forge ports of DiffuseHyperion's InertiaAntiCheat: login-phase Minecraft server anti-cheat with E2EE mod transfer across 1.12.2–26.4]
 - https://github.com/Ender3D/minecraft-mod-creative-scroll [Fabric server mod granting timed admin-issued Creative sessions with inventory sandboxing, packet-level spawn blocklist, and container/drop isolation]
 - https://github.com/InertiaOrg/Inertia [Open-source Minecraft anti-cheat foundation with version-neutral movement/packet modeling, evidence accumulation, and testable detection core]
 - https://github.com/freezato/LocalAnticheat-1.8.9 [Client-side Forge 1.8.9 mod that passively flags local/remote cheat signals from observed packet flow in local chat without server reports]
