@@ -1,0 +1,4269 @@
+Project Path: arc_RaihanPrnwd_omp-aegis_tb5t9icw
+
+Source Tree:
+
+```txt
+arc_RaihanPrnwd_omp-aegis_tb5t9icw
+├── LICENSE
+├── README.md
+├── examples
+│   └── gamemode_example.pwn
+├── filterscripts
+│   └── omp_aegis_fs.pwn
+├── include
+│   └── omp_aegis.inc
+├── pawn.json
+└── tests
+    └── test_aegis.pwn
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 LowBoy
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# omp-aegis
+
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/RaihanPrnwd/omp-aegis)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-open.mp%20%7C%20SA%3AMP%200.3.7%2F0.3.DL-orange.svg)](https://open.mp)
+[![Language](https://img.shields.io/badge/language-Pawn-informational.svg)](https://github.com/pawn-lang/compiler)
+
+**Authoritative 4-Layer Server-Side Anti-Cheat Include & Filterscript for open.mp and SA:MP.**
+
+`omp-aegis` combines pre-engine RakNet packet/RPC filtering (`Pawn.RakNet`), 100% server-side combat and health/armour validation (`samp-weapon-config`), 3D world collision raycasting (`ColAndreas`), and optional C++-level packet rate limiting & sync freezing (`SKY` on SA:MP 0.3.7/0.3.DL) into a single drop-in Pawn library with ALS native & callback chaining.
+
+---
+
+## Table of Contents
+
+- [Architecture Overview](#architecture-overview)
+- [Features & 26 Protection Modules](#features--26-protection-modules)
+- [Platform & Plugin Compatibility](#platform--plugin-compatibility)
+- [Installation](#installation)
+  - [Method 1: sampctl (Recommended)](#method-1-sampctl-recommended)
+  - [Method 2: Manual Setup](#method-2-manual-setup)
+- [Quick Start](#quick-start)
+  - [Gamemode Integration (Recommended)](#gamemode-integration-recommended)
+  - [Standalone Filterscript](#standalone-filterscript)
+- [Compile-Time Configuration](#compile-time-configuration)
+- [Callback Reference](#callback-reference)
+- [Public API Reference](#public-api-reference)
+- [Filterscript Commands & Remote Bridges](#filterscript-commands--remote-bridges)
+- [Repository Structure](#repository-structure)
+- [Compiling & Self-Check](#compiling--self-check)
+- [Security Scope & Limitations](#security-scope--limitations)
+- [Credits & License](#credits--license)
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TD
+    Client["Client Packet / RPC"] --> L1["Layer 1: Pawn.RakNet Pre-Engine Firewall\n(20 Packet & RPC Handlers + Quarantine Gate)"]
+    L1 -->|Drop crasher / flood / spoof| Drop["Packet Dropped (return 0)"]
+    L1 -->|Clean packet| L2["Layer 2: samp-weapon-config Combat Authority\n(Server-Side HP/Armour + OnRejectedHit + Aimbot Cone)"]
+    L2 --> L3["Layer 3: Authoritative State & Physics\n(ALS Native Hooks + 13-Slot Inventory + Grace Windows)"]
+    L3 --> L4["Layer 4: ColAndreas 3D Collision Raycasts\n(Wallshot, Noclip, Ground-Height Airbreak, Water-Walk)"]
+    L4 -->|Violation| Strike["Strike Counter + Decay Window"]
+    Strike --> CB["OnAegisCheatDetected()"]
+    CB -->|return 1| Action["Action Engine\n(WARN / REVERT / KICK / BAN + Instant Quarantine + SKY Freeze)"]
+    CB -->|return 0| Custom["Handled by Gamemode"]
+```
+
+### Why 4 Layers?
+
+1. **Pre-Engine Packet Firewall (`katursis/Pawn.RakNet`)** — Inspects 10 sync packets (`200, 203, 204, 205, 206, 207, 209, 210, 211, 212`) and 10 RPCs (`23, 26, 53, 61, 62, 96, 106, 128, 129, 131, 154`) **before** open.mp/SA:MP broadcasts them to other players. Uses an isolated `@aegis` handler namespace so it never collides with `weapon-config`'s `@default` handlers.
+2. **Server-Side Combat Authority (`oscar-broman/samp-weapon-config`)** — Health, armour, and damage are enforced 100% server-side (making classic HP/Armour/Godmode hacks structurally impossible). All `OnRejectedHit` and `OnInvalidWeaponDamage` violations pipe directly into Aegis strikes alongside camera-vector Aimbot cone validation.
+3. **3D Collision Verification (`Pottus/ColAndreas`)** — Replaces guesswork with true San Andreas map geometry raycasts: dual-ray anti-wallshot, dual-ray anti-noclip, real ground-elevation airbreak/fly detection, water-volume swim-in-air detection, and ground-vehicle drive-on-water checks.
+4. **Optional C++ Hardening (`oscar-broman/SKY` on SA:MP 0.3.7/0.3.DL)** — Automatically enables C++ invalid-packet timeouts, global packet rate limits, sync bug patches, stealth-knife disabling, and `FreezeSyncPacket(playerid, E_ALL_SYNC, true)` cheater quarantine when `<SKY>` is included.
+
+---
+
+## Features & 26 Protection Modules
+
+| ID | Enum Constant | Display Name | Primary Layer | Default Action | Default Strikes | Detection Mechanism |
+|---:|---|---|---|---|---:|---|
+| 0 | `AEGIS_CHEAT_MONEY` | Money Hack | RakNet + State | `REVERT` | 2 | `ID_STATS_UPDATE` (205) + authoritative ALS money hooks |
+| 1 | `AEGIS_CHEAT_HEALTH_SPOOF` | Health Spoof | weapon-config | `WARN` | 3 | Server-side HP enforced by `weapon-config` |
+| 2 | `AEGIS_CHEAT_ARMOUR_SPOOF` | Armour Spoof | RakNet + WC | `WARN` | 3 | `ID_PLAYER_SYNC` armour vs `WC_GetPlayerArmour` |
+| 3 | `AEGIS_CHEAT_WEAPON` | Weapon Hack | RakNet + State + WC | `KICK` | 1 | All 13 slots inspected in `ID_WEAPONS_UPDATE` (204), `GetPlayerWeapon`, & `HIT_INVALID_WEAPON`; auto-credits police shotgun, caddy golf club & aircraft parachute |
+| 4 | `AEGIS_CHEAT_AMMO` | Ammo Hack | RakNet + State | `KICK` | 3 | Per-slot server ammo tracking in `ID_WEAPONS_UPDATE` (204) + frozen/infinite ammo shot counter |
+| 5 | `AEGIS_CHEAT_RAPID_FIRE` | Rapid Fire | weapon-config + Shot | `KICK` | 3 | `SHOOTING_RATE_TOO_FAST` / `HIT_RATE_TOO_FAST` + per-weapon min inter-shot interval floor |
+| 6 | `AEGIS_CHEAT_SILENT_AIM` | Silent Aim / Invalid Hit | RakNet + WC + Shot | `KICK` | 3 | Remote bullet origin check (`ID_BULLET_SYNC`), `HIT_TOO_FAR_FROM_SHOT`, `HIT_OUT_OF_RANGE`, `HIT_MULTIPLE_PLAYERS`, `HIT_UNSTREAMED`, & hit offset bounds |
+| 7 | `AEGIS_CHEAT_AIMBOT` | Aimbot / ProAim Cone | RakNet + Shot | `KICK` | 4 | Dot product between `ID_AIM_SYNC` `camFrontVec` and normalized vector to hit player (`dist >= 8.0m`, `dot < 0.65`) |
+| 8 | `AEGIS_CHEAT_DAMAGE_SPOOF` | Damage Spoof | weapon-config | `KICK` | 2 | `OnInvalidWeaponDamage` (`WC_INVALID_DAMAGE`, `WC_INVALID_DISTANCE`) & `HIT_INVALID_DAMAGE` / `HIT_NOT_SPAWNED` |
+| 9 | `AEGIS_CHEAT_TELEPORT` | Teleport Hack | Physics + ALS | `KICK` | 2 | Scaled 2D displacement delta (on-foot & in-vehicle) with server-teleport/spawn/interior grace windows |
+| 10 | `AEGIS_CHEAT_AIRBREAK` | Airbreak / Fly Hack | ColAndreas + Physics | `KICK` | 3 | `CA_IsPlayerOnSurface` + 40m ground raycast height + `CA_IsPlayerInWater` swim-in-air verification |
+| 11 | `AEGIS_CHEAT_SPEED_HACK` | Speed Hack | Physics + ALS | `KICK` | 3 | Separate velocity caps for on-foot, ground vehicles, and aircraft with `SetPlayerVelocity` / `SetVehicleVelocity` grace |
+| 12 | `AEGIS_CHEAT_JETPACK` | Jetpack Hack | RakNet + State | `KICK` | 1 | Instant packet block in `ID_PLAYER_SYNC` (207) + `GetPlayerSpecialAction` fallback |
+| 13 | `AEGIS_CHEAT_VEHICLE_REPAIR` | Vehicle Repair Hack | State + ALS | `REVERT` | 2 | Server vehicle HP cache with `RepairVehicle`, `SetVehicleHealth`, & `OnEnterExitModShop` awareness |
+| 14 | `AEGIS_CHEAT_VEHICLE_JACK` | Vehicle Jack / Warp | RakNet + State | `KICK` | 2 | `RPC_EnterVehicle` (26) distance check + `OnPlayerStateChange` entry authorization |
+| 15 | `AEGIS_CHEAT_CAR_TROLL` | Car Troll / Magnet | RakNet + Callback | `REVERT` | 2 | Pre-engine `ID_UNOCCUPIED_SYNC` (209) velocity/spin blocker + `RPC_DamageVehicle` (106) remote damage blocker |
+| 16 | `AEGIS_CHEAT_TRAILER_TROLL` | Trailer Troll / Crasher | RakNet | `KICK` | 1 | `ID_TRAILER_SYNC` (210) velocity, angular velocity, quaternion & ID validation |
+| 17 | `AEGIS_CHEAT_INVISIBLE` | Invisibility / Ghost Sync | RakNet | `KICK` | 2 | Invalid `surfingVehicleId` detection in `ID_PLAYER_SYNC` (207) |
+| 18 | `AEGIS_CHEAT_FAKE_KILL` | Fake Kill / Death Flood | RakNet | `KICK` | 2 | `RPC_Death` (53) burst filter drops spoofed deaths before `OnPlayerDeath` or killfeed triggers |
+| 19 | `AEGIS_CHEAT_DIALOG_SPOOF` | Dialog Spoof | RakNet | `KICK` | 1 | Authoritative outgoing `RPC_ShowPlayerDialog` (61) ID matched against incoming `RPC_DialogResponse` (62) |
+| 20 | `AEGIS_CHEAT_PACKET_FLOOD` | Packet / RPC Flood | RakNet (+ SKY) | `KICK` | 2 | Sliding 1-second packet (`180/s`) & RPC (`45/s`) rate limiter |
+| 21 | `AEGIS_CHEAT_CRASHER` | Crasher / Malformed Packet | RakNet | `BAN` | 1 | NaN/Inf/OOB floats, deformed quaternions, surf offset crashers, seat/trailer/train crashers, invalid weapons, & SCM tuning crashers (`RPC 96`) |
+| 22 | `AEGIS_CHEAT_SPECTATE_HACK` | Spectate Hack | RakNet | `KICK` | 1 | Blocks unauthorized `ID_SPECTATOR_SYNC` (212) when server spectating flag is false |
+| 23 | `AEGIS_CHEAT_WALLSHOT` | Wallshot / Shoot-Through | ColAndreas | `KICK` | 3 | Dual-ray (chest + head) `CA_RayCastLine` validation on `OnPlayerWeaponShot` |
+| 24 | `AEGIS_CHEAT_NOCLIP` | Noclip / Wall-Walk | ColAndreas | `KICK` | 3 | Dual-height `CA_RayCastLine` between previous & current player positions |
+| 25 | `AEGIS_CHEAT_WATER_WALK` | Water Walk / Drive-On-Water | ColAndreas | `KICK` | 3 | Downward `WATER_OBJECT` raycast under moving non-boat / non-amphibious ground vehicles |
+
+---
+
+## Platform & Plugin Compatibility
+
+| Dependency | open.mp | SA:MP 0.3.7 / 0.3.DL | Requirement |
+|---|:---:|:---:|---|
+| [`openmultiplayer/omp-stdlib`](https://github.com/openmultiplayer/omp-stdlib) or `a_samp` | Required | Required | Core stdlib |
+| [`katursis/Pawn.RakNet`](https://github.com/katursis/Pawn.RakNet) | Required | Required | Binary plugin in `plugins/` + `Pawn.RakNet.inc` |
+| [`Pottus/ColAndreas`](https://github.com/Pottus/ColAndreas) | Required | Required | Binary plugin in `plugins/` + `scriptfiles/colandreas/ColAndreas.cadb` |
+| [`oscar-broman/samp-weapon-config`](https://github.com/oscar-broman/samp-weapon-config) | Required | Required | `weapon-config.inc` |
+| [`oscar-broman/SKY`](https://github.com/oscar-broman/SKY) | **Do not include** | Optional (Recommended) | SA:MP-only C++ plugin; auto-activated when `#include <SKY>` is present |
+
+> **Important Runtime Note for open.mp:**
+> `oscar-broman/SKY` is a C++ memory-patching plugin built specifically for SA:MP 0.3.7 / 0.3.DL (`samp-server`). Do **not** include `<SKY>` when deploying on `omp-server`, otherwise the server will fail to load the `.amx` with `Run time error 19`. On open.mp, `omp-aegis` automatically runs its pure `Pawn.RakNet` quarantine and packet rate limiter with zero SKY dependency.
+
+---
+
+## Installation
+
+### Method 1: sampctl (Recommended)
+
+```bash
+sampctl package install RaihanPrnwd/omp-aegis
+```
+
+Or add to your `pawn.json`:
+
+```json
+{
+  "dependencies": [
+    "openmultiplayer/omp-stdlib",
+    "katursis/Pawn.RakNet",
+    "Pottus/ColAndreas",
+    "oscar-broman/samp-weapon-config",
+    "RaihanPrnwd/omp-aegis"
+  ]
+}
+```
+
+### Method 2: Manual Setup
+
+1. Download or clone this repository and place `include/omp_aegis.inc` into your server's `include/` (or `qawno/include/`) folder.
+2. Install the required dependency includes (`Pawn.RakNet.inc`, `colandreas.inc`, `weapon-config.inc`, and optionally `SKY.inc` on SA:MP 0.3.7/0.3.DL).
+3. Install the required binary plugins into your server's `plugins/` directory:
+   - `pawnraknet.dll` / `pawnraknet.so`
+   - `ColAndreas.dll` / `ColAndreas_static.so`
+   - Place `ColAndreas.cadb` inside `scriptfiles/colandreas/ColAndreas.cadb`
+   - *(SA:MP 0.3.7/0.3.DL only, optional)* `SKY.dll` / `SKY.so`
+4. Register the plugins in your server config:
+   - **open.mp (`config.json`):**
+     ```json
+     "pawn": {
+       "legacy_plugins": [
+         "pawnraknet",
+         "ColAndreas"
+       ],
+       "main_scripts": [
+         "aegis_example"
+       ]
+     }
+     ```
+   - **SA:MP (`server.cfg`):**
+     ```ini
+     plugins pawnraknet ColAndreas SKY
+     gamemode0 aegis_example 1
+     ```
+
+---
+
+## Quick Start
+
+### Gamemode Integration (Recommended)
+
+Including `<omp_aegis>` directly in your gamemode is the **strongest setup** because all ALS native hooks (`GivePlayerMoney`, `GivePlayerWeapon`, `SetPlayerPos`, `PutPlayerInVehicle`, `RepairVehicle`, etc.) intercept your gamemode's calls automatically with zero false positives.
+
+See the full runnable example at [`examples/gamemode_example.pwn`](examples/gamemode_example.pwn).
+
+```pawn
+#include <open.mp>
+#include <Pawn.RakNet>
+#include <colandreas>
+#include <weapon-config>
+
+// Optional: override thresholds before including omp_aegis
+#define AEGIS_MAX_PING              (350)
+#define AEGIS_DEFAULT_GRACE_MS      (2000)
+
+#include <omp_aegis>
+
+public OnGameModeInit()
+{
+    Aegis_SetCbugAllowed(false);
+    Aegis_SetCheatAction(AEGIS_CHEAT_CRASHER, AEGIS_ACTION_BAN);
+    Aegis_SetCheatMaxStrikes(AEGIS_CHEAT_WALLSHOT, 3);
+    return 1;
+}
+
+public OnAegisCheatDetected(playerid, AEGIS_CHEAT:cheat, strikes, maxStrikes, const details[])
+{
+    new name[MAX_PLAYER_NAME], cheatName[32];
+    GetPlayerName(playerid, name, sizeof(name));
+    Aegis_GetCheatName(cheat, cheatName, sizeof(cheatName));
+
+    printf("[Aegis] %s (%d) | %s (%d/%d) | %s", name, playerid, cheatName, strikes, maxStrikes, details);
+
+    // Return 1 to let Aegis apply its configured action (WARN/REVERT/KICK/BAN + quarantine).
+    // Return 0 to suppress Aegis's automatic action and handle it yourself.
+    return 1;
+}
+```
+
+### Standalone Filterscript
+
+If you want to drop Aegis onto an existing server without recompiling your gamemode, compile and load [`filterscripts/omp_aegis_fs.pwn`](filterscripts/omp_aegis_fs.pwn):
+
+```json
+"pawn": {
+  "side_scripts": [
+    "omp_aegis_fs"
+  ]
+}
+```
+
+> **Note:** In standalone filterscript mode, gamemode calls to `GivePlayerMoney` / `GivePlayerWeapon` cross AMX boundaries and cannot be ALS-hooked automatically, so `omp_aegis_fs.pwn` defaults `MONEY`, `WEAPON`, and `AMMO` to `AEGIS_ACTION_WARN` while keeping all RakNet crashers, combat checks, Aimbot/Silent Aim, Wallshot, Noclip, Airbreak, Teleport, Speed, Jetpack, Car Troll, and Dialog Spoof protections fully active.
+
+---
+
+## Compile-Time Configuration
+
+Define any of these macros **before** `#include <omp_aegis>` to tune sensitivity for your server:
+
+| Macro | Default | Description |
+|---|---:|---|
+| `AEGIS_MAX_PING` | `350` | Skip latency-sensitive behavioral checks when ping exceeds this value (ms) |
+| `AEGIS_DEFAULT_GRACE_MS` | `2000` | Default grace window after server teleports, spawns, and state changes (ms) |
+| `AEGIS_SYNC_INTERVAL_MS` | `200` | Minimum interval between periodic physics checks in `OnPlayerUpdate` (ms) |
+| `AEGIS_STRIKE_DECAY_MS` | `30000` | Time window after which accumulated strikes reset to 0 (ms) |
+| `AEGIS_KICK_DELAY_MS` | `150` | Deferred kick/ban delay so client messages arrive before disconnect (ms) |
+| `AEGIS_ONFOOT_MAX_SPEED` | `0.75` | Max allowed horizontal on-foot velocity magnitude |
+| `AEGIS_VEH_MAX_SPEED` | `2.85` | Max allowed ground vehicle 3D velocity magnitude |
+| `AEGIS_AIRCRAFT_MAX_SPEED` | `3.90` | Max allowed aircraft 3D velocity magnitude |
+| `AEGIS_TELEPORT_ONFOOT_DIST` | `35.0` | Max on-foot 2D displacement per second before flagging teleport |
+| `AEGIS_TELEPORT_VEH_DIST` | `110.0` | Max vehicle 2D displacement per second before flagging teleport |
+| `AEGIS_CAR_TROLL_MAX_DIST` | `22.0` | Max unoccupied vehicle displacement per update |
+| `AEGIS_CAR_TROLL_MAX_VEL` | `1.65` | Max unoccupied vehicle velocity magnitude |
+| `AEGIS_CAR_TROLL_MAX_ANGVEL` | `5.0` | Max unoccupied/trailer angular velocity magnitude |
+| `AEGIS_AIM_MIN_DOT` | `0.65` | Minimum camera-to-target dot product (`~49.5 deg` cone) at `>= 8m` |
+| `AEGIS_MAX_PACKETS_PER_SEC` | `180` | Max incoming sync packets per second per player |
+| `AEGIS_MAX_RPCS_PER_SEC` | `45` | Max monitored incoming RPCs per second per player |
+| `AEGIS_FAKE_KILL_WINDOW_MS` | `4000` | Rapid death burst window for fake-kill detection (ms) |
+| `AEGIS_COL_WORLD_ZERO_ONLY` | `1` | Restrict ColAndreas raycasts to `virtualWorld == 0` (`0` = all worlds) |
+| `AEGIS_COL_AIRBREAK_HEIGHT` | `4.5` | Height above ground (m) required before flagging 3D airbreak |
+| `AEGIS_COL_WALLSHOT_MIN_DIST` | `6.0` | Minimum shooter-to-target distance (m) for wallshot raycasts |
+| `AEGIS_COL_WALLSHOT_MARGIN` | `1.75` | Distance margin before target (m) to prevent corner-peek false positives |
+| `AEGIS_SKY_INVALID_THRESHOLD` | `5` | SKY invalid packets threshold before C++ timeout |
+| `AEGIS_SKY_INVALID_TIMEOUT_MS` | `30000` | SKY invalid packet timeout duration (ms) |
+| `AEGIS_SKY_RATE_LIMIT_MAX` | `180` | SKY global packet rate limit cap |
+| `AEGIS_SKY_RATE_LIMIT_WINDOW_MS` | `1000` | SKY global packet rate limit window (ms) |
+| `AEGIS_SKY_DISABLE_SYNC_BUGS` | `1` | Enable SKY sync bug patches (`1` = on) |
+| `AEGIS_SKY_ALLOW_KNIFE_SYNC` | `0` | Allow stealth-knife sync (`0` = blocked) |
+
+---
+
+## Callback Reference
+
+```pawn
+forward OnAegisCheatDetected(playerid, AEGIS_CHEAT:cheat, strikes, maxStrikes, const details[]);
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `playerid` | `int` | ID of the flagged player |
+| `cheat` | `AEGIS_CHEAT` | Detection enum (`AEGIS_CHEAT_MONEY` .. `AEGIS_CHEAT_WATER_WALK`) |
+| `strikes` | `int` | Current strike count within the decay window |
+| `maxStrikes` | `int` | Configured strike threshold for this cheat |
+| `details` | `const[]` | Diagnostic evidence string (e.g., `wallshot obj=4550 wallDist=12.4 targetDist=31.0`) |
+| **Return** | `int` | `1` = allow Aegis action; `0` = suppress Aegis action (custom handling) |
+
+---
+
+## Public API Reference
+
+### Policy Management
+
+```pawn
+Aegis_SetCheatEnabled(AEGIS_CHEAT:cheat, bool:enabled);
+bool:Aegis_IsCheatEnabled(AEGIS_CHEAT:cheat);
+
+Aegis_SetCheatAction(AEGIS_CHEAT:cheat, AEGIS_ACTION:action);
+AEGIS_ACTION:Aegis_GetCheatAction(AEGIS_CHEAT:cheat);
+// Actions: AEGIS_ACTION_NONE, AEGIS_ACTION_WARN, AEGIS_ACTION_REVERT, AEGIS_ACTION_KICK, AEGIS_ACTION_BAN
+
+Aegis_SetCheatMaxStrikes(AEGIS_CHEAT:cheat, strikes);
+Aegis_GetCheatMaxStrikes(AEGIS_CHEAT:cheat);
+
+Aegis_GetCheatName(AEGIS_CHEAT:cheat, output[], size = sizeof(output));
+```
+
+### Player Control & Inspection
+
+```pawn
+Aegis_SetPlayerExempt(playerid, bool:exempt);          // Whitelist admins or minigame players
+bool:Aegis_IsPlayerExempt(playerid);
+
+Aegis_QuarantinePlayer(playerid, bool:toggle);         // Drop all sync packets (+ SKY FreezeSyncPacket)
+bool:Aegis_IsPlayerQuarantined(playerid);
+
+Aegis_SetPlayerGrace(playerid, ms);                    // Temporary sync grace window
+Aegis_GetPlayerStrikes(playerid, AEGIS_CHEAT:cheat);
+Aegis_ResetPlayerStrikes(playerid);
+Aegis_ResetPlayer(playerid);
+Aegis_GetPlayerMoney(playerid);                        // Authoritative server-side balance
+```
+
+### Subsystem Bridges
+
+```pawn
+Aegis_SetCbugAllowed(bool:allowed, playerid = INVALID_PLAYER_ID);  // weapon-config C-bug bridge
+bool:Aegis_IsColAndreasReady();                                    // true if CA_Init() succeeded
+bool:Aegis_IsSkyActive();                                          // true if compiled with <SKY>
+Aegis_ConfigureSky(invalidThreshold, invalidTimeoutMs, rateMax, rateWindowMs, bool:disableSyncBugs = true, bool:allowKnifeSync = false);
+```
+
+---
+
+## Filterscript Commands & Remote Bridges
+
+### Built-In RCON Admin Commands (`omp_aegis_fs.pwn`)
+
+| Command | Description |
+|---|---|
+| `/aegis` | List available anti-cheat admin commands |
+| `/aegisstatus` | Show active status of RakNet, `weapon-config`, `ColAndreas`, and `SKY` |
+| `/aegisexempt <playerid>` | Toggle anti-cheat exemption for a player |
+| `/aegisquarantine <playerid>` | Toggle instant sync quarantine for a player |
+| `/aegistoggle <0-25>` | Enable or disable a specific cheat module at runtime |
+| `/aegiscbug <0\|1>` | Block (`0`) or allow (`1`) C-bug globally |
+
+### Cross-AMX Remote Bridges (`CallRemoteFunction`)
+
+```pawn
+// From your gamemode when running omp_aegis_fs as a filterscript:
+CallRemoteFunction("AegisFS_ExemptPlayer", "ii", playerid, 1);
+CallRemoteFunction("AegisFS_GrantGrace", "ii", playerid, 2500);
+CallRemoteFunction("AegisFS_QuarantinePlayer", "ii", playerid, 1);
+CallRemoteFunction("AegisFS_SetCheatEnabled", "ii", _:AEGIS_CHEAT_WALLSHOT, 1);
+```
+
+---
+
+## Repository Structure
+
+```text
+omp-aegis/
+├── include/
+│   └── omp_aegis.inc            # Core 4-layer anti-cheat include (v1.0.0)
+├── filterscripts/
+│   └── omp_aegis_fs.pwn         # Ready-to-run standalone filterscript + RCON admin tools
+├── examples/
+│   └── gamemode_example.pwn     # Complete server-side gamemode integration example
+├── tests/
+│   └── test_aegis.pwn           # Compilation, ALS chaining, and API self-check suite
+├── pawn.json                    # sampctl package manifest
+├── .gitignore
+├── LICENSE                      # MIT License
+└── README.md
+```
+
+---
+
+## Compiling & Self-Check
+
+Compile with `pawncc` (Pawn 3.10.11+):
+
+```bash
+# Gamemode example
+pawncc examples/gamemode_example.pwn -iinclude -oexamples/gamemode_example.amx -;+ -(+
+
+# Standalone filterscript
+pawncc filterscripts/omp_aegis_fs.pwn -iinclude -ofilterscripts/omp_aegis_fs.amx -;+ -(+
+
+# Self-check suite
+pawncc tests/test_aegis.pwn -iinclude -otests/test_aegis.amx -;+ -(+
+```
+
+---
+
+## Security Scope & Limitations
+
+`omp-aegis` is a **server-side** anti-cheat. It enforces every cheat vector verifiable through network packets, authoritative server state, combat physics, and 3D map geometry. Purely client-side visual modifications (such as ESP/nametag wallhacks or human-like subtle aim assist that stays within normal camera cones) cannot be 100% detected from server packets alone without a dedicated client-side anti-cheat binary.
+
+---
+
+## Credits & License
+
+- **Maintainer:** [RaihanPrnwd](https://github.com/RaihanPrnwd)
+- **Built on:**
+  - [open.mp](https://github.com/openmultiplayer/open.mp)
+  - [oscar-broman/samp-weapon-config](https://github.com/oscar-broman/samp-weapon-config)
+  - [katursis/Pawn.RakNet](https://github.com/katursis/Pawn.RakNet)
+  - [Pottus/ColAndreas](https://github.com/Pottus/ColAndreas)
+  - [oscar-broman/SKY](https://github.com/oscar-broman/SKY)
+- **License:** [MIT](LICENSE)
+
+```
+
+`examples/gamemode_example.pwn`:
+
+```pwn
+/**
+ * ============================================================================
+ * aegis_example.pwn - Complete Server-Side Gamemode Example for omp-aegis v1.0.0
+ *
+ * Maintainer: RaihanPrnwd
+ * Repository: https://github.com/RaihanPrnwd/omp-aegis
+ * License: MIT
+ *
+ * Demonstrates:
+ *   1. Proper #include ordering (<open.mp>, <Pawn.RakNet>, <colandreas>,
+ *      <weapon-config>, <omp_aegis>)
+ *   2. Compile-time threshold customization (#define AEGIS_*)
+ *   3. Runtime policy tuning (actions, max strikes, C-bug control)
+ *   4. Handling OnAegisCheatDetected (admin broadcast, logging, override)
+ *   5. Authoritative server calls (money, weapons, teleports, vehicles, heal)
+ *      working seamlessly with zero false positives via ALS hooks
+ * ============================================================================
+ */
+
+#include <open.mp>
+#include <Pawn.RakNet>
+#include <colandreas>
+#include <weapon-config>
+
+// Optional: override defaults BEFORE including <omp_aegis>
+#define AEGIS_MAX_PING                      (350)
+#define AEGIS_DEFAULT_GRACE_MS              (2000)
+#define AEGIS_STRIKE_DECAY_MS               (30000)
+#define AEGIS_COL_WORLD_ZERO_ONLY           (1)
+
+#include <omp_aegis>
+
+#define COLOR_ALERT                         (0xFF4444FF)
+#define COLOR_INFO                          (0x33CCFFFF)
+#define COLOR_SUCCESS                       (0x44DD66FF)
+
+main()
+{
+	print("------------------------------------------------------------");
+	print("  omp-aegis v1.0.0 - Server-Side Gamemode Example");
+	print("  https://github.com/RaihanPrnwd/omp-aegis");
+	print("------------------------------------------------------------");
+}
+
+public OnGameModeInit()
+{
+	SetGameModeText("omp-aegis v1.0.0 Demo");
+	AddPlayerClass(0, 1958.3783, 1343.1572, 15.3746, 269.1425, WEAPON_FIST, 0, WEAPON_FIST, 0, WEAPON_FIST, 0);
+
+	// 1. Configure weapon-config C-bug enforcement through Aegis
+	Aegis_SetCbugAllowed(false);
+
+	// 2. Customize detection policies per cheat module
+	Aegis_SetCheatAction(AEGIS_CHEAT_CRASHER, AEGIS_ACTION_BAN);
+	Aegis_SetCheatMaxStrikes(AEGIS_CHEAT_CRASHER, 1);
+
+	Aegis_SetCheatAction(AEGIS_CHEAT_MONEY, AEGIS_ACTION_REVERT);
+	Aegis_SetCheatAction(AEGIS_CHEAT_WALLSHOT, AEGIS_ACTION_KICK);
+	Aegis_SetCheatMaxStrikes(AEGIS_CHEAT_WALLSHOT, 3);
+
+	Aegis_SetCheatAction(AEGIS_CHEAT_AIMBOT, AEGIS_ACTION_KICK);
+	Aegis_SetCheatMaxStrikes(AEGIS_CHEAT_AIMBOT, 4);
+
+	// 3. Report active defense layers on startup
+	printf("[Example] Aegis v%s ready | ColAndreas=%s | SKY=%s",
+		AEGIS_VERSION,
+		Aegis_IsColAndreasReady() ? "ACTIVE" : "OFF (missing ColAndreas.cadb)",
+		Aegis_IsSkyActive() ? "ACTIVE" : "OFF (open.mp mode)"
+	);
+	return 1;
+}
+
+public OnPlayerConnect(playerid)
+{
+	SendClientMessage(playerid, COLOR_INFO, "Protected by omp-aegis v1.0.0. Type /help to test server-authorized actions.");
+	return 1;
+}
+
+public OnPlayerSpawn(playerid)
+{
+	// All standard natives are automatically ALS-hooked by omp-aegis & weapon-config
+	SetPlayerPos(playerid, 1958.3783, 1343.1572, 15.3746);
+	SetPlayerHealth(playerid, 100.0, 50.0); // weapon-config server-side HP + Armour
+	GivePlayerMoney(playerid, 1000);
+	GivePlayerWeapon(playerid, WEAPON_DEAGLE, 50);
+	GivePlayerWeapon(playerid, WEAPON_M4, 150);
+	return 1;
+}
+
+public OnAegisCheatDetected(playerid, AEGIS_CHEAT:cheat, strikes, maxStrikes, const details[])
+{
+	new name[MAX_PLAYER_NAME], cheatName[32], logMsg[144];
+	GetPlayerName(playerid, name, sizeof(name));
+	Aegis_GetCheatName(cheat, cheatName, sizeof(cheatName));
+
+	printf("[Aegis-Alert] %s (ID:%d) | %s (%d/%d) | %s", name, playerid, cheatName, strikes, maxStrikes, details);
+
+	// Notify online RCON admins
+	format(logMsg, sizeof(logMsg), "[Aegis] %s (%d) -> %s (%d/%d) [%s]", name, playerid, cheatName, strikes, maxStrikes, details);
+	for (new i = 0; i < MAX_PLAYERS; i++)
+	{
+		if (IsPlayerConnected(i) && IsPlayerAdmin(i))
+		{
+			SendClientMessage(i, COLOR_ALERT, logMsg);
+		}
+	}
+
+	// Example: notify player right before kick/ban triggers
+	if (strikes >= maxStrikes)
+	{
+		new AEGIS_ACTION:action = Aegis_GetCheatAction(cheat);
+		if (action == AEGIS_ACTION_KICK || action == AEGIS_ACTION_BAN)
+		{
+			format(logMsg, sizeof(logMsg), "[Aegis] Disconnected for suspected %s.", cheatName);
+			SendClientMessage(playerid, COLOR_ALERT, logMsg);
+		}
+	}
+
+	// Return 1 to let Aegis apply the configured action (revert/kick/ban + quarantine).
+	// Return 0 if you want to handle the punishment yourself and suppress Aegis's default action.
+	return 1;
+}
+
+public OnPlayerCommandText(playerid, cmdtext[])
+{
+	if (strcmp(cmdtext, "/help", true) == 0)
+	{
+		SendClientMessage(playerid, COLOR_INFO, "Demo commands: /gear, /tp, /car, /heal, /jetpack, /aegisinfo, /adminexempt");
+		return 1;
+	}
+
+	// Legitimate weapon + money grant (tracked automatically by Aegis)
+	if (strcmp(cmdtext, "/gear", true) == 0)
+	{
+		GivePlayerMoney(playerid, 2500);
+		GivePlayerWeapon(playerid, WEAPON_SHOTGUN, 30);
+		SendClientMessage(playerid, COLOR_SUCCESS, "[Demo] Granted $2500 and Shotgun (30 ammo) safely.");
+		return 1;
+	}
+
+	// Legitimate server teleport (grace window granted automatically)
+	if (strcmp(cmdtext, "/tp", true) == 0)
+	{
+		SetPlayerPos(playerid, 1481.0, -1771.0, 18.8);
+		SendClientMessage(playerid, COLOR_SUCCESS, "[Demo] Teleported to Los Santos Pershing Square safely.");
+		return 1;
+	}
+
+	// Legitimate vehicle spawn + warp (authorized driver entry automatically)
+	if (strcmp(cmdtext, "/car", true) == 0)
+	{
+		new Float:x, Float:y, Float:z, Float:a;
+		GetPlayerPos(playerid, x, y, z);
+		GetPlayerFacingAngle(playerid, a);
+		new vid = CreateVehicle(411, x + 2.0, y, z + 0.5, a, -1, -1, 600);
+		PutPlayerInVehicle(playerid, vid, 0);
+		RepairVehicle(vid);
+		SendClientMessage(playerid, COLOR_SUCCESS, "[Demo] Spawned Infernus and entered safely.");
+		return 1;
+	}
+
+	// Legitimate server heal via weapon-config
+	if (strcmp(cmdtext, "/heal", true) == 0)
+	{
+		SetPlayerHealth(playerid, 100.0, 100.0);
+		SendClientMessage(playerid, COLOR_SUCCESS, "[Demo] Restored 100 HP and 100 Armour via weapon-config.");
+		return 1;
+	}
+
+	// Legitimate server jetpack (tracked automatically by Aegis)
+	if (strcmp(cmdtext, "/jetpack", true) == 0)
+	{
+		SetPlayerSpecialAction(playerid, SPECIAL_ACTION_USEJETPACK);
+		SendClientMessage(playerid, COLOR_SUCCESS, "[Demo] Server-authorized Jetpack equipped.");
+		return 1;
+	}
+
+	// Inspect current Aegis status
+	if (strcmp(cmdtext, "/aegisinfo", true) == 0)
+	{
+		new msg[128];
+		format(msg, sizeof(msg), "[Aegis v%s] Money=$%d | Exempt=%s | ColAndreas=%s | SKY=%s",
+			AEGIS_VERSION,
+			GetPlayerMoney(playerid),
+			Aegis_IsPlayerExempt(playerid) ? "YES" : "NO",
+			Aegis_IsColAndreasReady() ? "ON" : "OFF",
+			Aegis_IsSkyActive() ? "ON" : "OFF"
+		);
+		SendClientMessage(playerid, COLOR_INFO, msg);
+		return 1;
+	}
+
+	// Toggle RCON admin exemption
+	if (strcmp(cmdtext, "/adminexempt", true) == 0)
+	{
+		if (!IsPlayerAdmin(playerid))
+		{
+			SendClientMessage(playerid, COLOR_ALERT, "[Demo] RCON admin required.");
+			return 1;
+		}
+		new bool:nextState = !Aegis_IsPlayerExempt(playerid);
+		Aegis_SetPlayerExempt(playerid, nextState);
+		SendClientMessage(playerid, COLOR_SUCCESS, nextState ? "[Aegis] You are now exempt from checks." : "[Aegis] Anti-cheat monitoring re-enabled.");
+		return 1;
+	}
+
+	return 0;
+}
+
+```
+
+`filterscripts/omp_aegis_fs.pwn`:
+
+```pwn
+/**
+ * ============================================================================
+ * omp_aegis_fs.pwn - Standalone Filterscript for omp-aegis v1.0.0
+ *
+ * Maintainer: RaihanPrnwd
+ * Repository: https://github.com/RaihanPrnwd/omp-aegis
+ * License: MIT
+ *
+ * Notes:
+ *   - For full automatic ALS native hooking (GivePlayerMoney, GivePlayerWeapon,
+ *     SetPlayerPos, etc.), including <omp_aegis> directly in your gamemode is
+ *     recommended.
+ *   - When used as a standalone filterscript, RakNet pre-engine firewall,
+ *     weapon-config combat validation, ColAndreas 3D raycasts, and SKY C++
+ *     hardening run out-of-the-box. Use the exported AegisFS_* remote publics
+ *     (via CallRemoteFunction) if your gamemode needs to sync custom teleports,
+ *     weapons, or admin exemptions into this filterscript.
+ * ============================================================================
+ */
+
+#define FILTERSCRIPT
+
+#include <open.mp>
+#include <Pawn.RakNet>
+#include <colandreas>
+#include <weapon-config>
+
+// Optional compile-time tuning before including omp_aegis
+#define AEGIS_MAX_PING                      (350)
+#define AEGIS_DEFAULT_GRACE_MS              (2000)
+
+#include <omp_aegis>
+
+// Color palette
+#define AEGIS_COLOR_ALERT                   (0xFF4444FF)
+#define AEGIS_COLOR_INFO                    (0x33CCFFFF)
+#define AEGIS_COLOR_OK                      (0x44DD66FF)
+#define AEGIS_COLOR_WARN                    (0xFFAA33FF)
+
+// Exported remote bridges for gamemodes calling into this filterscript
+forward AegisFS_ExemptPlayer(playerid, bool:exempt);
+forward AegisFS_GrantGrace(playerid, ms);
+forward AegisFS_QuarantinePlayer(playerid, bool:toggle);
+forward AegisFS_SetCheatEnabled(cheatId, bool:enabled);
+
+public OnFilterScriptInit()
+{
+	print("============================================================");
+	printf("  omp-aegis Filterscript v%s loaded (by RaihanPrnwd)", AEGIS_VERSION);
+	printf("  ColAndreas 3D Raycast : %s", Aegis_IsColAndreasReady() ? "ACTIVE" : "DISABLED (missing .cadb)");
+	printf("  SKY C++ Hardening     : %s", Aegis_IsSkyActive() ? "ACTIVE" : "INACTIVE (open.mp / Pawn.RakNet mode)");
+	print("============================================================");
+
+	// Disable C-bug globally via weapon-config bridge
+	Aegis_SetCbugAllowed(false);
+
+	// In standalone filterscript mode, gamemode money/weapon natives are not
+	// automatically ALS-hooked across AMX boundaries. Default them to WARN
+	// unless your gamemode syncs them via CallRemoteFunction or includes omp_aegis directly.
+	Aegis_SetCheatAction(AEGIS_CHEAT_MONEY, AEGIS_ACTION_WARN);
+	Aegis_SetCheatAction(AEGIS_CHEAT_WEAPON, AEGIS_ACTION_WARN);
+	Aegis_SetCheatAction(AEGIS_CHEAT_AMMO, AEGIS_ACTION_WARN);
+	return 1;
+}
+
+public OnFilterScriptExit()
+{
+	print("[omp-aegis] Filterscript unloaded.");
+	return 1;
+}
+
+public OnPlayerConnect(playerid)
+{
+	if (IsPlayerAdmin(playerid))
+	{
+		Aegis_SetPlayerExempt(playerid, true);
+	}
+	return 1;
+}
+
+public OnAegisCheatDetected(playerid, AEGIS_CHEAT:cheat, strikes, maxStrikes, const details[])
+{
+	new playerName[MAX_PLAYER_NAME], cheatName[32], msg[144];
+	GetPlayerName(playerid, playerName, sizeof(playerName));
+	Aegis_GetCheatName(cheat, cheatName, sizeof(cheatName));
+
+	printf("[omp-aegis] %s (ID:%d) | %s | Strike %d/%d | %s", playerName, playerid, cheatName, strikes, maxStrikes, details);
+
+	format(msg, sizeof(msg), "[Aegis] %s (%d) flagged: %s (%d/%d) [%s]", playerName, playerid, cheatName, strikes, maxStrikes, details);
+	for (new i = 0; i < MAX_PLAYERS; i++)
+	{
+		if (IsPlayerConnected(i) && IsPlayerAdmin(i))
+		{
+			SendClientMessage(i, AEGIS_COLOR_ALERT, msg);
+		}
+	}
+
+	if (strikes >= maxStrikes)
+	{
+		new AEGIS_ACTION:act = Aegis_GetCheatAction(cheat);
+		if (act == AEGIS_ACTION_KICK || act == AEGIS_ACTION_BAN)
+		{
+			format(msg, sizeof(msg), "[Aegis] You were removed for suspected %s.", cheatName);
+			SendClientMessage(playerid, AEGIS_COLOR_ALERT, msg);
+		}
+	}
+
+	return 1; // Allow Aegis to execute configured action (revert/kick/ban + quarantine)
+}
+
+// ----------------------------------------------------------------------------
+// Remote Call Bridges (for gamemodes using CallRemoteFunction)
+// ----------------------------------------------------------------------------
+
+public AegisFS_ExemptPlayer(playerid, bool:exempt)
+{
+	return Aegis_SetPlayerExempt(playerid, exempt);
+}
+
+public AegisFS_GrantGrace(playerid, ms)
+{
+	return Aegis_SetPlayerGrace(playerid, ms);
+}
+
+public AegisFS_QuarantinePlayer(playerid, bool:toggle)
+{
+	return Aegis_QuarantinePlayer(playerid, toggle);
+}
+
+public AegisFS_SetCheatEnabled(cheatId, bool:enabled)
+{
+	return Aegis_SetCheatEnabled(AEGIS_CHEAT:cheatId, enabled);
+}
+
+// ----------------------------------------------------------------------------
+// Built-In RCON Admin Commands (zero external command processor required)
+// ----------------------------------------------------------------------------
+
+public OnPlayerCommandText(playerid, cmdtext[])
+{
+	if (!IsPlayerAdmin(playerid))
+	{
+		return 0;
+	}
+
+	if (strcmp(cmdtext, "/aegis", true) == 0)
+	{
+		SendClientMessage(playerid, AEGIS_COLOR_INFO, "--- omp-aegis v1.0.0 Admin Commands ---");
+		SendClientMessage(playerid, -1, "/aegisstatus - View subsystem status (RakNet, weapon-config, ColAndreas, SKY)");
+		SendClientMessage(playerid, -1, "/aegisexempt <playerid> - Toggle anti-cheat exemption for a player");
+		SendClientMessage(playerid, -1, "/aegisquarantine <playerid> - Toggle instant sync quarantine for a player");
+		SendClientMessage(playerid, -1, "/aegistoggle <cheatId 0-25> - Enable/disable a specific cheat module");
+		SendClientMessage(playerid, -1, "/aegiscbug <0|1> - Disable (0) or allow (1) C-bug globally");
+		return 1;
+	}
+
+	if (strcmp(cmdtext, "/aegisstatus", true) == 0)
+	{
+		new msg[128];
+		format(msg, sizeof(msg), "[Aegis v%s] RakNet: ON | weapon-config: ON | ColAndreas: %s | SKY: %s",
+			AEGIS_VERSION,
+			Aegis_IsColAndreasReady() ? "ON" : "OFF",
+			Aegis_IsSkyActive() ? "ON" : "OFF"
+		);
+		SendClientMessage(playerid, AEGIS_COLOR_OK, msg);
+		return 1;
+	}
+
+	if (strcmp(cmdtext, "/aegisexempt ", true, 13) == 0)
+	{
+		new target = strval(cmdtext[13]);
+		if (!IsPlayerConnected(target))
+		{
+			SendClientMessage(playerid, AEGIS_COLOR_WARN, "[Aegis] Invalid or offline player ID.");
+			return 1;
+		}
+		new bool:nextState = !Aegis_IsPlayerExempt(target);
+		Aegis_SetPlayerExempt(target, nextState);
+
+		new msg[96];
+		format(msg, sizeof(msg), "[Aegis] Player %d exemption is now: %s", target, nextState ? "EXEMPT" : "MONITORED");
+		SendClientMessage(playerid, AEGIS_COLOR_OK, msg);
+		return 1;
+	}
+
+	if (strcmp(cmdtext, "/aegisquarantine ", true, 17) == 0)
+	{
+		new target = strval(cmdtext[17]);
+		if (!IsPlayerConnected(target))
+		{
+			SendClientMessage(playerid, AEGIS_COLOR_WARN, "[Aegis] Invalid or offline player ID.");
+			return 1;
+		}
+		new bool:nextState = !Aegis_IsPlayerQuarantined(target);
+		Aegis_QuarantinePlayer(target, nextState);
+
+		new msg[96];
+		format(msg, sizeof(msg), "[Aegis] Player %d sync quarantine is now: %s", target, nextState ? "QUARANTINED" : "RELEASED");
+		SendClientMessage(playerid, AEGIS_COLOR_OK, msg);
+		return 1;
+	}
+
+	if (strcmp(cmdtext, "/aegistoggle ", true, 13) == 0)
+	{
+		new cid = strval(cmdtext[13]);
+		if (cid < 0 || cid >= AEGIS_CHEAT_COUNT)
+		{
+			SendClientMessage(playerid, AEGIS_COLOR_WARN, "[Aegis] Cheat ID must be between 0 and 25.");
+			return 1;
+		}
+		new AEGIS_CHEAT:cheat = AEGIS_CHEAT:cid;
+		new bool:nextState = !Aegis_IsCheatEnabled(cheat);
+		Aegis_SetCheatEnabled(cheat, nextState);
+
+		new cname[32], msg[112];
+		Aegis_GetCheatName(cheat, cname, sizeof(cname));
+		format(msg, sizeof(msg), "[Aegis] Module #%d (%s): %s", cid, cname, nextState ? "ENABLED" : "DISABLED");
+		SendClientMessage(playerid, AEGIS_COLOR_OK, msg);
+		return 1;
+	}
+
+	if (strcmp(cmdtext, "/aegiscbug ", true, 11) == 0)
+	{
+		new bool:allow = (strval(cmdtext[11]) != 0);
+		Aegis_SetCbugAllowed(allow);
+
+		new msg[64];
+		format(msg, sizeof(msg), "[Aegis] Global C-bug is now: %s", allow ? "ALLOWED" : "BLOCKED");
+		SendClientMessage(playerid, AEGIS_COLOR_OK, msg);
+		return 1;
+	}
+
+	return 0;
+}
+
+```
+
+`include/omp_aegis.inc`:
+
+```inc
+#if defined _omp_aegis_included
+	#endinput
+#endif
+#define _omp_aegis_included
+
+/**
+ * ============================================================================
+ * omp_aegis v1.0.0 - 4-Layer Fortress Anti-Cheat for open.mp & SA:MP
+ * Powered by:
+ *   - oscar-broman/samp-weapon-config (Required: server-side combat/HP/hit validation)
+ *   - katursis/Pawn.RakNet            (Required: deep pre-engine packet & RPC firewall)
+ *   - Pottus/ColAndreas               (Required: 3D raycast wallshot, noclip, water-walk,
+ *                                      & ground-height airbreak/fly detection)
+ *   - oscar-broman/SKY                (Optional/SA:MP: C++ rate limit, sync bug patches,
+ *                                      invalid-packet timeout & instant sync freeze)
+ *
+ * Maintainer: RaihanPrnwd
+ * Repository: https://github.com/RaihanPrnwd/omp-aegis
+ * License: MIT
+ *
+ * Usage:
+ *   // On open.mp:
+ *   #include <open.mp>
+ *   #include <Pawn.RakNet>
+ *   #include <colandreas>
+ *   #include <weapon-config>
+ *   #include <omp_aegis>
+ *
+ *   // On SA:MP 0.3.7 / 0.3.DL (with SKY C++ hardening):
+ *   #include <a_samp>
+ *   #include <Pawn.RakNet>
+ *   #include <SKY>
+ *   #include <colandreas>
+ *   #include <weapon-config>
+ *   #include <omp_aegis>
+ * ============================================================================
+ */
+
+#if !defined _INC_open_mp && !defined _samp_included
+	#tryinclude <open.mp>
+	#if !defined _INC_open_mp
+		#tryinclude <a_samp>
+	#endif
+	#if !defined _INC_open_mp && !defined _samp_included
+		#error [omp_aegis] Please include <open.mp> or <a_samp> before <omp_aegis>.
+	#endif
+#endif
+
+#if !defined PAWNRAKNET_INC_
+	#tryinclude <Pawn.RakNet>
+	#if !defined PAWNRAKNET_INC_
+		#error [omp_aegis] <Pawn.RakNet> (github.com/katursis/Pawn.RakNet) is REQUIRED. Include it before <omp_aegis>.
+	#endif
+#endif
+
+#if defined AEGIS_USE_SKY && !defined _INC_SKY
+	#tryinclude <SKY>
+	#if !defined _INC_SKY
+		#error [omp_aegis] AEGIS_USE_SKY was defined, but <SKY> (github.com/oscar-broman/SKY) could not be found.
+	#endif
+#endif
+
+#if !defined _INC_WEAPON_CONFIG
+	#tryinclude <weapon-config>
+	#if !defined _INC_WEAPON_CONFIG
+		#error [omp_aegis] <weapon-config> (github.com/oscar-broman/samp-weapon-config) is REQUIRED. Include it before <omp_aegis>.
+	#endif
+#endif
+
+#if !defined _colandreas_included
+	#tryinclude <colandreas>
+	#if !defined _colandreas_included
+		#error [omp_aegis] <colandreas> (github.com/Pottus/ColAndreas) is REQUIRED. Include it before <omp_aegis>.
+	#endif
+#endif
+
+// ----------------------------------------------------------------------------
+// Configuration Defaults (override before #include <omp_aegis>)
+// ----------------------------------------------------------------------------
+
+#if !defined AEGIS_VERSION
+	#define AEGIS_VERSION                       "1.0.0"
+#endif
+
+#if !defined AEGIS_MAX_PING
+	#define AEGIS_MAX_PING                      (350)
+#endif
+
+#if !defined AEGIS_DEFAULT_GRACE_MS
+	#define AEGIS_DEFAULT_GRACE_MS              (2000)
+#endif
+
+#if !defined AEGIS_SYNC_INTERVAL_MS
+	#define AEGIS_SYNC_INTERVAL_MS              (200)
+#endif
+
+#if !defined AEGIS_STRIKE_DECAY_MS
+	#define AEGIS_STRIKE_DECAY_MS               (30000)
+#endif
+
+#if !defined AEGIS_KICK_DELAY_MS
+	#define AEGIS_KICK_DELAY_MS                 (150)
+#endif
+
+#if !defined AEGIS_ONFOOT_MAX_SPEED
+	#define AEGIS_ONFOOT_MAX_SPEED              (0.75)
+#endif
+
+#if !defined AEGIS_VEH_MAX_SPEED
+	#define AEGIS_VEH_MAX_SPEED                 (2.85)
+#endif
+
+#if !defined AEGIS_AIRCRAFT_MAX_SPEED
+	#define AEGIS_AIRCRAFT_MAX_SPEED            (3.90)
+#endif
+
+#if !defined AEGIS_TELEPORT_ONFOOT_DIST
+	#define AEGIS_TELEPORT_ONFOOT_DIST          (35.0)
+#endif
+
+#if !defined AEGIS_TELEPORT_VEH_DIST
+	#define AEGIS_TELEPORT_VEH_DIST             (110.0)
+#endif
+
+#if !defined AEGIS_CAR_TROLL_MAX_DIST
+	#define AEGIS_CAR_TROLL_MAX_DIST            (22.0)
+#endif
+
+#if !defined AEGIS_CAR_TROLL_MAX_VEL
+	#define AEGIS_CAR_TROLL_MAX_VEL             (1.65)
+#endif
+
+#if !defined AEGIS_CAR_TROLL_MAX_ANGVEL
+	#define AEGIS_CAR_TROLL_MAX_ANGVEL          (5.0)
+#endif
+
+#if !defined AEGIS_AIM_MIN_DOT
+	#define AEGIS_AIM_MIN_DOT                   (0.65)
+#endif
+
+#if !defined AEGIS_MAX_PACKETS_PER_SEC
+	#define AEGIS_MAX_PACKETS_PER_SEC           (180)
+#endif
+
+#if !defined AEGIS_MAX_RPCS_PER_SEC
+	#define AEGIS_MAX_RPCS_PER_SEC              (45)
+#endif
+
+#if !defined AEGIS_FAKE_KILL_WINDOW_MS
+	#define AEGIS_FAKE_KILL_WINDOW_MS           (4000)
+#endif
+
+#if !defined AEGIS_WORLD_BOUND
+	#define AEGIS_WORLD_BOUND                   (19500.0)
+#endif
+
+// SKY C++ Anti-Abuse Defaults (active when <SKY> is included)
+#if !defined AEGIS_SKY_INVALID_THRESHOLD
+	#define AEGIS_SKY_INVALID_THRESHOLD         (5)
+#endif
+
+#if !defined AEGIS_SKY_INVALID_TIMEOUT_MS
+	#define AEGIS_SKY_INVALID_TIMEOUT_MS        (30000)
+#endif
+
+#if !defined AEGIS_SKY_RATE_LIMIT_MAX
+	#define AEGIS_SKY_RATE_LIMIT_MAX            (180)
+#endif
+
+#if !defined AEGIS_SKY_RATE_LIMIT_WINDOW_MS
+	#define AEGIS_SKY_RATE_LIMIT_WINDOW_MS      (1000)
+#endif
+
+#if !defined AEGIS_SKY_DISABLE_SYNC_BUGS
+	#define AEGIS_SKY_DISABLE_SYNC_BUGS         (1)
+#endif
+
+#if !defined AEGIS_SKY_ALLOW_KNIFE_SYNC
+	#define AEGIS_SKY_ALLOW_KNIFE_SYNC          (0)
+#endif
+
+// ColAndreas 3D Collision Defaults
+#if !defined AEGIS_COL_WORLD_ZERO_ONLY
+	#define AEGIS_COL_WORLD_ZERO_ONLY           (1)
+#endif
+
+#if !defined AEGIS_COL_AIRBREAK_HEIGHT
+	#define AEGIS_COL_AIRBREAK_HEIGHT           (4.5)
+#endif
+
+#if !defined AEGIS_COL_WALLSHOT_MIN_DIST
+	#define AEGIS_COL_WALLSHOT_MIN_DIST         (6.0)
+#endif
+
+#if !defined AEGIS_COL_WALLSHOT_MARGIN
+	#define AEGIS_COL_WALLSHOT_MARGIN           (1.75)
+#endif
+
+// ----------------------------------------------------------------------------
+// Enumerations & Constants
+// ----------------------------------------------------------------------------
+
+enum AEGIS_CHEAT
+{
+	AEGIS_CHEAT_MONEY = 0,
+	AEGIS_CHEAT_HEALTH_SPOOF,
+	AEGIS_CHEAT_ARMOUR_SPOOF,
+	AEGIS_CHEAT_WEAPON,
+	AEGIS_CHEAT_AMMO,
+	AEGIS_CHEAT_RAPID_FIRE,
+	AEGIS_CHEAT_SILENT_AIM,
+	AEGIS_CHEAT_AIMBOT,
+	AEGIS_CHEAT_DAMAGE_SPOOF,
+	AEGIS_CHEAT_TELEPORT,
+	AEGIS_CHEAT_AIRBREAK,
+	AEGIS_CHEAT_SPEED_HACK,
+	AEGIS_CHEAT_JETPACK,
+	AEGIS_CHEAT_VEHICLE_REPAIR,
+	AEGIS_CHEAT_VEHICLE_JACK,
+	AEGIS_CHEAT_CAR_TROLL,
+	AEGIS_CHEAT_TRAILER_TROLL,
+	AEGIS_CHEAT_INVISIBLE,
+	AEGIS_CHEAT_FAKE_KILL,
+	AEGIS_CHEAT_DIALOG_SPOOF,
+	AEGIS_CHEAT_PACKET_FLOOD,
+	AEGIS_CHEAT_CRASHER,
+	AEGIS_CHEAT_SPECTATE_HACK,
+	AEGIS_CHEAT_WALLSHOT,
+	AEGIS_CHEAT_NOCLIP,
+	AEGIS_CHEAT_WATER_WALK
+};
+
+#define AEGIS_CHEAT_COUNT                       (26)
+
+enum AEGIS_ACTION
+{
+	AEGIS_ACTION_NONE = 0,
+	AEGIS_ACTION_WARN,
+	AEGIS_ACTION_REVERT,
+	AEGIS_ACTION_KICK,
+	AEGIS_ACTION_BAN
+};
+
+// ----------------------------------------------------------------------------
+// Custom Callback Forwards
+// ----------------------------------------------------------------------------
+
+/**
+ * Called whenever Aegis detects a cheat violation.
+ * Return 0 from your gamemode to suppress Aegis's automatic action (revert/kick/ban).
+ * Return 1 (or omit the callback) to allow Aegis's configured action to proceed.
+ */
+forward OnAegisCheatDetected(playerid, AEGIS_CHEAT:cheat, strikes, maxStrikes, const details[]);
+forward Aegis_DeferredAction(playerid, action, cheat);
+
+// ----------------------------------------------------------------------------
+// Static Lookup Tables
+// ----------------------------------------------------------------------------
+
+static const s_AegisCheatName[AEGIS_CHEAT_COUNT][28] =
+{
+	"Money Hack",
+	"Health Spoof",
+	"Armour Spoof",
+	"Weapon Hack",
+	"Ammo Hack",
+	"Rapid Fire",
+	"Silent Aim / Invalid Hit",
+	"Aimbot / ProAim Cone",
+	"Damage Spoof",
+	"Teleport Hack",
+	"Airbreak / Fly Hack",
+	"Speed Hack",
+	"Jetpack Hack",
+	"Vehicle Repair Hack",
+	"Vehicle Jack / Warp",
+	"Car Troll / Magnet",
+	"Trailer Troll / Crasher",
+	"Invisibility / Ghost Sync",
+	"Fake Kill / Death Flood",
+	"Dialog Spoof",
+	"Packet / RPC Flood",
+	"Crasher / Malformed Packet",
+	"Spectate Hack",
+	"Wallshot / Shoot-Through",
+	"Noclip / Wall-Walk",
+	"Water Walk / Drive-On-Water"
+};
+
+// Accurate GTA:SA weapon slot map for weapon IDs 0..46
+static const WEAPON_SLOT:s_AegisWeaponSlot[47] =
+{
+	WEAPON_SLOT_UNARMED,       // 0  Fist
+	WEAPON_SLOT_UNARMED,       // 1  Brass Knuckles
+	WEAPON_SLOT_MELEE,         // 2  Golf Club
+	WEAPON_SLOT_MELEE,         // 3  Nite Stick
+	WEAPON_SLOT_MELEE,         // 4  Knife
+	WEAPON_SLOT_MELEE,         // 5  Baseball Bat
+	WEAPON_SLOT_MELEE,         // 6  Shovel
+	WEAPON_SLOT_MELEE,         // 7  Pool Cue
+	WEAPON_SLOT_MELEE,         // 8  Katana
+	WEAPON_SLOT_MELEE,         // 9  Chainsaw
+	WEAPON_SLOT_GIFT,          // 10 Purple Dildo
+	WEAPON_SLOT_GIFT,          // 11 Dildo
+	WEAPON_SLOT_GIFT,          // 12 Vibrator
+	WEAPON_SLOT_GIFT,          // 13 Silver Vibrator
+	WEAPON_SLOT_GIFT,          // 14 Flowers
+	WEAPON_SLOT_GIFT,          // 15 Cane
+	WEAPON_SLOT_EXPLOSIVES,    // 16 Grenade
+	WEAPON_SLOT_EXPLOSIVES,    // 17 Teargas
+	WEAPON_SLOT_EXPLOSIVES,    // 18 Molotov
+	WEAPON_SLOT_UNKNOWN,       // 19 Unused
+	WEAPON_SLOT_UNKNOWN,       // 20 Unused
+	WEAPON_SLOT_UNKNOWN,       // 21 Unused
+	WEAPON_SLOT_PISTOL,        // 22 9mm
+	WEAPON_SLOT_PISTOL,        // 23 Silenced 9mm
+	WEAPON_SLOT_PISTOL,        // 24 Desert Eagle
+	WEAPON_SLOT_SHOTGUN,       // 25 Shotgun
+	WEAPON_SLOT_SHOTGUN,       // 26 Sawnoff
+	WEAPON_SLOT_SHOTGUN,       // 27 Combat Shotgun
+	WEAPON_SLOT_MACHINE_GUN,   // 28 Micro SMG
+	WEAPON_SLOT_MACHINE_GUN,   // 29 MP5
+	WEAPON_SLOT_ASSAULT_RIFLE, // 30 AK-47
+	WEAPON_SLOT_ASSAULT_RIFLE, // 31 M4
+	WEAPON_SLOT_MACHINE_GUN,   // 32 Tec-9
+	WEAPON_SLOT_LONG_RIFLE,    // 33 Country Rifle
+	WEAPON_SLOT_LONG_RIFLE,    // 34 Sniper Rifle
+	WEAPON_SLOT_ARTILLERY,     // 35 RPG
+	WEAPON_SLOT_ARTILLERY,     // 36 HS Rocket
+	WEAPON_SLOT_ARTILLERY,     // 37 Flamethrower
+	WEAPON_SLOT_ARTILLERY,     // 38 Minigun
+	WEAPON_SLOT_EXPLOSIVES,    // 39 Satchel Charge
+	WEAPON_SLOT_DETONATOR,     // 40 Detonator
+	WEAPON_SLOT_EQUIPMENT,     // 41 Spraycan
+	WEAPON_SLOT_EQUIPMENT,     // 42 Fire Extinguisher
+	WEAPON_SLOT_EQUIPMENT,     // 43 Camera
+	WEAPON_SLOT_GADGET,        // 44 Night Vision
+	WEAPON_SLOT_GADGET,        // 45 Thermal Goggles
+	WEAPON_SLOT_GADGET         // 46 Parachute
+};
+
+// Conservative minimum interval (ms) between bullets for bullet-firing weapons
+static const s_AegisMinShotMs[47] =
+{
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0,
+	105, // 22 Colt 45
+	155, // 23 Silenced 9mm
+	210, // 24 Deagle
+	520, // 25 Shotgun
+	125, // 26 Sawnoff
+	185, // 27 Combat Shotgun
+	42,  // 28 Micro SMG
+	62,  // 29 MP5
+	72,  // 30 AK-47
+	72,  // 31 M4
+	42,  // 32 Tec-9
+	480, // 33 Country Rifle
+	520, // 34 Sniper Rifle
+	0, 0, 0,
+	15,  // 38 Minigun
+	0, 0, 0, 0, 0, 0, 0, 0
+};
+
+// ----------------------------------------------------------------------------
+// Per-Cheat Policy Configuration
+// ----------------------------------------------------------------------------
+
+static stock bool:s_AegisEnabled[AEGIS_CHEAT_COUNT] = { true, ... };
+
+static stock AEGIS_ACTION:s_AegisAction[AEGIS_CHEAT_COUNT] =
+{
+	AEGIS_ACTION_REVERT, // MONEY
+	AEGIS_ACTION_WARN,   // HEALTH_SPOOF (weapon-config enforces server HP)
+	AEGIS_ACTION_WARN,   // ARMOUR_SPOOF (weapon-config enforces server armour)
+	AEGIS_ACTION_KICK,   // WEAPON
+	AEGIS_ACTION_KICK,   // AMMO
+	AEGIS_ACTION_KICK,   // RAPID_FIRE
+	AEGIS_ACTION_KICK,   // SILENT_AIM
+	AEGIS_ACTION_KICK,   // AIMBOT
+	AEGIS_ACTION_KICK,   // DAMAGE_SPOOF
+	AEGIS_ACTION_KICK,   // TELEPORT
+	AEGIS_ACTION_KICK,   // AIRBREAK
+	AEGIS_ACTION_KICK,   // SPEED_HACK
+	AEGIS_ACTION_KICK,   // JETPACK
+	AEGIS_ACTION_REVERT, // VEHICLE_REPAIR
+	AEGIS_ACTION_KICK,   // VEHICLE_JACK
+	AEGIS_ACTION_REVERT, // CAR_TROLL
+	AEGIS_ACTION_KICK,   // TRAILER_TROLL
+	AEGIS_ACTION_KICK,   // INVISIBLE
+	AEGIS_ACTION_KICK,   // FAKE_KILL
+	AEGIS_ACTION_KICK,   // DIALOG_SPOOF
+	AEGIS_ACTION_KICK,   // PACKET_FLOOD
+	AEGIS_ACTION_BAN,    // CRASHER
+	AEGIS_ACTION_KICK,   // SPECTATE_HACK
+	AEGIS_ACTION_KICK,   // WALLSHOT
+	AEGIS_ACTION_KICK,   // NOCLIP
+	AEGIS_ACTION_KICK    // WATER_WALK
+};
+
+static stock s_AegisMaxStrikes[AEGIS_CHEAT_COUNT] =
+{
+	2, // MONEY
+	3, // HEALTH_SPOOF
+	3, // ARMOUR_SPOOF
+	1, // WEAPON
+	3, // AMMO
+	3, // RAPID_FIRE
+	3, // SILENT_AIM
+	4, // AIMBOT
+	2, // DAMAGE_SPOOF
+	2, // TELEPORT
+	3, // AIRBREAK
+	3, // SPEED_HACK
+	1, // JETPACK
+	2, // VEHICLE_REPAIR
+	2, // VEHICLE_JACK
+	2, // CAR_TROLL
+	1, // TRAILER_TROLL
+	2, // INVISIBLE
+	2, // FAKE_KILL
+	1, // DIALOG_SPOOF
+	2, // PACKET_FLOOD
+	1, // CRASHER
+	1, // SPECTATE_HACK
+	3, // WALLSHOT
+	3, // NOCLIP
+	3  // WATER_WALK
+};
+
+// ----------------------------------------------------------------------------
+// Authoritative Player & Vehicle State
+// ----------------------------------------------------------------------------
+
+enum E_AEGIS_PLAYER
+{
+	bool:eAegisExempt,
+	bool:eAegisSpectating,
+	bool:eAegisControllable,
+	bool:eAegisHasJetpack,
+	bool:eAegisInModShop,
+	bool:eAegisPendingKick,
+	bool:eAegisQuarantined,
+
+	eAegisMoney,
+	eAegisActiveDialog,
+
+	Float:eAegisPosX,
+	Float:eAegisPosY,
+	Float:eAegisPosZ,
+	eAegisLastSyncTick,
+	eAegisGraceUntil,
+
+	// Weapon & shot state
+	WEAPON:eAegisSpawnWep[3],
+	eAegisSpawnAmmo[3],
+	WEAPON:eAegisLastShotWep,
+	eAegisLastShotTick,
+	eAegisLastShotAmmo,
+	eAegisFrozenAmmoCount,
+
+	// Cached AimSync camera vectors (for Aimbot/ProAim cone check)
+	Float:eAegisCamPosX,
+	Float:eAegisCamPosY,
+	Float:eAegisCamPosZ,
+	Float:eAegisCamFrontX,
+	Float:eAegisCamFrontY,
+	Float:eAegisCamFrontZ,
+	eAegisAimTick,
+
+	// Vehicle entry authorization
+	eAegisEnterVehId,
+	eAegisEnterVehTick,
+	eAegisAuthVehId,
+	Float:eAegisLastFootX,
+	Float:eAegisLastFootY,
+	Float:eAegisLastFootZ,
+
+	// Airbreak, Noclip, Water-Walk & Fake-Kill counters
+	eAegisAirTicks,
+	eAegisNoclipTicks,
+	eAegisWaterWalkTicks,
+	eAegisLastDeathTick,
+	eAegisDeathBurst,
+
+	// Sliding-window flood counters
+	eAegisPktWinTick,
+	eAegisPktCount,
+	eAegisRpcWinTick,
+	eAegisRpcCount
+};
+
+static stock s_AegisPlayer[MAX_PLAYERS][E_AEGIS_PLAYER];
+static stock WEAPON:s_AegisWeapons[MAX_PLAYERS][13];
+static stock s_AegisAmmo[MAX_PLAYERS][13];
+static stock s_AegisStrikes[MAX_PLAYERS][AEGIS_CHEAT_COUNT];
+static stock s_AegisLastStrikeTick[MAX_PLAYERS][AEGIS_CHEAT_COUNT];
+
+// Authoritative vehicle state (1..MAX_VEHICLES)
+static stock Float:s_AegisVehHealth[MAX_VEHICLES] = { 1000.0, ... };
+static stock Float:s_AegisVehPosX[MAX_VEHICLES];
+static stock Float:s_AegisVehPosY[MAX_VEHICLES];
+static stock Float:s_AegisVehPosZ[MAX_VEHICLES];
+static stock s_AegisVehGraceUntil[MAX_VEHICLES];
+static stock bool:s_AegisColReady = false;
+
+// ----------------------------------------------------------------------------
+// Internal Helpers
+// ----------------------------------------------------------------------------
+
+static stock bool:Aegis_IsInvalidFloat(Float:v, Float:bound = AEGIS_WORLD_BOUND)
+{
+	return (v != v) || (v > bound) || (v < -bound);
+}
+
+static stock bool:Aegis_IsInvalidVec3(Float:x, Float:y, Float:z, Float:bound = AEGIS_WORLD_BOUND)
+{
+	return Aegis_IsInvalidFloat(x, bound) ||
+	       Aegis_IsInvalidFloat(y, bound) ||
+	       Aegis_IsInvalidFloat(z, bound);
+}
+
+static stock bool:Aegis_IsInvalidQuat(Float:q0, Float:q1, Float:q2, Float:q3)
+{
+	if (Aegis_IsInvalidFloat(q0, 2.0) || Aegis_IsInvalidFloat(q1, 2.0) ||
+	    Aegis_IsInvalidFloat(q2, 2.0) || Aegis_IsInvalidFloat(q3, 2.0))
+	{
+		return true;
+	}
+	new Float:normSq = q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3;
+	if (normSq > 0.0001 && (normSq < 0.25 || normSq > 2.25))
+	{
+		return true;
+	}
+	return false;
+}
+
+static stock bool:Aegis_IsValidPlayer(playerid)
+{
+	return (playerid >= 0 && playerid < MAX_PLAYERS && IsPlayerConnected(playerid) && !IsPlayerNPC(playerid));
+}
+
+static stock bool:Aegis_IsInGrace(playerid)
+{
+	return (GetTickCount() - s_AegisPlayer[playerid][eAegisGraceUntil]) < 0;
+}
+
+static stock Aegis_GrantGrace(playerid, ms = AEGIS_DEFAULT_GRACE_MS)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return;
+	}
+	new target = GetTickCount() + ms;
+	if ((target - s_AegisPlayer[playerid][eAegisGraceUntil]) > 0)
+	{
+		s_AegisPlayer[playerid][eAegisGraceUntil] = target;
+	}
+}
+
+static stock bool:Aegis_IsAircraftModel(modelid)
+{
+	switch (modelid)
+	{
+		case 417, 425, 447, 460, 464, 465, 469, 476, 487, 488,
+		     497, 501, 511, 512, 513, 519, 520, 548, 553, 563,
+		     577, 592, 593:
+			return true;
+	}
+	return false;
+}
+
+static stock bool:Aegis_IsWaterVehicleModel(modelid)
+{
+	switch (modelid)
+	{
+		case 417, 430, 446, 447, 452, 453, 454, 460, 472, 473,
+		     484, 493, 539, 595:
+			return true;
+	}
+	return false;
+}
+
+static stock bool:Aegis_CanUseColAndreas(playerid)
+{
+	if (!s_AegisColReady || GetPlayerInterior(playerid) != 0)
+	{
+		return false;
+	}
+	#if AEGIS_COL_WORLD_ZERO_ONLY
+		if (GetPlayerVirtualWorld(playerid) != 0)
+		{
+			return false;
+		}
+	#endif
+	return true;
+}
+
+static stock Aegis_InitSubsystems()
+{
+	s_AegisColReady = (CA_Init() != 0);
+	if (!s_AegisColReady)
+	{
+		print("[omp_aegis] WARNING: CA_Init() returned 0 (missing ColAndreas.cadb?). 3D collision checks disabled.");
+	}
+	#if defined _INC_SKY
+		SetMaxInvalidPacketsThreshold(AEGIS_SKY_INVALID_THRESHOLD);
+		SetInvalidPacketTimeout(AEGIS_SKY_INVALID_TIMEOUT_MS);
+		SetPacketRateLimit(AEGIS_SKY_RATE_LIMIT_MAX, AEGIS_SKY_RATE_LIMIT_WINDOW_MS);
+		SetDisableSyncBugs(AEGIS_SKY_DISABLE_SYNC_BUGS);
+		SetKnifeSync(AEGIS_SKY_ALLOW_KNIFE_SYNC);
+	#endif
+}
+
+static stock bool:Aegis_IsBulletWeapon(WEAPON:weaponid)
+{
+	new w = _:weaponid;
+	return (w >= 22 && w <= 34) || (w == 38);
+}
+
+static stock bool:Aegis_IsSwimOrFallAnim(animid)
+{
+	if ((animid >= 1538 && animid <= 1544) ||
+	    (animid >= 958 && animid <= 979) ||
+	    (animid >= 1130 && animid <= 1134) ||
+	    animid == 1208)
+	{
+		return true;
+	}
+	return false;
+}
+
+static stock Aegis_SetQuarantineInternal(playerid, bool:toggle)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return;
+	}
+	s_AegisPlayer[playerid][eAegisQuarantined] = toggle;
+	#if defined _INC_SKY
+		if (IsPlayerConnected(playerid))
+		{
+			FreezeSyncPacket(playerid, E_ALL_SYNC, toggle);
+			SetKeySyncBlocked(playerid, toggle ? 1 : 0);
+		}
+	#endif
+}
+
+static stock bool:Aegis_CheckPacketRate(playerid)
+{
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return false;
+	}
+	if (!s_AegisEnabled[_:AEGIS_CHEAT_PACKET_FLOOD] || s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return true;
+	}
+	new now = GetTickCount();
+	if ((now - s_AegisPlayer[playerid][eAegisPktWinTick]) >= 1000)
+	{
+		s_AegisPlayer[playerid][eAegisPktWinTick] = now;
+		s_AegisPlayer[playerid][eAegisPktCount] = 1;
+		return true;
+	}
+	s_AegisPlayer[playerid][eAegisPktCount]++;
+	if (s_AegisPlayer[playerid][eAegisPktCount] > AEGIS_MAX_PACKETS_PER_SEC)
+	{
+		new details[48];
+		format(details, sizeof(details), "packets/s=%d", s_AegisPlayer[playerid][eAegisPktCount]);
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_PACKET_FLOOD, details);
+		return false;
+	}
+	return true;
+}
+
+static stock bool:Aegis_CheckRpcRate(playerid, rpcid)
+{
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return false;
+	}
+	if (!s_AegisEnabled[_:AEGIS_CHEAT_PACKET_FLOOD] || s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return true;
+	}
+	new now = GetTickCount();
+	if ((now - s_AegisPlayer[playerid][eAegisRpcWinTick]) >= 1000)
+	{
+		s_AegisPlayer[playerid][eAegisRpcWinTick] = now;
+		s_AegisPlayer[playerid][eAegisRpcCount] = 1;
+		return true;
+	}
+	s_AegisPlayer[playerid][eAegisRpcCount]++;
+	if (s_AegisPlayer[playerid][eAegisRpcCount] > AEGIS_MAX_RPCS_PER_SEC)
+	{
+		new details[48];
+		format(details, sizeof(details), "rpc=%d rate/s=%d", rpcid, s_AegisPlayer[playerid][eAegisRpcCount]);
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_PACKET_FLOOD, details);
+		return false;
+	}
+	return true;
+}
+
+static stock Aegis_SetServerWeapon(playerid, WEAPON:weaponid, ammo)
+{
+	new w = _:weaponid;
+	if (w < 0 || w >= sizeof(s_AegisWeaponSlot))
+	{
+		return;
+	}
+	new slot = _:s_AegisWeaponSlot[w];
+	if (slot < 0 || slot >= 13)
+	{
+		return;
+	}
+	if (s_AegisWeapons[playerid][slot] == weaponid)
+	{
+		s_AegisAmmo[playerid][slot] += ammo;
+	}
+	else
+	{
+		s_AegisWeapons[playerid][slot] = weaponid;
+		s_AegisAmmo[playerid][slot] = ammo;
+	}
+	if (s_AegisAmmo[playerid][slot] < 0)
+	{
+		s_AegisAmmo[playerid][slot] = 0;
+	}
+}
+
+static stock Aegis_ClearServerWeapons(playerid)
+{
+	for (new s = 0; s < 13; s++)
+	{
+		s_AegisWeapons[playerid][s] = WEAPON_FIST;
+		s_AegisAmmo[playerid][s] = 0;
+	}
+}
+
+static stock Aegis_GrantVehicleWeapon(playerid, modelid)
+{
+	switch (modelid)
+	{
+		case 596, 597, 598, 599:
+			Aegis_SetServerWeapon(playerid, WEAPON_SHOTGUN, 5);
+		case 457:
+			Aegis_SetServerWeapon(playerid, WEAPON_GOLFCLUB, 1);
+		default:
+		{
+			if (Aegis_IsAircraftModel(modelid))
+			{
+				Aegis_SetServerWeapon(playerid, WEAPON_PARACHUTE, 1);
+			}
+		}
+	}
+}
+
+static stock Aegis_SyncPlayerPosCache(playerid)
+{
+	new Float:x, Float:y, Float:z;
+	GetPlayerPos(playerid, x, y, z);
+	s_AegisPlayer[playerid][eAegisPosX] = x;
+	s_AegisPlayer[playerid][eAegisPosY] = y;
+	s_AegisPlayer[playerid][eAegisPosZ] = z;
+	s_AegisPlayer[playerid][eAegisLastSyncTick] = GetTickCount();
+}
+
+static stock Aegis_RevertState(playerid, AEGIS_CHEAT:cheat)
+{
+	switch (cheat)
+	{
+		case AEGIS_CHEAT_MONEY:
+		{
+			ResetPlayerMoney(playerid);
+			GivePlayerMoney(playerid, s_AegisPlayer[playerid][eAegisMoney]);
+		}
+		case AEGIS_CHEAT_WEAPON, AEGIS_CHEAT_AMMO:
+		{
+			ResetPlayerWeapons(playerid);
+			for (new s = 1; s < 13; s++)
+			{
+				if (s_AegisWeapons[playerid][s] != WEAPON_FIST && s_AegisAmmo[playerid][s] > 0)
+				{
+					GivePlayerWeapon(playerid, s_AegisWeapons[playerid][s], s_AegisAmmo[playerid][s]);
+				}
+			}
+		}
+		case AEGIS_CHEAT_JETPACK:
+		{
+			new Float:x, Float:y, Float:z;
+			GetPlayerPos(playerid, x, y, z);
+			SetPlayerSpecialAction(playerid, SPECIAL_ACTION_NONE);
+			SetPlayerPos(playerid, x, y, z + 0.5);
+			Aegis_GrantGrace(playerid, 1500);
+		}
+		case AEGIS_CHEAT_TELEPORT, AEGIS_CHEAT_AIRBREAK, AEGIS_CHEAT_SPEED_HACK, AEGIS_CHEAT_NOCLIP, AEGIS_CHEAT_WATER_WALK:
+		{
+			SetPlayerPos(
+				playerid,
+				s_AegisPlayer[playerid][eAegisPosX],
+				s_AegisPlayer[playerid][eAegisPosY],
+				s_AegisPlayer[playerid][eAegisPosZ]
+			);
+			Aegis_GrantGrace(playerid, 1500);
+		}
+		case AEGIS_CHEAT_VEHICLE_REPAIR:
+		{
+			new vid = GetPlayerVehicleID(playerid);
+			if (vid > 0 && vid < MAX_VEHICLES && IsValidVehicle(vid))
+			{
+				SetVehicleHealth(vid, s_AegisVehHealth[vid]);
+			}
+		}
+		case AEGIS_CHEAT_VEHICLE_JACK:
+		{
+			RemovePlayerFromVehicle(playerid);
+			Aegis_GrantGrace(playerid, 1500);
+		}
+	}
+}
+
+static stock Aegis_ReportViolation(playerid, AEGIS_CHEAT:cheat, const details[])
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return 0;
+	}
+	if (!s_AegisEnabled[c] || s_AegisPlayer[playerid][eAegisExempt] || s_AegisPlayer[playerid][eAegisPendingKick])
+	{
+		return 0;
+	}
+
+	new now = GetTickCount();
+	if (s_AegisStrikes[playerid][c] > 0 &&
+	    (now - s_AegisLastStrikeTick[playerid][c]) > AEGIS_STRIKE_DECAY_MS)
+	{
+		s_AegisStrikes[playerid][c] = 0;
+	}
+
+	s_AegisStrikes[playerid][c]++;
+	s_AegisLastStrikeTick[playerid][c] = now;
+
+	new strikes = s_AegisStrikes[playerid][c];
+	new maxStrikes = s_AegisMaxStrikes[c];
+	new allowAction = 1;
+
+	if (funcidx("OnAegisCheatDetected") != -1)
+	{
+		allowAction = CallLocalFunction("OnAegisCheatDetected", "iiiis", playerid, c, strikes, maxStrikes, details);
+	}
+
+	if (!allowAction)
+	{
+		return 1;
+	}
+
+	new AEGIS_ACTION:action = s_AegisAction[c];
+	if (action == AEGIS_ACTION_REVERT)
+	{
+		Aegis_RevertState(playerid, cheat);
+	}
+	else if (strikes >= maxStrikes)
+	{
+		if (action == AEGIS_ACTION_KICK || action == AEGIS_ACTION_BAN)
+		{
+			// Instantly quarantine sync (Pawn.RakNet + SKY FreezeSyncPacket) before deferred kick/ban
+			Aegis_SetQuarantineInternal(playerid, true);
+			s_AegisPlayer[playerid][eAegisPendingKick] = true;
+			SetTimerEx("Aegis_DeferredAction", AEGIS_KICK_DELAY_MS, false, "iii", playerid, _:action, c);
+		}
+	}
+	else if (action == AEGIS_ACTION_KICK || action == AEGIS_ACTION_BAN)
+	{
+		Aegis_RevertState(playerid, cheat);
+	}
+	return 1;
+}
+
+public Aegis_DeferredAction(playerid, action, cheat)
+{
+	if (!IsPlayerConnected(playerid))
+	{
+		return 0;
+	}
+
+	new AEGIS_ACTION:act = AEGIS_ACTION:action;
+	if (act == AEGIS_ACTION_BAN)
+	{
+		new reason[64];
+		if (cheat >= 0 && cheat < AEGIS_CHEAT_COUNT)
+		{
+			format(reason, sizeof(reason), "[Aegis] %s", s_AegisCheatName[cheat]);
+		}
+		else
+		{
+			format(reason, sizeof(reason), "[Aegis] Cheat Detected");
+		}
+		BanEx(playerid, reason);
+	}
+	else if (act == AEGIS_ACTION_KICK)
+	{
+		Kick(playerid);
+	}
+	return 1;
+}
+
+// ----------------------------------------------------------------------------
+// Public Configuration & Inspection API
+// ----------------------------------------------------------------------------
+
+stock Aegis_SetCheatEnabled(AEGIS_CHEAT:cheat, bool:enabled)
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return 0;
+	}
+	s_AegisEnabled[c] = enabled;
+	return 1;
+}
+
+stock bool:Aegis_IsCheatEnabled(AEGIS_CHEAT:cheat)
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return false;
+	}
+	return s_AegisEnabled[c];
+}
+
+stock Aegis_SetCheatAction(AEGIS_CHEAT:cheat, AEGIS_ACTION:action)
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return 0;
+	}
+	s_AegisAction[c] = action;
+	return 1;
+}
+
+stock AEGIS_ACTION:Aegis_GetCheatAction(AEGIS_CHEAT:cheat)
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return AEGIS_ACTION_NONE;
+	}
+	return s_AegisAction[c];
+}
+
+stock Aegis_SetCheatMaxStrikes(AEGIS_CHEAT:cheat, strikes)
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT || strikes < 1)
+	{
+		return 0;
+	}
+	s_AegisMaxStrikes[c] = strikes;
+	return 1;
+}
+
+stock Aegis_GetCheatMaxStrikes(AEGIS_CHEAT:cheat)
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return 0;
+	}
+	return s_AegisMaxStrikes[c];
+}
+
+stock Aegis_SetPlayerExempt(playerid, bool:exempt)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return 0;
+	}
+	s_AegisPlayer[playerid][eAegisExempt] = exempt;
+	return 1;
+}
+
+stock bool:Aegis_IsPlayerExempt(playerid)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return false;
+	}
+	return s_AegisPlayer[playerid][eAegisExempt];
+}
+
+stock Aegis_QuarantinePlayer(playerid, bool:toggle)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return 0;
+	}
+	Aegis_SetQuarantineInternal(playerid, toggle);
+	return 1;
+}
+
+stock bool:Aegis_IsPlayerQuarantined(playerid)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return false;
+	}
+	return s_AegisPlayer[playerid][eAegisQuarantined];
+}
+
+stock bool:Aegis_IsSkyActive()
+{
+	#if defined _INC_SKY
+		return true;
+	#else
+		return false;
+	#endif
+}
+
+stock bool:Aegis_IsColAndreasReady()
+{
+	return s_AegisColReady;
+}
+
+stock Aegis_ConfigureSky(invalidThreshold, invalidTimeoutMs, rateMax, rateWindowMs, bool:disableSyncBugs = true, bool:allowKnifeSync = false)
+{
+	#if defined _INC_SKY
+		SetMaxInvalidPacketsThreshold(invalidThreshold);
+		SetInvalidPacketTimeout(invalidTimeoutMs);
+		SetPacketRateLimit(rateMax, rateWindowMs);
+		SetDisableSyncBugs(disableSyncBugs ? 1 : 0);
+		SetKnifeSync(allowKnifeSync ? 1 : 0);
+		return 1;
+	#else
+		#pragma unused invalidThreshold, invalidTimeoutMs, rateMax, rateWindowMs, disableSyncBugs, allowKnifeSync
+		return 0;
+	#endif
+}
+
+stock Aegis_SetPlayerGrace(playerid, ms)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS || ms < 0)
+	{
+		return 0;
+	}
+	Aegis_GrantGrace(playerid, ms);
+	return 1;
+}
+
+stock Aegis_GetPlayerStrikes(playerid, AEGIS_CHEAT:cheat)
+{
+	new c = _:cheat;
+	if (playerid < 0 || playerid >= MAX_PLAYERS || c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		return 0;
+	}
+	return s_AegisStrikes[playerid][c];
+}
+
+stock Aegis_ResetPlayerStrikes(playerid)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return 0;
+	}
+	for (new i = 0; i < AEGIS_CHEAT_COUNT; i++)
+	{
+		s_AegisStrikes[playerid][i] = 0;
+		s_AegisLastStrikeTick[playerid][i] = 0;
+	}
+	return 1;
+}
+
+stock Aegis_GetCheatName(AEGIS_CHEAT:cheat, output[], size = sizeof(output))
+{
+	new c = _:cheat;
+	if (c < 0 || c >= AEGIS_CHEAT_COUNT)
+	{
+		output[0] = EOS;
+		return 0;
+	}
+	format(output, size, "%s", s_AegisCheatName[c]);
+	return 1;
+}
+
+stock Aegis_GetPlayerMoney(playerid)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return 0;
+	}
+	return s_AegisPlayer[playerid][eAegisMoney];
+}
+
+stock Aegis_SetCbugAllowed(bool:allowed, playerid = INVALID_PLAYER_ID)
+{
+	SetCbugAllowed(allowed, playerid);
+	return 1;
+}
+
+stock Aegis_ResetPlayer(playerid)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS)
+	{
+		return 0;
+	}
+	Aegis_SetQuarantineInternal(playerid, false);
+	static const empty[E_AEGIS_PLAYER];
+	s_AegisPlayer[playerid] = empty;
+	s_AegisPlayer[playerid][eAegisControllable] = true;
+	s_AegisPlayer[playerid][eAegisActiveDialog] = -1;
+	s_AegisPlayer[playerid][eAegisEnterVehId] = INVALID_VEHICLE_ID;
+	s_AegisPlayer[playerid][eAegisAuthVehId] = INVALID_VEHICLE_ID;
+	Aegis_ClearServerWeapons(playerid);
+	Aegis_ResetPlayerStrikes(playerid);
+	return 1;
+}
+
+// ----------------------------------------------------------------------------
+// Layer 1: Deep Pawn.RakNet Pre-Engine Packet & RPC Firewall
+// (10 Sync Packet Handlers + 9 RPC Handlers - zero collision @aegis namespace)
+// ----------------------------------------------------------------------------
+
+#define AEGIS_IPACKET(%0,%1,%2) PR_Handler<PR_INCOMING_PACKET,ip>:%0@aegis(%1,%2)
+#define AEGIS_IRPC(%0,%1,%2)    PR_Handler<PR_INCOMING_RPC,ir>:%0@aegis(%1,%2)
+#define AEGIS_ORPC(%0,%1,%2)    PR_Handler<PR_OUTGOING_RPC,or>:%0@aegis(%1,%2)
+
+// 1. ID_PLAYER_SYNC (207)
+AEGIS_IPACKET(207, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckPacketRate(playerid))
+	{
+		return 0;
+	}
+
+	new data[PR_OnFootSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadOnFootSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return 1;
+	}
+
+	if (Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_position])) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_velocity]), 150.0) ||
+	    Aegis_IsInvalidQuat(PR_EXPAND_ARR4(data[PR_quaternion])) ||
+	    data[PR_weaponId] < 0 || data[PR_weaponId] > 46)
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed OnFootSync");
+		return 0;
+	}
+
+	new surfId = data[PR_surfingVehicleId];
+	if (surfId != 0)
+	{
+		if (Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_surfingOffsets]), 50.0))
+		{
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "surf offset crasher");
+			return 0;
+		}
+		if (s_AegisEnabled[_:AEGIS_CHEAT_INVISIBLE] &&
+		    surfId > 0 && surfId < MAX_VEHICLES &&
+		    !IsValidVehicle(surfId))
+		{
+			new details[48];
+			format(details, sizeof(details), "invalid surfVeh=%d", surfId);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_INVISIBLE, details);
+			return 0;
+		}
+	}
+
+	if (s_AegisEnabled[_:AEGIS_CHEAT_JETPACK] &&
+	    data[PR_specialAction] == _:SPECIAL_ACTION_USEJETPACK &&
+	    !s_AegisPlayer[playerid][eAegisHasJetpack] &&
+	    !Aegis_IsInGrace(playerid))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_JETPACK, "packet jetpack spoof");
+		return 0;
+	}
+
+	if (WC_IsPlayerSpawned(playerid) && !IsPlayerDying(playerid) && !Aegis_IsInGrace(playerid))
+	{
+		if (s_AegisEnabled[_:AEGIS_CHEAT_ARMOUR_SPOOF])
+		{
+			new Float:srvArm = WC_GetPlayerArmour(playerid);
+			if (float(data[PR_armour]) > srvArm + 15.0 && data[PR_armour] <= 100)
+			{
+				new details[64];
+				format(details, sizeof(details), "pktArmour=%d wcArmour=%.1f", data[PR_armour], srvArm);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_ARMOUR_SPOOF, details);
+			}
+		}
+	}
+
+	return 1;
+}
+
+// 2. ID_VEHICLE_SYNC (200)
+AEGIS_IPACKET(200, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckPacketRate(playerid))
+	{
+		return 0;
+	}
+
+	new data[PR_InCarSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadInCarSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return 1;
+	}
+
+	if (Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_position])) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_velocity]), 150.0) ||
+	    Aegis_IsInvalidQuat(PR_EXPAND_ARR4(data[PR_quaternion])) ||
+	    Aegis_IsInvalidFloat(data[PR_vehicleHealth], 10000.0) ||
+	    Aegis_IsInvalidFloat(data[PR_trainSpeed], 250.0) ||
+	    data[PR_weaponId] < 0 || data[PR_weaponId] > 46 ||
+	    data[PR_vehicleId] <= 0 || data[PR_vehicleId] >= MAX_VEHICLES ||
+	    !IsValidVehicle(data[PR_vehicleId]))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed InCarSync");
+		return 0;
+	}
+
+	if (data[PR_trailerId] != 0 &&
+	    (data[PR_trailerId] == data[PR_vehicleId] || data[PR_trailerId] >= MAX_VEHICLES || !IsValidVehicle(data[PR_trailerId])))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "invalid trailerId");
+		return 0;
+	}
+
+	return 1;
+}
+
+// 3. ID_PASSENGER_SYNC (211)
+AEGIS_IPACKET(211, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckPacketRate(playerid))
+	{
+		return 0;
+	}
+
+	new data[PR_PassengerSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadPassengerSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return 1;
+	}
+
+	if (Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_position])) ||
+	    data[PR_seatId] < 0 || data[PR_seatId] > 8 ||
+	    data[PR_weaponId] < 0 || data[PR_weaponId] > 46 ||
+	    data[PR_vehicleId] <= 0 || data[PR_vehicleId] >= MAX_VEHICLES ||
+	    !IsValidVehicle(data[PR_vehicleId]))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed PassengerSync");
+		return 0;
+	}
+
+	return 1;
+}
+
+// 4. ID_UNOCCUPIED_SYNC (209)
+AEGIS_IPACKET(209, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckPacketRate(playerid))
+	{
+		return 0;
+	}
+
+	new data[PR_UnoccupiedSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadUnoccupiedSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return 1;
+	}
+
+	new vid = data[PR_vehicleId];
+	if (vid <= 0 || vid >= MAX_VEHICLES || !IsValidVehicle(vid) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_position])) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_velocity]), 100.0) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_angularVelocity]), 50.0) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_roll]), 5.0) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_direction]), 5.0))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed UnoccupiedSync");
+		return 0;
+	}
+
+	new bool:vehInGrace = (GetTickCount() - s_AegisVehGraceUntil[vid]) < 0;
+	if (s_AegisEnabled[_:AEGIS_CHEAT_CAR_TROLL] && !vehInGrace && !Aegis_IsInGrace(playerid))
+	{
+		new Float:velMag = VectorSize(data[PR_velocity][0], data[PR_velocity][1], data[PR_velocity][2]);
+		new Float:angMag = VectorSize(data[PR_angularVelocity][0], data[PR_angularVelocity][1], data[PR_angularVelocity][2]);
+		if (velMag > AEGIS_CAR_TROLL_MAX_VEL || angMag > AEGIS_CAR_TROLL_MAX_ANGVEL)
+		{
+			new details[64];
+			format(details, sizeof(details), "pkt veh=%d vel=%.2f ang=%.2f", vid, velMag, angMag);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CAR_TROLL, details);
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+// 5. ID_TRAILER_SYNC (210) - Blocks Trailer Crasher / Slap / Magnet
+AEGIS_IPACKET(210, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckPacketRate(playerid))
+	{
+		return 0;
+	}
+
+	new data[PR_TrailerSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadTrailerSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return 1;
+	}
+
+	new tid = data[PR_trailerId];
+	if (tid <= 0 || tid >= MAX_VEHICLES || !IsValidVehicle(tid) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_position])) ||
+	    Aegis_IsInvalidQuat(PR_EXPAND_ARR4(data[PR_quaternion])) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_velocity]), 100.0) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_angularVelocity]), 50.0))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed TrailerSync");
+		return 0;
+	}
+
+	if (s_AegisEnabled[_:AEGIS_CHEAT_TRAILER_TROLL] && !Aegis_IsInGrace(playerid))
+	{
+		new Float:velMag = VectorSize(data[PR_velocity][0], data[PR_velocity][1], data[PR_velocity][2]);
+		new Float:angMag = VectorSize(data[PR_angularVelocity][0], data[PR_angularVelocity][1], data[PR_angularVelocity][2]);
+		if (velMag > AEGIS_VEH_MAX_SPEED || angMag > AEGIS_CAR_TROLL_MAX_ANGVEL)
+		{
+			new details[64];
+			format(details, sizeof(details), "trailer=%d vel=%.2f ang=%.2f", tid, velMag, angMag);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_TRAILER_TROLL, details);
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+// 6. ID_AIM_SYNC (203)
+AEGIS_IPACKET(203, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return 0;
+	}
+
+	new data[PR_AimSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadAimSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (!s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_camPos])) ||
+		    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_camFrontVec]), 2.5) ||
+		    Aegis_IsInvalidFloat(data[PR_aimZ], 5.0))
+		{
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed AimSync");
+			return 0;
+		}
+	}
+
+	s_AegisPlayer[playerid][eAegisCamPosX] = data[PR_camPos][0];
+	s_AegisPlayer[playerid][eAegisCamPosY] = data[PR_camPos][1];
+	s_AegisPlayer[playerid][eAegisCamPosZ] = data[PR_camPos][2];
+	s_AegisPlayer[playerid][eAegisCamFrontX] = data[PR_camFrontVec][0];
+	s_AegisPlayer[playerid][eAegisCamFrontY] = data[PR_camFrontVec][1];
+	s_AegisPlayer[playerid][eAegisCamFrontZ] = data[PR_camFrontVec][2];
+	s_AegisPlayer[playerid][eAegisAimTick] = GetTickCount();
+	return 1;
+}
+
+// 7. ID_BULLET_SYNC (206)
+AEGIS_IPACKET(206, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return 0;
+	}
+
+	new data[PR_BulletSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadBulletSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return 1;
+	}
+
+	if (Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_origin])) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_hitPos])) ||
+	    Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_offsets]), 500.0) ||
+	    data[PR_hitType] < 0 || data[PR_hitType] > 4 ||
+	    !Aegis_IsBulletWeapon(WEAPON:data[PR_weaponId]) ||
+	    (data[PR_hitType] == _:BULLET_HIT_TYPE_PLAYER && data[PR_hitId] == playerid))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed BulletSync");
+		return 0;
+	}
+
+	if (WC_IsPlayerSpawned(playerid) && !Aegis_IsInGrace(playerid) && GetPlayerPing(playerid) <= AEGIS_MAX_PING)
+	{
+		new Float:px, Float:py, Float:pz;
+		GetPlayerPos(playerid, px, py, pz);
+		new Float:origDist = VectorSize(data[PR_origin][0] - px, data[PR_origin][1] - py, data[PR_origin][2] - pz);
+		if (origDist > 15.0)
+		{
+			new details[64];
+			format(details, sizeof(details), "bulletOriginDist=%.1f", origDist);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_SILENT_AIM, details);
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+// 8. ID_WEAPONS_UPDATE (204) - Inspects ALL 13 Weapon Slots at Packet Level!
+AEGIS_IPACKET(204, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return 0;
+	}
+
+	new data[PR_WeaponsUpdate];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadWeaponsUpdate(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt] || !WC_IsPlayerSpawned(playerid) || Aegis_IsInGrace(playerid))
+	{
+		return 1;
+	}
+
+	new details[80];
+	for (new s = 0; s < PR_MAX_WEAPON_SLOTS; s++)
+	{
+		if (!data[PR_slotUpdated][s])
+		{
+			continue;
+		}
+
+		new wep = data[PR_slotWeaponId][s];
+		new ammo = data[PR_slotWeaponAmmo][s];
+
+		if (wep < 0 || wep > 46)
+		{
+			format(details, sizeof(details), "pkt slot=%d invalidWep=%d", s, wep);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, details);
+			return 0;
+		}
+
+		if (wep > 0)
+		{
+			if (s_AegisEnabled[_:AEGIS_CHEAT_WEAPON] && s_AegisWeapons[playerid][s] != WEAPON:wep)
+			{
+				format(details, sizeof(details), "pkt slot=%d wep=%d expected=%d", s, wep, _:s_AegisWeapons[playerid][s]);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_WEAPON, details);
+				return 0;
+			}
+			if (s_AegisEnabled[_:AEGIS_CHEAT_AMMO] && Aegis_IsBulletWeapon(WEAPON:wep) && ammo <= 32767)
+			{
+				if (ammo > s_AegisAmmo[playerid][s] + 1)
+				{
+					format(details, sizeof(details), "pkt slot=%d wep=%d ammo=%d srv=%d", s, wep, ammo, s_AegisAmmo[playerid][s]);
+					Aegis_ReportViolation(playerid, AEGIS_CHEAT_AMMO, details);
+					return 0;
+				}
+			}
+		}
+	}
+
+	return 1;
+}
+
+// 9. ID_STATS_UPDATE (205) - Instant Packet-Level Money Check
+AEGIS_IPACKET(205, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return 0;
+	}
+
+	new data[PR_StatsUpdate];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadStatsUpdate(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisEnabled[_:AEGIS_CHEAT_MONEY] &&
+	    !s_AegisPlayer[playerid][eAegisExempt] &&
+	    WC_IsPlayerSpawned(playerid) &&
+	    !Aegis_IsInGrace(playerid))
+	{
+		if (data[PR_money] > s_AegisPlayer[playerid][eAegisMoney])
+		{
+			new details[64];
+			format(details, sizeof(details), "pktMoney=%d server=%d", data[PR_money], s_AegisPlayer[playerid][eAegisMoney]);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_MONEY, details);
+			return 0;
+		}
+	}
+
+	return 1;
+}
+
+// 10. ID_SPECTATOR_SYNC (212)
+AEGIS_IPACKET(212, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return 0;
+	}
+
+	new data[PR_SpectatingSync];
+	BS_IgnoreBits(bs, 8);
+	BS_ReadSpectatingSync(bs, data);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisPlayer[playerid][eAegisExempt])
+	{
+		return 1;
+	}
+
+	if (Aegis_IsInvalidVec3(PR_EXPAND_ARR3(data[PR_position])))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "malformed SpectatorSync");
+		return 0;
+	}
+
+	if (s_AegisEnabled[_:AEGIS_CHEAT_SPECTATE_HACK] &&
+	    !s_AegisPlayer[playerid][eAegisSpectating] &&
+	    WC_IsPlayerSpawned(playerid) &&
+	    !Aegis_IsInGrace(playerid))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_SPECTATE_HACK, "unauthorized SpectatorSync");
+		return 0;
+	}
+
+	return 1;
+}
+
+// RPC 61 (Outgoing): Track authoritative ShowPlayerDialog ID
+AEGIS_ORPC(61, playerid, BitStream:bs)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		new dialogId;
+		BS_ReadInt16(bs, dialogId);
+		BS_ResetReadPointer(bs);
+		s_AegisPlayer[playerid][eAegisActiveDialog] = dialogId;
+	}
+	return 1;
+}
+
+// RPC 62 (Incoming): Block spoofed DialogResponse before OnDialogResponse
+AEGIS_IRPC(62, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckRpcRate(playerid, 62))
+	{
+		return 0;
+	}
+
+	new dialogId;
+	BS_ReadInt16(bs, dialogId);
+	BS_ResetReadPointer(bs);
+
+	new expected = s_AegisPlayer[playerid][eAegisActiveDialog];
+	s_AegisPlayer[playerid][eAegisActiveDialog] = -1;
+
+	if (s_AegisEnabled[_:AEGIS_CHEAT_DIALOG_SPOOF] && !s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (expected == -1 || dialogId != expected)
+		{
+			new details[64];
+			format(details, sizeof(details), "sent=%d expected=%d", dialogId, expected);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_DIALOG_SPOOF, details);
+			return 0;
+		}
+	}
+	return 1;
+}
+
+// RPC 26 (Incoming): EnterVehicle Firewall (anti remote-jack & vehicle enter crasher)
+AEGIS_IRPC(26, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckRpcRate(playerid, 26))
+	{
+		return 0;
+	}
+
+	new vehicleId, isPassenger;
+	BS_ReadValue(bs, PR_UINT16, vehicleId, PR_UINT8, isPassenger);
+	BS_ResetReadPointer(bs);
+
+	if (!s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (vehicleId <= 0 || vehicleId >= MAX_VEHICLES || !IsValidVehicle(vehicleId))
+		{
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "invalid EnterVehicle RPC");
+			return 0;
+		}
+
+		if (s_AegisEnabled[_:AEGIS_CHEAT_VEHICLE_JACK] && WC_IsPlayerSpawned(playerid) && !Aegis_IsInGrace(playerid))
+		{
+			new Float:px, Float:py, Float:pz, Float:vx, Float:vy, Float:vz;
+			GetPlayerPos(playerid, px, py, pz);
+			GetVehiclePos(vehicleId, vx, vy, vz);
+			new Float:dist = VectorSize(vx - px, vy - py, vz - pz);
+			if (dist > 30.0)
+			{
+				new details[64];
+				format(details, sizeof(details), "rpcEnter veh=%d dist=%.1f", vehicleId, dist);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_VEHICLE_JACK, details);
+				return 0;
+			}
+		}
+	}
+	return 1;
+}
+
+// RPC 154 (Incoming): ExitVehicle Firewall
+AEGIS_IRPC(154, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckRpcRate(playerid, 154))
+	{
+		return 0;
+	}
+
+	new vehicleId;
+	BS_ReadUint16(bs, vehicleId);
+	BS_ResetReadPointer(bs);
+
+	if (!s_AegisPlayer[playerid][eAegisExempt] &&
+	    (vehicleId <= 0 || vehicleId >= MAX_VEHICLES || !IsValidVehicle(vehicleId)))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "invalid ExitVehicle RPC");
+		return 0;
+	}
+	return 1;
+}
+
+// RPC 53 (Incoming): Death RPC Firewall (drops Fake-Kill Flood before OnPlayerDeath!)
+AEGIS_IRPC(53, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckRpcRate(playerid, 53))
+	{
+		return 0;
+	}
+
+	new reason, killerId;
+	BS_ReadValue(bs, PR_UINT8, reason, PR_UINT16, killerId);
+	BS_ResetReadPointer(bs);
+
+	if (s_AegisEnabled[_:AEGIS_CHEAT_FAKE_KILL] && !s_AegisPlayer[playerid][eAegisExempt])
+	{
+		new now = GetTickCount();
+		if (s_AegisPlayer[playerid][eAegisLastDeathTick] != 0 &&
+		    (now - s_AegisPlayer[playerid][eAegisLastDeathTick]) < AEGIS_FAKE_KILL_WINDOW_MS)
+		{
+			s_AegisPlayer[playerid][eAegisDeathBurst]++;
+			if (s_AegisPlayer[playerid][eAegisDeathBurst] >= 2)
+			{
+				new details[64];
+				format(details, sizeof(details), "rpcDeath dt=%dms reason=%d killer=%d", now - s_AegisPlayer[playerid][eAegisLastDeathTick], reason, killerId);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_FAKE_KILL, details);
+				return 0; // Block fake kill from reaching killfeed/gamemode
+			}
+		}
+		else
+		{
+			s_AegisPlayer[playerid][eAegisDeathBurst] = 0;
+		}
+		s_AegisPlayer[playerid][eAegisLastDeathTick] = now;
+	}
+	return 1;
+}
+
+// RPC 106 (Incoming): DamageVehicle Firewall (blocks remote tyre/door/bumper troll)
+AEGIS_IRPC(106, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckRpcRate(playerid, 106))
+	{
+		return 0;
+	}
+
+	new vehicleId;
+	BS_ReadUint16(bs, vehicleId);
+	BS_ResetReadPointer(bs);
+
+	if (!s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (vehicleId <= 0 || vehicleId >= MAX_VEHICLES || !IsValidVehicle(vehicleId))
+		{
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "invalid DamageVehicle RPC");
+			return 0;
+		}
+
+		if (s_AegisEnabled[_:AEGIS_CHEAT_CAR_TROLL] &&
+		    GetPlayerVehicleID(playerid) != vehicleId &&
+		    !Aegis_IsInGrace(playerid))
+		{
+			new Float:px, Float:py, Float:pz, Float:vx, Float:vy, Float:vz;
+			GetPlayerPos(playerid, px, py, pz);
+			GetVehiclePos(vehicleId, vx, vy, vz);
+			if (VectorSize(vx - px, vy - py, vz - pz) > 120.0)
+			{
+				new details[64];
+				format(details, sizeof(details), "remoteDamageVeh=%d", vehicleId);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_CAR_TROLL, details);
+				return 0;
+			}
+		}
+	}
+	return 1;
+}
+
+// RPC 96 (Incoming): SCM Vehicle Tuning Crasher Firewall
+AEGIS_IRPC(96, playerid, BitStream:bs)
+{
+	if (!Aegis_IsValidPlayer(playerid))
+	{
+		return 1;
+	}
+	if (!Aegis_CheckRpcRate(playerid, 96))
+	{
+		return 0;
+	}
+
+	new vehicleId, eventType, param1, param2;
+	BS_ReadValue(bs, PR_INT32, vehicleId, PR_INT32, eventType, PR_INT32, param1, PR_INT32, param2);
+	BS_ResetReadPointer(bs);
+
+	if (!s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (vehicleId <= 0 || vehicleId >= MAX_VEHICLES || !IsValidVehicle(vehicleId) ||
+		    eventType < 1 || eventType > 4 ||
+		    (eventType == 2 && (param1 < 1000 || param1 > 1193)) ||
+		    (eventType == 1 && (param1 < 0 || param1 > 3)))
+		{
+			new details[64];
+			format(details, sizeof(details), "scm veh=%d type=%d p1=%d", vehicleId, eventType, param1);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, details);
+			return 0;
+		}
+	}
+	return 1;
+}
+
+// RPC 131 / 128 / 129 / 23 (Incoming): Flood Protection
+AEGIS_IRPC(131, playerid, BitStream:bs)
+{
+	#pragma unused bs
+	return (Aegis_IsValidPlayer(playerid) && !Aegis_CheckRpcRate(playerid, 131)) ? 0 : 1;
+}
+
+AEGIS_IRPC(128, playerid, BitStream:bs)
+{
+	#pragma unused bs
+	return (Aegis_IsValidPlayer(playerid) && !Aegis_CheckRpcRate(playerid, 128)) ? 0 : 1;
+}
+
+AEGIS_IRPC(129, playerid, BitStream:bs)
+{
+	#pragma unused bs
+	return (Aegis_IsValidPlayer(playerid) && !Aegis_CheckRpcRate(playerid, 129)) ? 0 : 1;
+}
+
+AEGIS_IRPC(23, playerid, BitStream:bs)
+{
+	#pragma unused bs
+	return (Aegis_IsValidPlayer(playerid) && !Aegis_CheckRpcRate(playerid, 23)) ? 0 : 1;
+}
+
+// ----------------------------------------------------------------------------
+// Layer 2: Mandatory samp-weapon-config Combat Anti-Cheat Integration
+// ----------------------------------------------------------------------------
+
+public OnRejectedHit(playerid, hit[E_REJECTED_HIT])
+{
+	if (Aegis_IsValidPlayer(playerid) && !s_AegisPlayer[playerid][eAegisExempt])
+	{
+		new reason = hit[e_Reason];
+		new details[96];
+
+		switch (reason)
+		{
+			case HIT_INVALID_WEAPON:
+			{
+				format(details, sizeof(details), "wc: invalid weapon=%d", _:hit[e_Weapon]);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_WEAPON, details);
+			}
+			case SHOOTING_RATE_TOO_FAST, SHOOTING_RATE_TOO_FAST_MULTIPLE,
+			     HIT_RATE_TOO_FAST, HIT_RATE_TOO_FAST_MULTIPLE:
+			{
+				format(details, sizeof(details), "wc: rate=%d wep=%d", hit[e_Info1], _:hit[e_Weapon]);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_RAPID_FIRE, details);
+			}
+			case HIT_TOO_FAR_FROM_SHOT, HIT_OUT_OF_RANGE, HIT_TOO_FAR_FROM_ORIGIN,
+			     HIT_MULTIPLE_PLAYERS, HIT_MULTIPLE_PLAYERS_SHOTGUN, HIT_UNSTREAMED:
+			{
+				format(details, sizeof(details), "wc: reason=%d wep=%d", reason, _:hit[e_Weapon]);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_SILENT_AIM, details);
+			}
+			case HIT_INVALID_DAMAGE, HIT_INVALID_HITTYPE, HIT_DISCONNECTED,
+			     HIT_INVALID_VEHICLE, HIT_NOT_SPAWNED, HIT_LAST_SHOT_INVALID:
+			{
+				format(details, sizeof(details), "wc: spoof reason=%d wep=%d", reason, _:hit[e_Weapon]);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_DAMAGE_SPOOF, details);
+			}
+		}
+	}
+
+	#if defined Aegis_OnRejectedHit
+		return Aegis_OnRejectedHit(playerid, hit);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnRejectedHit
+	#undef OnRejectedHit
+#else
+	#define _ALS_OnRejectedHit
+#endif
+#define OnRejectedHit Aegis_OnRejectedHit
+#if defined Aegis_OnRejectedHit
+	forward Aegis_OnRejectedHit(playerid, hit[E_REJECTED_HIT]);
+#endif
+
+public OnInvalidWeaponDamage(playerid, damagedid, Float:amount, WEAPON:weaponid, bodypart, error, bool:given)
+{
+	if (given && Aegis_IsValidPlayer(playerid) && !s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (error == WC_INVALID_DAMAGE || error == WC_INVALID_DISTANCE || error == WC_NO_DAMAGED)
+		{
+			new details[80];
+			format(details, sizeof(details), "wc: err=%d amt=%.1f wep=%d", error, amount, _:weaponid);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_DAMAGE_SPOOF, details);
+		}
+	}
+
+	#if defined Aegis_OnInvalidWeaponDamage
+		return Aegis_OnInvalidWeaponDamage(playerid, damagedid, amount, weaponid, bodypart, error, given);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnInvalidWeaponDamage
+	#undef OnInvalidWeaponDamage
+#else
+	#define _ALS_OnInvalidWeaponDamage
+#endif
+#define OnInvalidWeaponDamage Aegis_OnInvalidWeaponDamage
+#if defined Aegis_OnInvalidWeaponDamage
+	forward Aegis_OnInvalidWeaponDamage(playerid, damagedid, Float:amount, WEAPON:weaponid, bodypart, error, bool:given);
+#endif
+
+// ----------------------------------------------------------------------------
+// Layer 3: Authoritative State & Physics Pipeline (OnPlayerUpdate Tick)
+// ----------------------------------------------------------------------------
+
+static stock Aegis_RunPeriodicChecks(playerid)
+{
+	if (s_AegisPlayer[playerid][eAegisQuarantined])
+	{
+		return 0;
+	}
+	if (!WC_IsPlayerSpawned(playerid) ||
+	    WC_IsPlayerPaused(playerid) ||
+	    IsPlayerDying(playerid) ||
+	    s_AegisPlayer[playerid][eAegisExempt] ||
+	    s_AegisPlayer[playerid][eAegisSpectating] ||
+	    s_AegisPlayer[playerid][eAegisPendingKick])
+	{
+		return 1;
+	}
+
+	new now = GetTickCount();
+	new dt = now - s_AegisPlayer[playerid][eAegisLastSyncTick];
+	if (dt < AEGIS_SYNC_INTERVAL_MS)
+	{
+		return 1;
+	}
+
+	new Float:x, Float:y, Float:z;
+	GetPlayerPos(playerid, x, y, z);
+
+	if (Aegis_IsInvalidFloat(x) || Aegis_IsInvalidFloat(y) || Aegis_IsInvalidFloat(z))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "NaN/OOB player pos");
+		return 0;
+	}
+
+	new Float:vx, Float:vy, Float:vz;
+	new PLAYER_STATE:pState = GetPlayerState(playerid);
+	new vid = GetPlayerVehicleID(playerid);
+
+	if (pState == PLAYER_STATE_DRIVER && vid > 0 && vid < MAX_VEHICLES && IsValidVehicle(vid))
+	{
+		GetVehicleVelocity(vid, vx, vy, vz);
+	}
+	else
+	{
+		GetPlayerVelocity(playerid, vx, vy, vz);
+	}
+
+	if (Aegis_IsInvalidFloat(vx, 150.0) || Aegis_IsInvalidFloat(vy, 150.0) || Aegis_IsInvalidFloat(vz, 150.0))
+	{
+		Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "NaN/OOB velocity");
+		return 0;
+	}
+
+	if (Aegis_IsInGrace(playerid) || GetPlayerPing(playerid) > AEGIS_MAX_PING)
+	{
+		Aegis_SyncPlayerPosCache(playerid);
+		return 1;
+	}
+
+	new details[96];
+
+	// 1. Authoritative Money Check
+	if (s_AegisEnabled[_:AEGIS_CHEAT_MONEY])
+	{
+		new clientMoney = GetPlayerMoney(playerid);
+		if (clientMoney > s_AegisPlayer[playerid][eAegisMoney])
+		{
+			format(details, sizeof(details), "client=%d server=%d", clientMoney, s_AegisPlayer[playerid][eAegisMoney]);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_MONEY, details);
+		}
+		else if (clientMoney < s_AegisPlayer[playerid][eAegisMoney])
+		{
+			s_AegisPlayer[playerid][eAegisMoney] = clientMoney;
+		}
+	}
+
+	// 2. Jetpack Fallback Check
+	if (s_AegisEnabled[_:AEGIS_CHEAT_JETPACK])
+	{
+		new SPECIAL_ACTION:action = GetPlayerSpecialAction(playerid);
+		if (action == SPECIAL_ACTION_USEJETPACK && !s_AegisPlayer[playerid][eAegisHasJetpack])
+		{
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_JETPACK, "unauthorized jetpack");
+		}
+		else if (action != SPECIAL_ACTION_USEJETPACK && s_AegisPlayer[playerid][eAegisHasJetpack])
+		{
+			s_AegisPlayer[playerid][eAegisHasJetpack] = false;
+		}
+	}
+
+	// 3. Held Weapon & Ammo Integrity
+	new WEAPON:heldWep = GetPlayerWeapon(playerid);
+	new wIdx = _:heldWep;
+	if (wIdx > 0 && wIdx < sizeof(s_AegisWeaponSlot))
+	{
+		new slot = _:s_AegisWeaponSlot[wIdx];
+		if (slot >= 0 && slot < 13)
+		{
+			if (s_AegisEnabled[_:AEGIS_CHEAT_WEAPON] && s_AegisWeapons[playerid][slot] != heldWep)
+			{
+				format(details, sizeof(details), "held=%d expected=%d slot=%d", wIdx, _:s_AegisWeapons[playerid][slot], slot);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_WEAPON, details);
+			}
+			else if (s_AegisEnabled[_:AEGIS_CHEAT_AMMO] && Aegis_IsBulletWeapon(heldWep))
+			{
+				new clientAmmo = GetPlayerAmmo(playerid);
+				if (clientAmmo > s_AegisAmmo[playerid][slot] + 1)
+				{
+					format(details, sizeof(details), "wep=%d clientAmmo=%d serverAmmo=%d", wIdx, clientAmmo, s_AegisAmmo[playerid][slot]);
+					Aegis_ReportViolation(playerid, AEGIS_CHEAT_AMMO, details);
+				}
+				else if (clientAmmo >= 0 && clientAmmo < s_AegisAmmo[playerid][slot])
+				{
+					s_AegisAmmo[playerid][slot] = clientAmmo;
+				}
+			}
+		}
+	}
+
+	// 4. Teleport, Speed Hack & Airbreak / Fly Hack
+	new Float:dx = x - s_AegisPlayer[playerid][eAegisPosX];
+	new Float:dy = y - s_AegisPlayer[playerid][eAegisPosY];
+	new Float:dz = z - s_AegisPlayer[playerid][eAegisPosZ];
+	new Float:dist2D = floatsqroot(dx * dx + dy * dy);
+	new Float:scale = float(dt) / 1000.0;
+	if (scale < 0.20)
+	{
+		scale = 0.20;
+	}
+
+	new surfVeh = GetPlayerSurfingVehicleID(playerid);
+	new surfObj = GetPlayerSurfingObjectID(playerid);
+
+	if (pState == PLAYER_STATE_ONFOOT)
+	{
+		s_AegisPlayer[playerid][eAegisLastFootX] = x;
+		s_AegisPlayer[playerid][eAegisLastFootY] = y;
+		s_AegisPlayer[playerid][eAegisLastFootZ] = z;
+
+		if (surfVeh == INVALID_VEHICLE_ID && surfObj == INVALID_OBJECT_ID)
+		{
+			if (s_AegisEnabled[_:AEGIS_CHEAT_TELEPORT] && dist2D > (AEGIS_TELEPORT_ONFOOT_DIST * scale))
+			{
+				format(details, sizeof(details), "onfoot dist2D=%.1f dt=%dms", dist2D, dt);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_TELEPORT, details);
+			}
+
+			new Float:horizVel = floatsqroot(vx * vx + vy * vy);
+			if (s_AegisEnabled[_:AEGIS_CHEAT_SPEED_HACK] &&
+			    horizVel > AEGIS_ONFOOT_MAX_SPEED &&
+			    !s_AegisPlayer[playerid][eAegisHasJetpack] &&
+			    heldWep != WEAPON_PARACHUTE)
+			{
+				format(details, sizeof(details), "onfoot horizVel=%.2f", horizVel);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_SPEED_HACK, details);
+			}
+
+			if (s_AegisEnabled[_:AEGIS_CHEAT_AIRBREAK] &&
+			    !s_AegisPlayer[playerid][eAegisHasJetpack] &&
+			    heldWep != WEAPON_PARACHUTE)
+			{
+				new anim = GetPlayerAnimationIndex(playerid);
+				new bool:airViolation = false;
+
+				if (Aegis_CanUseColAndreas(playerid))
+				{
+					new Float:depth = 0.0, Float:pdepth = 0.0;
+					new bool:inWater = (CA_IsPlayerInWater(playerid, depth, pdepth) != 0);
+
+					// 1) Swim-in-air fly hack verified against real ColAndreas water volumes
+					if (anim >= 1538 && anim <= 1544 && !inWater)
+					{
+						airViolation = true;
+					}
+					// 2) True 3D ground-height airbreak / hover check
+					else if (!inWater && !CA_IsPlayerOnSurface(playerid, 2.2) && vz > -0.15)
+					{
+						new Float:gx, Float:gy, Float:gz;
+						new hit = CA_RayCastLine(x, y, z, x, y, z - 40.0, gx, gy, gz);
+						new Float:heightAbove = (hit != 0) ? (z - gz) : 40.0;
+						if (heightAbove > AEGIS_COL_AIRBREAK_HEIGHT &&
+						    (dist2D > (4.0 * scale) || floatabs(vz) < 0.03) &&
+						    !Aegis_IsSwimOrFallAnim(anim))
+						{
+							airViolation = true;
+						}
+					}
+				}
+				else
+				{
+					new bool:swimInAir = (anim >= 1538 && anim <= 1544 && z > 20.0 && horizVel > 0.35);
+					new bool:hoverFast = (dist2D > (11.5 * scale) && floatabs(dz) < 1.2 && floatabs(vz) < 0.05 && !Aegis_IsSwimOrFallAnim(anim));
+					airViolation = (swimInAir || hoverFast);
+				}
+
+				if (airViolation)
+				{
+					s_AegisPlayer[playerid][eAegisAirTicks]++;
+					if (s_AegisPlayer[playerid][eAegisAirTicks] >= 3)
+					{
+						format(details, sizeof(details), "dist2D=%.1f z=%.1f anim=%d col=%d", dist2D, z, anim, _:s_AegisColReady);
+						Aegis_ReportViolation(playerid, AEGIS_CHEAT_AIRBREAK, details);
+						s_AegisPlayer[playerid][eAegisAirTicks] = 0;
+					}
+				}
+				else
+				{
+					s_AegisPlayer[playerid][eAegisAirTicks] = 0;
+				}
+			}
+
+			// ColAndreas 3D Noclip / Wall-Walk check (phasing through solid buildings)
+			if (s_AegisEnabled[_:AEGIS_CHEAT_NOCLIP] &&
+			    Aegis_CanUseColAndreas(playerid) &&
+			    dist2D >= 2.5 && dist2D < (AEGIS_TELEPORT_ONFOOT_DIST * scale))
+			{
+				new Float:hx1, Float:hy1, Float:hz1;
+				new Float:hx2, Float:hy2, Float:hz2;
+				new hitLow = CA_RayCastLine(
+					s_AegisPlayer[playerid][eAegisPosX], s_AegisPlayer[playerid][eAegisPosY], s_AegisPlayer[playerid][eAegisPosZ] + 0.35,
+					x, y, z + 0.35, hx1, hy1, hz1
+				);
+				new hitHigh = CA_RayCastLine(
+					s_AegisPlayer[playerid][eAegisPosX], s_AegisPlayer[playerid][eAegisPosY], s_AegisPlayer[playerid][eAegisPosZ] + 0.85,
+					x, y, z + 0.85, hx2, hy2, hz2
+				);
+
+				if (hitLow != 0 && hitLow != WATER_OBJECT && hitHigh != 0 && hitHigh != WATER_OBJECT)
+				{
+					s_AegisPlayer[playerid][eAegisNoclipTicks]++;
+					if (s_AegisPlayer[playerid][eAegisNoclipTicks] >= 2)
+					{
+						format(details, sizeof(details), "noclip obj=%d/%d dist=%.1f", hitLow, hitHigh, dist2D);
+						Aegis_ReportViolation(playerid, AEGIS_CHEAT_NOCLIP, details);
+						s_AegisPlayer[playerid][eAegisNoclipTicks] = 0;
+					}
+				}
+				else
+				{
+					s_AegisPlayer[playerid][eAegisNoclipTicks] = 0;
+				}
+			}
+		}
+	}
+	else if (pState == PLAYER_STATE_DRIVER && vid > 0 && vid < MAX_VEHICLES && IsValidVehicle(vid))
+	{
+		new modelid = GetVehicleModel(vid);
+		new bool:vehInGrace = (now - s_AegisVehGraceUntil[vid]) < 0;
+
+		if (!vehInGrace)
+		{
+			if (s_AegisEnabled[_:AEGIS_CHEAT_TELEPORT] && dist2D > (AEGIS_TELEPORT_VEH_DIST * scale))
+			{
+				format(details, sizeof(details), "veh=%d dist2D=%.1f dt=%dms", vid, dist2D, dt);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_TELEPORT, details);
+			}
+
+			new Float:vehSpeed = VectorSize(vx, vy, vz);
+			new Float:maxSpeed = Aegis_IsAircraftModel(modelid) ? AEGIS_AIRCRAFT_MAX_SPEED : AEGIS_VEH_MAX_SPEED;
+			if (s_AegisEnabled[_:AEGIS_CHEAT_SPEED_HACK] && vehSpeed > maxSpeed)
+			{
+				format(details, sizeof(details), "veh=%d model=%d speed=%.2f", vid, modelid, vehSpeed);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_SPEED_HACK, details);
+			}
+
+			if (s_AegisEnabled[_:AEGIS_CHEAT_VEHICLE_REPAIR] && !s_AegisPlayer[playerid][eAegisInModShop])
+			{
+				new Float:vhp;
+				GetVehicleHealth(vid, vhp);
+				if (vhp > s_AegisVehHealth[vid] + 25.0)
+				{
+					format(details, sizeof(details), "veh=%d clientHP=%.1f serverHP=%.1f", vid, vhp, s_AegisVehHealth[vid]);
+					Aegis_ReportViolation(playerid, AEGIS_CHEAT_VEHICLE_REPAIR, details);
+				}
+				else if (vhp < s_AegisVehHealth[vid])
+				{
+					s_AegisVehHealth[vid] = vhp;
+				}
+			}
+
+			// ColAndreas Drive-On-Water detection (ground vehicle skimming water surface)
+			if (s_AegisEnabled[_:AEGIS_CHEAT_WATER_WALK] &&
+			    Aegis_CanUseColAndreas(playerid) &&
+			    !Aegis_IsAircraftModel(modelid) &&
+			    !Aegis_IsWaterVehicleModel(modelid) &&
+			    z > -0.8 && z < 1.8 &&
+			    floatsqroot(vx * vx + vy * vy) > 0.15)
+			{
+				new Float:wx, Float:wy, Float:wz;
+				new hitBelow = CA_RayCastLine(x, y, z + 0.5, x, y, z - 2.5, wx, wy, wz);
+				if (hitBelow == WATER_OBJECT)
+				{
+					s_AegisPlayer[playerid][eAegisWaterWalkTicks]++;
+					if (s_AegisPlayer[playerid][eAegisWaterWalkTicks] >= 4)
+					{
+						format(details, sizeof(details), "driveOnWater veh=%d model=%d z=%.2f", vid, modelid, z);
+						Aegis_ReportViolation(playerid, AEGIS_CHEAT_WATER_WALK, details);
+						s_AegisPlayer[playerid][eAegisWaterWalkTicks] = 0;
+					}
+				}
+				else
+				{
+					s_AegisPlayer[playerid][eAegisWaterWalkTicks] = 0;
+				}
+			}
+		}
+
+		s_AegisVehPosX[vid] = x;
+		s_AegisVehPosY[vid] = y;
+		s_AegisVehPosZ[vid] = z;
+	}
+
+	s_AegisPlayer[playerid][eAegisPosX] = x;
+	s_AegisPlayer[playerid][eAegisPosY] = y;
+	s_AegisPlayer[playerid][eAegisPosZ] = z;
+	s_AegisPlayer[playerid][eAegisLastSyncTick] = now;
+	return 1;
+}
+
+// ----------------------------------------------------------------------------
+// ALS Callback Hooks (Init + Gameplay)
+// ----------------------------------------------------------------------------
+
+#if defined FILTERSCRIPT
+public OnFilterScriptInit()
+{
+	Aegis_InitSubsystems();
+
+	#if defined Aegis_OnFilterScriptInit
+		return Aegis_OnFilterScriptInit();
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnFilterScriptInit
+	#undef OnFilterScriptInit
+#else
+	#define _ALS_OnFilterScriptInit
+#endif
+#define OnFilterScriptInit Aegis_OnFilterScriptInit
+#if defined Aegis_OnFilterScriptInit
+	forward Aegis_OnFilterScriptInit();
+#endif
+#else
+public OnGameModeInit()
+{
+	Aegis_InitSubsystems();
+
+	#if defined Aegis_OnGameModeInit
+		return Aegis_OnGameModeInit();
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnGameModeInit
+	#undef OnGameModeInit
+#else
+	#define _ALS_OnGameModeInit
+#endif
+#define OnGameModeInit Aegis_OnGameModeInit
+#if defined Aegis_OnGameModeInit
+	forward Aegis_OnGameModeInit();
+#endif
+#endif
+
+public OnPlayerConnect(playerid)
+{
+	Aegis_ResetPlayer(playerid);
+	Aegis_GrantGrace(playerid, 3000);
+
+	#if defined Aegis_OnPlayerConnect
+		return Aegis_OnPlayerConnect(playerid);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerConnect
+	#undef OnPlayerConnect
+#else
+	#define _ALS_OnPlayerConnect
+#endif
+#define OnPlayerConnect Aegis_OnPlayerConnect
+#if defined Aegis_OnPlayerConnect
+	forward Aegis_OnPlayerConnect(playerid);
+#endif
+
+public OnPlayerDisconnect(playerid, reason)
+{
+	Aegis_ResetPlayer(playerid);
+
+	#if defined Aegis_OnPlayerDisconnect
+		return Aegis_OnPlayerDisconnect(playerid, reason);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerDisconnect
+	#undef OnPlayerDisconnect
+#else
+	#define _ALS_OnPlayerDisconnect
+#endif
+#define OnPlayerDisconnect Aegis_OnPlayerDisconnect
+#if defined Aegis_OnPlayerDisconnect
+	forward Aegis_OnPlayerDisconnect(playerid, reason);
+#endif
+
+public OnPlayerSpawn(playerid)
+{
+	if (Aegis_IsValidPlayer(playerid))
+	{
+		s_AegisPlayer[playerid][eAegisSpectating] = false;
+		s_AegisPlayer[playerid][eAegisHasJetpack] = false;
+		s_AegisPlayer[playerid][eAegisAirTicks] = 0;
+
+		for (new i = 0; i < 3; i++)
+		{
+			if (s_AegisPlayer[playerid][eAegisSpawnWep][i] != WEAPON_FIST &&
+			    s_AegisPlayer[playerid][eAegisSpawnAmmo][i] > 0)
+			{
+				Aegis_SetServerWeapon(
+					playerid,
+					s_AegisPlayer[playerid][eAegisSpawnWep][i],
+					s_AegisPlayer[playerid][eAegisSpawnAmmo][i]
+				);
+			}
+		}
+
+		Aegis_SyncPlayerPosCache(playerid);
+		Aegis_GrantGrace(playerid, 2500);
+	}
+
+	#if defined Aegis_OnPlayerSpawn
+		return Aegis_OnPlayerSpawn(playerid);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerSpawn
+	#undef OnPlayerSpawn
+#else
+	#define _ALS_OnPlayerSpawn
+#endif
+#define OnPlayerSpawn Aegis_OnPlayerSpawn
+#if defined Aegis_OnPlayerSpawn
+	forward Aegis_OnPlayerSpawn(playerid);
+#endif
+
+public OnPlayerDeath(playerid, killerid, WEAPON:reason)
+{
+	if (Aegis_IsValidPlayer(playerid))
+	{
+		s_AegisPlayer[playerid][eAegisHasJetpack] = false;
+		Aegis_ClearServerWeapons(playerid);
+		Aegis_GrantGrace(playerid, 3000);
+	}
+
+	#if defined Aegis_OnPlayerDeath
+		return Aegis_OnPlayerDeath(playerid, killerid, reason);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerDeath
+	#undef OnPlayerDeath
+#else
+	#define _ALS_OnPlayerDeath
+#endif
+#define OnPlayerDeath Aegis_OnPlayerDeath
+#if defined Aegis_OnPlayerDeath
+	forward Aegis_OnPlayerDeath(playerid, killerid, WEAPON:reason);
+#endif
+
+public OnPlayerUpdate(playerid)
+{
+	if (Aegis_IsValidPlayer(playerid))
+	{
+		if (!Aegis_RunPeriodicChecks(playerid))
+		{
+			return 0;
+		}
+	}
+
+	#if defined Aegis_OnPlayerUpdate
+		return Aegis_OnPlayerUpdate(playerid);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerUpdate
+	#undef OnPlayerUpdate
+#else
+	#define _ALS_OnPlayerUpdate
+#endif
+#define OnPlayerUpdate Aegis_OnPlayerUpdate
+#if defined Aegis_OnPlayerUpdate
+	forward Aegis_OnPlayerUpdate(playerid);
+#endif
+
+public OnPlayerInteriorChange(playerid, newinteriorid, oldinteriorid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		Aegis_GrantGrace(playerid, 2500);
+		Aegis_SyncPlayerPosCache(playerid);
+	}
+
+	#if defined Aegis_OnPlayerInteriorChange
+		return Aegis_OnPlayerInteriorChange(playerid, newinteriorid, oldinteriorid);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerInteriorChange
+	#undef OnPlayerInteriorChange
+#else
+	#define _ALS_OnPlayerInteriorChange
+#endif
+#define OnPlayerInteriorChange Aegis_OnPlayerInteriorChange
+#if defined Aegis_OnPlayerInteriorChange
+	forward Aegis_OnPlayerInteriorChange(playerid, newinteriorid, oldinteriorid);
+#endif
+
+public OnPlayerEnterVehicle(playerid, vehicleid, ispassenger)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisEnterVehId] = vehicleid;
+		s_AegisPlayer[playerid][eAegisEnterVehTick] = GetTickCount();
+	}
+
+	#if defined Aegis_OnPlayerEnterVehicle
+		return Aegis_OnPlayerEnterVehicle(playerid, vehicleid, ispassenger);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerEnterVehicle
+	#undef OnPlayerEnterVehicle
+#else
+	#define _ALS_OnPlayerEnterVehicle
+#endif
+#define OnPlayerEnterVehicle Aegis_OnPlayerEnterVehicle
+#if defined Aegis_OnPlayerEnterVehicle
+	forward Aegis_OnPlayerEnterVehicle(playerid, vehicleid, ispassenger);
+#endif
+
+public OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate)
+{
+	if (Aegis_IsValidPlayer(playerid))
+	{
+		if (newstate == PLAYER_STATE_DRIVER || newstate == PLAYER_STATE_PASSENGER)
+		{
+			new vid = GetPlayerVehicleID(playerid);
+			if (vid > 0 && vid < MAX_VEHICLES && IsValidVehicle(vid))
+			{
+				Aegis_GrantVehicleWeapon(playerid, GetVehicleModel(vid));
+
+				new Float:vhp;
+				GetVehicleHealth(vid, vhp);
+				s_AegisVehHealth[vid] = vhp;
+
+				if (newstate == PLAYER_STATE_DRIVER &&
+				    s_AegisEnabled[_:AEGIS_CHEAT_VEHICLE_JACK] &&
+				    !s_AegisPlayer[playerid][eAegisExempt] &&
+				    !Aegis_IsInGrace(playerid))
+				{
+					new bool:serverPut = (s_AegisPlayer[playerid][eAegisAuthVehId] == vid);
+					new bool:recentEnter = (s_AegisPlayer[playerid][eAegisEnterVehId] == vid &&
+					                        (GetTickCount() - s_AegisPlayer[playerid][eAegisEnterVehTick]) <= 12000);
+
+					if (!serverPut && !recentEnter)
+					{
+						new Float:vx, Float:vy, Float:vz;
+						GetVehiclePos(vid, vx, vy, vz);
+						new Float:dx = vx - s_AegisPlayer[playerid][eAegisLastFootX];
+						new Float:dy = vy - s_AegisPlayer[playerid][eAegisLastFootY];
+						new Float:dist = floatsqroot(dx * dx + dy * dy);
+						if (dist > 15.0)
+						{
+							new details[64];
+							format(details, sizeof(details), "veh=%d warpDist=%.1f", vid, dist);
+							Aegis_ReportViolation(playerid, AEGIS_CHEAT_VEHICLE_JACK, details);
+						}
+					}
+				}
+			}
+			s_AegisPlayer[playerid][eAegisAuthVehId] = INVALID_VEHICLE_ID;
+			Aegis_GrantGrace(playerid, 1500);
+			Aegis_SyncPlayerPosCache(playerid);
+		}
+		else if (newstate == PLAYER_STATE_ONFOOT)
+		{
+			Aegis_GrantGrace(playerid, 1200);
+			Aegis_SyncPlayerPosCache(playerid);
+		}
+	}
+
+	#if defined Aegis_OnPlayerStateChange
+		return Aegis_OnPlayerStateChange(playerid, newstate, oldstate);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerStateChange
+	#undef OnPlayerStateChange
+#else
+	#define _ALS_OnPlayerStateChange
+#endif
+#define OnPlayerStateChange Aegis_OnPlayerStateChange
+#if defined Aegis_OnPlayerStateChange
+	forward Aegis_OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate);
+#endif
+
+public OnEnterExitModShop(playerid, enterexit, interiorid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisInModShop] = (enterexit != 0);
+		if (enterexit == 0)
+		{
+			new vid = GetPlayerVehicleID(playerid);
+			if (vid > 0 && vid < MAX_VEHICLES && IsValidVehicle(vid))
+			{
+				new Float:vhp;
+				GetVehicleHealth(vid, vhp);
+				s_AegisVehHealth[vid] = vhp;
+			}
+		}
+		Aegis_GrantGrace(playerid, 2000);
+	}
+
+	#if defined Aegis_OnEnterExitModShop
+		return Aegis_OnEnterExitModShop(playerid, enterexit, interiorid);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnEnterExitModShop
+	#undef OnEnterExitModShop
+#else
+	#define _ALS_OnEnterExitModShop
+#endif
+#define OnEnterExitModShop Aegis_OnEnterExitModShop
+#if defined Aegis_OnEnterExitModShop
+	forward Aegis_OnEnterExitModShop(playerid, enterexit, interiorid);
+#endif
+
+public OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hitid, Float:fX, Float:fY, Float:fZ)
+{
+	if (Aegis_IsValidPlayer(playerid) && !s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (s_AegisPlayer[playerid][eAegisQuarantined])
+		{
+			return 0;
+		}
+
+		new wIdx = _:weaponid;
+		new details[96];
+
+		if (!Aegis_IsBulletWeapon(weaponid) ||
+		    _:hittype < 0 || _:hittype > 4 ||
+		    Aegis_IsInvalidFloat(fX) || Aegis_IsInvalidFloat(fY) || Aegis_IsInvalidFloat(fZ))
+		{
+			format(details, sizeof(details), "wep=%d hittype=%d", wIdx, _:hittype);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, details);
+			return 0;
+		}
+
+		new slot = _:s_AegisWeaponSlot[wIdx];
+		if (s_AegisEnabled[_:AEGIS_CHEAT_WEAPON] && s_AegisWeapons[playerid][slot] != weaponid)
+		{
+			format(details, sizeof(details), "shot wep=%d expected=%d", wIdx, _:s_AegisWeapons[playerid][slot]);
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_WEAPON, details);
+			return 0;
+		}
+
+		if (s_AegisEnabled[_:AEGIS_CHEAT_AMMO])
+		{
+			new ammo = GetPlayerAmmo(playerid);
+			if (s_AegisPlayer[playerid][eAegisLastShotWep] == weaponid && ammo == s_AegisPlayer[playerid][eAegisLastShotAmmo] && ammo > 0)
+			{
+				s_AegisPlayer[playerid][eAegisFrozenAmmoCount]++;
+				if (s_AegisPlayer[playerid][eAegisFrozenAmmoCount] >= 5)
+				{
+					format(details, sizeof(details), "frozen ammo=%d wep=%d", ammo, wIdx);
+					Aegis_ReportViolation(playerid, AEGIS_CHEAT_AMMO, details);
+					s_AegisPlayer[playerid][eAegisFrozenAmmoCount] = 0;
+					return 0;
+				}
+			}
+			else
+			{
+				s_AegisPlayer[playerid][eAegisFrozenAmmoCount] = 0;
+				if (s_AegisAmmo[playerid][slot] > 0)
+				{
+					s_AegisAmmo[playerid][slot]--;
+				}
+			}
+			s_AegisPlayer[playerid][eAegisLastShotAmmo] = ammo;
+		}
+
+		new now = GetTickCount();
+		if (s_AegisEnabled[_:AEGIS_CHEAT_RAPID_FIRE] &&
+		    s_AegisPlayer[playerid][eAegisLastShotWep] == weaponid &&
+		    s_AegisPlayer[playerid][eAegisLastShotTick] != 0 &&
+		    GetPlayerPing(playerid) <= AEGIS_MAX_PING)
+		{
+			new delta = now - s_AegisPlayer[playerid][eAegisLastShotTick];
+			new minMs = s_AegisMinShotMs[wIdx];
+			if (minMs > 0 && delta >= 0 && delta < minMs)
+			{
+				format(details, sizeof(details), "wep=%d dt=%dms min=%dms", wIdx, delta, minMs);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_RAPID_FIRE, details);
+				return 0;
+			}
+		}
+		s_AegisPlayer[playerid][eAegisLastShotWep] = weaponid;
+		s_AegisPlayer[playerid][eAegisLastShotTick] = now;
+
+		if (hittype == BULLET_HIT_TYPE_PLAYER && hitid >= 0 && hitid < MAX_PLAYERS && IsPlayerConnected(hitid))
+		{
+			new Float:offsetDist = VectorSize(fX, fY, fZ);
+			if (s_AegisEnabled[_:AEGIS_CHEAT_SILENT_AIM] && offsetDist > 3.5)
+			{
+				format(details, sizeof(details), "hitOffset=%.2f target=%d", offsetDist, hitid);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_SILENT_AIM, details);
+				return 0;
+			}
+
+			if (s_AegisEnabled[_:AEGIS_CHEAT_AIMBOT] &&
+			    GetPlayerState(playerid) == PLAYER_STATE_ONFOOT &&
+			    GetPlayerPing(playerid) <= AEGIS_MAX_PING &&
+			    s_AegisPlayer[playerid][eAegisAimTick] != 0 &&
+			    (now - s_AegisPlayer[playerid][eAegisAimTick]) <= 1500)
+			{
+				new Float:tx, Float:ty, Float:tz;
+				GetPlayerPos(hitid, tx, ty, tz);
+
+				new Float:vx = tx - s_AegisPlayer[playerid][eAegisCamPosX];
+				new Float:vy = ty - s_AegisPlayer[playerid][eAegisCamPosY];
+				new Float:vz = tz - s_AegisPlayer[playerid][eAegisCamPosZ];
+				new Float:dist = VectorSize(vx, vy, vz);
+
+				if (dist >= 8.0)
+				{
+					new Float:inv = 1.0 / dist;
+					new Float:dot = (vx * inv) * s_AegisPlayer[playerid][eAegisCamFrontX] +
+					                (vy * inv) * s_AegisPlayer[playerid][eAegisCamFrontY] +
+					                (vz * inv) * s_AegisPlayer[playerid][eAegisCamFrontZ];
+
+					if (dot < AEGIS_AIM_MIN_DOT)
+					{
+						format(details, sizeof(details), "aimDot=%.2f dist=%.1f target=%d", dot, dist, hitid);
+						Aegis_ReportViolation(playerid, AEGIS_CHEAT_AIMBOT, details);
+						return 0;
+					}
+				}
+			}
+
+			// ColAndreas 3D Dual-Ray Wallshot (Shoot-Through-Walls) Detection
+			if (s_AegisEnabled[_:AEGIS_CHEAT_WALLSHOT] &&
+			    Aegis_CanUseColAndreas(playerid) &&
+			    GetPlayerInterior(hitid) == 0 &&
+			    GetPlayerPing(playerid) <= AEGIS_MAX_PING)
+			{
+				new Float:sx, Float:sy, Float:sz, Float:tx, Float:ty, Float:tz;
+				GetPlayerPos(playerid, sx, sy, sz);
+				GetPlayerPos(hitid, tx, ty, tz);
+				new Float:shotDist = VectorSize(tx - sx, ty - sy, tz - sz);
+
+				if (shotDist >= AEGIS_COL_WALLSHOT_MIN_DIST)
+				{
+					new Float:cx1, Float:cy1, Float:cz1;
+					new Float:cx2, Float:cy2, Float:cz2;
+					new hitChest = CA_RayCastLine(sx, sy, sz + 0.65, tx, ty, tz + 0.50, cx1, cy1, cz1);
+					new hitHead = CA_RayCastLine(sx, sy, sz + 0.70, tx, ty, tz + 0.85, cx2, cy2, cz2);
+
+					if (hitChest != 0 && hitChest != WATER_OBJECT &&
+					    hitHead != 0 && hitHead != WATER_OBJECT)
+					{
+						new Float:d1 = VectorSize(cx1 - sx, cy1 - sy, cz1 - sz);
+						new Float:d2 = VectorSize(cx2 - sx, cy2 - sy, cz2 - sz);
+						if (d1 > 1.25 && d1 < (shotDist - AEGIS_COL_WALLSHOT_MARGIN) &&
+						    d2 > 1.25 && d2 < (shotDist - AEGIS_COL_WALLSHOT_MARGIN))
+						{
+							format(details, sizeof(details), "wallshot obj=%d wallDist=%.1f targetDist=%.1f", hitChest, d1, shotDist);
+							Aegis_ReportViolation(playerid, AEGIS_CHEAT_WALLSHOT, details);
+							return 0;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	#if defined Aegis_OnPlayerWeaponShot
+		return Aegis_OnPlayerWeaponShot(playerid, weaponid, hittype, hitid, fX, fY, fZ);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnPlayerWeaponShot
+	#undef OnPlayerWeaponShot
+#else
+	#define _ALS_OnPlayerWeaponShot
+#endif
+#define OnPlayerWeaponShot Aegis_OnPlayerWeaponShot
+#if defined Aegis_OnPlayerWeaponShot
+	forward Aegis_OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hitid, Float:fX, Float:fY, Float:fZ);
+#endif
+
+public OnUnoccupiedVehicleUpdate(vehicleid, playerid, passenger_seat, Float:new_x, Float:new_y, Float:new_z, Float:vel_x, Float:vel_y, Float:vel_z)
+{
+	if (Aegis_IsValidPlayer(playerid) &&
+	    vehicleid > 0 && vehicleid < MAX_VEHICLES &&
+	    IsValidVehicle(vehicleid) &&
+	    !s_AegisPlayer[playerid][eAegisExempt])
+	{
+		if (s_AegisPlayer[playerid][eAegisQuarantined])
+		{
+			return 0;
+		}
+		if (Aegis_IsInvalidFloat(new_x) || Aegis_IsInvalidFloat(new_y) || Aegis_IsInvalidFloat(new_z) ||
+		    Aegis_IsInvalidFloat(vel_x, 100.0) || Aegis_IsInvalidFloat(vel_y, 100.0) || Aegis_IsInvalidFloat(vel_z, 100.0))
+		{
+			Aegis_ReportViolation(playerid, AEGIS_CHEAT_CRASHER, "NaN/OOB unoccupied sync");
+			return 0;
+		}
+
+		new bool:vehInGrace = (GetTickCount() - s_AegisVehGraceUntil[vehicleid]) < 0;
+		if (s_AegisEnabled[_:AEGIS_CHEAT_CAR_TROLL] && !vehInGrace && !Aegis_IsInGrace(playerid))
+		{
+			new Float:velMag = VectorSize(vel_x, vel_y, vel_z);
+			new Float:ox, Float:oy, Float:oz;
+			GetVehiclePos(vehicleid, ox, oy, oz);
+			new Float:disp = VectorSize(new_x - ox, new_y - oy, new_z - oz);
+
+			if (velMag > AEGIS_CAR_TROLL_MAX_VEL || disp > AEGIS_CAR_TROLL_MAX_DIST)
+			{
+				new details[80];
+				format(details, sizeof(details), "veh=%d disp=%.1f vel=%.2f", vehicleid, disp, velMag);
+				Aegis_ReportViolation(playerid, AEGIS_CHEAT_CAR_TROLL, details);
+				return 0;
+			}
+		}
+	}
+
+	#if defined Aegis_OnUnoccupiedVehUpdate
+		return Aegis_OnUnoccupiedVehUpdate(vehicleid, playerid, passenger_seat, new_x, new_y, new_z, vel_x, vel_y, vel_z);
+	#else
+		return 1;
+	#endif
+}
+#if defined _ALS_OnUnoccupiedVehicleUpdate
+	#undef OnUnoccupiedVehicleUpdate
+#else
+	#define _ALS_OnUnoccupiedVehicleUpdate
+#endif
+#define OnUnoccupiedVehicleUpdate Aegis_OnUnoccupiedVehUpdate
+#if defined Aegis_OnUnoccupiedVehUpdate
+	forward Aegis_OnUnoccupiedVehUpdate(vehicleid, playerid, passenger_seat, Float:new_x, Float:new_y, Float:new_z, Float:vel_x, Float:vel_y, Float:vel_z);
+#endif
+
+// ----------------------------------------------------------------------------
+// Authoritative Native Hook Implementations
+// ----------------------------------------------------------------------------
+
+stock bool:Aegis_N_GivePlayerMoney(playerid, money)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisMoney] += money;
+	}
+	return GivePlayerMoney(playerid, money);
+}
+
+stock bool:Aegis_N_ResetPlayerMoney(playerid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisMoney] = 0;
+	}
+	return ResetPlayerMoney(playerid);
+}
+
+stock Aegis_N_GetPlayerMoney(playerid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		return s_AegisPlayer[playerid][eAegisMoney];
+	}
+	return GetPlayerMoney(playerid);
+}
+
+stock Aegis_N_SetPlayerPos(playerid, Float:x, Float:y, Float:z)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisPosX] = x;
+		s_AegisPlayer[playerid][eAegisPosY] = y;
+		s_AegisPlayer[playerid][eAegisPosZ] = z;
+		s_AegisPlayer[playerid][eAegisLastSyncTick] = GetTickCount();
+		Aegis_GrantGrace(playerid, AEGIS_DEFAULT_GRACE_MS);
+	}
+	return SetPlayerPos(playerid, x, y, z);
+}
+
+stock Aegis_N_SetPlayerPosFindZ(playerid, Float:x, Float:y, Float:z)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisPosX] = x;
+		s_AegisPlayer[playerid][eAegisPosY] = y;
+		s_AegisPlayer[playerid][eAegisPosZ] = z;
+		s_AegisPlayer[playerid][eAegisLastSyncTick] = GetTickCount();
+		Aegis_GrantGrace(playerid, AEGIS_DEFAULT_GRACE_MS);
+	}
+	return SetPlayerPosFindZ(playerid, x, y, z);
+}
+
+stock bool:Aegis_N_SetPlayerInterior(playerid, interiorid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		Aegis_GrantGrace(playerid, AEGIS_DEFAULT_GRACE_MS);
+	}
+	return SetPlayerInterior(playerid, interiorid);
+}
+
+stock Aegis_N_SetPlayerVelocity(playerid, Float:x, Float:y, Float:z)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		Aegis_GrantGrace(playerid, 2000);
+	}
+	return SetPlayerVelocity(playerid, x, y, z);
+}
+
+stock bool:Aegis_N_GivePlayerWeapon(playerid, WEAPON:weaponid, ammo)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		Aegis_SetServerWeapon(playerid, weaponid, ammo);
+		Aegis_GrantGrace(playerid, 1200);
+	}
+	return GivePlayerWeapon(playerid, weaponid, ammo);
+}
+
+stock bool:Aegis_N_ResetPlayerWeapons(playerid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		Aegis_ClearServerWeapons(playerid);
+		Aegis_GrantGrace(playerid, 1200);
+	}
+	return ResetPlayerWeapons(playerid);
+}
+
+stock bool:Aegis_N_SetPlayerAmmo(playerid, WEAPON:weaponid, ammo)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		new w = _:weaponid;
+		if (w >= 0 && w < sizeof(s_AegisWeaponSlot))
+		{
+			new slot = _:s_AegisWeaponSlot[w];
+			if (slot >= 0 && slot < 13 && s_AegisWeapons[playerid][slot] == weaponid)
+			{
+				s_AegisAmmo[playerid][slot] = (ammo < 0) ? 0 : ammo;
+			}
+		}
+		Aegis_GrantGrace(playerid, 1200);
+	}
+	return SetPlayerAmmo(playerid, weaponid, ammo);
+}
+
+stock Aegis_N_SetPlayerSpecialAction(playerid, SPECIAL_ACTION:actionid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisHasJetpack] = (actionid == SPECIAL_ACTION_USEJETPACK);
+		Aegis_GrantGrace(playerid, 1500);
+	}
+	return SetPlayerSpecialAction(playerid, actionid);
+}
+
+stock bool:Aegis_N_PutPlayerInVehicle(playerid, vehicleid, seatid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisAuthVehId] = vehicleid;
+		Aegis_GrantGrace(playerid, AEGIS_DEFAULT_GRACE_MS);
+	}
+	return PutPlayerInVehicle(playerid, vehicleid, seatid);
+}
+
+stock bool:Aegis_N_SetVehiclePos(vehicleid, Float:x, Float:y, Float:z)
+{
+	if (vehicleid > 0 && vehicleid < MAX_VEHICLES)
+	{
+		s_AegisVehPosX[vehicleid] = x;
+		s_AegisVehPosY[vehicleid] = y;
+		s_AegisVehPosZ[vehicleid] = z;
+		s_AegisVehGraceUntil[vehicleid] = GetTickCount() + AEGIS_DEFAULT_GRACE_MS;
+	}
+	return SetVehiclePos(vehicleid, x, y, z);
+}
+
+stock bool:Aegis_N_SetVehicleHealth(vehicleid, Float:health)
+{
+	if (vehicleid > 0 && vehicleid < MAX_VEHICLES)
+	{
+		s_AegisVehHealth[vehicleid] = health;
+		s_AegisVehGraceUntil[vehicleid] = GetTickCount() + 1500;
+	}
+	return SetVehicleHealth(vehicleid, health);
+}
+
+stock bool:Aegis_N_RepairVehicle(vehicleid)
+{
+	if (vehicleid > 0 && vehicleid < MAX_VEHICLES)
+	{
+		s_AegisVehHealth[vehicleid] = 1000.0;
+		s_AegisVehGraceUntil[vehicleid] = GetTickCount() + 1500;
+	}
+	return RepairVehicle(vehicleid);
+}
+
+stock bool:Aegis_N_SetVehicleVelocity(vehicleid, Float:x, Float:y, Float:z)
+{
+	if (vehicleid > 0 && vehicleid < MAX_VEHICLES)
+	{
+		s_AegisVehGraceUntil[vehicleid] = GetTickCount() + 2000;
+	}
+	return SetVehicleVelocity(vehicleid, x, y, z);
+}
+
+stock Aegis_N_SetSpawnInfo(playerid, team, skin, Float:x, Float:y, Float:z, Float:rotation, WEAPON:weapon1 = WEAPON_UNARMED, weapon1_ammo = 0, WEAPON:weapon2 = WEAPON_UNARMED, weapon2_ammo = 0, WEAPON:weapon3 = WEAPON_UNARMED, weapon3_ammo = 0)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisSpawnWep][0] = weapon1;
+		s_AegisPlayer[playerid][eAegisSpawnAmmo][0] = weapon1_ammo;
+		s_AegisPlayer[playerid][eAegisSpawnWep][1] = weapon2;
+		s_AegisPlayer[playerid][eAegisSpawnAmmo][1] = weapon2_ammo;
+		s_AegisPlayer[playerid][eAegisSpawnWep][2] = weapon3;
+		s_AegisPlayer[playerid][eAegisSpawnAmmo][2] = weapon3_ammo;
+	}
+	return SetSpawnInfo(playerid, team, skin, x, y, z, rotation, weapon1, weapon1_ammo, weapon2, weapon2_ammo, weapon3, weapon3_ammo);
+}
+
+stock Aegis_N_SpawnPlayer(playerid)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		Aegis_GrantGrace(playerid, 2500);
+	}
+	return SpawnPlayer(playerid);
+}
+
+stock Aegis_N_TogglePlayerSpectating(playerid, toggle)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisSpectating] = (toggle != 0);
+		Aegis_GrantGrace(playerid, 2000);
+	}
+	return TogglePlayerSpectating(playerid, toggle);
+}
+
+stock Aegis_N_TogglePlayerControllable(playerid, toggle)
+{
+	if (playerid >= 0 && playerid < MAX_PLAYERS)
+	{
+		s_AegisPlayer[playerid][eAegisControllable] = (toggle != 0);
+		Aegis_GrantGrace(playerid, 1000);
+	}
+	return TogglePlayerControllable(playerid, toggle);
+}
+
+// ----------------------------------------------------------------------------
+// ALS Native Hook Macros
+// ----------------------------------------------------------------------------
+
+#if defined _ALS_GivePlayerMoney
+	#undef GivePlayerMoney
+#else
+	#define _ALS_GivePlayerMoney
+#endif
+#define GivePlayerMoney Aegis_N_GivePlayerMoney
+
+#if defined _ALS_ResetPlayerMoney
+	#undef ResetPlayerMoney
+#else
+	#define _ALS_ResetPlayerMoney
+#endif
+#define ResetPlayerMoney Aegis_N_ResetPlayerMoney
+
+#if defined _ALS_GetPlayerMoney
+	#undef GetPlayerMoney
+#else
+	#define _ALS_GetPlayerMoney
+#endif
+#define GetPlayerMoney Aegis_N_GetPlayerMoney
+
+#if defined _ALS_SetPlayerPos
+	#undef SetPlayerPos
+#else
+	#define _ALS_SetPlayerPos
+#endif
+#define SetPlayerPos Aegis_N_SetPlayerPos
+
+#if defined _ALS_SetPlayerPosFindZ
+	#undef SetPlayerPosFindZ
+#else
+	#define _ALS_SetPlayerPosFindZ
+#endif
+#define SetPlayerPosFindZ Aegis_N_SetPlayerPosFindZ
+
+#if defined _ALS_SetPlayerInterior
+	#undef SetPlayerInterior
+#else
+	#define _ALS_SetPlayerInterior
+#endif
+#define SetPlayerInterior Aegis_N_SetPlayerInterior
+
+#if defined _ALS_SetPlayerVelocity
+	#undef SetPlayerVelocity
+#else
+	#define _ALS_SetPlayerVelocity
+#endif
+#define SetPlayerVelocity Aegis_N_SetPlayerVelocity
+
+#if defined _ALS_GivePlayerWeapon
+	#undef GivePlayerWeapon
+#else
+	#define _ALS_GivePlayerWeapon
+#endif
+#define GivePlayerWeapon Aegis_N_GivePlayerWeapon
+
+#if defined _ALS_ResetPlayerWeapons
+	#undef ResetPlayerWeapons
+#else
+	#define _ALS_ResetPlayerWeapons
+#endif
+#define ResetPlayerWeapons Aegis_N_ResetPlayerWeapons
+
+#if defined _ALS_SetPlayerAmmo
+	#undef SetPlayerAmmo
+#else
+	#define _ALS_SetPlayerAmmo
+#endif
+#define SetPlayerAmmo Aegis_N_SetPlayerAmmo
+
+#if defined _ALS_SetPlayerSpecialAction
+	#undef SetPlayerSpecialAction
+#else
+	#define _ALS_SetPlayerSpecialAction
+#endif
+#define SetPlayerSpecialAction Aegis_N_SetPlayerSpecialAction
+
+#if defined _ALS_PutPlayerInVehicle
+	#undef PutPlayerInVehicle
+#else
+	#define _ALS_PutPlayerInVehicle
+#endif
+#define PutPlayerInVehicle Aegis_N_PutPlayerInVehicle
+
+#if defined _ALS_SetVehiclePos
+	#undef SetVehiclePos
+#else
+	#define _ALS_SetVehiclePos
+#endif
+#define SetVehiclePos Aegis_N_SetVehiclePos
+
+#if defined _ALS_SetVehicleHealth
+	#undef SetVehicleHealth
+#else
+	#define _ALS_SetVehicleHealth
+#endif
+#define SetVehicleHealth Aegis_N_SetVehicleHealth
+
+#if defined _ALS_RepairVehicle
+	#undef RepairVehicle
+#else
+	#define _ALS_RepairVehicle
+#endif
+#define RepairVehicle Aegis_N_RepairVehicle
+
+#if defined _ALS_SetVehicleVelocity
+	#undef SetVehicleVelocity
+#else
+	#define _ALS_SetVehicleVelocity
+#endif
+#define SetVehicleVelocity Aegis_N_SetVehicleVelocity
+
+#if defined _ALS_SetSpawnInfo
+	#undef SetSpawnInfo
+#else
+	#define _ALS_SetSpawnInfo
+#endif
+#define SetSpawnInfo Aegis_N_SetSpawnInfo
+
+#if defined _ALS_SpawnPlayer
+	#undef SpawnPlayer
+#else
+	#define _ALS_SpawnPlayer
+#endif
+#define SpawnPlayer Aegis_N_SpawnPlayer
+
+#if defined _ALS_TogglePlayerSpectating
+	#undef TogglePlayerSpectating
+#else
+	#define _ALS_TogglePlayerSpectating
+#endif
+#define TogglePlayerSpectating Aegis_N_TogglePlayerSpectating
+
+#if defined _ALS_TogglePlayerControllable
+	#undef TogglePlayerControllable
+#else
+	#define _ALS_TogglePlayerControllable
+#endif
+#define TogglePlayerControllable Aegis_N_TogglePlayerControllable
+
+```
+
+`pawn.json`:
+
+```json
+{
+	"user": "RaihanPrnwd",
+	"repo": "omp-aegis",
+	"entry": "tests/test_aegis.pwn",
+	"output": "tests/test_aegis.amx",
+	"include_path": "include",
+	"dependencies": [
+		"openmultiplayer/omp-stdlib",
+		"katursis/Pawn.RakNet",
+		"Pottus/ColAndreas",
+		"oscar-broman/samp-weapon-config"
+	]
+}
+
+```
+
+`tests/test_aegis.pwn`:
+
+```pwn
+#include <open.mp>
+#include <Pawn.RakNet>
+#include <colandreas>
+#include <weapon-config>
+#include <omp_aegis>
+
+static g_DetectedCount = 0;
+
+public OnGameModeInit()
+{
+	Aegis_SetCbugAllowed(false);
+	return 1;
+}
+
+public OnAegisCheatDetected(playerid, AEGIS_CHEAT:cheat, strikes, maxStrikes, const details[])
+{
+	#pragma unused playerid, cheat, strikes, maxStrikes, details
+	g_DetectedCount++;
+	return 1;
+}
+
+public OnRejectedHit(playerid, hit[E_REJECTED_HIT])
+{
+	#pragma unused playerid, hit
+	return 1;
+}
+
+public OnInvalidWeaponDamage(playerid, damagedid, Float:amount, WEAPON:weaponid, bodypart, error, bool:given)
+{
+	#pragma unused playerid, damagedid, amount, weaponid, bodypart, error, given
+	return 1;
+}
+
+public OnPlayerConnect(playerid)
+{
+	#pragma unused playerid
+	return 1;
+}
+
+public OnPlayerDisconnect(playerid, reason)
+{
+	#pragma unused playerid, reason
+	return 1;
+}
+
+public OnPlayerSpawn(playerid)
+{
+	#pragma unused playerid
+	return 1;
+}
+
+public OnPlayerDeath(playerid, killerid, WEAPON:reason)
+{
+	#pragma unused playerid, killerid, reason
+	return 1;
+}
+
+public OnPlayerUpdate(playerid)
+{
+	#pragma unused playerid
+	return 1;
+}
+
+public OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate)
+{
+	#pragma unused playerid, newstate, oldstate
+	return 1;
+}
+
+public OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hitid, Float:fX, Float:fY, Float:fZ)
+{
+	#pragma unused playerid, weaponid, hittype, hitid, fX, fY, fZ
+	return 1;
+}
+
+public OnPlayerEnterVehicle(playerid, vehicleid, ispassenger)
+{
+	#pragma unused playerid, vehicleid, ispassenger
+	return 1;
+}
+
+public OnEnterExitModShop(playerid, enterexit, interiorid)
+{
+	#pragma unused playerid, enterexit, interiorid
+	return 1;
+}
+
+public OnUnoccupiedVehicleUpdate(vehicleid, playerid, passenger_seat, Float:new_x, Float:new_y, Float:new_z, Float:vel_x, Float:vel_y, Float:vel_z)
+{
+	#pragma unused vehicleid, playerid, passenger_seat, new_x, new_y, new_z, vel_x, vel_y, vel_z
+	return 1;
+}
+
+static stock Assert(bool:cond, const msg[])
+{
+	if (!cond)
+	{
+		printf("[AEGIS FAIL] %s", msg);
+		return 0;
+	}
+	return 1;
+}
+
+main()
+{
+	print("\n[omp_aegis v1.0.0] Running self-check...");
+
+	Assert(Aegis_IsCheatEnabled(AEGIS_CHEAT_TRAILER_TROLL), "trailer troll enabled");
+	Assert(Aegis_IsCheatEnabled(AEGIS_CHEAT_WALLSHOT), "wallshot enabled");
+	Assert(Aegis_IsCheatEnabled(AEGIS_CHEAT_NOCLIP), "noclip enabled");
+	Assert(Aegis_IsCheatEnabled(AEGIS_CHEAT_WATER_WALK), "water walk enabled");
+	Aegis_SetCheatEnabled(AEGIS_CHEAT_AIMBOT, false);
+	Assert(!Aegis_IsCheatEnabled(AEGIS_CHEAT_AIMBOT), "aimbot disabled");
+	Aegis_SetCheatEnabled(AEGIS_CHEAT_AIMBOT, true);
+
+	Aegis_SetCheatAction(AEGIS_CHEAT_CRASHER, AEGIS_ACTION_BAN);
+	Assert(Aegis_GetCheatAction(AEGIS_CHEAT_CRASHER) == AEGIS_ACTION_BAN, "crasher action ban");
+
+	Aegis_SetCheatMaxStrikes(AEGIS_CHEAT_RAPID_FIRE, 4);
+	Assert(Aegis_GetCheatMaxStrikes(AEGIS_CHEAT_RAPID_FIRE) == 4, "rapid fire max strikes == 4");
+
+	new name[32];
+	Assert(Aegis_GetCheatName(AEGIS_CHEAT_TRAILER_TROLL, name) == 1, "cheat name valid");
+	Assert(strcmp(name, "Trailer Troll / Crasher") == 0, "cheat name matches");
+
+	Aegis_ResetPlayer(0);
+	Aegis_QuarantinePlayer(0, true);
+	Assert(Aegis_IsPlayerQuarantined(0), "quarantine active");
+	Aegis_QuarantinePlayer(0, false);
+	Assert(!Aegis_IsPlayerQuarantined(0), "quarantine cleared");
+
+	Aegis_SetPlayerExempt(0, true);
+	Assert(Aegis_IsPlayerExempt(0), "exempt true");
+	Aegis_SetPlayerExempt(0, false);
+
+	GivePlayerMoney(0, 5000);
+	Assert(GetPlayerMoney(0) == 5000 && Aegis_GetPlayerMoney(0) == 5000, "authoritative money");
+	ResetPlayerMoney(0);
+	Assert(GetPlayerMoney(0) == 0, "money reset");
+
+	SetPlayerHealth(0, 80.0, 50.0);
+	SetPlayerArmour(0, 45.0);
+	SetPlayerPos(0, 100.0, 200.0, 15.0);
+	SetPlayerPosFindZ(0, 100.0, 200.0, 15.0);
+	SetPlayerInterior(0, 0);
+	SetPlayerVelocity(0, 0.0, 0.0, 0.0);
+	GivePlayerWeapon(0, WEAPON_DEAGLE, 50);
+	SetPlayerAmmo(0, WEAPON_DEAGLE, 40);
+	ResetPlayerWeapons(0);
+	SetPlayerSpecialAction(0, SPECIAL_ACTION_NONE);
+	PutPlayerInVehicle(0, 1, 0);
+	SetVehiclePos(1, 0.0, 0.0, 5.0);
+	SetVehicleHealth(1, 900.0);
+	RepairVehicle(1);
+	SetVehicleVelocity(1, 0.0, 0.0, 0.0);
+	SetSpawnInfo(0, 0, 0, 0.0, 0.0, 5.0, 0.0);
+	SpawnPlayer(0);
+	TogglePlayerSpectating(0, false);
+	TogglePlayerControllable(0, true);
+	Aegis_SetPlayerGrace(0, 1000);
+	Aegis_ConfigureSky(5, 30000, 180, 1000, true, false);
+	Assert(!Aegis_IsSkyActive(), "sky inactive in open.mp build");
+	Assert(!Aegis_IsColAndreasReady(), "colandreas not initialized before OnGameModeInit");
+	Assert(Aegis_GetPlayerStrikes(0, AEGIS_CHEAT_WEAPON) == 0, "initial strikes == 0");
+
+	printf("[omp_aegis v1.0.0] Self-check complete (detected=%d).", g_DetectedCount);
+}
+
+```
