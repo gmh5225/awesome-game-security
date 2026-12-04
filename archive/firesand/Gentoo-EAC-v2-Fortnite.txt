@@ -1,0 +1,3046 @@
+Project Path: arc_firesand_Gentoo-EAC-v2-Fortnite_qt20d4_v
+
+Source Tree:
+
+```txt
+arc_firesand_Gentoo-EAC-v2-Fortnite_qt20d4_v
+├── LICENSE
+├── README.id.md
+├── README.md
+├── eac-boot
+│   ├── eac-check
+│   ├── eac-entry
+│   ├── fetch-cachyos-eac
+│   └── install-eac-boot
+└── eac-openrc
+    ├── README.md
+    ├── eac-activate
+    ├── easyanticheat_eos.confd
+    ├── easyanticheat_eos.initd
+    ├── install.sh
+    ├── systemctl
+    ├── systemd-run
+    ├── tests
+    │   ├── selftest.py
+    │   └── stub-daemon
+    └── uninstall.sh
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 firesand
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.id.md`:
+
+```md
+# Gentoo EAC v2 (Fortnite)
+
+[English](README.md) | **Bahasa Indonesia**
+
+Tutorial Gentoo untuk menjalankan Fortnite dengan cara yang, untuk saat ini, memenuhi persyaratan Easy Anti-Cheat Linux v2 (EAC v2), termasuk pada OpenRC dan dengan kartu grafis NVIDIA.
+
+Panduan ini beserta skripnya menambahkan satu entri *boot* kedua pada instalasi Gentoo yang sudah ada. Entri tersebut menjalankan sistem Gentoo yang sama dengan pengelola *boot*, kernel, dan modul NVIDIA bertanda tangan yang diterbitkan CachyOS untuk Easy Anti-Cheat Linux v2. *Boot* Gentoo yang biasa, kernel, dan pemuat *boot* (*boot loader*) Anda tidak diubah. Pada OpenRC, sebuah adaptor kecil juga menjalankan layanan *anti-cheat* milik Epic, yang semestinya bergantung pada systemd.
+
+Tidak ada yang dipalsukan atau diakali. Gim melihat rantai *boot* asli yang ditandatangani CachyOS, dengan Secure Boot, mode *lockdown* kernel, kewajiban tanda tangan modul, dan IOMMU yang aktif, serta berkomunikasi dengan layanan asli Epic yang tidak dimodifikasi.
+
+> **Status.** Diuji pada satu komputer pada 4 Desember 2026 (perinciannya ada pada bagian "Yang Telah Diuji"). Fortnite berhasil dipasang, dimulai, dan berjalan. Hal lain belum diuji, dan Epic tidak mencantumkan Gentoo sebagai distribusi yang didukung. Frasa "untuk saat ini" bermakna harfiah: susunan ini memenuhi persyaratan EAC v2 pada tanggal tersebut, dan Epic dapat mengubah persyaratan itu kapan saja. Risiko penggunaan ditanggung sendiri.
+>
+> Skrip dan panduan ini ditulis dengan bantuan model kecerdasan buatan (Claude) dan diuji oleh penulisnya. Bacalah skrip-skrip tersebut sebelum menjalankannya; tiga di antaranya dijalankan sebagai *root*.
+
+Pesan yang ditampilkan skrip dan berkas `eac-openrc/README.md` hanya tersedia dalam bahasa Inggris.
+
+## Cara Kerja
+
+EAC v2 memeriksa seluruh rantai *boot*: *firmware* (perangkat tegar) harus mengaktifkan Secure Boot dan memiliki TPM 2.0, sedangkan pengelola *boot*, kernel, dan setiap modul kernel harus ditandatangani dengan kunci yang diakui Epic. Kernel yang Anda bangun sendiri tidak dapat memenuhi syarat itu, bagaimanapun cara Anda menandatanganinya.
+
+CachyOS menerbitkan kernel, modul NVIDIA, dan systemd-boot yang ditandatangani untuk keperluan ini, dan [panduan penyiapan Epic](https://www.easy.ac/support/articles#linux-setup) merujuk ke petunjuk CachyOS. Panduan ini hanya meminjam bagian-bagian bertanda tangan tersebut:
+
+```
+firmware (Secure Boot, TPM)
+  └─ entri boot "Gentoo EAC"
+       └─ systemd-boot, ditandatangani CachyOS
+            └─ kernel linux-cachyos-eac, ditandatangani CachyOS
+                 ├─ modul NVIDIA, ditandatangani dengan kunci kernel tersebut (jika Anda memakai NVIDIA)
+                 └─ sistem Gentoo Anda, tanpa perubahan
+```
+
+Initramfs dibuat secara lokal dengan dracut; initramfs bukan bagian dari rantai bertanda tangan.
+
+## Persyaratan
+
+- Gentoo x86-64 dengan glibc yang dijalankan dalam mode UEFI.
+- TPM 2.0 dan IOMMU (Intel VT-d atau AMD-Vi) yang diaktifkan pada *firmware*.
+- *Firmware* yang memungkinkan penghapusan kunci Secure Boot ("Setup Mode").
+- `sys-kernel/dracut` dan `sys-boot/efibootmgr`.
+- Partisi sistem EFI dengan ruang kosong 400 MB. Skrip mengandaikan partisi itu dikaitkan (*mount*) di `/boot/efi`; jika tidak, tambahkan `EAC_ESP=/lokasi/Anda` di depan perintah.
+- Kartu grafis:
+  - **AMD atau Intel:** tidak memerlukan tambahan apa pun. Jalur ini pada skrip belum pernah dijalankan pada perangkat keras nyata.
+  - **NVIDIA, seri GTX 16 / RTX 20 atau yang lebih baru:** `x11-drivers/nvidia-drivers` harus sama persis dengan versi yang dipakai CachyOS untuk membangun modulnya. Skrip pengunduh menampilkan kedua versi tersebut.
+  - **Kartu NVIDIA yang lebih lama**, yang memerlukan pengandar (*driver*) seri 580, tidak ditangani oleh skrip.
+- Sistem init:
+  - **OpenRC dengan elogind:** gunakan adaptor di `eac-openrc/`.
+  - **systemd:** adaptor tidak diperlukan. Hal ini belum diuji.
+
+Hanya susunan berikut yang pernah dijalankan: GRUB sebagai pemuat *boot* utama, dracut, OpenRC dengan elogind, dan papan induk ASUS. Jika systemd-boot sudah menjadi pengelola *boot* utama Anda, folder `loader/` pada partisi EFI dipakai bersama dengan entri yang dibuat di sini, dan skrip tidak menangani keadaan itu.
+
+## Sebelum Memulai
+
+- **Enkripsi diska dan Windows.** Penggantian kunci Secure Boot mengubah hasil pengukuran TPM. BitLocker akan meminta kunci pemulihan, dan volume LUKS yang terikat pada TPM akan meminta frasa sandi. Siapkan keduanya.
+- **Daftar pencabutan dikosongkan.** Penghapusan kunci juga menghapus daftar berkas *boot* yang dicabut (`dbx`) pada *firmware*, dan langkah-langkah ini tidak memulihkannya.
+- **Gentoo biasa tidak dapat dijalankan selama Secure Boot aktif**, kecuali jika pemuat *boot* dan kernel Anda sendiri ditandatangani dengan kunci Anda sendiri. Nonaktifkan Secure Boot untuk Gentoo biasa, atau tanda tangani keduanya (lihat artikel "Secure Boot" di Wiki Gentoo).
+- ***Boot* Fortnite bersifat terkunci.** Hanya modul yang ditandatangani dengan kunci kernel tersebut yang dimuat, sehingga modul yang Anda bangun melalui Portage untuk kernel Anda sendiri tidak tersedia di sana (xpadneo, VirtualBox, v4l2loopback, dan sebagainya). Hibernasi dan perkakas yang menulis ke register perangkat keras tingkat rendah juga tidak berfungsi.
+- **Versi pengandar NVIDIA dikunci** pada versi yang dipakai CachyOS, juga pada *boot* biasa Anda.
+
+## Mengambil Berkas
+
+```bash
+git clone https://github.com/firesand/Gentoo-EAC-v2-Fortnite.git
+```
+
+```bash
+cd Gentoo-EAC-v2-Fortnite
+```
+
+## Langkah 1: Layanan *Anti-Cheat* Epic
+
+Semua perintah dijalankan dari folder yang berisi berkas README ini.
+
+Pada **OpenRC**, pasang adaptor terlebih dahulu. Adaptor menyalin beberapa berkas dan menautkan pustaka elogind dengan nama yang diminta program Epic; adaptor tidak menjalankan apa pun.
+
+```bash
+sudo ./eac-openrc/install.sh
+```
+
+Unduh program penyiapan Epic. Tautannya sama dengan yang tercantum pada panduan penyiapan Epic ("EAC Linux service").
+
+```bash
+mkdir -p epic && curl -fL -o epic/easyanticheat_eos_setup https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup
+```
+
+```bash
+chmod +x epic/easyanticheat_eos_setup
+```
+
+Jalankan adaptor, lalu jalankan program penyiapan Epic. Dua pengaturan di depan perintah hanya berlaku untuk perintah itu: lokasi pengganti `systemctl` dan lokasi pustaka. Jalankan program melalui `sudo` dari akun Anda sendiri, sebab dengan cara itulah program mengetahui pengguna mana yang harus diberi izin.
+
+```bash
+sudo rc-update add easyanticheat_eos default
+```
+
+```bash
+sudo rc-service easyanticheat_eos start
+```
+
+```bash
+sudo env PATH=/usr/local/libexec/eac-openrc/bin:/usr/sbin:/usr/bin LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib ./epic/easyanticheat_eos_setup install standalone
+```
+
+Program semestinya berakhir dengan pesan "Easy Anti-Cheat is now installed" dan "Authorized user". Selanjutnya, tanyakan kepada program Epic, sebagai pengguna biasa, apakah semuanya sudah siap:
+
+```bash
+env PATH=/usr/local/libexec/eac-openrc/bin:$PATH LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib ./epic/easyanticheat_eos_setup verify-installation standalone; echo "exit code: $?"
+```
+
+```bash
+sudo tail -n 12 /var/log/easyanticheat_eos.log
+```
+
+Hasil yang diharapkan adalah `exit code: 0`, dan pada log tertulis "a client connected", "service reported ready", serta "service ended".
+
+Pada **systemd**, lewati adaptor dan jalankan langsung `sudo ./epic/easyanticheat_eos_setup install standalone`.
+
+## Langkah 2: Perkakas
+
+Pasang perkakas untuk langkah-langkah berikutnya. Pada sistem stabil, paket-paket ini perlu diberi kata kunci (*keyword*) terlebih dahulu.
+
+```bash
+printf '%s\n' 'app-crypt/sbctl ~amd64' 'app-crypt/sbsigntools ~amd64' 'app-crypt/tpm2-tools ~amd64' | sudo tee /etc/portage/package.accept_keywords/eac
+```
+
+```bash
+sudo emerge --ask app-crypt/sbctl app-crypt/sbsigntools app-crypt/tpm2-tools sys-boot/efibootmgr sys-kernel/dracut
+```
+
+## Langkah 3: Mengunduh dan Memeriksa Berkas CachyOS
+
+Skrip ini dijalankan sebagai pengguna biasa dan hanya menulis ke dalam `eac-boot/`. Ukuran unduhannya sekitar 160 MB.
+
+```bash
+./eac-boot/fetch-cachyos-eac
+```
+
+Skrip memeriksa setiap berkas terhadap indeks paket CachyOS, memeriksa sertifikat terhadap sidik jari yang diterbitkan pada [sumber paket CachyOS](https://github.com/CachyOS/CachyOS-PKGBUILDS/tree/master/eac/cachyos-eac-signing-key), dan memeriksa tanda tangan Secure Boot pada kernel dan pengelola *boot*.
+
+**Khusus NVIDIA.** Jika dua versi NVIDIA yang ditampilkan berbeda, pasang terlebih dahulu versi yang sama persis dengan versi modul sebelum melanjutkan. Setelah itu, cegah Portage memperbarui pengandar melewati versi tersebut (ganti nomor versi dengan yang ditampilkan):
+
+```bash
+echo '>x11-drivers/nvidia-drivers-620.85.02' | sudo tee /etc/portage/package.mask/eac-nvidia
+```
+
+## Langkah 4: Memasang Berkas *Boot*
+
+Periksa terlebih dahulu. Perintah berikut tidak mengubah apa pun dan menampilkan setiap langkah, termasuk entri *boot* yang akan ditulis.
+
+```bash
+./eac-boot/install-eac-boot --dry-run
+```
+
+Kemudian, jalankan pemasangannya.
+
+```bash
+sudo ./eac-boot/install-eac-boot
+```
+
+Skrip menyalin modul kernel EAC ke `/usr/lib/modules/`, membuat initramfs dengan dracut, menyalin pengelola *boot*, kernel, dan initramfs ke `EFI/cachyos-eac/` pada partisi EFI, serta membuat entri *firmware* bernama **Gentoo EAC** yang tidak dimasukkan ke dalam urutan *boot*. Opsi kernel pada entri itu adalah opsi Anda saat ini ditambah opsi yang diperiksa EAC. Skrip tidak mengubah pemuat *boot*, kernel, ataupun kunci apa pun milik Anda.
+
+Skrip juga menyimpan salinan kernel bertanda tangan di `/boot` dengan nama yang diabaikan GRUB, dan menulis berkas pengaturan kecil untuk `eclean-kernel` jika perkakas itu terpasang dan belum memiliki berkas pengaturan. Keduanya bertujuan agar perkakas pembersih kernel tidak mengusik kernel EAC; lihat bagian "Menjaga agar Tetap Berfungsi".
+
+## Langkah 5: Penyalaan Pertama, Secure Boot Masih Nonaktif
+
+Jalankan entri baru itu satu kali. Perintah berikut mengaturnya hanya untuk penyalaan berikutnya, lalu memulai ulang komputer.
+
+```bash
+sudo ./eac-boot/eac-entry reboot
+```
+
+Masuklah ke sistem dan jalankan pemeriksaan:
+
+```bash
+sudo ./eac-boot/eac-check
+```
+
+Semua butir di bawah Kernel, IOMMU, NVIDIA, dan Easy Anti-Cheat service semestinya berstatus `[ OK ]`. Kegagalan mengenai Secure Boot dan sertifikat memang wajar pada tahap ini. Jika sistem tidak menyala dengan benar, tekan tombol *reset*: Gentoo biasa akan berjalan seperti sebelumnya.
+
+Masukkan entri tersebut ke dalam urutan *boot* di belakang entri biasa Anda agar menu *boot* pada *firmware* menampilkannya. Hal ini diperlukan setelah Secure Boot diaktifkan.
+
+```bash
+sudo ./eac-boot/eac-entry add-to-order
+```
+
+## Langkah 6: Kunci Secure Boot
+
+Langkah ini mengganti kunci bawaan pabrik dengan tiga kelompok kunci: kunci Anda sendiri, kunci Microsoft, dan sertifikat CachyOS EAC.
+
+1. Pada penyiapan *firmware*, hapus kunci Secure Boot agar *firmware* memasuki Setup Mode, dan biarkan Secure Boot nonaktif. Pada papan induk ASUS yang diuji: **Boot → Secure Boot → Secure Boot Mode: Custom → Key Management → hapus semua variabel Secure Boot**, dengan **OS Type** tetap pada **Other OS**.
+
+2. Setelah kembali ke Linux, pastikan tertulis `Setup Mode: Enabled`:
+
+   ```bash
+   sudo sbctl status
+   ```
+
+3. Buat kunci Anda dan daftarkan ketiga kelompok kunci. Bentuk perintah ini berlaku untuk papan induk ASUS dan Gigabyte; untuk papan induk lain, panduan CachyOS menganjurkan satu opsi tambahan, lihat [langkah pendaftaran kuncinya](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+
+   ```bash
+   sudo sbctl create-keys
+   ```
+
+   ```bash
+   sudo sbctl enroll-keys --microsoft --custom
+   ```
+
+4. Pastikan `db` memuat `CachyOS EAC CA`, lalu cadangkan `/var/lib/sbctl` ke tempat yang aman.
+
+   ```bash
+   sudo sbctl list-enrolled-keys
+   ```
+
+5. Aktifkan Secure Boot pada *firmware* (pada papan induk yang diuji: **OS Type → Windows UEFI Mode**), buka menu *boot* pada *firmware*, dan pilih **Gentoo EAC**.
+
+6. Jalankan pemeriksaan sekali lagi:
+
+   ```bash
+   sudo ./eac-boot/eac-check
+   ```
+
+   Pemeriksaan semestinya berakhir dengan "All checks passed", termasuk "This boot was verified by the CachyOS EAC CA".
+
+Jangan pernah menjalankan `sbctl sign` pada berkas di `EFI/cachyos-eac/`. Tanda tangan kedua membuat EAC menolak berkas itu; `install-eac-boot` mengembalikan berkas aslinya.
+
+## Langkah 7: Peluncur dan Gim
+
+Pada *boot* Gentoo EAC, unduh AppImage Epic Games Launcher untuk Linux dari https://launcher.epicgames.com, jadikan berkas itu dapat dieksekusi, lalu jalankan. Pada OpenRC, tambahkan pengaturan pustaka di depan perintah:
+
+```bash
+LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib ./EpicGamesLauncher-x86_64-*.AppImage
+```
+
+Pasang Fortnite, lalu jalankan. Pada penyalaan pertama, peluncur menawarkan untuk mengunduh *runtime* Proton miliknya.
+
+Pada pengujian, pengaturan pustaka tersebut digunakan. Belum diketahui apakah peluncur benar-benar memerlukannya.
+
+## Berpindah di antara Kedua *Boot*
+
+| Tujuan | Secure Boot pada *firmware* | Selanjutnya |
+|---|---|---|
+| Bermain | Aktif | Pilih **Gentoo EAC** pada menu *boot* *firmware* |
+| Gentoo biasa | Nonaktif, kecuali jika rantai *boot* Anda sendiri sudah ditandatangani | Berjalan dengan sendirinya |
+
+## Menjaga agar Tetap Berfungsi
+
+*Boot* Gentoo biasa Anda tidak bergantung pada semua hal ini. Pemuat *boot* dan kernelnya tidak pernah diubah, sehingga Gentoo biasa tetap dapat dijalankan apa pun yang terjadi pada *boot* Fortnite (dengan Secure Boot nonaktif, kecuali jika rantai *boot* Anda sendiri sudah ditandatangani).
+
+- **Kernel Gentoo sendiri:** perbarui seperti biasa. Kernel itu berdampingan dengan kernel EAC dan keduanya tidak saling memengaruhi. Modul NVIDIA untuk kernel Anda sendiri dibangun ulang pada versi pengandar yang dikunci.
+- **Pengandar NVIDIA:** versinya tetap pada versi yang dikunci melalui `package.mask`. Sebelum menaikkannya, lihat versi yang dipakai CachyOS dengan `./eac-boot/fetch-cachyos-eac --list`; tambahkan `EAC_NVIDIA_VERSION=x.y.z` di depan perintah untuk menguji versi yang hendak Anda pasang. Naikkan pengandar di Gentoo dan kernel EAC secara bersamaan, jangan hanya salah satunya.
+- **Kernel EAC baru dari CachyOS:** Anda hanya memerlukannya jika Epic atau pengandar menuntutnya. Opsi `--list` menunjukkan apakah ada kernel lain yang ditawarkan dan apakah kernel itu cocok dengan sistem ini, tanpa mengubah apa pun. Untuk memasangnya, jalankan `./eac-boot/fetch-cachyos-eac`, `./eac-boot/install-eac-boot --dry-run`, dan `sudo ./eac-boot/install-eac-boot`, lalu jalankan Gentoo EAC dan `sudo ./eac-boot/eac-check`. Pengunduhan berhenti sebelum mengubah apa pun jika versi NVIDIA berbeda.
+- **Kembali ke versi sebelumnya:** ketika versi kernel yang berbeda dibongkar, berkas sebelumnya disimpan di `eac-boot/staging.previous`. Perintah `sudo EAC_STAGING=eac-boot/staging.previous ./eac-boot/install-eac-boot` memasangnya kembali.
+- **Perbaikan:** `sudo ./eac-boot/install-eac-boot` mengembalikan semua berkas *boot* Fortnite dari folder ini, jadi simpanlah folder ini. Jalankan juga perintah itu setelah Anda mengubah opsi kernel atau sistem berkas *root*, karena entri *boot* merupakan salinan yang dibuat pada saat pemasangan.
+- **Perkakas pembersih kernel:** berkas kernel EAC berada di partisi EFI, bukan di `/boot`, sehingga `eclean-kernel` akan menganggap modulnya sebagai sisa, dan folder `loader` pada partisi EFI membuat perkakas itu berhenti dengan galat. Skrip `install-eac-boot` mencegah keduanya: skrip menyimpan salinan kernel bertanda tangan sebagai `/boot/bzImage-9999-eac-<versi>`, dan menulis `/etc/xdg/eclean-kernel.rc` berisi `-L std` jika `eclean-kernel` terpasang dan belum memiliki berkas pengaturan. Dengan demikian, kernel EAC dihitung sebagai salah satu kernel yang dipertahankan `eclean-kernel -n`, jadi naikkan angka itu satu tingkat. Pada komputer yang diuji, `eclean-kernel --pretend` kemudian hanya menampilkan kernel Gentoo lama; pembersihan yang sesungguhnya belum pernah dijalankan. Skrip `eac-check` melaporkan apakah perlindungan itu sudah terpasang dan apakah modulnya masih ada.
+- **Pembaruan *firmware*:** pembaruan *firmware* (BIOS) dapat mengembalikan kunci Secure Boot dan entri *boot* ke keadaan awal. Lakukan perbaikan seperti di atas untuk mendapatkan kembali entrinya, lalu ulangi langkah 6 tanpa `sbctl create-keys`, sebab kunci Anda masih tersimpan di `/var/lib/sbctl`.
+- **Epic memperbarui layanannya atau mengubah persyaratannya:** `sudo ./eac-boot/eac-check` menampilkan keadaan komputer. Berkas `eac-openrc/README.md` memuat daftar panggilan `systemctl` yang dikenali adaptor; pembaruan layanan Epic mungkin melakukan panggilan lain, dan panggilan itu tercatat pada log sistem dengan label `eac-openrc-systemctl`.
+
+## Jika Terjadi Masalah
+
+| Yang terlihat | Yang perlu dilakukan |
+|---|---|
+| Penyiapan Epic: "error while loading shared libraries: libsystemd.so.0" | Program dijalankan tanpa `LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib` |
+| `verify-installation` berakhir dengan kode 9 dan pesan "The service did not answer" | Adaptor tidak berjalan: `sudo rc-service easyanticheat_eos start` |
+| `verify-installation` berakhir dengan kode 22 | Pengguna Anda belum diberi izin. Jalankan kembali penyiapan Epic melalui `sudo` dari akun Anda sendiri |
+| "Secure Boot Violation" saat menjalankan Gentoo biasa | Wajar jika Secure Boot aktif dan pemuat *boot* tidak ditandatangani. Nonaktifkan Secure Boot |
+| "Secure Boot Violation" saat menjalankan Gentoo EAC | Kunci tidak didaftarkan sesuai dengan petunjuk. Hapus kunci dan ulangi langkah 6 |
+| `eac-check`: modul NVIDIA tidak dimuat | Jalankan `sudo dmesg \| grep -i -E 'nvidia\|module verification'` pada *boot* EAC; pastikan versi pengandar sama |
+| `eac-check`: *boot* "also verified by" kunci Anda sendiri | Ada bagian rantai EAC yang ditandatangani dengan kunci Anda. Jalankan kembali `install-eac-boot` |
+| Gim menyatakan hanya mengenali kunci distribusi yang didukung | Anda tidak berada pada *boot* Gentoo EAC, atau `eac-check` melaporkan kegagalan |
+
+## Menghapus Pemasangan
+
+1. Pada *firmware*, pulihkan kunci Secure Boot bawaan pabrik dan kembalikan pengaturan Secure Boot seperti semula.
+2. Hapus layanan Epic, kemudian adaptornya:
+
+   ```bash
+   sudo env PATH=/usr/local/libexec/eac-openrc/bin:/usr/sbin:/usr/bin LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib /usr/local/bin/easyanticheat_eos uninstall standalone
+   ```
+
+   ```bash
+   sudo ./eac-openrc/uninstall.sh
+   ```
+
+3. Hapus entri *firmware*. Perintah `eac-entry show` menampilkan nomornya; gunakan nomor itu sebagai pengganti `XXXX`.
+
+   ```bash
+   ./eac-boot/eac-entry show
+   ```
+
+   ```bash
+   sudo efibootmgr -b XXXX -B
+   ```
+
+4. Hapus berkas *boot* dan kernel EAC (sesuaikan `/boot/efi` jika partisi EFI Anda berada di lokasi lain, dan hilangkan perintah `mount` jika partisi itu tidak dikaitkan dalam mode baca-saja).
+
+   ```bash
+   sudo mount -o remount,rw /boot/efi && sudo rm -rf /boot/efi/EFI/cachyos-eac /boot/efi/loader/entries/gentoo-eac.conf && sudo mount -o remount,ro /boot/efi
+   ```
+
+   ```bash
+   sudo rm -rf /usr/lib/modules/*-cachyos-eac /boot/bzImage-9999-eac-* /usr/share/cachyos-eac /var/lib/eac-gentoo
+   ```
+
+5. Hapus entri Portage yang Anda tambahkan (`/etc/portage/package.mask/eac-nvidia`, `/etc/portage/package.accept_keywords/eac`), serta `/etc/xdg/eclean-kernel.rc` jika baris pertamanya menyatakan bahwa berkas itu ditambahkan oleh `install-eac-boot`.
+
+## Yang Telah Diuji
+
+Satu komputer, pada 4 Desember 2026:
+
+- ASUS ROG MAXIMUS Z790 HERO, Intel Core i9-14900K, NVIDIA GeForce RTX 4090.
+- Gentoo dengan OpenRC 0.64.1 dan elogind 255.24, GRUB 2.16 sebagai pemuat *boot* utama, partisi EFI di `/boot/efi`, dracut 112.
+- `linux-cachyos-eac` 7.3.7-2 dengan `linux-cachyos-eac-nvidia-open`, serta `x11-drivers/nvidia-drivers` 620.85.02 di Gentoo.
+- `sbctl` 0.18, layanan *anti-cheat* Epic 0.1.7, dan Epic Games Launcher 0.127.0 yang mengunduh GE-Proton10-34.
+
+Hasil yang teramati pada komputer tersebut: `eac-check` melaporkan semua pemeriksaan lulus dengan Secure Boot aktif; `verify-installation` milik Epic mengembalikan kode keluar 0 melalui adaptor; pemeriksaan kesiapan *anti-cheat* pada peluncur tidak melaporkan kegagalan; Fortnite dapat dimulai dan berjalan, dan sesinya berakhir dengan kode keluar 0.
+
+Belum diuji: kartu grafis AMD atau Intel, Gentoo berbasis systemd, pemuat *boot* atau susunan partisi EFI lain, papan induk dari produsen lain, pembaruan layanan Epic, dan turnamen (yang menurut Epic tidak didukung di Linux). Pemasangan layanan Epic yang diuji menggunakan versi awal pengganti `systemctl`, yang kemudian diperbaiki; pemasangan baru dengan versi terkini belum dijalankan dari awal sampai akhir. Langkah-langkah pada bagian "Menghapus Pemasangan" belum pernah dijalankan sama sekali, termasuk penghapusan oleh program Epic sendiri melalui pengganti tersebut.
+
+## Penghargaan dan Sumber
+
+- Tim CachyOS, atas kernel EAC, systemd-boot bertanda tangan, sertifikat, dan [panduan mereka](https://wiki.cachyos.org/configuration/easy_anti_cheat/). Panduan ini hanya membawa hasil kerja mereka ke Gentoo.
+- [Panduan penyiapan EAC Linux v2 dari Epic](https://www.easy.ac/support/articles#linux-setup) dan [sumber eBPF milik Epic](https://github.com/EpicGames/eac-ebpf).
+- [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux), atas gagasan menyediakan aktivasi soket bagi layanan Epic pada sistem init selain systemd. Tidak ada kode yang diambil dari proyek tersebut.
+- [cachy-arch](https://github.com/vylness/cachy-arch), pendekatan yang sama pada Arch Linux, dan pekerjaan untuk NixOS pada [chaotic-cx/nyx](https://github.com/chaotic-cx/nyx/pull/4034).
+- Pengguna r/Gentoo yang pertama kali melaporkan Fortnite berjalan pada Gentoo dengan OpenRC.
+
+## Lisensi
+
+Skrip dan panduan ini dirilis dengan Lisensi MIT; lihat `LICENSE`. Berkas yang diunduh skrip dari Epic dan CachyOS bukan bagian dari proyek ini dan tetap tunduk pada ketentuannya masing-masing.
+
+Proyek ini tidak resmi dan tidak berafiliasi dengan Gentoo, CachyOS, ataupun Epic Games.
+
+```
+
+`README.md`:
+
+```md
+# Gentoo EAC v2 (Fortnite)
+
+**English** | [Bahasa Indonesia](README.id.md)
+
+A Gentoo tutorial for running Fortnite in a way that complies, for now, with Easy Anti-Cheat Linux v2 (EAC v2), including on OpenRC and with NVIDIA graphics.
+
+This guide and its scripts add a second boot entry to an existing Gentoo installation. That entry starts the same Gentoo system with the signed boot manager, kernel and NVIDIA modules that CachyOS publishes for Easy Anti-Cheat Linux v2 (EAC v2). Your normal Gentoo boot, kernel and boot loader are left as they are. On OpenRC, a small adapter also starts Epic's anti-cheat service, which otherwise depends on systemd.
+
+Nothing is spoofed or bypassed. The game sees a genuine CachyOS-signed boot chain with Secure Boot, kernel lockdown, enforced module signatures and the IOMMU on, and it talks to Epic's own unmodified service.
+
+> **Status.** Tested on one machine on 2026-12-04 (details under "What was tested"). Fortnite installed, started and ran. Everything else is untested, and Epic does not list Gentoo as supported. "For now" is meant literally: the setup met EAC v2's requirements on that date, and Epic can change them at any time. Use it at your own risk.
+>
+> The scripts and this guide were written with the help of an AI model (Claude) and tested by the author. Read the scripts before you run them; three of them run as root.
+
+## How it works
+
+EAC v2 checks the whole start-up chain: the firmware must have Secure Boot on and a TPM 2.0, and the boot manager, the kernel and every kernel module must be signed with a key Epic recognizes. A kernel you build yourself cannot qualify, however you sign it.
+
+CachyOS publishes a kernel, NVIDIA modules and a systemd-boot that are signed for this purpose, and [Epic's setup guide](https://www.easy.ac/support/articles#linux-setup) points to CachyOS's instructions. This guide borrows only those signed parts:
+
+```
+firmware (Secure Boot, TPM)
+  └─ "Gentoo EAC" boot entry
+       └─ systemd-boot, signed by CachyOS
+            └─ linux-cachyos-eac kernel, signed by CachyOS
+                 ├─ NVIDIA modules, signed with that kernel's key (if you use NVIDIA)
+                 └─ your Gentoo system, unchanged
+```
+
+The initramfs is built locally with dracut; it is not part of the signed chain.
+
+## What you need
+
+- x86-64 Gentoo with glibc, started in UEFI mode.
+- TPM 2.0 and the IOMMU (Intel VT-d or AMD-Vi) switched on in the firmware.
+- A firmware that lets you delete the Secure Boot keys ("Setup Mode").
+- `sys-kernel/dracut` and `sys-boot/efibootmgr`.
+- An EFI system partition with 400 MB free. The scripts assume it is mounted at `/boot/efi`; set `EAC_ESP=/your/path` in front of the commands otherwise.
+- Graphics:
+  - **AMD or Intel:** nothing extra. This path of the scripts has not been run on real hardware.
+  - **NVIDIA, GTX 16 / RTX 20 series or newer:** `x11-drivers/nvidia-drivers` must be exactly the version CachyOS built its modules for. The download script tells you both versions.
+  - **Older NVIDIA cards** that need the 580 driver series are not handled by the scripts.
+- Init system:
+  - **OpenRC with elogind:** use the adapter in `eac-openrc/`.
+  - **systemd:** you do not need the adapter. This has not been tested.
+
+Only this layout has been run: GRUB as the main boot loader, dracut, OpenRC with elogind, an ASUS board. If systemd-boot is already your main boot manager, it shares the `loader/` folder on the EFI partition with the entry created here, and the scripts do not handle that.
+
+## Before you start
+
+- **Disk encryption and Windows.** Replacing the Secure Boot keys changes what the TPM measures. BitLocker will ask for its recovery key, and a LUKS volume bound to the TPM will ask for its passphrase. Have them ready.
+- **The revocation list is emptied.** Deleting the keys also deletes the firmware's list of revoked boot files (`dbx`), and these steps do not restore it.
+- **Normal Gentoo will not start while Secure Boot is on**, unless your own boot loader and kernels are signed with your own key. Either switch Secure Boot off for normal Gentoo, or sign them (see the Gentoo Wiki article "Secure Boot").
+- **The Fortnite boot is locked down.** Only modules signed with that kernel load, so nothing you built through Portage for your own kernel is available there (xpadneo, VirtualBox, v4l2loopback and so on). Hibernation and tools that write to low-level hardware registers do not work either.
+- **The NVIDIA driver version is pinned** to what CachyOS built for, in your normal boot too.
+
+## Get the files
+
+```bash
+git clone https://github.com/firesand/Gentoo-EAC-v2-Fortnite.git
+```
+
+```bash
+cd Gentoo-EAC-v2-Fortnite
+```
+
+## Step 1: Epic's anti-cheat service
+
+All commands are run from the folder that contains this README.
+
+On **OpenRC**, install the adapter first. It copies a few files and links elogind's library under the name Epic's programs ask for; it starts nothing.
+
+```bash
+sudo ./eac-openrc/install.sh
+```
+
+Download Epic's setup program. The link is the one on Epic's setup guide ("EAC Linux service").
+
+```bash
+mkdir -p epic && curl -fL -o epic/easyanticheat_eos_setup https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup
+```
+
+```bash
+chmod +x epic/easyanticheat_eos_setup
+```
+
+Start the adapter, then run Epic's setup. The two settings in front apply to this one command: where the `systemctl` stand-in is, and where the library is. Run it through `sudo` from your own account, because that is how it learns which user to authorize.
+
+```bash
+sudo rc-update add easyanticheat_eos default
+```
+
+```bash
+sudo rc-service easyanticheat_eos start
+```
+
+```bash
+sudo env PATH=/usr/local/libexec/eac-openrc/bin:/usr/sbin:/usr/bin LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib ./epic/easyanticheat_eos_setup install standalone
+```
+
+It should end with "Easy Anti-Cheat is now installed" and "Authorized user". Then ask Epic's program, as your normal user, whether everything is in place:
+
+```bash
+env PATH=/usr/local/libexec/eac-openrc/bin:$PATH LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib ./epic/easyanticheat_eos_setup verify-installation standalone; echo "exit code: $?"
+```
+
+```bash
+sudo tail -n 12 /var/log/easyanticheat_eos.log
+```
+
+You want `exit code: 0`, and in the log "a client connected", "service reported ready" and "service ended".
+
+On **systemd**, skip the adapter and run `sudo ./epic/easyanticheat_eos_setup install standalone` directly.
+
+## Step 2: tools
+
+Install the tools for the next steps. On a stable system they need to be keyworded first.
+
+```bash
+printf '%s\n' 'app-crypt/sbctl ~amd64' 'app-crypt/sbsigntools ~amd64' 'app-crypt/tpm2-tools ~amd64' | sudo tee /etc/portage/package.accept_keywords/eac
+```
+
+```bash
+sudo emerge --ask app-crypt/sbctl app-crypt/sbsigntools app-crypt/tpm2-tools sys-boot/efibootmgr sys-kernel/dracut
+```
+
+## Step 3: download and check CachyOS's files
+
+This runs as your normal user and only writes into `eac-boot/`. It downloads about 160 MB.
+
+```bash
+./eac-boot/fetch-cachyos-eac
+```
+
+The script checks each file against CachyOS's package index, checks the certificate against the fingerprint published in [CachyOS's package sources](https://github.com/CachyOS/CachyOS-PKGBUILDS/tree/master/eac/cachyos-eac-signing-key), and checks the Secure Boot signatures of the kernel and the boot manager.
+
+**NVIDIA only.** If the two NVIDIA versions it prints differ, install exactly the version the modules were built for before you continue. Then stop Portage from moving past it (replace the version with the one printed):
+
+```bash
+echo '>x11-drivers/nvidia-drivers-620.85.02' | sudo tee /etc/portage/package.mask/eac-nvidia
+```
+
+## Step 4: install the boot files
+
+Look first. This changes nothing and prints every step, including the boot entry it will write.
+
+```bash
+./eac-boot/install-eac-boot --dry-run
+```
+
+Then do it.
+
+```bash
+sudo ./eac-boot/install-eac-boot
+```
+
+It copies the EAC kernel's modules to `/usr/lib/modules/`, builds an initramfs with dracut, copies the boot manager, kernel and initramfs to `EFI/cachyos-eac/` on the EFI partition, and creates a firmware entry called **Gentoo EAC** that is not in the boot order. The entry's kernel options are your current ones plus the options EAC checks for. It does not touch your boot loader, your kernels or any key.
+
+It also keeps a copy of the signed kernel in `/boot` under a name GRUB ignores, and writes a small settings file for `eclean-kernel` if that tool is installed and has none. Both are there so that kernel clean-up tools leave the EAC kernel alone; see "Keeping it working".
+
+## Step 5: first start, Secure Boot still off
+
+Start the new entry once. This sets it for the next start only and reboots.
+
+```bash
+sudo ./eac-boot/eac-entry reboot
+```
+
+Log in and run the check:
+
+```bash
+sudo ./eac-boot/eac-check
+```
+
+Everything under Kernel, IOMMU, NVIDIA and Easy Anti-Cheat service should be `[ OK ]`. Failures about Secure Boot and the certificate are expected at this point. If the system does not come up, reset the machine: your normal Gentoo starts as before.
+
+Put the entry into the boot order behind your normal one, so that the firmware's boot menu offers it. You will need that once Secure Boot is on.
+
+```bash
+sudo ./eac-boot/eac-entry add-to-order
+```
+
+## Step 6: Secure Boot keys
+
+This replaces the factory keys with three sets: your own, Microsoft's and the CachyOS EAC certificate.
+
+1. In the firmware setup, delete the Secure Boot keys so that it enters Setup Mode, and leave Secure Boot off. On the tested ASUS board: **Boot → Secure Boot → Secure Boot Mode: Custom → Key Management → delete all Secure Boot variables**, with **OS Type** on **Other OS**.
+
+2. Back in Linux, confirm `Setup Mode: Enabled`:
+
+   ```bash
+   sudo sbctl status
+   ```
+
+3. Create your keys and enrol all three sets. This is the form for ASUS and Gigabyte boards; for other boards CachyOS's guide recommends an extra option, see [its key enrolment step](https://wiki.cachyos.org/configuration/easy_anti_cheat/).
+
+   ```bash
+   sudo sbctl create-keys
+   ```
+
+   ```bash
+   sudo sbctl enroll-keys --microsoft --custom
+   ```
+
+4. Confirm that `db` lists `CachyOS EAC CA`, and back up `/var/lib/sbctl` somewhere safe.
+
+   ```bash
+   sudo sbctl list-enrolled-keys
+   ```
+
+5. Switch Secure Boot on in the firmware (on the tested board: **OS Type → Windows UEFI Mode**), open the firmware's boot menu and pick **Gentoo EAC**.
+
+6. Run the check again:
+
+   ```bash
+   sudo ./eac-boot/eac-check
+   ```
+
+   It should end with "All checks passed", including "This boot was verified by the CachyOS EAC CA".
+
+Never run `sbctl sign` on the files in `EFI/cachyos-eac/`. A second signature makes EAC reject them; `install-eac-boot` restores the originals.
+
+## Step 7: the launcher and the game
+
+In the Gentoo EAC boot, download the Linux AppImage of the Epic Games Launcher from https://launcher.epicgames.com, make it executable and start it. On OpenRC, put the library setting in front:
+
+```bash
+LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib ./EpicGamesLauncher-x86_64-*.AppImage
+```
+
+Install Fortnite and start it. On the first start the launcher offers to download its Proton runtime.
+
+In the tested run the library setting was present. Whether the launcher needs it is not known.
+
+## Switching between the two boots
+
+| To do this | Secure Boot in the firmware | Then |
+|---|---|---|
+| Play | On | Pick **Gentoo EAC** in the firmware's boot menu |
+| Normal Gentoo | Off, unless your own boot chain is signed | Starts by itself |
+
+## Keeping it working
+
+Your normal Gentoo boot does not depend on any of this. Its boot loader and kernels are never touched, so it keeps starting whatever happens to the Fortnite boot (with Secure Boot off, unless your own boot chain is signed).
+
+- **Gentoo's own kernel:** update it as usual. It lives beside the EAC kernel and neither affects the other. NVIDIA modules for your own kernel are rebuilt at the pinned driver version.
+- **The NVIDIA driver:** it stays at the masked version. Before raising it, see what CachyOS builds for with `./eac-boot/fetch-cachyos-eac --list`; put `EAC_NVIDIA_VERSION=x.y.z` in front to test a version you plan to install. Raise the driver on Gentoo and the EAC kernel together, never one alone.
+- **A new EAC kernel from CachyOS:** you need it only when Epic or the driver calls for it. `--list` shows whether a different kernel is offered and whether it fits this system, without changing anything. To install it, run `./eac-boot/fetch-cachyos-eac`, `./eac-boot/install-eac-boot --dry-run` and `sudo ./eac-boot/install-eac-boot`, then start Gentoo EAC and run `sudo ./eac-boot/eac-check`. The download stops before it changes anything if the NVIDIA versions differ.
+- **Going back:** when a different kernel version is unpacked, the previous files are kept in `eac-boot/staging.previous`. `sudo EAC_STAGING=eac-boot/staging.previous ./eac-boot/install-eac-boot` installs them again.
+- **Repairing:** `sudo ./eac-boot/install-eac-boot` puts every file of the Fortnite boot back from this folder, so keep the folder. Run it also after you change your kernel options or your root file system, because the boot entry is a copy made at install time.
+- **Kernel clean-up tools:** the EAC kernel's image is on the EFI partition and not in `/boot`, so `eclean-kernel` would take its modules for leftovers, and the `loader` folder on the EFI partition makes that tool abort. `install-eac-boot` prevents both: it keeps a copy of the signed kernel as `/boot/bzImage-9999-eac-<version>`, and writes `/etc/xdg/eclean-kernel.rc` with `-L std` if `eclean-kernel` is installed and has no settings file. The EAC kernel then counts as one of the kernels `eclean-kernel -n` keeps, so raise that number by one. On the tested machine, `eclean-kernel --pretend` then listed only old Gentoo kernels; an actual clean-up has not been run. `eac-check` reports whether the protection is in place and whether the modules are still there.
+- **Firmware updates:** a firmware (BIOS) update can reset the Secure Boot keys and the boot entries. Repair as above to get the entry back, then repeat step 6 without `sbctl create-keys`, since your keys still exist in `/var/lib/sbctl`.
+- **Epic updates its service or changes its requirements:** `sudo ./eac-boot/eac-check` shows the state of the machine. `eac-openrc/README.md` lists the `systemctl` calls the adapter knows; an update of Epic's service may make others, and they are recorded in the system log under the tag `eac-openrc-systemctl`.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| Epic's setup: "error while loading shared libraries: libsystemd.so.0" | It was started without `LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib` |
+| `verify-installation` exits with 9 and "The service did not answer" | The adapter is not running: `sudo rc-service easyanticheat_eos start` |
+| `verify-installation` exits with 22 | Your user is not authorized. Run Epic's setup again through `sudo` from your own account |
+| "Secure Boot Violation" when starting normal Gentoo | Expected with Secure Boot on and an unsigned boot loader. Switch Secure Boot off |
+| "Secure Boot Violation" when starting Gentoo EAC | The keys were not enrolled as described. Delete them and repeat step 6 |
+| `eac-check`: the NVIDIA module is not loaded | `sudo dmesg \| grep -i -E 'nvidia\|module verification'` in the EAC boot; check that the driver versions match |
+| `eac-check`: the boot was "also verified by" your own key | Something in the EAC chain was signed with your key. Run `install-eac-boot` again |
+| The game says it only recognizes the keys of supported distributions | You are not in the Gentoo EAC boot, or `eac-check` reports a failure |
+
+## Removing it
+
+1. In the firmware, restore the factory Secure Boot keys and switch Secure Boot back to how you had it.
+2. Remove Epic's service, then the adapter:
+
+   ```bash
+   sudo env PATH=/usr/local/libexec/eac-openrc/bin:/usr/sbin:/usr/bin LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib /usr/local/bin/easyanticheat_eos uninstall standalone
+   ```
+
+   ```bash
+   sudo ./eac-openrc/uninstall.sh
+   ```
+
+3. Remove the firmware entry. `eac-entry show` prints its number; use it in place of `XXXX`.
+
+   ```bash
+   ./eac-boot/eac-entry show
+   ```
+
+   ```bash
+   sudo efibootmgr -b XXXX -B
+   ```
+
+4. Remove the boot files and the EAC kernel (adjust `/boot/efi` if your EFI partition is elsewhere, and leave out the remount commands if it is not mounted read-only).
+
+   ```bash
+   sudo mount -o remount,rw /boot/efi && sudo rm -rf /boot/efi/EFI/cachyos-eac /boot/efi/loader/entries/gentoo-eac.conf && sudo mount -o remount,ro /boot/efi
+   ```
+
+   ```bash
+   sudo rm -rf /usr/lib/modules/*-cachyos-eac /boot/bzImage-9999-eac-* /usr/share/cachyos-eac /var/lib/eac-gentoo
+   ```
+
+5. Remove the Portage entries you added (`/etc/portage/package.mask/eac-nvidia`, `/etc/portage/package.accept_keywords/eac`), and `/etc/xdg/eclean-kernel.rc` if its first line says it was added by `install-eac-boot`.
+
+## What was tested
+
+One machine, on 2026-12-04:
+
+- ASUS ROG MAXIMUS Z790 HERO, Intel Core i9-14900K, NVIDIA GeForce RTX 4090.
+- Gentoo with OpenRC 0.64.1 and elogind 255.24, GRUB 2.16 as the main boot loader, EFI partition at `/boot/efi`, dracut 112.
+- `linux-cachyos-eac` 7.3.7-2 with `linux-cachyos-eac-nvidia-open`, and `x11-drivers/nvidia-drivers` 620.85.02 on Gentoo.
+- `sbctl` 0.18, Epic's anti-cheat service 0.1.7, Epic Games Launcher 0.127.0, which fetched GE-Proton10-34.
+
+What was observed there: `eac-check` reported all checks passed with Secure Boot on; Epic's `verify-installation` returned exit code 0 through the adapter; the launcher's own anti-cheat readiness check reported nothing failing; Fortnite started, ran, and the session ended with exit code 0.
+
+Not tested: AMD or Intel graphics, a systemd-based Gentoo, other boot loaders or EFI partition layouts, other board vendors, an update of Epic's service, and tournaments (which Epic says are not supported on Linux). The tested installation of Epic's service used an earlier version of the `systemctl` stand-in, which was corrected afterwards; a fresh installation with the current version has not been run from start to finish. The steps under "Removing it" have not been run at all, including Epic's own uninstall through the stand-in.
+
+## Credits and sources
+
+- The CachyOS team, for the EAC kernel, the signed systemd-boot, the certificate and [their guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/). This guide only carries their work over to Gentoo.
+- [Epic's EAC Linux v2 setup guide](https://www.easy.ac/support/articles#linux-setup) and [Epic's eBPF sources](https://github.com/EpicGames/eac-ebpf).
+- [EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux), for the idea of giving Epic's service socket activation on a non-systemd init. No code was taken from it.
+- [cachy-arch](https://github.com/vylness/cachy-arch), the same approach on Arch Linux, and the NixOS work in [chaotic-cx/nyx](https://github.com/chaotic-cx/nyx/pull/4034).
+- The r/Gentoo user who first reported Fortnite running on Gentoo with OpenRC.
+
+## Licence
+
+The scripts and this guide are released under the MIT License; see `LICENSE`. The files the scripts download from Epic and CachyOS are not part of this project and keep their own terms.
+
+This project is unofficial and is not affiliated with Gentoo, CachyOS or Epic Games.
+
+```
+
+`eac-boot/eac-check`:
+
+```
+#!/bin/bash
+# eac-check: read-only report on whether this boot meets what Easy Anti-Cheat
+# Linux v2 is reported to require. It changes nothing.
+#
+#   sudo ./eac-check      full report (the boot-chain checks need root)
+#   ./eac-check           same, with the root-only checks skipped
+#
+# All [ OK ] here means the system looks right. Whether a game starts is still
+# decided by Easy Anti-Cheat and the game.
+set -u
+export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+EAC_REQ="lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
+CA=/usr/share/cachyos-eac/cachyos-eac-ca.crt
+CA_NAME="CachyOS EAC CA"
+ESP=${EAC_ESP:-/boot/efi}
+EFI_GLOBAL=8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+fails=0
+skips=0
+ok()      { printf '[ OK ] %s\n' "$*"; }
+fail()    { printf '[FAIL] %s\n' "$*"; fails=$((fails + 1)); }
+skip()    { printf '[SKIP] %s\n' "$*"; skips=$((skips + 1)); }
+hint()    { printf '       %s\n' "$*"; }
+section() { printf '\n%s\n' "$*"; }
+
+root=0
+if [ "$(id -u)" -eq 0 ]; then root=1; fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Value byte of a firmware variable (the first four bytes are attributes).
+efi_byte() {
+    local file=/sys/firmware/efi/efivars/$1-$EFI_GLOBAL
+    [ -r "$file" ] && od -An -tu1 -j4 -N1 "$file" 2>/dev/null | tr -d ' \n'
+}
+common_name() {
+    openssl x509 -inform DER -noout -subject -nameopt multiline 2>/dev/null \
+        | sed -n 's/^ *commonName *= *//p'
+}
+
+# ------------------------------------------------------------------ firmware
+section "Firmware"
+if [ ! -d /sys/firmware/efi ]; then
+    fail "The system was not started in UEFI mode"
+else
+    case "$(efi_byte SecureBoot)" in
+        1) ok "Secure Boot is enabled" ;;
+        0) fail "Secure Boot is disabled" ;;
+        *) fail "The Secure Boot state could not be read" ;;
+    esac
+    case "$(efi_byte SetupMode)" in
+        0) ok "Setup Mode is off (keys are enrolled)" ;;
+        1) fail "The firmware is in Setup Mode (no keys enrolled)" ;;
+        *) fail "The Setup Mode state could not be read" ;;
+    esac
+fi
+if [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" = 2 ]; then
+    ok "TPM 2.0 found"
+    if [ -e /sys/class/tpm/tpm0/pcr-sha256/0 ]; then
+        ok "The TPM's SHA-256 bank is active"
+    else
+        fail "The TPM's SHA-256 bank is not active; enable it in the firmware settings"
+    fi
+else
+    fail "No TPM 2.0 found"
+fi
+
+# -------------------------------------------------------------------- kernel
+section "Kernel"
+release=$(uname -r)
+if [[ "$release" == *-cachyos-eac ]]; then
+    ok "Running CachyOS's EAC kernel ($release)"
+else
+    fail "Running $release, not the EAC kernel"
+    hint "Start the \"Gentoo EAC\" firmware entry. The checks below describe the kernel that is running now."
+fi
+cmdline=" $(cat /proc/cmdline) "
+missing=""
+for opt in $EAC_REQ; do
+    [[ "$cmdline" == *" $opt "* ]] || missing+=" $opt"
+done
+if [ -z "$missing" ]; then
+    ok "All EAC kernel options are on the command line"
+else
+    fail "Missing from the kernel command line:$missing"
+fi
+if grep -q '\[integrity\]' /sys/kernel/security/lockdown 2>/dev/null; then
+    ok "Lockdown is in integrity mode"
+else
+    fail "Lockdown is not in integrity mode ($(cat /sys/kernel/security/lockdown 2>/dev/null || echo unreadable))"
+fi
+if tr ',' '\n' < /sys/kernel/security/lsm 2>/dev/null | grep -qx bpf; then
+    ok "BPF LSM is active"
+else
+    fail "BPF LSM is not active"
+fi
+if [ "$(cat /sys/module/module/parameters/sig_enforce 2>/dev/null)" = Y ]; then
+    ok "Module signatures are enforced"
+else
+    fail "Module signatures are not enforced"
+fi
+if [ "$(cat /proc/sys/kernel/kexec_load_disabled 2>/dev/null)" = 1 ]; then
+    ok "kexec is disabled"
+else
+    fail "kexec is not disabled"
+fi
+if [ -e /sys/kernel/btf/vmlinux ]; then
+    ok "Kernel type information (BTF) is available"
+else
+    fail "Kernel type information (BTF) is missing"
+fi
+
+# --------------------------------------------------------------------- IOMMU
+section "IOMMU"
+if ! ls /sys/kernel/iommu_groups/*/type >/dev/null 2>&1; then
+    fail "The IOMMU is off"
+elif ! grep -qx -e DMA -e DMA-FQ /sys/kernel/iommu_groups/*/type; then
+    fail "The IOMMU is in passthrough mode"
+else
+    bypassed=""
+    for group in /sys/kernel/iommu_groups/*; do
+        if [ "$(cat "$group/type")" = identity ]; then
+            bypassed+=" $(ls "$group/devices" | tr '\n' ' ')"
+        fi
+    done
+    if [ -z "$bypassed" ]; then
+        ok "The IOMMU is on and translating for every device"
+    else
+        fail "These devices bypass the IOMMU:$bypassed"
+    fi
+fi
+
+# -------------------------------------------------------------------- NVIDIA
+section "NVIDIA"
+userspace=$(find /var/db/pkg/x11-drivers -maxdepth 1 -name 'nvidia-drivers-*' -printf '%f\n' 2>/dev/null \
+            | sed -E 's/^nvidia-drivers-//; s/-r[0-9]+$//' | head -1)
+if [ -z "$userspace" ] && [ ! -r /proc/driver/nvidia/version ]; then
+    printf '[ -- ] No NVIDIA driver is installed on this system; nothing to check\n'
+elif [ -r /proc/driver/nvidia/version ]; then
+    module=$(awk '/NVRM version/ { for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+\.[0-9]+(\.[0-9]+)?$/) { print $i; exit } }' /proc/driver/nvidia/version)
+    if [ -n "$module" ] && [ "$module" = "$userspace" ]; then
+        ok "NVIDIA module and Gentoo's driver are both $module"
+    else
+        fail "NVIDIA module is ${module:-unknown} but Gentoo's driver is ${userspace:-not installed}"
+    fi
+else
+    fail "The NVIDIA module is not loaded"
+    hint "In the EAC boot only modules signed with that kernel load. Check: dmesg | grep -i -E 'nvidia|module verification'"
+fi
+
+# ---------------------------------------------------------------- boot chain
+section "Boot chain"
+have_ca=0
+if openssl x509 -in "$CA" -outform DER -out "$tmp/ca.der" 2>/dev/null; then
+    have_ca=1
+else
+    fail "$CA is missing (install-eac-boot puts it there)"
+fi
+
+signed_by_cachyos() {
+    local file=$1 what=$2 count
+    if [ ! -f "$file" ]; then
+        fail "$what is missing ($file)"
+    elif ! sbverify --cert "$CA" "$file" >/dev/null 2>&1; then
+        fail "$what is not signed by CachyOS ($file)"
+    else
+        count=$(sbverify --list "$file" 2>/dev/null | grep -c '^signature')
+        if [ "$count" -eq 1 ]; then
+            ok "$what is signed by CachyOS"
+        else
+            fail "$what carries $count signatures; Easy Anti-Cheat accepts exactly one"
+            hint "Something re-signed it (sbctl?). Run install-eac-boot again to restore the original."
+        fi
+    fi
+}
+if [ "$have_ca" -eq 0 ]; then
+    :
+elif [ "$root" -eq 0 ]; then
+    skip "Signatures of the boot files (needs sudo)"
+elif ! command -v sbverify >/dev/null; then
+    skip "Signatures of the boot files (install app-crypt/sbsigntools)"
+else
+    signed_by_cachyos "$ESP/EFI/cachyos-eac/systemd-bootx64.efi" "The boot manager"
+    signed_by_cachyos "$ESP/EFI/cachyos-eac/vmlinuz" "The kernel"
+fi
+
+if [ "$have_ca" -eq 0 ]; then
+    :
+elif [ "$root" -eq 0 ]; then
+    skip "Whether the $CA_NAME is enrolled in the firmware (needs sudo)"
+elif ! command -v sbctl >/dev/null; then
+    skip "Whether the $CA_NAME is enrolled in the firmware (install app-crypt/sbctl)"
+else
+    found=0
+    if sbctl --disable-landlock --quiet export-enrolled-keys --dir "$tmp/keys" >/dev/null 2>&1; then
+        for der in "$tmp"/keys/DB/*.der "$tmp"/keys/db/*.der; do
+            [ -f "$der" ] || continue
+            if cmp -s "$der" "$tmp/ca.der"; then found=1; fi
+        done
+    elif sbctl list-enrolled-keys 2>/dev/null | grep -qF "$CA_NAME"; then
+        found=1
+    fi
+    if [ "$found" -eq 1 ]; then
+        ok "The $CA_NAME is enrolled in the firmware"
+    else
+        fail "The $CA_NAME is not enrolled in the firmware"
+    fi
+fi
+
+# Which certificates the firmware used to verify this boot. The firmware records
+# each one in the TPM event log as an EV_EFI_VARIABLE_AUTHORITY event whose data
+# is a 16-byte owner ID followed by the certificate.
+if [ "$have_ca" -eq 0 ]; then
+    :
+elif [ "$root" -eq 0 ]; then
+    skip "Which certificate verified this boot (needs sudo)"
+elif ! command -v tpm2_eventlog >/dev/null; then
+    skip "Which certificate verified this boot (install app-crypt/tpm2-tools)"
+else
+    tpm2_eventlog /sys/kernel/security/tpm0/binary_bios_measurements > "$tmp/eventlog" 2>/dev/null
+    if [ ! -s "$tmp/eventlog" ]; then
+        fail "The TPM event log could not be read"
+    else
+        verified=0
+        others=()
+        while read -r hex; do
+            [ "${#hex}" -gt 32 ] || continue
+            printf '%s' "${hex:32}" | tr 'a-f' 'A-F' | basenc --base16 -d > "$tmp/authority.der" 2>/dev/null
+            if cmp -s "$tmp/authority.der" "$tmp/ca.der"; then
+                verified=1
+            else
+                name=$(common_name < "$tmp/authority.der")
+                others+=("${name:-an entry without a name}")
+            fi
+        done < <(awk '
+            /EventNum:/                             { in_authority = 0 }
+            /EventType:.*EV_EFI_VARIABLE_AUTHORITY/ { in_authority = 1 }
+            in_authority && /VariableData:/         { gsub(/"/, "", $2); print $2; in_authority = 0 }
+        ' "$tmp/eventlog")
+        if [ "$verified" -eq 1 ]; then
+            ok "This boot was verified by the $CA_NAME"
+        elif [ "${#others[@]}" -eq 0 ]; then
+            fail "The firmware recorded no certificate for this boot (Secure Boot off, or files not verified)"
+        else
+            fail "This boot was not verified by the $CA_NAME"
+        fi
+        for name in "${others[@]}"; do
+            case "$name" in
+                Microsoft*) ;;
+                *) printf '[NOTE] This boot was also verified by: %s\n' "$name" ;;
+            esac
+        done
+    fi
+fi
+
+# ----------------------------------------------------------- installed files
+# These can be checked from the normal boot too, before restarting into the EAC boot.
+section "Installed files"
+installed=$(sed -n 's/^KERNEL_RELEASE=//p' /var/lib/eac-gentoo/state 2>/dev/null)
+if [ -z "$installed" ]; then
+    fail "No record of an installed EAC kernel (/var/lib/eac-gentoo/state)"
+    hint "Run install-eac-boot."
+else
+    if [ -d "/usr/lib/modules/$installed/kernel" ]; then
+        ok "The modules of the EAC kernel are in place ($installed)"
+    else
+        fail "The modules of the EAC kernel are missing (/usr/lib/modules/$installed)"
+        hint "Something removed them, for example a kernel clean-up. Repair: sudo ./install-eac-boot"
+    fi
+    if command -v eclean-kernel >/dev/null; then
+        if [ -e "/boot/bzImage-9999-eac-$installed" ]; then
+            ok "Kernel clean-up tools will leave the EAC kernel alone"
+        else
+            fail "A kernel clean-up could remove the EAC kernel's modules, or abort"
+            hint "Run install-eac-boot again; current versions protect against this."
+        fi
+    fi
+fi
+
+# ------------------------------------------------------------------- service
+section "Easy Anti-Cheat service"
+if [ -x /usr/local/bin/easyanticheat_eos ]; then
+    ok "Epic's service program is installed"
+else
+    fail "Epic's service program is not installed (/usr/local/bin/easyanticheat_eos)"
+fi
+if grep -qF '@easyanticheat_eos' /proc/net/unix 2>/dev/null; then
+    ok "The Easy Anti-Cheat socket @easyanticheat_eos is listening"
+else
+    fail "Nothing is listening on @easyanticheat_eos"
+    hint "On OpenRC: sudo rc-service easyanticheat_eos start"
+fi
+
+echo
+if [ "$fails" -eq 0 ] && [ "$skips" -eq 0 ]; then
+    echo "All checks passed."
+elif [ "$fails" -eq 0 ]; then
+    echo "No failures, but $skips check(s) were skipped. Run it with sudo for the full report."
+else
+    echo "$fails check(s) failed, $skips skipped."
+fi
+[ "$fails" -eq 0 ]
+
+```
+
+`eac-boot/eac-entry`:
+
+```
+#!/bin/bash
+# eac-entry: find, start or reorder the "Gentoo EAC" firmware boot entry.
+#
+#   ./eac-entry show                     which entry it is, and the boot order
+#   sudo ./eac-entry reboot              start it on the next boot only, then reboot
+#   sudo ./eac-entry add-to-order        put it second in the boot order (GRUB stays first)
+#   sudo ./eac-entry remove-from-order   take it out of the boot order again
+#
+# Add --dry-run as a second word to print the command instead of running it.
+set -euo pipefail
+export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+LOADER='\EFI\cachyos-eac\systemd-bootx64.efi'
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+action=${1:-show}
+dry=0
+if [ "${2:-}" = --dry-run ]; then dry=1; fi
+run() {
+    echo "+ $*"
+    if [ "$dry" -eq 0 ]; then "$@"; fi
+}
+
+command -v efibootmgr >/dev/null || die "efibootmgr is not installed."
+listing=$(efibootmgr) || die "Could not read the firmware boot entries."
+# EAC_ENTRY overrides the search; it exists for testing.
+number=${EAC_ENTRY:-$(printf '%s\n' "$listing" | grep -i -F "$LOADER" | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\).*/\1/p' | head -1 || true)}
+order=$(printf '%s\n' "$listing" | sed -n 's/^BootOrder: //p')
+[ -n "$number" ] || die "There is no Gentoo EAC boot entry yet. Run install-eac-boot first."
+[[ "$number" =~ ^[0-9A-Fa-f]{4}$ ]] || die "Unexpected entry number: $number"
+
+# The boot order without our entry, as a comma-separated list.
+others=$(printf '%s\n' "$order" | tr ',' '\n' | grep -v -i -x "$number" | paste -sd, - || true)
+
+need_root() {
+    if [ "$dry" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then die "Run this with sudo."; fi
+}
+
+case "$action" in
+    show)
+        echo "Gentoo EAC is Boot$number"
+        echo "Boot order: ${order:-unknown}"
+        if printf '%s\n' "$order" | tr ',' '\n' | grep -q -i -x "$number"; then
+            echo "It is in the boot order."
+        else
+            echo "It is not in the boot order, so the firmware never starts it by itself."
+        fi
+        ;;
+    reboot)
+        need_root
+        run efibootmgr --quiet --bootnext "$number"
+        echo "The next start, and only that one, uses Gentoo EAC. Rebooting in 5 seconds (Ctrl+C cancels)."
+        if [ "$dry" -eq 0 ]; then
+            sleep 5
+            reboot
+        fi
+        ;;
+    add-to-order)
+        need_root
+        first=${others%%,*}
+        rest=${others#"$first"}
+        rest=${rest#,}
+        [ -n "$first" ] || die "The boot order is empty; not changing it."
+        run efibootmgr --quiet --bootorder "$first,$number${rest:+,$rest}"
+        ;;
+    remove-from-order)
+        need_root
+        [ -n "$others" ] || die "Gentoo EAC is the only entry in the boot order; not removing it."
+        run efibootmgr --quiet --bootorder "$others"
+        ;;
+    *)
+        echo "Usage: $0 {show|reboot|add-to-order|remove-from-order} [--dry-run]" >&2
+        exit 2
+        ;;
+esac
+
+```
+
+`eac-boot/fetch-cachyos-eac`:
+
+```
+#!/bin/bash
+# fetch-cachyos-eac: download CachyOS's signed EAC kernel, the signed boot manager
+# and the CA certificate, check them, and unpack them into ./staging. If Gentoo's
+# NVIDIA driver (x11-drivers/nvidia-drivers) is installed, the matching signed
+# NVIDIA modules are fetched too. Set EAC_NVIDIA=yes or EAC_NVIDIA=no to override.
+#
+# Run it as your normal user. It writes only into this folder (packages/ and
+# staging/) and changes nothing on the system.
+#
+#   ./fetch-cachyos-eac --list    show what CachyOS offers and whether it fits this
+#                                 system; download nothing, change nothing
+#   ./fetch-cachyos-eac           download, check and unpack
+#
+# It refuses to go ahead when CachyOS's NVIDIA modules need a different driver
+# version than Gentoo has, so the files of a working setup are never replaced by
+# ones that cannot be used. When a different kernel version is unpacked, the
+# previous files are kept in ./staging.previous for going back.
+# EAC_NVIDIA_VERSION=x.y.z compares against that driver version instead of the
+# installed one, to check before you upgrade the driver on Gentoo.
+set -euo pipefail
+export LC_ALL=C
+
+MIRROR=${EAC_MIRROR:-https://mirror.cachyos.org/repo/x86_64/cachyos}
+PACKAGES=(linux-cachyos-eac systemd-boot-cachyos-signed cachyos-eac-signing-key)
+NVIDIA_PACKAGE=linux-cachyos-eac-nvidia-open    # for GTX 16 / RTX 20 series and newer
+
+# SHA-256 fingerprint of the "CachyOS EAC CA" certificate. Read on 2026-12-03 from
+# CachyOS's package sources on GitHub (CachyOS-PKGBUILDS, eac/cachyos-eac-signing-key),
+# which is a different server from the package mirror. If CachyOS ever replaces
+# the certificate this check stops the script, and the new value must be looked
+# up again before it is trusted.
+CA_FINGERPRINT="2D:EC:B6:43:0E:3A:D1:22:1A:4E:6F:D3:20:00:29:7F:13:BE:51:DC:76:AB:76:F4:1F:26:FE:44:C5:E8:36:AD"
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+pkgdir=$here/packages
+staging=${EAC_STAGING:-$here/staging}
+
+die()  { echo "Error: $*" >&2; exit 1; }
+say()  { echo; echo "==> $*"; }
+note() { echo "    $*"; }
+
+list_only=0
+case "${1:-}" in
+    --list) list_only=1 ;;
+    "") ;;
+    *) echo "Usage: $0 [--list]" >&2; exit 2 ;;
+esac
+
+[ "$(id -u)" -ne 0 ] || die "Run this as your normal user, not with sudo."
+for tool in curl bsdtar sha256sum openssl modinfo; do
+    command -v "$tool" >/dev/null || die "$tool is not installed."
+done
+
+# NVIDIA modules are needed exactly when Gentoo's NVIDIA driver is installed.
+nvidia_gentoo=$(find /var/db/pkg/x11-drivers -maxdepth 1 -name 'nvidia-drivers-*' -printf '%f\n' 2>/dev/null \
+                | sed -E 's/^nvidia-drivers-//; s/-r[0-9]+$//' | head -1)
+nvidia_gentoo=${EAC_NVIDIA_VERSION:-$nvidia_gentoo}
+case "${EAC_NVIDIA:-auto}" in
+    auto) if [ -n "$nvidia_gentoo" ]; then want_nvidia=1; else want_nvidia=0; fi ;;
+    yes)  want_nvidia=1 ;;
+    no)   want_nvidia=0 ;;
+    *)    die "EAC_NVIDIA must be auto, yes or no." ;;
+esac
+if [ "$want_nvidia" -eq 1 ]; then
+    PACKAGES+=("$NVIDIA_PACKAGE")
+fi
+
+# One field of a package's entry in the repository index.
+field() {
+    bsdtar -xOf "$pkgdir/cachyos.db" "$1" | awk -v want="%$2%" '$0 == want { getline; print; exit }'
+}
+
+say "Reading CachyOS's package index"
+mkdir -p "$pkgdir"
+curl -fsSL --retry 3 --connect-timeout 20 -o "$pkgdir/cachyos.db.part" "$MIRROR/cachyos.db" \
+    || die "Could not download the package index from $MIRROR."
+mv "$pkgdir/cachyos.db.part" "$pkgdir/cachyos.db"
+
+declare -A file version size sum
+total=0
+for pkg in "${PACKAGES[@]}"; do
+    entry=$(bsdtar -tf "$pkgdir/cachyos.db" | grep -E "^${pkg}-[0-9][^/]*/desc\$" || true)
+    [ "$(printf '%s\n' "$entry" | grep -c .)" -eq 1 ] || die "Expected exactly one $pkg in the index, found: ${entry:-none}"
+    file[$pkg]=$(field "$entry" FILENAME)
+    version[$pkg]=$(field "$entry" VERSION)
+    size[$pkg]=$(field "$entry" CSIZE)
+    sum[$pkg]=$(field "$entry" SHA256SUM)
+    [[ "${file[$pkg]}" =~ ^[A-Za-z0-9._+-]+\.pkg\.tar\.zst$ ]] || die "Unexpected file name for $pkg: ${file[$pkg]}"
+    [[ "${sum[$pkg]}" =~ ^[0-9a-f]{64}$ ]] || die "No usable checksum for $pkg in the index."
+    total=$((total + size[$pkg]))
+    printf '    %-34s %-12s %6d MB\n' "$pkg" "${version[$pkg]}" "$(( (size[$pkg] + 524288) / 1048576 ))"
+done
+note "Total download: $(( (total + 524288) / 1048576 )) MB"
+
+# The NVIDIA modules only load into the exact kernel build they were made for.
+if [ "$want_nvidia" -eq 1 ] && [ "${version[linux-cachyos-eac]}" != "${version[$NVIDIA_PACKAGE]}" ]; then
+    die "The kernel (${version[linux-cachyos-eac]}) and the NVIDIA modules (${version[$NVIDIA_PACKAGE]}) differ. The mirror is probably mid-update; try again later."
+fi
+if [ "$want_nvidia" -eq 0 ]; then
+    note "No NVIDIA modules: x11-drivers/nvidia-drivers is not installed (or EAC_NVIDIA=no)."
+fi
+
+# Compare with this system before anything is downloaded or replaced.
+nvidia_needed=""
+if [ "$want_nvidia" -eq 1 ]; then
+    nvidia_entry=$(bsdtar -tf "$pkgdir/cachyos.db" | grep -E "^${NVIDIA_PACKAGE}-[0-9][^/]*/desc\$" || true)
+    nvidia_needed=$(bsdtar -xOf "$pkgdir/cachyos.db" "$nvidia_entry" \
+        | awk '/^%DEPENDS%$/ { on = 1; next } /^%/ { on = 0 } on && /^nvidia-utils=/ { sub(/^nvidia-utils=/, ""); print; exit }')
+fi
+installed_kernel=$(sed -n 's/^KERNEL_RELEASE=//p' /var/lib/eac-gentoo/state 2>/dev/null || true)
+offered_kernel=${version[linux-cachyos-eac]}-cachyos-eac
+
+say "Compared with this system"
+note "EAC kernel installed here:   ${installed_kernel:-none}"
+note "EAC kernel CachyOS offers:   $offered_kernel"
+nvidia_mismatch=0
+if [ "$want_nvidia" -eq 1 ]; then
+    note "NVIDIA driver it is built for: ${nvidia_needed:-not stated in the index}"
+    note "NVIDIA driver on Gentoo:       ${nvidia_gentoo:-not installed}"
+    if [ -n "$nvidia_needed" ] && [ "$nvidia_needed" != "$nvidia_gentoo" ]; then
+        nvidia_mismatch=1
+    fi
+fi
+if [ "$nvidia_mismatch" -eq 1 ]; then
+    note "Result: NOT usable yet. Gentoo needs x11-drivers/nvidia-drivers-$nvidia_needed first"
+    note "(or wait until CachyOS builds for ${nvidia_gentoo:-your version})."
+elif [ "$installed_kernel" = "$offered_kernel" ]; then
+    note "Result: you already have this kernel. Nothing to update."
+else
+    note "Result: this kernel fits this system and can be installed."
+fi
+
+if [ "$list_only" -eq 1 ]; then
+    note "Nothing was downloaded (--list)."
+    exit 0
+fi
+if [ "$nvidia_mismatch" -eq 1 ]; then
+    echo
+    echo "Stopped before downloading. Your current files in $staging were left as they are." >&2
+    exit 3
+fi
+
+say "Downloading and checking the packages"
+for pkg in "${PACKAGES[@]}"; do
+    target=$pkgdir/${file[$pkg]}
+    if [ -f "$target" ] && echo "${sum[$pkg]}  $target" | sha256sum -c --status; then
+        note "${file[$pkg]}: already here, checksum correct"
+        continue
+    fi
+    note "${file[$pkg]}"
+    curl -fL --retry 3 --connect-timeout 20 --progress-bar -o "$target.part" "$MIRROR/${file[$pkg]}" \
+        || die "Download of ${file[$pkg]} failed."
+    echo "${sum[$pkg]}  $target.part" | sha256sum -c --status \
+        || die "${file[$pkg]} does not match the checksum in the index. The partial file is kept as $target.part."
+    mv "$target.part" "$target"
+done
+
+say "Unpacking into $staging"
+if [ -e "$staging" ] && [ -n "$(ls -A "$staging" 2>/dev/null)" ] && [ ! -f "$staging/EAC-STAGING-INFO" ]; then
+    die "$staging exists and was not created by this script. Remove it yourself or choose another folder."
+fi
+# Keep the files of a different kernel version, so that it can be installed again.
+if [ -f "$staging/EAC-STAGING-INFO" ]; then
+    old_version=$(sed -n 's/^PACKAGE_VERSION=//p' "$staging/EAC-STAGING-INFO")
+    if [ -n "$old_version" ] && [ "$old_version" != "${version[linux-cachyos-eac]}" ]; then
+        if [ -e "$staging.previous" ] && [ ! -f "$staging.previous/EAC-STAGING-INFO" ]; then
+            die "$staging.previous exists and was not created by this script. Remove it yourself."
+        fi
+        rm -rf -- "$staging.previous"
+        mv -- "$staging" "$staging.previous"
+        note "Kept the previous files ($old_version) in $staging.previous"
+    fi
+fi
+rm -rf -- "$staging"
+mkdir -p "$staging"
+for pkg in "${PACKAGES[@]}"; do
+    bsdtar -xf "$pkgdir/${file[$pkg]}" -C "$staging" --no-same-owner \
+        --exclude .BUILDINFO --exclude .MTREE --exclude .PKGINFO --exclude .INSTALL
+done
+
+mapfile -t releases < <(find "$staging/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n')
+[ "${#releases[@]}" -eq 1 ] || die "Expected one kernel in the packages, found: ${releases[*]:-none}"
+krel=${releases[0]}
+moddir=$staging/usr/lib/modules/$krel
+vmlinuz=$moddir/vmlinuz
+sdboot=$staging/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed
+ca=$staging/usr/share/cachyos-eac/cachyos-eac-ca.crt
+for needed in "$vmlinuz" "$sdboot" "$ca" "$staging/usr/share/cachyos-eac/cachyos-eac-ca.der" \
+              "$staging/var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der"; do
+    [ -f "$needed" ] || die "Missing in the packages: ${needed#"$staging"/}"
+done
+nvidia_ko=$moddir/extramodules/nvidia.ko.zst
+if [ "$want_nvidia" -eq 1 ] && [ ! -f "$nvidia_ko" ]; then
+    die "Missing in the packages: ${nvidia_ko#"$staging"/}"
+fi
+
+say "Checking the certificate"
+fingerprint=$(openssl x509 -in "$ca" -noout -fingerprint -sha256 | cut -d= -f2)
+[ "$fingerprint" = "$CA_FINGERPRINT" ] \
+    || die "The certificate in the package has fingerprint $fingerprint, not the expected $CA_FINGERPRINT. Do not use these files."
+cmp -s <(openssl x509 -in "$ca" -outform DER) "$staging/var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der" \
+    || die "The certificate copies inside the package differ from each other."
+note "CachyOS EAC CA: fingerprint matches the one published in CachyOS's GitHub sources"
+note "$(openssl x509 -in "$ca" -noout -subject -enddate | tr '\n' ' ')"
+
+say "Checking the Secure Boot signatures"
+if command -v sbverify >/dev/null; then
+    for signed in "$vmlinuz" "$sdboot"; do
+        sbverify --cert "$ca" "$signed" >/dev/null 2>&1 || die "${signed#"$staging"/} is not signed by the CachyOS EAC CA."
+        note "${signed#"$staging"/}: signed by the CachyOS EAC CA"
+    done
+else
+    note "sbverify is not installed yet (app-crypt/sbsigntools), so the signatures were not checked here."
+    note "install-eac-boot checks them and refuses to continue without it."
+fi
+
+say "Versions"
+note "Kernel:                      $krel"
+nvidia_module=""
+if [ "$want_nvidia" -eq 1 ]; then
+    nvidia_module=$(modinfo -F version "$nvidia_ko")
+    note "NVIDIA modules built for:    $nvidia_module"
+    note "NVIDIA driver on Gentoo:     ${nvidia_gentoo:-not installed}"
+else
+    note "NVIDIA:                      not used on this system"
+fi
+
+{
+    echo "KERNEL_RELEASE=$krel"
+    echo "PACKAGE_VERSION=${version[linux-cachyos-eac]}"
+    echo "NVIDIA_VERSION=$nvidia_module"
+    echo "FETCHED=$(date +%Y-%m-%d)"
+} > "$staging/EAC-STAGING-INFO"
+
+if [ "$want_nvidia" -eq 1 ] && [ "$nvidia_module" != "$nvidia_gentoo" ]; then
+    echo
+    echo "The NVIDIA versions differ. The modules and Gentoo's driver must be exactly the same" >&2
+    echo "version, so install x11-drivers/nvidia-drivers-$nvidia_module on Gentoo first" >&2
+    echo "(or wait until CachyOS builds for ${nvidia_gentoo:-your version}). install-eac-boot refuses until they match." >&2
+    exit 3
+fi
+say "Done. The files are ready in $staging. Next: ./install-eac-boot --dry-run"
+if [ -f "$staging.previous/EAC-STAGING-INFO" ]; then
+    note "To go back to the previous kernel later: sudo EAC_STAGING=$staging.previous $here/install-eac-boot"
+fi
+
+```
+
+`eac-boot/install-eac-boot`:
+
+```
+#!/bin/bash
+# install-eac-boot: put the files that fetch-cachyos-eac unpacked into place and
+# create a separate boot entry for them.
+#
+#   ./install-eac-boot --dry-run     show every step, change nothing (no sudo needed)
+#   sudo ./install-eac-boot          do it
+#
+# What it changes:
+#   /usr/lib/modules/<kernel>-cachyos-eac      the EAC kernel's modules (new folder)
+#   /var/lib/eac-gentoo/                       initramfs built by dracut, and a note of what was installed
+#   <ESP>/EFI/cachyos-eac/                     signed boot manager, kernel, initramfs
+#   <ESP>/loader/                              one boot entry (and loader.conf if missing)
+#   one new firmware boot entry, NOT added to the boot order
+#   /usr/share/cachyos-eac/, /var/lib/sbctl/keys/custom/db/   the CA certificate
+#   /boot/bzImage-9999-eac-<kernel>-cachyos-eac   a copy of the signed kernel, so that kernel
+#                                              clean-up tools leave the EAC kernel alone
+#   /etc/xdg/eclean-kernel.rc                  only if eclean-kernel is installed and has no such file
+# What it never touches: GRUB, your Gentoo kernels, the boot order, Secure Boot keys.
+#
+# Run it again after every new fetch-cachyos-eac; it replaces the previous EAC kernel.
+set -euo pipefail
+export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+# Kernel options Easy Anti-Cheat checks for, as listed by CachyOS for its EAC kernel.
+EAC_REQ="lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1"
+ESP=${EAC_ESP:-/boot/efi}
+LABEL=${EAC_LABEL:-Gentoo EAC}
+LOADER='\EFI\cachyos-eac\systemd-bootx64.efi'
+MIN_FREE_KB=400000
+
+here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+staging=${EAC_STAGING:-$here/staging}
+
+die()  { echo "Error: $*" >&2; exit 1; }
+say()  { echo; echo "==> $*"; }
+note() { echo "    $*"; }
+
+dry=0
+case "${1:-}" in
+    --dry-run) dry=1 ;;
+    "") ;;
+    *) echo "Usage: $0 [--dry-run]" >&2; exit 2 ;;
+esac
+run() {
+    echo "    + $*"
+    if [ "$dry" -eq 0 ]; then "$@"; fi
+}
+
+if [ "$dry" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+    die "Run this with sudo, or with --dry-run to see what it would do."
+fi
+for tool in findmnt lsblk df modinfo depmod dracut efibootmgr openssl install cmp; do
+    command -v "$tool" >/dev/null || die "$tool is not installed."
+done
+
+# ---------------------------------------------------------------- what we have
+say "Checking the unpacked files"
+[ -f "$staging/EAC-STAGING-INFO" ] || die "$staging is not ready. Run ./fetch-cachyos-eac first."
+mapfile -t releases < <(find "$staging/usr/lib/modules" -mindepth 1 -maxdepth 1 -type d -printf '%f\n')
+[ "${#releases[@]}" -eq 1 ] || die "Expected one kernel in $staging, found: ${releases[*]:-none}"
+krel=${releases[0]}
+[[ "$krel" =~ ^[0-9][A-Za-z0-9._-]*-cachyos-eac$ ]] || die "Unexpected kernel name: $krel"
+moddir=$staging/usr/lib/modules/$krel
+vmlinuz=$moddir/vmlinuz
+sdboot=$staging/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed
+ca=$staging/usr/share/cachyos-eac/cachyos-eac-ca.crt
+ca_der=$staging/usr/share/cachyos-eac/cachyos-eac-ca.der
+ca_sbctl=$staging/var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+nvidia_ko=$moddir/extramodules/nvidia.ko.zst
+for needed in "$vmlinuz" "$sdboot" "$ca" "$ca_der" "$ca_sbctl"; do
+    [ -f "$needed" ] || die "Missing: $needed"
+done
+note "Kernel: $krel"
+
+nvidia_module=""
+nvidia_gentoo=$(find /var/db/pkg/x11-drivers -maxdepth 1 -name 'nvidia-drivers-*' -printf '%f\n' 2>/dev/null \
+                | sed -E 's/^nvidia-drivers-//; s/-r[0-9]+$//' | head -1)
+if [ -f "$nvidia_ko" ]; then
+    [ -n "$nvidia_gentoo" ] || die "The downloaded files contain NVIDIA modules, but x11-drivers/nvidia-drivers is not installed."
+    nvidia_module=$(modinfo -F version "$nvidia_ko")
+    [ "$nvidia_module" = "$nvidia_gentoo" ] \
+        || die "The NVIDIA modules are built for $nvidia_module but Gentoo has driver $nvidia_gentoo. They must be identical."
+    note "NVIDIA: modules and Gentoo's driver are both $nvidia_module"
+elif [ -n "$nvidia_gentoo" ]; then
+    die "Gentoo has the NVIDIA driver installed, but the downloaded files contain no NVIDIA modules. Run ./fetch-cachyos-eac again without EAC_NVIDIA=no."
+else
+    # This path has not been run on real hardware yet.
+    note "NVIDIA: not used on this system, so no NVIDIA modules are installed"
+fi
+
+# Exactly one signature, and it has to come from CachyOS. A second signature
+# (for example from sbctl) makes Easy Anti-Cheat reject the file.
+check_signed() {
+    local signatures
+    sbverify --cert "$ca" "$1" >/dev/null 2>&1 || die "$1 is not signed by the CachyOS EAC CA."
+    signatures=$(sbverify --list "$1" 2>/dev/null | grep -c '^signature' || true)
+    [ "$signatures" -eq 1 ] || die "$1 carries $signatures signatures; it must carry exactly one."
+}
+if command -v sbverify >/dev/null; then
+    check_signed "$vmlinuz"
+    check_signed "$sdboot"
+    note "Kernel and boot manager: signed by the CachyOS EAC CA, one signature each"
+    have_sbverify=1
+elif [ "$dry" -eq 1 ]; then
+    note "sbverify is not installed (app-crypt/sbsigntools): the real run stops here until it is."
+    have_sbverify=0
+else
+    die "sbverify is not installed. Install app-crypt/sbsigntools first; the signatures must be checked."
+fi
+
+# ---------------------------------------------------------- where it will go
+say "Checking the EFI system partition"
+[ "$(findmnt -no TARGET --target "$ESP" 2>/dev/null)" = "$ESP" ] || die "$ESP is not a mount point."
+[ "$(findmnt -no FSTYPE "$ESP")" = vfat ] || die "$ESP is not a FAT file system."
+esp_dev=$(findmnt -no SOURCE "$ESP")
+disk=/dev/$(lsblk -no PKNAME "$esp_dev")
+part=$(cat "/sys/class/block/$(basename "$esp_dev")/partition")
+free_kb=$(df -Pk "$ESP" | awk 'NR == 2 { print $4 }')
+[ "$free_kb" -ge "$MIN_FREE_KB" ] || die "$ESP has only $((free_kb / 1024)) MB free; $((MIN_FREE_KB / 1024)) MB are needed."
+read_only=0
+if findmnt -no OPTIONS "$ESP" | tr ',' '\n' | grep -qx ro; then read_only=1; fi
+note "$ESP is $esp_dev (disk $disk, partition $part), $((free_kb / 1024)) MB free, mounted $([ $read_only -eq 1 ] && echo read-only || echo read-write)"
+dest=$ESP/EFI/cachyos-eac
+
+# ------------------------------------------------------- kernel command line
+# The options of the running system, without what the boot loader added and
+# without earlier EAC options, followed by the EAC options. Set EAC_CMDLINE_BASE
+# to use other options instead of the running system's.
+base=${EAC_CMDLINE_BASE:-}
+if [ -z "$base" ]; then
+    for opt in $(< /proc/cmdline); do
+        case "$opt" in BOOT_IMAGE=*|initrd=*) continue ;; esac
+        skip=0
+        for req in $EAC_REQ; do
+            if [ "${opt%%=*}" = "${req%%=*}" ]; then skip=1; fi
+        done
+        if [ "$skip" -eq 0 ]; then base+="$opt "; fi
+    done
+fi
+base=${base% }
+[[ " $base " == *" root="* ]] || die "No root= option found for the boot entry."
+options="$base $EAC_REQ"
+entry_text=$(printf 'title   Gentoo (EAC, CachyOS kernel %s)\nlinux   /EFI/cachyos-eac/vmlinuz\ninitrd  /EFI/cachyos-eac/initrd\noptions %s\n' \
+             "${krel%-cachyos-eac}" "$options")
+say "The boot entry will be"
+printf '%s\n' "$entry_text" | sed 's/^/    /'
+
+# ------------------------------------------------------------------- install
+remounted=0
+cleanup() {
+    if [ "$remounted" -eq 1 ]; then
+        mount -o remount,ro "$ESP" || echo "Warning: could not put $ESP back to read-only." >&2
+    fi
+}
+trap cleanup EXIT
+
+say "Installing the kernel modules"
+target=/usr/lib/modules/$krel
+run rm -rf -- "$target.new"
+run cp -dR --preserve=mode,timestamps -- "$moddir" "$target.new"
+run chown -R root:root -- "$target.new"
+if [ -d "$target" ]; then
+    run rm -rf -- "$target.old"
+    run mv -- "$target" "$target.old"
+fi
+run mv -- "$target.new" "$target"
+run rm -rf -- "$target.old"
+run depmod "$krel"
+
+say "Building the initramfs with dracut"
+run install -d /var/lib/eac-gentoo
+initramfs=/var/lib/eac-gentoo/initramfs-$krel.img
+run dracut --force --kver "$krel" "$initramfs"
+
+say "Copying the boot files to $dest"
+if [ "$read_only" -eq 1 ]; then
+    run mount -o remount,rw "$ESP"
+    if [ "$dry" -eq 0 ]; then remounted=1; fi
+fi
+run install -d "$dest" "$ESP/loader/entries"
+run install -m 0644 "$vmlinuz" "$dest/vmlinuz"
+run install -m 0644 "$sdboot" "$dest/systemd-bootx64.efi"
+run install -m 0644 "$initramfs" "$dest/initrd"
+echo "    + write $ESP/loader/entries/gentoo-eac.conf"
+if [ "$dry" -eq 0 ]; then
+    printf '%s\n' "$entry_text" > "$ESP/loader/entries/gentoo-eac.conf"
+fi
+if [ ! -e "$ESP/loader/loader.conf" ]; then
+    echo "    + write $ESP/loader/loader.conf (default gentoo-eac.conf, timeout 3)"
+    if [ "$dry" -eq 0 ]; then
+        printf 'default gentoo-eac.conf\ntimeout 3\neditor no\n' > "$ESP/loader/loader.conf"
+    fi
+else
+    note "$ESP/loader/loader.conf exists and is left as it is"
+fi
+
+if [ "$dry" -eq 0 ]; then
+    cmp -s "$vmlinuz" "$dest/vmlinuz" || die "The kernel on $ESP differs from the downloaded one."
+    cmp -s "$sdboot" "$dest/systemd-bootx64.efi" || die "The boot manager on $ESP differs from the downloaded one."
+    cmp -s "$initramfs" "$dest/initrd" || die "The initramfs on $ESP differs from $initramfs."
+    check_signed "$dest/vmlinuz"
+    check_signed "$dest/systemd-bootx64.efi"
+    note "Copies on $ESP are identical to the downloads and still signed by CachyOS"
+fi
+
+# ------------------------------------------------ kernel clean-up tools
+# eclean-kernel looks in /boot and /lib/modules. Without the steps below two
+# things go wrong:
+#  - the "loader" folder on the EFI partition makes it choose its Boot Loader
+#    Specification layout, in which it finds none of the Gentoo kernels and aborts;
+#  - in its standard layout it takes the EAC kernel's modules for leftovers,
+#    because that kernel's image is not in /boot, and removes them.
+# So a copy of the signed kernel is kept in /boot under a name that GRUB does not
+# pick up ("bzImage-") and that sorts as the newest version ("9999"). That makes
+# the EAC kernel a complete kernel which is never offered for removal. It counts
+# as one of the kernels that "eclean-kernel -n" keeps.
+say "Making kernel clean-up tools leave the EAC kernel alone"
+keep_image=/boot/bzImage-9999-eac-$krel
+for old in /boot/bzImage-9999-eac-*-cachyos-eac /boot/initramfs-*-cachyos-eac.img \
+           /var/lib/eac-gentoo/initramfs-*-cachyos-eac.img; do
+    [ -e "$old" ] || continue
+    if [ "$old" != "$keep_image" ] && [ "$old" != "$initramfs" ]; then
+        run rm -f -- "$old"
+    fi
+done
+run install -m 0644 "$vmlinuz" "$keep_image"
+eclean_rc=/etc/xdg/eclean-kernel.rc
+if ! command -v eclean-kernel >/dev/null; then
+    note "eclean-kernel is not installed, so it needs no settings"
+elif [ ! -e "$eclean_rc" ]; then
+    echo "    + write $eclean_rc (-L std)"
+    if [ "$dry" -eq 0 ]; then
+        install -d /etc/xdg
+        printf '%s\n' \
+            '# added by install-eac-boot: keep eclean-kernel on the standard /boot layout.' \
+            '# The loader folder on the EFI partition would otherwise make it switch layouts and abort.' \
+            '-L std' > "$eclean_rc"
+    fi
+elif grep -q -E -- '(^|[[:space:]])(-L|--layout)([[:space:]=]|$)' "$eclean_rc"; then
+    note "$eclean_rc already sets a layout and is left as it is"
+else
+    note "$eclean_rc exists without a layout setting. Add a line \"-L std\" to it,"
+    note "otherwise eclean-kernel aborts because of the loader folder on the EFI partition."
+fi
+
+say "Firmware boot entry"
+existing=$(efibootmgr 2>/dev/null | grep -i -F "$LOADER" | grep -o -E '^Boot[0-9A-Fa-f]{4}' | head -1 || true)
+if [ -n "$existing" ]; then
+    note "$existing already points to the EAC boot manager"
+else
+    # --create-only: the entry exists but is not put into the boot order, so GRUB stays first.
+    run efibootmgr --quiet --create-only --disk "$disk" --part "$part" --label "$LABEL" --loader "$LOADER"
+fi
+
+say "Storing the certificate for the key enrolment and for eac-check"
+run install -D -m 0644 "$ca" /usr/share/cachyos-eac/cachyos-eac-ca.crt
+run install -D -m 0644 "$ca_der" /usr/share/cachyos-eac/cachyos-eac-ca.der
+run install -D -m 0644 "$ca_sbctl" /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+
+echo "    + write /var/lib/eac-gentoo/state"
+if [ "$dry" -eq 0 ]; then
+    install -d /var/lib/eac-gentoo
+    printf 'KERNEL_RELEASE=%s\nNVIDIA_VERSION=%s\nINSTALLED=%s\nESP=%s\n' \
+        "$krel" "$nvidia_module" "$(date +%Y-%m-%d)" "$ESP" > /var/lib/eac-gentoo/state
+fi
+
+older=$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -name '*-cachyos-eac' ! -name "$krel" -printf '%p ' 2>/dev/null || true)
+if [ -n "$older" ]; then
+    say "Modules of older EAC kernels are still on disk"
+    note "They are no longer used. A kernel clean-up tool removes them as leftovers, or do it yourself:"
+    note "sudo rm -rf $older"
+fi
+
+if [ "$dry" -eq 1 ]; then
+    say "Dry run finished. Nothing was changed."
+    if [ "$have_sbverify" -eq 0 ]; then note "Install app-crypt/sbsigntools before the real run."; fi
+else
+    number=$(efibootmgr | grep -i -F "$LOADER" | grep -o -E '^Boot[0-9A-Fa-f]{4}' | head -1 || true)
+    say "Done"
+    order=$(efibootmgr | sed -n 's/^BootOrder: //p')
+    if [ -n "$number" ] && printf '%s\n' "$order" | tr ',' '\n' | grep -q -i -x "${number#Boot}"; then
+        note "Firmware entry: $number \"$LABEL\". It is in the boot order ($order); the first entry there still starts by default."
+    else
+        note "Firmware entry: ${number:-not found} \"$LABEL\". It is not in the boot order, so your normal boot loader still starts by default."
+    fi
+    note "Start it once with: sudo $here/eac-entry reboot"
+fi
+
+```
+
+`eac-openrc/README.md`:
+
+```md
+# eac-openrc
+
+Runs Epic's Easy Anti-Cheat (EAC Linux v2) service on Gentoo with OpenRC.
+
+Epic's service is an ordinary program that systemd starts on demand. This adapter replaces only that starting mechanism. It runs Epic's own unmodified program and changes nothing that Easy Anti-Cheat checks, so it does not help a system pass a check it would otherwise fail.
+
+It is one part of the whole route. The step-by-step instructions, including how to run Epic's setup program, are in `../README.md`, step 1.
+
+## Files
+
+| File | Installed as | What it does |
+|---|---|---|
+| `eac-activate` | `/usr/local/libexec/eac-openrc/eac-activate` | Listens on the socket the game connects to, starts Epic's service the way systemd would, waits for it to report ready |
+| `systemctl` | `/usr/local/libexec/eac-openrc/bin/systemctl` | Answers the `systemctl` commands Epic's setup program uses by driving OpenRC |
+| `systemd-run` | `/usr/local/libexec/eac-openrc/bin/systemd-run` | Records the call in the system log and fails; OpenRC has no equivalent |
+| `easyanticheat_eos.initd` | `/etc/init.d/easyanticheat_eos` | OpenRC service that keeps `eac-activate` running |
+| `easyanticheat_eos.confd` | `/etc/conf.d/easyanticheat_eos` | Settings |
+| `install.sh`, `uninstall.sh` | | Copy or remove the files above and the library link |
+| `tests/selftest.py` | | Tests the mechanics with a stand-in service |
+
+The two stand-ins are kept off the normal `PATH` on purpose. They are offered only to Epic's setup program (by the command in the procedure) and to Epic's service (by `eac-activate`).
+
+## What Epic's programs need, read from Epic's setup program
+
+Read on 2026-12-04 from the text inside `easyanticheat_eos_setup` version 0.1.7, without running it:
+
+- **Library:** `libsystemd.so.0`, of which it uses three functions (`sd_listen_fds`, `sd_notify` and a socket check). This system has no such library. elogind's library provides all three under the same version tags, so `install.sh` links it into `/usr/local/libexec/eac-openrc/lib/`, a folder used for Epic's programs only.
+- **Unit files:** socket `ListenSequentialPacket=@easyanticheat_eos`; service `ExecStart=/usr/local/bin/easyanticheat_eos`, `Type=notify`, `NotifyAccess=main`, `NonBlocking=yes`, `Environment="EAC_MODE_SERVICE=1"`, `TimeoutStartSec=10`, start limit 20 in 10 seconds. The adapter's defaults match these.
+- **Commands:** `systemctl --version`, `daemon-reload`, `stop easyanticheat_eos.*`, `enable`, `is-enabled`, and one use of `systemd-run`.
+- **Authorization:** each user who plays needs a file named after their user ID in `/var/lib/easyanticheat_eos/authorizedusers/`. Epic's setup program writes it for the user who runs it through `sudo`.
+
+## What is tested and what is not
+
+Tested with `./tests/selftest.py` (44 checks, all passing), using a stand-in for Epic's service:
+
+- A game connection that arrives before the service runs is handed to it and answered.
+- The service receives the socket and environment systemd would give it.
+- A second start works, and the adapter keeps running between starts.
+- A service that exits early or never reports ready is ended, logged, and does not cause a restart loop.
+- Stopping or killing the adapter also ends the service and frees the socket.
+- The `systemctl` stand-in accepts the unit names Epic's setup program uses and refuses everything else.
+
+Not tested yet:
+
+- Epic's service with a game attached. On 2026-12-04 Epic's setup program installed here, its `verify-installation` check returned exit code 0, and the adapter started Epic's real service on demand; no game has used it yet.
+- `systemctl` calls other than the three an install makes (`daemon-reload`, `start easyanticheat_eos.socket`, `--quiet stop easyanticheat_eos.service`, taken from Epic's own log). An update or an uninstall may make others.
+- What Epic's program uses `systemd-run` for. If it is needed, the system log will show the call.
+- How a game starts its own copy of Epic's setup program from inside the launcher, and whether that copy finds the library and the stand-in.
+- The OpenRC service file running as root beyond what you have already done by installing and starting it.
+
+## When something goes wrong
+
+| What you see | Where to look |
+|---|---|
+| "error while loading shared libraries: libsystemd.so.0" | The program was started without `LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib` |
+| The game says the anti-cheat service is missing or unavailable | `/var/log/easyanticheat_eos.log`. Each game start should log "a client connected" |
+| Log says "did not report ready" or "before it reported ready" | Lines from Epic's service are in the same log |
+| Log says the socket "is already in use" | An earlier copy is still running: `sudo rc-service easyanticheat_eos stop`, then `sudo pkill -f '^/usr/local/bin/easyanticheat_eos'` |
+| A game or the launcher reports the service as not installed although phase 1 passed | The game runs its own copy of Epic's setup program, which needs the library and the stand-in too. Start the launcher once with `PATH=/usr/local/libexec/eac-openrc/bin:$PATH LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib` in front of its command, then check the system log as in the next row |
+| Epic's setup program fails | Every call it made is in the system log under the tags `eac-openrc-systemctl` and `eac-openrc-systemd-run` (with metalog: `sudo grep eac-openrc- /var/log/everything/current`). Lines with REFUSED are commands the stand-in does not know |
+
+Two things this adapter deliberately does not do, because they would make other software on the system believe systemd is running: it does not put `systemctl` on the normal `PATH`, and it does not create `/run/systemd/system`.
+
+## Remove
+
+Remove Epic's files first, while the adapter is still installed, then the adapter:
+
+```bash
+sudo env PATH=/usr/local/libexec/eac-openrc/bin:/usr/sbin:/usr/bin LD_LIBRARY_PATH=/usr/local/libexec/eac-openrc/lib /usr/local/bin/easyanticheat_eos uninstall standalone
+```
+
+```bash
+sudo ./uninstall.sh
+```
+
+```
+
+`eac-openrc/eac-activate`:
+
+```
+#!/usr/bin/python3 -I
+"""Start Epic's Easy Anti-Cheat service on demand on a system without systemd.
+
+systemd would hold a listening socket, start the service when a game connects,
+hand the socket over as file descriptor 3 and wait for the service to report
+that it is ready.  This program does those four things and nothing else.  It
+runs Epic's own unmodified program and changes nothing that Easy Anti-Cheat
+checks.
+
+The defaults below match the unit files embedded in Epic's setup program
+(version 0.1.7, read on 2026-12-04).  Run with --check after Epic's installer
+has run: it compares them with the unit files the installer actually wrote.
+"""
+
+import argparse
+import collections
+import ctypes
+import errno
+import os
+import re
+import select
+import shlex
+import shutil
+import signal
+import socket
+import struct
+import sys
+import tempfile
+import time
+
+# --- defaults (all can be changed in /etc/conf.d/easyanticheat_eos) ---------
+SOCKET_NAME = "easyanticheat_eos"            # ListenSequentialPacket=@easyanticheat_eos
+SOCKET_TYPE = "seqpacket"
+DAEMON = "/usr/local/bin/easyanticheat_eos"  # ExecStart=
+DAEMON_ENV = ("EAC_MODE_SERVICE=1",)         # Environment=
+FD_NAME = "easyanticheat_eos.socket"         # systemd's default name for the handed-over socket
+SERVICE_TYPE = "notify"                      # Type=notify, NotifyAccess=main
+NONBLOCKING = True                           # NonBlocking=yes
+LIB_DIR = "/usr/local/libexec/eac-openrc/lib"
+RUNTIME_DIR = "/run"
+READY_TIMEOUT = 90.0      # Epic's unit says TimeoutStartSec=10; waiting longer does no harm
+STOP_TIMEOUT = 30.0
+BURST, BURST_WINDOW = 20, 10.0  # StartLimitBurst=20, StartLimitIntervalSec=10
+UNIT_DIRS = ("/etc/systemd/system", "/usr/local/lib/systemd/system",
+             "/usr/lib/systemd/system", "/lib/systemd/system")
+SERVICE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+SOCK_TYPES = {"seqpacket": socket.SOCK_SEQPACKET, "stream": socket.SOCK_STREAM}
+PR_SET_PDEATHSIG = 1
+
+stop_requested = False
+
+
+def log(message):
+    print(time.strftime("%Y-%m-%d %H:%M:%S"), message, flush=True)
+
+
+def fatal(message, code=1):
+    log("ERROR: " + message)
+    raise SystemExit(code)
+
+
+def yes_no(value):
+    if value.lower() in ("yes", "true", "1", "on"):
+        return True
+    if value.lower() in ("no", "false", "0", "off"):
+        return False
+    raise argparse.ArgumentTypeError("expected yes or no")
+
+
+def parse_args(argv):
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--socket-name", default=SOCKET_NAME)
+    p.add_argument("--socket-type", default=SOCKET_TYPE, choices=sorted(SOCK_TYPES))
+    p.add_argument("--daemon", default=DAEMON)
+    p.add_argument("--daemon-arg", action="append", default=[])
+    p.add_argument("--env", action="append", default=None, metavar="KEY=VALUE")
+    p.add_argument("--fd-name", default=FD_NAME)
+    p.add_argument("--service-type", default=SERVICE_TYPE, choices=("notify", "simple"))
+    p.add_argument("--nonblocking", default=NONBLOCKING, type=yes_no)
+    p.add_argument("--lib-dir", default=LIB_DIR)
+    p.add_argument("--runtime-dir", default=RUNTIME_DIR)
+    p.add_argument("--ready-timeout", default=READY_TIMEOUT, type=float)
+    p.add_argument("--stop-timeout", default=STOP_TIMEOUT, type=float)
+    p.add_argument("--unit-dir", action="append", default=None,
+                   help="where to look for Epic's unit files (for --check)")
+    p.add_argument("--check", action="store_true",
+                   help="print the settings, compare them with Epic's unit files, and exit")
+    args = p.parse_args(argv)
+    if args.env is None:
+        args.env = list(DAEMON_ENV)
+    for item in args.env:
+        if "=" not in item or item.startswith("="):
+            p.error(f"--env needs KEY=VALUE, got {item!r}")
+    if not os.path.isabs(args.daemon):
+        p.error("--daemon must be an absolute path")
+    args.unit_dirs = tuple(args.unit_dir) if args.unit_dir else UNIT_DIRS
+    return args
+
+
+# --- safety checks ----------------------------------------------------------
+
+def root_only_problem(path):
+    """Return why `path` could be changed by a non-root user, or None."""
+    if os.geteuid() != 0:
+        return None          # unprivileged test runs: nothing to protect
+    for item in (path, os.path.dirname(path) or "/"):
+        try:
+            st = os.stat(item)
+        except OSError as exc:
+            return f"{item}: {exc.strerror}"
+        if st.st_uid != 0:
+            return f"{item} is not owned by root"
+        if st.st_mode & 0o022:
+            return f"{item} is writable by group or others"
+    return None
+
+
+def daemon_problem(args):
+    if not os.path.isfile(args.daemon):
+        return f"{args.daemon} does not exist (has Epic's installer been run?)"
+    if not os.access(args.daemon, os.X_OK):
+        return f"{args.daemon} is not executable"
+    return root_only_problem(args.daemon)
+
+
+def service_path():
+    """PATH for Epic's service.  It calls systemctl itself (for example when it updates),
+    so the stand-in that sits next to this program comes first, for the service only."""
+    stand_in = os.path.join(os.path.dirname(os.path.realpath(__file__)), "bin")
+    if os.path.isfile(os.path.join(stand_in, "systemctl")):
+        problem = root_only_problem(os.path.join(stand_in, "systemctl"))
+        if problem is None:
+            return stand_in + ":" + SERVICE_PATH
+        log(f"WARNING: not offering the systemctl stand-in to the service: {problem}")
+    return SERVICE_PATH
+
+
+def usable_lib_dir(args):
+    """The private library folder, if it holds a libsystemd.so.0 that is safe to load."""
+    lib = os.path.join(args.lib_dir, "libsystemd.so.0")
+    if not os.path.exists(lib):
+        return None
+    problem = root_only_problem(os.path.realpath(lib)) or root_only_problem(lib)
+    if problem:
+        log(f"WARNING: ignoring {args.lib_dir}: {problem}")
+        return None
+    return args.lib_dir
+
+
+# --- comparison with Epic's unit files --------------------------------------
+
+def read_unit(path):
+    """Very small reader: {section: [(key, value), ...]}.  Not a general unit parser."""
+    sections, current = collections.defaultdict(list), None
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        for raw in handle:
+            line = raw.strip()
+            if not line or line[0] in "#;":
+                continue
+            if line.startswith("[") and line.endswith("]"):
+                current = line[1:-1]
+                continue
+            match = re.match(r"([A-Za-z0-9]+)\s*=\s*(.*)$", line)
+            if match and current:
+                sections[current].append((match.group(1), match.group(2).strip()))
+    return sections
+
+
+def find_unit(args, name):
+    for directory in args.unit_dirs:
+        path = os.path.join(directory, name)
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def compare_with_units(args):
+    """Log every place where Epic's unit files disagree with the adapter's settings.
+    Returns the number of disagreements, or None when no unit file was found."""
+    socket_unit = args.fd_name if args.fd_name.endswith(".socket") else args.socket_name + ".socket"
+    service_unit = socket_unit[:-len(".socket")] + ".service"
+    found, differences, ignored = [], [], []
+    conf = "/etc/conf.d/easyanticheat_eos"
+
+    path = find_unit(args, socket_unit)
+    if path:
+        found.append(path)
+        listen = {"ListenSequentialPacket": "seqpacket", "ListenStream": "stream",
+                  "ListenDatagram": "datagram"}
+        for key, value in read_unit(path).get("Socket", []):
+            if key in listen:
+                if listen[key] != args.socket_type:
+                    differences.append(f"{path}: socket type is {listen[key]}, adapter uses "
+                                       f"{args.socket_type} (EAC_SOCKET_TYPE in {conf})")
+                if value != "@" + args.socket_name:
+                    differences.append(f"{path}: address is {value}, adapter listens on "
+                                       f"@{args.socket_name} (EAC_SOCKET_NAME in {conf})")
+            elif key.startswith("Listen"):
+                differences.append(f"{path}: {key}={value} is a kind of socket this adapter cannot provide")
+            elif key == "Accept" and value.lower() in ("yes", "true", "1", "on"):
+                differences.append(f"{path}: Accept=yes (one service per connection), which this adapter does not do")
+            else:
+                ignored.append(f"{key}={value}")
+
+    path = find_unit(args, service_unit)
+    if path:
+        found.append(path)
+        unit_env = []
+        for key, value in read_unit(path).get("Service", []):
+            if key == "ExecStart":
+                words = shlex.split(value.lstrip("-@:+!"))
+                if words and words[0] != args.daemon:
+                    differences.append(f"{path}: starts {words[0]}, adapter starts {args.daemon} "
+                                       f"(EAC_DAEMON in {conf})")
+                if words[1:] != args.daemon_arg:
+                    differences.append(f"{path}: arguments are {words[1:]}, adapter passes {args.daemon_arg}")
+            elif key == "Type":
+                if value != args.service_type:
+                    differences.append(f"{path}: Type={value}, adapter uses {args.service_type} "
+                                       f"(EAC_SERVICE_TYPE in {conf})")
+            elif key == "NonBlocking":
+                unit_nonblocking = value.lower() in ("yes", "true", "1", "on")
+                if unit_nonblocking != args.nonblocking:
+                    differences.append(f"{path}: NonBlocking={value}, adapter uses "
+                                       f"{'yes' if args.nonblocking else 'no'} (EAC_NONBLOCKING in {conf})")
+            elif key == "Environment":
+                unit_env.extend(shlex.split(value))
+            else:
+                ignored.append(f"{key}={value}")
+        if sorted(unit_env) != sorted(args.env):
+            differences.append(f"{path}: environment is {sorted(unit_env)}, adapter sets "
+                               f"{sorted(args.env)} (EAC_DAEMON_ENV in {conf})")
+
+    if not found:
+        log("No unit files from Epic's installer found in " + ", ".join(args.unit_dirs)
+            + "; the adapter's settings could not be compared with them.")
+        return None
+    for line in differences:
+        log("WARNING: " + line)
+    if ignored:
+        log("Settings in Epic's unit files that this adapter does not apply: " + "; ".join(ignored))
+    if not differences:
+        log("The adapter's settings agree with " + " and ".join(found) + ".")
+    return len(differences)
+
+
+def report(args):
+    log(f"socket: @{args.socket_name} ({args.socket_type}, "
+        f"{'non-blocking' if args.nonblocking else 'blocking'}), handed over as '{args.fd_name}'")
+    log(f"service: {args.daemon} {' '.join(args.daemon_arg)}".rstrip()
+        + f" (type {args.service_type}), environment: {' '.join(args.env) or '(none)'}")
+    problem = daemon_problem(args)
+    log("service program: " + (f"NOT USABLE: {problem}" if problem else "present"))
+    lib_dir = usable_lib_dir(args)
+    log("private libsystemd.so.0: " + (f"in {lib_dir}" if lib_dir
+                                        else f"none in {args.lib_dir} (the system's own libraries are used)"))
+    return compare_with_units(args)
+
+
+# --- sockets ----------------------------------------------------------------
+
+def make_listener(args):
+    sock = socket.socket(socket.AF_UNIX, SOCK_TYPES[args.socket_type])
+    try:
+        sock.bind("\0" + args.socket_name)
+    except OSError as exc:
+        if exc.errno == errno.EADDRINUSE:
+            fatal(f"socket @{args.socket_name} is already in use. Another copy of this adapter, or "
+                  "Epic's service left over from an earlier run, still holds it. Stop that first "
+                  f"(rc-service easyanticheat_eos stop; pkill -f '^{args.daemon}').")
+        raise
+    sock.listen(socket.SOMAXCONN)
+    # The blocking mode travels with the socket to the service, as systemd's NonBlocking= does.
+    sock.setblocking(not args.nonblocking)
+    return sock
+
+
+def make_notify_socket(args):
+    directory = tempfile.mkdtemp(prefix="eac-openrc-", dir=args.runtime_dir)   # mode 0700
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
+    try:
+        sock.bind(os.path.join(directory, "notify"))
+    except OSError as exc:
+        shutil.rmtree(directory, ignore_errors=True)
+        fatal(f"cannot create the readiness socket in {directory}: {exc}. "
+              "Use a short --runtime-dir such as /run.")
+    sock.setblocking(False)
+    return sock, directory
+
+
+def drain_pending(listener):
+    """Close connections nobody will serve, so a failed start is not retried forever."""
+    closed = 0
+    while select.select([listener], [], [], 0)[0]:
+        try:
+            conn, _ = listener.accept()
+        except (BlockingIOError, InterruptedError):
+            break
+        conn.close()
+        closed += 1
+    if closed:
+        log(f"closed {closed} waiting connection(s); the game will report that the service is unavailable")
+
+
+def read_notifications(notify, main_pid):
+    """Return the notification lines sent by the service's main process (NotifyAccess=main)."""
+    lines = []
+    while True:
+        try:
+            data, ancillary, _, _ = notify.recvmsg(8192, socket.CMSG_SPACE(struct.calcsize("3i")))
+        except (BlockingIOError, InterruptedError):
+            return lines
+        sender = None
+        for level, kind, payload in ancillary:
+            if level == socket.SOL_SOCKET and kind == socket.SCM_CREDENTIALS and len(payload) >= 12:
+                sender = struct.unpack("3i", payload[:12])[0]
+        if sender == main_pid:
+            lines.extend(data.decode("utf-8", "replace").splitlines())
+
+
+# --- running the service ----------------------------------------------------
+
+def child_exec(args, listener, notify_path, lib_dir, path):
+    """Runs in the forked child: become Epic's service.  Never returns."""
+    try:
+        signal.set_wakeup_fd(-1)
+        for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGCHLD, signal.SIGXFSZ):
+            signal.signal(sig, signal.SIG_DFL)
+        # If this adapter dies, the service must not live on holding the socket.
+        ctypes.CDLL(None, use_errno=True).prctl(PR_SET_PDEATHSIG, int(signal.SIGKILL), 0, 0, 0)
+        if os.getppid() == 1:
+            os._exit(125)                      # the adapter is already gone
+        if listener.fileno() != 3:
+            os.dup2(listener.fileno(), 3)
+        os.set_inheritable(3, True)
+        null = os.open("/dev/null", os.O_RDONLY)
+        os.dup2(null, 0)
+        os.closerange(4, 65536)
+        env = {"PATH": path,
+               "LISTEN_PID": str(os.getpid()),   # must be the service's own pid
+               "LISTEN_FDS": "1",
+               "LISTEN_FDNAMES": args.fd_name}
+        if args.service_type == "notify":
+            env["NOTIFY_SOCKET"] = notify_path
+        if lib_dir:
+            env["LD_LIBRARY_PATH"] = lib_dir
+        for item in args.env:
+            key, _, value = item.partition("=")
+            env[key] = value
+        os.chdir("/")
+        os.execve(args.daemon, [args.daemon] + args.daemon_arg, env)
+    except BaseException as exc:               # noqa: BLE001 - must not fall back into the parent's code
+        try:
+            os.write(2, f"eac-activate: could not start {args.daemon}: {exc}\n".encode())
+        finally:
+            os._exit(126)
+
+
+def run_session(args, listener, notify, notify_path, wake):
+    """Start the service once and stay with it until it exits.  True if it became ready."""
+    problem = daemon_problem(args)
+    if problem:
+        log("ERROR: cannot start the service: " + problem)
+        return False
+    lib_dir = usable_lib_dir(args)
+    path = service_path()
+    read_notifications(notify, -1)             # forget messages from an earlier run
+
+    pid = os.fork()
+    if pid == 0:
+        child_exec(args, listener, notify_path, lib_dir, path)
+    log(f"a client connected; started {args.daemon} as pid {pid}")
+
+    ready = args.service_type != "notify"
+    started = time.monotonic()
+    kill_at = None
+    status = None
+    while status is None:
+        select.select([notify, wake], [], [], 0.5)
+        try:
+            os.read(wake, 512)
+        except BlockingIOError:
+            pass
+        for line in read_notifications(notify, pid):
+            if line == "READY=1" and not ready:
+                ready = True
+                log(f"service reported ready after {time.monotonic() - started:.1f}s")
+            elif line.startswith(("STATUS=", "ERRNO=", "STOPPING=")):
+                log("service: " + line)
+        done, raw = os.waitpid(pid, os.WNOHANG)
+        if done:
+            status = os.waitstatus_to_exitcode(raw)
+            break
+        now = time.monotonic()
+        if kill_at is None:
+            if stop_requested:
+                log("stop requested; asking the service to end")
+                os.kill(pid, signal.SIGTERM)
+                kill_at = now + args.stop_timeout
+            elif not ready and now - started > args.ready_timeout:
+                log(f"ERROR: the service did not report ready within {args.ready_timeout:.0f}s; ending it")
+                os.kill(pid, signal.SIGTERM)
+                kill_at = now + 10
+        elif now > kill_at:
+            log("the service ignored the request to end; killing it")
+            os.kill(pid, signal.SIGKILL)
+            kill_at = now + 3600
+
+    how = f"exit code {status}" if status >= 0 else f"signal {signal.Signals(-status).name}"
+    if ready:
+        log(f"service ended ({how}) after {time.monotonic() - started:.0f}s; waiting for the next game start")
+    else:
+        log(f"ERROR: service ended ({how}) before it reported ready")
+    return ready
+
+
+def on_stop(signum, _frame):
+    global stop_requested
+    stop_requested = True
+
+
+def main(argv):
+    args = parse_args(argv)
+    if args.check:
+        differences = report(args)
+        return 1 if differences else 0
+
+    log("eac-activate starting (socket activation for Epic's Easy Anti-Cheat service)")
+    report(args)
+    listener = make_listener(args)
+    notify, notify_dir = make_notify_socket(args)
+    notify_path = os.path.join(notify_dir, "notify")
+
+    wake, wake_w = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
+    signal.set_wakeup_fd(wake_w, warn_on_full_buffer=False)
+    signal.signal(signal.SIGTERM, on_stop)
+    signal.signal(signal.SIGINT, on_stop)
+    signal.signal(signal.SIGCHLD, lambda *_: None)   # only to wake the wait loop
+
+    recent = collections.deque()
+    try:
+        log(f"listening on @{args.socket_name}")
+        while not stop_requested:
+            readable, _, _ = select.select([listener, wake], [], [], None)
+            if wake in readable:
+                try:
+                    os.read(wake, 512)
+                except BlockingIOError:
+                    pass
+            if stop_requested or listener not in readable:
+                continue
+            now = time.monotonic()
+            while recent and now - recent[0] > BURST_WINDOW:
+                recent.popleft()
+            if len(recent) >= BURST:
+                log(f"ERROR: the service was started {BURST} times in {BURST_WINDOW:.0f}s; not retrying "
+                    "for the connections that are waiting")
+                drain_pending(listener)
+                recent.clear()
+                continue
+            recent.append(now)
+            if not run_session(args, listener, notify, notify_path, wake):
+                drain_pending(listener)
+    finally:
+        listener.close()
+        notify.close()
+        shutil.rmtree(notify_dir, ignore_errors=True)
+    log("stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+
+```
+
+`eac-openrc/easyanticheat_eos.confd`:
+
+```confd
+# /etc/conf.d/easyanticheat_eos
+# Settings for the eac-openrc adapter. Every value below is the default.
+#
+# The defaults match the unit files embedded in Epic's setup program (version
+# 0.1.7, read on 2026-12-04). After Epic's installer has run, check them with:
+#     rc-service easyanticheat_eos check
+# It compares them with the unit files the installer actually wrote.
+# Values must not contain spaces.
+
+# Abstract socket the game connects to, without the leading "@".
+#EAC_SOCKET_NAME="easyanticheat_eos"
+
+# seqpacket or stream.
+#EAC_SOCKET_TYPE="seqpacket"
+
+# Epic's service program, as placed by Epic's installer.
+#EAC_DAEMON="/usr/local/bin/easyanticheat_eos"
+
+# Environment for the service, as KEY=VALUE separated by spaces.
+#EAC_DAEMON_ENV="EAC_MODE_SERVICE=1"
+
+# Name under which the socket is handed over (LISTEN_FDNAMES).
+#EAC_FD_NAME="easyanticheat_eos.socket"
+
+# notify: wait until the service reports READY=1. simple: do not wait.
+#EAC_SERVICE_TYPE="notify"
+
+# yes: the socket is handed over in non-blocking mode.
+#EAC_NONBLOCKING="yes"
+
+# Folder with a private libsystemd.so.0 for the service. Used only if it holds
+# one and both the folder and the library are owned by root and not writable by
+# anyone else.
+#EAC_LIB_DIR="/usr/local/libexec/eac-openrc/lib"
+
+# Seconds to wait for READY=1 before the start counts as failed.
+#EAC_READY_TIMEOUT="90"
+
+```
+
+`eac-openrc/easyanticheat_eos.initd`:
+
+```initd
+#!/sbin/openrc-run
+# eac-openrc: OpenRC service that starts Epic's Easy Anti-Cheat service on demand.
+# Installed as /etc/init.d/easyanticheat_eos. Settings: /etc/conf.d/easyanticheat_eos.
+
+name="Easy Anti-Cheat socket activation"
+description="Starts Epic's Easy Anti-Cheat service when a game connects (stand-in for systemd socket activation)"
+
+: "${EAC_SOCKET_NAME:=easyanticheat_eos}"
+: "${EAC_SOCKET_TYPE:=seqpacket}"
+: "${EAC_DAEMON:=/usr/local/bin/easyanticheat_eos}"
+: "${EAC_DAEMON_ENV=EAC_MODE_SERVICE=1}"
+: "${EAC_FD_NAME:=easyanticheat_eos.socket}"
+: "${EAC_SERVICE_TYPE:=notify}"
+: "${EAC_NONBLOCKING:=yes}"
+: "${EAC_LIB_DIR:=/usr/local/libexec/eac-openrc/lib}"
+: "${EAC_READY_TIMEOUT:=90}"
+
+supervisor="supervise-daemon"
+command="/usr/local/libexec/eac-openrc/eac-activate"
+command_args="--socket-name ${EAC_SOCKET_NAME} --socket-type ${EAC_SOCKET_TYPE} --daemon ${EAC_DAEMON} --fd-name ${EAC_FD_NAME} --service-type ${EAC_SERVICE_TYPE} --nonblocking ${EAC_NONBLOCKING} --lib-dir ${EAC_LIB_DIR} --ready-timeout ${EAC_READY_TIMEOUT}"
+for _eac_pair in ${EAC_DAEMON_ENV}; do
+    command_args="${command_args} --env ${_eac_pair}"
+done
+unset _eac_pair
+
+output_log="/var/log/easyanticheat_eos.log"
+error_log="/var/log/easyanticheat_eos.log"
+
+# The adapter loops by itself, so a restart here means it crashed.
+respawn_delay=5
+respawn_max=5
+respawn_period=60
+# Give the adapter time to end Epic's service (it allows 30s) before it is killed.
+retry="TERM/40/KILL/5"
+
+extra_commands="check"
+description_check="Print the adapter's settings and compare them with Epic's unit files"
+
+depend() {
+    need localmount
+    after bootmisc modules
+}
+
+start_pre() {
+    if [ ! -x "${EAC_DAEMON}" ]; then
+        ewarn "${EAC_DAEMON} is not installed yet. The socket will listen, but a game that"
+        ewarn "connects gets no service until Epic's installer has been run."
+    fi
+}
+
+check() {
+    ${command} ${command_args} --check
+}
+
+```
+
+`eac-openrc/install.sh`:
+
+```sh
+#!/bin/sh
+# Installs or updates the eac-openrc adapter. Run as root:  sudo ./install.sh
+# It copies five files and, if needed, links elogind's library under the name
+# Epic's programs ask for. It starts nothing and enables nothing.
+set -eu
+
+[ "$(id -u)" -eq 0 ] || { echo "Run this with sudo." >&2; exit 1; }
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+base=/usr/local/libexec/eac-openrc
+initd=/etc/init.d/easyanticheat_eos
+confd=/etc/conf.d/easyanticheat_eos
+elogind=/usr/lib64/libelogind.so.0
+
+for file in eac-activate systemctl systemd-run easyanticheat_eos.initd easyanticheat_eos.confd; do
+    [ -f "$here/$file" ] || { echo "Missing $here/$file" >&2; exit 1; }
+done
+
+# Never replace a service file that is not ours.
+if [ -e "$initd" ] && ! grep -q 'eac-openrc' "$initd"; then
+    echo "$initd exists and was not installed by eac-openrc. Not touching it." >&2
+    exit 1
+fi
+
+install -d -o root -g root -m 0755 "$base" "$base/bin" "$base/lib"
+install -o root -g root -m 0755 "$here/eac-activate" "$base/eac-activate"
+install -o root -g root -m 0755 "$here/systemctl" "$base/bin/systemctl"
+install -o root -g root -m 0755 "$here/systemd-run" "$base/bin/systemd-run"
+install -o root -g root -m 0755 "$here/easyanticheat_eos.initd" "$initd"
+if [ -e "$confd" ]; then
+    echo "Kept your existing $confd"
+else
+    install -o root -g root -m 0644 "$here/easyanticheat_eos.confd" "$confd"
+fi
+
+# Epic's setup program and service need libsystemd.so.0 to start at all. They use
+# three functions from it, all of which elogind's library provides under the same
+# version tags (checked 2026-12-04). The link lives in a private folder that is
+# used for Epic's programs only.
+if ldconfig -p 2>/dev/null | grep -q 'libsystemd\.so\.0'; then
+    echo "This system has its own libsystemd.so.0; no link needed."
+elif [ -e "$base/lib/libsystemd.so.0" ]; then
+    echo "Kept the existing $base/lib/libsystemd.so.0"
+elif [ -e "$elogind" ]; then
+    ln -s "$elogind" "$base/lib/libsystemd.so.0"
+    echo "Linked $base/lib/libsystemd.so.0 -> $elogind"
+else
+    echo "Warning: neither libsystemd.so.0 nor $elogind exists. Epic's programs will not start" >&2
+    echo "until a libsystemd.so.0 is placed in $base/lib." >&2
+fi
+
+cat <<EOF
+Installed:
+  $base/eac-activate
+  $base/bin/systemctl, $base/bin/systemd-run   (kept off the normal PATH on purpose)
+  $initd
+  $confd
+Nothing was started or enabled. If the service was already running, restart it:
+  sudo rc-service easyanticheat_eos restart
+EOF
+
+```
+
+`eac-openrc/systemctl`:
+
+```
+#!/bin/sh
+# eac-openrc: answers the systemctl commands that Epic's Easy Anti-Cheat setup
+# program uses, by driving the OpenRC service of the same name.
+#
+# The commands were read out of Epic's setup program (version 0.1.7) on
+# 2026-12-04: "systemctl --version", "daemon-reload", "stop easyanticheat_eos.*",
+# "enable", "is-enabled", with the units easyanticheat_eos.socket and
+# easyanticheat_eos.service and the option --quiet.
+# An install, as recorded in Epic's own log on this machine, runs in this order:
+#     systemctl daemon-reload
+#     systemctl start easyanticheat_eos.socket
+#     systemctl --quiet stop easyanticheat_eos.service
+#
+# This is not systemd and must stay off the normal PATH: its folder is put on
+# PATH only for Epic's setup program and for Epic's service.
+#
+# Every call is recorded in the system log under the tag eac-openrc-systemctl,
+# so a command this script does not know shows up there.
+set -u
+set -f      # "easyanticheat_eos.*" is a unit pattern for us, never a file name pattern
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH LC_ALL=C
+
+service=easyanticheat_eos
+daemon=/usr/local/bin/easyanticheat_eos
+socket_unit=/usr/lib/systemd/system/easyanticheat_eos.socket
+runlevel=default
+
+record() { logger -t eac-openrc-systemctl -- "$*" 2>/dev/null || :; }
+record "uid $(id -u) called: systemctl $*"
+
+refuse() {
+    record "REFUSED: $1"
+    echo "eac-openrc systemctl: $1" >&2
+    echo "This stand-in only handles Epic's Easy Anti-Cheat units (easyanticheat_eos.socket, easyanticheat_eos.service)." >&2
+    exit 2
+}
+
+now=no
+verb=
+units=
+for arg in "$@"; do
+    case "$arg" in
+        --version)
+            # Epic's setup reads the number after "systemd". 249 is the first version with
+            # the "Upholds=" setting its units use, and the number another non-systemd
+            # adapter is reported to work with.
+            echo "systemd 249 (eac-openrc compatibility probe; OpenRC backend)"
+            exit 0 ;;
+        --now) now=yes ;;
+        -q|--quiet|--system|--no-block|--no-pager|--no-reload|--no-ask-password) ;;
+        -*) refuse "option $arg is not supported" ;;
+        *) if [ -z "$verb" ]; then verb=$arg; else units="$units $arg"; fi ;;
+    esac
+done
+
+[ -n "$verb" ] || refuse "no command given"
+
+installed() { [ -x "/etc/init.d/$service" ]; }
+started()   { rc-service "$service" status >/dev/null 2>&1; }
+enabled()   { rc-update show "$runlevel" 2>/dev/null | grep -q "^ *$service *|"; }
+# Epic's service itself, as opposed to the listening socket.
+daemon_running() { pgrep -x -f "$daemon" >/dev/null 2>&1; }
+
+# systemd keeps Epic's socket started for as long as its unit file exists
+# ("Upholds="). Reloading is the moment it would start it, so do the same.
+if [ "$verb" = daemon-reload ]; then
+    if [ -e "$socket_unit" ] && installed && ! started; then
+        record "daemon-reload: Epic's socket unit exists, starting the OpenRC service"
+        rc-service "$service" start >/dev/null 2>&1 || record "daemon-reload: starting the OpenRC service failed"
+    fi
+    exit 0
+fi
+
+# Which of Epic's units were named. "easyanticheat_eos.*" means both.
+want_socket=no
+want_service=no
+[ -n "$units" ] || refuse "no unit given for $verb"
+for unit in $units; do
+    case "$unit" in
+        easyanticheat_eos.socket)  want_socket=yes ;;
+        easyanticheat_eos.service) want_service=yes ;;
+        'easyanticheat_eos.*')     want_socket=yes; want_service=yes ;;
+        *) refuse "unit $unit is not one of Epic's Easy Anti-Cheat units" ;;
+    esac
+done
+
+need_installed() {
+    installed || { echo "eac-openrc systemctl: /etc/init.d/$service is not installed" >&2; exit 4; }
+}
+
+case "$verb" in
+    is-active)
+        if [ "$want_socket" = yes ] && installed && started; then echo active; exit 0; fi
+        if [ "$want_socket" = no ] && daemon_running; then echo active; exit 0; fi
+        echo inactive; exit 3 ;;
+    is-enabled)
+        if installed && enabled; then echo enabled; exit 0; fi
+        echo disabled; exit 1 ;;
+    status)
+        need_installed
+        if started; then
+            echo "easyanticheat_eos.socket: active (listening), provided by OpenRC service $service"
+            exit 0
+        fi
+        echo "easyanticheat_eos.socket: inactive, provided by OpenRC service $service"
+        exit 3 ;;
+    start)
+        need_installed
+        # Starting only the service unit is what a connecting game causes; nothing to do here.
+        if [ "$want_socket" = yes ] && ! started; then rc-service "$service" start; fi ;;
+    stop)
+        if [ "$want_socket" = yes ]; then
+            # The socket: one OpenRC service holds it, and stopping that also ends
+            # Epic's service. "daemon-reload" or "start" brings it back.
+            if installed && started; then rc-service "$service" stop; fi
+        elif daemon_running; then
+            # Only Epic's service: end it and leave the socket listening, so that the
+            # next connection starts a fresh copy. Epic's setup does this after an install.
+            pkill -TERM -x -f "$daemon" 2>/dev/null || :
+            tries=0
+            while daemon_running && [ "$tries" -lt 50 ]; do
+                sleep 0.2
+                tries=$((tries + 1))
+            done
+            if daemon_running; then
+                record "stop: Epic's service did not end within 10 seconds"
+                exit 1
+            fi
+        fi ;;
+    restart)
+        need_installed
+        rc-service "$service" restart ;;
+    enable)
+        need_installed
+        enabled || rc-update add "$service" "$runlevel" || exit 1
+        if [ "$now" = yes ] && ! started; then rc-service "$service" start; fi ;;
+    disable)
+        if installed && [ "$now" = yes ] && started; then rc-service "$service" stop || exit 1; fi
+        if enabled; then rc-update del "$service" "$runlevel"; fi ;;
+    *)
+        refuse "command $verb is not supported" ;;
+esac
+
+```
+
+`eac-openrc/systemd-run`:
+
+```
+#!/bin/sh
+# eac-openrc: Epic's Easy Anti-Cheat setup program contains a call to systemd-run.
+# What it uses it for is not known yet, and OpenRC has no equivalent, so this
+# records the call in the system log (tag eac-openrc-systemd-run) and fails.
+# If that line ever shows up, the arguments say what is needed.
+logger -t eac-openrc-systemd-run -- "uid $(id -u) called: systemd-run $*" 2>/dev/null || :
+echo "eac-openrc: systemd-run is not available on this OpenRC system." >&2
+exit 1
+
+```
+
+`eac-openrc/tests/selftest.py`:
+
+```py
+#!/usr/bin/python3 -I
+"""Mechanical self-test for the eac-openrc adapter.  Run as a normal user:
+
+    ./tests/selftest.py
+
+It uses a stand-in for Epic's service (tests/stub-daemon) and its own socket
+names, so it touches neither the real service nor the system.  It shows that
+the activation mechanics work.  It cannot show that Epic's real service accepts
+them, or which systemctl commands Epic's installer really uses.
+"""
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+ADAPTER = os.path.join(ROOT, "eac-activate")
+SYSTEMCTL = os.path.join(ROOT, "systemctl")
+STUB = os.path.join(HERE, "stub-daemon")
+results = []
+
+
+def check(name, condition, detail=""):
+    results.append((name, bool(condition)))
+    print(("PASS  " if condition else "FAIL  ") + name + (f"   [{detail}]" if detail and not condition else ""))
+
+
+def wait_for(predicate, timeout=10.0, step=0.05):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        value = predicate()
+        if value:
+            return value
+        time.sleep(step)
+    return predicate()
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    # a zombie still answers kill(0); look at its state
+    try:
+        with open(f"/proc/{pid}/stat") as handle:
+            return handle.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+class Adapter:
+    counter = 0
+
+    @staticmethod
+    def _occupy_fd3():
+        """Runs in the new process before the adapter starts: make fd 3 something else."""
+        fd = os.open("/dev/null", os.O_RDONLY)
+        if fd != 3:
+            os.dup2(fd, 3)
+            os.close(fd)
+        os.set_inheritable(3, True)
+
+    def __init__(self, work, mode, extra=(), name=None, occupy_fd3=False):
+        Adapter.counter += 1
+        self.name = name or f"eac_openrc_selftest_{os.getpid()}_{Adapter.counter}"
+        self.log_path = os.path.join(work, f"adapter-{Adapter.counter}.log")
+        self.log = open(self.log_path, "w")
+        command = [ADAPTER, "--socket-name", self.name, "--daemon", STUB, "--runtime-dir", work,
+                   "--unit-dir", os.path.join(work, "no-units"),
+                   "--env", "EAC_MODE_SERVICE=1", "--env", f"STUB_MODE={mode}", *extra]
+        if occupy_fd3:
+            self.proc = subprocess.Popen(command, stdout=self.log, stderr=subprocess.STDOUT,
+                                         close_fds=False, preexec_fn=Adapter._occupy_fd3)
+        else:
+            self.proc = subprocess.Popen(command, stdout=self.log, stderr=subprocess.STDOUT)
+
+    def text(self):
+        with open(self.log_path) as handle:
+            return handle.read()
+
+    def logged(self, needle, timeout=10.0):
+        return wait_for(lambda: needle in self.text(), timeout)
+
+    def connect(self):
+        client = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        client.settimeout(20)
+        client.connect("\0" + self.name)
+        return client
+
+    def ask(self):
+        client = self.connect()
+        client.send(b"ping")
+        data = client.recv(4096)
+        client.close()
+        return json.loads(data) if data else None
+
+    def stop(self):
+        if self.proc.poll() is None:
+            self.proc.send_signal(signal.SIGTERM)
+            try:
+                self.proc.wait(15)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        self.log.close()
+
+
+def closed_by_peer(client):
+    try:
+        return client.recv(4096) == b""
+    except (ConnectionResetError, BrokenPipeError):
+        return True
+    except socket.timeout:
+        return False
+
+
+def name_is_free(name):
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    try:
+        probe.bind("\0" + name)
+        return True
+    except OSError:
+        return False
+    finally:
+        probe.close()
+
+
+def test_activation(work):
+    adapter = Adapter(work, "ok")
+    try:
+        check("adapter starts and listens", adapter.logged("listening on @"))
+        first = adapter.ask()
+        check("a waiting connection is handed to the service and answered",
+              first is not None and first["request"] == "ping", str(first))
+        check("service saw the socket and environment systemd would give it",
+              first is not None and first["problems"] == [], str(first and first["problems"]))
+        check("adapter saw READY=1", adapter.logged("service reported ready"))
+        check("adapter logs the end of the service", adapter.logged("waiting for the next game start"))
+        second = adapter.ask()
+        check("a second game start activates the service again",
+              second is not None and first is not None and second["pid"] != first["pid"], str(second))
+        check("adapter is still running afterwards", adapter.proc.poll() is None)
+    finally:
+        adapter.stop()
+    check("adapter exits cleanly on stop", adapter.proc.returncode == 0, str(adapter.proc.returncode))
+    check("blocking mode is passed on when configured", blocking_mode_ok(work))
+    check("socket still arrives as descriptor 3 when the adapter starts with 3 taken", fd3_taken_ok(work))
+
+
+def fd3_taken_ok(work):
+    adapter = Adapter(work, "ok", occupy_fd3=True)
+    try:
+        adapter.logged("listening on @")
+        with open(f"/proc/{adapter.proc.pid}/fd/3") as _probe:
+            pass                                   # fd 3 really is taken in the adapter
+        if os.readlink(f"/proc/{adapter.proc.pid}/fd/3") != "/dev/null":
+            return False
+        answer = adapter.ask()
+        return answer is not None and answer["problems"] == []
+    finally:
+        adapter.stop()
+
+
+def blocking_mode_ok(work):
+    adapter = Adapter(work, "ok", extra=("--nonblocking", "no", "--env", "STUB_EXPECT_NONBLOCKING=no"))
+    try:
+        adapter.logged("listening on @")
+        answer = adapter.ask()
+        return answer is not None and answer["problems"] == []
+    finally:
+        adapter.stop()
+
+
+def test_early_exit(work):
+    adapter = Adapter(work, "exit_early")
+    try:
+        adapter.logged("listening on @")
+        client = adapter.connect()
+        client.send(b"ping")
+        check("service that exits before READY: the waiting client is released", closed_by_peer(client))
+        client.close()
+        check("service that exits before READY: logged as an error",
+              adapter.logged("before it reported ready"))
+        time.sleep(0.5)
+        check("service that exits before READY: adapter keeps running", adapter.proc.poll() is None)
+        retry = adapter.connect()
+        retry.send(b"ping")
+        check("service that exits before READY: socket still accepts the next try", closed_by_peer(retry))
+        retry.close()
+    finally:
+        adapter.stop()
+
+
+def test_ready_timeout(work):
+    adapter = Adapter(work, "never_ready", extra=("--ready-timeout", "2"))
+    try:
+        adapter.logged("listening on @")
+        client = adapter.connect()
+        client.send(b"ping")
+        check("service that never reports ready: ended after the timeout",
+              adapter.logged("did not report ready", 15))
+        check("service that never reports ready: the waiting client is released", closed_by_peer(client))
+        client.close()
+        check("service that never reports ready: adapter keeps running", adapter.proc.poll() is None)
+    finally:
+        adapter.stop()
+
+
+def test_stop_takes_service_down(work):
+    mark = os.path.join(work, "stub-got-term")
+    adapter = Adapter(work, "linger", extra=("--env", f"STUB_MARK={mark}"))
+    try:
+        adapter.logged("listening on @")
+        client = adapter.connect()
+        client.send(b"ping")
+        answer = json.loads(client.recv(4096))
+        check("long-running service: is up", alive(answer["pid"]))
+        adapter.proc.send_signal(signal.SIGTERM)
+        try:
+            code = adapter.proc.wait(15)
+        except subprocess.TimeoutExpired:
+            code = None
+        check("stopping the adapter: it exits cleanly", code == 0, str(code))
+        check("stopping the adapter: the service was asked to end", os.path.exists(mark))
+        check("stopping the adapter: the service is gone", wait_for(lambda: not alive(answer["pid"]), 5))
+        check("stopping the adapter: the socket name is free again", name_is_free(adapter.name))
+        client.close()
+    finally:
+        adapter.stop()
+
+
+def test_adapter_killed(work):
+    adapter = Adapter(work, "linger")
+    try:
+        adapter.logged("listening on @")
+        client = adapter.connect()
+        client.send(b"ping")
+        answer = json.loads(client.recv(4096))
+        adapter.proc.kill()
+        adapter.proc.wait(5)
+        check("adapter killed outright: the service does not live on",
+              wait_for(lambda: not alive(answer["pid"]), 5))
+        client.close()
+        check("adapter killed outright: the socket name is free again",
+              wait_for(lambda: name_is_free(adapter.name), 5))
+    finally:
+        adapter.stop()
+
+
+def test_address_in_use(work):
+    first = Adapter(work, "ok")
+    try:
+        first.logged("listening on @")
+        second = Adapter(work, "ok", name=first.name)
+        try:
+            code = second.proc.wait(10)
+        except subprocess.TimeoutExpired:
+            code = None
+        check("second copy on the same socket: refuses with a clear message",
+              code == 1 and "already in use" in second.text(), f"exit {code}")
+        second.stop()
+    finally:
+        first.stop()
+
+
+def run_check(work, units, extra=()):
+    unit_dir = os.path.join(work, f"units-{len(os.listdir(work))}")
+    os.mkdir(unit_dir)
+    for name, text in units.items():
+        with open(os.path.join(unit_dir, name), "w") as handle:
+            handle.write(text)
+    done = subprocess.run([ADAPTER, "--check", "--unit-dir", unit_dir, "--daemon", STUB, *extra],
+                          capture_output=True, text=True, timeout=20)
+    return done.returncode, done.stdout + done.stderr
+
+
+def test_unit_comparison(work):
+    socket_unit = "[Unit]\nDescription=x\n[Socket]\nListenSequentialPacket=@easyanticheat_eos\n[Install]\nWantedBy=sockets.target\n"
+    service_unit = (f"[Service]\nType=notify\nNotifyAccess=main\nNonBlocking=yes\n"
+                    f"Environment=EAC_MODE_SERVICE=1\nExecStart={STUB}\n")
+    code, out = run_check(work, {})
+    check("--check without unit files: says nothing could be compared",
+          code == 0 and "could not be compared" in out, out)
+    code, out = run_check(work, {"easyanticheat_eos.socket": socket_unit,
+                                 "easyanticheat_eos.service": service_unit})
+    check("--check with matching unit files: reports agreement", code == 0 and "agree with" in out, out)
+    check("--check lists unit settings it does not apply", "NotifyAccess=main" in out, out)
+    different = {
+        "easyanticheat_eos.socket": "[Socket]\nListenStream=@something_else\nAccept=yes\n",
+        "easyanticheat_eos.service": "[Service]\nType=simple\nNonBlocking=no\n"
+                                     "Environment=\"OTHER=2\"\nExecStart=-/opt/other/daemon --flag\n",
+    }
+    code, out = run_check(work, different)
+    warnings = out.count("WARNING:")
+    check("--check with differing unit files: warns about each difference",
+          code == 1 and warnings >= 7, f"exit {code}, {warnings} warnings\n{out}")
+
+
+def test_systemctl():
+    def call(*args):
+        done = subprocess.run([SYSTEMCTL, *args], capture_output=True, text=True, timeout=20)
+        return done.returncode, done.stdout.strip()
+
+    unit = "easyanticheat_eos.socket"
+    installed = os.path.exists("/etc/init.d/easyanticheat_eos")
+    code, out = call("--version")
+    check("systemctl stand-in: --version answers in systemctl's format", code == 0 and out.startswith("systemd 249 ("), out)
+    check("systemctl stand-in: daemon-reload succeeds", call("daemon-reload")[0] == 0)
+    check("systemctl stand-in: unknown command is refused", call("isolate", unit)[0] == 2)
+    check("systemctl stand-in: other units are refused", call("start", "sshd.service")[0] == 2)
+    check("systemctl stand-in: unknown option is refused", call("--user", "start", unit)[0] == 2)
+    # The forms read out of Epic's setup program. Only commands that change nothing are tried.
+    accepted = all(call("is-enabled", "--quiet", name)[0] in (0, 1)
+                   for name in ("easyanticheat_eos.socket", "easyanticheat_eos.service", "easyanticheat_eos.*"))
+    check("systemctl stand-in: accepts Epic's unit names, including the easyanticheat_eos.* pattern", accepted)
+    with tempfile.TemporaryDirectory() as decoy:
+        for name in ("easyanticheat_eos.log", "easyanticheat_eos.old"):
+            open(os.path.join(decoy, name), "w").close()
+        done = subprocess.run([SYSTEMCTL, "is-enabled", "easyanticheat_eos.*"], cwd=decoy,
+                              capture_output=True, text=True, timeout=20)
+    check("systemctl stand-in: the unit pattern is not expanded to file names", done.returncode in (0, 1),
+          done.stderr)
+    check("systemctl stand-in: a command without a unit is refused", call("stop")[0] == 2)
+    # Stopping only Epic's service must leave the OpenRC service (the listening socket) alone.
+    before = subprocess.run(["rc-service", "easyanticheat_eos", "status"], capture_output=True).returncode
+    code = call("--quiet", "stop", "easyanticheat_eos.service")[0]
+    after = subprocess.run(["rc-service", "easyanticheat_eos", "status"], capture_output=True).returncode
+    check("systemctl stand-in: stopping only Epic's service leaves the socket's OpenRC service as it was",
+          code == 0 and before == after, f"exit {code}, status {before} -> {after}")
+    done = subprocess.run([os.path.join(ROOT, "systemd-run"), "--user", "true"], capture_output=True, text=True)
+    check("systemd-run stand-in: refuses and says why", done.returncode == 1 and "not available" in done.stderr)
+    if installed:
+        print("SKIP  systemctl stand-in: not-installed answers (the service is installed on this system)")
+    else:
+        check("systemctl stand-in: is-active says inactive when not installed", call("is-active", unit) == (3, "inactive"))
+        check("systemctl stand-in: is-enabled says disabled when not installed", call("is-enabled", unit) == (1, "disabled"))
+        check("systemctl stand-in: start fails clearly when not installed", call("start", unit)[0] == 4)
+
+
+def test_syntax():
+    for script in ("systemctl", "systemd-run", "easyanticheat_eos.initd", "install.sh", "uninstall.sh"):
+        done = subprocess.run(["sh", "-n", os.path.join(ROOT, script)], capture_output=True, text=True)
+        check(f"shell syntax: {script}", done.returncode == 0, done.stderr)
+
+
+def main():
+    if os.geteuid() == 0:
+        sys.exit("Run the self-test as a normal user, not as root.")
+    # Socket paths must be short, so prefer the user's runtime folder (/run/user/<uid>).
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    base = base if base and os.path.isdir(base) and os.access(base, os.W_OK) else None
+    with tempfile.TemporaryDirectory(prefix="eac-openrc-selftest-", dir=base) as work:
+        for test in (test_activation, test_early_exit, test_ready_timeout,
+                     test_stop_takes_service_down, test_adapter_killed, test_address_in_use,
+                     test_unit_comparison):
+            test(work)
+        test_systemctl()
+        test_syntax()
+    failed = [name for name, ok in results if not ok]
+    print(f"\n{len(results) - len(failed)} of {len(results)} checks passed.")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+`eac-openrc/tests/stub-daemon`:
+
+```
+#!/usr/bin/python3 -I
+"""Stand-in for Epic's service, used only by selftest.py.
+
+It checks that it was started the way systemd would start a socket-activated
+service, reports READY=1, serves one connection and exits.  STUB_MODE changes
+that: exit_early, never_ready or linger.
+"""
+import json
+import os
+import select
+import signal
+import socket
+import sys
+import time
+
+mode = os.environ.get("STUB_MODE", "ok")
+problems = []
+
+open_fds = sorted(int(name) for name in os.listdir("/proc/self/fd"))
+if len([fd for fd in open_fds if fd > 3]) > 1:      # one extra: the listing's own handle
+    problems.append(f"unexpected open file descriptors: {open_fds}")
+if os.environ.get("LISTEN_PID") != str(os.getpid()):
+    problems.append(f"LISTEN_PID={os.environ.get('LISTEN_PID')} but pid is {os.getpid()}")
+if os.environ.get("LISTEN_FDS") != "1":
+    problems.append(f"LISTEN_FDS={os.environ.get('LISTEN_FDS')}")
+if os.environ.get("LISTEN_FDNAMES") != "easyanticheat_eos.socket":
+    problems.append(f"LISTEN_FDNAMES={os.environ.get('LISTEN_FDNAMES')}")
+if os.environ.get("EAC_MODE_SERVICE") != "1":
+    problems.append("EAC_MODE_SERVICE not set")
+if "LD_PRELOAD" in os.environ or "HOME" in os.environ:
+    problems.append("environment was not cleaned")
+
+listener = None
+try:
+    listener = socket.socket(fileno=3)
+    if listener.family != socket.AF_UNIX or listener.type != socket.SOCK_SEQPACKET:
+        problems.append(f"fd 3 is {listener.family!r}/{listener.type!r}")
+    if not listener.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN):
+        problems.append("fd 3 is not a listening socket")
+    expect_nonblocking = os.environ.get("STUB_EXPECT_NONBLOCKING", "yes") == "yes"
+    if os.get_blocking(3) == expect_nonblocking:
+        problems.append(f"fd 3 blocking={os.get_blocking(3)}")
+except OSError as exc:
+    problems.append(f"fd 3 unusable: {exc}")
+
+if mode == "exit_early":
+    sys.exit(3)
+if mode == "never_ready":
+    time.sleep(120)
+    sys.exit(4)
+
+notify = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+notify.sendto(b"STATUS=stub starting", os.environ["NOTIFY_SOCKET"])
+notify.sendto(b"READY=1\nSTATUS=stub ready", os.environ["NOTIFY_SOCKET"])
+
+if listener is None or not select.select([listener], [], [], 5)[0]:
+    sys.exit(5)
+listener.setblocking(True)
+conn, _ = listener.accept()
+request = conn.recv(100)
+conn.send(json.dumps({"pid": os.getpid(), "request": request.decode(), "problems": problems}).encode())
+
+if mode == "linger":
+    def on_term(*_):
+        mark = os.environ.get("STUB_MARK")
+        if mark:
+            with open(mark, "w") as handle:
+                handle.write("got SIGTERM")
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, on_term)
+    while True:
+        time.sleep(1)
+
+conn.close()
+sys.exit(0)
+
+```
+
+`eac-openrc/uninstall.sh`:
+
+```sh
+#!/bin/sh
+# Removes the eac-openrc adapter. Run as root:  sudo ./uninstall.sh
+# Epic's own files (/usr/local/bin/easyanticheat_eos, /var/lib/easyanticheat_eos,
+# its unit files in /usr/lib/systemd/system) are left alone; remove those first
+# with Epic's setup program, while the adapter is still installed.
+set -eu
+
+[ "$(id -u)" -eq 0 ] || { echo "Run this with sudo." >&2; exit 1; }
+
+base=/usr/local/libexec/eac-openrc
+initd=/etc/init.d/easyanticheat_eos
+confd=/etc/conf.d/easyanticheat_eos
+
+if [ -e "$initd" ] && ! grep -q 'eac-openrc' "$initd"; then
+    echo "$initd was not installed by eac-openrc. Not touching it." >&2
+    exit 1
+fi
+
+if [ -x "$initd" ]; then
+    rc-service easyanticheat_eos stop 2>/dev/null || :
+    rc-update del easyanticheat_eos default 2>/dev/null || :
+fi
+
+rm -f "$initd" "$confd" "$base/eac-activate" "$base/bin/systemctl" "$base/bin/systemd-run"
+# Remove the library link only if it is the link to elogind that install.sh makes.
+if [ -L "$base/lib/libsystemd.so.0" ] && [ "$(readlink "$base/lib/libsystemd.so.0")" = /usr/lib64/libelogind.so.0 ]; then
+    rm -f "$base/lib/libsystemd.so.0"
+fi
+rmdir "$base/bin" 2>/dev/null || :
+# The lib folder may hold a library you put there; it is removed only when empty.
+rmdir "$base/lib" 2>/dev/null || echo "Kept $base/lib because it is not empty."
+rmdir "$base" 2>/dev/null || :
+echo "eac-openrc removed. The log /var/log/easyanticheat_eos.log was kept."
+
+```

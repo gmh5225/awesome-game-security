@@ -1,0 +1,479 @@
+Project Path: arc_0556sagar_RootFileHider_lmodme47
+
+Source Tree:
+
+```txt
+arc_0556sagar_RootFileHider_lmodme47
+├── README.md
+├── app
+│   ├── build.gradle
+│   └── src
+│       └── main
+│           ├── AndroidManifest.xml
+│           ├── assets
+│           │   └── xposed_init
+│           ├── java
+│           │   └── com
+│           │       └── rootfilehider
+│           │           └── app
+│           │               ├── FileHideHook.java
+│           │               └── MainActivity.java
+│           └── res
+│               └── layout
+│                   └── activity_main.xml
+├── build.gradle
+├── gradle.properties
+└── settings.gradle
+
+```
+
+`README.md`:
+
+```md
+# RootFileHider
+Android Xposed/LSPosed app to hide selected root dirctory files
+RootFileHider/
+├── .github/workflows/build.yml        # GitHub Actions (Auto APK build)
+├── settings.gradle
+├── build.gradle
+└── app/
+    ├── build.gradle
+    └── src/main/
+        ├── AndroidManifest.xml
+        ├── assets/
+        │   └── xposed_init            # Hook entry point
+        ├── res/layout/
+        │   └── activity_main.xml      # Input box + Add button + ListView
+        └── java/com/rootfilehider/app/
+            ├── MainActivity.java      # UI: File path add/delete + SuSFS apply
+            └── FileHideHook.java      # Hides ONLY the files you added in the list
+
+```
+
+`app/build.gradle`:
+
+```gradle
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.rootfilehider.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.rootfilehider.app"
+        minSdk 27
+        targetSdk 35
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly 'io.github.libxposed:api:102.0.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+}
+
+```
+
+`app/src/main/AndroidManifest.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.rootfilehider.app">
+
+    <application
+        android:allowBackup="true"
+        android:label="Root File Hider"
+        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+
+        <!-- LSPosed Module Metadata -->
+        <meta-data
+            android:name="xposedmodule"
+            android:value="true" />
+        <meta-data
+            android:name="xposeddescription"
+            android:value="Hide selected root files and directories from target apps" />
+        <meta-data
+            android:name="xposedminversion"
+            android:value="93" />
+        <meta-data
+            android:name="xposedsharedprefs"
+            android:value="true" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+
+```
+
+`app/src/main/assets/xposed_init`:
+
+```
+com.rootfilehider.app.FileHideHook
+
+```
+
+`app/src/main/java/com/rootfilehider/app/FileHideHook.java`:
+
+```java
+package com.rootfilehider.app;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import de.robv.android.xposed.IXposedHookLoadPackage;
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XSharedPreferences;
+import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
+import de.robv.android.xposed.callbacks.XC_LoadPackage;
+
+public class FileHideHook implements IXposedHookLoadPackage {
+
+    @Override
+    public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lpparam) {
+        XSharedPreferences prefs = new XSharedPreferences("com.rootfilehider.app", "hidden_files_prefs");
+        Set<String> hiddenPaths = prefs.getStringSet("hidden_paths", null);
+
+        if (hiddenPaths == null || hiddenPaths.isEmpty()) {
+            return;
+        }
+
+        // 1. Direct existence & access checks (File.exists, isFile, isDirectory, canRead, etc.)
+        String[] boolChecks = {"exists", "isFile", "isDirectory", "canRead", "canWrite", "canExecute"};
+        for (String method : boolChecks) {
+            XposedHelpers.findAndHookMethod(File.class, method, new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) {
+                    File file = (File) param.thisObject;
+                    if (isTargetHidden(file.getAbsolutePath(), hiddenPaths)) {
+                        param.setResult(false);
+                    }
+                }
+            });
+        }
+
+        // 2. File size lookup (length() returns 0L if file doesn't exist)
+        XposedHelpers.findAndHookMethod(File.class, "length", new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                File file = (File) param.thisObject;
+                if (isTargetHidden(file.getAbsolutePath(), hiddenPaths)) {
+                    param.setResult(0L);
+                }
+            }
+        });
+
+        // 3. Directory listing (File.listFiles)
+        XposedHelpers.findAndHookMethod(File.class, "listFiles", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                File[] files = (File[]) param.getResult();
+                if (files == null) return;
+
+                List<File> filtered = new ArrayList<>();
+                for (File f : files) {
+                    if (!isTargetHidden(f.getAbsolutePath(), hiddenPaths)) {
+                        filtered.add(f);
+                    }
+                }
+                param.setResult(filtered.toArray(new File[0]));
+            }
+        });
+
+        // 4. Directory listing strings (File.list)
+        XposedHelpers.findAndHookMethod(File.class, "list", new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                String[] names = (String[]) param.getResult();
+                if (names == null) return;
+
+                File parent = (File) param.thisObject;
+                String parentPath = parent.getAbsolutePath();
+                List<String> filtered = new ArrayList<>();
+
+                for (String name : names) {
+                    String fullPath = parentPath.equals("/") ? "/" + name : parentPath + "/" + name;
+                    if (!isTargetHidden(fullPath, hiddenPaths)) {
+                        filtered.add(name);
+                    }
+                }
+                param.setResult(filtered.toArray(new String[0]));
+            }
+        });
+
+        // 5. Direct file read (FileInputStream)
+        XposedBridge.hookAllConstructors(FileInputStream.class, new XC_MethodHook() {
+            @Override
+            protected void beforeHookedMethod(MethodHookParam param) {
+                if (param.args.length > 0 && param.args[0] instanceof File) {
+                    File file = (File) param.args[0];
+                    if (isTargetHidden(file.getAbsolutePath(), hiddenPaths)) {
+                        param.setThrowable(new FileNotFoundException(
+                            file.getPath() + ": open failed: ENOENT (No such file or directory)"
+                        ));
+                    }
+                }
+            }
+        });
+    }
+
+    private boolean isTargetHidden(String path, Set<String> hiddenPaths) {
+        if (path == null) return false;
+        for (String hidden : hiddenPaths) {
+            if (path.equals(hidden) || path.startsWith(hidden + "/")) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+
+```
+
+`app/src/main/java/com/rootfilehider/app/MainActivity.java`:
+
+```java
+package com.rootfilehider.app;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ListView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import java.io.DataOutputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
+
+public class MainActivity extends AppCompatActivity {
+
+    private static final String PREFS_NAME = "hidden_files_prefs";
+    private static final String KEY_PATHS = "hidden_paths";
+
+    private SharedPreferences prefs;
+    private ArrayList<String> pathList;
+    private ArrayAdapter<String> adapter;
+
+    @SuppressLint("WorldReadableFiles")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        try {
+            // LSPosed XSharedPreferences ke liye world-readable mode
+            prefs = getSharedPreferences(PREFS_NAME, Context.MODE_WORLD_READABLE);
+        } catch (SecurityException e) {
+            // Agar LSPosed module abhi enable nahi hai
+            prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            Toast.makeText(this, "Enable module in LSPosed first!", Toast.LENGTH_LONG).show();
+        }
+
+        EditText pathInput = findViewById(R.id.pathInput);
+        Button addBtn = findViewById(R.id.addBtn);
+        ListView listView = findViewById(R.id.hiddenListView);
+
+        Set<String> savedSet = prefs.getStringSet(KEY_PATHS, new HashSet<>());
+        pathList = new ArrayList<>(savedSet);
+
+        adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, pathList);
+        listView.setAdapter(adapter);
+
+        // Naya file/folder path hide list me add karna
+        addBtn.setOnClickListener(v -> {
+            String rawPath = pathInput.getText().toString().trim();
+            if (rawPath.isEmpty() || !rawPath.startsWith("/")) {
+                Toast.makeText(this, "Valid root path dalein (e.g. /data/local/tmp/file)", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            // Trailing slash hatana (agar sirf "/" nahi hai)
+            if (rawPath.length() > 1 && rawPath.endsWith("/")) {
+                rawPath = rawPath.substring(0, rawPath.length() - 1);
+            }
+
+            if (!pathList.contains(rawPath)) {
+                pathList.add(rawPath);
+                savePaths();
+                applySusfsPath(rawPath); // Kernel level hiding (agar SuSFS hai)
+                adapter.notifyDataSetChanged();
+                pathInput.setText("");
+                Toast.makeText(this, "Hidden: " + rawPath, Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Already in hide list", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // List item par tap karke unhide (remove) karna
+        listView.setOnItemClickListener((parent, view, position, id) -> {
+            String removed = pathList.remove(position);
+            savePaths();
+            adapter.notifyDataSetChanged();
+            Toast.makeText(this, "Unhidden: " + removed + " (Reboot if SuSFS was used)", Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void savePaths() {
+        prefs.edit().putStringSet(KEY_PATHS, new HashSet<>(pathList)).apply();
+    }
+
+    // KernelSU + SuSFS support: Kernel level par bhi path hide karne ke liye
+    private void applySusfsPath(String path) {
+        new Thread(() -> {
+            try {
+                Process p = Runtime.getRuntime().exec("su");
+                DataOutputStream os = new DataOutputStream(p.getOutputStream());
+                os.writeBytes("ksu_susfs add_sus_path \"" + path + "\"\n");
+                os.writeBytes("exit\n");
+                os.flush();
+                p.waitFor();
+            } catch (Exception ignored) {
+                // Non-SuSFS devices par LSPosed hook fallback kaam karega
+            }
+        }).start();
+    }
+}
+
+```
+
+`app/src/main/res/layout/activity_main.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Root File Hider"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:paddingBottom="4dp" />
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Enter file or folder path to hide:"
+        android:textSize="14sp"
+        android:paddingBottom="12dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <EditText
+            android:id="@+id/pathInput"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="/system/xbin/su"
+            android:inputType="textNoSuggestions"
+            android:singleLine="true" />
+
+        <Button
+            android:id="@+id/addBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Hide" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Hidden Paths (Tap item to remove):"
+        android:textStyle="bold"
+        android:paddingTop="16dp"
+        android:paddingBottom="8dp" />
+
+    <ListView
+        android:id="@+id/hiddenListView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</LinearLayout>
+
+```
+
+`build.gradle`:
+
+```gradle
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+plugins {
+    id 'com.android.application' version '8.2.0' apply false
+}
+
+```
+
+`gradle.properties`:
+
+```properties
+android.useAndroidX=true
+
+```
+
+`settings.gradle`:
+
+```gradle
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven {
+            url 'https://api.xposed.info/'
+            content { includeGroup 'de.robv.android.xposed' }
+        }
+    }
+}
+rootProject.name = "RootFileHider"
+include ':app'
+
+```
