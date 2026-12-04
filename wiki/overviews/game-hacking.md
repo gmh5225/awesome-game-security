@@ -738,6 +738,7 @@ sources:
 
   - wiki/sources/descriptions/wallds__NoVmpy.md
   - wiki/sources/descriptions/can1357__NoVmp.md
+  - wiki/sources/descriptions/EGKrb__vmpeel.md
   - wiki/sources/descriptions/angr__angrop.md
   - wiki/sources/descriptions/anpa1200__Unpacker.md
   - wiki/sources/descriptions/antaresjay__freeplay.md
@@ -2402,6 +2403,7 @@ C++ Unity cheat frameworks such as [[unityresolve-hpp]] (rendering / physics / m
 - Fix VMP / VTIL demos such as [[vmdevirt-vtil]] (broken VTIL compile path; multi-`vmenter` → jmp into compiled VTIL for IDA) sit in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/xtremegamer1__vmdevirt-vtil.md)
 - Python VMProtect deobfuscation via [[novmpy]] (symbolic exec of handler chains; reconstruct original insn sequence; Triton) also sits in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/wallds__NoVmpy.md)
 - Static VMProtect x64 3.x devirtualization via [[novmp]] (C++; VMENTER scan → VTIL lift/optimize; Capstone/Keystone; optional recompile; can1357) also sits in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/can1357__NoVmp.md)
+- Unified VMProtect 3.x peel/devirt toolchain via [[vmpeel]] (EGKrb; C++ VTIL backends NoVmp/thresh/MogVMP Remill/LLVM + Python auto-devirt/emulated unpack/multi-layer ID; Unicorn+Triton dynamic ~3.0–3.11; VMENTER x86/x64; PE snapshot/IAT/symbolic replay; optional Fathom x64dbg; PE/.NET/Java/Python/scripts; Cheat Fix VMP) (source: wiki/sources/descriptions/EGKrb__vmpeel.md)
 - Emulation-first VMProtect 3.8–3.10+ x64 handler walk/lift via [[vmplift]] (VIP trace, rolling-key recovery, LLVM IR/pseudo-C/devirt emit; sexyiam; Cheat Fix VMP) complements static VTIL and trace/symbolic devirtualizers for newer VMP builds. (source: wiki/sources/descriptions/sexyiam__VMPLift.md)
 - VMProtect x64 devirtualization lab via [[dragons-vs-vms]] (Fare9; Binary Ninja VM trace; dragon-tales lift to IGNIL/LLVM IR; Z3 symbolic handler recovery; all 256 handler slots classified; serial-check sample + BN databases; Cheat Fix VMP) (source: wiki/sources/descriptions/Fare9__Dragons-vs-VMs.md)
 - VMProtect devirtualization via [[titan]] (Triton emulation/symbolic exec; AST handler pattern matching; LLVM-oriented lift; virtual entry-point analysis + custom optimization passes; archercreat) also sits in the Cheat Fix VMP lane. (source: wiki/sources/descriptions/archercreat__titan.md)
