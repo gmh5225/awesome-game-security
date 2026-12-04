@@ -32,6 +32,7 @@ sources:
   - wiki/sources/descriptions/GloriousBrendon__rearguard.md
   - wiki/sources/descriptions/gamespice-platform__anticheat.md
   - wiki/sources/descriptions/gamespice-platform__server-security.md
+  - wiki/sources/descriptions/mintyextremum__pantherac-godot.md
   - wiki/sources/descriptions/modcommunity__dot-server-security.md
   - wiki/sources/descriptions/Parko-Developer__guard-game.md
   - wiki/sources/descriptions/uamo11__y0x1Server.md
@@ -759,7 +760,7 @@ sources:
   - wiki/sources/descriptions/PipeKnight__drig-race-driver.md
   - wiki/sources/descriptions/Polarrrris__reLCS.md
   - wiki/sources/descriptions/Brov3r__Protegon.md
-updated: 2026-12-03
+updated: 2026-12-04
 confidence: high
 ---
 
@@ -840,6 +841,7 @@ Editor-facing MCP bridges in the README's **MCP server** subcategory let AI agen
 - **dot-server-security** — [[dot-server-security]] Godot 4 dedicated-server security addon (GDScript rule engine; movement re-simulation + shot validation; sliding-window rate limits; warn/gag/mute/kick/ban escalation; external ban feeds; dry-run default; modcommunity; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/modcommunity__dot-server-security.md)
 - **GameSpice Server Security** — [[server-security]] Godot 4 GameSpice dedicated-server rule-engine addon (GDScript; chat/connections/auth/console/AC surfaces; integrated warn/gag/mute/kick/ban stack; external ban feeds; dry-run default; GameSpice Core/Server hosts; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/gamespice-platform__server-security.md)
 - **GameSpice Anticheat** — [[gamespice-anticheat]] Godot 4.7+ server suspicion-scoring addon (GDScript; command sanity + decaying scores from [[server-security]] detectors; escalation signals only; YAML/env; headless dedicated servers; gamespice-platform; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/gamespice-platform__anticheat.md)
+- **PantherAC for Godot** — [[pantherac-godot]] Godot 4 GDScript plugin/autoload; external PantherAC launcher IPC for Windows x64 shipped titles (TPM attestation, integrity telemetry, session verdicts/trust scores; no in-engine native AC; mintyextremum; Anti Cheat / Game Develop) (source: wiki/sources/descriptions/mintyextremum__pantherac-godot.md)
 - **Ghostline** — [[ghostline]] Godot 4 C# client + shared fixed-point C# sim; GHST input replay stream; ASP.NET Core headless re-simulation for PostgreSQL leaderboards; HTML5 GHST tick inspector (marclourens19; deterministic netcode + server-side score verification reference; Anti Cheat / Game Engine) (source: wiki/sources/descriptions/marclourens19__ghostline.md)
 - **Stellar Splash Engine** — [[stellar-splash-engine]] TypeScript tournament backend; deterministic headless replay of raw match events with session-token and timing/entropy AC checks; cryptographic attestations + Stellar/Soroban settlement for Web3 splash esports (Stellar-Splash; server-side score verification + on-chain payout reference; Anti Cheat / Game Engine) (source: wiki/sources/descriptions/Stellar-Splash__stellar-splash-engine.md)
 - **Quarterhood Engine** — [[quarterhood-engine]] TypeScript deterministic arcade replay core (xorshift32 RNG, integer physics, multi-game mini-games); server seeds + per-frame input logs only; Node CLI verifier + golden fixtures; Solidity Merkle-root leaderboard commits on Robinhood Chain; public anti-scripting review flags (quarterhood; verifiable browser-arcade scoring; Game Engine / public run API) (source: wiki/sources/descriptions/quarterhood__engine.md)
