@@ -38,4 +38,4 @@ Unity (C#), Godot (GDScript), Roblox (Luau), JavaScript — engine-agnostic serv
 
 ## Related
 
-[[overviews/anti-cheat]] · [[overviews/game-engine]] · [[dot-server-security]] · [[void-engine]] · [[volcano-ac]] · [[detector-operations]] · [[input-provenance]] · [[research-rigor]]
+[[overviews/anti-cheat]] · [[overviews/game-engine]] · [[strictly]] · [[dot-server-security]] · [[void-engine]] · [[volcano-ac]] · [[detector-operations]] · [[input-provenance]] · [[research-rigor]]

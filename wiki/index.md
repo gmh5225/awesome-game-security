@@ -4050,6 +4050,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [STB (gmh5225)](entities/stb-gmh5225.md) — compile-time IDA-style string-to-array for stack trace building / spoofing research (gmh5225; Cheat Compile Time)
 - [stb](entities/stb.md) — single-header public-domain C libs (stb_image / truetype / vorbis; Image Codec)
 - [stitch](entities/stitch.md) — x86 binary rewriting / obfuscation framework (function relocation, global ref patching, branch handling; CMake examples; badhive)
+- [strictly](entities/strictly.md) — martinsuii modular TypeScript Node.js anti-cheat monorepo (three npm packages; core validation—clock/speed, replay/nonce, rate limits, physics/state rules, decaying suspicion; WebSocket guard—HMAC-SHA256 envelopes, heartbeat, backpressure; browser untrusted telemetry + friction; server-only kick evidence; Open Source Anti Cheat System)
 - [stripped-binary](entities/stripped-binary.md) — Ghidra decompiler-output function-name prediction (Docker gcc/clang ELF twins; leakage-aware decomp export; TF-IDF kNN/LoRA/API baselines; FastAPI + Ghidra ranked renames; keshav0045; Cheat / RE Tools)
 - [strolle](entities/strolle.md) — Rust real-time renderer (dynamic GI; ReSTIR; wgpu standalone or Bevy plugin; consumer GPU; Game Engine / Real-time rendering engine)
 - [struct-entropy](entities/struct-entropy.md) — zoogies Unity 6 DOTS IL post-processor; compile-time `IComponentData` field relocation; breaks stable layouts/AOB scans; CE Lua demo; DEF CON 34; Anti Cheat / Game Engine Protection)
