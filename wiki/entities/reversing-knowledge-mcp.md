@@ -29,4 +29,4 @@ Unlike [[mcp-reverse]] (multi-tool disassembler hub) or [[cheatengine-mcp-bridge
 
 ## Related
 
-[[uc-mcp]] · [[open-reverselab]] · [[awesome-ai-reverse-engineering]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[research-rigor]]
+[[game-hacking-skill]] · [[uc-mcp]] · [[open-reverselab]] · [[awesome-ai-reverse-engineering]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[research-rigor]]
