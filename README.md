@@ -5128,6 +5128,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [This is the Anti Cheat System for Knight Online Gamesoft vversion](https://github.com/luisfelipe18/GamesoftACS)
 - [User-mode C++ Anti-Cheat written for German Roleplay Server GVMP.de](https://github.com/divodeuxsevres/gvmp-anticheat)
 - https://github.com/ricardoofnl/open.mp-anticheat [Native open.mp C++ component that detects client mods via self-memory reads vs known cheat signatures]
+- https://github.com/RaihanPrnwd/omp-aegis [MIT Pawn include and filterscript: four-layer server-side anti-cheat for open.mp and SA:MP with Pawn.RakNet, weapon-config, ColAndreas, optional SKY, and 26 protection modules]
 - https://github.com/AmirrezaJaberi/FIREAC [Free FiveM anti-cheat resource with client and server checks for ESX, QBCore, and standalone servers, plus admin tooling]
 - https://github.com/peleg-development/SecureServe-AC [Open-source FiveM anti-cheat resource with client and server detections for executors, entity abuse, and common client exploits]
 - https://github.com/adem-hosni/AtomicShieldClient [Multi-layered FiveM anti-cheat client with tray agent, manual-map loader, and runtime guards]
