@@ -3210,6 +3210,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Omarchy Boot Manager](entities/omarchy-boot-manager.md) — Omarchy sbctl Secure Boot enrollment + Limine Windows chainload + GTK4/CLI reboot controls + Windows bcdedit companion for Vanguard/EAC/FACEIT-friendly Windows+Linux dual-boot (Azteriisk; Some Tricks / Linux)
 - [Omikron TNS OMK Engine](entities/omikron-tns-omk-engine.md) — from-scratch C++20 Omikron: The Nomad Soul (1999) engine reimplementation; 153-opcode script VM + 8192-byte game state + asset format docs; Python announcement-trace verification; optional SDL/Vulkan; user-supplied retail data (sosso33; Cheat / RE Tools)
 - [OmniClutch](entities/omniclutch.md) — Fabric Minecraft 1.21+ automated fall/elytra clutch mod (raycast impact detection; hotbar item selection; Gaussian delays + camera interpolation; WeiNaYongQ; cheat / game:minecraft)
+- [omp-aegis](entities/omp-aegis.md) — RaihanPrnwd; MIT Pawn include/filterscript four-layer server-side AC for open.mp/SA-MP (Pawn.RakNet, weapon-config, ColAndreas, optional SKY; 26 modules; strike warn/kick/ban; no client enforcement; Anti Cheat / game:sa-mp)
 - [oob_entry](entities/oob-entry.md) — iOS 3.0–10.3.4 tfp0 kernel exploit (C/C++; cheat / iOS jailbreak)
 - [Oomph](entities/oomph.md) — Minecraft Bedrock MiTM AC proxy (Go; server-auth movement/combat; Dragonfly/PocketMine)
 - [OxClient](entities/oxclient.md) — Android Minecraft Bedrock MITM cheat client (Kotlin; local packet relay; CloudburstMC codecs; combat/movement/ESP modules; adanainv3-creator)

@@ -20,4 +20,4 @@ Builds as a 32-bit shared library with CMake against the open.mp SDK; ships a co
 
 ## Related
 
-[[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[wellsanticheat]] · [[certael]] · [[magnetite]]
+[[omp-aegis]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[wellsanticheat]] · [[certael]] · [[magnetite]]
