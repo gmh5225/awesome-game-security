@@ -899,6 +899,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/NulledNah/cheat-engine-undetectable [Modified Cheat Engine with user-mode evasion, direct syscalls, and BYOVD kernel bridge for AC research]
 - https://github.com/VollRagm/ghostdebug [Windows x64 VEH-based stealth debugger (native DLL + .NET CLI) for targets with anti-debug checks]
 - https://github.com/Squalr/Squalr-Sharp [C# game memory editor with scanning, pointers, and assembly injection]
+- https://github.com/IJustHeaDI/NullPtr-Engine [Memory scanner]
 - https://github.com/daveymcq/SimpleMemoryEditor [Portable Windows game memory scanner/editor in C with process attach, value scan, and freeze UI]
 - https://github.com/artur0vi4/GameCheatScanner [Windows Python memory scanner with multitype value search and CE-style auto-narrowing for single-player game RE and modding]
 - https://github.com/vroom-yay/flare-engine [Windows Cheat Engine–style memory scanner/editor with value freezes, Insight behavioral typing (HP, currency, ammo, position), marks/hotkeys, installer, and E2E self-test target]
