@@ -1,0 +1,231 @@
+Project Path: arc_AnNgTv_AntiCheatLag_9rmqtl4i
+
+Source Tree:
+
+```txt
+arc_AnNgTv_AntiCheatLag_9rmqtl4i
+├── README.md
+├── pom.xml
+└── src
+    └── main
+        ├── java
+        │   └── com
+        │       └── duongdev
+        │           └── anticheatlag
+        │               └── AntiCheatLag.java
+        └── resources
+            ├── config.yml
+            └── plugin.yml
+
+```
+
+`README.md`:
+
+```md
+# AntiCheatLag
+
+A low-overhead movement anomaly monitor for **Paper 1.20.6** (Java 21).
+
+This project is detection-only. It records horizontal movement over configurable time windows and alerts staff after repeated suspicious samples. It does not teleport players, cancel interactions, create fake lag, or intentionally degrade gameplay.
+
+## Requirements
+- Paper 1.20.6
+- Java 21
+
+## Installation
+Put `AntiCheatLag-1.1.0.jar` in the server's `plugins/` directory and restart. Adjust `plugins/AntiCheatLag/config.yml` for the server's movement conditions.
+
+## Commands
+- `/aclag` - show help
+- `/aclag reload` - reload configuration
+- `/aclag info <player>` - inspect the current movement sample
+
+## Permissions
+- `anticheatlag.admin` - use administration commands
+- `anticheatlag.notify` - receive alerts
+- `anticheatlag.bypass` - bypass monitoring
+
+## Build
+Use JDK 21 and run `mvn -B clean package`. GitHub Actions uploads the JAR artifact; version tags beginning with `v` publish a GitHub Release.
+
+```
+
+`pom.xml`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.duongdev</groupId><artifactId>AntiCheatLag</artifactId><version>1.1.0</version><packaging>jar</packaging>
+  <name>AntiCheatLag</name><description>Low-overhead movement anomaly monitor for Paper</description>
+  <properties><maven.compiler.release>21</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+  <repositories><repository><id>papermc</id><url>https://repo.papermc.io/repository/maven-public/</url></repository></repositories>
+  <dependencies><dependency><groupId>io.papermc.paper</groupId><artifactId>paper-api</artifactId><version>1.20.6-R0.1-SNAPSHOT</version><scope>provided</scope></dependency></dependencies>
+  <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version><configuration><release>21</release></configuration></plugin></plugins></build>
+</project>
+```
+
+`src/main/java/com/duongdev/anticheatlag/AntiCheatLag.java`:
+
+```java
+package com.duongdev.anticheatlag;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public final class AntiCheatLag extends JavaPlugin implements Listener {
+    private final Map<UUID, Sample> samples = new HashMap<>();
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        getServer().getPluginManager().registerEvents(this, this);
+        getLogger().info("AntiCheatLag 1.1.0 enabled (detection-only mode).");
+    }
+
+    @Override
+    public void onDisable() {
+        samples.clear();
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        if (player.hasPermission("anticheatlag.bypass") || player.getAllowFlight()
+                || player.isFlying() || player.isInsideVehicle() || player.isGliding()
+                || event.getTo() == null || event.getFrom().getWorld() != event.getTo().getWorld()) return;
+
+        double dx = event.getTo().getX() - event.getFrom().getX();
+        double dz = event.getTo().getZ() - event.getFrom().getZ();
+        double step = Math.hypot(dx, dz);
+        if (step > 8.0) return;
+
+        UUID id = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        long windowMs = Math.max(250L, getConfig().getLong("settings.window-ms", 1000L));
+        Sample sample = samples.computeIfAbsent(id, ignored -> new Sample(now));
+        sample.distance += step;
+
+        if (now - sample.startedAt >= windowMs) {
+            double perSecond = sample.distance * 1000.0 / Math.max(1L, now - sample.startedAt);
+            double max = getConfig().getDouble("settings.max-horizontal-distance-per-second", 12.0);
+            if (perSecond > max) sample.suspiciousWindows++;
+            else sample.suspiciousWindows = Math.max(0, sample.suspiciousWindows - 1);
+
+            int required = Math.max(1, getConfig().getInt("settings.consecutive-windows-to-alert", 2));
+            if (sample.suspiciousWindows >= required
+                    && now - sample.lastAlertAt >= getConfig().getLong("settings.alert-cooldown-ms", 10000L)) {
+                alert(player, perSecond);
+                sample.lastAlertAt = now;
+                sample.suspiciousWindows = 0;
+            }
+            sample.startedAt = now;
+            sample.distance = 0.0;
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        samples.remove(event.getPlayer().getUniqueId());
+    }
+
+    private void alert(Player player, double distance) {
+        String prefix = getConfig().getString("settings.alert-prefix", "&8[&cAntiCheatLag&8] ");
+        String body = getConfig().getString("messages.alert", "&e{player} unusual movement: {distance}")
+                .replace("{player}", player.getName())
+                .replace("{distance}", String.format(java.util.Locale.US, "%.2f", distance));
+        String message = ChatColor.translateAlternateColorCodes('&', prefix + body);
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("anticheatlag.notify")) staff.sendMessage(message);
+        }
+        getLogger().warning(ChatColor.stripColor(message));
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("anticheatlag.admin")) {
+            sender.sendMessage(ChatColor.RED + "You do not have permission.");
+            return true;
+        }
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            sender.sendMessage(ChatColor.GOLD + "/aclag reload");
+            sender.sendMessage(ChatColor.GOLD + "/aclag info <player>");
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("reload")) {
+            reloadConfig();
+            sender.sendMessage(ChatColor.GREEN + "AntiCheatLag configuration reloaded.");
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("info") && args.length > 1) {
+            Player target = Bukkit.getPlayerExact(args[1]);
+            if (target == null) sender.sendMessage(ChatColor.RED + "Player is not online.");
+            else {
+                Sample sample = samples.get(target.getUniqueId());
+                sender.sendMessage(ChatColor.YELLOW + target.getName() + ": "
+                        + (sample == null ? "no movement sample" : String.format(java.util.Locale.US, "%.2f blocks in current window", sample.distance)));
+            }
+            return true;
+        }
+        sender.sendMessage(ChatColor.RED + "Usage: /aclag <reload|info <player>>");
+        return true;
+    }
+
+    private static final class Sample {
+        private long startedAt;
+        private double distance;
+        private int suspiciousWindows;
+        private long lastAlertAt;
+        private Sample(long startedAt) { this.startedAt = startedAt; }
+    }
+}
+```
+
+`src/main/resources/config.yml`:
+
+```yml
+settings:
+  window-ms: 1000
+  max-horizontal-distance-per-second: 12.0
+  consecutive-windows-to-alert: 2
+  alert-cooldown-ms: 10000
+  alert-prefix: "&8[&cAntiCheatLag&8] &r"
+messages:
+  alert: "&e{player} &7has unusual movement (&c{distance} blocks/s&7)."
+
+```
+
+`src/main/resources/plugin.yml`:
+
+```yml
+name: AntiCheatLag
+version: 1.1.0
+main: com.duongdev.anticheatlag.AntiCheatLag
+api-version: '1.20.6'
+author: AnNgTv
+description: Low-overhead movement anomaly monitor. Detection only; never creates fake lag.
+commands:
+  aclag:
+    description: AntiCheatLag administration
+    usage: /aclag <reload|info <player>>
+permissions:
+  anticheatlag.admin:
+    default: op
+  anticheatlag.notify:
+    default: op
+  anticheatlag.bypass:
+    default: false
+
+```
