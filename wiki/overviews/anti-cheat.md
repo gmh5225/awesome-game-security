@@ -28,6 +28,7 @@ sources:
   - wiki/sources/descriptions/mrKozy__KozyAntiCheat.md
   - wiki/sources/descriptions/Parko-Developer__guard-game.md
   - wiki/sources/descriptions/PointOfPressure__sunset-client.md
+  - wiki/sources/descriptions/puuzkay-max__StubAnticheat.md
   - wiki/sources/descriptions/PluginsKers__Shield.md
   - wiki/sources/descriptions/Driw0x__CS2Guard.md
   - wiki/sources/descriptions/dynex-studios__Anti-Cheat_exploiter-Ids.md
@@ -1588,6 +1589,8 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 **Fabric mod/resource-pack whitelist AC:** [[faircount]] (XuJun05; Java Fabric mod; join-time client mod inventory incl. nested jar-in-jar; SHA-256 hash verification against server whitelists; disconnects clients missing FairCount or carrying unauthorized mods; external resource-pack whitelist/hash checks; auto-permits Fabric API modules; admin commands + localized kick messages; Anti Cheat / game:minecraft) for competitive PvP and vanilla-fair hosts beside hash-tier mods such as [[seiun-ac]]. (source: wiki/sources/descriptions/XuJun05__FairCount.md)
 
 **Cross-loader shared-engine modpack verification:** [[fiw-anticheat]] (Fi3w0; Java Gradle; Fabric/MinecraftForge/NeoForge; join challenges; companion-reported mod lists, versions, JAR fingerprints, and resource-pack state; signature rule engine; blacklist/whitelist modpack modes; per-player profile history; monitor-only rollout, tiered exemptions, admin snapshots/rechecks, optional resource-pack bans, Floodgate Bedrock hooks; Anti Cheat / game:minecraft) for modded-network administrators needing unified client-mod visibility across loaders—not gameplay packet heuristics such as [[dakotaac]]. (source: wiki/sources/descriptions/Fi3w0__Fiw-Anticheat.md)
+
+**InertiaAntiCheat lineage login E2EE mod verification:** [[stub-anticheat]] (puuzkay-max; GPL-3.0 rebranded multi-version InertiaAntiCheat ports; Java Fabric **1.21.11**/26.x + Forge **1.12.2**; Mixin + custom packets + shared TOML; login RSA/AES-sealed mod-metadata challenge; data/name/id transfer adapters; per-mod blacklist/whitelist + group modpack MD5/SHA1/SHA256 hashes; MOTD AC status + permission bypass; Anti Cheat / game:minecraft) for operators standardizing on Inertia-style encrypted mod-list admission across legacy and current loaders. (source: wiki/sources/descriptions/puuzkay-max__StubAnticheat.md)
 
 **Fabric consent-based client visibility + admission:** [[mcace]] (TypeThe0ry; Java/Kotlin Gradle; Fabric client mod + Velocity/BungeeCord proxy + Paper/Folia backend; MC 1.21.11/26.1.2/26.2; per-connection user consent; signed telemetry for loaded mods, resource packs, and shader selections; Ed25519-signed evidence frames; correlates client-reported facts with independent server-side AC signals via Grim and Vulcan integrations; fail-closed policy evaluation with bounded dispositions—observe, warn, challenge, quarantine; auditable reversible admission for network administrators; Anti Cheat / game:minecraft) distinct from hash-whitelist mods such as [[faircount]] and consensual PC screenshare such as [[error-pc-check]]. (source: wiki/sources/descriptions/TypeThe0ry__MCAce.md)
 
