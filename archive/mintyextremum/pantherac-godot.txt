@@ -1,0 +1,633 @@
+Project Path: arc_mintyextremum_pantherac-godot_l08jqnz_
+
+Source Tree:
+
+```txt
+arc_mintyextremum_pantherac-godot_l08jqnz_
+├── LICENSE
+├── README.md
+├── README.ru.md
+├── addons
+│   └── pantherac
+│       ├── panther_ac.gd
+│       ├── plugin.cfg
+│       └── plugin.gd
+└── examples
+    └── panther-launcher.json
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 PantherAC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# PantherAC for Godot 4
+
+Godot 4 add-on for [PantherAC](https://pantherac.pages.dev/en/), a server-side anti-cheat for PC games. Protection runs in a small launcher next to your game, so the game needs no GDExtension and no native code. This add-on tells the game what the launcher decided: whether protection is on, why a player was refused, and the appeal code they quote to support.
+
+[Русская версия](README.ru.md)
+
+- Windows 10 and 11, x64.
+- Runs in user mode, without a kernel driver.
+- Verdicts come from your PantherAC server, not from the player's machine.
+- The launcher window is in Russian for now. The [player help site](https://pantherac.pages.dev/en/codes) is in English and Russian.
+
+## How a launch works
+
+```text
+player ─▶ panther-launcher.exe
+            1. splash screen with your game's art
+            2. opens a session on the PantherAC server (public client key)
+            3. checks the machine: Secure Boot, TPM 2.0 attestation, IOMMU,
+               VBS/HVCI, hashes of the game's exe and .pck
+            4. server says allow ─▶ the game starts suspended, its memory is
+               closed to other programs, then it runs
+               server says kick  ─▶ a window with the error code and the appeal
+                                    code; the game does not start
+            5. reports every 15 s while the game runs
+            6. game closed ─▶ session ends
+```
+
+While the game runs, the launcher watches it from outside: executable memory outside modules, manually mapped DLLs, injected threads, debuggers, speedhacks on the timing functions, hardware breakpoints, proxy DLLs such as `version.dll` in the game folder, and cheat tools running next to the game. Overlays from Steam, Discord, OBS, NVIDIA, AMD and other signed vendors are allowed.
+
+## What is in this repository
+
+| Path | Goes to | Purpose |
+|---|---|---|
+| `addons/pantherac/` | `res://addons/pantherac/` | The `PantherAC` autoload and the editor plugin that registers it |
+| `examples/panther-launcher.json` | next to `panther-launcher.exe` | Launcher settings |
+
+`panther-launcher.exe` (the launcher) and `panther-agent.exe` (build hashes and self-tests) come with your PantherAC plan. They are not in this repository.
+
+## Install
+
+1. Copy `addons/pantherac` into your project.
+2. Open **Project → Project Settings → Plugins** and enable **PantherAC**. This adds the `PantherAC` autoload.
+3. Export the game, then put `panther-launcher.exe`, `panther-launcher.json` and your banner image next to the game's exe.
+4. Players start `panther-launcher.exe`: point your store's launch option at it. Keep its file name, because `relaunch_through_launcher()` looks for it.
+
+## Launcher settings
+
+```json
+{
+  "title": "My Game",
+  "game": "mygame.exe",
+  "args": [],
+  "server_url": "https://CHANGE-ME.example.com",
+  "client_key": "pc_CHANGE_ME",
+  "server_key": "CHANGE_ME",
+  "banner": "launcher-banner.jpg",
+  "offline": "allow",
+  "on_kick": "notify",
+  "protect_process": true,
+  "help_url": "https://pantherac.pages.dev/en/codes"
+}
+```
+
+| Field | Values |
+|---|---|
+| `client_key` | A public client key from your server. It can only open a session. Never put server or admin keys in a game build |
+| `server_key` | Required. The server's public signing key. The launcher checks every server reply against it, so a fake server, a proxy or a `hosts` entry cannot answer for yours (`HERMES-408`) |
+| `banner` | Splash image, JPEG, PNG or BMP, 1120×380. The launcher does not print the title, so put it in the art |
+| `offline` | `allow`: server unreachable, the game starts with `PANTHER_STATE=offline`. `block`: it does not start |
+| `on_kick` | `notify`: the game learns the verdict through this add-on and decides what to show. `close_game`: the launcher closes the game and shows the reason |
+| `protect_process` | `true` (default): the game's memory is closed to programs run without admin rights. This also blocks injected overlays and Windows crash dumps |
+| `help_url` | Help page for the error codes. The **Подробнее** (Details) button opens it on the code, e.g. `…/codes#AEGIS-101`. Empty: no button |
+
+A player can edit `panther-launcher.json`. To stop that, the settings can be built into the launcher; ask for such a build with your plan.
+
+## In GDScript
+
+```gdscript
+func _ready() -> void:
+	# An exported game started without the launcher restarts through it.
+	if not OS.has_feature("editor") and not PantherAC.started_by_launcher():
+		if not PantherAC.relaunch_through_launcher():
+			get_tree().quit()
+		return
+	PantherAC.violation.connect(_on_violation)
+	PantherAC.protection_lost.connect(_on_protection_lost)
+
+func _on_violation(action: String, _messages: Array) -> void:
+	# Lines like "AEGIS-101 · Secure Boot is off. …", the appeal code
+	# and a link for a "Details" button (empty without help_url).
+	var codes := PantherAC.get_error_codes()
+	show_blocked_screen(PantherAC.get_hint_lines(), PantherAC.get_appeal_code(),
+		PantherAC.get_help_url(codes[0] if codes.size() > 0 else ""))
+
+func _on_protection_lost() -> void:
+	show_blocked_screen(["%s · The launcher stopped responding" % PantherAC.CODE_PROTECTION_LOST],
+		PantherAC.get_appeal_code(), PantherAC.get_help_url(PantherAC.CODE_PROTECTION_LOST))
+```
+
+| Member | What it gives |
+|---|---|
+| `started_by_launcher()` | The game was started by the launcher, online or offline |
+| `is_protected()` | The launcher is alive and reporting |
+| `is_allowed()` | Protected and the verdict is `allow`. Always true in the editor |
+| `get_action()`, `get_verdict()`, `get_trust()` | The server's decision: `allow`, `kick` or `ban`; verdict; trust 0–100 |
+| `get_error_codes()`, `get_hint_lines()`, `get_messages()` | Why the player was refused. Hidden checks arrive only as `ARGUS-500` |
+| `get_appeal_code()` | The code a player sends to support, e.g. `D857-2A8B-C1F0` |
+| `get_help_url(code)` | The help page opened on that code |
+| `relaunch_through_launcher()` | Restarts the game through the launcher |
+| `forbidden_arguments()` | Engine switches such as `--script`, `--time-scale` or `--debug`. Godot 4 hides most of them from scripts, so their effects are checked too |
+| `has_override_file()` | An `override.cfg` next to the exe, which can replace project settings |
+| signals `status_changed`, `violation`, `protection_lost` | Changes of the launcher's status |
+
+Codes the game shows itself: `CODE_FORBIDDEN_ARGS` (`DAEDALUS-302`), `CODE_NO_LAUNCHER` (`DAEDALUS-307`), `CODE_PROTECTION_LOST` (`HERMES-407`), `CODE_HIDDEN` (`ARGUS-500`).
+
+## Error codes
+
+Every refusal has a code from one of seven families: AEGIS 1xx platform, THEMIS 2xx TPM, DAEDALUS 3xx files and launch, HERMES 4xx connection, ARGUS 5xx hidden checks, NEMESIS 6xx bans, HEPHAESTUS 7xx drivers. Codes never change between versions. Steps for players: [pantherac.pages.dev/en/codes](https://pantherac.pages.dev/en/codes).
+
+## After each export
+
+```powershell
+.\panther-agent.exe build-hashes .\build\mygame.exe
+```
+
+Paste the output into the `[builds]` section of your server policy. A changed exe, pack or DLL next to the exe is then reported as `build.unknown`.
+
+## Limits
+
+- This add-on runs inside the game, and a player can patch it out together with the pack. Use it to tell players what to fix and to gate menus. Anything that matters (matchmaking, leaderboards, online progress) must be decided by your server, which asks PantherAC about the session.
+- Pack hashes catch a modified game only when the server knows the right hashes.
+- Memory protection does not stop a program run as administrator. The launcher's handle checks see it; only a kernel driver would stop it.
+
+## Tested
+
+With Godot 4.7.2 (headless): the modes without the launcher, offline and protected; a `kick` verdict from the status file; a status file from another session; `protection_lost`; appeal code and help link; `forbidden_arguments()` with `--time-scale`, `-d`, `--debug-collisions` and `--debug-paths`; enabling and disabling the plugin.
+
+## Getting PantherAC
+
+Small indie games, up to 1,000 players a month, are free. Plans and prices: [pantherac.pages.dev/en/connect](https://pantherac.pages.dev/en/connect). Requests: Commerce.PantherAC@proton.me.
+
+## License
+
+The add-on in this repository is under the [MIT License](LICENSE). The launcher, agent and server are not open source.
+
+```
+
+`README.ru.md`:
+
+```md
+# PantherAC для Godot 4
+
+Аддон Godot 4 для [PantherAC](https://pantherac.pages.dev/), серверного античита для игр на ПК. Защита работает в небольшом лаунчере рядом с игрой, поэтому игре не нужны GDExtension и нативный код. Аддон сообщает игре решение лаунчера: включена ли защита, почему игрока не пустили и какой у него код обращения для поддержки.
+
+[English version](README.md)
+
+- Windows 10 и 11, x64.
+- Работает в пользовательском режиме, без драйвера ядра.
+- Решения принимает ваш сервер PantherAC, а не машина игрока.
+- Окно лаунчера пока только на русском. [Справка для игроков](https://pantherac.pages.dev/codes) на русском и английском.
+
+## Как проходит запуск
+
+```text
+игрок ─▶ panther-launcher.exe
+           1. заставка с артом игры
+           2. открывает сессию на сервере PantherAC (публичный ключ клиента)
+           3. проверяет машину: Secure Boot, аттестация TPM 2.0, IOMMU,
+              VBS/HVCI, хэши exe и .pck игры
+           4. сервер ответил allow ─▶ игра создаётся приостановленной,
+              её память закрывается от других программ, игра запускается
+              сервер ответил kick  ─▶ окно с кодом ошибки и кодом обращения,
+                                      игра не стартует
+           5. отчёты каждые 15 с, пока игра работает
+           6. игра закрыта ─▶ сессия завершена
+```
+
+Пока игра работает, лаунчер смотрит в неё снаружи:
+- исполняемая память вне модулей;
+- DLL, загруженные вручную;
+- внедрённые потоки и отладчики;
+- спидхак на функциях времени и аппаратные точки останова;
+- подменные DLL вроде `version.dll` в папке игры;
+- программы для взлома рядом с игрой.
+
+Оверлеи Steam, Discord, OBS, NVIDIA, AMD и других подписанных издателей разрешены.
+
+## Что в репозитории
+
+| Путь | Куда | Зачем |
+|---|---|---|
+| `addons/pantherac/` | `res://addons/pantherac/` | Автозагрузка `PantherAC` и плагин редактора, который её регистрирует |
+| `examples/panther-launcher.json` | рядом с `panther-launcher.exe` | Настройки лаунчера |
+
+`panther-launcher.exe` (лаунчер) и `panther-agent.exe` (хэши сборки, самопроверка) выдаются вместе с тарифом PantherAC. В этом репозитории их нет.
+
+## Установка
+
+1. Скопируйте `addons/pantherac` в проект.
+2. Откройте **Проект → Настройки проекта → Плагины** и включите **PantherAC**. Плагин добавит автозагрузку `PantherAC`.
+3. Экспортируйте игру и положите рядом с её exe файлы `panther-launcher.exe`, `panther-launcher.json` и картинку заставки.
+4. Игроки запускают `panther-launcher.exe`: укажите его в параметрах запуска магазина. Имя файла не меняйте, его ищет `relaunch_through_launcher()`.
+
+## Настройки лаунчера
+
+Пример лежит в [`examples/panther-launcher.json`](examples/panther-launcher.json).
+
+| Поле | Значения |
+|---|---|
+| `client_key` | Публичный ключ клиента с вашего сервера. Умеет только открыть сессию. Серверные и админские ключи в сборку игры не кладите |
+| `server_key` | Обязательный. Публичный ключ подписи сервера. Лаунчер проверяет им каждый ответ, поэтому чужой сервер, прокси или запись в `hosts` не могут ответить вместо вашего (`HERMES-408`) |
+| `banner` | Картинка заставки: JPEG, PNG или BMP, 1120×380. Название игры лаунчер не пишет, оно должно быть на картинке |
+| `offline` | `allow`: сервер недоступен, игра стартует с `PANTHER_STATE=offline`. `block`: не стартует |
+| `on_kick` | `notify`: игра узнаёт о вердикте через аддон и сама решает, что показать. `close_game`: лаунчер закрывает игру и показывает причину |
+| `protect_process` | `true` (по умолчанию): память игры закрыта от программ без прав администратора. Заодно не работают внедряемые оверлеи и аварийные дампы Windows |
+| `help_url` | Страница справки с кодами. Кнопка «Подробнее» открывает её сразу на коде, например `…/codes#AEGIS-101`. Пусто: кнопки нет |
+
+Игрок может отредактировать `panther-launcher.json`. Чтобы это не работало, настройки можно вшить в лаунчер при сборке. Такую сборку запросите вместе с тарифом.
+
+## В GDScript
+
+Пример кода и список методов: в [английском README](README.md#in-gdscript), код там одинаковый. Коротко:
+
+- `started_by_launcher()`, `is_protected()`, `is_allowed()` — состояние защиты;
+- `get_error_codes()`, `get_hint_lines()`, `get_appeal_code()`, `get_help_url(code)` — что показать игроку;
+- `relaunch_through_launcher()` — перезапуск игры через лаунчер;
+- `forbidden_arguments()` — запрещённые ключи движка. Godot 4 прячет большинство из них от скриптов, поэтому проверяются и последствия: `--time-scale`, отладчик, отладочная отрисовка;
+- сигналы `status_changed`, `violation`, `protection_lost`.
+
+## Коды ошибок
+
+У каждого отказа есть код из одного из семи семейств:
+- AEGIS 1xx — платформа;
+- THEMIS 2xx — TPM;
+- DAEDALUS 3xx — файлы и запуск;
+- HERMES 4xx — связь;
+- ARGUS 5xx — скрытые проверки;
+- NEMESIS 6xx — блокировки;
+- HEPHAESTUS 7xx — драйверы.
+
+Коды не меняются между версиями. Шаги для игроков: [pantherac.pages.dev/codes](https://pantherac.pages.dev/codes).
+
+## После каждого экспорта
+
+```powershell
+.\panther-agent.exe build-hashes .\build\mygame.exe
+```
+
+Вывод вставьте в раздел `[builds]` политики сервера. Изменённый exe, пак или DLL рядом с exe после этого дают `build.unknown`.
+
+## Пределы
+
+- Аддон работает внутри игры, и игрок может вырезать его вместе с паком. Он нужен, чтобы сказать игроку, что исправить, и закрыть меню. Всё важное (подбор матчей, таблицы рекордов, прогресс в сети) решает ваш сервер, который спрашивает PantherAC о сессии.
+- Хэши паков ловят изменённую игру, только если сервер знает правильные хэши.
+- Программу, запущенную от администратора, защита памяти не останавливает. Её видит проверка хэндлов, а остановит только драйвер ядра.
+
+## Что проверено
+
+Godot 4.7.2 без окна (`--headless`):
+- режимы без лаунчера, офлайн и под защитой;
+- вердикт `kick` из файла статуса;
+- файл статуса от чужой сессии;
+- `protection_lost`;
+- код обращения и ссылка справки;
+- `forbidden_arguments()` с ключами `--time-scale`, `-d`, `--debug-collisions` и `--debug-paths`;
+- включение и выключение плагина.
+
+## Подключение
+
+Небольшим инди-играм, до 1000 игроков в месяц, бесплатно. Тарифы: [pantherac.pages.dev/connect](https://pantherac.pages.dev/connect). Заявки: Commerce.PantherAC@proton.me.
+
+## Лицензия
+
+Аддон в этом репозитории распространяется по [лицензии MIT](LICENSE). Лаунчер, агент и сервер не открыты.
+
+```
+
+`addons/pantherac/panther_ac.gd`:
+
+```gd
+extends Node
+## PantherAC bridge for Godot 4. Register as an autoload named "PantherAC"
+## (Project Settings > Globals > Autoload).
+##
+## panther-launcher.exe starts protection, then starts the game with a few
+## environment variables. This node reads them and mirrors the verdict the
+## launcher keeps writing to a small status file.
+##
+## Everything in this script runs on the player's machine and can be patched
+## out together with the rest of the game. Use it to tell the player what to
+## fix and to gate menus. Anything that matters (leaderboards, matchmaking,
+## progression stored online) must be decided by a server that asks PantherAC
+## about `session_id`.
+##
+## Tested with Godot 4.7.2.
+
+## Emitted whenever the status reported by the launcher changes.
+signal status_changed(status: Dictionary)
+## Emitted once, when the verdict becomes "kick" or "ban".
+signal violation(action: String, messages: Array)
+## Emitted once, when the launcher stops refreshing the status file.
+signal protection_lost()
+
+enum Mode {
+	UNPROTECTED, ## started directly, not through the launcher
+	OFFLINE,     ## launcher could not reach the PantherAC server
+	PROTECTED,   ## launcher is running and reporting
+	EDITOR,      ## running from the Godot editor
+}
+
+## Error codes the game shows itself. Every code is explained on the help
+## site (help_url in panther-launcher.json, see get_help_url()).
+const CODE_FORBIDDEN_ARGS := "DAEDALUS-302"
+const CODE_NO_LAUNCHER := "DAEDALUS-307"
+const CODE_PROTECTION_LOST := "HERMES-407"
+const CODE_HIDDEN := "ARGUS-500"
+
+const POLL_SECONDS := 2.0
+## The launcher rewrites the file at least every 5 seconds.
+const STALE_AFTER_SECONDS := 30.0
+const LAUNCHER_NAME := "panther-launcher.exe"
+## Engine switches that replace game scripts, enable debugging or change time.
+const FORBIDDEN_ARGS: Array[String] = [
+	"--main-pack", "--script", "-s", "--path", "--upwards", "--editor", "-e",
+	"--debug", "-d", "--remote-debug", "--time-scale", "--fixed-fps",
+	"--debug-collisions", "--debug-navigation", "--debug-paths", "--debug-avoidance",
+]
+
+var mode: Mode = Mode.UNPROTECTED
+var session_id := ""
+var server_url := ""
+## Last status read from the launcher: session_id, appeal_code, help_url,
+## state, verdict, action, trust, messages, updated.
+var status: Dictionary = {}
+
+var _status_path := ""
+## Engine.time_scale before any game code ran: anything but 1.0 means --time-scale.
+var _start_time_scale := Engine.time_scale
+var _timer: Timer
+var _violation_sent := false
+var _lost_sent := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.has_feature("editor"):
+		mode = Mode.EDITOR
+		return
+	session_id = OS.get_environment("PANTHER_SESSION_ID")
+	server_url = OS.get_environment("PANTHER_SERVER_URL")
+	_status_path = OS.get_environment("PANTHER_STATUS_FILE")
+	match OS.get_environment("PANTHER_STATE"):
+		"protected":
+			if session_id != "" and _status_path != "":
+				mode = Mode.PROTECTED
+		"offline":
+			mode = Mode.OFFLINE
+	if mode == Mode.PROTECTED:
+		_timer = Timer.new()
+		_timer.wait_time = POLL_SECONDS
+		_timer.timeout.connect(_poll)
+		add_child(_timer)
+		_timer.start()
+		_poll()
+
+
+## True when the game was started by the launcher (protected or offline).
+func started_by_launcher() -> bool:
+	return mode == Mode.PROTECTED or mode == Mode.OFFLINE
+
+
+## True while the launcher is alive and reporting.
+func is_protected() -> bool:
+	return mode == Mode.PROTECTED and not _is_stale()
+
+
+## True when online features may be offered to the player.
+## The editor counts as allowed so that development is not blocked.
+func is_allowed() -> bool:
+	if mode == Mode.EDITOR:
+		return true
+	return is_protected() and get_action() == "allow"
+
+
+func get_action() -> String:
+	return str(status.get("action", "allow"))
+
+
+func get_verdict() -> String:
+	return str(status.get("verdict", ""))
+
+
+func get_trust() -> int:
+	return int(status.get("trust", 0))
+
+
+## Hints for the player: an Array of { "id", "code", "title", "message" }.
+## Only what the player can fix is disclosed (Secure Boot, TPM, VT-d, game
+## files, connection, drivers, bans); anything else arrives as ARGUS-500.
+func get_messages() -> Array:
+	var messages: Variant = status.get("messages", [])
+	return messages if typeof(messages) == TYPE_ARRAY else []
+
+
+## Human-readable lines built from get_messages(), each starting with its
+## code ("AEGIS-101 · Secure Boot выключен. Включите …") unless with_codes is false.
+func get_hint_lines(with_codes: bool = true) -> PackedStringArray:
+	var lines := PackedStringArray()
+	for m in get_messages():
+		if typeof(m) != TYPE_DICTIONARY:
+			continue
+		var title := str(m.get("title", ""))
+		var text := str(m.get("message", ""))
+		var line := title if text == "" else "%s. %s" % [title.trim_suffix("."), text]
+		var code := str(m.get("code", ""))
+		lines.append("%s · %s" % [code, line] if with_codes and code != "" else line)
+	return lines
+
+
+## Error codes of the current messages, e.g. ["AEGIS-101"]. A kick or ban
+## without a disclosed reason gives ["ARGUS-500"].
+func get_error_codes() -> PackedStringArray:
+	var codes := PackedStringArray()
+	for m in get_messages():
+		if typeof(m) == TYPE_DICTIONARY:
+			var code := str(m.get("code", ""))
+			if code != "" and not codes.has(code):
+				codes.append(code)
+	var action := get_action()
+	if codes.is_empty() and (action == "kick" or action == "ban"):
+		codes.append(CODE_HIDDEN)
+	return codes
+
+
+## The code the player quotes to support, e.g. "D857-2A8B-C1F0".
+## Show it on every refusal screen. Empty when there is no session.
+func get_appeal_code() -> String:
+	var code := str(status.get("appeal_code", ""))
+	if code != "":
+		return code
+	# Same rule as the server: the first 12 hex digits of the session id.
+	var hex := session_id.trim_prefix("ps_")
+	if hex.length() < 12:
+		return ""
+	hex = hex.substr(0, 12).to_upper()
+	return "%s-%s-%s" % [hex.substr(0, 4), hex.substr(4, 4), hex.substr(8, 4)]
+
+
+## Page that explains `code` (help_url from panther-launcher.json), for a
+## "Подробнее" button: OS.shell_open(PantherAC.get_help_url(code)).
+## Empty when the launcher has no help_url.
+func get_help_url(code: String = "") -> String:
+	var base := str(status.get("help_url", "")).get_slice("#", 0)
+	if not (base.begins_with("https://") or base.begins_with("http://")):
+		return ""
+	return base if code == "" else "%s#%s" % [base, code]
+
+
+## Restarts the game through the launcher. Call it when started_by_launcher()
+## is false in an exported build. Returns false when the launcher is missing.
+func relaunch_through_launcher() -> bool:
+	var launcher := OS.get_executable_path().get_base_dir().path_join(LAUNCHER_NAME)
+	if not FileAccess.file_exists(launcher):
+		return false
+	if OS.create_process(launcher, OS.get_cmdline_user_args()) <= 0:
+		return false
+	get_tree().quit()
+	return true
+
+
+## Engine switches a player has no business using. The launcher already
+## refuses them (DAEDALUS-302); this is the check for a game started some
+## other way. Godot 4 keeps most engine switches out of
+## OS.get_cmdline_args(), so their effects are checked as well: the time
+## scale at startup, an attached debugger and the debug drawing flags.
+## Call it in exported builds: the editor's own debugger counts as "--debug".
+func forbidden_arguments() -> PackedStringArray:
+	var found := PackedStringArray()
+	for arg in OS.get_cmdline_args():
+		var name := arg.split("=")[0].to_lower()
+		if FORBIDDEN_ARGS.has(name) and not found.has(name):
+			found.append(name)
+	var effects := {
+		"--time-scale": not is_equal_approx(_start_time_scale, 1.0),
+		"--debug": EngineDebugger.is_active(),
+		"--debug-collisions": is_inside_tree() and get_tree().debug_collisions_hint,
+		"--debug-navigation": is_inside_tree() and get_tree().debug_navigation_hint,
+		"--debug-paths": is_inside_tree() and get_tree().debug_paths_hint,
+	}
+	for name in effects:
+		if effects[name] and not found.has(name):
+			found.append(name)
+	return found
+
+
+## Godot reads override.cfg next to the executable and lets it replace project
+## settings. Shipping builds have none, so its presence means tampering.
+func has_override_file() -> bool:
+	return FileAccess.file_exists(OS.get_executable_path().get_base_dir().path_join("override.cfg"))
+
+
+func _is_stale() -> bool:
+	var updated := float(status.get("updated", 0))
+	if updated <= 0.0:
+		return true
+	return Time.get_unix_time_from_system() - updated > STALE_AFTER_SECONDS
+
+
+func _poll() -> void:
+	# The launcher replaces the file atomically; a failed read just means "try again".
+	var file := FileAccess.open(_status_path, FileAccess.READ)
+	if file != null:
+		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		file.close()
+		if typeof(parsed) == TYPE_DICTIONARY and str(parsed.get("session_id", "")) == session_id:
+			var changed := false
+			for key in ["state", "verdict", "action", "trust"]:
+				if status.get(key) != parsed.get(key):
+					changed = true
+			status = parsed
+			if changed:
+				status_changed.emit(status)
+	var action := get_action()
+	if (action == "kick" or action == "ban") and not _violation_sent:
+		_violation_sent = true
+		violation.emit(action, get_messages())
+	if _is_stale() and not status.is_empty() and not _lost_sent:
+		_lost_sent = true
+		protection_lost.emit()
+
+```
+
+`addons/pantherac/plugin.cfg`:
+
+```cfg
+[plugin]
+
+name="PantherAC"
+description="Connects a Godot 4 game to the PantherAC launcher: protection status, error codes and the appeal code for support."
+author="PantherAC"
+version="1.0.0"
+script="plugin.gd"
+
+```
+
+`addons/pantherac/plugin.gd`:
+
+```gd
+@tool
+extends EditorPlugin
+## Enabling the plugin registers the "PantherAC" autoload; disabling it
+## removes the autoload again.
+
+const AUTOLOAD := "PantherAC"
+
+
+func _enable_plugin() -> void:
+	var dir: String = (get_script() as Script).resource_path.get_base_dir()
+	add_autoload_singleton(AUTOLOAD, dir.path_join("panther_ac.gd"))
+
+
+func _disable_plugin() -> void:
+	remove_autoload_singleton(AUTOLOAD)
+
+```
+
+`examples/panther-launcher.json`:
+
+```json
+{
+  "title": "My Game",
+  "game": "mygame.exe",
+  "args": [],
+  "server_url": "https://CHANGE-ME.example.com",
+  "client_key": "pc_CHANGE_ME",
+  "server_key": "CHANGE_ME",
+  "banner": "launcher-banner.jpg",
+  "offline": "allow",
+  "on_kick": "notify",
+  "protect_process": true,
+  "help_url": "https://pantherac.pages.dev/en/codes"
+}
+
+```

@@ -1,0 +1,629 @@
+Project Path: arc_Darkcere_eacv2-artix-linux_yihtvts1
+
+Source Tree:
+
+```txt
+arc_Darkcere_eacv2-artix-linux_yihtvts1
+├── README.md
+└── artix-test-status.svg
+
+```
+
+`README.md`:
+
+```md
+# Easy Anti-Cheat v2 on Artix Linux with dinit
+
+![Warning. Tested on Artix with dinit. runit, OpenRC, and s6 are untested. Test reports and contributions are welcome.](./artix-test-status.svg)
+
+This guide sets up a separate UEFI boot entry that runs Artix with the official CachyOS EAC kernel. It also runs Epic's Linux EAC service on demand under dinit. The ordinary GRUB entry continues to boot Artix with its usual kernel.
+
+**Tested on December 4, 2026** with Artix x86-64, dinit 0.23, GRUB 2.16, Linux Zen as the regular kernel, an EFI System Partition (ESP) mounted at `/boot`, an ASUS PRIME B660M-A D4, Intel VT-d, TPM 2.0 and an AMD Radeon RX 6600-series GPU. Fortnite launched and worked on this setup. The optional GRUB shortcut was syntax-checked only. Epic tested CachyOS and several other distributions. This Artix integration uses an unofficial dinit adapter. Passing the local EAC check does not establish Epic support for the configuration.
+
+## Before you begin
+
+- Have `curl`, `gpg`, `bsdtar`, `efibootmgr`, and `python3` available, along with GRUB and mkinitcpio for the commands below.
+- Boot in UEFI mode and confirm that the ESP is mounted at `/boot` with `findmnt --mountpoint /boot`. Adapt all ESP paths if yours is elsewhere.
+- Confirm that TPM 2.0 and the IOMMU are enabled in firmware. Intel boards generally call the IOMMU setting **VT-d**. Check runtime IOMMU state on the EAC kernel.
+- Identify your Linux root device, your usual GRUB EFI path, and the ESP disk and partition number. The tested regular GRUB binary was `/boot/EFI/grub/grubx64.efi` and the ESP was partition 1 on `/dev/nvme0n1`. Substitute your own values before applying firmware or bootloader commands.
+- The EAC kernel enforces module signatures. If you need a driver supplied separately from the kernel, check the [CachyOS EAC guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/) for compatible signed modules. A DKMS build with a local key does not satisfy this boot's module policy.
+- If you already manage Secure Boot with `sbctl`, use the [existing Secure Boot enrollment procedure](https://wiki.cachyos.org/configuration/easy_anti_cheat/#if-you-already-use-secure-boot). The clean enrollment steps below are for a system with Secure Boot off and no local `sbctl` keys yet. Keep any BitLocker or TPM-backed disk recovery credentials available before changing firmware keys.
+
+## 1. Download the signed packages
+
+Use Bash for the commands in this guide. Keep the staging directory across reboots. The commands pin the versions tested here. If a mirror rotates them out, use the current names from the [CachyOS kernel repository](https://build.cachyos.org/repo/x86_64_v3/cachyos-v3/) and [CachyOS general repository](https://build.cachyos.org/repo/x86_64/cachyos/) and verify the corresponding signatures.
+
+```bash
+stage="$HOME/eac-artix-setup"
+mkdir -p "$stage"
+cd "$stage"
+
+kernel=linux-cachyos-eac-7.3.7-2-x86_64.pkg.tar.zst
+loader=systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst
+ca=cachyos-eac-signing-key-1-2-any.pkg.tar.zst
+mirror=https://cdn.cachyos.org/repo
+
+curl -fSLO "$mirror/x86_64_v3/cachyos-v3/$kernel" &&
+curl -fSLO "$mirror/x86_64_v3/cachyos-v3/$kernel.sig" &&
+curl -fSLO "$mirror/x86_64/cachyos/$loader" &&
+curl -fSLO "$mirror/x86_64/cachyos/$loader.sig" &&
+curl -fSLO "$mirror/x86_64/cachyos/$ca" &&
+curl -fSLO "$mirror/x86_64/cachyos/$ca.sig"
+```
+
+Verify the downloads against the [CachyOS package-signing key](https://wiki.cachyos.org/features/optimized_repos/). The full primary fingerprint used here is `882DCFE48E2051D48E2562ABF3B607488DB35A47`. This package-signing key is separate from the UEFI Secure Boot CA.
+
+```bash
+cachy_fpr=882DCFE48E2051D48E2562ABF3B607488DB35A47
+curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$cachy_fpr" \
+  -o cachyos-package-signing-key.asc
+
+mkdir -p -m 700 gnupg
+gpg --homedir "$PWD/gnupg" --batch --import cachyos-package-signing-key.asc
+
+verify_package() {
+  local result
+  result=$(gpg --homedir "$PWD/gnupg" --batch --status-fd 1 \
+  \
+  --verify "$1.sig" "$1") || return
+  awk -v expected="$2" '$2 == "VALIDSIG" && $NF == expected {ok=1} END {exit !ok}' \
+  \
+  <<< "$result"
+}
+
+verify_package "$kernel" "$cachy_fpr" &&
+verify_package "$loader" "$cachy_fpr" &&
+verify_package "$ca" "$cachy_fpr" &&
+printf '%s\n' 'All three CachyOS package signatures verified'
+```
+
+Continue after all three signatures verify. If you reopen the terminal, change into the staging directory and reassign the package variables before using them again.
+
+```bash
+sudo pacman-key --add cachyos-package-signing-key.asc &&
+sudo pacman-key --lsign-key "$cachy_fpr" &&
+sudo pacman -S --needed sbctl sbsigntools &&
+sudo pacman -U "./$kernel" "./$ca"
+```
+
+The CA package installs the certificate at `/usr/share/cachyos-eac/cachyos-eac-ca.crt` and supplies an mkinitcpio hook that skips locally signing the CachyOS EAC kernel. On the tested system, the kernel install generated `/boot/initramfs-linux-cachyos-eac.img`. A DKMS warning for `v4l2loopback` did not block the build because this kernel already ships a signed copy.
+
+The full bootloader package depends on systemd. Extract its signed EFI executable for use by the firmware.
+
+```bash
+bsdtar -xOf "$loader" usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed \
+  > systemd-bootx64.efi.signed
+
+sbverify --cert /usr/share/cachyos-eac/cachyos-eac-ca.crt \
+  /boot/vmlinuz-linux-cachyos-eac &&
+sbverify --cert /usr/share/cachyos-eac/cachyos-eac-ca.crt \
+  systemd-bootx64.efi.signed
+```
+
+## 2. Create the EAC boot entry
+
+Run this section from your normal boot. Read `cat /proc/cmdline` and use the root and storage arguments needed by your Artix install. The example copies the current `root=` argument and is intended for a plain ext4 root like the tested system. For LUKS, Btrfs subvolumes, LVM or a separate microcode image, carry over the corresponding options and initrds from your working boot configuration.
+
+Check `/boot/loader/loader.conf` before writing it. The example installs a default for a dedicated systemd-boot instance. If you already use systemd-boot, add only the entry and keep your existing loader defaults.
+
+```bash
+root_option=$(tr ' ' '\n' </proc/cmdline | grep '^root=')
+test -n "$root_option" && test -s /boot/initramfs-linux-cachyos-eac.img &&
+sudo mkdir -p /boot/loader/entries &&
+sudo install -Dm644 systemd-bootx64.efi.signed \
+  /boot/EFI/cachyos-eac/systemd-bootx64.efi &&
+{
+  printf 'title   Artix (CachyOS EAC)\n'
+  printf 'linux   /vmlinuz-linux-cachyos-eac\n'
+  printf 'initrd  /initramfs-linux-cachyos-eac.img\n'
+  printf 'options %s rw lockdown=integrity lsm=landlock,lockdown,yama,integrity,bpf iommu.passthrough=0 intel_iommu=on module.sig_enforce=1 sysctl.kernel.kexec_load_disabled=1\n' "$root_option"
+} | sudo tee /boot/loader/entries/cachyos-eac.conf >/dev/null
+```
+
+On a dedicated loader, the optional defaults are:
+
+```bash
+printf 'default cachyos-eac.conf\ntimeout 3\n' |
+  sudo tee /boot/loader/loader.conf >/dev/null
+```
+
+Create the firmware entry **once**. Replace the disk and partition with the ones for your ESP.
+
+```bash
+sudo efibootmgr --create-only --disk /dev/nvme0n1 --part 1 \
+  --label "CachyOS EAC" --loader '\EFI\cachyos-eac\systemd-bootx64.efi'
+efibootmgr
+```
+
+Record the four-digit ID printed for **CachyOS EAC**. It was `0000` on the tested machine. `--create-only` keeps it out of the regular boot order. Test one boot with `sudo efibootmgr --bootnext 0000 && sudo reboot`, substituting your ID. In the EAC boot, `uname -r` should end in `-cachyos-eac`, `efibootmgr` should show your EAC entry as `BootCurrent`, and `ls /sys/kernel/iommu_groups` should list groups. Reboot normally to prepare GRUB.
+
+## 3. Prepare and enable Secure Boot
+
+For the tested GRUB layout, the commands were:
+
+```bash
+sudo sbctl create-keys &&
+sudo cp --backup=numbered /boot/EFI/grub/grubx64.efi \
+  /boot/EFI/grub/grubx64.efi.pre-sbctl &&
+sudo grub-install --target=x86_64-efi --efi-directory=/boot \
+  --bootloader-id=grub --modules=tpm --disable-shim-lock --no-nvram &&
+sudo sbctl sign -s /boot/EFI/grub/grubx64.efi &&
+sudo sbctl sign -s /boot/vmlinuz-linux-zen &&
+sudo sbctl list-files
+```
+
+Substitute your actual GRUB ID and normal kernel filename. Only register your normal boot files with `sbctl`. The EAC kernel and its loader need to retain their CachyOS signatures.
+
+Back up the current firmware key lists before entering Setup Mode. Give `sbctl` a fresh target directory inside an existing staging directory. In sbctl 0.18, the per-command flag below works around a conflict between its Landlock setup and creation of that directory.
+
+```bash
+stage="$HOME/eac-artix-setup"
+sudo sbctl --disable-landlock export-enrolled-keys --format esl \
+  --dir "$stage/firmware-keys-before-eac"
+```
+
+On the tested ASUS board, enter **Boot → Secure Boot**, select **Custom**, and use **Key Management → Delete All Secure Boot Variables** to enter Setup Mode. Use **Other OS** so enforcement stays off during enrollment. Firmware menus vary. See [CachyOS Secure Boot setup](https://wiki.cachyos.org/configuration/secure_boot_setup/) for the documented firmware procedure.
+
+Boot back into Artix. If `sudo sbctl status` reports **Setup Mode: Enabled**, enroll the keys. On the tested ASUS board, use the flags below. Consult the [CachyOS enrollment guide](https://wiki.cachyos.org/configuration/easy_anti_cheat/) for other vendors.
+
+```bash
+sudo sbctl enroll-keys --microsoft --custom &&
+sudo sbctl list-enrolled-keys
+```
+
+The `db` list should contain **Database Key** and **CachyOS EAC CA**. On the tested ASUS board, leave Secure Boot Mode on **Custom** and switch **OS Type** to **Windows UEFI Mode** to enable enforcement. First test the normal GRUB boot. Then do a one-time EAC boot. Check `sbctl status` for **Secure Boot: Enabled** on both. If the normal boot hits a Secure Boot violation, switch back to **Other OS** to regain access and check the GRUB and kernel signatures.
+
+## 4. Set up Epic's service under dinit
+
+The listener comes from the [Void Linux EAC project](https://github.com/kawaiiepic/EACv2-Void-Linux). On Artix, dinit supervises that listener. The listener passes the game's connection to Epic's unmodified daemon using the socket activation interface it expects. The compatibility command is private to the installer, and the Arch client library is only used for EAC.
+
+Download Epic's installer from its official CDN and obtain the official Arch `systemd-libs` package. Only extract `libsystemd.so.0` into the private service directory. The `262.2-1` package used here was signed by [the packager listed by Arch](https://archlinux.org/packages/core/x86_64/systemd-libs/). If the package version changes, verify the expected packager fingerprint for the replacement.
+
+```bash
+cd "$HOME/eac-artix-setup"
+curl -fsSL https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup \
+  -o easyanticheat_eos_setup
+
+libpkg=systemd-libs-262.2-1-x86_64.pkg.tar.zst
+archive=https://archive.archlinux.org/packages/s/systemd-libs
+curl -fSLO "$archive/$libpkg" &&
+curl -fSLO "$archive/$libpkg.sig"
+
+arch_fpr=02FD1C7A934E614545849F19A6234074498E9CEE
+curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x$arch_fpr" \
+  -o arch-package-signing-key.asc
+gpg --homedir "$PWD/gnupg" --batch --import arch-package-signing-key.asc
+verify_package "$libpkg" "$arch_fpr" &&
+member=$(bsdtar -tf "$libpkg" | grep -E '^usr/lib/libsystemd\.so\.0\.[0-9]+\.[0-9]+$') &&
+bsdtar -xOf "$libpkg" "$member" > libsystemd.so.0
+```
+
+The `verify_package` function is in section 1. Load it in the current Bash session if you opened a new terminal.
+
+Fetch the pinned listener and add dinit's readiness notification. Review the listener before installing it as a root service.
+
+```bash
+revision=058dcd4ea27dc6feb247531616288546ab7a32bd
+curl -fsSL "https://raw.githubusercontent.com/kawaiiepic/EACv2-Void-Linux/$revision/run" \
+  -o void-run-reference &&
+printf '%s  %s\n' 532ee4241e766c3e334c61a57ced7a30fae44d4c346f92d3b374e462f1bffade void-run-reference |
+  sha256sum -c - &&
+python3 - <<'PY'
+from pathlib import Path
+
+source = Path("void-run-reference").read_text()
+source = source.replace("/usr/local/libexec/eac-runit/lib", "/usr/local/libexec/eac-dinit/lib")
+marker = "        listener.listen(64)\n"
+assert source.count(marker) == 1
+readiness = """        readiness = os.environ.pop('DINIT_READY_FD', None)
+        if readiness is not None:
+            fd = int(readiness)
+            os.write(fd, b'\\n')
+            os.close(fd)
+"""
+Path("eac-listener").write_text(source.replace(marker, marker + readiness))
+PY
+```
+
+Create the dinit service and the scoped service-manager adapter. The version response identifies the installed client-library version and the dinit backend so Epic's installer can use the expected command interface.
+
+```bash
+cat > easyanticheat_eos.dinit <<'EOF'
+type = process
+command = /usr/local/libexec/eac-dinit/bin/eac-listener
+restart = true
+ready-notification = pipevar:DINIT_READY_FD
+log-type = buffer
+EOF
+
+cat > systemctl-eac <<'EOF'
+#!/bin/sh
+# Private service-manager adapter for Epic's installer.
+set -eu
+service=easyanticheat_eos
+if [ "$#" -eq 1 ] && [ "$1" = --version ]; then
+    printf '%s\n' 'systemd 262 (client library, dinit service adapter)'
+    exit 0
+fi
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --quiet|-q) shift ;;
+        *) break ;;
+    esac
+done
+command=${1:-}
+[ "$#" -gt 0 ] && shift
+if [ "$command" = daemon-reload ] && [ "$#" -eq 0 ]; then
+    exit 0
+fi
+case "$command" in
+    start|stop|restart|status|is-active|enable|disable|is-enabled) ;;
+    *) printf 'Unsupported EAC service operation: %s\n' "$command" >&2; exit 2 ;;
+esac
+unit_seen=false
+daemon_only=true
+start_now=false
+for arg in "$@"; do
+    case "$arg" in
+        --quiet|-q) ;;
+        --now) start_now=true ;;
+        easyanticheat_eos.service) unit_seen=true ;;
+        easyanticheat_eos.socket|easyanticheat_eos.\*) unit_seen=true; daemon_only=false ;;
+        *) printf 'Unsupported EAC service argument: %s\n' "$arg" >&2; exit 2 ;;
+    esac
+done
+"$unit_seen" || exit 2
+case "$command" in
+    is-enabled) test -L "/etc/dinit.d/boot.d/$service" ;;
+    is-active) exec /usr/bin/dinitctl --system --quiet is-started "$service" ;;
+    enable)
+        /usr/bin/dinitctl --system enable "$service"
+        if "$start_now"; then exec /usr/bin/dinitctl --system start "$service"; fi ;;
+    disable)
+        if "$start_now"; then /usr/bin/dinitctl --system stop "$service"; fi
+        exec /usr/bin/dinitctl --system disable "$service" ;;
+    stop)
+        # Stopping the daemon must leave the activation socket available.
+        if "$daemon_only"; then
+            if /usr/bin/dinitctl --system --quiet is-started "$service"; then
+                exec /usr/bin/dinitctl --system --quiet restart "$service"
+            fi
+            exit 0
+        fi
+        exec /usr/bin/dinitctl --system stop "$service" ;;
+    *) exec /usr/bin/dinitctl --system "$command" "$service" ;;
+esac
+EOF
+```
+
+Install the files under root-owned paths, then run Epic's installer with the private `PATH` and library search path:
+
+```bash
+target=/usr/local/libexec/eac-dinit
+sudo install -Dm755 eac-listener "$target/bin/eac-listener" &&
+sudo install -Dm755 systemctl-eac "$target/bin/systemctl" &&
+sudo install -Dm755 easyanticheat_eos_setup "$target/bin/easyanticheat_eos_setup" &&
+sudo install -Dm644 libsystemd.so.0 "$target/lib/libsystemd.so.0" &&
+sudo install -Dm644 easyanticheat_eos.dinit /etc/dinit.d/easyanticheat_eos &&
+sudo mkdir -p /usr/lib/systemd/system &&
+sudo env PATH="$target/bin:/usr/bin" LD_LIBRARY_PATH="$target/lib" \
+  "$target/bin/easyanticheat_eos_setup" install standalone --uid="$(id -u)" &&
+sudo dinitctl start easyanticheat_eos &&
+sudo dinitctl status easyanticheat_eos
+```
+
+Verify as your normal user. This tests that Epic's daemon answers and that your user is authorized.
+
+```bash
+target=/usr/local/libexec/eac-dinit
+LD_LIBRARY_PATH="$target/lib" "$target/bin/easyanticheat_eos_setup" \
+  verify-installation standalone --uid="$(id -u)"
+```
+
+If a service definition changes and a live reload is rejected, run `sudo dinitctl stop easyanticheat_eos`, `sudo dinitctl unload easyanticheat_eos`, and `sudo dinitctl start easyanticheat_eos` in order. For troubleshooting, use `sudo dinitctl catlog easyanticheat_eos` and the installer log at `~/.cache/com.epicgames.easyanticheat/service.log`.
+
+## 5. Play
+
+1. Save your work, set the EAC firmware entry as the next boot with `sudo efibootmgr --bootnext 0000 && sudo reboot`, and substitute your actual entry ID.
+2. Run `sudo dinitctl start easyanticheat_eos` if the listener is not already started. This opens the socket. Epic's daemon starts when a game connects. Optionally, `sudo dinitctl enable easyanticheat_eos` starts the listener on every Artix boot, including the regular kernel.
+3. Launch Fortnite. For Heroic, see [Heroic's Fortnite guide](https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/wiki/Fortnite-on-Linux) or [Epic's Linux beta instructions](https://onlineservices.epicgames.com/news/eac-linux-v2-brings-fortnite-to-linux-in-beta).
+
+### Optional GRUB menu shortcut
+
+If your GRUB build provides the `bootnext` command from `efibootnext.mod` and your `grub.cfg` sources `custom.cfg`, add this block to `/boot/grub/custom.cfg`. Preserve any entries already in that file. Replace `0000` with the dedicated firmware ID. The menu item asks firmware to boot CachyOS EAC once. Loading the kernel directly with GRUB does not produce the documented EAC boot chain.
+
+```grub
+if [ "$grub_platform" = "efi" ]; then
+  menuentry 'CachyOS EAC (EFI BootNext)' --class cachyos --class os --id 'artix-eac-efi-bootnext' {
+    if bootnext 0000; then
+      reboot
+    fi
+  }
+fi
+```
+
+Check the file with `grub-script-check /boot/grub/custom.cfg`. If the firmware ID changes after a reset, update the menu entry. If you regenerate `grub.cfg` later, keep your normal kernel first. Set `GRUB_TOP_LEVEL` in `/etc/default/grub` to your normal kernel path if GRUB sorts the EAC kernel to the top. The terminal `efibootmgr --bootnext` method was tested end to end.
+
+## 6. Uninstall
+
+These steps remove the EAC integration from this guide. They keep the normal signed GRUB and Zen boot usable with Secure Boot enabled. Game files and launcher packages are managed separately.
+
+### Remove the EAC service
+
+Close any games that use EAC. Reboot normally into Artix through GRUB and check `uname -r` before continuing. The commands below assume you have already left the EAC kernel.
+
+Epic's `uninstall standalone` removes the shared EAC service and its per-user cache. If other games on this machine rely on that service, they will need it installed again. Run the official uninstaller while the private adapter and library are still in place:
+
+```bash
+target=/usr/local/libexec/eac-dinit
+sudo env PATH="$target/bin:/usr/bin" LD_LIBRARY_PATH="$target/lib" \
+  /usr/local/bin/easyanticheat_eos uninstall standalone --uid="$(id -u)"
+```
+
+Continue after the uninstaller succeeds. If it reports an error, check `~/.cache/com.epicgames.easyanticheat/service.log` before removing the adapter. Disable the boot dependency if you enabled it, then stop and unload the dinit service:
+
+```bash
+if test -L /etc/dinit.d/boot.d/easyanticheat_eos; then
+  sudo dinitctl disable easyanticheat_eos
+fi
+sudo dinitctl stop easyanticheat_eos &&
+sudo dinitctl unload easyanticheat_eos &&
+sudo rm -- /etc/dinit.d/easyanticheat_eos \
+  /usr/local/libexec/eac-dinit/bin/eac-listener \
+  /usr/local/libexec/eac-dinit/bin/systemctl \
+  /usr/local/libexec/eac-dinit/bin/easyanticheat_eos_setup \
+  /usr/local/libexec/eac-dinit/lib/libsystemd.so.0 &&
+sudo rmdir -- /usr/local/libexec/eac-dinit/bin \
+  /usr/local/libexec/eac-dinit/lib /usr/local/libexec/eac-dinit
+```
+
+### Remove the EAC boot entry and kernel
+
+If you added the optional GRUB shortcut, remove only its `CachyOS EAC (EFI BootNext)` block from `/boot/grub/custom.cfg`. Preserve any other entries in that file.
+
+Run `efibootmgr -v` and identify the entry pointing to `\EFI\cachyos-eac\systemd-bootx64.efi`. Check that the normal GRUB entry is first in `BootOrder`. If `BootNext` points to the EAC entry, clear that pending boot with `sudo efibootmgr --delete-bootnext`. Replace `0000` below with your actual EAC entry number. If you created duplicates, repeat the delete for each matching EAC entry.
+
+```bash
+sudo efibootmgr --bootnum 0000 --delete-bootnum &&
+sudo rm -- /boot/loader/entries/cachyos-eac.conf \
+  /boot/EFI/cachyos-eac/systemd-bootx64.efi &&
+sudo pacman -R linux-cachyos-eac cachyos-eac-signing-key
+```
+
+If this guide created `/boot/loader/loader.conf` solely for the dedicated EAC loader, remove that file as well. If it also serves other entries, edit its default if necessary. If you regenerated `grub.cfg` after installing the EAC kernel, regenerate it again with `sudo grub-mkconfig -o /boot/grub/grub.cfg` so stale entries disappear.
+
+Check `efibootmgr` and reboot normally. After reboot, `uname -r` should report your normal kernel and `sbctl status` should still report Secure Boot enabled. The uninstaller and package removal leave the enrolled certificates in firmware. Keeping the local **Database Key** is required for the GRUB and Zen files signed in this guide. Keep `sbctl` so those files can be signed again after updates. The download staging directory can be removed separately after moving the firmware-key backup somewhere you want to keep it.
+
+## Appendix: runit, OpenRC, and s6 on Artix
+
+**Experimental on Artix.** The dinit walkthrough above was tested in Fortnite. These three service definitions follow the init systems' documented interfaces and still need end-to-end testing on their respective Artix installs. Use one supervisor for the EAC socket.
+
+Follow sections 1–3 as written. In section 4, download and verify Epic's installer and the Arch client library, then generate `eac-listener` from the pinned upstream source. At that point switch to this appendix. The private directory keeps the `eac-dinit` name because the shared listener already looks there for its library.
+
+### Shared installer adapter
+
+Create this file in the staging directory. It supports the service operations observed with Epic's mutable-system installer. Boot-time enabling is handled by each supervisor below. The adapter waits for the listening socket after a start or restart so the installer can connect. A request to stop only Epic's daemon restarts the listener if it was active, leaving the activation socket available.
+
+```bash
+cat > systemctl-alt <<'EOF'
+#!/bin/sh
+set -eu
+
+service=easyanticheat_eos
+runit_service=/run/runit/service/$service
+
+if [ "$#" -eq 1 ] && [ "$1" = --version ]; then
+    printf '%s\n' 'systemd 262 (client library, Artix service adapter)'
+    exit 0
+fi
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --quiet|-q) shift ;;
+        *) break ;;
+    esac
+done
+
+operation=${1:-}
+[ "$#" -gt 0 ] && shift
+if [ "$operation" = daemon-reload ] && [ "$#" -eq 0 ]; then
+    exit 0
+fi
+
+# Accept only Epic's units. The wildcard is the literal used by its installer.
+unit=
+for argument in "$@"; do
+    case "$argument" in
+        --quiet|-q) ;;
+        easyanticheat_eos.service|easyanticheat_eos.socket|easyanticheat_eos.\*)
+            [ -z "$unit" ] || exit 2
+            unit=$argument ;;
+        *) printf 'Unsupported EAC service argument: %s\n' "$argument" >&2; exit 2 ;;
+    esac
+done
+[ -n "$unit" ] || exit 2
+
+backend=$(cat /usr/local/libexec/eac-dinit/backend)
+
+socket_is_listening() {
+    awk '$4 == "00010000" && $5 == "0005" && $6 == "01" &&
+         $8 == "@easyanticheat_eos" { ready=1 } END { exit !ready }' /proc/net/unix
+}
+
+wait_for_listener() {
+    attempt=0
+    while [ "$attempt" -lt 100 ]; do
+        if socket_is_listening; then
+            return 0
+        fi
+        sleep 0.1
+        attempt=$((attempt + 1))
+    done
+    printf '%s\n' 'Timed out waiting for the EAC activation socket' >&2
+    return 1
+}
+
+start_listener() {
+    case "$backend" in
+        runit) sv -w 10 start "$runit_service" ;;
+        openrc) rc-service "$service" start ;;
+        s6) s6-rc -u -t 10000 change "$service" ;;
+        *) printf 'Unknown EAC service backend: %s\n' "$backend" >&2; return 2 ;;
+    esac
+}
+
+stop_listener() {
+    case "$backend" in
+        runit) sv -w 10 stop "$runit_service" ;;
+        openrc) rc-service "$service" stop ;;
+        s6) s6-rc -d -t 10000 change "$service" ;;
+        *) printf 'Unknown EAC service backend: %s\n' "$backend" >&2; return 2 ;;
+    esac
+}
+
+case "$operation" in
+    start) start_listener && wait_for_listener ;;
+    restart) stop_listener && start_listener && wait_for_listener ;;
+    stop)
+        if [ "$unit" = easyanticheat_eos.service ]; then
+            if socket_is_listening; then
+                stop_listener && start_listener && wait_for_listener
+            fi
+        else
+            stop_listener
+        fi ;;
+    is-active|status) socket_is_listening ;;
+    *) printf 'Unsupported EAC service operation: %s\n' "$operation" >&2; exit 2 ;;
+esac
+EOF
+sh -n systemctl-alt
+```
+
+Install the common files. Since this adapter only operates on the EAC service, keep it under the private path used in the installer command.
+
+```bash
+target=/usr/local/libexec/eac-dinit
+sudo install -Dm755 eac-listener "$target/bin/eac-listener" &&
+sudo install -Dm755 systemctl-alt "$target/bin/systemctl" &&
+sudo install -Dm755 easyanticheat_eos_setup "$target/bin/easyanticheat_eos_setup" &&
+sudo install -Dm644 libsystemd.so.0 "$target/lib/libsystemd.so.0" &&
+sudo mkdir -p /usr/lib/systemd/system
+```
+
+### Choose your service definition
+
+#### runit
+
+Artix stores service definitions under `/etc/runit/sv` and exposes the active runlevel at `/run/runit/service`. The `down` file prevents the listener from starting before Epic has installed the daemon. A manual `sv start` overrides that marker for the current boot. [Artix runit conventions](https://github.com/artix-linux/runit-artix#how-to-use-it)
+
+```bash
+printf '%s\n' runit | sudo tee "$target/backend" >/dev/null
+cat > eac-runit-run <<'EOF'
+#!/bin/sh
+exec /usr/local/libexec/eac-dinit/bin/eac-listener
+EOF
+sudo install -Dm755 eac-runit-run /etc/runit/sv/easyanticheat_eos/run &&
+sudo touch /etc/runit/sv/easyanticheat_eos/down &&
+sudo ln -s /etc/runit/sv/easyanticheat_eos /run/runit/service/easyanticheat_eos
+```
+
+After setup, start it for the current boot with `sudo sv -w 10 start /run/runit/service/easyanticheat_eos`. For automatic start in that runlevel, remove `/etc/runit/sv/easyanticheat_eos/down` after confirming the installation works.
+
+#### OpenRC
+
+Use `supervise-daemon` so OpenRC relaunches the listener when it exits after the daemon finishes. [OpenRC supervision guide](https://github.com/OpenRC/openrc/blob/master/supervise-daemon-guide.md)
+
+```bash
+printf '%s\n' openrc | sudo tee "$target/backend" >/dev/null
+cat > eac-openrc <<'EOF'
+#!/sbin/openrc-run
+description="Easy Anti-Cheat socket listener"
+command=/usr/local/libexec/eac-dinit/bin/eac-listener
+supervisor=supervise-daemon
+respawn_delay=1
+respawn_max=0
+
+depend() {
+    need localmount
+}
+EOF
+sudo install -Dm755 eac-openrc /etc/init.d/easyanticheat_eos
+```
+
+After setup, use `sudo rc-service easyanticheat_eos start` for the current boot. To enable it on future boots, run `sudo rc-update add easyanticheat_eos default`.
+
+#### s6
+
+This example uses the current Artix `s6-frontend` workflow and the default administrator source directory, `/etc/s6/adminsv`. Check `/etc/s6-frontend.conf` if your setup differs. The listener writes to the readiness descriptor once its socket is listening. [s6-rc longrun definitions](https://skarnet.org/software/s6-rc/s6-rc-compile.html)
+
+```bash
+printf '%s\n' s6 | sudo tee "$target/backend" >/dev/null
+service_dir=/etc/s6/adminsv/easyanticheat_eos
+cat > eac-s6-run <<'EOF'
+#!/bin/sh
+export DINIT_READY_FD=3
+exec /usr/local/libexec/eac-dinit/bin/eac-listener
+EOF
+sudo install -Dm755 eac-s6-run "$service_dir/run" &&
+printf '%s\n' longrun | sudo tee "$service_dir/type" >/dev/null
+printf '%s\n' 3 | sudo tee "$service_dir/notification-fd" >/dev/null
+printf '%s\n' 10000 | sudo tee "$service_dir/timeout-up" >/dev/null
+sudo s6 repository sync &&
+sudo s6 set enable easyanticheat_eos &&
+sudo s6 set commit &&
+sudo s6 live install
+```
+
+This registers the service for future boots. After setup, you can start it explicitly with `sudo s6-rc -u -t 10000 change easyanticheat_eos`. `DINIT_READY_FD` is the existing listener's variable name. In this example s6 supplies the descriptor.
+
+### Run and verify Epic's installer
+
+Boot into the EAC firmware entry, then run these commands from the staging directory as your normal user. If the installer reports an unsupported operation, check its log before trying again. An installed adapter alone does not establish that Epic's daemon can start and answer.
+
+```bash
+target=/usr/local/libexec/eac-dinit
+sudo env PATH="$target/bin:/usr/bin" LD_LIBRARY_PATH="$target/lib" \
+  "$target/bin/easyanticheat_eos_setup" install standalone --uid="$(id -u)" &&
+sudo "$target/bin/systemctl" start easyanticheat_eos.socket &&
+LD_LIBRARY_PATH="$target/lib" "$target/bin/easyanticheat_eos_setup" \
+  verify-installation standalone --uid="$(id -u)"
+```
+
+For later gaming boots, use the start command for your chosen supervisor. If the verification passes but Fortnite fails, report the init system, package versions, and the exact error.
+
+### Uninstall an alternative service definition
+
+Run Epic's uninstall command from section 6 while the private adapter still exists. Then use only the cleanup for the supervisor you installed:
+
+- **runit:** Run `sudo sv -w 10 stop /run/runit/service/easyanticheat_eos`. Remove that runlevel symlink and the service directory `/etc/runit/sv/easyanticheat_eos` created above. If you linked it into multiple runlevels, remove those links as well.
+- **OpenRC:** Run `sudo rc-service easyanticheat_eos stop`. If you enabled it, run `sudo rc-update del easyanticheat_eos default`. Then remove `/etc/init.d/easyanticheat_eos`.
+- **s6:** Run `sudo s6-rc -d -t 10000 change easyanticheat_eos`, then `sudo s6 set disable easyanticheat_eos && sudo s6 set commit && sudo s6 live install`. Remove the service directory created under `/etc/s6/adminsv`, then run `sudo s6 repository sync && sudo s6 set commit && sudo s6 live install`.
+
+After your supervisor no longer references the listener, remove the private files installed by this appendix, including `/usr/local/libexec/eac-dinit/backend`. Follow section 6 to remove the EAC firmware entry and kernel. The dinit-only cleanup commands in section 6 apply to the main walkthrough.
+
+## Credits
+
+- [CachyOS EAC setup](https://wiki.cachyos.org/configuration/easy_anti_cheat/) for the signed kernel, loader, CA, and boot options.
+- [kawaiiepic/EACv2-Void-Linux](https://github.com/kawaiiepic/EACv2-Void-Linux) for the socket listener adapted for dinit.
+- [Epic's EAC Linux v2 player guide](https://www.easy.ac/support/articles#linux-setup) for the official installer.
+
+```
+
+`artix-test-status.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="136" viewBox="0 0 800 136" role="img" aria-labelledby="title desc">
+  <title id="title">Tested on Artix with dinit</title>
+  <desc id="desc">runit, OpenRC, and s6 are untested. Test reports and contributions are welcome.</desc>
+  <rect x="1" y="1" width="798" height="134" rx="13" fill="#ffda87" stroke="#b9640c" stroke-width="2"/>
+  <path d="M52 24a3 3 0 0 1 5 0l23 41a3 3 0 0 1-3 5H32a3 3 0 0 1-3-5z" fill="#88420a"/>
+  <path d="M54.5 39.5v13" stroke="#fff4d8" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="54.5" cy="61" r="2.3" fill="#fff4d8"/>
+  <g fill="#30200c" font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="104" y="47" font-size="29" font-weight="700">Tested on Artix with dinit</text>
+    <text x="104" y="83" font-size="24">runit, OpenRC, and s6 are untested.</text>
+    <text x="104" y="113" font-size="24">Test reports and contributions are welcome.</text>
+  </g>
+</svg>
+
+```
