@@ -1,0 +1,1624 @@
+Project Path: arc_daniil43ru_tecno-bg6-root_e71lrdqa
+
+Source Tree:
+
+```txt
+arc_daniil43ru_tecno-bg6-root_e71lrdqa
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── README_EN.md
+├── RUNBOOK.md
+└── scripts
+    ├── README.md
+    ├── build_image.py
+    ├── flash_fastboot.sh
+    ├── proxy.py
+    └── restore_boot.sh
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+## 2026-12-05 (EN + оформление)
+- Добавлена английская версия — `README_EN.md` (полный перевод руководства).
+- Добавлены бейджи (лицензия, Android, SoC, Magisk, устройство) и переключатель языка.
+- Репозиторию заданы topics для поиска.
+
+## 2026-12-05 (дополнение README)
+- `README.md` дополнен: **TL;DR** (пять шагов и главные грабли), **разметка разделов (GPT)**
+  с полной таблицей из 76 разделов, **чек-лист** «до начала / после каждого этапа».
+- Добавлен `scripts/README.md` — описание и примеры для всех четырёх скриптов.
+
+## 2026-12-05
+- Публикация руководства по root TECNO Spark Go 2024 (BG6).
+- Добавлен `RUNBOOK.md` (пошаговая процедура unlock).
+- **Исправление:** актуальный метод root — раздел **`boot_a`** с сохранением OEM-vbmeta и AVB-футера
+  (а не `init_boot`, который на этом устройстве полностью нулевой).
+- Добавлены скрипты: `scripts/build_image.py`, `scripts/restore_boot.sh`,
+  `scripts/flash_fastboot.sh`, `scripts/proxy.py`.
+- Зафиксировано: Magisk должен быть версии **30.7** (31.x даёт bootloop/«расширенную установку»).
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 BG6 rooting guide contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Root TECNO Spark Go 2024 (BG6) + Termux
+
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-13%20(SDK%2033)-3DDC84)](https://developer.android.com/about/versions/13)
+[![SoC](https://img.shields.io/badge/SoC-Unisoc%20UMS9230-orange)](https://www.unisoc.com/)
+[![Magisk](https://img.shields.io/badge/Magisk-30.7-blue)](https://github.com/topjohnwu/Magisk)
+[![Device](https://img.shields.io/badge/Device-TECNO%20BG6-lightgrey)]()
+
+**Русский** · [English version](README_EN.md)
+
+Полное практическое руководство: **разблокировка загрузчика → root через Magisk → Termux**, для
+смартфона **TECNO Spark Go 2024 (модель BG6, `BG6-RU`)** на SoC **Unisoc UMS9230 / T606**,
+Android 13 (SDK 33), arm64, A/B-слот `a`.
+
+> ⚠️ **Дисклеймер.** Разблокировка загрузчика стирает все данные, а неверные действия с разделами
+> могут «окирпичить» устройство. Делайте на свой риск, только на собственном устройстве.
+> Перед началом обязательно сделайте бэкап.
+
+---
+
+## TL;DR — пять шагов
+
+| # | Что | Куда |
+|---|---|---|
+| 1 | Разблокировать загрузчик через BootROM (`spd_dump` + FDL, CVE-2022-38694) | [Часть 1](#часть-1-разблокировка-загрузчика) |
+| 2 | Снять полный дамп `boot_a` (64 МБ), `splloader`, `uboot`, `pgpt`, `misc` | [Часть 2](#часть-2-бэкап-разделов) |
+| 3 | Пропатчить 40-МБ `boot_a` в Magisk 30.7 (`boot_patch.sh`) | [Часть 3](#часть-3-патч-boot-через-magisk) |
+| 4 | Собрать 64-МБ образ: патченный boot + стоковый vbmeta + футер `AVBf` | [Часть 4](#часть-4-сборка-правильного-64-мб-образа), `scripts/build_image.py` |
+| 5 | Прошить **только `boot_a`** и перезагрузиться | [Часть 5](#часть-5-прошивка-через-fastboot) |
+
+Ключевое, что чаще всего ломают: **шить надо `boot_a`, а не `boot`**, образ должен быть **64 МБ**
+(с OEM-vbmeta и футером), Magisk — **30.7**, а `vbmeta*` не трогать вообще.
+
+Если телефон не грузится — сразу [Часть 7](#часть-7-восстановление-стока-из-bootrom), восстановление из BootROM.
+
+---
+
+## Содержание
+
+1. [Характеристики и предпосылки](#1-характеристики-и-предпосылки)
+2. [Главное открытие: структура `boot` и AVB](#2-главное-открытие-структура-boot-и-avb)
+3. [Что понадобится](#3-что-понадобится)
+4. [Режимы устройства и USB-идентификаторы](#4-режимы-устройства-и-usb-идентификаторы)
+5. [Часть 1. Разблокировка загрузчика](#часть-1-разблокировка-загрузчика)
+6. [Часть 2. Бэкап разделов](#часть-2-бэкап-разделов)
+7. [Часть 3. Патч `boot` через Magisk](#часть-3-патч-boot-через-magisk)
+8. [Часть 4. Сборка «правильного» 64-МБ образа](#часть-4-сборка-правильного-64-мб-образа)
+9. [Часть 5. Прошивка через fastboot](#часть-5-прошивка-через-fastboot)
+10. [Часть 6. Приложение Magisk](#часть-6-приложение-magisk)
+11. [Часть 7. Восстановление стока из BootROM](#часть-7-восстановление-стока-из-bootrom)
+12. [Часть 8. Termux: установка и настройка](#часть-8-termux-установка-и-настройка)
+13. [Часть 9. Root в Termux (`tsu`)](#часть-9-root-в-termux-tsu)
+14. [Решение проблем (troubleshooting)](#решение-проблем-troubleshooting)
+15. [Приложение: адреса и шпаргалка команд](#приложение-адреса-и-шпаргалка-команд)
+16. [Разметка разделов (GPT)](#16-разметка-разделов-gpt)
+17. [Чек-лист](#17-чек-лист)
+
+---
+
+## 1. Характеристики и предпосылки
+
+| Параметр | Значение |
+|---|---|
+| Устройство | TECNO Spark Go 2024 / BG6 |
+| Кодовое имя загрузки | `BG6-F069...` (вариант `BG6-RU`) |
+| SoC | Unisoc UMS9230 (T606), arm64 |
+| Android | 13 (SDK 33) |
+| Разметка | A/B, активный слот `a` |
+| Размер `boot_a` | 64 МБ (`0x4000000`) |
+| Экран | 720×1612 |
+
+Стоковый загрузчик Tecno **вырезает команды `fastboot flashing unlock`**, поэтому штатно разблокировать
+нельзя. Используется публичный эксплойт для Unisoc **CVE-2022-38694** через download/BootROM-режим
+(утилита `spd_dump` + FDL-загрузчики).
+
+Проверенные рабочие ресурсы по этой же платформе:
+- Гид по UMS9230/T606 + Magisk 30.7: <https://gist.github.com/foxy1402/831dd73bb1d2514f952126b5fb5d7da5>
+
+---
+
+## 2. Главное открытие: структура `boot` и AVB
+
+**Именно из-за этого ловится bootloop.** Раздел `boot_a` — это не «просто boot на 40 МБ», а
+**AVB hash-footer образ на весь раздел (64 МБ)**:
+
+```
+0x0000000                     boot-контент: header + kernel + ramdisk
+   ...                          (в стоке заканчивается на 0x2700000 = 40 МБ)
+0x266c000  AVB0               vbmeta-блоб, подписан OEM-ключом Tecno (2304 Б = 0x900)
+   ...
+0x3ffffc0  AVBf               AVB-футер (последние 64 байта раздела):
+                               original_image_size = 0x266c000
+                               vbmeta_offset       = 0x266c000
+                               vbmeta_size         = 0x900
+```
+
+Что происходит при обычном патче Магиском:
+
+1. Magisk берёт образ `boot` (40 МБ), пересобирает его и **обнуляет область vbmeta** (`0x266c000`).
+2. Fastboot пишет только ~40 МБ — **футер `AVBf` в конце 64-МБ раздела остаётся на месте**.
+3. Загрузчик идёт по футеру на `vbmeta_offset` → а там **пусто** → паника → бесконечная перезагрузка.
+
+> Строка загрузчика `WARNNING: LOCK FLAG IS : UNLOCK, SKIP VERIFY!!!` относится к **флешингу**,
+> а не к загрузке. При загрузке валидный (OEM-подписанный) vbmeta **обязателен**. Несовпадение
+> digest в разблокированном состоянии допустимо («avb allow verification error in UNLOCK status
+> while normal booting»), а **отсутствие vbmeta — нет**.
+
+**Вывод:** патченный образ обязан сохранять стоковый vbmeta по `0x266c000` и футер `AVBf` в конце.
+Поэтому собираем образ на **полные 64 МБ**.
+
+---
+
+## 3. Что понадобится
+
+- Linux-хост (проверено на Kali в VMware; проброс USB: *VM → Removable Devices → Connect*).
+- `adb`, `fastboot`, `python3`.
+- Утилита **`spd_dump`** + `fdl1-dl.bin`, `fdl2-dl.bin` (FDL-загрузчики Unisoc).
+- **Magisk 30.7** (APK, универсальная сборка).
+- Набор для хостового патча: `magiskboot` (x86_64) + arm64-бинарники
+  (`magiskinit`, `magisk`, `init-ld`, `busybox`) + `stub.apk` + `boot_patch.sh`.
+- Полные дампы стоковых разделов (сделаем в Части 2).
+
+> ⚠️ **Не обновляйте Magisk до 31.x** на этом образе и **никогда не флешьте разделы `vbmeta*`**.
+
+---
+
+## 4. Режимы устройства и USB-идентификаторы
+
+| Режим | Как войти | VID:PID |
+|---|---|---|
+| Android (adb) | обычная загрузка | `1782:4003` / `18d1:4ee8` |
+| Bootloader (fastboot) | `adb reboot bootloader` | `18d1:4ee0` |
+| Download/BootROM | выключить, зажать **обе** кнопки громкости + USB | `1782:4d00` |
+
+Признак хорошего BootROM: `lsusb` показывает `bcdDevice 2.02`. Если `ff.ff` — залипший FDL1,
+нужен полный сброс питания и повтор.
+
+**Важно:** перед BootROM обязательно остановите `ModemManager` — он перехватывает `ttyUSB` и рвёт сессию:
+
+```bash
+sudo systemctl stop ModemManager ModemManager.service
+```
+
+---
+
+## Часть 1. Разблокировка загрузчика
+
+Штатный путь недоступен (команды unlock вырезаны), поэтому используется эксплойт **CVE-2022-38694**
+через download-режим. Общая схема:
+
+1. Установить Android Platform Tools, подготовить `spd_dump` и FDL-файлы.
+2. Перевести телефон в **BootROM** (выключить, зажать обе громкости + подключить USB, держать).
+3. Остановить `ModemManager`.
+4. Выполнить разблокировку по методике из гида (ссылка в разделе 1) — утилита поднимает FDL1/FDL2
+   и запускает payload, снимающий OEM-lock.
+
+После разблокировки проверяем в Android:
+
+```bash
+adb shell getprop ro.boot.flash.locked        # 0
+adb shell getprop ro.boot.verifiedbootstate   # orange
+```
+
+> ⚠️ Разблокировка **сотрёт все данные** (userdata). Это ожидаемо.
+
+---
+
+## Часть 2. Бэкап разделов
+
+Перед любыми изменениями сохраняем критичные разделы через download-режим. Пример командной строки
+`spd_dump` (адреса под наш чип):
+
+```bash
+sudo ./spd_dump --wait 60 --verbose 1 timeout 12000 \
+  exec_addr 0x65015f08 fdl fdl1-dl.bin 0x65000800 blk_size 0x800 \
+  fdl fdl2-dl.bin 0x9efffe00 exec blk_size 0xf800 verbose 1 \
+  r boot_a /path/to/boot_a_full.img \
+  r misc /path/to/misc.bin \
+  r splloader /path/to/splloader.bin \
+  r uboot /path/to/uboot.bin \
+  r pgpt /path/to/pgpt.bin \
+  reset
+```
+
+Сохраните как минимум: **`boot_a` (полные 64 МБ!)**, `misc`, `splloader`, `uboot`, `pgpt`.
+
+> `FDL2: incompatible partition` в логе — норма, не ошибка.
+
+---
+
+## Часть 3. Патч `boot` через Magisk
+
+Патчим **40-МБ стоковый `boot_a`** (boot-контент без области vbmeta). Удобно делать на хосте,
+без запуска приложения на телефоне.
+
+1. Распакуйте набор для патча: `magiskboot` (x86_64), arm64 `magiskinit`/`magisk`/`init-ld`/`busybox`,
+   `stub.apk`, `boot_patch.sh`.
+2. Запустите:
+
+```bash
+BOOTMODE=false OUTFD=1 KEEPVERITY=false bash boot_patch.sh boot_a.img
+# результат: new-boot.img
+```
+
+3. Проверьте результат:
+   - ядро (`kernel`) идентично стоковому;
+   - `.backup/init.xz` распаковывается в тот же стоковый `init`;
+   - бинарники Magisk в ramdisk — arm64.
+
+> ⚠️ На этом этапе `new-boot.img` ещё **не подходит для прошивки**: в нём нет vbmeta и футера.
+> Нужна Часть 4.
+
+---
+
+## Часть 4. Сборка «правильного» 64-МБ образа
+
+Берём полный стоковый `boot_a_full.img` (64 МБ, с vbmeta и футером) и «накладываем» патченный boot,
+возвращая OEM-vbmeta и футер на место:
+
+```python
+# build_image.py
+import struct
+
+full  = bytearray(open('boot_a_full.img','rb').read())   # 64 МБ сток
+patch = open('new-boot.img','rb').read()                 # патченный boot (40 МБ)
+stock = open('boot_a.img','rb').read()                   # стоковый boot (40 МБ)
+
+# 1) вписываем патченный boot в начало раздела
+full[:len(patch)] = patch
+
+# 2) читаем AVB-футер в конце раздела
+off = len(full) - 64
+assert bytes(full[off:off+4]) == b'AVBf', 'нет AVBf-футера'
+orig, vb_off, vb_sz = struct.unpack_from('>QQQ', full, off + 12)
+
+# 3) возвращаем стоковый OEM-vbmeta на место
+full[vb_off:vb_off+vb_sz] = stock[vb_off:vb_off+vb_sz]
+
+open('magisk_full64.img','wb').write(full)               # готовый образ
+print('ok, vbmeta @', hex(vb_off), 'size', hex(vb_sz), 'footer @', hex(off))
+```
+
+Ожидаемые значения (наш случай): `vbmeta_offset = 0x266c000`, `vbmeta_size = 0x900`,
+`footer @ 0x3ffffc0`.
+
+Проверки после сборки:
+
+```python
+full[vb_off:vb_off+4] == b'AVB0'     # vbmeta на месте
+full[off:off+4] == b'AVBf'           # футер на месте
+full[0x1000:0x1000+KLEN] == stock[...]  # kernel идентичен
+```
+
+---
+
+## Часть 5. Прошивка через fastboot
+
+Флешим **только `boot_a`** (не `boot`!) и **только** наш полный образ:
+
+```bash
+adb reboot bootloader
+
+# при необходимости — дождаться fastboot:
+fastboot devices
+
+fastboot flash boot_a magisk_full64.img     # именно boot_a
+fastboot reboot
+```
+
+> ⚠️ **НИКОГДА не флешьте `vbmeta` и `vbmeta_*` на этом устройстве** — это паника/зависание.
+> Прошивка только `boot_a` обязательна, иначе получите `Write img fail!`.
+
+После загрузки:
+
+```bash
+adb shell getprop sys.boot_completed          # 1
+adb shell su -c id                            # uid=0(root) context=u:r:magisk:s0
+```
+
+---
+
+## Часть 6. Приложение Magisk
+
+Установите **приложение Magisk 30.7** (версия приложения должна совпадать с версией демона):
+
+```bash
+adb install -r Magisk-v30.7.apk
+```
+
+- Приложение 31.x покажет «Требуется расширенная установка» и не даст `su` — **не ставьте 31.x**.
+- При первом `su` выдайте запрос «Разрешить навсегда».
+
+> ⚠️ Не используйте в приложении «Удаление Magisk → Восстановить образы»: оно вернёт только
+> 40 МБ boot без vbmeta/футера → снова bootloop. Для отката используйте Часть 7.
+
+---
+
+## Часть 7. Восстановление стока из BootROM
+
+Если что-то пошло не так:
+
+1. Выключить телефон полностью.
+2. Зажать **обе** кнопки громкости и подключить USB (держать).
+3. Дождаться `1782:4d00` (`bcdDevice 2.02`), `ModemManager` уже остановлен.
+4. Запустить восстановление:
+
+```bash
+# стоковый boot_a (40 МБ)
+./restore_boot.sh
+
+# или полный 64 МБ (с vbmeta и футером)
+./restore_boot.sh /path/to/boot_a_full.img
+```
+
+Скрипт `restore_boot.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "$0")" || exit 1
+sudo systemctl stop ModemManager ModemManager.service 2>/dev/null || true
+IMG="${1:-boot_a.img}"
+sudo ./spd_dump --wait 60 --verbose 1 timeout 12000 \
+  exec_addr 0x65015f08 fdl fdl1-dl.bin 0x65000800 blk_size 0x800 \
+  fdl fdl2-dl.bin 0x9efffe00 exec blk_size 0xf800 verbose 1 \
+  w boot_a "$IMG" reset
+```
+
+Признак успеха: `Write Part Done: boot_a, target: 0x2700000, written: 0x2700000` и уход в `reset`.
+
+---
+
+## Часть 8. Termux: установка и настройка
+
+### 8.1 Установка
+
+Ставьте официальный APK (не из Play Store):
+
+```bash
+# официальный релиз termux-app arm64
+adb install -r termux-app_v0.118.3+github-debug_arm64-v8a.apk
+```
+
+Сверяйте SHA-256 с файлом `...sha256sums` из релиза.
+
+### 8.2 Доступ к памяти
+
+```bash
+adb shell pm grant com.termux android.permission.READ_EXTERNAL_STORAGE
+adb shell pm grant com.termux android.permission.WRITE_EXTERNAL_STORAGE
+```
+
+Внутри Termux создаются стандартные ссылки (аналог `termux-setup-storage`):
+
+```
+~/storage/shared -> /storage/emulated/0
+~/storage/downloads, dcim, pictures, music, movies, documents
+```
+
+### 8.3 Пакеты
+
+В самом Termux:
+
+```bash
+pkg update && pkg upgrade -y
+pkg install -y git python nano openssh
+pkg install -y root-repo
+pkg install -y tsu
+```
+
+Проверено: `git` 2.56.1, `python` 3.14.10, `nano` 9.3, `openssh` 10.6p2.
+
+> Если у телефона нет интернета, можно временно пробросить сеть с хоста через reverse-tethering:
+> `adb reverse tcp:8080 tcp:8080` + HTTP/HTTPS-прокси на хосте, а в Termux указать
+> `export http_proxy=http://127.0.0.1:8080 https_proxy=http://127.0.0.1:8080`.
+
+---
+
+## Часть 9. Root в Termux (`tsu`)
+
+`tsu` даёт root-шелл внутри Termux (`tsu`, выход — `exit`).
+
+**Нюанс этого устройства:** Magisk держит `su` в `/system_ext/bin/su`, а `tsu` ищет только
+`/system/bin/su` и `/system/xbin/su`. Поэтому нужно добавить путь:
+
+```bash
+# (root) добавить /system_ext/bin/su в поиск внутри tsu
+su -c 'cp -f /data/data/com.termux/files/usr/bin/tsu{,.bak}'
+su -c "sed -i 's#(\"/system/xbin/su\" \"/system/bin/su\")#(\"/system/xbin/su\" \"/system/bin/su\" \"/system_ext/bin/su\")#' \
+       /data/data/com.termux/files/usr/bin/tsu"
+```
+
+Либо добавить симлинк:
+
+```bash
+su -c 'ln -sf /system_ext/bin/su /data/data/com.termux/files/usr/bin/su'
+```
+
+Разрешите UID Termux в Magisk (Superuser → «Разрешить навсегда»), либо заранее:
+
+```bash
+su -c 'magisk --sqlite "INSERT OR REPLACE INTO policies VALUES (10186,2,0,1,1);"'
+# 10186 — UID com.termux (узнать: adb shell dumpsys package com.termux | grep userId)
+```
+
+Проверка:
+
+```bash
+printf 'id\nexit\n' | tsu     # uid=0(root) ... context=u:r:magisk:s0
+```
+
+> При обновлении пакета `tsu` правку `SU_BINARY_SEARCH` нужно повторить.
+
+---
+
+## Решение проблем (troubleshooting)
+
+| Симптом | Причина / решение |
+|---|---|
+| Бесконечная перезагрузка после прошивки | Образ без OEM-vbmeta/футера. Соберите полный 64-МБ образ (Часть 4). |
+| `Write img fail!` / `fastboot flash boot` | Флешьте `boot_a`, а не `boot`. |
+| `fastboot devices` пусто | Дождитесь `18d1:4ee0`, перезагрузите в bootloader заново. |
+| BootROM не ловится (`ff.ff`) | Завис FDL1 → полный сброс питания, зажать обе громкости + USB. |
+| Сессия download рвётся | Остановите `ModemManager`; VM → подключить USB-устройство. |
+| Magisk app просит «расширенную установку», `su` не работает | Версия приложения ≠ демона. Поставьте приложение **30.7**. |
+| `tsu`: «No superuser binary detected» | `su` в `/system_ext/bin/su` — поправьте `SU_BINARY_SEARCH` (Часть 9). |
+| `pkg`/`python3` не найдены в Termux после `run-as` | Нужен корректный env (`PREFIX`, `PATH`, `LD_LIBRARY_PATH`) — в самом приложении всё ок. |
+
+---
+
+## Приложение: адреса и шпаргалка команд
+
+**Адреса для `spd_dump`:**
+- FDL1: `0x65000800`
+- FDL2: `0x9efffe00`
+- exec_addr: `0x65015f08`
+- `blk_size` для FDL2: `0x800` (загрузка), `0xf800` (чтение/запись)
+
+**AVB `boot_a`:**
+- `original_image_size = 0x266c000` (40 288 256)
+- `vbmeta_offset = 0x266c000`, `vbmeta_size = 0x900`
+- футер `AVBf` @ `0x3ffffc0`
+
+**Быстрая прошивка:**
+
+```bash
+adb reboot bootloader
+fastboot flash boot_a magisk_full64.img
+fastboot reboot
+```
+
+**Проверка root:**
+
+```bash
+adb shell su -c 'id; magisk -v'
+```
+
+---
+
+## 16. Разметка разделов (GPT)
+
+Снято с рабочего устройства (дамп `pgpt`), размеры в МиБ. Разметка A/B, активный слот — `a`.
+
+| Раздел | МиБ | Назначение |
+|---|---|---|
+| `splloader` | 0.25 | первичный загрузчик (в GPT-таблице не виден, дампится отдельно) |
+| `uboot_a` / `uboot_b` | 3 / 3 | U-Boot |
+| `boot_a` / `boot_b` | **64 / 64** | целевой раздел root (AVB hash-footer, см. Часть 2) |
+| `init_boot_a` / `init_boot_b` | 8 / 8 | на этом устройстве нулевой — **не использовать для root** |
+| `vendor_boot_a` / `vendor_boot_b` | 100 / 100 | |
+| `dtb_a` / `dtb_b` | 8 / 8 | |
+| `dtbo_a` / `dtbo_b` | 8 / 8 | |
+| `super` | 4900 | dynamic partitions: `system`, `vendor`, `product`, `system_ext`, `odm` |
+| `vbmeta_a` / `vbmeta_b` | 1 / 1 | **не флешить** |
+| `vbmeta_system_*`, `vbmeta_vendor_*`, `vbmeta_product_*`, `vbmeta_odm_*`, `vbmeta_system_ext_*` | 1 | **не флешить** |
+| `misc` | 1 | флаги загрузки / wipe |
+| `metadata` | 64 | |
+| `cache` | 64 | |
+| `persist` | 2 | калибровки |
+| `userdata` | весь остаток | данные пользователя (стираются при unlock) |
+
+<details>
+<summary>Полная таблица (76 разделов)</summary>
+
+```
+prodnv 64 · miscdata 1 · misc 1
+trustos_a 6 · trustos_b 6 · sml_a 1 · sml_b 1
+uboot_a 3 · uboot_b 3 · uboot_log 16
+logo 8 · fbootlogo 8
+l_fixnv1_a 2 · l_fixnv2_a 2 · l_fixnv1_b 2 · l_fixnv2_b 2
+l_runtimenv1 2 · l_runtimenv2 2 · persist 2
+l_modem_a 25 · l_modem_b 25 · l_deltanv_a 1 · l_deltanv_b 1
+l_gdsp_a 10 · l_gdsp_b 10 · l_ldsp_a 20 · l_ldsp_b 20 · l_agdsp_a 6 · l_agdsp_b 6
+pm_sys_a 1 · pm_sys_b 1 · teecfg_a 1 · teecfg_b 1
+hypervsior_a 10 · hypervsior_b 10
+boot_a 64 · boot_b 64 · vendor_boot_a 100 · vendor_boot_b 100
+init_boot_a 8 · init_boot_b 8 · dtb_a 8 · dtb_b 8 · dtbo_a 8 · dtbo_b 8
+super 4900 · cache 64 · blackbox 500
+vbmeta_a 1 · vbmeta_b 1 · metadata 64 · sysdumpdb 10
+vbmeta_system_a 1 · vbmeta_system_b 1 · vbmeta_vendor_a 1 · vbmeta_vendor_b 1
+vbmeta_system_ext_a 1 · vbmeta_system_ext_b 1
+vbmeta_product_a 1 · vbmeta_product_b 1 · vbmeta_odm_a 1 · vbmeta_odm_b 1
+avbmeta_rs_a 1 · avbmeta_rs_b 1
+common_rs1_a 8 · common_rs1_b 8 · common_rs2_a 16 · common_rs2_b 16
+calinv 2 · tranfs 300 · tkv_a 1 · tkv_b 1
+userdata 0xffffffff (весь остаток)
+```
+
+</details>
+
+---
+
+## 17. Чек-лист
+
+### До начала
+
+- [ ] Заряд телефона не меньше 50 %, кабель оригинальный.
+- [ ] Данные сохранены: **разблокировка сотрёт `userdata`**.
+- [ ] Установлены `adb`, `fastboot`, `python3`.
+- [ ] Есть `spd_dump`, `fdl1-dl.bin` и `fdl2-dl.bin` под UMS9230.
+- [ ] Скачан **Magisk 30.7** (APK) и набор `magiskboot` + arm64-бинарники для хостового патча.
+- [ ] В VMware USB проброшен: *VM → Removable Devices → TECNO → Connect*.
+- [ ] `ModemManager` остановлен: `sudo systemctl stop ModemManager ModemManager.service`.
+
+### После каждого этапа
+
+| Этап | Проверка | Ожидаемо |
+|---|---|---|
+| Разблокировка | `adb shell getprop ro.boot.flash.locked` | `0` |
+| | `adb shell getprop ro.boot.verifiedbootstate` | `orange` |
+| Дамп `boot_a` | размер `boot_a_full.img` | ровно `67 108 864` байт (64 МиБ) |
+| Патч Magisk | `kernel` в `new-boot.img` vs сток | совпадает |
+| Сборка образа | `AVB0` по `0x266c000`, `AVBf` по `0x3ffffc0` | на месте |
+| Прошивка | вывод `spd_dump`/`fastboot` | `Write Part Done: boot_a … 0x2700000` |
+| Загрузка | `adb shell getprop sys.boot_completed` | `1` |
+| Root | `adb shell su -c id` | `uid=0(root) … u:r:magisk:s0` |
+| Termux | `printf 'id\nexit\n' \| tsu` | `uid=0(root)` |
+
+---
+
+## Файлы репозитория
+
+| Файл | Назначение |
+|---|---|
+| `README.md` | основное руководство |
+| `RUNBOOK.md` | пошаговая процедура разблокировки загрузчика и root |
+| `CHANGELOG.md` | история изменений |
+| `scripts/build_image.py` | сборка «правильного» 64-МБ образа `boot_a` (OEM-vbmeta + AVB-футер) |
+| `scripts/restore_boot.sh` | восстановление `boot_a` из BootROM |
+| `scripts/flash_fastboot.sh` | прошивка `boot_a` через fastboot |
+| `scripts/proxy.py` | HTTP/HTTPS-прокси для reverse-tethering Termux |
+| `scripts/README.md` | как пользоваться скриптами |
+| `LICENSE` | MIT |
+
+---
+
+## Лицензия
+
+Текст руководства можно распространять на условиях **CC BY 4.0** или **MIT** (на ваш выбор).
+Magisk — отдельный проект (John Wu и сообщество), см. его лицензию.
+
+```
+
+`README_EN.md`:
+
+```md
+# Root TECNO Spark Go 2024 (BG6) + Termux
+
+[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-13%20(SDK%2033)-3DDC84)](https://developer.android.com/about/versions/13)
+[![SoC](https://img.shields.io/badge/SoC-Unisoc%20UMS9230-orange)](https://www.unisoc.com/)
+[![Magisk](https://img.shields.io/badge/Magisk-30.7-blue)](https://github.com/topjohnwu/Magisk)
+[![Device](https://img.shields.io/badge/Device-TECNO%20BG6-lightgrey)]()
+
+**English** · [Русская версия](README.md)
+
+A complete, field-tested guide: **bootloader unlock → Magisk root → Termux**, for the
+**TECNO Spark Go 2024 (model BG6, `BG6-RU`)** on **Unisoc UMS9230 / T606**, Android 13 (SDK 33),
+arm64, A/B layout with active slot `a`.
+
+> ⚠️ **Disclaimer.** Unlocking the bootloader wipes all data, and wrong operations on partitions
+> can brick the device. Do this at your own risk, on your own device only.
+> Make a backup before you start.
+
+---
+
+## TL;DR — five steps
+
+| # | What | Where |
+|---|---|---|
+| 1 | Unlock the bootloader through BootROM (`spd_dump` + FDL, CVE-2022-38694) | [Part 1](#part-1-bootloader-unlock) |
+| 2 | Dump the full `boot_a` (64 MiB), `splloader`, `uboot`, `pgpt`, `misc` | [Part 2](#part-2-partition-backup) |
+| 3 | Patch the 40-MiB `boot_a` with Magisk 30.7 (`boot_patch.sh`) | [Part 3](#part-3-patching-boot-with-magisk) |
+| 4 | Build the 64-MiB image: patched boot + stock vbmeta + `AVBf` footer | [Part 4](#part-4-building-the-correct-64-mib-image), `scripts/build_image.py` |
+| 5 | Flash **`boot_a` only** and reboot | [Part 5](#part-5-flashing-via-fastboot) |
+
+What people break most often: **flash `boot_a`, not `boot`**; the image must be **64 MiB**
+(with OEM vbmeta and the footer); Magisk must be **30.7**; never touch `vbmeta*`.
+
+If the phone does not boot — go straight to [Part 7](#part-7-stock-restore-from-bootrom).
+
+---
+
+## Contents
+
+1. [Specs and background](#1-specs-and-background)
+2. [Key finding: `boot` layout and AVB](#2-key-finding-boot-layout-and-avb)
+3. [Requirements](#3-requirements)
+4. [Device modes and USB IDs](#4-device-modes-and-usb-ids)
+5. [Part 1. Bootloader unlock](#part-1-bootloader-unlock)
+6. [Part 2. Partition backup](#part-2-partition-backup)
+7. [Part 3. Patching `boot` with Magisk](#part-3-patching-boot-with-magisk)
+8. [Part 4. Building the correct 64-MiB image](#part-4-building-the-correct-64-mib-image)
+9. [Part 5. Flashing via fastboot](#part-5-flashing-via-fastboot)
+10. [Part 6. Magisk app](#part-6-magisk-app)
+11. [Part 7. Stock restore from BootROM](#part-7-stock-restore-from-bootrom)
+12. [Part 8. Termux: install and setup](#part-8-termux-install-and-setup)
+13. [Part 9. Root inside Termux (`tsu`)](#part-9-root-inside-termux-tsu)
+14. [Troubleshooting](#troubleshooting)
+15. [Appendix: addresses and command cheat sheet](#appendix-addresses-and-command-cheat-sheet)
+16. [Partition layout (GPT)](#16-partition-layout-gpt)
+17. [Checklist](#17-checklist)
+
+---
+
+## 1. Specs and background
+
+| Parameter | Value |
+|---|---|
+| Device | TECNO Spark Go 2024 / BG6 |
+| Boot codename | `BG6-F069...` (variant `BG6-RU`) |
+| SoC | Unisoc UMS9230 (T606), arm64 |
+| Android | 13 (SDK 33) |
+| Layout | A/B, active slot `a` |
+| `boot_a` size | 64 MiB (`0x4000000`) |
+| Display | 720×1612 |
+
+TECNO's stock bootloader **strips `fastboot flashing unlock` commands**, so the official path is
+unavailable. Instead we use the public Unisoc exploit **CVE-2022-38694** through download/BootROM
+mode (`spd_dump` + FDL loaders).
+
+Verified working resources for the same platform:
+- UMS9230/T606 + Magisk 30.7 guide: <https://gist.github.com/foxy1402/831dd73bb1d2514f952126b5fb5d7da5>
+
+---
+
+## 2. Key finding: `boot` layout and AVB
+
+**This is exactly why people get a bootloop.** The `boot_a` partition is not "just a 40-MiB boot
+partition" — it is an **AVB hash-footer image covering the whole 64-MiB partition**:
+
+```
+0x0000000                     boot content: header + kernel + ramdisk
+   ...                          (stock ends at 0x2700000 = 40 MiB)
+0x266c000  AVB0               vbmeta blob, signed with the TECNO OEM key (2304 B = 0x900)
+   ...
+0x3ffffc0  AVBf               AVB footer (last 64 bytes of the partition):
+                               original_image_size = 0x266c000
+                               vbmeta_offset       = 0x266c000
+                               vbmeta_size         = 0x900
+```
+
+What a normal Magisk patch does:
+
+1. Magisk takes the `boot` image (40 MiB), rebuilds it and **zeroes the vbmeta area** (`0x266c000`).
+2. Fastboot writes only ~40 MiB — the **`AVBf` footer at the end of the 64-MiB partition stays**.
+3. The bootloader follows the footer to `vbmeta_offset`, finds **empty space** → panic → bootloop.
+
+> The bootloader line `WARNNING: LOCK FLAG IS : UNLOCK, SKIP VERIFY!!!` refers to **flashing**,
+> not booting. At boot time a valid (OEM-signed) vbmeta is **mandatory**. A digest mismatch in the
+> unlocked state is tolerated ("avb allow verification error in UNLOCK status while normal
+> booting"), but a **missing vbmeta is not**.
+
+**Conclusion:** the patched image must keep the stock vbmeta at `0x266c000` and the `AVBf` footer
+at the end. That is why we build the image on the **full 64 MiB**.
+
+---
+
+## 3. Requirements
+
+- A Linux host (tested on Kali in VMware; USB passthrough: *VM → Removable Devices → Connect*).
+- `adb`, `fastboot`, `python3`.
+- **`spd_dump`** plus `fdl1-dl.bin`, `fdl2-dl.bin` (Unisoc FDL loaders).
+- **Magisk 30.7** (APK, universal build).
+- Host-side patch kit: `magiskboot` (x86_64) + arm64 binaries
+  (`magiskinit`, `magisk`, `init-ld`, `busybox`) + `stub.apk` + `boot_patch.sh`.
+- Full stock partition dumps (Part 2).
+
+> ⚠️ **Do not upgrade Magisk to 31.x** on this image, and **never flash `vbmeta*` partitions**.
+
+---
+
+## 4. Device modes and USB IDs
+
+| Mode | How to enter | VID:PID |
+|---|---|---|
+| Android (adb) | normal boot | `1782:4003` / `18d1:4ee8` |
+| Bootloader (fastboot) | `adb reboot bootloader` | `18d1:4ee0` |
+| Download/BootROM | power off, hold **both** volume buttons + plug USB | `1782:4d00` |
+
+A healthy BootROM shows `bcdDevice 2.02` in `lsusb`. If it shows `ff.ff`, FDL1 is stuck — do a full
+power cycle and retry.
+
+**Important:** stop `ModemManager` before BootROM — it grabs `ttyUSB` and kills the session:
+
+```bash
+sudo systemctl stop ModemManager ModemManager.service
+```
+
+---
+
+## Part 1. Bootloader unlock
+
+The official path is unavailable (unlock commands stripped), so the **CVE-2022-38694** exploit is
+used through download mode. The overall flow:
+
+1. Install Android Platform Tools, prepare `spd_dump` and FDL files.
+2. Put the phone into **BootROM** (power off, hold both volume buttons + plug USB, keep holding).
+3. Stop `ModemManager`.
+4. Run the unlock procedure from the guide (link in section 1) — the tool loads FDL1/FDL2 and
+   executes the payload that clears the OEM lock.
+
+After unlocking, verify in Android:
+
+```bash
+adb shell getprop ro.boot.flash.locked        # 0
+adb shell getprop ro.boot.verifiedbootstate   # orange
+```
+
+> ⚠️ Unlocking **wipes all data** (`userdata`). That is expected.
+
+---
+
+## Part 2. Partition backup
+
+Before any modification, save the critical partitions through download mode. Example `spd_dump`
+command line (addresses for this chip):
+
+```bash
+sudo ./spd_dump --wait 60 --verbose 1 timeout 12000 \
+  exec_addr 0x65015f08 fdl fdl1-dl.bin 0x65000800 blk_size 0x800 \
+  fdl fdl2-dl.bin 0x9efffe00 exec blk_size 0xf800 verbose 1 \
+  r boot_a /path/to/boot_a_full.img \
+  r misc /path/to/misc.bin \
+  r splloader /path/to/splloader.bin \
+  r uboot /path/to/uboot.bin \
+  r pgpt /path/to/pgpt.bin \
+  reset
+```
+
+Save at least: **`boot_a` (all 64 MiB!)**, `misc`, `splloader`, `uboot`, `pgpt`.
+
+> `FDL2: incompatible partition` in the log is normal, not an error.
+
+---
+
+## Part 3. Patching `boot` with Magisk
+
+Patch the **40-MiB stock `boot_a`** (boot content without the vbmeta area). It is convenient to do
+this on the host, without running the app on the phone.
+
+1. Unpack the patch kit: `magiskboot` (x86_64), arm64 `magiskinit`/`magisk`/`init-ld`/`busybox`,
+   `stub.apk`, `boot_patch.sh`.
+2. Run:
+
+```bash
+BOOTMODE=false OUTFD=1 KEEPVERITY=false bash boot_patch.sh boot_a.img
+# result: new-boot.img
+```
+
+3. Verify the result:
+   - the `kernel` is identical to stock;
+   - `.backup/init.xz` unpacks to the same stock `init`;
+   - Magisk binaries in the ramdisk are arm64.
+
+> ⚠️ At this point `new-boot.img` is **not flashable yet**: it has no vbmeta and no footer.
+> You need Part 4.
+
+---
+
+## Part 4. Building the correct 64-MiB image
+
+Take the full stock `boot_a_full.img` (64 MiB, with vbmeta and footer) and "overlay" the patched
+boot, restoring the OEM vbmeta and the footer:
+
+```python
+# build_image.py
+import struct
+
+full  = bytearray(open('boot_a_full.img','rb').read())   # 64 MiB stock
+patch = open('new-boot.img','rb').read()                 # patched boot (40 MiB)
+stock = open('boot_a.img','rb').read()                   # stock boot (40 MiB)
+
+# 1) write the patched boot at the start of the partition
+full[:len(patch)] = patch
+
+# 2) read the AVB footer at the end of the partition
+off = len(full) - 64
+assert bytes(full[off:off+4]) == b'AVBf', 'no AVBf footer'
+orig, vb_off, vb_sz = struct.unpack_from('>QQQ', full, off + 12)
+
+# 3) restore the stock OEM vbmeta
+full[vb_off:vb_off+vb_sz] = stock[vb_off:vb_off+vb_sz]
+
+open('magisk_full64.img','wb').write(full)               # ready image
+print('ok, vbmeta @', hex(vb_off), 'size', hex(vb_sz), 'footer @', hex(off))
+```
+
+Expected values (our case): `vbmeta_offset = 0x266c000`, `vbmeta_size = 0x900`,
+`footer @ 0x3ffffc0`.
+
+Post-build checks:
+
+```python
+full[vb_off:vb_off+4] == b'AVB0'        # vbmeta in place
+full[off:off+4] == b'AVBf'              # footer in place
+full[0x1000:0x1000+KLEN] == stock[...]  # kernel identical
+```
+
+---
+
+## Part 5. Flashing via fastboot
+
+Flash **`boot_a` only** (not `boot`!) and **only** our full image:
+
+```bash
+adb reboot bootloader
+
+# wait for fastboot if needed:
+fastboot devices
+
+fastboot flash boot_a magisk_full64.img     # boot_a specifically
+fastboot reboot
+```
+
+> ⚠️ **NEVER flash `vbmeta` or `vbmeta_*` on this device** — it panics/hangs.
+> Flashing `boot_a` only is mandatory, otherwise you get `Write img fail!`.
+
+After boot:
+
+```bash
+adb shell getprop sys.boot_completed          # 1
+adb shell su -c id                            # uid=0(root) context=u:r:magisk:s0
+```
+
+---
+
+## Part 6. Magisk app
+
+Install the **Magisk 30.7 app** (the app version must match the daemon version):
+
+```bash
+adb install -r Magisk-v30.7.apk
+```
+
+- The 31.x app shows "Requires additional setup" and gives no `su` — **do not install 31.x**.
+- On the first `su`, grant "Allow forever".
+
+> ⚠️ Do not use "Uninstall Magisk → Restore images" in the app: it restores only the 40-MiB boot
+> without vbmeta/footer → bootloop again. Use Part 7 to roll back.
+
+---
+
+## Part 7. Stock restore from BootROM
+
+If something went wrong:
+
+1. Power the phone off completely.
+2. Hold **both** volume buttons and plug in USB (keep holding).
+3. Wait for `1782:4d00` (`bcdDevice 2.02`); `ModemManager` is already stopped.
+4. Run the restore:
+
+```bash
+# stock boot_a (40 MiB)
+./restore_boot.sh
+
+# or the full 64 MiB (with vbmeta and footer)
+./restore_boot.sh /path/to/boot_a_full.img
+```
+
+The `restore_boot.sh` script:
+
+```bash
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "$0")" || exit 1
+sudo systemctl stop ModemManager ModemManager.service 2>/dev/null || true
+IMG="${1:-boot_a.img}"
+sudo ./spd_dump --wait 60 --verbose 1 timeout 12000 \
+  exec_addr 0x65015f08 fdl fdl1-dl.bin 0x65000800 blk_size 0x800 \
+  fdl fdl2-dl.bin 0x9efffe00 exec blk_size 0xf800 verbose 1 \
+  w boot_a "$IMG" reset
+```
+
+Success looks like: `Write Part Done: boot_a, target: 0x2700000, written: 0x2700000` followed by
+`reset`.
+
+---
+
+## Part 8. Termux: install and setup
+
+### 8.1 Install
+
+Use the official APK (not the Play Store build):
+
+```bash
+# official termux-app arm64 release
+adb install -r termux-app_v0.118.3+github-debug_arm64-v8a.apk
+```
+
+Verify SHA-256 against the `...sha256sums` file from the release.
+
+### 8.2 Storage access
+
+```bash
+adb shell pm grant com.termux android.permission.READ_EXTERNAL_STORAGE
+adb shell pm grant com.termux android.permission.WRITE_EXTERNAL_STORAGE
+```
+
+Inside Termux the usual links exist (equivalent to `termux-setup-storage`):
+
+```
+~/storage/shared -> /storage/emulated/0
+~/storage/downloads, dcim, pictures, music, movies, documents
+```
+
+### 8.3 Packages
+
+Inside Termux:
+
+```bash
+pkg update && pkg upgrade -y
+pkg install -y git python nano openssh
+pkg install -y root-repo
+pkg install -y tsu
+```
+
+Verified: `git` 2.56.1, `python` 3.14.10, `nano` 9.3, `openssh` 10.6p2.
+
+> If the phone has no internet, you can temporarily tunnel the host's connection via
+> reverse-tethering: `adb reverse tcp:8080 tcp:8080` + an HTTP/HTTPS proxy on the host, and in
+> Termux `export http_proxy=http://127.0.0.1:8080 https_proxy=http://127.0.0.1:8080`.
+
+---
+
+## Part 9. Root inside Termux (`tsu`)
+
+`tsu` gives a root shell inside Termux (run `tsu`, exit with `exit`).
+
+**Device-specific quirk:** Magisk keeps `su` in `/system_ext/bin/su`, while `tsu` searches only
+`/system/bin/su` and `/system/xbin/su`. Add the path:
+
+```bash
+# (root) add /system_ext/bin/su to tsu's search list
+su -c 'cp -f /data/data/com.termux/files/usr/bin/tsu{,.bak}'
+su -c "sed -i 's#(\"/system/xbin/su\" \"/system/bin/su\")#(\"/system/xbin/su\" \"/system/bin/su\" \"/system_ext/bin/su\")#' \
+       /data/data/com.termux/files/usr/bin/tsu"
+```
+
+Or just add a symlink:
+
+```bash
+su -c 'ln -sf /system_ext/bin/su /data/data/com.termux/files/usr/bin/su'
+```
+
+Grant the Termux UID in Magisk (Superuser → "Allow forever"), or in advance:
+
+```bash
+su -c 'magisk --sqlite "INSERT OR REPLACE INTO policies VALUES (10186,2,0,1,1);"'
+# 10186 is com.termux's UID (check: adb shell dumpsys package com.termux | grep userId)
+```
+
+Verify:
+
+```bash
+printf 'id\nexit\n' | tsu     # uid=0(root) ... context=u:r:magisk:s0
+```
+
+> After a `tsu` package update the `SU_BINARY_SEARCH` edit has to be repeated.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| Endless reboot after flashing | Image without OEM vbmeta/footer. Build the full 64-MiB image (Part 4). |
+| `Write img fail!` / `fastboot flash boot` | Flash `boot_a`, not `boot`. |
+| `fastboot devices` empty | Wait for `18d1:4ee0`, reboot into bootloader again. |
+| BootROM not detected (`ff.ff`) | FDL1 is stuck → full power cycle, hold both volume buttons + USB. |
+| Download session keeps dropping | Stop `ModemManager`; connect the USB device in VMware. |
+| Magisk app asks for "additional setup", `su` fails | App version ≠ daemon version. Install app **30.7**. |
+| `tsu`: "No superuser binary detected" | `su` lives in `/system_ext/bin/su` — fix `SU_BINARY_SEARCH` (Part 9). |
+| `pkg`/`python3` not found in Termux after `run-as` | Needs a proper env (`PREFIX`, `PATH`, `LD_LIBRARY_PATH`) — inside the app itself it works. |
+
+---
+
+## Appendix: addresses and command cheat sheet
+
+**Addresses for `spd_dump`:**
+- FDL1: `0x65000800`
+- FDL2: `0x9efffe00`
+- exec_addr: `0x65015f08`
+- `blk_size` for FDL2: `0x800` (load), `0xf800` (read/write)
+
+**AVB `boot_a`:**
+- `original_image_size = 0x266c000` (40 288 256)
+- `vbmeta_offset = 0x266c000`, `vbmeta_size = 0x900`
+- footer `AVBf` @ `0x3ffffc0`
+
+**Quick flashing:**
+
+```bash
+adb reboot bootloader
+fastboot flash boot_a magisk_full64.img
+fastboot reboot
+```
+
+**Root check:**
+
+```bash
+adb shell su -c 'id; magisk -v'
+```
+
+---
+
+## 16. Partition layout (GPT)
+
+Taken from a working device (`pgpt` dump), sizes in MiB. A/B layout, active slot `a`.
+
+| Partition | MiB | Purpose |
+|---|---|---|
+| `splloader` | 0.25 | primary bootloader (not visible in GPT, dumped separately) |
+| `uboot_a` / `uboot_b` | 3 / 3 | U-Boot |
+| `boot_a` / `boot_b` | **64 / 64** | root target (AVB hash-footer, see Part 2) |
+| `init_boot_a` / `init_boot_b` | 8 / 8 | zeroed on this device — **do not use for root** |
+| `vendor_boot_a` / `vendor_boot_b` | 100 / 100 | |
+| `dtb_a` / `dtb_b` | 8 / 8 | |
+| `dtbo_a` / `dtbo_b` | 8 / 8 | |
+| `super` | 4900 | dynamic partitions: `system`, `vendor`, `product`, `system_ext`, `odm` |
+| `vbmeta_a` / `vbmeta_b` | 1 / 1 | **do not flash** |
+| `vbmeta_system_*`, `vbmeta_vendor_*`, `vbmeta_product_*`, `vbmeta_odm_*`, `vbmeta_system_ext_*` | 1 | **do not flash** |
+| `misc` | 1 | boot flags / wipe |
+| `metadata` | 64 | |
+| `cache` | 64 | |
+| `persist` | 2 | calibration |
+| `userdata` | the rest | user data (wiped on unlock) |
+
+<details>
+<summary>Full table (76 partitions)</summary>
+
+```
+prodnv 64 · miscdata 1 · misc 1
+trustos_a 6 · trustos_b 6 · sml_a 1 · sml_b 1
+uboot_a 3 · uboot_b 3 · uboot_log 16
+logo 8 · fbootlogo 8
+l_fixnv1_a 2 · l_fixnv2_a 2 · l_fixnv1_b 2 · l_fixnv2_b 2
+l_runtimenv1 2 · l_runtimenv2 2 · persist 2
+l_modem_a 25 · l_modem_b 25 · l_deltanv_a 1 · l_deltanv_b 1
+l_gdsp_a 10 · l_gdsp_b 10 · l_ldsp_a 20 · l_ldsp_b 20 · l_agdsp_a 6 · l_agdsp_b 6
+pm_sys_a 1 · pm_sys_b 1 · teecfg_a 1 · teecfg_b 1
+hypervsior_a 10 · hypervsior_b 10
+boot_a 64 · boot_b 64 · vendor_boot_a 100 · vendor_boot_b 100
+init_boot_a 8 · init_boot_b 8 · dtb_a 8 · dtb_b 8 · dtbo_a 8 · dtbo_b 8
+super 4900 · cache 64 · blackbox 500
+vbmeta_a 1 · vbmeta_b 1 · metadata 64 · sysdumpdb 10
+vbmeta_system_a 1 · vbmeta_system_b 1 · vbmeta_vendor_a 1 · vbmeta_vendor_b 1
+vbmeta_system_ext_a 1 · vbmeta_system_ext_b 1
+vbmeta_product_a 1 · vbmeta_product_b 1 · vbmeta_odm_a 1 · vbmeta_odm_b 1
+avbmeta_rs_a 1 · avbmeta_rs_b 1
+common_rs1_a 8 · common_rs1_b 8 · common_rs2_a 16 · common_rs2_b 16
+calinv 2 · tranfs 300 · tkv_a 1 · tkv_b 1
+userdata 0xffffffff (the rest)
+```
+
+</details>
+
+---
+
+## 17. Checklist
+
+### Before you start
+
+- [ ] Phone charge at least 50 %, original cable.
+- [ ] Data backed up: **unlocking wipes `userdata`**.
+- [ ] `adb`, `fastboot`, `python3` installed.
+- [ ] `spd_dump`, `fdl1-dl.bin` and `fdl2-dl.bin` for UMS9230 at hand.
+- [ ] **Magisk 30.7** (APK) and the `magiskboot` + arm64 binaries for host-side patching.
+- [ ] USB passed through in VMware: *VM → Removable Devices → TECNO → Connect*.
+- [ ] `ModemManager` stopped: `sudo systemctl stop ModemManager ModemManager.service`.
+
+### After each stage
+
+| Stage | Check | Expected |
+|---|---|---|
+| Unlock | `adb shell getprop ro.boot.flash.locked` | `0` |
+| | `adb shell getprop ro.boot.verifiedbootstate` | `orange` |
+| `boot_a` dump | size of `boot_a_full.img` | exactly `67 108 864` bytes (64 MiB) |
+| Magisk patch | `kernel` in `new-boot.img` vs stock | identical |
+| Image build | `AVB0` at `0x266c000`, `AVBf` at `0x3ffffc0` | in place |
+| Flashing | `spd_dump`/`fastboot` output | `Write Part Done: boot_a … 0x2700000` |
+| Boot | `adb shell getprop sys.boot_completed` | `1` |
+| Root | `adb shell su -c id` | `uid=0(root) … u:r:magisk:s0` |
+| Termux | `printf 'id\nexit\n' \| tsu` | `uid=0(root)` |
+
+---
+
+## Repository files
+
+| File | Purpose |
+|---|---|
+| `README.md` | main guide (Russian) |
+| `README_EN.md` | this English version |
+| `RUNBOOK.md` | step-by-step unlock and root procedure |
+| `CHANGELOG.md` | change history |
+| `scripts/build_image.py` | builds the correct 64-MiB `boot_a` (OEM vbmeta + AVB footer) |
+| `scripts/restore_boot.sh` | restores `boot_a` from BootROM |
+| `scripts/flash_fastboot.sh` | flashes `boot_a` via fastboot |
+| `scripts/proxy.py` | HTTP/HTTPS proxy for Termux reverse-tethering |
+| `scripts/README.md` | how to use the scripts |
+| `LICENSE` | MIT |
+
+---
+
+## License
+
+The guide text may be distributed under **CC BY 4.0** or **MIT** (your choice).
+Magisk is a separate project (John Wu and the community), see its own license.
+
+```
+
+`RUNBOOK.md`:
+
+```md
+# Runbook: разблокировка загрузчика и root TECNO BG6 (Spark Go 2024, UMS9230)
+
+Дополняет `README.md` и разбивает процесс на шаги. **Итоговый рабочий метод для root:**
+патч и прошивка раздела **`boot_a`** с обязательным сохранением OEM-vbmeta и AVB-футера.
+
+> ⚠️ Разблокировка загрузчика **сотрёт все данные** (userdata) — это неизбежно.
+> Возможен hard brick при сбое на шагах 3–5. Только своё устройство, на свой риск.
+
+## 0. Что подготовлено (хост, безопасно)
+- Бэкапы критичных разделов: `pristine/splloader.bin` (256 КБ), `pristine/uboot.bin` (3 МБ = uboot_a),
+  `pgpt.bin`, `partition_*.xml`.
+- Артефакты unlock в `unlock/`:
+  - `u-boot-spl-16k-sign.bin` (62184) — обрезанный оригинальный splloader
+  - `spl-unlock.bin` (62184) — патченый payload (вырезана проверка подписи)
+  - `uboot_bak.bin` (1093064) — обрезанный uboot
+  - `misc-wipe.bin` (2048)
+- Рабочий набор FDL (XDA): `fdl1-dl.bin` (59528), `fdl2-dl.bin` (1620120), `fdl2-cboot.bin` (1620120).
+
+## 1. Вход в download-режим (BootROM)
+1. Полностью выключить телефон.
+2. Зажать **обе** кнопки громкости (Up + Down).
+3. Подключить USB, не отпуская кнопки.
+4. VMware: **VM → Removable Devices → TECNO … → Connect**.
+5. Остановить `ModemManager` (иначе перехватит ttyUSB):
+   ```bash
+   sudo systemctl stop ModemManager ModemManager.service
+   ```
+6. Дождаться `1782:4d00` (`bcdDevice 2.02`). Если `ff.ff` — залипший FDL1, полный сброс питания и повтор.
+
+## 2. Шаги unlock (адаптация `unlock_autopatch_9230.bat`)
+Базовая команда:
+```
+spd_dump --wait 600 --verbose 1 timeout 10000 exec_addr 0x65015f08 \
+  fdl fdl1-dl.bin 0x65000800 blk_size 0x800 \
+  fdl fdl2-dl.bin 0x9efffe00 exec <КОМАНДЫ> reset
+```
+1. **Бэкап**: `r splloader r splloader_bak r uboot r misc r miscdata`.
+2. **Стереть SPL**: `e splloader e splloader_bak`.
+3. **Записать cboot в uboot**: `w uboot fdl2-cboot.bin` → reset, ждать ~10 с.
+4. **Запустить unlock**: `exec_addr 0x65015f08 fdl spl-unlock.bin 0x65000800` (может понадобиться 2 раза).
+5. **Проверка**: `read_part miscdata 8192 64 m.bin` — 64 нуля = locked;
+   32 (строка) + 16 (hash) + 16 (hash) = unlocked.
+6. **Восстановление**: `w splloader u-boot-spl-16k-sign.bin w uboot uboot_bak.bin w misc misc-wipe.bin`.
+
+Проверка в Android:
+```bash
+adb shell getprop ro.boot.flash.locked        # 0
+adb shell getprop ro.boot.verifiedbootstate   # orange
+```
+
+## 3. ROOT после unlock (актуальная схема — `boot_a`!)
+
+> ❗ Важно: **`init_boot_a` на этом устройстве полностью нулевой** — патчить/флешить его нельзя.
+> Рабочий раздел — **`boot_a`**. Обычный 40-МБ патч Magisk даёт bootloop, потому что затирает
+> OEM-vbmeta по `0x266c000`, а AVB-футер `AVBf` в конце раздела остаётся и указывает в пустоту.
+> Подробности — в `README.md` (раздел «Главное открытие»).
+
+Пошагово:
+1. Сохранить **полный 64-МБ** дамп `boot_a` (с vbmeta и футером) — он нужен для сборки.
+2. Пропатчить **40-МБ** стоковый `boot_a` (Magisk **30.7**):
+   ```bash
+   BOOTMODE=false OUTFD=1 KEEPVERITY=false bash boot_patch.sh boot_a.img   # -> new-boot.img
+   ```
+3. Собрать 64-МБ образ, вернув OEM-vbmeta и футер (см. `scripts/build_image.py`).
+4. Прошить **только `boot_a`**:
+   ```bash
+   adb reboot bootloader
+   fastboot flash boot_a magisk_full64.img
+   fastboot reboot
+   ```
+5. Установить приложение **Magisk 30.7** (не 31.x!) и выдать `su` «навсегда».
+
+**НИКОГДА** не флешить разделы `vbmeta*`.
+
+## 4. Восстановление стока
+См. `scripts/restore_boot.sh` и раздел «Восстановление стока из BootROM» в `README.md`
+(выключить, зажать обе громкости + USB, `1782:4d00`, `spd_dump … w boot_a <img> reset`).
+
+## 5. Риски
+- Hard brick при сбое на шагах 2.3–2.5 (запись/стирание splloader/uboot).
+- Данные будут стёрты (неизбежно при разблокировке).
+- При обновлении пакета `tsu` в Termux правку `SU_BINARY_SEARCH` нужно повторять (см. README, Часть 9).
+
+```
+
+`scripts/README.md`:
+
+```md
+# Скрипты
+
+Вспомогательные скрипты для процедуры из [README](../README.md). Проверялись на Kali Linux
+(VMware, проброс USB) с TECNO BG6 / Unisoc UMS9230.
+
+**Что должно быть в системе:** `python3`, `adb`, `fastboot`, `spd_dump`, файлы `fdl1-dl.bin` и
+`fdl2-dl.bin`, `sudo`. Скрипты из BootROM (`restore_boot.sh`) запускаются из каталога, где лежат
+`spd_dump` и FDL-файлы.
+
+---
+
+## build_image.py
+
+Собирает «правильный» 64-МБ образ раздела `boot_a`: накладывает патченный Magisk boot на полный
+стоковый дамп, возвращает OEM-vbmeta и проверяет AVB-футер.
+
+```bash
+python3 build_image.py <boot_a_full.img> <new-boot.img> <boot_a.img> <out.img>
+```
+
+| Аргумент | Что это |
+|---|---|
+| `boot_a_full.img` | полный стоковый дамп раздела, 64 МиБ, с `AVBf`-футером |
+| `new-boot.img` | вывод `boot_patch.sh` (патченный boot, ~40 МиБ) |
+| `boot_a.img` | стоковый boot 40 МиБ — источник OEM-vbmeta |
+| `out.img` | куда сохранить результат |
+
+```bash
+python3 build_image.py boot_a_full.img new-boot.img boot_a.img magisk_full64.img
+# footer: original_image_size=0x266c000 vbmeta_offset=0x266c000 vbmeta_size=0x900
+# готово: magisk_full64.img (67108864 байт)
+```
+
+Скрипт падает с ошибкой, если в конце раздела нет `AVBf`, если патченный boot больше раздела или
+если после сборки `vbmeta`/футер оказались не на месте.
+
+---
+
+## restore_boot.sh
+
+Восстановление `boot_a` через BootROM (download-режим), когда телефон не грузится.
+
+```bash
+sudo ./restore_boot.sh                  # стоковый boot_a.img (40 МиБ)
+sudo ./restore_boot.sh boot_a_full.img  # полный 64 МиБ, с vbmeta и футером
+```
+
+Перед запуском:
+
+1. Выключить телефон.
+2. Зажать **обе** кнопки громкости и подключить USB, не отпуская.
+3. Дождаться `1782:4d00` (`bcdDevice 2.02`) в `lsusb`.
+
+Скрипт сам останавливает `ModemManager`, поднимает FDL1/FDL2 и пишет раздел. Признак успеха:
+
+```
+Write Part Done: boot_a, target: 0x2700000, written: 0x2700000
+```
+
+---
+
+## flash_fastboot.sh
+
+Прошивка готового образа в `boot_a` через fastboot.
+
+```bash
+adb reboot bootloader
+./flash_fastboot.sh magisk_full64.img
+```
+
+Скрипт до 30 секунд ждёт появления устройства в `fastboot devices`, затем выполняет
+`fastboot flash boot_a` и `fastboot reboot`.
+
+> **Не** используйте `fastboot flash boot` и **никогда** не флешьте `vbmeta*` — только `boot_a`.
+
+---
+
+## proxy.py
+
+Минимальный HTTP/HTTPS(CONNECT)-прокси, чтобы дать телефону интернет через хост
+(reverse-tethering), если у Termux нет сети.
+
+```bash
+# на хосте, который в интернете:
+python3 proxy.py 8080
+
+# пробросить порт на телефон:
+adb reverse tcp:8080 tcp:8080
+
+# внутри Termux:
+export http_proxy=http://127.0.0.1:8080
+export https_proxy=http://127.0.0.1:8080
+pkg update
+```
+
+Прокси слушает только `127.0.0.1` и не требует авторизации — не выставляйте его в сеть.
+
+```
+
+`scripts/build_image.py`:
+
+```py
+#!/usr/bin/env python3
+"""build_image.py — собрать «правильный» 64-МБ образ boot_a для Magisk.
+
+Проблема: обычный патч Magisk обнуляет область vbmeta, а AVB-футер в конце раздела
+остаётся и указывает в пустоту -> bootloop. Решение: взять полный стоковый дамп раздела
+(с vbmeta и футером), наложить сверху патченный boot и вернуть стоковый OEM-vbmeta.
+
+Использование:
+    python3 build_image.py boot_a_full.img new-boot.img boot_a.img out.img
+
+Аргументы:
+    boot_a_full.img  полный стоковый дамп раздела boot_a (64 МБ), с AVBf-футером
+    new-boot.img     патченный Magisk boot (40 МБ), вывод boot_patch.sh
+    boot_a.img       стоковый boot (40 МБ), источник OEM-vbmeta
+    out.img          имя результата
+"""
+import struct
+import sys
+
+
+def main() -> int:
+    if len(sys.argv) != 5:
+        print(__doc__)
+        return 2
+
+    full_path, patch_path, stock_path, out_path = sys.argv[1:5]
+
+    full = bytearray(open(full_path, "rb").read())
+    patch = open(patch_path, "rb").read()
+    stock = open(stock_path, "rb").read()
+
+    if len(patch) > len(full):
+        print("патченный boot больше раздела — что-то не так", file=sys.stderr)
+        return 1
+
+    # 1) наложить патченный boot
+    full[: len(patch)] = patch
+
+    # 2) прочитать AVB-футер в конце раздела
+    off = len(full) - 64
+    if bytes(full[off : off + 4]) != b"AVBf":
+        print("нет AVBf-футера в конце раздела", file=sys.stderr)
+        return 1
+    orig, vb_off, vb_sz = struct.unpack_from(">QQQ", full, off + 12)
+    print(f"footer: original_image_size={hex(orig)} vbmeta_offset={hex(vb_off)} vbmeta_size={hex(vb_sz)}")
+
+    # 3) вернуть стоковый OEM-vbmeta
+    full[vb_off : vb_off + vb_sz] = stock[vb_off : vb_off + vb_sz]
+
+    # контроль
+    assert bytes(full[vb_off : vb_off + 4]) == b"AVB0", "vbmeta не на месте"
+    assert bytes(full[off : off + 4]) == b"AVBf", "футер не на месте"
+
+    open(out_path, "wb").write(full)
+    print(f"готово: {out_path} ({len(full)} байт)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+```
+
+`scripts/flash_fastboot.sh`:
+
+```sh
+#!/usr/bin/env bash
+# flash_fastboot.sh — прошить образ в boot_a через fastboot загрузчика.
+#
+# Перед запуском переведите телефон в bootloader: adb reboot bootloader
+# ВАЖНО: НИКОГДА не флешить разделы vbmeta* на этом устройстве.
+#
+# Использование:
+#   ./flash_fastboot.sh magisk_full64.img
+set -u
+
+IMG="${1:-magisk_full64.img}"
+
+echo "Жду fastboot..."
+dev=""
+for _ in $(seq 1 30); do
+  dev=$(fastboot devices 2>/dev/null | head -1)
+  [ -n "$dev" ] && { echo "fastboot: $dev"; break; }
+  sleep 1
+done
+[ -z "$dev" ] && { echo "fastboot не найден"; exit 1; }
+
+echo "Прошиваю boot_a из: $IMG"
+fastboot flash boot_a "$IMG" || exit 1
+fastboot reboot
+
+```
+
+`scripts/proxy.py`:
+
+```py
+#!/usr/bin/env python3
+"""proxy.py — минимальный HTTP/HTTPS(CONNECT) прокси.
+
+Полезно для reverse-tethering: если у телефона нет интернета, можно дать Termux сеть через хост:
+
+    # на хосте (в сети):
+    python3 proxy.py 8080
+    # пробросить порт на телефон:
+    adb reverse tcp:8080 tcp:8080
+    # внутри Termux:
+    export http_proxy=http://127.0.0.1:8080 https_proxy=http://127.0.0.1:8080
+    pkg update
+"""
+import select
+import socket
+import sys
+import threading
+from urllib.parse import urlparse
+
+LISTEN = ("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8080)
+
+
+def pipe(a, b):
+    try:
+        while True:
+            r, _, _ = select.select([a, b], [], [], 120)
+            if not r:
+                break
+            for s in r:
+                d = s.recv(65536)
+                if not d:
+                    return
+                (b if s is a else a).sendall(d)
+    except Exception:
+        pass
+    finally:
+        for s in (a, b):
+            try:
+                s.close()
+            except Exception:
+                pass
+
+
+def handle(conn):
+    remote = None
+    try:
+        conn.settimeout(30)
+        data = b""
+        while b"\r\n\r\n" not in data:
+            chunk = conn.recv(4096)
+            if not chunk:
+                return
+            data += chunk
+        header, _, rest = data.partition(b"\r\n\r\n")
+        method, target, _ = header.split(b"\r\n", 1)[0].decode("latin1").split(" ", 2)
+
+        if method.upper() == "CONNECT":
+            host, _, port = target.partition(":")
+            remote = socket.create_connection((host, int(port or 443)), timeout=20)
+            conn.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
+            if rest:
+                remote.sendall(rest)
+        else:
+            u = urlparse(target)
+            path = (u.path or "/") + (("?" + u.query) if u.query else "")
+            remote = socket.create_connection((u.hostname, u.port or 80), timeout=20)
+            hdrs = [h for h in header.split(b"\r\n")[1:] if not h.lower().startswith(b"proxy-connection:")]
+            remote.sendall(f"{method} {path} HTTP/1.1\r\n".encode("latin1") + b"\r\n".join(hdrs) + b"\r\n\r\n" + rest)
+
+        conn.settimeout(None)
+        remote.settimeout(None)
+        pipe(conn, remote)
+    except Exception:
+        try:
+            conn.close()
+        except Exception:
+            pass
+        if remote:
+            try:
+                remote.close()
+            except Exception:
+                pass
+
+
+def main():
+    s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    s.bind(LISTEN)
+    s.listen(100)
+    print(f"proxy listening on {LISTEN}", flush=True)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=handle, args=(c,), daemon=True).start()
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+`scripts/restore_boot.sh`:
+
+```sh
+#!/usr/bin/env bash
+# restore_boot.sh — восстановление раздела boot_a через BootROM/download-режим (Unisoc spd_dump).
+#
+# Перед запуском:
+#   - телефон ВЫКЛЮЧЕН;
+#   - зажаты ОБЕ кнопки громкости и подключён USB (держать);
+#   - ModemManager остановлен (скрипт делает это сам).
+#
+# Использование:
+#   ./restore_boot.sh                 # стоковый boot_a.img (40 МБ) рядом со скриптом
+#   ./restore_boot.sh boot_a_full.img # полный 64 МБ с vbmeta+футером
+set -u
+cd "$(dirname "$0")" || exit 1
+
+sudo systemctl stop ModemManager ModemManager.service 2>/dev/null || true
+
+IMG="${1:-boot_a.img}"
+echo "Восстанавливаю boot_a из: $IMG"
+
+sudo ./spd_dump --wait 60 --verbose 1 timeout 12000 \
+  exec_addr 0x65015f08 fdl fdl1-dl.bin 0x65000800 blk_size 0x800 \
+  fdl fdl2-dl.bin 0x9efffe00 exec blk_size 0xf800 verbose 1 \
+  w boot_a "$IMG" reset
+
+```
