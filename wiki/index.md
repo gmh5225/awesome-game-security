@@ -352,6 +352,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [android-kernel-samsung-universal5433](entities/android-kernel-samsung-universal5433.md) — Samsung Exynos 5433 Android kernel (Note 4 / Alpha; cheat / Android Kernel Source)
 - [android-kernel-samsung-sm7150](entities/android-kernel-samsung-sm7150.md) — Samsung SM7150 Android kernel source (cheat / Android Kernel Source)
 - [A146B-KSU](entities/a146b-ksu.md) — Samsung Galaxy A14 5G (A146B / a14x) Android kernel + KernelSU (cheat / Android Kernel Source; gmh5225)
+- [SM-S931B KernelSU A17](entities/sm-s931b-kernelsu-a17.md) — Samsung Galaxy S25 (SM-S931B) stock 6.6 GKI kernel + KernelSU + SUSFS for Android 17 / One UI 9.0 (S931BXXUCDZIF; Bazel/kleaf; Maxim-Root; cheat / Android Kernel Source)
 - [android-kernel-xiaomi-pipa](entities/android-kernel-xiaomi-pipa.md) — Xiaomi Pad 6 (pipa) Android kernel source (cheat / Android Kernel Source)
 - [android-kernel-xiaomi-sweet](entities/android-kernel-xiaomi-sweet.md) — Redmi Note 10 Pro (sweet) Android kernel + KernelSU (Qualcomm; cheat / Android Kernel Source)
 - [android-kernel-xiaomi-sm8475](entities/android-kernel-xiaomi-sm8475.md) — Redmi K60 / POCO F5 Pro (mondrian) SM8475 Snapdragon 8+ Gen 1 GKI Android kernel source (Pixel Experience Plus; cheat / Android Kernel Source)
