@@ -1,0 +1,4450 @@
+Project Path: arc_240409949_ninja-gaiden-4-guard-overlay_7n9d0eac
+
+Source Tree:
+
+```txt
+arc_240409949_ninja-gaiden-4-guard-overlay_7n9d0eac
+├── LICENSE
+├── README.md
+├── assets
+├── build.bat
+├── src
+│   ├── guard_hud.c
+│   └── guard_hud.py
+└── tools
+    ├── diff_scan2.py
+    ├── disasm_static.py
+    ├── event_report.py
+    ├── event_trace.py
+    ├── find_gv_writers.py
+    ├── funcs.py
+    ├── game_path.example.txt
+    ├── gv_trace.py
+    ├── hook_player.py
+    ├── peek.py
+    ├── ptr_scan.py
+    ├── rev_scan.py
+    ├── strmap.py
+    └── xref.py
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 240409949
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Ninja Gaiden 4 — Guard Counter HUD
+
+叠在游戏窗口上的半透明面板，实时显示还能挡几下。
+
+> Win32 overlay for *Ninja Gaiden 4* that shows the hidden guard gauge as remaining blocks.
+
+[![build](https://github.com/240409949/ninja-gaiden-4-guard-overlay/actions/workflows/build.yml/badge.svg)](https://github.com/240409949/ninja-gaiden-4-guard-overlay/actions/workflows/build.yml)
+
+![预览](assets/preview.png)
+
+## 下载
+
+到 [Releases](../../releases) 下载 `NG4GuardHUD.exe`。单文件，无需安装任何依赖。
+
+## 用法
+
+1. 启动游戏，**加载进关卡**
+2. 双击 `NG4GuardHUD.exe`
+3. 约 2 秒后面板自动开始显示，不需要任何操作
+
+不需要配置文件，也不会生成日志（除非加 `--log`）。
+
+定位时会临时往游戏代码里写 13 字节（一个跳转），约 2 秒后**自动还原**。如果没抓到，按 `F8` 重试；换关卡后如果数字不动，也按 `F8`。
+
+| 操作 | 说明 |
+|---|---|
+| 左键拖动 | 移动面板 |
+| `F4` | 在日志里打标记（配合 `--log`） |
+| `F5` | 冻结 / 解冻格挡值（需 `--debug`） |
+| `F6` | 格挡值归零（需 `--debug`） |
+| `F7` | 鼠标穿透开关 |
+| `F8` | 重新扫描玩家对象（读档 / 换关卡后） |
+| `F9` | 退出 |
+| `F10` | 置顶开关 |
+
+
+## 界面
+
+- **大数字**：还能完整挡几下
+- **9 个格子**：每格 100 点，最后一格随恢复连续填充
+- **崩防时**：标题变红，格子清空，下方红条从右往左退，右上角显示剩余秒数
+- 绿 = 充足，橙 = 吃紧，红 = 濒临崩防
+
+## 构建
+
+```bat
+build.bat
+```
+
+需要 MSVC x64（VS2015~2022）和 Windows 10/11 SDK。
+
+运行时参数：`--demo`（合成数据看界面）、`--log`（写 CSV）、`--addr 0x...`（指定玩家地址，跳过定位）、`--debug`（额外开启冻结/归零热键）、`--target xx.exe`（换目标进程）。
+
+`tools/` 下是分析用的工具：静态反汇编、函数边界、差分扫描，以及 `hook_player.py`（下钩子抓玩家地址，抓到即还原）。
+
+## 说明
+
+读游戏内存；定位玩家时会在代码段临时写入 13 字节的跳转，抓到后立即还原（不是常驻修改，也不改游戏文件）。不注入 DLL。仅供单人离线游玩使用。游戏更新后指令可能变化，此时会提示「游戏版本不匹配」而不是乱写。
+
+## License
+
+[MIT](LICENSE)
+
+```
+
+`build.bat`:
+
+```bat
+@echo off
+rem ============================================================
+rem  build.bat - build NG4 Guard HUD (MSVC x64)
+rem  Works with VS2015/2017/2019/2022 + any Windows 10/11 SDK.
+rem  Sets INCLUDE/LIB directly (no vcvarsall, no reg.exe needed).
+rem ============================================================
+setlocal enabledelayedexpansion
+
+rem ---- already inside a configured toolchain (CI, VS developer prompt) ----
+if defined INCLUDE if defined LIB (
+    where cl >nul 2>&1
+    if not errorlevel 1 goto :build
+)
+
+rem ---- locate MSVC (edit the list if yours is elsewhere) ----
+set "VCDIR="
+for %%v in (
+  "C:\Program Files\Microsoft Visual Studio\2022\Community\VC"
+  "C:\Program Files\Microsoft Visual Studio\2022\Professional\VC"
+  "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC"
+  "C:\Program Files\Microsoft Visual Studio\2022\BuildTools\VC"
+  "C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC"
+  "C:\Program Files (x86)\Microsoft Visual Studio 14.0\VC"
+) do if not defined VCDIR if exist "%%~v\bin\amd64\cl.exe" set "VCDIR=%%~v"
+
+set "KITS=C:\Program Files (x86)\Windows Kits\10"
+set "SDKINC=%KITS%\Include"
+set "SDKLIB=%KITS%\Lib"
+
+if not defined VCDIR goto :novc
+if not exist "%SDKINC%" goto :nosdk
+
+rem pick newest SDK version by name (descending)
+set "SDKVER="
+for /f "delims=" %%d in ('dir /b /ad /o-n "%SDKINC%" 2^>nul') do if not defined SDKVER set "SDKVER=%%d"
+if not defined SDKVER goto :nosdk
+
+set "PATH=%VCDIR%\bin\amd64;%PATH%"
+set "INCLUDE=%VCDIR%\include;%SDKINC%\%SDKVER%\ucrt;%SDKINC%\%SDKVER%\shared;%SDKINC%\%SDKVER%\um"
+set "LIB=%VCDIR%\lib\amd64;%SDKLIB%\%SDKVER%\ucrt\x64;%SDKLIB%\%SDKVER%\um\x64"
+
+:build
+cd /d "%~dp0"
+
+cl /nologo /O2 /MT /EHsc /DUNICODE /D_UNICODE /W3 /utf-8 src\guard_hud.c /TP ^
+   /Fo:src\ /link /SUBSYSTEM:WINDOWS /OUT:NG4GuardHUD.exe ^
+   user32.lib gdi32.lib gdiplus.lib shell32.lib
+if errorlevel 1 goto :badbuild
+
+del /q src\guard_hud.obj >nul 2>&1
+echo.
+if defined SDKVER (echo [OK] NG4GuardHUD.exe  ^(SDK %SDKVER%^)) else (echo [OK] NG4GuardHUD.exe)
+exit /b 0
+
+:novc
+echo [!] cl.exe not found. Edit the VCDIR list in build.bat to point at your VC folder.
+exit /b 1
+
+:nosdk
+echo [!] Windows SDK not found under: %SDKINC%
+exit /b 1
+
+:badbuild
+echo.
+echo [!] BUILD FAILED
+exit /b 1
+
+```
+
+`src/guard_hud.c`:
+
+```c
+/* ============================================================================
+ * guard_hud.c — Ninja Gaiden 4 guard counter HUD
+ *
+ * Reads the player object (read-only) and renders "how many blocks left"
+ * in a layered, always-on-top window.
+ *
+ *   player+0x8190  int32   guard value   0 = full (9 blocks), 900 = empty
+ *   player+0x8194  float   frames until the value next changes
+ *   player+0x5F34  float   guard-down recovery progress, 0..1
+ *   player+0x5F38  float   frames left before recovery starts
+ *   player+0x5F3C  float   guard-down fill rate per frame
+ *   player+0x6C98  float   guard-down cooldown timer
+ *
+ *   blocks left = (900 - gv) / 100
+ *
+ * build : build.bat (MSVC x64)
+ * usage : NG4GuardHUD.exe [--demo] [--log] [--target <exe>]
+ * keys  : drag to move / F7 click-through / F8 rescan / F9 quit
+ * ==========================================================================*/
+
+#define WIN32_LEAN_AND_MEAN
+#define _CRT_SECURE_NO_WARNINGS
+#define _USE_MATH_DEFINES
+
+#include <windows.h>
+#include <shellapi.h>
+#include <tlhelp32.h>
+#include <process.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <time.h>
+
+#include <objidl.h>
+#include <gdiplus.h>
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "gdiplus.lib")
+#pragma comment(lib, "shell32.lib")
+
+using namespace Gdiplus;
+
+/* ------------------------------------------------------------------ 常量 */
+
+#define APP_VER      L"3.0"
+#define WND_CLASS    L"NG4GuardHudWnd"
+#define HOTKEY_CT    1
+#define HOTKEY_REGRAB 2
+#define HOTKEY_QUIT  3
+#define HOTKEY_FREEZE 4
+#define HOTKEY_RESET  5
+#define HOTKEY_TOP    6
+#define HOTKEY_MARK   7
+#define TIMER_TICK   1
+#define TIMER_SLOW   2
+
+static const wchar_t *PROC_NAME = L"NINJAGAIDEN4-Steam.exe";
+static wchar_t g_target[80] = L"NINJAGAIDEN4-Steam.exe";
+
+/* 一次读 0x5F00 ~ 0x8290（9KB），一个系统调用拿全部字段 */
+static const uint32_t BASE_OFF = 0x5F00;
+static const uint32_t SPAN     = 0x2400;
+
+static const uint32_t O_PROG = 0x5F34 - BASE_OFF;   /* 0x034 */
+static const uint32_t O_GDW  = 0x5F38 - BASE_OFF;   /* 0x038 */
+static const uint32_t O_GDR  = 0x5F3C - BASE_OFF;   /* 0x03C */
+static const uint32_t O_T98  = 0x6C98 - BASE_OFF;   /* 0xD98 */
+static const uint32_t O_GV   = 0x8190 - BASE_OFF;   /* 0x290 */
+static const uint32_t O_WAIT = 0x8194 - BASE_OFF;   /* 0x294 */
+
+static const int   DEF_MAX  = 900;
+static const int   DEF_UNIT = 100;
+
+/* 颜色（ARGB） */
+static const Color C_BG    (232, 11, 13, 16);
+static const Color C_BORDER(110, 44, 56, 70);
+static const Color C_FG    (255, 232, 237, 242);
+static const Color C_DIM   (255, 102, 112, 125);
+static const Color C_OK    (255, 57, 211, 83);
+static const Color C_WARN  (255, 240, 160, 32);
+static const Color C_DANGER(255, 229, 72, 77);
+static const Color C_ACCENT(255, 76, 154, 255);
+static const Color C_TRACK (255, 26, 32, 40);
+static const Color C_SHADOW(70, 0, 0, 0);
+
+/* 布局 */
+static const int PAD = 12;
+static int g_W = 252;
+static int g_H = 150;
+
+/* ------------------------------------------------------------------ 全局 */
+
+static HWND      g_hwnd = NULL;
+static HINSTANCE g_inst = NULL;
+static ULONG_PTR g_gdiToken = 0;
+
+/* 窗口 */
+static int  g_x = 60, g_y = 120;
+static int  g_dragging = 0;
+static int  g_grabDX = 0, g_grabDY = 0;
+static int  g_click_through = 0;
+static int  g_demo = 0;
+static int  g_want_log = 0;
+
+/* 绘制 */
+static HDC     g_memDC = NULL;
+static HBITMAP g_hDib  = NULL;
+static void   *g_bits  = NULL;
+static Bitmap *g_bmp   = NULL;
+static Graphics *g_g   = NULL;
+
+static Font *f_title = NULL, *f_big = NULL, *f_unit = NULL;
+static Font *f_small = NULL, *f_ev = NULL, *f_ver = NULL;
+static FontFamily *ff_ui = NULL, *ff_mono = NULL;
+
+/* 进程 / 读取 */
+static HANDLE   g_hProc = NULL;
+static DWORD    g_pid = 0;
+static uint64_t g_base = 0;
+static uint64_t g_imageBase = 0;   /* 目标 exe 的模块基址，用于校验对象方法表 */
+static uint64_t g_readAddr = 0;
+static unsigned char g_blk[SPAN];
+
+/* 扫描线程 */
+static DWORD           g_baseLostSince = 0;
+
+/* 状态机 */
+typedef struct {
+    int   max, unit;
+    int   gv, have;
+    float wait, prog, gdw, gdr, t98;
+    float interval;          /* 上次观察到的 WAIT 峰值 */
+    wchar_t ev[40];
+    DWORD evUntil;
+    DWORD lastChange;
+} State;
+
+static State g_st;
+
+/* 日志 */
+static FILE *g_log = NULL;
+
+/* 调试写入（--debug） */
+static int      g_debug    = 0;
+static int      g_freeze   = 0;
+static int      g_freezeGv = 0;
+static int      g_topmost  = 1;
+static uint64_t g_lastTopmost = 0;
+static uint64_t g_forceAddr = 0;   /* --addr：跳过扫描，直接用这个地址 */
+
+/* 提示行 */
+static wchar_t g_hint[96] = L"";
+
+/* --------------------------------------------------------------- 工具函数 */
+
+static void cfg_path(wchar_t *buf, int n) {
+    wchar_t dir[MAX_PATH];
+    GetModuleFileNameW(NULL, dir, MAX_PATH);
+    wchar_t *p = wcsrchr(dir, L'\\');
+    if (p) *p = 0;
+    _snwprintf(buf, n, L"%s\\hud_config.json", dir);
+    buf[n - 1] = 0;
+}
+
+static void exe_dir(wchar_t *buf, int n) {
+    GetModuleFileNameW(NULL, buf, n);
+    wchar_t *p = wcsrchr(buf, L'\\');
+    if (p) *p = 0;
+    buf[n - 1] = 0;
+}
+
+static void save_cfg(void) {
+    wchar_t path[MAX_PATH];
+    cfg_path(path, MAX_PATH);
+    FILE *f = _wfopen(path, L"w");
+    if (!f) return;
+    fprintf(f,
+            "{\n"
+            "  \"max_value\": %d,\n"
+            "  \"unit\": %d,\n"
+            "  \"poll_ms\": 16,\n"
+            "  \"x\": %d,\n"
+            "  \"y\": %d,\n"
+            "  \"opacity\": 0.91,\n"
+            "  \"click_through\": %s,\n"
+            "  \"log\": %s\n"
+            "}\n",
+            g_st.max, g_st.unit, g_x, g_y,
+            g_click_through ? "true" : "false",
+            g_want_log ? "true" : "false");
+    fclose(f);
+}
+
+/* 极简解析：只取 "x" 和 "y" */
+static void load_cfg(void) {
+    wchar_t path[MAX_PATH];
+    cfg_path(path, MAX_PATH);
+    FILE *f = _wfopen(path, L"r");
+    if (!f) return;
+    char buf[4096];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    const char *kx = strstr(buf, "\"x\"");
+    const char *ky = strstr(buf, "\"y\"");
+    if (kx) { kx = strchr(kx, ':'); if (kx) g_x = atoi(kx + 1); }
+    if (ky) { ky = strchr(ky, ':'); if (ky) g_y = atoi(ky + 1); }
+    if (g_x < -3000 || g_x > 20000) g_x = 60;
+    if (g_y < -3000 || g_y > 20000) g_y = 120;
+}
+
+static int rpm(HANDLE h, uint64_t addr, void *out, SIZE_T n) {
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(h, (LPCVOID)(uintptr_t)addr, out, n, &got)) return 0;
+    return got == n;
+}
+
+/* 只在 --debug 下用；默认构建不申请写权限 */
+static int wpm(HANDLE h, uint64_t addr, const void *in, SIZE_T n) {
+    SIZE_T put = 0;
+    return WriteProcessMemory(h, (LPVOID)(uintptr_t)addr, in, n, &put) && put == n;
+}
+
+static float fin(float v, float d) {
+    if (!(v == v)) return d;                 /* NaN */
+    if (v > 1e30f || v < -1e30f) return d;   /* inf */
+    return v;
+}
+
+/* ----------------------------------------------------------- 进程与基址 */
+
+static HANDLE find_proc(DWORD *out_pid) {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return NULL;
+    PROCESSENTRY32W pe;
+    pe.dwSize = sizeof(pe);
+    HANDLE h = NULL;
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            if (_wcsicmp(pe.szExeFile, g_target) == 0) {
+                *out_pid = pe.th32ProcessID;
+                DWORD rights = PROCESS_QUERY_INFORMATION | PROCESS_VM_READ |
+                               PROCESS_VM_WRITE | PROCESS_VM_OPERATION;
+                h = OpenProcess(rights, FALSE, *out_pid);
+                break;
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    return h;
+}
+
+static int prot_readable(DWORD prot) {
+    if (prot & PAGE_GUARD) return 0;
+    switch (prot & 0xFF) {
+    case PAGE_READONLY:
+    case PAGE_READWRITE:
+    case PAGE_WRITECOPY:
+    case PAGE_EXECUTE_READ:
+    case PAGE_EXECUTE_READWRITE:
+    case PAGE_EXECUTE_WRITECOPY:
+        return 1;
+    }
+    return 0;
+}
+
+/* ------------------------------------------------------- 钩子定位玩家
+ *
+ * 为什么不用内存扫描：
+ *   b90==b94 这个锚点在 11 GB 里命中 97 万，加"偏移 0 指向映像"过滤后仍有
+ *   1500~3500 个空壳对象能通过全部字段检查，取第一个必错。只有钩子能确定。
+ *
+ * 钩子点 exe+0x555B1E：vmovss xmm0,[rcx+0xBB34]，按住防御时 60 次/秒，
+ * rcx 就是玩家对象。原始 13 字节 = 该指令(8) + vxorps(5)，正好放
+ * jmp rel32 + 8 个 NOP。
+ *
+ * 挂/还原都走：NtSuspendProcess → VirtualProtectEx → WriteProcessMemory
+ *             → 恢复保护 → FlushInstructionCache → NtResumeProcess
+ * 最多等 5 秒就还原，不长期占用代码段。
+ */
+
+#define HOOK_RVA      0x555B1E
+#define HOOK_LEN      13
+#define HOOK_WAIT_MS  2500
+#define HOOK_RETRY_MS 2000
+#define HOOK_MAXC     16
+
+static const BYTE HOOK_ORIG[HOOK_LEN] = {
+    0xC5,0xFA,0x10,0x81,0x34,0xBB,0x00,0x00,   /* vmovss xmm0,[rcx+0xBB34] */
+    0xC4,0x41,0x20,0x57,0xDB                  /* vxorps xmm11,xmm11,xmm11 */
+};
+
+static void *g_cave        = NULL;
+static DWORD g_hookDeadline = 0;
+static DWORD g_hookRetryAt  = 0;
+static int   g_hookArmed    = 0;
+
+/* 同一条指令可能被多个对象调用，瞬时读到的可能是过路对象。
+   在窗口期内统计每个 rcx 出现次数，取最频繁的那个。 */
+static uint64_t g_candA[HOOK_MAXC];
+static int      g_candN[HOOK_MAXC];
+static int      g_candCnt = 0;
+
+static int  addr_looks_valid(uint64_t a);
+static void open_log_if_needed(void);
+
+typedef LONG (NTAPI *PFN_NtProc)(HANDLE);
+
+static PFN_NtProc nt_proc_fn(const char *name) {
+    HMODULE m = GetModuleHandleW(L"ntdll.dll");
+    return m ? (PFN_NtProc)GetProcAddress(m, name) : NULL;
+}
+
+static void hook_install(void) {
+    g_hookArmed = 0;
+    if (!g_hProc || !g_imageBase) return;
+    uint64_t hook = g_imageBase + HOOK_RVA;
+
+    BYTE cur[HOOK_LEN];
+    if (!rpm(g_hProc, hook, cur, HOOK_LEN) || memcmp(cur, HOOK_ORIG, HOOK_LEN) != 0) {
+        wcscpy(g_hint, L"游戏版本不匹配，无法定位");
+        g_hookRetryAt = GetTickCount() + 60000;
+        return;
+    }
+
+    /* cave 必须在 ±2GB 内，jmp rel32 才够得着 */
+    static const int64_t deltas[] = { 0x4000000, 0x8000000, 0x10000000,
+                                      0x20000000, -0x4000000, -0x8000000 };
+    void *cave = NULL;
+    for (int i = 0; i < (int)(sizeof(deltas) / sizeof(deltas[0])) && !cave; ++i) {
+        cave = VirtualAllocEx(g_hProc, (void *)(uintptr_t)(g_imageBase + deltas[i]),
+                              0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    }
+    if (!cave) {
+        wcscpy(g_hint, L"分配 trampoline 失败");
+        g_hookRetryAt = GetTickCount() + 5000;
+        return;
+    }
+
+    uint64_t slot = (uint64_t)(uintptr_t)cave;
+    uint64_t code = slot + 0x10;
+    BYTE tramp[32];
+    int n = 0;
+    tramp[n++] = 0x48; tramp[n++] = 0x89; tramp[n++] = 0x0D;   /* mov [rip+d], rcx */
+    int32_t d = (int32_t)(slot - (code + 7));
+    memcpy(tramp + n, &d, 4); n += 4;
+    memcpy(tramp + n, HOOK_ORIG, HOOK_LEN); n += HOOK_LEN;
+    tramp[n++] = 0xE9;                                          /* jmp hook+13 */
+    int32_t back = (int32_t)((hook + HOOK_LEN) - (code + n + 4));
+    memcpy(tramp + n, &back, 4); n += 4;
+
+    SIZE_T put = 0;
+    if (!WriteProcessMemory(g_hProc, (void *)(uintptr_t)code, tramp, n, &put) ||
+        put != (SIZE_T)n) {
+        VirtualFreeEx(g_hProc, cave, 0, MEM_RELEASE);
+        wcscpy(g_hint, L"写 trampoline 失败");
+        g_hookRetryAt = GetTickCount() + 5000;
+        return;
+    }
+
+    BYTE patch[HOOK_LEN];
+    memset(patch, 0x90, HOOK_LEN);
+    patch[0] = 0xE9;
+    int32_t rel = (int32_t)(code - (hook + 5));
+    memcpy(patch + 1, &rel, 4);
+
+    /* 取原始页保护：VirtualProtectEx 会把旧值写回第二个参数 */
+    DWORD origp = 0, oldp = 0;
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, PAGE_EXECUTE_READ, &origp);
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, origp, &oldp);
+
+    PFN_NtProc susp = nt_proc_fn("NtSuspendProcess");
+    PFN_NtProc resu = nt_proc_fn("NtResumeProcess");
+
+    if (susp) susp(g_hProc);
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, PAGE_EXECUTE_READWRITE, &oldp);
+    BOOL ok = WriteProcessMemory(g_hProc, (void *)(uintptr_t)hook, patch, HOOK_LEN, &put);
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, origp, &oldp);
+    FlushInstructionCache(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN);
+    if (resu) resu(g_hProc);
+
+    if (!ok) {
+        VirtualFreeEx(g_hProc, cave, 0, MEM_RELEASE);
+        wcscpy(g_hint, L"打补丁失败");
+        g_hookRetryAt = GetTickCount() + 5000;
+        return;
+    }
+    g_cave = cave;
+    g_hookArmed = 1;
+    g_candCnt = 0;
+    g_hookDeadline = GetTickCount() + HOOK_WAIT_MS;
+    wcscpy(g_hint, L"正在定位玩家…");
+}
+
+static void hook_remove(void) {
+    if (!g_hookArmed) return;
+    g_hookArmed = 0;
+    if (!g_hProc || !g_imageBase) return;
+    uint64_t hook = g_imageBase + HOOK_RVA;
+
+    DWORD origp = 0, oldp = 0;
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, PAGE_EXECUTE_READ, &origp);
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, origp, &oldp);
+
+    PFN_NtProc susp = nt_proc_fn("NtSuspendProcess");
+    PFN_NtProc resu = nt_proc_fn("NtResumeProcess");
+
+    if (susp) susp(g_hProc);
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, PAGE_EXECUTE_READWRITE, &oldp);
+    SIZE_T put = 0;
+    WriteProcessMemory(g_hProc, (void *)(uintptr_t)hook, HOOK_ORIG, HOOK_LEN, &put);
+    VirtualProtectEx(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN, origp, &oldp);
+    FlushInstructionCache(g_hProc, (void *)(uintptr_t)hook, HOOK_LEN);
+    if (resu) resu(g_hProc);
+
+    if (g_cave) { VirtualFreeEx(g_hProc, g_cave, 0, MEM_RELEASE); g_cave = NULL; }
+}
+
+/* 每帧调用：装钩子 → 等 rcx → 还原 */
+static void hook_poll(void) {
+    if (!g_hProc || g_base) return;
+    DWORD now = GetTickCount();
+    if (!g_hookArmed) {
+        if ((int32_t)(now - g_hookRetryAt) < 0) return;
+        hook_install();
+        return;
+    }
+    uint64_t v = 0;
+    if (g_cave && rpm(g_hProc, (uint64_t)(uintptr_t)g_cave, &v, 8) && v) {
+        int i;
+        for (i = 0; i < g_candCnt; ++i) if (g_candA[i] == v) break;
+        if (i == g_candCnt && g_candCnt < HOOK_MAXC) {
+            g_candA[g_candCnt] = v;
+            g_candN[g_candCnt] = 0;
+            g_candCnt++;
+        }
+        if (i < g_candCnt) g_candN[i]++;
+    }
+    if ((int32_t)(now - g_hookDeadline) >= 0) {
+        hook_remove();
+        int best = -1, bestN = 0;
+        for (int i = 0; i < g_candCnt; ++i) {
+            if (g_candN[i] < 3) continue;              /* 过路对象只出现一两次 */
+            if (!addr_looks_valid(g_candA[i])) continue;
+            if (g_candN[i] > bestN) { bestN = g_candN[i]; best = i; }
+        }
+        if (best >= 0) {
+            g_base = g_candA[best];
+            g_readAddr = g_base + BASE_OFF;
+            g_baseLostSince = 0;
+            wcscpy(g_hint, L"");
+            open_log_if_needed();
+        } else {
+            wcscpy(g_hint, L"没抓到 · 按 F8 重试");
+            g_hookRetryAt = GetTickCount() + HOOK_RETRY_MS;
+        }
+    }
+}
+
+/* ------------------------------------------------------------- 状态机 */
+
+static void st_fire(const wchar_t *s, DWORD now, DWORD dur) {
+    wcsncpy(g_st.ev, s, 39);
+    g_st.ev[39] = 0;
+    g_st.evUntil = now + dur;
+}
+
+static int st_remaining(void) {
+    if (!g_st.have) return 0;
+    int r = (g_st.max - g_st.gv) / g_st.unit;
+    return r < 0 ? 0 : r;
+}
+
+static int st_cells(void) { return g_st.max / g_st.unit; }
+
+/* 下一格的填充比例 0..1，用 0x8194 倒计时换算，让条子连续增长 */
+static float st_partial(void) {
+    int r = st_remaining();
+    int n = st_cells();
+    if (r >= n) return 1.0f;
+    if (g_st.wait <= 0.0f) return 1.0f;
+    float iv = g_st.interval > 1.0f ? g_st.interval : 1.0f;
+    float p = 1.0f - g_st.wait / iv;
+    if (p < 0.0f) p = 0.0f;
+    if (p > 1.0f) p = 1.0f;
+    return p;
+}
+
+static int st_guard_down(void) {
+    if (!g_st.have) return 0;   /* 无数据时不能判崩防 */
+    /* 真玩家常态下 prog 就是 0.0（实测 gv=0 wait=120 prog=0.0000），
+       所以不能写 prog < 0.999 —— 那会把"正常"也判成"恢复中"。
+       只有 prog 落在 (0,1) 中间，或者有恢复倒计时，才算崩防恢复。 */
+    if (g_st.gdw > 0.5f) return 1;
+    return (g_st.prog > 0.01f && g_st.prog < 0.999f);
+}
+
+/* 崩防剩余秒数：等待帧/60 + 填充剩余帧/60 */
+/* 游戏当前帧率估计。倒计时字段单位是"帧"，慢动作/暂停时帧率不是 60，
+   固定除 60 会显示成错误的秒数。用倒计时的实际下降速度反推。 */
+static float g_fps = 60.0f;
+
+static float st_gd_seconds(void) {
+    float s = 0.0f;
+    if (g_st.gdw > 0.0f) s += g_st.gdw / g_fps;
+    float rate = g_st.gdr;
+    if (rate > 0.0001f) {
+        float left = 1.0f - g_st.prog;
+        if (left < 0.0f) left = 0.0f;
+        s += left / (rate * g_fps);
+    }
+    return s < 0.0f ? 0.0f : s;
+}
+
+static void st_update(int gv, float wait, float prog, float gdw,
+                      float gdr, float t98, DWORD now) {
+    int prev = g_st.gv, had = g_st.have;
+
+    /* 用倒计时的下降速度估计帧率：180 帧 3 秒 → 60；慢动作时下降变慢 → 帧率变小 */
+    {
+        static float s_prevWait = 0.0f;
+        static DWORD s_prevNow  = 0;
+        if (had && s_prevNow && now > s_prevNow) {
+            float dw = s_prevWait - wait;
+            DWORD dt = now - s_prevNow;
+            if (dw > 0.0f && dw < 600.0f && dt > 4 && dt < 400) {
+                float inst = dw * 1000.0f / (float)dt;
+                if (inst > 10.0f && inst < 400.0f) {
+                    g_fps = g_fps * 0.9f + inst * 0.1f;
+                    if (g_fps < 10.0f)  g_fps = 10.0f;
+                    if (g_fps > 240.0f) g_fps = 240.0f;
+                }
+            }
+        }
+        s_prevWait = wait;
+        s_prevNow  = now;
+    }
+
+    g_st.wait = wait;
+    g_st.prog = prog;
+    g_st.gdw  = gdw;
+    g_st.gdr  = gdr;
+    g_st.t98  = t98;
+    g_st.gv   = gv;
+    g_st.have = 1;
+
+    if (!had) return;
+    if (gv == prev) return;
+
+    int d = gv - prev;
+    g_st.lastChange = now;
+    if (wait > 1.0f) g_st.interval = wait;
+
+    if (gv == 0 && prev >= g_st.unit * 3) {
+        st_fire(L"崩防", now, 1800);
+    } else if (d >= g_st.unit) {
+        wchar_t s[40];
+        _snwprintf(s, 40, L"格挡 +%d", d);
+        s[39] = 0;
+        st_fire(s, now, 450);
+    } else if (d <= -g_st.unit) {
+        wchar_t s[40];
+        _snwprintf(s, 40, L"恢复 %d", d);
+        s[39] = 0;
+        st_fire(s, now, 320);
+    }
+}
+
+/* ------------------------------------------------------------- 数据采集 */
+
+static int g_demo_on = 0;
+static DWORD g_demoT0 = 0;
+
+static void demo_read(int *gv, float *wait, float *prog, float *gdw,
+                      float *gdr, float *t98) {
+    DWORD ms = GetTickCount() - g_demoT0;
+    float t = (float)((ms % 16000) / 1000.0);
+    if (t < 6.0f) {
+        *gv   = (int)(t / 0.75f) * 100;
+        if (*gv > 800) *gv = 800;
+        *wait = 180.0f - (t - (int)(t / 0.75f) * 0.75f) * 240.0f;
+        *prog = 1.0f; *gdw = 0.0f;
+    } else if (t < 6.6f) {
+        *gv = 0; *wait = 160.0f; *prog = 0.0f; *gdw = 160.0f;
+    } else if (t < 10.6f) {
+        *gv = 0; *wait = 120.0f; *gdw = 0.0f;
+        *prog = (t - 6.6f) / 4.0f;
+    } else {
+        *gv = 0; *wait = 0.0f; *prog = 1.0f; *gdw = 0.0f;
+    }
+    *gdr = 1.0f / 240.0f;
+    *t98 = 9.0f;
+}
+
+/* --------------------------------------------------------------- 绘制 */
+
+static void fill_round(Graphics &g, Brush *b, RectF r, float rad) {
+    if (rad <= 0.0f || r.Width <= 0.0f || r.Height <= 0.0f) {
+        g.FillRectangle(b, r);
+        return;
+    }
+    float d = rad * 2.0f;
+    if (d > r.Width)  d = r.Width;
+    if (d > r.Height) d = r.Height;
+    GraphicsPath p;
+    p.AddArc(r.X, r.Y, d, d, 180.0f, 90.0f);
+    p.AddArc(r.X + r.Width - d, r.Y, d, d, 270.0f, 90.0f);
+    p.AddArc(r.X + r.Width - d, r.Y + r.Height - d, d, d, 0.0f, 90.0f);
+    p.AddArc(r.X, r.Y + r.Height - d, d, d, 90.0f, 90.0f);
+    p.CloseFigure();
+    g.FillPath(b, &p);
+}
+
+static void draw_str(Graphics &g, const wchar_t *s, Font *f, RectF r,
+                     Color c, StringAlignment ha, StringAlignment va) {
+    if (!s || !s[0]) return;
+    SolidBrush b(c);
+    StringFormat sf;
+    sf.SetAlignment(ha);
+    sf.SetLineAlignment(va);
+    sf.SetFormatFlags(StringFormatFlagsNoWrap | StringFormatFlagsNoClip);
+    g.DrawString(s, -1, f, r, &sf, &b);
+}
+
+static void draw_frame(void) {
+    if (!g_g) return;
+    Graphics &g = *g_g;
+    g.Clear(Color(0, 0, 0, 0));
+
+    const float W = (float)g_W, H = (float)g_H;
+
+    /* 面板 */
+    {
+        SolidBrush bg(C_BG);
+        fill_round(g, &bg, RectF(0.0f, 0.0f, W, H), 10.0f);
+    }
+    /* 边框 */
+    {
+        Pen pen(C_BORDER, 1.0f);
+        float d = 20.0f;
+        GraphicsPath p;
+        p.AddArc(0.5f, 0.5f, d, d, 180.0f, 90.0f);
+        p.AddArc(W - 0.5f - d, 0.5f, d, d, 270.0f, 90.0f);
+        p.AddArc(W - 0.5f - d, H - 0.5f - d, d, d, 0.0f, 90.0f);
+        p.AddArc(0.5f, H - 0.5f - d, d, d, 90.0f, 90.0f);
+        p.CloseFigure();
+        g.DrawPath(&pen, &p);
+    }
+
+    int r      = st_remaining();
+    int n      = st_cells();
+    int gd     = st_guard_down();
+    int online = g_st.have;
+
+    Color col = C_DIM;
+    if (online) {
+        if (r <= 1)      col = C_DANGER;
+        else if (r <= 3) col = C_WARN;
+        else             col = C_OK;
+    }
+    Color barCol = gd ? C_DIM : col;
+
+    /* ---- 标题行 ---- */
+    {
+        const wchar_t *title = !online ? L"非战斗"
+                              : (gd ? L"崩防中" : L"格挡剩余");
+        Color tc = (!online) ? C_DIM : (gd ? C_DANGER : C_DIM);
+        draw_str(g, title, f_title,
+                 RectF((float)PAD, 6.0f, 110.0f, 16.0f),
+                 tc, StringAlignmentNear, StringAlignmentCenter);
+    }
+
+    /* 右上角：崩防倒计时 / 回充倒计时 */
+    {
+        wchar_t s[40] = L"";
+        Color c = C_DIM;
+        if (!online) {
+            s[0] = 0;
+        } else if (gd) {
+            _snwprintf(s, 40, L"%.1fs", st_gd_seconds());
+            s[39] = 0;
+            c = C_DANGER;
+        } else if (g_st.gv > 0 && g_st.wait > 0.5f) {
+            _snwprintf(s, 40, L"%.1fs", g_st.wait / g_fps);
+            s[39] = 0;
+        }
+        draw_str(g, s, f_small, RectF(W - PAD - 80.0f, 6.0f, 80.0f, 16.0f),
+                 c, StringAlignmentFar, StringAlignmentCenter);
+    }
+
+    /* ---- 大数字 ---- */
+    {
+        wchar_t s[16];
+        if (online) { _snwprintf(s, 16, L"%d", r); s[15] = 0; }
+        else        { wcscpy(s, L"--"); }
+        Color c = online ? (gd ? C_DIM : col) : C_DIM;
+
+        RectF nb;
+        StringFormat sf;
+        sf.SetFormatFlags(StringFormatFlagsNoWrap | StringFormatFlagsMeasureTrailingSpaces);
+        g.MeasureString(s, -1, f_big, RectF(0.0f, 0.0f, 200.0f, 80.0f), &sf, &nb);
+
+        draw_str(g, s, f_big, RectF((float)PAD - 2.0f, 20.0f, 130.0f, 54.0f),
+                 c, StringAlignmentNear, StringAlignmentCenter);
+
+        float ux = (float)PAD + 2.0f + nb.Width;
+        if (ux > W - PAD - 30.0f) ux = W - PAD - 30.0f;
+        draw_str(g, L"次", f_unit, RectF(ux, 42.0f, 34.0f, 18.0f),
+                 C_DIM, StringAlignmentNear, StringAlignmentCenter);
+    }
+
+    /* ---- 9 格连续填充条 ---- */
+    {
+        float bw  = W - PAD * 2.0f;
+        float gap = 3.0f;
+        float cw  = (bw - gap * (n - 1)) / (float)n;
+        float y0  = 80.0f, y1 = y0 + 18.0f;
+        float part = online ? st_partial() : 0.0f;
+
+        SolidBrush bt(C_TRACK);
+        SolidBrush bf(barCol);
+
+        for (int i = 0; i < n; ++i) {
+            float x0 = PAD + i * (cw + gap);
+            fill_round(g, &bt, RectF(x0, y0, cw, y1 - y0), 3.0f);
+            if (!online || gd) continue;   /* 崩防中格挡槽不可用，只留空轨 */
+            float f = (i < r) ? 1.0f : ((i == r) ? part : 0.0f);
+            if (f > 0.02f) {
+                fill_round(g, &bf, RectF(x0, y0, cw * f, y1 - y0), 3.0f);
+            }
+        }
+    }
+
+    /* ---- 崩防恢复细条（从右往左递减）---- */
+    if (gd && online) {
+        draw_str(g, L"崩防恢复", f_small, RectF((float)PAD, 103.0f, 72.0f, 14.0f),
+                 C_DANGER, StringAlignmentNear, StringAlignmentCenter);
+
+        float bx  = (float)PAD + 76.0f;
+        float bw2 = W - PAD - bx;
+        float by  = 108.0f, bh = 4.0f;
+
+        SolidBrush bt(C_TRACK);
+        fill_round(g, &bt, RectF(bx, by, bw2, bh), 2.0f);
+
+        float left = 1.0f - g_st.prog;
+        if (left < 0.0f) left = 0.0f;
+        if (left > 1.0f) left = 1.0f;
+        if (left > 0.005f) {
+            SolidBrush bd(C_DANGER);
+            fill_round(g, &bd, RectF(bx, by, bw2 * left, bh), 2.0f);
+        }
+    }
+
+    /* ---- 事件 / 提示 ---- */
+    {
+        const wchar_t *txt;
+        Color c = C_DIM;
+        DWORD now = GetTickCount();
+        if (!online) {
+            txt = g_hint;
+            c = C_ACCENT;
+        } else if (now < g_st.evUntil) {
+            txt = g_st.ev;
+            c = (wcsstr(g_st.ev, L"崩防") != NULL) ? C_DANGER : C_ACCENT;
+        } else {
+            static wchar_t gvs[48];
+            _snwprintf(gvs, 48, L"GV %d / %d", g_st.gv, g_st.max);
+            gvs[47] = 0;
+            txt = gvs;
+            c = C_DIM;
+        }
+        draw_str(g, txt, f_ev, RectF((float)PAD, 123.0f, W - PAD * 2.0f - 40.0f, 16.0f),
+                 c, StringAlignmentNear, StringAlignmentCenter);
+    }
+
+    /* ---- 版本 / 状态标记 ---- */
+    {
+        wchar_t s[24];
+        if (g_freeze)          _snwprintf(s, 24, L"冻结 v%s", APP_VER);
+        else if (g_click_through) _snwprintf(s, 24, L"v%s *", APP_VER);
+        else                   _snwprintf(s, 24, L"v%s", APP_VER);
+        s[23] = 0;
+        draw_str(g, s, f_ver, RectF(W - PAD - 76.0f, 123.0f, 76.0f, 16.0f),
+                 g_freeze ? C_DANGER : C_DIM, StringAlignmentFar, StringAlignmentCenter);
+    }
+}
+
+static void push_window(void) {
+    if (!g_hwnd || !g_memDC) return;
+    POINT ptDst = { g_x, g_y };
+    POINT ptSrc = { 0, 0 };
+    SIZE  sz    = { g_W, g_H };
+    BLENDFUNCTION bf;
+    bf.BlendOp             = AC_SRC_OVER;
+    bf.BlendFlags          = 0;
+    bf.SourceConstantAlpha = 255;
+    bf.AlphaFormat         = AC_SRC_ALPHA;
+    UpdateLayeredWindow(g_hwnd, NULL, &ptDst, &sz, g_memDC, &ptSrc, 0, &bf, ULW_ALPHA);
+}
+
+static void render(void) {
+    draw_frame();
+    push_window();
+}
+
+/* --------------------------------------------------------------- 定时 */
+
+/* 拿到基址后开日志。扫描成功和 --addr 两条路径都要调 */
+static void open_log_if_needed(void) {
+    if (!g_want_log || g_log) return;
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    exe_dir(dir, MAX_PATH);
+    _snwprintf(path, MAX_PATH, L"%s\\logs", dir);
+    path[MAX_PATH - 1] = 0;
+    CreateDirectoryW(path, NULL);
+    SYSTEMTIME stt; GetLocalTime(&stt);
+    _snwprintf(path, MAX_PATH,
+               L"%s\\logs\\hud_%04d%02d%02d_%02d%02d%02d.csv",
+               dir, stt.wYear, stt.wMonth, stt.wDay,
+               stt.wHour, stt.wMinute, stt.wSecond);
+    path[MAX_PATH - 1] = 0;
+    g_log = _wfopen(path, L"w");
+    if (g_log) {
+        fprintf(g_log, "#BASE 0x%llX image 0x%llX\n",
+                (unsigned long long)g_base,
+                (unsigned long long)g_imageBase);
+        fprintf(g_log, "t_ms,gv,wait,prog,gdwait,gdr,remaining\n");
+    }
+}
+
+/* 校验一个候选地址是不是玩家对象：GV 合法 + 帧步长双字段相等 */
+static int addr_looks_valid(uint64_t a) {
+    if (!g_hProc || a < 0x10000) return 0;
+    if (!rpm(g_hProc, a + BASE_OFF, g_blk, SPAN)) return 0;
+    int32_t gv = *(int32_t *)(g_blk + (0x8190 - BASE_OFF));
+    if (gv < 0 || gv > 900 || (gv % 50) != 0) return 0;
+    /* +0xB90 不在 9KB 块里（块从 0x5F00 开始），必须单独读 */
+    float b[2] = {0, 0};
+    if (!rpm(g_hProc, a + 0xB90, b, 8)) return 0;
+    if (!(b[0] >= 0.5f && b[0] <= 1.5f) || b[0] != b[1]) return 0;
+    /* 非全零：主菜单里那个空转对象 9KB 全是 0，真玩家总有一堆计时器/标志 */
+    int nz = 0;
+    for (int i = 0; i < (int)SPAN; ++i) if (g_blk[i]) { if (++nz >= 8) break; }
+    if (nz < 8) return 0;
+    return 1;
+}
+
+static void ensure_process(void) {
+    if (g_hProc) return;
+    DWORD pid = 0;
+    HANDLE h = find_proc(&pid);
+    if (h) {
+        g_hProc = h;
+        g_pid   = pid;
+        g_imageBase = 0;
+        {
+            /* 目标 exe 的模块基址：对象偏移 0 的方法表必须在它的 .rdata 里 */
+            HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pid);
+            if (snap != INVALID_HANDLE_VALUE) {
+                MODULEENTRY32W me;
+                me.dwSize = sizeof(me);
+                if (Module32FirstW(snap, &me)) {
+                    g_imageBase = (uint64_t)(uintptr_t)me.modBaseAddr;
+                }
+                CloseHandle(snap);
+            }
+        }
+        g_base  = 0;
+        g_readAddr = 0;
+        g_st.have = 0;
+        g_baseLostSince = 0;
+        if (g_forceAddr) {
+            g_base = g_forceAddr;
+            g_readAddr = g_base + BASE_OFF;
+            wcscpy(g_hint, L"使用指定地址");
+            open_log_if_needed();
+            return;
+        }
+        wcscpy(g_hint, L"正在定位玩家…");
+        g_hookRetryAt = GetTickCount();
+    }
+}
+
+static void drop_process(void) {
+    hook_remove();
+    if (g_hProc) { CloseHandle(g_hProc); g_hProc = NULL; }
+    g_pid = 0;
+    g_base = 0;
+    g_readAddr = 0;
+    g_st.have = 0;
+    wcscpy(g_hint, L"等待游戏启动…");
+}
+
+static void tick(void) {
+    DWORD now = GetTickCount();
+
+    /* 有些游戏（尤其无边框全屏）会把自己的窗口重新抬到最上层，定期重申一次 */
+    if (g_topmost && now - g_lastTopmost > 2000) {
+        g_lastTopmost = now;
+        SetWindowPos(g_hwnd, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+
+    if (g_demo) {
+        int gv; float wait, prog, gdw, gdr, t98;
+        demo_read(&gv, &wait, &prog, &gdw, &gdr, &t98);
+        g_st.have = 1;
+        st_update(gv, wait, prog, gdw, gdr, t98, now);
+        render();
+        return;
+    }
+
+    if (!g_hProc) {
+        ensure_process();
+        if (!g_hProc) {
+            wcscpy(g_hint, L"等待游戏启动…");
+            render();
+            return;
+        }
+    }
+
+    /* 没有基址：装钩子抓一次（不扫描内存） */
+    if (g_base == 0) {
+        hook_poll();
+        render();
+        return;
+    }
+
+    /* 读字段 */
+    if (!rpm(g_hProc, g_readAddr, g_blk, SPAN)) {
+        if (g_baseLostSince == 0) g_baseLostSince = now;
+        if (now - g_baseLostSince > 1500) {
+            /* 游戏可能已重启 / 对象已释放 → 自动重抓 */
+            drop_process();
+        }
+        wcscpy(g_hint, L"读取失败，正在重连…");
+        render();
+        return;
+    }
+
+    int   gv   = *(int32_t *)(g_blk + O_GV);
+    float wait = *(float *)(g_blk + O_WAIT);
+    float prog = *(float *)(g_blk + O_PROG);
+    float gdw  = *(float *)(g_blk + O_GDW);
+    float gdr  = *(float *)(g_blk + O_GDR);
+    float t98  = *(float *)(g_blk + O_T98);
+
+    wait = fin(wait, 0.0f);
+    prog = fin(prog, 1.0f);
+    gdw  = fin(gdw, 0.0f);
+    gdr  = fin(gdr, 0.0f);
+    t98  = fin(t98, 0.0f);
+
+    if (gv >= -100 && gv <= g_st.max + g_st.unit) {
+        g_baseLostSince = 0;
+        wcscpy(g_hint, L"");
+        if (g_freeze && g_debug) {
+            int32_t f = g_freezeGv;
+            wpm(g_hProc, g_readAddr + O_GV, &f, 4);
+            gv = g_freezeGv;
+        }
+        st_update(gv, wait, prog, gdw, gdr, t98, now);
+        if (g_log) {
+            fprintf(g_log, "%lu,%d,%.2f,%.4f,%.2f,%.6f,%d\n",
+                    (unsigned long)now, gv, wait, prog, gdw, gdr, st_remaining());
+            fflush(g_log);
+        }
+    } else {
+        if (g_baseLostSince == 0) g_baseLostSince = now;
+        if (now - g_baseLostSince > 2000) {
+            g_base = 0;
+            g_readAddr = 0;
+            g_st.have = 0;
+            hook_remove();
+            g_hookRetryAt = GetTickCount();
+            wcscpy(g_hint, L"基址已失效，正在重抓…");
+        }
+        render();
+        return;
+    }
+
+    render();
+}
+
+/* --------------------------------------------------------------- 窗口 */
+
+static void apply_click_through(void) {
+    LONG_PTR ex = GetWindowLongPtrW(g_hwnd, GWL_EXSTYLE);
+    if (g_click_through) ex |= WS_EX_TRANSPARENT;
+    else                 ex &= ~WS_EX_TRANSPARENT;
+    SetWindowLongPtrW(g_hwnd, GWL_EXSTYLE, ex);
+}
+
+static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_TIMER:
+        if (wp == TIMER_TICK) tick();
+        return 0;
+
+    case WM_HOTKEY:
+        if (wp == HOTKEY_CT) {
+            g_click_through = !g_click_through;
+            apply_click_through();
+            st_fire(g_click_through ? L"穿透开" : L"穿透关", GetTickCount(), 900);
+            render();
+        } else if (wp == HOTKEY_REGRAB) {
+            g_base = 0;
+            g_readAddr = 0;
+            g_st.have = 0;
+            hook_remove();
+            g_hookRetryAt = GetTickCount();
+            wcscpy(g_hint, L"正在重新定位玩家…");
+            render();
+        } else if (wp == HOTKEY_QUIT) {
+            DestroyWindow(h);
+        } else if (wp == HOTKEY_FREEZE) {
+            if (!g_debug) {
+                st_fire(L"冻结需要 --debug 启动", GetTickCount(), 1400);
+            } else if (g_freeze) {
+                g_freeze = 0;
+                st_fire(L"解除冻结", GetTickCount(), 1200);
+            } else if (g_st.have) {
+                g_freeze   = 1;
+                g_freezeGv = g_st.gv;
+                _snwprintf(g_hint, 96, L"GV 冻结在 %d", g_freezeGv);
+                g_hint[95] = 0;
+            }
+            render();
+        } else if (wp == HOTKEY_RESET) {
+            if (!g_debug) {
+                st_fire(L"写入需要 --debug 启动", GetTickCount(), 1400);
+            } else if (g_readAddr) {
+                int32_t zero = 0;
+                wpm(g_hProc, g_readAddr + O_GV, &zero, 4);
+                st_fire(L"GV 已归零", GetTickCount(), 1200);
+            }
+            render();
+        } else if (wp == HOTKEY_TOP) {
+            g_topmost = !g_topmost;
+            SetWindowPos(h, g_topmost ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            st_fire(g_topmost ? L"置顶开" : L"置顶关", GetTickCount(), 900);
+            render();
+        } else if (wp == HOTKEY_MARK) {
+            if (g_log) {
+                fprintf(g_log, "#MARK,%lu,%d\n",
+                        (unsigned long)GetTickCount(), g_st.have ? g_st.gv : -1);
+                fflush(g_log);
+                st_fire(L"已打标记", GetTickCount(), 900);
+            } else {
+                st_fire(L"标记需要 --log", GetTickCount(), 1200);
+            }
+            render();
+        }
+        return 0;
+
+    case WM_LBUTTONDOWN:
+        if (!g_click_through) {
+            POINT pt; GetCursorPos(&pt);
+            g_grabDX = pt.x - g_x;
+            g_grabDY = pt.y - g_y;
+            g_dragging = 1;
+            SetCapture(h);
+        }
+        return 0;
+
+    case WM_MOUSEMOVE:
+        if (g_dragging) {
+            POINT pt; GetCursorPos(&pt);
+            g_x = pt.x - g_grabDX;
+            g_y = pt.y - g_grabDY;
+            push_window();
+        }
+        return 0;
+
+    case WM_LBUTTONUP:
+        if (g_dragging) {
+            g_dragging = 0;
+            ReleaseCapture();
+            save_cfg();
+        }
+        return 0;
+
+    case WM_KEYDOWN:
+        if (wp == VK_ESCAPE) DestroyWindow(h);
+        else if (wp == VK_F7) SendMessageW(h, WM_HOTKEY, HOTKEY_CT, 0);
+        else if (wp == VK_F8) SendMessageW(h, WM_HOTKEY, HOTKEY_REGRAB, 0);
+        else if (wp == VK_F5) SendMessageW(h, WM_HOTKEY, HOTKEY_FREEZE, 0);
+        else if (wp == VK_F6) SendMessageW(h, WM_HOTKEY, HOTKEY_RESET, 0);
+        else if (wp == VK_F10) SendMessageW(h, WM_HOTKEY, HOTKEY_TOP, 0);
+        else if (wp == VK_F4) SendMessageW(h, WM_HOTKEY, HOTKEY_MARK, 0);
+        return 0;
+
+    case WM_DESTROY:
+        /* 必须在退出前还原：cave 是本进程分配的，进程一死内存就没了，
+           游戏里那条 jmp 会跳到未映射地址直接崩 */
+        hook_remove();
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+static int create_window(void) {
+    WNDCLASSEXW wc;
+    memset(&wc, 0, sizeof(wc));
+    wc.cbSize        = sizeof(wc);
+    wc.lpfnWndProc   = wnd_proc;
+    wc.hInstance     = g_inst;
+    wc.hCursor       = LoadCursorW(NULL, IDC_ARROW);
+    wc.lpszClassName = WND_CLASS;
+    if (!RegisterClassExW(&wc)) return 0;
+
+    g_hwnd = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+        WND_CLASS, L"NG4 Guard HUD",
+        WS_POPUP,
+        g_x, g_y, g_W, g_H,
+        NULL, NULL, g_inst, NULL);
+    if (!g_hwnd) return 0;
+
+    ShowWindow(g_hwnd, SW_SHOWNA);
+    return 1;
+}
+
+static int init_gdi(void) {
+    BITMAPINFO bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bmiHeader.biSize        = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth       = g_W;
+    bi.bmiHeader.biHeight      = -g_H;         /* top-down */
+    bi.bmiHeader.biPlanes      = 1;
+    bi.bmiHeader.biBitCount    = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+
+    HDC screen = GetDC(NULL);
+    g_hDib = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &g_bits, NULL, 0);
+    ReleaseDC(NULL, screen);
+    if (!g_hDib) return 0;
+
+    g_memDC = CreateCompatibleDC(NULL);
+    if (!g_memDC) return 0;
+    SelectObject(g_memDC, g_hDib);
+
+    g_bmp = new Bitmap(g_W, g_H, g_W * 4, PixelFormat32bppPARGB, (BYTE *)g_bits);
+    g_g   = new Graphics(g_bmp);
+    if (!g_g || g_g->GetLastStatus() != Ok) return 0;
+    g_g->SetSmoothingMode(SmoothingModeAntiAlias);
+    g_g->SetTextRenderingHint(TextRenderingHintAntiAlias);
+    g_g->SetPixelOffsetMode(PixelOffsetModeHalf);
+    return 1;
+}
+
+static void init_fonts(void) {
+    ff_ui   = new FontFamily(L"Microsoft YaHei UI");
+    ff_mono = new FontFamily(L"Consolas");
+    if (!ff_ui->IsAvailable()) { delete ff_ui; ff_ui = new FontFamily(L"Microsoft YaHei"); }
+    if (!ff_ui->IsAvailable()) { delete ff_ui; ff_ui = new FontFamily(L"SimHei"); }
+
+    f_title = new Font(ff_ui, 12.0f, FontStyleRegular, UnitPixel);
+    f_big   = new Font(ff_mono, 42.0f, FontStyleBold, UnitPixel);
+    f_unit  = new Font(ff_ui, 13.0f, FontStyleRegular, UnitPixel);
+    f_small = new Font(ff_ui, 11.0f, FontStyleRegular, UnitPixel);
+    f_ev    = new Font(ff_ui, 12.0f, FontStyleBold, UnitPixel);
+    f_ver   = new Font(ff_mono, 9.0f, FontStyleRegular, UnitPixel);
+}
+
+/* --------------------------------------------------------------- 入口 */
+
+static void parse_args(void) {
+    int argc = 0;
+    LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) return;
+    for (int i = 1; i < argc; ++i) {
+        if (_wcsicmp(argv[i], L"--demo") == 0) g_demo = 1;
+        else if (_wcsicmp(argv[i], L"--log") == 0) g_want_log = 1;
+        else if (_wcsicmp(argv[i], L"--debug") == 0) g_debug = 1;
+        else if (_wcsicmp(argv[i], L"--target") == 0 && i + 1 < argc) {
+            wcsncpy(g_target, argv[++i], 79);
+            g_target[79] = 0;
+        }
+        else if (_wcsicmp(argv[i], L"--addr") == 0 && i + 1 < argc) {
+            /* 直接指定玩家对象地址，跳过扫描（调试/救急用） */
+            g_forceAddr = (uint64_t)_wcstoui64(argv[++i], NULL, 0);
+        }
+    }
+    LocalFree(argv);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR cmd, int show) {
+    (void)prev; (void)cmd; (void)show;
+    g_inst = inst;
+
+    SetProcessDPIAware();
+
+    GdiplusStartupInput gsi;
+    if (GdiplusStartup(&g_gdiToken, &gsi, NULL) != Ok) return 1;
+
+    memset(&g_st, 0, sizeof(g_st));
+    g_st.max      = DEF_MAX;
+    g_st.unit     = DEF_UNIT;
+    g_st.prog     = 1.0f;
+    g_st.interval = 120.0f;
+    g_st.have     = 0;
+
+    parse_args();
+    load_cfg();
+
+    if (!init_gdi()) return 1;
+    init_fonts();
+    if (!create_window()) return 1;
+
+    RegisterHotKey(g_hwnd, HOTKEY_CT,     MOD_NOREPEAT, VK_F7);
+    RegisterHotKey(g_hwnd, HOTKEY_REGRAB, MOD_NOREPEAT, VK_F8);
+    RegisterHotKey(g_hwnd, HOTKEY_QUIT,   MOD_NOREPEAT, VK_F9);
+    RegisterHotKey(g_hwnd, HOTKEY_FREEZE, MOD_NOREPEAT, VK_F5);
+    RegisterHotKey(g_hwnd, HOTKEY_RESET,  MOD_NOREPEAT, VK_F6);
+    RegisterHotKey(g_hwnd, HOTKEY_TOP,    MOD_NOREPEAT, VK_F10);
+    RegisterHotKey(g_hwnd, HOTKEY_MARK,   MOD_NOREPEAT, VK_F4);
+
+    if (g_demo) {
+        g_demoT0 = GetTickCount();
+        g_st.have = 1;
+        wcscpy(g_hint, L"");
+    } else {
+        wcscpy(g_hint, L"等待游戏启动…");
+    }
+
+    render();
+    SetTimer(g_hwnd, TIMER_TICK, 16, NULL);
+
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+
+    KillTimer(g_hwnd, TIMER_TICK);
+    UnregisterHotKey(g_hwnd, HOTKEY_CT);
+    UnregisterHotKey(g_hwnd, HOTKEY_REGRAB);
+    UnregisterHotKey(g_hwnd, HOTKEY_QUIT);
+    UnregisterHotKey(g_hwnd, HOTKEY_FREEZE);
+    UnregisterHotKey(g_hwnd, HOTKEY_RESET);
+    UnregisterHotKey(g_hwnd, HOTKEY_TOP);
+    UnregisterHotKey(g_hwnd, HOTKEY_MARK);
+
+    save_cfg();
+    if (g_log) fclose(g_log);
+    drop_process();
+
+    delete f_title; delete f_big; delete f_unit;
+    delete f_small; delete f_ev;  delete f_ver;
+    delete ff_ui;   delete ff_mono;
+    delete g_g;     delete g_bmp;
+    if (g_memDC) DeleteDC(g_memDC);
+    if (g_hDib)  DeleteObject(g_hDib);
+
+    GdiplusShutdown(g_gdiToken);
+    return 0;
+}
+
+```
+
+`src/guard_hud.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""guard_hud.py — Ninja Gaiden 4 guard counter HUD (tkinter reference build)
+
+Reads the player object (read-only):
+
+  +0x8190  int32   guard value, 0 = full (9 blocks), 900 = empty
+  +0x8194  float   frames until the value next changes
+  +0x5F34  float   guard-down recovery progress, 0..1
+  +0x5F38  float   frames left before recovery starts
+  +0x5F3C  float   guard-down fill rate per frame
+  +0x6C98  float   guard-down cooldown timer
+
+  blocks left = (900 - gv) / 100
+
+usage:
+  python guard_hud.py                 # overlay
+  python guard_hud.py --console       # terminal output only
+  python guard_hud.py --demo          # synthetic data, no game needed
+  python guard_hud.py --max 900       # override the cap
+
+keys: drag to move, F7 click-through, ESC quit
+"""
+import os
+import sys
+import json
+import math
+import time
+import struct
+import ctypes
+import ctypes.wintypes as wintypes
+import argparse
+
+try:
+    from pymem import Pymem
+    from pymem.process import module_from_name
+except ImportError:
+    print('[!] 需要 pymem: pip install pymem')
+    sys.exit(1)
+
+PROC = 'NINJAGAIDEN4-Steam.exe'
+VERSION = '2.0'
+HERE = os.path.dirname(os.path.abspath(__file__))
+ADDR_FILE = os.path.join(HERE, 'guard_addr.txt')
+CFG_FILE = os.path.join(HERE, 'hud_config.json')
+LOG_DIR = os.path.join(HERE, 'logs')
+
+# 一次读 0x5F00 ~ 0x8290（9KB），覆盖全部需要的字段，只花一个系统调用
+BASE_OFF = 0x5F00
+SPAN = 0x2400
+
+O_PROG = 0x5F34 - BASE_OFF      # 0x34   崩防进度 0..1
+O_GDWAIT = 0x5F38 - BASE_OFF    # 0x38   崩防等待剩余帧
+O_GDRATE = 0x5F3C - BASE_OFF    # 0x3C   崩防填充速率
+O_T98 = 0x6C98 - BASE_OFF       # 0xD98  格挡事件计时器
+O_GV = 0x8190 - BASE_OFF        # 0x2290 格挡值
+O_WAIT = 0x8194 - BASE_OFF      # 0x2294 下次变化倒计时
+
+DEFAULT_CFG = {
+    'max_value': 900,
+    'unit': 100,
+    'poll_ms': 16,
+    'x': 60, 'y': 120,
+    'opacity': 0.9,
+    'click_through': False,     # 默认不穿透，方便拖动；F7 再开
+    'log': True,
+}
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+
+# ────────────────────────────── 扫描器 ──────────────────────────────
+class _MBI(ctypes.Structure):
+    _fields_ = [('BaseAddress', ctypes.c_void_p),
+                ('AllocationBase', ctypes.c_void_p),
+                ('AllocationProtect', wintypes.DWORD),
+                ('_a1', wintypes.DWORD),
+                ('RegionSize', ctypes.c_size_t),
+                ('State', wintypes.DWORD),
+                ('Protect', wintypes.DWORD),
+                ('Type', wintypes.DWORD),
+                ('_a2', wintypes.DWORD)]
+
+
+_MEM_COMMIT, _MEM_PRIVATE = 0x1000, 0x20000
+_PAGE_GUARD = 0x100
+_READABLE = {0x02, 0x04, 0x08, 0x20, 0x40, 0x80}
+
+
+def _readable(prot):
+    return not (prot & _PAGE_GUARD) and (prot & 0xFF) in _READABLE
+
+
+def _rpm(h, addr, size):
+    buf = ctypes.create_string_buffer(size)
+    got = ctypes.c_size_t(0)
+    ok = ctypes.windll.kernel32.ReadProcessMemory(
+        ctypes.c_void_p(h), ctypes.c_void_p(addr), buf, size, ctypes.byref(got))
+    return buf.raw[:got.value] if ok and got.value == size else None
+
+
+def scan_player_base(h):
+    """找玩家对象：`+0xB90 == +0xB94` 且落在 [0.5,1.5] 的 float 对，再过 8 重校验。
+
+    和 guard_hud.c 的 scan_thread() 同一套判据，只是限定了 MEM_PRIVATE
+    （玩家对象是堆分配）来把 Python 的扫描时间压到可接受范围。
+    """
+    k32 = ctypes.windll.kernel32
+    k32.VirtualQueryEx.argtypes = [ctypes.c_void_p, ctypes.c_void_p,
+                                   ctypes.POINTER(_MBI), ctypes.c_size_t]
+    k32.VirtualQueryEx.restype = ctypes.c_size_t
+
+    MINA, MAXA, CH = 0x10000, 0x00007FFFFFFFFFFF, 0x100000
+    addr, mbi = MINA, _MBI()
+
+    while addr < MAXA:
+        if not k32.VirtualQueryEx(ctypes.c_void_p(h), ctypes.c_void_p(addr),
+                                  ctypes.byref(mbi), ctypes.sizeof(mbi)):
+            break
+        b = mbi.BaseAddress or 0
+        sz = mbi.RegionSize
+        if sz == 0:
+            break
+        nxt = b + sz
+
+        if mbi.State == _MEM_COMMIT and mbi.Type == _MEM_PRIVATE and _readable(mbi.Protect):
+            off = 0
+            while off < sz:
+                n = min(sz - off, CH)
+                raw = _rpm(h, b + off, n)
+                if raw:
+                    cnt = (len(raw) & ~3) // 4
+                    if cnt > 1:
+                        f = struct.unpack_from('<%df' % cnt, raw)
+                        for i in range(cnt - 1):
+                            a = f[i]
+                            if not (0.5 <= a <= 1.5):      # NaN 也会被挡掉
+                                continue
+                            if f[i + 1] != a:
+                                continue
+                            cand = b + off + i * 4 - 0xB90
+                            if cand < MINA or (cand & 0xF):   # 堆对象 16 字节对齐
+                                continue
+                            if _verify(h, cand):
+                                return cand
+                off += CH
+
+        if nxt <= addr:
+            break
+        addr = nxt
+    return 0
+
+
+def _verify(h, cand):
+    gv = _rpm(h, cand + 0x8190, 4)
+    if not gv:
+        return False
+    gv = struct.unpack('<i', gv)[0]
+    if gv < 0 or gv > 900 or gv % 50:
+        return False
+    hp = _rpm(h, cand + 0x6C28, 4)
+    if not hp or not (1.0 <= struct.unpack('<f', hp)[0] <= 1e6):
+        return False
+    gb = _rpm(h, cand + 0x1180, 4)
+    if not gb or not (-1.0 <= struct.unpack('<f', gb)[0] <= 1000.0):
+        return False
+    act = _rpm(h, cand + 0x8074, 4)
+    if not act or not (-1 <= struct.unpack('<i', act)[0] <= 0x400):
+        return False
+    rw = _rpm(h, cand + 0x6C6C, 4)
+    if not rw or not (-1000.0 <= struct.unpack('<f', rw)[0] <= 10000.0):
+        return False
+    cd = _rpm(h, cand + 0x6C98, 4)
+    if not cd or not (-10.0 <= struct.unpack('<f', cd)[0] <= 100.0):
+        return False
+    wst = _rpm(h, cand + 0x144, 4)
+    if not wst or not (-1 <= struct.unpack('<i', wst)[0] <= 64):
+        return False
+    return _rpm(h, cand + BASE_OFF, SPAN) is not None
+
+
+# ────────────────────────────── 数据层 ──────────────────────────────
+class GuardReader:
+    def __init__(self):
+        self.pm = Pymem(PROC)
+        self.module = module_from_name(self.pm.process_handle, PROC)
+        self.base = self._read_base()
+        self.addr = self.base + BASE_OFF
+
+    def _read_base(self):
+        env = os.environ.get('NG4_BASE')
+        if env:
+            return int(env, 16)
+        if os.path.exists(ADDR_FILE):
+            with open(ADDR_FILE, 'r', encoding='utf-8', errors='replace') as f:
+                s = f.read().strip()
+            if s.startswith('0x'):
+                return int(s, 16)
+        print('[*] 正在扫描玩家对象…')
+        base = scan_player_base(self.pm.process_handle)
+        if base:
+            with open(ADDR_FILE, 'w', encoding='utf-8') as f:
+                f.write('0x%X\n' % base)
+            print('[+] 玩家对象 0x%X' % base)
+            return base
+        raise SystemExit('[!] 未找到玩家对象。\n'
+                         '    请先加载进关卡（标题界面没有玩家对象），再重新运行。')
+
+    def read(self):
+        blk = self.pm.read_bytes(self.addr, SPAN)
+        gv = struct.unpack_from('<i', blk, O_GV)[0]
+        wait = struct.unpack_from('<f', blk, O_WAIT)[0]
+        prog = struct.unpack_from('<f', blk, O_PROG)[0]
+        gdw = struct.unpack_from('<f', blk, O_GDWAIT)[0]
+        t98 = struct.unpack_from('<f', blk, O_T98)[0]
+        return gv, wait, prog, gdw, t98
+
+
+def fin(x, d=0.0):
+    """NaN / inf → 默认值"""
+    return x if math.isfinite(x) else d
+
+
+class DemoReader:
+    """--demo：不连游戏，用合成数据演示 UI（循环：满 → 挨打 → 崩防 → 恢复）"""
+    def __init__(self):
+        self.t0 = time.time()
+        self.base = 0x0
+        class _P:
+            process_id = 0
+        self.pm = _P()
+
+    def read(self):
+        t = (time.time() - self.t0) % 16.0
+        if t < 6.0:                     # 逐步挨打
+            gv = min(800, int(t / 0.75) * 100)
+            wait = 180.0
+            prog, gdw = 1.0, 0.0
+        elif t < 6.6:                   # 崩防
+            gv, wait, prog, gdw = 0, 160.0, 0.0, 160.0
+        elif t < 10.6:                  # 恢复
+            gv, wait = 0, 120.0
+            gdw = 0.0
+            prog = (t - 6.6) / 4.0
+        else:                           # 回满
+            gv, wait, prog, gdw = 0, 0.0, 1.0, 0.0
+        return gv, wait, prog, gdw, 9.0
+
+
+# ────────────────────────────── 状态机 ──────────────────────────────
+class State:
+    def __init__(self, cfg):
+        self.max = int(cfg['max_value'])
+        self.unit = int(cfg['unit'])
+        self.gv = None
+        self.wait = 0.0
+        self.prog = 1.0
+        self.gdw = 0.0
+        self.t98 = 0.0
+        self.event = ''
+        self.event_until = 0.0
+        self.interval = 120.0       # 上次 GV 变化后观察到的 WAIT 峰值
+        self.last_change = 0.0
+
+    def update(self, gv, wait, prog, gdw, t98, now):
+        prev = self.gv
+        self.wait, self.prog, self.gdw, self.t98 = wait, prog, gdw, t98
+        self.gv = gv
+        if prev is None:
+            return
+        if gv != prev:
+            d = gv - prev
+            self.last_change = now
+            if wait > 1.0:
+                self.interval = wait      # 记录这次的间隔（180 或 120）
+            if gv == 0 and prev >= self.unit * 3:
+                self.fire('崩防', now, 1.8)
+            elif d >= self.unit:
+                self.fire('格挡 +%d' % d, now, 0.45)
+            elif d <= -self.unit:
+                self.fire('恢复 %d' % d, now, 0.3)
+
+    def fire(self, text, now, dur):
+        self.event = text
+        self.event_until = now + dur
+
+    def remaining(self):
+        if self.gv is None:
+            return 0
+        return max(0, (self.max - self.gv) // self.unit)
+
+    def cell_count(self):
+        return self.max // self.unit
+
+    def partial(self):
+        """下一格的填充比例 0..1 —— 用 0x8194 倒计时换算，让条子连续增长。"""
+        r = self.remaining()
+        if r >= self.cell_count():
+            return 1.0
+        if self.wait <= 0:
+            return 1.0
+        iv = max(self.interval, 1.0)
+        p = 1.0 - self.wait / iv
+        return min(max(p, 0.0), 1.0)
+
+    def in_guard_down(self):
+        """崩防恢复中：进度没满，或等待倒计时还没走完。"""
+        return self.gdw > 0.5 or self.prog < 0.999
+
+
+# ────────────────────────────── 界面 ──────────────────────────────
+def run_gui(cfg):
+    import tkinter as tk
+    import ctypes
+
+    user32 = ctypes.WinDLL('user32', use_last_error=True)
+    WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOOLWINDOW = 0x80000, 0x20, 0x80
+    GWL_EXSTYLE = -20
+
+    BG = '#0b0d10'
+    FG = '#e8edf2'
+    DIM = '#66707d'
+    OK = '#39d353'
+    WARN = '#f0a020'
+    DANGER = '#e5484d'
+    ACCENT = '#4c9aff'
+    TRACK = '#1a2028'
+
+    try:
+        reader = DemoReader() if cfg.get('demo') else GuardReader()
+    except SystemExit as e:
+        print(e)
+        return
+    except Exception as e:
+        print('[!] 连接游戏失败: %s' % e)
+        print('    请先启动游戏并加载进关卡，然后重新运行')
+        return
+
+    st = State(cfg)
+    print('[+] NG4 Guard HUD v%s' % VERSION)
+    print('[+] player=0x%X  pid=%d  上限 %d / 单位 %d'
+          % (reader.base, reader.pm.process_id, st.max, st.unit))
+    print('[+] 左键拖动  F7 鼠标穿透  ESC 退出')
+
+    log = None
+    if cfg.get('log'):
+        os.makedirs(LOG_DIR, exist_ok=True)
+        log = open(os.path.join(LOG_DIR, 'hud_%s.csv' % time.strftime('%Y%m%d_%H%M%S')),
+                   'w', encoding='utf-8')
+        log.write('t,gv,wait,prog,gdwait,remaining\n')
+
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes('-topmost', True)
+    root.attributes('-alpha', cfg.get('opacity', 0.9))
+    root.configure(bg=BG)
+    W, H = 252, 158
+    root.geometry('%dx%d+%d+%d' % (W, H, cfg.get('x', 60), cfg.get('y', 120)))
+
+    top = tk.Frame(root, bg=BG)
+    top.pack(fill='x', padx=12, pady=(9, 0))
+    lbl_title = tk.Label(top, text='格挡剩余', bg=BG, fg=DIM,
+                         font=('Microsoft YaHei UI', 8))
+    lbl_title.pack(side='left')
+    lbl_wait = tk.Label(top, text='', bg=BG, fg=DIM, font=('Consolas', 8))
+    lbl_wait.pack(side='right')
+
+    mid = tk.Frame(root, bg=BG)
+    mid.pack(fill='x', padx=12)
+    lbl_big = tk.Label(mid, text='--', bg=BG, fg=FG, font=('Consolas', 33, 'bold'))
+    lbl_big.pack(side='left')
+    lbl_unit = tk.Label(mid, text='次', bg=BG, fg=DIM,
+                        font=('Microsoft YaHei UI', 10))
+    lbl_unit.pack(side='left', padx=(5, 0), pady=(15, 0))
+
+    # 9 格连续填充条
+    bar = tk.Canvas(root, height=16, bg=BG, highlightthickness=0, bd=0)
+    bar.pack(fill='x', padx=12, pady=(3, 0))
+
+    # 崩防恢复细条
+    gd_frame = tk.Frame(root, bg=BG)
+    gd_frame.pack(fill='x', padx=12, pady=(5, 0))
+    lbl_gd = tk.Label(gd_frame, text='', bg=BG, fg=DIM, width=14, anchor='w',
+                      font=('Microsoft YaHei UI', 8))
+    lbl_gd.pack(side='left')
+    gdbar = tk.Canvas(gd_frame, height=5, bg=BG, highlightthickness=0, bd=0)
+    gdbar.pack(side='left', fill='x', expand=True, padx=(6, 0))
+
+    bot = tk.Frame(root, bg=BG)
+    bot.pack(fill='x', padx=12, pady=(6, 0))
+    lbl_ev = tk.Label(bot, text='', bg=BG, fg=ACCENT,
+                      font=('Microsoft YaHei UI', 9, 'bold'), anchor='w')
+    lbl_ev.pack(side='left')
+    lbl_ver = tk.Label(bot, text='v' + VERSION, bg=BG, fg=DIM,
+                       font=('Consolas', 7), anchor='e')
+    lbl_ver.pack(side='right')
+
+    # 拖动
+    def start_drag(e):
+        root._dx, root._dy = e.x_root - root.winfo_x(), e.y_root - root.winfo_y()
+
+    def on_drag(e):
+        root.geometry('+%d+%d' % (e.x_root - root._dx, e.y_root - root._dy))
+
+    for w in (root, top, mid, lbl_big, lbl_unit, lbl_wait, lbl_ev, bar):
+        w.bind('<Button-1>', start_drag)
+        w.bind('<B1-Motion>', on_drag)
+
+    def set_ct(on):
+        hwnd = int(root.frame(), 16)
+        ex = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+        if on:
+            ex |= WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW
+        else:
+            ex = (ex & ~WS_EX_TRANSPARENT) | WS_EX_LAYERED | WS_EX_TOOLWINDOW
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, ex)
+
+    root._ct = bool(cfg.get('click_through', False))
+    root.after(80, lambda: set_ct(root._ct))
+
+    def toggle_ct(e=None):
+        root._ct = not root._ct
+        set_ct(root._ct)
+        st.fire('穿透%s' % ('开' if root._ct else '关'), time.time(), 1.0)
+
+    root.bind('<F7>', toggle_ct)
+    root.bind('<Escape>', lambda e: root.destroy())
+
+    def save_cfg():
+        cfg['x'], cfg['y'] = root.winfo_x(), root.winfo_y()
+        try:
+            with open(CFG_FILE, 'w', encoding='utf-8') as f:
+                json.dump(cfg, f, ensure_ascii=False, indent=2)
+        except Exception:
+            pass
+
+    root.protocol('WM_DELETE_WINDOW', lambda: (save_cfg(), root.destroy()))
+
+    _bad_since = 0.0
+    _err_count = 0
+
+    def tick():
+        nonlocal _bad_since, _err_count
+        now = time.time()
+        try:
+            gv, wait, prog, gdw, t98 = reader.read()
+            _err_count = 0
+        except Exception:
+            _err_count += 1
+            if _err_count >= 3:
+                lbl_big.config(text='--', fg=DANGER)
+                lbl_ev.config(text='读取失败：游戏可能已退出', fg=DANGER)
+                lbl_wait.config(text='', fg=DIM)
+                bar.delete('all')
+                gdbar.delete('all')
+            root.after(300, tick)
+            return
+
+        wait = fin(wait)
+        prog = fin(prog, 1.0)
+        gdw = fin(gdw)
+        t98 = fin(t98)
+
+        if -100 <= gv <= st.max + st.unit:
+            _bad_since = 0.0
+            st.update(gv, wait, prog, gdw, t98, now)
+            if log:
+                log.write('%.3f,%d,%.2f,%.3f,%.2f,%d\n'
+                          % (now, gv, wait, prog, gdw, st.remaining()))
+                log.flush()
+            lbl_ver.config(fg=DIM)
+        else:
+            if _bad_since == 0.0:
+                _bad_since = now
+            if now - _bad_since > 2.0:
+                lbl_big.config(text='--', fg=DANGER)
+                lbl_ev.config(text='基址已变，请重跑 get_player_base.py', fg=DANGER)
+                lbl_wait.config(text='', fg=DIM)
+                bar.delete('all')
+                gdbar.delete('all')
+                root.after(300, tick)
+                return
+            lbl_ver.config(fg=WARN)
+
+        r = st.remaining()
+        n = st.cell_count()
+        gd = st.in_guard_down()
+        color = DANGER if r <= 1 else (WARN if r <= 3 else OK)
+        lbl_big.config(text=str(r), fg=DIM if gd else color)
+        lbl_title.config(text='崩防中' if gd else '格挡剩余',
+                         fg=DANGER if gd else DIM)
+
+        # ── 9 格连续填充条 ──
+        bar.delete('all')
+        bw = bar.winfo_width() or 228
+        gap = 3
+        cw = (bw - gap * (n - 1)) / n
+        part = st.partial()
+        bar_color = DIM if gd else color
+        for i in range(n):
+            x0 = i * (cw + gap)
+            x1 = x0 + cw
+            bar.create_rectangle(x0, 2, x1, 14, fill=TRACK, outline='')
+            f = 1.0 if i < r else (part if i == r else 0.0)
+            if f > 0.01:
+                bar.create_rectangle(x0, 2, x0 + cw * f, 14, fill=bar_color, outline='')
+
+        # ── 崩防恢复细条（从右往左缩短）──
+        gdbar.delete('all')
+        if st.in_guard_down():
+            gw = gdbar.winfo_width() or 180
+            lbl_gd.config(text='崩防恢复', fg=DANGER)
+            gdbar.create_rectangle(0, 1, gw, 4, fill=TRACK, outline='')
+            left = 1.0 - min(max(st.prog, 0.0), 1.0)
+            gdbar.create_rectangle(0, 1, gw * left, 4, fill=DANGER, outline='')
+        else:
+            lbl_gd.config(text='', fg=DIM)
+
+        # ── 回充倒计时 ──
+        lbl_wait.config(text='%.1fs' % (st.wait / 60.0) if st.wait > 0 else '', fg=DIM)
+
+        if now < st.event_until:
+            lbl_ev.config(text=st.event,
+                          fg=DANGER if '崩防' in st.event else ACCENT)
+        else:
+            lbl_ev.config(text='GV %d / %d' % (st.gv or 0, st.max), fg=DIM)
+
+        root.after(cfg.get('poll_ms', 16), tick)
+
+    tick()
+    root.mainloop()
+    if log:
+        log.close()
+    save_cfg()
+
+
+# ────────────────────────────── 控制台 ──────────────────────────────
+def run_console(cfg):
+    reader = DemoReader() if cfg.get('demo') else GuardReader()
+    st = State(cfg)
+    print('[+] NG4 Guard HUD v%s  player=0x%X  上限 %d' %
+          (VERSION, reader.base, st.max))
+    print('    时间    GV  还能挡  下次变化  崩防进度  事件')
+    try:
+        while True:
+            gv, wait, prog, gdw, t98 = reader.read()
+            now = time.time()
+            before = st.gv
+            st.update(gv, fin(wait), fin(prog, 1.0), fin(gdw), fin(t98), now)
+            if before is None or gv != before or st.in_guard_down():
+                print('%8.2f  %4d   %2d 次   %5.1fs   %5.1f%%   %s'
+                      % (now % 1000, gv, st.remaining(),
+                         max(wait, 0) / 60.0, max(prog, 0) * 100, st.event))
+            time.sleep(0.02)
+    except KeyboardInterrupt:
+        print('\n[+] 退出')
+
+
+def load_cfg():
+    cfg = dict(DEFAULT_CFG)
+    if os.path.exists(CFG_FILE):
+        try:
+            with open(CFG_FILE, 'r', encoding='utf-8') as f:
+                cfg.update(json.load(f))
+        except Exception:
+            pass
+    return cfg
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--max', type=int, help='上限值（默认 900 = 9 次）')
+    ap.add_argument('--unit', type=int, help='每次格挡的步长（默认 100）')
+    ap.add_argument('--console', action='store_true')
+    ap.add_argument('--demo', action='store_true', help='不连游戏，用合成数据看界面')
+    args = ap.parse_args()
+
+    cfg = load_cfg()
+    if args.demo:
+        cfg['demo'] = True
+    if args.max:
+        cfg['max_value'] = args.max
+    if args.unit:
+        cfg['unit'] = args.unit
+
+    if args.console:
+        run_console(cfg)
+    else:
+        run_gui(cfg)
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/diff_scan2.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""diff_scan2.py — 加"持续合法"过滤的差分扫描（只读）
+
+上一版的漏洞：
+  只在扫描那一刻校验一次 GV 是否在 {0,50,...,900}，噪声数据碰巧命中就混进来，
+  盯的时候它们疯狂变化，把真玩家淹掉。
+
+这一版多一层：
+  对每个候选连续采样 N 次，GV **每一次**都必须是 50 的倍数、act 每次都在合法区间。
+  噪声内存做不到这一点，会立刻被刷掉。
+
+用法：
+  python diff_scan2.py --settle 40 --watch 30
+"""
+import ctypes
+import ctypes.wintypes as w
+import struct
+import sys
+import time
+import argparse
+
+import numpy as np
+
+try:
+    from pymem import Pymem
+except ImportError:
+    print('[!] pip install pymem')
+    sys.exit(1)
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+
+class MBI(ctypes.Structure):
+    _fields_ = [('BaseAddress', ctypes.c_ulonglong),
+                ('AllocationBase', ctypes.c_ulonglong),
+                ('AllocationProtect', w.DWORD), ('__a1', w.DWORD),
+                ('RegionSize', ctypes.c_ulonglong),
+                ('State', w.DWORD), ('Protect', w.DWORD),
+                ('Type', w.DWORD), ('__a2', w.DWORD)]
+
+
+READ = (0x02, 0x04, 0x08, 0x20, 0x40, 0x80)
+BASE_OFF, SPAN = 0x5F00, 0x2400
+F_LO = np.float32(0.5).view(np.int32)
+F_HI = np.float32(1.5).view(np.int32)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--settle', type=int, default=40, help='持续合法采样次数')
+    ap.add_argument('--watch', type=float, default=30.0)
+    ap.add_argument('--target', default='NINJAGAIDEN4-Steam.exe')
+    args = ap.parse_args()
+
+    pm = Pymem(args.target)
+    base = pm.base_address
+    print('[+] pid=%d base=0x%X' % (pm.process_id, base), flush=True)
+
+    h = k32.OpenProcess(0x0410, False, pm.process_id)
+    mbi = MBI()
+    addr, CH = 0x10000, 16 << 20
+    buf = ctypes.create_string_buffer(CH)
+    got = ctypes.c_size_t(0)
+    chunks = []
+    scanned = 0
+    t0 = time.time()
+    while addr < 0x7FFFFFFFFFFF:
+        if not k32.VirtualQueryEx(ctypes.c_void_p(h), ctypes.c_void_p(addr),
+                                  ctypes.byref(mbi), ctypes.sizeof(mbi)):
+            break
+        sz = mbi.RegionSize or 0x1000
+        if (mbi.State == 0x1000 and mbi.Type == 0x20000
+                and (mbi.Protect & 0xFF) in READ and not (mbi.Protect & 0x100)):
+            off = 0
+            while off < sz:
+                n = min(CH, sz - off)
+                if k32.ReadProcessMemory(ctypes.c_void_p(h),
+                                         ctypes.c_void_p(addr + off),
+                                         buf, n, ctypes.byref(got)):
+                    scanned += got.value
+                    m = (got.value // 4) * 4
+                    if m >= 8:
+                        a = np.frombuffer(buf.raw[:m], dtype=np.int32)
+                        inr = (a >= F_LO) & (a <= F_HI)
+                        eq = inr[:-1] & (a[:-1] == a[1:])
+                        idx = np.nonzero(eq)[0]
+                        if len(idx):
+                            c = addr + off + idx.astype(np.uint64) * 4 - 0xB90
+                            chunks.append(c[(c & 0xF) == 0])
+                off += n
+        addr += sz
+    k32.CloseHandle(ctypes.c_void_p(h))
+    allc = np.unique(np.concatenate(chunks)) if chunks else np.array([], dtype=np.uint64)
+    print('[+] 扫描 %.2f GB / %.1fs，候选 %d' % (scanned / 1073741824.0,
+                                                time.time() - t0, len(allc)), flush=True)
+
+    cands = []
+    for c in allc[:300000]:
+        c = int(c)
+        try:
+            vt = struct.unpack('<Q', pm.read_bytes(c, 8))[0]
+            if not (base <= vt < base + 0x2BE0000):
+                continue
+            blk = pm.read_bytes(c + BASE_OFF, SPAN)
+        except Exception:
+            continue
+        gv = struct.unpack_from('<i', blk, 0x8190 - BASE_OFF)[0]
+        if gv < 0 or gv > 900 or gv % 50:
+            continue
+        cands.append(c)
+    print('[+] 过方法表/GV 初筛 %d 个' % len(cands), flush=True)
+
+    # 持续合法过滤
+    alive = list(cands)
+    for it in range(args.settle):
+        nxt = []
+        for c in alive:
+            try:
+                gv = struct.unpack('<i', pm.read_bytes(c + 0x8190, 4))[0]
+                act = struct.unpack('<i', pm.read_bytes(c + 0x8074, 4))[0]
+            except Exception:
+                continue
+            if 0 <= gv <= 900 and gv % 50 == 0 and -1 <= act <= 0x400:
+                nxt.append(c)
+        if len(nxt) == len(alive) and it > 4:
+            # 稳定了，多跑几轮确认
+            pass
+        alive = nxt
+        if not alive:
+            break
+    print('[+] 持续 %d 轮合法后剩 %d 个' % (args.settle, len(alive)), flush=True)
+    for c in alive:
+        try:
+            blk = pm.read_bytes(c + BASE_OFF, SPAN)
+            gv = struct.unpack_from('<i', blk, 0x8190 - BASE_OFF)[0]
+            act = struct.unpack_from('<i', blk, 0x8074 - BASE_OFF)[0]
+            prog = struct.unpack_from('<f', blk, 0x5F34 - BASE_OFF)[0]
+            hp = struct.unpack_from('<f', blk, 0x6C28 - BASE_OFF)[0]
+            nz = sum(1 for b in blk if b)
+            print('    0x%X gv=%d act=%d prog=%.3f hp=%.1f nz=%d'
+                  % (c, gv, act, prog, hp, nz), flush=True)
+        except Exception:
+            pass
+
+    print('\n[+] 盯 %.0f 秒' % args.watch, flush=True)
+    state = {}
+    for c in alive:
+        try:
+            state[c] = struct.unpack('<i', pm.read_bytes(c + 0x8190, 4))[0]
+        except Exception:
+            pass
+    changed = {}
+    t0 = time.time()
+    while time.time() - t0 < args.watch:
+        for c in list(state):
+            try:
+                gv = struct.unpack('<i', pm.read_bytes(c + 0x8190, 4))[0]
+            except Exception:
+                continue
+            if gv != state[c]:
+                if gv < 0 or gv > 900 or gv % 50:
+                    del state[c]          # 变了之后不合法 → 噪声，直接剔除
+                    continue
+                changed[c] = changed.get(c, 0) + 1
+                print('  >>> 0x%X  GV %d -> %d  (%.1fs)'
+                      % (c, state[c], gv, time.time() - t0), flush=True)
+                state[c] = gv
+        time.sleep(0.05)
+
+    print('\n=== 结论 ===', flush=True)
+    for c, n in sorted(changed.items(), key=lambda x: -x[1])[:10]:
+        print('  0x%X  GV 合法变化 %d 次' % (c, n), flush=True)
+    if not changed:
+        print('  无', flush=True)
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/disasm_static.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""disasm_static.py — static disassembly of a PE file (read-only, no process).
+
+Features:
+  1. Works without the game running (file + PE parsing only)
+  2. Resolves rip-relative constants: `vsubss xmm0,xmm0,[rip+X]` also prints
+     the float stored at X
+  3. Finds function starts by scanning backwards for CC padding
+
+用法：
+  python disasm_static.py --func 0x5D1D00          # 反汇编整个函数
+  python disasm_static.py --dump 0x5D1D00 0x200    # 反汇编指定区间
+  python disasm_static.py --field 0x1180           # 全 .text 搜所有引用该偏移的指令
+  python disasm_static.py --field 0x1180 --base rsi # 只搜 [rsi+0x1180]
+"""
+import io
+import os
+import re
+import sys
+import struct
+import argparse
+
+try:
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_64
+except ImportError:
+    print('[!] 需要 capstone: pip install capstone')
+    sys.exit(1)
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+# ---- 游戏可执行文件路径解析（不含任何硬编码本机路径） ----
+def pe_path(cli=None):
+    """优先级：--exe 参数 > 环境变量 NG4_EXE > tools/game_path.txt"""
+    p = cli or os.environ.get('NG4_EXE')
+    if not p:
+        for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'game_path.txt'),):
+            if os.path.isfile(cand):
+                try:
+                    v = io.open(cand, encoding='utf-8').read().strip()
+                except Exception:
+                    v = ''
+                if v:
+                    p = v
+                    break
+    if not p or not os.path.isfile(p):
+        sys.exit('[!] 找不到游戏可执行文件。\n'
+                 '    请任选一种方式指定：\n'
+                 '      1) 命令行加 --exe "D:\\...\\NINJAGAIDEN4-Steam.exe"\n'
+                 '      2) 设置环境变量 NG4_EXE\n'
+                 '      3) 在 tools/game_path.txt 里写一行完整路径')
+    return p
+
+EXE = None
+
+
+# ---------------- PE 解析 ----------------
+class PE:
+    def __init__(self, path):
+        with open(path, 'rb') as f:
+            self.d = f.read()
+        d = self.d
+        if d[:2] != b'MZ':
+            raise ValueError('不是 PE 文件')
+        e_lfanew = self.u32(0x3C)
+        if d[e_lfanew:e_lfanew + 4] != b'PE\0\0':
+            raise ValueError('PE 签名不对')
+        coff = e_lfanew + 4
+        self.nsec = self.u16(coff + 2)
+        size_opt = self.u16(coff + 16)
+        opt = coff + 20
+        magic = self.u16(opt)
+        if magic == 0x20B:
+            self.image_base = self.u64(opt + 24)
+        elif magic == 0x10B:
+            self.image_base = self.u32(opt + 28)
+        else:
+            raise ValueError('未知 PE magic 0x%X' % magic)
+        self.entry = self.u32(opt + 16)
+        sec = opt + size_opt
+        self.sections = []
+        for i in range(self.nsec):
+            b = sec + i * 40
+            name = d[b:b + 8].rstrip(b'\0').decode('ascii', 'replace')
+            vsize = self.u32(b + 8)
+            va = self.u32(b + 12)
+            rawsize = self.u32(b + 16)
+            rawptr = self.u32(b + 20)
+            chars = self.u32(b + 36)
+            self.sections.append((name, va, vsize, rawptr, rawsize, chars))
+
+    def u16(self, o):
+        return struct.unpack_from('<H', self.d, o)[0]
+
+    def u32(self, o):
+        return struct.unpack_from('<I', self.d, o)[0]
+
+    def u64(self, o):
+        return struct.unpack_from('<Q', self.d, o)[0]
+
+    def rva2off(self, rva):
+        for name, va, vsize, rawptr, rawsize, _ in self.sections:
+            if va <= rva < va + max(vsize, rawsize):
+                delta = rva - va
+                if delta < rawsize:
+                    return rawptr + delta
+                return None
+        return None
+
+    def read(self, rva, n):
+        o = self.rva2off(rva)
+        if o is None or o + n > len(self.d):
+            return None
+        return self.d[o:o + n]
+
+    def f32(self, rva):
+        b = self.read(rva, 4)
+        return None if b is None else struct.unpack('<f', b)[0]
+
+    def i32(self, rva):
+        b = self.read(rva, 4)
+        return None if b is None else struct.unpack('<i', b)[0]
+
+    def u8(self, rva):
+        b = self.read(rva, 1)
+        return None if b is None else b[0]
+
+    def text(self):
+        for name, va, vsize, rawptr, rawsize, chars in self.sections:
+            if name == '.text':
+                return va, max(vsize, rawsize)
+        # 退路：用 entry 所在段
+        for name, va, vsize, rawptr, rawsize, chars in self.sections:
+            if va <= self.entry < va + max(vsize, rawsize):
+                return va, max(vsize, rawsize)
+        raise ValueError('找不到 .text')
+
+
+RIP_RE = re.compile(r'\[rip ([+-]) (0x[0-9A-Fa-f]+)\]')
+
+
+def annotate(pe, ins):
+    """把 rip 相对操作数解析成实际常量值。"""
+    notes = []
+    for sign, hx in RIP_RE.findall(ins.op_str):
+        disp = int(hx, 16) * (1 if sign == '+' else -1)
+        target_rva = (ins.address + ins.size + disp)
+        f = pe.f32(target_rva)
+        i = pe.i32(target_rva)
+        if f is None:
+            notes.append('rip->0x%X = <不可读>' % target_rva)
+            continue
+        tag = ''
+        if f != 0 and abs(f) > 1e-9 and (abs(f) < 1e6):
+            tag = 'f32=%.6g' % f
+        else:
+            tag = 'f32=%g' % f
+        notes.append('rip->0x%X  %s  i32=%d' % (target_rva, tag, i))
+    return notes
+
+
+def find_func_start(pe, rva, max_back=0x1000):
+    """向前找 CC 填充的末尾，作为函数起点。找不到就返回 None。"""
+    j = rva - 1
+    steps = 0
+    while j > rva - max_back and steps < max_back:
+        b = pe.u8(j)
+        if b is None:
+            break
+        if b != 0xCC:
+            return j + 1
+        j -= 1
+        steps += 1
+    return None
+
+
+def dump(pe, start_rva, length, stop_at_pad=True, label=''):
+    code = pe.read(start_rva, length)
+    if code is None:
+        print('[!] 读取失败 exe+0x%X' % start_rva)
+        return
+    md = Cs(CS_ARCH_X86, CS_MODE_64)
+    md.detail = False
+    if label:
+        print('\n### %s  exe+0x%X (%d 字节)' % (label, start_rva, length))
+    pad = 0
+    for ins in md.disasm(code, start_rva):
+        if ins.mnemonic == 'int3':
+            pad += 1
+            if stop_at_pad and pad >= 2:
+                print('  ... (函数结束: int3 填充)')
+                break
+            continue
+        pad = 0
+        notes = annotate(pe, ins)
+        line = '  exe+%06X  %-22s %-8s %s' % (
+            ins.address, ins.bytes.hex(' '), ins.mnemonic, ins.op_str)
+        print(line)
+        for n in notes:
+            print('  %-10s   ^ %s' % ('', n))
+
+
+def search_field(pe, off, base_reg=None, limit=400):
+    """在 .text 里搜所有引用 [reg+off] 的指令。"""
+    tva, tsize = pe.text()
+    code = pe.read(tva, tsize)
+    md = Cs(CS_ARCH_X86, CS_MODE_64)
+    needle = '0x%x' % off
+    hits = []
+    for ins in md.disasm(code, tva):
+        o = ins.op_str
+        if needle not in o.replace(' ', ''):
+            continue
+        if base_reg and ('[%s +' % base_reg) not in o and ('[%s -' % base_reg) not in o:
+            continue
+        hits.append(ins)
+        if len(hits) >= limit:
+            break
+    print('\n=== .text 中引用 +0x%X 的指令: %d 条%s ==='
+          % (off, len(hits), '' if not base_reg else '（仅 [%s+..]）' % base_reg))
+    for ins in hits:
+        notes = annotate(pe, ins)
+        print('  exe+%06X  %-22s %-8s %s'
+              % (ins.address, ins.bytes.hex(' '), ins.mnemonic, ins.op_str))
+        for n in notes:
+            print('  %-10s   ^ %s' % ('', n))
+    return hits
+
+
+def main():
+    ap = argparse.ArgumentParser(description='NG4 静态反汇编（只读 exe）')
+    ap.add_argument('--exe', default=None)
+    ap.add_argument('--func', help='函数内某地址 RVA，自动找函数起点并全 dump')
+    ap.add_argument('--dump', nargs=2, metavar=('RVA', 'LEN'), help='指定区间 dump')
+    ap.add_argument('--field', help='搜索引用该偏移的指令，如 0x1180')
+    ap.add_argument('--base', help='配合 --field，只搜某个基址寄存器，如 rsi')
+    ap.add_argument('--len', default='0x600', help='--func 最大长度，默认 0x600')
+    args = ap.parse_args()
+
+    args.exe = args.exe or pe_path()
+    pe = PE(args.exe)
+    print('[+] %s' % args.exe)
+    print('[+] ImageBase 0x%X  .text RVA 0x%X (%d 字节)'
+          % (pe.image_base, pe.text()[0], pe.text()[1]))
+
+    if args.field:
+        search_field(pe, int(args.field, 16), args.base)
+    elif args.dump:
+        dump(pe, int(args.dump[0], 16), int(args.dump[1], 16), label='--dump')
+    elif args.func:
+        rva = int(args.func, 16)
+        start = find_func_start(pe, rva)
+        if start is None:
+            print('[!] 找不到函数起点，退化为从 0x%X 前 0x100 开始线性反汇编' % rva)
+            start = rva - 0x100
+        else:
+            print('[+] 函数起点 exe+0x%X（距给定地址 %d 字节）' % (start, rva - start))
+        dump(pe, start, int(args.len, 16), label='--func')
+    else:
+        ap.print_help()
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/event_report.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""event_report.py — 把 event_trace.py 的 CSV 拆成「哪个动作动了格挡槽」
+
+归因规则（重要）：
+  GV 的变化常常和动作状态切换落在同一帧，按「变化后」的 state 归属会把
+  上一个动作的结算算到下一个动作头上。所以这里一律用**变化前一帧**的
+  state 作为归属，并额外打出变化前 1 秒的 state 序列——即使结算有延迟，
+  也能从序列里看出因果链。
+
+回答三类问题：
+  1. GV 台阶表 —— 每一次格挡值变化，当时是什么动作、格挡窗口是否开着
+  2. 按 state 聚合 —— 每个动作的持续时长、引起的 GV 变化次数与净变化量。
+     **某个 state 持续很久却一次都没变 GV，这就是「不影响」的证据**
+  3. 防御窗口事件 —— gwin 跳升的每次，前后 GV 怎么走
+
+用法：
+  python event_report.py logs/evt_xxx_attack.csv
+  python event_report.py logs/evt_xxx_attack.csv --map 0=idle,5=light,7=heavy
+"""
+import csv
+import argparse
+from collections import defaultdict
+
+NUM = ['t', 'gv', 'state', 'gwin', 'clash', 'cthr',
+       'prog', 'gdw', 'gdr', 't98', 'wait', 'recw', 'precise']
+LOOKBACK = 1.0          # 台阶归因时回看多少秒的动作序列
+
+
+def load(path):
+    rows, marks = [], []
+    with open(path, encoding='utf-8') as f:
+        for r in csv.DictReader(f):
+            rec = {}
+            for k in NUM:
+                try:
+                    v = float(r.get(k, 'nan'))
+                except (TypeError, ValueError):
+                    v = float('nan')
+                if v != v:
+                    rec = None
+                    break
+                rec[k] = v
+            if rec is None:
+                continue
+            rec['gv'] = int(rec['gv'])
+            rec['state'] = int(rec['state'])
+            rows.append(rec)
+            if (r.get('mark') or '').strip():
+                marks.append(rec['t'])
+    return rows, marks
+
+
+def parse_map(s):
+    m = {}
+    for part in (s or '').split(','):
+        if '=' in part:
+            k, v = part.split('=', 1)
+            try:
+                m[int(k, 0)] = v.strip()
+            except ValueError:
+                pass
+    return m
+
+
+def build_steps(rows):
+    """台阶 = GV 相邻两帧不等。上下文取变化**前一帧**。"""
+    steps = []
+    for i in range(1, len(rows)):
+        a, b = rows[i - 1], rows[i]
+        if a['gv'] == b['gv']:
+            continue
+        # 取变化前 LOOKBACK 秒的窗口，正序记录每段的**开始**时间
+        j = i - 1
+        while j >= 0 and rows[j]['t'] >= a['t'] - LOOKBACK:
+            j -= 1
+        seq = []
+        for r in rows[j + 1:i]:
+            if not seq or seq[-1][0] != r['state']:
+                seq.append((r['state'], r['t']))
+        steps.append({
+            't': b['t'], 'from': a['gv'], 'to': b['gv'], 'd': b['gv'] - a['gv'],
+            'prev_state': a['state'], 'state': b['state'],
+            'gwin': a['gwin'], 'clash': a['clash'], 'precise': a['precise'],
+            'seq': seq,
+        })
+    return steps
+
+
+def main():
+    ap = argparse.ArgumentParser(description='格挡事件归因报告')
+    ap.add_argument('csv')
+    ap.add_argument('--map', default='', help='状态映射，如 0=idle,5=light,7=heavy')
+    ap.add_argument('--top', type=int, default=60)
+    ap.add_argument('--timeline', action='store_true',
+                    help='额外输出按时间排序的事件时间线，用于对照录像')
+    args = ap.parse_args()
+
+    rows, marks = load(args.csv)
+    mp = parse_map(args.map)
+    if len(rows) < 5:
+        print('[!] 有效帧太少：%d' % len(rows))
+        return
+
+    def nm(st):
+        return mp.get(st, 'state%s' % st)
+
+    dur = rows[-1]['t'] - rows[0]['t']
+    print('=' * 78)
+    print('文件 %s' % args.csv)
+    print('有效帧 %d，时长 %.1f 秒，平均 %.0f Hz' % (len(rows), dur, len(rows) / max(dur, 1e-6)))
+    if marks:
+        print('标记点 %d 个：%s' % (len(marks), ', '.join('%.2fs' % m for m in marks[:24])))
+    print('=' * 78)
+
+    steps = build_steps(rows)
+
+    # ---------------- 1. 台阶表 ----------------
+    print('\n=== 1. 格挡值台阶（共 %d 次，归属=变化前一帧的动作）===' % len(steps))
+    if not steps:
+        print('  整段没有任何 GV 变化。')
+    else:
+        print('  %8s  %5s %5s %5s  %-9s %6s %6s | %s'
+              % ('t(s)', 'from', 'to', 'Δ', '动作', 'gwin', 'clash', '前1s动作序列'))
+        for s in steps[:args.top]:
+            seq = ' → '.join('%s@%.2f' % (nm(st), t) for st, t in s['seq'])
+            print('  %8.3f  %5d %5d %+5d  %-9s %6.2f %6.2f | %s'
+                  % (s['t'], s['from'], s['to'], s['d'],
+                     nm(s['prev_state']), s['gwin'], s['clash'], seq))
+        if len(steps) > args.top:
+            print('  ...（还有 %d 条）' % (len(steps) - args.top))
+
+    # ---------------- 2. 按 state 聚合 ----------------
+    segs = []
+    start_t, start_gv, cur = rows[0]['t'], rows[0]['gv'], rows[0]['state']
+    for r in rows[1:]:
+        if r['state'] != cur:
+            segs.append({'state': cur, 't0': start_t, 't1': r['t'], 'gv0': start_gv})
+            cur = r['state']
+            start_t, start_gv = r['t'], r['gv']
+    segs.append({'state': cur, 't0': start_t, 't1': rows[-1]['t'], 'gv0': start_gv})
+
+    agg = defaultdict(lambda: {'dur': 0.0, 'n': 0, 'steps': []})
+    for sg in segs:
+        a = agg[sg['state']]
+        a['dur'] += sg['t1'] - sg['t0']
+        a['n'] += 1
+    for s in steps:
+        agg[s['prev_state']]['steps'].append(s)
+
+    print('\n=== 2. 按动作聚合（谁动了格挡槽）===')
+    print('  %-10s %5s %9s %7s %9s %7s'
+          % ('动作', '段数', '总时长s', '变化次数', '净Δ', '平均Δ'))
+    for st, a in sorted(agg.items(), key=lambda kv: (-len(kv[1]['steps']), -kv[1]['dur'])):
+        k = len(a['steps'])
+        net = sum(s['d'] for s in a['steps'])
+        avg = net / k if k else 0
+        flag = '' if k else '   <- 整段无变化'
+        print('  %-10s %5d %9.1f %7d %+9d %+7.1f%s'
+              % (nm(st), a['n'], a['dur'], k, net, avg, flag))
+
+    # ---------------- 3. 防御窗口 ----------------
+    idxs = []
+    prev_open = False
+    for i, r in enumerate(rows):
+        op = r['gwin'] >= 1.5
+        if op and not prev_open:
+            idxs.append(i)
+        prev_open = op
+
+    print('\n=== 3. 格挡窗口打开（+0xBB34 >= 1.5，共 %d 次）===' % len(idxs))
+    if not idxs:
+        print('  没有捕获到窗口打开。若本轮是防御测试，说明触发条件没命中。')
+    else:
+        print('  %8s  %5s  %-9s  %6s  %8s  %s'
+              % ('t(s)', 'GV前', '动作', 'clash', 'precise', '这一击的 GV 走向'))
+        for i in idxs[:args.top]:
+            w = rows[i]
+            base_gv = rows[i - 1]['gv'] if i > 0 else w['gv']
+            win_rows = [x for x in rows
+                        if w['t'] <= x['t'] <= w['t'] + 1.0]
+            if not win_rows:
+                continue
+            clash = max(x['clash'] for x in win_rows)
+            precise = max(x['precise'] for x in win_rows)
+            seq = [base_gv] + [x['gv'] for x in win_rows]
+            walk = [seq[0]] + [b for a, b in zip(seq, seq[1:]) if a != b]
+            print('  %8.3f  %5d  %-9s  %6.2f  %8.3f  %s'
+                  % (w['t'], base_gv, nm(w['state']), clash, precise,
+                     ' → '.join(str(v) for v in walk)))
+
+        # 按"这一击扣了多少"分组：基准取窗口打开**前一帧**的 GV，
+        # 因为 GV 结算常常和窗口打开落在同一帧
+        buckets = defaultdict(int)
+        for i in idxs:
+            w = rows[i]
+            base_gv = rows[i - 1]['gv'] if i > 0 else w['gv']
+            after = [x for x in rows if w['t'] <= x['t'] <= w['t'] + 1.0]
+            if not after:
+                continue
+            d = after[-1]['gv'] - base_gv
+            buckets[d] += 1
+        print('\n  按「这一击的 GV 净变化」分组（基准 = 窗口打开前一帧）：')
+        for d, c in sorted(buckets.items()):
+            tag = '  <- 没扣格挡，可能是精防/免消耗' if d == 0 else ''
+            print('    ΔGV %+5d : %3d 次%s' % (d, c, tag))
+
+    # ---------------- 4. 相击 / 虎搏 ----------------
+    cidx = []
+    prev_c = 0.0
+    for i, r in enumerate(rows):
+        if r['clash'] >= 0.5 and prev_c < 0.5:
+            cidx.append(i)
+        prev_c = r['clash']
+
+    print('\n=== 4. 相击事件（+0x6D18 置位，共 %d 次）===' % len(cidx))
+    if not cidx:
+        print('  没有捕获到相击。若本轮确实做了相击，说明 +0x6D18 不是这个标志。')
+    else:
+        print('  %8s  %5s  %-9s  %8s  %7s  %s'
+              % ('t(s)', 'GV', '动作', 'precise峰', 'GVΔ', '相击后 1.5s 的 precise 走向'))
+        for i in cidx[:args.top]:
+            r = rows[i]
+            after = [x for x in rows if r['t'] <= x['t'] <= r['t'] + 1.5]
+            if not after:
+                continue
+            pmax = max(x['precise'] for x in after)
+            base = rows[i - 1]['gv'] if i > 0 else r['gv']
+            d = after[-1]['gv'] - base
+            pseq = [after[0]['precise']] + \
+                   [b['precise'] for a, b in zip(after, after[1:])
+                    if a['precise'] != b['precise']]
+            print('  %8.3f  %5d  %-9s  %8.3f  %+7d  %s'
+                  % (r['t'], r['gv'], nm(r['state']), pmax, d,
+                     ' → '.join('%.3f' % v for v in pseq[:7])))
+
+        # 相击瞬间格挡窗口是否也打开 —— 用来判断相击走的是防御判定还是独立判定
+        gw_open = sum(1 for i in cidx if rows[i]['gwin'] >= 1.5)
+        print('\n  相击瞬间 +0xBB34 >= 1.5 的次数：%d / %d'
+              % (gw_open, len(cidx)))
+        print('  （全 0 = 相击是独立判定，不走格挡窗口；大量命中 = 走防御判定）')
+
+    # ---------------- 5. 结论 ----------------
+    touched = [nm(st) for st, a in agg.items() if a['steps']]
+    clean = [nm(st) for st, a in agg.items() if not a['steps'] and a['dur'] > 2.0]
+    print('\n=== 5. 结论 ===')
+    print('  引起 GV 变化的动作：%s' % (', '.join(touched) if touched else '无'))
+    print('  持续 >2s 但 GV 零变化：%s' % (', '.join(clean) if clean else '无'))
+    print('  （GV 越大越空：净Δ 为正 = 消耗格挡次数，为负 = 回充）')
+
+    # ---------------- 6. 时间线 ----------------
+    if args.timeline:
+        ev = []
+        for s in steps:
+            ev.append((s['t'], 'GV %+d' % s['d'],
+                       'state=%s gwin=%.2f clash=%.2f precise=%.3f'
+                       % (nm(s['prev_state']), s['gwin'], s['clash'], s['precise'])))
+        for i in cidx:
+            r = rows[i]
+            ev.append((r['t'], '相击', 'GV=%d state=%s' % (r['gv'], nm(r['state']))))
+        for i in idxs:
+            r = rows[i]
+            ev.append((r['t'], '格挡窗口', 'GV=%d state=%s' % (r['gv'], nm(r['state']))))
+        for sg in segs:
+            if sg['t1'] - sg['t0'] >= 0.3:
+                ev.append((sg['t0'], '动作', nm(sg['state'])))
+        ev.sort()
+        print('\n=== 6. 时间线（按时间排序，对照录像用）===')
+        for t, kind, detail in ev[:args.top * 6]:
+            print('  %8.3f  %-10s %s' % (t, kind, detail))
+        if len(ev) > args.top * 6:
+            print('  ...（还有 %d 条，用 --top 放大）' % (len(ev) - args.top * 6))
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/event_trace.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""event_trace.py — 动作事件与格挡值的同轴采集器（只读，不写内存）
+
+为什么要它：
+  想回答"某个动作对格挡槽有没有影响"，靠人手按 F4 打标记是不行的——
+  手里剑、轻攻的节奏比人手快，UT/OT 又是连续动作。必须让工具自己把
+  「动作状态」和「GV 变化」放在同一条时间轴上，事后按状态切分归因。
+
+一次采样覆盖三个区间（共 3 次 ReadProcessMemory）：
+  [0x5F00, 0x8290)  9 KB   gv / state / clash / prog / gdw / gdr / t98 / wait / recw
+  [0xB000, 0xBC00)  3 KB   guard window (+0xBB34)，防御类事件的自动触发源
+  0x1140            4 B    precise tiger-clash judge（不在上面两块里）
+
+输出：每帧一行的时间序列 CSV，列见 COLS。
+      F4 可在时间轴上打一个 #MARK 锚点（零依赖，GetAsyncKeyState）。
+
+用法：
+  python event_trace.py --secs 90 --tag attack
+  python event_trace.py --secs 120 --hz 400 --tag defense
+
+分析用同目录的 event_report.py。
+"""
+import os
+import sys
+import time
+import struct
+import argparse
+import ctypes
+
+try:
+    from pymem import Pymem
+except ImportError:
+    print('[!] pip install pymem')
+    sys.exit(1)
+
+PROC = 'NINJAGAIDEN4-Steam.exe'
+HERE = os.path.dirname(os.path.abspath(__file__))
+ADDR_FILE = os.path.join(HERE, 'guard_addr.txt')
+LOG_DIR = os.path.join(HERE, 'logs')
+
+MAIN_OFF, MAIN_SPAN = 0x5F00, 0x2400
+TAIL_OFF, TAIL_SPAN = 0xB000, 0x0C00
+P_PRECISE = 0x1140
+
+# (列名, RVA, struct 类型)  —— 全部落在 MAIN 块内
+FIELDS = [
+    ('gv',    0x8190, 'i'),   # 格挡值 0=满(9次) 900=空
+    ('state', 0x8074, 'i'),   # 动作状态 ID，奇数=攻击类
+    ('clash', 0x6D18, 'f'),   # 相击成功标志 1.0
+    ('cthr',  0x6D14, 'f'),   # 相击判定阈值
+    ('prog',  0x5F34, 'f'),   # 崩防恢复进度 0..1
+    ('gdw',   0x5F38, 'f'),   # 崩防恢复前等待帧
+    ('gdr',   0x5F3C, 'f'),   # 崩防填充速率
+    ('t98',   0x6C98, 'f'),   # 崩防判定冷却
+    ('wait',  0x8194, 'f'),   # 距下次 GV 变化的倒计时
+    ('recw',  0x6C6C, 'f'),   # 恢复等待倒计时
+]
+GWIN = 0xBB34                 # 格挡窗口：<1.5 关闭，>=1.5 打开
+
+COLS = ['t', 'gv', 'state', 'gwin', 'clash', 'cthr',
+        'prog', 'gdw', 'gdr', 't98', 'wait', 'recw', 'precise']
+
+VK_MARK = 0x73                # F4
+
+
+def pressed(vk):
+    return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
+
+
+def get_base(pm):
+    """优先读 guard_addr.txt；没有就现扫一次（复用 find_player_scan 的签名）。"""
+    if os.path.exists(ADDR_FILE):
+        try:
+            with open(ADDR_FILE, encoding='utf-8') as f:
+                return int(f.read().strip(), 16)
+        except Exception:
+            pass
+    print('[!] 没有 guard_addr.txt，先跑一次 find_player_scan.py --save')
+    print('    或者用 --player 0x... 直接指定')
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser(description='动作事件 + 格挡值同轴采集（只读）')
+    ap.add_argument('--secs', type=float, default=90.0)
+    ap.add_argument('--hz', type=float, default=500.0, help='采样率上限，默认 500')
+    ap.add_argument('--tag', default='run', help='写进文件名，便于分辨轮次')
+    ap.add_argument('--player', type=lambda x: int(x, 0), default=None)
+    args = ap.parse_args()
+
+    pm = Pymem(PROC)
+    base = args.player if args.player is not None else get_base(pm)
+    if not base:
+        sys.exit(1)
+
+    os.makedirs(LOG_DIR, exist_ok=True)
+    path = os.path.join(LOG_DIR, 'evt_%s_%s.csv'
+                        % (time.strftime('%Y%m%d_%H%M%S'), args.tag))
+    fh = open(path, 'w', encoding='utf-8', newline='')
+    fh.write(','.join(COLS) + ',mark\n')
+
+    main_addr = base + MAIN_OFF
+    tail_addr = base + TAIL_OFF
+    precise_addr = base + P_PRECISE
+
+    def f32(addr):
+        try:
+            return struct.unpack('<f', pm.read_bytes(addr, 4))[0]
+        except Exception:
+            return float('nan')
+
+    print('[+] 玩家对象 0x%X' % base)
+    print('[+] 采样 %.0f Hz / %.0f 秒，F4 打标记' % (args.hz, args.secs))
+    print('[+] 日志 %s' % path)
+    print('     t(s)     GV  state  gwin   clash  | 变化')
+    print('    ' + '-' * 66)
+
+    interval = 1.0 / args.hz if args.hz > 0 else 0.0
+    t0 = time.perf_counter()
+    n = 0
+    n_gv = 0
+    prev_gv = None
+    prev_state = None
+    prev_gwin_open = False
+    last_mark = 0.0
+    buf = []
+    FLUSH_EVERY = 250
+
+    try:
+        while True:
+            t = time.perf_counter() - t0
+            if t > args.secs:
+                break
+
+            # --- 主块 ---
+            try:
+                blk = pm.read_bytes(main_addr, MAIN_SPAN)
+            except Exception:
+                blk = None
+
+            row = {'t': t}
+            if blk is not None:
+                for name, rva, ty in FIELDS:
+                    row[name] = struct.unpack_from('<' + ty, blk, rva - MAIN_OFF)[0]
+            else:
+                for name, _, _ in FIELDS:
+                    row[name] = float('nan')
+
+            # --- 格挡窗口 ---
+            try:
+                tb = pm.read_bytes(tail_addr, TAIL_SPAN)
+                row['gwin'] = struct.unpack_from('<f', tb, GWIN - TAIL_OFF)[0]
+            except Exception:
+                row['gwin'] = float('nan')
+
+            # --- 精准虎搏判定 ---
+            row['precise'] = f32(precise_addr)
+
+            # --- 打标记 ---
+            mark = ''
+            if pressed(VK_MARK) and t - last_mark > 0.6:
+                last_mark = t
+                mark = 'MARK'
+                print('  %8.3f  ---- MARK ----  GV=%s state=%s gwin=%.2f'
+                      % (t, row['gv'], row['state'], row['gwin']), flush=True)
+
+            buf.append('%s,%s\n' % (
+                ','.join('%.4f' % row[c] if isinstance(row[c], float) else str(row[c])
+                         for c in COLS),
+                mark))
+            n += 1
+
+            # --- 控制台只报有意义的变化 ---
+            gv = row['gv']
+            st = row['state']
+            gw = row['gwin']
+            gwin_open = (gw == gw) and gw >= 1.5
+            if prev_gv is not None and gv != prev_gv and gv == gv:
+                n_gv += 1
+                print('  %8.3f  %5d -> %-5d  state=%-4s gwin=%-6.2f clash=%-5.2f'
+                      % (t, prev_gv, gv, st, gw, row['clash']), flush=True)
+            if gwin_open and not prev_gwin_open:
+                print('  %8.3f  [防御窗口打开]  GV=%d state=%s'
+                      % (t, gv, st), flush=True)
+            if prev_state is not None and st != prev_state:
+                print('  %8.3f  [state %s -> %s]  GV=%d'
+                      % (t, prev_state, st, gv), flush=True)
+            prev_gv = gv if gv == gv else prev_gv
+            prev_state = st
+            prev_gwin_open = gwin_open
+
+            if len(buf) >= FLUSH_EVERY:
+                fh.write(''.join(buf))
+                buf.clear()
+
+            # --- 限速 ---
+            if interval > 0:
+                dt = interval - (time.perf_counter() - t0 - t)
+                if dt > 0:
+                    time.sleep(dt)
+    except KeyboardInterrupt:
+        print('\n[!] 中断')
+    finally:
+        fh.write(''.join(buf))
+        fh.close()
+
+    el = time.perf_counter() - t0
+    print('\n[+] 结束：%d 帧 / %.1f 秒 = %.0f Hz，GV 变化 %d 次'
+          % (n, el, n / max(el, 1e-6), n_gv))
+    print('[+] %s' % path)
+    print('    分析：python event_report.py "%s"' % path)
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/find_gv_writers.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""find_gv_writers.py — 穷举所有触碰 player+<off> 的指令，并区分读 / 写 / 取地址
+
+为什么不用 disasm_static.py --field：
+  1. 它的 search_field 没设 md.skipdata，capstone 遇到无法解码的字节就停，
+     .text 里跳转表一多就扫不完，结论不可靠
+  2. 它用字符串包含匹配 "0x8190"，会被立即数（mov eax,0x8190）误伤
+  3. 它不区分读和写 —— 而"有没有遗漏的写点"才是关键
+
+这里用 capstone detail 模式按 mem.disp 精确匹配，并把
+  * 写（第 0 个操作数是内存）
+  * 读（内存出现在第 1 个及以后操作数）
+  * lea（取地址，后续可能经指针间接写）
+分开列。
+
+用法：
+  python find_gv_writers.py --off 0x8190
+  python find_gv_writers.py --off 0x8190 --base rbx     # 只看 [rbx+..]
+  python find_gv_writers.py --off 0x8190 --exe "D:\\...\\NINJAGAIDEN4-steam.org"
+"""
+import os
+import sys
+import struct
+import argparse
+
+try:
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_64
+    from capstone.x86 import X86_OP_MEM, X86_OP_REG
+except ImportError:
+    print('[!] 需要 capstone: pip install capstone')
+    sys.exit(1)
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+# 明确不写目标操作数的指令
+NON_WRITE = {'cmp', 'test', 'bt', 'ucomiss', 'comiss', 'vucomiss', 'vcomiss',
+             'ptest', 'vptest'}
+
+
+class PE:
+    def __init__(self, path):
+        with open(path, 'rb') as f:
+            self.d = f.read()
+        d = self.d
+        if d[:2] != b'MZ':
+            raise ValueError('不是 PE 文件')
+        e = struct.unpack_from('<I', d, 0x3C)[0]
+        if d[e:e + 4] != b'PE\0\0':
+            raise ValueError('PE 签名不对')
+        coff = e + 4
+        nsec = struct.unpack_from('<H', d, coff + 2)[0]
+        size_opt = struct.unpack_from('<H', d, coff + 16)[0]
+        opt = coff + 20
+        magic = struct.unpack_from('<H', d, opt)[0]
+        self.image_base = struct.unpack_from('<Q', d, opt + 24)[0] if magic == 0x20B \
+            else struct.unpack_from('<I', d, opt + 28)[0]
+        sec = opt + size_opt
+        self.sections = []
+        for i in range(nsec):
+            b = sec + i * 40
+            name = d[b:b + 8].rstrip(b'\0').decode('ascii', 'replace')
+            vsize, va, rawsize, rawptr = struct.unpack_from('<IIII', d, b + 8)
+            self.sections.append((name, va, vsize, rawptr, rawsize))
+
+    def text(self):
+        for name, va, vsize, rawptr, rawsize in self.sections:
+            if name == '.text':
+                return va, rawptr, min(vsize, rawsize) or rawsize
+        raise ValueError('找不到 .text')
+
+
+def reg_name(ins, op):
+    try:
+        return ins.reg_name(op.mem.base)
+    except Exception:
+        return '?'
+
+
+def main():
+    ap = argparse.ArgumentParser(description='穷举 player+off 的读/写/lea 指令')
+    ap.add_argument('--off', default='0x8190')
+    ap.add_argument('--exe', default=None)
+    ap.add_argument('--base', default=None, help='只统计某个基址寄存器，如 rbx')
+    ap.add_argument('--limit', type=int, default=400)
+    args = ap.parse_args()
+
+    off = int(args.off, 16)
+    exe = args.exe or os.environ.get('NG4_EXE')
+    if not exe:
+        cand = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'game_path.txt')
+        if os.path.isfile(cand):
+            exe = open(cand, encoding='utf-8').read().strip()
+    if not exe or not os.path.isfile(exe):
+        sys.exit('[!] 找不到 PE，用 --exe 指定明文 .org 文件')
+
+    pe = PE(exe)
+    tva, toff, tsize = pe.text()
+    code = pe.d[toff:toff + tsize]
+    print('[+] %s' % exe)
+    print('[+] .text RVA 0x%X  %d 字节（%.1f MB）' % (tva, tsize, tsize / 1048576))
+
+    md = Cs(CS_ARCH_X86, CS_MODE_64)
+    md.detail = True
+    md.skipdata = True          # 关键：否则遇无效字节即停
+
+    writers, readers, leas = [], [], []
+    n_ins = 0
+    for ins in md.disasm(code, tva):
+        if ins.id == 0:          # skipdata 产生的 .byte 伪指令
+            continue
+        try:
+            ops = ins.operands
+        except Exception:
+            continue
+        n_ins += 1
+        if not ops:
+            continue
+        hit_mem = None
+        for i, op in enumerate(ops):
+            if op.type == X86_OP_MEM and op.mem.disp == off:
+                hit_mem = (i, op)
+                break
+        if hit_mem is None:
+            continue
+        i, op = hit_mem
+        base = reg_name(ins, op)
+        if args.base and base != args.base:
+            continue
+        rec = (ins.address, ins.bytes.hex(' '), ins.mnemonic, ins.op_str, base, i)
+        if ins.mnemonic == 'lea':
+            leas.append(rec)
+        elif i == 0 and ins.mnemonic not in NON_WRITE:
+            writers.append(rec)
+        else:
+            readers.append(rec)
+
+    print('[+] 反汇编 %d 条指令' % n_ins)
+
+    def dump(title, items):
+        print('\n=== %s（%d 条）===' % (title, len(items)))
+        for addr, by, mn, ops, base, idx in items[:args.limit]:
+            print('  exe+%06X  %-24s %-8s %-46s [%s]'
+                  % (addr, by, mn, ops, base))
+        if len(items) > args.limit:
+            print('  ...（还有 %d 条）' % (len(items) - args.limit))
+
+    dump('写 player+0x%X' % off, writers)
+    dump('读 player+0x%X' % off, readers)
+    dump('取地址 lea player+0x%X（可能被间接写）' % off, leas)
+
+    # 按基址寄存器汇总，便于判断哪个是玩家对象
+    from collections import Counter
+    print('\n=== 按基址寄存器汇总 ===')
+    for tag, items in (('写', writers), ('读', readers), ('lea', leas)):
+        c = Counter(r[4] for r in items)
+        print('  %-4s %s' % (tag, ', '.join('%s:%d' % kv for kv in c.most_common()) or '无'))
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/funcs.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""funcs.py — 用 .pdata (RUNTIME_FUNCTION) 解析精确函数边界。
+
+比"向前找 CC 填充"可靠得多：能给出每个函数的 Begin/End RVA。
+
+用法:
+  python funcs.py --at 0x5D1D0F        # 该地址属于哪个函数
+  python funcs.py --near 0x8190        # 只列包含某偏移访问点的函数（配合 xref 用）
+  python funcs.py --list 0x559000 0x559700
+"""
+import io
+import os
+import sys
+import struct
+import argparse
+import bisect
+
+# ---- 游戏可执行文件路径解析（不含任何硬编码本机路径） ----
+def pe_path(cli=None):
+    """优先级：--exe 参数 > 环境变量 NG4_EXE > tools/game_path.txt"""
+    p = cli or os.environ.get('NG4_EXE')
+    if not p:
+        for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'game_path.txt'),):
+            if os.path.isfile(cand):
+                try:
+                    v = io.open(cand, encoding='utf-8').read().strip()
+                except Exception:
+                    v = ''
+                if v:
+                    p = v
+                    break
+    if not p or not os.path.isfile(p):
+        sys.exit('[!] 找不到游戏可执行文件。\n'
+                 '    请任选一种方式指定：\n'
+                 '      1) 命令行加 --exe "D:\\...\\NINJAGAIDEN4-Steam.exe"\n'
+                 '      2) 设置环境变量 NG4_EXE\n'
+                 '      3) 在 tools/game_path.txt 里写一行完整路径')
+    return p
+
+ORG = None
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+
+class PE:
+    def __init__(self, path):
+        with open(path, 'rb') as f:
+            self.d = f.read()
+        d = self.d
+        e = self.u32(0x3C)
+        coff = e + 4
+        nsec = self.u16(coff + 2)
+        size_opt = self.u16(coff + 16)
+        opt = coff + 20
+        magic = self.u16(opt)
+        self.image_base = self.u64(opt + 24) if magic == 0x20B else self.u32(opt + 28)
+        sec = opt + size_opt
+        self.sections = []
+        for i in range(nsec):
+            b = sec + i * 40
+            name = d[b:b + 8].rstrip(b'\0').decode('ascii', 'replace')
+            self.sections.append((name, self.u32(b + 12), self.u32(b + 8),
+                                  self.u32(b + 20), self.u32(b + 16)))
+
+    def u16(self, o):
+        return struct.unpack_from('<H', self.d, o)[0]
+
+    def u32(self, o):
+        return struct.unpack_from('<I', self.d, o)[0]
+
+    def u64(self, o):
+        return struct.unpack_from('<Q', self.d, o)[0]
+
+    def rva2off(self, rva):
+        for name, va, vsize, rawptr, rawsize in self.sections:
+            if va <= rva < va + max(vsize, rawsize):
+                delta = rva - va
+                return rawptr + delta if delta < rawsize else None
+        return None
+
+    def sec(self, name):
+        for s in self.sections:
+            if s[0] == name:
+                return s
+        return None
+
+
+def load_funcs(pe):
+    s = pe.sec('.pdata')
+    if not s:
+        raise SystemExit('没有 .pdata')
+    name, va, vsize, rawptr, rawsize = s
+    out = []
+    for i in range(0, rawsize, 12):
+        b, e, u = struct.unpack_from('<III', pe.d, rawptr + i)
+        if b == 0 and e == 0:
+            continue
+        out.append((b, e, u))
+    out.sort()
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--exe', default=None, help='游戏可执行文件路径')
+    ap.add_argument('--at', help='查询该 RVA 所属函数')
+    ap.add_argument('--list', nargs=2, metavar=('LO', 'HI'))
+    args = ap.parse_args()
+
+    pe = PE(args.exe or pe_path())
+    funcs = load_funcs(pe)
+    starts = [f[0] for f in funcs]
+    print('[+] .pdata 函数条目 %d 个' % len(funcs))
+
+    if args.at:
+        rva = int(args.at, 16)
+        i = bisect.bisect_right(starts, rva) - 1
+        if i < 0:
+            print('未找到')
+            return
+        b, e, u = funcs[i]
+        print('  RVA 0x%X 属于函数 0x%X ~ 0x%X （大小 0x%X，距函数头 0x%X）'
+              % (rva, b, e, e - b, rva - b))
+        return
+
+    if args.list:
+        lo, hi = int(args.list[0], 16), int(args.list[1], 16)
+        for b, e, u in funcs:
+            if lo <= b < hi:
+                print('  0x%X ~ 0x%X  (0x%X)' % (b, e, e - b))
+        return
+
+    ap.print_help()
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/game_path.example.txt`:
+
+```txt
+D:/Steam/steamapps/common/NINJAGAIDEN4/NINJAGAIDEN4-Steam.exe
+
+```
+
+`tools/gv_trace.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""gv_trace.py — high-rate tracer for player+0x8190. Read-only.
+
+  * One ReadProcessMemory per sample covers [player+0x6C90, +0x1600), 5.5 KB,
+    so 0x6C98 / 0x8190 / 0x8194 all arrive in a single syscall (1 kHz+)
+  * Whenever 0x8190 changes, the whole block is diffed against the previous
+    frame and every other field that moved at the same instant is printed
+  * Changes are appended to a CSV for later analysis
+
+用法:
+  python gv_trace.py --secs 25
+"""
+import os
+import sys
+import time
+import struct
+import argparse
+
+try:
+    from pymem import Pymem
+except ImportError:
+    print('[!] pip install pymem')
+    sys.exit(1)
+
+PROC = 'NINJAGAIDEN4-Steam.exe'
+HERE = os.path.dirname(os.path.abspath(__file__))
+ADDR_FILE = os.path.join(HERE, 'guard_addr.txt')
+LOG_DIR = os.path.join(HERE, 'logs')
+
+BASE_OFF = 0x6C90
+SPAN = 0x1600
+
+GV = 0x8190 - BASE_OFF          # 0x1500
+GWW = 0x8194 - BASE_OFF
+T98 = 0x6C98 - BASE_OFF
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+
+def get_base():
+    with open(ADDR_FILE, 'r', encoding='utf-8', errors='replace') as f:
+        return int(f.read().strip(), 16)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--secs', type=float, default=25)
+    ap.add_argument('--hz', type=float, default=2000, help='采样率上限，默认 2000')
+    args = ap.parse_args()
+
+    pm = Pymem(PROC)
+    base = get_base()
+    os.makedirs(LOG_DIR, exist_ok=True)
+    stamp = time.strftime('%Y%m%d_%H%M%S')
+    logpath = os.path.join(LOG_DIR, 'gvt_%s.csv' % stamp)
+    log = open(logpath, 'w', encoding='utf-8')
+    log.write('t,GV,GVWAIT,T6C98\n')
+
+    addr = base + BASE_OFF
+    print('[+] player=0x%X  区间 0x%X..0x%X  监视 %.0f 秒'
+          % (base, BASE_OFF, BASE_OFF + SPAN, args.secs))
+    print('[+] 日志: %s' % logpath)
+    print('    t(ms)   GV    GVWAIT   T6C98   | 同帧其他变化字段')
+    print('    ' + '-' * 78)
+
+    prev_blk = pm.read_bytes(addr, SPAN)
+    prev_gv = struct.unpack_from('<i', prev_blk, GV)[0]
+    t0 = time.time()
+    n = 0
+    events = 0
+    last_report = 0.0
+
+    while True:
+        now = time.time()
+        if now - t0 > args.secs:
+            break
+        blk = pm.read_bytes(addr, SPAN)
+        n += 1
+        gv = struct.unpack_from('<i', blk, GV)[0]
+        if gv != prev_gv:
+            events += 1
+            wait = struct.unpack_from('<f', blk, GWW)[0]
+            t98 = struct.unpack_from('<f', blk, T98)[0]
+            # 同帧差分（4 字节粒度）
+            diffs = []
+            for off in range(0, SPAN - 3, 4):
+                a = prev_blk[off:off + 4]
+                b = blk[off:off + 4]
+                if a != b:
+                    rva = BASE_OFF + off
+                    if rva in (0x8190, 0x8194, 0x6C98):
+                        continue
+                    ai = struct.unpack('<i', a)[0]
+                    bi = struct.unpack('<i', b)[0]
+                    af = struct.unpack('<f', a)[0]
+                    bf = struct.unpack('<f', b)[0]
+                    diffs.append('0x%X:%d->%d/%.2f->%.2f' % (rva, ai, bi, af, bf))
+            ms = (now - t0) * 1000
+            print('  %8.1f  %4d -> %-4d  %7.2f  %6.2f  | %s'
+                  % (ms, prev_gv, gv, wait, t98,
+                     '  '.join(diffs[:6]) if diffs else '(仅 GV)'))
+            log.write('%.4f,%d,%d,%.3f\n' % (now - t0, prev_gv, gv, t98))
+            log.flush()
+            prev_blk = blk
+            prev_gv = gv
+        else:
+            prev_blk = blk
+        # 每 3 秒报一次心跳，证明还在采
+        if now - last_report > 3:
+            last_report = now
+            print('  %8.1f  [心跳] GV=%d  采样 %d 次 (%.0f Hz)'
+                  % ((now - t0) * 1000, gv, n, n / max(now - t0, 1e-6)))
+        dt = (1.0 / args.hz) - (time.time() - now)
+        if dt > 0:
+            time.sleep(dt)
+
+    log.close()
+    print('[+] 结束：采样 %d 次（%.0f Hz），GV 变化 %d 次'
+          % (n, n / max(time.time() - t0, 1e-6), events))
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/hook_player.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""hook_player.py — 下钩子抓玩家对象（写 13 字节，抓到即还原）
+
+为什么必须下钩子：
+  只读扫描绕了十几轮都失败：11 GB 里满足字段范围的对象几千个，
+  空壳对象和噪声混在一起，靠"像不像"永远分不出来。
+
+钩子点：
+  exe+0x555B1E  vmovss xmm0,[rcx+0xBB34]     ← 旧文档实测按住防御时 60 次/秒
+  exe+0x555B26  vxorps xmm11,xmm11,xmm11
+  共 13 字节，正好放下一个 5 字节 jmp + 8 字节 NOP。
+
+流程（来自 CE 开源 autoassembler.pas 4116-4146，这是之前崩溃的根因所在）：
+  NtSuspendProcess → VirtualProtectEx(RWX) → WriteProcessMemory
+  → 恢复原保护 → FlushInstructionCache → NtResumeProcess
+  还原时同样走一遍。全程只改 13 字节，抓到立刻还原。
+
+用法：
+  python hook_player.py --wait 20
+"""
+import ctypes
+import ctypes.wintypes as w
+import struct
+import sys
+import time
+import argparse
+
+try:
+    from pymem import Pymem
+except ImportError:
+    print('[!] pip install pymem')
+    sys.exit(1)
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+ntdll = ctypes.WinDLL('ntdll')
+
+# 64 位指针必须显式声明，否则 ctypes 默认按 32 位 int 返回（会变负数）
+k32.OpenProcess.restype = ctypes.c_void_p
+k32.OpenProcess.argtypes = [w.DWORD, w.BOOL, w.DWORD]
+k32.VirtualAllocEx.restype = ctypes.c_void_p
+k32.VirtualAllocEx.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
+                               w.DWORD, w.DWORD]
+k32.VirtualFreeEx.restype = w.BOOL
+k32.VirtualFreeEx.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t, w.DWORD]
+k32.VirtualProtectEx.restype = w.BOOL
+k32.VirtualProtectEx.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t,
+                                 w.DWORD, ctypes.POINTER(w.DWORD)]
+k32.WriteProcessMemory.restype = w.BOOL
+k32.WriteProcessMemory.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p,
+                                   ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+k32.FlushInstructionCache.restype = w.BOOL
+k32.FlushInstructionCache.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
+k32.CloseHandle.argtypes = [ctypes.c_void_p]
+ntdll.NtSuspendProcess.restype = ctypes.c_long
+ntdll.NtSuspendProcess.argtypes = [ctypes.c_void_p]
+ntdll.NtResumeProcess.restype = ctypes.c_long
+ntdll.NtResumeProcess.argtypes = [ctypes.c_void_p]
+
+PROC_ALL = 0x0008 | 0x0010 | 0x0020 | 0x0400   # VM_OP | VM_READ | VM_WRITE | QUERY
+MEM_COMMIT_RESERVE = 0x1000 | 0x2000
+PAGE_EXECUTE_READWRITE = 0x40
+PAGE_EXECUTE_READ = 0x20
+
+HOOK_RVA = 0x555B1E
+ORIG = bytes.fromhex('c5fa1081 34bb0000'.replace(' ', '')) + \
+       bytes.fromhex('c44120 57db'.replace(' ', ''))
+assert len(ORIG) == 13, len(ORIG)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--wait', type=float, default=20.0)
+    ap.add_argument('--target', default='NINJAGAIDEN4-Steam.exe')
+    args = ap.parse_args()
+
+    pm = Pymem(args.target)
+    pid = pm.process_id
+    base = pm.base_address
+    hook = base + HOOK_RVA
+    print('[+] pid=%d base=0x%X hook=0x%X' % (pid, base, hook), flush=True)
+
+    h = k32.OpenProcess(PROC_ALL, False, pid)
+    if not h:
+        print('[!] OpenProcess 失败 %d' % ctypes.get_last_error())
+        return
+
+    # 校验原始字节
+    cur = pm.read_bytes(hook, 13)
+    if cur != ORIG:
+        print('[!] 原始字节不匹配，拒绝下钩子')
+        print('    期望 %s' % ORIG.hex(' '))
+        print('    实际 %s' % cur.hex(' '))
+        return
+    print('[+] 原始字节校验通过', flush=True)
+
+    # 在模块附近分配一页：前 0x10 字节放 slot，后面放 trampoline
+    cave = 0
+    for delta in (0x4000000, 0x8000000, 0x10000000, 0x20000000,
+                  -0x4000000, -0x8000000):
+        p = k32.VirtualAllocEx(ctypes.c_void_p(h),
+                               ctypes.c_void_p(base + delta), 0x1000,
+                               MEM_COMMIT_RESERVE, PAGE_EXECUTE_READWRITE)
+        if p:
+            cave = p
+            break
+    if not cave:
+        print('[!] VirtualAllocEx 失败 %d' % ctypes.get_last_error())
+        return
+    code = cave + 0x10
+    print('[+] cave=0x%X code=0x%X' % (cave, code), flush=True)
+
+    # trampoline: mov [rip-0x17], rcx ; 原始13字节 ; jmp hook+13
+    disp = (cave - (code + 7)) & 0xFFFFFFFF
+    back = (hook + 13) - (code + 7 + 8 + 5 + 5)
+    tramp = b'\x48\x89\x0d' + struct.pack('<i', disp if disp < 0x80000000 else disp - 0x100000000)
+    tramp += ORIG
+    tramp += b'\xe9' + struct.pack('<i', back)
+    written = ctypes.c_size_t(0)
+    ok = k32.WriteProcessMemory(ctypes.c_void_p(h), ctypes.c_void_p(code),
+                                tramp, len(tramp), ctypes.byref(written))
+    if not ok:
+        print('[!] 写 trampoline 失败 %d' % ctypes.get_last_error())
+        k32.VirtualFreeEx(ctypes.c_void_p(h), ctypes.c_void_p(cave), 0, 0x8000)
+        return
+    print('[+] trampoline %d 字节已写入' % len(tramp), flush=True)
+
+    # 原子化打补丁
+    jmp = b'\xe9' + struct.pack('<i', code - (hook + 5)) + b'\x90' * 8
+    assert len(jmp) == 13
+
+    old_prot = w.DWORD(0)
+    orig_prot = w.DWORD(0)
+    # 先记下原始页保护属性（后面还原要用）
+    k32.VirtualProtectEx(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13,
+                         PAGE_EXECUTE_READ, ctypes.byref(orig_prot))
+    k32.VirtualProtectEx(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13,
+                         orig_prot, ctypes.byref(old_prot))
+    print('[+] 原始页保护 = 0x%X' % orig_prot.value, flush=True)
+    ntdll.NtSuspendProcess(ctypes.c_void_p(h))
+    try:
+        k32.VirtualProtectEx(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13,
+                             PAGE_EXECUTE_READWRITE, ctypes.byref(old_prot))
+        k32.WriteProcessMemory(ctypes.c_void_p(h), ctypes.c_void_p(hook),
+                               jmp, 13, ctypes.byref(written))
+        k32.VirtualProtectEx(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13,
+                             old_prot, ctypes.byref(old_prot))
+        k32.FlushInstructionCache(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13)
+    finally:
+        ntdll.NtResumeProcess(ctypes.c_void_p(h))
+    print('[+] 钩子已挂，等待玩家对象（最多 %.0f 秒）…' % args.wait, flush=True)
+    print('    >>> 现在去举盾挨打 <<<', flush=True)
+
+    # 统计每个 rcx 出现的次数：同一条指令可能被多个对象调用，
+    # 出现最频繁的那个才是每帧都在更新的玩家
+    counts = {}
+    t0 = time.time()
+    while time.time() - t0 < args.wait:
+        v = struct.unpack('<Q', pm.read_bytes(cave, 8))[0]
+        if v:
+            counts[v] = counts.get(v, 0) + 1
+        time.sleep(0.01)
+    got = 0
+    if counts:
+        print('    出现过的 rcx：', flush=True)
+        for a, c in sorted(counts.items(), key=lambda x: -x[1])[:6]:
+            print('      0x%X  %d 次' % (a, c), flush=True)
+        got = max(counts, key=counts.get)
+
+    # 还原
+    ntdll.NtSuspendProcess(ctypes.c_void_p(h))
+    try:
+        k32.VirtualProtectEx(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13,
+                             PAGE_EXECUTE_READWRITE, ctypes.byref(old_prot))
+        k32.WriteProcessMemory(ctypes.c_void_p(h), ctypes.c_void_p(hook),
+                               ORIG, 13, ctypes.byref(written))
+        k32.VirtualProtectEx(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13,
+                             orig_prot, ctypes.byref(old_prot))
+        k32.FlushInstructionCache(ctypes.c_void_p(h), ctypes.c_void_p(hook), 13)
+    finally:
+        ntdll.NtResumeProcess(ctypes.c_void_p(h))
+    k32.VirtualFreeEx(ctypes.c_void_p(h), ctypes.c_void_p(cave), 0, 0x8000)
+    k32.CloseHandle(ctypes.c_void_p(h))
+
+    chk = pm.read_bytes(hook, 13)
+    print('[+] 已还原，字节校验: %s' % ('OK' if chk == ORIG else '!!! 不一致 ' + chk.hex(' ')),
+          flush=True)
+
+    if not got:
+        print('[-] 没抓到。钩子期间玩家没有触发该指令（可能没举盾）。')
+        return
+
+    print('\n[+] 玩家对象 = 0x%X' % got, flush=True)
+    print('    （HUD 自己也会做同样的钩子，这个脚本只是独立诊断用）', flush=True)
+
+    blk = pm.read_bytes(got + 0x5F00, 0x2400)
+    def i32(o): return struct.unpack_from('<i', blk, o - 0x5F00)[0]
+    def f32(o): return struct.unpack_from('<f', blk, o - 0x5F00)[0]
+    print('    gv   +0x8190 = %d' % i32(0x8190))
+    print('    act  +0x8074 = %d' % i32(0x8074))
+    print('    prog +0x5F34 = %.3f' % f32(0x5F34))
+    print('    hp   +0x6C28 = %.1f' % f32(0x6C28))
+    print('    wst  +0x144  = %d' % i32(0x144))
+    b90, b94 = struct.unpack('<ff', pm.read_bytes(got + 0xB90, 8))
+    print('    b90  +0xB90  = %.4f   b94 = %.4f' % (b90, b94))
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/peek.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""peek.py — 一次性读取玩家对象若干字段，用于快速验证。只读，零风险。
+
+用法:
+  python peek.py                  # 读默认字段集
+  python peek.py --watch 5        # 每 0.2 秒刷新 5 秒
+  python peek.py --off 0x8190     # 读单个偏移（int/float 都打印）
+"""
+import os
+import sys
+import time
+import struct
+import argparse
+
+try:
+    from pymem import Pymem
+    from pymem.process import module_from_name
+except ImportError:
+    print('[!] pip install pymem')
+    sys.exit(1)
+
+PROC = 'NINJAGAIDEN4-Steam.exe'
+HERE = os.path.dirname(os.path.abspath(__file__))
+ADDR_FILE = os.path.join(HERE, 'guard_addr.txt')
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+FIELDS = [
+    (0x0B90, 'float', 'B90 帧步长'),
+    (0x144,  'int',   '144 状态机ID'),
+    (0x6C60, 'int',   '6C60 恢复计数'),
+    (0x6C6C, 'float', '6C6C 恢复等待'),
+    (0x6C98, 'float', '6C98 短计时器'),
+    (0x8190, 'int',   '8190 ★格挡值'),
+    (0x8194, 'float', '8194 ★恢复等待计时'),
+    (0xBB0,  'int',   'BB0 标志'),
+    (0xBB4,  'int',   'BB4 标志'),
+    (0xBB34, 'float', 'BB34 格挡窗口'),
+]
+
+
+def get_base():
+    with open(ADDR_FILE, 'r', encoding='utf-8', errors='replace') as f:
+        s = f.read().strip()
+    return int(s, 16)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--watch', type=float, default=0, help='持续观察秒数')
+    ap.add_argument('--hz', type=float, default=10, help='采样频率')
+    ap.add_argument('--off', help='只读一个偏移')
+    args = ap.parse_args()
+
+    pm = Pymem(PROC)
+    base = get_base()
+    print('[+] pid=%d  player=0x%X' % (pm.process_id, base))
+
+    if args.off:
+        off = int(args.off, 16)
+        b = pm.read_bytes(base + off, 4)
+        i = struct.unpack('<i', b)[0]
+        f = struct.unpack('<f', b)[0]
+        print('  +0x%X  int=%d  float=%.6g  hex=%s' % (off, i, f, b.hex(' ')))
+        return
+
+    if not args.watch:
+        for off, kind, name in FIELDS:
+            try:
+                b = pm.read_bytes(base + off, 4)
+            except Exception as e:
+                print('  %-22s 读取失败 %s' % (name, e))
+                continue
+            i = struct.unpack('<i', b)[0]
+            f = struct.unpack('<f', b)[0]
+            print('  +0x%04X %-22s int=%-12d float=%.6g' % (off, name, i, f))
+        return
+
+    t0 = time.time()
+    last = {}
+    while time.time() - t0 < args.watch:
+        row = []
+        for off, kind, name in FIELDS:
+            try:
+                b = pm.read_bytes(base + off, 4)
+            except Exception:
+                row.append('ERR')
+                continue
+            i = struct.unpack('<i', b)[0]
+            f = struct.unpack('<f', b)[0]
+            if kind == 'int':
+                v = i
+                s = '%d' % i
+            else:
+                v = round(f, 3)
+                s = '%.3f' % f
+            mark = '*' if last.get(off) != v else ' '
+            last[off] = v
+            row.append('%s%s' % (s, mark))
+        print('%6.2f  ' % (time.time() - t0) + '  '.join(
+            '%-12s' % c for c in row))
+        time.sleep(1.0 / args.hz)
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/ptr_scan.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""ptr_scan.py — 多级反向指针扫描，找从模块出发的静态指针链（只读）
+
+用途：
+  已知玩家对象地址（由 hook_player.py 抓到），向上找"谁指向它"，
+  逐级回溯，直到某一级落在模块的 .data/.rdata 里 —— 那就是静态链。
+
+实现：
+  每级把所有可能的 (父对象基址, 偏移) 组合出来，用 numpy searchsorted
+  在一次全内存遍历里匹配，比逐个 find 快几个数量级。
+
+用法：
+  python ptr_scan.py 0x28896692010
+"""
+import ctypes
+import ctypes.wintypes as w
+import struct
+import sys
+import time
+
+import numpy as np
+from pymem import Pymem
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+
+class MBI(ctypes.Structure):
+    _fields_ = [('BaseAddress', ctypes.c_ulonglong),
+                ('AllocationBase', ctypes.c_ulonglong),
+                ('AllocationProtect', w.DWORD), ('__a1', w.DWORD),
+                ('RegionSize', ctypes.c_ulonglong),
+                ('State', w.DWORD), ('Protect', w.DWORD),
+                ('Type', w.DWORD), ('__a2', w.DWORD)]
+
+
+READ = (0x02, 0x04, 0x08, 0x20, 0x40, 0x80)
+MAXOFF = 0x800
+
+
+def regions(h):
+    out = []
+    mbi = MBI()
+    addr = 0x10000
+    while addr < 0x7FFFFFFFFFFF:
+        if not k32.VirtualQueryEx(ctypes.c_void_p(h), ctypes.c_void_p(addr),
+                                  ctypes.byref(mbi), ctypes.sizeof(mbi)):
+            break
+        sz = mbi.RegionSize or 0x1000
+        if (mbi.State == 0x1000 and (mbi.Protect & 0xFF) in READ
+                and not (mbi.Protect & 0x100)):
+            out.append((addr, sz))
+        addr += sz
+    return out
+
+
+def scan_for(h, regs, values):
+    """一次遍历，返回所有存着 values 中某个值的地址"""
+    if not len(values):
+        return []
+    sv = np.sort(np.array(sorted(values), dtype=np.uint64))
+    CH = 16 << 20
+    buf = ctypes.create_string_buffer(CH)
+    got = ctypes.c_size_t(0)
+    hits = []
+    for addr, sz in regs:
+        off = 0
+        while off < sz:
+            n = min(CH, sz - off)
+            if k32.ReadProcessMemory(ctypes.c_void_p(h),
+                                     ctypes.c_void_p(addr + off),
+                                     buf, n, ctypes.byref(got)):
+                m = (got.value // 8) * 8
+                if m:
+                    a = np.frombuffer(buf.raw[:m], dtype=np.uint64)
+                    pos = np.searchsorted(sv, a)
+                    pos[pos >= len(sv)] = 0
+                    m2 = sv[pos] == a
+                    if m2.any():
+                        idx = np.nonzero(m2)[0]
+                        for i in idx:
+                            hits.append((addr + off + int(i) * 8, int(a[i])))
+            off += n
+    return hits
+
+
+def main():
+    target = int(sys.argv[1], 16)
+    pm = Pymem("NINJAGAIDEN4-Steam.exe")
+    pid, base = pm.process_id, pm.base_address
+    print('[+] pid=%d base=0x%X target=0x%X' % (pid, base, target), flush=True)
+
+    h = k32.OpenProcess(0x0410, False, pid)
+    regs = regions(h)
+    print('[+] %d 个可读区域' % len(regs), flush=True)
+
+    mods = [(m.name, m.lpBaseOfDll, m.SizeOfImage) for m in pm.list_modules()
+            if m.name and m.name.lower().endswith(('.exe', '.dll'))]
+
+    cur = {target}
+    chain = []          # [(storage_addr, offset_from_parent)]
+    for level in range(1, 5):
+        t0 = time.time()
+        hits = scan_for(h, regs, cur)
+        print('[L%d] 指向上一级的有 %d 处，用时 %.1fs'
+              % (level, len(hits), time.time() - t0), flush=True)
+
+        # 命中点是否在模块里 → 静态链
+        stat = []
+        for s, v in hits:
+            for name, mb, ms in mods:
+                if mb <= s < mb + ms:
+                    stat.append((s, v, name, s - mb))
+        if stat:
+            print('\n=== 找到静态指针 ===', flush=True)
+            for s, v, name, off in stat[:10]:
+                print('  %s+0x%X -> 0x%X' % (name, off, v), flush=True)
+            # 打印完整链
+            print('\n链: %s+0x%X' % (stat[0][2], stat[0][3]), end='')
+            for s, off in reversed(chain):
+                print(' -> +0x%X' % off, end='')
+            print(' -> +0x%X' % (target - 0) if False else '', flush=True)
+            return
+
+        # 构建下一级候选父对象
+        nxt = set()
+        pairs = []
+        for s, v in hits:
+            for off in range(0, MAXOFF + 1, 8):
+                p = s - off
+                if p < 0x10000 or p & 0xF:
+                    continue
+                nxt.add(p)
+                pairs.append((p, off))
+        print('     下一级候选父对象 %d 个' % len(nxt), flush=True)
+        chain.append(('?', len(hits)))
+        cur = nxt
+        if len(nxt) > 400000:
+            print('[!] 候选过多，停止')
+            return
+    print('[-] 4 级内没找到静态指针')
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/rev_scan.py`:
+
+```py
+import ctypes, ctypes.wintypes as w, struct, sys
+from pymem import Pymem
+k32=ctypes.WinDLL('kernel32',use_last_error=True)
+class MBI(ctypes.Structure):
+    _fields_=[('BaseAddress',ctypes.c_ulonglong),('AllocationBase',ctypes.c_ulonglong),
+              ('AllocationProtect',w.DWORD),('__a1',w.DWORD),('RegionSize',ctypes.c_ulonglong),
+              ('State',w.DWORD),('Protect',w.DWORD),('Type',w.DWORD),('__a2',w.DWORD)]
+READ=(0x02,0x04,0x08,0x20,0x40,0x80)
+pm=Pymem("NINJAGAIDEN4-Steam.exe"); base=pm.base_address
+tgts=[int(x,16) for x in sys.argv[1:]]
+pats={t:struct.pack('<Q',t) for t in tgts}
+h=k32.OpenProcess(0x0410,False,pm.process_id)
+mbi=MBI(); addr=0x10000; CH=8<<20
+buf=ctypes.create_string_buffer(CH); got=ctypes.c_size_t(0)
+res={t:[] for t in tgts}
+while addr<0x7FFFFFFFFFFF:
+    if not k32.VirtualQueryEx(ctypes.c_void_p(h),ctypes.c_void_p(addr),ctypes.byref(mbi),ctypes.sizeof(mbi)): break
+    sz=mbi.RegionSize or 0x1000
+    if mbi.State==0x1000 and (mbi.Protect&0xFF) in READ and not (mbi.Protect&0x100):
+        off=0
+        while off<sz:
+            n=min(CH,sz-off)
+            if k32.ReadProcessMemory(ctypes.c_void_p(h),ctypes.c_void_p(addr+off),buf,n,ctypes.byref(got)):
+                ch=buf.raw[:got.value]
+                for t,p in pats.items():
+                    i=ch.find(p)
+                    while i>=0:
+                        res[t].append(addr+off+i); i=ch.find(p,i+1)
+            off+=n
+    addr+=sz
+k32.CloseHandle(ctypes.c_void_p(h))
+for t in tgts:
+    print('0x%X 被 %d 处引用' % (t,len(res[t])))
+    for a in res[t][:12]:
+        tag=''
+        if base<=a<base+0x3000000: tag='exe+0x%X'%(a-base)
+        print('   0x%X %s'%(a,tag))
+
+```
+
+`tools/strmap.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""strmap.py — 从 .org（明文 exe）抽取字符串并映射到 RVA，建立可 grep 的索引。
+
+用法:
+  python strmap.py --build                    # 生成 strmap.txt（RVA<TAB>字符串）
+  python strmap.py --grep guard               # 在索引里搜（不区分大小写）
+  python strmap.py --grep guard --rva          # 同时打印 RVA
+  python strmap.py --at 0x21EA380             # 打印某 RVA 附近的字符串
+"""
+import io
+import os
+import re
+import sys
+import struct
+import argparse
+
+# ---- 游戏可执行文件路径解析（不含任何硬编码本机路径） ----
+def pe_path(cli=None):
+    """优先级：--exe 参数 > 环境变量 NG4_EXE > tools/game_path.txt"""
+    p = cli or os.environ.get('NG4_EXE')
+    if not p:
+        for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'game_path.txt'),):
+            if os.path.isfile(cand):
+                try:
+                    v = io.open(cand, encoding='utf-8').read().strip()
+                except Exception:
+                    v = ''
+                if v:
+                    p = v
+                    break
+    if not p or not os.path.isfile(p):
+        sys.exit('[!] 找不到游戏可执行文件。\n'
+                 '    请任选一种方式指定：\n'
+                 '      1) 命令行加 --exe "D:\\...\\NINJAGAIDEN4-Steam.exe"\n'
+                 '      2) 设置环境变量 NG4_EXE\n'
+                 '      3) 在 tools/game_path.txt 里写一行完整路径')
+    return p
+
+ORG = None
+HERE = os.path.dirname(os.path.abspath(__file__))
+IDX = os.path.join(HERE, 'strmap.txt')
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+
+class PE:
+    def __init__(self, path):
+        with open(path, 'rb') as f:
+            self.d = f.read()
+        d = self.d
+        e = self.u32(0x3C)
+        coff = e + 4
+        nsec = self.u16(coff + 2)
+        size_opt = self.u16(coff + 16)
+        opt = coff + 20
+        magic = self.u16(opt)
+        self.image_base = self.u64(opt + 24) if magic == 0x20B else self.u32(opt + 28)
+        sec = opt + size_opt
+        self.sections = []
+        for i in range(nsec):
+            b = sec + i * 40
+            name = d[b:b + 8].rstrip(b'\0').decode('ascii', 'replace')
+            vsize = self.u32(b + 8)
+            va = self.u32(b + 12)
+            rawsize = self.u32(b + 16)
+            rawptr = self.u32(b + 20)
+            self.sections.append((name, va, vsize, rawptr, rawsize))
+
+    def u16(self, o):
+        return struct.unpack_from('<H', self.d, o)[0]
+
+    def u32(self, o):
+        return struct.unpack_from('<I', self.d, o)[0]
+
+    def u64(self, o):
+        return struct.unpack_from('<Q', self.d, o)[0]
+
+    def off2rva(self, off):
+        for name, va, vsize, rawptr, rawsize in self.sections:
+            if rawptr <= off < rawptr + rawsize:
+                return va + (off - rawptr)
+        return None
+
+    def rva2off(self, rva):
+        for name, va, vsize, rawptr, rawsize in self.sections:
+            if va <= rva < va + max(vsize, rawsize):
+                delta = rva - va
+                if delta < rawsize:
+                    return rawptr + delta
+                return None
+        return None
+
+    def read(self, rva, n):
+        o = self.rva2off(rva)
+        if o is None or o + n > len(self.d):
+            return None
+        return self.d[o:o + n]
+
+    def f32(self, rva):
+        b = self.read(rva, 4)
+        return None if b is None else struct.unpack('<f', b)[0]
+
+
+STR_RE = re.compile(rb'[\x20-\x7e]{4,}')
+
+
+def build(pe):
+    rows = []
+    d = pe.d
+    for m in STR_RE.finditer(d):
+        off = m.start()
+        rva = pe.off2rva(off)
+        if rva is None:
+            continue
+        rows.append('%X\t%s' % (rva, m.group().decode('ascii', 'replace')))
+    with open(IDX, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(rows))
+    print('[+] 索引完成: %d 条 -> %s' % (len(rows), IDX))
+
+
+def load():
+    if not os.path.exists(IDX):
+        pe = PE(ORG)
+        build(pe)
+    with open(IDX, 'r', encoding='utf-8') as f:
+        return [ln.split('\t', 1) for ln in f.read().splitlines() if '\t' in ln]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--build', action='store_true')
+    ap.add_argument('--grep', help='子串（不区分大小写）')
+    ap.add_argument('--rva', action='store_true', help='打印 RVA')
+    ap.add_argument('--at', help='打印该 RVA 附近 ±0x400 的字符串')
+    ap.add_argument('--exe', default=None)
+    ap.add_argument('--limit', type=int, default=200)
+    args = ap.parse_args()
+
+    if args.build:
+        build(PE(args.exe or pe_path()))
+        return
+
+    rows = load()
+
+    if args.at:
+        center = int(args.at, 16)
+        print('=== RVA 0x%X ±0x400 ===' % center)
+        for r, s in rows:
+            rv = int(r, 16)
+            if abs(rv - center) <= 0x400:
+                print('  0x%-9X %+7d  %s' % (rv, rv - center, s))
+        return
+
+    if args.grep:
+        pat = args.grep.lower()
+        hits = [(r, s) for r, s in rows if pat in s.lower()]
+        print('=== 命中 "%s": %d 条 ===' % (args.grep, len(hits)))
+        for r, s in hits[:args.limit]:
+            if args.rva:
+                print('  0x%-9X %s' % (int(r, 16), s))
+            else:
+                print('  0x%-9X %s' % (int(r, 16), s))
+        if len(hits) > args.limit:
+            print('  ... 还有 %d 条（用 --limit 调大）' % (len(hits) - args.limit))
+        return
+
+    ap.print_help()
+
+
+if __name__ == '__main__':
+    main()
+
+```
+
+`tools/xref.py`:
+
+```py
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""xref.py — 静态交叉引用索引（只读 .org，零风险）
+
+对 .text 做一次线性反汇编（skipdata），把所有 rip 相对引用建成索引并缓存。
+之后查询任意 RVA 被谁引用、任意偏移 [reg+off] 被谁访问，都是毫秒级。
+
+用法:
+  python xref.py --build                      # 建立索引（约 1 分钟，只需一次）
+  python xref.py --to 0x2156B08               # 谁引用了这个 RVA（字符串/常量）
+  python xref.py --to 0x2156B08 --code 20     # 并反汇编命中点前 20 字节
+  python xref.py --field 0x6C6C               # 谁访问 [reg+0x6C6C]
+  python xref.py --field 0x6C6C --base rbx     # 只 [rbx+0x6C6C]
+  python xref.py --write 0x6C6C               # 只看"写"该字段的指令
+"""
+import io
+import os
+import sys
+import pickle
+import struct
+import argparse
+import collections
+
+try:
+    from capstone import Cs, CS_ARCH_X86, CS_MODE_64
+    from capstone.x86 import X86_OP_MEM, X86_REG_RIP
+except ImportError:
+    print('[!] pip install capstone')
+    sys.exit(1)
+
+# ---- 游戏可执行文件路径解析（不含任何硬编码本机路径） ----
+def pe_path(cli=None):
+    """优先级：--exe 参数 > 环境变量 NG4_EXE > tools/game_path.txt"""
+    p = cli or os.environ.get('NG4_EXE')
+    if not p:
+        for cand in (os.path.join(os.path.dirname(os.path.abspath(__file__)), 'game_path.txt'),):
+            if os.path.isfile(cand):
+                try:
+                    v = io.open(cand, encoding='utf-8').read().strip()
+                except Exception:
+                    v = ''
+                if v:
+                    p = v
+                    break
+    if not p or not os.path.isfile(p):
+        sys.exit('[!] 找不到游戏可执行文件。\n'
+                 '    请任选一种方式指定：\n'
+                 '      1) 命令行加 --exe "D:\\...\\NINJAGAIDEN4-Steam.exe"\n'
+                 '      2) 设置环境变量 NG4_EXE\n'
+                 '      3) 在 tools/game_path.txt 里写一行完整路径')
+    return p
+
+ORG = None
+HERE = os.path.dirname(os.path.abspath(__file__))
+IDX = os.path.join(HERE, 'xref.pkl')
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+
+
+class PE:
+    def __init__(self, path):
+        with open(path, 'rb') as f:
+            self.d = f.read()
+        d = self.d
+        e = self.u32(0x3C)
+        coff = e + 4
+        nsec = self.u16(coff + 2)
+        size_opt = self.u16(coff + 16)
+        opt = coff + 20
+        magic = self.u16(opt)
+        self.image_base = self.u64(opt + 24) if magic == 0x20B else self.u32(opt + 28)
+        sec = opt + size_opt
+        self.sections = []
+        for i in range(nsec):
+            b = sec + i * 40
+            name = d[b:b + 8].rstrip(b'\0').decode('ascii', 'replace')
+            vsize = self.u32(b + 8)
+            va = self.u32(b + 12)
+            rawsize = self.u32(b + 16)
+            rawptr = self.u32(b + 20)
+            self.sections.append((name, va, vsize, rawptr, rawsize))
+
+    def u16(self, o):
+        return struct.unpack_from('<H', self.d, o)[0]
+
+    def u32(self, o):
+        return struct.unpack_from('<I', self.d, o)[0]
+
+    def u64(self, o):
+        return struct.unpack_from('<Q', self.d, o)[0]
+
+    def rva2off(self, rva):
+        for name, va, vsize, rawptr, rawsize in self.sections:
+            if va <= rva < va + max(vsize, rawsize):
+                delta = rva - va
+                return rawptr + delta if delta < rawsize else None
+        return None
+
+    def read(self, rva, n):
+        o = self.rva2off(rva)
+        if o is None or o + n > len(self.d):
+            return None
+        return self.d[o:o + n]
+
+    def text(self):
+        for name, va, vsize, rawptr, rawsize in self.sections:
+            if name == '.text':
+                return va, min(vsize, rawsize)
+        raise ValueError('no .text')
+
+    def f32(self, rva):
+        b = self.read(rva, 4)
+        return None if b is None else struct.unpack('<f', b)[0]
+
+
+def build(pe):
+    tva, tsize = pe.text()
+    code = pe.read(tva, tsize)
+    md = Cs(CS_ARCH_X86, CS_MODE_64)
+    md.detail = True
+    md.skipdata = True
+    to_map = collections.defaultdict(list)      # 目标RVA -> [(ins_rva, mn, ops)]
+    field_map = collections.defaultdict(list)   # 偏移 -> [(ins_rva, mn, ops, base)]
+    n = 0
+    for ins in md.disasm(code, tva):
+        n += 1
+        if ins.id == 0 or ins.mnemonic.startswith('.'):
+            continue          # skipdata 伪指令
+        try:
+            operands = ins.operands
+        except Exception:
+            continue
+        for op in operands:
+            if op.type != X86_OP_MEM:
+                continue
+            m = op.mem
+            if m.base == X86_REG_RIP:
+                tgt = ins.address + ins.size + m.disp
+                to_map[tgt].append((ins.address, ins.mnemonic, ins.op_str))
+            elif m.disp and abs(m.disp) < 0x400000:
+                base = ins.reg_name(m.base) if m.base else ''
+                field_map[m.disp].append((ins.address, ins.mnemonic, ins.op_str, base))
+    print('[+] 反汇编 %d 条指令，rip 目标 %d 个，偏移 %d 个'
+          % (n, len(to_map), len(field_map)))
+    with open(IDX, 'wb') as f:
+        pickle.dump({'to': dict(to_map), 'field': dict(field_map)}, f)
+    print('[+] 索引 -> %s' % IDX)
+
+
+def load():
+    if not os.path.exists(IDX):
+        build(PE(args.exe or pe_path()))
+    with open(IDX, 'rb') as f:
+        return pickle.load(f)
+
+
+def show(pe, rva, code_bytes=0):
+    b = pe.read(rva, max(code_bytes, 8))
+    print('  0x%06X: %s' % (rva, b[:code_bytes or 8].hex(' ')))
+
+
+def find_callers(pe, target, limit=200):
+    """扫 .text 里的 E8/E9 rel32，找调用/跳转到 target 的位置。
+    找到后反汇编校验，排除把数据当指令的误报。"""
+    tva, tsize = pe.text()
+    code = pe.read(tva, tsize)
+    md = Cs(CS_ARCH_X86, CS_MODE_64)
+    out = []
+    for i in range(len(code) - 5):
+        if code[i] not in (0xE8, 0xE9):
+            continue
+        disp = struct.unpack_from('<i', code, i + 1)[0]
+        site = tva + i
+        if site + 5 + disp != target:
+            continue
+        # 校验：从该位置反汇编必须是 call/jmp
+        try:
+            ins = next(md.disasm(code[i:i + 8], site))
+        except StopIteration:
+            continue
+        if ins.mnemonic not in ('call', 'jmp'):
+            continue
+        out.append((site, ins.mnemonic))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--exe', default=None, help='游戏可执行文件路径')
+    ap.add_argument('--build', action='store_true')
+    ap.add_argument('--to', help='查询谁 rip 引用该 RVA')
+    ap.add_argument('--callers', help='查询谁 call/jmp 到该 RVA')
+    ap.add_argument('--field', help='查询谁访问 [reg+off]')
+    ap.add_argument('--base', help='配合 --field')
+    ap.add_argument('--write', action='store_true', help='只显示可能写该字段的指令')
+    ap.add_argument('--code', type=int, default=0, help='反汇编命中点前 N 字节')
+    ap.add_argument('--limit', type=int, default=300)
+    args = ap.parse_args()
+
+    pe = PE(args.exe or pe_path())
+    if args.build:
+        build(pe)
+        return
+    idx = load()
+
+    if args.to:
+        tgt = int(args.to, 16)
+        hits = idx['to'].get(tgt, [])
+        print('=== 引用 0x%X 的指令: %d 条 ===' % (tgt, len(hits)))
+        for r, mn, ops in hits[:args.limit]:
+            print('  exe+0x%06X  %-10s %s' % (r, mn, ops))
+            if args.code:
+                show(pe, r - args.code, args.code + 8)
+        return
+
+    if args.callers:
+        tgt = int(args.callers, 16)
+        hits = find_callers(pe, tgt)
+        print('=== call/jmp 到 0x%X 的位置: %d 条 ===' % (tgt, len(hits)))
+        for site, mn in hits[:args.limit]:
+            print('  exe+0x%06X  %s 0x%X' % (site, mn, tgt))
+            if args.code:
+                show(pe, site - args.code, args.code + 8)
+        return
+
+    if args.field:
+        off = int(args.field, 16)
+        hits = idx['field'].get(off, [])
+        if args.base:
+            hits = [h for h in hits if h[3] == args.base]
+        if args.write:
+            # 目的操作数是 [reg+off] 的，mnemonic 以 v/mov/add/sub/inc/dec/or/and 开头且第一个操作数是内存
+            def is_write(h):
+                mn, ops = h[1], h[2]
+                first = ops.split(',')[0].strip()
+                return first.startswith('[') and not mn.startswith('cmp') \
+                    and not mn.startswith('test') and mn != 'push'
+            hits = [h for h in hits if is_write(h)]
+        print('=== 访问 [reg+0x%X] 的指令: %d 条%s%s ==='
+              % (off, len(hits), '' if not args.base else ' (base=%s)' % args.base,
+                 ' [只写]' if args.write else ''))
+        bymn = collections.Counter(h[1] for h in hits)
+        print('  指令分布: %s' % dict(bymn.most_common(12)))
+        for h in hits[:args.limit]:
+            print('  exe+0x%06X  %-10s %s' % (h[0], h[1], h[2]))
+        return
+
+    ap.print_help()
+
+
+if __name__ == '__main__':
+    main()
+
+```

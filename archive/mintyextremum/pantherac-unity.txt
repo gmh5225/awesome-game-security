@@ -1,0 +1,2277 @@
+Project Path: arc_mintyextremum_pantherac-unity_9y5fsgqr
+
+Source Tree:
+
+```txt
+arc_mintyextremum_pantherac-unity_9y5fsgqr
+├── CHANGELOG.md
+├── CHANGELOG.md.meta
+├── Examples~
+│   └── panther-launcher.json
+├── LICENSE.md
+├── LICENSE.md.meta
+├── README.md
+├── README.md.meta
+├── README.ru.md
+├── README.ru.md.meta
+├── Runtime
+│   ├── PantherAC.Runtime.asmdef
+│   ├── PantherAC.Runtime.asmdef.meta
+│   ├── PantherAC.cs
+│   ├── PantherAC.cs.meta
+│   ├── PantherClient.cs
+│   └── PantherClient.cs.meta
+├── Runtime.meta
+├── Samples~
+│   └── RefusalScreen
+│       └── PantherRefusalScreen.cs
+├── Tests~
+│   ├── PantherTests.cs
+│   ├── UnityEngineStub.cs
+│   └── run-tests.ps1
+├── package.json
+└── package.json.meta
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+## 1.0.0
+
+- First release: `PantherAC` component created before the first scene, status file polling, `Violation` and `ProtectionLost` events, error codes, appeal code, help links, restart through the launcher, checks for forbidden launch switches and mod loaders.
+
+```
+
+`CHANGELOG.md.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: 71423183c544034bcc949f9fa24a477a
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`Examples~/panther-launcher.json`:
+
+```json
+{
+  "title": "My Game",
+  "game": "MyGame.exe",
+  "args": [],
+  "server_url": "https://CHANGE-ME.example.com",
+  "client_key": "pc_CHANGE_ME",
+  "server_key": "CHANGE_ME",
+  "banner": "launcher-banner.jpg",
+  "offline": "allow",
+  "on_kick": "notify",
+  "protect_process": true,
+  "help_url": "https://pantherac.pages.dev/en/codes"
+}
+
+```
+
+`LICENSE.md`:
+
+```md
+MIT License
+
+Copyright (c) 2026 PantherAC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`LICENSE.md.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: 3356df9c88c4107073134170d156d52d
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`README.md`:
+
+```md
+# PantherAC for Unity
+
+Unity package for [PantherAC](https://pantherac.pages.dev/en/), a server-side anti-cheat for PC games. Protection runs in a small launcher next to your game, so the game needs no native plugin. This package tells the game what the launcher decided: whether protection is on, why a player was refused, and the appeal code they quote to support.
+
+[Русская версия](README.ru.md)
+
+- Unity 2021.3 or later, Windows x64 builds with Mono or IL2CPP. Tested on Unity 6 and 2022.3 with Mono; IL2CPP and Unity 2021.3 are not tested yet (see [Tested](#tested)).
+- Runs in user mode, without a kernel driver.
+- Verdicts come from your PantherAC server, not from the player's machine.
+- The launcher window is in Russian for now. The [player help site](https://pantherac.pages.dev/en/codes) is in English and Russian.
+
+## How a launch works
+
+```text
+player ─▶ panther-launcher.exe
+            1. splash screen with your game's art
+            2. opens a session on the PantherAC server (public client key)
+            3. checks the machine: Secure Boot, TPM 2.0 attestation, IOMMU,
+               VBS/HVCI, hashes of the game's exe, UnityPlayer.dll,
+               GameAssembly.dll and global-metadata.dat (IL2CPP) or the
+               Managed assemblies (Mono)
+            4. server says allow ─▶ the game starts suspended, its memory is
+               closed to other programs, then it runs
+               server says kick  ─▶ a window with the error code and the appeal
+                                    code; the game does not start
+            5. reports every 15 s while the game runs
+            6. game closed ─▶ session ends
+```
+
+While the game runs, the launcher watches it from outside: executable memory outside modules, manually mapped DLLs, injected threads, debuggers, speedhacks on the timing functions, hardware breakpoints, proxy DLLs such as `winhttp.dll` or `version.dll` in the game folder, and cheat tools running next to the game. Overlays from Steam, Discord, OBS, NVIDIA, AMD and other signed vendors are allowed.
+
+## What is in this repository
+
+| Path | Purpose |
+|---|---|
+| `Runtime/` | The `Panther.PantherAC` component and `PantherClient`, the logic behind it |
+| `Samples~/RefusalScreen/` | A refusal screen to start from, importable from the Package Manager |
+| `Examples~/panther-launcher.json` | Launcher settings, goes next to `panther-launcher.exe` |
+| `Tests~/` | Logic tests that run outside Unity (see [Tested](#tested)) |
+
+Folders ending in `~` are not imported by Unity.
+
+`panther-launcher.exe` (the launcher) and `panther-agent.exe` (build hashes and self-tests) come with your PantherAC plan. They are not in this repository.
+
+## Install
+
+1. In Unity open **Window → Package Manager → + → Add package from git URL** and enter `https://github.com/mintyextremum/pantherac-unity.git`. Or download this repository and use **Add package from disk** on its `package.json`.
+2. Nothing goes into a scene: the component creates itself before the first scene loads and lives until the game closes.
+3. Build for Windows x64, then put `panther-launcher.exe`, `panther-launcher.json` and your banner image next to the game's exe (beside `UnityPlayer.dll` and the `_Data` folder).
+4. Players start `panther-launcher.exe`: point your store's launch option at it. Keep its file name, because `RelaunchThroughLauncher()` looks for it.
+5. In your server policy set `engine = "unity"` under `[client]`. The server then checks the Unity switches listed below, and `panther-agent build-hashes` knows which files to hash.
+
+## Launcher settings
+
+```json
+{
+  "title": "My Game",
+  "game": "MyGame.exe",
+  "args": [],
+  "server_url": "https://CHANGE-ME.example.com",
+  "client_key": "pc_CHANGE_ME",
+  "server_key": "CHANGE_ME",
+  "banner": "launcher-banner.jpg",
+  "offline": "allow",
+  "on_kick": "notify",
+  "protect_process": true,
+  "help_url": "https://pantherac.pages.dev/en/codes"
+}
+```
+
+| Field | Values |
+|---|---|
+| `client_key` | A public client key from your server. It can only open a session. Never put server or admin keys in a game build |
+| `server_key` | Required. The server's public signing key. The launcher checks every server reply against it, so a fake server, a proxy or a `hosts` entry cannot answer for yours (`HERMES-408`) |
+| `banner` | Splash image, JPEG, PNG or BMP, 1120×380. The launcher does not print the title, so put it in the art |
+| `offline` | `allow`: server unreachable, the game starts with `PANTHER_STATE=offline`. `block`: it does not start |
+| `on_kick` | `notify`: the game learns the verdict through this package and decides what to show. `close_game`: the launcher closes the game and shows the reason |
+| `protect_process` | `true` (default): the game's memory is closed to programs run without admin rights. This also blocks injected overlays and Windows crash dumps |
+| `help_url` | Help page for the error codes. The **Подробнее** (Details) button opens it on the code, e.g. `…/codes#AEGIS-101`. Empty: no button |
+
+A player can edit `panther-launcher.json`. To stop that, the settings can be built into the launcher; ask for such a build with your plan.
+
+## In C#
+
+```csharp
+using System.Collections.Generic;
+using Panther;
+using UnityEngine;
+
+public sealed class Protection : MonoBehaviour
+{
+    void Start()
+    {
+        if (!Application.isEditor)
+        {
+            // A build started without the launcher restarts through it.
+            if (!PantherAC.StartedByLauncher())
+            {
+                if (!PantherAC.RelaunchThroughLauncher())
+                    Application.Quit();
+                return;
+            }
+            if (PantherAC.ForbiddenArguments().Length > 0 || PantherAC.ModLoaderTraces().Length > 0)
+            {
+                ShowBlockedScreen(...);
+                return;
+            }
+        }
+        PantherAC.Violation += OnViolation;
+        PantherAC.ProtectionLost += OnProtectionLost;
+    }
+
+    void OnViolation(string action, IReadOnlyList<PantherMessage> messages)
+    {
+        // Lines like "AEGIS-101 · Secure Boot is off. …", the appeal code
+        // and a link for a "Details" button (empty without help_url).
+        var codes = PantherAC.GetErrorCodes();
+        ShowBlockedScreen(PantherAC.GetHintLines(), PantherAC.GetAppealCode(),
+            PantherAC.GetHelpUrl(codes.Length > 0 ? codes[0] : ""));
+    }
+
+    void OnProtectionLost()
+    {
+        ShowBlockedScreen(new[] { PantherAC.CodeProtectionLost + " · The launcher stopped responding" },
+            PantherAC.GetAppealCode(), PantherAC.GetHelpUrl(PantherAC.CodeProtectionLost));
+    }
+}
+```
+
+The **Refusal screen** sample (Package Manager → PantherAC → Samples) does all of this with a plain IMGUI screen you can replace.
+
+| Member of `Panther.PantherAC` | What it gives |
+|---|---|
+| `StartedByLauncher()` | The game was started by the launcher, online or offline |
+| `IsProtected()` | The launcher is alive and reporting |
+| `IsAllowed()` | Protected and the verdict is `allow`. Always true in the Editor |
+| `GetAction()`, `GetVerdict()`, `GetTrust()` | The server's decision: `allow`, `kick` or `ban`; verdict; trust 0–100 |
+| `GetErrorCodes()`, `GetHintLines()`, `GetMessages()` | Why the player was refused. Hidden checks arrive only as `ARGUS-500` |
+| `GetAppealCode()` | The code a player sends to support, e.g. `D857-2A8B-C1F0` |
+| `GetHelpUrl(code)`, `OpenHelp(code)` | The help page opened on that code |
+| `RelaunchThroughLauncher()` | Restarts the game through the launcher |
+| `ForbiddenArguments()` | Forbidden switches and variables found in this run, see below |
+| `ModLoaderTraces()` | Traces of BepInEx, MelonLoader and Unity Doorstop, see below |
+| `SessionId`, `Mode`, `Status` | The session your game server asks PantherAC about; the raw state |
+| events `StatusChanged`, `Violation`, `ProtectionLost` | Changes of the launcher's status, raised on the main thread |
+
+Codes the game shows itself: `CodeForbiddenArgs` (`DAEDALUS-302`), `CodeNoLauncher` (`DAEDALUS-307`), `CodeForeignDll` (`DAEDALUS-308`), `CodeProtectionLost` (`HERMES-407`), `CodeHidden` (`ARGUS-500`).
+
+`PantherClient` has no Unity dependency. Use it directly if you poll on your own schedule.
+
+## What counts as forbidden
+
+The launcher reports these switches to your server before the game starts, as `DAEDALUS-302`. What happens then is up to your policy:
+- with the `strict` preset the game does not start;
+- with `relaxed` and `balanced` it starts, and the session loses 30 or 45 trust points;
+- to refuse the player under any preset, add this to the policy:
+
+```toml
+[checks."build.forbidden_argument"]
+action = "kick"
+```
+
+`ForbiddenArguments()` repeats the check inside the game, for a game started some other way. It also checks their effects, which a tool can cause without the switch (attaching a debugger later, for one).
+
+| Switch | Why |
+|---|---|
+| `-batchmode`, `-nographics` | No window and no rendering: a bot farm. Effects checked: `Application.isBatchMode`, a `Null` graphics device |
+| `-parentHWND` | The game runs inside another program's window |
+| `-wait-for-managed-debugger`, `-wait-for-native-debugger` | Waits for a debugger. Effects checked: `Debugger.IsAttached`, `IsDebuggerPresent` |
+| `-profiler-enable`, `-profiler-log-file`, `-deepprofiling` | Profiler of a development build |
+
+Graphics switches such as `-force-d3d11` or `-force-vulkan` are allowed: players use them to work around driver problems.
+
+The launcher also does not pass these environment variables to the game, and `ForbiddenArguments()` names any it finds: `MONO_*` (Mono options and assembly paths), `DNSPY_UNITY_DBG*`, `DOORSTOP_*`, `UNITY_GIVE_CHANCE_TO_ATTACH_DEBUGGER`, the .NET profiler variables (`COR_*`, `CORECLR_*`), `DOTNET_STARTUP_HOOKS` and Vulkan layer paths (`VK_INSTANCE_LAYERS`, `VK_LAYER_PATH`, `VK_ADD_LAYER_PATH`).
+
+## Mod loaders
+
+BepInEx and MelonLoader load through Unity Doorstop: a `winhttp.dll` or `version.dll` beside the game that Windows loads in place of its own. The launcher reports such a library as a foreign DLL (`DAEDALUS-308`). With the `balanced` and `strict` presets the player is refused; with `relaxed` the session loses 40 trust points. Libraries signed by Microsoft do not count: Unity 6 puts the D3D12 Agility SDK (`D3D12\D3D12Core.dll`) beside the game, and some games ship the C++ runtime. `ModLoaderTraces()` reports, for your own screen:
+
+- `BepInEx`, `MelonLoader`, `UserLibs`, `doorstop_config.ini` or `.doorstop_version` beside the game;
+- any DLL beside the game named like a library in `System32`;
+- loader and patching assemblies loaded into the game: BepInEx, MelonLoader, Harmony, MonoMod, UnityExplorer. With IL2CPP, loaders run their own runtime and only their files show.
+
+## After each build
+
+```powershell
+.\panther-agent.exe build-hashes .\Build\MyGame.exe
+```
+
+Paste the output into the `[builds]` section of your server policy. The agent recognises a Unity build by its `_Data` folder (or use `--engine unity`) and hashes the exe and DLLs beside it, `GameAssembly.dll`, `global-metadata.dat`, `boot.config`, the Managed assemblies and the native plugins. A changed file is then reported as `build.unknown`. It also warns about mod-loader files left in the build folder.
+
+## Limits
+
+- This package runs inside the game, and a player can patch it out. Use it to tell players what to fix and to gate menus. Anything that matters (matchmaking, leaderboards, online progress) must be decided by your server, which asks PantherAC about the session.
+- File hashes catch a modified game only when the server knows the right hashes.
+- Memory protection does not stop a program run as administrator. The launcher's handle checks see it; only a kernel driver would stop it.
+
+## Tested
+
+What was checked, and what was not:
+
+- **Checked in Unity.** The package was added to new projects in Unity 6000.6.12f1 and 2022.3.62f3 and built into Windows x64 players with Mono. Unity imported it without changing any `.meta` file. The package gave no build warnings, and the Refusal screen sample compiled in both projects. The players were run through `panther-launcher.exe` against a PantherAC server. A test script logged what the package reported:
+  - started by the launcher: protected, `allow`, the appeal code;
+  - a ban through the server API in mid-game: `Violation` with `NEMESIS-601` after the next report;
+  - the launcher stopped in mid-game: `ProtectionLost` after 30 seconds;
+  - `boot.config` changed after `build-hashes`: `DAEDALUS-301`;
+  - `-batchmode` passed through the launcher: `DAEDALUS-302` on the server, and the switch listed by `ForbiddenArguments()`. With the check set to `kick`, the game did not start;
+  - `DOORSTOP_ENABLED`, `MONO_ENV_OPTIONS` and `VK_INSTANCE_LAYERS` set for the launcher did not reach the game;
+  - started directly: `RelaunchThroughLauncher()` restarted the game protected, with its arguments;
+  - `ForbiddenArguments()` named `-profiler-enable`, `COR_ENABLE_PROFILING` and `DOORSTOP_ENABLED`;
+  - `ModLoaderTraces()` named `BepInEx`, `doorstop_config.ini` and a fake `msimg32.dll`.
+
+  All of these were run on Unity 6. On 2022.3, only the launcher start and the ban were run.
+- **Checked in the Unity Editor.** Unity Test Framework 1.8 ran Play Mode tests on Unity 6000.6.12f1:
+  - the package made one hidden `PantherAC` object under DontDestroyOnLoad;
+  - the mode was `Editor`, `IsAllowed()` was true, and `RelaunchThroughLauncher()` returned false;
+  - with `Time.timeScale` at 0 the package kept polling and raised no events;
+  - the Refusal screen sample stayed hidden, and nothing was logged to the console;
+  - Play Mode entered twice with domain reload turned off: each time the package started with a new client and one object.
+- **Checked on screen.** The Refusal screen sample was added to a Unity 6 Mono player, and the player captured its own screen:
+  - started without `panther-launcher.exe` in its folder: "Start the game with its launcher", `DAEDALUS-307` and **Quit**;
+  - banned through the server API in mid-game: "Access to the game is closed", the `NEMESIS-601` hint, the appeal code, **Details** and **Quit**.
+- **Checked.** The C# was compiled with Roslyn as C# 7.3 with warnings as errors, against .NET Framework 4.x and a small stand-in for the `UnityEngine` types the package uses. It was built twice: as a Windows build sees it and as other platforms see it.
+- **Checked.** 51 logic checks passed in both builds (`Tests~/run-tests.ps1`): the modes without the launcher, offline, protected and in the Editor; `allow`, `kick` and `ban` from the status file; a status file from another session; `ProtectionLost`; appeal code and help links; matching of switches and variables; mod-loader files; and the launcher replacing the status file while the package reads it.
+- **Not checked.** IL2CPP players (the IL2CPP module was not installed), Unity 2021.3, and the Editor and on-screen checks on 2022.3.
+
+To run the tests you need Visual Studio, its Build Tools or a .NET SDK, but not Unity:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "Tests~\run-tests.ps1"
+```
+
+## Error codes
+
+Every refusal has a code from one of seven families: AEGIS 1xx platform, THEMIS 2xx TPM, DAEDALUS 3xx files and launch, HERMES 4xx connection, ARGUS 5xx hidden checks, NEMESIS 6xx bans, HEPHAESTUS 7xx drivers. Codes never change between versions. Steps for players: [pantherac.pages.dev/en/codes](https://pantherac.pages.dev/en/codes).
+
+## Getting PantherAC
+
+Small indie games, up to 1,000 players a month, are free. Plans and prices: [pantherac.pages.dev/en/connect](https://pantherac.pages.dev/en/connect). Requests: Commerce.PantherAC@proton.me.
+
+## License
+
+The package in this repository is under the [MIT License](LICENSE.md). The launcher, agent and server are not open source.
+
+```
+
+`README.md.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: 3b752f10ae92d080b10a3488b84d3c10
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`README.ru.md`:
+
+```md
+# PantherAC для Unity
+
+Пакет Unity для [PantherAC](https://pantherac.pages.dev/), серверного античита для игр на ПК. Защита работает в небольшом лаунчере рядом с игрой, поэтому игре не нужен нативный плагин. Пакет сообщает игре решение лаунчера: включена ли защита, почему игрока не пустили и какой у него код обращения для поддержки.
+
+[English version](README.md)
+
+- Unity 2021.3 и новее, сборки под Windows x64 на Mono или IL2CPP. Проверено на Unity 6 и 2022.3 с Mono; IL2CPP и Unity 2021.3 пока не проверены (см. [Что проверено](#что-проверено)).
+- Работает в пользовательском режиме, без драйвера ядра.
+- Решения принимает ваш сервер PantherAC, а не машина игрока.
+- Окно лаунчера пока только на русском. [Справка для игроков](https://pantherac.pages.dev/codes) на русском и английском.
+
+## Как проходит запуск
+
+```text
+игрок ─▶ panther-launcher.exe
+           1. заставка с артом игры
+           2. открывает сессию на сервере PantherAC (публичный ключ клиента)
+           3. проверяет машину: Secure Boot, аттестация TPM 2.0, IOMMU,
+              VBS/HVCI, хэши exe, UnityPlayer.dll, GameAssembly.dll и
+              global-metadata.dat (IL2CPP) или сборок Managed (Mono)
+           4. сервер ответил allow ─▶ игра создаётся приостановленной,
+              её память закрывается от других программ, игра запускается
+              сервер ответил kick  ─▶ окно с кодом ошибки и кодом обращения,
+                                      игра не стартует
+           5. отчёты каждые 15 с, пока игра работает
+           6. игра закрыта ─▶ сессия завершена
+```
+
+Пока игра работает, лаунчер смотрит в неё снаружи:
+- исполняемая память вне модулей;
+- DLL, загруженные вручную;
+- внедрённые потоки и отладчики;
+- спидхак на функциях времени и аппаратные точки останова;
+- подменные DLL вроде `winhttp.dll` или `version.dll` в папке игры;
+- программы для взлома рядом с игрой.
+
+Оверлеи Steam, Discord, OBS, NVIDIA, AMD и других подписанных издателей разрешены.
+
+## Что в репозитории
+
+| Путь | Зачем |
+|---|---|
+| `Runtime/` | Компонент `Panther.PantherAC` и `PantherClient` с логикой |
+| `Samples~/RefusalScreen/` | Готовый экран отказа, импортируется из Package Manager |
+| `Examples~/panther-launcher.json` | Настройки лаунчера, кладутся рядом с `panther-launcher.exe` |
+| `Tests~/` | Тесты логики, работают без Unity (см. [Что проверено](#что-проверено)) |
+
+Папки с `~` на конце Unity не импортирует.
+
+`panther-launcher.exe` (лаунчер) и `panther-agent.exe` (хэши сборки, самопроверка) выдаются вместе с тарифом PantherAC. В этом репозитории их нет.
+
+## Установка
+
+1. В Unity откройте **Window → Package Manager → + → Add package from git URL** и введите `https://github.com/mintyextremum/pantherac-unity.git`. Или скачайте репозиторий и выберите **Add package from disk** с его `package.json`.
+2. В сцену ничего добавлять не нужно: компонент создаёт себя до загрузки первой сцены и живёт, пока игра открыта.
+3. Соберите игру под Windows x64 и положите рядом с её exe (там же, где `UnityPlayer.dll` и папка `_Data`) файлы `panther-launcher.exe`, `panther-launcher.json` и картинку заставки.
+4. Игроки запускают `panther-launcher.exe`: укажите его в параметрах запуска магазина. Имя файла не меняйте, его ищет `RelaunchThroughLauncher()`.
+5. В политике сервера в разделе `[client]` укажите `engine = "unity"`. Сервер начнёт проверять ключи Unity из списка ниже, а `panther-agent build-hashes` будет знать, какие файлы хэшировать.
+
+## Настройки лаунчера
+
+Пример лежит в [`Examples~/panther-launcher.json`](Examples~/panther-launcher.json). В поле `game` укажите exe игры, например `MyGame.exe`.
+
+| Поле | Значения |
+|---|---|
+| `client_key` | Публичный ключ клиента с вашего сервера. Умеет только открыть сессию. Серверные и админские ключи в сборку игры не кладите |
+| `server_key` | Обязательный. Публичный ключ подписи сервера. Лаунчер проверяет им каждый ответ, поэтому чужой сервер, прокси или запись в `hosts` не могут ответить вместо вашего (`HERMES-408`) |
+| `banner` | Картинка заставки: JPEG, PNG или BMP, 1120×380. Название игры лаунчер не пишет, оно должно быть на картинке |
+| `offline` | `allow`: сервер недоступен, игра стартует с `PANTHER_STATE=offline`. `block`: не стартует |
+| `on_kick` | `notify`: игра узнаёт о вердикте через пакет и сама решает, что показать. `close_game`: лаунчер закрывает игру и показывает причину |
+| `protect_process` | `true` (по умолчанию): память игры закрыта от программ без прав администратора. Заодно не работают внедряемые оверлеи и аварийные дампы Windows |
+| `help_url` | Страница справки с кодами. Кнопка «Подробнее» открывает её сразу на коде, например `…/codes#AEGIS-101`. Пусто: кнопки нет |
+
+Игрок может отредактировать `panther-launcher.json`. Чтобы это не работало, настройки можно вшить в лаунчер при сборке. Такую сборку запросите вместе с тарифом.
+
+## В C#
+
+Пример кода и таблица методов: в [английском README](README.md#in-c), код там одинаковый. Готовый экран отказа есть в примере **Refusal screen** (Package Manager → PantherAC → Samples). Коротко:
+
+- `StartedByLauncher()`, `IsProtected()`, `IsAllowed()` — состояние защиты;
+- `GetErrorCodes()`, `GetHintLines()`, `GetAppealCode()`, `GetHelpUrl(code)`, `OpenHelp(code)` — что показать игроку;
+- `RelaunchThroughLauncher()` — перезапуск игры через лаунчер;
+- `ForbiddenArguments()` — запрещённые ключи и переменные окружения;
+- `ModLoaderTraces()` — следы BepInEx, MelonLoader и Unity Doorstop;
+- `SessionId` — сессия, о которой ваш игровой сервер спрашивает PantherAC;
+- события `StatusChanged`, `Violation`, `ProtectionLost`, приходят в главном потоке.
+
+`PantherClient` не зависит от Unity, его можно опрашивать по своему расписанию.
+
+## Что запрещено
+
+Об этих ключах лаунчер сообщает серверу до запуска игры, с кодом `DAEDALUS-302`. Дальше решает ваша политика:
+- в пресете `strict` игра не запускается;
+- в `relaxed` и `balanced` игра запускается, а сессия теряет 30 или 45 пунктов доверия;
+- чтобы не пускать игрока при любом пресете, добавьте в политику:
+
+```toml
+[checks."build.forbidden_argument"]
+action = "kick"
+```
+
+`ForbiddenArguments()` повторяет проверку внутри игры, если её запустили в обход лаунчера. Ещё он проверяет последствия: инструмент может добиться того же без ключа, например подключить отладчик позже.
+
+| Ключ | Почему |
+|---|---|
+| `-batchmode`, `-nographics` | Без окна и отрисовки: ферма ботов. Последствия: `Application.isBatchMode`, графическое устройство `Null` |
+| `-parentHWND` | Игра встраивается в окно другой программы |
+| `-wait-for-managed-debugger`, `-wait-for-native-debugger` | Ждёт отладчик. Последствия: `Debugger.IsAttached`, `IsDebuggerPresent` |
+| `-profiler-enable`, `-profiler-log-file`, `-deepprofiling` | Профайлер development-сборки |
+
+Графические ключи вроде `-force-d3d11` и `-force-vulkan` разрешены: игроки обходят ими проблемы драйверов.
+
+Ещё лаунчер не передаёт игре переменные окружения, а `ForbiddenArguments()` называет найденные:
+- `MONO_*` — настройки Mono и пути к сборкам;
+- `DNSPY_UNITY_DBG*`, `UNITY_GIVE_CHANCE_TO_ATTACH_DEBUGGER` — отладчик;
+- `DOORSTOP_*` — Unity Doorstop;
+- `COR_*`, `CORECLR_*`, `DOTNET_STARTUP_HOOKS` — профайлеры и хуки .NET;
+- `VK_INSTANCE_LAYERS`, `VK_LAYER_PATH`, `VK_ADD_LAYER_PATH` — слои Vulkan из папки.
+
+## Загрузчики модов
+
+BepInEx и MelonLoader грузятся через Unity Doorstop: `winhttp.dll` или `version.dll` рядом с игрой, которую Windows загружает вместо своей. Такую библиотеку лаунчер передаёт серверу как чужую DLL (`DAEDALUS-308`). В пресетах `balanced` и `strict` игрока не пускают, в `relaxed` сессия теряет 40 пунктов доверия. Библиотеки с подписью Microsoft не считаются: Unity 6 кладёт рядом с игрой D3D12 Agility SDK (`D3D12\D3D12Core.dll`), а некоторые игры везут с собой среду выполнения C++. Для вашего экрана `ModLoaderTraces()` сообщает:
+- `BepInEx`, `MelonLoader`, `UserLibs`, `doorstop_config.ini` или `.doorstop_version` рядом с игрой;
+- DLL рядом с игрой с именем библиотеки из `System32`;
+- сборки загрузчиков и библиотек патчинга внутри игры: BepInEx, MelonLoader, Harmony, MonoMod, UnityExplorer. С IL2CPP загрузчики приносят свой рантайм, и видны только их файлы.
+
+## После каждой сборки
+
+```powershell
+.\panther-agent.exe build-hashes .\Build\MyGame.exe
+```
+
+Вывод вставьте в раздел `[builds]` политики сервера. Агент узнаёт сборку Unity по папке `_Data` (или укажите `--engine unity`). Он хэширует exe и DLL рядом с ним, `GameAssembly.dll`, `global-metadata.dat`, `boot.config`, сборки Managed и нативные плагины. Изменённый файл после этого даёт `build.unknown`. Файлы загрузчиков модов в папке сборки агент показывает предупреждением.
+
+## Пределы
+
+- Пакет работает внутри игры, и игрок может его вырезать. Он нужен, чтобы сказать игроку, что исправить, и закрыть меню. Всё важное (подбор матчей, таблицы рекордов, прогресс в сети) решает ваш сервер, который спрашивает PantherAC о сессии.
+- Хэши файлов ловят изменённую игру, только если сервер знает правильные хэши.
+- Программу, запущенную от администратора, защита памяти не останавливает. Её видит проверка хэндлов, а остановит только драйвер ядра.
+
+## Что проверено
+
+- **Проверено в Unity.** Пакет добавлен в новые проекты Unity 6000.6.12f1 и 2022.3.62f3. Проекты собраны в плееры Windows x64 на Mono. Unity импортировал пакет, не изменив ни одного файла `.meta`. Сборка прошла без предупреждений от пакета, пример Refusal screen скомпилировался в обоих проектах. Плееры запускались через `panther-launcher.exe` с сервером PantherAC, тестовый скрипт записывал, что сообщает пакет:
+  - запуск через лаунчер: защита включена, `allow`, код обращения;
+  - бан через API сервера посреди игры: `Violation` с `NEMESIS-601` после следующего отчёта;
+  - лаунчер остановлен посреди игры: `ProtectionLost` через 30 секунд;
+  - `boot.config` изменён после `build-hashes`: `DAEDALUS-301`;
+  - `-batchmode` через лаунчер: `DAEDALUS-302` на сервере, ключ в `ForbiddenArguments()`, а с `kick` для этой проверки игра не запустилась;
+  - `DOORSTOP_ENABLED`, `MONO_ENV_OPTIONS` и `VK_INSTANCE_LAYERS`, заданные лаунчеру, до игры не дошли;
+  - запуск напрямую: `RelaunchThroughLauncher()` перезапустил игру под защитой с теми же аргументами;
+  - `ForbiddenArguments()` назвал `-profiler-enable`, `COR_ENABLE_PROFILING` и `DOORSTOP_ENABLED`;
+  - `ModLoaderTraces()` назвал `BepInEx`, `doorstop_config.ini` и поддельную `msimg32.dll`.
+
+  Все проверки шли на Unity 6. На 2022.3 проверены только запуск через лаунчер и бан.
+- **Проверено в редакторе Unity.** Тесты Play Mode на Unity 6000.6.12f1, Unity Test Framework 1.8:
+  - пакет создал один скрытый объект `PantherAC` в DontDestroyOnLoad;
+  - режим `Editor`, `IsAllowed()` возвращает true, `RelaunchThroughLauncher()` возвращает false;
+  - при `Time.timeScale` = 0 пакет продолжил опрос и не поднял событий;
+  - пример Refusal screen остался скрытым, в консоли ничего не появилось;
+  - Play Mode запущен дважды с выключенной перезагрузкой домена: каждый раз пакет начинал с нового клиента и одного объекта.
+- **Проверено на экране.** Пример Refusal screen добавлен в плеер Unity 6 на Mono, плеер сам снимал свой экран:
+  - запуск без `panther-launcher.exe` в папке: «Start the game with its launcher», `DAEDALUS-307` и кнопка **Quit**;
+  - бан через API сервера посреди игры: «Access to the game is closed», подсказка `NEMESIS-601`, код обращения, кнопки **Details** и **Quit**.
+- **Проверено.** Код собран компилятором Roslyn как C# 7.3, предупреждения считаются ошибками. Сборка шла против .NET Framework 4.x и небольшой заглушки типов `UnityEngine`, которыми пользуется пакет. Собрано два варианта: как его видит сборка под Windows и как другие платформы.
+- **Проверено.** В обоих вариантах прошла 51 проверка логики (`Tests~/run-tests.ps1`):
+  - режимы без лаунчера, офлайн, под защитой и в редакторе;
+  - `allow`, `kick` и `ban` из файла статуса;
+  - файл статуса от чужой сессии;
+  - `ProtectionLost`;
+  - код обращения и ссылки справки;
+  - сопоставление ключей и переменных;
+  - файлы загрузчиков модов;
+  - лаунчер заменяет файл статуса, пока пакет его читает.
+- **Не проверено.** Сборки на IL2CPP (модуль IL2CPP не был установлен), Unity 2021.3, проверки в редакторе и на экране на 2022.3.
+
+Для тестов нужны Visual Studio, её Build Tools или .NET SDK, Unity не нужна:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "Tests~\run-tests.ps1"
+```
+
+## Коды ошибок
+
+У каждого отказа есть код из одного из семи семейств:
+- AEGIS 1xx — платформа;
+- THEMIS 2xx — TPM;
+- DAEDALUS 3xx — файлы и запуск;
+- HERMES 4xx — связь;
+- ARGUS 5xx — скрытые проверки;
+- NEMESIS 6xx — блокировки;
+- HEPHAESTUS 7xx — драйверы.
+
+Коды не меняются между версиями. Шаги для игроков: [pantherac.pages.dev/codes](https://pantherac.pages.dev/codes).
+
+## Подключение
+
+Небольшим инди-играм, до 1000 игроков в месяц, бесплатно. Тарифы: [pantherac.pages.dev/connect](https://pantherac.pages.dev/connect). Заявки: Commerce.PantherAC@proton.me.
+
+## Лицензия
+
+Пакет в этом репозитории распространяется по [лицензии MIT](LICENSE.md). Лаунчер, агент и сервер не открыты.
+
+```
+
+`README.ru.md.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: a27998560977de7ee54f7b98965650e3
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`Runtime.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: f1d4636efc6222e3a7c6043635ca6d46
+folderAsset: yes
+DefaultImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`Runtime/PantherAC.Runtime.asmdef`:
+
+```asmdef
+{
+    "name": "PantherAC.Runtime",
+    "rootNamespace": "Panther",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
+
+```
+
+`Runtime/PantherAC.Runtime.asmdef.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: 8efe8a4f0b2e49dc6bedc7aa12d9abfe
+AssemblyDefinitionImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`Runtime/PantherAC.cs`:
+
+```cs
+// PantherAC for Unity. panther-launcher.exe starts protection, then starts
+// the game with a few environment variables. This component reads them and
+// mirrors the verdict the launcher keeps writing to a small status file.
+//
+// It creates itself before the first scene loads: nothing to add to a scene.
+//
+// Everything here runs on the player's machine and can be patched out
+// together with the rest of the game. Use it to tell the player what to fix
+// and to gate menus. Anything that matters (leaderboards, matchmaking,
+// progression stored online) must be decided by a server that asks PantherAC
+// about SessionId.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+namespace Panther
+{
+    [DisallowMultipleComponent]
+    [AddComponentMenu("")]
+    public sealed class PantherAC : MonoBehaviour
+    {
+        // Error codes the game shows itself (see PantherClient).
+        public const string CodeForbiddenArgs = PantherClient.CodeForbiddenArgs;
+        public const string CodeNoLauncher = PantherClient.CodeNoLauncher;
+        public const string CodeForeignDll = PantherClient.CodeForeignDll;
+        public const string CodeProtectionLost = PantherClient.CodeProtectionLost;
+        public const string CodeHidden = PantherClient.CodeHidden;
+
+        static PantherClient client;
+        static PantherAC instance;
+        float nextPoll;
+
+        /// <summary>The state behind the static members, for code that prefers an object.</summary>
+        public static PantherClient Client
+        {
+            get
+            {
+                if (client == null)
+                    client = new PantherClient(Application.isEditor);
+                return client;
+            }
+        }
+
+        // Enter Play Mode without a domain reload keeps statics: start clean.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            client = null;
+            instance = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Bootstrap()
+        {
+            if (instance != null)
+                return;
+            var go = new GameObject("PantherAC");
+            go.hideFlags = HideFlags.HideInHierarchy | HideFlags.HideInInspector;
+            DontDestroyOnLoad(go);
+            go.AddComponent<PantherAC>();
+        }
+
+        void Awake()
+        {
+            if (instance != null && instance != this)
+            {
+                Destroy(this);
+                return;
+            }
+            instance = this;
+            Client.Poll();
+            nextPoll = Time.unscaledTime + (float)PantherClient.PollSeconds;
+        }
+
+        void Update()
+        {
+            // Unscaled: a paused game (timeScale 0) still hears from the launcher.
+            if (Time.unscaledTime < nextPoll)
+                return;
+            nextPoll = Time.unscaledTime + (float)PantherClient.PollSeconds;
+            Client.Poll();
+        }
+
+        void OnDestroy()
+        {
+            if (instance == this)
+                instance = null;
+        }
+
+        /// <summary>Raised whenever the state, verdict, action or trust changes.</summary>
+        public static event Action<PantherStatus> StatusChanged
+        {
+            add { Client.StatusChanged += value; }
+            remove { Client.StatusChanged -= value; }
+        }
+
+        /// <summary>Raised once, when the action becomes "kick" or "ban".</summary>
+        public static event Action<string, IReadOnlyList<PantherMessage>> Violation
+        {
+            add { Client.Violation += value; }
+            remove { Client.Violation -= value; }
+        }
+
+        /// <summary>Raised once, when the launcher stops refreshing the status file.</summary>
+        public static event Action ProtectionLost
+        {
+            add { Client.ProtectionLost += value; }
+            remove { Client.ProtectionLost -= value; }
+        }
+
+        public static PantherMode Mode { get { return Client.Mode; } }
+        public static string SessionId { get { return Client.SessionId; } }
+        public static string ServerUrl { get { return Client.ServerUrl; } }
+        /// <summary>Last status read from the launcher.</summary>
+        public static PantherStatus Status { get { return Client.Status; } }
+
+        /// <summary>The game was started by the launcher, online or offline.</summary>
+        public static bool StartedByLauncher() { return Client.StartedByLauncher(); }
+        /// <summary>The launcher is alive and reporting.</summary>
+        public static bool IsProtected() { return Client.IsProtected(); }
+        /// <summary>Protected and the verdict is "allow". Always true in the Editor.</summary>
+        public static bool IsAllowed() { return Client.IsAllowed(); }
+        /// <summary>allow, kick or ban.</summary>
+        public static string GetAction() { return Client.GetAction(); }
+        public static string GetVerdict() { return Client.GetVerdict(); }
+        public static int GetTrust() { return Client.GetTrust(); }
+        public static IReadOnlyList<PantherMessage> GetMessages() { return Client.GetMessages(); }
+        public static string[] GetHintLines(bool withCodes = true) { return Client.GetHintLines(withCodes); }
+        public static string[] GetErrorCodes() { return Client.GetErrorCodes(); }
+        public static string GetAppealCode() { return Client.GetAppealCode(); }
+        public static string GetHelpUrl(string code = "") { return Client.GetHelpUrl(code); }
+
+        /// <summary>Opens the help page on code. False without help_url.</summary>
+        public static bool OpenHelp(string code = "")
+        {
+            var url = GetHelpUrl(code);
+            if (url.Length == 0)
+                return false;
+            Application.OpenURL(url);
+            return true;
+        }
+
+        /// <summary>Folder of the game's exe (Application.dataPath is its _Data folder).</summary>
+        public static string GameFolder()
+        {
+            return Path.GetDirectoryName(Application.dataPath) ?? "";
+        }
+
+        /// <summary>
+        /// Restarts the game through the launcher. Call it when
+        /// StartedByLauncher() is false in a build. Returns false when the
+        /// launcher is missing or could not be started.
+        /// </summary>
+        public static bool RelaunchThroughLauncher()
+        {
+            if (Application.isEditor)
+                return false;
+            var launcher = Path.Combine(GameFolder(), PantherClient.LauncherName);
+            if (!File.Exists(launcher))
+                return false;
+            var args = Environment.GetCommandLineArgs();
+            var line = new List<string>();
+            for (var i = 1; i < args.Length; i++)
+                line.Add(PantherClient.QuoteArgument(args[i]));
+            if (!Native.Start(launcher, string.Join(" ", line.ToArray()), GameFolder()))
+                return false;
+            Application.Quit();
+            return true;
+        }
+
+        /// <summary>
+        /// Engine switches a player has no business using (CodeForbiddenArgs).
+        /// The launcher already refuses them; this is the check for a game
+        /// started some other way. Their effects are checked too: batch mode,
+        /// no graphics device, a managed or native debugger attached. Variables
+        /// that load code into the game (MONO_ENV_OPTIONS, DOORSTOP_*, ...) are
+        /// listed by name. Call it in builds: the Editor has its own debugger.
+        /// </summary>
+        public static string[] ForbiddenArguments()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var rest = new List<string>();
+            for (var i = 1; i < args.Length; i++)
+                rest.Add(args[i]);
+            var found = new List<string>(PantherClient.MatchArguments(rest, PantherClient.ForbiddenArgs));
+            Add(found, "-batchmode", Application.isBatchMode);
+            Add(found, "-nographics", SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null);
+            Add(found, "-wait-for-managed-debugger", System.Diagnostics.Debugger.IsAttached);
+            Add(found, "-wait-for-native-debugger", Native.DebuggerPresent());
+            found.AddRange(PantherClient.ForbiddenVariables(Environment.GetEnvironmentVariables()));
+            return found.ToArray();
+        }
+
+        /// <summary>
+        /// Traces of a mod loader (CodeForeignDll): its files beside the game,
+        /// a library standing in for a Windows one (winhttp.dll, version.dll),
+        /// and its assemblies loaded into the game (Mono builds; under IL2CPP
+        /// loaders run their own runtime and only their files show).
+        /// </summary>
+        public static string[] ModLoaderTraces()
+        {
+            var found = new List<string>();
+            if (!Application.isEditor)
+                found.AddRange(PantherClient.ModLoaderFiles(GameFolder(), SystemFolder()));
+            // UAC0005 (Unity 6 analyzer): unloaded assemblies matter to code
+            // that keeps them. This reads their names and keeps nothing.
+#pragma warning disable UAC0005
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+#pragma warning restore UAC0005
+            {
+                string name;
+                try
+                {
+                    name = asm.GetName().Name;
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+                if (Array.IndexOf(PantherClient.ModLoaderAssemblies, name) >= 0 && !found.Contains(name))
+                    found.Add(name);
+            }
+            return found.ToArray();
+        }
+
+        static void Add(List<string> found, string name, bool present)
+        {
+            name = name.ToLowerInvariant();
+            if (present && !found.Contains(name))
+                found.Add(name);
+        }
+
+        static string SystemFolder()
+        {
+            try
+            {
+                return Environment.GetFolderPath(Environment.SpecialFolder.System);
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
+        /// <summary>Windows calls, guarded so that other platforms build and run.</summary>
+        static class Native
+        {
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            [DllImport("kernel32.dll")]
+            [return: MarshalAs(UnmanagedType.Bool)]
+            static extern bool IsDebuggerPresent();
+
+            [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+            static extern IntPtr ShellExecuteW(IntPtr hwnd, string verb, string file, string parameters, string directory, int show);
+
+            public static bool DebuggerPresent()
+            {
+                try
+                {
+                    return IsDebuggerPresent();
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+
+            public static bool Start(string file, string arguments, string directory)
+            {
+                try
+                {
+                    // ShellExecute reports success with a value above 32.
+                    return ShellExecuteW(IntPtr.Zero, "open", file, arguments, directory, 1).ToInt64() > 32;
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+#else
+            public static bool DebuggerPresent() { return false; }
+            public static bool Start(string file, string arguments, string directory) { return false; }
+#endif
+        }
+    }
+}
+
+```
+
+`Runtime/PantherAC.cs.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: e271ffb6c62389132466a5e611427a9a
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`Runtime/PantherClient.cs`:
+
+```cs
+// PantherAC for Unity: the part that needs nothing from UnityEngine, so it
+// runs the same under Mono and IL2CPP and can be tested outside Unity.
+//
+// Written in C# 7.3 so that every Unity version from 2021.3 compiles it.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace Panther
+{
+    /// <summary>How the game was started.</summary>
+    public enum PantherMode
+    {
+        /// <summary>Started directly, not through the launcher.</summary>
+        Unprotected,
+        /// <summary>The launcher could not reach the PantherAC server.</summary>
+        Offline,
+        /// <summary>The launcher is running and reporting.</summary>
+        Protected,
+        /// <summary>Running in the Unity Editor.</summary>
+        Editor,
+    }
+
+    /// <summary>One hint for the player: what to fix, and the code that explains it.</summary>
+    public sealed class PantherMessage
+    {
+        public string Id { get; private set; }
+        /// <summary>Error code such as "AEGIS-101", explained on the help site.</summary>
+        public string Code { get; private set; }
+        public string Title { get; private set; }
+        public string Message { get; private set; }
+
+        public PantherMessage(string id, string code, string title, string message)
+        {
+            Id = id ?? "";
+            Code = code ?? "";
+            Title = title ?? "";
+            Message = message ?? "";
+        }
+    }
+
+    /// <summary>What the launcher last wrote to the status file.</summary>
+    public sealed class PantherStatus
+    {
+        public static readonly PantherStatus Empty = new PantherStatus();
+
+        public string SessionId { get; private set; }
+        /// <summary>The code a player quotes to support, e.g. "D857-2A8B-C1F0".</summary>
+        public string AppealCode { get; private set; }
+        public string HelpUrl { get; private set; }
+        /// <summary>starting, connected, disconnected, ended or failed.</summary>
+        public string State { get; private set; }
+        /// <summary>trusted, suspicious or untrusted.</summary>
+        public string Verdict { get; private set; }
+        /// <summary>allow, kick or ban.</summary>
+        public string Action { get; private set; }
+        /// <summary>0 to 100.</summary>
+        public int Trust { get; private set; }
+        public IReadOnlyList<PantherMessage> Messages { get; private set; }
+        /// <summary>Unix time of the launcher's last write, in seconds.</summary>
+        public double Updated { get; private set; }
+
+        PantherStatus()
+        {
+            SessionId = AppealCode = HelpUrl = State = Verdict = "";
+            Action = "allow";
+            Messages = new PantherMessage[0];
+        }
+
+        /// <summary>Reads the status file's JSON; null when it is not a status.</summary>
+        public static PantherStatus Parse(string json)
+        {
+            var obj = MiniJson.Parse(json) as Dictionary<string, object>;
+            if (obj == null)
+                return null;
+            var s = new PantherStatus
+            {
+                SessionId = Str(obj, "session_id"),
+                AppealCode = Str(obj, "appeal_code"),
+                HelpUrl = Str(obj, "help_url"),
+                State = Str(obj, "state"),
+                Verdict = Str(obj, "verdict"),
+                Trust = (int)Num(obj, "trust"),
+                Updated = Num(obj, "updated"),
+            };
+            var action = Str(obj, "action");
+            s.Action = action.Length > 0 ? action : "allow";
+            var messages = new List<PantherMessage>();
+            object list;
+            if (obj.TryGetValue("messages", out list) && list is List<object>)
+            {
+                foreach (var item in (List<object>)list)
+                {
+                    var m = item as Dictionary<string, object>;
+                    if (m != null)
+                        messages.Add(new PantherMessage(Str(m, "id"), Str(m, "code"), Str(m, "title"), Str(m, "message")));
+                }
+            }
+            s.Messages = messages;
+            return s;
+        }
+
+        static string Str(Dictionary<string, object> o, string key)
+        {
+            object v;
+            if (!o.TryGetValue(key, out v) || v == null)
+                return "";
+            if (v is double)
+                return ((double)v).ToString(CultureInfo.InvariantCulture);
+            if (v is bool)
+                return (bool)v ? "true" : "false";
+            return v as string ?? "";
+        }
+
+        static double Num(Dictionary<string, object> o, string key)
+        {
+            object v;
+            if (o.TryGetValue(key, out v) && v is double)
+                return (double)v;
+            double d;
+            if (v is string && double.TryParse((string)v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                return d;
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// Reads what panther-launcher.exe hands the game: the environment it
+    /// starts the game with and the status file it keeps rewriting. Call
+    /// Poll() every couple of seconds; PantherAC (the MonoBehaviour) does.
+    /// </summary>
+    public sealed class PantherClient
+    {
+        // Error codes the game shows itself. Every code is explained on the
+        // help site (help_url in panther-launcher.json, see GetHelpUrl).
+        public const string CodeForbiddenArgs = "DAEDALUS-302";
+        public const string CodeNoLauncher = "DAEDALUS-307";
+        public const string CodeForeignDll = "DAEDALUS-308";
+        public const string CodeProtectionLost = "HERMES-407";
+        public const string CodeHidden = "ARGUS-500";
+
+        public const double PollSeconds = 2.0;
+        /// <summary>The launcher rewrites the file at least every 5 seconds.</summary>
+        public const double StaleAfterSeconds = 30.0;
+        public const string LauncherName = "panther-launcher.exe";
+
+        /// <summary>
+        /// Unity Player switches that start the game headless (bots), inside another
+        /// program's window, waiting for a debugger, or with the profiler of a
+        /// development build. The same list as client.engine = "unity" on the
+        /// server. Graphics switches (-force-d3d11, -force-vulkan, ...) are
+        /// left alone: players use them to work around driver problems.
+        /// </summary>
+        public static readonly string[] ForbiddenArgs =
+        {
+            "-batchmode", "-nographics", "-parentHWND",
+            "-wait-for-managed-debugger", "-wait-for-native-debugger",
+            "-profiler-enable", "-profiler-log-file", "-deepprofiling",
+        };
+
+        /// <summary>
+        /// Environment variables that load code into the game before its first
+        /// line: Mono options and assembly paths, dnSpy's debugger hook, Unity
+        /// Doorstop (the loader behind BepInEx), .NET profilers and Vulkan
+        /// layers from a folder. The launcher does not pass them to the game;
+        /// seeing one means the game was started some other way, or by a
+        /// loader that set it. A trailing * is a prefix.
+        /// </summary>
+        public static readonly string[] ForbiddenEnvironment =
+        {
+            "MONO_*", "DNSPY_UNITY_DBG*", "DOORSTOP_*", "UNITY_GIVE_CHANCE_TO_ATTACH_DEBUGGER",
+            "COR_ENABLE_PROFILING", "COR_PROFILER*", "CORECLR_ENABLE_PROFILING", "CORECLR_PROFILER*",
+            "DOTNET_STARTUP_HOOKS", "VK_INSTANCE_LAYERS", "VK_LAYER_PATH", "VK_ADD_LAYER_PATH",
+        };
+
+        /// <summary>Files and folders that mod loaders leave beside the game.</summary>
+        public static readonly string[] ModLoaderFileNames =
+        {
+            "BepInEx", "MelonLoader", "doorstop_config.ini", ".doorstop_version", "UserLibs",
+        };
+
+        /// <summary>Assemblies of mod loaders and the patching libraries they bring.</summary>
+        public static readonly string[] ModLoaderAssemblies =
+        {
+            "BepInEx", "BepInEx.Core", "BepInEx.Preloader", "BepInEx.Unity.Mono", "BepInEx.Unity.IL2CPP",
+            "MelonLoader", "0Harmony", "HarmonyX", "MonoMod.RuntimeDetour", "MonoMod.Utils",
+            "UnityExplorer", "UniverseLib",
+        };
+
+        /// <summary>Emitted whenever the state, verdict, action or trust changes.</summary>
+        public event Action<PantherStatus> StatusChanged;
+        /// <summary>Emitted once, when the action becomes "kick" or "ban".</summary>
+        public event Action<string, IReadOnlyList<PantherMessage>> Violation;
+        /// <summary>Emitted once, when the launcher stops refreshing the status file.</summary>
+        public event Action ProtectionLost;
+
+        public PantherMode Mode { get; private set; }
+        public string SessionId { get; private set; }
+        public string ServerUrl { get; private set; }
+        public string StatusPath { get; private set; }
+        public PantherStatus Status { get; private set; }
+
+        readonly Func<double> clock;
+        bool violationSent, lostSent;
+
+        public PantherClient(bool editor) : this(editor, Environment.GetEnvironmentVariable, UnixNow) { }
+
+        /// <param name="editor">Running in the Unity Editor: everything is allowed.</param>
+        /// <param name="env">Reads an environment variable (null or "" when missing).</param>
+        /// <param name="clock">Unix time in seconds.</param>
+        public PantherClient(bool editor, Func<string, string> env, Func<double> clock)
+        {
+            this.clock = clock;
+            Status = PantherStatus.Empty;
+            SessionId = env("PANTHER_SESSION_ID") ?? "";
+            ServerUrl = env("PANTHER_SERVER_URL") ?? "";
+            StatusPath = env("PANTHER_STATUS_FILE") ?? "";
+            if (editor)
+            {
+                Mode = PantherMode.Editor;
+                return;
+            }
+            switch (env("PANTHER_STATE") ?? "")
+            {
+                case "protected":
+                    Mode = SessionId.Length > 0 && StatusPath.Length > 0 ? PantherMode.Protected : PantherMode.Unprotected;
+                    break;
+                case "offline":
+                    Mode = PantherMode.Offline;
+                    break;
+                default:
+                    Mode = PantherMode.Unprotected;
+                    break;
+            }
+        }
+
+        public static double UnixNow()
+        {
+            return (DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+        }
+
+        /// <summary>True when the game was started by the launcher (protected or offline).</summary>
+        public bool StartedByLauncher()
+        {
+            return Mode == PantherMode.Protected || Mode == PantherMode.Offline;
+        }
+
+        /// <summary>True while the launcher is alive and reporting.</summary>
+        public bool IsProtected()
+        {
+            return Mode == PantherMode.Protected && !IsStale();
+        }
+
+        /// <summary>
+        /// True when online features may be offered to the player. The editor
+        /// counts as allowed so that development is not blocked.
+        /// </summary>
+        public bool IsAllowed()
+        {
+            if (Mode == PantherMode.Editor)
+                return true;
+            return IsProtected() && GetAction() == "allow";
+        }
+
+        public string GetAction() { return Status.Action; }
+        public string GetVerdict() { return Status.Verdict; }
+        public int GetTrust() { return Status.Trust; }
+
+        /// <summary>
+        /// Hints for the player. Only what the player can fix is disclosed
+        /// (Secure Boot, TPM, VT-d, game files, connection, drivers, bans);
+        /// anything else arrives as ARGUS-500.
+        /// </summary>
+        public IReadOnlyList<PantherMessage> GetMessages() { return Status.Messages; }
+
+        /// <summary>
+        /// Lines built from GetMessages(), each starting with its code
+        /// ("AEGIS-101 · Secure Boot is off. …") unless withCodes is false.
+        /// </summary>
+        public string[] GetHintLines(bool withCodes = true)
+        {
+            var lines = new List<string>();
+            foreach (var m in Status.Messages)
+            {
+                var line = m.Message.Length == 0 ? m.Title : m.Title.TrimEnd('.') + ". " + m.Message;
+                lines.Add(withCodes && m.Code.Length > 0 ? m.Code + " · " + line : line);
+            }
+            return lines.ToArray();
+        }
+
+        /// <summary>
+        /// Error codes of the current messages, e.g. ["AEGIS-101"]. A kick or
+        /// ban without a disclosed reason gives ["ARGUS-500"].
+        /// </summary>
+        public string[] GetErrorCodes()
+        {
+            var codes = new List<string>();
+            foreach (var m in Status.Messages)
+            {
+                if (m.Code.Length > 0 && !codes.Contains(m.Code))
+                    codes.Add(m.Code);
+            }
+            var action = GetAction();
+            if (codes.Count == 0 && (action == "kick" || action == "ban"))
+                codes.Add(CodeHidden);
+            return codes.ToArray();
+        }
+
+        /// <summary>
+        /// The code the player quotes to support, e.g. "D857-2A8B-C1F0". Show
+        /// it on every refusal screen. Empty when there is no session.
+        /// </summary>
+        public string GetAppealCode()
+        {
+            return Status.AppealCode.Length > 0 ? Status.AppealCode : AppealCodeFor(SessionId);
+        }
+
+        /// <summary>Same rule as the server: the first 12 hex digits of the session id.</summary>
+        public static string AppealCodeFor(string sessionId)
+        {
+            var hex = sessionId ?? "";
+            if (hex.StartsWith("ps_", StringComparison.Ordinal))
+                hex = hex.Substring(3);
+            if (hex.Length < 12)
+                return "";
+            hex = hex.Substring(0, 12).ToUpperInvariant();
+            return hex.Substring(0, 4) + "-" + hex.Substring(4, 4) + "-" + hex.Substring(8, 4);
+        }
+
+        /// <summary>
+        /// Page that explains code (help_url from panther-launcher.json), for a
+        /// "Details" button. Empty when the launcher has no help_url.
+        /// </summary>
+        public string GetHelpUrl(string code = "")
+        {
+            var url = Status.HelpUrl;
+            var hash = url.IndexOf('#');
+            if (hash >= 0)
+                url = url.Substring(0, hash);
+            if (!url.StartsWith("https://", StringComparison.Ordinal) && !url.StartsWith("http://", StringComparison.Ordinal))
+                return "";
+            return string.IsNullOrEmpty(code) ? url : url + "#" + code;
+        }
+
+        bool IsStale()
+        {
+            var updated = Status.Updated;
+            if (updated <= 0)
+                return true;
+            return clock() - updated > StaleAfterSeconds;
+        }
+
+        /// <summary>Reads the status file once and raises the events.</summary>
+        public void Poll()
+        {
+            if (Mode != PantherMode.Protected)
+                return;
+            // The launcher replaces the file atomically; a failed read just means "try again".
+            var parsed = PantherStatus.Parse(ReadShared(StatusPath));
+            if (parsed != null && parsed.SessionId == SessionId)
+            {
+                var old = Status;
+                var changed = old.State != parsed.State || old.Verdict != parsed.Verdict
+                    || old.Action != parsed.Action || old.Trust != parsed.Trust || old.Updated <= 0;
+                Status = parsed;
+                if (changed && StatusChanged != null)
+                    StatusChanged(parsed);
+            }
+            var action = GetAction();
+            if ((action == "kick" || action == "ban") && !violationSent)
+            {
+                violationSent = true;
+                if (Violation != null)
+                    Violation(action, GetMessages());
+            }
+            if (IsStale() && Status.Updated > 0 && !lostSent)
+            {
+                lostSent = true;
+                if (ProtectionLost != null)
+                    ProtectionLost();
+            }
+        }
+
+        /// <summary>
+        /// Reads the file without blocking the launcher: it replaces the file
+        /// by renaming over it, which Windows refuses while the file is open
+        /// without delete sharing.
+        /// </summary>
+        static string ReadShared(string path)
+        {
+            try
+            {
+                using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var r = new StreamReader(f, Encoding.UTF8))
+                    return r.ReadToEnd();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // Checks for a game started some other way
+        // -------------------------------------------------------------------
+
+        /// <summary>
+        /// Entries of forbidden found among args (the program name excluded).
+        /// A switch matches itself and "switch=value"; one ending in * is a
+        /// prefix. Case is ignored. Returns the switches in lower case.
+        /// </summary>
+        public static string[] MatchArguments(IEnumerable<string> args, IEnumerable<string> forbidden)
+        {
+            var found = new List<string>();
+            var lowered = new List<string>();
+            foreach (var a in args)
+                lowered.Add((a ?? "").ToLowerInvariant());
+            foreach (var entry in forbidden)
+            {
+                var f = (entry ?? "").Trim().ToLowerInvariant();
+                var prefix = f.EndsWith("*", StringComparison.Ordinal);
+                var key = prefix ? f.Substring(0, f.Length - 1) : f;
+                if (key.Length == 0 || found.Contains(f))
+                    continue;
+                foreach (var a in lowered)
+                {
+                    if (prefix ? a.StartsWith(key, StringComparison.Ordinal) : a == key || a.StartsWith(key + "=", StringComparison.Ordinal))
+                    {
+                        found.Add(f);
+                        break;
+                    }
+                }
+            }
+            return found.ToArray();
+        }
+
+        /// <summary>Names of variables in ForbiddenEnvironment that are set.</summary>
+        public static string[] ForbiddenVariables(IDictionary environment)
+        {
+            var found = new List<string>();
+            foreach (DictionaryEntry e in environment)
+            {
+                var name = (e.Key as string ?? "").ToUpperInvariant();
+                if (name.Length == 0 || e.Value == null || (e.Value as string) == "")
+                    continue;
+                foreach (var p in ForbiddenEnvironment)
+                {
+                    var hit = p.EndsWith("*", StringComparison.Ordinal)
+                        ? name.StartsWith(p.Substring(0, p.Length - 1), StringComparison.Ordinal)
+                        : name == p;
+                    if (hit && !found.Contains(name))
+                        found.Add(name);
+                }
+            }
+            found.Sort(StringComparer.Ordinal);
+            return found.ToArray();
+        }
+
+        /// <summary>
+        /// Mod loader files beside the game, and libraries in the game folder
+        /// named like a Windows library (winhttp.dll, version.dll, ...):
+        /// Windows loads those in place of the real one. BepInEx (through
+        /// Unity Doorstop) and MelonLoader get into Unity games this way.
+        /// </summary>
+        public static string[] ModLoaderFiles(string gameDir, string systemDir)
+        {
+            var found = new List<string>();
+            if (string.IsNullOrEmpty(gameDir) || !Directory.Exists(gameDir))
+                return found.ToArray();
+            foreach (var name in ModLoaderFileNames)
+            {
+                var p = Path.Combine(gameDir, name);
+                if (File.Exists(p) || Directory.Exists(p))
+                    found.Add(name);
+            }
+            if (!string.IsNullOrEmpty(systemDir) && Directory.Exists(systemDir))
+            {
+                var dlls = new List<string>();
+                foreach (var p in Directory.GetFiles(gameDir, "*.dll"))
+                {
+                    var name = Path.GetFileName(p);
+                    if (File.Exists(Path.Combine(systemDir, name)))
+                        dlls.Add(name.ToLowerInvariant());
+                }
+                dlls.Sort(StringComparer.Ordinal);
+                found.AddRange(dlls);
+            }
+            return found.ToArray();
+        }
+
+        /// <summary>Quotes one argument the way CommandLineToArgvW reads it back.</summary>
+        public static string QuoteArgument(string arg)
+        {
+            if (arg.Length > 0 && arg.IndexOfAny(new[] { ' ', '\t', '"' }) < 0)
+                return arg;
+            var sb = new StringBuilder("\"");
+            var slashes = 0;
+            foreach (var c in arg)
+            {
+                if (c == '\\')
+                {
+                    slashes++;
+                    continue;
+                }
+                sb.Append('\\', c == '"' ? slashes * 2 + 1 : slashes);
+                slashes = 0;
+                sb.Append(c);
+            }
+            sb.Append('\\', slashes * 2);
+            sb.Append('"');
+            return sb.ToString();
+        }
+    }
+
+    /// <summary>A small JSON reader: objects, arrays, strings, numbers, true/false/null.</summary>
+    static class MiniJson
+    {
+        public static object Parse(string text)
+        {
+            if (text == null)
+                return null;
+            var i = 0;
+            try
+            {
+                var v = Value(text, ref i);
+                Skip(text, ref i);
+                return i == text.Length ? v : null;
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+        }
+
+        static void Skip(string s, ref int i)
+        {
+            while (i < s.Length && char.IsWhiteSpace(s[i]))
+                i++;
+        }
+
+        static object Value(string s, ref int i)
+        {
+            Skip(s, ref i);
+            if (i >= s.Length)
+                throw new FormatException();
+            var c = s[i];
+            if (c == '{')
+                return Obj(s, ref i);
+            if (c == '[')
+                return Arr(s, ref i);
+            if (c == '"')
+                return Str(s, ref i);
+            if (Word(s, ref i, "true"))
+                return true;
+            if (Word(s, ref i, "false"))
+                return false;
+            if (Word(s, ref i, "null"))
+                return null;
+            return Number(s, ref i);
+        }
+
+        static bool Word(string s, ref int i, string w)
+        {
+            if (string.CompareOrdinal(s, i, w, 0, w.Length) != 0)
+                return false;
+            i += w.Length;
+            return true;
+        }
+
+        static Dictionary<string, object> Obj(string s, ref int i)
+        {
+            var o = new Dictionary<string, object>();
+            i++;
+            Skip(s, ref i);
+            if (i < s.Length && s[i] == '}')
+            {
+                i++;
+                return o;
+            }
+            while (true)
+            {
+                Skip(s, ref i);
+                if (i >= s.Length || s[i] != '"')
+                    throw new FormatException();
+                var key = Str(s, ref i);
+                Skip(s, ref i);
+                if (i >= s.Length || s[i] != ':')
+                    throw new FormatException();
+                i++;
+                o[key] = Value(s, ref i);
+                Skip(s, ref i);
+                if (i < s.Length && s[i] == ',')
+                {
+                    i++;
+                    continue;
+                }
+                if (i < s.Length && s[i] == '}')
+                {
+                    i++;
+                    return o;
+                }
+                throw new FormatException();
+            }
+        }
+
+        static List<object> Arr(string s, ref int i)
+        {
+            var a = new List<object>();
+            i++;
+            Skip(s, ref i);
+            if (i < s.Length && s[i] == ']')
+            {
+                i++;
+                return a;
+            }
+            while (true)
+            {
+                a.Add(Value(s, ref i));
+                Skip(s, ref i);
+                if (i < s.Length && s[i] == ',')
+                {
+                    i++;
+                    continue;
+                }
+                if (i < s.Length && s[i] == ']')
+                {
+                    i++;
+                    return a;
+                }
+                throw new FormatException();
+            }
+        }
+
+        static string Str(string s, ref int i)
+        {
+            var sb = new StringBuilder();
+            i++;
+            while (i < s.Length)
+            {
+                var c = s[i++];
+                if (c == '"')
+                    return sb.ToString();
+                if (c != '\\')
+                {
+                    sb.Append(c);
+                    continue;
+                }
+                if (i >= s.Length)
+                    break;
+                var e = s[i++];
+                switch (e)
+                {
+                    case 'b': sb.Append('\b'); break;
+                    case 'f': sb.Append('\f'); break;
+                    case 'n': sb.Append('\n'); break;
+                    case 'r': sb.Append('\r'); break;
+                    case 't': sb.Append('\t'); break;
+                    case 'u':
+                        if (i + 4 > s.Length)
+                            throw new FormatException();
+                        sb.Append((char)int.Parse(s.Substring(i, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                        i += 4;
+                        break;
+                    default: sb.Append(e); break;
+                }
+            }
+            throw new FormatException();
+        }
+
+        static double Number(string s, ref int i)
+        {
+            var start = i;
+            while (i < s.Length && "+-0123456789.eE".IndexOf(s[i]) >= 0)
+                i++;
+            double d;
+            if (i == start || !double.TryParse(s.Substring(start, i - start), NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                throw new FormatException();
+            return d;
+        }
+    }
+}
+
+```
+
+`Runtime/PantherClient.cs.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: 6541a35975eb2798eb36bbd1175806ee
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences: []
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```
+
+`Samples~/RefusalScreen/PantherRefusalScreen.cs`:
+
+```cs
+// Sample: put this component on any object in your first scene.
+//
+// In a build started without the launcher, the game restarts through it.
+// When protection refuses the player, a full-screen message shows the error
+// codes, the appeal code and a "Details" button that opens the help page.
+// Replace the OnGUI drawing with your own UI.
+
+using System.Collections.Generic;
+using Panther;
+using UnityEngine;
+
+public sealed class PantherRefusalScreen : MonoBehaviour
+{
+    string heading;
+    string[] lines = new string[0];
+    string helpCode = "";
+
+    void Start()
+    {
+        if (!Application.isEditor)
+        {
+            // A build started without the launcher restarts through it.
+            if (!PantherAC.StartedByLauncher())
+            {
+                if (!PantherAC.RelaunchThroughLauncher())
+                    Show("Start the game with its launcher",
+                        new[] { PantherAC.CodeNoLauncher + " · The game was started without panther-launcher.exe" },
+                        PantherAC.CodeNoLauncher);
+                return;
+            }
+            var args = PantherAC.ForbiddenArguments();
+            if (args.Length > 0)
+            {
+                Show("Forbidden launch options",
+                    new[] { PantherAC.CodeForbiddenArgs + " · " + string.Join(" ", args) },
+                    PantherAC.CodeForbiddenArgs);
+                return;
+            }
+            var mods = PantherAC.ModLoaderTraces();
+            if (mods.Length > 0)
+            {
+                Show("Remove mods from the game folder",
+                    new[] { PantherAC.CodeForeignDll + " · " + string.Join(", ", mods) },
+                    PantherAC.CodeForeignDll);
+                return;
+            }
+        }
+        PantherAC.Violation += OnViolation;
+        PantherAC.ProtectionLost += OnProtectionLost;
+    }
+
+    void OnDestroy()
+    {
+        PantherAC.Violation -= OnViolation;
+        PantherAC.ProtectionLost -= OnProtectionLost;
+    }
+
+    void OnViolation(string action, IReadOnlyList<PantherMessage> messages)
+    {
+        // Lines like "AEGIS-101 · Secure Boot is off. …" and the first code
+        // for the Details button.
+        var codes = PantherAC.GetErrorCodes();
+        Show(action == "ban" ? "Access to the game is closed" : "Protection stopped the session",
+            PantherAC.GetHintLines(), codes.Length > 0 ? codes[0] : "");
+    }
+
+    void OnProtectionLost()
+    {
+        Show("Protection stopped responding",
+            new[] { PantherAC.CodeProtectionLost + " · The launcher stopped responding" },
+            PantherAC.CodeProtectionLost);
+    }
+
+    void Show(string title, string[] text, string code)
+    {
+        heading = title;
+        lines = text;
+        helpCode = code;
+    }
+
+    void OnGUI()
+    {
+        if (heading == null)
+            return;
+        GUI.depth = -1000;
+        GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none);
+        GUILayout.BeginArea(new Rect(Screen.width * 0.15f, Screen.height * 0.2f, Screen.width * 0.7f, Screen.height * 0.6f));
+        var title = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold };
+        GUILayout.Label(heading, title);
+        foreach (var line in lines)
+            GUILayout.Label(line);
+        var appeal = PantherAC.GetAppealCode();
+        if (appeal.Length > 0)
+            GUILayout.Label("Appeal code: " + appeal);
+        GUILayout.BeginHorizontal();
+        if (PantherAC.GetHelpUrl(helpCode).Length > 0 && GUILayout.Button("Details"))
+            PantherAC.OpenHelp(helpCode);
+        if (GUILayout.Button("Quit"))
+            Application.Quit();
+        GUILayout.EndHorizontal();
+        GUILayout.EndArea();
+    }
+}
+
+```
+
+`Tests~/PantherTests.cs`:
+
+```cs
+// Tests for the package outside Unity: the launcher's status file, the
+// modes, the events, the codes and the checks. Built and run by run-tests.ps1
+// against the UnityEngine stub. Start the test program with -batchmode to
+// check that the switch is reported.
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Panther;
+
+static class PantherTests
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool SetFileInformationByHandle(IntPtr file, int infoClass, byte[] info, uint size);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+
+    /// <summary>
+    /// Replaces to with from the way the launcher does (Rust's fs::rename):
+    /// FileRenameInfoEx with POSIX semantics, which succeeds while readers
+    /// hold the target open with delete sharing.
+    /// </summary>
+    static bool PosixRename(string from, string to)
+    {
+        const uint DELETE = 0x00010000, SYNCHRONIZE = 0x00100000, SHARE_ALL = 7, OPEN_EXISTING = 3;
+        var h = CreateFileW(from, DELETE | SYNCHRONIZE, SHARE_ALL, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
+        if (h == new IntPtr(-1))
+            return false;
+        try
+        {
+            var name = System.Text.Encoding.Unicode.GetBytes(Path.GetFullPath(to));
+            var info = new byte[20 + name.Length + 2];
+            BitConverter.GetBytes(0x1u | 0x2u).CopyTo(info, 0); // REPLACE_IF_EXISTS | POSIX_SEMANTICS
+            BitConverter.GetBytes((uint)name.Length).CopyTo(info, 16);
+            name.CopyTo(info, 20);
+            return SetFileInformationByHandle(h, 22 /* FileRenameInfoEx */, info, (uint)info.Length);
+        }
+        finally
+        {
+            CloseHandle(h);
+        }
+    }
+
+    static int failed, passed;
+
+    static void Check(bool ok, string what)
+    {
+        if (ok)
+        {
+            passed++;
+        }
+        else
+        {
+            failed++;
+            Console.WriteLine("FAIL: " + what);
+        }
+    }
+
+    static Func<string, string> Env(Dictionary<string, string> vars)
+    {
+        return name =>
+        {
+            string v;
+            return vars.TryGetValue(name, out v) ? v : null;
+        };
+    }
+
+    static string StatusJson(string session, string action, double updated, string messages = "[]", string appeal = "", string help = "https://pantherac.pages.dev/en/codes")
+    {
+        return "{\"session_id\":\"" + session + "\",\"appeal_code\":\"" + appeal + "\",\"help_url\":\"" + help +
+               "\",\"state\":\"connected\",\"verdict\":\"" + (action == "allow" ? "trusted" : "untrusted") +
+               "\",\"action\":\"" + action + "\",\"trust\":" + (action == "allow" ? 100 : 20) +
+               ",\"messages\":" + messages + ",\"updated\":" + updated.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}";
+    }
+
+    static int Main(string[] args)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "panther-unity-tests-" + System.Diagnostics.Process.GetCurrentProcess().Id);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            Modes();
+            Protected(dir);
+            Checks(dir);
+            Json();
+            Facade(args, dir);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+        Console.WriteLine(passed + " passed, " + failed + " failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    static void Modes()
+    {
+        var none = new PantherClient(false, Env(new Dictionary<string, string>()), () => 1000);
+        Check(none.Mode == PantherMode.Unprotected && !none.StartedByLauncher() && !none.IsAllowed(), "started directly");
+        Check(none.GetAppealCode() == "" && none.GetHelpUrl("AEGIS-101") == "", "no session, no codes");
+        none.Poll(); // nothing to read, nothing to throw
+
+        var editor = new PantherClient(true, Env(new Dictionary<string, string> { { "PANTHER_STATE", "protected" } }), () => 1000);
+        Check(editor.Mode == PantherMode.Editor && editor.IsAllowed(), "editor is allowed");
+
+        var offline = new PantherClient(false, Env(new Dictionary<string, string> { { "PANTHER_STATE", "offline" } }), () => 1000);
+        Check(offline.Mode == PantherMode.Offline && offline.StartedByLauncher() && !offline.IsProtected() && !offline.IsAllowed(), "offline");
+
+        var broken = new PantherClient(false, Env(new Dictionary<string, string> { { "PANTHER_STATE", "protected" } }), () => 1000);
+        Check(broken.Mode == PantherMode.Unprotected, "protected without a session is not protected");
+    }
+
+    static void Protected(string dir)
+    {
+        var file = Path.Combine(dir, "session-1.json");
+        var now = 1000.0;
+        var env = Env(new Dictionary<string, string>
+        {
+            { "PANTHER_STATE", "protected" },
+            { "PANTHER_SESSION_ID", "ps_d8572a8bc1f0aa55" },
+            { "PANTHER_STATUS_FILE", file },
+            { "PANTHER_SERVER_URL", "https://example.test" },
+        });
+        var c = new PantherClient(false, env, () => now);
+        var changes = 0;
+        var violations = new List<string>();
+        IReadOnlyList<PantherMessage> violationMessages = null;
+        var lost = 0;
+        c.StatusChanged += s => changes++;
+        c.Violation += (action, list) => { violations.Add(action); violationMessages = list; };
+        c.ProtectionLost += () => lost++;
+
+        Check(c.Mode == PantherMode.Protected && c.ServerUrl == "https://example.test", "protected mode");
+        Check(!c.IsProtected(), "not protected before the first status");
+        c.Poll(); // no file yet
+        Check(changes == 0 && lost == 0, "no events without a file");
+
+        File.WriteAllText(file, StatusJson("ps_d8572a8bc1f0aa55", "allow", now));
+        c.Poll();
+        Check(c.IsProtected() && c.IsAllowed() && c.GetAction() == "allow" && c.GetTrust() == 100, "allowed");
+        Check(changes == 1, "status_changed once: " + changes);
+        c.Poll();
+        Check(changes == 1, "no change, no event");
+        Check(c.GetAppealCode() == "D857-2A8B-C1F0", "appeal code from the session id: " + c.GetAppealCode());
+        Check(c.GetHelpUrl() == "https://pantherac.pages.dev/en/codes", "help url");
+        Check(c.GetHelpUrl("AEGIS-101") == "https://pantherac.pages.dev/en/codes#AEGIS-101", "help url with code");
+
+        // Another session's file is ignored.
+        File.WriteAllText(file, StatusJson("ps_ffffffffffffffff", "ban", now));
+        c.Poll();
+        Check(c.GetAction() == "allow" && violations.Count == 0, "foreign session ignored");
+
+        // A kick with a disclosed reason.
+        var messages = "[{\"id\":\"posture.secure_boot_off\",\"code\":\"AEGIS-101\",\"title\":\"Secure Boot выключен.\",\"message\":\"Включите Secure Boot в UEFI.\"}," +
+                       "{\"id\":\"x\",\"code\":\"AEGIS-101\",\"title\":\"Повтор\",\"message\":\"\"}]";
+        now += 4;
+        File.WriteAllText(file, StatusJson("ps_d8572a8bc1f0aa55", "kick", now, messages, "D857-2A8B-C1F0", "https://pantherac.pages.dev/codes#old"));
+        c.Poll();
+        c.Poll();
+        Check(violations.Count == 1 && violations[0] == "kick", "violation once");
+        Check(violationMessages != null && violationMessages.Count == 2, "violation carries messages");
+        Check(!c.IsAllowed() && c.GetVerdict() == "untrusted", "kick is not allowed");
+        Check(c.GetErrorCodes().SequenceEqual(new[] { "AEGIS-101" }), "codes without repeats");
+        var lines = c.GetHintLines();
+        Check(lines.Length == 2 && lines[0] == "AEGIS-101 · Secure Boot выключен. Включите Secure Boot в UEFI.", "hint line: " + (lines.Length > 0 ? lines[0] : ""));
+        Check(lines[1] == "AEGIS-101 · Повтор" && c.GetHintLines(false)[1] == "Повтор", "hint without message");
+        Check(c.GetHelpUrl("AEGIS-101") == "https://pantherac.pages.dev/codes#AEGIS-101", "anchor replaced");
+        Check(changes == 2, "kick is a change: " + changes);
+
+        // The launcher goes quiet.
+        now += 31;
+        c.Poll();
+        c.Poll();
+        Check(lost == 1 && !c.IsProtected(), "protection lost once");
+
+        // A kick without a reason, and a help url that is not a web page.
+        var hidden = new PantherClient(false, env, () => now);
+        File.WriteAllText(file, StatusJson("ps_d8572a8bc1f0aa55", "ban", now, "[]", "", "file:///c:/x"));
+        hidden.Poll();
+        Check(hidden.GetErrorCodes().SequenceEqual(new[] { PantherClient.CodeHidden }), "hidden reason is ARGUS-500");
+        Check(hidden.GetHelpUrl("ARGUS-500") == "", "only web help links");
+
+        // A half-written or empty file is skipped.
+        File.WriteAllText(file, "{\"session_id\":\"ps_d857");
+        hidden.Poll();
+        Check(hidden.GetAction() == "ban", "garbage keeps the last status");
+
+        // The file stays open for reading while the launcher replaces it.
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var tmp = file + ".tmp";
+            File.WriteAllText(tmp, StatusJson("ps_d8572a8bc1f0aa55", "allow", now));
+            Check(PosixRename(tmp, file), "replace an open status file");
+        }
+        hidden.Poll();
+        Check(hidden.GetAction() == "allow", "file replaced while open");
+    }
+
+    static void Checks(string dir)
+    {
+        var args = new[] { "-screen-width", "1920", "-parentHWND", "123", "delayed", "-force-d3d11", "-profiler-log-file=x.raw" };
+        var found = PantherClient.MatchArguments(args, PantherClient.ForbiddenArgs);
+        Check(found.SequenceEqual(new[] { "-parenthwnd", "-profiler-log-file" }), "switches: " + string.Join(",", found));
+        Check(PantherClient.MatchArguments(new[] { "-ini:Engine:[X]:Y=1" }, new[] { "-ini:*" }).Length == 1, "prefix switch");
+        Check(PantherClient.MatchArguments(new[] { "-batchmodex" }, new[] { "-batchmode" }).Length == 0, "no partial match");
+
+        var env = new Hashtable
+        {
+            { "PATH", "c:\\windows" },
+            { "MONO_ENV_OPTIONS", "--debugger-agent=transport=dt_socket" },
+            { "DOORSTOP_INITIALIZED", "TRUE" },
+            { "DNSPY_UNITY_DBG2", "--debugger-agent" },
+            { "MONOGAME", "1" },
+            { "VK_LAYER_PATH", "" },
+        };
+        var vars = PantherClient.ForbiddenVariables(env);
+        Check(vars.SequenceEqual(new[] { "DNSPY_UNITY_DBG2", "DOORSTOP_INITIALIZED", "MONO_ENV_OPTIONS" }), "variables: " + string.Join(",", vars));
+
+        var game = Path.Combine(dir, "game");
+        var system = Path.Combine(dir, "system32");
+        Directory.CreateDirectory(Path.Combine(game, "BepInEx"));
+        Directory.CreateDirectory(system);
+        File.WriteAllText(Path.Combine(game, "doorstop_config.ini"), "[General]");
+        File.WriteAllText(Path.Combine(game, "winhttp.dll"), "MZ");
+        File.WriteAllText(Path.Combine(game, "UnityPlayer.dll"), "MZ");
+        File.WriteAllText(Path.Combine(system, "winhttp.dll"), "MZ");
+        var traces = PantherClient.ModLoaderFiles(game, system);
+        Check(traces.SequenceEqual(new[] { "BepInEx", "doorstop_config.ini", "winhttp.dll" }), "mod loader files: " + string.Join(",", traces));
+        Check(PantherClient.ModLoaderFiles(Path.Combine(dir, "missing"), system).Length == 0, "missing folder");
+
+        Check(PantherClient.QuoteArgument("-screen-width") == "-screen-width", "plain argument");
+        Check(PantherClient.QuoteArgument("C:\\My Games\\") == "\"C:\\My Games\\\\\"", "trailing backslash: " + PantherClient.QuoteArgument("C:\\My Games\\"));
+        Check(PantherClient.QuoteArgument("say \"hi\"") == "\"say \\\"hi\\\"\"", "quotes");
+        Check(PantherClient.QuoteArgument("") == "\"\"", "empty argument");
+
+        Check(PantherClient.AppealCodeFor("ps_0123456789abcdef") == "0123-4567-89AB", "appeal code");
+        Check(PantherClient.AppealCodeFor("ps_0123") == "", "short session id");
+    }
+
+    static void Json()
+    {
+        var s = PantherStatus.Parse("{\"session_id\":\"a\\u0062c\",\"trust\":42.0,\"messages\":[{\"title\":\"x\\ty\",\"code\":null}],\"extra\":{\"n\":[1,2,{}]},\"updated\":1.7e9}");
+        Check(s != null && s.SessionId == "abc" && s.Trust == 42 && s.Updated == 1.7e9, "parse values");
+        Check(s != null && s.Action == "allow" && s.Messages.Count == 1 && s.Messages[0].Title == "x\ty" && s.Messages[0].Code == "", "parse defaults");
+        Check(PantherStatus.Parse("[]") == null && PantherStatus.Parse("") == null && PantherStatus.Parse(null) == null, "not a status");
+        Check(PantherStatus.Parse("{\"a\":1} trailing") == null && PantherStatus.Parse("{\"a\":}") == null, "broken json");
+    }
+
+    static void Facade(string[] args, string dir)
+    {
+        // The static facade over the same client, as a game sees it.
+        UnityEngine.Application.isEditor = false;
+        Directory.CreateDirectory(Path.Combine(dir, "empty"));
+        UnityEngine.Application.dataPath = Path.Combine(dir, "empty", "Game_Data");
+        Check(Panther.PantherAC.Mode == PantherMode.Unprotected || Panther.PantherAC.Mode == PantherMode.Protected, "facade mode");
+        Check(!Panther.PantherAC.RelaunchThroughLauncher(), "no launcher, no relaunch");
+        var forbidden = Panther.PantherAC.ForbiddenArguments();
+        if (args.Contains("-batchmode"))
+            Check(forbidden.Contains("-batchmode"), "-batchmode on the command line: " + string.Join(",", forbidden));
+        UnityEngine.Application.isBatchMode = true;
+        Check(Panther.PantherAC.ForbiddenArguments().Contains("-batchmode"), "batch mode by its effect");
+        UnityEngine.Application.isBatchMode = false;
+        Check(Panther.PantherAC.ModLoaderTraces().Length == 0, "no mod loader in the test process");
+        Check(!Panther.PantherAC.OpenHelp("AEGIS-101"), "no help url without a launcher");
+    }
+}
+
+```
+
+`Tests~/UnityEngineStub.cs`:
+
+```cs
+// The few UnityEngine types the package uses, declared just enough to
+// compile it outside Unity. Not shipped to players and never loaded by Unity
+// (folders ending in ~ are ignored). Behaviour is faked where the tests
+// need it.
+
+using System;
+
+namespace UnityEngine
+{
+    public enum HideFlags { None = 0, HideInHierarchy = 1, HideInInspector = 2 }
+    public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad, AfterAssembliesLoaded, BeforeSplashScreen, SubsystemRegistration }
+    public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute
+    {
+        public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType type) { }
+    }
+
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class DisallowMultipleComponent : Attribute { }
+
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class AddComponentMenu : Attribute
+    {
+        public AddComponentMenu(string menuName) { }
+    }
+
+    public class Object
+    {
+        public HideFlags hideFlags { get; set; }
+        public static void DontDestroyOnLoad(Object target) { }
+        public static void Destroy(Object target) { }
+    }
+
+    public class Component : Object { }
+    public class Behaviour : Component { }
+    public class MonoBehaviour : Behaviour { }
+
+    public sealed class GameObject : Object
+    {
+        public GameObject(string name) { }
+        public T AddComponent<T>() where T : Component, new() { return new T(); }
+    }
+
+    public static class Application
+    {
+        public static bool isEditor = false;
+        public static bool isBatchMode = false;
+        public static string dataPath = "";
+        public static void OpenURL(string url) { }
+        public static void Quit() { }
+    }
+
+    public static class Time
+    {
+        public static float unscaledTime = 0;
+    }
+
+    public static class SystemInfo
+    {
+        public static Rendering.GraphicsDeviceType graphicsDeviceType = Rendering.GraphicsDeviceType.Direct3D11;
+    }
+
+    public static class Screen
+    {
+        public static int width = 1920;
+        public static int height = 1080;
+    }
+
+    public struct Rect
+    {
+        public Rect(float x, float y, float width, float height) { }
+    }
+
+    public sealed class GUIContent
+    {
+        public static readonly GUIContent none = new GUIContent();
+    }
+
+    public sealed class GUIStyle
+    {
+        public GUIStyle() { }
+        public GUIStyle(GUIStyle other) { }
+        public int fontSize { get; set; }
+        public FontStyle fontStyle { get; set; }
+    }
+
+    public sealed class GUISkin
+    {
+        public GUIStyle label = new GUIStyle();
+    }
+
+    public static class GUI
+    {
+        public static int depth;
+        public static GUISkin skin = new GUISkin();
+        public static void Box(Rect position, GUIContent content) { }
+    }
+
+    public static class GUILayout
+    {
+        public static void BeginArea(Rect screenRect) { }
+        public static void EndArea() { }
+        public static void BeginHorizontal() { }
+        public static void EndHorizontal() { }
+        public static void Label(string text) { }
+        public static void Label(string text, GUIStyle style) { }
+        public static bool Button(string text) { return false; }
+    }
+}
+
+namespace UnityEngine.Rendering
+{
+    public enum GraphicsDeviceType { Direct3D11 = 2, Null = 4, Direct3D12 = 18, Vulkan = 21 }
+}
+
+```
+
+`Tests~/run-tests.ps1`:
+
+```ps1
+# Builds the package's C# outside Unity and runs the tests.
+#
+# The runtime, the sample and the tests are compiled together with
+# UnityEngineStub.cs as C# 7.3 (the language of Unity 2021.3) against
+# .NET Framework 4.x, once with the Windows code (UNITY_STANDALONE_WIN) and
+# once without it, as other platforms see it. Needs a Roslyn csc.exe: Visual
+# Studio or its Build Tools, or a .NET SDK.
+
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$package = Split-Path $here -Parent
+
+function Find-Csc {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path $vswhere) {
+        foreach ($vs in & $vswhere -all -products * -property installationPath) {
+            $csc = Join-Path $vs 'MSBuild\Current\Bin\Roslyn\csc.exe'
+            if (Test-Path $csc) { return @{ Exe = $csc; Pre = @() } }
+        }
+    }
+    $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($dotnet) {
+        $sdk = (& dotnet --list-sdks | Select-Object -Last 1) -replace '^(\S+) \[(.*)\]$', '$2\$1'
+        $dll = Join-Path $sdk 'Roslyn\bincore\csc.dll'
+        if ($sdk -and (Test-Path $dll)) { return @{ Exe = $dotnet.Source; Pre = @($dll) } }
+    }
+    throw 'No C# compiler found: install Visual Studio Build Tools or a .NET SDK.'
+}
+
+$csc = Find-Csc
+$framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+$sources = @(
+    Get-ChildItem (Join-Path $package 'Runtime') -Filter *.cs
+    Get-ChildItem (Join-Path $package 'Samples~') -Filter *.cs -Recurse
+    Get-ChildItem $here -Filter *.cs
+) | ForEach-Object { $_.FullName }
+$out = Join-Path ([IO.Path]::GetTempPath()) "pantherac-unity-tests-$PID"
+New-Item -ItemType Directory -Force $out | Out-Null
+
+try {
+    foreach ($variant in @(@{ Name = 'windows'; Define = 'UNITY_STANDALONE_WIN' }, @{ Name = 'other'; Define = 'PANTHER_TESTS' })) {
+        $exe = Join-Path $out "PantherTests-$($variant.Name).exe"
+        $cscArgs = @(
+            '-nologo', '-langversion:7.3', '-warnaserror+', '-nowarn:1591', '-platform:x64',
+            "-define:$($variant.Define)", "-out:$exe", '-noconfig', '-nostdlib+',
+            "-r:$framework\mscorlib.dll", "-r:$framework\System.dll", "-r:$framework\System.Core.dll"
+        ) + $sources
+        Write-Host "csc ($($variant.Name))"
+        & $csc.Exe @($csc.Pre + $cscArgs)
+        if ($LASTEXITCODE -ne 0) { throw "compile failed ($($variant.Name))" }
+        & $exe -batchmode
+        if ($LASTEXITCODE -ne 0) { throw "tests failed ($($variant.Name))" }
+    }
+}
+finally {
+    Remove-Item -Recurse -Force $out -ErrorAction SilentlyContinue
+}
+
+```
+
+`package.json`:
+
+```json
+{
+  "name": "com.pantherac.unity",
+  "version": "1.0.0",
+  "displayName": "PantherAC",
+  "description": "Connects a Unity game to the PantherAC launcher: protection status, error codes and the appeal code for support. For Windows x64 players.",
+  "unity": "2021.3",
+  "license": "MIT",
+  "author": {
+    "name": "PantherAC",
+    "url": "https://pantherac.pages.dev/en/"
+  },
+  "documentationUrl": "https://github.com/mintyextremum/pantherac-unity#readme",
+  "keywords": ["anti-cheat", "anticheat", "pantherac", "launcher"],
+  "samples": [
+    {
+      "displayName": "Refusal screen",
+      "description": "Restarts the game through the launcher and shows the error codes, the appeal code and a Details button when protection refuses the player.",
+      "path": "Samples~/RefusalScreen"
+    }
+  ]
+}
+
+```
+
+`package.json.meta`:
+
+```meta
+fileFormatVersion: 2
+guid: 99802f01ea1769611436ddcb7c2a324b
+PackageManifestImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+
+```

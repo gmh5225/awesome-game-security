@@ -1,0 +1,2671 @@
+Project Path: arc_mintyextremum_pantherac-unreal_7vzzzhr5
+
+Source Tree:
+
+```txt
+arc_mintyextremum_pantherac-unreal_7vzzzhr5
+├── LICENSE
+├── PantherAC
+│   ├── PantherAC.uplugin
+│   └── Source
+│       └── PantherAC
+│           ├── PantherAC.Build.cs
+│           ├── Private
+│           │   ├── PantherACModule.cpp
+│           │   └── PantherACSubsystem.cpp
+│           └── Public
+│               └── PantherACSubsystem.h
+├── README.md
+├── README.ru.md
+├── examples
+│   └── panther-launcher.json
+└── tests
+    ├── PantherACTests.cpp
+    ├── run-tests.ps1
+    └── stubs
+        ├── Containers
+        │   └── Ticker.h
+        ├── CoreMinimal.h
+        ├── Dom
+        │   ├── JsonObject.h
+        │   └── JsonValue.h
+        ├── HAL
+        │   ├── FileManager.h
+        │   ├── PlatformMisc.h
+        │   └── PlatformProcess.h
+        ├── Misc
+        │   ├── App.h
+        │   ├── CommandLine.h
+        │   ├── DateTime.h
+        │   ├── FileHelper.h
+        │   └── Paths.h
+        ├── Modules
+        │   └── ModuleManager.h
+        ├── PantherACSubsystem.generated.h
+        ├── Serialization
+        │   ├── JsonReader.h
+        │   └── JsonSerializer.h
+        ├── Subsystems
+        │   └── GameInstanceSubsystem.h
+        ├── UEStub.h
+        └── Windows
+            └── WindowsHWrapper.h
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 PantherAC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`PantherAC/PantherAC.uplugin`:
+
+```uplugin
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0.0",
+	"FriendlyName": "PantherAC",
+	"Description": "Connects the game to the PantherAC launcher: protection status, error codes and the appeal code for support.",
+	"Category": "Security",
+	"CreatedBy": "PantherAC",
+	"CreatedByURL": "https://pantherac.pages.dev/en/",
+	"DocsURL": "https://github.com/mintyextremum/pantherac-unreal#readme",
+	"SupportURL": "https://pantherac.pages.dev/en/",
+	"EnabledByDefault": true,
+	"CanContainContent": false,
+	"IsBetaVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "PantherAC",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
+
+```
+
+`PantherAC/Source/PantherAC/PantherAC.Build.cs`:
+
+```cs
+using UnrealBuildTool;
+
+public class PantherAC : ModuleRules
+{
+	public PantherAC(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json" });
+	}
+}
+
+```
+
+`PantherAC/Source/PantherAC/Private/PantherACModule.cpp`:
+
+```cpp
+#include "Modules/ModuleManager.h"
+
+IMPLEMENT_MODULE(FDefaultModuleImpl, PantherAC)
+
+```
+
+`PantherAC/Source/PantherAC/Private/PantherACSubsystem.cpp`:
+
+```cpp
+#include "PantherACSubsystem.h"
+
+#include "Dom/JsonObject.h"
+#include "Dom/JsonValue.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/DateTime.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+// <windows.h> maps these to their W versions; the engine's functions keep the plain names.
+#undef GetEnvironmentVariable
+#endif
+
+namespace
+{
+	double UnixNow()
+	{
+		return (FDateTime::UtcNow() - FDateTime(1970, 1, 1)).GetTotalSeconds();
+	}
+
+	/**
+	 * Reads the status file without getting in the launcher's way: it
+	 * replaces the file by renaming over it, which Windows refuses while the
+	 * file is open without delete sharing.
+	 */
+	bool ReadShared(const FString& Path, FString& Out)
+	{
+#if PLATFORM_WINDOWS
+		HANDLE File = ::CreateFileW(*Path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+			nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (File == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+		TArray<uint8> Bytes;
+		LARGE_INTEGER Size;
+		bool bOk = ::GetFileSizeEx(File, &Size) != 0 && Size.QuadPart >= 0 && Size.QuadPart < 1024 * 1024;
+		if (bOk && Size.QuadPart > 0)
+		{
+			Bytes.SetNumUninitialized(static_cast<int32>(Size.QuadPart));
+			DWORD Read = 0;
+			bOk = ::ReadFile(File, Bytes.GetData(), static_cast<DWORD>(Bytes.Num()), &Read, nullptr) != 0
+				&& Read == static_cast<DWORD>(Bytes.Num());
+		}
+		::CloseHandle(File);
+		if (!bOk)
+		{
+			return false;
+		}
+		FFileHelper::BufferToString(Out, Bytes.GetData(), Bytes.Num());
+		return true;
+#else
+		return FFileHelper::LoadFileToString(Out, *Path);
+#endif
+	}
+
+	FString JsonString(const TSharedPtr<FJsonObject>& Object, const TCHAR* Field)
+	{
+		FString Value;
+		Object->TryGetStringField(Field, Value);
+		return Value;
+	}
+
+	/** Environment variables that load code into the renderer: Vulkan layers from a folder. */
+	const TCHAR* const ForbiddenVariables[] = {
+		TEXT("VK_INSTANCE_LAYERS"),
+		TEXT("VK_LAYER_PATH"),
+		TEXT("VK_ADD_LAYER_PATH"),
+	};
+}
+
+void UPantherACSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	SessionId = FPlatformMisc::GetEnvironmentVariable(TEXT("PANTHER_SESSION_ID"));
+	ServerUrl = FPlatformMisc::GetEnvironmentVariable(TEXT("PANTHER_SERVER_URL"));
+	StatusPath = FPlatformMisc::GetEnvironmentVariable(TEXT("PANTHER_STATUS_FILE"));
+	if (GIsEditor)
+	{
+		Mode = EPantherMode::Editor;
+		return;
+	}
+	const FString StateVar = FPlatformMisc::GetEnvironmentVariable(TEXT("PANTHER_STATE"));
+	if (StateVar == TEXT("protected") && !SessionId.IsEmpty() && !StatusPath.IsEmpty())
+	{
+		Mode = EPantherMode::Protected;
+	}
+	else if (StateVar == TEXT("offline"))
+	{
+		Mode = EPantherMode::Offline;
+	}
+	if (Mode == EPantherMode::Protected)
+	{
+		TickerHandle = FTSTicker::GetCoreTicker().AddTicker(
+			FTickerDelegate::CreateUObject(this, &UPantherACSubsystem::Tick), PollSeconds);
+		Poll();
+	}
+}
+
+void UPantherACSubsystem::Deinitialize()
+{
+	if (TickerHandle.IsValid())
+	{
+		FTSTicker::GetCoreTicker().RemoveTicker(TickerHandle);
+		TickerHandle.Reset();
+	}
+	Super::Deinitialize();
+}
+
+bool UPantherACSubsystem::Tick(float DeltaTime)
+{
+	Poll();
+	return true;
+}
+
+bool UPantherACSubsystem::StartedByLauncher() const
+{
+	return Mode == EPantherMode::Protected || Mode == EPantherMode::Offline;
+}
+
+bool UPantherACSubsystem::IsProtected() const
+{
+	return Mode == EPantherMode::Protected && !IsStale();
+}
+
+bool UPantherACSubsystem::IsAllowed() const
+{
+	if (Mode == EPantherMode::Editor)
+	{
+		return true;
+	}
+	return IsProtected() && Action == TEXT("allow");
+}
+
+bool UPantherACSubsystem::IsStale() const
+{
+	if (Updated <= 0.0)
+	{
+		return true;
+	}
+	return UnixNow() - Updated > StaleAfterSeconds;
+}
+
+void UPantherACSubsystem::Poll()
+{
+	if (Mode != EPantherMode::Protected)
+	{
+		return;
+	}
+	// The launcher replaces the file atomically; a failed read just means "try again".
+	FString Text;
+	if (ReadShared(StatusPath, Text))
+	{
+		ApplyStatus(Text);
+	}
+	if ((Action == TEXT("kick") || Action == TEXT("ban")) && !bViolationSent)
+	{
+		bViolationSent = true;
+		OnViolation.Broadcast(Action, Messages);
+	}
+	if (IsStale() && Updated > 0.0 && !bLostSent)
+	{
+		bLostSent = true;
+		OnProtectionLost.Broadcast();
+	}
+}
+
+void UPantherACSubsystem::ApplyStatus(const FString& Text)
+{
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		return;
+	}
+	if (JsonString(Root, TEXT("session_id")) != SessionId)
+	{
+		return; // another session's file
+	}
+	FString NewAction = JsonString(Root, TEXT("action"));
+	if (NewAction.IsEmpty())
+	{
+		NewAction = TEXT("allow");
+	}
+	const FString NewState = JsonString(Root, TEXT("state"));
+	const FString NewVerdict = JsonString(Root, TEXT("verdict"));
+	double NewTrust = 0.0;
+	Root->TryGetNumberField(TEXT("trust"), NewTrust);
+	double NewUpdated = 0.0;
+	Root->TryGetNumberField(TEXT("updated"), NewUpdated);
+
+	TArray<FPantherMessage> NewMessages;
+	const TArray<TSharedPtr<FJsonValue>>* List = nullptr;
+	if (Root->TryGetArrayField(TEXT("messages"), List) && List != nullptr)
+	{
+		for (const TSharedPtr<FJsonValue>& Value : *List)
+		{
+			const TSharedPtr<FJsonObject>* Item = nullptr;
+			if (Value.IsValid() && Value->TryGetObject(Item) && Item != nullptr && Item->IsValid())
+			{
+				FPantherMessage M;
+				M.Id = JsonString(*Item, TEXT("id"));
+				M.Code = JsonString(*Item, TEXT("code"));
+				M.Title = JsonString(*Item, TEXT("title"));
+				M.Message = JsonString(*Item, TEXT("message"));
+				NewMessages.Add(M);
+			}
+		}
+	}
+
+	const bool bChanged = NewState != State || NewVerdict != Verdict || NewAction != Action
+		|| static_cast<int32>(NewTrust) != Trust || Updated <= 0.0;
+	AppealCode = JsonString(Root, TEXT("appeal_code"));
+	HelpUrl = JsonString(Root, TEXT("help_url"));
+	State = NewState;
+	Verdict = NewVerdict;
+	Action = NewAction;
+	Trust = static_cast<int32>(NewTrust);
+	Updated = NewUpdated;
+	Messages = NewMessages;
+	if (bChanged)
+	{
+		OnStatusChanged.Broadcast();
+	}
+}
+
+TArray<FString> UPantherACSubsystem::GetHintLines(bool bWithCodes) const
+{
+	TArray<FString> Lines;
+	for (const FPantherMessage& M : Messages)
+	{
+		FString Line = M.Title;
+		if (!M.Message.IsEmpty())
+		{
+			FString Title = M.Title;
+			while (Title.EndsWith(TEXT("."), ESearchCase::CaseSensitive))
+			{
+				Title = Title.LeftChop(1);
+			}
+			Line = Title + TEXT(". ") + M.Message;
+		}
+		Lines.Add(bWithCodes && !M.Code.IsEmpty() ? M.Code + TEXT(" \u00B7 ") + Line : Line);
+	}
+	return Lines;
+}
+
+TArray<FString> UPantherACSubsystem::GetErrorCodes() const
+{
+	TArray<FString> Codes;
+	for (const FPantherMessage& M : Messages)
+	{
+		if (!M.Code.IsEmpty())
+		{
+			Codes.AddUnique(M.Code);
+		}
+	}
+	if (Codes.Num() == 0 && (Action == TEXT("kick") || Action == TEXT("ban")))
+	{
+		Codes.Add(CodeHidden);
+	}
+	return Codes;
+}
+
+FString UPantherACSubsystem::GetAppealCode() const
+{
+	return AppealCode.IsEmpty() ? AppealCodeFor(SessionId) : AppealCode;
+}
+
+FString UPantherACSubsystem::AppealCodeFor(const FString& InSessionId)
+{
+	FString Hex = InSessionId;
+	if (Hex.StartsWith(TEXT("ps_"), ESearchCase::CaseSensitive))
+	{
+		Hex = Hex.RightChop(3);
+	}
+	if (Hex.Len() < 12)
+	{
+		return FString();
+	}
+	Hex = Hex.Left(12).ToUpper();
+	return Hex.Mid(0, 4) + TEXT("-") + Hex.Mid(4, 4) + TEXT("-") + Hex.Mid(8, 4);
+}
+
+FString UPantherACSubsystem::GetHelpUrl(const FString& Code) const
+{
+	FString Base = HelpUrl;
+	int32 Hash = INDEX_NONE;
+	if (Base.FindChar(TEXT('#'), Hash))
+	{
+		Base = Base.Left(Hash);
+	}
+	if (!Base.StartsWith(TEXT("https://"), ESearchCase::CaseSensitive) && !Base.StartsWith(TEXT("http://"), ESearchCase::CaseSensitive))
+	{
+		return FString();
+	}
+	return Code.IsEmpty() ? Base : Base + TEXT("#") + Code;
+}
+
+bool UPantherACSubsystem::OpenHelp(const FString& Code) const
+{
+	const FString Url = GetHelpUrl(Code);
+	if (Url.IsEmpty())
+	{
+		return false;
+	}
+	FPlatformProcess::LaunchURL(*Url, nullptr, nullptr);
+	return true;
+}
+
+bool UPantherACSubsystem::RelaunchThroughLauncher()
+{
+	if (GIsEditor)
+	{
+		return false;
+	}
+	// The launcher sits at the top of a packaged game, beside the Engine and
+	// project folders, or beside the executable.
+	const FString Candidates[] = {
+		FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::RootDir(), LauncherName)),
+		FPaths::ConvertRelativePathToFull(FPaths::Combine(FString(FPlatformProcess::BaseDir()), LauncherName)),
+	};
+	for (const FString& Launcher : Candidates)
+	{
+		if (!FPaths::FileExists(Launcher))
+		{
+			continue;
+		}
+		const FString WorkingDir = FPaths::GetPath(Launcher);
+		FProcHandle Proc = FPlatformProcess::CreateProc(*Launcher, FCommandLine::GetOriginal(), true, false, false,
+			nullptr, 0, *WorkingDir, nullptr);
+		if (!Proc.IsValid())
+		{
+			return false;
+		}
+		FPlatformProcess::CloseProc(Proc);
+		FPlatformMisc::RequestExit(false);
+		return true;
+	}
+	return false;
+}
+
+const TArray<FString>& UPantherACSubsystem::ForbiddenArgs()
+{
+	static const TArray<FString> List = {
+		TEXT("-ExecCmds"), TEXT("-DPCVars"), TEXT("-DPCVar"), TEXT("-DPFragments"), TEXT("-ini:*"), TEXT("-CVarsIni"),
+		TEXT("-IniBootstrap"), TEXT("-EngineINI"), TEXT("-GameINI"), TEXT("-InputINI"), TEXT("-ScalabilityINI"),
+		TEXT("-GameUserSettingsINI"), TEXT("-DefEngineINI"), TEXT("-DefGameINI"), TEXT("-UserDir"), TEXT("-BaseDir"),
+		TEXT("-WaitForDebugger"), TEXT("-WaitForAttach"),
+		TEXT("-trace"), TEXT("-tracehost"), TEXT("-tracefile"), TEXT("-statnamedevents"), TEXT("-NetTrace"),
+		TEXT("-Messaging"), TEXT("-TcpMessagingListen"), TEXT("-LogCmds"), TEXT("-LogCommand"),
+		TEXT("-nullrhi"), TEXT("-NoPak"), TEXT("-LookLooseFirst"), TEXT("-pakdir"),
+	};
+	return List;
+}
+
+TArray<FString> UPantherACSubsystem::SplitCommandLine(const FString& CommandLine)
+{
+	TArray<FString> Out;
+	FString Current;
+	bool bQuoted = false;
+	for (int32 i = 0; i < CommandLine.Len(); ++i)
+	{
+		const TCHAR C = CommandLine[i];
+		if (C == TEXT('"'))
+		{
+			bQuoted = !bQuoted;
+		}
+		else if (FChar::IsWhitespace(C) && !bQuoted)
+		{
+			if (!Current.IsEmpty())
+			{
+				Out.Add(Current);
+				Current.Empty();
+			}
+		}
+		else
+		{
+			Current.AppendChar(C);
+		}
+	}
+	if (!Current.IsEmpty())
+	{
+		Out.Add(Current);
+	}
+	return Out;
+}
+
+TArray<FString> UPantherACSubsystem::MatchArguments(const TArray<FString>& Args, const TArray<FString>& Forbidden)
+{
+	auto StripDash = [](const FString& S)
+	{
+		int32 Start = 0;
+		while (Start < S.Len() && (S[Start] == TEXT('-') || S[Start] == TEXT('/')))
+		{
+			++Start;
+		}
+		return S.RightChop(Start);
+	};
+	TArray<FString> Lowered;
+	for (const FString& A : Args)
+	{
+		Lowered.Add(A.ToLower());
+	}
+	TArray<FString> Hits;
+	for (const FString& Entry : Forbidden)
+	{
+		FString F = Entry.TrimStartAndEnd().ToLower();
+		const bool bPrefix = F.EndsWith(TEXT("*"), ESearchCase::CaseSensitive);
+		const FString Key = StripDash(bPrefix ? F.LeftChop(1) : F);
+		if (Key.IsEmpty() || Hits.Contains(F))
+		{
+			continue;
+		}
+		for (const FString& A : Lowered)
+		{
+			const FString Bare = StripDash(A);
+			const bool bSwitch = Bare.Len() != A.Len();
+			bool bHit;
+			if (bPrefix)
+			{
+				bHit = (bSwitch && Bare.StartsWith(Key, ESearchCase::CaseSensitive))
+					|| A.Contains(TEXT("-") + Key, ESearchCase::CaseSensitive)
+					|| A.Contains(TEXT("/") + Key, ESearchCase::CaseSensitive);
+			}
+			else
+			{
+				bHit = (bSwitch && (Bare == Key || Bare.StartsWith(Key + TEXT("="), ESearchCase::CaseSensitive)))
+					|| A.Contains(TEXT("-") + Key + TEXT("="), ESearchCase::CaseSensitive)
+					|| A.Contains(TEXT("/") + Key + TEXT("="), ESearchCase::CaseSensitive);
+			}
+			if (bHit)
+			{
+				Hits.Add(F);
+				break;
+			}
+		}
+	}
+	return Hits;
+}
+
+TArray<FString> UPantherACSubsystem::ForbiddenArguments() const
+{
+	TArray<FString> Found = MatchArguments(SplitCommandLine(FCommandLine::GetOriginal()), ForbiddenArgs());
+	auto Add = [&Found](const TCHAR* Name, bool bPresent)
+	{
+		const FString Lower = FString(Name).ToLower();
+		if (bPresent && !Found.Contains(Lower))
+		{
+			Found.Add(Lower);
+		}
+	};
+#if PLATFORM_WINDOWS
+	// FPlatformMisc::IsDebuggerPresent() is compiled out of shipping builds.
+	Add(TEXT("-WaitForDebugger"), ::IsDebuggerPresent() != 0);
+#endif
+	Add(TEXT("-nullrhi"), !FApp::CanEverRender());
+	for (const TCHAR* Variable : ForbiddenVariables)
+	{
+		if (!FPlatformMisc::GetEnvironmentVariable(Variable).IsEmpty())
+		{
+			Found.AddUnique(Variable);
+		}
+	}
+	return Found;
+}
+
+TArray<FString> UPantherACSubsystem::ModLoaderTraces() const
+{
+	TArray<FString> Found;
+	if (GIsEditor)
+	{
+		return Found;
+	}
+	IFileManager& Files = IFileManager::Get();
+	const FString BinDir = FPaths::ConvertRelativePathToFull(FString(FPlatformProcess::BaseDir()));
+	for (const TCHAR* Name : { TEXT("ue4ss"), TEXT("UE4SS.dll"), TEXT("UE4SS-settings.ini") })
+	{
+		const FString Path = FPaths::Combine(BinDir, Name);
+		if (FPaths::FileExists(Path) || FPaths::DirectoryExists(Path))
+		{
+			Found.Add(Name);
+		}
+	}
+	// A library named like a Windows one is loaded in its place.
+	const FString SystemRoot = FPlatformMisc::GetEnvironmentVariable(TEXT("SystemRoot"));
+	if (!SystemRoot.IsEmpty())
+	{
+		const FString System32 = FPaths::Combine(SystemRoot, TEXT("System32"));
+		TArray<FString> Dlls;
+		Files.FindFiles(Dlls, *FPaths::Combine(BinDir, TEXT("*.dll")), true, false);
+		Dlls.Sort();
+		for (const FString& Dll : Dlls)
+		{
+			if (FPaths::FileExists(FPaths::Combine(System32, Dll)))
+			{
+				Found.Add(Dll.ToLower());
+			}
+		}
+	}
+	// The engine mounts every pak under Content/Paks, these folders included.
+	const FString Paks = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Paks")));
+	for (const TCHAR* Name : { TEXT("~mods"), TEXT("LogicMods") })
+	{
+		if (FPaths::DirectoryExists(FPaths::Combine(Paks, Name)))
+		{
+			Found.Add(FString(TEXT("Paks/")) + Name);
+		}
+	}
+	return Found;
+}
+
+```
+
+`PantherAC/Source/PantherAC/Public/PantherACSubsystem.h`:
+
+```h
+// PantherAC for Unreal Engine 5. panther-launcher.exe starts protection, then
+// starts the game with a few environment variables. This subsystem reads them
+// and mirrors the verdict the launcher keeps writing to a small status file.
+//
+// Everything here runs on the player's machine and can be patched out
+// together with the rest of the game. Use it to tell the player what to fix
+// and to gate menus. Anything that matters (leaderboards, matchmaking,
+// progression stored online) must be decided by a server that asks PantherAC
+// about GetSessionId().
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Containers/Ticker.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "PantherACSubsystem.generated.h"
+
+UENUM(BlueprintType)
+enum class EPantherMode : uint8
+{
+	/** Started directly, not through the launcher. */
+	Unprotected,
+	/** The launcher could not reach the PantherAC server. */
+	Offline,
+	/** The launcher is running and reporting. */
+	Protected,
+	/** Running in the editor (Play In Editor). */
+	Editor,
+};
+
+/** One hint for the player: what to fix, and the code that explains it. */
+USTRUCT(BlueprintType)
+struct PANTHERAC_API FPantherMessage
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "PantherAC")
+	FString Id;
+
+	/** Error code such as "AEGIS-101", explained on the help site. */
+	UPROPERTY(BlueprintReadOnly, Category = "PantherAC")
+	FString Code;
+
+	UPROPERTY(BlueprintReadOnly, Category = "PantherAC")
+	FString Title;
+
+	UPROPERTY(BlueprintReadOnly, Category = "PantherAC")
+	FString Message;
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FPantherStatusChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FPantherViolation, const FString&, Action, const TArray<FPantherMessage>&, Messages);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FPantherProtectionLost);
+
+/**
+ * The PantherAC launcher's view of this session. One per game instance; in
+ * Blueprint use the "Get PantherACSubsystem" node, in C++
+ * GetGameInstance()->GetSubsystem<UPantherACSubsystem>().
+ */
+UCLASS()
+class PANTHERAC_API UPantherACSubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	// Error codes the game shows itself. Every code is explained on the help
+	// site (help_url in panther-launcher.json, see GetHelpUrl).
+	static constexpr const TCHAR* CodeForbiddenArgs = TEXT("DAEDALUS-302");
+	static constexpr const TCHAR* CodeNoLauncher = TEXT("DAEDALUS-307");
+	static constexpr const TCHAR* CodeForeignDll = TEXT("DAEDALUS-308");
+	static constexpr const TCHAR* CodeProtectionLost = TEXT("HERMES-407");
+	static constexpr const TCHAR* CodeHidden = TEXT("ARGUS-500");
+
+	static constexpr float PollSeconds = 2.0f;
+	/** The launcher rewrites the file at least every 5 seconds. */
+	static constexpr double StaleAfterSeconds = 30.0;
+	static constexpr const TCHAR* LauncherName = TEXT("panther-launcher.exe");
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	/** Raised whenever the state, verdict, action or trust changes. */
+	UPROPERTY(BlueprintAssignable, Category = "PantherAC")
+	FPantherStatusChanged OnStatusChanged;
+
+	/** Raised once, when the action becomes "kick" or "ban". */
+	UPROPERTY(BlueprintAssignable, Category = "PantherAC")
+	FPantherViolation OnViolation;
+
+	/** Raised once, when the launcher stops refreshing the status file. */
+	UPROPERTY(BlueprintAssignable, Category = "PantherAC")
+	FPantherProtectionLost OnProtectionLost;
+
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	EPantherMode GetMode() const { return Mode; }
+
+	/** The session your game server asks PantherAC about. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	FString GetSessionId() const { return SessionId; }
+
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	FString GetServerUrl() const { return ServerUrl; }
+
+	/** The game was started by the launcher, online or offline. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	bool StartedByLauncher() const;
+
+	/** The launcher is alive and reporting. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	bool IsProtected() const;
+
+	/** Protected and the verdict is "allow". Always true in the editor. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	bool IsAllowed() const;
+
+	/** allow, kick or ban. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	FString GetAction() const { return Action; }
+
+	/** trusted, suspicious or untrusted. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	FString GetVerdict() const { return Verdict; }
+
+	/** 0 to 100. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	int32 GetTrust() const { return Trust; }
+
+	/**
+	 * Hints for the player. Only what the player can fix is disclosed (Secure
+	 * Boot, TPM, VT-d, game files, connection, drivers, bans); anything else
+	 * arrives as ARGUS-500.
+	 */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	TArray<FPantherMessage> GetMessages() const { return Messages; }
+
+	/** Lines built from GetMessages(): the code, a middle dot, the title and the message. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	TArray<FString> GetHintLines(bool bWithCodes = true) const;
+
+	/** Codes of the current messages. A kick or ban without a disclosed reason gives ARGUS-500. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	TArray<FString> GetErrorCodes() const;
+
+	/** The code a player quotes to support, e.g. "D857-2A8B-C1F0". Empty without a session. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	FString GetAppealCode() const;
+
+	/** Help page opened on Code (help_url from panther-launcher.json). Empty without help_url. */
+	UFUNCTION(BlueprintPure, Category = "PantherAC")
+	FString GetHelpUrl(const FString& Code) const;
+
+	/** Opens GetHelpUrl(Code) in the browser. False without help_url. */
+	UFUNCTION(BlueprintCallable, Category = "PantherAC")
+	bool OpenHelp(const FString& Code) const;
+
+	/**
+	 * Restarts the game through the launcher. Call it when StartedByLauncher()
+	 * is false in a packaged game. False when the launcher is missing.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "PantherAC")
+	bool RelaunchThroughLauncher();
+
+	/**
+	 * Engine switches a player has no business using (CodeForbiddenArgs). The
+	 * launcher already refuses them; this is the check for a game started
+	 * some other way. Their effects are checked too: a debugger attached and
+	 * rendering switched off (-nullrhi). Call it in packaged games.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "PantherAC")
+	TArray<FString> ForbiddenArguments() const;
+
+	/**
+	 * Traces of mods (CodeForeignDll): UE4SS beside the executable, a library
+	 * standing in for a Windows one (dwmapi.dll, xinput1_3.dll, ...), and the
+	 * ~mods and LogicMods folders under Content/Paks.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "PantherAC")
+	TArray<FString> ModLoaderTraces() const;
+
+	/** Reads the status file now. The subsystem does it every 2 seconds. */
+	UFUNCTION(BlueprintCallable, Category = "PantherAC")
+	void Poll();
+
+	/**
+	 * Switches that load other config, console commands or content, attach a
+	 * debugger or stream the game's state out. The same list as
+	 * client.engine = "unreal" on the server.
+	 */
+	static const TArray<FString>& ForbiddenArgs();
+
+	/** Same rule as the server: the first 12 hex digits of the session id. */
+	static FString AppealCodeFor(const FString& InSessionId);
+
+	/** Splits a command line into arguments, honouring quotes. */
+	static TArray<FString> SplitCommandLine(const FString& CommandLine);
+
+	/**
+	 * Entries of Forbidden found among Args, as Unreal reads them: case is
+	 * ignored, "/Switch" counts as "-Switch", "Switch=value" counts anywhere in
+	 * an argument, and an entry ending in "*" is a prefix ("-ini:*").
+	 */
+	static TArray<FString> MatchArguments(const TArray<FString>& Args, const TArray<FString>& Forbidden);
+
+private:
+	bool Tick(float DeltaTime);
+	bool IsStale() const;
+	void ApplyStatus(const FString& Text);
+
+	EPantherMode Mode = EPantherMode::Unprotected;
+	FString SessionId;
+	FString ServerUrl;
+	FString StatusPath;
+
+	// Last status read from the launcher.
+	FString AppealCode;
+	FString HelpUrl;
+	FString State;
+	FString Verdict;
+	FString Action = TEXT("allow");
+	int32 Trust = 0;
+	double Updated = 0.0;
+	TArray<FPantherMessage> Messages;
+
+	bool bViolationSent = false;
+	bool bLostSent = false;
+	FTSTicker::FDelegateHandle TickerHandle;
+};
+
+```
+
+`README.md`:
+
+```md
+# PantherAC for Unreal Engine
+
+Unreal Engine 5 plugin for [PantherAC](https://pantherac.pages.dev/en/), a server-side anti-cheat for PC games. Protection runs in a small launcher next to your game, so the plugin needs no kernel driver and no third-party SDK. It tells the game what the launcher decided: whether protection is on, why a player was refused, and the appeal code they quote to support. Everything is available from C++ and from Blueprint.
+
+[Русская версия](README.ru.md)
+
+- Unreal Engine 5.0 or later, packaged games for Windows x64. Tested on 5.8; earlier versions are not tested yet (see [Tested](#tested)).
+- Runs in user mode, without a kernel driver.
+- Verdicts come from your PantherAC server, not from the player's machine.
+- The launcher window is in Russian for now. The [player help site](https://pantherac.pages.dev/en/codes) is in English and Russian.
+
+## How a launch works
+
+```text
+player ─▶ panther-launcher.exe
+            1. splash screen with your game's art
+            2. opens a session on the PantherAC server (public client key)
+            3. checks the machine: Secure Boot, TPM 2.0 attestation, IOMMU,
+               VBS/HVCI, hashes of the game's exe, its DLLs and every
+               .pak, .utoc and .ucas under Content/Paks
+            4. server says allow ─▶ the game starts suspended, its memory is
+               closed to other programs, then it runs
+               server says kick  ─▶ a window with the error code and the appeal
+                                    code; the game does not start
+            5. reports every 15 s while the game runs
+            6. game closed ─▶ session ends
+```
+
+While the game runs, the launcher watches it from outside: executable memory outside modules, manually mapped DLLs, injected threads, debuggers, speedhacks on the timing functions, hardware breakpoints, proxy DLLs such as `dwmapi.dll` or `xinput1_3.dll` beside the game, and cheat tools running next to the game. Overlays from Steam, Discord, OBS, NVIDIA, AMD and other signed vendors are allowed.
+
+## What is in this repository
+
+| Path | Goes to | Purpose |
+|---|---|---|
+| `PantherAC/` | `<YourProject>/Plugins/PantherAC/` | The plugin: `UPantherACSubsystem`, a game instance subsystem |
+| `examples/panther-launcher.json` | next to `panther-launcher.exe` | Launcher settings |
+| `tests/` | nowhere | Logic tests that build without Unreal Engine (see [Tested](#tested)) |
+
+`panther-launcher.exe` (the launcher) and `panther-agent.exe` (build hashes and self-tests) come with your PantherAC plan. They are not in this repository.
+
+## Install
+
+1. Copy the `PantherAC` folder into your project's `Plugins` folder and reopen the project. The plugin is C++ source, so the editor builds it; a Blueprint-only project needs Visual Studio for that, as for any code plugin. It is enabled by default.
+2. Package the game for Windows. A packaged game has a small `MyGame.exe` at the top that starts `MyGame/Binaries/Win64/MyGame-Win64-Shipping.exe`. Put `panther-launcher.exe`, `panther-launcher.json` and your banner image next to that top `MyGame.exe`:
+
+   ```text
+   MyGame.exe                ← "game" in panther-launcher.json
+   panther-launcher.exe      ← what players start
+   panther-launcher.json
+   launcher-banner.jpg
+   Engine/
+   MyGame/Binaries/Win64/MyGame-Win64-Shipping.exe
+   MyGame/Content/Paks/MyGame-Windows.pak, .utoc, .ucas
+   ```
+
+   The launcher starts the `-Shipping.exe` directly, so the bootstrapper does not stand between the launcher and the game.
+3. Players start `panther-launcher.exe`: point your store's launch option at it. Keep its file name, because `RelaunchThroughLauncher()` looks for it.
+4. In your server policy set `engine = "unreal"` under `[client]`. The server then checks the Unreal switches listed below, and `panther-agent build-hashes` knows which files to hash.
+
+## Launcher settings
+
+```json
+{
+  "title": "My Game",
+  "game": "MyGame.exe",
+  "args": [],
+  "server_url": "https://CHANGE-ME.example.com",
+  "client_key": "pc_CHANGE_ME",
+  "server_key": "CHANGE_ME",
+  "banner": "launcher-banner.jpg",
+  "offline": "allow",
+  "on_kick": "notify",
+  "protect_process": true,
+  "help_url": "https://pantherac.pages.dev/en/codes"
+}
+```
+
+| Field | Values |
+|---|---|
+| `client_key` | A public client key from your server. It can only open a session. Never put server or admin keys in a game build |
+| `server_key` | Required. The server's public signing key. The launcher checks every server reply against it, so a fake server, a proxy or a `hosts` entry cannot answer for yours (`HERMES-408`) |
+| `banner` | Splash image, JPEG, PNG or BMP, 1120×380. The launcher does not print the title, so put it in the art |
+| `offline` | `allow`: server unreachable, the game starts with `PANTHER_STATE=offline`. `block`: it does not start |
+| `on_kick` | `notify`: the game learns the verdict through this plugin and decides what to show. `close_game`: the launcher closes the game and shows the reason |
+| `protect_process` | `true` (default): the game's memory is closed to programs run without admin rights. This also blocks injected overlays and Windows crash dumps |
+| `help_url` | Help page for the error codes. The **Подробнее** (Details) button opens it on the code, e.g. `…/codes#AEGIS-101`. Empty: no button |
+
+A player can edit `panther-launcher.json`. To stop that, the settings can be built into the launcher; ask for such a build with your plan.
+
+## In C++
+
+```cpp
+// MyGameInstance.cpp. Add "PantherAC" to your module's dependencies.
+#include "PantherACSubsystem.h"
+
+void UMyGameInstance::Init()
+{
+	Super::Init();
+	UPantherACSubsystem* Panther = GetSubsystem<UPantherACSubsystem>();
+#if UE_BUILD_SHIPPING && !UE_SERVER
+	// A shipped game started without the launcher restarts through it.
+	if (!Panther->StartedByLauncher())
+	{
+		if (!Panther->RelaunchThroughLauncher())
+		{
+			FPlatformMisc::RequestExit(false);
+		}
+		return;
+	}
+	if (Panther->ForbiddenArguments().Num() > 0 || Panther->ModLoaderTraces().Num() > 0)
+	{
+		ShowBlockedScreen(...);
+		return;
+	}
+#endif
+	Panther->OnViolation.AddDynamic(this, &UMyGameInstance::HandleViolation);
+	Panther->OnProtectionLost.AddDynamic(this, &UMyGameInstance::HandleProtectionLost);
+}
+
+// Both handlers are declared UFUNCTION() in the header.
+void UMyGameInstance::HandleViolation(const FString& Action, const TArray<FPantherMessage>& Messages)
+{
+	// Lines like "AEGIS-101 · Secure Boot is off. …", the appeal code
+	// and a link for a "Details" button (empty without help_url).
+	UPantherACSubsystem* Panther = GetSubsystem<UPantherACSubsystem>();
+	const TArray<FString> Codes = Panther->GetErrorCodes();
+	ShowBlockedScreen(Panther->GetHintLines(), Panther->GetAppealCode(),
+		Panther->GetHelpUrl(Codes.Num() > 0 ? Codes[0] : FString()));
+}
+
+void UMyGameInstance::HandleProtectionLost()
+{
+	UPantherACSubsystem* Panther = GetSubsystem<UPantherACSubsystem>();
+	const FString Code = UPantherACSubsystem::CodeProtectionLost;
+	ShowBlockedScreen({ Code + TEXT(" · The launcher stopped responding") },
+		Panther->GetAppealCode(), Panther->GetHelpUrl(Code));
+}
+```
+
+## In Blueprint
+
+On **Event BeginPlay** of your Game Mode Blueprint, or of the first widget the player sees, get the **PantherACSubsystem** node and bind events to **On Violation** and **On Protection Lost**. Do not use **Event Init** of a Game Instance Blueprint: it runs before the engine creates subsystems, so the node returns None there. By BeginPlay the subsystem has already read the launcher's status, and **On Violation** is raised only once, so check **Is Allowed** and **Get Action** there too. The functions below are in the **PantherAC** category. Gate the relaunch on a shipping build, for example with **Is Packaged For Distribution**, so that Play In Editor and Standalone Game from the editor keep working.
+
+| Member of `UPantherACSubsystem` | What it gives |
+|---|---|
+| `StartedByLauncher()` | The game was started by the launcher, online or offline |
+| `IsProtected()` | The launcher is alive and reporting |
+| `IsAllowed()` | Protected and the verdict is `allow`. Always true in Play In Editor |
+| `GetAction()`, `GetVerdict()`, `GetTrust()` | The server's decision: `allow`, `kick` or `ban`; verdict; trust 0–100 |
+| `GetErrorCodes()`, `GetHintLines()`, `GetMessages()` | Why the player was refused. Hidden checks arrive only as `ARGUS-500` |
+| `GetAppealCode()` | The code a player sends to support, e.g. `D857-2A8B-C1F0` |
+| `GetHelpUrl(Code)`, `OpenHelp(Code)` | The help page opened on that code |
+| `RelaunchThroughLauncher()` | Restarts the game through the launcher and closes this copy |
+| `ForbiddenArguments()` | Forbidden switches found in this run, see below |
+| `ModLoaderTraces()` | Traces of UE4SS and of pak mods, see below |
+| `GetSessionId()`, `GetMode()` | The session your game server asks PantherAC about; the mode |
+| events `OnStatusChanged`, `OnViolation`, `OnProtectionLost` | Changes of the launcher's status, raised on the game thread |
+
+Codes the game shows itself: `CodeForbiddenArgs` (`DAEDALUS-302`), `CodeNoLauncher` (`DAEDALUS-307`), `CodeForeignDll` (`DAEDALUS-308`), `CodeProtectionLost` (`HERMES-407`), `CodeHidden` (`ARGUS-500`).
+
+## What counts as forbidden
+
+The launcher reports these switches to your server before the game starts, as `DAEDALUS-302`. It reads them the way Unreal does: case is ignored, `/Switch` counts as `-Switch`, and `Switch=value` counts anywhere in an argument. What happens then is up to your policy:
+- with the `strict` preset the game does not start;
+- with `relaxed` and `balanced` it starts, and the session loses 30 or 45 trust points;
+- to refuse the player under any preset, add this to the policy:
+
+```toml
+[checks."build.forbidden_argument"]
+action = "kick"
+```
+
+`ForbiddenArguments()` repeats the check inside the game, for a game started some other way. It also checks two effects: a debugger attached to the game, and rendering switched off.
+
+| Switches | Why |
+|---|---|
+| `-ExecCmds`, `-DPCVars`, `-DPCVar`, `-DPFragments`, `-LogCmds`, `-LogCommand` | Run console commands, set console variables or log levels at start |
+| `-ini:…`, `-CVarsIni`, `-IniBootstrap`, `-EngineINI`, `-GameINI`, `-InputINI`, `-ScalabilityINI`, `-GameUserSettingsINI`, `-DefEngineINI`, `-DefGameINI` | Load other config files or override config values |
+| `-UserDir`, `-BaseDir` | Move the folders the engine reads from |
+| `-NoPak`, `-LookLooseFirst`, `-pakdir` | Load loose files instead of the packs, or packs from another folder |
+| `-WaitForDebugger`, `-WaitForAttach` | Wait for a debugger |
+| `-trace`, `-tracehost`, `-tracefile`, `-statnamedevents`, `-NetTrace`, `-Messaging`, `-TcpMessagingListen` | Stream the game's state out (Unreal Insights, network traces, remote messaging) |
+| `-nullrhi` | No rendering: a bot farm |
+
+A shipping build already ignores some of these. They count anyway, so that a development or test build that gets out is covered too.
+
+## Pak files and mods
+
+`panther-agent build-hashes` hashes every `.pak`, `.utoc`, `.ucas` and `.sig` under `Content/Paks`, subfolders included, because the engine mounts them all. A pack dropped into `Paks/~mods` or `Paks/LogicMods` is then reported as `build.unknown`.
+
+Packs over 256 MiB are hashed by sample, so that a large game still starts in seconds: the size, the first 4 MiB, the last 32 MiB (where a `.pak` keeps its index) and 32 blocks of 1 MiB spread through the file. An edit that changes neither the size nor a sampled byte is not seen. To close that gap, turn on pak signing (**Project Settings → Crypto → Enable Pak Signing**): the engine then checks each block as it reads it.
+
+UE4SS, the usual script loader, comes as a `dwmapi.dll` (older versions `xinput1_3.dll`) that Windows loads in place of its own, and a `ue4ss` folder beside the `-Shipping.exe`. The launcher reports such a library as a foreign DLL (`DAEDALUS-308`). With the `balanced` and `strict` presets the player is refused; with `relaxed` the session loses 40 trust points. Libraries signed by Microsoft do not count: a packaged Unreal 5 game carries the D3D12 Agility SDK (`Binaries\Win64\D3D12\x64\D3D12Core.dll`). `ModLoaderTraces()` reports, for your own screen:
+
+- `ue4ss`, `UE4SS.dll` or `UE4SS-settings.ini` beside the executable;
+- any DLL beside the executable named like a library in `System32`;
+- the `Paks/~mods` and `Paks/LogicMods` folders.
+
+## After each package
+
+```powershell
+.\panther-agent.exe build-hashes .\Windows\MyGame.exe
+```
+
+Paste the output into the `[builds]` section of your server policy. The agent recognises an Unreal game by its folders (or use `--engine unreal`), follows the top `MyGame.exe` to the `-Shipping.exe`, and hashes it with the DLLs beside it, the packs, the project's plugin DLLs and the engine's DLLs. A changed file is then reported as `build.unknown`. It also warns about UE4SS or pak-mod folders left in the build.
+
+## Limits
+
+- This plugin runs inside the game, and a player can patch it out. Use it to tell players what to fix and to gate menus. Anything that matters (matchmaking, leaderboards, online progress) must be decided by your server, which asks PantherAC about the session.
+- File hashes catch a modified game only when the server knows the right hashes.
+- Memory protection does not stop a program run as administrator. The launcher's handle checks see it; only a kernel driver would stop it.
+
+## Tested
+
+What was checked, and what was not:
+
+- **Checked in Unreal.** The plugin was added to a C++ project in Unreal Engine 5.8.4. `RunUAT BuildCookRun` packaged the project for Windows in Shipping, compiling with MSVC 14.44. UnrealHeaderTool read the plugin, and the editor and game builds compiled it with no warnings. The packaged game was run through `panther-launcher.exe` with a PantherAC server. A test module called the plugin from C++ and logged what it reported:
+  - started by the launcher through the top `MyGame.exe`: protected, `allow`, the appeal code;
+  - a ban through the server API in mid-game: `OnViolation` with `NEMESIS-601`;
+  - the launcher stopped in mid-game: `OnProtectionLost` after 30 seconds;
+  - a DLL changed after `build-hashes`: `DAEDALUS-301`. With the files unchanged and the same hashes, the session stayed trusted;
+  - `-ExecCmds="stat fps"` and `/ini:Engine:[Core.Log]:LogTemp=Verbose` through the launcher: `DAEDALUS-302` on the server, and `-execcmds` and `-ini:*` listed by `ForbiddenArguments()`;
+  - started directly: `RelaunchThroughLauncher()` restarted the game protected;
+  - `ForbiddenArguments()` named `-execcmds` and `VK_INSTANCE_LAYERS`;
+  - `ModLoaderTraces()` named `ue4ss`, a fake `msimg32.dll`, `Paks/~mods` and `Paks/LogicMods`.
+- **Checked in Unreal: Development and Blueprint.** The same project was packaged in Development and run through the launcher. It was allowed, then raised `OnViolation` with `NEMESIS-601` after a ban and `OnProtectionLost` after the launcher stopped. A Game Mode Blueprint called the plugin from its graph:
+  - nodes **Get PantherACSubsystem**, **Get Mode**, **Is Allowed**, **Get Appeal Code**, **Get Hint Lines**, **Forbidden Arguments** and **Mod Loader Traces**;
+  - **Assign On Violation** with **Break PantherMessage**, **Assign On Status Changed** and **Assign On Protection Lost**.
+
+  It compiled with warnings as errors. In Play In Editor it got the `Editor` mode and was allowed. In the Development build it reported the same as the C++ module, with no Blueprint runtime errors. **Event Init** of a Game Instance Blueprint got None from **Get PantherACSubsystem**; in C++ the subsystem is there after `Super::Init()`.
+- **Checked.** The plugin was compiled with MSVC 14.44 (Visual Studio 2022 Build Tools) as C++20 and as C++17, with `/permissive-`, `/W4`, warnings as errors and shadowed names as errors, as Unreal builds. It was compiled against stand-in headers in `tests/stubs` that declare the engine functions the plugin calls, with their engine signatures. It was also compiled once as a platform other than Windows sees it.
+- **Checked.** 56 logic checks passed (`tests/run-tests.ps1`): the modes without the launcher, offline, protected and in the editor; `allow`, `kick` and `ban` from the status file; a status file from another session and a broken one; `OnViolation` and `OnProtectionLost` raised once; appeal code and help links; switch matching, including `/Switch`, `Switch=value` and `-ini:`; the effects of a debugger and of `-nullrhi`; UE4SS and pak-mod traces; the relaunch; and the launcher replacing the status file while the plugin reads it.
+- **Not checked.** Engine versions before 5.8, and a Blueprint-only project: the Blueprint above was in a C++ project.
+
+To run the tests you need Visual Studio or its Build Tools with the C++ workload, but not Unreal Engine:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+```
+
+## Error codes
+
+Every refusal has a code from one of seven families: AEGIS 1xx platform, THEMIS 2xx TPM, DAEDALUS 3xx files and launch, HERMES 4xx connection, ARGUS 5xx hidden checks, NEMESIS 6xx bans, HEPHAESTUS 7xx drivers. Codes never change between versions. Steps for players: [pantherac.pages.dev/en/codes](https://pantherac.pages.dev/en/codes).
+
+## Getting PantherAC
+
+Small indie games, up to 1,000 players a month, are free. Plans and prices: [pantherac.pages.dev/en/connect](https://pantherac.pages.dev/en/connect). Requests: Commerce.PantherAC@proton.me.
+
+## License
+
+The plugin in this repository is under the [MIT License](LICENSE). The launcher, agent and server are not open source.
+
+```
+
+`README.ru.md`:
+
+```md
+# PantherAC для Unreal Engine
+
+Плагин Unreal Engine 5 для [PantherAC](https://pantherac.pages.dev/), серверного античита для игр на ПК. Защита работает в небольшом лаунчере рядом с игрой, поэтому плагину не нужны драйвер ядра и чужие SDK. Плагин сообщает игре решение лаунчера: включена ли защита, почему игрока не пустили и какой у него код обращения для поддержки. Всё доступно из C++ и из Blueprint.
+
+[English version](README.md)
+
+- Unreal Engine 5.0 и новее, упакованные игры под Windows x64. Проверено на 5.8; более ранние версии пока не проверены (см. [Что проверено](#что-проверено)).
+- Работает в пользовательском режиме, без драйвера ядра.
+- Решения принимает ваш сервер PantherAC, а не машина игрока.
+- Окно лаунчера пока только на русском. [Справка для игроков](https://pantherac.pages.dev/codes) на русском и английском.
+
+## Как проходит запуск
+
+```text
+игрок ─▶ panther-launcher.exe
+           1. заставка с артом игры
+           2. открывает сессию на сервере PantherAC (публичный ключ клиента)
+           3. проверяет машину: Secure Boot, аттестация TPM 2.0, IOMMU,
+              VBS/HVCI, хэши exe игры, её DLL и всех .pak, .utoc и .ucas
+              в Content/Paks
+           4. сервер ответил allow ─▶ игра создаётся приостановленной,
+              её память закрывается от других программ, игра запускается
+              сервер ответил kick  ─▶ окно с кодом ошибки и кодом обращения,
+                                      игра не стартует
+           5. отчёты каждые 15 с, пока игра работает
+           6. игра закрыта ─▶ сессия завершена
+```
+
+Пока игра работает, лаунчер смотрит в неё снаружи:
+- исполняемая память вне модулей;
+- DLL, загруженные вручную;
+- внедрённые потоки и отладчики;
+- спидхак на функциях времени и аппаратные точки останова;
+- подменные DLL вроде `dwmapi.dll` или `xinput1_3.dll` рядом с игрой;
+- программы для взлома рядом с игрой.
+
+Оверлеи Steam, Discord, OBS, NVIDIA, AMD и других подписанных издателей разрешены.
+
+## Что в репозитории
+
+| Путь | Куда | Зачем |
+|---|---|---|
+| `PantherAC/` | `<ВашПроект>/Plugins/PantherAC/` | Плагин: `UPantherACSubsystem`, подсистема экземпляра игры |
+| `examples/panther-launcher.json` | рядом с `panther-launcher.exe` | Настройки лаунчера |
+| `tests/` | никуда | Тесты логики, собираются без Unreal Engine (см. [Что проверено](#что-проверено)) |
+
+`panther-launcher.exe` (лаунчер) и `panther-agent.exe` (хэши сборки, самопроверка) выдаются вместе с тарифом PantherAC. В этом репозитории их нет.
+
+## Установка
+
+1. Скопируйте папку `PantherAC` в папку `Plugins` проекта и откройте проект заново. Плагин поставляется исходниками на C++, редактор соберёт его сам. Проекту только на Blueprint для этого нужна Visual Studio, как для любого плагина с кодом. Плагин включён по умолчанию.
+2. Упакуйте игру под Windows. В упакованной игре наверху лежит небольшой `MyGame.exe`, он запускает `MyGame/Binaries/Win64/MyGame-Win64-Shipping.exe`. Положите `panther-launcher.exe`, `panther-launcher.json` и картинку заставки рядом с этим верхним `MyGame.exe`:
+
+   ```text
+   MyGame.exe                ← "game" в panther-launcher.json
+   panther-launcher.exe      ← его запускают игроки
+   panther-launcher.json
+   launcher-banner.jpg
+   Engine/
+   MyGame/Binaries/Win64/MyGame-Win64-Shipping.exe
+   MyGame/Content/Paks/MyGame-Windows.pak, .utoc, .ucas
+   ```
+
+   Лаунчер запускает `-Shipping.exe` напрямую, промежуточный `MyGame.exe` между ними не стоит.
+3. Игроки запускают `panther-launcher.exe`: укажите его в параметрах запуска магазина. Имя файла не меняйте, его ищет `RelaunchThroughLauncher()`.
+4. В политике сервера в разделе `[client]` укажите `engine = "unreal"`. Сервер начнёт проверять ключи Unreal из списка ниже, а `panther-agent build-hashes` будет знать, какие файлы хэшировать.
+
+## Настройки лаунчера
+
+Пример лежит в [`examples/panther-launcher.json`](examples/panther-launcher.json). В поле `game` укажите верхний exe игры, например `MyGame.exe`.
+
+| Поле | Значения |
+|---|---|
+| `client_key` | Публичный ключ клиента с вашего сервера. Умеет только открыть сессию. Серверные и админские ключи в сборку игры не кладите |
+| `server_key` | Обязательный. Публичный ключ подписи сервера. Лаунчер проверяет им каждый ответ, поэтому чужой сервер, прокси или запись в `hosts` не могут ответить вместо вашего (`HERMES-408`) |
+| `banner` | Картинка заставки: JPEG, PNG или BMP, 1120×380. Название игры лаунчер не пишет, оно должно быть на картинке |
+| `offline` | `allow`: сервер недоступен, игра стартует с `PANTHER_STATE=offline`. `block`: не стартует |
+| `on_kick` | `notify`: игра узнаёт о вердикте через плагин и сама решает, что показать. `close_game`: лаунчер закрывает игру и показывает причину |
+| `protect_process` | `true` (по умолчанию): память игры закрыта от программ без прав администратора. Заодно не работают внедряемые оверлеи и аварийные дампы Windows |
+| `help_url` | Страница справки с кодами. Кнопка «Подробнее» открывает её сразу на коде, например `…/codes#AEGIS-101`. Пусто: кнопки нет |
+
+Игрок может отредактировать `panther-launcher.json`. Чтобы это не работало, настройки можно вшить в лаунчер при сборке. Такую сборку запросите вместе с тарифом.
+
+## В C++ и Blueprint
+
+Пример кода на C++ и таблица методов: в [английском README](README.md#in-c), код там одинаковый. Модулю игры нужна зависимость `PantherAC` в его `.Build.cs`.
+
+На событии **Event BeginPlay** вашего Blueprint режима игры (Game Mode) или первого виджета, который видит игрок, возьмите узел **PantherACSubsystem** и привяжите события к **On Violation** и **On Protection Lost**. Событие **Event Init** в Blueprint экземпляра игры (Game Instance) не подходит: оно срабатывает раньше, чем движок создаёт подсистемы, и узел там возвращает None. К BeginPlay подсистема уже прочитала статус лаунчера, а **On Violation** приходит один раз, поэтому там же проверьте **Is Allowed** и **Get Action**. Функции лежат в категории **PantherAC**. Перезапуск через лаунчер делайте только в упакованной игре, например по узлу **Is Packaged For Distribution**, иначе перестанут работать Play In Editor и Standalone Game из редактора.
+
+Коротко:
+- `StartedByLauncher()`, `IsProtected()`, `IsAllowed()` — состояние защиты;
+- `GetErrorCodes()`, `GetHintLines()`, `GetAppealCode()`, `GetHelpUrl(Code)`, `OpenHelp(Code)` — что показать игроку;
+- `RelaunchThroughLauncher()` — перезапуск игры через лаунчер, текущая копия закрывается;
+- `ForbiddenArguments()` — запрещённые ключи запуска;
+- `ModLoaderTraces()` — следы UE4SS и модов в паках;
+- `GetSessionId()` — сессия, о которой ваш игровой сервер спрашивает PantherAC;
+- события `OnStatusChanged`, `OnViolation`, `OnProtectionLost`, приходят в игровом потоке.
+
+## Что запрещено
+
+Об этих ключах лаунчер сообщает серверу до запуска игры, с кодом `DAEDALUS-302`. Он читает их так же, как Unreal: регистр не важен, `/Ключ` равен `-Ключ`, а `Ключ=значение` засчитывается в любом месте аргумента. Дальше решает ваша политика:
+- в пресете `strict` игра не запускается;
+- в `relaxed` и `balanced` игра запускается, а сессия теряет 30 или 45 пунктов доверия;
+- чтобы не пускать игрока при любом пресете, добавьте в политику:
+
+```toml
+[checks."build.forbidden_argument"]
+action = "kick"
+```
+
+`ForbiddenArguments()` повторяет проверку внутри игры, если её запустили в обход лаунчера. Ещё он проверяет два последствия: к игре подключён отладчик, отрисовка выключена.
+
+| Ключи | Почему |
+|---|---|
+| `-ExecCmds`, `-DPCVars`, `-DPCVar`, `-DPFragments`, `-LogCmds`, `-LogCommand` | Выполняют консольные команды, меняют консольные переменные или уровни логов при старте |
+| `-ini:…`, `-CVarsIni`, `-IniBootstrap`, `-EngineINI`, `-GameINI`, `-InputINI`, `-ScalabilityINI`, `-GameUserSettingsINI`, `-DefEngineINI`, `-DefGameINI` | Подгружают другие файлы конфигурации или переписывают её значения |
+| `-UserDir`, `-BaseDir` | Переносят папки, из которых читает движок |
+| `-NoPak`, `-LookLooseFirst`, `-pakdir` | Грузят отдельные файлы вместо паков или паки из другой папки |
+| `-WaitForDebugger`, `-WaitForAttach` | Ждут отладчик |
+| `-trace`, `-tracehost`, `-tracefile`, `-statnamedevents`, `-NetTrace`, `-Messaging`, `-TcpMessagingListen` | Передают состояние игры наружу: Unreal Insights, сетевые трассы, удалённые сообщения |
+| `-nullrhi` | Без отрисовки: ферма ботов |
+
+Shipping-сборка часть этих ключей и так игнорирует. Они всё равно учитываются, чтобы закрыть и случайно выпущенную development- или test-сборку.
+
+## Паки и моды
+
+`panther-agent build-hashes` хэширует все `.pak`, `.utoc`, `.ucas` и `.sig` в `Content/Paks` вместе с подпапками: движок монтирует их все. Пак, подброшенный в `Paks/~mods` или `Paks/LogicMods`, после этого даёт `build.unknown`.
+
+Паки больше 256 МиБ хэшируются выборочно, чтобы большая игра всё равно стартовала за секунды. В хэш входят размер, первые 4 МиБ, последние 32 МиБ (там у `.pak` лежит индекс) и 32 блока по 1 МиБ, равномерно по файлу. Правку, которая не меняет ни размер, ни выбранные байты, хэш не заметит. Чтобы закрыть этот пробел, включите подпись паков (**Project Settings → Crypto → Enable Pak Signing**): тогда движок сам проверяет каждый блок при чтении.
+
+UE4SS, обычный загрузчик скриптов, приходит как `dwmapi.dll` (в старых версиях `xinput1_3.dll`), которую Windows загружает вместо своей, и папка `ue4ss` рядом с `-Shipping.exe`. Такую библиотеку лаунчер передаёт серверу как чужую DLL (`DAEDALUS-308`). В пресетах `balanced` и `strict` игрока не пускают, в `relaxed` сессия теряет 40 пунктов доверия. Библиотеки с подписью Microsoft не считаются: собранная игра на Unreal 5 везёт с собой D3D12 Agility SDK (`Binaries\Win64\D3D12\x64\D3D12Core.dll`). Для вашего экрана `ModLoaderTraces()` сообщает:
+- `ue4ss`, `UE4SS.dll` или `UE4SS-settings.ini` рядом с исполняемым файлом;
+- DLL рядом с исполняемым файлом с именем библиотеки из `System32`;
+- папки `Paks/~mods` и `Paks/LogicMods`.
+
+## После каждой упаковки
+
+```powershell
+.\panther-agent.exe build-hashes .\Windows\MyGame.exe
+```
+
+Вывод вставьте в раздел `[builds]` политики сервера. Агент узнаёт игру на Unreal по папкам (или укажите `--engine unreal`). Он переходит от верхнего `MyGame.exe` к `-Shipping.exe` и хэширует его вместе с DLL рядом, паками, DLL плагинов проекта и DLL движка. Изменённый файл после этого даёт `build.unknown`. Папки UE4SS и модов в паках агент показывает предупреждением.
+
+## Пределы
+
+- Плагин работает внутри игры, и игрок может его вырезать. Он нужен, чтобы сказать игроку, что исправить, и закрыть меню. Всё важное (подбор матчей, таблицы рекордов, прогресс в сети) решает ваш сервер, который спрашивает PantherAC о сессии.
+- Хэши файлов ловят изменённую игру, только если сервер знает правильные хэши.
+- Программу, запущенную от администратора, защита памяти не останавливает. Её видит проверка хэндлов, а остановит только драйвер ядра.
+
+## Что проверено
+
+- **Проверено в Unreal.** Плагин добавлен в C++-проект на Unreal Engine 5.8.4. `RunUAT BuildCookRun` упаковал проект для Windows в Shipping, компилятор MSVC 14.44. UnrealHeaderTool прочитал плагин, сборки для редактора и для игры прошли без предупреждений. Собранная игра запускалась через `panther-launcher.exe` с сервером PantherAC, тестовый модуль вызывал плагин из C++ и записывал, что тот сообщает:
+  - запуск через лаунчер и верхний `MyGame.exe`: защита включена, `allow`, код обращения;
+  - бан через API сервера посреди игры: `OnViolation` с `NEMESIS-601`;
+  - лаунчер остановлен посреди игры: `OnProtectionLost` через 30 секунд;
+  - DLL изменена после `build-hashes`: `DAEDALUS-301`, а с неизменёнными файлами и теми же хэшами сессия осталась доверенной;
+  - `-ExecCmds="stat fps"` и `/ini:Engine:[Core.Log]:LogTemp=Verbose` через лаунчер: `DAEDALUS-302` на сервере, `-execcmds` и `-ini:*` в `ForbiddenArguments()`;
+  - запуск напрямую: `RelaunchThroughLauncher()` перезапустил игру под защитой;
+  - `ForbiddenArguments()` назвал `-execcmds` и `VK_INSTANCE_LAYERS`;
+  - `ModLoaderTraces()` назвал `ue4ss`, поддельную `msimg32.dll`, `Paks/~mods` и `Paks/LogicMods`.
+- **Проверено в Unreal: Development и Blueprint.** Тот же проект упакован в Development и запущен через лаунчер. Игра получила разрешение, после бана пришло `OnViolation` с `NEMESIS-601`, после остановки лаунчера — `OnProtectionLost`. Blueprint режима игры (Game Mode) вызывал плагин из графа:
+  - узлы **Get PantherACSubsystem**, **Get Mode**, **Is Allowed**, **Get Appeal Code**, **Get Hint Lines**, **Forbidden Arguments** и **Mod Loader Traces**;
+  - **Assign On Violation** с **Break PantherMessage**, **Assign On Status Changed** и **Assign On Protection Lost**.
+
+  Blueprint скомпилирован с предупреждениями как ошибками. В Play In Editor он получил режим `Editor` и разрешение. В сборке Development он сообщил то же, что модуль на C++, ошибок выполнения Blueprint не было. На **Event Init** в Blueprint экземпляра игры узел **Get PantherACSubsystem** вернул None; в C++ подсистема есть после `Super::Init()`.
+- **Проверено.** Плагин собран компилятором MSVC 14.44 (Build Tools для Visual Studio 2022) как C++20 и как C++17. Флаги как у Unreal: `/permissive-`, `/W4`, предупреждения и затенённые имена считаются ошибками. Сборка шла против заглушек из `tests/stubs`: они объявляют функции движка, которые вызывает плагин, с сигнатурами движка. Ещё один вариант собран так, как плагин видят платформы кроме Windows.
+- **Проверено.** Прошли 56 проверок логики (`tests/run-tests.ps1`):
+  - режимы без лаунчера, офлайн, под защитой и в редакторе;
+  - `allow`, `kick` и `ban` из файла статуса;
+  - файл статуса от чужой сессии и испорченный файл;
+  - `OnViolation` и `OnProtectionLost` приходят по одному разу;
+  - код обращения и ссылки справки;
+  - сопоставление ключей, в том числе `/Ключ`, `Ключ=значение` и `-ini:`;
+  - последствия отладчика и `-nullrhi`;
+  - следы UE4SS и модов в паках;
+  - перезапуск через лаунчер;
+  - лаунчер заменяет файл статуса, пока плагин его читает.
+- **Не проверено.** Версии движка до 5.8 и проект только на Blueprint: Blueprint выше лежал в C++-проекте.
+
+Для тестов нужны Visual Studio или её Build Tools с компонентом C++, Unreal Engine не нужен:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+```
+
+## Коды ошибок
+
+У каждого отказа есть код из одного из семи семейств:
+- AEGIS 1xx — платформа;
+- THEMIS 2xx — TPM;
+- DAEDALUS 3xx — файлы и запуск;
+- HERMES 4xx — связь;
+- ARGUS 5xx — скрытые проверки;
+- NEMESIS 6xx — блокировки;
+- HEPHAESTUS 7xx — драйверы.
+
+Коды не меняются между версиями. Шаги для игроков: [pantherac.pages.dev/codes](https://pantherac.pages.dev/codes).
+
+## Подключение
+
+Небольшим инди-играм, до 1000 игроков в месяц, бесплатно. Тарифы: [pantherac.pages.dev/connect](https://pantherac.pages.dev/connect). Заявки: Commerce.PantherAC@proton.me.
+
+## Лицензия
+
+Плагин в этом репозитории распространяется по [лицензии MIT](LICENSE). Лаунчер, агент и сервер не открыты.
+
+```
+
+`examples/panther-launcher.json`:
+
+```json
+{
+  "title": "My Game",
+  "game": "MyGame.exe",
+  "args": [],
+  "server_url": "https://CHANGE-ME.example.com",
+  "client_key": "pc_CHANGE_ME",
+  "server_key": "CHANGE_ME",
+  "banner": "launcher-banner.jpg",
+  "offline": "allow",
+  "on_kick": "notify",
+  "protect_process": true,
+  "help_url": "https://pantherac.pages.dev/en/codes"
+}
+
+```
+
+`tests/PantherACTests.cpp`:
+
+```cpp
+// Logic tests for the PantherAC Unreal plugin, compiled against the stubs in
+// stubs/ (see run-tests.ps1). The plugin source is included whole so that its
+// file reader can be tested too.
+
+#include "../PantherAC/Source/PantherAC/Private/PantherACSubsystem.cpp"
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <thread>
+
+namespace
+{
+	int Passed = 0;
+	int Failed = 0;
+
+	void Check(bool bOk, const char* What)
+	{
+		if (bOk)
+		{
+			++Passed;
+		}
+		else
+		{
+			++Failed;
+			std::printf("FAIL: %s\n", What);
+		}
+	}
+
+	FString Join(const TArray<FString>& List)
+	{
+		FString Out;
+		for (const FString& S : List)
+		{
+			if (!Out.IsEmpty()) Out += TEXT("|");
+			Out += S;
+		}
+		return Out;
+	}
+
+	bool Same(const FString& A, const TCHAR* B) { return A.Data == B; } // case-sensitive, unlike ==
+
+	namespace fs = std::filesystem;
+
+	void PutFile(const fs::path& Path, const std::string& Text)
+	{
+		fs::create_directories(Path.parent_path());
+		std::ofstream(Path, std::ios::binary) << Text;
+	}
+
+	/** The launcher's replace: Rust's fs::rename, which uses POSIX semantics on Windows 10 and later. */
+	bool PosixRename(const fs::path& From, const fs::path& To)
+	{
+		HANDLE File = ::CreateFileW(From.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+			nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+		if (File == INVALID_HANDLE_VALUE) return false;
+		const std::wstring Target = To.wstring();
+		std::vector<uint8> Buffer(sizeof(FILE_RENAME_INFO) + Target.size() * sizeof(wchar_t));
+		auto* Info = reinterpret_cast<FILE_RENAME_INFO*>(Buffer.data());
+		// FileRenameInfoEx reads Flags where older SDKs declare ReplaceIfExists.
+		const DWORD Flags = 0x1 /*REPLACE_IF_EXISTS*/ | 0x2 /*POSIX_SEMANTICS*/;
+		std::memcpy(Buffer.data(), &Flags, sizeof(Flags));
+		Info->RootDirectory = nullptr;
+		Info->FileNameLength = static_cast<DWORD>(Target.size() * sizeof(wchar_t));
+		std::memcpy(Info->FileName, Target.c_str(), Target.size() * sizeof(wchar_t));
+		const BOOL bOk = ::SetFileInformationByHandle(File, static_cast<FILE_INFO_BY_HANDLE_CLASS>(22) /*FileRenameInfoEx*/,
+			Info, static_cast<DWORD>(Buffer.size()));
+		::CloseHandle(File);
+		return bOk != 0;
+	}
+
+	std::string Status(const char* Session, const char* Action, const char* Messages = "[]", double Updated = 0.0)
+	{
+		if (Updated == 0.0) Updated = UnixNow();
+		char Buffer[2048];
+		std::snprintf(Buffer, sizeof(Buffer),
+			"{\"session_id\":\"%s\",\"appeal_code\":\"\",\"help_url\":\"https://help.example/codes#old\","
+			"\"state\":\"running\",\"verdict\":\"trusted\",\"action\":\"%s\",\"trust\":87,"
+			"\"messages\":%s,\"updated\":%.0f}",
+			Session, Action, Messages, Updated);
+		return Buffer;
+	}
+
+	void SetEnv(const wchar_t* Name, const wchar_t* Value) { _wputenv_s(Name, Value); }
+
+	void ClearEnv()
+	{
+		for (const wchar_t* Name : { L"PANTHER_STATE", L"PANTHER_SESSION_ID", L"PANTHER_STATUS_FILE", L"PANTHER_SERVER_URL",
+			L"VK_INSTANCE_LAYERS", L"VK_LAYER_PATH", L"VK_ADD_LAYER_PATH" })
+		{
+			_wputenv_s(Name, L"");
+		}
+	}
+
+	void TestStatics()
+	{
+		Check(Same(UPantherACSubsystem::AppealCodeFor(TEXT("ps_d8572a8bc1f0e9aa")), TEXT("D857-2A8B-C1F0")), "appeal code");
+		Check(Same(UPantherACSubsystem::AppealCodeFor(TEXT("d8572a8bc1f0")), TEXT("D857-2A8B-C1F0")), "appeal code without prefix");
+		Check(UPantherACSubsystem::AppealCodeFor(TEXT("ps_d857")).IsEmpty(), "short session id gives no appeal code");
+
+		const TArray<FString> Split = UPantherACSubsystem::SplitCommandLine(
+			TEXT("-windowed  \"C:\\My Game\\x.ini\" -ResX=1920 \"-ExecCmds=stat fps, r.Fog 0\""));
+		Check(Same(Join(Split), TEXT("-windowed|C:\\My Game\\x.ini|-ResX=1920|-ExecCmds=stat fps, r.Fog 0")), "split command line");
+
+		// The same cases as the launcher's Rust tests.
+		const TArray<FString> Unreal = { TEXT("-ExecCmds"), TEXT("-ini:*"), TEXT("-WaitForDebugger"), TEXT("-trace") };
+		auto Hits = [&Unreal](std::initializer_list<FString> Args)
+		{
+			TArray<FString> List;
+			for (const FString& A : Args) List.Add(A);
+			return Join(UPantherACSubsystem::MatchArguments(List, Unreal));
+		};
+		Check(Same(Hits({ TEXT("-execcmds=\"r.Fog 0\"") }), TEXT("-execcmds")), "-ExecCmds with a value");
+		Check(Same(Hits({ TEXT("/WaitForDebugger") }), TEXT("-waitfordebugger")), "a slash counts as a dash");
+		Check(Same(Hits({ TEXT("-ini:Engine:[ConsoleVariables]:r.Fog=0") }), TEXT("-ini:*")), "-ini: prefix");
+		Check(Same(Hits({ TEXT("MyMap -trace=cpu,net") }), TEXT("-trace")), "Key= inside an argument");
+		Check(Hits({ TEXT("-tracedummy"), TEXT("-windowed"), TEXT("/Game/Maps/Arena") }).IsEmpty(), "near misses are allowed");
+		Check(Same(Hits({ TEXT("-TRACE"), TEXT("-trace=cpu"), TEXT("-ExecCmds=a") }), TEXT("-execcmds|-trace")), "each entry once");
+
+		const TArray<FString>& List = UPantherACSubsystem::ForbiddenArgs();
+		Check(List.Num() == 31, "31 forbidden switches, as on the server");
+		Check(List.Contains(TEXT("-ExecCmds")) && List.Contains(TEXT("-ini:*")) && List.Contains(TEXT("-NoPak")), "list contents");
+	}
+
+	void TestModes(FSubsystemCollectionBase& Collection)
+	{
+		ClearEnv();
+		GIsEditor = false;
+		{
+			UPantherACSubsystem S;
+			S.Initialize(Collection);
+			Check(S.GetMode() == EPantherMode::Unprotected, "no variables: unprotected");
+			Check(!S.StartedByLauncher() && !S.IsProtected() && !S.IsAllowed(), "unprotected is not allowed");
+			Check(FTSTicker::GetCoreTicker().Elements.empty(), "no ticker without protection");
+			S.Deinitialize();
+		}
+		SetEnv(L"PANTHER_STATE", L"offline");
+		{
+			UPantherACSubsystem S;
+			S.Initialize(Collection);
+			Check(S.GetMode() == EPantherMode::Offline, "offline");
+			Check(S.StartedByLauncher() && !S.IsProtected() && !S.IsAllowed(), "offline: launched, not allowed");
+			S.Deinitialize();
+		}
+		SetEnv(L"PANTHER_STATE", L"protected");
+		{
+			UPantherACSubsystem S;
+			S.Initialize(Collection);
+			Check(S.GetMode() == EPantherMode::Unprotected, "protected without a session is unprotected");
+			S.Deinitialize();
+		}
+		GIsEditor = true;
+		{
+			UPantherACSubsystem S;
+			S.Initialize(Collection);
+			Check(S.GetMode() == EPantherMode::Editor && S.IsAllowed(), "editor is allowed");
+			Check(!S.RelaunchThroughLauncher() && S.ModLoaderTraces().Num() == 0, "editor: no relaunch, no trace scan");
+			S.Deinitialize();
+		}
+		GIsEditor = false;
+		ClearEnv();
+	}
+
+	void TestProtected(FSubsystemCollectionBase& Collection, const fs::path& Dir)
+	{
+		const fs::path File = Dir / L"status.json";
+		PutFile(File, Status("ps_d8572a8bc1f0e9aa", "allow"));
+		SetEnv(L"PANTHER_STATE", L"protected");
+		SetEnv(L"PANTHER_SESSION_ID", L"ps_d8572a8bc1f0e9aa");
+		SetEnv(L"PANTHER_STATUS_FILE", File.c_str());
+		SetEnv(L"PANTHER_SERVER_URL", L"https://ac.example");
+
+		UPantherACSubsystem S;
+		int Changed = 0, Violations = 0, Lost = 0;
+		FString ViolationAction;
+		int ViolationMessages = -1;
+		S.OnStatusChanged.AddStub([&Changed]() { ++Changed; });
+		S.OnViolation.AddStub([&](const FString& Action, const TArray<FPantherMessage>& Messages)
+		{
+			++Violations;
+			ViolationAction = Action;
+			ViolationMessages = Messages.Num();
+		});
+		S.OnProtectionLost.AddStub([&Lost]() { ++Lost; });
+		S.Initialize(Collection);
+
+		Check(S.GetMode() == EPantherMode::Protected, "protected");
+		Check(FTSTicker::GetCoreTicker().Elements.size() == 1, "polls on the core ticker");
+		Check(S.IsProtected() && S.IsAllowed(), "allowed after the first read");
+		Check(Same(S.GetVerdict(), TEXT("trusted")) && S.GetTrust() == 87, "verdict and trust");
+		Check(Same(S.GetServerUrl(), TEXT("https://ac.example")), "server url");
+		Check(Same(S.GetAppealCode(), TEXT("D857-2A8B-C1F0")), "appeal code from the session");
+		Check(Changed == 1, "one change on the first read");
+		FTSTicker::GetCoreTicker().TickAll(2.0f);
+		Check(Changed == 1, "no change event for the same status");
+
+		Check(Same(S.GetHelpUrl(TEXT("HERMES-407")), TEXT("https://help.example/codes#HERMES-407")), "help url with code");
+		Check(Same(S.GetHelpUrl(FString()), TEXT("https://help.example/codes")), "help url without code");
+		Check(S.OpenHelp(TEXT("ARGUS-500")) && Same(FPantherStub::Get().LaunchedUrl, TEXT("https://help.example/codes#ARGUS-500")), "open help");
+
+		// Another session's file is ignored.
+		PutFile(File, Status("ps_ffffffffffff0000", "ban"));
+		S.Poll();
+		Check(S.IsAllowed() && Violations == 0, "another session's file is ignored");
+
+		const char* Messages =
+			"[{\"id\":\"secure_boot\",\"code\":\"AEGIS-101\",\"title\":\"Secure Boot is off.\",\"message\":\"Turn it on in UEFI.\"},"
+			"{\"id\":\"x\",\"code\":\"\",\"title\":\"No code\",\"message\":\"\"},"
+			"{\"id\":\"ru\",\"code\":\"AEGIS-101\",\"title\":\"\\u0422\\u0435\\u0441\\u0442\",\"message\":\"\"}]";
+		PutFile(File, Status("ps_d8572a8bc1f0e9aa", "kick", Messages));
+		S.Poll();
+		S.Poll();
+		Check(!S.IsAllowed() && Same(S.GetAction(), TEXT("kick")), "kick");
+		Check(Violations == 1 && Same(ViolationAction, TEXT("kick")) && ViolationMessages == 3, "one violation event with the messages");
+		Check(Changed == 2, "change event on kick");
+		const TArray<FString> Lines = S.GetHintLines(true);
+		Check(Lines.Num() == 3 && Same(Lines[0], TEXT("AEGIS-101 \u00B7 Secure Boot is off. Turn it on in UEFI.")), "hint line with code");
+		Check(Same(Lines[1], TEXT("No code")) && Same(Lines[2], TEXT("AEGIS-101 \u00B7 \u0422\u0435\u0441\u0442")), "hint lines");
+		Check(Same(S.GetHintLines(false)[0], TEXT("Secure Boot is off. Turn it on in UEFI.")), "hint line without code");
+		Check(Same(Join(S.GetErrorCodes()), TEXT("AEGIS-101")), "codes once each");
+
+		PutFile(File, Status("ps_d8572a8bc1f0e9aa", "ban"));
+		S.Poll();
+		Check(Same(Join(S.GetErrorCodes()), TEXT("ARGUS-500")), "ban without a reason gives ARGUS-500");
+		Check(Violations == 1, "still one violation event");
+
+		// The launcher stops writing.
+		FPantherStub::Get().ClockOffset = 31.0;
+		S.Poll();
+		S.Poll();
+		Check(!S.IsProtected() && !S.IsAllowed(), "stale status is not protected");
+		Check(Lost == 1, "one protection-lost event");
+		FPantherStub::Get().ClockOffset = 0.0;
+
+		// A broken file keeps the last status.
+		PutFile(File, "{\"session_id\":\"ps_d8572a8bc1f0e9aa\",");
+		S.Poll();
+		Check(Same(S.GetAction(), TEXT("ban")), "broken file keeps the last status");
+
+		S.Deinitialize();
+		Check(FTSTicker::GetCoreTicker().Elements.empty(), "ticker removed");
+		ClearEnv();
+	}
+
+	void TestEnvironmentChecks(const fs::path& Dir)
+	{
+		FPantherStub& Stub = FPantherStub::Get();
+		Stub.CommandLine = TEXT("-windowed \"-ExecCmds=stat fps\" /NoPak -ini:Engine:[Core.Log]:LogTemp=All");
+		Stub.bCanEverRender = false;
+		SetEnv(L"VK_INSTANCE_LAYERS", L"VK_LAYER_evil");
+		UPantherACSubsystem S;
+		const FString Found = Join(S.ForbiddenArguments());
+		Check(Same(Found, TEXT("-execcmds|-ini:*|-nopak|-nullrhi|VK_INSTANCE_LAYERS")), "forbidden arguments and their effects");
+		Stub.CommandLine = TEXT("-windowed -ResX=1280");
+		Stub.bCanEverRender = true;
+		ClearEnv();
+		Check(S.ForbiddenArguments().Num() == 0, "a clean command line");
+
+		// A packaged game: Root/MyGame/Binaries/Win64 and Root/MyGame/Content/Paks.
+		const fs::path Root = Dir / L"game";
+		const fs::path Bin = Root / L"MyGame" / L"Binaries" / L"Win64";
+		PutFile(Bin / L"MyGame-Win64-Shipping.exe", "x");
+		PutFile(Bin / L"steam_api64.dll", "x");
+		Stub.BaseDir = FString((Bin.wstring() + L"/").c_str());
+		Stub.RootDir = FString((Root.wstring() + L"/").c_str());
+		Stub.ProjectContentDir = FString((Root / L"MyGame" / L"Content").wstring().c_str());
+		Check(S.ModLoaderTraces().Num() == 0, "a clean game has no traces");
+
+		PutFile(Bin / L"dwmapi.dll", "x");
+		PutFile(Bin / L"UE4SS.dll", "x");
+		PutFile(Bin / L"ue4ss" / L"Mods" / L"mods.txt", "x");
+		fs::create_directories(Root / L"MyGame" / L"Content" / L"Paks" / L"~mods");
+		Check(Same(Join(S.ModLoaderTraces()), TEXT("ue4ss|UE4SS.dll|dwmapi.dll|Paks/~mods")), "UE4SS and the proxy library");
+
+		Check(!S.RelaunchThroughLauncher(), "no launcher, no relaunch");
+		PutFile(Root / L"panther-launcher.exe", "x");
+		Stub.CommandLine = TEXT("-windowed \"-log=My Log.txt\"");
+		Check(S.RelaunchThroughLauncher(), "relaunch through the launcher");
+		Check(Stub.ProcUrl.EndsWith(TEXT("/panther-launcher.exe")) && Stub.bExitRequested, "launcher started, game exits");
+		Check(Same(Stub.ProcParms, TEXT("-windowed \"-log=My Log.txt\"")), "arguments passed on");
+		Check(Same(Stub.ProcWorkingDir, *FPaths::GetPath(Stub.ProcUrl)), "working folder is the launcher's");
+		Stub.CommandLine = FString();
+	}
+
+	/** The launcher must be able to replace the file while the game reads it. */
+	void TestReplaceWhileReading(const fs::path& Dir)
+	{
+		const fs::path File = Dir / L"live.json";
+		const fs::path Temp = Dir / L"live.json.tmp";
+		const std::string A = Status("ps_aaaaaaaaaaaa0000", "allow");
+		const std::string B = Status("ps_bbbbbbbbbbbb0000", "allow");
+		PutFile(File, A);
+
+		auto Run = [&](bool bShareDelete, int& RenameFailures, int& BadReads)
+		{
+			std::atomic<bool> bDone{ false };
+			RenameFailures = 0;
+			BadReads = 0;
+			std::thread Reader([&]()
+			{
+				while (!bDone)
+				{
+					if (bShareDelete)
+					{
+						FString Text;
+						if (ReadShared(FString(File.c_str()), Text))
+						{
+							TSharedPtr<FJsonObject> Root;
+							if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root)) ++BadReads;
+						}
+					}
+					else
+					{
+						HANDLE H = ::CreateFileW(File.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+							OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+						if (H != INVALID_HANDLE_VALUE)
+						{
+							char Buffer[4096];
+							DWORD Read = 0;
+							::ReadFile(H, Buffer, sizeof(Buffer), &Read, nullptr);
+							::CloseHandle(H);
+						}
+					}
+				}
+			});
+			for (int i = 0; i < 400; ++i)
+			{
+				PutFile(Temp, i % 2 ? A : B);
+				if (!PosixRename(Temp, File)) ++RenameFailures;
+			}
+			bDone = true;
+			Reader.join();
+		};
+
+		int Failures = 0, Bad = 0;
+		Run(true, Failures, Bad);
+		Check(Failures == 0, "the launcher replaces the file while the plugin reads it");
+		Check(Bad == 0, "every read sees a whole file");
+		Run(false, Failures, Bad);
+		std::printf("control: a reader without FILE_SHARE_DELETE blocked %d of 400 replacements\n", Failures);
+	}
+}
+
+int main()
+{
+	const fs::path Dir = fs::temp_directory_path() / L"pantherac-unreal-tests-data";
+	std::error_code Ignored;
+	fs::remove_all(Dir, Ignored);
+	fs::create_directories(Dir);
+
+	FSubsystemCollectionBase Collection;
+	TestStatics();
+	TestModes(Collection);
+	TestProtected(Collection, Dir);
+	TestEnvironmentChecks(Dir);
+	TestReplaceWhileReading(Dir);
+
+	fs::remove_all(Dir, Ignored);
+	std::printf("%d passed, %d failed\n", Passed, Failed);
+	return Failed == 0 ? 0 : 1;
+}
+
+```
+
+`tests/run-tests.ps1`:
+
+```ps1
+# Compiles the PantherAC plugin with MSVC against the stand-in engine headers
+# in stubs/ and runs its logic tests. Needs Visual Studio or the Build Tools
+# with the C++ workload, not Unreal Engine. It checks the plugin's C++ and its
+# behaviour; it does not prove the plugin builds in Unreal Engine (see README).
+#
+#   powershell -ExecutionPolicy Bypass -File tests\run-tests.ps1
+
+$ErrorActionPreference = 'Stop'
+$here = $PSScriptRoot
+$plugin = (Resolve-Path (Join-Path $here '..\PantherAC\Source\PantherAC')).Path
+$out = Join-Path ([IO.Path]::GetTempPath()) 'pantherac-unreal-tests'
+New-Item -ItemType Directory -Force $out | Out-Null
+
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (-not (Test-Path $vswhere)) {
+    throw 'vswhere.exe not found: install Visual Studio or the Build Tools with the C++ workload.'
+}
+$vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vs) { throw 'No MSVC x64 toolset found.' }
+$vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+
+# Unreal Engine 5 builds with C++20 (C++17 before 5.3), strict conformance and
+# shadowed names as errors; unused parameters are not reported.
+$flags = "/nologo /EHsc /W4 /WX /permissive- /Zc:__cplusplus /DUNICODE /D_UNICODE /D_CRT_SECURE_NO_WARNINGS /wd4100 " +
+    "/we4456 /we4457 /we4458 /we4459 /I`"$here\stubs`" /I`"$plugin\Public`""
+$subsystem = "`"$plugin\Private\PantherACSubsystem.cpp`""
+$module = "`"$plugin\Private\PantherACModule.cpp`""
+
+$script = @"
+@echo off
+set "PATH=%PATH%;$(Split-Path $vswhere)"
+call "$vcvars" >nul || exit /b 1
+echo == plugin, C++20
+cl $flags /std:c++20 /c $subsystem $module /Fo"$out\\" || exit /b 1
+echo == plugin, C++17
+cl $flags /std:c++17 /c $subsystem $module /Fo"$out\\" || exit /b 1
+echo == plugin, not Windows
+cl $flags /std:c++20 /DPLATFORM_WINDOWS=0 /c $subsystem /Fo"$out\nowin.obj" || exit /b 1
+echo == tests
+cl $flags /std:c++20 "$here\PantherACTests.cpp" /Fo"$out\\" /Fe"$out\PantherACTests.exe" || exit /b 1
+"$out\PantherACTests.exe"
+"@
+$bat = Join-Path $out 'build.cmd'
+Set-Content -Path $bat -Value $script -Encoding ascii
+& cmd.exe /c "`"$bat`""
+exit $LASTEXITCODE
+
+```
+
+`tests/stubs/Containers/Ticker.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/CoreMinimal.h`:
+
+```h
+#pragma once
+#include "UEStub.h"
+
+```
+
+`tests/stubs/Dom/JsonObject.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Dom/JsonValue.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/HAL/FileManager.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/HAL/PlatformMisc.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/HAL/PlatformProcess.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Misc/App.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Misc/CommandLine.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Misc/DateTime.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Misc/FileHelper.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Misc/Paths.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Modules/ModuleManager.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/PantherACSubsystem.generated.h`:
+
+```h
+#pragma once
+// UnrealHeaderTool writes this file; the stub needs none of it.
+
+```
+
+`tests/stubs/Serialization/JsonReader.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Serialization/JsonSerializer.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/Subsystems/GameInstanceSubsystem.h`:
+
+```h
+#pragma once
+#include "../UEStub.h"
+
+```
+
+`tests/stubs/UEStub.h`:
+
+```h
+// Minimal stand-ins for the Unreal Engine 5 APIs the PantherAC plugin uses,
+// enough to compile its sources with MSVC and run their logic outside the
+// engine. This is not Unreal Engine code, and compiling against it is not a
+// substitute for building the plugin in Unreal Engine: the declarations follow
+// the engine's signatures but nothing checks them against a real engine.
+#pragma once
+
+#ifndef PLATFORM_WINDOWS
+#define PLATFORM_WINDOWS 1
+#endif
+
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <cwchar>
+#include <cwctype>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <initializer_list>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+typedef wchar_t TCHAR;
+typedef char ANSICHAR;
+typedef std::uint8_t uint8;
+typedef std::int32_t int32;
+typedef std::uint32_t uint32;
+typedef std::int64_t int64;
+
+#define TEXT_PASTE(x) L##x
+#define TEXT(x) TEXT_PASTE(x)
+#define INDEX_NONE (-1)
+#define PANTHERAC_API
+
+// Reflection markup is read by UnrealHeaderTool, not by the compiler.
+#define UENUM(...)
+#define USTRUCT(...)
+#define UCLASS(...)
+#define UPROPERTY(...)
+#define UFUNCTION(...)
+#define GENERATED_BODY()
+
+namespace ESearchCase { enum Type { CaseSensitive, IgnoreCase }; }
+namespace ESearchDir { enum Type { FromStart, FromEnd }; }
+
+struct FChar
+{
+	static bool IsWhitespace(TCHAR C) { return std::iswspace(static_cast<wint_t>(C)) != 0; }
+};
+
+// ---------------------------------------------------------------- FString
+
+class FString
+{
+public:
+	FString() = default;
+	FString(const TCHAR* S) : Data(S ? S : L"") {}
+	explicit FString(std::wstring S) : Data(std::move(S)) {}
+
+	const TCHAR* operator*() const { return Data.c_str(); }
+	int32 Len() const { return static_cast<int32>(Data.size()); }
+	bool IsEmpty() const { return Data.empty(); }
+	const TCHAR& operator[](int32 Index) const { return Data.at(static_cast<size_t>(Index)); }
+	void AppendChar(TCHAR C) { Data.push_back(C); }
+	void Empty() { Data.clear(); }
+
+	FString Left(int32 Count) const { return FString(Data.substr(0, Clamp(Count))); }
+	FString LeftChop(int32 Count) const { return Left(Len() - Count); }
+	FString RightChop(int32 Count) const { return FString(Data.substr(Clamp(Count))); }
+	FString Mid(int32 Start, int32 Count = 0x7fffffff) const
+	{
+		const size_t From = Clamp(Start);
+		return FString(Data.substr(From, static_cast<size_t>(std::max(Count, 0))));
+	}
+	FString ToUpper() const { std::wstring S = Data; for (TCHAR& C : S) C = static_cast<TCHAR>(std::towupper(C)); return FString(S); }
+	FString ToLower() const { std::wstring S = Data; for (TCHAR& C : S) C = static_cast<TCHAR>(std::towlower(C)); return FString(S); }
+	FString TrimStartAndEnd() const
+	{
+		size_t B = 0, E = Data.size();
+		while (B < E && FChar::IsWhitespace(Data[B])) ++B;
+		while (E > B && FChar::IsWhitespace(Data[E - 1])) --E;
+		return FString(Data.substr(B, E - B));
+	}
+
+	bool StartsWith(const FString& Prefix, ESearchCase::Type Case = ESearchCase::IgnoreCase) const
+	{
+		return Prefix.Len() <= Len() && Same(Data.substr(0, Prefix.Data.size()), Prefix.Data, Case);
+	}
+	bool EndsWith(const FString& Suffix, ESearchCase::Type Case = ESearchCase::IgnoreCase) const
+	{
+		return Suffix.Len() <= Len() && Same(Data.substr(Data.size() - Suffix.Data.size()), Suffix.Data, Case);
+	}
+	bool Contains(const FString& Sub, ESearchCase::Type Case = ESearchCase::IgnoreCase, ESearchDir::Type = ESearchDir::FromStart) const
+	{
+		if (Case == ESearchCase::CaseSensitive)
+		{
+			return Data.find(Sub.Data) != std::wstring::npos;
+		}
+		return ToLower().Data.find(Sub.ToLower().Data) != std::wstring::npos;
+	}
+	bool FindChar(TCHAR C, int32& Index) const
+	{
+		const size_t At = Data.find(C);
+		Index = At == std::wstring::npos ? INDEX_NONE : static_cast<int32>(At);
+		return At != std::wstring::npos;
+	}
+
+	FString& operator+=(const FString& Other) { Data += Other.Data; return *this; }
+	friend FString operator+(const FString& A, const FString& B) { return FString(A.Data + B.Data); }
+	friend FString operator+(const FString& A, const TCHAR* B) { return FString(A.Data + B); }
+	friend FString operator+(const TCHAR* A, const FString& B) { return FString(A + B.Data); }
+	// Unreal compares strings without regard to case.
+	friend bool operator==(const FString& A, const FString& B) { return Same(A.Data, B.Data, ESearchCase::IgnoreCase); }
+	friend bool operator!=(const FString& A, const FString& B) { return !(A == B); }
+	friend bool operator<(const FString& A, const FString& B) { return A.ToLower().Data < B.ToLower().Data; }
+
+	std::wstring Data;
+
+private:
+	size_t Clamp(int32 N) const { return static_cast<size_t>(std::min(std::max(N, 0), Len())); }
+	static bool Same(const std::wstring& A, const std::wstring& B, ESearchCase::Type Case)
+	{
+		if (A.size() != B.size()) return false;
+		for (size_t i = 0; i < A.size(); ++i)
+		{
+			const bool Equal = Case == ESearchCase::CaseSensitive ? A[i] == B[i] : std::towlower(A[i]) == std::towlower(B[i]);
+			if (!Equal) return false;
+		}
+		return true;
+	}
+};
+
+// ---------------------------------------------------------------- TArray
+
+template <typename T>
+class TArray
+{
+public:
+	TArray() = default;
+	TArray(std::initializer_list<T> List) : Data(List) {}
+
+	int32 Num() const { return static_cast<int32>(Data.size()); }
+	int32 Add(const T& Item) { Data.push_back(Item); return Num() - 1; }
+	int32 Add(T&& Item) { Data.push_back(std::move(Item)); return Num() - 1; }
+	int32 AddUnique(const T& Item) { const int32 At = Find(Item); return At != INDEX_NONE ? At : Add(Item); }
+	int32 AddUnique(T&& Item) { const int32 At = Find(Item); return At != INDEX_NONE ? At : Add(std::move(Item)); }
+	bool Contains(const T& Item) const { return Find(Item) != INDEX_NONE; }
+	int32 Find(const T& Item) const
+	{
+		for (size_t i = 0; i < Data.size(); ++i) if (Data[i] == Item) return static_cast<int32>(i);
+		return INDEX_NONE;
+	}
+	T* GetData() { return Data.data(); }
+	const T* GetData() const { return Data.data(); }
+	void SetNumUninitialized(int32 Count) { Data.resize(static_cast<size_t>(Count)); }
+	void Sort() { std::sort(Data.begin(), Data.end(), [](const T& A, const T& B) { return A < B; }); }
+	void Empty() { Data.clear(); }
+	T& operator[](int32 Index) { return Data.at(static_cast<size_t>(Index)); }
+	const T& operator[](int32 Index) const { return Data.at(static_cast<size_t>(Index)); }
+	auto begin() { return Data.begin(); }
+	auto end() { return Data.end(); }
+	auto begin() const { return Data.begin(); }
+	auto end() const { return Data.end(); }
+
+private:
+	std::vector<T> Data;
+};
+
+// ---------------------------------------------------------------- Shared pointers
+
+template <typename T>
+class TSharedPtr : public std::shared_ptr<T>
+{
+public:
+	TSharedPtr() = default;
+	TSharedPtr(std::shared_ptr<T> P) : std::shared_ptr<T>(std::move(P)) {}
+	bool IsValid() const { return this->get() != nullptr; }
+};
+
+template <typename T>
+class TSharedRef : public std::shared_ptr<T>
+{
+public:
+	explicit TSharedRef(std::shared_ptr<T> P) : std::shared_ptr<T>(std::move(P)) {}
+};
+
+// ---------------------------------------------------------------- Test hooks
+
+/** What the stubs report as the environment, and what the code asked them to do. */
+struct FPantherStub
+{
+	FString BaseDir = TEXT("./");
+	FString RootDir = TEXT("./");
+	FString ProjectContentDir = TEXT("./Content/");
+	FString CommandLine;
+	bool bCanEverRender = true;
+	double ClockOffset = 0.0;
+
+	FString LaunchedUrl;
+	FString ProcUrl;
+	FString ProcParms;
+	FString ProcWorkingDir;
+	bool bExitRequested = false;
+
+	static FPantherStub& Get() { static FPantherStub Stub; return Stub; }
+};
+
+inline bool GIsEditor = false;
+
+// ---------------------------------------------------------------- Time
+
+class FTimespan
+{
+public:
+	explicit FTimespan(double InSeconds) : Seconds(InSeconds) {}
+	double GetTotalSeconds() const { return Seconds; }
+private:
+	double Seconds;
+};
+
+class FDateTime
+{
+public:
+	FDateTime(int32 Year, int32 Month, int32 Day, int32 Hour = 0, int32 Minute = 0, int32 Second = 0)
+	{
+		// Days from 1970-01-01 (Howard Hinnant's days_from_civil).
+		const int32 Y = Year - (Month <= 2 ? 1 : 0);
+		const int32 Era = (Y >= 0 ? Y : Y - 399) / 400;
+		const int32 Yoe = Y - Era * 400;
+		const int32 Doy = (153 * (Month + (Month > 2 ? -3 : 9)) + 2) / 5 + Day - 1;
+		const int32 Doe = Yoe * 365 + Yoe / 4 - Yoe / 100 + Doy;
+		const int64 Days = static_cast<int64>(Era) * 146097 + Doe - 719468;
+		Unix = static_cast<double>(Days) * 86400.0 + Hour * 3600.0 + Minute * 60.0 + Second;
+	}
+	static FDateTime UtcNow()
+	{
+		const auto Now = std::chrono::system_clock::now().time_since_epoch();
+		return FromUnix(std::chrono::duration<double>(Now).count() + FPantherStub::Get().ClockOffset);
+	}
+	friend FTimespan operator-(const FDateTime& A, const FDateTime& B) { return FTimespan(A.Unix - B.Unix); }
+
+private:
+	FDateTime() = default;
+	static FDateTime FromUnix(double Seconds) { FDateTime D; D.Unix = Seconds; return D; }
+	double Unix = 0.0;
+};
+
+// ---------------------------------------------------------------- Platform
+
+class FPlatformMisc
+{
+public:
+	static FString GetEnvironmentVariable(const TCHAR* VariableName)
+	{
+		const TCHAR* Value = _wgetenv(VariableName);
+		return FString(Value ? Value : L"");
+	}
+	static void RequestExit(bool /*Force*/, const TCHAR* /*CallSite*/ = nullptr) { FPantherStub::Get().bExitRequested = true; }
+};
+
+struct FProcHandle
+{
+	void* Handle = nullptr;
+	bool IsValid() const { return Handle != nullptr; }
+};
+
+class FPlatformProcess
+{
+public:
+	static const TCHAR* BaseDir() { return *FPantherStub::Get().BaseDir; }
+	static FProcHandle CreateProc(const TCHAR* URL, const TCHAR* Parms, bool /*bLaunchDetached*/, bool /*bLaunchHidden*/,
+		bool /*bLaunchReallyHidden*/, uint32* /*OutProcessID*/, int32 /*PriorityModifier*/, const TCHAR* OptionalWorkingDirectory,
+		void* /*PipeWriteChild*/, void* /*PipeReadChild*/ = nullptr)
+	{
+		FPantherStub& Stub = FPantherStub::Get();
+		Stub.ProcUrl = URL;
+		Stub.ProcParms = Parms;
+		Stub.ProcWorkingDir = OptionalWorkingDirectory;
+		static int Dummy = 0;
+		FProcHandle Handle;
+		Handle.Handle = &Dummy;
+		return Handle;
+	}
+	static void CloseProc(FProcHandle& Proc) { Proc.Handle = nullptr; }
+	static void LaunchURL(const TCHAR* URL, const TCHAR* /*Parms*/, FString* /*Error*/) { FPantherStub::Get().LaunchedUrl = URL; }
+};
+
+class FApp
+{
+public:
+	static bool CanEverRender() { return FPantherStub::Get().bCanEverRender; }
+};
+
+class FCommandLine
+{
+public:
+	static const TCHAR* GetOriginal() { return *FPantherStub::Get().CommandLine; }
+};
+
+class FPaths
+{
+public:
+	template <typename... PathTypes>
+	static FString Combine(PathTypes&&... InPaths)
+	{
+		const FString Parts[] = { FString(InPaths)... };
+		FString Out;
+		for (const FString& Part : Parts)
+		{
+			if (Part.IsEmpty()) continue;
+			if (!Out.IsEmpty() && !Out.EndsWith(TEXT("/")) && !Out.EndsWith(TEXT("\\"))) Out += TEXT("/");
+			Out += Part;
+		}
+		return Out;
+	}
+	static bool FileExists(const FString& Path) { std::error_code E; return std::filesystem::is_regular_file(Path.Data, E); }
+	static bool DirectoryExists(const FString& Path) { std::error_code E; return std::filesystem::is_directory(Path.Data, E); }
+	static FString ConvertRelativePathToFull(const FString& Path)
+	{
+		std::error_code E;
+		std::wstring Full = std::filesystem::absolute(Path.Data, E).lexically_normal().wstring();
+		std::replace(Full.begin(), Full.end(), L'\\', L'/');
+		return FString(Full);
+	}
+	static FString GetPath(const FString& Path)
+	{
+		const size_t At = Path.Data.find_last_of(L"/\\");
+		return At == std::wstring::npos ? FString() : FString(Path.Data.substr(0, At));
+	}
+	static FString RootDir() { return FPantherStub::Get().RootDir; }
+	static FString ProjectContentDir() { return FPantherStub::Get().ProjectContentDir; }
+};
+
+class IFileManager
+{
+public:
+	static IFileManager& Get() { static IFileManager Manager; return Manager; }
+	/** Names (not paths) of the entries matching "dir/*.ext". */
+	void FindFiles(TArray<FString>& FoundFiles, const TCHAR* Filename, bool Files, bool Directories)
+	{
+		const std::filesystem::path Pattern(Filename);
+		const std::wstring Ext = Pattern.filename().wstring().substr(1); // "*.dll" -> ".dll"
+		std::error_code E;
+		for (const auto& Entry : std::filesystem::directory_iterator(Pattern.parent_path(), E))
+		{
+			const bool bDir = Entry.is_directory();
+			if ((bDir && !Directories) || (!bDir && !Files)) continue;
+			const std::wstring Name = Entry.path().filename().wstring();
+			if (Name.size() >= Ext.size() && FString(Name.substr(Name.size() - Ext.size()).c_str()) == FString(Ext.c_str()))
+			{
+				FoundFiles.Add(FString(Name.c_str()));
+			}
+		}
+	}
+};
+
+class FFileHelper
+{
+public:
+	/** UTF-8 (with or without a byte order mark) to TCHAR. */
+	static void BufferToString(FString& Result, const uint8* Buffer, int32 Size)
+	{
+		std::wstring Out;
+		int32 i = 0;
+		if (Size >= 3 && Buffer[0] == 0xEF && Buffer[1] == 0xBB && Buffer[2] == 0xBF) i = 3;
+		while (i < Size)
+		{
+			uint32 C = Buffer[i++];
+			int Extra = C >= 0xF0 ? 3 : C >= 0xE0 ? 2 : C >= 0xC0 ? 1 : 0;
+			C &= Extra == 3 ? 0x07 : Extra == 2 ? 0x0F : Extra == 1 ? 0x1F : 0x7F;
+			while (Extra-- > 0 && i < Size) C = (C << 6) | (Buffer[i++] & 0x3F);
+			if (C >= 0x10000)
+			{
+				C -= 0x10000;
+				Out.push_back(static_cast<wchar_t>(0xD800 + (C >> 10)));
+				Out.push_back(static_cast<wchar_t>(0xDC00 + (C & 0x3FF)));
+			}
+			else
+			{
+				Out.push_back(static_cast<wchar_t>(C));
+			}
+		}
+		Result = FString(Out);
+	}
+	static bool LoadFileToString(FString& Result, const TCHAR* Filename)
+	{
+		std::ifstream In(std::filesystem::path(Filename), std::ios::binary);
+		if (!In) return false;
+		const std::string Bytes((std::istreambuf_iterator<char>(In)), std::istreambuf_iterator<char>());
+		BufferToString(Result, reinterpret_cast<const uint8*>(Bytes.data()), static_cast<int32>(Bytes.size()));
+		return true;
+	}
+};
+
+// ---------------------------------------------------------------- JSON
+
+class FJsonObject;
+
+class FJsonValue
+{
+public:
+	enum class EKind { Null, String, Number, Boolean, Array, Object };
+	EKind Kind = EKind::Null;
+	FString String;
+	double Number = 0.0;
+	bool Bool = false;
+	TArray<TSharedPtr<FJsonValue>> Array;
+	TSharedPtr<FJsonObject> Object;
+
+	virtual ~FJsonValue() = default;
+	virtual bool TryGetString(FString& Out) const
+	{
+		if (Kind == EKind::String) { Out = String; return true; }
+		if (Kind == EKind::Number) { Out = FString(std::to_wstring(Number)); return true; }
+		return false;
+	}
+	virtual bool TryGetNumber(double& Out) const
+	{
+		if (Kind != EKind::Number) return false;
+		Out = Number;
+		return true;
+	}
+	virtual bool TryGetArray(const TArray<TSharedPtr<FJsonValue>>*& Out) const
+	{
+		if (Kind != EKind::Array) return false;
+		Out = &Array;
+		return true;
+	}
+	virtual bool TryGetObject(const TSharedPtr<FJsonObject>*& Out) const
+	{
+		if (Kind != EKind::Object) return false;
+		Out = &Object;
+		return true;
+	}
+};
+
+class FJsonObject
+{
+public:
+	std::map<std::wstring, TSharedPtr<FJsonValue>> Values;
+
+	bool TryGetStringField(const FString& FieldName, FString& OutString) const
+	{
+		const FJsonValue* V = Field(FieldName);
+		return V != nullptr && V->TryGetString(OutString);
+	}
+	bool TryGetNumberField(const FString& FieldName, double& OutNumber) const
+	{
+		const FJsonValue* V = Field(FieldName);
+		return V != nullptr && V->TryGetNumber(OutNumber);
+	}
+	bool TryGetArrayField(const FString& FieldName, const TArray<TSharedPtr<FJsonValue>>*& OutArray) const
+	{
+		const FJsonValue* V = Field(FieldName);
+		return V != nullptr && V->TryGetArray(OutArray);
+	}
+
+private:
+	const FJsonValue* Field(const FString& Name) const
+	{
+		const auto It = Values.find(Name.Data);
+		return It == Values.end() ? nullptr : It->second.get();
+	}
+};
+
+template <typename CharType = TCHAR>
+class TJsonReader
+{
+public:
+	std::wstring Text;
+};
+
+template <typename CharType = TCHAR>
+class TJsonReaderFactory
+{
+public:
+	static TSharedRef<TJsonReader<CharType>> Create(const FString& JsonString)
+	{
+		auto Reader = std::make_shared<TJsonReader<CharType>>();
+		Reader->Text = JsonString.Data;
+		return TSharedRef<TJsonReader<CharType>>(Reader);
+	}
+};
+
+class FJsonSerializer
+{
+public:
+	template <typename CharType>
+	static bool Deserialize(const TSharedRef<TJsonReader<CharType>>& Reader, TSharedPtr<FJsonObject>& OutObject)
+	{
+		FParser P{ Reader->Text, 0 };
+		TSharedPtr<FJsonValue> Root = P.Value();
+		if (!Root.IsValid() || Root->Kind != FJsonValue::EKind::Object) return false;
+		P.Space();
+		if (P.At != P.S.size()) return false;
+		OutObject = Root->Object;
+		return true;
+	}
+
+private:
+	struct FParser
+	{
+		const std::wstring& S;
+		size_t At;
+
+		void Space() { while (At < S.size() && (S[At] == L' ' || S[At] == L'\t' || S[At] == L'\r' || S[At] == L'\n')) ++At; }
+		bool Eat(wchar_t C) { Space(); if (At < S.size() && S[At] == C) { ++At; return true; } return false; }
+		bool Word(const wchar_t* W) { const size_t N = std::wcslen(W); if (S.compare(At, N, W) != 0) return false; At += N; return true; }
+
+		TSharedPtr<FJsonValue> Value()
+		{
+			Space();
+			if (At >= S.size()) return {};
+			auto V = std::make_shared<FJsonValue>();
+			const wchar_t C = S[At];
+			if (C == L'{')
+			{
+				++At;
+				V->Kind = FJsonValue::EKind::Object;
+				V->Object = TSharedPtr<FJsonObject>(std::make_shared<FJsonObject>());
+				if (Eat(L'}')) return V;
+				do
+				{
+					Space();
+					std::wstring Key;
+					if (!String(Key) || !Eat(L':')) return {};
+					TSharedPtr<FJsonValue> Item = Value();
+					if (!Item.IsValid()) return {};
+					V->Object->Values[Key] = Item;
+				} while (Eat(L','));
+				return Eat(L'}') ? TSharedPtr<FJsonValue>(V) : TSharedPtr<FJsonValue>();
+			}
+			if (C == L'[')
+			{
+				++At;
+				V->Kind = FJsonValue::EKind::Array;
+				if (Eat(L']')) return V;
+				do
+				{
+					TSharedPtr<FJsonValue> Item = Value();
+					if (!Item.IsValid()) return {};
+					V->Array.Add(Item);
+				} while (Eat(L','));
+				return Eat(L']') ? TSharedPtr<FJsonValue>(V) : TSharedPtr<FJsonValue>();
+			}
+			if (C == L'"')
+			{
+				V->Kind = FJsonValue::EKind::String;
+				return String(V->String.Data) ? TSharedPtr<FJsonValue>(V) : TSharedPtr<FJsonValue>();
+			}
+			if (Word(L"true")) { V->Kind = FJsonValue::EKind::Boolean; V->Bool = true; return V; }
+			if (Word(L"false")) { V->Kind = FJsonValue::EKind::Boolean; return V; }
+			if (Word(L"null")) return V;
+			const size_t Start = At;
+			while (At < S.size() && std::wcschr(L"+-0123456789.eE", S[At]) != nullptr) ++At;
+			if (At == Start) return {};
+			V->Kind = FJsonValue::EKind::Number;
+			V->Number = std::wcstod(S.substr(Start, At - Start).c_str(), nullptr);
+			return V;
+		}
+
+		bool String(std::wstring& Out)
+		{
+			if (At >= S.size() || S[At] != L'"') return false;
+			++At;
+			while (At < S.size() && S[At] != L'"')
+			{
+				wchar_t C = S[At++];
+				if (C == L'\\')
+				{
+					if (At >= S.size()) return false;
+					const wchar_t E = S[At++];
+					switch (E)
+					{
+					case L'n': C = L'\n'; break;
+					case L't': C = L'\t'; break;
+					case L'r': C = L'\r'; break;
+					case L'b': C = L'\b'; break;
+					case L'f': C = L'\f'; break;
+					case L'u':
+						if (At + 4 > S.size()) return false;
+						C = static_cast<wchar_t>(std::wcstoul(S.substr(At, 4).c_str(), nullptr, 16));
+						At += 4;
+						break;
+					default: C = E; break;
+					}
+				}
+				Out.push_back(C);
+			}
+			if (At >= S.size()) return false;
+			++At;
+			return true;
+		}
+	};
+};
+
+// ---------------------------------------------------------------- Delegates and ticker
+
+template <typename... ArgTypes>
+class TStubMulticastDelegate
+{
+public:
+	void Broadcast(ArgTypes... Args) const { for (const auto& Handler : Handlers) Handler(Args...); }
+	/** Stands in for AddDynamic in the tests. */
+	void AddStub(std::function<void(ArgTypes...)> Handler) { Handlers.push_back(std::move(Handler)); }
+private:
+	std::vector<std::function<void(ArgTypes...)>> Handlers;
+};
+
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE(Name) class Name : public TStubMulticastDelegate<> {};
+#define DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(Name, T1, N1, T2, N2) class Name : public TStubMulticastDelegate<T1, T2> {};
+
+class FTickerDelegate
+{
+public:
+	template <typename UserClass>
+	static FTickerDelegate CreateUObject(UserClass* Object, bool (UserClass::*Func)(float))
+	{
+		FTickerDelegate Delegate;
+		Delegate.Function = [Object, Func](float DeltaTime) { return (Object->*Func)(DeltaTime); };
+		return Delegate;
+	}
+	bool Execute(float DeltaTime) const { return Function(DeltaTime); }
+private:
+	std::function<bool(float)> Function;
+};
+
+class FTSTicker
+{
+public:
+	struct FElement
+	{
+		FTickerDelegate Delegate;
+		float Delay = 0.0f;
+	};
+
+	/** The engine's handle is a TWeakPtr to the element. */
+	class FDelegateHandle
+	{
+	public:
+		FDelegateHandle() = default;
+		explicit FDelegateHandle(std::weak_ptr<FElement> InElement) : Element(std::move(InElement)) {}
+		bool IsValid() const { return !Element.expired(); }
+		void Reset() { Element.reset(); }
+		std::weak_ptr<FElement> Element;
+	};
+
+	static FTSTicker& GetCoreTicker() { static FTSTicker Ticker; return Ticker; }
+
+	FDelegateHandle AddTicker(const FTickerDelegate& InDelegate, float InDelay = 0.0f)
+	{
+		auto Element = std::make_shared<FElement>();
+		Element->Delegate = InDelegate;
+		Element->Delay = InDelay;
+		Elements.push_back(Element);
+		return FDelegateHandle(Element);
+	}
+
+	static void RemoveTicker(FDelegateHandle Handle)
+	{
+		auto& List = GetCoreTicker().Elements;
+		const auto Target = Handle.Element.lock();
+		List.erase(std::remove(List.begin(), List.end(), Target), List.end());
+	}
+
+	/** Runs every ticker once, as if its delay had passed. */
+	void TickAll(float DeltaTime)
+	{
+		const auto Copy = Elements;
+		for (const auto& Element : Copy) Element->Delegate.Execute(DeltaTime);
+	}
+
+	std::vector<std::shared_ptr<FElement>> Elements;
+};
+
+// ---------------------------------------------------------------- Subsystems and modules
+
+class FSubsystemCollectionBase {};
+
+class UObject
+{
+public:
+	virtual ~UObject() = default;
+};
+
+class USubsystem : public UObject
+{
+public:
+	virtual void Initialize(FSubsystemCollectionBase& /*Collection*/) {}
+	virtual void Deinitialize() {}
+};
+
+class UGameInstanceSubsystem : public USubsystem
+{
+public:
+	// GENERATED_BODY() declares Super in the engine; here derived classes inherit it.
+	typedef UGameInstanceSubsystem Super;
+};
+
+class IModuleInterface
+{
+public:
+	virtual ~IModuleInterface() = default;
+};
+
+class FDefaultModuleImpl : public IModuleInterface {};
+
+#define IMPLEMENT_MODULE(ModuleImplClass, ModuleName) \
+	extern "C" IModuleInterface* InitializeModule_##ModuleName() { return new ModuleImplClass(); }
+
+```
+
+`tests/stubs/Windows/WindowsHWrapper.h`:
+
+```h
+#pragma once
+// The engine wraps <windows.h> and undoes some of its macros afterwards. The
+// stub includes it plainly, the worst case for the code that includes it.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#pragma push_macro("TEXT")
+#undef TEXT
+#include <windows.h>
+#undef TEXT
+#pragma pop_macro("TEXT")
+
+```
