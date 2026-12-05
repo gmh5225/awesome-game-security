@@ -3055,6 +3055,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [nfsu2recomp](entities/nfsu2recomp.md) — Win32/x86 PE static recompilation of Need for Speed: Underground 2 to native ARM64 macOS (Python lifter→C; Win32 HLE; D3D9/D3DX9→Metal; PE relocation + indirect-call dispatch; no Wine/JIT; TalhaMudo; Cheat / RE Tools)
 - [ng2recomp](entities/ng2recomp.md) — *Ninja Gaiden II* Xbox 360→native Linux/Windows via ReXGlue static recomp (C++23/CMake; custom Vulkan; Xenos→SPIR-V via patched XenosRecomp; Ghidra XEX/D3D RE docs; BYO assets; gamboozino; Cheat / Source)
 - [ngbrecomp](entities/ngbrecomp.md) — Ninja Gaiden Black OG Xbox XBE static recomp to native Linux/Windows/macOS (xboxrecomp lift; custom kernel/audio/input; D3D→Vulkan; not full-system emulation; BYO disc assets; gamboozino; Cheat / Source)
+- [Ninja Gaiden 4 Guard Overlay](entities/ninja-gaiden-4-guard-overlay.md) — 240409949 Win32 GDI+ transparent external NG4GuardHUD; RPM hidden guard gauge (blocks, segments, recovery); auto-restored scan hook for player discovery; Python mirror + tools/ RE scripts; offline QoL (Cheat / overlay)
 - [nvidia-rtx-godot](entities/nvidia-rtx-godot.md) — NVIDIA RTX fork of Godot Engine (RTX rendering-server/editor/scene-tree optimizations; ray tracing; Game Engine / source)
 - [mergen](entities/mergen.md) — binary lifting framework (assembly→LLVM IR; symbolic exec, CFG recovery, deobfuscation/devirtualization; C/C++; protected game-binary RE; NaC-L)
 - [Netview](entities/netview.md) — AD domain host enumeration (`-d` current/specified domain; AC/IS forensics)
