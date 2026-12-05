@@ -1,0 +1,3292 @@
+Project Path: arc_Usermanter_TabbitAntiCheat_4t4incnc
+
+Source Tree:
+
+```txt
+arc_Usermanter_TabbitAntiCheat_4t4incnc
+├── LICENSE
+├── README.md
+├── RELEASE_NOTES_1.0.1.md
+├── TabbitAntiCheat-1.0.1.jar
+├── pom.xml
+└── src
+    └── main
+        ├── java
+        │   └── com
+        │       └── tabbit
+        │           └── ac
+        │               ├── AntiCheatPlugin.java
+        │               ├── ViolationManager.java
+        │               ├── check
+        │               │   └── CheckType.java
+        │               ├── command
+        │               │   └── AntiCheatCommand.java
+        │               ├── config
+        │               │   └── Settings.java
+        │               ├── data
+        │               │   ├── PlayerData.java
+        │               │   └── ViolationEntry.java
+        │               ├── listener
+        │               │   ├── ChatListener.java
+        │               │   ├── ClientListener.java
+        │               │   ├── CombatListener.java
+        │               │   ├── MovementListener.java
+        │               │   ├── PlayerListener.java
+        │               │   └── WorldListener.java
+        │               └── util
+        │                   ├── BlockUtil.java
+        │                   └── Text.java
+        └── resources
+            ├── config.yml
+            └── plugin.yml
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Usermanter
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# TabbitAntiCheat 1.0.0
+
+Paper 1.21.11 服务端轻量反作弊插件。重点：**防飞行 / 防加速 / 防 CPS 超限**，内置 **Wurst（香肠端）、Meteor（陨石端）等作弊客户端识别并立即踢出**，以及一套只有服主/OP 可用的 `/ac` 管理指令。
+
+- 构建产物：`TabbitAntiCheat-1.0.0.jar`
+- 编译环境：JDK 21+（`--release 21`，服务端需 Java 21 及以上）
+- 已在 `paper-api 1.21.11-R0.1-SNAPSHOT`（build 91）上编译通过
+
+---
+
+## 一、安装
+
+1. 确认服务端为 **Paper 1.21.11**（或同 API 版本），Java **21+**。
+2. 把 `TabbitAntiCheat-1.0.0.jar` 放进 `plugins/`。
+3. 启动服务端，生成 `plugins/TabbitAntiCheat/config.yml`。
+4. 需要调整的地方改完 `config.yml` 后执行 `/ac reload`（或重启）。
+
+> 本插件未在真实 Paper 服务端实例上做过运行时验证，仅在沙盒内完成编译与打包。**首次上线请务必在测试服跑一段时间**，观察控制台告警，再按下面的说明调阈值。
+
+---
+
+## 二、指令
+
+主指令 `/anticheat`，别名 **`/ac`、`/grim`、`/tac`**。所有子指令默认要求 OP（权限节点见第三节）。
+
+| 指令 | 说明 |
+|---|---|
+| `/ac alerts` | 开关自己的违规提示。开启后有人触发检测，你的屏幕会飘红字，形如 `[AC] 玩家 XXX 涉嫌 Fly 作弊 (VL 3)`。控制台始终接收提示。 |
+| `/ac reload` | 重载 `config.yml`（改完配置必用）。 |
+| `/ac logs <玩家>` | 查看该玩家的违规记录（最近 20 条 + 总条数 + 每条的时间/检测项/VL/详情）。**只能查在线玩家或数据已被加载的玩家**（本插件不落盘，离线重启后记录清空）。 |
+| `/ac exempt <玩家> [秒数]` | 给予豁免权。省略秒数=永久，写了秒数=限时。给豁免时会**顺带清零该玩家当前所有 VL**。自己盖房子要飞就给自己这个。别名 `/ac bypass`。 |
+| `/ac unexempt <玩家>` | 取消豁免权。别名 `/ac unbypass`。 |
+| `/ac punish <玩家> [原因]` | 手动惩罚。执行 `config.yml` 里 `punish.commands` 的命令（默认是踢出），原因默认 `Manual`。别名 `/ac kick`。 |
+| `/ac checks` | 列出 15 项检测的开关状态与 `max-vl`。 |
+| `/ac info <玩家>` | 查看玩家在线状态、豁免状态、客户端 brand、ping、各项当前 VL。 |
+| `/ac reset <玩家>` | 清空该玩家的 VL 与违规记录。 |
+| `/ac help` | 帮助。 |
+
+---
+
+## 三、权限
+
+| 权限 | 默认 | 作用 |
+|---|---|---|
+| `anticheat.use` | op | 使用 `/ac` 的基础权限（没有它所有子指令都拒绝） |
+| `anticheat.alerts` | op | 接收违规提示 |
+| `anticheat.reload` | op | `/ac reload` |
+| `anticheat.logs` | op | `/ac logs` |
+| `anticheat.exempt` | op | `/ac exempt`、`/ac unexempt`、`/ac reset` |
+| `anticheat.punish` | op | `/ac punish` |
+| `anticheat.bypass` | **false** | 完全绕过检测（等同永久豁免，用 LuckPerms 单独授予） |
+| `anticheat.alerts.auto` | op | 进服自动开启违规提示 |
+
+想让某个助手也能看告警但不管人：只给 `anticheat.use` + `anticheat.alerts`。
+
+---
+
+## 四、检测清单
+
+### 1. 移动（`checks.fly` / `speed` / `jesus` / `noclip`）
+
+| 检测 | 逻辑 | 默认阈值 |
+|---|---|---|
+| **Fly 防飞行** | 统计空中「悬停 tick」与「持续上升 tick」，超过阈值判定。触发后 **Setback 拉回上一合法位置**（可关）。 | `hover-ticks: 8`、`rise-ticks: 16`、`max-vl: 6` |
+| **Speed 防加速** | 单 tick 水平位移超过上限即记一次；液体、冰面按倍率放宽。触发 Setback。 | `max-speed: 0.45`、`liquid 1.9×`、`ice 1.7×`、`max-vl: 8` |
+| **Jesus 水上行走** | 站在水面（非实体方块、贴近液面）持续 tick 数超限判定。 | `ticks: 8`、`max-vl: 5` |
+| **NoClip 穿墙** | 检测身体卡进不可通行方块。 | `max-vl: 3` |
+
+豁免场景已内置跳过：创造/观察者模式、飞行中（`allowFlight`）、鞘翅滑翔、载具内、无敌帧。
+
+### 2. 战斗（`killaura` / `aimbot` / `reach` / `autoclicker` / `criticals`）
+
+| 检测 | 逻辑 | 默认阈值 |
+|---|---|---|
+| **KillAura 杀戮光环** | 攻击时视线与目标的夹角超过阈值仍然命中 → 记一次；1 秒内攻击多个不同目标也计数。 | `max-angle: 75°`、`multi-targets: 4`、`max-vl: 8` |
+| **AimBot 自瞄** | 在战斗窗口内采样视角的 yaw/pitch 增量，计算其「最小公约数(GCD)」；过小说明像机器一样精确分档 → 疑似锁定。 | `gcd-threshold: 0.006`、`min-samples: 40`、`combat-window: 8000ms`、`max-vl: 12` |
+| **Reach 长臂猿** | 眼睛坐标到目标碰撞箱最近点的距离，超过「3.15 + ping补偿」判定。 | `max-reach: 3.15`、`ping-compensation: 0.35/100ms`、`max-vl: 6` |
+| **AutoClicker 连点** | 同时判 CPS 上限 **和** 点击间隔标准差；CPS 高且间隔极度规律（标准差 < 6ms）才判，需连续命中的 buffer。 | `max-cps: 16`、`consist-min-cps: 8`、`consist-stddev: 6.0`、`max-vl: 6` |
+| **Criticals 假暴击** | 平地（未离地）却产生暴击。可配置直接取消该次伤害。 | `cancel-damage: false`、`max-vl: 6` |
+
+> 防 CPS 超高的重点在这两项：`autoclicker.max-cps`（硬上限）与 `consist-stddev`（规律性）。正常人手点 CPS 大多 6–12，间隔抖动大；把 `max-cps` 设成 16 已经比较宽松，若你服务器 PVP 允许高 CPS，可调到 18–20。
+
+### 3. 世界交互（`xray` / `scaffold` / `nuker`）
+
+| 检测 | 逻辑 | 默认 |
+|---|---|---|
+| **X-Ray 透视** | 统计一段时间内挖掉的「石头类」方块数量与矿石占比，超过比例就**只告警、不惩罚**（`max-vl: 999`）。 | `min-stone: 120`、`ratio: 0.12` |
+| **Scaffold 搭桥** | 方块放在脚下、且视线与放置面的夹角过大（没看脚底），累计 buffer 后判定。 | `max-angle: 70°`、`buffer: 4`、`max-vl: 8` |
+| **Nuker 瞬间破坏** | 同一 tick 破坏方块数、或每秒破坏数超限（已排除创造/效率 V）。可取消破坏。 | `per-tick: 3`、`per-second: 16`、`cancel: true` |
+
+### 4. 综合管理（`chat` / `antibot`）
+
+| 检测 | 逻辑 | 默认 |
+|---|---|---|
+| **防刷屏/防广告** | 两次发言间隔过短、重复内容刷屏、大写比例过高、含 IP/网址广告 → 拦截。 | `min-interval: 700ms`、`duplicate-limit: 3`、`caps-ratio: 0.75`、`block-advertisement: true` |
+| **Anti-Bot 反机器人** | 统计窗口内进服人数超限则拒绝；进服后长时间完全不动仅告警。 | **`enabled: false`**（默认关闭，见下） |
+
+`antibot` 默认关闭：进服人数阈值非常依赖你服务器规模，盲目开启会把正常玩家挡在外面。若被压测，把 `enabled` 改 true 并从 `max-joins` 调大开始试。
+
+---
+
+## 五、客户端检测（Wurst / Meteor 等）
+
+配置段 `client-check`，默认 **开启并立即踢出**。
+
+**它看什么：**
+1. `minecraft:brand` —— 客户端上报的品牌字符串（F3 里的客户端信息）。
+2. 玩家注册的插件消息频道名（`PlayerRegisterChannelEvent`）。
+3. 进服后第 `40 / 100 / 200` tick 延迟复查（brand 是延迟上报的，进服瞬间可能还读不到）。
+
+**命中任一的签名**（不区分大小写）即判定，默认包含：
+`wurst`、`meteor`、`meteor-client`、`aristois`、`impact`、`bleachhack`、`inertia`、`seppuku`、`konas`、`future`、`rusherhack`、`sigma`、`liquidbounce`、`novoline`、`astolfo`、`crypt`、`flux`、`rise`、`tenacity`、`drip`、`exhibition`、`azura`、`whiteout`、`lambda`、`kiwi`、`moonlight`，以及频道签名 `wurst` / `meteor` / `aristois` / `bleachhack` / `liquidbounce`。
+
+**踢出提示**可在 `kick-message` 改（支持 `%client%` 占位）。
+
+> **能力边界（很重要，请务必知悉）**
+> - Bukkit/Paper 服务端 API **没有**「读取客户端已装模组列表」的接口。本插件只能读 brand 与插件消息频道。
+> - 因此：**Wurst / Meteor 等把 brand 伪装成 `vanilla` 并隐藏频道时，本插件检测不到。** 这种情况下只能靠服务端行为检测（Fly/Speed/Reach 等）兜底，或搭配客户端侧强制校验（如 `fabric` 白名单 mod 校验插件）才有更强保证。
+> - 签名是**字符串包含匹配**，理论上可能被正常客户端名误伤（例如某个自称含 `future` 的启动器）。上线前建议先用 `/ac info <玩家>` 看真实 brand 值，把 `signatures` 收敛成你确实要拦的那几个。
+
+---
+
+## 六、违规处理与调参
+
+- 每次违规给对应检测 **+1 VL**，达到该检测的 `max-vl` 就执行 `punish.commands`（默认踢出）。默认只踢不封，想封可自己改命令，例如：
+  ```yaml
+  punish:
+    commands:
+      - "kick %player% &c[AC] &f检测到 &e%check%"
+      - "ban %player% &c[AC] 使用 &e%check%"
+  ```
+  占位符：`%player%`、`%check%`、`%vl%`、`%info%`。
+- **VL 会自动衰减**（每 45 秒 -1），所以偶发卡顿不会累积到封号。
+- `alert-cooldown: 700` 是同一条告警的最短广播间隔，防止刷屏。
+- 建议调参顺序：先把所有 `setback` 保持开启在测试服跑，看 `logs` 里哪项误报最多 → 只调那一项的阈值（`fly.hover-ticks` 调大、`speed.max-speed` 调大、`reach.max-reach` 视 ping 调大）。
+
+---
+
+## 七、构建（如需自行编译）
+
+工程为标准 Maven 项目，`pom.xml` 已配置 `paper-api:1.21.11-R0.1-SNAPSHOT`（`provided`）、`maven.compiler.release=21`、资源 filtering：
+
+```bash
+mvn -q package
+# 产物 target/TabbitAntiCheat-1.0.0.jar
+```
+
+> 交付的 jar 是在无 Maven 的沙盒内用 `javac --release 21` + `jar` 手工编译打包的，`plugin.yml` 中的 `${project.version}` 已替换为 `1.0.0`。用 Maven 重新构建效果等价。
+
+依赖：`paper-api`（provided）以及其传递依赖 `guava`、`bungeecord-chat`、`adventure-*`（Maven 会自动拉取）。
+
+---
+
+## 八、已知限制汇总
+
+1. **未在真实服务端运行验证**：仅编译与打包通过，运行时行为需你实测。
+2. **客户端检测无法读 mods 列表**，只看 brand + 频道；伪装 brand 的作弊端漏检。
+3. **X-Ray 只告警不惩罚**；`fake-ore`（假矿干扰）需要 ProtocolLib，本版本未实现，配置项保留但无效。
+4. **违规记录不落盘**：重启后清空，`/ac logs` 查不到历史。
+5. 本插件**不做协议层封包分析**（未引入 ProtocolLib），因此对「完全模仿合法移动」的高级作弊（如精细的 Timer、Blink）能力有限。
+6. 所有检测均为**启发式**，任何反作弊都存在误判与漏判，请配合人工巡查使用。
+
+```
+
+`RELEASE_NOTES_1.0.1.md`:
+
+```md
+# TabbitAntiCheat 1.0.1 发布说明
+
+构建产物：`TabbitAntiCheat-1.0.1.jar`（133,663 字节，MD5 `b43e5298494cd002ad9f1cd52c288286`）
+
+- 运行环境：Paper 1.21.11（api-version 1.21），Java 21+
+- 已在 Paper 1.21.11 build 132 上实际启动加载：`19/19 checks active`，无异常
+- 仓库内 `src/` 目前仍是 1.0.0 源码，本文件对应的是 1.0.1 的构建产物（含管理面板）
+
+---
+
+## 一、1.0.1 新增了什么
+
+1.0.0 只有 `/ac` 指令与少量检测。1.0.1 是完整重写：
+
+- **19 个检测模块**，分四类，全部可在 `config.yml` 单独开关、调阈值、改处罚方式
+- **箱子菜单管理面板**：`/tabbit` 打开，必须先输密码登录
+- **登录会话**：默认 30 分钟，操作时自动续期；再次输入 `/tabbit` 立即退出管理员模式
+- **密码只能在 `config.yml` 改**，游戏内没有任何改密码的入口，支持明文或 `sha256:<哈希>`
+- **登录锁定**：连续输错 `max-attempts` 次后锁定 `lock-seconds` 秒
+- **经济桥接**：Vault / EssentialsX 自动识别，装了哪个用哪个；都没有时安全降级
+- **背包镜像**：直接查看并拖动玩家背包物品，关闭界面时写回
+- **封禁系统**：`bans.yml` 持久化，重启不丢，支持临时/永久
+- **违规日志**：`violations.log` 异步写入并自动截断
+- **Webhook**：可选项，把告警推到 Discord 等
+
+---
+
+## 二、检测项（19 个）
+
+| 分类 | 检测 | 默认最大 VL | 默认处罚 |
+|---|---|---|---|
+| Movement | Speed | 12 | KICK |
+| Movement | Fly | 10 | KICK |
+| Movement | NoFall | 8 | KICK |
+| Movement | NoSlow | 10 | NONE |
+| Movement | Jesus | 6 | KICK |
+| Movement | Step | 8 | NONE |
+| Movement | Timer | 12 | KICK |
+| Movement | Phase | 4 | BAN |
+| Combat | KillAura | 10 | BAN |
+| Combat | Reach | 8 | KICK |
+| Combat | AutoClicker | 10 | KICK |
+| Combat | Velocity | 10 | NONE |
+| World | FastBreak | 10 | KICK |
+| World | Nuker | 8 | BAN |
+| World | Scaffold | 8 | KICK |
+| World | FastPlace | 8 | NONE |
+| World | GhostHand | 8 | KICK |
+| World | AutoTool | 6 | NONE |
+| Player | Inventory | 8 | NONE |
+
+处罚方式：`NONE`（只告警）/ `KICK`（踢出）/ `BAN`（封禁），在 `checks.<名称>.punishment` 里改。
+
+---
+
+## 三、指令
+
+主指令 `/tabbit`，别名 `/tac`、`/sentinelac`。
+
+| 指令 | 说明 |
+|---|---|
+| `/tabbit` | 未登录：弹出登录界面；已登录：**关闭管理员模式** |
+| `/tabbit menu` | 直接打开面板（已登录则进主菜单） |
+| `/tabbit info` | 插件版本、检测数、封禁数、经济状态 |
+| `/tabbit status` | TPS、在线人数、检测数、处罚数、日志行数 |
+| `/tabbit checks [分类]` | 列出检测项，可按 movement/combat/world/player 过滤 |
+| `/tabbit check <名称>` | 单个检测的详情（分类、说明、开关、VL 上限、处罚、可调参数） |
+| `/tabbit toggle <名称>` | 启用/禁用检测，写回配置文件 |
+| `/tabbit set <检测> <选项> <值>` | 修改检测参数，写回配置文件 |
+| `/tabbit vl [玩家]` | 查看玩家违规分与各检测明细 |
+| `/tabbit top` | 违规排行前 10 |
+| `/tabbit reset <玩家> [检测]` | 清零违规分 |
+| `/tabbit alerts` / `verbose` | 切换告警 / 详细告警 |
+| `/tabbit ban <玩家> [时长] [原因]` | 封禁，时长支持 `30`、`30m`、`2h`、`7d`、`2w`、`perm` |
+| `/tabbit unban <玩家>` | 解封 |
+| `/tabbit banlist` | 封禁列表（含剩余时间） |
+| `/tabbit kick <玩家>` | 踢出 |
+| `/tabbit ping [玩家]` | 查看延迟 |
+| `/tabbit economy <玩家> give\|take <数量>` | 加减金币（需要经济插件） |
+| `/tabbit inv <玩家>` | 打开背包镜像；控制台执行则打印背包内容 |
+| `/tabbit test <玩家> <检测> [分值]` | 模拟违规，验证告警与处罚链路 |
+| `/tabbit reload` | 重载配置 |
+| `/tabbit log` | 显示违规日志路径 |
+
+另有 `/tabbitban <玩家> [原因]`、`/tabbitunban <玩家>`。
+
+---
+
+## 四、管理面板怎么用
+
+1. 游戏内输入 `/tabbit`，弹出登录箱子界面。
+2. 点「输入管理密码」→ 界面关闭 → 在聊天栏输入密码（不会广播，输入 `cancel` 取消）。
+3. 登录成功后自动进入主菜单：
+
+| 槽位 | 功能 |
+|---|---|
+| 在线玩家 | 玩家列表，点头颅进入单个玩家面板 |
+| 服务器状态 | TPS（1/5/15 分钟）、内存、在线人数、每个玩家延迟与违规分 |
+| 检测项 | 聊天栏列出全部检测及开关状态 |
+| 封禁列表 | 查看并点击解封 |
+| 重载配置 | 从 `config.yml` 重新载入 |
+| 经济状态 | 显示当前经济提供者与是否可用 |
+| 当前会话 | 提示再次输入 `/tabbit` 退出 |
+
+单个玩家面板：传送到该玩家、拉玩家过来、查看背包、经济操作、执行命令、封禁（1 小时 / 1 天 / 7 天 / 30 天 / 永久）、踢出、治疗、清空背包。
+
+背包镜像界面里可以自由拖动物品（包括护甲、副手），关闭界面时自动写回目标玩家；鼠标上拿着的物品也会在关闭时放回，不会丢。
+
+---
+
+## 五、经济插件
+
+按以下顺序自动探测，装哪个用哪个：
+
+1. **Vault** + 任意 Vault 经济实现（EssentialsX、CMI、PlayerPoints 等绝大多数经济插件）
+2. **EssentialsX** 自带 Economy API
+3. 都没有 → `economy=internal`，面板里点加减金币会提示未安装，不会报错
+
+`softdepend: [Vault, Essentials, CMI, PlayerPoints]`，可以放心和经济插件一起加载，加载顺序不影响。
+
+---
+
+## 六、配置要点
+
+`plugins/TabbitAntiCheat/config.yml`：
+
+```yaml
+gui:
+  enabled: true
+  password: "admin123"     # 只能在这里改
+  session-minutes: 30
+  max-attempts: 3          # 连续输错几次锁定
+  lock-seconds: 60
+  economy:
+    amounts: ["100", "1000", "10000", "100000"]
+  command-presets:
+    - "gamemode survival %player%"
+    - "heal %player%"
+    # %player% 会替换成目标玩家名
+```
+
+改完执行 `/tabbit reload`。
+
+密码也可以写成哈希：`password: "sha256:<64位hex>"`，游戏内无法反推。
+
+---
+
+## 七、权限
+
+| 权限 | 说明 | 默认 |
+|---|---|---|
+| `tabbitac.admin` | 全部指令与面板 | op |
+| `tabbitac.gui` | 打开面板 | op |
+| `tabbitac.ban` | 封禁/解封 | op |
+| `tabbitac.economy` | 面板内经济操作 | op |
+| `tabbitac.alerts` | 接收告警 | op |
+| `tabbitac.bypass` | 跳过所有检测 | false |
+
+---
+
+## 八、验证情况（如实说明）
+
+已验证：
+
+- Maven 编译 0 error，产物名精确为 `TabbitAntiCheat-1.0.1.jar`
+- 在真实 Paper 1.21.11（build 132）启动：插件正常 enable，`19/19 checks active`，关服正常 disable，无异常堆栈
+- `bans.yml` 持久化：重启后正确读回 3 条封禁记录
+- 通过 RCON 实测：`info`、`status`、`checks`、`help`、`ban`（30 / 2h / perm 三种时长解析正确）、`banlist`、`unban`、`toggle`、`set`、`reload`、`log`、`economy`（无经济插件时安全失败）
+
+未验证 / 需要注意：
+
+- **GUI 未用真实游戏客户端点击测试**（构建环境没有可用的客户端）。菜单结构、槽位映射、登录流程均按 Bukkit/Paper API 编写并做过静态检查，但首次上线仍建议在测试服点一遍
+- 检测模块已在服务端加载运行，但没有用真实作弊客户端做过对抗测试，阈值可能需要按你的服务器情况微调
+- 仓库内源码仍是 1.0.0，与 1.0.1 的 jar 不完全一致
+
+```
+
+`pom.xml`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.tabbit</groupId>
+    <artifactId>TabbitAntiCheat</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+    <name>TabbitAntiCheat</name>
+    <description>Paper 1.21.11 lightweight anti-cheat</description>
+
+    <properties>
+        <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!-- Paper 服务端在运行期提供这份 API，必须用 provided -->
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>1.21.11-R0.1-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.name}-${project.version}</finalName>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <release>${java.version}</release>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+```
+
+`src/main/java/com/tabbit/ac/AntiCheatPlugin.java`:
+
+```java
+package com.tabbit.ac;
+
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.command.AntiCheatCommand;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import com.tabbit.ac.listener.ChatListener;
+import com.tabbit.ac.listener.ClientListener;
+import com.tabbit.ac.listener.CombatListener;
+import com.tabbit.ac.listener.MovementListener;
+import com.tabbit.ac.listener.PlayerListener;
+import com.tabbit.ac.listener.WorldListener;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * TabbitAntiCheat 主类。
+ */
+public final class AntiCheatPlugin extends JavaPlugin {
+
+    private static AntiCheatPlugin instance;
+
+    private Settings settings;
+    private ViolationManager violations;
+    private final Map<UUID, PlayerData> dataMap = new ConcurrentHashMap<>();
+
+    /** 客户端检测器（供监听器与指令共用） */
+    private ClientListener clientListener;
+
+    @Override
+    public void onEnable() {
+        instance = this;
+        saveDefaultConfig();
+        this.settings = Settings.load(getConfig());
+        this.violations = new ViolationManager(this);
+
+        this.clientListener = new ClientListener(this);
+
+        register(new MovementListener(this));
+        register(new CombatListener(this));
+        register(new WorldListener(this));
+        register(new ChatListener(this));
+        register(this.clientListener);
+        register(new PlayerListener(this));
+
+        AntiCheatCommand command = new AntiCheatCommand(this);
+        if (getCommand("anticheat") != null) {
+            getCommand("anticheat").setExecutor(command);
+            getCommand("anticheat").setTabCompleter(command);
+        } else {
+            getLogger().severe("plugin.yml 中缺少 anticheat 指令定义！");
+        }
+
+        // 定期衰减 VL，避免历史误判长期叠加
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (PlayerData data : dataMap.values()) {
+                data.decay(45_000L);
+            }
+        }, 1200L, 1200L);
+
+        getLogger().info("TabbitAntiCheat 已启动，共加载 " + CheckType.values().length + " 项检测。");
+    }
+
+    private void register(org.bukkit.event.Listener listener) {
+        Bukkit.getPluginManager().registerEvents(listener, this);
+    }
+
+    @Override
+    public void onDisable() {
+        dataMap.clear();
+        getLogger().info("TabbitAntiCheat 已卸载。");
+    }
+
+    public void reload() {
+        reloadConfig();
+        this.settings = Settings.load(getConfig());
+        if (clientListener != null) {
+            clientListener.reloadSignatures();
+        }
+    }
+
+    public static AntiCheatPlugin get() {
+        return instance;
+    }
+
+    public Settings settings() {
+        return settings;
+    }
+
+    public ViolationManager violations() {
+        return violations;
+    }
+
+    /** 获取（或创建）玩家检测数据 */
+    public PlayerData dataOf(Player player) {
+        if (player == null) {
+            return null;
+        }
+        return dataMap.computeIfAbsent(player.getUniqueId(), id -> new PlayerData(player));
+    }
+
+    public PlayerData dataOf(UUID uuid) {
+        return dataMap.get(uuid);
+    }
+
+    public void removeData(UUID uuid) {
+        dataMap.remove(uuid);
+        if (violations != null) {
+            violations.clear(uuid);
+        }
+    }
+
+    public Map<UUID, PlayerData> allData() {
+        return dataMap;
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/ViolationManager.java`:
+
+```java
+package com.tabbit.ac;
+
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import com.tabbit.ac.data.ViolationEntry;
+import com.tabbit.ac.util.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 违规处理中枢：累计 VL、记录日志、广播提示、执行惩罚。
+ */
+public class ViolationManager {
+
+    private final AntiCheatPlugin plugin;
+    /** 防刷屏：key = uuid + check */
+    private final Map<String, Long> lastAlertAt = new ConcurrentHashMap<>();
+    /** 已执行过惩罚的玩家，避免重复踢出刷屏 */
+    private final Map<UUID, Long> lastPunishAt = new ConcurrentHashMap<>();
+
+    public ViolationManager(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    /** 检测是否跳过该玩家（后台豁免 / 权限豁免） */
+    public boolean isBypassed(Player player) {
+        if (player == null || !player.isOnline()) {
+            return true;
+        }
+        if (player.hasPermission("anticheat.bypass")) {
+            return true;
+        }
+        PlayerData data = plugin.dataOf(player);
+        return data != null && data.isExempt();
+    }
+
+    /**
+     * 上报一次违规。
+     *
+     * @param player 违规玩家
+     * @param type   检测项
+     * @param info   附加信息（显示在提示里）
+     */
+    public int flag(Player player, CheckType type, String info) {
+        Settings settings = plugin.settings();
+        if (player == null || !player.isOnline() || !settings.enabled(type)) {
+            return 0;
+        }
+        if (isBypassed(player)) {
+            return 0;
+        }
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return 0;
+        }
+
+        int vl = data.addVl(type);
+        data.log(new ViolationEntry(System.currentTimeMillis(), type, vl, info), settings.maxLogEntries);
+
+        sendAlert(player, type, vl, info);
+
+        if (vl >= settings.maxVl(type)) {
+            punish(player, type, vl, info);
+        }
+        return vl;
+    }
+
+    /** 广播违规提示给有权限的在线管理员 */
+    private void sendAlert(Player player, CheckType type, int vl, String info) {
+        Settings settings = plugin.settings();
+        String key = player.getUniqueId() + ":" + type.name();
+        long now = System.currentTimeMillis();
+        Long last = lastAlertAt.get(key);
+        if (last != null && now - last < settings.alertCooldown) {
+            return;
+        }
+        lastAlertAt.put(key, now);
+
+        String message = Text.color(settings.alertFormat
+                .replace("%player%", player.getName())
+                .replace("%check%", type.display())
+                .replace("%vl%", String.valueOf(vl))
+                .replace("%info%", info == null ? "" : info));
+
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.hasPermission("anticheat.alerts")) {
+                continue;
+            }
+            PlayerData data = plugin.dataOf(online);
+            if (data != null && !data.alertsOn) {
+                continue;
+            }
+            online.sendMessage(message);
+        }
+        if (settings.logToConsole) {
+            Bukkit.getConsoleSender().sendMessage(message);
+        }
+    }
+
+    /** 达到阈值后的自动惩罚 */
+    public void punish(Player player, CheckType type, int vl, String info) {
+        Settings settings = plugin.settings();
+        UUID uuid = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        Long last = lastPunishAt.get(uuid);
+        if (last != null && now - last < 3000L) {
+            return;
+        }
+        lastPunishAt.put(uuid, now);
+
+        String broadcast = Text.color(settings.punishBroadcast
+                .replace("%player%", player.getName())
+                .replace("%check%", type.display())
+                .replace("%vl%", String.valueOf(vl)));
+
+        Runnable task = () -> {
+            for (String raw : settings.punishCommands) {
+                String cmd = raw
+                        .replace("%player%", player.getName())
+                        .replace("%check%", type.display())
+                        .replace("%vl%", String.valueOf(vl))
+                        .replace("%info%", info == null ? "" : Text.strip(info));
+                if (cmd.toLowerCase().startsWith("kick ")) {
+                    player.kickPlayer(broadcast);
+                    continue;
+                }
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+            }
+        };
+
+        if (Bukkit.isPrimaryThread()) {
+            task.run();
+        } else {
+            Bukkit.getScheduler().runTask(plugin, task);
+        }
+    }
+
+    /** 管理员手动惩罚 */
+    public void manualPunish(Player target, String reason) {
+        Settings settings = plugin.settings();
+        String msg = Text.color(settings.punishBroadcast
+                .replace("%player%", target.getName())
+                .replace("%check%", reason == null ? "Manual" : reason)
+                .replace("%vl%", "-"));
+        target.kickPlayer(msg);
+        plugin.getLogger().info("管理员手动惩罚: " + target.getName() + " (" + reason + ")");
+    }
+
+    public void clear(UUID uuid) {
+        lastAlertAt.keySet().removeIf(key -> key.startsWith(uuid.toString()));
+        lastPunishAt.remove(uuid);
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/check/CheckType.java`:
+
+```java
+package com.tabbit.ac.check;
+
+/**
+ * 所有检测项。
+ * configKey 与 config.yml 中 checks.&lt;key&gt; 一一对应。
+ */
+public enum CheckType {
+
+    // ---- 移动 ----
+    FLY("fly", "Fly", "飞行", Category.MOVEMENT),
+    SPEED("speed", "Speed", "加速", Category.MOVEMENT),
+    JESUS("jesus", "Jesus", "水上行走", Category.MOVEMENT),
+    NOCLIP("noclip", "NoClip", "穿墙", Category.MOVEMENT),
+
+    // ---- 战斗 ----
+    KILLAURA("killaura", "KillAura", "杀戮光环", Category.COMBAT),
+    AIMBOT("aimbot", "AimBot", "自动瞄准", Category.COMBAT),
+    REACH("reach", "Reach", "攻击距离", Category.COMBAT),
+    AUTOCLICKER("autoclicker", "AutoClicker", "自动连点", Category.COMBAT),
+    CRITICALS("criticals", "Criticals", "假暴击", Category.COMBAT),
+
+    // ---- 世界交互 ----
+    XRAY("xray", "XRay", "矿物透视", Category.WORLD),
+    SCAFFOLD("scaffold", "Scaffold", "自动搭桥", Category.WORLD),
+    NUKER("nuker", "Nuker", "瞬间破坏", Category.WORLD),
+
+    // ---- 综合 ----
+    CHAT("chat", "Chat", "刷屏/广告", Category.MISC),
+    ANTIBOT("antibot", "AntiBot", "机器人", Category.MISC),
+    CLIENT("client-check", "BadClient", "违规客户端", Category.MISC);
+
+    public enum Category {
+        MOVEMENT, COMBAT, WORLD, MISC
+    }
+
+    private final String configKey;
+    private final String display;
+    private final String chinese;
+    private final Category category;
+
+    CheckType(String configKey, String display, String chinese, Category category) {
+        this.configKey = configKey;
+        this.display = display;
+        this.chinese = chinese;
+        this.category = category;
+    }
+
+    public String configKey() {
+        return configKey;
+    }
+
+    public String display() {
+        return display;
+    }
+
+    public String chinese() {
+        return chinese;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public String label() {
+        return display + "(" + chinese + ")";
+    }
+
+    public static CheckType byName(String name) {
+        for (CheckType type : values()) {
+            if (type.display.equalsIgnoreCase(name)
+                    || type.configKey.equalsIgnoreCase(name)
+                    || type.name().equalsIgnoreCase(name)
+                    || type.chinese.equals(name)) {
+                return type;
+            }
+        }
+        return null;
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/command/AntiCheatCommand.java`:
+
+```java
+package com.tabbit.ac.command;
+
+import com.tabbit.ac.AntiCheatPlugin;
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import com.tabbit.ac.data.ViolationEntry;
+import com.tabbit.ac.util.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * /ac 指令实现。
+ *
+ * <pre>
+ * /ac alerts            开关违规提示
+ * /ac reload            重载配置
+ * /ac logs &lt;玩家&gt;       查看违规记录
+ * /ac exempt &lt;玩家&gt; [时长]  给予豁免
+ * /ac unexempt &lt;玩家&gt;   取消豁免
+ * /ac punish &lt;玩家&gt; [原因]  手动惩罚
+ * /ac checks            查看检测开关
+ * /ac info &lt;玩家&gt;       查看玩家状态
+ * /ac reset &lt;玩家&gt;      清空违规计数
+ * </pre>
+ */
+public class AntiCheatCommand implements CommandExecutor, TabCompleter {
+
+    private final AntiCheatPlugin plugin;
+
+    public AntiCheatCommand(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
+                             @NotNull String label, @NotNull String[] args) {
+        if (!sender.hasPermission("anticheat.use")) {
+            sender.sendMessage(Text.color("&c你没有权限使用该指令。"));
+            return true;
+        }
+        if (args.length == 0) {
+            help(sender, label);
+            return true;
+        }
+
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "alerts" -> alerts(sender);
+            case "reload" -> reload(sender);
+            case "logs" -> logs(sender, args);
+            case "exempt", "bypass" -> exempt(sender, args);
+            case "unexempt", "unbypass" -> unexempt(sender, args);
+            case "punish", "kick" -> punish(sender, args);
+            case "checks" -> checks(sender);
+            case "info" -> info(sender, args);
+            case "reset" -> reset(sender, args);
+            case "help" -> help(sender, label);
+            default -> help(sender, label);
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------
+
+    private void help(CommandSender sender, String label) {
+        Settings s = plugin.settings();
+        sender.sendMessage(Text.color("&8&m----------&r &c&lTabbitAntiCheat &8&m----------"));
+        sender.sendMessage(Text.color("&e/" + label + " alerts &7- 开关违规提示"));
+        sender.sendMessage(Text.color("&e/" + label + " reload &7- 重载 config.yml"));
+        sender.sendMessage(Text.color("&e/" + label + " logs <玩家> &7- 查看违规记录"));
+        sender.sendMessage(Text.color("&e/" + label + " exempt <玩家> [秒] &7- 给予豁免权"));
+        sender.sendMessage(Text.color("&e/" + label + " unexempt <玩家> &7- 取消豁免"));
+        sender.sendMessage(Text.color("&e/" + label + " punish <玩家> [原因] &7- 手动惩罚"));
+        sender.sendMessage(Text.color("&e/" + label + " checks &7- 查看各项检测开关"));
+        sender.sendMessage(Text.color("&e/" + label + " info <玩家> &7- 查看玩家状态"));
+        sender.sendMessage(Text.color("&e/" + label + " reset <玩家> &7- 清空违规计数"));
+        sender.sendMessage(Text.color("&8&m------------------------------------"));
+    }
+
+    private void alerts(CommandSender sender) {
+        if (!sender.hasPermission("anticheat.alerts")) {
+            sender.sendMessage(Text.color("&c你没有权限接收违规提示。"));
+            return;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Text.color("&c控制台始终接收提示。"));
+            return;
+        }
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+        data.alertsOn = !data.alertsOn;
+        player.sendMessage(Text.color(plugin.settings().prefix
+                + (data.alertsOn ? "&a已开启&f违规提示。" : "&c已关闭&f违规提示。")));
+    }
+
+    private void reload(CommandSender sender) {
+        if (!sender.hasPermission("anticheat.reload")) {
+            sender.sendMessage(Text.color("&c你没有权限。"));
+            return;
+        }
+        try {
+            plugin.reload();
+            sender.sendMessage(Text.color(plugin.settings().prefix + "&a配置已重新加载。"));
+        } catch (Exception ex) {
+            sender.sendMessage(Text.color(plugin.settings().prefix + "&c重载失败: " + ex.getMessage()));
+            plugin.getLogger().warning("重载失败: " + ex);
+        }
+    }
+
+    private void logs(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("anticheat.logs")) {
+            sender.sendMessage(Text.color("&c你没有权限。"));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(Text.color("&c用法: /ac logs <玩家>"));
+            return;
+        }
+        PlayerData data = findData(args[1]);
+        if (data == null) {
+            sender.sendMessage(Text.color("&c找不到该玩家的数据（需在线或其数据已加载）。"));
+            return;
+        }
+        sender.sendMessage(Text.color("&8&m------&r &c" + data.name + " &7的违规记录 &8&m------"));
+        if (data.logs().isEmpty()) {
+            sender.sendMessage(Text.color("&a无违规记录。"));
+            return;
+        }
+        int shown = 0;
+        for (ViolationEntry entry : data.logs()) {
+            if (shown >= 20) {
+                break;
+            }
+            sender.sendMessage(Text.color("&7" + Text.formatTime(entry.time())
+                    + " &c" + entry.check().display()
+                    + " &7VL" + entry.vl()
+                    + " &8" + entry.info()));
+            shown++;
+        }
+        sender.sendMessage(Text.color("&7共 &e" + data.logs().size() + " &7条记录，显示最近 " + shown + " 条。"));
+    }
+
+    private void exempt(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("anticheat.exempt")) {
+            sender.sendMessage(Text.color("&c你没有权限。"));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(Text.color("&c用法: /ac exempt <玩家> [秒数]"));
+            return;
+        }
+        PlayerData data = findData(args[1]);
+        if (data == null) {
+            sender.sendMessage(Text.color("&c找不到该玩家。"));
+            return;
+        }
+        long until = Long.MAX_VALUE;
+        String desc = "永久";
+        if (args.length >= 3) {
+            try {
+                long seconds = Long.parseLong(args[2]);
+                until = System.currentTimeMillis() + seconds * 1000L;
+                desc = seconds + " 秒";
+            } catch (NumberFormatException ex) {
+                sender.sendMessage(Text.color("&c时长必须是数字（秒）。"));
+                return;
+            }
+        }
+        data.setExempt(until, sender.getName());
+        data.resetAllVl();
+        sender.sendMessage(Text.color(plugin.settings().prefix
+                + "&a已给予 &e" + data.name + " &a豁免权 &7(" + desc + "&7)"));
+    }
+
+    private void unexempt(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("anticheat.exempt")) {
+            sender.sendMessage(Text.color("&c你没有权限。"));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(Text.color("&c用法: /ac unexempt <玩家>"));
+            return;
+        }
+        PlayerData data = findData(args[1]);
+        if (data == null) {
+            sender.sendMessage(Text.color("&c找不到该玩家。"));
+            return;
+        }
+        data.setExempt(0L, "");
+        sender.sendMessage(Text.color(plugin.settings().prefix
+                + "&c已取消 &e" + data.name + " &c的豁免权。"));
+    }
+
+    private void punish(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("anticheat.punish")) {
+            sender.sendMessage(Text.color("&c你没有权限。"));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(Text.color("&c用法: /ac punish <玩家> [原因]"));
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            sender.sendMessage(Text.color("&c该玩家不在线。"));
+            return;
+        }
+        String reason = args.length >= 3
+                ? String.join(" ", Arrays.copyOfRange(args, 2, args.length))
+                : "Manual";
+        plugin.violations().manualPunish(target, reason);
+        sender.sendMessage(Text.color(plugin.settings().prefix
+                + "&a已惩罚 &e" + target.getName() + " &7(" + reason + ")"));
+    }
+
+    private void checks(CommandSender sender) {
+        Settings s = plugin.settings();
+        sender.sendMessage(Text.color("&8&m------&r &c检测项目 &8&m------"));
+        for (CheckType type : CheckType.values()) {
+            boolean on = s.enabled(type);
+            sender.sendMessage(Text.color((on ? "&a✔ " : "&c✘ ")
+                    + "&f" + type.label()
+                    + " &7max-vl=" + s.maxVl(type)));
+        }
+    }
+
+    private void info(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(Text.color("&c用法: /ac info <玩家>"));
+            return;
+        }
+        PlayerData data = findData(args[1]);
+        if (data == null) {
+            sender.sendMessage(Text.color("&c找不到该玩家。"));
+            return;
+        }
+        Player online = Bukkit.getPlayer(data.uuid);
+        sender.sendMessage(Text.color("&8&m------&r &c" + data.name + " &8&m------"));
+        sender.sendMessage(Text.color("&7在线: &f" + (online != null)
+                + " &7豁免: &f" + (data.isExempt() ? "是" : "否")
+                + (data.exemptReason().isEmpty() ? "" : " &7(" + data.exemptReason() + ")")));
+        if (online != null) {
+            sender.sendMessage(Text.color("&7客户端: &f"
+                    + (online.getClientBrandName() == null ? "未知" : online.getClientBrandName())
+                    + " &7Ping: &f" + online.getPing()));
+        }
+        StringBuilder sb = new StringBuilder();
+        for (CheckType type : CheckType.values()) {
+            int vl = data.vl(type);
+            if (vl > 0) {
+                sb.append("&e").append(type.display()).append("&7=").append(vl).append(" ");
+            }
+        }
+        sender.sendMessage(Text.color(sb.length() == 0 ? "&a所有检测均为 0" : sb.toString().trim()));
+    }
+
+    private void reset(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("anticheat.exempt")) {
+            sender.sendMessage(Text.color("&c你没有权限。"));
+            return;
+        }
+        if (args.length < 2) {
+            sender.sendMessage(Text.color("&c用法: /ac reset <玩家>"));
+            return;
+        }
+        PlayerData data = findData(args[1]);
+        if (data == null) {
+            sender.sendMessage(Text.color("&c找不到该玩家。"));
+            return;
+        }
+        data.resetAllVl();
+        data.logs().clear();
+        sender.sendMessage(Text.color(plugin.settings().prefix
+                + "&a已清空 &e" + data.name + " &a的违规数据。"));
+    }
+
+    // ------------------------------------------------------------------
+
+    private PlayerData findData(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) {
+            return plugin.dataOf(online);
+        }
+        for (PlayerData data : plugin.allData().values()) {
+            if (data.name.equalsIgnoreCase(name)) {
+                return data;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
+                                      @NotNull String alias, @NotNull String[] args) {
+        List<String> out = new ArrayList<>();
+        if (args.length == 1) {
+            for (String sub : Arrays.asList("alerts", "reload", "logs", "exempt", "unexempt",
+                    "punish", "checks", "info", "reset", "help")) {
+                if (sub.startsWith(args[0].toLowerCase(Locale.ROOT))) {
+                    out.add(sub);
+                }
+            }
+            return out;
+        }
+        if (args.length == 2) {
+            String sub = args[0].toLowerCase(Locale.ROOT);
+            if (Arrays.asList("logs", "exempt", "unexempt", "punish", "info", "reset").contains(sub)) {
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    if (player.getName().toLowerCase(Locale.ROOT)
+                            .startsWith(args[1].toLowerCase(Locale.ROOT))) {
+                        out.add(player.getName());
+                    }
+                }
+            }
+        }
+        return out;
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/config/Settings.java`:
+
+```java
+package com.tabbit.ac.config;
+
+import com.tabbit.ac.check.CheckType;
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** 配置读取器：把 config.yml 拍平成字段，/ac reload 时整体重建。 */
+public class Settings {
+
+    // 全局
+    public String prefix = "&8[&cAC&8] &r";
+    public String alertFormat = "&c[AC] &f玩家 &e%player% &f涉嫌 &c%check% &f作弊 &7(VL %vl%) &8%info%";
+    public long alertCooldown = 700L;
+    public int maxLogEntries = 200;
+    public boolean logToConsole = true;
+
+    public List<String> punishCommands = new ArrayList<>();
+    public String punishBroadcast = "&c[AC] &e%player% &f因 &c%check% &f被系统踢出";
+
+    // 各检测
+    private final java.util.EnumMap<CheckType, Boolean> enabled = new java.util.EnumMap<>(CheckType.class);
+    private final java.util.EnumMap<CheckType, Integer> maxVl = new java.util.EnumMap<>(CheckType.class);
+
+    // 移动
+    public int flyHoverTicks = 8;
+    public int flyRiseTicks = 16;
+    public boolean flySetback = true;
+    public double speedMax = 0.45;
+    public double speedLiquidMultiplier = 1.9;
+    public double speedIceMultiplier = 1.7;
+    public boolean speedSetback = true;
+    public int jesusTicks = 8;
+    public boolean jesusSetback = true;
+    public boolean noclipSetback = true;
+
+    // 战斗
+    public double killauraMaxAngle = 75.0;
+    public int killauraMultiTargets = 4;
+    public double aimbotGcd = 0.006;
+    public int aimbotMinSamples = 40;
+    public long aimbotCombatWindow = 8000L;
+    public double reachMax = 3.15;
+    public double reachPingCompensation = 0.35;
+    public int autoclickerMaxCps = 16;
+    public int autoclickerConsistMinCps = 8;
+    public double autoclickerStddev = 6.0;
+    public boolean criticalsCancelDamage = false;
+
+    // 世界
+    public int xrayMinStone = 120;
+    public double xrayRatio = 0.12;
+    public double scaffoldMaxAngle = 70.0;
+    public int scaffoldBufferLimit = 4;
+    public int nukerPerTick = 3;
+    public int nukerPerSecond = 16;
+    public boolean nukerCancel = true;
+
+    // 聊天
+    public long chatMinInterval = 700L;
+    public int chatDuplicateLimit = 3;
+    public double chatCapsRatio = 0.75;
+    public boolean chatBlockAds = true;
+    public boolean chatCancel = true;
+
+    // 反机器人
+    public int antibotWindow = 10;
+    public int antibotMaxJoins = 12;
+    public int antibotIdleTicks = 100;
+    public String antibotKick = "&c服务器检测到异常连接，请稍后再试";
+
+    // 客户端
+    public boolean clientKick = true;
+    public int[] clientRecheckTicks = {40, 100, 200};
+    public String clientKickMessage = "&c检测到违规客户端";
+    public List<String> clientSignatures = new ArrayList<>();
+    public List<String> clientChannelSignatures = new ArrayList<>();
+
+    public static Settings load(FileConfiguration cfg) {
+        Settings s = new Settings();
+
+        s.prefix = cfg.getString("settings.prefix", s.prefix);
+        s.alertFormat = cfg.getString("settings.alert-format", s.alertFormat);
+        s.alertCooldown = cfg.getLong("settings.alert-cooldown", s.alertCooldown);
+        s.maxLogEntries = Math.max(10, cfg.getInt("settings.max-log-entries", s.maxLogEntries));
+        s.logToConsole = cfg.getBoolean("settings.log-to-console", s.logToConsole);
+
+        s.punishCommands = new ArrayList<>(cfg.getStringList("punish.commands"));
+        if (s.punishCommands.isEmpty()) {
+            s.punishCommands.add("kick %player% &c[AC] &f检测到作弊行为: &e%check%");
+        }
+        s.punishBroadcast = cfg.getString("punish.broadcast", s.punishBroadcast);
+
+        for (CheckType type : CheckType.values()) {
+            String base = "checks." + type.configKey();
+            boolean on = cfg.getBoolean(base + ".enabled", true);
+            int max = cfg.getInt(base + ".max-vl", 6);
+            s.enabled.put(type, on);
+            s.maxVl.put(type, Math.max(1, max));
+        }
+
+        s.flyHoverTicks = cfg.getInt("checks.fly.hover-ticks", s.flyHoverTicks);
+        s.flyRiseTicks = cfg.getInt("checks.fly.rise-ticks", s.flyRiseTicks);
+        s.flySetback = cfg.getBoolean("checks.fly.setback", s.flySetback);
+
+        s.speedMax = cfg.getDouble("checks.speed.max-speed", s.speedMax);
+        s.speedLiquidMultiplier = cfg.getDouble("checks.speed.liquid-multiplier", s.speedLiquidMultiplier);
+        s.speedIceMultiplier = cfg.getDouble("checks.speed.ice-multiplier", s.speedIceMultiplier);
+        s.speedSetback = cfg.getBoolean("checks.speed.setback", s.speedSetback);
+
+        s.jesusTicks = cfg.getInt("checks.jesus.ticks", s.jesusTicks);
+        s.jesusSetback = cfg.getBoolean("checks.jesus.setback", s.jesusSetback);
+        s.noclipSetback = cfg.getBoolean("checks.noclip.setback", s.noclipSetback);
+
+        s.killauraMaxAngle = cfg.getDouble("checks.killaura.max-angle", s.killauraMaxAngle);
+        s.killauraMultiTargets = cfg.getInt("checks.killaura.multi-targets", s.killauraMultiTargets);
+
+        s.aimbotGcd = cfg.getDouble("checks.aimbot.gcd-threshold", s.aimbotGcd);
+        s.aimbotMinSamples = cfg.getInt("checks.aimbot.min-samples", s.aimbotMinSamples);
+        s.aimbotCombatWindow = cfg.getLong("checks.aimbot.combat-window", s.aimbotCombatWindow);
+
+        s.reachMax = cfg.getDouble("checks.reach.max-reach", s.reachMax);
+        s.reachPingCompensation = cfg.getDouble("checks.reach.ping-compensation", s.reachPingCompensation);
+
+        s.autoclickerMaxCps = cfg.getInt("checks.autoclicker.max-cps", s.autoclickerMaxCps);
+        s.autoclickerConsistMinCps = cfg.getInt("checks.autoclicker.consist-min-cps", s.autoclickerConsistMinCps);
+        s.autoclickerStddev = cfg.getDouble("checks.autoclicker.consist-stddev", s.autoclickerStddev);
+        s.criticalsCancelDamage = cfg.getBoolean("checks.criticals.cancel-damage", s.criticalsCancelDamage);
+
+        s.xrayMinStone = cfg.getInt("checks.xray.min-stone", s.xrayMinStone);
+        s.xrayRatio = cfg.getDouble("checks.xray.ratio", s.xrayRatio);
+        s.scaffoldMaxAngle = cfg.getDouble("checks.scaffold.max-angle", s.scaffoldMaxAngle);
+        s.scaffoldBufferLimit = cfg.getInt("checks.scaffold.buffer", s.scaffoldBufferLimit);
+        s.nukerPerTick = cfg.getInt("checks.nuker.per-tick", s.nukerPerTick);
+        s.nukerPerSecond = cfg.getInt("checks.nuker.per-second", s.nukerPerSecond);
+        s.nukerCancel = cfg.getBoolean("checks.nuker.cancel", s.nukerCancel);
+
+        s.chatMinInterval = cfg.getLong("checks.chat.min-interval", s.chatMinInterval);
+        s.chatDuplicateLimit = cfg.getInt("checks.chat.duplicate-limit", s.chatDuplicateLimit);
+        s.chatCapsRatio = cfg.getDouble("checks.chat.caps-ratio", s.chatCapsRatio);
+        s.chatBlockAds = cfg.getBoolean("checks.chat.block-advertisement", s.chatBlockAds);
+        s.chatCancel = cfg.getBoolean("checks.chat.cancel", s.chatCancel);
+
+        s.antibotWindow = cfg.getInt("checks.antibot.window", s.antibotWindow);
+        s.antibotMaxJoins = cfg.getInt("checks.antibot.max-joins", s.antibotMaxJoins);
+        s.antibotIdleTicks = cfg.getInt("checks.antibot.idle-ticks", s.antibotIdleTicks);
+        s.antibotKick = cfg.getString("checks.antibot.kick-message", s.antibotKick);
+
+        s.clientKick = cfg.getBoolean("client-check.kick", s.clientKick);
+        List<Integer> recheck = cfg.getIntegerList("client-check.recheck-ticks");
+        if (!recheck.isEmpty()) {
+            s.clientRecheckTicks = recheck.stream().mapToInt(Integer::intValue).toArray();
+        }
+        s.clientKickMessage = cfg.getString("client-check.kick-message", s.clientKickMessage);
+        s.clientSignatures = normalize(cfg.getStringList("client-check.signatures"));
+        s.clientChannelSignatures = normalize(cfg.getStringList("client-check.channel-signatures"));
+
+        return s;
+    }
+
+    private static List<String> normalize(List<String> input) {
+        List<String> out = new ArrayList<>();
+        for (String raw : input) {
+            if (raw == null) {
+                continue;
+            }
+            String trimmed = raw.trim().toLowerCase(Locale.ROOT);
+            if (!trimmed.isEmpty()) {
+                out.add(trimmed);
+            }
+        }
+        return out;
+    }
+
+    public boolean enabled(CheckType type) {
+        return enabled.getOrDefault(type, Boolean.TRUE);
+    }
+
+    public int maxVl(CheckType type) {
+        return maxVl.getOrDefault(type, 6);
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/data/PlayerData.java`:
+
+```java
+package com.tabbit.ac.data;
+
+import com.tabbit.ac.check.CheckType;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 单个玩家的运行时检测状态。
+ * 所有字段都是内存态，不做持久化（除豁免外），重连即重置。
+ */
+public class PlayerData {
+
+    public final UUID uuid;
+    public String name;
+
+    /** 每项检测的违规等级 */
+    private final Map<CheckType, Integer> violations = new EnumMap<>(CheckType.class);
+    /** 每项检测最后一次违规时间，用于自动衰减 */
+    private final Map<CheckType, Long> lastFlagAt = new EnumMap<>(CheckType.class);
+    /** 通用计数器（各类 buffer） */
+    private final Map<String, Integer> buffers = new HashMap<>();
+    /** 违规日志 */
+    private final Deque<ViolationEntry> logs = new ArrayDeque<>();
+
+    /** 是否接收违规提示（/ac alerts） */
+    public boolean alertsOn = true;
+
+    /** 豁免截止时间（毫秒），0 表示无豁免，Long.MAX_VALUE 表示永久 */
+    private long exemptUntil = 0L;
+    /** 豁免来源说明 */
+    private String exemptReason = "";
+
+    // ---------------- 移动 ----------------
+    public Location lastGround;      // 最近一次站在地面上的位置（回拉用）
+    public Location lastLocation;    // 上一次位置
+    public int lastMoveTick = -1;    // 去重：同一 tick 只处理一次
+    public long lastTeleport;        // 最近传送时间
+    public int airTicks;             // 连续离地 tick
+    public int hoverTicks;           // 空中悬停 tick
+    public int riseTicks;            // 空中持续上升 tick
+    public int speedBuffer;          // 超速缓冲
+    public int jesusTicks;           // 水面站立 tick
+    public int noclipTicks;          // 卡在方块里 tick
+    public int groundTicks;          // 连续在地面 tick
+
+    // ---------------- 战斗 ----------------
+    public final Deque<Long> attackTimes = new ArrayDeque<>();   // 攻击时间戳（统计 CPS）
+    public final Deque<Long> swingTimes = new ArrayDeque<>();    // 挥臂时间戳（连点）
+    public final Map<UUID, Long> targets = new HashMap<>();      // 最近攻击目标
+    public long lastAttack;
+    public double lastYaw = Double.NaN;
+    public double lastPitch = Double.NaN;
+    public double aimGcd;            // 视角最小公约数
+    public int aimSamples;
+
+    // ---------------- 世界 ----------------
+    public int stoneMined;
+    public int oreMined;
+    public int scaffoldBuffer;
+    public int breakTick = -1;
+    public int breaksThisTick;
+    public final Deque<Long> breakTimes = new ArrayDeque<>();
+
+    // ---------------- 聊天 ----------------
+    public long lastChat;
+    public String lastChatText = "";
+    public int duplicateCount;
+
+    public PlayerData(Player player) {
+        this.uuid = player.getUniqueId();
+        this.name = player.getName();
+    }
+
+    // ---------------- 违规等级 ----------------
+
+    public int vl(CheckType type) {
+        return violations.getOrDefault(type, 0);
+    }
+
+    public int addVl(CheckType type) {
+        int next = vl(type) + 1;
+        violations.put(type, next);
+        lastFlagAt.put(type, System.currentTimeMillis());
+        return next;
+    }
+
+    public void resetVl(CheckType type) {
+        violations.put(type, 0);
+        lastFlagAt.remove(type);
+    }
+
+    public void resetAllVl() {
+        violations.clear();
+        lastFlagAt.clear();
+    }
+
+    /** 超过 decayMillis 没有再次违规的检测，自动降一级，避免长时间误判积累 */
+    public void decay(long decayMillis) {
+        long now = System.currentTimeMillis();
+        for (CheckType type : CheckType.values()) {
+            int current = vl(type);
+            if (current <= 0) {
+                continue;
+            }
+            Long last = lastFlagAt.get(type);
+            if (last != null && now - last >= decayMillis) {
+                violations.put(type, current - 1);
+                lastFlagAt.put(type, now);
+            }
+        }
+    }
+
+    // ---------------- buffer ----------------
+
+    public int buffer(String key) {
+        return buffers.getOrDefault(key, 0);
+    }
+
+    public int addBuffer(String key, int amount) {
+        int next = Math.max(0, buffer(key) + amount);
+        buffers.put(key, next);
+        return next;
+    }
+
+    public void clearBuffer(String key) {
+        buffers.remove(key);
+    }
+
+    // ---------------- 日志 ----------------
+
+    public void log(ViolationEntry entry, int maxEntries) {
+        logs.addFirst(entry);
+        while (logs.size() > maxEntries) {
+            logs.removeLast();
+        }
+    }
+
+    public Deque<ViolationEntry> logs() {
+        return logs;
+    }
+
+    // ---------------- 豁免 ----------------
+
+    public boolean isExempt() {
+        if (exemptUntil == 0L) {
+            return false;
+        }
+        if (exemptUntil == Long.MAX_VALUE) {
+            return true;
+        }
+        if (System.currentTimeMillis() > exemptUntil) {
+            exemptUntil = 0L;
+            exemptReason = "";
+            return false;
+        }
+        return true;
+    }
+
+    public void setExempt(long until, String reason) {
+        this.exemptUntil = until;
+        this.exemptReason = reason == null ? "" : reason;
+    }
+
+    public long exemptUntil() {
+        return exemptUntil;
+    }
+
+    public String exemptReason() {
+        return exemptReason;
+    }
+
+    /** 回拉到最近的安全地面位置 */
+    public void setback(Player player) {
+        Location target = lastGround;
+        if (target == null || target.getWorld() == null
+                || !target.getWorld().equals(player.getWorld())) {
+            return;
+        }
+        Location from = player.getLocation();
+        if (from.distanceSquared(target) < 0.0001) {
+            return;
+        }
+        player.setFallDistance(0f);
+        player.teleport(target);
+        player.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/data/ViolationEntry.java`:
+
+```java
+package com.tabbit.ac.data;
+
+import com.tabbit.ac.check.CheckType;
+
+/** 一条违规记录。 */
+public class ViolationEntry {
+
+    private final long time;
+    private final CheckType check;
+    private final int vl;
+    private final String info;
+
+    public ViolationEntry(long time, CheckType check, int vl, String info) {
+        this.time = time;
+        this.check = check;
+        this.vl = vl;
+        this.info = info == null ? "" : info;
+    }
+
+    public long time() {
+        return time;
+    }
+
+    public CheckType check() {
+        return check;
+    }
+
+    public int vl() {
+        return vl;
+    }
+
+    public String info() {
+        return info;
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/listener/ChatListener.java`:
+
+```java
+package com.tabbit.ac.listener;
+
+import com.tabbit.ac.AntiCheatPlugin;
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/**
+ * 聊天检测：刷屏 / 重复 / 全大写 / 广告。
+ */
+public class ChatListener implements Listener {
+
+    /** 简易 IP / 域名 / QQ 群 广告特征 */
+    private static final Pattern AD_PATTERN = Pattern.compile(
+            "(?i)(\\b\\d{1,3}(\\.\\d{1,3}){3}\\b)"          // IP
+                    + "|((https?://|www\\.)\\S+)"                 // 网址
+                    + "|([a-z0-9-]+\\.(com|net|org|cn|xyz|top|vip|cc|io|me)\\b)" // 域名
+                    + "|(群号\\s*[:：]?\\s*\\d{5,})"
+                    + "|((加|进)(群|Q群)\\S*)"
+    );
+
+    private final AntiCheatPlugin plugin;
+
+    public ChatListener(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onChat(AsyncChatEvent event) {
+        Player player = event.getPlayer();
+        if (player.hasPermission("anticheat.chat.bypass")) {
+            return;
+        }
+        if (plugin.violations().isBypassed(player)) {
+            return;
+        }
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+        Settings s = plugin.settings();
+        if (!s.enabled(CheckType.CHAT)) {
+            return;
+        }
+
+        String message = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+        if (message.isEmpty()) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        String reason = null;
+
+        // 1) 频率
+        if (data.lastChat > 0 && now - data.lastChat < s.chatMinInterval) {
+            reason = "发送过快 " + (now - data.lastChat) + "ms";
+        }
+
+        // 2) 重复内容
+        if (reason == null) {
+            if (message.equalsIgnoreCase(data.lastChatText)) {
+                data.duplicateCount++;
+                if (data.duplicateCount >= s.chatDuplicateLimit) {
+                    reason = "重复刷屏 x" + data.duplicateCount;
+                    data.duplicateCount = 0;
+                }
+            } else {
+                data.duplicateCount = 0;
+            }
+        }
+
+        // 3) 全大写
+        if (reason == null && message.length() >= 12 && capsRatio(message) > s.chatCapsRatio) {
+            reason = "大写刷屏";
+        }
+
+        // 4) 广告
+        if (reason == null && s.chatBlockAds && AD_PATTERN.matcher(message).find()) {
+            reason = "疑似广告";
+        }
+
+        data.lastChat = now;
+        data.lastChatText = message;
+
+        if (reason != null) {
+            plugin.violations().flag(player, CheckType.CHAT, reason);
+            if (s.chatCancel) {
+                event.setCancelled(true);
+            }
+        }
+    }
+
+    private double capsRatio(String text) {
+        int letters = 0;
+        int caps = 0;
+        for (char c : text.toCharArray()) {
+            if (Character.isLetter(c)) {
+                letters++;
+                if (Character.isUpperCase(c)) {
+                    caps++;
+                }
+            }
+        }
+        if (letters < 6) {
+            return 0;
+        }
+        return (double) caps / letters;
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/listener/ClientListener.java`:
+
+```java
+package com.tabbit.ac.listener;
+
+import com.tabbit.ac.AntiCheatPlugin;
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.util.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 客户端检测：识别 Wurst / Meteor 等作弊端。
+ *
+ * <p>原理：
+ * <ul>
+ *   <li>FML/Forge 客户端会通过 minecraft:brand 上报 "fml,forge" / "fabric" 等 brand；</li>
+ *   <li>部分作弊端会注册自定义插件消息频道（PlayerRegisterChannelEvent）；</li>
+ *   <li>进服后会再次复查（brand 存在延迟上报）。</li>
+ * </ul>
+ * 注意：原版 Vanilla 与整合包共用同一 brand，仅能识别"明确写在 brand / 频道里"的名字，
+ * 无法读取客户端 mods 列表（服务端无此能力）。
+ */
+public class ClientListener implements Listener {
+
+    private final AntiCheatPlugin plugin;
+    private final Map<UUID, String> detected = new ConcurrentHashMap<>();
+    /** 已执行过踢出，避免重复 */
+    private final Map<UUID, Boolean> kicked = new HashMap<>();
+
+    public ClientListener(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void reloadSignatures() {
+        detected.clear();
+        kicked.clear();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        Settings s = plugin.settings();
+
+        // 立即检查一次（FML 客户端在握手阶段已经带上 brand）
+        Bukkit.getScheduler().runTaskLater(plugin, () -> inspect(player, "join"), 2L);
+
+        // 延迟复查：brand 可能在登录后才完整
+        if (s.clientRecheckTicks != null) {
+            for (int tick : s.clientRecheckTicks) {
+                Bukkit.getScheduler().runTaskLater(plugin, () -> inspect(player, "recheck@" + tick), tick);
+            }
+        }
+    }
+
+    /** 客户端注册自定义频道（只有 mod 客户端才会注册非原版频道） */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChannel(PlayerRegisterChannelEvent event) {
+        Settings s = plugin.settings();
+        if (!s.enabled(CheckType.CLIENT)) {
+            return;
+        }
+        String channel = event.getChannel() == null
+                ? ""
+                : event.getChannel().toLowerCase(Locale.ROOT);
+
+        for (String signature : s.clientChannelSignatures) {
+            if (!signature.isEmpty() && channel.contains(signature)) {
+                markAndKick(event.getPlayer(), "channel:" + event.getChannel());
+                return;
+            }
+        }
+    }
+
+    /** 检查玩家的客户端 brand 与已注册频道 */
+    public void inspect(Player player, String phase) {
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        Settings s = plugin.settings();
+        if (!s.enabled(CheckType.CLIENT)) {
+            return;
+        }
+        if (player.hasPermission("anticheat.client.bypass")) {
+            return;
+        }
+        UUID uuid = player.getUniqueId();
+        if (kicked.containsKey(uuid)) {
+            return;
+        }
+
+        // 1) brand
+        String brand = player.getClientBrandName();
+        if (brand != null && !brand.isEmpty()) {
+            String lower = brand.toLowerCase(Locale.ROOT);
+            for (String signature : s.clientSignatures) {
+                if (lower.contains(signature)) {
+                    markAndKick(player, brand);
+                    return;
+                }
+            }
+        }
+
+        // 2) 已注册频道
+        for (String channel : player.getListeningPluginChannels()) {
+            if (channel == null) {
+                continue;
+            }
+            String lower = channel.toLowerCase(Locale.ROOT);
+            for (String signature : s.clientChannelSignatures) {
+                if (lower.contains(signature)) {
+                    markAndKick(player, "channel:" + channel);
+                    return;
+                }
+            }
+        }
+    }
+
+    private void markAndKick(Player player, String client) {
+        Settings s = plugin.settings();
+        UUID uuid = player.getUniqueId();
+        if (kicked.containsKey(uuid)) {
+            return;
+        }
+        detected.put(uuid, client);
+        kicked.put(uuid, Boolean.TRUE);
+
+        plugin.violations().flag(player, CheckType.CLIENT, client);
+        plugin.getLogger().warning("检测到违规客户端: " + player.getName() + " -> " + client);
+
+        if (!s.clientKick) {
+            return;
+        }
+
+        String message = s.clientKickMessage.replace("%client%", client);
+        Runnable kick = () -> {
+            if (player.isOnline()) {
+                player.kickPlayer(Text.color(message));
+            }
+        };
+        if (Bukkit.isPrimaryThread()) {
+            kick.run();
+        } else {
+            Bukkit.getScheduler().runTask(plugin, kick);
+        }
+    }
+
+    public String detectedClient(UUID uuid) {
+        return detected.get(uuid);
+    }
+
+    /** 供指令使用：列出当前所有被识别为违规客户端的玩家 */
+    public Map<UUID, String> detectedAll() {
+        return detected;
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/listener/CombatListener.java`:
+
+```java
+package com.tabbit.ac.listener;
+
+import com.tabbit.ac.AntiCheatPlugin;
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Iterator;
+
+/**
+ * 战斗检测：KillAura / AimBot / Reach / AutoClicker / Criticals。
+ */
+public class CombatListener implements Listener {
+
+    private final AntiCheatPlugin plugin;
+
+    public CombatListener(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    // ------------------------------------------------------------------
+    // Reach / KillAura / Criticals
+    // ------------------------------------------------------------------
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDamage(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player player)) {
+            return;
+        }
+        if (!(event.getEntity() instanceof LivingEntity target)) {
+            return;
+        }
+        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        if (plugin.violations().isBypassed(player)) {
+            return;
+        }
+
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+        Settings s = plugin.settings();
+
+        long now = System.currentTimeMillis();
+        data.lastAttack = now;
+
+        // ---- Reach ----
+        if (s.enabled(CheckType.REACH)) {
+            checkReach(player, target, data, now);
+        }
+
+        // ---- KillAura（角度 + 多目标） ----
+        if (s.enabled(CheckType.KILLAURA)) {
+            checkKillAura(player, target, data, now);
+        }
+
+        // ---- Criticals ----
+        if (s.enabled(CheckType.CRITICALS) && event.isCritical()) {
+            checkCriticals(player, data, event);
+        }
+    }
+
+    private void checkReach(Player player, LivingEntity target, PlayerData data, long now) {
+        Settings s = plugin.settings();
+
+        Location eye = player.getEyeLocation();
+        BoundingBox box = target.getBoundingBox();
+        double distance = distanceToBox(eye.toVector(), box);
+
+        // 延迟补偿：高 ping 玩家位置有偏差
+        int ping = Math.max(0, player.getPing());
+        double allowance = s.reachMax + (ping / 100.0) * s.reachPingCompensation;
+
+        if (distance > allowance) {
+            plugin.violations().flag(player, CheckType.REACH,
+                    "距离 " + round(distance) + " > " + round(allowance) + " (ping " + ping + ")");
+        }
+    }
+
+    /** 眼睛坐标到实体碰撞箱的最近距离 */
+    private double distanceToBox(Vector point, BoundingBox box) {
+        double dx = 0;
+        if (point.getX() < box.getMinX()) {
+            dx = box.getMinX() - point.getX();
+        } else if (point.getX() > box.getMaxX()) {
+            dx = point.getX() - box.getMaxX();
+        }
+        double dy = 0;
+        if (point.getY() < box.getMinY()) {
+            dy = box.getMinY() - point.getY();
+        } else if (point.getY() > box.getMaxY()) {
+            dy = point.getY() - box.getMaxY();
+        }
+        double dz = 0;
+        if (point.getZ() < box.getMinZ()) {
+            dz = box.getMinZ() - point.getZ();
+        } else if (point.getZ() > box.getMaxZ()) {
+            dz = point.getZ() - box.getMaxZ();
+        }
+        if (dx == 0 && dy == 0 && dz == 0) {
+            return 0;
+        }
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private void checkKillAura(Player player, LivingEntity target, PlayerData data, long now) {
+        Settings s = plugin.settings();
+
+        Location eye = player.getEyeLocation();
+        Vector look = eye.getDirection().normalize();
+        Vector toTarget = target.getLocation().add(0, target.getHeight() / 2.0, 0)
+                .toVector().subtract(eye.toVector());
+
+        if (toTarget.lengthSquared() > 1.0E-6) {
+            toTarget.normalize();
+            double dot = Math.max(-1.0, Math.min(1.0, look.dot(toTarget)));
+            double angle = Math.toDegrees(Math.acos(dot));
+
+            if (angle > s.killauraMaxAngle) {
+                plugin.violations().flag(player, CheckType.KILLAURA,
+                        "视角偏差 " + round(angle) + "°");
+            }
+        }
+
+        // 多目标：1 秒内攻击的独立目标数量
+        data.targets.put(target.getUniqueId(), now);
+        data.targets.entrySet().removeIf(e -> now - e.getValue() > 1000L);
+        if (data.targets.size() > s.killauraMultiTargets) {
+            plugin.violations().flag(player, CheckType.KILLAURA,
+                    "1秒内攻击 " + data.targets.size() + " 个目标");
+            data.targets.clear();
+        }
+    }
+
+    private void checkCriticals(Player player, PlayerData data, EntityDamageByEntityEvent event) {
+        Settings s = plugin.settings();
+        // 原版暴击条件：下落中、非地面、非载具、非攀爬、非液体、无失明
+        boolean legit = player.getFallDistance() > 0.0f
+                && !player.isOnGround()
+                && !player.isInsideVehicle()
+                && !player.isSprinting()
+                && !player.isClimbing();
+
+        if (legit) {
+            return;
+        }
+
+        plugin.violations().flag(player, CheckType.CRITICALS,
+                "fall=" + round(player.getFallDistance()) + " ground=" + player.isOnGround());
+
+        if (s.criticalsCancelDamage) {
+            event.setCancelled(true);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // AutoClicker / AimBot（基于挥臂与视角变化）
+    // ------------------------------------------------------------------
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSwing(PlayerAnimationEvent event) {
+        if (event.getAnimationType() != PlayerAnimationType.ARM_SWING) {
+            return;
+        }
+        Player player = event.getPlayer();
+        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        if (plugin.violations().isBypassed(player)) {
+            return;
+        }
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        Settings s = plugin.settings();
+
+        if (s.enabled(CheckType.AUTOCLICKER)) {
+            checkAutoClicker(player, data, now);
+        }
+        if (s.enabled(CheckType.AIMBOT)) {
+            checkAim(player, data, now);
+        }
+    }
+
+    private void checkAutoClicker(Player player, PlayerData data, long now) {
+        Settings s = plugin.settings();
+        Deque<Long> swings = data.swingTimes;
+        swings.addLast(now);
+        while (!swings.isEmpty() && now - swings.peekFirst() > 1000L) {
+            swings.pollFirst();
+        }
+
+        int cps = swings.size();
+        if (cps > s.autoclickerMaxCps) {
+            plugin.violations().flag(player, CheckType.AUTOCLICKER, "CPS " + cps);
+            return;
+        }
+        if (cps < s.autoclickerConsistMinCps || swings.size() < 8) {
+            return;
+        }
+
+        // 间隔标准差：机器点击间隔几乎恒定
+        double mean = 0;
+        int count = 0;
+        Long prev = null;
+        java.util.List<Long> intervals = new java.util.ArrayList<>();
+        for (Long t : swings) {
+            if (prev != null) {
+                intervals.add(t - prev);
+                mean += (t - prev);
+                count++;
+            }
+            prev = t;
+        }
+        if (count < 6) {
+            return;
+        }
+        mean /= count;
+        double variance = 0;
+        for (long interval : intervals) {
+            double diff = interval - mean;
+            variance += diff * diff;
+        }
+        double stddev = Math.sqrt(variance / count);
+
+        if (stddev < s.autoclickerStddev) {
+            int buffer = data.addBuffer("autoclicker", 1);
+            if (buffer >= 3) {
+                plugin.violations().flag(player, CheckType.AUTOCLICKER,
+                        "间隔标准差 " + round(stddev) + "ms, CPS " + cps);
+                data.clearBuffer("autoclicker");
+            }
+        } else {
+            data.addBuffer("autoclicker", -1);
+        }
+    }
+
+    private void checkAim(Player player, PlayerData data, long now) {
+        Settings s = plugin.settings();
+        Location loc = player.getLocation();
+        double yaw = loc.getYaw();
+        double pitch = loc.getPitch();
+
+        if (Double.isNaN(data.lastYaw)) {
+            data.lastYaw = yaw;
+            data.lastPitch = pitch;
+            return;
+        }
+
+        double dYaw = Math.abs(wrapDegrees(yaw - data.lastYaw));
+        double dPitch = Math.abs(pitch - data.lastPitch);
+        data.lastYaw = yaw;
+        data.lastPitch = pitch;
+
+        // 只在战斗中采样，避免挂机转头污染数据
+        if (now - data.lastAttack > s.aimbotCombatWindow) {
+            data.aimSamples = 0;
+            data.aimGcd = 0;
+            return;
+        }
+        if (dYaw < 0.001 && dPitch < 0.001) {
+            return;
+        }
+
+        double gcd = gcdOf(dYaw, dPitch);
+        if (gcd <= 0) {
+            return;
+        }
+        if (data.aimGcd <= 0) {
+            data.aimGcd = gcd;
+        } else {
+            data.aimGcd = gcdOf(data.aimGcd, gcd);
+        }
+        data.aimSamples++;
+
+        if (data.aimSamples >= s.aimbotMinSamples && data.aimGcd > 0 && data.aimGcd < s.aimbotGcd) {
+            plugin.violations().flag(player, CheckType.AIMBOT,
+                    "鼠标增量 GCD " + String.format("%.5f", data.aimGcd)
+                            + " / " + data.aimSamples + " 样本");
+            data.aimSamples = 0;
+            data.aimGcd = 0;
+        }
+    }
+
+    private double wrapDegrees(double angle) {
+        double a = angle % 360.0;
+        if (a >= 180.0) {
+            a -= 360.0;
+        }
+        if (a < -180.0) {
+            a += 360.0;
+        }
+        return a;
+    }
+
+    private double gcdOf(double a, double b) {
+        a = Math.abs(a);
+        b = Math.abs(b);
+        for (int i = 0; i < 32 && b > 1.0E-6; i++) {
+            double temp = b;
+            b = a % b;
+            a = temp;
+        }
+        return a;
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        PlayerData data = plugin.dataOf(event.getPlayer());
+        if (data != null) {
+            data.targets.clear();
+            data.attackTimes.clear();
+            data.swingTimes.clear();
+        }
+    }
+
+    private String round(double value) {
+        return String.valueOf(Math.round(value * 100.0) / 100.0);
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/listener/MovementListener.java`:
+
+```java
+package com.tabbit.ac.listener;
+
+import com.tabbit.ac.AntiCheatPlugin;
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import com.tabbit.ac.util.BlockUtil;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.potion.PotionEffectType;
+
+/**
+ * 移动检测：Fly / Speed / Jesus / NoClip。
+ */
+public class MovementListener implements Listener {
+
+    private final AntiCheatPlugin plugin;
+
+    public MovementListener(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        Player player = event.getPlayer();
+        if (player.getGameMode() == GameMode.CREATIVE || player.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        if (plugin.violations().isBypassed(player)) {
+            return;
+        }
+
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null) {
+            return;
+        }
+        // 只处理位置变化
+        if (from.getX() == to.getX() && from.getY() == to.getY() && from.getZ() == to.getZ()) {
+            return;
+        }
+
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+
+        // 同一 tick 只处理一次，避免高版本多次触发导致重复计数
+        int tick = org.bukkit.Bukkit.getCurrentTick();
+        if (data.lastMoveTick == tick) {
+            return;
+        }
+        data.lastMoveTick = tick;
+
+        Settings s = plugin.settings();
+
+        // 传送 / 登录保护窗口内不做判定
+        long now = System.currentTimeMillis();
+        if (now - data.lastTeleport < 1200L || player.getTicksLived() < 40) {
+            data.airTicks = 0;
+            data.hoverTicks = 0;
+            data.riseTicks = 0;
+            return;
+        }
+
+        boolean exemptEnvironment = isExemptEnvironment(player);
+
+        if (s.enabled(CheckType.FLY)) {
+            checkFly(player, data, from, to, exemptEnvironment);
+        }
+        if (s.enabled(CheckType.SPEED)) {
+            checkSpeed(player, data, from, to, exemptEnvironment);
+        }
+        if (s.enabled(CheckType.JESUS)) {
+            checkJesus(player, data, to);
+        }
+        if (s.enabled(CheckType.NOCLIP)) {
+            checkNoClip(player, data, to, exemptEnvironment);
+        }
+
+        data.lastLocation = from.clone();
+    }
+
+    /** 处在特殊状态（鞘翅、坐骑、攀爬、药水效果等）时不做移动判定 */
+    private boolean isExemptEnvironment(Player player) {
+        if (player.isInsideVehicle() || player.isGliding() || player.isRiptiding() || player.isSwimming()) {
+            return true;
+        }
+        if (player.getAllowFlight() || player.isFlying()) {
+            return true;
+        }
+        if (player.hasPotionEffect(PotionEffectType.LEVITATION)
+                || player.hasPotionEffect(PotionEffectType.SLOW_FALLING)) {
+            return true;
+        }
+        Block below = player.getLocation().getBlock().getRelative(0, -1, 0);
+        Block feet = player.getLocation().getBlock();
+        return BlockUtil.isClimbable(below.getType()) || BlockUtil.isClimbable(feet.getType());
+    }
+
+    // ------------------------------------------------------------------
+    // Fly
+    // ------------------------------------------------------------------
+    private void checkFly(Player player, PlayerData data, Location from, Location to, boolean exempt) {
+        Settings s = plugin.settings();
+        boolean onGround = isOnGround(player, to);
+
+        if (onGround) {
+            data.airTicks = 0;
+            data.hoverTicks = 0;
+            data.riseTicks = 0;
+            data.groundTicks++;
+            data.lastGround = to.clone();
+            return;
+        }
+        data.groundTicks = 0;
+        data.airTicks++;
+        if (exempt) {
+            data.hoverTicks = 0;
+            data.riseTicks = 0;
+            return;
+        }
+
+        double dy = to.getY() - from.getY();
+
+        // 悬停：在空中且高度几乎不变，但有水平位移（正常下坠一定会有 dy < 0）
+        if (Math.abs(dy) < 0.005 && data.airTicks > 4) {
+            data.hoverTicks++;
+        } else {
+            data.hoverTicks = Math.max(0, data.hoverTicks - 1);
+        }
+
+        // 持续上升：正常跳跃上升阶段只有 6~7 tick
+        if (dy > 0.02) {
+            data.riseTicks++;
+        } else if (dy < -0.02) {
+            data.riseTicks = 0;
+        }
+
+        if (data.hoverTicks > s.flyHoverTicks) {
+            int vl = plugin.violations().flag(player, CheckType.FLY,
+                    "悬停 " + data.hoverTicks + "t, dy=" + round(dy));
+            if (s.flySetback && vl > 0) {
+                data.setback(player);
+            }
+            data.hoverTicks = 0;
+            return;
+        }
+
+        if (data.riseTicks > s.flyRiseTicks) {
+            int vl = plugin.violations().flag(player, CheckType.FLY,
+                    "持续上升 " + data.riseTicks + "t");
+            if (s.flySetback && vl > 0) {
+                data.setback(player);
+            }
+            data.riseTicks = 0;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Speed
+    // ------------------------------------------------------------------
+    private void checkSpeed(Player player, PlayerData data, Location from, Location to, boolean exempt) {
+        if (exempt) {
+            return;
+        }
+        Settings s = plugin.settings();
+
+        double dx = to.getX() - from.getX();
+        double dz = to.getZ() - from.getZ();
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+
+        if (horizontal <= 0.0) {
+            return;
+        }
+
+        double limit = s.speedMax;
+        limit *= speedMultiplier(player);
+        if (player.isSprinting()) {
+            limit *= 1.12;
+        }
+        // 自定义移速（服务器可能给玩家改过 walkSpeed）
+        float walk = player.getWalkSpeed();
+        if (walk > 0.2f) {
+            limit *= (walk / 0.2f);
+        }
+
+        Block feet = to.getBlock();
+        Block below = feet.getRelative(0, -1, 0);
+        if (BlockUtil.isLiquid(feet.getType()) || BlockUtil.isLiquid(below.getType())) {
+            limit *= s.speedLiquidMultiplier;
+        }
+        if (BlockUtil.isIce(below.getType())) {
+            limit *= s.speedIceMultiplier;
+        }
+        // 冰上 + 推进、粘液块、传送门等特殊情况放宽
+        if (player.getFallDistance() > 0f) {
+            limit *= 1.25;
+        }
+        limit += 0.02;  // 浮点容差
+
+        if (horizontal > limit) {
+            data.speedBuffer++;
+            if (data.speedBuffer >= 2) {
+                int vl = plugin.violations().flag(player, CheckType.SPEED,
+                        "水平位移 " + round(horizontal) + " > " + round(limit));
+                if (s.speedSetback && vl > 0) {
+                    data.setback(player);
+                }
+                data.speedBuffer = 0;
+            }
+        } else {
+            data.speedBuffer = Math.max(0, data.speedBuffer - 1);
+        }
+    }
+
+    /** 速度类药水加成 */
+    private double speedMultiplier(Player player) {
+        double multiplier = 1.0;
+        if (player.hasPotionEffect(PotionEffectType.SPEED)) {
+            int amp = player.getPotionEffect(PotionEffectType.SPEED).getAmplifier() + 1;
+            multiplier += 0.2 * Math.min(amp, 5);
+        }
+        if (player.hasPotionEffect(PotionEffectType.JUMP_BOOST)) {
+            int amp = player.getPotionEffect(PotionEffectType.JUMP_BOOST).getAmplifier() + 1;
+            multiplier += 0.1 * Math.min(amp, 5);
+        }
+        if (player.hasPotionEffect(PotionEffectType.DOLPHINS_GRACE) && player.isInWater()) {
+            multiplier += 0.6;
+        }
+        if (player.isSwimming()) {
+            multiplier += 0.5;
+        }
+        return multiplier;
+    }
+
+    // ------------------------------------------------------------------
+    // Jesus（水上行走）
+    // ------------------------------------------------------------------
+    private void checkJesus(Player player, PlayerData data, Location to) {
+        Settings s = plugin.settings();
+        Block feet = to.getBlock();
+        Block below = feet.getRelative(0, -1, 0);
+
+        boolean onWaterSurface = BlockUtil.isWater(feet.getType())
+                && BlockUtil.isWater(below.getType())
+                && !player.isSwimming()
+                && !player.isInsideVehicle();
+
+        if (!onWaterSurface) {
+            data.jesusTicks = Math.max(0, data.jesusTicks - 1);
+            return;
+        }
+
+        // 在水体内部且竖直速度接近 0 -> 像站在水面上
+        double vy = player.getVelocity().getY();
+        if (Math.abs(vy) < 0.04) {
+            data.jesusTicks++;
+        } else {
+            data.jesusTicks = Math.max(0, data.jesusTicks - 1);
+        }
+
+        if (data.jesusTicks > s.jesusTicks) {
+            int vl = plugin.violations().flag(player, CheckType.JESUS,
+                    "水面站立 " + data.jesusTicks + "t");
+            if (s.jesusSetback && vl > 0) {
+                data.setback(player);
+            }
+            data.jesusTicks = 0;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // NoClip（卡进方块 / 穿墙）
+    // ------------------------------------------------------------------
+    private void checkNoClip(Player player, PlayerData data, Location to, boolean exempt) {
+        Settings s = plugin.settings();
+        if (exempt) {
+            data.noclipTicks = 0;
+            return;
+        }
+
+        Location eye = to.clone().add(0, 1.5, 0);
+        Block insideEye = eye.getBlock();
+        Block insideFeet = to.getBlock();
+
+        boolean stuck = isSolidForNoClip(insideEye.getType()) || isSolidForNoClip(insideFeet.getType());
+
+        if (!stuck) {
+            data.noclipTicks = Math.max(0, data.noclipTicks - 2);
+            return;
+        }
+
+        data.noclipTicks++;
+        if (data.noclipTicks > 4) {
+            int vl = plugin.violations().flag(player, CheckType.NOCLIP,
+                    "位于 " + insideFeet.getType().name() + " 内部");
+            if (s.noclipSetback && vl > 0) {
+                data.setback(player);
+            }
+            data.noclipTicks = 0;
+        }
+    }
+
+    private boolean isSolidForNoClip(Material material) {
+        return material != null && material.isSolid() && !BlockUtil.isPassable(material);
+    }
+
+    // ------------------------------------------------------------------
+    // 工具
+    // ------------------------------------------------------------------
+
+    /** 判断玩家是否站在地面上（结合下方方块，避免 isOnGround 在部分场景不准） */
+    private boolean isOnGround(Player player, Location to) {
+        if (player.isOnGround()) {
+            return true;
+        }
+        Block below = to.getBlock().getRelative(0, -1, 0);
+        if (below.getType().isSolid() && !BlockUtil.isPassable(below.getType())) {
+            // 站在方块顶部附近
+            return (to.getY() - Math.floor(to.getY())) < 0.02;
+        }
+        return false;
+    }
+
+    private String round(double value) {
+        return String.valueOf(Math.round(value * 1000.0) / 1000.0);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        PlayerData data = plugin.dataOf(event.getPlayer());
+        if (data != null) {
+            data.lastTeleport = System.currentTimeMillis();
+        }
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/listener/PlayerListener.java`:
+
+```java
+package com.tabbit.ac.listener;
+
+import com.tabbit.ac.AntiCheatPlugin;
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import com.tabbit.ac.util.Text;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+/**
+ * 玩家上下线 / 反机器人。
+ */
+public class PlayerListener implements Listener {
+
+    private final AntiCheatPlugin plugin;
+    /** 进服时间戳，用于统计窗口内的进服人数 */
+    private final Deque<Long> joinTimes = new ArrayDeque<>();
+
+    public PlayerListener(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onPreJoin(org.bukkit.event.player.AsyncPlayerPreLoginEvent event) {
+        Settings s = plugin.settings();
+        if (!s.enabled(CheckType.ANTIBOT)) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        synchronized (joinTimes) {
+            joinTimes.addLast(now);
+            while (!joinTimes.isEmpty() && now - joinTimes.peekFirst() > s.antibotWindow * 1000L) {
+                joinTimes.pollFirst();
+            }
+            if (joinTimes.size() > s.antibotMaxJoins) {
+                event.disallow(org.bukkit.event.player.AsyncPlayerPreLoginEvent.Result.KICK_OTHER,
+                        Text.color(s.antibotKick));
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+        data.lastTeleport = System.currentTimeMillis();
+        data.alertsOn = player.hasPermission("anticheat.alerts.auto");
+
+        Settings s = plugin.settings();
+
+        // 反机器人：进服 N tick 内完全不动 -> 告警
+        if (s.enabled(CheckType.ANTIBOT)) {
+            final int startTick = Bukkit.getCurrentTick();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                PlayerData current = plugin.dataOf(player);
+                if (current == null) {
+                    return;
+                }
+                // 位置几乎没变
+                if (current.lastLocation != null
+                        && current.lastLocation.distanceSquared(player.getLocation()) < 0.01
+                        && Bukkit.getCurrentTick() - startTick >= s.antibotIdleTicks) {
+                    plugin.violations().flag(player, CheckType.ANTIBOT,
+                            "进服 " + s.antibotIdleTicks + "t 无移动");
+                }
+            }, Math.max(20, s.antibotIdleTicks) + 20L);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        plugin.removeData(event.getPlayer().getUniqueId());
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/listener/WorldListener.java`:
+
+```java
+package com.tabbit.ac.listener;
+
+import com.tabbit.ac.AntiCheatPlugin;
+import com.tabbit.ac.check.CheckType;
+import com.tabbit.ac.config.Settings;
+import com.tabbit.ac.data.PlayerData;
+import com.tabbit.ac.util.BlockUtil;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.util.Vector;
+
+/**
+ * 世界交互检测：XRay / Scaffold / Nuker。
+ */
+public class WorldListener implements Listener {
+
+    private final AntiCheatPlugin plugin;
+
+    public WorldListener(AntiCheatPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    // ------------------------------------------------------------------
+    // Nuker + XRay 统计
+    // ------------------------------------------------------------------
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        Player player = event.getPlayer();
+        if (player.getGameMode() != GameMode.SURVIVAL) {
+            return;
+        }
+        if (plugin.violations().isBypassed(player)) {
+            return;
+        }
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+        Settings s = plugin.settings();
+        long now = System.currentTimeMillis();
+
+        // ---- Nuker ----
+        if (s.enabled(CheckType.NUKER)) {
+            int tick = org.bukkit.Bukkit.getCurrentTick();
+            if (data.breakTick != tick) {
+                data.breakTick = tick;
+                data.breaksThisTick = 0;
+            }
+            data.breaksThisTick++;
+
+            data.breakTimes.addLast(now);
+            while (!data.breakTimes.isEmpty() && now - data.breakTimes.peekFirst() > 1000L) {
+                data.breakTimes.pollFirst();
+            }
+
+            boolean tooFastTick = data.breaksThisTick > s.nukerPerTick;
+            boolean tooFastSecond = data.breakTimes.size() > s.nukerPerSecond;
+
+            if (tooFastTick || tooFastSecond) {
+                plugin.violations().flag(player, CheckType.NUKER,
+                        "tick内 " + data.breaksThisTick + " 个 / 1秒内 " + data.breakTimes.size() + " 个");
+                if (s.nukerCancel) {
+                    event.setCancelled(true);
+                }
+            }
+        }
+
+        // ---- XRay 统计 ----
+        if (s.enabled(CheckType.XRAY)) {
+            Block block = event.getBlock();
+            if (BlockUtil.isOre(block.getType())) {
+                data.oreMined++;
+            } else if (BlockUtil.isStoneLike(block.getType())) {
+                data.stoneMined++;
+            }
+            int total = data.stoneMined + data.oreMined;
+            if (total >= s.xrayMinStone && total % 40 == 0) {
+                double ratio = (double) data.oreMined / total;
+                if (ratio > s.xrayRatio) {
+                    plugin.violations().flag(player, CheckType.XRAY,
+                            "矿石占比 " + String.format("%.1f%%", ratio * 100)
+                                    + " (" + data.oreMined + "/" + total + ")");
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Scaffold（自动搭桥）
+    // ------------------------------------------------------------------
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        Player player = event.getPlayer();
+        if (plugin.violations().isBypassed(player)) {
+            return;
+        }
+        PlayerData data = plugin.dataOf(player);
+        if (data == null) {
+            return;
+        }
+        Settings s = plugin.settings();
+        if (!s.enabled(CheckType.SCAFFOLD)) {
+            return;
+        }
+        if (player.getGameMode() != GameMode.SURVIVAL) {
+            return;
+        }
+
+        Block placed = event.getBlockPlaced();
+        Location eye = player.getEyeLocation();
+        Location playerLoc = player.getLocation();
+
+        // 判断是否放在了脚下 / 脚下延伸的位置
+        double dz = placed.getY() - playerLoc.getY();
+        boolean underFeet = dz <= 0.2 && dz >= -2.5;
+        if (!underFeet) {
+            data.addBuffer("scaffold", -1);
+            return;
+        }
+
+        // 视线与"眼睛->方块中心"方向夹角
+        Vector look = eye.getDirection().normalize();
+        Vector toBlock = placed.getLocation().add(0.5, 0.5, 0.5).toVector()
+                .subtract(eye.toVector());
+        if (toBlock.lengthSquared() < 1.0E-6) {
+            return;
+        }
+        toBlock.normalize();
+        double dot = Math.max(-1.0, Math.min(1.0, look.dot(toBlock)));
+        double angle = Math.toDegrees(Math.acos(dot));
+
+        // 只统计"桥面方向"（水平放置），避免误伤正常下挖搭梯子
+        boolean horizontal = placed.getLocation().add(0.5, 0.5, 0.5)
+                .distanceSquared(playerLoc.clone().add(0, 1, 0)) > 1.2;
+        if (!horizontal) {
+            return;
+        }
+
+        if (angle > s.scaffoldMaxAngle) {
+            int buffer = data.addBuffer("scaffold", 1);
+            if (buffer >= s.scaffoldBufferLimit) {
+                plugin.violations().flag(player, CheckType.SCAFFOLD,
+                        "侧身放置 " + String.valueOf(Math.round(angle)) + "° x" + buffer);
+                data.clearBuffer("scaffold");
+            }
+        } else {
+            data.addBuffer("scaffold", -1);
+        }
+    }
+
+    private String round(double value) {
+        return String.valueOf(Math.round(value * 1000.0) / 1000.0);
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/util/BlockUtil.java`:
+
+```java
+package com.tabbit.ac.util;
+
+import org.bukkit.Material;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
+/** 方块判定工具：用名字比对，避免跨版本枚举常量缺失导致编译失败。 */
+public final class BlockUtil {
+
+    private BlockUtil() {
+    }
+
+    /** 可以"穿过去"的方块：不会阻挡玩家 */
+    private static final Set<String> PASSABLE = new HashSet<>(Arrays.asList(
+            "AIR", "CAVE_AIR", "VOID_AIR", "WATER", "LAVA", "BUBBLE_COLUMN",
+            "LADDER", "VINE", "SCAFFOLDING", "COBWEB", "SWEET_BERRY_BUSH",
+            "POWDER_SNOW", "KELP", "KELP_PLANT", "SEAGRASS", "TALL_SEAGRASS",
+            "NETHER_PORTAL", "END_PORTAL", "END_GATEWAY", "LIGHT", "STRUCTURE_VOID",
+            "GRASS", "TALL_GRASS", "FERN", "LARGE_FERN", "DEAD_BUSH", "SNOW",
+            "TWISTING_VINES", "TWISTING_VINES_PLANT", "WEEPING_VINES", "WEEPING_VINES_PLANT",
+            "CAVE_VINES", "CAVE_VINES_PLANT", "HANGING_ROOTS", "GLOW_LICHEN",
+            "TORCH", "WALL_TORCH", "SOUL_TORCH", "SOUL_WALL_TORCH", "REDSTONE_TORCH",
+            "REDSTONE_WALL_TORCH", "TRIPWIRE", "TRIPWIRE_HOOK", "FLOWER_POT", "RAIL",
+            "POWERED_RAIL", "DETECTOR_RAIL", "ACTIVATOR_RAIL", "LEVER", "STONE_BUTTON",
+            "OAK_BUTTON", "SIGN", "OAK_SIGN", "OAK_WALL_SIGN", "ITEM_FRAME", "PAINTING"
+    ));
+
+    /** 冰面类：摩擦力低，允许更快 */
+    private static final Set<String> ICE = new HashSet<>(Arrays.asList(
+            "ICE", "PACKED_ICE", "BLUE_ICE", "FROSTED_ICE"
+    ));
+
+    public static boolean isPassable(Material material) {
+        if (material == null) {
+            return true;
+        }
+        if (!material.isSolid()) {
+            return true;
+        }
+        return PASSABLE.contains(material.name());
+    }
+
+    public static boolean isIce(Material material) {
+        return material != null && ICE.contains(material.name());
+    }
+
+    public static boolean isLiquid(Material material) {
+        if (material == null) {
+            return false;
+        }
+        String name = material.name();
+        return name.equals("WATER") || name.equals("LAVA")
+                || name.equals("BUBBLE_COLUMN") || name.contains("WATER_CAULDRON");
+    }
+
+    public static boolean isWater(Material material) {
+        return material != null && material.name().equals("WATER");
+    }
+
+    /** 攀爬类方块，附在上面时不算飞行 */
+    public static boolean isClimbable(Material material) {
+        if (material == null) {
+            return false;
+        }
+        String name = material.name();
+        return name.contains("LADDER") || name.contains("VINE") || name.equals("SCAFFOLDING")
+                || name.equals("TWISTING_VINES") || name.equals("TWISTING_VINES_PLANT")
+                || name.equals("WEEPING_VINES") || name.equals("WEEPING_VINES_PLANT")
+                || name.startsWith("CAVE_VINES");
+    }
+
+    /** 矿石类方块（用于 XRay 统计） */
+    public static boolean isOre(Material material) {
+        if (material == null) {
+            return false;
+        }
+        String name = material.name();
+        if (!name.contains("ORE") && !name.equals("ANCIENT_DEBRIS")) {
+            return false;
+        }
+        // 深层变种也算
+        return true;
+    }
+
+    /** 普通"石头类"填充方块（XRay 分母） */
+    public static boolean isStoneLike(Material material) {
+        if (material == null) {
+            return false;
+        }
+        String name = material.name();
+        switch (name) {
+            case "STONE":
+            case "DEEPSLATE":
+            case "TUFF":
+            case "ANDESITE":
+            case "DIORITE":
+            case "GRANITE":
+            case "DIRT":
+            case "GRAVEL":
+            case "NETHERRACK":
+            case "BASALT":
+            case "BLACKSTONE":
+            case "CALCITE":
+            case "SMOOTH_BASALT":
+                return true;
+            default:
+                return false;
+        }
+    }
+}
+
+```
+
+`src/main/java/com/tabbit/ac/util/Text.java`:
+
+```java
+package com.tabbit.ac.util;
+
+import org.bukkit.ChatColor;
+
+/** 颜色与文本工具。 */
+public final class Text {
+
+    private Text() {
+    }
+
+    /** 把 &amp; 颜色代码转换成实际颜色。 */
+    public static String color(String input) {
+        if (input == null) {
+            return "";
+        }
+        return ChatColor.translateAlternateColorCodes('&', input);
+    }
+
+    /** 去掉所有颜色代码，用于纯文本比对。 */
+    public static String strip(String input) {
+        if (input == null) {
+            return "";
+        }
+        return ChatColor.stripColor(color(input));
+    }
+
+    /** 秒级时间格式化，用于日志展示。 */
+    public static String formatTime(long epochMillis) {
+        java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("MM-dd HH:mm:ss");
+        return fmt.format(new java.util.Date(epochMillis));
+    }
+
+    public static String round(double value, int digits) {
+        double scale = Math.pow(10, digits);
+        return String.valueOf(Math.round(value * scale) / scale);
+    }
+}
+
+```
+
+`src/main/resources/config.yml`:
+
+```yml
+# ============================================================
+#  TabbitAntiCheat 配置文件  (Paper 1.21.11)
+#  改完务必执行 /ac reload
+#  所有检测都是"启发式"判定，建议先在测试服跑一周，按需调阈值
+# ============================================================
+
+settings:
+  # 提示前缀
+  prefix: "&8[&cAC&8] &r"
+  # 违规提示格式  %player% %check% %vl% %info%
+  alert-format: "&c[AC] &f玩家 &e%player% &f涉嫌 &c%check% &f作弊 &7(VL %vl%) &8%info%"
+  # 违规提示最短间隔（毫秒），防止刷屏
+  alert-cooldown: 700
+  # 记录保留条数（每位玩家）
+  max-log-entries: 200
+  # 控制台也打印提示
+  log-to-console: true
+
+# ------------------------------------------------------------
+#  惩罚设置
+# ------------------------------------------------------------
+punish:
+  # 达到某检测的 max-vl 后执行下面的命令，%player% %check% %vl% %info% 会被替换
+  commands:
+    - "kick %player% &c[AC] &f检测到作弊行为: &e%check%"
+  # 给玩家的提示（kick 前会先发一遍）
+  broadcast: "&c[AC] &e%player% &f因 &c%check% &f被系统踢出"
+
+# ------------------------------------------------------------
+#  各项检测的开关与阈值
+#  enabled: 是否启用   max-vl: 触发惩罚的违规等级（每次违规 +1，长时间不违规会自动衰减）
+# ------------------------------------------------------------
+checks:
+  # ---- 移动 ----
+  fly:
+    enabled: true
+    max-vl: 6
+    # 空中"悬停"多少 tick 判定为飞行（20 tick = 1 秒）
+    hover-ticks: 8
+    # 空中"上升"多少 tick 判定为飞行（正常跳跃约 6-7 tick 上升）
+    rise-ticks: 16
+    setback: true
+  speed:
+    enabled: true
+    max-vl: 8
+    # 单 tick 最大水平位移（0.42 约等于原版疾跑跳跃极限，略给余量）
+    max-speed: 0.45
+    # 漂浮/液体/冰面等环境的额外倍率
+    liquid-multiplier: 1.9
+    ice-multiplier: 1.7
+    setback: true
+  jesus:
+    enabled: true
+    max-vl: 5
+    # 在水面上"站住"多少 tick 判定
+    ticks: 8
+    setback: true
+  noclip:
+    enabled: true
+    max-vl: 3
+    setback: true
+
+  # ---- 战斗 ----
+  killaura:
+    enabled: true
+    max-vl: 8
+    # 视线与目标夹角超过该值仍然命中 -> 疑似杀戮光环（度）
+    max-angle: 75.0
+    # 1 秒内攻击不同目标数量超过该值 -> 多目标光环
+    multi-targets: 4
+  aimbot:
+    enabled: true
+    max-vl: 12
+    # 鼠标位移"最小公约数"低于该值且采样足够 -> 机器锁定
+    gcd-threshold: 0.006
+    min-samples: 40
+    # 只有最近多少毫秒内攻击过才判定（减少误判）
+    combat-window: 8000
+  reach:
+    enabled: true
+    max-vl: 6
+    # 最大攻击距离（原版约 3.0，给一点余量）
+    max-reach: 3.15
+    # 每 100ms 延迟补偿的上限
+    ping-compensation: 0.35
+  autoclicker:
+    enabled: true
+    max-vl: 6
+    # 每秒点击上限
+    max-cps: 16
+    # 低于该 CPS 不做"规律性"判定
+    consist-min-cps: 8
+    # 点击间隔标准差低于该值（毫秒）视为机器
+    consist-stddev: 6.0
+  criticals:
+    enabled: true
+    max-vl: 6
+    # 检测到假暴击时是否直接取消这次伤害
+    cancel-damage: false
+
+  # ---- 世界交互 ----
+  xray:
+    enabled: true
+    max-vl: 999          # 只告警不惩罚
+    # 统计样本：至少挖掉这么多"石头类"方块才开始判定
+    min-stone: 120
+    # 矿石占比超过该值 -> 告警
+    ratio: 0.12
+    # 是否用假矿（隐蔽矿物）干扰透视：需要 ProtocolLib，默认关闭
+    fake-ore: false
+  scaffold:
+    enabled: true
+    max-vl: 8
+    # 放置的方块在脚下，且视线与方块夹角超过该值（度）-> 累计
+    max-angle: 70.0
+    # 累计多少次才判定
+    buffer: 4
+  nuker:
+    enabled: true
+    max-vl: 6
+    # 同一 tick 内破坏方块数超过该值
+    per-tick: 3
+    # 1 秒内破坏方块数超过该值（排除创造/效率 V）
+    per-second: 16
+    cancel: true
+
+  # ---- 聊天 ----
+  chat:
+    enabled: true
+    max-vl: 5
+    # 两次发言最小间隔（毫秒）
+    min-interval: 700
+    # 完全相同内容的刷屏次数
+    duplicate-limit: 3
+    # 大写字母比例超过该值且长度 >= 12 视为刷屏
+    caps-ratio: 0.75
+    # 拦截 IP / 网址广告
+    block-advertisement: true
+    cancel: true
+
+  # ---- 反机器人 ----
+  antibot:
+    enabled: false
+    max-vl: 1
+    # 统计窗口（秒）
+    window: 10
+    # 窗口内最多允许的进服人数，超出则拒绝
+    max-joins: 12
+    # 进服后多少 tick 内完全不动 -> 怀疑是假人（仅告警）
+    idle-ticks: 100
+    kick-message: "&c服务器检测到异常连接，请稍后再试"
+
+# ------------------------------------------------------------
+#  客户端检测（Wurst / Meteor 等作弊端）
+# ------------------------------------------------------------
+client-check:
+  enabled: true
+  # 检测到后是否立即踢出
+  kick: true
+  # 进服后第 N tick 再复查一次（客户端 brand 是延迟上报的）
+  recheck-ticks: [40, 100, 200]
+  kick-message: |
+    &c&l[AC] &r&f检测到违规客户端
+    &7你的客户端被识别为: &e%client%
+    &7请使用原版客户端重新连接服务器
+  # 特征关键字（不区分大小写，命中即判定；尽量写精确的模组名）
+  signatures:
+    - "wurst"
+    - "meteor"
+    - "meteor-client"
+    - "aristois"
+    - "impact"
+    - "bleachhack"
+    - "inertia"
+    - "seppuku"
+    - "konas"
+    - "future"
+    - "rusherhack"
+    - "sigma"
+    - "liquidbounce"
+    - "novoline"
+    - "astolfo"
+    - "crypt"
+    - "flux"
+    - "rise"
+    - "tenacity"
+    - "drip"
+    - "exhibition"
+    - "azura"
+    - "whiteout"
+    - "lambda"
+    - "kiwi"
+    - "moonlight"
+  # 额外的自定义频道关键字（有些作弊端只注册 payload 频道）
+  channel-signatures:
+    - "wurst"
+    - "meteor"
+    - "aristois"
+    - "bleachhack"
+    - "liquidbounce"
+    - "konas"
+
+```
+
+`src/main/resources/plugin.yml`:
+
+```yml
+name: TabbitAntiCheat
+version: '${project.version}'
+main: com.tabbit.ac.AntiCheatPlugin
+api-version: '1.21'
+authors: [Tabbit]
+description: 轻量反作弊 - 防飞行/加速/战斗/世界交互/客户端检测
+folia-supported: false
+
+commands:
+  anticheat:
+    description: 反作弊主指令
+    usage: /ac help
+    aliases: [ac, grim, tac]
+    permission: anticheat.use
+
+permissions:
+  anticheat.use:
+    description: 使用 /ac 指令的基础权限
+    default: op
+  anticheat.alerts:
+    description: 接收违规提示
+    default: op
+  anticheat.reload:
+    description: 重载配置
+    default: op
+  anticheat.logs:
+    description: 查询违规记录
+    default: op
+  anticheat.exempt:
+    description: 给予/取消玩家豁免权
+    default: op
+  anticheat.punish:
+    description: 手动惩罚玩家
+    default: op
+  anticheat.bypass:
+    description: 完全绕过反作弊检测（仅服主）
+    default: false
+  anticheat.alerts.auto:
+    description: 进服自动开启违规提示
+    default: op
+
+```
