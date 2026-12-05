@@ -1204,6 +1204,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/aauuzy/XenoDLLRE [Static RE of Xeno Roblox executor v1.3.65: bytecode hijack attach, XOR+zstd resources, localhost protocol, YARA/score detector, and defensive IOC notes]
 - https://github.com/Leeksov/roblox-ios-research [Static IDA RE of Roblox iOS RobloxLib anti-tamper, bytecode integrity checks, and server-side validation (no native client anti-cheat on iOS)]
 - https://github.com/cvt2s/Roblox-Script-MDs [Per-game Roblox client recon markdown (e.g. Arsenal): decompiled script maps, NetClient wire formats, damage and bullet models, anti-cheat notes, and exploit surface breakdowns]
+- https://github.com/cokedupp/nullify [Luau client-side anti-cheat cloaking for Roblox executors with functional verify/bench/audit hooks, kick tracing, and a bundled test harness]
 - https://github.com/jlucaso1/unturned-godot [Godot 4 port that reverse-engineers Unturned Unity serialized formats from a Steam install and renders maps with terrain, objects, lighting, and multiplayer]
 - https://github.com/omochikaeri15/battle-cats-complete [Rust desktop toolkit for The Battle Cats: import .pack/.apk data, view cats/enemies/stages, render animations, and export assets]
 - https://github.com/gmh5225/compiler-binary-richprint [Print compiler information stored in Rich Header of PE executable]
@@ -2551,6 +2552,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/anhkgg/SuperDllHijack [A general DLL hijack technology]
 - https://github.com/ctxis/DLLHSC [DLL Hijack SCanner]
 - https://github.com/kjjkjjzyayufqza/DDGACreg [TG4AC version.dll proxy hook (MinHook) with free camera, NESYS/card server, and companion localhost content program]
+- https://github.com/casualexpie/cu-trainer [Open-source Casualties: Unknown trainer using a version.dll UltraPara sideload loader with embedded in-game payload and a BepInEx plugin path on Linux/macOS]
 - https://github.com/00xJS/SR5-Tweak-Menu [dinput8.dll host and in-game tweak/cheat menu for Saints Row (2022) DX12 (Epic)]
 
 > Hook
@@ -5214,6 +5216,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/zzjjmkk/eagle-eye [Read-only Windows x64 CLI that scans local cheat artifacts (handles, drivers, injections, overlays, DMA PCIe devices) and emits JSON/HTML evidence-chain reports without hooking or reading game memory]
 - https://github.com/fluxolex/ocean-anticheat-analysis [Static reverse-engineering analysis of the Ocean Anti-Cheat Windows client (Go/VMProtect): API/crypto, kernel driver behavior, telemetry, and privacy-policy gaps (PL/EN)]
 - https://github.com/vipmaycom/AntiCheat-detection [Documented reverse-engineering notes and reconstructed implementations for FACEIT, Riot Vanguard, BattlEye, EAC, Denuvo, and related clients/drivers]
+- https://github.com/knew-better-do-better/townsm-reversed [Published Ghidra exports and SHA-256 hashes for static review of the TownsM FiveM launcher, with documented EAC and network-communication searches]
 - https://github.com/protovisionrun/writeups [Instruction-indexed execution-trace writeups of Denuvo, EAC, Themida, and VMProtect from ProtoTTD analysis-mode recordings]
 - https://github.com/Nimdy/detect-FPS-hackers [Server-side FPS anti-cheat evidence pipeline (fpsdet): ingests dedicated-server shot/movement logs, scores players with heuristics and baselines, and outputs human-review case files without client installs or auto-bans]
 - https://github.com/nft-syou/jevcraft-bench [Behavioral anti-cheat research bench for Minecraft Paper: mining telemetry, typed LLM evaluation, and offline X-Ray heuristic benchmarking in shadow mode]
