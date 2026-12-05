@@ -4955,6 +4955,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/MaksymSakundiak/chess-anti-cheat [TensorFlow/Keras engine-assistance detector with bidirectional LSTM and Conv1D over moves, timing, and color for interactive risk scoring]
 - https://github.com/ScaxeTeam/Scaxe-AntiCheat-OSS [Open Conformer model weights (PRC-Open-0.5.5-1M) for Minecraft temporal player-behavior anti-cheat inference]
 - https://github.com/prob1st/chess-sentinel [Chrome MV3 extension: local Bayesian cheat-probability HUD on Chess.com using PGN clock metronome, CAPS2 Elo calibration, and six-signal forensic telemetry]
+- https://github.com/AyanokojiKiyotaka2010/AntiCheatDetector [TanStack Start app (Cloudflare Workers, Supabase) to sync Chess.com/Lichess games, run engine-depth PGN analysis, and track engine-cheating hypotheses per profiled account]
 - https://github.com/XX-Batsu/bevy-personal-test [Rust Bevy multiplayer framework with sandboxed Rhai script VM, rollback netcode, and shadow-VM anti-cheat verification]
 - https://github.com/anas1412/bootleg16 [Counter-Strike 1.6-style FPS rebuilt in Rust/Bevy with matchmaking, official servers, and server-side anti-cheat]
 - https://github.com/Chasteful/Left-4-Anti-Cheat [Server-side Left 4 Dead 2 anti-cheat: MetaMod Source extension and Rust detector over shared-memory rings, scoring usercmd-based aim/movement rules without client hooks]
