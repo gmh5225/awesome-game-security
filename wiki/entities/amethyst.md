@@ -10,7 +10,7 @@ confidence: medium
 
 # Amethyst
 
-Prediction-based anti-cheat plugin for PowerNukkitX Minecraft Bedrock servers. Written in Java, it replays each player's input every tick through a reimplementation of Bedrock physics and compares the simulated position to what the client reports, measuring movement the game's own rules cannot explain instead of relying on simple speed thresholds. Features authoritative movement and vehicle simulation, client-side world state tracking with acknowledgment gating, combat prediction with entity rewind, and checks for fly, reach, kill aura, scaffold, inventory abuse, backtrack, and malformed packets. Aimed at Bedrock server operators and plugin developers who need server-side cheat detection, movement correction, and violation alerting. (source: wiki/sources/descriptions/NaySurGithub__Amethyst.md)
+Prediction-based anti-cheat plugin for PowerNukkitX Minecraft Bedrock servers. Distinct from [[amethyst-among-us]] (CN-SPPLAYER Among Us BepInEx host AC). Written in Java, it replays each player's input every tick through a reimplementation of Bedrock physics and compares the simulated position to what the client reports, measuring movement the game's own rules cannot explain instead of relying on simple speed thresholds. Features authoritative movement and vehicle simulation, client-side world state tracking with acknowledgment gating, combat prediction with entity rewind, and checks for fly, reach, kill aura, scaffold, inventory abuse, backtrack, and malformed packets. Aimed at Bedrock server operators and plugin developers who need server-side cheat detection, movement correction, and violation alerting. (source: wiki/sources/descriptions/NaySurGithub__Amethyst.md)
 
 ## Detection stack
 
