@@ -2739,6 +2739,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Deikus-LXXVII/Scorpio-Crosshair [Rust/Tauri 2 external crosshair overlay (click-through window) with CS2 share codes, game-foreground detection, and no memory reads, hooks, or injection]
 - https://github.com/ybreakless/x-hair [Pure Rust crosshair overlay via click-through OS window—no hooks, injection, or game memory reads—with per-game profiles and a community crosshair catalog]
 - https://github.com/miaoyu2233/Foxo [Windows zero-injection external OCR overlay translator for PC games that keeps translation UI outside the game process]
+- https://github.com/notyourcircle/OneScreen [Windows Electron click-through streaming overlays (live chat, donation alerts, mediashare) over borderless games without DLL injection or memory hooks]
 - https://github.com/SusieeTheLinuxUser/glasspane [Rust Wayland layer-shell in-game overlay for Linux (KDE Plasma first): external panels above the game with no injection, aimed at EAC/BattlEye-safe use]
 - https://github.com/rabbanyhmm/ImOverlay-DX11 [Lightweight C++20 Win32/DirectX 11 transparent multi-window overlay framework with smart click-through and parent-child hierarchy]
 - https://github.com/lyk64/VolkDMAOverlay [Dear ImGui + DirectX 11 overlay framework for DMA-driven menus, settings INI profiles, and monitor-aware borderless rendering (companion to VolkDMA)]
