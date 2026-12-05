@@ -628,6 +628,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [binja-kc](entities/binja-kc.md) — Binary Ninja MachO kernelcache / KDK dSYM loader
 - [binja-lattice-mcp](entities/binja-lattice-mcp.md) — BinjaLattice BN plugin: authenticated HTTP bridge to external MCP servers; export disasm/pseudocode + controlled edits (Invoke-RE; MCP for Binary_Ninja)
 - [binja-sigmaker](entities/binja-sigmaker.md) — Binary Ninja plugin: IDA-style wildcard byte-pattern signatures from disassembled functions (apekros)
+- [binja-signature-maker](entities/binja-signature-maker.md) — Rust Binary Ninja plugin: shortest-unique signatures, xref-site patterns, whole-image scan, multi-format export (RenderPipelineExt)
 - [binbun](entities/binbun.md) — dmaivel collaborative Rust RE platform (x86-64/AArch64 disasm/lift/SSA/type-infer→C decomp for PE/ELF/Mach-O; GUI/CLI/Python/C lib; gdbserver debug, E2EE collaborative sessions, signature packs, MCP agents; Ghidra/IDA/angr benchmarks; game clients/protectors; Cheat / RE Tools)
 - [BinExport](entities/binexport.md) — Google C++ disassembly exporter (IDA/Ghidra/BN → Protocol Buffer; BinDiff pipeline)
 - [BinCon](entities/bincon.md) — VEH + PAGE_NOACCESS hardened console sample (AC page protection)

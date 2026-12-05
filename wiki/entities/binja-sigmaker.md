@@ -14,7 +14,7 @@ Binary Ninja plugin that generates byte-pattern signatures from disassembled fun
 
 Typical uses include reverse engineering, cheat or anti-cheat signature authoring, and binary update diffing—finding stable function anchors across patched game clients or security modules.
 
-Unlike [[bndb2pat]], which exports IDA FLIRT `.pat` libraries for stripped-binary function identification, binja-sigmaker targets runtime scan patterns in the same lane as [[ida-sigmaker]], [[sigmakerex]], and [[ida-pro-sigmaker]].
+Unlike [[bndb2pat]], which exports IDA FLIRT `.pat` libraries for stripped-binary function identification, binja-sigmaker targets runtime scan patterns in the same lane as [[ida-sigmaker]], [[sigmakerex]], and [[ida-pro-sigmaker]]. For a Rust BN plugin with shortest-unique search, whole-image scan, and richer export templates, see [[binja-signature-maker]].
 
 ## Links
 
