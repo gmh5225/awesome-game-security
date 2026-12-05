@@ -34,6 +34,7 @@ sources:
   - wiki/sources/descriptions/gamespice-platform__anticheat.md
   - wiki/sources/descriptions/gamespice-platform__server-security.md
   - wiki/sources/descriptions/mintyextremum__pantherac-godot.md
+  - wiki/sources/descriptions/mintyextremum__pantherac-unreal.md
   - wiki/sources/descriptions/modcommunity__dot-server-security.md
   - wiki/sources/descriptions/Parko-Developer__guard-game.md
   - wiki/sources/descriptions/uamo11__y0x1Server.md
@@ -761,7 +762,7 @@ sources:
   - wiki/sources/descriptions/PipeKnight__drig-race-driver.md
   - wiki/sources/descriptions/Polarrrris__reLCS.md
   - wiki/sources/descriptions/Brov3r__Protegon.md
-updated: 2026-12-04
+updated: 2026-12-05
 confidence: high
 ---
 
@@ -828,6 +829,7 @@ Editor-facing MCP bridges in the README's **MCP server** subcategory let AI agen
 - **IvanMurzak Godot MCP** — [[ivanmurzak-godot-mcp]] C# Godot 4 editor MCP addon; SignalR to ai-game.dev or self-hosted [[gamedev-mcp-server]]; RQL scene/resource query+mutation, script execution/diagnostics, reflection calls, screenshots, console logs; OAuth/token + `godot-cli` npm; documented exported-build runtime tool boundaries (source: wiki/sources/README-categories.md) (source: wiki/sources/descriptions/IvanMurzak__Godot-MCP.md)
 - **Unreal MCP** — [[unreal-mcp]] editor integration (kvick-games: asset management, level editing, blueprints, project config; chongdashu: experimental UE MCP) (source: wiki/sources/descriptions/kvick-games__UnrealMCP.md) (source: wiki/sources/descriptions/chongdashu__unreal-mcp.md)
 - **UnrealClaude** — [[unreal-claude]] UE5.7 editor plugin; Claude AI copilot via MCP bridge; context-aware assistance for actors, animations, assets, blueprints, materials, replication, Slate UI; built-in UE5.7 documentation context (source: wiki/sources/descriptions/Natfii__UnrealClaude.md)
+- **PantherAC for Unreal** — [[pantherac-unreal]] UE5 C++ runtime plugin; game instance subsystem + external PantherAC launcher IPC for Windows x64 shipped titles (TPM/pak integrity, session verdicts/trust scores, UE4SS/extra-pak CLI checks; C++/Blueprint; no in-client kernel AC; mintyextremum; Anti Cheat / Game Develop) (source: wiki/sources/descriptions/mintyextremum__pantherac-unreal.md)
 - **ue-live-bridge** — [[ue-live-bridge]] runtime UE4SS Lua mod + Python MCP driver; external process reads/writes live UObject state over append-only JSONL IPC; verified write claims (CONFIRMED/FALSE_SUCCESS) with independent re-reads; no engine/game source changes (Glmour) (source: wiki/sources/descriptions/Glmour__ue-live-bridge.md)
 - **UE5 MCP (design)** — [[ue5-mcp]] paused Blender↔UE5 pipeline concept (Markdown workflows; text-driven scenes, asset transfer, level automation, Blueprint assistance) (source: wiki/sources/descriptions/VedantRGosavi__UE5-MCP.md)
 - **Unity MCP** — [[unity-mcp]] editor + C# scripting interaction; the justinpbarnett tree adds C#/Python shader/rendering MCP tooling (source: wiki/sources/descriptions/justinpbarnett__unity-mcp.md)
