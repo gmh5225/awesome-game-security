@@ -3114,6 +3114,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Renaus-FI/steam-auto-profiler [Bash tooling that classifies Steam AppIDs (including competitive anti-cheat titles) and applies safe Proton/Wayland launch profiles on Linux]
 - https://github.com/ruodou233/mac-game-library-advisor [Claude/agent skill to classify a Steam library on Mac by native play, Wine/GPTK viability, and kernel anti-cheat blockers (EAC, BE, Vanguard)]
 - https://github.com/miyu-agent/game-compat [Agent skill and CLI aggregating ProtonDB, AreWeAntiCheatYet, caniplayonlinux, Steam Deck verification, and MacGamingDB for Linux/Mac playability and anti-cheat status]
+- https://github.com/cookisx682-dotcom/psi [Python Steam client enhancer for Linux: in-library ProtonDB ratings, anti-cheat Linux compatibility panels, collections, and store warnings without patching Steam]
 - https://github.com/ertunc-ozbay/pointblank-linux [Rust standalone launcher to run Point Blank (Zepetto/TAM) on Linux with unmodified CheatBlocker anti-cheat via Wine-GE/Proton, TLS-aligned runner, and prefix setup]
 - https://github.com/BlaMacfly/ArchMod [Native Rust/Tauri cheat panel for Steam games on Proton: launch Windows trainers in the correct prefix, scan memory natively, and share community address profiles]
 - https://github.com/DeckCheatz/DeckCheatz [AGPL Rust trainer launcher for Steam Deck and Linux with Flatpak/Nix packaging and Proton/Wine-friendly trainer UI]
@@ -3460,6 +3461,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/EasyAntiCheat-Reversing
 - https://github.com/BishopTopG/all-about-eac [Memflow-based external VM reverse-engineering dossier on a captured EasyAntiCheat_EOS.sys build, documenting kernel callbacks, minifilter policy, and device IPC with reproducible evidence]
 - https://github.com/jhon2f/fortnite-ac-reversal [Late-2026 Fortnite/EAC stack reversal: driver IOCTLs, rules.bin, HWID/fingerprint catalog, telemetry, trust-score model, and compilable EAC user-mode stub PoC]
+- https://github.com/e-xcess/RobRun-EAC-Reversal [Reversal notes and reconstructed EAC client artifacts for RobRun's EOSSDK-Win64-Shipping build, including export/detection CSVs and pseudocode]
 - https://github.com/tylerkenyon/eac-eos-fortnite-analysis [Fortnite prod-fn EAC EOS architecture RE: chain-ciphered runtime, EOS SDK ABI, r12-caged kernel driver, callbacks, and DMA/HWID telemetry]
 - https://github.com/AIN-sch/outlast-trials-cheat [The Outlast Trials UE4.27 SDK dump plus verified Easy Anti-Cheat kernel VM analysis and documented injection workflow notes]
 - https://github.com/19h/eac-analysis [eac.elf VM reconstruction: dlopen/trace harness, dispatch & VMTAIL probes, bytecode recover/IR/CFG, handler ISA, static path replay, MBA reducers; Linux ELF]
