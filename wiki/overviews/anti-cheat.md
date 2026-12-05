@@ -127,6 +127,7 @@ sources:
   - wiki/sources/descriptions/Longno242__Encryptic-Roblox-Anti-Cheat.md
   - wiki/sources/descriptions/EnderDevelopment__roblox-speed-tester.md
   - wiki/sources/descriptions/BonzeD__deadline_cheat_testAnticheat.md
+  - wiki/sources/descriptions/cokedupp__Nullify.md
   - wiki/sources/descriptions/theo926__VolcanoAC.md
   - wiki/sources/descriptions/Buck3ttcode__bloxdesk.md
   - wiki/sources/descriptions/severrir__AntiCheat-Dashboard.md
@@ -1617,6 +1618,8 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 **Roblox authorized-place AC exercise client:** [[deadline-cheat-testanticheat]] (BonzeD; Luau **Deadline Research Client**; modular ESP/aimbot/triggerbot/movement and narrowly scoped bypass probes; in-game UI + JSON profiles; `ANTICHEAT_RESEARCH.md` server-side detection guidance; Python/Lua mock tests; owner-authorized places only; Anti Cheat / Stress Testing) complements movement-only harnesses such as [[roblox-speed-tester]] when validating broader exploit surfaces against Luau server-side AC. (source: wiki/sources/descriptions/BonzeD__deadline_cheat_testAnticheat.md)
 
 **Roblox Studio defensive audit:** [[roblox-exploit-auditor]] (Ibrahim9876Q; Studio plugin; strict Luau tokenizer static scan for insecure remotes, `loadstring`/HTTP misuse, secrets, obfuscation, and client-trusted logic; ranked findings with line navigation; Movement tab in-studio speed/fly/noclip/teleport/infinite-jump simulations; Markdown reports; local-only; Rojo) for pre-release hardening before live exploit abuse. (source: wiki/sources/descriptions/Ibrahim9876Q__roblox-exploit-auditor.md)
+
+**Roblox executor client-side AC cloaking:** [[nullify]] (cokedupp; Luau framework; disguises exploit threads as normal game code; debug-hook scrubbing, global executor-API cleanup, injected-UI hiding, kick block/log, watchdog setting restore; verify/bench harnesses, remote spy rings, print/warn capture, connection audit, optional Kill-method block, manifest script diffs; stealth→full profiles; loader/probe/killswitch companions; Anti Cheat / game:roblox research lane for studying Adonis-class client AC and kick tracing) sits on the offensive executor axis opposite defensive executor RE such as [[xeno-dllre]] and Studio hardening via [[roblox-exploit-auditor]]. (source: wiki/sources/descriptions/cokedupp__Nullify.md)
 
 **Injectable 1.8.9 client-side passive observer:** [[rain-injectable]] (maximumemails-cmd; Windows C++/CMake native injector + JNI bootstrap + Java 8 detection runtime; loads Rain Anti-Cheat passive observer into Minecraft **1.8.9** Forge and Badlion Client processes; temporal analysis + observation engine watches other players for killaura, auto-block, scaffold, and aim-related behavior without server telemetry or gameplay mutation; evidence export + configurable GUI overlays present review candidates locally rather than automatic bans; defensive research for authorized legacy **1.8.9** multiplayer; Anti Cheat / game:minecraft) distinct from Forge mod monitors such as [[local-anticheat-1-8-9]]. (source: wiki/sources/descriptions/maximumemails-cmd__RainInjectable.md)
 
