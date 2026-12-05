@@ -1131,6 +1131,7 @@ sources:
   - wiki/sources/descriptions/WilonityGames__WilonityLoader.md
   - wiki/sources/descriptions/RhosunAce__Umbrella-HWID-resp-Tool.md
   - wiki/sources/descriptions/vunlior__GuardX.md
+  - wiki/sources/descriptions/Usermanter__TabbitAntiCheat.md
   - wiki/sources/descriptions/Deltabrohollow__R6-Assist-Menu-Setup.md
   - wiki/sources/descriptions/CmdSuv__NoEscapeAC.md
   - wiki/sources/descriptions/ToxidoAAC__ToxidoAntiCheat.md
@@ -1657,6 +1658,8 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 **Paper/Folia Floodgate-scoped Bedrock AC:** [[bedrockguard]] (TheMax98000; Paper/Spigot/Folia plugin; PacketEvents; checks only Floodgate-linked Bedrock clients on Geyser cross-play Java servers—timer, speed, fly, reach, nuker, scaffold, autoclicker, bad packets, velocity, kill aura; VL decay; staff alerts, Discord webhooks, punishments; developer cancel/observe API; runs beside conventional Java AC; Anti Cheat / game:minecraft) for operators who need touch/controller-tuned Bedrock coverage without replacing Java-side plugins, beside Geyser interceptors such as [[astrox-anticheat]] and PacketEvents stacks such as [[fox-addition]]. (source: wiki/sources/descriptions/TheMax98000__BedrockGuard.md)
 
 **Paper Java-server AC (PacketEvents or Netty fallback):** [[guardx]] (vunlior; Java Maven Paper plugin; movement/combat/inventory/packet checks with configurable thresholds and punishments; optional PacketEvents or built-in Netty decoder; Discord/Telegram alerts, persistent violations, world/permission toggles, PlaceholderAPI, custom-check API; Anti Cheat / game:minecraft) for operators wanting a self-contained heuristic stack beside PacketEvents plugins such as [[fox-addition]] and prediction references such as [[grim]]. (source: wiki/sources/descriptions/vunlior__GuardX.md)
+
+**Paper lightweight heuristic AC:** [[tabbit-anticheat]] (Usermanter; Java 21 Paper **1.21.11** plugin; ~15 movement/combat/world checks—fly, speed, reach, kill aura, view-angle GCD aim-assist heuristics, autoclicker CPS/timing, x-ray mining ratios, scaffold, nuker, chat spam; Wurst/Meteor client-brand and plugin-channel signatures; VL kicks, movement setbacks, in-memory state; `/ac` staff alerts/reload/logs/exemptions/manual punish; Anti Cheat / game:minecraft) for administrators wanting a compact configurable layer beside heuristic plugins such as [[bs-anticheat]] and [[guardx]]. (source: wiki/sources/descriptions/Usermanter__TabbitAntiCheat.md)
 
 **Bedrock behavior-pack ScriptAPI AC:** [[blarion-anticheat]] (StarBloomMinecraft; JavaScript Bedrock ScriptAPI behavior pack; 40+ real-time combat/movement/inventory/packet modules—fly, killaura, speed, reach, noclip, autoclicker, xray; configurable thresholds/punishments; admin inventory scan + `/flag` API for WebSocket/proxy integration; vanilla/BDS/LiteLoader worlds without server plugins; Anti Cheat / game:minecraft) for Bedrock world hosts beside behavior-pack addons such as [[paradox-anticheat]] and [[scythe-anticheat]]. (source: wiki/sources/descriptions/StarBloomMinecraft__BlarionAntiCheat.md)
 
