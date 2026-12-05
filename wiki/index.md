@@ -4182,6 +4182,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [TitanHide](entities/titanhide.md) — SSDT-hook kernel driver: hide debuggers from selected processes (Nt* return tamper; cheat / debugging)
 - [TOG](entities/tog.md) — The Online Gamer offsets generator (online-game cheat tooling; Offsets Generator)
 - [TOPMOST-Detection](entities/topmost-detection.md) — Win32 topmost-window detector (Oliver-1-1; C++; visible HWND enumeration + `WS_EX_TOPMOST` flagging; companion `SetWindowPos` test console; AC overlay-detection prototyping)
+- [TownsM Reversed](entities/townsm-reversed.md) — knew-better-do-better sanitized Ghidra exports for TownsM FiveM launcher static review (disassembly/decompile + SHA-256; EAC/SDK/DLL-path and HTTP/bearer/login string hunt guide; transparency/disclosure)
 - [TotalPE2](entities/totalpe2.md) — WPF PE viewer (headers, imports/exports, .NET metadata)
 - [tpm-mmio](entities/tpm-mmio.md) — MMIO TPM 2.0 public EK read (bypass OS hooks; Detection:HWID)
 - [tpm-spoofer](entities/tpm-spoofer.md) — KM TPM request-path hook + UM EK/serial checker (C/C++ WDK; TPM HWID spoof PoC; SamuelTulach + s0ngidong3; Cheat [TPM])
