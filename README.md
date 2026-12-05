@@ -1809,6 +1809,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/huawei-mediatek-devs/android_kernel_huawei_mt6761 [huawei mt6761]
 - https://github.com/pascua28/android_kernel_samsung_sm7150 [samsung sm7150]
 - https://github.com/gmh5225/A146B-KSU [KernelSU for SAMSUNG A14 5G (a14x)]
+- https://github.com/Maxim-Root/SM-S931B_KernelSU-A17 [Samsung Galaxy S25 (SM-S931B) stock 6.6 GKI kernel source with KernelSU and SUSFS root hiding for Android 17 / One UI 9.0 firmware S931BXXUCDZIF]
 - https://github.com/utziacre/android_kernel_xiaomi_pipa [Xiaomi Pad 6 kernel]
 - https://github.com/utziacre/android_kernel_oneplus_sm8250 [OnePlus 8/8T/8Pro/(9R?) kernel]
 - https://github.com/Andrea-lyz/oppo_oplus_realme_sm8750 [Automatic kernel builder for Oppo/OnePlus/Realme Snapdragon SM8750 / MediaTek MT6991 devices]
@@ -1824,6 +1825,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/tbc0309/KPA-Root [Bootloader unlock, Magisk root, and restore toolkit for the KONKR Pocket Advance gaming handheld with integrity-module support]
 - https://github.com/yingyangdao/honor-v10-lab [Documented Honor V10 (EMUI 9) root lab: SWTP bootloader unlock, Magisk 20.1, EdXposed, Frida Gadget workaround for Huawei SELinux limits, tcpdump, and reusable scripts]
 - https://github.com/YuanZ1949/oppo-r9sk-root [Documented OPPO R9sk (Android 6.0.1) root path: 9008 EDL, BL unlock, Magisk 23.0, MagiskHide, and ColorOS install-gate bypass with evidence chain]
+- https://github.com/daniil43ru/tecno-bg6-root [End-to-end guide and scripts to unlock bootloader, Magisk-patch boot, and root TECNO Spark Go 2024 (BG6, Unisoc UMS9230) via BootROM/spd_dump with partition backup and fastboot flash]
 - https://github.com/bmax121/APatch
 - https://github.com/Chill-Astro/FOSS-Root-Checker [Open-source Android app to verify Magisk, KernelSU, APatch, and legacy root/BusyBox status on Android 7+]
 - https://github.com/lzghzr/APatch_kpm [APatch modules]
@@ -3646,6 +3648,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/inpeacedTeams/phantom-client [Lunar Client 1.8.9 internal DLL with JNI/JVMTI, wglSwapBuffers OpenGL hook, and ImGui overlay modules]
 - https://github.com/liuyyx/nocturne-client [Cross-version Minecraft Java JVM attach injector and in-process agent (1.8.9–26.3) with mapping tables, LWJGL frame hooks, and OpenGL overlay modules]
 - https://github.com/hhhhhffd/_k0t1k-overlay [Cross-loader Minecraft Java in-game overlay via -javaagent: Byte Buddy LWJGL 2/3 hooks (OpenGL and Vulkan), no Minecraft class patches, 1.8 through 26.3+]
+- https://github.com/imoody1/No-Packs-Hacks [Fabric client mod for Minecraft Java 26.3 that screens server and manual resource packs for RCE, zip bombs, path traversal, and malicious fonts before load]
 - https://github.com/unleg1t/Yuri [Open-source 1.8.9 MCP hacked client with Watchdog/Polar/Grim bypass modules and bundled Java 8 runtime]
 - https://github.com/adanainv3-creator/OxClient [Minecraft Bedrock/PE MITM cheat client with protocol relay, combat/movement modules, and ESP]
 - https://github.com/eksses/EAFE [Mineflayer elytra autopilot with vanilla physics, FSM navigation, and anti-cheat-aware Bézier flight paths]
