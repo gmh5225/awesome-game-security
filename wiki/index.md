@@ -3548,6 +3548,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [PSFree-Enhanced](entities/psfree-enhanced.md) — PS4 WebKit jailbreak exploit host (ArabPixel; PSFree/Bad Hoist/CSSFontFace userland + Lapse/NetCtrl/sleirsgoevy kernel; FW 6.00–11.02; GoldHEN/HEN selector; payload loader :9020; PlayStation browser jailbreak hosting)
 - [ps-image-notify-routine-spam-filter](entities/ps-image-notify-routine-spam-filter.md) — filter noisy PsImageNotifyRoutine callbacks via RtlWalkFrameChain stack walking (Staatsgeheim; C x64 driver; kernel monitoring / AC telemetry / callback hygiene; ImageNotify Callback With RtlWalkFrameChain)
 - [ps-notif-routine-unloader](entities/ps-notif-routine-unloader.md) — remove process/thread/image notify callbacks from AC/security drivers (`PsSetCreateProcessNotifyRoutine` enum; RTCore64.sys; gmh5225)
+- [psi](entities/psi.md) — cookisx682-dotcom; Python stdlib + CEF remote-debugging JS; Linux Steam library/store/community enhancer (ProtonDB, Linux anti-cheat/Deck panels, AC-blocked collections, price history; no Steam file patches; cheat / guide)
 - [ptrace_read_teb](entities/ptrace-read-teb.md) — Linux ptrace TEB reader (C++; Cheat / Wine)
 - [ptxNinja](entities/ptxninja.md) — Binary Ninja PTX / CUDA GPU virtual ISA RE (plugin manager; Binary Ninja Plugins)
 - [Puzzle](entities/puzzle.md) — Kudaes Rust Windows minifilter-abuse PoCs (bind links, ID mapping, cloud sync providers, WIM hash manipulation; persistence/evasion; stealth/concealment; cheat / hide)
