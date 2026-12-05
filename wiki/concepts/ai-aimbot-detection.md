@@ -50,6 +50,7 @@ sources:
   - wiki/sources/descriptions/wepposs__WepAC.md
   - wiki/sources/descriptions/korpys667__MKAC.md
   - wiki/sources/descriptions/aethelreborn__minecraft-anticheat-docs.md
+  - wiki/sources/descriptions/AyanokojiKiyotaka2010__AntiCheatDetector.md
   - wiki/sources/descriptions/AODOJUST__gomoku-anti-cheat-detector.md
   - wiki/sources/descriptions/NetVar1337__apex-anticheat-lab.md
   - wiki/sources/README-categories.md
@@ -69,7 +70,7 @@ sources:
   - wiki/sources/descriptions/bvishwesh__AntiCheat-Engine.md
   - wiki/sources/descriptions/PanodManodee__AntiCheat-with-XGBoost.md
   - wiki/sources/descriptions/Shri-abi__anti-cheat-aimbot-reanalysis.md
-updated: 2026-12-01
+updated: 2026-12-05
 confidence: medium
 ---
 
@@ -145,6 +146,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[chess-sentinel]] — prob1st Chrome MV3 Chess.com extension; local **Bayesian** fusion of six Published-Data API forensic signals (CAPS2 vs Elo, `[%clk]` metronome/engine-toggle timing, win-rate/rating/trust); Shadow DOM HUD; fair-play closure watchlists; public historical stats only—no live board eval or client move assistance (Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/prob1st__chess-sentinel.md)
 - [[chess-hacks]] — ThatKidGlitchy **Chess Assist** offensive chess.com userscripts/bookmarklets/extension; live **Stockfish** auto-play, hints, and eval overlays plus a client-side suspicion panel (centipawn loss, accuracy, best-move rate, optional full-game reanalysis)—studies browser engine-assistance abuse and heuristic correlation metrics beside [[chess-sentinel]] (Game:Chess / Cheat) (source: wiki/sources/descriptions/ThatKidGlitchy__chess-hacks.md)
 - [[chess-cheater]] — Coding-With-SouRav Windows external CV assist: OpenCV/mss capture, highlight-based move inference, **python-chess** + **Stockfish** UCI, overlay hints, optional Win32 click injection—off-platform engine assistance without client memory hooks; complements browser [[chess-hacks]] and server-side chess ML on [[chess-anti-cheat]] / [[sentinel-anticheat-chess]] (Game:Chess / Cheat) (source: wiki/sources/descriptions/Coding-With-SouRav__Chess-Cheater.md)
+- [[anticheatdetector]] — AyanokojiKiyotaka2010 TanStack Start chess integrity web app (Cloudflare Workers, Supabase); Chess.com/Lichess PGN sync; configurable engine-depth analysis; dashboard metrics, think-time charts, structured falsifiable-hypothesis workflow (move, timing, history, network, consistency, account); opponent graphs and player trends—online chess analyst triage, not client AC; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/AyanokojiKiyotaka2010__AntiCheatDetector.md)
 - [[gomoku-anti-cheat-detector]] — AODOJUST/Baishen Chrome/Edge browser extension; gomoku.com/papergames.io move capture; local Rapfi WASM replay with optional KataGomo/Rapfi weight backends; 0–100 AI-assistance risk scores from engine agreement, win-rate gaps, sharp-move streaks, and evasion patterns; live overlay, archive viewer, sample-library threshold learning, player blacklist; optional Supabase sync; moderator triage for casual online board play—not official platform rulings; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/AODOJUST__gomoku-anti-cheat-detector.md)
 - [[apex-anticheat-lab]] — NetVar1337 FPS anti-cheat research lab (Python server-side input telemetry; aim kinematics, reaction times, recoil regularity, triggerbot signatures; per-cohort baselines; analyst-review ranking; YARA loader/HWID-spoofer rules; read-only PowerShell host driver/PCIe/vulnerable-driver-blocklist survey; match-integrity SQL; FPS cheat taxonomy + threshold calibration docs; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/NetVar1337__apex-anticheat-lab.md)
 - [[nuremx]] — Apex Legends Python YOLOv5 screen-capture cheat (enemy detection, overlay, aiming; trained weights; no memory hooking; Windows/Linux; Zurek0x; cheat / [AI])
