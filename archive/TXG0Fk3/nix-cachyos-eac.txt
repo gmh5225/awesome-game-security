@@ -1,0 +1,826 @@
+Project Path: arc_TXG0Fk3_nix-cachyos-eac_tjjt5cc0
+
+Source Tree:
+
+```txt
+arc_TXG0Fk3_nix-cachyos-eac_tjjt5cc0
+├── README.md
+├── default.nix
+├── flake.lock
+├── flake.nix
+├── module.nix
+├── packages
+│   ├── eac-service.nix
+│   ├── kernel.nix
+│   ├── signing-key.nix
+│   └── systemd-boot.nix
+├── scripts
+│   └── update.py
+└── version.json
+
+```
+
+`README.md`:
+
+```md
+# nix-cachyos-eac
+
+Self-updating Nix flake packaging the **CachyOS Easy Anti-Cheat (Linux v2)** stack (`x86_64-linux` only), maintained specifically for [`TXG0Fk3/NixOS-Config`](https://github.com/TXG0Fk3/NixOS-Config).
+
+Unlike generic kernel flakes, this repository tracks only what Easy Anti-Cheat Linux v2 needs, pulls the `x86_64-v3` EAC kernel builds from CachyOS (`cdn77.cachyos.org` with `mirror.cachyos.org` fallback), keeps every cryptographic signature untouched, and includes Epic Games' `easyanticheat_eos` helper service.
+
+## Include
+
+| Output | Description | Source |
+|---|---|---|
+| `linux-cachyos-eac` | Pre-signed CachyOS EAC kernel (`out`, `dev`, `modules`) with `depmod` and `modules.cer` | `x86_64_v3/cachyos-v3` |
+| `linuxPackages-cachyos-eac` | Kernel package set (`pkgs.linuxPackagesFor linux-cachyos-eac`) under `legacyPackages` / `overlays.default` | `x86_64_v3/cachyos-v3` |
+| `systemd-boot-cachyos-signed` | Pre-signed `systemd-bootx64.efi` trusted by CachyOS EAC CA | `x86_64/cachyos` |
+| `cachyos-eac-signing-key` | `cachyos-eac-ca.der` and `cachyos-eac-ca.crt` | `x86_64/cachyos` |
+| `easyanticheat-eos-service` | Auto-patched `easyanticheat_eos` daemon binary from Epic CDN | `easyanticheat_eos_setup` |
+| `nixosModules.default` | Reusable `services.easyanticheat-eos` module (socket + service + `authorizedusers`) | Local |
+
+Kernel, headers, and signed `systemd-boot` derivations disable unpacking/fixup/stripping/patchelf so upstream PE Authenticode and module signatures remain intact.
+
+## Usage
+
+1. Add the flake input and follow your system `nixpkgs`:
+
+```nix
+inputs.nix-cachyos-eac = {
+  url = "github:TXG0Fk3/nix-cachyos-eac";
+  inputs.nixpkgs.follows = "nixpkgs";
+};
+```
+
+2. Apply `overlays.default` to expose `pkgs.cachyosEac`:
+
+```nix
+nixpkgs.overlays = [
+  inputs.nix-cachyos-eac.overlays.default
+];
+```
+
+3. Use `pkgs.cachyosEac` in your host/child boot setup (for example via `extendModules` so the main Lanzaboote boot chain stays untouched):
+
+```nix
+boot.kernelPackages = lib.mkForce pkgs.cachyosEac.linuxPackages-cachyos-eac;
+# Kernel bzImage:       ${pkgs.cachyosEac.linux-cachyos-eac}/bzImage
+# Signed systemd-boot:  ${pkgs.cachyosEac.systemd-boot-cachyos-signed}/systemd-bootx64.efi
+# CA cert (DER / PEM):  ${pkgs.cachyosEac.cachyos-eac-signing-key}/cachyos-eac-ca.{der,crt}
+```
+
+4. Optionally import the service module (either standalone or through your host EAC module):
+
+```nix
+imports = [ inputs.nix-cachyos-eac.nixosModules.default ];
+
+services.easyanticheat-eos = {
+  enable = true;
+  authorizedUsers = [ 1000 ];
+  requireLockdown = true; # Only listen when booted with lockdown=integrity
+};
+```
+
+## Updating
+
+`version.json` pins versions, download URLs, and SRI hashes for all artifacts.
+
+- **Locally:** run `nix run .#update` (downloads repo DBs + Epic installer, parses `.note.eac.version`, updates `version.json`).
+- **Automatically (CI):** [`.github/workflows/update.yml`](.github/workflows/update.yml) runs twice a day via GitHub Actions, verifies `nix flake check` and all package builds before committing, and updates `flake.lock` weekly.
+
+```
+
+`default.nix`:
+
+```nix
+{ pkgs }:
+
+let
+  versions = pkgs.lib.importJSON ./version.json;
+
+  fetchPkg =
+    name:
+    let
+      info = versions.${name};
+    in
+    pkgs.fetchurl {
+      urls = info.urls or [ info.url ];
+      inherit (info) hash;
+    };
+in
+rec {
+  linux-cachyos-eac = pkgs.callPackage ./packages/kernel.nix {
+    version = versions.linux-cachyos-eac.version;
+    src = fetchPkg "linux-cachyos-eac";
+    headerSrc = fetchPkg "linux-cachyos-eac-headers";
+  };
+
+  linuxPackages-cachyos-eac = pkgs.linuxPackagesFor linux-cachyos-eac;
+
+  systemd-boot-cachyos-signed = pkgs.callPackage ./packages/systemd-boot.nix {
+    version = versions.systemd-boot-cachyos-signed.version;
+    src = fetchPkg "systemd-boot-cachyos-signed";
+  };
+
+  cachyos-eac-signing-key = pkgs.callPackage ./packages/signing-key.nix {
+    version = versions.cachyos-eac-signing-key.version;
+    src = fetchPkg "cachyos-eac-signing-key";
+  };
+
+  easyanticheat-eos-service = pkgs.callPackage ./packages/eac-service.nix {
+    version = versions.easyanticheat-eos-service.version;
+    src = fetchPkg "easyanticheat-eos-service";
+  };
+}
+
+```
+
+`flake.lock`:
+
+```lock
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
+
+```
+
+`flake.nix`:
+
+```nix
+{
+  description = "Pre-signed CachyOS Easy Anti-Cheat (Linux v2) kernel, bootloader, signing key, and EOS helper service for NixOS";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { nixpkgs, ... }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
+      all = import ./default.nix { inherit pkgs; };
+
+      updateApp = pkgs.writeShellApplication {
+        name = "update-cachyos-eac";
+        runtimeInputs = with pkgs; [
+          binutils
+          python3
+          zstd
+        ];
+        text = ''
+          exec python3 ${./scripts/update.py} "$@"
+        '';
+      };
+    in
+    {
+      packages.${system} = {
+        default = all.linux-cachyos-eac;
+        inherit (all)
+          linux-cachyos-eac
+          systemd-boot-cachyos-signed
+          cachyos-eac-signing-key
+          easyanticheat-eos-service
+          ;
+      };
+
+      legacyPackages.${system} = all;
+
+      overlays.default = final: _prev: {
+        cachyosEac = import ./default.nix { pkgs = final; };
+      };
+
+      nixosModules = {
+        default = ./module.nix;
+        service = ./module.nix;
+      };
+
+      apps.${system}.update = {
+        type = "app";
+        program = "${updateApp}/bin/update-cachyos-eac";
+      };
+
+      formatter.${system} = pkgs.nixfmt;
+    };
+}
+
+```
+
+`module.nix`:
+
+```nix
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+
+let
+  cfg = config.services.easyanticheat-eos;
+  defaultPkg = (import ./default.nix { inherit pkgs; }).easyanticheat-eos-service;
+in
+{
+  options.services.easyanticheat-eos = {
+    enable = lib.mkEnableOption "Easy Anti-Cheat (EOS) Linux v2 on-demand systemd service";
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = defaultPkg;
+      defaultText = lib.literalExpression "pkgs.cachyosEac.easyanticheat-eos-service";
+      description = "Package providing the easyanticheat_eos binary.";
+    };
+
+    authorizedUsers = lib.mkOption {
+      type = lib.types.listOf lib.types.int;
+      default = [ 1000 ];
+      example = [ 1000 ];
+      description = "UIDs authorized to communicate with the Easy Anti-Cheat EOS service.";
+    };
+
+    requireLockdown = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Only activate easyanticheat_eos.socket when booted with lockdown=integrity.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    systemd.tmpfiles.rules = [
+      "d /var/lib/easyanticheat_eos 0755 root root -"
+      "d /var/lib/easyanticheat_eos/authorizedusers 0755 root root -"
+    ]
+    ++ map (
+      uid: "f /var/lib/easyanticheat_eos/authorizedusers/${toString uid} 0644 root root -"
+    ) cfg.authorizedUsers;
+
+    systemd.sockets.easyanticheat_eos = {
+      description = "Easy Anti-Cheat (Epic Online Services) - starts the anti-cheat service when a protected game launches";
+      documentation = [ "https://easy.ac" ];
+      wantedBy = [ "sockets.target" ];
+      unitConfig = lib.mkIf cfg.requireLockdown {
+        ConditionKernelCommandLine = "lockdown=integrity";
+      };
+      socketConfig.ListenSequentialPacket = "@easyanticheat_eos";
+    };
+
+    systemd.services.easyanticheat_eos = {
+      description = "Easy Anti-Cheat (Epic Online Services)";
+      documentation = [ "https://easy.ac" ];
+      requires = [ "easyanticheat_eos.socket" ];
+      unitConfig = {
+        StartLimitIntervalSec = 10;
+        StartLimitBurst = 20;
+      };
+      serviceConfig = {
+        ExecStart = "${cfg.package}/bin/easyanticheat_eos";
+        Type = "notify";
+        NotifyAccess = "main";
+        NonBlocking = true;
+        TimeoutStartSec = 10;
+        Environment = "EAC_MODE_SERVICE=1";
+      };
+    };
+  };
+}
+
+```
+
+`packages/eac-service.nix`:
+
+```nix
+{
+  stdenv,
+  lib,
+  autoPatchelfHook,
+  systemdLibs,
+  version,
+  src,
+}:
+
+stdenv.mkDerivation {
+  pname = "easyanticheat-eos-service";
+  inherit version src;
+
+  nativeBuildInputs = [ autoPatchelfHook ];
+  buildInputs = [
+    systemdLibs
+    stdenv.cc.cc.lib
+  ];
+
+  dontUnpack = true;
+  dontStrip = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    install -Dm755 "$src" "$out/bin/easyanticheat_eos"
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "Easy Anti-Cheat (EOS) Linux v2 on-demand systemd helper service";
+    homepage = "https://easy.ac";
+    license = lib.licenses.unfreeRedistributable;
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "easyanticheat_eos";
+  };
+}
+
+```
+
+`packages/kernel.nix`:
+
+```nix
+{
+  stdenv,
+  stdenvNoCC,
+  lib,
+  zstd,
+  kmod,
+  linux,
+  version,
+  src,
+  headerSrc,
+  modDirVersionSuffix ? "-cachyos-eac",
+  ...
+}:
+
+let
+  modDirVersion = "${version}${modDirVersionSuffix}";
+in
+stdenvNoCC.mkDerivation {
+  pname = "linux-cachyos-eac";
+  inherit version src;
+
+  outputs = [
+    "out"
+    "dev"
+    "modules"
+  ];
+
+  nativeBuildInputs = [
+    zstd
+    kmod
+  ];
+
+  # Preserve kernel and module cryptographic signatures intact
+  dontUnpack = true;
+  dontFixup = true;
+  dontStrip = true;
+  dontPatchELF = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p "$out" "$modules/lib" "$dev/lib"
+    tar --zstd -xf "$src" -C "$modules/lib" --strip-components=2 usr/lib/modules
+    rm -f "$modules/lib/modules/${modDirVersion}/pkgbase"
+    mv "$modules/lib/modules/${modDirVersion}/vmlinuz" "$out/bzImage"
+
+    tar --zstd -xf "${headerSrc}" -C "$dev/lib" --strip-components=2 usr/lib/modules
+    if [ -e "$dev/lib/modules/${modDirVersion}/build/vmlinux" ]; then
+      ln -sf "$dev/lib/modules/${modDirVersion}/build/vmlinux" "$dev/vmlinux"
+    fi
+
+    depmod -b "$modules" "${modDirVersion}"
+    # EAC rejects modules without a companion .cer file; an empty marker suffices
+    touch "$modules/lib/modules/${modDirVersion}/modules.cer"
+
+    runHook postInstall
+  '';
+
+  passthru = rec {
+    inherit version modDirVersion stdenv;
+    inherit (linux)
+      config
+      configfile
+      commonStructuredConfig
+      structuredExtraConfig
+      ;
+
+    kernelPatches = [ ];
+    target = "bzImage";
+    buildDTBs = false;
+    moduleBuildDependencies = [ ];
+    commonMakeFlags = [ ];
+    extraMakeFlags = [ ];
+    withRust = false;
+    isLTS = false;
+    isZen = false;
+    installTargetFor = "install";
+
+    baseVersion = lib.head (lib.splitString "-" version);
+    kernelOlder = lib.versionOlder baseVersion;
+    kernelAtLeast = lib.versionAtLeast baseVersion;
+
+    features = {
+      efiBootStub = true;
+      netfilterRPFilter = true;
+      ia32Emulation = true;
+    };
+  };
+
+  meta = {
+    description = "Pre-signed CachyOS Easy Anti-Cheat (Linux v2) kernel (x86_64-v3)";
+    homepage = "https://github.com/CachyOS/linux-cachyos";
+    license = lib.licenses.gpl2Only;
+    platforms = [ "x86_64-linux" ];
+  };
+}
+
+```
+
+`packages/signing-key.nix`:
+
+```nix
+{
+  stdenvNoCC,
+  lib,
+  zstd,
+  version,
+  src,
+}:
+
+stdenvNoCC.mkDerivation {
+  pname = "cachyos-eac-signing-key";
+  inherit version src;
+
+  nativeBuildInputs = [ zstd ];
+
+  dontUnpack = true;
+  dontFixup = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p "$out"
+    tar --zstd -xf "$src" -C "$out" --strip-components=3 \
+      usr/share/cachyos-eac/cachyos-eac-ca.der \
+      usr/share/cachyos-eac/cachyos-eac-ca.crt
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "CachyOS Easy Anti-Cheat CA certificate in DER and PEM formats";
+    platforms = [ "x86_64-linux" ];
+  };
+}
+
+```
+
+`packages/systemd-boot.nix`:
+
+```nix
+{
+  stdenvNoCC,
+  lib,
+  zstd,
+  version,
+  src,
+}:
+
+stdenvNoCC.mkDerivation {
+  pname = "systemd-boot-cachyos-signed";
+  inherit version src;
+
+  nativeBuildInputs = [ zstd ];
+
+  # Keep PE/Authenticode signature untouched
+  dontUnpack = true;
+  dontFixup = true;
+  dontStrip = true;
+  dontPatchELF = true;
+
+  installPhase = ''
+    runHook preInstall
+
+    mkdir -p "$out"
+    tar --zstd -xf "$src" -C "$out" --strip-components=5 \
+      usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed
+    mv "$out/systemd-bootx64.efi.signed" "$out/systemd-bootx64.efi"
+
+    runHook postInstall
+  '';
+
+  meta = {
+    description = "Pre-signed CachyOS systemd-boot EFI binary for Easy Anti-Cheat";
+    license = lib.licenses.lgpl21Plus;
+    platforms = [ "x86_64-linux" ];
+  };
+}
+
+```
+
+`scripts/update.py`:
+
+```py
+#!/usr/bin/env python3
+"""Update version.json with the latest CachyOS EAC artifacts and Epic EOS service."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+V3_DB_URL = "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/cachyos-v3.db"
+V3_MIRRORS = [
+    "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3",
+    "https://mirror.cachyos.org/repo/x86_64_v3/cachyos-v3",
+]
+
+X64_DB_URL = "https://cdn77.cachyos.org/repo/x86_64/cachyos/cachyos.db"
+X64_MIRRORS = [
+    "https://cdn77.cachyos.org/repo/x86_64/cachyos",
+    "https://mirror.cachyos.org/repo/x86_64/cachyos",
+]
+
+V3_PACKAGES = [
+    "linux-cachyos-eac",
+    "linux-cachyos-eac-headers",
+]
+
+X64_PACKAGES = [
+    "cachyos-eac-signing-key",
+    "systemd-boot-cachyos-signed",
+]
+
+EAC_SERVICE_URL = (
+    "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup"
+)
+USER_AGENT = "nix-cachyos-eac-updater/1.0 (+https://github.com/TXG0Fk3/nix-cachyos-eac)"
+
+
+def download(url: str) -> bytes:
+    """Download URL bytes with an explicit timeout and user-agent."""
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return resp.read()
+
+
+def sha256_sri_from_hex(hex_digest: str) -> str:
+    return "sha256-" + base64.b64encode(bytes.fromhex(hex_digest)).decode("ascii")
+
+
+def sha256_sri_from_bytes(data: bytes) -> str:
+    digest = hashlib.sha256(data).digest()
+    return "sha256-" + base64.b64encode(digest).decode("ascii")
+
+
+def parse_desc(text: str) -> dict[str, list[str]]:
+    fields: dict[str, list[str]] = {}
+    key: str | None = None
+    for line in text.splitlines():
+        if line.startswith("%") and line.endswith("%"):
+            key = line.strip("%")
+            fields[key] = []
+        elif not line:
+            key = None
+        elif key is not None:
+            fields[key].append(line)
+    return fields
+
+
+def read_repo_db(db_bytes: bytes) -> dict[str, dict[str, str]]:
+    """Decompress a pacman .db (.tar.zst) and index package metadata by name."""
+    proc = subprocess.run(
+        ["zstd", "-dc"],
+        input=db_bytes,
+        capture_output=True,
+        check=True,
+    )
+    packages: dict[str, dict[str, str]] = {}
+    with tarfile.open(fileobj=io.BytesIO(proc.stdout)) as tar:
+        for member in tar.getmembers():
+            if not member.name.endswith("/desc"):
+                continue
+            extracted = tar.extractfile(member)
+            if extracted is None:
+                continue
+            fields = parse_desc(extracted.read().decode("utf-8"))
+            name = fields["NAME"][0]
+            packages[name] = {
+                "version": fields["VERSION"][0],
+                "filename": fields["FILENAME"][0],
+                "sha256": fields["SHA256SUM"][0],
+            }
+    return packages
+
+
+def extract_cachyos_entries(
+    db_url: str,
+    mirrors: list[str],
+    wanted: list[str],
+) -> dict[str, dict[str, object]]:
+    packages = read_repo_db(download(db_url))
+    out: dict[str, dict[str, object]] = {}
+    for pkg in wanted:
+        if pkg not in packages:
+            raise RuntimeError(f"Package '{pkg}' missing from {db_url}")
+        info = packages[pkg]
+        out[pkg] = {
+            "version": info["version"],
+            "hash": sha256_sri_from_hex(info["sha256"]),
+            "urls": [f"{base}/{info['filename']}" for base in mirrors],
+        }
+    return out
+
+
+def fetch_eac_service() -> dict[str, object]:
+    """Download Epic's service installer and extract its version from .note.eac.version."""
+    data = download(EAC_SERVICE_URL)
+    sri_hash = sha256_sri_from_bytes(data)
+
+    with tempfile.NamedTemporaryFile(prefix="eac-setup-", delete=False) as tmp:
+        tmp.write(data)
+        tmp_path = Path(tmp.name)
+
+    try:
+        proc = subprocess.run(
+            ["readelf", "-p", ".note.eac.version", str(tmp_path)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    # readelf outputs lines like: "[    10]  0.1.7"
+    version_match = re.search(r"\]\s+(\d+(?:\.\d+)+)\s*$", proc.stdout, re.MULTILINE)
+    if not version_match:
+        raise RuntimeError(
+            f"Could not parse version from .note.eac.version output:\n{proc.stdout}"
+        )
+
+    return {
+        "version": version_match.group(1),
+        "hash": sri_hash,
+        "urls": [EAC_SERVICE_URL],
+    }
+
+
+def find_repo_root() -> Path:
+    """Locate the repository root containing flake.nix."""
+    for candidate in (Path.cwd(), *Path.cwd().parents):
+        if (candidate / "flake.nix").is_file() and (candidate / "packages").is_dir():
+            return candidate
+    fallback = Path(__file__).resolve().parent.parent
+    if (fallback / "flake.nix").is_file():
+        return fallback
+    raise RuntimeError("Could not locate repository root containing flake.nix")
+
+
+def write_json_atomic(path: Path, payload: dict[str, object]) -> None:
+    content = json.dumps(payload, indent=2, sort_keys=True) + "\n"
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=".version.",
+        suffix=".tmp",
+        delete=False,
+    ) as tmp:
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+    os.replace(tmp_path, path)
+
+
+def set_github_output(name: str, value: str) -> None:
+    gh_output = os.environ.get("GITHUB_OUTPUT")
+    if not gh_output:
+        return
+    with open(gh_output, "a", encoding="utf-8") as fh:
+        fh.write(f"{name}={value}\n")
+
+
+def main() -> int:
+    root = find_repo_root()
+    version_file = root / "version.json"
+
+    old_data: dict[str, dict[str, object]] = {}
+    if version_file.is_file():
+        old_data = json.loads(version_file.read_text(encoding="utf-8"))
+
+    new_data: dict[str, dict[str, object]] = {}
+    new_data.update(extract_cachyos_entries(V3_DB_URL, V3_MIRRORS, V3_PACKAGES))
+    new_data.update(extract_cachyos_entries(X64_DB_URL, X64_MIRRORS, X64_PACKAGES))
+    new_data["easyanticheat-eos-service"] = fetch_eac_service()
+
+    changes: list[str] = []
+    for name in sorted(new_data):
+        old_entry = old_data.get(name, {})
+        new_entry = new_data[name]
+        old_ver = old_entry.get("version")
+        new_ver = new_entry["version"]
+        if old_entry != new_entry:
+            if old_ver and old_ver != new_ver:
+                changes.append(f"{name}: {old_ver} -> {new_ver}")
+            elif not old_ver:
+                changes.append(f"{name}: {new_ver}")
+            else:
+                changes.append(f"{name}: hash/url updated ({new_ver})")
+        print(f"{name}: {new_ver}")
+
+    if new_data != old_data:
+        write_json_atomic(version_file, new_data)
+        summary = "; ".join(changes)
+        print(f"\nUpdated {version_file}: {summary}")
+        set_github_output("changed", "true")
+        set_github_output("message", summary)
+    else:
+        print(f"\nNo changes in {version_file}.")
+        set_github_output("changed", "false")
+        set_github_output("message", "no changes")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+`version.json`:
+
+```json
+{
+  "cachyos-eac-signing-key": {
+    "hash": "sha256-qnr47+0KwggYoPxCMiFQckI3arqzJJusQVJN3ztLxI0=",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst"
+    ],
+    "version": "1-2"
+  },
+  "easyanticheat-eos-service": {
+    "hash": "sha256-98oWSxibiBl+2KcEG65UMQ9R2FntJoU8g3A+G+jUWAw=",
+    "urls": [
+      "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup"
+    ],
+    "version": "0.1.7"
+  },
+  "linux-cachyos-eac": {
+    "hash": "sha256-VV00ufMT8sEX7G6lrzlK01nERHErVS0lENNz1gStdn0=",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-7.3.7-2-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-7.3.7-2-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.7-2"
+  },
+  "linux-cachyos-eac-headers": {
+    "hash": "sha256-jjnAmhVAlJWfdc9HO5Rf8syF4oVcIby9rlPDInZ+bzg=",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-headers-7.3.7-2-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-headers-7.3.7-2-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.7-2"
+  },
+  "systemd-boot-cachyos-signed": {
+    "hash": "sha256-VVOov5qZydkkFEFOmRT7A1YIrr8AnDea8NNnJXqt/KY=",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "262.2_1-1"
+  }
+}
+
+```
