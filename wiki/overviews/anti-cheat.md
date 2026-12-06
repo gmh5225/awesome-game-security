@@ -935,6 +935,7 @@ sources:
   - wiki/sources/descriptions/gmh5225__MemoryGuard.md
   - wiki/sources/descriptions/gmh5225__Malicious-code-detection-bugu.md
   - wiki/sources/descriptions/gmh5225__Mandragora.md
+  - wiki/sources/descriptions/Vadosishe__injector_the_game.md
   - wiki/sources/descriptions/gmh5225__Anticheat-android-cheap-engine.md
   - wiki/sources/descriptions/gmh5225__AntiCheat.md
   - wiki/sources/descriptions/gmh5225__AntiCheat-chrysalis.md
@@ -1350,6 +1351,7 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 - [[mm-copy-memory]] — targeted MmCopyMemory scan-path bypass PoC; explains kernel AC memory-scan behavior; minimal C++ example patches a specific check path to alter scan handling; bypass research and defensive kernel memory-inspection study (EBalloon; cheat / Bypass MmCopyMemory) (source: wiki/sources/descriptions/EBalloon__MmCopyMemory.md)
 - [[map-page]] — post-kdmapper mapped-driver memory trace reduction PoC; `MmFreePagesFromMdl` + pool cleanup; `NtUserGetObjectInformation` data-pointer comm channel; driver-mapping stealth / AC bypass research (EBalloon; cheat / `[NtUserGetObjectInformation]`) (source: wiki/sources/descriptions/EBalloon__MapPage.md)
 - [[mandragora]] — educational ring-3 usermode anti-cheat for Assault Cube (purposefully weak; unobfuscated source for RE practice; follow-up after Assault Cube hacking; gmh5225) (source: wiki/sources/descriptions/gmh5225__Mandragora.md)
+- [[injector-the-game]] — planned Godot 4 fiction-game dual stack teaching memory-desync + aim/reaction heuristics with dual heat meters and round bans alongside CE-style virtual RAM scan + budget-limited scripting VM; specs/tests only, development paused; learner sandbox—not production AC (Vadosishe; Cheat / educational game) (source: wiki/sources/descriptions/Vadosishe__injector_the_game.md)
 - [[kernel-ac]] — educational Windows kernel anti-cheat graduation project (LucasAlgera; KMDF driver + C++ SCM launcher; ObRegisterCallbacks on process/thread handle create/duplicate; strips dangerous access rights; trusted-process whitelist e.g. explorer.exe/discord.exe; IOCTL game-PID registration; learner-oriented) (source: wiki/sources/descriptions/LucasAlgera__Kernel-AC.md)
 - [[aegis-anti-cheat]] — Windows kernel-driver AC stack (nikitaxyxz; **Aegis.sys** process/thread/handle/image guards with handle ACL filtering; UM policy service via IOCTLs + named pipes; C in-game client SDK + CLI; driver memory scan, pattern match, SHA-256 integrity; INI config + architecture/detection docs; CMake/Visual Studio x64; Open Source Anti Cheat System) (source: wiki/sources/descriptions/nikitaxyxz__aegis-anti-cheat.md)
 - [[mini-anti-cheat-v2]] — educational Windows kernel anti-cheat PoC (Abdelnour2; user-mode game + kernel driver; IOCTL blacklist checks, game PID registration, shield disable; process-creation notify blocks Notepad.exe at start and runtime; V2 ObRegisterCallbacks memory shield strips VM read/write and terminate from other processes; learner-oriented; not production AC) (source: wiki/sources/descriptions/Abdelnour2__MiniAntiCheatV2.md)
