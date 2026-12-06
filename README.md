@@ -943,6 +943,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/korcankaraokcu/PINCE [For Linux]
 - https://github.com/Petru101/ferret [Linux GTK4/Rust single-player memory editor: OCR-click on-screen values, interactive narrow scans, freeze/set, and auto re-resolve after restarts (Cheat Engine–style)]
 - https://github.com/wolfyrion/Wolf-CE [Linux memory scanner, debugger, and trainer for native and Wine/Proton games; loads Cheat Engine tables with Lua/Auto Assembler and engine-specific targets]
+- https://github.com/Antidote1911/dollydbg [Cross-platform x86/x64 debugger (C++/Qt 6) with memory scanner, cheat tables, pointer/structure tools, Wine game debugging on Linux, and PDB/DWARF static analysis]
 - https://github.com/delfianto/pika [Rust daemon/CLI memory scanner and editor for Wine/Proton games on Linux using process_vm_readv/writev (no ptrace SIGSTOP), with SIMD scans, AOB/pointer chains, and JSON-RPC]
 - https://github.com/djolertrk/kLLDB [LLDB based debugger for Linux Kernel]
 - https://github.com/mrexodia/TitanHide
@@ -3555,6 +3556,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/luavmload/vanguard-update-notifier [Discord bot that polls Riot clientconfig, hashes Vanguard setup files, and alerts on anti-cheat updates]
 - https://github.com/Karwmam/Vanguard-Service-Manager-vGK-Control [Windows tools to check Riot Vanguard/vgk status and toggle auto-start]
 - https://github.com/shinishiz/VanguardSwitch [Windows utility to stop Riot Vanguard (vgc/vgk) when idle and re-enable it without reboot on PCs without official Vanguard On-Demand]
+- https://github.com/neonekki/AnticheatManager [WinUI 3 GPL switcher for BIOS virtualization, Windows VBS/HVCI, and kernel anticheat service profiles (Riot Vanguard and FACEIT AC) with reversible one-click presets]
 - https://github.com/LoanPleurmeauBonnin/tuxgate [Rust CLI for Riot titles on Linux: Vanguard compatibility facts, local diagnostics, and dual-boot help without anti-cheat bypass]
 
 > Explore AntiCheat System:XignCode
