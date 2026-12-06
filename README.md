@@ -694,6 +694,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/inflation/goldberg_emulator [Steam emulator]
 - https://github.com/PixiEditor/PixiEditor [PixiEditor is a Universal Editor for all your 2D needs]
 - https://github.com/rpScripts/fivem-backdoor-scanner [Static scanner for FiveM/RedM server resources: flags Lua HTTP code loaders, hidden payloads, obfuscated loaders and secret reads; MIT]
+- https://github.com/grey-hack-bureau-of-investigations/spyder [Greybel multi-purpose in-game toolkit for Grey Hack (shell, kernel, files, sessions, networking, and hacking commands) built for message-hook workflows]
 
 ## Game Manager
 - https://github.com/JosefNemec/Playnite
@@ -752,6 +753,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Lomchat/orthros [Browser runtime that runs unmodified Win32 x86 games via PE loading, Win32/DirectX HLE on web APIs, and optional GoldSrc/re3 WASM ports]
 - https://github.com/duruer/s3-mobile [Mobile port of The Settlers III using user-supplied game files: x86 CPU emulation, Win32/DirectX high-level emulation, and touch UI for Android and iOS]
 - https://github.com/mweinbach/apple-silicon-port-factory [Experimental Win32/x86-64 PE loader and AArch64 interpreter with Metal 4/MetalFX paths for porting owned Windows games to Apple Silicon without Wine]
+- https://github.com/zertrox123/x64-mac-recomp [AOT x86/x64 PE and ELF lifter to ARM64 macOS with D3D9–12, OpenGL, and Vulkan bridged via DXVK/MoltenVK and Win32/SDL bridges for native Mac gaming]
 
 > Compatibility
 - https://github.com/CnCNet/cnc-ddraw [Old Game]
@@ -3479,6 +3481,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/19h/eac-analysis [eac.elf VM reconstruction: dlopen/trace harness, dispatch & VMTAIL probes, bytecode recover/IR/CFG, handler ISA, static path replay, MBA reducers; Linux ELF]
 - https://github.com/unicbda-droid/cachyos-eac-secure-boot [CachyOS dual UEFI boot paths: daily Secure Boot GRUB plus CachyOS-signed EAC kernel (lockdown=integrity, module.sig_enforce) for Easy Anti-Cheat Linux v2]
 - https://github.com/firesand/Gentoo-EAC-v2-Fortnite [Gentoo tutorial and scripts for EAC Linux v2 on existing installs: CachyOS-signed systemd-boot and linux-cachyos-eac boot entry, OpenRC Epic service adapter, and pinned NVIDIA modules for Fortnite]
+- https://github.com/txg0fk3/nix-cachyos-eac [Self-updating Nix flake for CachyOS Easy Anti-Cheat Linux v2 kernel, signed systemd-boot, CA material, and Epic easyanticheat_eos service with signature preservation]
 - https://github.com/Sinclairq/hiearchy-eac [Integrity Checks]
 - https://github.com/Rat431/EAC_Emu [Simple EasyAntiCheat x64 emulator]
 - https://github.com/xBrunoMedeiros/eac-overlay [EAC Overlay]
