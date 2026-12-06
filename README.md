@@ -1064,6 +1064,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ioncodes/ida-teams-docker [Docker Compose setup to self-host IDA Hexvault and Lumina team servers with TLS volumes and MySQL backend for collaborative reverse-engineering workflows]
 - https://github.com/mrexodia/ida-nexus-events [Live Textual viewer for IDA Nexus /idb_events streams with database discovery, execution provenance, and colored event families for functions, types, patches, and comments]
 - https://github.com/mrexodia/retoolsync [WebSocket server and plugins (IDA, x64dbg, WinDbg, Binary Ninja, VS Code) to sync cursor navigation and goto requests across reverse-engineering sessions]
+- https://github.com/dotbinKing/vast-ether-extensions [Signed VAST ETHER plugin and module pack: IOC extraction, disassembler export for Ghidra/IDA/BN/x64dbg, CTF flag helpers, Mach-O and raw shellcode loaders, and theme packs with index.json SHA-256 verification]
 - https://github.com/stevemk14ebr/RETools
 - https://github.com/smallworld-re/smallworld [Environment for streamlined binary harnessing for dynamic analysis]
 - https://github.com/BataBo/ACEPatcher [.NET Patcher]
