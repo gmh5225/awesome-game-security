@@ -449,6 +449,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/reGTA [Reverse Engineered GTA III and GTA VC]
 - https://github.com/Polarrrris/reLCS [Reverse-engineered GTA Liberty City Stories for Linux and handhelds with SDL2 and Vulkan (librw); BYO PS2-converted assets]
 - https://github.com/gta-reversed/gta-reversed-modern [Reimplementation of GTA:SA 1.0 US]
+- https://github.com/sonochiwa/gta-sa-unreal [Bit-exact UE5.8 port of GTA San Andreas 1.0 US with Unicorn-oracle verification against original gta_sa.exe functions]
 - https://github.com/monstercameron/LibertyFlux [GTA IV RAGE engine Rust reimplementation via Ghidra-assisted reverse engineering for 64-bit Windows, Windows on ARM, and macOS; no game assets]
 - https://github.com/ThirteenAG/GTAIV.EFLC.FusionFix [GTA IV: Complete Edition fixes and modern-feature patch (graphics, FPS, QoL, scripting, widescreen)]
 - https://github.com/gmh5225/Grand-Theft-Auto-Modding-Source [Code snippets for Vice City]
@@ -729,6 +730,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/techiew/DirectXHook [DirectX 11/12 Present hook with a simple in-game overlay framework]
 - https://github.com/nefarius/HydraHook [DirectX 9–12 API-hooking and overlay rendering framework for games]
 - https://github.com/aufkrawall/capture-engine [Windows game capture with injected D3D9–D12, Vulkan, OpenGL, and DXVK hooks, custom overlays, and frame pacing]
+- https://github.com/SLVRHND-CMD/ConsoleModePro [Native C++20 MinHook engine for DXGI Present/swapchain hooks across DX11, DX12, Vulkan, and OpenGL with in-process overlay and frame pacing]
 - https://github.com/gogo9211/Discord-Overlay-Hook [DX11]
 - https://github.com/ocornut/imgui/commit/923bd2fd217c1dc1e75fa92b0284d3817904988b [DX11/12 ResizeBuffers]
 - https://github.com/marlkiller/d3dhook_imgui [d3d opengl hook imgui x86/x64]
@@ -1001,6 +1003,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/hashblen/auto-discipher [Rust library to parse and decrypt live network packets for a gacha anime game, auto-detecting session tokens, achievement payloads, and XOR keys after updates]
 - https://github.com/IceDynamix/reliquary-archiver [Live-capture or upload pcaps to export Honkai Star Rail relic JSON for external optimizers]
 - https://github.com/Ltz-lab/wow-live [Capture and decrypt WoW world traffic from the stock client; combat/radar JSON feeds, rotation overlay, and MCP—no process injection]
+- https://github.com/JamesLunaa/a2meter [Passive Aion 2 combat meter for Windows: Npcap packet capture, protocol parsing, overlay UI, and documented traffic format]
 - https://github.com/agvmdsa/QuestKeeper [Read-only Windows AdventureQuest Worlds companion that captures local client traffic via Npcap and parses character, faction, and inventory data]
 
 > SpeedHack
@@ -2547,6 +2550,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Injection:PlayStation
 - https://github.com/buzzer-re/NineS [A PlayStation 5 ELF injector]
+- https://github.com/bawertl/bawertL-Zelda-OoTR-PS5-Cheat-Menu [Native PS5 in-game cheat menu and patch installer for Zelda Ocarina of Time Remake (Longshot Oberon), with documented DualSense controls]
 
 
 > DLL Hijack
