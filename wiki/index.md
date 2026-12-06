@@ -4471,6 +4471,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [VD Google](entities/vd-google.md) — VD171; rooted Kotlin Compose app + Magisk/KernelSU/APatch WebUI; offline superuser read of local Play Integrity, DroidGuard, RCS, and Wallet caches; attestation expiry + per-app request history; JSON export; zero permissions (no internet)
 - [VDK](entities/vdk.md) — Vulnerable Driver Kit; multi-backend BYOVD (Speedfan.sys; kernel R/W, process manipulation, driver load)
 - [VDM](entities/vdm.md) — Voyager Driver Manager; multi-backend BYOVD physmem/kernel-exec library (gdrv, cpuz; backend for kdmapper/msrexec; backengineering)
+- [vast-ether-extensions](entities/vast-ether-extensions.md) — Official VAST ETHER signed plugin/module pack: IOC extraction, disassembler export to Ghidra/IDA/BN/rizin/x64dbg, CTF flag helpers, Mach-O and raw shellcode loaders, Ed25519 + SHA-256 index (dotbinKing; Cheat / RE Tools)
 - [veh](entities/veh.md) — VEH software debugger (no Debug API; CE plugin / manualmap VEH DLL)
 - [veh-dumper](entities/veh-dumper.md) — x64 VEH/VCH → synthetic PE64 dumps for IDA
 - [veh-printf-hook](entities/veh-printf-hook.md) — VEH + PAGE_GUARD non-invasive printf/output hook (VEH interception RE)
