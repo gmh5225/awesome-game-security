@@ -4,7 +4,7 @@ kind: entity
 topics: [anti-cheat, windows-kernel, reverse-engineering]
 sources:
   - wiki/sources/descriptions/gmh5225__Basic_Anti-Cheat.md
-updated: 2026-08-14
+updated: 2026-12-06
 confidence: medium
 ---
 
@@ -12,7 +12,7 @@ confidence: medium
 
 Basic C/C++ **anti-cheat implementation** from gmh5225 demonstrating fundamental game-protection techniques: **process integrity checking**, **known cheat signature scanning**, **debugger detection**, **suspicious module enumeration**, and **memory region validation**. Simple source intended as a learning resource for beginners studying core anti-cheat concepts. (source: wiki/sources/descriptions/gmh5225__Basic_Anti-Cheat.md)
 
-Complements educational Windows AC PoCs such as [[anticheat-poc]] and title-specific learning samples such as [[mandragora]].
+Complements educational Windows AC PoCs such as [[anticheat-poc]], external RPM integrity monitors such as [[anti-cheat-integrity-prototype]], and title-specific learning samples such as [[mandragora]].
 
 ## Links
 

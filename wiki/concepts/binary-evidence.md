@@ -9,7 +9,7 @@ sources:
   - wiki/sources/descriptions/Battelle__cantordust.md
   - wiki/sources/descriptions/t1zzo__classrevive.md
   - wiki/sources/descriptions/dagoSte__reverseai.md
-updated: 2026-11-11
+updated: 2026-12-06
 confidence: high
 ---
 
@@ -32,7 +32,7 @@ Classify the investigative question before selecting tools or stating limits:
 | Question | Evidence to develop | Limit to state |
 |----------|---------------------|----------------|
 | Interface abuse | Input origin, callers, required privilege, validation and protected resource | Reachable code is not proof of invocation or abuse |
-| Integrity tampering | Independently acquired comparison data and collector trust | A compromised or incomplete collector can distort results |
+| Integrity tampering | Independently acquired comparison data and collector trust | A compromised or incomplete collector can distort results; external usermode monitors such as [[anti-cheat-integrity-prototype]] (`VirtualQueryEx`/`ReadProcessMemory` region walks, module Authenticode) illustrate out-of-process evidence collection without in-target hooks (source: wiki/sources/descriptions/Fakih-Hamid__anti-cheat-integrity-prototype.md) |
 | Packing/obfuscation | Representation changes and uncertainty in recovered structure | Obfuscation alone does not establish maliciousness |
 | Anti-analysis behavior | Conditions associated with differing execution | Observation coverage may be limited by the environment |
 | Security-relevant binary change | Semantic differences and affected trust boundary | Compiler, library, and layout changes can dominate a diff |
