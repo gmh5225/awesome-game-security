@@ -1,0 +1,1808 @@
+Project Path: arc_Fakih-Hamid_anti-cheat-integrity-prototype_i62bnzwb
+
+Source Tree:
+
+```txt
+arc_Fakih-Hamid_anti-cheat-integrity-prototype_i62bnzwb
+├── CMakeLists.txt
+├── LICENSE
+├── README.md
+├── build.bat
+├── src
+│   ├── core
+│   │   ├── detector.cpp
+│   │   ├── detector.h
+│   │   ├── monitor.cpp
+│   │   ├── monitor.h
+│   │   ├── scanner.cpp
+│   │   └── scanner.h
+│   ├── main.cpp
+│   ├── memory
+│   │   ├── memory_protection.cpp
+│   │   ├── memory_protection.h
+│   │   ├── pattern_scanner.cpp
+│   │   ├── pattern_scanner.h
+│   │   ├── signature_database.cpp
+│   │   └── signature_database.h
+│   ├── processes
+│   │   ├── integrity_checker.cpp
+│   │   ├── integrity_checker.h
+│   │   ├── module_scanner.cpp
+│   │   ├── module_scanner.h
+│   │   ├── process_manager.cpp
+│   │   └── process_manager.h
+│   └── ui
+│       ├── console_interface.cpp
+│       └── console_interface.h
+└── tests
+    ├── test_integrity.cpp
+    ├── test_monitor.cpp
+    └── test_scanner.cpp
+
+```
+
+`CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.20)
+project(game_security_tool LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug>:ProgramDatabase>")
+
+add_compile_definitions(UNICODE _UNICODE NOMINMAX)
+
+set(SRC_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/src")
+
+set(CORE_SOURCES
+    ${SRC_ROOT}/core/scanner.cpp
+    ${SRC_ROOT}/core/monitor.cpp
+    ${SRC_ROOT}/core/detector.cpp
+    ${SRC_ROOT}/memory/pattern_scanner.cpp
+    ${SRC_ROOT}/memory/memory_protection.cpp
+    ${SRC_ROOT}/memory/signature_database.cpp
+    ${SRC_ROOT}/processes/process_manager.cpp
+    ${SRC_ROOT}/processes/module_scanner.cpp
+    ${SRC_ROOT}/processes/integrity_checker.cpp
+    ${SRC_ROOT}/ui/console_interface.cpp
+)
+
+set(WINDOWS_LIBS
+    Psapi
+    Wintrust
+    Crypt32
+)
+
+add_library(game_security_tool_lib STATIC ${CORE_SOURCES})
+target_include_directories(game_security_tool_lib PUBLIC ${SRC_ROOT})
+target_compile_options(game_security_tool_lib PRIVATE /FS)
+target_link_libraries(game_security_tool_lib PUBLIC ${WINDOWS_LIBS})
+
+add_executable(game_security_tool ${SRC_ROOT}/main.cpp)
+target_link_libraries(game_security_tool PRIVATE game_security_tool_lib)
+
+include(FetchContent)
+set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
+
+FetchContent_Declare(
+    googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
+)
+
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(BUILD_GTEST ON CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(googletest)
+
+enable_testing()
+
+set(TEST_SOURCES
+    tests/test_scanner.cpp
+    tests/test_monitor.cpp
+    tests/test_integrity.cpp
+)
+
+add_executable(game_security_tool_tests ${TEST_SOURCES})
+target_compile_options(game_security_tool_tests PRIVATE /FS)
+target_include_directories(game_security_tool_tests PRIVATE ${SRC_ROOT})
+target_link_libraries(game_security_tool_tests PRIVATE
+    GTest::gtest_main
+    game_security_tool_lib
+    ${WINDOWS_LIBS}
+)
+
+include(GoogleTest)
+gtest_discover_tests(game_security_tool_tests)
+
+
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2025 Fakih Hamid
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+<div align="center">
+
+# Anti-Cheat Integrity Prototype
+
+**A Windows console tool that watches a running game process for injected code.**<br>
+Memory regions, module signatures, a verdict. Nothing touches the game itself.
+
+![c++](https://img.shields.io/badge/C%2B%2B-20-00599c)
+![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078d4)
+![build](https://github.com/Fakih-Hamid/anti-cheat-integrity-prototype/actions/workflows/build.yml/badge.svg)
+![tests](https://img.shields.io/badge/tests-6%20passed-2ea44f)
+![license](https://img.shields.io/badge/license-MIT-lightgrey)
+
+</div>
+
+## What it checks
+
+You pick a process. Every two seconds a background thread takes a snapshot and reports what changed.
+
+| Check | How | Win32 behind it |
+|---|---|---|
+| **Injected code** | every committed executable region is read and matched against a signature database; a region that is both writable and executable is flagged on its own | `VirtualQueryEx`, `ReadProcessMemory` |
+| **Tampered modules** | every loaded module's file is checked for a valid Authenticode signature; unsigned, untrusted and missing files are listed | `EnumProcessModules`, `WinVerifyTrust` |
+| **A verdict** | the counts of suspicious regions and unsigned modules are combined into a cheat category with a one-line explanation, for a human to review | |
+
+Signatures load from a text file (`category name hex bytes`), so the database grows without a rebuild. The two built-in patterns are placeholders for the demonstration.
+
+```
+[INFO] Scanning process: target.exe (PID: 1234)
+[ALERT] Suspicious region at 0x00007FF612340000: Writable + executable region suggests injection
+[REPORT] Integrity check passed: 45/46 modules verified
+```
+
+Type `snapshot` for the current detections, `stop` to end monitoring.
+
+## Build
+
+Visual Studio 2022 and CMake 3.20 or newer. GoogleTest is fetched at configure time.
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022"
+cmake --build build --config Release
+.\build\Release\game_security_tool.exe
+```
+
+`build.bat Release` does the same. With a newer Visual Studio, drop the `-G` option and CMake picks the installed one. Tests build with the project and run with `ctest --test-dir build -C Release`; they exercise the pattern matcher, the detector and the integrity checker without opening any process, so they are safe on a work machine. The sources also compile with MinGW-w64, which is how they were checked on Linux. The workflow in `.github` builds and tests them with MSVC on every push.
+
+## Inside
+
+```
+src/core/        scanner, background monitor, cheat detector
+src/memory/      region reading, pattern matching, signature database
+src/processes/   process and module enumeration, Authenticode checks
+src/ui/          the console
+tests/           GoogleTest: scanner, detector, integrity checker
+```
+
+RAII around every handle, `std::jthread` for the monitor, `std::format` for the output. About 1,400 lines.
+
+## Limits and ethics
+
+- A user-mode demonstrator. A real anti-cheat lives partly in the kernel and protects itself against tampering; this one does neither.
+- Reading another process needs the right privileges; protected processes refuse even an administrator.
+- The cheat categories are illustrative thresholds, not a model trained on real cheats.
+- Only inspect software you own or have permission to inspect.
+
+## License
+
+MIT.
+
+```
+
+`build.bat`:
+
+```bat
+@echo off
+setlocal
+
+set BUILD_TYPE=%1
+if "%BUILD_TYPE%"=="" (
+    set BUILD_TYPE=Release
+)
+
+echo Building configuration: %BUILD_TYPE%
+
+if not exist build (
+    cmake -S . -B build -G "Visual Studio 17 2022"
+    if errorlevel 1 goto :error
+)
+
+cmake --build build --config %BUILD_TYPE%
+if errorlevel 1 goto :error
+
+echo Build complete.
+goto :eof
+
+:error
+echo Build failed.
+exit /b 1
+
+
+
+```
+
+`src/core/detector.cpp`:
+
+```cpp
+#include "core/detector.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace security::core
+{
+    CheatDetector::CheatType CheatDetector::AnalyzeSuspiciousBehavior(const ProcessData& data) const
+    {
+        const auto suspiciousCount = data.suspiciousRegions.size();
+        const auto unsignedModules =
+            std::count_if(data.integrityReports.begin(), data.integrityReports.end(),
+                          [](const processes::IntegrityReport& report) { return !report.signatureValid; });
+
+        if (suspiciousCount > 5 && unsignedModules > 2)
+        {
+            return CheatType::AIMBOT;
+        }
+
+        if (suspiciousCount >= 3)
+        {
+            return CheatType::WALLHACK;
+        }
+
+        if (unsignedModules >= 1 && !data.suspiciousRegions.empty())
+        {
+            return CheatType::SPEEDHACK;
+        }
+
+        return CheatType::UNKNOWN;
+    }
+
+    std::optional<std::wstring> CheatDetector::ExplainDetection(const ProcessData& data) const
+    {
+        switch (AnalyzeSuspiciousBehavior(data))
+        {
+            case CheatType::AIMBOT:
+                return L"Multiple unsigned modules and high number of suspicious memory regions indicate aimbot-like behavior.";
+            case CheatType::WALLHACK:
+                return L"Elevated number of suspicious regions suggests wallhack patterns.";
+            case CheatType::SPEEDHACK:
+                return L"Unsigned module combined with suspicious memory region hints at speedhack modifications.";
+            default:
+                return std::nullopt;
+        }
+    }
+} // namespace security::core
+
+
+
+```
+
+`src/core/detector.h`:
+
+```h
+#pragma once
+
+#include <optional>
+
+#include "core/monitor.h"
+
+namespace security::core
+{
+    class CheatDetector
+    {
+    public:
+        enum class CheatType { AIMBOT, WALLHACK, SPEEDHACK, UNKNOWN };
+
+        [[nodiscard]] CheatType AnalyzeSuspiciousBehavior(const ProcessData& data) const;
+        [[nodiscard]] std::optional<std::wstring> ExplainDetection(const ProcessData& data) const;
+    };
+} // namespace security::core
+
+
+
+```
+
+`src/core/monitor.cpp`:
+
+```cpp
+#include "core/monitor.h"
+
+#include <algorithm>
+#include <chrono>
+#include <format>
+#include <thread>
+
+#include <psapi.h>
+
+namespace security::core
+{
+    namespace
+    {
+        constexpr DWORD kMonitorAccess = PROCESS_QUERY_INFORMATION | PROCESS_VM_READ;
+        constexpr auto kMonitorInterval = std::chrono::seconds(2);
+    }
+
+    ProcessMonitor::ProcessMonitor(MemoryScanner scanner,
+                                   processes::ModuleScanner moduleScanner,
+                                   processes::IntegrityChecker integrityChecker)
+        : m_scanner(std::move(scanner)),
+          m_moduleScanner(std::move(moduleScanner)),
+          m_integrityChecker(std::move(integrityChecker))
+    {
+    }
+
+    ProcessMonitor::~ProcessMonitor()
+    {
+        StopMonitoring();
+    }
+
+    bool ProcessMonitor::StartMonitoring(DWORD processId, EventCallback callback)
+    {
+        std::scoped_lock lock(m_mutex);
+
+        if (m_running)
+        {
+            return false;
+        }
+
+        HANDLE handle = OpenProcess(kMonitorAccess, FALSE, processId);
+        if (!handle)
+        {
+            return false;
+        }
+
+        m_processHandle = handle;
+        m_processId = processId;
+        m_callback = std::move(callback);
+        m_running = true;
+
+        m_worker = std::jthread([this](std::stop_token stopToken) {
+            while (!stopToken.stop_requested() && m_running.load())
+            {
+                MonitorLoop();
+                std::this_thread::sleep_for(kMonitorInterval);
+            }
+        });
+
+        return true;
+    }
+
+    void ProcessMonitor::StopMonitoring()
+    {
+        {
+            std::scoped_lock lock(m_mutex);
+            if (!m_running)
+            {
+                return;
+            }
+            m_running = false;
+        }
+
+        if (m_worker.joinable())
+        {
+            m_worker.request_stop();
+            m_worker.join();
+        }
+
+        Cleanup();
+    }
+
+    std::vector<processes::ModuleInfo> ProcessMonitor::GetLoadedModules() const
+    {
+        std::scoped_lock lock(m_mutex);
+        if (!m_processHandle)
+        {
+            return {};
+        }
+
+        return m_moduleScanner.EnumerateModules(m_processHandle);
+    }
+
+    bool ProcessMonitor::VerifyModuleIntegrity(const std::wstring& modulePath) const
+    {
+        return m_integrityChecker.VerifyModuleSignature(modulePath).signatureValid;
+    }
+
+    std::optional<ProcessData> ProcessMonitor::Snapshot() const
+    {
+        std::scoped_lock lock(m_mutex);
+        if (!m_running)
+        {
+            return std::nullopt;
+        }
+        return m_lastSnapshot;
+    }
+
+    void ProcessMonitor::MonitorLoop()
+    {
+        std::scoped_lock lock(m_mutex);
+        if (!m_processHandle)
+        {
+            m_running = false;
+            return;
+        }
+
+        ProcessData snapshot;
+        snapshot.processId = m_processId;
+        snapshot.modules = m_moduleScanner.EnumerateModules(m_processHandle);
+
+        std::vector<std::wstring> modulePaths;
+        modulePaths.reserve(snapshot.modules.size());
+        for (const auto& module : snapshot.modules)
+        {
+            modulePaths.push_back(module.path);
+        }
+
+        snapshot.integrityReports = m_integrityChecker.VerifyModules(modulePaths);
+        snapshot.suspiciousRegions = m_scanner.ScanProcess(m_processHandle);
+
+        m_lastSnapshot = snapshot;
+
+        if (m_callback)
+        {
+            for (const auto& region : snapshot.suspiciousRegions)
+            {
+                m_callback(std::format(L"[ALERT] Suspicious region at 0x{0:016X}: {1}", region.address, region.reason));
+            }
+
+            size_t verified =
+                std::count_if(snapshot.integrityReports.begin(), snapshot.integrityReports.end(),
+                              [](const processes::IntegrityReport& report) { return report.signatureValid; });
+
+            m_callback(std::format(L"[REPORT] Integrity check passed: {0}/{1} modules verified",
+                                   verified,
+                                   snapshot.integrityReports.size()));
+        }
+    }
+
+    void ProcessMonitor::Cleanup()
+    {
+        std::scoped_lock lock(m_mutex);
+        if (m_processHandle)
+        {
+            CloseHandle(m_processHandle);
+            m_processHandle = nullptr;
+        }
+        m_processId = 0;
+        m_lastSnapshot = {};
+    }
+} // namespace security::core
+
+
+
+```
+
+`src/core/monitor.h`:
+
+```h
+#pragma once
+
+#include <atomic>
+#include <functional>
+#include <mutex>
+#include <optional>
+#include <thread>
+#include <vector>
+
+#include <windows.h>
+
+#include "core/scanner.h"
+#include "processes/module_scanner.h"
+#include "processes/integrity_checker.h"
+
+namespace security::core
+{
+    struct ProcessData
+    {
+        DWORD processId { 0 };
+        std::vector<processes::ModuleInfo> modules;
+        std::vector<SuspiciousRegion> suspiciousRegions;
+        std::vector<processes::IntegrityReport> integrityReports;
+    };
+
+    class ProcessMonitor
+    {
+    public:
+        using EventCallback = std::function<void(const std::wstring&)>;
+
+        ProcessMonitor(MemoryScanner scanner,
+                       processes::ModuleScanner moduleScanner,
+                       processes::IntegrityChecker integrityChecker);
+        ~ProcessMonitor();
+
+        ProcessMonitor(const ProcessMonitor&) = delete;
+        ProcessMonitor& operator=(const ProcessMonitor&) = delete;
+        ProcessMonitor(ProcessMonitor&&) noexcept = delete;
+        ProcessMonitor& operator=(ProcessMonitor&&) noexcept = delete;
+
+        bool StartMonitoring(DWORD processId, EventCallback callback);
+        void StopMonitoring();
+
+        [[nodiscard]] std::vector<processes::ModuleInfo> GetLoadedModules() const;
+        [[nodiscard]] bool VerifyModuleIntegrity(const std::wstring& modulePath) const;
+        [[nodiscard]] std::optional<ProcessData> Snapshot() const;
+
+    private:
+        void MonitorLoop();
+        void Cleanup();
+
+        MemoryScanner m_scanner;
+        processes::ModuleScanner m_moduleScanner;
+        processes::IntegrityChecker m_integrityChecker;
+
+        HANDLE m_processHandle { nullptr };
+        DWORD m_processId { 0 };
+        EventCallback m_callback;
+
+        mutable std::mutex m_mutex;
+        std::atomic_bool m_running { false };
+        std::jthread m_worker;
+        ProcessData m_lastSnapshot;
+    };
+} // namespace security::core
+
+
+
+```
+
+`src/core/scanner.cpp`:
+
+```cpp
+#include "core/scanner.h"
+
+#include <algorithm>
+#include <array>
+#include <stdexcept>
+
+namespace security::core
+{
+    using memory::SignatureCategory;
+
+    namespace
+    {
+        constexpr DWORD kReadPermissions = PROCESS_VM_READ | PROCESS_QUERY_INFORMATION;
+    }
+
+    MemoryScanner::MemoryScanner(memory::PatternScanner patternScanner,
+                                 std::shared_ptr<memory::SignatureDatabase> signatureDatabase)
+        : m_patternScanner(std::move(patternScanner)),
+          m_signatureDatabase(std::move(signatureDatabase))
+    {
+        if (m_signatureDatabase == nullptr)
+        {
+            throw std::invalid_argument("Signature database must not be null");
+        }
+    }
+
+    std::vector<SuspiciousRegion> MemoryScanner::ScanProcess(HANDLE process) const
+    {
+        std::vector<SuspiciousRegion> suspicious;
+
+        if (process == nullptr)
+        {
+            throw std::invalid_argument("Invalid process handle");
+        }
+
+        const auto regions = GetExecutableRegions(process);
+
+        for (const auto& region : regions)
+        {
+            if (auto match = AnalyzeRegion(process, region))
+            {
+                suspicious.push_back(*match);
+            }
+        }
+
+        return suspicious;
+    }
+
+    std::vector<MEMORY_BASIC_INFORMATION> MemoryScanner::GetExecutableRegions(HANDLE process) const
+    {
+        std::vector<MEMORY_BASIC_INFORMATION> regions;
+
+        if (process == nullptr)
+        {
+            return regions;
+        }
+
+        MEMORY_BASIC_INFORMATION mbi {};
+        uintptr_t address = 0;
+
+        while (VirtualQueryEx(process, reinterpret_cast<LPCVOID>(address), &mbi, sizeof(mbi)) == sizeof(mbi))
+        {
+            if ((mbi.State == MEM_COMMIT) &&
+                (mbi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+            {
+                regions.push_back(mbi);
+            }
+
+            address += mbi.RegionSize;
+
+            if (address == 0)
+            {
+                break; // overflow
+            }
+        }
+
+        return regions;
+    }
+
+    bool MemoryScanner::DetectCodeInjection(HANDLE process) const
+    {
+        const auto regions = ScanProcess(process);
+        return std::any_of(regions.begin(), regions.end(), [](const SuspiciousRegion& region) {
+            return region.reason.find(L"injection") != std::wstring::npos;
+        });
+    }
+
+    std::optional<SuspiciousRegion> MemoryScanner::AnalyzeRegion(
+        HANDLE process,
+        const MEMORY_BASIC_INFORMATION& mbi) const
+    {
+        const auto base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
+
+        auto buffer = m_patternScanner.ReadRegion(process, mbi);
+        if (!buffer.has_value())
+        {
+            return std::nullopt;
+        }
+
+        if (!m_signatureDatabase)
+        {
+            return std::nullopt;
+        }
+
+        const auto signatures = m_signatureDatabase->GetSignatures(SignatureCategory::CheatEngine);
+
+        for (const auto& signature : signatures)
+        {
+            if (m_patternScanner.ContainsPattern(*buffer, signature.pattern))
+            {
+                auto reason = std::wstring(L"Pattern match: ") + signature.name;
+                return SuspiciousRegion { base, mbi.RegionSize, reason };
+            }
+        }
+
+        if (m_patternScanner.HasWritableExecutableProtect(mbi))
+        {
+            return SuspiciousRegion { base, mbi.RegionSize, L"Writable + executable region suggests injection" };
+        }
+
+        return std::nullopt;
+    }
+} // namespace security::core
+
+
+
+```
+
+`src/core/scanner.h`:
+
+```h
+#pragma once
+
+#include <memory>
+#include <vector>
+#include <cstdint>
+#include <optional>
+#include <windows.h>
+
+#include "memory/pattern_scanner.h"
+#include "memory/signature_database.h"
+
+namespace security::core
+{
+    struct SuspiciousRegion
+    {
+        uintptr_t address {0};
+        SIZE_T size {0};
+        std::wstring reason;
+    };
+
+    class MemoryScanner
+    {
+    public:
+        explicit MemoryScanner(memory::PatternScanner patternScanner,
+                               std::shared_ptr<memory::SignatureDatabase> signatureDatabase);
+
+        [[nodiscard]] std::vector<SuspiciousRegion> ScanProcess(HANDLE process) const;
+        [[nodiscard]] std::vector<MEMORY_BASIC_INFORMATION> GetExecutableRegions(HANDLE process) const;
+        [[nodiscard]] bool DetectCodeInjection(HANDLE process) const;
+
+    private:
+        [[nodiscard]] std::optional<SuspiciousRegion> AnalyzeRegion(HANDLE process,
+                                                                    const MEMORY_BASIC_INFORMATION& mbi) const;
+
+        memory::PatternScanner m_patternScanner;
+        std::shared_ptr<memory::SignatureDatabase> m_signatureDatabase;
+    };
+} // namespace security::core
+
+
+
+```
+
+`src/main.cpp`:
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <windows.h>
+
+#include "core/scanner.h"
+#include "core/monitor.h"
+#include "core/detector.h"
+#include "memory/pattern_scanner.h"
+#include "memory/signature_database.h"
+#include "processes/module_scanner.h"
+#include "processes/process_manager.h"
+#include "processes/integrity_checker.h"
+#include "ui/console_interface.h"
+
+int wmain()
+{
+    using namespace security;
+
+    SetConsoleOutputCP(CP_UTF8);
+
+    try
+    {
+        auto signatureDatabase = std::make_shared<memory::SignatureDatabase>();
+        memory::PatternScanner patternScanner;
+        core::MemoryScanner memoryScanner(patternScanner, signatureDatabase);
+
+        processes::ModuleScanner moduleScanner;
+        processes::IntegrityChecker integrityChecker;
+        auto monitor = std::make_shared<core::ProcessMonitor>(
+            memoryScanner,
+            moduleScanner,
+            integrityChecker);
+
+        processes::ProcessManager processManager;
+        core::CheatDetector detector;
+
+        ui::ConsoleInterface console(
+            std::move(processManager),
+            std::move(monitor),
+            std::move(detector));
+
+        console.Run();
+    }
+    catch (const std::exception& ex)
+    {
+        std::wcerr << L"[ERROR] Unhandled exception: " << ex.what() << L"\n";
+        return EXIT_FAILURE;
+    }
+
+    return EXIT_SUCCESS;
+}
+
+
+
+```
+
+`src/memory/memory_protection.cpp`:
+
+```cpp
+#include "memory/memory_protection.h"
+
+namespace security::memory
+{
+    ScopedProtection::ScopedProtection(HANDLE process, void* address, SIZE_T size, DWORD newProtect)
+        : m_process(process),
+          m_address(address),
+          m_size(size)
+    {
+        if (m_process != nullptr && m_address != nullptr && m_size > 0)
+        {
+            m_applied = VirtualProtectEx(m_process, m_address, m_size, newProtect, &m_oldProtect) != 0;
+        }
+    }
+
+    ScopedProtection::~ScopedProtection()
+    {
+        if (m_applied)
+        {
+            DWORD ignore = 0;
+            VirtualProtectEx(m_process, m_address, m_size, m_oldProtect, &ignore);
+        }
+    }
+} // namespace security::memory
+
+
+
+```
+
+`src/memory/memory_protection.h`:
+
+```h
+#pragma once
+
+#include <windows.h>
+
+namespace security::memory
+{
+    class ScopedProtection
+    {
+    public:
+        ScopedProtection(HANDLE process, void* address, SIZE_T size, DWORD newProtect);
+        ~ScopedProtection();
+
+        ScopedProtection(const ScopedProtection&) = delete;
+        ScopedProtection& operator=(const ScopedProtection&) = delete;
+        ScopedProtection(ScopedProtection&&) noexcept = delete;
+        ScopedProtection& operator=(ScopedProtection&&) noexcept = delete;
+
+        [[nodiscard]] bool IsApplied() const noexcept { return m_applied; }
+
+    private:
+        HANDLE m_process { nullptr };
+        void* m_address { nullptr };
+        SIZE_T m_size { 0 };
+        DWORD m_oldProtect { 0 };
+        bool m_applied { false };
+    };
+} // namespace security::memory
+
+
+
+```
+
+`src/memory/pattern_scanner.cpp`:
+
+```cpp
+#include "memory/pattern_scanner.h"
+
+#include <algorithm>
+#include <span>
+#include <stdexcept>
+
+namespace security::memory
+{
+    std::optional<std::vector<uint8_t>> PatternScanner::ReadRegion(
+        HANDLE process,
+        const MEMORY_BASIC_INFORMATION& mbi) const
+    {
+        if (process == nullptr || mbi.RegionSize == 0)
+        {
+            return std::nullopt;
+        }
+
+        std::vector<uint8_t> buffer(static_cast<size_t>(mbi.RegionSize), 0);
+        SIZE_T bytesRead = 0;
+
+        if (!ReadProcessMemory(process, mbi.BaseAddress, buffer.data(), mbi.RegionSize, &bytesRead))
+        {
+            return std::nullopt;
+        }
+
+        buffer.resize(bytesRead);
+        return buffer;
+    }
+
+    bool PatternScanner::ContainsPattern(const std::vector<uint8_t>& haystack,
+                                         const std::vector<uint8_t>& pattern) const
+    {
+        if (pattern.empty() || haystack.size() < pattern.size())
+        {
+            return false;
+        }
+
+        return std::search(haystack.begin(), haystack.end(), pattern.begin(), pattern.end()) != haystack.end();
+    }
+
+    bool PatternScanner::ContainsPattern(
+        const std::vector<uint8_t>& haystack,
+        const std::vector<uint8_t>& pattern,
+        const std::vector<std::optional<uint8_t>>& mask) const
+    {
+        if (pattern.empty() || pattern.size() != mask.size() || haystack.size() < pattern.size())
+        {
+            return false;
+        }
+
+        for (size_t i = 0; i <= haystack.size() - pattern.size(); ++i)
+        {
+            bool match = true;
+
+            for (size_t j = 0; j < pattern.size(); ++j)
+            {
+                if (mask[j].has_value() && haystack[i + j] != mask[j].value())
+                {
+                    match = false;
+                    break;
+                }
+
+                if (!mask[j].has_value() && haystack[i + j] != pattern[j])
+                {
+                    match = false;
+                    break;
+                }
+            }
+
+            if (match)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    bool PatternScanner::HasWritableExecutableProtect(const MEMORY_BASIC_INFORMATION& mbi) const
+    {
+        return (mbi.Protect & PAGE_EXECUTE_READWRITE) || (mbi.Protect & PAGE_EXECUTE_WRITECOPY);
+    }
+} // namespace security::memory
+
+
+
+```
+
+`src/memory/pattern_scanner.h`:
+
+```h
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+#include <cstdint>
+#include <windows.h>
+
+namespace security::memory
+{
+    struct Signature
+    {
+        std::wstring name;
+        std::vector<uint8_t> pattern;
+        std::vector<std::optional<uint8_t>> mask;
+    };
+
+    enum class SignatureCategory
+    {
+        CheatEngine,
+        SuspiciousAllocation
+    };
+
+    class PatternScanner
+    {
+    public:
+        PatternScanner() = default;
+
+        [[nodiscard]] std::optional<std::vector<uint8_t>> ReadRegion(HANDLE process,
+                                                                     const MEMORY_BASIC_INFORMATION& mbi) const;
+
+        [[nodiscard]] bool ContainsPattern(const std::vector<uint8_t>& haystack,
+                                           const std::vector<uint8_t>& pattern) const;
+
+        [[nodiscard]] bool ContainsPattern(const std::vector<uint8_t>& haystack,
+                                           const std::vector<uint8_t>& pattern,
+                                           const std::vector<std::optional<uint8_t>>& mask) const;
+
+        [[nodiscard]] bool HasWritableExecutableProtect(const MEMORY_BASIC_INFORMATION& mbi) const;
+    };
+} // namespace security::memory
+
+
+
+```
+
+`src/memory/signature_database.cpp`:
+
+```cpp
+#include "memory/signature_database.h"
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+
+namespace
+{
+    std::vector<uint8_t> ParseHexBytes(const std::wstring& input)
+    {
+        std::vector<uint8_t> bytes;
+        std::wistringstream stream(input);
+        std::wstring token;
+
+        while (stream >> token)
+        {
+            const auto value = std::stoul(token, nullptr, 16);
+            bytes.push_back(static_cast<uint8_t>(value));
+        }
+
+        return bytes;
+    }
+} // namespace
+
+namespace security::memory
+{
+    SignatureDatabase::SignatureDatabase()
+    {
+        LoadDefaultSignatures();
+    }
+
+    void SignatureDatabase::AddSignature(SignatureCategory category, Signature signature)
+    {
+        std::scoped_lock lock(m_mutex);
+        m_signatures[category].push_back(std::move(signature));
+    }
+
+    std::vector<Signature> SignatureDatabase::GetSignatures(SignatureCategory category) const
+    {
+        std::scoped_lock lock(m_mutex);
+        const auto it = m_signatures.find(category);
+
+        if (it == m_signatures.end())
+        {
+            return {};
+        }
+
+        return it->second;
+    }
+
+    bool SignatureDatabase::LoadFromFile(const std::wstring& path)
+    {
+        std::wifstream file { std::filesystem::path(path) };
+        if (!file.is_open())
+        {
+            return false;
+        }
+
+        std::wstring line;
+        while (std::getline(file, line))
+        {
+            if (line.empty() || line[0] == L'#')
+            {
+                continue;
+            }
+
+            std::wistringstream stream(line);
+            std::wstring categoryToken;
+            std::wstring nameToken;
+            std::wstring patternToken;
+
+            stream >> categoryToken >> nameToken;
+            std::getline(stream, patternToken);
+
+            if (categoryToken.empty() || nameToken.empty() || patternToken.empty())
+            {
+                continue;
+            }
+
+            SignatureCategory category = SignatureCategory::CheatEngine;
+            if (categoryToken == L"allocation")
+            {
+                category = SignatureCategory::SuspiciousAllocation;
+            }
+
+            auto pattern = ParseHexBytes(patternToken);
+
+            Signature signature {
+                .name = nameToken,
+                .pattern = std::move(pattern),
+                .mask = {}
+            };
+
+            AddSignature(category, std::move(signature));
+        }
+
+        return true;
+    }
+
+    void SignatureDatabase::LoadDefaultSignatures()
+    {
+        Signature cheatEngineSignature {
+            .name = L"CheatEnginePointerScan",
+            .pattern = { 0x90, 0x90, 0x90, 0x90 },
+            .mask = {}
+        };
+
+        Signature suspiciousAlloc {
+            .name = L"RWXAllocation",
+            .pattern = { 0xCC, 0xCC, 0xCC, 0xCC },
+            .mask = {}
+        };
+
+        AddSignature(SignatureCategory::CheatEngine, std::move(cheatEngineSignature));
+        AddSignature(SignatureCategory::SuspiciousAllocation, std::move(suspiciousAlloc));
+    }
+} // namespace security::memory
+
+
+
+```
+
+`src/memory/signature_database.h`:
+
+```h
+#pragma once
+
+#include <map>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "memory/pattern_scanner.h"
+
+namespace security::memory
+{
+    class SignatureDatabase
+    {
+    public:
+        SignatureDatabase();
+
+        void AddSignature(SignatureCategory category, Signature signature);
+        [[nodiscard]] std::vector<Signature> GetSignatures(SignatureCategory category) const;
+        [[nodiscard]] bool LoadFromFile(const std::wstring& path);
+
+    private:
+        void LoadDefaultSignatures();
+
+        std::map<SignatureCategory, std::vector<Signature>> m_signatures;
+        mutable std::mutex m_mutex;
+    };
+} // namespace security::memory
+
+
+
+```
+
+`src/processes/integrity_checker.cpp`:
+
+```cpp
+#include "processes/integrity_checker.h"
+
+#include <softpub.h>
+#include <wincrypt.h>
+#include <wintrust.h>
+
+#include <filesystem>
+
+namespace security::processes
+{
+    namespace
+    {
+        GUID kWinTrustActionGenericVerifyV2 = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    }
+
+    IntegrityReport IntegrityChecker::VerifyModuleSignature(const std::wstring& modulePath) const
+    {
+        IntegrityReport report { modulePath, false, L"Unknown error" };
+
+        if (!std::filesystem::exists(modulePath))
+        {
+            report.message = L"Module file missing";
+            return report;
+        }
+
+        WINTRUST_FILE_INFO fileInfo {};
+        fileInfo.cbStruct = sizeof(WINTRUST_FILE_INFO);
+        fileInfo.pcwszFilePath = modulePath.c_str();
+        fileInfo.hFile = nullptr;
+        fileInfo.pgKnownSubject = nullptr;
+
+        WINTRUST_DATA wintrustData {};
+        wintrustData.cbStruct = sizeof(WINTRUST_DATA);
+        wintrustData.pFile = &fileInfo;
+        wintrustData.dwUIChoice = WTD_UI_NONE;
+        wintrustData.fdwRevocationChecks = WTD_REVOKE_NONE;
+        wintrustData.dwUnionChoice = WTD_CHOICE_FILE;
+        wintrustData.dwStateAction = WTD_STATEACTION_IGNORE;
+        wintrustData.dwProvFlags = WTD_SAFER_FLAG;
+
+        const LONG status = WinVerifyTrust(static_cast<HWND>(nullptr), &kWinTrustActionGenericVerifyV2, &wintrustData);
+
+        if (status == ERROR_SUCCESS)
+        {
+            report.signatureValid = true;
+            report.message = L"Signature verified";
+        }
+        else if (status == TRUST_E_NOSIGNATURE)
+        {
+            report.message = L"No signature present";
+        }
+        else if (status == CERT_E_UNTRUSTEDROOT)
+        {
+            report.message = L"Untrusted signing certificate";
+        }
+        else
+        {
+            report.message = L"Signature check failed";
+        }
+
+        return report;
+    }
+
+    std::vector<IntegrityReport> IntegrityChecker::VerifyModules(const std::vector<std::wstring>& modules) const
+    {
+        std::vector<IntegrityReport> reports;
+        reports.reserve(modules.size());
+
+        for (const auto& module : modules)
+        {
+            reports.push_back(VerifyModuleSignature(module));
+        }
+
+        return reports;
+    }
+} // namespace security::processes
+
+
+
+```
+
+`src/processes/integrity_checker.h`:
+
+```h
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include <windows.h>
+
+namespace security::processes
+{
+    struct IntegrityReport
+    {
+        std::wstring modulePath;
+        bool signatureValid { false };
+        std::wstring message;
+    };
+
+    class IntegrityChecker
+    {
+    public:
+        IntegrityChecker() = default;
+
+        [[nodiscard]] IntegrityReport VerifyModuleSignature(const std::wstring& modulePath) const;
+        [[nodiscard]] std::vector<IntegrityReport> VerifyModules(const std::vector<std::wstring>& modules) const;
+    };
+} // namespace security::processes
+
+
+
+```
+
+`src/processes/module_scanner.cpp`:
+
+```cpp
+#include "processes/module_scanner.h"
+
+#include <psapi.h>
+
+#include <array>
+#include <cwchar>
+#include <stdexcept>
+
+namespace security::processes
+{
+    std::vector<ModuleInfo> ModuleScanner::EnumerateModules(HANDLE process) const
+    {
+        std::vector<ModuleInfo> modules;
+
+        if (!process)
+        {
+            return modules;
+        }
+
+        std::array<HMODULE, 1024> handles {};
+        DWORD needed = 0;
+
+        if (!EnumProcessModules(process, handles.data(), static_cast<DWORD>(handles.size() * sizeof(HMODULE)), &needed))
+        {
+            return modules;
+        }
+
+        const size_t moduleCount = needed / sizeof(HMODULE);
+
+        for (size_t i = 0; i < moduleCount; ++i)
+        {
+            std::array<wchar_t, MAX_PATH> moduleName {};
+            std::array<wchar_t, MAX_PATH> modulePath {};
+
+            if (GetModuleBaseName(process, handles[i], moduleName.data(), static_cast<DWORD>(moduleName.size())) == 0)
+            {
+                continue;
+            }
+
+            if (GetModuleFileNameEx(process, handles[i], modulePath.data(), static_cast<DWORD>(modulePath.size())) == 0)
+            {
+                continue;
+            }
+
+            MODULEINFO moduleInfo {};
+            if (!GetModuleInformation(process, handles[i], &moduleInfo, sizeof(moduleInfo)))
+            {
+                continue;
+            }
+
+            modules.push_back(ModuleInfo {
+                .name = moduleName.data(),
+                .path = modulePath.data(),
+                .baseAddress = reinterpret_cast<uintptr_t>(moduleInfo.lpBaseOfDll),
+                .size = moduleInfo.SizeOfImage
+            });
+        }
+
+        return modules;
+    }
+
+    std::optional<ModuleInfo> ModuleScanner::GetModuleByName(HANDLE process, const std::wstring& moduleName) const
+    {
+        const auto modules = EnumerateModules(process);
+
+        for (const auto& module : modules)
+        {
+            if (_wcsicmp(module.name.c_str(), moduleName.c_str()) == 0)
+            {
+                return module;
+            }
+        }
+
+        return std::nullopt;
+    }
+} // namespace security::processes
+
+
+
+```
+
+`src/processes/module_scanner.h`:
+
+```h
+#pragma once
+
+#include <vector>
+#include <string>
+#include <optional>
+
+#include <windows.h>
+
+namespace security::processes
+{
+    struct ModuleInfo
+    {
+        std::wstring name;
+        std::wstring path;
+        uintptr_t baseAddress { 0 };
+        DWORD size { 0 };
+    };
+
+    class ModuleScanner
+    {
+    public:
+        [[nodiscard]] std::vector<ModuleInfo> EnumerateModules(HANDLE process) const;
+        [[nodiscard]] std::optional<ModuleInfo> GetModuleByName(HANDLE process, const std::wstring& moduleName) const;
+    };
+} // namespace security::processes
+
+
+
+```
+
+`src/processes/process_manager.cpp`:
+
+```cpp
+#include "processes/process_manager.h"
+
+#include <tlhelp32.h>
+#include <psapi.h>
+
+#include <array>
+#include <stdexcept>
+
+namespace security::processes
+{
+    std::vector<ProcessInfo> ProcessManager::EnumerateProcesses() const
+    {
+        std::vector<ProcessInfo> processes;
+
+        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (snapshot == INVALID_HANDLE_VALUE)
+        {
+            return processes;
+        }
+
+        PROCESSENTRY32 entry { .dwSize = sizeof(PROCESSENTRY32) };
+
+        if (Process32First(snapshot, &entry))
+        {
+            do
+            {
+                processes.push_back(ProcessInfo {
+                    .processId = entry.th32ProcessID,
+                    .name = entry.szExeFile
+                });
+            } while (Process32Next(snapshot, &entry));
+        }
+
+        CloseHandle(snapshot);
+
+        return processes;
+    }
+
+    std::optional<ProcessInfo> ProcessManager::GetProcessInfo(DWORD processId) const
+    {
+        HANDLE processHandle = OpenProcessHandle(processId, PROCESS_QUERY_INFORMATION | PROCESS_VM_READ);
+        if (!processHandle)
+        {
+            return std::nullopt;
+        }
+
+        std::array<wchar_t, MAX_PATH> buffer {};
+        if (GetModuleFileNameEx(processHandle, nullptr, buffer.data(), static_cast<DWORD>(buffer.size())) == 0)
+        {
+            CloseHandle(processHandle);
+            return std::nullopt;
+        }
+
+        CloseHandle(processHandle);
+
+        ProcessInfo info { processId, buffer.data() };
+        return info;
+    }
+
+    HANDLE ProcessManager::OpenProcessHandle(DWORD processId, DWORD access) const
+    {
+        return OpenProcess(access, FALSE, processId);
+    }
+} // namespace security::processes
+
+
+
+```
+
+`src/processes/process_manager.h`:
+
+```h
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <windows.h>
+
+namespace security::processes
+{
+    struct ProcessInfo
+    {
+        DWORD processId { 0 };
+        std::wstring name;
+    };
+
+    class ProcessManager
+    {
+    public:
+        [[nodiscard]] std::vector<ProcessInfo> EnumerateProcesses() const;
+        [[nodiscard]] std::optional<ProcessInfo> GetProcessInfo(DWORD processId) const;
+        [[nodiscard]] HANDLE OpenProcessHandle(DWORD processId, DWORD access) const;
+    };
+} // namespace security::processes
+
+
+
+```
+
+`src/ui/console_interface.cpp`:
+
+```cpp
+#include "ui/console_interface.h"
+
+#include <format>
+#include <iostream>
+#include <limits>
+#include <string>
+
+namespace security::ui
+{
+    ConsoleInterface::ConsoleInterface(security::processes::ProcessManager processManager,
+                                       std::shared_ptr<security::core::ProcessMonitor> monitor,
+                                       security::core::CheatDetector detector)
+        : m_processManager(std::move(processManager)),
+          m_monitor(std::move(monitor)),
+          m_detector(std::move(detector))
+    {
+    }
+
+    void ConsoleInterface::Run()
+    {
+        DisplayBanner();
+        ListProcesses();
+
+        const auto processId = PromptForProcess();
+        if (!processId.has_value())
+        {
+            std::wcout << L"[INFO] No process selected. Exiting.\n";
+            return;
+        }
+
+        MonitorProcess(*processId);
+    }
+
+    void ConsoleInterface::DisplayBanner() const
+    {
+        std::wcout << L"=============================================\n";
+        std::wcout << L"  Game Security Tool - Anti-Cheat Framework  \n";
+        std::wcout << L"=============================================\n\n";
+    }
+
+    void ConsoleInterface::ListProcesses() const
+    {
+        const auto processes = m_processManager.EnumerateProcesses();
+
+        std::wcout << L"[INFO] Available processes:\n";
+        for (const auto& process : processes)
+        {
+            std::wcout << std::format(L"  {:>6}  {}\n", process.processId, process.name);
+        }
+        std::wcout << L"\n";
+    }
+
+    std::optional<DWORD> ConsoleInterface::PromptForProcess() const
+    {
+        std::wcout << L"Enter target process ID (0 to exit): ";
+        DWORD processId = 0;
+        std::wcin >> processId;
+        if (!std::wcin.good() || processId == 0)
+        {
+            return std::nullopt;
+        }
+        std::wcin.ignore(std::numeric_limits<std::streamsize>::max(), L'\n');
+        return processId;
+    }
+
+    void ConsoleInterface::MonitorProcess(DWORD processId)
+    {
+        auto callback = [](const std::wstring& message) {
+            std::wcout << message << L"\n";
+        };
+
+        if (!m_monitor)
+        {
+            std::wcout << L"[ERROR] Monitor unavailable.\n";
+            return;
+        }
+
+        if (!m_monitor->StartMonitoring(processId, callback))
+        {
+            std::wcout << L"[ERROR] Failed to start monitoring. Check permissions.\n";
+            return;
+        }
+
+        std::wcout << L"[INFO] Monitoring started. Commands: snapshot | stop\n";
+
+        for (std::wstring command; std::wcout << L"> " && std::getline(std::wcin, command);)
+        {
+            if (command == L"stop")
+            {
+                break;
+            }
+
+            if (command == L"snapshot")
+            {
+                if (const auto data = m_monitor->Snapshot())
+                {
+                    std::wcout << std::format(L"[INFO] Process ID: {}\n", data->processId);
+                    for (const auto& region : data->suspiciousRegions)
+                    {
+                        std::wcout << std::format(L"[WARN] Suspicious memory region at 0x{0:016X} ({1} bytes) - {2}\n",
+                                                  region.address,
+                                                  region.size,
+                                                  region.reason);
+                    }
+
+                    for (const auto& report : data->integrityReports)
+                    {
+                        std::wcout << std::format(L"[REPORT] {0} - {1}\n",
+                                                  report.modulePath,
+                                                  report.signatureValid ? L"Signature OK" : report.message);
+                    }
+
+                    if (const auto explanation = m_detector.ExplainDetection(*data))
+                    {
+                        std::wcout << L"[ALERT] " << *explanation << L"\n";
+                    }
+                    else
+                    {
+                        std::wcout << L"[INFO] No cheat patterns detected.\n";
+                    }
+                }
+                else
+                {
+                    std::wcout << L"[WARN] Snapshot unavailable.\n";
+                }
+            }
+            else
+            {
+                std::wcout << L"[INFO] Unknown command.\n";
+            }
+        }
+
+        if (m_monitor)
+        {
+            m_monitor->StopMonitoring();
+        }
+        std::wcout << L"[INFO] Monitoring stopped.\n";
+    }
+} // namespace security::ui
+
+
+
+```
+
+`src/ui/console_interface.h`:
+
+```h
+#pragma once
+
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "core/detector.h"
+#include "core/monitor.h"
+#include "processes/process_manager.h"
+
+namespace security::ui
+{
+    class ConsoleInterface
+    {
+    public:
+        ConsoleInterface(security::processes::ProcessManager processManager,
+                         std::shared_ptr<security::core::ProcessMonitor> monitor,
+                         security::core::CheatDetector detector);
+
+        void Run();
+
+    private:
+        void DisplayBanner() const;
+        void ListProcesses() const;
+        [[nodiscard]] std::optional<DWORD> PromptForProcess() const;
+        void MonitorProcess(DWORD processId);
+
+        security::processes::ProcessManager m_processManager;
+        std::shared_ptr<security::core::ProcessMonitor> m_monitor;
+        security::core::CheatDetector m_detector;
+    };
+} // namespace security::ui
+
+
+
+```
+
+`tests/test_integrity.cpp`:
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "processes/integrity_checker.h"
+
+using security::processes::IntegrityChecker;
+
+TEST(IntegrityCheckerTests, ReportsMissingModule)
+{
+    IntegrityChecker checker;
+    const auto report = checker.VerifyModuleSignature(L"C:\\nonexistent\\module.dll");
+
+    EXPECT_FALSE(report.signatureValid);
+    EXPECT_EQ(L"Module file missing", report.message);
+}
+
+
+
+```
+
+`tests/test_monitor.cpp`:
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "core/detector.h"
+#include "core/monitor.h"
+
+using security::core::CheatDetector;
+using security::core::ProcessData;
+
+TEST(CheatDetectorTests, DetectsAimbot)
+{
+    CheatDetector detector;
+    ProcessData data;
+    data.suspiciousRegions.resize(6);
+    data.integrityReports.resize(3);
+    data.integrityReports[0].signatureValid = false;
+    data.integrityReports[1].signatureValid = false;
+    data.integrityReports[2].signatureValid = false;
+
+    EXPECT_EQ(CheatDetector::CheatType::AIMBOT, detector.AnalyzeSuspiciousBehavior(data));
+}
+
+TEST(CheatDetectorTests, DetectsUnknownWhenClean)
+{
+    CheatDetector detector;
+    ProcessData data;
+
+    EXPECT_EQ(CheatDetector::CheatType::UNKNOWN, detector.AnalyzeSuspiciousBehavior(data));
+}
+
+
+
+```
+
+`tests/test_scanner.cpp`:
+
+```cpp
+#include <gtest/gtest.h>
+
+#include "memory/pattern_scanner.h"
+
+using security::memory::PatternScanner;
+
+TEST(PatternScannerTests, ContainsPatternWithoutMask)
+{
+    PatternScanner scanner;
+    std::vector<uint8_t> haystack { 0x90, 0x90, 0xCC, 0xFF };
+    std::vector<uint8_t> pattern { 0xCC, 0xFF };
+
+    EXPECT_TRUE(scanner.ContainsPattern(haystack, pattern));
+}
+
+TEST(PatternScannerTests, ContainsPatternWithMask)
+{
+    PatternScanner scanner;
+    std::vector<uint8_t> haystack { 0x90, 0x10, 0x20, 0x30 };
+    std::vector<uint8_t> pattern { 0x10, 0x20 };
+    std::vector<std::optional<uint8_t>> mask { std::nullopt, 0x20 };
+
+    EXPECT_TRUE(scanner.ContainsPattern(haystack, pattern, mask));
+}
+
+TEST(PatternScannerTests, WritableExecutableDetection)
+{
+    PatternScanner scanner;
+    MEMORY_BASIC_INFORMATION mbi {};
+    mbi.Protect = PAGE_EXECUTE_READWRITE;
+
+    EXPECT_TRUE(scanner.HasWritableExecutableProtect(mbi));
+}
+
+
+
+```
