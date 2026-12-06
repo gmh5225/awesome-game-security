@@ -952,6 +952,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/not1cyyy/powervm [Stealth AMD-SVM Type-1 hypervisor with NPT hooks and a customized Cheat Engine debug engine for inspecting VMProtect- and ACE-protected processes]
 - https://github.com/teemu-l/execution-trace-viewer
 - https://github.com/brendan-duncan/gpu_inspector [Native GPU frame capture and graphics debugger for Vulkan, Direct3D 12, and Metal with shader editing, pixel history, and validation]
+- https://github.com/formetaohy/lampas [Rust CLI for Vulkan, D3D11/12, and Metal frame capture, inspection, replay, and diffing for low-overhead graphics debugging workflows]
 - https://github.com/changeofpace/Force-Page-Protection [Bypass Remap Memory]
 - https://github.com/icsharpcode/ILSpy [For Unity]
 - https://github.com/dnSpy/dnSpy [For Unity]
@@ -5429,6 +5430,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/areyougarou/BlackHex [Free-tier Android RASP library (Kotlin + NDK) with on-device root, Frida/instrumentation, emulator, custom ROM, and app-integrity checks returning per-signal verdicts]
 - https://github.com/IntaktoFT/IntaktoFT [Apache 2.0 Android RASP library with repackaging and Frida/hook instrumentation checks exposed to app code without forced exit]
 - https://github.com/cognis-digital/rootsentry [Zero-dependency mobile RASP CLI that scores root/jailbreak, emulator, hook, and tamper evidence into TRUSTED→CRITICAL posture verdicts]
+- https://github.com/guampuser/rootsentry [Android root-detection scanner with 405 cataloged checks across Kotlin, native syscall, and adb shell tiers and per-check transparency ledger exports]
 - https://github.com/SloMR/Rootect [Zero-dependency Android RASP library that reports root, Frida, Xposed, repackaging, and emulator evidence with native syscall checks and hardware attestation]
 - https://github.com/radito/SecurityRiskAndroid [Android JNI sample app with layered runtime-risk detection for root, Frida, hooks, debugger attachment, suspicious memory mappings, ART/Zygote side effects, and isolated-process comparison]
 - https://github.com/Mrack/MemDetection [Calculate the CRC of libc.so and libart.so in memory and compare it with the file]
