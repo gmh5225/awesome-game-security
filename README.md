@@ -4755,6 +4755,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/StanislawGolec/Ultimo [Java 21 authoritative multiplayer card-game server with fog-of-war hand hiding, virtual threads, and WebSockets]
 - https://github.com/Ogonx/anticheat-lab [Six-month self-study lab attacking and defending deliberately vulnerable own-game builds, with ASM/C++ memory exercises, devlog, and VM-only scope]
 - https://github.com/senolbasyigit/anticheat-lab [Claude Code skill plus Python scripts to memory-scan your own dev builds (devbuild.json guard), report exposed client values, and suggest server-side validation fixes; optional pywinauto RPA mode]
+- https://github.com/Vadosishe/injector_the_game [Godot 4 memory-hacking sandbox with virtual RAM scanner, tick-budget mini-Python VM scripting, heuristic anti-cheat core, and headless GUT tests]
 - https://github.com/timurariovic30-sudo/indie-anticheat [Claude Code plugin that generates zero-dependency anti-cheat for Unity 6 and Godot 4.7+ (obfuscated memory fields, encrypted saves, netcode validation, secure time sync)]
 - https://github.com/flasqueedits/gamedev-anticheat [Single-file Unity/BepInEx reference anti-cheat and cheat-ID watcher with CheatIdFinder CLI for BepInEx plugin GUIDs, suspicious DLLs, and Harmony patches]
 - https://github.com/jawaadalah/inputseal [Single-file Python CLI that scores game sessions as human vs script using deterministic input-interval entropy, regularity, and burst statistics]
