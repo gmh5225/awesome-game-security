@@ -1,0 +1,2183 @@
+Project Path: arc_jaxxen-dev_nixos-eac_kpibo02j
+
+Source Tree:
+
+```txt
+arc_jaxxen-dev_nixos-eac_kpibo02j
+├── AGENTS.md
+├── LICENSE
+├── LICENSES
+│   └── MIT.txt
+├── README.md
+├── REUSE.toml
+├── cachyos.nix
+├── ci.sh
+├── eac-system.nix
+├── flake.nix
+├── module.nix
+├── pins.nix
+├── tests
+│   ├── eac-kernel.nix
+│   ├── flake.lock
+│   ├── flake.nix
+│   ├── policy.nix
+│   └── secure-boot.nix
+└── update.sh
+
+```
+
+`AGENTS.md`:
+
+```md
+<!-- SPDX-License-Identifier: MIT
+  -- Copyright (C) 2026 Jaxxen
+  -->
+
+# AGENTS.md
+
+Rules for any agent working in this repository, assuming no prior context. Read
+this file completely before taking any action.
+
+## What this repository is
+
+A NixOS module for Easy Anti-Cheat Linux v2 compliance. From the host's own
+configuration, it builds a second system that runs CachyOS's signed EAC kernel
+and boots it through CachyOS's signed systemd-boot, next to the host's
+Lanzaboote boot. It also fails the build on configurations that would break
+EAC's requirements.
+
+- `module.nix`: the options, `eac-setup`, `eac-boot`, `eac-status`, the hook
+  around Lanzaboote's bootloader install, and the host's checks.
+- `eac-system.nix`: what the EAC system changes, and its checks.
+- `cachyos.nix`: CachyOS's packages, unpacked as-is, with the kernel's and
+  systemd-boot's signatures checked against the CachyOS EAC CA, and the pinned
+  `eac-status`.
+- `pins.nix`: their versions and hashes, written by `update.sh`.
+- `tests/`: a flake of its own, with the policy check and the VM tests, so the
+  module flake has no inputs.
+
+`README.md` is the user documentation. A change in behavior updates it in the
+same commit.
+
+## Code
+
+- CachyOS's kernel, NVIDIA modules and systemd-boot are used exactly as CachyOS
+  signed them. Never patch, rebuild or re-sign them: that drops the signature
+  EAC checks.
+- nixos-eac doesn't package Epic's EAC service. The game installs it into
+  `/usr`, where a system that rolls back `/` wipes it on every boot, and that
+  is intended.
+- `update.sh` writes `pins.nix` from a heredoc that is already nixfmt-clean;
+  keep it that way. `eac-status` is pinned in `cachyos.nix` and updated by
+  hand.
+- Comments are minimal: `README.md` is the documentation.
+- Nix files are formatted with nixfmt. statix, deadnix, shellcheck on `ci.sh`
+  and `update.sh`, and `reuse lint` pass.
+
+## Nix
+
+Unstaged files are invisible to a git flake: stage first, or use `path:`
+references. The tests flake reaches the module through `path:..`, so refer to
+it as `path:.?dir=tests`, as in
+`nix build 'path:.?dir=tests#checks.x86_64-linux.policy'`. `path:./tests`
+copies only `tests/`, and its `path:..` input then points outside the
+repository.
+
+The module flake has no inputs, so run `nix run nixpkgs#…` and
+`nix shell nixpkgs#…` with `--inputs-from ./tests` to use the nixpkgs the tests
+pin.
+
+## Tests
+
+`./ci.sh` runs every step of `.github/workflows/check.yml` and ends with a
+summary for pull requests. GitHub only runs the `check` job: the `vm` job is off
+there, so the VM tests run through `./ci.sh` on a machine with KVM. When
+`check.yml` differs from `origin/main`, `./ci.sh` lists its commands and asks
+before running them, and without a terminal it refuses; run the steps by hand
+then. Run it, or the steps a change touches, before proposing a commit.
+
+The removal VM test runs the first `bash` block under `## Removing nixos-eac` in
+`README.md`, read when the test evaluates. Keep that heading and block: a change
+to them is a change to the test.
+
+## Real machines
+
+**Never run anything that changes firmware variables, the ESP or the boot on a
+real machine yourself**: `eac-setup`, `eac-boot`, `sbctl enroll-keys`,
+`efibootmgr` and `bootctl` writes, rebuilds and reboots. Give those commands to
+the operator to run, in a block they can paste, and explain fully, outside the
+block, what each one will do and why. Agents run them only in the VM tests.
+
+## Writing
+
+- American English.
+- "EAC compliance", not "EAC compatibility". The one exception is the README's
+  opening, which says nixos-eac makes a NixOS system compatible with games like
+  Fortnite.
+- Lanzaboote is capitalized in prose. polkit, sbctl and nix-ld stay lowercase.
+- Claims match the code and the tests. Say plainly what hasn't been tested, and
+  keep the README's caveats current.
+
+## Commits
+
+**Never commit, push, tag, or open a pull request without an explicit OK from
+the user. Never infer permission from context, from a plan, or from a prior
+OK.**
+
+**Never run `git commit` at all; the user runs it.** Commits are signed with the
+user's own keys, so anything you create is unsigned. The same holds for anything
+that creates or rewrites a signed object: `git commit --amend`, `git tag -s`,
+`git rebase`, `git cherry-pick`, `git merge`.
+
+Propose a commit in a `txt` block the user can paste:
+
+```txt
+scope[(sub[, sub]...)][, scope...][!]: imperative lowercase summary
+
+<description>
+
+Co-authored-by: Claude <noreply@anthropic.com>
+```
+
+Scopes: `module` for `module.nix` and `eac-system.nix`; `cachyos` for
+`cachyos.nix`, `pins.nix` and `update.sh`; `tests` for `tests/`; `ci` for
+`.github/` and `ci.sh`; `flake` for `flake.nix`; `reuse` for `REUSE.toml` and
+`LICENSE`; `readme` and `agents` for the root documents; `all` for a commit that
+touches the whole repository. A scope appears at most once in each form, and `!`
+before the colon marks a breaking change. Before proposing, check that every
+staged file starts with its SPDX block or is annotated in `REUSE.toml`.
+
+AI-assisted commits end with exactly one trailer, and no session links.
+
+## Licensing
+
+MIT, `Copyright (C) 2026 Jaxxen`. Every file starts with an SPDX block in its
+language's comment syntax, followed by one blank line; a shebang stays on line 1
+with the block after it. In `.nix` files the block takes nixfmt's layout, since
+nixfmt rewrites any other:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+```
+
+`LICENSE` and `tests/flake.lock` can't carry a block, so `REUSE.toml` annotates
+them. `LICENSE` holds the license text, and `LICENSES/MIT.txt`, where REUSE
+looks for it, is a symlink to it. Keep that direction: GitHub reads a symlinked
+`LICENSE` as its target path and stops detecting the license. Confirm with the
+user before adding or changing any SPDX block or annotation.
+
+## Hosting
+
+`github.com/jaxxen-dev/nixos-eac` is canonical. Every hosting step, from pushing
+to pull requests, their comments and the repository's secrets, is
+outward-facing and is confirmed with the user first.
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Jaxxen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+```
+
+`LICENSES/MIT.txt`:
+
+```txt
+MIT Licens
+```
+
+`README.md`:
+
+```md
+<!-- SPDX-License-Identifier: MIT
+  -- Copyright (C) 2026 Jaxxen
+  -->
+
+# nixos-eac
+
+[![check](https://github.com/jaxxen-dev/nixos-eac/actions/workflows/check.yml/badge.svg)](https://github.com/jaxxen-dev/nixos-eac/actions/workflows/check.yml)
+
+**Easy Anti-Cheat Linux v2 compliance for NixOS.** nixos-eac makes your NixOS system compatible
+with games protected by EAC v2, like Fortnite.
+
+EAC v2 only lets a protected game run on a boot it can verify: Secure Boot, a bootloader and
+kernel signed by a key Epic trusts, a locked-down kernel that only loads signed modules, kexec
+disabled, the IOMMU on, the BPF security module loaded, and the TPM's boot log to prove it. No
+NixOS kernel is signed by such a key. nixos-eac builds a second system from your own NixOS
+configuration that runs CachyOS's signed EAC kernel, and with NVIDIA its signed open modules,
+unmodified. It boots that system through CachyOS's signed systemd-boot, next to your regular
+Lanzaboote boot.
+
+nixos-eac also enforces EAC compliance at build time: the [policy](#eac-compliance-policy) fails
+the build on configurations it knows would break EAC's requirements. `eac-setup` and `eac-status`
+check what a build can't see, like the firmware's Secure Boot, TPM and IOMMU settings.
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    fw["UEFI firmware<br/>Secure Boot, TPM 2.0"]
+    lzb["Lanzaboote's systemd-boot<br/>signed with your key"]
+    cachy["CachyOS's systemd-boot<br/>signed by the CachyOS EAC CA"]
+    regular["Your NixOS system"]
+    eac["The EAC system<br/>CachyOS's signed kernel,<br/>the rest of your configuration"]
+
+    fw -->|by default| lzb --> regular
+    fw -->|once, after eac-boot| cachy --> eac
+```
+
+- Your regular boot is still Lanzaboote's, with your kernel. nixos-eac adds the CachyOS EAC CA to
+  `db`, the firmware's list of trusted signing certificates, and a `NixOS EAC` firmware boot entry
+  for CachyOS's systemd-boot.
+- The EAC system is your configuration with CachyOS's kernel, the NVIDIA driver matching its
+  modules and EAC's kernel settings swapped in. Every rebuild builds it, but it isn't a
+  `specialisation`, so Lanzaboote never installs it.
+- `eac-boot` puts the EAC system's kernel, initrd and loader entry on the ESP (EFI system
+  partition), behind CachyOS's signed systemd-boot, and boots it once through `BootNext`.
+- CachyOS's systemd-boot and kernel are signed by the CachyOS EAC CA, which Epic trusts. The
+  initrd and the kernel command line aren't signed (see [Trust and security](#trust-and-security)).
+- With [`eac.default`](#booting-the-eac-system-by-default), CachyOS's systemd-boot takes the place
+  of Lanzaboote's and boots the EAC system by default.
+
+---
+
+## Requirements
+
+- An x86_64 UEFI machine with Secure Boot, TPM 2.0 and the IOMMU enabled in the firmware.
+- Firmware that actually verifies boot files. Some MSI boards ship with an Image Execution Policy
+  that doesn't: set it to Deny Execute, or Secure Boot to Maximum Security.
+- [Lanzaboote](https://github.com/nix-community/lanzaboote) with `autoGenerateKeys` and
+  `autoEnrollKeys`, so that sbctl's keys are in charge of the firmware. Lanzaboote can only
+  enroll them while the firmware is in Setup Mode, as its
+  [guide](https://github.com/nix-community/lanzaboote/blob/v1.2.0/docs/getting-started/enable-secure-boot.md#enter-secure-boot-setup-mode)
+  explains.
+- Room on the ESP for the EAC system's kernel and initrd: about 115 MB on the tested machine,
+  whose initrd carries NVIDIA's modules and firmware, and nearly twice that while a rebuild with
+  `eac.default` replaces them.
+- For NVIDIA, a Turing or newer GPU (GTX 16, RTX 20 and later) on the open kernel modules. AMD and
+  Intel graphics need nothing extra, but haven't been tested.
+- A polkit authentication agent in your session, for the prompt EAC's installer shows.
+
+---
+
+## Quick start
+
+1. Add Lanzaboote and nixos-eac to your flake, with the Lanzaboote options nixos-eac requires:
+
+   ```nix
+   {
+     inputs = {
+       nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+       lanzaboote = {
+         url = "github:nix-community/lanzaboote/v1.2.0";
+         inputs.nixpkgs.follows = "nixpkgs";
+       };
+       nixos-eac.url = "github:jaxxen-dev/nixos-eac";
+     };
+
+     outputs = { nixpkgs, lanzaboote, nixos-eac, ... }: {
+       nixosConfigurations.host = nixpkgs.lib.nixosSystem {
+         modules = [
+           ./configuration.nix
+           lanzaboote.nixosModules.lanzaboote
+           nixos-eac.nixosModules.default
+           {
+             boot.lanzaboote = {
+               enable = true;
+               pkiBundle = "/var/lib/sbctl";
+               autoGenerateKeys.enable = true;
+               autoEnrollKeys.enable = true;
+             };
+             eac = {
+               enable = true;
+               autoEnrollKeys.enable = true;
+             };
+           }
+         ];
+       };
+     };
+   }
+   ```
+
+2. Rebuild and reboot. If Lanzaboote isn't set up yet, put the firmware in Setup Mode first:
+   Lanzaboote then generates its keys on the next boot and enrolls them on the reboot after. Once
+   Secure Boot is on with Lanzaboote's keys, `eac.autoEnrollKeys` adds the CachyOS EAC CA to `db`,
+   signed with your KEK (Key Exchange Key, which authorizes changes to `db`), and creates the
+   `NixOS EAC` firmware boot entry. Without it, run `sudo eac-setup` once instead.
+
+3. Install the game from your regular boot, then reboot into the EAC system:
+
+   ```bash
+   sudo eac-boot
+   ```
+
+4. Check the EAC boot, then start the game. On its first launch, EAC asks for authentication to
+   install its service. A plain reboot takes you back to your regular system.
+
+   ```bash
+   sudo eac-status
+   ```
+
+---
+
+## Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `eac.enable` | `false` | Builds the EAC system, adds the commands and enforces EAC compliance |
+| `eac.autoEnrollKeys.enable` | `false` | Adds the CachyOS EAC CA to `db` and creates the firmware entry on its own, once Secure Boot is on |
+| `eac.default` | `false` | Boots the EAC system by default, instead of once through `eac-boot` |
+
+### Booting the EAC system by default
+
+`eac.default = true` makes the EAC system what your machine boots, so protected games run without
+`eac-boot`. Every `nixos-rebuild boot` or `switch` then replaces Lanzaboote's systemd-boot on the
+ESP (`\EFI\BOOT\BOOTX64.EFI` and `\EFI\systemd\systemd-bootx64.efi`) with CachyOS's signed one,
+which boots the EAC system by default, and points it at the new generation:
+
+- It doesn't depend on `BootOrder`, whose changes the tested MSI firmware ignored.
+- Your regular generations stay in the boot menu.
+- Every boot is an EAC boot unless you pick a regular generation, so what
+  [Trust and security](#trust-and-security) says about the EAC boot applies all the time.
+- The EAC kernel and initrd stay on the ESP between boots, where `eac-boot` would otherwise copy
+  them fresh each time.
+- Turning it off and rebuilding puts Lanzaboote's systemd-boot back and removes the EAC entry.
+
+> [!WARNING]
+> Turn `eac.default` on only once Secure Boot and the CachyOS EAC CA are set up, and leave it off
+> when installing NixOS. If the firmware still trusts the CA from an earlier install, the
+> installer would make the EAC system the first thing to boot, before Lanzaboote's own keys are
+> enrolled.
+
+---
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `eac-setup` | Checks Secure Boot, the TPM and the IOMMU, asks, then adds the CachyOS EAC CA to `db` with Lanzaboote's keys, saving the keys from before and after to `/var/lib/nixos-eac`. Then installs CachyOS's signed systemd-boot and the `NixOS EAC` firmware entry |
+| `eac-boot` | Puts the EAC system's kernel and initrd on the ESP and reboots into it once |
+| `eac-status` | CachyOS's checker. It checks Secure Boot, the TPM, the CA in `db` and the boot files, and in the EAC boot also the running kernel, the IOMMU and which certificate verified the boot |
+
+All three need root.
+
+---
+
+## EAC compliance policy
+
+nixos-eac checks EAC compliance when your system builds. The build fails unless:
+
+- the system is `x86_64-linux`
+- Lanzaboote is enabled with `autoGenerateKeys` and `autoEnrollKeys`, the only setup proven to
+  leave sbctl's keys in charge of the firmware
+- nothing on the EAC boot's kernel command line contradicts EAC's requirements: `lockdown`,
+  `lsm`, `iommu.passthrough`, `intel_iommu`, `module.sig_enforce`,
+  `sysctl.kernel.kexec_load_disabled`, `iommu=pt|off` and `amd_iommu=pt|off` are all checked
+- with NVIDIA, `hardware.nvidia.open = true` and `hardware.nvidia.package` is left at its default
+  or set to `config.boot.kernelPackages.nvidiaPackages.stable`, `production` or `latest`, which
+  in the EAC system are all the driver matching CachyOS's signed modules
+
+Out-of-tree kernel modules other than NVIDIA's can't load in the EAC boot. Ones from a fixed
+package set, like `pkgs.linuxPackages.v4l2loopback`, produce a warning. Ones taken from
+`config.boot.kernelPackages` stop the EAC system from evaluating instead (see
+[Known issues](#known-issues)).
+
+---
+
+## The EAC system
+
+Compared with your regular system, the EAC system has:
+
+- CachyOS's signed `linux-cachyos-eac` kernel and `linux-cachyos-eac-nvidia-open` modules,
+  unmodified
+- with NVIDIA, the userspace driver matching those modules, which can be a different version from
+  your regular system's
+- `lockdown=integrity`, `module.sig_enforce=1`, `iommu.passthrough=0`, `intel_iommu=on`,
+  `sysctl.kernel.kexec_load_disabled=1` and `lsm=landlock,lockdown,yama,integrity,bpf`
+- nix-ld, and the directories EAC's installer writes its service to
+- a boot through CachyOS's signed systemd-boot, either `\EFI\cachyos-eac\systemd-bootx64.efi`
+  with a one-shot loader entry that `eac-boot` writes and a service removes after boot, or, with
+  `eac.default`, its copies in place of Lanzaboote's, with an entry that every
+  `nixos-rebuild boot` or `switch` updates
+- a 15-second warning on the console, before the display manager starts, when anything other than
+  CachyOS's signed systemd-boot started it, such as picking `NixOS (EAC)` in Lanzaboote's menu
+
+Everything else is your configuration.
+
+> [!NOTE]
+> In the EAC boot, rebuild with `nixos-rebuild boot`, not `switch`. `switch` activates your
+> regular system on CachyOS's kernel, and when the two NVIDIA driver versions differ, programs
+> started after it fall back to rendering on the CPU until you reboot.
+
+---
+
+## Trust and security
+
+### What you trust that you didn't before
+
+- **CachyOS's builds.** The EAC kernel, its NVIDIA modules and the signed systemd-boot are
+  CachyOS's binaries, used as-is. Rebuilding them would drop the signature EAC checks, so you
+  trust CachyOS's build machines and signing key. nixos-eac pins them by hash.
+- **CachyOS's CA in `db`, for every boot.** Once it's enrolled, your firmware starts anything
+  CachyOS signs, including its kernel with an initrd nothing verifies. Someone who can write to
+  your ESP, as root or with the disk in hand, could add such an entry and make it the default.
+  With Lanzaboote's default `includeMicrosoftKeys`, `db` already trusts Microsoft's third-party
+  UEFI CA, which signs the shim other distributions boot through, so the same was possible
+  before. Without it, this is new.
+- **Epic's EAC service.** On the first launch of a protected game, the game runs Epic's EAC setup,
+  which installs the closed-source `easyanticheat_eos` as a systemd service through pkexec. It
+  runs as root without sandboxing, loads eBPF programs into the kernel and reads the TPM's boot
+  log. Nothing in your configuration pins or reviews it, and what it sends to Epic isn't
+  documented beyond Epic's privacy policy.
+
+### What the EAC boot gives up compared with Lanzaboote
+
+- Only systemd-boot and the kernel are signature-checked. The initrd and the kernel command line
+  come from the ESP, and they're measured into the TPM's PCRs (platform configuration registers)
+  9 and 12, but not enforced. `eac-boot` copies them from the Nix store right before rebooting,
+  so changing them while the machine is off means changing the Nix store, which only disk
+  encryption protects. With `eac.default`, they stay on the unencrypted ESP between boots.
+- nix-ld is on, so foreign dynamically linked binaries run.
+
+### What EAC can reach
+
+While a protected game runs, assume EAC can read everything on the machine:
+
+- It runs as root with every capability and loads eBPF programs, which can read any process's
+  memory. `kernel.yama.ptrace_scope` doesn't stop that: up to 2 it lets root trace anything, and
+  3, which stops even root, doesn't cover eBPF. Whether EAC works with 3 hasn't been tested.
+- Lockdown runs in integrity mode, which still lets root read kernel memory, including the LUKS
+  volume key while the disk is unlocked. Confidentiality mode would block that, but CachyOS's and
+  Bazzite's EAC checkers both require integrity mode, so nixos-eac does too. Whether EAC itself
+  refuses confidentiality mode hasn't been tested.
+- Root can read every file.
+
+### What limits it
+
+- The CachyOS kernel and EAC only run in the EAC boot, and EAC's service only while a protected
+  game does. Its socket starts it, and it exits with the game. With `eac.default`, every boot is
+  the EAC boot unless you pick a regular generation.
+- It lives in `/usr/local/bin` and `/usr/lib/systemd/system`, so a system that rolls back `/` on
+  boot wipes it every reboot, and the game reinstalls it, asking for authentication again, on its
+  next launch.
+- Private keys on hardware tokens, like FIDO2 SSH keys or a FIDO2 LUKS unlock, can't be copied,
+  only used with a touch.
+
+> [!TIP]
+> Treat the EAC boot as a gaming-only session: don't unlock password managers or sign in to
+> anything sensitive there. Don't sandbox or restrict EAC's service either:
+> [eac-services-nix](https://github.com/nonetrix/eac-services-nix), which packages it for NixOS,
+> found that it breaks.
+
+---
+
+## Caveats
+
+- Apart from the VM tests, nixos-eac has only been tested on one machine, which has an NVIDIA
+  graphics card.
+- All code in nixos-eac was generated by Claude.
+
+---
+
+## Removing nixos-eac
+
+1. If `eac.default` is on, turn it off and rebuild, so that Lanzaboote's systemd-boot comes back.
+2. Remove nixos-eac from your flake and rebuild, so that nothing adds the CachyOS EAC CA again.
+3. With `sbctl` and `efibootmgr` installed, the ESP at `/boot` and `pkiBundle` at
+   `/var/lib/sbctl`, take the CA out of `db`, then delete the `NixOS EAC` firmware entry and
+   CachyOS's files on the ESP. The second command rewrites `db` with your key and Microsoft's,
+   which is what Lanzaboote enrolls by default. If you set `includeFirmwareBuiltinKeys` or
+   `includeChecksumsFromTPM`, add `--firmware-builtin` or `--tpm-eventlog`.
+
+   ```bash
+   sudo rm /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+   sudo sbctl enroll-keys --partial db --microsoft --ignore-immutable
+   efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})[* ] NixOS EAC\t.*/\1/p' | xargs -r -n1 sudo efibootmgr --quiet --delete-bootnum --bootnum
+   sudo rm -rf /boot/EFI/cachyos-eac /boot/EFI/nixos-eac /boot/loader/entries/eac-nixos.conf
+   ```
+
+`/var/lib/nixos-eac` keeps the Secure Boot keys from before and after `eac-setup`. Delete it once
+you no longer need them.
+
+---
+
+## Updating CachyOS's packages
+
+`pins.nix` holds the versions and hashes of CachyOS's packages and of the NVIDIA driver, and
+`./update.sh` rewrites it for CachyOS's newest EAC packages:
+
+- It waits until the kernel, its headers and `nvidia-open` share a version, since CachyOS builds
+  them together.
+- It also updates CachyOS's signed systemd-boot and `cachyos-eac-signing-key`. When the signing
+  key package changes, the pull request warns that a new CA inside it would have to be enrolled
+  on every host before `eac-boot` works again.
+- Every new CachyOS package has to carry a valid signature from CachyOS's key, fetched from
+  keys.openpgp.org by its fingerprint.
+- The NVIDIA driver follows the `nvidia-utils` version that `nvidia-open` depends on, and its
+  four hashes come along when it changes. Its sources come from NVIDIA and GitHub with no
+  signature to check, so those hashes only pin what the first download got. A mismatched NVIDIA
+  version fails the build.
+
+`eac-status` is pinned on its own, in `cachyos.nix`, and updated by hand.
+
+`.github/workflows/update.yml` runs `update.sh` every day and opens or updates a pull request on
+the `cachyos-update/auto` branch. Check that out and run `./ci.sh` before merging. The workflow
+opens the pull request with a `PAT` secret, a token with contents and pull request write access
+to this repository, because pull requests opened with GitHub's own token don't trigger the
+checks. Without the secret, the workflow fails.
+
+---
+
+## Testing
+
+`./ci.sh` runs every check in `.github/workflows/check.yml` and ends with a summary to paste into
+pull requests. GitHub runs the `check` job on pushes to `main` and on pull requests. The `vm` job
+is turned off there for now, so the VM tests only run through `./ci.sh`, on a machine with KVM.
+
+| Check | Job | What it covers |
+| --- | --- | --- |
+| lint | `check` | statix, deadnix, shellcheck and `reuse lint` |
+| flake check | `check` | Both flakes evaluate, including the VM tests, without building them |
+| policy | `check` | A compliant host evaluates. Lanzaboote without key enrollment, contradicting kernel parameters and the wrong NVIDIA modules or driver each fail with their message, and an out-of-tree module warns |
+| eac kernel vm test | `vm` | Boots a minimal EAC system in QEMU, straight from its kernel without Secure Boot, and checks the command line, lockdown, signed modules, the LSMs, kexec, the TPM, the IOMMU and the boot warning |
+| secure boot vm test | `vm` | In QEMU with Secure Boot and a TPM, Lanzaboote generates and enrolls its keys, `eac.autoEnrollKeys` adds the CachyOS EAC CA, `eac-boot` reboots through CachyOS's signed systemd-boot, and `eac-status` passes |
+| eac.default vm test | `vm` | The same machine with `eac.default`: a rebuild makes the EAC system the default boot, it boots straight into it, `eac-status` passes, and a rebuild without the option restores the regular boot |
+| removal vm test | `vm` | The same machine runs the commands under [Removing nixos-eac](#removing-nixos-eac), read from this README: `db` is back as it was before `eac-setup`, the firmware entry and CachyOS's loader are gone, and with `eac.enable` off it boots through Lanzaboote with Secure Boot on |
+
+`tests/` is its own flake, so nixos-eac itself has no inputs.
+
+---
+
+## Known issues
+
+- `eac-status` fails `IOMMU is bypassed by` for the PCIe dummy function an AMD APU shows in place
+  of a disabled iGPU. EAC doesn't mind it: full Fortnite matches played with it there.
+- Fortnite's Performance rendering mode hangs the NVIDIA GPU while a match loads
+  (`Xid 109 ... CTX SWITCH TIMEOUT` in the kernel log). DirectX 12 mode works.
+- The EAC system's `boot.kernelPackages` only has the kernel and NVIDIA's driver. A host
+  configuration that uses anything else from it, such as `config.boot.kernelPackages.v4l2loopback`,
+  doesn't evaluate.
+
+---
+
+## License
+
+MIT © 2026 Jaxxen. See [LICENSE](./LICENSE).
+
+```
+
+`REUSE.toml`:
+
+```toml
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+version = 1
+
+[[annotations]]
+path = ["LICENSE", "tests/flake.lock"]
+SPDX-FileCopyrightText = "2026 Jaxxen"
+SPDX-License-Identifier = "MIT"
+
+```
+
+`cachyos.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{ lib, pkgs }:
+let
+  pins = import ./pins.nix;
+  kernelVersion = pins.kernel.version;
+  modDirVersion = "${kernelVersion}-cachyos-eac";
+  nvidiaVersion = pins.nvidia.version;
+
+  # CachyOS's mirror only keeps the newest build; older ones move to the archive.
+  fetchCachyOS =
+    name: hash:
+    pkgs.fetchurl {
+      urls = [
+        "https://mirror.cachyos.org/repo/x86_64/cachyos/${name}"
+        "https://archive.cachyos.org/archive/cachyos/${name}"
+      ];
+      inherit hash;
+    };
+
+  ca = pkgs.runCommand "cachyos-eac-ca" { nativeBuildInputs = [ pkgs.zstd ]; } ''
+    tar --zstd -xf ${fetchCachyOS "cachyos-eac-signing-key-${pins.signingKey.version}-any.pkg.tar.zst" pins.signingKey.hash}
+    install -Dm644 -t $out usr/share/cachyos-eac/cachyos-eac-ca.{crt,der}
+  '';
+
+  signedByCachyOS = ''
+    signed_by_cachyos() {
+      sbverify --cert ${ca}/cachyos-eac-ca.crt "$1" >/dev/null 2>&1 &&
+        [ "$(sbverify --list "$1" 2>/dev/null | grep -c '^signature')" -eq 1 ]
+    }
+  '';
+
+  systemdBoot =
+    pkgs.runCommand "systemd-boot-cachyos-signed"
+      {
+        nativeBuildInputs = [
+          pkgs.zstd
+          pkgs.sbsigntool
+        ];
+      }
+      ''
+        tar --zstd -xf ${fetchCachyOS "systemd-boot-cachyos-signed-${pins.systemdBoot.version}-x86_64.pkg.tar.zst" pins.systemdBoot.hash}
+        ${signedByCachyOS}
+        signed_by_cachyos usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed
+        install -Dm644 usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed $out/systemd-bootx64.efi
+      '';
+
+  # The options NixOS asks about; configfile checks them against the kernel's .config
+  kconfig = {
+    MODULES = "y";
+    IP_NF_MATCH_RPFILTER = "m";
+  };
+
+  kernel = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
+    pname = "linux-cachyos-eac";
+    version = kernelVersion;
+    src = fetchCachyOS "linux-cachyos-eac-${kernelVersion}-x86_64.pkg.tar.zst" pins.kernel.hash;
+    nativeBuildInputs = [
+      pkgs.zstd
+      pkgs.kmod
+      pkgs.sbsigntool
+    ];
+    buildCommand = ''
+      tar --zstd -xf $src
+      ${signedByCachyOS}
+      signed_by_cachyos usr/lib/modules/${modDirVersion}/vmlinuz
+      mkdir -p $out/lib/modules
+      cp -a usr/lib/modules/${modDirVersion} $out/lib/modules/
+      depmod -b $out ${modDirVersion}
+      touch $out/lib/modules/${modDirVersion}/modules.cer
+      ln -s lib/modules/${modDirVersion}/vmlinuz $out/bzImage
+    '';
+    passthru = {
+      inherit modDirVersion;
+      target = "bzImage";
+      kernelOlder = lib.versionOlder finalAttrs.version;
+      kernelAtLeast = lib.versionAtLeast finalAttrs.version;
+      buildDTBs = false;
+      configfile =
+        pkgs.runCommand "linux-cachyos-eac-${kernelVersion}-config" { nativeBuildInputs = [ pkgs.zstd ]; }
+          ''
+            tar --zstd -xOf ${fetchCachyOS "linux-cachyos-eac-headers-${kernelVersion}-x86_64.pkg.tar.zst" pins.kernel.headersHash} \
+              --wildcards '*/build/.config' >$out
+            ${lib.concatMapAttrsStringSep "\n" (k: v: "grep -qx CONFIG_${k}=${v} $out") kconfig}
+          '';
+      config = {
+        isSet = option: kconfig ? ${option};
+        isYes = option: (kconfig.${option} or null) == "y";
+        isEnabled =
+          option:
+          lib.elem (kconfig.${option} or null) [
+            "y"
+            "m"
+          ];
+      };
+      features = {
+        efiBootStub = true;
+        ia32Emulation = true;
+        netfilterRPFilter = true;
+      };
+      override =
+        f:
+        let
+          args = if lib.isFunction f then f { } else f;
+        in
+        lib.throwIf ((args.kernelPatches or [ ]) != [ ])
+          "linux-cachyos-eac is CachyOS's signed build; patching it means rebuilding it, which EAC rejects."
+          finalAttrs.finalPackage;
+    };
+    meta.license = lib.licenses.gpl2Only;
+  });
+
+  nvidiaModules =
+    pkgs.runCommand "linux-cachyos-eac-nvidia-open-${kernelVersion}"
+      {
+        nativeBuildInputs = [
+          pkgs.zstd
+          pkgs.kmod
+        ];
+      }
+      ''
+        tar --zstd -xf ${fetchCachyOS "linux-cachyos-eac-nvidia-open-${kernelVersion}-x86_64.pkg.tar.zst" pins.kernel.nvidiaOpenHash}
+        dir=usr/lib/modules/${modDirVersion}/extramodules
+        version=$(modinfo -F version $dir/nvidia.ko.zst)
+        if [ "$version" != ${nvidiaVersion} ]; then
+          echo "CachyOS's nvidia.ko is $version, nvidiaVersion is ${nvidiaVersion}" >&2
+          exit 1
+        fi
+        mkdir -p $out/lib/modules/${modDirVersion}
+        cp -a $dir $out/lib/modules/${modDirVersion}/
+        # nixpkgs' module aggregator concatenates a .ko.cer per external module
+        for m in $out/lib/modules/${modDirVersion}/extramodules/*.ko.zst; do
+          touch "''${m%.zst}.cer"
+        done
+      '';
+
+  nvidia =
+    (pkgs.linuxPackages.nvidiaPackages.mkDriver {
+      version = nvidiaVersion;
+      inherit (pins.nvidia)
+        sha256_64bit
+        openSha256
+        settingsSha256
+        persistencedSha256
+        ;
+    }).overrideAttrs
+      (old: {
+        passthru = old.passthru // {
+          open = nvidiaModules;
+        };
+      });
+
+  linuxPackages = lib.makeExtensible (_: {
+    inherit kernel;
+    inherit (pkgs) stdenv;
+    inherit (kernel) kernelOlder kernelAtLeast;
+    # The only NVIDIA driver this kernel can use is the one matching the signed modules
+    nvidiaPackages = {
+      stable = nvidia;
+      production = nvidia;
+      latest = nvidia;
+    };
+  });
+
+  eacStatus = pkgs.fetchurl {
+    url = "https://raw.githubusercontent.com/CachyOS/CachyOS-Settings/a34509d12702545b5b4c9422f7da108f4173fa83/usr/bin/eac-status";
+    hash = "sha256-Le1O7uu0VkMkOzCEA3BjjPuG+LAoNa8uHxaYX5R/B+M=";
+  };
+in
+{
+  inherit
+    nvidiaVersion
+    ca
+    signedByCachyOS
+    systemdBoot
+    kernel
+    nvidiaModules
+    linuxPackages
+    eacStatus
+    ;
+}
+
+```
+
+`ci.sh`:
+
+```sh
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+ref=origin/main
+workflow=.github/workflows/check.yml
+
+names=()
+runs=()
+eval "$(nix run --inputs-from ./tests nixpkgs#yq -- -r \
+  '.jobs[].steps[] | select(.run) | "names+=(\(.name | @sh)); runs+=(\(.run | @sh))"' \
+  "$workflow")"
+
+if git rev-parse --verify --quiet "$ref" >/dev/null \
+   && ! git diff --quiet "$ref" -- "$workflow"; then
+  echo "⚠  $workflow differs from $ref — these commands will run as $(whoami):"
+  echo "----------------------------------------"
+  printf '%s\n' "${runs[@]}"
+  echo "----------------------------------------"
+  [ -t 0 ] || { echo "refusing to auto-run a modified workflow non-interactively."; exit 1; }
+  read -rp "Proceed? [y/N] " reply
+  [ "$reply" = y ] || [ "$reply" = Y ] || { echo "aborted."; exit 1; }
+fi
+
+duration() {
+  if [ "$1" -ge 60 ]; then
+    printf '%dm %02ds' $(($1 / 60)) $(($1 % 60))
+  else
+    printf '%ds' "$1"
+  fi
+}
+
+results=()
+width=0
+for name in "${names[@]}"; do
+  [ "${#name}" -gt "$width" ] && width=${#name}
+done
+failed=0
+for i in "${!runs[@]}"; do
+  echo
+  echo "» ${names[i]}"
+  start=$SECONDS
+  if bash -euo pipefail -c "${runs[i]}"; then
+    mark=✓
+  else
+    mark=✗
+    failed=$((failed + 1))
+  fi
+  results+=("$(printf '%s %-*s  %s' "$mark" "$width" "${names[i]}" "$(duration $((SECONDS - start)))")")
+done
+
+commit=$(git rev-parse --short HEAD 2>/dev/null || echo none)
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  commit+=" (with uncommitted changes)"
+fi
+
+echo
+echo '```txt'
+echo "nixos-eac ci.sh"
+echo "commit  $commit"
+echo "nix     $(nix --version 2>/dev/null | sed 's/^nix (Nix) //')"
+echo "kernel  $(uname -r)"
+echo
+printf '%s\n' "${results[@]}"
+echo
+if [ "$failed" -eq 0 ]; then
+  echo "passed"
+else
+  echo "failed: $failed of ${#runs[@]} steps"
+fi
+echo '```'
+
+[ "$failed" -eq 0 ]
+
+```
+
+`eac-system.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cachyos = import ./cachyos.nix { inherit lib pkgs; };
+
+  lsm = [
+    "landlock"
+    "lockdown"
+    "yama"
+    "integrity"
+    "bpf"
+  ];
+  kernelParams = {
+    lockdown = "integrity";
+    "iommu.passthrough" = "0";
+    intel_iommu = "on";
+    "module.sig_enforce" = "1";
+    "sysctl.kernel.kexec_load_disabled" = "1";
+  };
+  forbiddenKernelParams = [
+    "iommu=pt"
+    "iommu=off"
+    "amd_iommu=pt"
+    "amd_iommu=off"
+  ];
+
+  required = kernelParams // {
+    lsm = lib.concatStringsSep "," lsm;
+  };
+  contradicts =
+    param:
+    let
+      kv = builtins.match "([^=]+)=(.*)" param;
+    in
+    lib.elem param forbiddenKernelParams
+    || (kv != null && required ? ${lib.head kv} && required.${lib.head kv} != lib.last kv);
+  contradicting = lib.filter contradicts config.boot.kernelParams;
+  unsigned = lib.filter (p: p != cachyos.nvidiaModules) config.boot.extraModulePackages;
+  inherit (config.hardware) nvidia;
+in
+{
+  eac.isEacSystem = true;
+  system.nixos.tags = [ "eac" ];
+  boot = {
+    kernelPackages = lib.mkForce cachyos.linuxPackages;
+    kernelParams = lib.mapAttrsToList (k: v: "${k}=${v}") kernelParams;
+  };
+  security.lsm = lib.mkForce lsm;
+  programs.nix-ld.enable = true;
+  systemd = {
+    # EAC's installer puts easyanticheat_eos and its units here
+    tmpfiles.rules = [
+      "d /usr/local/bin 0755 root root -"
+      "d /usr/lib/systemd/system/sockets.target.d 0755 root root -"
+    ];
+    services.eac-boot-check = {
+      description = "Check that CachyOS's signed systemd-boot started this boot";
+      wantedBy = [ "multi-user.target" ];
+      before = [ "display-manager.service" ];
+      unitConfig.RequiresMountsFor = config.boot.loader.efi.efiSysMountPoint;
+      path = [ pkgs.sbsigntool ];
+      serviceConfig = {
+        Type = "oneshot";
+        RemainAfterExit = true;
+        StandardOutput = "journal+console";
+        TimeoutStartSec = 60;
+      };
+      script = ''
+        ${cachyos.signedByCachyOS}
+        loader=$(tail -c +5 /sys/firmware/efi/efivars/LoaderImageIdentifier-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f 2>/dev/null | tr -d '\0')
+        if [ -n "$loader" ] && signed_by_cachyos "${config.boot.loader.efi.efiSysMountPoint}''${loader//\\//}"; then
+          exit 0
+        fi
+        echo
+        echo "WARNING: this EAC boot was started by ''${loader:-an unknown bootloader}, not CachyOS's signed"
+        echo "systemd-boot, so EAC will refuse it. Reboot into your normal system and run: sudo eac-boot"
+        echo
+        sleep 15
+      '';
+    };
+  };
+
+  assertions = [
+    {
+      assertion = contradicting == [ ];
+      message = "nixos-eac: these kernel parameters contradict EAC's requirements: ${toString contradicting}";
+    }
+    {
+      assertion = nvidia.enabled -> nvidia.open == true;
+      message = "nixos-eac: CachyOS only signs NVIDIA's open kernel modules, set hardware.nvidia.open = true.";
+    }
+    {
+      assertion = nvidia.enabled -> nvidia.package.version == cachyos.nvidiaVersion;
+      message = ''
+        nixos-eac: hardware.nvidia.package is ${nvidia.package.version}, but CachyOS's signed modules need ${cachyos.nvidiaVersion}.
+        Leave it at its default, or set it to config.boot.kernelPackages.nvidiaPackages.stable, production or latest,
+        which in the EAC boot are all that driver.
+      '';
+    }
+  ];
+  warnings = lib.optional (unsigned != [ ]) ''
+    nixos-eac: these kernel modules aren't signed by CachyOS and won't load in the EAC boot: ${
+      lib.concatMapStringsSep ", " lib.getName unsigned
+    }
+  '';
+}
+
+```
+
+`flake.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{
+  description = "Easy Anti-Cheat Linux v2 compliance for NixOS";
+
+  outputs = _: {
+    nixosModules.default = ./module.nix;
+  };
+}
+
+```
+
+`module.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{
+  config,
+  lib,
+  pkgs,
+  modulesPath,
+  extendModules,
+  ...
+}:
+let
+  cfg = config.eac;
+  esp = config.boot.loader.efi.efiSysMountPoint;
+  lanzaboote = config.boot.lanzaboote or { };
+  sbctlKeys = "${lanzaboote.pkiBundle or "/var/lib/sbctl"}/keys";
+
+  cachyos = import ./cachyos.nix { inherit lib pkgs; };
+
+  eacSystem = extendModules {
+    modules = [
+      "${modulesPath}/system/activation/no-clone.nix"
+      ./eac-system.nix
+    ];
+  };
+
+  common = ''
+    die() {
+      echo "$(basename "$0"): $*" >&2
+      exit 1
+    }
+    if [ "$(id -u)" -ne 0 ]; then
+      die "run this with sudo"
+    fi
+
+    esp=${esp}
+    ca=${cachyos.ca}/cachyos-eac-ca.crt
+    label="NixOS EAC"
+    loader='\EFI\cachyos-eac\systemd-bootx64.efi'
+    entry=eac-nixos.conf
+
+    ${cachyos.signedByCachyOS}
+
+    efivar() {
+      tail -c +5 "/sys/firmware/efi/efivars/$1-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f" 2>/dev/null | tr -d '\0' || true
+    }
+
+    copy() {
+      install -D -m644 "$1" "$esp/$2.new"
+      mv -f "$esp/$2.new" "$esp/$2"
+      if [ -n "''${3:-}" ] && ! signed_by_cachyos "$esp/$2"; then
+        die "$esp/$2 is not signed only by CachyOS"
+      fi
+    }
+
+    # Puts the EAC system $1 on the ESP behind CachyOS's signed systemd-boot
+    install_entry() {
+      copy ${cachyos.systemdBoot}/systemd-bootx64.efi EFI/cachyos-eac/systemd-bootx64.efi signed
+      copy "$1/kernel" EFI/nixos-eac/vmlinuz signed
+      copy "$1/initrd" EFI/nixos-eac/initrd
+      mkdir -p "$esp/loader/entries"
+      printf 'title NixOS (EAC)\nversion %s\nlinux /EFI/nixos-eac/vmlinuz\ninitrd /EFI/nixos-eac/initrd\noptions init=%s/init %s\n' \
+        "$(basename "$1")" "$1" "$(<"$1/kernel-params")" >"$esp/loader/entries/$entry.new"
+      mv -f "$esp/loader/entries/$entry.new" "$esp/loader/entries/$entry"
+    }
+
+    enrolled() {
+      local tmp der found=1
+      tmp=$(mktemp -d)
+      if ! sbctl --disable-landlock --quiet export-enrolled-keys --dir "$tmp/keys" >/dev/null; then
+        rm -rf "$tmp"
+        die "could not read the enrolled Secure Boot keys"
+      fi
+      openssl x509 -in "$1" -outform DER -out "$tmp/cert.der"
+      for der in "$tmp"/keys/DB/*.der; do
+        if cmp -s "$der" "$tmp/cert.der"; then
+          found=0
+        fi
+      done
+      rm -rf "$tmp"
+      return "$found"
+    }
+
+    bootnum() {
+      local partuuid
+      partuuid=$(lsblk -no PARTUUID "$(findmnt -no SOURCE "$esp")")
+      efibootmgr | grep -iF "$partuuid" | grep -iF "$loader" \
+        | sed -nE "s/^Boot([0-9A-F]{4})[* ] $label\t.*/\1/p" | head -n1 || true
+    }
+  '';
+
+  runtimeInputs = with pkgs; [
+    config.systemd.package
+    coreutils
+    diffutils
+    efibootmgr
+    gnugrep
+    gnused
+    openssl
+    sbctl
+    sbsigntool
+    util-linux
+  ];
+
+  eac-status = pkgs.runCommand "eac-status" { nativeBuildInputs = [ pkgs.makeWrapper ]; } ''
+    install -Dm755 ${cachyos.eacStatus} $out/bin/eac-status
+    substituteInPlace $out/bin/eac-status \
+      --replace-fail /usr/share/cachyos-eac/cachyos-eac-ca.crt ${cachyos.ca}/cachyos-eac-ca.crt \
+      --replace-fail /boot/vmlinuz-linux-cachyos-eac ${cachyos.kernel}/bzImage \
+      --replace-fail "sudo eac-setup boot" "sudo eac-boot"
+    patchShebangs $out/bin/eac-status
+    wrapProgram $out/bin/eac-status --prefix PATH : ${
+      lib.makeBinPath (
+        runtimeInputs
+        ++ (with pkgs; [
+          gawk
+          glibc.bin
+          gzip
+          tpm2-tools
+        ])
+      )
+    }
+  '';
+
+  eac-setup = pkgs.writeShellApplication {
+    name = "eac-setup";
+    inherit runtimeInputs;
+    text = ''
+      ${common}
+
+      yes=0
+      if [ "''${1:-}" = --yes ]; then
+        yes=1
+      fi
+
+      sb_var() {
+        [ "$(tail -c +5 "/sys/firmware/efi/efivars/$1-8be4df61-93ca-11d2-aa0d-00e098032b8c" | od -An -tu1 | tr -d ' ')" = 1 ]
+      }
+
+      if ! sb_var SecureBoot; then
+        die "Secure Boot is off"
+      fi
+      if sb_var SetupMode; then
+        die "the firmware is in Setup Mode, let Lanzaboote enroll your keys first"
+      fi
+      if [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" != 2 ]; then
+        die "no TPM 2.0 found"
+      fi
+      iommu=0
+      for table in /sys/firmware/acpi/tables/IVRS* /sys/firmware/acpi/tables/DMAR*; do
+        if [ -e "$table" ]; then
+          iommu=1
+        fi
+      done
+      if [ "$iommu" -eq 0 ]; then
+        die "the IOMMU is off in the firmware settings"
+      fi
+      if [ ! -f ${sbctlKeys}/KEK/KEK.key ] || [ ! -f ${sbctlKeys}/db/db.pem ]; then
+        die "no sbctl keys in ${sbctlKeys}"
+      fi
+
+      if enrolled "$ca"; then
+        echo "The CachyOS EAC CA is already in db."
+      else
+        if grep -qis micro-star /sys/class/dmi/id/board_vendor; then
+          echo "MSI board: Secure Boot's Image Execution Policy has to be 'Deny Execute' for every device"
+          echo "type, or the firmware starts boot files without verifying them and EAC refuses the boot."
+        fi
+        if [ "$yes" -eq 0 ]; then
+          read -r -p "Append the CachyOS EAC CA to db, signed with your KEK? [y/N] " answer
+          if [[ $answer != [yY]* ]]; then
+            die "aborted"
+          fi
+        fi
+
+        backup=/var/lib/nixos-eac/keys-$(date +%Y%m%dT%H%M%S)
+        mkdir -p "$backup"
+        sbctl --disable-landlock --quiet export-enrolled-keys --dir "$backup/before"
+        install -Dm644 ${cachyos.ca}/cachyos-eac-ca.der ${sbctlKeys}/custom/db/cachyos-eac-ca.der
+        if ! sbctl enroll-keys --append --partial db --custom --ignore-immutable; then
+          die "sbctl could not append the CA, see its output above"
+        fi
+        sbctl --disable-landlock --quiet export-enrolled-keys --dir "$backup/after"
+
+        for var in PK KEK; do
+          if ! diff -rq "$backup/before/$var" "$backup/after/$var" >/dev/null; then
+            die "$var changed, compare $backup/before and $backup/after"
+          fi
+        done
+        for der in "$backup"/before/DB/*.der; do
+          found=0
+          for new in "$backup"/after/DB/*.der; do
+            if cmp -s "$der" "$new"; then
+              found=1
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            die "$(basename "$der") is missing from db now, compare $backup/before and $backup/after"
+          fi
+        done
+        if ! enrolled "$ca"; then
+          die "the CachyOS EAC CA did not make it into db"
+        fi
+        echo "Appended the CachyOS EAC CA to db. The keys from before and after are in $backup."
+      fi
+
+      if ! cmp -s ${cachyos.systemdBoot}/systemd-bootx64.efi "$esp/EFI/cachyos-eac/systemd-bootx64.efi"; then
+        install -Dm644 ${cachyos.systemdBoot}/systemd-bootx64.efi "$esp/EFI/cachyos-eac/systemd-bootx64.efi"
+      fi
+
+      num=$(bootnum)
+      if [ -z "$num" ]; then
+        dev=$(findmnt -no SOURCE "$esp")
+        efibootmgr --quiet --create-only --disk "/dev/$(lsblk -no PKNAME "$dev")" \
+          --part "$(cat "/sys/class/block/$(basename "$dev")/partition")" \
+          --label "$label" --loader "$loader"
+        num=$(bootnum)
+        if [ -z "$num" ]; then
+          die "the '$label' firmware entry is missing after creating it"
+        fi
+      fi
+      if ! efibootmgr | grep -q "^Boot$num\*"; then
+        efibootmgr --quiet --bootnum "$num" --active
+      fi
+      # Some firmware ignores BootNext for entries that aren't in BootOrder
+      order=$(efibootmgr | sed -n 's/^BootOrder: //p')
+      if [[ ",$order," != *",$num,"* ]]; then
+        efibootmgr --quiet --bootorder "$order,$num"
+      fi
+      echo "Firmware entry: Boot$num $label"
+
+      if [ "$yes" -eq 0 ]; then
+        echo
+        ${eac-status}/bin/eac-status || true
+        echo
+        echo "Boot into EAC with: sudo eac-boot"
+      fi
+    '';
+  };
+
+  eac-boot = pkgs.writeShellApplication {
+    name = "eac-boot";
+    inherit runtimeInputs;
+    text = ''
+      ${common}
+
+      system=${eacSystem.config.system.build.toplevel}
+
+      num=$(bootnum)
+      if [ -z "$num" ]; then
+        die "there is no '$label' firmware entry, run eac-setup first"
+      fi
+      if ! enrolled "$ca"; then
+        die "the CachyOS EAC CA is not in db, run eac-setup first"
+      fi
+
+      install_entry "$system"
+
+      undo() {
+        efibootmgr --quiet --delete-bootnext || true
+        bootctl set-oneshot "" || true
+      }
+      if ! { bootctl set-oneshot "$entry" && efibootmgr --quiet --bootnext "$num"; }; then
+        undo
+        die "could not select the EAC entry for the next boot"
+      fi
+      echo "Rebooting into $(basename "$system")..."
+      if ! systemctl reboot; then
+        undo
+        die "the reboot did not start"
+      fi
+    '';
+  };
+
+  eac-default = pkgs.writeShellApplication {
+    name = "eac-default";
+    inherit runtimeInputs;
+    text = ''
+      ${common}
+
+      default=${if cfg.default then "1" else "0"}
+
+      if [ "$default" = 1 ]; then
+        # Without the CA in db the firmware would refuse CachyOS's systemd-boot and boot nothing
+        if ! enrolled "$ca"; then
+          echo "eac.default: the EAC system isn't the default boot yet, run eac-setup first" >&2
+          exit 0
+        fi
+        install_entry ${eacSystem.config.system.build.toplevel}
+        # Lanzaboote puts its own systemd-boot back here on every rebuild, before this runs
+        copy ${cachyos.systemdBoot}/systemd-bootx64.efi EFI/BOOT/BOOTX64.EFI signed
+        copy ${cachyos.systemdBoot}/systemd-bootx64.efi EFI/systemd/systemd-bootx64.efi signed
+        bootctl set-default "$entry"
+        echo "eac.default: the EAC system is the default boot"
+      elif [ "$(efivar LoaderEntryDefault)" = "$entry" ]; then
+        bootctl set-default ""
+        rm -rf "$esp/loader/entries/$entry" "$esp/EFI/nixos-eac"
+        echo "eac.default: the EAC system is no longer the default boot"
+      fi
+    '';
+  };
+
+  installBootLoader = pkgs.writeShellScript "install-bootloader-eac" ''
+    set -e
+    ${config.boot.loader.external.installHook} "$@"
+    ${lib.getExe eac-default} || echo "nixos-eac: updating the EAC boot failed, see above" >&2
+  '';
+in
+{
+  options.eac = {
+    enable = lib.mkEnableOption "an Easy Anti-Cheat Linux v2 boot, using CachyOS's signed EAC kernel";
+
+    autoEnrollKeys = {
+      enable = lib.mkEnableOption "" // {
+        description = ''
+          Whether to automatically add the CachyOS EAC CA to the Secure Boot database and create the
+          EAC firmware boot entry, once Secure Boot is on with Lanzaboote's keys.
+        '';
+      };
+    };
+
+    default = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether to boot the EAC system by default, so protected games run without eac-boot. Every
+        nixos-rebuild boot or switch then replaces Lanzaboote's systemd-boot on the ESP with
+        CachyOS's signed one, which boots the EAC entry by default and still lists the regular
+        generations, and points that entry at the new generation. The EAC kernel and initrd stay on
+        the ESP. Turning this off and rebuilding lets Lanzaboote put its own systemd-boot back.
+      '';
+    };
+
+    isEacSystem = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      internal = true;
+      description = "Whether this is the EAC system that nixos-eac builds from the host's configuration.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = pkgs.stdenv.hostPlatform.system == "x86_64-linux";
+        message = "nixos-eac: CachyOS's EAC kernel is x86_64 only.";
+      }
+      {
+        assertion =
+          (lanzaboote.enable or false)
+          && (lanzaboote.autoGenerateKeys.enable or false)
+          && (lanzaboote.autoEnrollKeys.enable or false);
+        message = ''
+          nixos-eac: EAC is only proven with this Lanzaboote setup, which leaves sbctl's keys in
+          charge of the firmware so the CachyOS EAC CA can be added to db:
+            boot.lanzaboote.enable = true;
+            boot.lanzaboote.autoGenerateKeys.enable = true;
+            boot.lanzaboote.autoEnrollKeys.enable = true;
+        '';
+      }
+    ];
+
+    environment.systemPackages = [
+      eac-setup
+      eac-status
+    ]
+    ++ lib.optional (!cfg.isEacSystem) eac-boot;
+
+    system.build = lib.mkIf (!cfg.isEacSystem) {
+      inherit eacSystem;
+      installBootLoader = lib.mkIf (lanzaboote.enable or false) (lib.mkForce installBootLoader);
+    };
+
+    systemd.services = {
+      eac-boot-cleanup = lib.mkIf (!cfg.default) {
+        description = "Remove the one-shot EAC boot entry from the ESP";
+        wantedBy = [ "multi-user.target" ];
+        unitConfig = {
+          RequiresMountsFor = esp;
+          ConditionPathExists = "${esp}/loader/entries/eac-nixos.conf";
+        };
+        serviceConfig.Type = "oneshot";
+        script = ''
+          rm -rf ${esp}/loader/entries/eac-nixos.conf ${esp}/EFI/nixos-eac
+        '';
+      };
+
+      eac-auto-enroll = lib.mkIf (cfg.autoEnrollKeys.enable && !cfg.isEacSystem) {
+        description = "Add the CachyOS EAC CA to db and create the EAC firmware boot entry";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "generate-sb-keys.service" ];
+        unitConfig = {
+          RequiresMountsFor = esp;
+          ConditionSecurity = "uefi-secureboot";
+        };
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${lib.getExe eac-setup} --yes";
+        };
+      };
+    };
+  };
+}
+
+```
+
+`pins.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{
+  kernel = {
+    version = "7.3.7-3";
+    hash = "sha256-HwFpVfMGTW0ui8KSYP62ps7hXAXOqGVqk1t1kNNNTMM=";
+    headersHash = "sha256-ti47O9YNXcJ2No9Z6FB6GKnHRYm3Id+Hf8iPH+nbyF8=";
+    nvidiaOpenHash = "sha256-3/l5p9AWC3tlnOW2xQ3ph7cXsAZ+ZGPOTxk/2hcqjfA=";
+  };
+  nvidia = {
+    version = "620.85.02";
+    sha256_64bit = "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ=";
+    openSha256 = "sha256-pMAfJikevW482raBJdRBfqMwP9tJemA2znTVJRumPCo=";
+    settingsSha256 = "sha256-FNI2CPrH4Bwde4lHH4jiR8veuZLkz9mzJqnYfRRkMws=";
+    persistencedSha256 = "sha256-VpnStvOPKS7teaUY3enObBuDSaS4F1p71ZyXBV8T8as=";
+  };
+  systemdBoot = {
+    version = "262.2_1-1";
+    hash = "sha256-VVOov5qZydkkFEFOmRT7A1YIrr8AnDea8NNnJXqt/KY=";
+  };
+  signingKey = {
+    version = "1-2";
+    hash = "sha256-qnr47+0KwggYoPxCMiFQckI3arqzJJusQVJN3ztLxI0=";
+  };
+}
+
+```
+
+`tests/eac-kernel.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{ pkgs, nixos-eac, ... }:
+pkgs.testers.runNixOSTest {
+  name = "nixos-eac-kernel";
+
+  nodes.machine = {
+    imports = [
+      nixos-eac.nixosModules.default
+      "${nixos-eac}/eac-system.nix"
+    ];
+    virtualisation = {
+      memorySize = 2048;
+      tpm.enable = true;
+      qemu.options = [
+        "-machine q35,kernel-irqchip=split"
+        "-device intel-iommu,intremap=on"
+      ];
+    };
+  };
+
+  testScript =
+    { nodes, ... }:
+    ''
+      machine.wait_for_unit("multi-user.target")
+
+      with subtest("CachyOS's EAC kernel is running"):
+          machine.succeed('test "$(uname -r)" = ${nodes.machine.boot.kernelPackages.kernel.modDirVersion}')
+
+      with subtest("The kernel command line carries EAC's options"):
+          cmdline = machine.succeed("cat /proc/cmdline").split()
+          for expected in ["lockdown=integrity", "iommu.passthrough=0", "intel_iommu=on", "module.sig_enforce=1",
+                           "sysctl.kernel.kexec_load_disabled=1", "lsm=landlock,lockdown,yama,integrity,bpf"]:
+              key = expected.split("=", 1)[0]
+              actual = [arg for arg in cmdline if arg.startswith(key + "=")]
+              t.assertEqual(actual, [expected])
+
+      with subtest("The kernel enforces what EAC checks"):
+          machine.succeed("grep -F '[integrity]' /sys/kernel/security/lockdown")
+          machine.succeed('test "$(cat /sys/module/module/parameters/sig_enforce)" = Y')
+          machine.succeed("tr ',' '\\n' < /sys/kernel/security/lsm | grep -Fx bpf")
+          machine.succeed('test "$(cat /proc/sys/kernel/kexec_load_disabled)" = 1')
+          machine.succeed("test -r /sys/kernel/btf/vmlinux")
+          machine.succeed('test "$(cat /sys/class/tpm/tpm0/tpm_version_major)" = 2')
+          machine.succeed('grep -Ex "DMA(-FQ)?" "$(readlink -f /sys/class/block/vda/device)/../iommu_group/type"')
+
+      with subtest("CachyOS-signed modules load"):
+          machine.succeed("modprobe zram && test -d /sys/module/zram")
+
+      with subtest("EAC's installer has somewhere to put its service"):
+          machine.succeed("test -d /usr/local/bin")
+          machine.succeed("test -d /usr/lib/systemd/system/sockets.target.d")
+          machine.succeed("test -e /lib64/ld-linux-x86-64.so.2")
+
+      with subtest("The boot check warns when CachyOS's systemd-boot didn't start the boot"):
+          machine.succeed("journalctl -b -u eac-boot-check | grep -F 'WARNING: this EAC boot was started by an unknown bootloader'")
+    '';
+}
+
+```
+
+`tests/flake.lock`:
+
+```lock
+{
+  "nodes": {
+    "crane": {
+      "locked": {
+        "lastModified": 1789760033,
+        "narHash": "sha256-jtT4yxZpR8seYnlCMMWSSPlFN92zO6ICuZ8pJrmi86k=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "73b980519cefc727a5f6cc8e5c0947a2f9be6edd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "flake-compat": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1767039857,
+        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "type": "github"
+      }
+    },
+    "lanzaboote": {
+      "inputs": {
+        "crane": "crane",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "pre-commit": "pre-commit",
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1790423250,
+        "narHash": "sha256-sr4Kfp6yaXUeyKL6n0Y8/ElcR3momIRC20HFc+LF22s=",
+        "owner": "nix-community",
+        "repo": "lanzaboote",
+        "rev": "c1c5edd31802d181c8aa2c71588995d93425d650",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "ref": "v1.2.0",
+        "repo": "lanzaboote",
+        "type": "github"
+      }
+    },
+    "nixos-eac": {
+      "locked": {
+        "path": "..",
+        "type": "path"
+      },
+      "original": {
+        "path": "..",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nixos",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "pre-commit": {
+      "inputs": {
+        "flake-compat": "flake-compat",
+        "nixpkgs": [
+          "lanzaboote",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1789514889,
+        "narHash": "sha256-PFD1nxptCXJyJoiYO1gf/5Vv43yqGpHtMC6LUhl9/pQ=",
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "rev": "59f4ca0d063a1a3ec722c88b51a33004862e5379",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "lanzaboote": "lanzaboote",
+        "nixos-eac": "nixos-eac",
+        "nixpkgs": "nixpkgs"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "lanzaboote",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1789889921,
+        "narHash": "sha256-aL/ogiN7qZCGeNovS1f9hX73jwYIKb4Pcq6AZm57WtY=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "1fb104a12a8667045559b2575d6d448ae2fbd99b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
+
+```
+
+`tests/flake.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{
+  description = "nixos-eac's tests";
+
+  inputs = {
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nixos-eac.url = "path:..";
+  };
+
+  outputs =
+    {
+      nixpkgs,
+      lanzaboote,
+      nixos-eac,
+      ...
+    }:
+    let
+      system = "x86_64-linux";
+      args = {
+        inherit nixpkgs lanzaboote nixos-eac;
+        pkgs = import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        };
+      };
+    in
+    {
+      checks.${system} = {
+        policy = import ./policy.nix args;
+        eac-kernel = import ./eac-kernel.nix args;
+        secure-boot = import ./secure-boot.nix args;
+        secure-boot-default = import ./secure-boot.nix (args // { default = true; });
+        secure-boot-removal = import ./secure-boot.nix (args // { removal = true; });
+      };
+    };
+}
+
+```
+
+`tests/policy.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{
+  pkgs,
+  nixpkgs,
+  lanzaboote,
+  nixos-eac,
+  ...
+}:
+let
+  inherit (nixpkgs) lib;
+
+  host =
+    modules:
+    nixpkgs.lib.nixosSystem {
+      modules = [
+        lanzaboote.nixosModules.lanzaboote
+        nixos-eac.nixosModules.default
+        {
+          nixpkgs.pkgs = pkgs;
+          system.stateVersion = "26.05";
+          fileSystems."/" = {
+            device = "/dev/vda";
+            fsType = "ext4";
+          };
+          boot.lanzaboote = {
+            enable = true;
+            pkiBundle = "/var/lib/sbctl";
+            autoGenerateKeys.enable = true;
+            autoEnrollKeys.enable = true;
+          };
+          services.xserver.videoDrivers = [ "nvidia" ];
+          hardware.nvidia.open = true;
+          eac.enable = true;
+        }
+      ]
+      ++ modules;
+    };
+
+  failed = system: map (a: a.message) (lib.filter (a: !a.assertion) system.config.assertions);
+  messages = modules: failed (host modules) ++ failed (host modules).config.system.build.eacSystem;
+
+  fails =
+    name: needle: modules:
+    let
+      found = messages modules;
+    in
+    lib.assertMsg (lib.any (lib.hasInfix needle) found) "${name}: expected a failed assertion containing '${needle}', got ${builtins.toJSON found}";
+
+  warns =
+    name: needle: modules:
+    let
+      found = (host modules).config.system.build.eacSystem.config.warnings;
+    in
+    lib.assertMsg (lib.any (lib.hasInfix needle) found) "${name}: expected a warning containing '${needle}', got ${builtins.toJSON found}";
+
+  good = host [ ];
+in
+assert lib.assertMsg (
+  messages [ ] == [ ]
+) "a compliant host has failed assertions: ${builtins.toJSON (messages [ ])}";
+assert builtins.isString good.config.system.build.toplevel.drvPath;
+assert fails "Lanzaboote without auto-enrolled keys" "only proven with this Lanzaboote setup" [
+  { boot.lanzaboote.autoEnrollKeys.enable = lib.mkForce false; }
+];
+assert fails "iommu=pt" "contradict EAC's requirements: iommu=pt" [
+  { boot.kernelParams = [ "iommu=pt" ]; }
+];
+assert fails "lockdown=confidentiality" "contradict EAC's requirements: lockdown=confidentiality" [
+  { boot.kernelParams = [ "lockdown=confidentiality" ]; }
+];
+assert fails "closed NVIDIA modules" "only signs NVIDIA's open kernel modules" [
+  { hardware.nvidia.open = lib.mkForce false; }
+];
+assert fails "mismatched NVIDIA driver" "CachyOS's signed modules need" [
+  { hardware.nvidia.package = lib.mkForce pkgs.linuxPackages.nvidiaPackages.legacy_580; }
+];
+assert warns "unsigned out-of-tree module" "won't load in the EAC boot: v4l2loopback" [
+  { boot.extraModulePackages = [ pkgs.linuxPackages.v4l2loopback ]; }
+];
+pkgs.runCommand "nixos-eac-policy" { } "touch $out"
+
+```
+
+`tests/secure-boot.nix`:
+
+```nix
+/*
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 Jaxxen
+*/
+
+{
+  pkgs,
+  lanzaboote,
+  nixos-eac,
+  default ? false,
+  removal ? false,
+  ...
+}:
+let
+  inherit (pkgs) lib;
+
+  readmeRemovalCommands = lib.pipe "${nixos-eac}/README.md" [
+    builtins.readFile
+    (lib.splitString "## Removing nixos-eac\n")
+    (lib.flip lib.elemAt 1)
+    (lib.splitString "```bash\n")
+    (lib.flip lib.elemAt 1)
+    (lib.splitString "```")
+    lib.head
+  ];
+in
+pkgs.testers.runNixOSTest {
+  name = "nixos-eac-secure-boot${lib.optionalString default "-default"}${lib.optionalString removal "-removal"}";
+  globalTimeout = 10 * 60;
+
+  nodes.machine =
+    { lib, pkgs, ... }:
+    {
+      imports = [
+        lanzaboote.nixosModules.lanzaboote
+        "${lanzaboote}/nix/tests/lanzaboote/common/lanzaboote.nix"
+        nixos-eac.nixosModules.default
+      ];
+
+      lanzabooteTest = {
+        keyFixture = false;
+        persistentRoot = true;
+      };
+      boot.lanzaboote = {
+        pkiBundle = "/var/lib/sbctl";
+        autoGenerateKeys.enable = true;
+        autoEnrollKeys.enable = true;
+      };
+      eac = {
+        enable = true;
+        autoEnrollKeys.enable = true;
+        inherit default;
+      };
+      system.switch.enable = default;
+      specialisation = {
+        regular = lib.mkIf default { configuration.eac.default = lib.mkForce false; };
+        removed = lib.mkIf removal { configuration.eac.enable = lib.mkForce false; };
+      };
+
+      image.repart.partitions = {
+        esp.repartConfig.SizeMinBytes = lib.mkForce "512M";
+        root.repartConfig.SizeMinBytes = lib.mkForce "1G";
+      };
+      virtualisation = {
+        memorySize = 2048;
+        tpm.enable = true;
+        qemu.options = [
+          "-machine kernel-irqchip=split"
+          "-device intel-iommu,intremap=on"
+        ];
+      };
+      environment.systemPackages = [
+        pkgs.efibootmgr
+        pkgs.sbctl
+      ];
+    };
+
+  testScript =
+    { nodes, ... }:
+    (import "${lanzaboote}/nix/tests/lanzaboote/common/image-helper.nix" { inherit (nodes) machine; })
+    + ''
+      eac_kernel = "${nodes.machine.system.build.eacSystem.config.boot.kernelPackages.kernel.modDirVersion}"
+      entry = "/boot/loader/entries/eac-nixos.conf"
+
+      def efivar(name):
+          return machine.succeed(
+              f"tail -c +5 /sys/firmware/efi/efivars/{name}-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f 2>/dev/null | tr -d '\\0' || true"
+          ).strip()
+
+      def eac_bootnum():
+          return machine.succeed("efibootmgr | sed -nE 's/^Boot([0-9A-F]{4})[* ] NixOS EAC\\t.*/\\1/p'").strip()
+
+      def first_in_boot_order():
+          return machine.succeed("efibootmgr | sed -n 's/^BootOrder: //p'").strip().split(",")[0]
+
+      cachyos_loader = "/boot/EFI/cachyos-eac/systemd-bootx64.efi"
+      loaders = ["/boot/EFI/BOOT/BOOTX64.EFI", "/boot/EFI/systemd/systemd-bootx64.efi"]
+
+      def check_eac_boot(loader):
+          machine.succeed(f'test "$(uname -r)" = {eac_kernel}')
+          t.assertEqual(efivar("LoaderImageIdentifier").lower(), loader)
+          machine.fail("journalctl -b -u eac-boot-check | grep -F WARNING")
+          print(machine.succeed("eac-status"))
+
+      with subtest("Lanzaboote generates and enrolls its keys"):
+          machine.wait_for_unit("generate-sb-keys.service")
+          machine.wait_for_unit("prepare-sb-auto-enroll.service")
+          machine.reboot()
+          machine.wait_for_unit("multi-user.target")
+          t.assertIn("Secure Boot: enabled (user)", machine.succeed("bootctl status"))
+
+      with subtest("eac.autoEnrollKeys adds the CachyOS EAC CA and the firmware entry"):
+          machine.wait_for_unit("eac-auto-enroll.service")
+          t.assertIn("Appended the CachyOS EAC CA to db", machine.succeed("journalctl -b -u eac-auto-enroll"))
+          t.assertNotEqual(eac_bootnum(), "")
+          machine.succeed("test -f /boot/EFI/cachyos-eac/systemd-bootx64.efi")
+          machine.succeed("systemctl restart eac-auto-enroll")
+          t.assertIn("already in db", machine.succeed("journalctl -b -u eac-auto-enroll"))
+    ''
+    + (
+      if default then
+        ''
+          with subtest("A rebuild with eac.default makes the EAC system the default boot"):
+              machine.succeed("/run/current-system/bin/switch-to-configuration boot")
+              t.assertEqual(efivar("LoaderEntryDefault"), "eac-nixos.conf")
+              for path in loaders:
+                  machine.succeed(f"cmp {cachyos_loader} {path}")
+              t.assertNotEqual(first_in_boot_order(), eac_bootnum())
+              machine.reboot()
+              machine.wait_for_unit("multi-user.target")
+              check_eac_boot("\\efi\\boot\\bootx64.efi")
+              machine.succeed(f"test -e {entry}")
+
+          with subtest("A rebuild without eac.default restores the regular boot"):
+              machine.succeed("/nix/var/nix/profiles/system/specialisation/regular/bin/switch-to-configuration boot")
+              t.assertEqual(efivar("LoaderEntryDefault"), "")
+              for path in loaders:
+                  machine.fail(f"cmp {cachyos_loader} {path}")
+              machine.succeed(f"test ! -e {entry}")
+              machine.reboot()
+              machine.wait_for_unit("multi-user.target")
+              machine.succeed(f'test "$(uname -r)" != {eac_kernel}')
+        ''
+      else if removal then
+        ''
+          ca_cert = "/var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der"
+
+          def der_hashes(directory):
+              return sorted(machine.succeed(f"sha256sum {directory}/*.der | cut -d' ' -f1").split())
+
+          def enrolled_db():
+              machine.succeed("rm -rf /tmp/enrolled && sbctl --disable-landlock --quiet export-enrolled-keys --dir /tmp/enrolled >/dev/null")
+              return der_hashes("/tmp/enrolled/DB")
+
+          with subtest("The README's removal commands put db back and remove the firmware entry and loader"):
+              ca = machine.succeed(f"sha256sum {ca_cert} | cut -d' ' -f1").strip()
+              before = der_hashes("/var/lib/nixos-eac/keys-*/before/DB")
+              t.assertNotIn(ca, before)
+              t.assertIn(ca, enrolled_db())
+              print(machine.succeed(${builtins.toJSON readmeRemovalCommands}))
+              t.assertEqual(enrolled_db(), before)
+              machine.succeed(f"test ! -e {ca_cert}")
+              t.assertEqual(eac_bootnum(), "")
+              machine.succeed("test ! -e /boot/EFI/cachyos-eac")
+
+          with subtest("With nixos-eac off, Lanzaboote boots with Secure Boot on and db stays as it was"):
+              uki = machine.succeed("basename /boot/EFI/Linux/*specialisation-removed*.efi").strip()
+              machine.succeed(f"bootctl set-oneshot {uki}")
+              machine.reboot()
+              machine.wait_for_unit("multi-user.target")
+              t.assertEqual(efivar("LoaderEntrySelected"), uki)
+              t.assertIn("Secure Boot: enabled (user)", machine.succeed("bootctl status"))
+              machine.fail("systemctl cat eac-auto-enroll.service")
+              t.assertEqual(enrolled_db(), before)
+        ''
+      else
+        ''
+          with subtest("eac-boot reboots into the EAC system through CachyOS's systemd-boot"):
+              machine.succeed("systemd-run --no-block $(command -v eac-boot)")
+              machine.connected = False
+              machine.wait_for_unit("multi-user.target")
+              check_eac_boot("\\efi\\cachyos-eac\\systemd-bootx64.efi")
+              machine.wait_until_succeeds(f"test ! -e {entry}")
+        ''
+    );
+}
+
+```
+
+`update.sh`:
+
+```sh
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 Jaxxen
+
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+if [ -z "${NIXOS_EAC_UPDATE_SHELL:-}" ]; then
+  NIXOS_EAC_UPDATE_SHELL=1 exec nix shell --inputs-from ./tests \
+    nixpkgs#coreutils nixpkgs#curl nixpkgs#gnugrep nixpkgs#gnupg nixpkgs#gnused \
+    nixpkgs#gnutar nixpkgs#jq nixpkgs#zstd \
+    -c "$PWD/update.sh" "$@"
+fi
+
+mirror=https://mirror.cachyos.org/repo/x86_64/cachyos
+fingerprint=882DCFE48E2051D48E2562ABF3B607488DB35A47
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+listing=$(curl -fsSL "$mirror/")
+
+newest() {
+  grep -oE "$1-[0-9][^\"<>/]*-$2\.pkg\.tar\.zst" <<<"$listing" \
+    | sed -E "s/^$1-//; s/-$2\.pkg\.tar\.zst$//" | sort -uV | tail -n1 || true
+}
+
+kernel=$(newest linux-cachyos-eac x86_64)
+headers=$(newest linux-cachyos-eac-headers x86_64)
+nvidia_open=$(newest linux-cachyos-eac-nvidia-open x86_64)
+boot=$(newest systemd-boot-cachyos-signed x86_64)
+key=$(newest cachyos-eac-signing-key any)
+
+if [ -z "$kernel" ] || [ -z "$boot" ] || [ -z "$key" ]; then
+  echo "Couldn't find CachyOS's EAC packages on $mirror" >&2
+  exit 1
+fi
+if [ "$headers" != "$kernel" ] || [ "$nvidia_open" != "$kernel" ]; then
+  echo "linux-cachyos-eac is $kernel, but its headers are $headers and nvidia-open is $nvidia_open. Waiting for the set."
+  exit 0
+fi
+
+current=$(nix eval --json --file pins.nix)
+cur() {
+  jq -r "$1" <<<"$current"
+}
+
+if [ "$kernel" = "$(cur .kernel.version)" ] && [ "$boot" = "$(cur .systemdBoot.version)" ] \
+   && [ "$key" = "$(cur .signingKey.version)" ]; then
+  echo "pins.nix is up to date."
+  exit 0
+fi
+
+export GNUPGHOME="$tmp/gnupg"
+mkdir -m 700 "$GNUPGHOME"
+curl -fsSL "https://keys.openpgp.org/vks/v1/by-fingerprint/$fingerprint" | gpg --batch --quiet --import
+gpg --batch --quiet --list-keys "$fingerprint" >/dev/null
+
+# Downloads $1 from the mirror, checks it against CachyOS's key and prints its hash
+fetch() {
+  curl -fsSL -o "$tmp/$1" "$mirror/$1"
+  curl -fsSL -o "$tmp/$1.sig" "$mirror/$1.sig"
+  if ! gpg --batch --quiet --trust-model always --verify "$tmp/$1.sig" "$tmp/$1" 2>/dev/null; then
+    echo "$1 doesn't carry a valid signature from CachyOS's key" >&2
+    exit 1
+  fi
+  nix hash path --mode flat --algo sha256 "$tmp/$1"
+}
+
+changes=()
+
+kernel_hash=$(cur .kernel.hash)
+headers_hash=$(cur .kernel.headersHash)
+nvidia_open_hash=$(cur .kernel.nvidiaOpenHash)
+nvidia=$(cur .nvidia.version)
+if [ "$kernel" != "$(cur .kernel.version)" ]; then
+  kernel_hash=$(fetch "linux-cachyos-eac-$kernel-x86_64.pkg.tar.zst")
+  headers_hash=$(fetch "linux-cachyos-eac-headers-$kernel-x86_64.pkg.tar.zst")
+  nvidia_open_hash=$(fetch "linux-cachyos-eac-nvidia-open-$kernel-x86_64.pkg.tar.zst")
+  nvidia=$(zstd -dc "$tmp/linux-cachyos-eac-nvidia-open-$kernel-x86_64.pkg.tar.zst" \
+    | tar -xO .PKGINFO | sed -n 's/^depend = nvidia-utils=//p')
+  if [ -z "$nvidia" ]; then
+    echo "linux-cachyos-eac-nvidia-open $kernel doesn't say which nvidia-utils it needs" >&2
+    exit 1
+  fi
+  changes+=("linux-cachyos-eac: $(cur .kernel.version) → $kernel")
+fi
+
+nvidia_run=$(cur .nvidia.sha256_64bit)
+nvidia_open_src=$(cur .nvidia.openSha256)
+nvidia_settings=$(cur .nvidia.settingsSha256)
+nvidia_persistenced=$(cur .nvidia.persistencedSha256)
+if [ "$nvidia" != "$(cur .nvidia.version)" ]; then
+  nvidia_run=$(nix store prefetch-file --json \
+    "https://download.nvidia.com/XFree86/Linux-x86_64/$nvidia/NVIDIA-Linux-x86_64-$nvidia.run" | jq -r .hash)
+  nvidia_open_src=$(nix flake prefetch --json "github:NVIDIA/open-gpu-kernel-modules/$nvidia" | jq -r .hash)
+  nvidia_settings=$(nix flake prefetch --json "github:NVIDIA/nvidia-settings/$nvidia" | jq -r .hash)
+  nvidia_persistenced=$(nix flake prefetch --json "github:NVIDIA/nvidia-persistenced/$nvidia" | jq -r .hash)
+  changes+=("NVIDIA driver: $(cur .nvidia.version) → $nvidia")
+fi
+
+boot_hash=$(cur .systemdBoot.hash)
+if [ "$boot" != "$(cur .systemdBoot.version)" ]; then
+  boot_hash=$(fetch "systemd-boot-cachyos-signed-$boot-x86_64.pkg.tar.zst")
+  changes+=("systemd-boot-cachyos-signed: $(cur .systemdBoot.version) → $boot")
+fi
+
+key_hash=$(cur .signingKey.hash)
+if [ "$key" != "$(cur .signingKey.version)" ]; then
+  key_hash=$(fetch "cachyos-eac-signing-key-$key-any.pkg.tar.zst")
+  changes+=("cachyos-eac-signing-key: $(cur .signingKey.version) → $key")
+fi
+
+{
+  sed '/^{/,$d' pins.nix
+  cat <<EOF
+{
+  kernel = {
+    version = "$kernel";
+    hash = "$kernel_hash";
+    headersHash = "$headers_hash";
+    nvidiaOpenHash = "$nvidia_open_hash";
+  };
+  nvidia = {
+    version = "$nvidia";
+    sha256_64bit = "$nvidia_run";
+    openSha256 = "$nvidia_open_src";
+    settingsSha256 = "$nvidia_settings";
+    persistencedSha256 = "$nvidia_persistenced";
+  };
+  systemdBoot = {
+    version = "$boot";
+    hash = "$boot_hash";
+  };
+  signingKey = {
+    version = "$key";
+    hash = "$key_hash";
+  };
+}
+EOF
+} >"$tmp/pins.nix"
+mv "$tmp/pins.nix" pins.nix
+
+if [ "$kernel" != "$(cur .kernel.version)" ]; then
+  title="cachyos: update linux-cachyos-eac to $kernel"
+elif [ "$boot" != "$(cur .systemdBoot.version)" ]; then
+  title="cachyos: update systemd-boot-cachyos-signed to $boot"
+else
+  title="cachyos: update cachyos-eac-signing-key to $key"
+fi
+
+body=$(
+  echo "Updates CachyOS's EAC packages in \`pins.nix\`:"
+  echo
+  printf -- '- %s\n' "${changes[@]}"
+  echo
+  echo "Every new CachyOS package carries a good signature from CachyOS's key ($fingerprint)."
+  if [ "$key" != "$(cur .signingKey.version)" ]; then
+    echo
+    echo "> [!WARNING]"
+    echo "> The CachyOS EAC CA package changed. If the certificate inside changed too, every host has to enroll"
+    echo "> it before eac-boot works again: eac.autoEnrollKeys does it on the next boot, otherwise run eac-setup."
+  fi
+  echo
+  echo "<!-- nixos-eac: ci.sh notice -->"
+  echo "> [!IMPORTANT]"
+  echo "> GitHub runs the lint, flake and policy checks, but not the VM tests yet. Run \`./ci.sh\` on a"
+  echo "> machine with KVM and paste the summary it prints at the end into this pull request."
+)
+
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  {
+    echo "title=$title"
+    echo "body<<NIXOS_EAC_EOF"
+    echo "$body"
+    echo "NIXOS_EAC_EOF"
+  } >>"$GITHUB_OUTPUT"
+fi
+echo "$title"
+echo
+echo "$body"
+
+```
