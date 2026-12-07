@@ -34,4 +34,4 @@ Multiplayer server operators and gamemode developers who need layered, **server-
 
 ## Related
 
-[[open.mp-anticheat]] · [[stp-vanguard]] · [[wellsanticheat]] · [[detector-operations]] · [[overviews/anti-cheat]]
+[[open.mp-anticheat]] · [[pawnguard]] · [[stp-vanguard]] · [[wellsanticheat]] · [[detector-operations]] · [[overviews/anti-cheat]]
