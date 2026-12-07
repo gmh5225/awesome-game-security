@@ -139,6 +139,7 @@ sources:
   - wiki/sources/descriptions/Kryx7z__Conglomerate-Cs2.md
   - wiki/sources/descriptions/W1lliam1337__cstrike2-hack.md
   - wiki/sources/descriptions/xant1nne__wallbang-rust.md
+  - wiki/sources/descriptions/SweatyHutJr__Adam.md
   - wiki/sources/descriptions/gmh5225__EFT-Veil-EFT.md
   - wiki/sources/descriptions/gmh5225__Astra.md
   - wiki/sources/descriptions/formetaohy__Lampas.md
@@ -413,7 +414,7 @@ sources:
   - wiki/sources/descriptions/MESIA-Unified__MESIA-Unified.md
   - wiki/sources/descriptions/TwilightMaharaja__PUBG-Radar.md
   - wiki/sources/descriptions/xeno646__windows-game-shader-injector.md
-updated: 2026-12-06
+updated: 2026-12-07
 confidence: high
 ---
 
@@ -535,6 +536,7 @@ Windows documents `SwapBuffers` through GDI; do not assume a similarly named wra
 - External CS2 Python overlay samples such as [[violetwing]] (Jesewe; PyMeow RPM + overlay; customtkinter config GUI; ESP/triggerbot/bunnyhop/NoFlash; cs2-dumper startup offset bootstrap; Python external tag) sit in the external overlay lane beside [[pythoncs2]] and [[titled-gui-cs2]]. (source: wiki/sources/descriptions/Jesewe__VioletWing.md)
 - Educational CS2 overlay scaffold samples such as [[cs2-external-base]] (UnnamedZ03; C++; external ESP visualization—box, health, distance, skeleton, text; overlay-side structure only without bundled memory driver; external overlay architecture starter; External tag) sit in the external overlay lane beside full-stack samples such as [[cs2-ext]] and [[pythoncs2]]. (source: wiki/sources/descriptions/UnnamedZ03__CS2-external-base.md)
 - Internal CS2 Rust DXGI/D3D11 UI samples such as [[wallbang-rust]] (xant1nne; in-process menu on the DXGI/DX11 path with optional Source 2 world-material/scene hooks; modular workspace beside [[cstrike2-hack]]; cheat / game:cs2 [Internal]) sit in the in-process DX11 overlay lane beside C++ Present-hook samples such as [[asphyxia-cs2]]. (source: wiki/sources/descriptions/xant1nne__wallbang-rust.md)
+- Internal CS2 C++ D3D11 ImGui samples such as [[adam]] (SweatyHutJr; injectable DLL + tabbed Dear ImGui config menu on DirectX 11; MinHook detours for view manipulation beside combat/movement features; cheat / game:cs2 [Internal]) sit in that in-process DX11 ImGui lane beside [[rabsztyncc-cs2-internal]] and [[conglomerate-cs2]]. (source: wiki/sources/descriptions/SweatyHutJr__Adam.md)
 - External CS2 Win32/GDI overlay samples such as [[cs2external]] (Tokyodidit; C++; transparent layered-window ESP—boxes, health bars, player names; out-of-process memory reads + JSON offsets + world-to-screen; cheat prototyping / memory analysis; External tag) sit in the external GDI overlay lane beside D3D/ImGui samples such as [[cs2-external-1]] and [[pythoncs2]]. (source: wiki/sources/descriptions/Tokyodidit__cs2External.md)
 - External CS2 GDI overlay samples such as [[cs2-external-esp]] (IMXNOOBX; C++ Visual Studio; GDI window ESP—boxes, names, health; out-of-process memory reads + handle hijacking + JSON config + offset update scripts; external cheat architecture study; External tag) sit in the external GDI overlay lane beside [[cs2external]] and [[cs2-external-base]]. (source: wiki/sources/descriptions/IMXNOOBX__cs2-external-esp.md)
 - Windows Roblox external **DirectComposition** overlay samples such as [[roblox-external-base]] (dayoungthugger; C++; D3D11 flip-sequential swapchain + ImGui + layered Win32 window; RPM via Toolhelp + direct NtRead/NtWrite syscalls beside the overlay stack) sit in the external DX11/Composition overlay lane beside [[vesta]] and educational CS2 scaffolds such as [[cs2-external-base]]. (source: wiki/sources/descriptions/dayoungthugger__roblox-external-base.md)

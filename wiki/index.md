@@ -197,6 +197,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [aarch64-sysreg-ida](entities/aarch64-sysreg-ida.md) — IDA Pro plugin: AArch64 MSR/SYS → register names; ARMv8 DB + Apple JSON; ARM OS/kernel RE (TrungNguyen1909; cheat / IDA Plugins)
 - [AfdIrpCallDispatch](entities/afd-irp-call-dispatch.md) — Afd.sys .data pointer hook on AfdIrpCallDispatch (driver communication)
 - [ActionRoguelike](entities/action-roguelike.md) — UE Roguelike sample (gameplay systems; Game Develop / Unreal source)
+- [Adam](entities/adam.md) — SweatyHutJr; C++ CS2 internal injectable DLL; client.dll offset/schema updater; aimbot/triggerbot/anti-aim/ESP-skeleton/bhop/FOV/third-person/radar; MinHook + D3D11 ImGui tabbed menu; cheat / game:cs2 [Internal]
 - [AERoot](entities/aeroot.md) — Quarkslab Android Emulator runtime root (debug pipe/ADB; custom su; no system-image rewrite)
 - [AiDA](entities/aida.md) — AI-powered IDA 9.0+ assistant for C++ game RE (cheat / IDA Plugins)
 - [AICommand](entities/ai-command.md) — ChatGPT integration with Unity Editor (API key in UserSettings; Game Engine Plugins:Unity)
