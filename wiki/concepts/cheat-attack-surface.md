@@ -4,7 +4,8 @@ kind: concept
 topics: [game-hacking, anti-cheat]
 sources:
   - wiki/sources/skills/game-hacking.md
-updated: 2026-09-13
+  - wiki/sources/descriptions/rkallwei__crab-game-server-emulator.md
+updated: 2026-12-07
 confidence: high
 ---
 
@@ -31,7 +32,7 @@ Primary-source review: 2026-09-09. Named README tools are **versioned threat-mod
 
 ## Documented boundaries
 
-In server-authoritative designs, authoritative server state, replicated client state, prediction, and presentation are distinct—investigate who validates each consequential action; do not assume a local change affects authoritative state. Raw Input can distinguish source devices of the same type but is not authentication of human intent; `SendInput` has documented integrity-level restrictions. Driver threat models must include interface access control and what privileged operations an interface exposes—a trusted signature cannot substitute for authorization or correct validation.
+In server-authoritative designs, authoritative server state, replicated client state, prediction, and presentation are distinct—investigate who validates each consequential action; do not assume a local change affects authoritative state. Community relay backends such as [[crab-game-server-emulator]] illustrate **protocol-layer hardening** when official P2P networking is abandoned: a hosted TCP control plane plus opaque, rate-limited game-packet relay can block malformed peer traffic from crashing clients without claiming to bypass platform ownership checks. (source: wiki/sources/descriptions/rkallwei__crab-game-server-emulator.md) Raw Input can distinguish source devices of the same type but is not authentication of human intent; `SendInput` has documented integrity-level restrictions. Driver threat models must include interface access control and what privileged operations an interface exposes—a trusted signature cannot substitute for authorization or correct validation.
 
 Cross-route: [[memory-acquisition-path]] for acquisition/transport, [[overviews/graphics-api]] for rendering observations, [[overviews/game-engine]] for engine authority, [[network-environment-evidence]] for restriction evidence, [[research-rigor]] for validity of implementation or detection claims.
 
