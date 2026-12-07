@@ -1025,6 +1025,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/thanhprty234/reverse-tools [Windows x64 RE toolkit and agent skill: LIEF/Capstone triage, fail-closed patch verify, PyGhidra, trace diffing, SLEIGH/Z3 MBA proofs, and VMP/Themida unpack pipelines]
 - https://github.com/SenjuWoo/reverse-this [One-click Windows RE/modkit workbench with version-pinned Ghidra, Unity/Unreal tooling, stable sandbox/bin shims, and CI]
 - https://github.com/NetVar1337/echo-reverse [Windows Tauri/React live RE workbench on Echo: memory and disassembly, game-engine inspection, Frida, kernel/network tooling, and MCP for agents]
+- https://github.com/hagnesten/plumb [Native all-in-one RE suite: multi-arch disassembler/decompiler, debugger, Gauge memory scanner, Wire network capture, binary diff, game asset viewer, and IDA/Ghidra interoperability]
 - https://github.com/lightsnow-x/cfxf-physx-collision-reader [C++17 library that walks Messiah-engine scene memory on Android ARM64 and exports live PhysX rigid bodies and collision shapes for 超凡先锋 5.5]
 - https://github.com/protonspy/harness-for-rea [Desktop and TUI orchestrator for authorized binary RE: Docker-sandboxed Claude Code specialist with REA and Cheat Engine MCP integrations]
 - https://github.com/rollingrock/bethesda-modding-starter [Bootstrap for Bethesda script-extender plugin dev plus Ghidra/x64dbg MCP reverse-engineering toolchain]
@@ -5304,6 +5305,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Oliver-1-1/EtwKeyboardDetection [ETW]
 - https://github.com/wesmar/KeyboardKit [Educational kernel-mode keylogger rootkit — intercepts keyboard IRPs for UDP logging; demonstrates stealth persistence, privilege escalation and IRP hooking for offensive security research and defensive analysis]
 - https://github.com/dungnotnull/game-cheating-exploit-detection-agent-skill [Python anti-cheat detection engine with statistical aimbot, wallhack, macro, memory-tamper, and exploit detectors plus CI-tested harness]
+- https://github.com/irev1ak1n/mobile-anticheat-research [Android case study and Kotlin harness on detecting accessibility-injected auto-fire (synthetic touch flags, InputManager verification, and blocking strategies)]
 - https://github.com/rafalimma/ModelAnti-Cheat [DayZ server-side ML anti-cheat: mission telemetry logging, feature extraction, and RandomForest aimbot/movement anomaly detection]
 - https://github.com/aadityapokhriyal/ban-hammer [CS2 behavioural ML cheat detector using match stats (K/D, speed, accuracy penalties) with EDA notebooks, feature extraction, and trained sklearn/XGBoost models]
 
@@ -5431,6 +5433,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gem3match-dev/pe-obfuscation-detection [PE XOR obfuscation detector using disassembly coverage (not entropy) with key recovery; CLI peobf and Windows GUI PE Doctor Pro]
 - https://github.com/cognis-digital/packpeek [Static C CLI packer/loader fingerprinter for UPX, ASPack, Themida, VMProtect, and others; entropy scoring with YARA and SARIF output]
 - https://github.com/cxlines/unicode_based_source_code_obsfucation_study_2026 [Reproducible ICRAS 2026 study comparing static Unicode diagnostics (D1–D3+, Ruff) for detecting Unicode-based Python source obfuscation on controlled and upstream corpora]
+- https://github.com/SerbianCharm/masterthesis_sast [Reproducible thesis artifact evaluating Joern, Cppcheck, and Clang Static Analyzer on NIST Juliet C cases under semantics-preserving obfuscation transforms]
 
 > Detection:Android root
 - https://github.com/rushiranpise/detection [Collection of Various Root Detection Apps for Android]
