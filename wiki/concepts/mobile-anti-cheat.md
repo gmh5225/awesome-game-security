@@ -94,6 +94,7 @@ sources:
   - wiki/sources/descriptions/Leeksov__ios-mlbb-research.md
   - wiki/sources/descriptions/guampuser__RootSentry.md
   - wiki/sources/descriptions/irev1ak1n__mobile-anticheat-research.md
+  - wiki/sources/descriptions/brain584__android-anticheat-arena.md
 updated: 2026-12-07
 confidence: medium
 ---
@@ -138,6 +139,8 @@ Multi-check collections: [[flutter-tamper-detector]] (kauemurakami; Flutter Dart
 5. Environment emulation — hide emulator props or use physical devices with clean attestation; attestation relay from a second clean device via [[android-hardware-attestation-demo]] (no crypto forgery; backend nonce forwarded to an oracle) passes hardware-backed checks on rooted analysis hardware. (source: wiki/sources/descriptions/quarkslab__android-hardware-attestation-demo.md)
 
 Authorized end-to-end Android lab harness [[mobile-harness]] combines rooted emulator provisioning, Play Integrity and SSL bypass helpers, Burp/JADX/Frida MCP surfaces, and multi-pass agent audits for repeatable client-protection assessment on hardened apps and games. (source: wiki/sources/descriptions/oldboysonnt__mobile-harness.md)
+
+Open Android **userland AC crackme** [[android-anticheat-arena]] (brain584; Kotlin/JNI UI + NDK C++ protections on a minimal ammo game—multi-mirror state, native CRC integrity, forked watchdog, ptrace/suspend/RELRO·GOT/ArtMethod/timing/maps detectors; unobfuscated source vs black-box release APK; authorized bypass/detection experiments without repackaging the distributed binary) complements harness-scale audits with a focused teaching target. (source: wiki/sources/descriptions/brain584__android-anticheat-arena.md)
 
 Apply [[research-rigor]]—detectors and bypasses vary by build, OEM, and server policy; README samples are not universal recipes.
 

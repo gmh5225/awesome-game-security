@@ -254,6 +254,7 @@ sources:
   - wiki/sources/descriptions/bad-antics__rce-shield.md
   - wiki/sources/descriptions/baldspots440__R6Intel.md
   - wiki/sources/descriptions/brandenbailey23__r6-siege-battleye-launch-bug.md
+  - wiki/sources/descriptions/brain584__android-anticheat-arena.md
   - wiki/sources/descriptions/zer0condition__hv.md
   - wiki/sources/descriptions/zer0condition__Ophion.md
   - wiki/sources/descriptions/zer0condition__ZeroThreadKernel.md
@@ -1425,6 +1426,7 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 - [[anti-cheat-chrysalis]] — C/C++ reference AC / chrysalis guide (process integrity, module scan, memory pattern detection, debugger detection, overlay monitoring, kernel driver comm, OpenGL; gmh5225; Anti Cheat / guide; alias [[anticheat]]) (source: wiki/sources/descriptions/gmh5225__AntiCheat-chrysalis.md) (source: wiki/sources/descriptions/gmh5225__AntiCheat.md)
 - [[anticheat-android-cheap-engine]] — sample Android anti-cheat implementation (C/C++; open-source AC system lane; defensive researchers; gmh5225) (source: wiki/sources/descriptions/gmh5225__Anticheat-android-cheap-engine.md)
 - [[android-anti-cheat]] — open-source Android anti-cheat research (C/C++; anti-cheat, modding, hooking; codetronik; open-source AC system lane; defensive researchers) (source: wiki/sources/descriptions/codetronik__AndroidAntiCheat.md)
+- [[android-anticheat-arena]] — open Android userland AC crackme (brain584; Kotlin/JNI + NDK C++ on minimal ammo game; multi-mirror state, native CRC integrity, forked watchdog, ptrace/suspend/RELRO·GOT/ArtMethod/timing/maps detectors; unobfuscated source vs black-box release APK; authorized bypass/detection lab without repackaging distributed binary; Open Source Anti Cheat System) (source: wiki/sources/descriptions/brain584__android-anticheat-arena.md)
 - [[rebirth-guard]] — Windows C++ open-source anti-cheat library (chztbby; modding / SDK generation; Open Source Anti Cheat System lane; defensive researchers) (source: wiki/sources/descriptions/chztbby__RebirthGuard.md)
 - [[ultimate-anti-cheat]] — open-source Windows C++ anti-cheat framework (AlSch092; user-mode debug/memory-patch/runtime tamper detection; optional client-server heartbeat; configurable hybrid user-mode + kernel-assisted deployment; educational AC evaluation reference; Open Source Anti Cheat System) (source: wiki/sources/descriptions/AlSch092__UltimateAntiCheat.md)
 - [[betashield]] — C++/Boost client-side AC protection (integrity checking, process monitoring, tamper detection; Boost.Asio networking; cross-platform Boost utilities; open-source AC system lane; JackBro) (source: wiki/sources/descriptions/JackBro__BetaShield.md)
