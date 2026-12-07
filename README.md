@@ -382,6 +382,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/TLeonardUK/ds2os [Dark Souls 2]
 - https://github.com/geekrainian/killingfloor-bot-client [Killing Floor UE2.5 headless client with protocol docs, Steam auth RE, and Ghidra scripts]
 - https://github.com/MythicalFentWizard/battlebit-revival [Self-hosted BattleBit Remastered master server (.NET), launcher, and documented GameAssembly.dll auth-patch script for private clusters with optional anti-cheat hooks]
+- https://github.com/rkallwei/crab-game-server-emulator [Server-authoritative Crab Game (CGSE) backend with protocol research, lobby relay, and BepInEx client hooks to mitigate invalid-packet RDoS/crashes on abandoned P2P networking]
 - https://github.com/ljagiello/lastwar-client [Go reimplementation of Last War mobile client networking: GSL RSA/AES bootstrap, SFS2X framing, and SFSObject codec with live protocol documentation]
 - https://github.com/Bratah123/Spirit-PTCGO [Pokemon TCG Online private server emulator]
 - https://github.com/DragonMinded/bemaniutils [RE toolkit for BEMANI arcade titles: network service emulation, packet sniff/redirect/reconstruct, and binary asset unpack/repack utilities]
@@ -1174,6 +1175,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/robbe1912/motorstorm-mv-recomp [Source-only PS3 MotorStorm Monument Valley static recompilation and translation tooling (ps3recomp-based) for authorized local RE and native Windows experiments]
 - https://github.com/MormonFTP-hub/gt5-recomp [Gran Turismo 5 (PS3) static recompilation to native Windows/Linux via ps3recomp: PPC/SPU lift, D3D12/Vulkan RSX runtime, launcher installer, and documented modding pipeline (BYO disc)]
 - https://github.com/TalhaMudo/NFSU2Recomp [Static recompilation pipeline and runtime lifting Need for Speed: Underground 2 (Win32/x86, D3D9) to native ARM64 macOS with documented RE tooling]
+- https://github.com/fthomys/ReSettlered4 [Static recompilation of The Settlers IV Gold (Win32/x86) to native C with SDL3 runtime and documented reverse-engineering pipeline; BYO game files]
 - https://github.com/Mag1cByt3s/mha2-remastered [Clean-room x86-32 to Linux x86_64 static recompiler plus OpenGL 3.3 remaster runtime for Moorhuhn Adventure 2 (BYO legal game copy)]
 - https://github.com/ranggacasper/mostwanted-android [Unofficial Android arm64 port of NFS Most Wanted (Xbox BE) via XboxXBE-Recomp static lifting, Vulkan/SDL3 runtime, and Black-Android host; BYO assets]
 - https://github.com/Chizuui/Carbon-Android [Unofficial Android arm64 port of Need for Speed: Carbon (Xbox) via XboxXBE-Recomp static lift, Vulkan renderer, SDL3 input, and extended graphics options; BYO game assets]
@@ -3127,6 +3129,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/redecorate/Holodori-Kernel-Bypass [Userspace emulation of Hololive Dreams usrdrv017964 kernel anti-cheat for Wine/Proton]
 - https://github.com/AlexPfaltz/wine-impact-build [CI-built Wine ntoskrnl.exe patches and deploy scripts to run Impact/MRAC (Allods Online) anti-cheat under Proton/Wine with stubbed kernel exports]
 - https://github.com/dazi2011/crossover-patcher [Experimental CrossOver patcher to improve compatibility with Windows games protected by anti-cheat]
+- https://github.com/macprotips/GPTK-Patcher-Tool [macOS SwiftUI tool to swap Game Porting Toolkit, DXMT, DXVK, and MoltenVK inside CrossOver bottles for newer graphics stacks]
 - https://github.com/Zagrios/Obelisk [Open-source Apple silicon macOS launcher for Steam/Epic/GOG with Voile Wine runtime and voile-lkd for Windows and Linux anti-cheat–supported titles]
 - https://github.com/CDJuaum/RunEXE [Python PE analyzer and Wine launcher that flags kernel anti-cheat/DRM blockers and auto-provisions prefixes and dependencies before running Windows games on Linux]
 - https://github.com/Glory42/RigCheck [Rust Linux desktop app that verdicts Steam games against your hardware, ProtonDB, and anti-cheat Linux blockers; local-first]
@@ -3135,6 +3138,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/miyu-agent/game-compat [Agent skill and CLI aggregating ProtonDB, AreWeAntiCheatYet, caniplayonlinux, Steam Deck verification, and MacGamingDB for Linux/Mac playability and anti-cheat status]
 - https://github.com/cookisx682-dotcom/psi [Python Steam client enhancer for Linux: in-library ProtonDB ratings, anti-cheat Linux compatibility panels, collections, and store warnings without patching Steam]
 - https://github.com/ertunc-ozbay/pointblank-linux [Rust standalone launcher to run Point Blank (Zepetto/TAM) on Linux with unmodified CheatBlocker anti-cheat via Wine-GE/Proton, TLS-aligned runner, and prefix setup]
+- https://github.com/nhaas11/epic-fortnite-opensuse [openSUSE Tumbleweed setup script for official Epic Launcher Fortnite with EAC: Secure Boot, kernel cmdline, SELinux, and Proton/controller fixes (no bypass)]
 - https://github.com/BlaMacfly/ArchMod [Native Rust/Tauri cheat panel for Steam games on Proton: launch Windows trainers in the correct prefix, scan memory natively, and share community address profiles]
 - https://github.com/DeckCheatz/DeckCheatz [AGPL Rust trainer launcher for Steam Deck and Linux with Flatpak/Nix packaging and Proton/Wine-friendly trainer UI]
 - https://github.com/Qiming-Liu/Decky-Game-Cheats-Manager [Decky Loader plugin to search, download, and launch Game Cheats Manager trainers on Steam Deck with Proton sidecars and per-game associations]
@@ -5825,6 +5829,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/MustardChef/WSABuilds
 - https://github.com/LSPosed/WSA-Kernel-SU [WSA with KernelSU]
 - https://github.com/wesmar/wsa-next [AOSP Android 15 images for Microsoft WSA 2407 on Windows 11 — C++23 installer, Google Play, ARM64 ndk_translation, root via Windows Hello]
+- https://github.com/Ognisty321/WSA-AOSP [Unofficial WSA builds with Android 17 AOSP, Linux 6.18 kernel, Google Play, and optional Magisk/KernelSU root variants]
 
 ## Windows Emulator
 - https://github.com/brunodev85/winlator [Android application for running Windows applications with Wine and Box86/Box64]
