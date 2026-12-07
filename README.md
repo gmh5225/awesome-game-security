@@ -3484,6 +3484,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/unicbda-droid/cachyos-eac-secure-boot [CachyOS dual UEFI boot paths: daily Secure Boot GRUB plus CachyOS-signed EAC kernel (lockdown=integrity, module.sig_enforce) for Easy Anti-Cheat Linux v2]
 - https://github.com/firesand/Gentoo-EAC-v2-Fortnite [Gentoo tutorial and scripts for EAC Linux v2 on existing installs: CachyOS-signed systemd-boot and linux-cachyos-eac boot entry, OpenRC Epic service adapter, and pinned NVIDIA modules for Fortnite]
 - https://github.com/txg0fk3/nix-cachyos-eac [Self-updating Nix flake for CachyOS Easy Anti-Cheat Linux v2 kernel, signed systemd-boot, CA material, and Epic easyanticheat_eos service with signature preservation]
+- https://github.com/jaxxen-dev/nixos-eac [NixOS flake/module for EAC Linux v2: CachyOS-signed kernel and systemd-boot beside Lanzaboote, build-time compliance policy checks, and eac-setup/eac-status tooling]
 - https://github.com/Sinclairq/hiearchy-eac [Integrity Checks]
 - https://github.com/Rat431/EAC_Emu [Simple EasyAntiCheat x64 emulator]
 - https://github.com/xBrunoMedeiros/eac-overlay [EAC Overlay]
