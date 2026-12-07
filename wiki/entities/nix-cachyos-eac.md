@@ -18,7 +18,7 @@ Flakes, overlays, and **NixOS modules** (Nix) plus a **Python updater** sync pin
 
 ## Positioning
 
-Complements experimental boot-path flake [[eac-nix]] and distro guides [[cachyos-eac-secure-boot]], [[gentoo-eac-v2-fortnite]], [[easyanticheat-voidlinux]], [[eacv2-artix-linux]], and compliance auditing [[eac-compliance]] within the **NixOS EAC Linux v2** lane beside [[easy-anti-cheat]].
+Complements experimental boot-path flake [[eac-nix]], Lanzaboote-integrated module [[nixos-eac]], and distro guides [[cachyos-eac-secure-boot]], [[gentoo-eac-v2-fortnite]], [[easyanticheat-voidlinux]], [[eacv2-artix-linux]], and compliance auditing [[eac-compliance]] within the **NixOS EAC Linux v2** lane beside [[easy-anti-cheat]].
 
 ## Links
 
@@ -26,4 +26,4 @@ Complements experimental boot-path flake [[eac-nix]] and distro guides [[cachyos
 
 ## Related
 
-[[eac-nix]] · [[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[gentoo-eac-v2-fortnite]] · [[easyanticheat-voidlinux]] · [[eacv2-artix-linux]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
+[[eac-nix]] · [[nixos-eac]] · [[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[gentoo-eac-v2-fortnite]] · [[easyanticheat-voidlinux]] · [[eacv2-artix-linux]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]

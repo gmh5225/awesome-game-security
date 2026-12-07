@@ -18,7 +18,7 @@ Deploys a dedicated gaming configuration beside a normal NixOS system. Nix plus 
 
 ## Positioning
 
-Parallels distro-specific EAC Linux v2 stacks [[gentoo-eac-v2-fortnite]], [[easyanticheat-voidlinux]], and guides [[cachyos-eac-secure-boot]], [[eac-compliance]], with complementary Nix flakes [[nix-cachyos-eac]] (CachyOS mirror packaging + self-update) and this repo’s **declarative NixOS** boot-path map—compliant platform-trust study, not bypass.
+Parallels distro-specific EAC Linux v2 stacks [[gentoo-eac-v2-fortnite]], [[easyanticheat-voidlinux]], and guides [[cachyos-eac-secure-boot]], [[eac-compliance]], with complementary Nix flakes [[nix-cachyos-eac]] (CachyOS mirror packaging + self-update), [[nixos-eac]] (Lanzaboote-aware module + build-time EAC policy checks), and this repo’s **declarative NixOS** boot-path map—compliant platform-trust study, not bypass.
 
 ## Links
 
@@ -26,4 +26,4 @@ Parallels distro-specific EAC Linux v2 stacks [[gentoo-eac-v2-fortnite]], [[easy
 
 ## Related
 
-[[nix-cachyos-eac]] · [[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[easyanticheat-voidlinux]] · [[gentoo-eac-v2-fortnite]] · [[tuxgate]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
+[[nix-cachyos-eac]] · [[nixos-eac]] · [[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[easyanticheat-voidlinux]] · [[gentoo-eac-v2-fortnite]] · [[tuxgate]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
