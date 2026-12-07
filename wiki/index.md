@@ -4676,6 +4676,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [WubbabooMark](entities/wubbaboomark.md) — debugger-use / anti-anti-debug trace detector (Ghidra/IDA/OllyDbg/x32dbg/x64dbg/WinDbg; Anti Debugging)
 
 - [win11_apk_installer](entities/win11-apk-installer.md) — Win11 APK installer (Python; WSA / Android-on-Windows)
+- [WSA-AOSP](entities/wsa-aosp.md) — unofficial WSA with AOSP Android 17 guest + Linux 6.18 kernel on Microsoft host (gfxstream/Mesa/ANGLE; GApps/NoGApps; Berberis/Houdini + wsapad; KernelSU/Magisk root variants; Ognisty321; Cheat WSA)
 - [WSA Builds](entities/wsa-builds.md) — customized WSA build distribution (Magisk/KernelSU + optional GApps; automation scripts; install/troubleshoot/recovery docs; MustardChef)
 - [WSA Kernel Build](entities/wsa-kernel-build.md) — Docker-based WSA Linux kernel build environment (x86_64/arm64 cross-compilation; reproducible local/CI builds; custom kernel testing/instrumentation; KiruyaMomochi; Cheat Build WSA Kernel with Docker)
 - [WSA Kernel SU](entities/wsa-kernel-su.md) — kernel module for `/system/xbin/su` on WSA/Android kernels (syscall hooks; credential/SELinux root; optional stealth; LSPosed; Cheat WSA with KernelSU)
