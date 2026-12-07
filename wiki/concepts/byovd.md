@@ -39,6 +39,7 @@ sources:
   - wiki/sources/descriptions/1337kenzo__gdrv-loader-updated.md
   - wiki/sources/descriptions/AmitMoshel1__gdrv_sys_exploit.md
   - wiki/sources/descriptions/hfiref0x__KDU.md
+  - wiki/sources/descriptions/hfiref0x__TDL.md
   - wiki/sources/descriptions/hacksysteam__HackSysExtremeVulnerableDriver.md
   - wiki/sources/descriptions/AmenHermano144__Anti-cheat-Kernel-Driver.md
   - wiki/sources/descriptions/gmh5225__zam64-zemina.md
@@ -124,7 +125,7 @@ sources:
   - wiki/sources/descriptions/LongpanZhou__BYOVD-AI-Guide.md
   - wiki/sources/descriptions/chemsse576__BYOVDHunter.md
   - wiki/sources/descriptions/DeathShotXD__0xCr0ssCrush.md
-updated: 2026-12-03
+updated: 2026-12-07
 confidence: high
 ---
 
@@ -269,6 +270,8 @@ Gigabyte **`gdrv64.sys`/`gdrv.sys`** loader research such as [[gdrv-loader]] (gm
 Intel **`iqvw64e.sys`** (Nal diagnostics) CVE-2015-2291 PoC such as [[cve-2015-2291]] (gmh5225; IOCTL-based arbitrary kernel memory R/W via the vulnerable Nal driver; `NtQuerySystemInformation` kernel-base leak for privilege escalation; foundational Intel BYOVD backend reused by kdmapper-family mappers such as [[saturn-mapper]] and [[kdu]]) sits in the canonical cheat / vulnerable-driver research lane. (source: wiki/sources/descriptions/gmh5225__CVE-2015-2291.md) External game cheats such as [[dayz-esp]] (cmachale14-eng; MinGW C++20; DX11/Win32 ImGui overlay; `iqvw64e.sys` kernel cross-process reads for [[battleye]]-protected DayZ entity/item ESP) illustrate the same Intel Nal backend backing live protected-process memory access beside custom mapped drivers. (source: wiki/sources/descriptions/cmachale14-eng__DayZESP.md)
 
 Multi-provider unsigned-driver mappers such as [[kdu]] (Kernel Driver Utility; hfiref0x; extensible vulnerable-driver providers across Intel/ASUS/MSI/Gigabyte families; automated DSE bypass, PE map, cleanup) sit in the canonical cheat / driver-mapper research lane. (source: wiki/sources/descriptions/hfiref0x__KDU.md)
+
+**VBoxDrv**-based driverless ring-0 loaders such as [[tdl]] (hfiref0x; bootstrap shellcode + DeviceIoControl handshakes; embedded vulnerable VBoxDrv generations; DSE bypass without `g_CiOptions` patch; Turla/AcidBox-class signed-driver abuse study) sit beside generic mappers as a PatchGuard-friendlier unsigned-load variant. (source: wiki/sources/descriptions/hfiref0x__TDL.md)
 
 Lenovo diagnostics driver mapper research such as [[lenovo-mapper]] (gmh5225; **`LenovoDiagnosticsDriver.sys`** memory-access IOCTLs → manual unsigned driver map) targets the same BYOVD unsigned-load lane through a single OEM signed-driver backend. (source: wiki/sources/descriptions/gmh5225__lenovo_mapper.md)
 

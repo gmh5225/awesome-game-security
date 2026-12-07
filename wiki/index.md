@@ -4172,6 +4172,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [TaskScheduler](entities/task-scheduler.md) — cross-platform fiber-based C++ task scheduler (multi-threaded jobs, task grouping, work-stealing; Windows/POSIX; tests/examples; Game Engine / Task Scheduler)
 - [TeeForge-CD](entities/tee-forge-cd.md) — mcxiaochenn; Rust Magisk/KernelSU/APatch module + Vue WebUI/CLI; boot refresh of Tricky Store/TEESimulator/OHKM targets, resetprop hide helper, optional bootloader masking, Keybox from public pool or Qualcomm RKP (Play Integrity; Cheat / Magisk)
 - [TDE](entities/tde.md) — Themida IDA plugin / Fix Themida (devirtualization engine; sodareverse)
+- [TDL](entities/tdl.md) — hfiref0x; VBoxDrv x64 driver loader; bootstrap shellcode + DeviceIoControl maps driverless ring-0 images; DSE bypass without `g_CiOptions` (PatchGuard-friendly); Turla/AcidBox-class signed-driver abuse study; kernel security / AC threat research
 - [Terminator](entities/terminator.md) — BYOVD AV/EDR/AC process terminator via Zemana `zam64.sys` (arbitrary process-termination IOCTL; gmh5225)
 - [Termux](entities/termux-app.md) — Android terminal / Linux env (no-root; pkg+apt / proot; Cheat Terminal Emulator)
 - [TECNO BG6 Root](entities/tecno-bg6-root.md) — daniil43ru; TECNO Spark Go 2024 (BG6, Unisoc UMS9230, Android 13) BootROM CVE-2022-38694 + spd_dump/FDL unlock, Magisk `boot_a` with vbmeta/AVB 64 MiB constraints, flash/restore scripts, Termux/tsu lab; cheat / Android Bootloader Bypass
