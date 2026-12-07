@@ -4535,6 +4535,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ekknod/EC [Testing Framework]
 - https://github.com/KuryCat/GhostJoin [Minimal Python Minecraft Java protocol client for authorized anti-bot/anti-cheat stress testing]
 - https://github.com/u8012146108-bit/anticheat-qa [Fabric 1.21 client mod for anti-cheat QA—observes, visualizes, logs, and simulates server-side detections without enabling cheats]
+- https://github.com/brain584/android-anticheat-arena [Open Android userland anti-cheat crackme: ammo logic, integrity checks, and watchdogs for authorized bypass vs detection experiments]
 - https://github.com/EnderDevelopment/roblox-speed-tester [Roblox Luau LocalScript with GUI to ramp movement speed and observe server rollback while exercising movement anti-cheat during development]
 - https://github.com/BonzeD/deadline_cheat_testAnticheat [Roblox Luau research client (ESP, aimbot, triggerbot, movement/bypass experiments) for exercising anti-cheat on an owner-authorized place, with mock-based tests]
 - https://github.com/JoshKappler/laneguard [Behavioral anti-cheat test bench simulating a lane-change mobile skill game with attacker ladder, detector ensemble, ROC calibration, and economy analysis]
@@ -5178,6 +5179,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [User-mode C++ Anti-Cheat written for German Roleplay Server GVMP.de](https://github.com/divodeuxsevres/gvmp-anticheat)
 - https://github.com/ricardoofnl/open.mp-anticheat [Native open.mp C++ component that detects client mods via self-memory reads vs known cheat signatures]
 - https://github.com/RaihanPrnwd/omp-aegis [MIT Pawn include and filterscript: four-layer server-side anti-cheat for open.mp and SA:MP with Pawn.RakNet, weapon-config, ColAndreas, optional SKY, and 26 protection modules]
+- https://github.com/imtriplen/pawnguard [Drop-in open.mp (SA-MP) Pawn anti-cheat include with 53 detection codes for movement, combat, economy, and connection abuse]
 - https://github.com/AmirrezaJaberi/FIREAC [Free FiveM anti-cheat resource with client and server checks for ESX, QBCore, and standalone servers, plus admin tooling]
 - https://github.com/peleg-development/SecureServe-AC [Open-source FiveM anti-cheat resource with client and server detections for executors, entity abuse, and common client exploits]
 - https://github.com/adem-hosni/AtomicShieldClient [Multi-layered FiveM anti-cheat client with tray agent, manual-map loader, and runtime guards]
@@ -5228,6 +5230,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/MeuxyVex/Snare [Agentless VM-side sandbox (early) for game developers to run cheats beside a title, baseline-diff host observations (memory, processes, drivers, network), and report game-symbol-aware cheat impact]
 - https://github.com/swimchicken777/reshield [Agent Skill and CLI scanner that scores shipped game/app builds for AI-assisted reverse-engineering exposure (source maps, symbols, keys) with SARIF and fix guidance for Unity, Unreal, Godot, and native targets]
 - https://github.com/ohmk1811/MobSentry [Evidence-first static analyzer for Android APK and iOS IPA with SSL pinning, root/jailbreak, and anti-instrumentation findings plus stack-aware bypass guidance and PDF reports]
+- https://github.com/brianwang/frida-android-audit [White-hat Frida and static toolkit auditing root, anti-debug, SSL pinning, and signature checks with evidence reports (OWASP MASTG L1–L3)]
 - https://github.com/xunyyds/litmus [Android tamper-detection benchmark with scored vectors for Frida, Xposed, Zygisk, repack, and emulator checks; reproducible JSON runs and blind-spot reporting]
 - https://github.com/5hux1n/bytedance-jb-research [Documented iOS RE of ByteDance apps’ shared jailbreak, injection, and device-integrity detection (static Capstone/ObjC indexing plus read-only Frida validation)]
 - https://github.com/Leeksov/ios-mlbb-research [Documented iOS Mobile Legends reverse-engineering of ByteDance GSDK integrity layers, Navi VM, native/managed AC checks, and transport without distributing bypass tooling]
