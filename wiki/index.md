@@ -1165,6 +1165,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Divert (WinDivert)](entities/divert.md) — WFP kernel-driver packet capture/divert; user-mode intercept/modify/drop/inject (C; cheat / Packet Divert; basil00)
 - [Diglett](entities/diglett.md) — kernel-mode stealth PoC; hide system threads + alter entry-address visibility; driver + client (Rwkeith; README Hide Kernel Thread)
 - [Dino Printer](entities/dino-printer.md) — Meteor Client Fabric addon; Litematica schematic auto-build; BlockState matching + multi-point raytracing + hack rotation; built from scratch; anti-cheat-aware placement timing for strict/anarchy servers (Gingerbeard5773; cheat / game:minecraft)
+- [Dirt Town Foreman's Deck](entities/dirt-town-mod-ru.md) — neoru-droid; Dirt Town bilingual in-game mod menu via `version.dll` proxy; docked site/cheat overlay; Proton/Steam Deck DLL override; CE table + save backups + co-op rollback (Cheat / title mod)
 - [DirtyPipe-Android](entities/dirtypipe-android.md) — Pixel 6 Dirty Pipe (CVE-2022-0847) permanent Magisk v24.3 root
 - [DirtyPipeRoot](entities/dirtypiperoot.md) — Pixel 6 Dirty Pipe (CVE-2022-0847) one-click temporary root
 - [DirtyFrag](entities/dirty-frag.md) — ephemeral arm64 root via CVE-2026-43284 IPsec ESP page-cache write (DFRoot fork; loadable kernel module; Samsung DEFEX/RKP/KDP bypasses; KernelSU handoff; root until reboot; mitschud; cheat / Android Root)
