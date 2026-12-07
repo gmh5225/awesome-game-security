@@ -3950,6 +3950,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Jesewe/VioletWing [Python external with triggerbot, ESP, bunnyhop, and auto offset dump via cs2-dumper]
 - https://github.com/maecry/asphyxia-cs2 [Internal]
 - https://github.com/Kryx7z/Conglomerate-Cs2 [Open-source internal Counter-Strike 2 cheat in C++ (TempleWare-based) with Visual Studio build and DLL injection workflow]
+- https://github.com/SweatyHutJr/Adam [C++ CS2 internal with D3D11/ImGui overlay: aimbot, triggerbot, anti-aim, ESP/skeleton, bhop, and tabbed menu]
 - https://github.com/bootmgfw/cs2-cheat-source [Internal CS2 cheat with skin/glove changer, DirectX hooks, and Source 2 SDK headers]
 - https://github.com/BrufelFX/RabsztynCC-CS2-Internal [CS2 internal research framework with direct syscalls, optional kernel driver IPC, DX11 hooks, and ImGui menu]
 - https://github.com/crackallergicaleinstein/HVHGOD-paid-cheat-free-forever- [Cracked CS2 internal with launcher, manual mapper, patched payload, and documented VAC-oriented build notes in-repo]
