@@ -3699,6 +3699,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [rax](entities/rax.md) — Hex-Rays self-checking multi-arch CPU emulator (Rust; x86/x64/ARM32/AArch64/Hexagon/RISC-V; SMIR JIT; KVM/QEMU oracle diff; Linux boot, SDE trace, GDB stub for IDA; binary analysis / fuzzing; HexRaysSA)
 - [rc2tools](entities/rc2tools.md) — Python CLI for *Rolan's Curse II* (Game Boy): ROM/xxd hex → SHA-256-keyed HP/MP/ability JSON, 2bpp tile sprite sheets, offset/save docs (ROM hack / title RE; not live AC)
 - [rnidbg](entities/rnidbg.md) — Android ARM64 kernel emulator (Rust rewrite of unidbg; kernel-level work, graphics, animation; cheat / Android kernel explorer)
+- [Rubedo Revived](entities/rubedo-revived.md) — Bedrock Rubedo behavior-pack AC revival (brytentavares446-bit; Script API JS/TS; flight/speed/reach/killaura/autoclicker/nuker/item/gamemode abuse + VL kick/ban; staff GUI/regions/lockdown; stable+beta 1.26.60+; BDS/realms; Anti Cheat / game:minecraft)
 - [rubik-cube](entities/rubik-cube.md) — Windows DX9/DX11 3D Rubik's Cube mini-game (MKXJun; C++; HLSL; custom render/camera/input; keyboard/mouse cube manipulation + timing; full source/assets/releases; README [DX9/11 Mini Game]; Game Develop / source)
 - [rudroid](entities/rudroid.md) — Educational Rust Android ELF emulator (ELF loader, memory management, syscalls, filesystem abstractions, ARM64 Unicorn scaffolding; walkthrough docs + sample binaries)
 - [rprof](entities/rprof.md) — lightweight CPU scope profiler (TLS timing; ImGui/ImPlot flame graphs; LZ4 captures; Game Testing)

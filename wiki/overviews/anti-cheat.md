@@ -331,6 +331,7 @@ sources:
   - wiki/sources/descriptions/blackhades00__PareidoliaTriggerbot.md
   - wiki/sources/descriptions/brew02__KiUserExceptionDispatcherHook.md
   - wiki/sources/descriptions/brew02__CovertThread.md
+  - wiki/sources/descriptions/brytentavares446-bit__rubedo-revived.md
   - wiki/sources/descriptions/bluecapesecurity__PWF.md
   - wiki/sources/descriptions/PaulNorman01__Forensia.md
   - wiki/sources/descriptions/PartialVolume__shredos.x86_64.md
@@ -1676,6 +1677,8 @@ Title-specific R6 ranked-stat suspicion tooling such as [[r6-intel]] (baldspots4
 **Paper lightweight heuristic AC:** [[tabbit-anticheat]] (Usermanter; Java 21 Paper **1.21.11** plugin; ~15 movement/combat/world checks—fly, speed, reach, kill aura, view-angle GCD aim-assist heuristics, autoclicker CPS/timing, x-ray mining ratios, scaffold, nuker, chat spam; Wurst/Meteor client-brand and plugin-channel signatures; VL kicks, movement setbacks, in-memory state; `/ac` staff alerts/reload/logs/exemptions/manual punish; Anti Cheat / game:minecraft) for administrators wanting a compact configurable layer beside heuristic plugins such as [[bs-anticheat]] and [[guardx]]. (source: wiki/sources/descriptions/Usermanter__TabbitAntiCheat.md)
 
 **Bedrock behavior-pack ScriptAPI AC:** [[blarion-anticheat]] (StarBloomMinecraft; JavaScript Bedrock ScriptAPI behavior pack; 40+ real-time combat/movement/inventory/packet modules—fly, killaura, speed, reach, noclip, autoclicker, xray; configurable thresholds/punishments; admin inventory scan + `/flag` API for WebSocket/proxy integration; vanilla/BDS/LiteLoader worlds without server plugins; Anti Cheat / game:minecraft) for Bedrock world hosts beside behavior-pack addons such as [[paradox-anticheat]] and [[scythe-anticheat]]. (source: wiki/sources/descriptions/StarBloomMinecraft__BlarionAntiCheat.md)
+
+**Bedrock Rubedo revival (behavior pack):** [[rubedo-revived]] (brytentavares446-bit; TypeScript/JavaScript Script API behavior + resource pack; modern **Rubedo** port—flight, speed, reach, killaura, autoclicker, nuker, illegal items/gamemodes, crash teleports, name spoofing; configurable VL kick/ban; bans/mutes/freeze/regions/lockdown + chest-based staff inventory GUI; stable and beta builds **1.26.60+**; BDS/realms without vanilla entity replacement; Anti Cheat / game:minecraft) beside behavior-pack stacks such as [[blarion-anticheat]] and [[safeguard]]. (source: wiki/sources/descriptions/brytentavares446-bit__rubedo-revived.md)
 
 **Bedrock behavior-pack SafeGuard:** [[safeguard]] (BlaizerBrumo; Script API behavior-pack add-on; combat/world/inventory modules + in-game admin panel; staff ban/mute/freeze/vanish, device bans, AutoMod escalation; realms/BDS; Anti Cheat / game:minecraft). (source: wiki/sources/descriptions/BlaizerBrumo__SafeGuard.md)
 
