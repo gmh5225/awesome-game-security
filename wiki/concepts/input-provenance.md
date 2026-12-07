@@ -15,7 +15,8 @@ sources:
   - wiki/sources/descriptions/DMN-Software__dmn_minigame.md
   - wiki/sources/descriptions/eric-rolph__serverless-time-trial-racing-game.md
   - wiki/sources/descriptions/KoJesko__PlasmaTrack-Dev.md
-updated: 2026-11-26
+  - wiki/sources/descriptions/irev1ak1n__mobile-anticheat-research.md
+updated: 2026-12-07
 confidence: high
 ---
 
@@ -97,6 +98,8 @@ Embeddable minigame suite [[dmn-minigame]] accepts only **tick-aligned input log
 
 VTC haul tracker [[plasmatrack-dev]] treats SCS/TruckersMP telemetry chunks uploaded from the Windows client as **client-reported** evidence, then rebuilds each job timeline through shared Rust **pt-core** on the Cloudflare Workers ingest path—label reconstructed haul scores and rule outcomes **server-derived**; local SQLite logging is a transport/cache layer, not authoritative scoring. (source: wiki/sources/descriptions/KoJesko__PlasmaTrack-Dev.md)
 
+On Android, accessibility **`dispatchGesture`** injections produce **platform-synthesized** touch streams distinct from physical digitizer samples—record MotionEvent flag fields, virtual device ID, tool type, and **InputManager** cross-checks before treating taps as **client-reported** HID-equivalent evidence. Case study [[mobile-anticheat-research]] pairs an overlay auto-fire PoC with defender-side enumeration, blocking, and injected-vs-real touch benchmarks for validation experiments (no game memory access). (source: wiki/sources/descriptions/irev1ak1n__mobile-anticheat-research.md)
+
 ## Related
 
-[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]]
+[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[mobile-anticheat-research]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[overviews/mobile-security]]
