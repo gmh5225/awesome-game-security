@@ -5447,6 +5447,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/VisionR1/KeyAttestation [Bootloader]
 - https://github.com/reveny/Android-Native-Root-Detector [A tool for detecting root on android]
 - https://github.com/Laert-Android/Advanced-Root-Checker [Offline Android root/hook detector (Magisk/KernelSU/APatch, Frida, Xposed) with anti-tamper checks]
+- https://github.com/Ishanoshada/SecurityInspector [Kotlin/Jetpack Compose Android RASP and environment inspector with 65+ checks (Frida, root, LSPosed, virtual apps, emulators, SSL pinning) plus an interactive CTF lab with jadx/Frida walkthroughs]
 - https://github.com/RabehX/Securify [Open-source Android app auditing Magisk/KernelSU modifications and Play Integrity API attestation with device fingerprint and security-patch reporting]
 - https://github.com/Xheghun/DeviceTrust [Kotlin + NDK Android library for root, emulator, hooking, custom ROM, and bootloader integrity checks with configurable risk scoring]
 - https://github.com/areyougarou/BlackHex [Free-tier Android RASP library (Kotlin + NDK) with on-device root, Frida/instrumentation, emulator, custom ROM, and app-integrity checks returning per-signal verdicts]
