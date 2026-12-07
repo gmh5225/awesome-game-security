@@ -20,4 +20,4 @@ Sits in the macOS **Wine / CrossOver compatibility** lane beside GNU/Linux **Pro
 
 ## Related
 
-[[are-we-anti-cheat-yet]] · [[holodori-kernel-bypass]] · [[elden-ring-ct-tga]] · [[ptrace-read-teb]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]]
+[[gptk-patcher-tool]] · [[are-we-anti-cheat-yet]] · [[holodori-kernel-bypass]] · [[elden-ring-ct-tga]] · [[ptrace-read-teb]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]]
