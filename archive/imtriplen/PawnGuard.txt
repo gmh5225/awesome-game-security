@@ -1,0 +1,1436 @@
+Project Path: arc_imtriplen_PawnGuard_b3noy56f
+
+Source Tree:
+
+```txt
+arc_imtriplen_PawnGuard_b3noy56f
+├── PawnGuard.pwn
+└── README.md
+
+```
+
+`PawnGuard.pwn`:
+
+```pwn
+/*
+ * ============================================================================
+ *  open.mp Anti-Cheat Library
+ * ----------------------------------------------------------------------------
+ *  A server-authoritative anti-cheat for open.mp (SA-MP compatible).
+ *
+ *  HOW IT WORKS
+ *    - One central engine, AC_TriggerDetection(playerid, codeid, details[]),
+ *      handles every detection using the 53 codes 000..052.
+ *    - Each code has a trigger type: 0 = Disabled, 1 = Warning (admin alert),
+ *      2 = Kick, 3 = BanEx. Change it with AC_SetCodeTriggerType(codeid, type).
+ *    - A per-player / per-code anti-flood timer prevents alert and kick spam.
+ *    - Detection modules run from the hooked callbacks (OnPlayerUpdate,
+ *      OnPlayerWeaponShot, OnPlayerGiveDamage, OnPlayerConnect, ...).
+ *    - Money and weapons are kept server-authoritative through
+ *      AC_GivePlayerMoney / AC_ResetPlayerMoney / AC_GivePlayerWeapon.
+ *    - Call AC_SkipChecks(playerid, ms) (or AC_TeleportPlayer) before any
+ *      server-side teleport to avoid false positives.
+ *
+ *  USAGE
+ *        #include <open.mp>
+ *        #include "anticheat"        // must come AFTER <open.mp>
+ *
+ *    Optional logging hook (implement in your gamemode for MySQL etc.):
+ *        public AC_OnDetectionLog(playerid, codeid, triggerType, const details[])
+ *
+ *    Developer : TripleN
+ *    Version   : Not Available
+ * ============================================================================
+ */
+
+#if defined _ac_included
+	#endinput
+#endif
+#define _ac_included
+
+#pragma tabsize 4
+
+#if !defined WEAPON
+	#define WEAPON: _:
+#endif
+#if !defined BULLET_HIT_TYPE
+	#define BULLET_HIT_TYPE: _:
+#endif
+#if !defined PLAYER_STATE
+	#define PLAYER_STATE: _:
+#endif
+#if !defined SPECIAL_ACTION
+	#define SPECIAL_ACTION: _:
+#endif
+
+#define AC_VERSION                        "2.0.0-openmp"
+
+#define AC_MAX_CODES                      (53)
+#define AC_MAX_CODE_LENGTH                (4)
+#define AC_MAX_CODE_NAME_LENGTH           (34)
+#define AC_MAX_TRIGGER_TYPES              (4)
+#define AC_MAX_TRIGGER_TYPE_NAME_LENGTH   (9)
+#define AC_IP_LENGTH                      (16)
+
+#define AC_CODE_TRIGGER_TYPE_DISABLED     (0)
+#define AC_CODE_TRIGGER_TYPE_WARNING      (1)
+#define AC_CODE_TRIGGER_TYPE_KICK         (2)
+#define AC_CODE_TRIGGER_TYPE_BAN          (3)
+
+#if !defined AC_TRIGGER_ANTIFLOOD_TIME
+	#define AC_TRIGGER_ANTIFLOOD_TIME     (20)
+#endif
+#if !defined AC_IS_ADMIN
+	#define AC_IS_ADMIN(%0)               IsPlayerAdmin(%0)
+#endif
+#if !defined AC_ALERT_COLOUR
+	#define AC_ALERT_COLOUR               (0xFF4040FF)
+#endif
+
+#if !defined AC_MAX_CONNECTIONS_PER_IP
+	#define AC_MAX_CONNECTIONS_PER_IP     (4)
+#endif
+#if !defined AC_IP_TRACK_WINDOW
+	#define AC_IP_TRACK_WINDOW            (60000)
+#endif
+#if !defined AC_MAX_CONNECTS_PER_WINDOW
+	#define AC_MAX_CONNECTS_PER_WINDOW    (10)
+#endif
+#if !defined AC_MAX_IP_ENTRIES
+	#define AC_MAX_IP_ENTRIES             (256)
+#endif
+
+#if !defined AC_SPAWN_GRACE
+	#define AC_SPAWN_GRACE                (5000)
+#endif
+#if !defined AC_STATE_GRACE
+	#define AC_STATE_GRACE                (1500)
+#endif
+
+#if !defined AC_MAX_MONEY
+	#define AC_MAX_MONEY                  (999999999)
+#endif
+#if !defined AC_MAX_MONEY_GRANT
+	#define AC_MAX_MONEY_GRANT            (1000000)
+#endif
+#if !defined AC_MONEY_TOLERANCE
+	#define AC_MONEY_TOLERANCE            (100000)
+#endif
+
+#if !defined AC_MAX_WEAPON_AMMO
+	#define AC_MAX_WEAPON_AMMO            (9999)
+#endif
+#if !defined AC_RAPIDFIRE_WINDOW
+	#define AC_RAPIDFIRE_WINDOW           (1000)
+#endif
+#if !defined AC_RAPIDFIRE_MAX_SHOTS
+	#define AC_RAPIDFIRE_MAX_SHOTS        (40)
+#endif
+#if !defined AC_SILENT_AIM_ANGLE
+	#define AC_SILENT_AIM_ANGLE           (60.0)
+#endif
+#if !defined AC_SILENT_AIM_MIN_DISTANCE
+	#define AC_SILENT_AIM_MIN_DISTANCE    (25.0)
+#endif
+#if !defined AC_MAX_HIT_DISTANCE
+	#define AC_MAX_HIT_DISTANCE           (200.0)
+#endif
+#if !defined AC_MAX_SINGLE_DAMAGE
+	#define AC_MAX_SINGLE_DAMAGE          (100.0)
+#endif
+
+#if !defined AC_MAX_ONFOOT_SPEED
+	#define AC_MAX_ONFOOT_SPEED           (12.0)
+#endif
+#if !defined AC_MAX_VEHICLE_SPEED
+	#define AC_MAX_VEHICLE_SPEED          (2.5)
+#endif
+#if !defined AC_TELEPORT_DISTANCE
+	#define AC_TELEPORT_DISTANCE          (120.0)
+#endif
+#if !defined AC_AIRBREAK_MAX_VERTICAL
+	#define AC_AIRBREAK_MAX_VERTICAL      (0.05)
+#endif
+#if !defined AC_AIRBREAK_MIN_HORIZONTAL
+	#define AC_AIRBREAK_MIN_HORIZONTAL    (0.15)
+#endif
+#if !defined AC_FLY_MIN_HEIGHT
+	#define AC_FLY_MIN_HEIGHT             (25.0)
+#endif
+#if !defined AC_FLY_MAX_VERTICAL
+	#define AC_FLY_MAX_VERTICAL           (0.05)
+#endif
+#if !defined AC_SPEED_TICKS_REQUIRED
+	#define AC_SPEED_TICKS_REQUIRED       (5)
+#endif
+#if !defined AC_AIRBREAK_TICKS_REQUIRED
+	#define AC_AIRBREAK_TICKS_REQUIRED    (10)
+#endif
+#if !defined AC_FLY_TICKS_REQUIRED
+	#define AC_FLY_TICKS_REQUIRED         (15)
+#endif
+
+#define AC_CODE_AIRBREAK_ONFOOT           (0)
+#define AC_CODE_AIRBREAK_VEHICLE          (1)
+#define AC_CODE_TELEPORT_ONFOOT           (2)
+#define AC_CODE_TELEPORT_VEHICLE          (3)
+#define AC_CODE_TELEPORT_VEHICLE_MIX      (4)
+#define AC_CODE_TELEPORT_VEHICLE_PLAYER   (5)
+#define AC_CODE_TELEPORT_PICKUPS          (6)
+#define AC_CODE_FLYHACK_ONFOOT            (7)
+#define AC_CODE_FLYHACK_VEHICLE           (8)
+#define AC_CODE_SPEEDHACK_ONFOOT          (9)
+#define AC_CODE_SPEEDHACK_VEHICLE         (10)
+#define AC_CODE_HEALTH_VEHICLE            (11)
+#define AC_CODE_HEALTH_ONFOOT             (12)
+#define AC_CODE_ARMOUR                    (13)
+#define AC_CODE_MONEY                     (14)
+#define AC_CODE_WEAPON                    (15)
+#define AC_CODE_AMMO_ADD                  (16)
+#define AC_CODE_AMMO_INFINITE             (17)
+#define AC_CODE_SPECIAL_ACTIONS           (18)
+#define AC_CODE_GODMODE_ONFOOT            (19)
+#define AC_CODE_GODMODE_VEHICLE           (20)
+#define AC_CODE_INVISIBLE                 (21)
+#define AC_CODE_LAGCOMP                   (22)
+#define AC_CODE_TUNING                    (23)
+#define AC_CODE_PARKOUR                   (24)
+#define AC_CODE_QUICK_TURN                (25)
+#define AC_CODE_RAPID_FIRE                (26)
+#define AC_CODE_FAKE_SPAWN                (27)
+#define AC_CODE_FAKE_KILL                 (28)
+#define AC_CODE_PRO_AIM                   (29)
+#define AC_CODE_CJ_RUN                    (30)
+#define AC_CODE_CARSHOT                   (31)
+#define AC_CODE_CARJACK                   (32)
+#define AC_CODE_UNFREEZE                  (33)
+#define AC_CODE_AFK_GHOST                 (34)
+#define AC_CODE_FULL_AIMING               (35)
+#define AC_CODE_FAKE_NPC                  (36)
+#define AC_CODE_RECONNECT                 (37)
+#define AC_CODE_HIGH_PING                 (38)
+#define AC_CODE_DIALOG                    (39)
+#define AC_CODE_SANDBOX                   (40)
+#define AC_CODE_INVALID_VERSION           (41)
+#define AC_CODE_RCON                      (42)
+#define AC_CODE_TUNING_CRASHER            (43)
+#define AC_CODE_SEAT_CRASHER              (44)
+#define AC_CODE_DIALOG_CRASHER            (45)
+#define AC_CODE_ATTACH_CRASHER            (46)
+#define AC_CODE_WEAPON_CRASHER            (47)
+#define AC_CODE_ONE_SLOT                  (48)
+#define AC_CODE_FLOOD_CALLBACKS           (49)
+#define AC_CODE_FLOOD_SEAT                (50)
+#define AC_CODE_DDOS                      (51)
+#define AC_CODE_NOPS                      (52)
+
+forward bool:AC_TriggerDetection(playerid, codeid, const details[]);
+
+new AC_CODE[AC_MAX_CODES][AC_MAX_CODE_LENGTH] =
+{
+	"000", "001", "002", "003", "004", "005", "006", "007", "008", "009",
+	"010", "011", "012", "013", "014", "015", "016", "017", "018", "019",
+	"020", "021", "022", "023", "024", "025", "026", "027", "028", "029",
+	"030", "031", "032", "033", "034", "035", "036", "037", "038", "039",
+	"040", "041", "042", "043", "044", "045", "046", "047", "048", "049",
+	"050", "051", "052"
+};
+
+new AC_CODE_NAME[AC_MAX_CODES][AC_MAX_CODE_NAME_LENGTH] =
+{
+	"AirBreak (onfoot)",
+	"AirBreak (in vehicle)",
+	"Teleport (onfoot)",
+	"Teleport (in vehicle)",
+	"Teleport (into/between vehicles)",
+	"Teleport (vehicle to player)",
+	"Teleport (pickups)",
+	"FlyHack (onfoot)",
+	"FlyHack (in vehicle)",
+	"SpeedHack (onfoot)",
+	"SpeedHack (in vehicle)",
+	"Health hack (in vehicle)",
+	"Health hack (onfoot)",
+	"Armour hack",
+	"Money hack",
+	"Weapon hack",
+	"Ammo hack (add)",
+	"Ammo hack (infinite)",
+	"Special actions hack",
+	"GodMode from bullets (onfoot)",
+	"GodMode from bullets (in vehicle)",
+	"Invisible hack",
+	"Lagcomp-spoof",
+	"Tuning hack",
+	"Parkour mod",
+	"Quick turn",
+	"Rapid fire",
+	"FakeSpawn",
+	"FakeKill",
+	"Pro Aim",
+	"CJ run",
+	"CarShot",
+	"CarJack",
+	"UnFreeze",
+	"AFK Ghost",
+	"Full Aiming",
+	"Fake NPC",
+	"Reconnect",
+	"High ping",
+	"Dialog hack",
+	"Sandbox",
+	"Invalid version",
+	"Rcon hack",
+	"Tuning crasher",
+	"Invalid seat crasher",
+	"Dialog crasher",
+	"Attached object crasher",
+	"Weapon Crasher",
+	"Connects to one slot",
+	"Flood callback functions",
+	"Flood change seat",
+	"DDos",
+	"NOP's"
+};
+
+new AC_TRIGGER_TYPE_NAME[AC_MAX_TRIGGER_TYPES][AC_MAX_TRIGGER_TYPE_NAME_LENGTH] =
+{
+	"Disabled",
+	"Warning",
+	"Kick",
+	"Ban"
+};
+
+new AC_CODE_TRIGGER_TYPE[AC_MAX_CODES];
+
+new AC_CODE_TRIGGERED_COUNT[AC_MAX_CODES];
+
+new AC_LastTriggerTick[MAX_PLAYERS][AC_MAX_CODES];
+
+new AC_GraceUntil[MAX_PLAYERS];
+new bool:AC_HasLastPos[MAX_PLAYERS];
+new Float:AC_LastX[MAX_PLAYERS];
+new Float:AC_LastY[MAX_PLAYERS];
+new Float:AC_LastZ[MAX_PLAYERS];
+new AC_LastMoveTick[MAX_PLAYERS];
+new AC_SpeedTicks[MAX_PLAYERS];
+new AC_AirTicks[MAX_PLAYERS];
+new AC_FlyTicks[MAX_PLAYERS];
+
+new AC_ExpectedMoney[MAX_PLAYERS];
+new bool:AC_MoneyTracked[MAX_PLAYERS];
+
+new AC_GrantedAmmo[MAX_PLAYERS][_:MAX_WEAPONS];
+new AC_LastShotTick[MAX_PLAYERS];
+new AC_LastWeapon[MAX_PLAYERS];
+new AC_ShotWindowStart[MAX_PLAYERS];
+new AC_ShotCount[MAX_PLAYERS];
+
+new AC_IPEntry[AC_MAX_IP_ENTRIES][AC_IP_LENGTH];
+new AC_IPEntryCount[AC_MAX_IP_ENTRIES];
+new AC_IPEntryReset[AC_MAX_IP_ENTRIES];
+new bool:AC_IPEntryUsed[AC_MAX_IP_ENTRIES];
+
+new bool:AC_Initialized = false;
+
+static stock Float:AC_AbsFloat(Float:value)
+{
+	return (value < 0.0) ? -value : value;
+}
+
+static stock Float:AC_PlayerDistance(playerid, otherid)
+{
+	new Float:x1, Float:y1, Float:z1;
+	new Float:x2, Float:y2, Float:z2;
+	GetPlayerPos(playerid, x1, y1, z1);
+	GetPlayerPos(otherid, x2, y2, z2);
+	return VectorSize(x2 - x1, y2 - y1, z2 - z1);
+}
+
+static stock Float:AC_AngleDiff(Float:a, Float:b)
+{
+	new Float:diff = a - b;
+	while (diff > 180.0)  diff -= 360.0;
+	while (diff < -180.0) diff += 360.0;
+	return (diff < 0.0) ? -diff : diff;
+}
+
+static stock bool:AC_IsValidBulletWeapon(weaponid)
+{
+	switch (weaponid)
+	{
+		case 22 .. 34, 38: return true;
+	}
+	return false;
+}
+
+static stock bool:AC_IsFirearm(weaponid)
+{
+	switch (weaponid)
+	{
+		case 22 .. 38: return true;
+	}
+	return false;
+}
+
+static stock AC_SafeCopy(dest[], size, const source[])
+{
+	new i = 0;
+	while (source[i] != '\0' && i < (size - 1))
+	{
+		dest[i] = source[i];
+		i++;
+	}
+	dest[i] = '\0';
+}
+
+static stock AC_SendAdminAlert(const message[])
+{
+	for (new i = 0; i < MAX_PLAYERS; i++)
+	{
+		if (IsPlayerConnected(i) && AC_IS_ADMIN(i))
+		{
+			SendClientMessage(i, AC_ALERT_COLOUR, message);
+		}
+	}
+}
+
+static stock AC_CountIP(const ip[], exclude = INVALID_PLAYER_ID)
+{
+	new count = 0;
+	new buffer[AC_IP_LENGTH];
+
+	for (new i = 0; i < MAX_PLAYERS; i++)
+	{
+		if (i == exclude) continue;
+		if (!IsPlayerConnected(i)) continue;
+
+		GetPlayerIp(i, buffer, sizeof buffer);
+		if (!strcmp(buffer, ip, false))
+		{
+			count++;
+		}
+	}
+	return count;
+}
+
+static stock bool:AC_TrackIPConnect(const ip[])
+{
+	new now = GetTickCount();
+
+	for (new i = 0; i < AC_MAX_IP_ENTRIES; i++)
+	{
+		if (AC_IPEntryUsed[i] && (now - AC_IPEntryReset[i]) > AC_IP_TRACK_WINDOW)
+		{
+			AC_IPEntryUsed[i] = false;
+			AC_IPEntryCount[i] = 0;
+		}
+	}
+
+	for (new i = 0; i < AC_MAX_IP_ENTRIES; i++)
+	{
+		if (AC_IPEntryUsed[i] && !strcmp(AC_IPEntry[i], ip, false))
+		{
+			AC_IPEntryCount[i]++;
+			return (AC_IPEntryCount[i] > AC_MAX_CONNECTS_PER_WINDOW);
+		}
+	}
+
+	for (new i = 0; i < AC_MAX_IP_ENTRIES; i++)
+	{
+		if (!AC_IPEntryUsed[i])
+		{
+			AC_IPEntryUsed[i] = true;
+			strmid(AC_IPEntry[i], ip, 0, AC_IP_LENGTH - 1, AC_IP_LENGTH);
+			AC_IPEntry[i][AC_IP_LENGTH - 1] = '\0';
+			AC_IPEntryCount[i] = 1;
+			AC_IPEntryReset[i] = now;
+			return false;
+		}
+	}
+	return false;
+}
+
+static stock AC_RememberPosition(playerid)
+{
+	new Float:x, Float:y, Float:z;
+	if (GetPlayerPos(playerid, x, y, z))
+	{
+		AC_LastX[playerid] = x;
+		AC_LastY[playerid] = y;
+		AC_LastZ[playerid] = z;
+		AC_LastMoveTick[playerid] = GetTickCount();
+		AC_HasLastPos[playerid] = true;
+	}
+}
+
+static stock AC_ResetPlayerState(playerid)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS) return;
+
+	for (new i = 0; i < AC_MAX_CODES; i++)
+	{
+		AC_LastTriggerTick[playerid][i] = 0;
+	}
+
+	AC_GraceUntil[playerid]   = 0;
+	AC_HasLastPos[playerid]   = false;
+	AC_LastX[playerid]        = 0.0;
+	AC_LastY[playerid]        = 0.0;
+	AC_LastZ[playerid]        = 0.0;
+	AC_LastMoveTick[playerid] = 0;
+	AC_SpeedTicks[playerid]   = 0;
+	AC_AirTicks[playerid]     = 0;
+	AC_FlyTicks[playerid]     = 0;
+
+	AC_ExpectedMoney[playerid] = 0;
+	AC_MoneyTracked[playerid]  = false;
+
+	AC_LastShotTick[playerid]    = 0;
+	AC_LastWeapon[playerid]      = 0;
+	AC_ShotWindowStart[playerid] = 0;
+	AC_ShotCount[playerid]       = 0;
+
+	for (new i = 0; i < _:MAX_WEAPONS; i++)
+	{
+		AC_GrantedAmmo[playerid][i] = 0;
+	}
+}
+
+stock AC_Init()
+{
+	if (AC_Initialized) return;
+
+	for (new i = 0; i < AC_MAX_CODES; i++)
+	{
+		AC_CODE_TRIGGER_TYPE[i] = AC_CODE_TRIGGER_TYPE_WARNING;
+	}
+	for (new i = 0; i < AC_MAX_IP_ENTRIES; i++)
+	{
+		AC_IPEntryUsed[i] = false;
+	}
+
+	AC_Initialized = true;
+	printf("[AC] open.mp Anti-Cheat v%s ready (%d codes).", AC_VERSION, AC_MAX_CODES);
+}
+
+stock bool:AC_SetCodeTriggerType(codeid, triggerType)
+{
+	if (codeid < 0 || codeid >= AC_MAX_CODES) return false;
+	if (triggerType < AC_CODE_TRIGGER_TYPE_DISABLED || triggerType > AC_CODE_TRIGGER_TYPE_BAN) return false;
+
+	AC_CODE_TRIGGER_TYPE[codeid] = triggerType;
+	return true;
+}
+
+stock bool:AC_GetCodeName(codeid, dest[], len = sizeof dest)
+{
+	if (codeid < 0 || codeid >= AC_MAX_CODES) return false;
+	format(dest, len, "%s - %s", AC_CODE[codeid], AC_CODE_NAME[codeid]);
+	return true;
+}
+
+stock bool:AC_GetTriggerTypeName(triggerType, dest[], len = sizeof dest)
+{
+	if (triggerType < 0 || triggerType >= AC_MAX_TRIGGER_TYPES) return false;
+	AC_SafeCopy(dest, len, AC_TRIGGER_TYPE_NAME[triggerType]);
+	return true;
+}
+
+stock AC_SkipChecks(playerid, milliseconds = 1000)
+{
+	if (playerid < 0 || playerid >= MAX_PLAYERS) return;
+	AC_GraceUntil[playerid] = GetTickCount() + milliseconds;
+	AC_HasLastPos[playerid] = false;
+}
+
+stock AC_TeleportPlayer(playerid, Float:x, Float:y, Float:z, interior = -1)
+{
+	AC_SkipChecks(playerid, AC_STATE_GRACE);
+	if (interior >= 0)
+	{
+		SetPlayerInterior(playerid, interior);
+	}
+	return SetPlayerPos(playerid, x, y, z);
+}
+
+stock bool:AC_GivePlayerMoney(playerid, amount)
+{
+	if (!IsPlayerConnected(playerid)) return false;
+
+	if (amount > AC_MAX_MONEY_GRANT)
+	{
+		new details[64];
+		format(details, sizeof details, "grant %d exceeds limit %d", amount, AC_MAX_MONEY_GRANT);
+		AC_TriggerDetection(playerid, AC_CODE_MONEY, details);
+		amount = AC_MAX_MONEY_GRANT;
+	}
+
+	AC_ExpectedMoney[playerid] += amount;
+	if (AC_ExpectedMoney[playerid] > AC_MAX_MONEY) AC_ExpectedMoney[playerid] = AC_MAX_MONEY;
+	if (AC_ExpectedMoney[playerid] < 0) AC_ExpectedMoney[playerid] = 0;
+
+	return GivePlayerMoney(playerid, amount);
+}
+
+stock bool:AC_ResetPlayerMoney(playerid)
+{
+	if (!IsPlayerConnected(playerid)) return false;
+	AC_ExpectedMoney[playerid] = 0;
+	return ResetPlayerMoney(playerid);
+}
+
+stock bool:AC_GivePlayerWeapon(playerid, WEAPON:weaponid, ammo)
+{
+	new id = _:weaponid;
+	new details[64];
+
+	if (!IsPlayerConnected(playerid)) return false;
+
+	if (id < 0 || id >= _:MAX_WEAPONS)
+	{
+		format(details, sizeof details, "invalid weapon %d", id);
+		AC_TriggerDetection(playerid, AC_CODE_WEAPON, details);
+		return false;
+	}
+
+	if (ammo < 0 || ammo > AC_MAX_WEAPON_AMMO)
+	{
+		format(details, sizeof details, "ammo %d for weapon %d", ammo, id);
+		AC_TriggerDetection(playerid, AC_CODE_AMMO_ADD, details);
+		if (ammo > AC_MAX_WEAPON_AMMO) ammo = AC_MAX_WEAPON_AMMO;
+		if (ammo < 0) ammo = 0;
+	}
+
+	AC_GrantedAmmo[playerid][id] += ammo;
+	return GivePlayerWeapon(playerid, weaponid, ammo);
+}
+
+stock bool:AC_TriggerDetection(playerid, codeid, const details[])
+{
+	new triggerType, now;
+	new name[MAX_PLAYER_NAME + 1];
+	new ip[AC_IP_LENGTH];
+	new safeDetails[128];
+
+	if (!AC_Initialized) AC_Init();
+
+	if (playerid < 0 || playerid >= MAX_PLAYERS) return false;
+	if (!IsPlayerConnected(playerid)) return false;
+	if (codeid < 0 || codeid >= AC_MAX_CODES) return false;
+
+	triggerType = AC_CODE_TRIGGER_TYPE[codeid];
+	if (triggerType == AC_CODE_TRIGGER_TYPE_DISABLED) return false;
+	if (IsPlayerNPC(playerid) && triggerType != AC_CODE_TRIGGER_TYPE_WARNING) return false;
+
+	now = GetTickCount();
+	if (AC_LastTriggerTick[playerid][codeid] != 0
+		&& (now - AC_LastTriggerTick[playerid][codeid]) < (AC_TRIGGER_ANTIFLOOD_TIME * 1000))
+	{
+		return false;
+	}
+	AC_LastTriggerTick[playerid][codeid] = now;
+
+	GetPlayerName(playerid, name, sizeof name);
+	GetPlayerIp(playerid, ip, sizeof ip);
+	AC_SafeCopy(safeDetails, sizeof safeDetails, details);
+
+	AC_CODE_TRIGGERED_COUNT[codeid]++;
+
+	printf("[AC] %s (id=%d ip=%s) -> %s %s | %s",
+		name, playerid, ip, AC_CODE[codeid], AC_CODE_NAME[codeid], safeDetails);
+
+	if (funcidx("AC_OnDetectionLog") != -1)
+	{
+		CallLocalFunction("AC_OnDetectionLog", "iiis", playerid, codeid, triggerType, safeDetails);
+	}
+
+	switch (triggerType)
+	{
+		case AC_CODE_TRIGGER_TYPE_WARNING:
+		{
+			new message[168];
+			format(message, sizeof message, "[AC] %s (id=%d) - %s %s: %s",
+				name, playerid, AC_CODE[codeid], AC_CODE_NAME[codeid], safeDetails);
+			AC_SendAdminAlert(message);
+		}
+		case AC_CODE_TRIGGER_TYPE_KICK:
+		{
+			new message[100];
+			format(message, sizeof message, "Kicked by anti-cheat: %s", AC_CODE_NAME[codeid]);
+			SendClientMessage(playerid, AC_ALERT_COLOUR, message);
+			Kick(playerid);
+		}
+		case AC_CODE_TRIGGER_TYPE_BAN:
+		{
+			new reason[100];
+			format(reason, sizeof reason, "AC %s %s: %s",
+				AC_CODE[codeid], AC_CODE_NAME[codeid], safeDetails);
+			BanEx(playerid, reason);
+		}
+	}
+	return true;
+}
+
+static stock AC_CheckMoney(playerid)
+{
+	new money = GetPlayerMoney(playerid);
+	new diff;
+
+	if (!AC_MoneyTracked[playerid])
+	{
+		AC_ExpectedMoney[playerid] = money;
+		AC_MoneyTracked[playerid] = true;
+		return;
+	}
+
+	if (money > AC_MAX_MONEY)
+	{
+		new details[64];
+		format(details, sizeof details, "money %d above maximum %d", money, AC_MAX_MONEY);
+		AC_TriggerDetection(playerid, AC_CODE_MONEY, details);
+		AC_ExpectedMoney[playerid] = money;
+		return;
+	}
+
+	diff = money - AC_ExpectedMoney[playerid];
+	if (diff > AC_MONEY_TOLERANCE)
+	{
+		new details[64];
+		format(details, sizeof details, "unaccounted +%d money", diff);
+		AC_TriggerDetection(playerid, AC_CODE_MONEY, details);
+	}
+
+	AC_ExpectedMoney[playerid] = money;
+}
+
+static stock bool:AC_CheckWeaponShot(playerid, weaponid, hittype, hitid, Float:fX, Float:fY, Float:fZ)
+{
+	new now;
+
+	if (!IsPlayerConnected(playerid)) return true;
+	if (IsPlayerNPC(playerid)) return true;
+
+	if (!AC_IsValidBulletWeapon(weaponid))
+	{
+		new details[48];
+		format(details, sizeof details, "fired invalid weapon id %d", weaponid);
+		AC_TriggerDetection(playerid, AC_CODE_WEAPON_CRASHER, details);
+		return false;
+	}
+
+	now = GetTickCount();
+
+	if (AC_ShotWindowStart[playerid] == 0 || (now - AC_ShotWindowStart[playerid]) > AC_RAPIDFIRE_WINDOW)
+	{
+		AC_ShotWindowStart[playerid] = now;
+		AC_ShotCount[playerid] = 0;
+	}
+	AC_ShotCount[playerid]++;
+
+	if (AC_ShotCount[playerid] > AC_RAPIDFIRE_MAX_SHOTS)
+	{
+		new details[64];
+		format(details, sizeof details, "%d shots in %dms (weapon %d)",
+			AC_ShotCount[playerid], AC_RAPIDFIRE_WINDOW, weaponid);
+		AC_TriggerDetection(playerid, AC_CODE_RAPID_FIRE, details);
+		AC_ShotCount[playerid] = 0;
+		AC_ShotWindowStart[playerid] = now;
+	}
+
+	AC_LastShotTick[playerid] = now;
+	AC_LastWeapon[playerid] = weaponid;
+
+	if (hittype == _:BULLET_HIT_TYPE_PLAYER && hitid != playerid && IsPlayerConnected(hitid)
+		&& (weaponid == 30 || weaponid == 31 || weaponid == 33 || weaponid == 34))
+	{
+		new Float:sx, Float:sy, Float:sz;
+		new Float:hx, Float:hy, Float:hz;
+		new Float:dx, Float:dy, Float:dz;
+		new Float:distance;
+
+		GetPlayerPos(playerid, sx, sy, sz);
+		GetPlayerPos(hitid, hx, hy, hz);
+
+		hx += fX; hy += fY; hz += fZ;
+
+		dx = hx - sx;
+		dy = hy - sy;
+		dz = hz - sz;
+		distance = VectorSize(dx, dy, dz);
+
+		if (distance > AC_SILENT_AIM_MIN_DISTANCE)
+		{
+			new Float:camX, Float:camY, Float:camZ;
+			new Float:targetAngle, Float:camAngle, Float:delta;
+
+			GetPlayerCameraFrontVector(playerid, camX, camY, camZ);
+
+			if (VectorSize(camX, camY, 0.0) > 0.1)
+			{
+				targetAngle = atan2(dy, dx);
+				camAngle = atan2(camY, camX);
+				delta = AC_AngleDiff(camAngle, targetAngle);
+
+				if (delta > AC_SILENT_AIM_ANGLE)
+				{
+					new details[80];
+					format(details, sizeof details, "aim off by %.1f deg (w=%d d=%.1f)",
+						delta, weaponid, distance);
+					AC_TriggerDetection(playerid, AC_CODE_PRO_AIM, details);
+				}
+			}
+		}
+	}
+	return true;
+}
+
+static stock AC_CheckDamage(playerid, damagedid, Float:amount, weaponid)
+{
+	if (!IsPlayerConnected(playerid) || !IsPlayerConnected(damagedid)) return;
+	if (playerid == damagedid) return;
+	if (IsPlayerNPC(playerid)) return;
+
+	if (GetPlayerState(playerid) == PLAYER_STATE_WASTED)
+	{
+		new details[64];
+		format(details, sizeof details, "damage %.1f while wasted (w=%d)", amount, weaponid);
+		AC_TriggerDetection(playerid, AC_CODE_FAKE_KILL, details);
+		return;
+	}
+
+	if (AC_IsFirearm(weaponid))
+	{
+		new Float:distance = AC_PlayerDistance(playerid, damagedid);
+		if (distance > AC_MAX_HIT_DISTANCE)
+		{
+			new details[80];
+			format(details, sizeof details, "hit at %.1f units (max %.1f)", distance, AC_MAX_HIT_DISTANCE);
+			AC_TriggerDetection(playerid, AC_CODE_FAKE_KILL, details);
+		}
+	}
+
+	if (amount > AC_MAX_SINGLE_DAMAGE)
+	{
+		new details[64];
+		format(details, sizeof details, "single hit %.1f damage (w=%d)", amount, weaponid);
+		AC_TriggerDetection(playerid, AC_CODE_FAKE_KILL, details);
+	}
+}
+
+static stock AC_CheckMovement(playerid)
+{
+	new now, elapsed, vehicleid;
+	new PLAYER_STATE:pstate = GetPlayerState(playerid);
+	new SPECIAL_ACTION:paction = GetPlayerSpecialAction(playerid);
+	new bool:inVehicle, bool:surfing;
+	new Float:x, Float:y, Float:z;
+	new Float:dx, Float:dy, Float:dz, Float:step;
+	new Float:teleportLimit;
+	new Float:vx, Float:vy, Float:vz, Float:horizontal;
+	new Float:vvx, Float:vvy, Float:vvz, Float:vehicleSpeed;
+
+	if (IsPlayerNPC(playerid)) return;
+
+	now = GetTickCount();
+
+	if (AC_GraceUntil[playerid] > now)
+	{
+		AC_RememberPosition(playerid);
+		return;
+	}
+
+	if (pstate != PLAYER_STATE_ONFOOT && pstate != PLAYER_STATE_DRIVER && pstate != PLAYER_STATE_PASSENGER)
+	{
+		AC_HasLastPos[playerid] = false;
+		return;
+	}
+
+	if (!GetPlayerPos(playerid, x, y, z)) return;
+
+	if (!AC_HasLastPos[playerid])
+	{
+		AC_LastX[playerid] = x;
+		AC_LastY[playerid] = y;
+		AC_LastZ[playerid] = z;
+		AC_LastMoveTick[playerid] = now;
+		AC_HasLastPos[playerid] = true;
+		return;
+	}
+
+	elapsed = now - AC_LastMoveTick[playerid];
+	if (elapsed < 1) elapsed = 1;
+
+	dx = x - AC_LastX[playerid];
+	dy = y - AC_LastY[playerid];
+	dz = z - AC_LastZ[playerid];
+	step = VectorSize(dx, dy, dz);
+	inVehicle = IsPlayerInAnyVehicle(playerid);
+
+	teleportLimit = inVehicle ? (AC_TELEPORT_DISTANCE * 2.0) : AC_TELEPORT_DISTANCE;
+	if (step > teleportLimit)
+	{
+		new details[80];
+		format(details, sizeof details, "jump %.1f units in %d ms", step, elapsed);
+		AC_TriggerDetection(playerid,
+			inVehicle ? AC_CODE_TELEPORT_VEHICLE : AC_CODE_TELEPORT_ONFOOT, details);
+
+		AC_LastX[playerid] = x;
+		AC_LastY[playerid] = y;
+		AC_LastZ[playerid] = z;
+		AC_LastMoveTick[playerid] = now;
+		return;
+	}
+
+	GetPlayerVelocity(playerid, vx, vy, vz);
+	horizontal = VectorSize(vx, vy, 0.0);
+
+	if (inVehicle)
+	{
+		vehicleid = GetPlayerVehicleID(playerid);
+		if (vehicleid != INVALID_VEHICLE_ID)
+		{
+			GetVehicleVelocity(vehicleid, vvx, vvy, vvz);
+			vehicleSpeed = VectorSize(vvx, vvy, vvz);
+
+			if (vehicleSpeed > AC_MAX_VEHICLE_SPEED)
+			{
+				AC_SpeedTicks[playerid]++;
+				if (AC_SpeedTicks[playerid] >= AC_SPEED_TICKS_REQUIRED)
+				{
+					new details[64];
+					format(details, sizeof details, "vehicle speed %.2f", vehicleSpeed);
+					AC_TriggerDetection(playerid, AC_CODE_SPEEDHACK_VEHICLE, details);
+					AC_SpeedTicks[playerid] = 0;
+				}
+			}
+			else
+			{
+				AC_SpeedTicks[playerid] = 0;
+			}
+
+			if (z > AC_FLY_MIN_HEIGHT
+				&& AC_AbsFloat(vvz) < AC_FLY_MAX_VERTICAL
+				&& horizontal > AC_AIRBREAK_MIN_HORIZONTAL)
+			{
+				AC_FlyTicks[playerid]++;
+				if (AC_FlyTicks[playerid] >= AC_FLY_TICKS_REQUIRED)
+				{
+					new details[64];
+					format(details, sizeof details, "vehicle fly z=%.1f vz=%.2f", z, vvz);
+					AC_TriggerDetection(playerid, AC_CODE_FLYHACK_VEHICLE, details);
+					AC_FlyTicks[playerid] = 0;
+				}
+			}
+			else
+			{
+				AC_FlyTicks[playerid] = 0;
+			}
+		}
+	}
+	else
+	{
+
+		if (horizontal > AC_MAX_ONFOOT_SPEED)
+		{
+			AC_SpeedTicks[playerid]++;
+			if (AC_SpeedTicks[playerid] >= AC_SPEED_TICKS_REQUIRED)
+			{
+				new details[64];
+				format(details, sizeof details, "onfoot speed %.2f", horizontal);
+				AC_TriggerDetection(playerid, AC_CODE_SPEEDHACK_ONFOOT, details);
+				AC_SpeedTicks[playerid] = 0;
+			}
+		}
+		else
+		{
+			AC_SpeedTicks[playerid] = 0;
+		}
+
+		surfing = (GetPlayerSurfingVehicleID(playerid) != INVALID_VEHICLE_ID);
+
+		if (paction != SPECIAL_ACTION_USEJETPACK && !surfing)
+		{
+			if (z > AC_FLY_MIN_HEIGHT
+				&& AC_AbsFloat(vz) < AC_AIRBREAK_MAX_VERTICAL
+				&& horizontal > AC_AIRBREAK_MIN_HORIZONTAL)
+			{
+				AC_AirTicks[playerid]++;
+				if (AC_AirTicks[playerid] >= AC_AIRBREAK_TICKS_REQUIRED)
+				{
+					new details[80];
+					format(details, sizeof details, "airbreak z=%.1f h=%.2f vz=%.2f", z, horizontal, vz);
+					AC_TriggerDetection(playerid, AC_CODE_AIRBREAK_ONFOOT, details);
+					AC_AirTicks[playerid] = 0;
+				}
+
+				AC_FlyTicks[playerid]++;
+				if (AC_FlyTicks[playerid] >= AC_FLY_TICKS_REQUIRED)
+				{
+					new details[80];
+					format(details, sizeof details, "flyhack z=%.1f vz=%.2f", z, vz);
+					AC_TriggerDetection(playerid, AC_CODE_FLYHACK_ONFOOT, details);
+					AC_FlyTicks[playerid] = 0;
+				}
+			}
+			else
+			{
+				AC_AirTicks[playerid] = 0;
+				AC_FlyTicks[playerid] = 0;
+			}
+		}
+		else
+		{
+			AC_AirTicks[playerid] = 0;
+			AC_FlyTicks[playerid] = 0;
+		}
+	}
+
+	AC_LastX[playerid] = x;
+	AC_LastY[playerid] = y;
+	AC_LastZ[playerid] = z;
+	AC_LastMoveTick[playerid] = now;
+}
+
+public OnGameModeInit()
+{
+	AC_Init();
+	if (funcidx("AC_OnGameModeInit") != -1)
+		return CallLocalFunction("AC_OnGameModeInit", "");
+	return 1;
+}
+
+public OnPlayerConnect(playerid)
+{
+	new ip[AC_IP_LENGTH];
+	new count;
+	new maxPerIp = AC_MAX_CONNECTIONS_PER_IP;
+
+	AC_ResetPlayerState(playerid);
+	if (!AC_Initialized) AC_Init();
+
+	GetPlayerIp(playerid, ip, sizeof ip);
+
+	if (maxPerIp > 0)
+	{
+		count = AC_CountIP(ip, playerid);
+		if (count >= maxPerIp)
+		{
+			new details[96];
+			format(details, sizeof details, "%d live connections from %s", count + 1, ip);
+			AC_TriggerDetection(playerid, AC_CODE_DDOS, details);
+			Kick(playerid);
+		}
+	}
+
+	if (AC_TrackIPConnect(ip))
+	{
+		new details[96];
+		format(details, sizeof details, "rapid reconnects from %s", ip);
+		AC_TriggerDetection(playerid, AC_CODE_RECONNECT, details);
+		Kick(playerid);
+	}
+
+	if (funcidx("AC_OnPlayerConnect") != -1)
+		return CallLocalFunction("AC_OnPlayerConnect", "i", playerid);
+	return 1;
+}
+
+public OnPlayerDisconnect(playerid, reason)
+{
+	AC_ResetPlayerState(playerid);
+
+	if (funcidx("AC_OnPlayerDisconnect") != -1)
+		return CallLocalFunction("AC_OnPlayerDisconnect", "ii", playerid, reason);
+	return 1;
+}
+
+public OnPlayerSpawn(playerid)
+{
+	AC_GraceUntil[playerid] = GetTickCount() + AC_SPAWN_GRACE;
+	AC_HasLastPos[playerid] = false;
+	AC_SpeedTicks[playerid] = 0;
+	AC_AirTicks[playerid] = 0;
+	AC_FlyTicks[playerid] = 0;
+
+	AC_ExpectedMoney[playerid] = GetPlayerMoney(playerid);
+	AC_MoneyTracked[playerid] = true;
+
+	if (funcidx("AC_OnPlayerSpawn") != -1)
+		return CallLocalFunction("AC_OnPlayerSpawn", "i", playerid);
+	return 1;
+}
+
+public OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate)
+{
+	if (newstate == PLAYER_STATE_DRIVER || newstate == PLAYER_STATE_PASSENGER)
+	{
+
+		AC_GraceUntil[playerid] = GetTickCount() + AC_STATE_GRACE;
+		AC_HasLastPos[playerid] = false;
+		AC_SpeedTicks[playerid] = 0;
+		AC_FlyTicks[playerid] = 0;
+	}
+
+	if (funcidx("AC_OnPlayerStateChange") != -1)
+		return CallLocalFunction("AC_OnPlayerStateChange", "iii", playerid, _:newstate, _:oldstate);
+	return 1;
+}
+
+public OnPlayerUpdate(playerid)
+{
+	if (IsPlayerConnected(playerid))
+	{
+		new PLAYER_STATE:pstate = GetPlayerState(playerid);
+		if (pstate == PLAYER_STATE_ONFOOT
+			|| pstate == PLAYER_STATE_DRIVER
+			|| pstate == PLAYER_STATE_PASSENGER)
+		{
+			AC_CheckMoney(playerid);
+			AC_CheckMovement(playerid);
+		}
+	}
+
+	if (funcidx("AC_OnPlayerUpdate") != -1)
+		return CallLocalFunction("AC_OnPlayerUpdate", "i", playerid);
+	return 1;
+}
+
+public OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hitid, Float:fX, Float:fY, Float:fZ)
+{
+	new bool:allow = AC_CheckWeaponShot(playerid, _:weaponid, _:hittype, hitid, fX, fY, fZ);
+
+	if (funcidx("AC_OnPlayerWeaponShot") != -1)
+	{
+		new result = CallLocalFunction("AC_OnPlayerWeaponShot", "iiiifff",
+			playerid, _:weaponid, _:hittype, hitid, fX, fY, fZ);
+		if (result == 0) allow = false;
+	}
+
+	return allow ? 1 : 0;
+}
+
+public OnPlayerGiveDamage(playerid, damagedid, Float:amount, WEAPON:weaponid, bodypart)
+{
+	AC_CheckDamage(playerid, damagedid, amount, _:weaponid);
+
+	if (funcidx("AC_OnPlayerGiveDamage") != -1)
+		return CallLocalFunction("AC_OnPlayerGiveDamage", "iifii",
+			playerid, damagedid, amount, _:weaponid, bodypart);
+	return 1;
+}
+
+#if defined _ALS_OnGameModeInit
+	#undef OnGameModeInit
+#else
+	#define _ALS_OnGameModeInit
+#endif
+#define OnGameModeInit AC_OnGameModeInit
+forward AC_OnGameModeInit();
+
+#if defined _ALS_OnPlayerConnect
+	#undef OnPlayerConnect
+#else
+	#define _ALS_OnPlayerConnect
+#endif
+#define OnPlayerConnect AC_OnPlayerConnect
+forward AC_OnPlayerConnect(playerid);
+
+#if defined _ALS_OnPlayerDisconnect
+	#undef OnPlayerDisconnect
+#else
+	#define _ALS_OnPlayerDisconnect
+#endif
+#define OnPlayerDisconnect AC_OnPlayerDisconnect
+forward AC_OnPlayerDisconnect(playerid, reason);
+
+#if defined _ALS_OnPlayerSpawn
+	#undef OnPlayerSpawn
+#else
+	#define _ALS_OnPlayerSpawn
+#endif
+#define OnPlayerSpawn AC_OnPlayerSpawn
+forward AC_OnPlayerSpawn(playerid);
+
+#if defined _ALS_OnPlayerStateChange
+	#undef OnPlayerStateChange
+#else
+	#define _ALS_OnPlayerStateChange
+#endif
+#define OnPlayerStateChange AC_OnPlayerStateChange
+forward AC_OnPlayerStateChange(playerid, PLAYER_STATE:newstate, PLAYER_STATE:oldstate);
+
+#if defined _ALS_OnPlayerUpdate
+	#undef OnPlayerUpdate
+#else
+	#define _ALS_OnPlayerUpdate
+#endif
+#define OnPlayerUpdate AC_OnPlayerUpdate
+forward AC_OnPlayerUpdate(playerid);
+
+#if defined _ALS_OnPlayerWeaponShot
+	#undef OnPlayerWeaponShot
+#else
+	#define _ALS_OnPlayerWeaponShot
+#endif
+#define OnPlayerWeaponShot AC_OnPlayerWeaponShot
+forward AC_OnPlayerWeaponShot(playerid, WEAPON:weaponid, BULLET_HIT_TYPE:hittype, hitid, Float:fX, Float:fY, Float:fZ);
+
+#if defined _ALS_OnPlayerGiveDamage
+	#undef OnPlayerGiveDamage
+#else
+	#define _ALS_OnPlayerGiveDamage
+#endif
+#define OnPlayerGiveDamage AC_OnPlayerGiveDamage
+forward AC_OnPlayerGiveDamage(playerid, damagedid, Float:amount, WEAPON:weaponid, bodypart);
+
+```
+
+`README.md`:
+
+```md
+# PawnGuard
+
+**Server-authoritative anti-cheat library for open.mp (SA-MP compatible).**
+
+PawnGuard is a drop-in Pawn include that detects common cheats — airbreak, fly/speed hacks,
+teleports, silent aim, rapid fire, fake damage, money/ammo cheats and connection floods — and
+enforces them per detection code as **Warning**, **Kick** or **Ban**.
+
+It hooks all the callbacks it needs by itself (classic ALS pattern), so you do **not** write any
+callback code. Every detection flows through a single engine, `AC_TriggerDetection`, which keeps
+logging, anti-flood and enforcement in one place.
+
+---
+
+## Features
+
+- **53 detection code slots** (`000`–`052`) with human-readable names.
+- **4 per-code enforcement modes** — `Disabled`, `Warning` (admin alert), `Kick`, `BanEx`.
+- **Central engine** — `AC_TriggerDetection()` handles logging, anti-flood and enforcement for every check.
+- **Per-player / per-code anti-flood** so alerts and kicks never spam.
+- **Movement checks** — airbreak, flyhack, speedhack and teleport detection (on foot and in vehicle).
+- **Combat checks** — silent aim ("Pro Aim"), rapid fire, fake damage and invalid weapon ids.
+- **Server-authoritative economy** — money tracking plus `AC_GivePlayerMoney` / `AC_GivePlayerWeapon` wrappers.
+- **Connection protection** — per-IP connection limit and rapid-reconnect / connect flood detection.
+- **Grace windows** — spawn, teleport and vehicle-entry grace to avoid false positives.
+- **Optional logging hook** — implement `AC_OnDetectionLog` for MySQL or file logging.
+
+---
+
+## Requirements
+
+- [open.mp](https://open.mp) server (SA-MP compatible).
+- Pawn compiler — the open.mp / community compiler (`3.10.10` or newer).
+
+---
+
+## Installation
+
+1. Put the file in your `include/` folder as **`anticheat.inc`** (rename `anticheat.pwn` → `anticheat.inc`).
+2. In your gamemode, include **open.mp first**, then PawnGuard:
+
+```pawn
+#include <open.mp>
+#include <PawnGuard>
+```
+
+> **Important:** PawnGuard must be included **after** `<open.mp>`. It relies on the open.mp
+> natives and tags and does not include the standard library itself.
+
+3. Done. The library hooks every callback it needs — no other setup required.
+
+---
+
+## Quick start
+
+```pawn
+// Any server-side teleport: suppress checks so it is not flagged as a teleport hack.
+AC_TeleportPlayer(playerid, 0.0, 0.0, 3.0);
+
+// Give money / weapons through the wrappers so the trackers stay in sync.
+AC_GivePlayerMoney(playerid, 5000);
+AC_GivePlayerWeapon(playerid, WEAPON_DEAGLE, 50);
+
+// Change how a specific detection is enforced (default is Warning for every code).
+AC_SetCodeTriggerType(AC_CODE_SPEEDHACK_ONFOOT, AC_CODE_TRIGGER_TYPE_KICK);
+AC_SetCodeTriggerType(AC_CODE_PRO_AIM, AC_CODE_TRIGGER_TYPE_BAN);
+```
+
+---
+
+## Enforcement modes
+
+| Constant | Value | Behaviour |
+| --- | --- | --- |
+| `AC_CODE_TRIGGER_TYPE_DISABLED` | `0` | Detection is ignored. |
+| `AC_CODE_TRIGGER_TYPE_WARNING` | `1` | Logs to console and alerts admins only. |
+| `AC_CODE_TRIGGER_TYPE_KICK` | `2` | Kicks the player. |
+| `AC_CODE_TRIGGER_TYPE_BAN` | `3` | `BanEx` the player with the detection reason. |
+
+Every code starts as **Warning**. Connection floods (`DDos`, `Reconnect`) are always kicked as a
+hard mitigation, regardless of the configured mode.
+
+---
+
+## Configuration
+
+All tunables are wrapped in `#if !defined(...)`, so you can override them **before** including the
+library:
+
+```pawn
+#define AC_TRIGGER_ANTIFLOOD_TIME   (10)   // seconds
+#define AC_MAX_CONNECTIONS_PER_IP   (2)
+#define AC_SILENT_AIM_ANGLE         (45.0)
+
+#include <open.mp>
+#include <PawnGuard>
+```
+
+| Macro | Default | Description |
+| --- | --- | --- |
+| `AC_TRIGGER_ANTIFLOOD_TIME` | `20` | Seconds between enforcement actions (per player, per code). |
+| `AC_IS_ADMIN(%0)` | `IsPlayerAdmin(%0)` | Who receives warning alerts. |
+| `AC_ALERT_COLOUR` | `0xFF4040FF` | Colour used for alert messages. |
+| `AC_MAX_CONNECTIONS_PER_IP` | `4` | Max simultaneous connections per IP (`0` disables). |
+| `AC_IP_TRACK_WINDOW` | `60000` | Reconnect-count window in ms. |
+| `AC_MAX_CONNECTS_PER_WINDOW` | `10` | Max connects from one IP inside the window. |
+| `AC_MAX_IP_ENTRIES` | `256` | IP tracker table size. |
+| `AC_SPAWN_GRACE` | `5000` | Movement-check grace after spawn (ms). |
+| `AC_STATE_GRACE` | `1500` | Grace after entering a vehicle (ms). |
+| `AC_MAX_MONEY` | `999999999` | Absolute money ceiling. |
+| `AC_MAX_MONEY_GRANT` | `1000000` | Max amount accepted by `AC_GivePlayerMoney`. |
+| `AC_MONEY_TOLERANCE` | `100000` | Allowed unaccounted money delta before flagging. |
+| `AC_MAX_WEAPON_AMMO` | `9999` | Max ammo accepted per weapon grant. |
+| `AC_RAPIDFIRE_WINDOW` | `1000` | Rapid-fire window in ms. |
+| `AC_RAPIDFIRE_MAX_SHOTS` | `40` | Shots per window before flagging (minigun-safe). |
+| `AC_SILENT_AIM_ANGLE` | `60.0` | Max aim-vs-hit angle in degrees. |
+| `AC_SILENT_AIM_MIN_DISTANCE` | `25.0` | Minimum distance to run the aim check. |
+| `AC_MAX_HIT_DISTANCE` | `200.0` | Max believable firearm hit distance. |
+| `AC_MAX_SINGLE_DAMAGE` | `100.0` | Max believable single-hit damage. |
+| `AC_MAX_ONFOOT_SPEED` | `12.0` | On-foot horizontal speed threshold. |
+| `AC_MAX_VEHICLE_SPEED` | `2.5` | Vehicle velocity magnitude threshold. |
+| `AC_TELEPORT_DISTANCE` | `120.0` | Position jump flagged as teleport. |
+| `AC_AIRBREAK_MAX_VERTICAL` | `0.05` | Max vertical velocity for airbreak/fly. |
+| `AC_AIRBREAK_MIN_HORIZONTAL` | `0.15` | Min horizontal motion for airbreak/fly. |
+| `AC_FLY_MIN_HEIGHT` | `25.0` | Height above which fly checks apply. |
+| `AC_FLY_MAX_VERTICAL` | `0.05` | Max vertical velocity for vehicle fly. |
+| `AC_SPEED_TICKS_REQUIRED` | `5` | Consecutive over-speed updates before flagging. |
+| `AC_AIRBREAK_TICKS_REQUIRED` | `10` | Consecutive airbreak updates before flagging. |
+| `AC_FLY_TICKS_REQUIRED` | `15` | Consecutive fly updates before flagging. |
+
+---
+
+## Public API
+
+| Function | Returns | Description |
+| --- | --- | --- |
+| `AC_Init()` | – | Initialise defaults (called automatically). |
+| `AC_SetCodeTriggerType(codeid, triggerType)` | `bool` | Set enforcement mode for a code. |
+| `AC_GetCodeName(codeid, dest[], len)` | `bool` | Fill `dest` with `"000 - AirBreak (onfoot)"`. |
+| `AC_GetTriggerTypeName(triggerType, dest[], len)` | `bool` | Fill `dest` with `"Disabled"`/`"Warning"`/`"Kick"`/`"Ban"`. |
+| `AC_SkipChecks(playerid, milliseconds = 1000)` | – | Suppress movement/money checks for a player. |
+| `AC_TeleportPlayer(playerid, Float:x, Float:y, Float:z, interior = -1)` | `bool` | Teleport with checks suppressed. |
+| `AC_GivePlayerMoney(playerid, amount)` | `bool` | Server-authoritative money grant. |
+| `AC_ResetPlayerMoney(playerid)` | `bool` | Server-authoritative money reset. |
+| `AC_GivePlayerWeapon(playerid, WEAPON:weaponid, ammo)` | `bool` | Server-authoritative weapon/ammo grant. |
+| `AC_TriggerDetection(playerid, codeid, const details[])` | `bool` | Central engine — call manually for custom checks. |
+
+`codeid` values are the `AC_CODE_*` constants (see below). `triggerType` is one of the
+`AC_CODE_TRIGGER_TYPE_*` constants.
+
+---
+
+## Detections
+
+The following codes are actively detected by the built-in modules. Default mode is **Warning**.
+
+| Code | Constant | Detection | Trigger |
+| --- | --- | --- | --- |
+| `000` | `AC_CODE_AIRBREAK_ONFOOT` | AirBreak (onfoot) | Sustained high-altitude horizontal motion with near-zero vertical speed. |
+| `002` | `AC_CODE_TELEPORT_ONFOOT` | Teleport (onfoot) | Position jump beyond `AC_TELEPORT_DISTANCE` in one update. |
+| `003` | `AC_CODE_TELEPORT_VEHICLE` | Teleport (in vehicle) | Same jump while driving. |
+| `007` | `AC_CODE_FLYHACK_ONFOOT` | FlyHack (onfoot) | High altitude + low vertical speed + horizontal motion. |
+| `008` | `AC_CODE_FLYHACK_VEHICLE` | FlyHack (in vehicle) | Same, using vehicle velocity. |
+| `009` | `AC_CODE_SPEEDHACK_ONFOOT` | SpeedHack (onfoot) | Horizontal speed above `AC_MAX_ONFOOT_SPEED` for N ticks. |
+| `010` | `AC_CODE_SPEEDHACK_VEHICLE` | SpeedHack (in vehicle) | Vehicle speed above `AC_MAX_VEHICLE_SPEED` for N ticks. |
+| `014` | `AC_CODE_MONEY` | Money hack | Money over `AC_MAX_MONEY`, or unaccounted jump over tolerance. |
+| `015` | `AC_CODE_WEAPON` | Weapon hack | Invalid weapon id passed to `AC_GivePlayerWeapon`. |
+| `016` | `AC_CODE_AMMO_ADD` | Ammo hack (add) | Over-ammo grant above `AC_MAX_WEAPON_AMMO`. |
+| `026` | `AC_CODE_RAPID_FIRE` | Rapid fire | More than `AC_RAPIDFIRE_MAX_SHOTS` shots inside the window. |
+| `028` | `AC_CODE_FAKE_KILL` | FakeKill | Damage while wasted, hit beyond max distance, or single hit over max damage. |
+| `029` | `AC_CODE_PRO_AIM` | Pro Aim (silent aim) | Camera direction disagrees with the hit direction on rifles/sniper. |
+| `037` | `AC_CODE_RECONNECT` | Reconnect | Too many connects from one IP inside the window. |
+| `047` | `AC_CODE_WEAPON_CRASHER` | Weapon Crasher | Firing an invalid / illegal weapon id. |
+| `051` | `AC_CODE_DDOS` | DDos | More than `AC_MAX_CONNECTIONS_PER_IP` live connections from one IP. |
+
+### Reserved code slots
+
+All other codes are defined and named but have no built-in detector yet — they are reserved for
+your own modules:
+
+`001`, `004`, `005`, `006`, `011`, `012`, `013`, `017`–`025`, `027`, `030`–`036`, `038`–`046`,
+`048`–`050`, `052`.
+
+Wire up your own checks with:
+
+```pawn
+new details[64];
+format(details, sizeof details, "custom reason: ...");
+AC_TriggerDetection(playerid, AC_CODE_LAGCOMP, details);
+```
+
+---
+
+## Logging hook
+
+Implement this public in your gamemode to persist detections (e.g. MySQL). It is called for every
+triggered detection before enforcement:
+
+```pawn
+public AC_OnDetectionLog(playerid, codeid, triggerType, const details[])
+{
+    new name[MAX_PLAYER_NAME + 1], ip[16];
+    GetPlayerName(playerid, name, sizeof name);
+    GetPlayerIp(playerid, ip, sizeof ip);
+
+    // Example: mysql_format(...) / INSERT INTO ac_logs ...
+    printf("[AC LOG] %s (%s) code=%d type=%d %s", name, ip, codeid, triggerType, details);
+    return 1;
+}
+```
+
+---
+
+## Hooked callbacks
+
+PawnGuard chains (ALS) the following callbacks. If your gamemode also defines them, **both** run:
+
+`OnGameModeInit`, `OnPlayerConnect`, `OnPlayerDisconnect`, `OnPlayerSpawn`,
+`OnPlayerStateChange`, `OnPlayerUpdate`, `OnPlayerWeaponShot`, `OnPlayerGiveDamage`.
+
+> Because of the ALS chaining, include PawnGuard **before** the rest of your callbacks (but after
+> `<open.mp>`) so your definitions get renamed and chained correctly.
+
+---
+
+## Best practices
+
+- Send **all** server money changes through `AC_GivePlayerMoney` / `AC_ResetPlayerMoney`.
+- Send **all** server weapon grants through `AC_GivePlayerWeapon`.
+- Call `AC_SkipChecks(playerid, ms)` (or use `AC_TeleportPlayer`) around any scripted teleport,
+  spawn, or cutscene move.
+- Tune thresholds per gamemode — strict values cause false positives on custom movement.
+- Start every code on **Warning**, watch the logs, then move noisy codes to **Kick**/**Ban**.
+
+---
+
+## Author
+
+- **Developer:** `TripleN`
+- **Version:** `Not Available`
+
+## A Final Note 
+- **I created this a while ago, but I'm not sure if it's working properly. Please test it and check**
+
+```
