@@ -1,0 +1,2798 @@
+Project Path: arc_irev1ak1n_mobile-anticheat-research_l4ms57q7
+
+Source Tree:
+
+```txt
+arc_irev1ak1n_mobile-anticheat-research_l4ms57q7
+├── ANTI_CHEAT_RESEARCH.md
+├── app
+│   ├── build.gradle.kts
+│   └── src
+│       ├── debug
+│       │   ├── AndroidManifest.xml
+│       │   └── java
+│       │       └── dev
+│       │           └── rapidfire
+│       │               └── benchmark
+│       │                   └── BenchmarkActivity.kt
+│       └── main
+│           ├── AndroidManifest.xml
+│           ├── java
+│           │   └── dev
+│           │       └── rapidfire
+│           │           ├── FireService.kt
+│           │           ├── MainActivity.kt
+│           │           ├── diagnostics
+│           │           │   ├── DiagnosticsActivity.kt
+│           │           │   ├── DiagnosticsReport.kt
+│           │           │   ├── SessionRecorder.kt
+│           │           │   └── TouchPadView.kt
+│           │           ├── engine
+│           │           │   ├── MotionEvents.kt
+│           │           │   └── TapEngine.kt
+│           │           ├── overlay
+│           │           │   ├── ControlPillView.kt
+│           │           │   ├── OverlayWindow.kt
+│           │           │   ├── TargetMarkerView.kt
+│           │           │   ├── TriggerOverlay.kt
+│           │           │   └── TriggerView.kt
+│           │           ├── settings
+│           │           │   ├── SavedPosition.kt
+│           │           │   └── TriggerSettings.kt
+│           │           └── ui
+│           │               └── WindowInsets.kt
+│           └── res
+│               ├── values
+│               │   └── strings.xml
+│               └── xml
+│                   └── accessibility_service_config.xml
+├── build.gradle.kts
+├── gradle
+│   └── wrapper
+│       ├── gradle-wrapper.jar
+│       └── gradle-wrapper.properties
+├── gradle.properties
+├── gradlew
+├── gradlew.bat
+└── settings.gradle.kts
+
+```
+
+`ANTI_CHEAT_RESEARCH.md`:
+
+```md
+# Detecting accessibility-based auto-fire on Android
+
+A case study of RapidFire, an overlay trigger that injects repeated taps through an accessibility service. Source references are to commit `6bab6b8`. Measurements were taken on 6 December 2026.
+
+## 1. Executive summary
+
+RapidFire is detectable by an ordinary foreground app. No root access, special permission or statistical model is needed.
+
+- **Android labels the taps.** All 15,916 injected events recorded by an unprivileged test app carried the accessibility flag `0x800`, device ID `-1` and tool type `UNKNOWN`. None of the 406 events from the emulator's touchscreen did.
+- **The label can be authenticated.** `InputManager.verifyInputEvent()` confirmed the flag and device ID for all 361 injected DOWN and UP events checked.
+- **The service is visible.** The test app could list the enabled service and its gesture capability, even when Android hid the RapidFire package from it.
+- **The taps can be blocked.** Marking the receiving view as accessibility-data-sensitive blocked every injected tap on the Android 17 emulator (0 delivered, against 364 without it). Real touches still arrived.
+- **Timing is a weaker, secondary signal.** The event timestamps are machine-regular, but no human baseline was collected, so this report makes no measured claim about separating RapidFire from skilled players by timing alone.
+
+**Main recommendation:** prefer blocking injected taps on the fire control over banning accounts. If enforcement is needed, require several independent signals. Accessibility services are legitimate, and on Android 15 the `0x800` flag alone can also appear on real touches (section 6.1).
+
+**Main limitation:** nothing was tested in PUBG Mobile, on a Samsung device, or on a running Android 15 or 16 system. What PUBG Mobile's anti-cheat collects today is unknown.
+
+### Evidence labels
+
+| Label | Meaning |
+|---|---|
+| **[Code]** | Verified fact: read directly in this repository |
+| **[AOSP]** | Verified in public Android source; assumes the device vendor has not changed it |
+| **[Measured]** | Experimental finding: observed on the Android 17 emulator described in section 7 |
+| **[Documented]** | Stated in official documentation |
+| **[Hypothesis]** | Untested |
+
+## 2. Architecture and input pipeline
+
+Kotlin paths are relative to `app/src/main/java/dev/rapidfire/`.
+
+### 2.1 Components
+
+| Component | Role | Reference |
+|---|---|---|
+| `FireService` | Accessibility service; hosts everything on an `rf-input` thread at `URGENT_DISPLAY` priority | `FireService.kt:38-65`, `onServiceConnected` |
+| `TriggerOverlay` | Turns touches on the trigger into start and stop | `overlay/TriggerOverlay.kt:170-199`, `onTriggerTouch`, `onHoldTouch` |
+| `OverlayWindow` | Creates `TYPE_ACCESSIBILITY_OVERLAY` windows | `overlay/OverlayWindow.kt:82-97`, `createLayoutParams` |
+| `TapEngine` | Builds, dispatches and chains gestures | `engine/TapEngine.kt:93-156` |
+| Service configuration | `canPerformGestures="true"`, `isAccessibilityTool="false"` | `app/src/main/res/xml/accessibility_service_config.xml:4,7` |
+| Manifest | Exported service guarded by `BIND_ACCESSIBILITY_SERVICE` | `app/src/main/AndroidManifest.xml:19-30` |
+
+The manifest requests no permissions, not even internet access or `SYSTEM_ALERT_WINDOW`. The build declares no third-party libraries. The service handles no accessibility events (`FireService.kt:79`) and cannot read window content. **[Code]**
+
+It does not use root, `/dev/uinput`, shell injection, hooking or game memory access. **[Code]**
+
+### 2.2 From finger to injected tap
+
+```text
+finger on trigger overlay
+  -> TriggerOverlay.onHoldTouch          app, rf-input thread
+  -> TapEngine.dispatchNextGesture       1 to 20 taps per gesture
+  -> AccessibilityService.dispatchGesture
+  -> MotionEventInjector                 system_server, schedules each DOWN and UP
+  -> InputDispatcher                     adds the accessibility flag
+  -> foreground app's window
+```
+
+1. `startFiring` calls `TapEngine.start`, which dispatches immediately (`overlay/TriggerOverlay.kt:95-100`, `engine/TapEngine.kt:68-74`).
+2. `gestureOf` creates each tap as a stroke starting at `index * periodMs` and lasting `pressMs` (`engine/TapEngine.kt:152-156`).
+3. Android schedules the individual events. The app communicates once per gesture, not once per tap.
+4. The next gesture is sent only after the previous result arrives (`engine/TapEngine.kt:123-143`).
+5. On release, `stop` cancels the taps still pending (`engine/TapEngine.kt:76-91`).
+
+When the tap point is under the trigger, `updateTouchableRegion` cuts a 3 x 3 pixel hole in the overlay's touch area so taps reach the app below (`overlay/TriggerOverlay.kt:158-168`). **[Code]**
+
+## 3. Confirmed findings
+
+### F1. Injected taps carry explicit system markers
+
+| Property | Injected (15,916 events) | Emulator touchscreen (406 events) |
+|---|---|---|
+| Flag `0x800` | Always set | Never set |
+| `getDeviceId()` | `-1` (virtual) | `4` (touchscreen) |
+| `getToolType()` | `0` (unknown) | `1` (finger) |
+| `getSource()` | `0x1002` | `0x5002` |
+| `getPressure()` / `getSize()` | `1.0` / `1.0` | `0.39` / near 0 |
+| `getTouchMajor()` | `0.0` | `0.31` |
+| X / Y precision | `1.0` / `1.0` | `30.34` / `14.00` |
+
+**[Measured]** Pressure, size, contact area, source and precision for real touches depend on the hardware; the emulator's values should not be used as thresholds.
+
+The injected values come from Android, not RapidFire. Android 15 and 16 hard-code the unknown tool type, pressure and size of 1.0, precision of 1 and the virtual device ID in `MotionEventInjector.java` (lines 484-494 and 520-530). `InputDispatcher.cpp` adds the flag (lines 4882 and 4879); its comment says this is "to allow apps to distinguish them". **[AOSP]**
+
+RapidFire relies on the same marker to recognise its own taps (`engine/MotionEvents.kt:6-7`, `isInjected`). **[Code]**
+
+### F2. The markers can be authenticated
+
+`InputManager.verifyInputEvent()` returned a verified event for 361 of 361 injected DOWN and UP events, with device ID `-1` and flag `0x800` set. For 402 of 402 touchscreen events it returned device ID `4` with the flag clear. **[Measured]**
+
+Android 15 and 16 include this flag in the signed subset (`Input.h`, `VERIFIED_MOTION_EVENT_FLAGS`, lines 127 and 142). **[AOSP]** A `null` result is not evidence of cheating: the API documentation says verification can fail during normal operation. **[Documented]**
+
+### F3. The enabled service is visible without permissions
+
+| Query from the test app | No `<queries>` entry | With accessibility `<queries>` |
+|---|---|---|
+| `getEnabledAccessibilityServiceList()` | `dev.rapidfire/.FireService`, gestures allowed, not an accessibility tool | Same |
+| `Settings.Secure` enabled-services string | Contains the service | Contains the service |
+| `getPackageInfo("dev.rapidfire")` | Not found | Found |
+
+**[Measured]** The Android 15 and 16 implementations of `getEnabledAccessibilityServiceList` contain no package-visibility filter (`AccessibilityManagerService.java`, from lines 1339 and 1493). **[AOSP]**
+
+This shows capability, not use. An enabled service may never touch the game.
+
+### F4. Event timestamps follow an exact grid
+
+`pressMs`, `intervalMs` and the stroke offsets are whole milliseconds with no variation (`settings/TriggerSettings.kt:31`, `engine/TapEngine.kt:152-156`). **[Code]**
+
+| Setting (press / period) | Taps | Intervals exactly on period | Event press SD | Delivered interval SD |
+|---|---|---|---|---|
+| Max (1 / 2 ms) | 4,776 | 95.2% | 0 ms | 1.36 ms |
+| Game 120 Hz (8 / 17 ms) | 1,173 | 95.1% | 0 ms | 2.64 ms |
+| Game 60 Hz (17 / 34 ms) | 588 | 95.1% | 0 ms | 3.03 ms |
+| Custom (20 / 100 ms) | 600 | 95.2% | 0 ms | 3.50 ms |
+
+**[Measured]** SD is standard deviation. Every completed tap had exactly the configured press duration.
+
+All 15,916 injected events had timestamps on a whole millisecond. None of the 404 touchscreen events other than cancellations did. Two system-generated `ACTION_CANCEL` events did, so cancellations must be excluded from this test. **[Measured]**
+
+Use event time, not arrival time. Delivery adds several milliseconds of noise: at the 120 Hz setting only 56% of *arrival* intervals were within 1 ms of the period.
+
+### F5. Batching leaves a repeating pattern
+
+Automatic mode doubles the batch after each success: 1, 2, 4, 8, 16, then 20 (`engine/TapEngine.kt:133-135`). A small extra delay can appear between batches because the next one waits for a result. The batch size is kept between sessions until the service restarts. **[Code]**
+
+- The first session showed runs of 1, 2, 4, 8, 16 and then 20 taps.
+- At the three slower settings, all 116 completed runs were exactly 20 taps long.
+- The delay between batches was typically 2-3 ms longer than the period, ranging from 1 to 10 ms at those settings.
+
+**[Measured]** The 95% figure in F4 follows from this: 19 of every 20 intervals are inside a batch.
+
+This pattern is specific to the current implementation and automatic setting. On Android 15, real finger movement cancels pending injected events, so shorter and irregular runs are expected there. **[AOSP]** for the cancellation, **[Hypothesis]** for the resulting pattern.
+
+### F6. Coordinates never vary
+
+Each session used one whole-pixel coordinate, with no `ACTION_MOVE` events and pointer ID 0 throughout. **[Measured]** The path is a single point (`engine/TapEngine.kt:170`), calculated from rounded window positions (`overlay/TriggerOverlay.kt:138-152`). **[Code]**
+
+### F7. Injected taps cancel the player's other touches
+
+| Scenario | Result in the test app |
+|---|---|
+| Finger already held, trigger then pressed | Finger received `ACTION_CANCEL` 1.1 ms before the first injected tap |
+| Trigger held, second finger then pressed | Finger received `ACTION_CANCEL` 5.7 ms after touching |
+
+**[Measured]**, one run each. The cancelled finger produced no further events even though it stayed down and moved. A repeated pattern of real-touch cancellation followed at once by a virtual-device tap is therefore a useful corroborating signal. Cancellation alone is common and proves nothing.
+
+### F8. The overlay is not revealed by the obscured-touch flag
+
+Touches beside the overlay had no obscured flag, with or without the service running. **[Measured]** Android also lists accessibility windows among the trusted windows exempt from its untrusted-touch blocking. **[Documented]** ([Android 12 behaviour changes](https://developer.android.com/about/versions/12/behavior-changes-all)) `filterTouchesWhenObscured` should therefore not be relied on here. A real touch passing directly through the overlay was not tested.
+
+## 4. Observable fingerprints
+
+| Signal | Scope | Who can see it |
+|---|---|---|
+| Flag `0x800`, device ID, tool type | Any accessibility-injected gesture | The app receiving the touch |
+| Verified flag and device ID | Any accessibility-injected gesture | The app receiving the touch |
+| Enabled service with gesture capability | Any such service, used or not | Any app |
+| Whole-millisecond event times | Android's gesture injector | The app receiving the touch |
+| Constant press, period and coordinate | Simple auto-clickers | The app receiving the touch |
+| Runs of 20, or 1-2-4-8-16-20 | RapidFire in automatic mode | The app receiving the touch |
+| Touch cancelled before a virtual tap | Injection during multi-touch | The app receiving the touch |
+| Package name, service name | RapidFire builds with unchanged names | Any app, subject to F3 |
+
+An ordinary app cannot see RapidFire's threads, its calls to `dispatchGesture`, its settings or touches sent to its overlay. Those need system privileges.
+
+**Native games.** The NDK exposes `AMotionEvent_getFlags`, `AInputEvent_getDeviceId`, `AMotionEvent_getToolType` and `AMotionEvent_getEventTime`, so a native engine can read the main markers. `AInputEvent_toJava`, needed to pass a native event to `verifyInputEvent`, was added in API 35 (`include/android/input.h`). **[AOSP]** The native path was not run. Whether PUBG Mobile's input layer keeps these fields is unknown.
+
+## 5. Detection and prevention options
+
+### 5.1 Block injected taps on the fire control
+
+`View.setAccessibilityDataSensitive(ACCESSIBILITY_DATA_SENSITIVE_YES)` is a public API. In Android 16 source, such a view drops touches from services that do not declare themselves accessibility tools (`View.java:16674`, `onFilterTouchEventForSecurity`). The check depends on a platform flag and is absent from the Android 15 source. **[AOSP]**
+
+| Run | Normal view: injected taps | Sensitive view: injected taps | Real touch delivered |
+|---|---|---|---|
+| 1 | 121 | 0 | Yes, both |
+| 2 | 122 | 0 | Yes, both |
+| 3 | 121 | 0 | Yes, both |
+
+**[Measured]** on Android 17, with one real touch per view per run.
+
+Limits:
+
+- It works in Android's view dispatch. A game that reads a native input queue directly may bypass it and would need its own check.
+- It also hides the view's content from services that are not declared accessibility tools.
+- The tool declaration is made by the service itself, so this is a policy boundary rather than proof of purpose.
+
+### 5.2 Classify each tap
+
+On API 30 and later, for taps on the fire control only:
+
+1. Record tool type, device ID, flags and event time.
+2. Verify a sample of DOWN events with `verifyInputEvent()`, away from latency-critical code.
+3. Treat a tap as *injected* only if it has flag `0x800`, a virtual device ID **and** an unknown tool type.
+4. Send per-match counts to the server, not raw touch logs.
+
+The flag constant is hidden in the Android 15 and 16 SDKs, although `getFlags()` is public. Confirm its behaviour on each supported version.
+
+### 5.3 Play Integrity app access risk
+
+Google's optional `appAccessRiskVerdict` can report `KNOWN_CONTROLLING` or `UNKNOWN_CONTROLLING` when a running app could control the device. `UNKNOWN` covers apps that were not installed by Google Play or preloaded. Verified accessibility services are excluded. **[Documented]** ([Integrity verdicts](https://developer.android.com/google/play/integrity/verdicts))
+
+A sideloaded RapidFire would be expected to produce `UNKNOWN_CONTROLLING`. **[Hypothesis]** It was not tested, and the verdict shows capability rather than use.
+
+### 5.4 Behavioural analysis
+
+Useful features are the share of intervals equal to the most common value, press-duration variance, coordinate variance, run lengths between off-grid gaps, and cancellations followed by virtual taps. These suit triage and review, not automatic bans, until validated against real players.
+
+## 6. Confidence and false positives
+
+Ratings are engineering judgements based on the evidence above, not measured field accuracy.
+
+| Signal | Shows injection? | False-positive risk | Suitable use |
+|---|---|---|---|
+| Flag, virtual device and unknown tool together | High | Legitimate accessibility input | Block or neutralise; corroborate before enforcement |
+| Same, verified by the system | Very high | Legitimate accessibility input | Strongest single item of evidence |
+| Flag `0x800` alone | Medium; unsafe on Android 15 | High for accessibility users | Never alone |
+| Enabled gesture service | Low; capability only | High | Context |
+| Whole-millisecond timestamps | Medium to high | Unknown across touch hardware | Corroboration |
+| Exact period and press | Medium | Unknown; needs a human baseline | Corroboration |
+| RapidFire batch pattern | High for this version | Probably low; untested | Tool attribution |
+| Tap rate alone | Low | High | Never alone |
+| Package name | Low | Low | Context |
+
+### 6.1 The Android 15 flag problem
+
+In Android 15 source, `MotionEventInjector.onMotionEvent` adds the accessibility marker to **real** events that pass through it (`MotionEventInjector.java:117-139`). The injector is active whenever an enabled service can perform gestures (`AccessibilityManagerService.java:2958-2959`). A person using their own finger while such a service is enabled could therefore produce flagged events. Android 16 retains this path when certain platform flags are off. **[AOSP]**
+
+The Android 17 emulator did not do this: 0 of 200 real events were flagged while RapidFire was enabled. **[Measured]** Device ID and tool type should still separate the two cases on Android 15, because real events are passed on with their original values. That needs testing on a device.
+
+### 6.2 Legitimate sources to protect
+
+| Source | Expected appearance | Status |
+|---|---|---|
+| Passive capacitive triggers | A normal finger on the real touchscreen | **[Hypothesis]** |
+| Electronic triggers that tap automatically | Real touchscreen metadata with regular timing; only behaviour could reveal them | **[Hypothesis]** |
+| Phones with built-in trigger mapping | Depends on the manufacturer | **[Hypothesis]** |
+| Skilled players | Real metadata; fast, but with variable press, position and timing | **[Hypothesis]** |
+| Switch Access, Voice Access and similar | May share the injected markers; Android 16 can add a separate tool flag, `0x1000` | **[AOSP]** for the flag |
+| 60, 120 or 144 Hz displays | May affect delivery and movement batching; event time is the safer basis | **[Hypothesis]** beyond 60 Hz |
+
+### 6.3 Why small error rates matter
+
+Suppose 1% of players use injection, a detector catches 99% of them, and it wrongly flags 0.1% of everyone else. About 9% of flagged players would be innocent. This is an illustration, not an estimate for any game.
+
+## 7. Experimental methodology
+
+### 7.1 What was run
+
+- **Device:** Android 17 (API 37) Google APIs x86_64 emulator, 1080 x 2340, 60 Hz.
+- **Trigger:** debug build of commit `6bab6b8`, hold mode, tap point under the trigger, automatic batching.
+- **Receiver:** a separate app with no permissions that logged every `MotionEvent` (appendix A). One variant added a `<queries>` entry.
+- **Trigger input:** a kernel-level touch written to the emulator's touchscreen with `sendevent`, held for 10 s (Max), 20 s (both game presets) or 60 s (custom).
+- **Control input:** 100 scripted touches with the service on and 100 with it off, also through `sendevent`.
+
+The control shows how Android reports **touchscreen hardware**. It is scripted, so it says nothing about **human timing**. Events within a session are also not independent samples, so the counts above should not be read as a population error rate.
+
+### 7.2 Existing diagnostics
+
+`TouchPadView.onTouchEvent` records arrival and event times (`diagnostics/TouchPadView.kt:33-44`), and `DiagnosticsReport` summarises intervals, rate, lag and cancellations (`diagnostics/DiagnosticsReport.kt`). `BenchmarkActivity` in the debug build allows scripted settings. The repository has no automated tests.
+
+The diagnostics screen is not sufficient for this research: it runs inside RapidFire's own process, discards flags, device ID, pressure and coordinates, and exports only summaries.
+
+### 7.3 Proposed human comparison
+
+Run everything in the offline receiver app. No competitive game is needed.
+
+| Item | Design |
+|---|---|
+| Participants | 30 or more for a pilot, including at least 10 experienced mobile shooter players; informed consent |
+| Conditions | Natural tapping, fastest tapping, two-thumb play, passive trigger, electronic trigger, accessibility tool, RapidFire at four settings |
+| Devices | Android 14 to 17, at least three manufacturers including Samsung, at 60 and 120 Hz |
+| Trials | Ten 10-second trials per condition, in random order with rests |
+| Metadata | Flags, device ID, tool type, source, pressure, size, contact axes, verification result |
+| Timing | Event-time interval and press duration; arrival time recorded separately |
+
+**Analysis**
+
+1. Fix the features and thresholds before opening the test data.
+2. Split by participant *and* device, so nobody appears in both training and test sets.
+3. Compare distributions with effect sizes, plus Kolmogorov-Smirnov or Anderson-Darling tests adjusted for repeated measures. Ordinary p-values on thousands of taps from one person are misleading.
+4. Test periodicity with autocorrelation and the share of intervals equal to the mode.
+5. Report false positives per player and per session, with confidence intervals from participant-level bootstrapping.
+6. Report accessibility users and electronic-trigger users separately.
+
+**Sample size.** With zero false positives in *n* independent players, the 95% upper bound is about 3 / *n*. Showing a rate below 0.1% needs about 3,000 players, and below 0.01% about 30,000. A 30-person pilot can guide feature choice but cannot justify automatic bans.
+
+Published work offers a starting point: a study of 1,519 adults measured tapping rate, button-down time and inter-tap variability ([Hubel et al., 2013](https://pubmed.ncbi.nlm.nih.gov/24175464/)). It used a tapping test, not touchscreen games, so it does not replace this experiment.
+
+### 7.4 Priority follow-ups
+
+1. Repeat F1 to F7 on a Galaxy S23 Ultra with One UI on Android 15 and 16.
+2. On Android 15, record real touches with a gesture-capable service enabled but idle. This tests the false-positive risk in section 6.1.
+3. Repeat section 5.1 on Android 16, with both a view-based and a native receiver.
+4. Request a Play Integrity app access risk verdict with RapidFire enabled and disabled.
+
+## 8. Evidence index
+
+| Finding | Repository evidence | Android evidence |
+|---|---|---|
+| F1 markers | `engine/MotionEvents.kt:6-7` | `MotionEventInjector.java:484-494` (15), `520-530` (16); `InputDispatcher.cpp:4882` (15), `4879` (16) |
+| F2 verification | None; platform behaviour | `Input.h:127-128` (15), `142-143` (16); `VerifiedMotionEvent.java:120-130` |
+| F3 visibility | `accessibility_service_config.xml:4,7`; `AndroidManifest.xml:19-30` | `AccessibilityManagerService.java:1339` (15), `1493` (16) |
+| F4 timing | `TapEngine.kt:152-156`; `TriggerSettings.kt:31`; `MainActivity.kt:108-110` | `MotionEventInjector.java:217-233` (15), `243-260` (16) |
+| F5 batching | `TapEngine.kt:93-143` | None; app behaviour |
+| F6 coordinates | `TapEngine.kt:170`; `TriggerOverlay.kt:138-152` | None; app behaviour |
+| F7 cancellation | `TouchPadView.kt:55-63` counts it | Measured only |
+| F8 overlay | `OverlayWindow.kt:82-97` | Measured only |
+| Blocking | None; not used by the app | `View.java:16674` (16) |
+
+Android line numbers refer to the `android15-release` and `android16-release` branches as read on 6 December 2026, and may move. Sources: [frameworks/base](https://android.googlesource.com/platform/frameworks/base/) and [frameworks/native](https://android.googlesource.com/platform/frameworks/native/).
+
+Raw event logs are not included in the repository. Appendix A describes how to regenerate them.
+
+## 9. Technical limitations
+
+- One emulator and one Android version were measured. Samsung may change any of this behaviour.
+- Android 15 and 16 conclusions come from reading source. The state of platform flags on retail devices is unknown.
+- There is no human data, physical-trigger data or accessibility-tool data.
+- Touch interference was measured once per scenario.
+- PUBG Mobile was not installed, run, inspected or reverse engineered. Its engine, telemetry and current detections are outside the evidence.
+- The markers apply to input injected through accessibility services. Other methods need separate study.
+- Any client-side check can be tampered with on a compromised device, so results should be combined with server-side evidence and device integrity.
+
+## 10. Responsible disclosure
+
+This is **not a vulnerability in PUBG Mobile**. RapidFire uses a documented Android API, and no game protection was tested or bypassed. The report is best submitted as detection and hardening advice.
+
+### Recommendations for the game's developer
+
+1. **Block first.** Ignore or neutralise non-tool injected taps on the fire control, using the platform protection where the input path supports it.
+2. **Keep the metadata.** Make sure the engine's input layer preserves flags, device ID, tool type and event time.
+3. **Combine signals.** Require verified injection, sustained use on the fire control and gameplay relevance before any penalty.
+4. **Protect accessibility users.** Never penalise an enabled service by itself. Offer an appeal route and test with assistive-technology users.
+5. **Roll out in stages.** Log only, then measure false positives, then block, and consider penalties last.
+6. **Limit data.** Collect aggregate features for the fire control, not full touch histories or lists of installed services.
+
+### Submission
+
+- Confirm the right recipient first. Tencent publishes a [security response policy](https://en.security.tencent.com/policy), and PUBG has a [HackerOne policy page](https://hackerone.com/pubg/policy_versions). This research did not confirm that either accepts anti-cheat reports for PUBG Mobile; in-game customer support can be asked for the correct contact.
+- Include this report, the commit, the receiver source and fresh logs from a physical device.
+- Do not test in live matches or on other people's accounts.
+- Agree a publication date with the recipient before sharing the report publicly.
+
+## Appendix A. Reproducing the measurements
+
+Create an app with no permissions and use this view as its whole content. Write the rows to a file in `onPause`.
+
+```kotlin
+class ProbeView(context: Context) : View(context) {
+    private val inputManager = context.getSystemService(InputManager::class.java)
+    val rows = mutableListOf<String>()
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val deliveredNs = System.nanoTime()
+        val index = event.actionIndex
+        val action = event.actionMasked
+        val verified = if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
+            inputManager.verifyInputEvent(event) as? VerifiedMotionEvent
+        } else {
+            null
+        }
+        rows += listOf(
+            deliveredNs, event.eventTimeNanos, MotionEvent.actionToString(action),
+            event.getPointerId(index), event.getToolType(index), event.deviceId, event.source, event.flags,
+            event.getX(index), event.getY(index), event.getPressure(index), event.getSize(index),
+            event.getTouchMajor(index), event.xPrecision, event.yPrecision,
+            verified?.deviceId, verified?.getFlag(0x800),
+        ).joinToString(",")
+        return true
+    }
+}
+```
+
+`verifyInputEvent` is a blocking system call. Turn it off for the timing runs, as was done here.
+
+1. Install the RapidFire debug build and enable its accessibility service.
+2. Choose the settings, for example:
+
+   ```shell
+   adb shell am start -n dev.rapidfire/.benchmark.BenchmarkActivity --ei mode 0 --ei pressMs 8 --ei intervalMs 17 --ei batch 0 --ez customTarget false
+   ```
+
+3. Open the probe app and hold the trigger, touching it away from its exact centre. Release, leave the app and collect the log.
+4. Repeat with ordinary touches, with the service on and off.
+5. For the blocking test, call `setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)` on the view.
+6. For F3, log `AccessibilityManager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)`.
+
+Do not capture the screen with `uiautomator` during a run: it temporarily suspends accessibility services.
+
+**Calculations.** Intervals are differences between consecutive DOWN event times. Press duration is UP minus DOWN event time. A run ends at any interval that differs from the configured period. The final, incomplete run of each session is excluded.
+
+```
+
+`app/build.gradle.kts`:
+
+```kts
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "dev.rapidfire"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "dev.rapidfire"
+        minSdk = 34
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // Debug key: fine for sideloading, not for store distribution.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+```
+
+`app/src/debug/AndroidManifest.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".benchmark.BenchmarkActivity"
+            android:exported="true" />
+    </application>
+</manifest>
+
+```
+
+`app/src/debug/java/dev/rapidfire/benchmark/BenchmarkActivity.kt`:
+
+```kt
+package dev.rapidfire.benchmark
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import dev.rapidfire.FireService
+import dev.rapidfire.MainActivity
+import dev.rapidfire.diagnostics.DiagnosticsActivity
+import dev.rapidfire.settings.FireMode
+import dev.rapidfire.settings.TriggerSettings
+
+/**
+ * Applies settings passed as intent extras so benchmarks can be scripted:
+ * `adb shell am start -n dev.rapidfire/.benchmark.BenchmarkActivity --ei pressMs 8 --ei intervalMs 17 --ez diag true`
+ */
+class BenchmarkActivity : Activity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        TriggerSettings.load(this)
+        intent.extras?.let(::applyExtras)
+        val openDiagnostics = intent.getBooleanExtra("diag", false)
+        val destination = if (openDiagnostics) DiagnosticsActivity::class.java else MainActivity::class.java
+        startActivity(Intent(this, destination))
+        finish()
+    }
+
+    private fun applyExtras(extras: Bundle) {
+        with(TriggerSettings) {
+            useSeparateTarget = extras.getBoolean("customTarget", useSeparateTarget)
+            fireMode = FireMode.entries.getOrElse(extras.getInt("mode", fireMode.ordinal)) { FireMode.HOLD }
+            pressMs = extras.getInt("pressMs", pressMs).coerceAtLeast(1)
+            intervalMs = extras.getInt("intervalMs", intervalMs).coerceAtLeast(0)
+            tapsPerGesture = extras.getInt("batch", tapsPerGesture).coerceAtLeast(AUTO_BATCH)
+            radiusDp = extras.getInt("radiusDp", radiusDp)
+            save()
+        }
+        FireService.instance?.applySettings()
+    }
+}
+
+```
+
+`app/src/main/AndroidManifest.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".diagnostics.DiagnosticsActivity"
+            android:exported="false"
+            android:label="@string/diagnostics_label" />
+        <service
+            android:name=".FireService"
+            android:exported="true"
+            android:label="@string/service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+    </application>
+</manifest>
+
+```
+
+`app/src/main/java/dev/rapidfire/FireService.kt`:
+
+```kt
+package dev.rapidfire
+
+import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.Process
+import android.view.accessibility.AccessibilityEvent
+import dev.rapidfire.diagnostics.SessionRecorder
+import dev.rapidfire.engine.TapEngine
+import dev.rapidfire.overlay.TriggerOverlay
+import dev.rapidfire.settings.TriggerSettings
+
+/**
+ * Hosts the overlay and the tap engine on a dedicated high-priority thread, so work on the main
+ * thread cannot delay a release.
+ *
+ * The system stores the enabled service by class name: renaming or moving this class disables it
+ * for existing users.
+ */
+class FireService : AccessibilityService() {
+
+    private var inputThread: HandlerThread? = null
+    private var inputHandler: Handler? = null
+    @Volatile private var overlay: TriggerOverlay? = null
+
+    val isEditing: Boolean get() = overlay?.isEditing == true
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = withOverlay { stopFiring("screen off") }
+    }
+
+    override fun onServiceConnected() {
+        TriggerSettings.load(this)
+        TriggerSettings.isLandscape = resources.configuration.isLandscape
+        val thread = object : HandlerThread("rf-input", Process.THREAD_PRIORITY_URGENT_DISPLAY) {
+            override fun onLooperPrepared() {
+                SessionRecorder.inputThreadPriorityRaised =
+                    Process.getThreadPriority(Process.myTid()) <= Process.THREAD_PRIORITY_URGENT_DISPLAY
+            }
+        }
+        thread.start()
+        val handler = Handler(thread.looper)
+        inputThread = thread
+        inputHandler = handler
+        handler.post {
+            val engine = TapEngine(this, handler)
+            engine.onSessionEnd = { mainHandler.post { onSessionEnded?.invoke() } }
+            overlay = TriggerOverlay(this, engine).also { it.refresh() }
+            instance = this
+            notifyStateChanged()
+        }
+        registerReceiver(
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            null,
+            handler,
+            Context.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val isLandscape = newConfig.isLandscape
+        withOverlay {
+            if (isLandscape != TriggerSettings.isLandscape) {
+                stopFiring("rotation")
+                TriggerSettings.isLandscape = isLandscape
+            }
+            refresh()
+        }
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+
+    override fun onInterrupt() = Unit
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        tearDown()
+        return super.onUnbind(intent)
+    }
+
+    override fun onDestroy() {
+        tearDown()
+        super.onDestroy()
+    }
+
+    fun applySettings() = withOverlay { refresh() }
+
+    fun setEnabled(enabled: Boolean) = withOverlay { setEnabled(enabled) }
+
+    fun setEditing(editing: Boolean) = withOverlay { setEditing(editing) }
+
+    private fun withOverlay(action: TriggerOverlay.() -> Unit) {
+        inputHandler?.post { overlay?.action() }
+    }
+
+    private fun tearDown() {
+        val thread = inputThread ?: return
+        val handler = inputHandler
+        inputThread = null
+        inputHandler = null
+        instance = null
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
+        handler?.post {
+            overlay?.remove()
+            overlay = null
+            thread.quitSafely()
+        }
+        notifyStateChanged()
+    }
+
+    private val Configuration.isLandscape get() = orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    companion object {
+        private val mainHandler = Handler(Looper.getMainLooper())
+
+        @Volatile
+        var instance: FireService? = null
+            private set
+
+        /** Both listeners are invoked on the main thread. */
+        @Volatile var onStateChanged: (() -> Unit)? = null
+        @Volatile var onSessionEnded: (() -> Unit)? = null
+
+        fun notifyStateChanged() {
+            mainHandler.post { onStateChanged?.invoke() }
+        }
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/MainActivity.kt`:
+
+```kt
+package dev.rapidfire
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import dev.rapidfire.diagnostics.DiagnosticsActivity
+import dev.rapidfire.settings.FireMode
+import dev.rapidfire.settings.TriggerSettings
+import dev.rapidfire.ui.applySystemBarPadding
+import kotlin.reflect.KMutableProperty0
+
+class MainActivity : Activity() {
+
+    private lateinit var content: LinearLayout
+    private lateinit var statusText: TextView
+    private lateinit var enabledSwitch: Switch
+    private lateinit var editButton: Button
+    private val controlUpdaters = mutableListOf<() -> Unit>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        TriggerSettings.load(this)
+        content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = dp(16)
+            setPadding(padding, padding, padding, padding)
+        }
+        val scrollView = ScrollView(this).apply {
+            clipToPadding = false
+            applySystemBarPadding()
+            addView(content)
+        }
+        setContentView(scrollView)
+
+        addServiceSection()
+        addBehaviourSection()
+        addAppearanceSection()
+        addSpeedSection()
+        addPositionSection()
+        addDiagnosticsSection()
+        addLimitsSection()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        FireService.onStateChanged = ::refresh
+        refresh()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        FireService.onStateChanged = null
+    }
+
+    private fun addServiceSection() {
+        statusText = createText(textSize = 15f)
+        enabledSwitch = Switch(this).apply {
+            setText(R.string.trigger_enabled)
+            textSize = 17f
+            setOnCheckedChangeListener { _, isChecked -> setTriggerEnabled(isChecked) }
+        }
+        val spacer = View(this).apply { layoutParams = ViewGroup.LayoutParams(1, dp(8)) }
+
+        content.addView(createText(R.string.app_name, textSize = 26f))
+        content.addView(statusText)
+        content.addView(createButton(R.string.turn_on_service, ::showAccessibilityDisclosure))
+        content.addView(createButton(R.string.open_app_info, ::openAppInfo))
+        content.addView(spacer)
+        content.addView(enabledSwitch)
+    }
+
+    private fun addBehaviourSection() {
+        addHeader(R.string.section_behaviour)
+        addRadioGroup(
+            listOf(R.string.mode_hold, R.string.mode_toggle),
+            selectedIndex = { TriggerSettings.fireMode.ordinal },
+            onSelected = { TriggerSettings.fireMode = FireMode.entries[it] },
+        )
+        addHeader(R.string.section_tap_point)
+        addRadioGroup(
+            listOf(R.string.tap_point_under_trigger, R.string.tap_point_separate),
+            selectedIndex = { if (TriggerSettings.useSeparateTarget) 1 else 0 },
+            onSelected = { TriggerSettings.useSeparateTarget = it == 1 },
+        )
+    }
+
+    private fun addAppearanceSection() {
+        addHeader(R.string.section_appearance)
+        addSlider(R.string.trigger_radius, 16..120, TriggerSettings::radiusDp) { getString(R.string.value_dp, it) }
+        addSlider(R.string.opacity, 5..100, TriggerSettings::opacityPercent) { getString(R.string.value_percent, it) }
+    }
+
+    private fun addSpeedSection() {
+        val presets = LinearLayout(this).apply {
+            addView(createButton(R.string.preset_max) { applyPreset(pressMs = 1, intervalMs = 0) })
+            addView(createButton(R.string.preset_120_hz) { applyPreset(pressMs = 8, intervalMs = 17) })
+            addView(createButton(R.string.preset_60_hz) { applyPreset(pressMs = 17, intervalMs = 34) })
+        }
+        addHeader(R.string.section_speed)
+        content.addView(presets)
+        addSlider(R.string.press_duration, 1..100, TriggerSettings::pressMs) { getString(R.string.value_ms, it) }
+        addSlider(R.string.interval, 0..500, TriggerSettings::intervalMs) {
+            if (it <= TriggerSettings.pressMs) {
+                getString(R.string.value_minimum_ms, TriggerSettings.pressMs + 1)
+            } else {
+                getString(R.string.value_ms, it)
+            }
+        }
+        addSlider(R.string.taps_per_gesture, 0..20, TriggerSettings::tapsPerGesture) {
+            if (it == TriggerSettings.AUTO_BATCH) getString(R.string.value_auto) else it.toString()
+        }
+        addNote(R.string.speed_note)
+    }
+
+    private fun addPositionSection() {
+        editButton = createButton(R.string.edit_positions) {
+            FireService.instance?.let { it.setEditing(!it.isEditing) }
+        }
+        addHeader(R.string.section_position)
+        content.addView(editButton)
+        addNote(R.string.position_note)
+    }
+
+    private fun addDiagnosticsSection() {
+        addHeader(R.string.section_diagnostics)
+        content.addView(
+            createButton(R.string.open_diagnostics) { startActivity(Intent(this, DiagnosticsActivity::class.java)) },
+        )
+    }
+
+    private fun addLimitsSection() {
+        addHeader(R.string.section_limits)
+        addNote(R.string.limits_note)
+    }
+
+    private fun refresh() {
+        val service = FireService.instance
+        statusText.setText(if (service != null) R.string.service_running else R.string.service_off)
+        enabledSwitch.isChecked = TriggerSettings.enabled
+        editButton.isEnabled = service != null
+        editButton.setText(if (service?.isEditing == true) R.string.finish_editing else R.string.edit_positions)
+        controlUpdaters.forEach { it() }
+    }
+
+    private fun setTriggerEnabled(enabled: Boolean) {
+        if (enabled == TriggerSettings.enabled) return
+        val service = FireService.instance
+        if (service != null) {
+            service.setEnabled(enabled)
+        } else {
+            TriggerSettings.enabled = enabled
+            TriggerSettings.save()
+        }
+    }
+
+    private fun applyPreset(pressMs: Int, intervalMs: Int) {
+        TriggerSettings.pressMs = pressMs
+        TriggerSettings.intervalMs = intervalMs
+        applySettings()
+        refresh()
+    }
+
+    private fun applySettings() {
+        TriggerSettings.save()
+        FireService.instance?.applySettings()
+    }
+
+    private fun openAppInfo() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun showAccessibilityDisclosure() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.disclosure_title)
+            .setMessage(R.string.disclosure_message)
+            .setPositiveButton(R.string.disclosure_accept) { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .setNegativeButton(R.string.disclosure_decline, null)
+            .show()
+    }
+
+    private fun addHeader(text: Int) {
+        content.addView(createText(text, textSize = 18f).apply { setPadding(0, dp(20), 0, dp(4)) })
+    }
+
+    private fun addNote(text: Int) {
+        content.addView(createText(text, textSize = 13f).apply { alpha = 0.75f })
+    }
+
+    private fun addRadioGroup(options: List<Int>, selectedIndex: () -> Int, onSelected: (Int) -> Unit) {
+        val group = RadioGroup(this)
+        val buttonIds = options.map { option ->
+            val button = RadioButton(this).apply {
+                id = View.generateViewId()
+                setText(option)
+            }
+            group.addView(button)
+            button.id
+        }
+        group.setOnCheckedChangeListener { _, checkedId ->
+            val index = buttonIds.indexOf(checkedId)
+            if (index >= 0 && index != selectedIndex()) {
+                onSelected(index)
+                applySettings()
+            }
+        }
+        controlUpdaters += { group.check(buttonIds[selectedIndex()]) }
+        content.addView(group)
+    }
+
+    private fun addSlider(label: Int, range: IntRange, setting: KMutableProperty0<Int>, format: (Int) -> String) {
+        val labelView = createText(textSize = 15f)
+        val seekBar = SeekBar(this).apply { max = range.last - range.first }
+        fun updateLabel() {
+            labelView.text = getString(R.string.slider_label, getString(label), format(setting.get()))
+        }
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                setting.set(progress + range.first)
+                updateLabel()
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
+
+            override fun onStopTrackingTouch(seekBar: SeekBar) {
+                applySettings()
+                refresh()
+            }
+        })
+        controlUpdaters += {
+            seekBar.progress = setting.get() - range.first
+            updateLabel()
+        }
+        content.addView(labelView)
+        content.addView(seekBar)
+    }
+
+    private fun createText(text: Int? = null, textSize: Float) = TextView(this).apply {
+        text?.let { setText(it) }
+        this.textSize = textSize
+    }
+
+    private fun createButton(label: Int, onClick: () -> Unit) = Button(this).apply {
+        setText(label)
+        isAllCaps = false
+        setOnClickListener { onClick() }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/diagnostics/DiagnosticsActivity.kt`:
+
+```kt
+package dev.rapidfire.diagnostics
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Typeface
+import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import dev.rapidfire.FireService
+import dev.rapidfire.R
+import dev.rapidfire.ui.applySystemBarPadding
+
+class DiagnosticsActivity : Activity() {
+
+    private lateinit var reportView: TextView
+    private lateinit var touchPad: TouchPadView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        reportView = TextView(this).apply {
+            typeface = Typeface.MONOSPACE
+            textSize = 11.5f
+            val padding = (8 * resources.displayMetrics.density).toInt()
+            setPadding(padding, padding, padding, padding)
+        }
+        touchPad = TouchPadView(this)
+
+        val scrollView = ScrollView(this).apply { addView(reportView) }
+        val buttons = LinearLayout(this).apply {
+            addView(createButton(R.string.reset, ::resetSession))
+            addView(createButton(R.string.copy_report, ::copyReport))
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            applySystemBarPadding()
+            addView(scrollView, LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.45f))
+            addView(buttons)
+            addView(touchPad, LayoutParams(LayoutParams.MATCH_PARENT, 0, 0.55f))
+        }
+        setContentView(root)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        FireService.onSessionEnded = {
+            refresh()
+            touchPad.postDelayed(::refresh, LATE_TAPS_DELAY_MS)
+        }
+        refresh()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        FireService.onSessionEnded = null
+    }
+
+    private fun createButton(label: Int, onClick: () -> Unit) = Button(this).apply {
+        setText(label)
+        setOnClickListener { onClick() }
+    }
+
+    private fun resetSession() {
+        SessionRecorder.reset()
+        refresh()
+    }
+
+    private fun copyReport() {
+        val clip = ClipData.newPlainText(getString(R.string.diagnostics_label), DiagnosticsReport.create())
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        Toast.makeText(this, R.string.copied, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun refresh() {
+        val report = DiagnosticsReport.create()
+        reportView.text =
+            if (FireService.instance == null) getString(R.string.diagnostics_service_off, report) else report
+        touchPad.invalidate()
+    }
+
+    private companion object {
+        /** Taps already scheduled at release can still arrive shortly afterwards. */
+        const val LATE_TAPS_DELAY_MS = 300L
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/diagnostics/DiagnosticsReport.kt`:
+
+```kt
+package dev.rapidfire.diagnostics
+
+import android.os.Build
+import dev.rapidfire.settings.TriggerSettings
+import java.util.Locale
+
+object DiagnosticsReport {
+
+    fun create(): String {
+        if (SessionRecorder.triggerDownNs == 0L) {
+            return "No session yet. Put the trigger (or its target) over the pad, hold it for a few seconds, release."
+        }
+        return buildString {
+            appendConfiguration()
+            appendActivation()
+            appendTaps()
+            appendEngine()
+            if (SessionRecorder.releaseNs != 0L) appendRelease()
+            appendManualTouches()
+        }
+    }
+
+    private fun StringBuilder.appendConfiguration() {
+        val tapsPerGesture = TriggerSettings.tapsPerGesture
+        val batch = if (tapsPerGesture == TriggerSettings.AUTO_BATCH) "auto" else "$tapsPerGesture"
+        val tapPoint = if (TriggerSettings.useSeparateTarget) "separate target" else "under trigger"
+        appendLine(
+            "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}",
+        )
+        appendLine(
+            "Press ${TriggerSettings.pressMs} ms, period ${TriggerSettings.periodMs} ms, " +
+                "batch $batch (max ${SessionRecorder.maxTapsPerGesture}), tap point $tapPoint",
+        )
+        appendLine("Input thread priority raised: ${SessionRecorder.inputThreadPriorityRaised}")
+        appendLine()
+    }
+
+    private fun StringBuilder.appendActivation() {
+        val downNs = SessionRecorder.triggerDownNs
+        val firstTapNs = SessionRecorder.deliveredNs[0]
+        val firstDispatchNs = SessionRecorder.firstDispatchNs
+        val hasTaps = SessionRecorder.receivedTaps > 0
+        val hasDispatches = SessionRecorder.dispatchedGestures > 0
+
+        appendLine("ACTIVATION")
+        if (hasTaps) {
+            appendLine("Finger down -> first tap delivered: ${millis(firstTapNs - downNs)}")
+        } else {
+            appendLine("No injected tap reached the pad (is the tap point over it?)")
+        }
+        appendLine("  finger down -> overlay handled it: ${millis(SessionRecorder.triggerHandledNs - downNs)}")
+        if (hasDispatches) appendLine("  finger down -> gesture dispatched: ${millis(firstDispatchNs - downNs)}")
+        if (hasTaps && hasDispatches) {
+            appendLine("  dispatched -> delivered to pad: ${millis(firstTapNs - firstDispatchNs)}")
+        }
+        appendLine()
+    }
+
+    private fun StringBuilder.appendTaps() {
+        val received = SessionRecorder.receivedTaps
+        appendLine("TAPS (received on pad)")
+        appendLine(
+            "Received: $received (completed DOWN+UP: ${SessionRecorder.completedTaps}, " +
+                "cut short by CANCEL: ${SessionRecorder.cancelledTaps})",
+        )
+        val samples = minOf(received, SessionRecorder.MAX_SAMPLES)
+        if (samples > 1) {
+            appendIntervals(samples)
+            appendDeliveryLag(samples)
+            if (received > SessionRecorder.MAX_SAMPLES) {
+                appendLine("(distribution over the first ${SessionRecorder.MAX_SAMPLES} taps)")
+            }
+        }
+        appendLine()
+    }
+
+    private fun StringBuilder.appendIntervals(samples: Int) {
+        val deliveredNs = SessionRecorder.deliveredNs
+        val intervals = LongArray(samples - 1) { deliveredNs[it + 1] - deliveredNs[it] }.apply { sort() }
+        appendLine(
+            "Interval ms: mean ${number(intervals.sum() / intervals.size)}, " +
+                "median ${number(intervals[intervals.size / 2])}, " +
+                "min ${number(intervals.first())}, " +
+                "p95 ${number(intervals[intervals.size * 95 / 100])}, " +
+                "max ${number(intervals.last())}",
+        )
+        val spanNs = deliveredNs[samples - 1] - deliveredNs[0]
+        if (spanNs > 0) {
+            appendLine(String.format(Locale.US, "Achieved rate: %.1f taps/s", (samples - 1) * 1e9 / spanNs))
+        }
+    }
+
+    private fun StringBuilder.appendDeliveryLag(samples: Int) {
+        val lags = LongArray(samples) { SessionRecorder.deliveredNs[it] - SessionRecorder.scheduledNs[it] }
+        lags.sort()
+        appendLine("Delivery lag vs system schedule: median ${millis(lags[samples / 2])}, max ${millis(lags.last())}")
+    }
+
+    private fun StringBuilder.appendEngine() {
+        appendLine("ENGINE")
+        appendLine(
+            "Gestures: ${SessionRecorder.dispatchedGestures} carrying ${SessionRecorder.dispatchedTaps} taps; " +
+                "results ${SessionRecorder.gestureResults} (cancelled ${SessionRecorder.cancelledGestures}), " +
+                "rejected ${SessionRecorder.rejectedGestures}, timeouts ${SessionRecorder.timeouts}",
+        )
+        if (SessionRecorder.selfHits > 0) {
+            appendLine("WARNING: ${SessionRecorder.selfHits} taps hit the overlay itself")
+        }
+        appendLine()
+    }
+
+    private fun StringBuilder.appendRelease() {
+        val releaseNs = SessionRecorder.releaseNs
+        appendLine("RELEASE")
+        appendLine("Detected via: ${SessionRecorder.stopReason}")
+        appendLine("Hold duration: ${millis(releaseNs - SessionRecorder.triggerDownNs)}")
+        if (SessionRecorder.stopNs != 0L) {
+            val suffix = if (SessionRecorder.pendingTapsAborted) " (pending taps aborted)" else ""
+            appendLine("Release -> engine stopped: ${millis(SessionRecorder.stopNs - releaseNs)}$suffix")
+        }
+        val lateTaps = SessionRecorder.tapsAfterRelease
+        val lastTap = if (lateTaps > 0) " (last at +${millis(SessionRecorder.lastDeliveredNs - releaseNs)})" else ""
+        appendLine("Taps delivered after release: $lateTaps$lastTap")
+    }
+
+    private fun StringBuilder.appendManualTouches() {
+        val heldAtStart = SessionRecorder.fingersOnPadAtStart
+        val new = SessionRecorder.manualTouches
+        val cancelled = SessionRecorder.cancelledManualTouches
+        if (heldAtStart == 0 && new == 0 && cancelled == 0) return
+        appendLine()
+        appendLine("YOUR OWN TOUCHES ON THE PAD WHILE FIRING")
+        appendLine("Already held at start: $heldAtStart, new: $new, cancelled by the system: $cancelled")
+    }
+
+    private fun number(ns: Long) = String.format(Locale.US, "%.2f", ns / 1e6)
+
+    private fun millis(ns: Long) = "${number(ns)} ms"
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/diagnostics/SessionRecorder.kt`:
+
+```kt
+package dev.rapidfire.diagnostics
+
+/**
+ * Timings of the last firing session. Written without allocation by the engine (input thread) and
+ * the test pad (main thread). All timestamps are CLOCK_MONOTONIC nanoseconds, like MotionEvent's.
+ */
+object SessionRecorder {
+    /** Number of taps kept for the interval and lag statistics; the counters are not limited. */
+    const val MAX_SAMPLES = 16384
+
+    @Volatile var inputThreadPriorityRaised = false
+
+    @Volatile var triggerDownNs = 0L
+        private set
+    @Volatile var triggerHandledNs = 0L
+        private set
+    @Volatile var releaseNs = 0L
+    @Volatile var stopNs = 0L
+    @Volatile var stopReason = ""
+    @Volatile var pendingTapsAborted = false
+
+    @Volatile var maxTapsPerGesture = 0
+        private set
+    @Volatile var firstDispatchNs = 0L
+        private set
+    @Volatile var dispatchedGestures = 0
+        private set
+    @Volatile var dispatchedTaps = 0
+        private set
+    @Volatile var gestureResults = 0
+        private set
+    @Volatile var cancelledGestures = 0
+        private set
+    @Volatile var rejectedGestures = 0
+    @Volatile var timeouts = 0
+
+    /** Injected taps that hit the trigger overlay instead of the app below it. */
+    @Volatile var selfHits = 0
+
+    val deliveredNs = LongArray(MAX_SAMPLES)
+    val scheduledNs = LongArray(MAX_SAMPLES)
+    @Volatile var receivedTaps = 0
+        private set
+    @Volatile var lastDeliveredNs = 0L
+        private set
+    @Volatile var tapsAfterRelease = 0
+        private set
+    @Volatile var completedTaps = 0
+    @Volatile var cancelledTaps = 0
+
+    @Volatile var fingersOnPad = 0
+    @Volatile var fingersOnPadAtStart = 0
+        private set
+    @Volatile var manualTouches = 0
+    @Volatile var cancelledManualTouches = 0
+
+    val isSessionActive: Boolean get() = triggerDownNs != 0L && releaseNs == 0L
+
+    fun begin(downNs: Long, maxTapsPerGesture: Int) {
+        reset()
+        triggerDownNs = downNs
+        triggerHandledNs = System.nanoTime()
+        this.maxTapsPerGesture = maxTapsPerGesture
+        fingersOnPadAtStart = fingersOnPad
+    }
+
+    fun reset() {
+        triggerDownNs = 0L
+        triggerHandledNs = 0L
+        releaseNs = 0L
+        stopNs = 0L
+        stopReason = ""
+        pendingTapsAborted = false
+        firstDispatchNs = 0L
+        dispatchedGestures = 0
+        dispatchedTaps = 0
+        gestureResults = 0
+        cancelledGestures = 0
+        rejectedGestures = 0
+        timeouts = 0
+        selfHits = 0
+        receivedTaps = 0
+        lastDeliveredNs = 0L
+        tapsAfterRelease = 0
+        completedTaps = 0
+        cancelledTaps = 0
+        fingersOnPadAtStart = 0
+        manualTouches = 0
+        cancelledManualTouches = 0
+    }
+
+    fun onDispatched(dispatchNs: Long, taps: Int) {
+        if (dispatchedGestures == 0) firstDispatchNs = dispatchNs
+        dispatchedGestures++
+        dispatchedTaps += taps
+    }
+
+    fun onGestureResult(cancelled: Boolean) {
+        gestureResults++
+        if (cancelled) cancelledGestures++
+    }
+
+    fun onTapReceived(deliveredNs: Long, scheduledNs: Long) {
+        val index = receivedTaps
+        if (index < MAX_SAMPLES) {
+            this.deliveredNs[index] = deliveredNs
+            this.scheduledNs[index] = scheduledNs
+        }
+        receivedTaps = index + 1
+        lastDeliveredNs = deliveredNs
+        val release = releaseNs
+        if (release != 0L && deliveredNs > release) tapsAfterRelease++
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/diagnostics/TouchPadView.kt`:
+
+```kt
+package dev.rapidfire.diagnostics
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.view.MotionEvent
+import android.view.View
+import dev.rapidfire.R
+import dev.rapidfire.engine.isInjected
+
+/** Records when injected taps actually arrive in an app window. */
+class TouchPadView(context: Context) : View(context) {
+
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = 16 * resources.displayMetrics.density
+        textAlign = Paint.Align.CENTER
+    }
+
+    init {
+        setBackgroundColor(0xFF263238.toInt())
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val receivedTaps = resources.getString(R.string.pad_received_taps, SessionRecorder.receivedTaps)
+        canvas.drawText(resources.getString(R.string.pad_hint), width / 2f, height / 2f - 12, textPaint)
+        canvas.drawText(receivedTaps, width / 2f, height / 2f + 36, textPaint)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val deliveredNs = System.nanoTime()
+        val injected = event.isInjected(event.actionIndex)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                if (injected) SessionRecorder.onTapReceived(deliveredNs, event.eventTimeNanos) else onFingerDown()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+                if (injected) SessionRecorder.completedTaps++ else onFingerUp()
+            MotionEvent.ACTION_CANCEL -> onCancel(event)
+        }
+        return true
+    }
+
+    private fun onFingerDown() {
+        SessionRecorder.fingersOnPad++
+        if (SessionRecorder.isSessionActive) SessionRecorder.manualTouches++
+    }
+
+    private fun onFingerUp() {
+        if (SessionRecorder.fingersOnPad > 0) SessionRecorder.fingersOnPad--
+    }
+
+    private fun onCancel(event: MotionEvent) {
+        val fingers = (0 until event.pointerCount).count { !event.isInjected(it) }
+        if (fingers == 0) {
+            SessionRecorder.cancelledTaps++
+            return
+        }
+        if (SessionRecorder.isSessionActive) SessionRecorder.cancelledManualTouches += fingers
+        SessionRecorder.fingersOnPad = 0
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/engine/MotionEvents.kt`:
+
+```kt
+package dev.rapidfire.engine
+
+import android.view.MotionEvent
+
+/** Gestures dispatched by an accessibility service carry no tool type; real fingers always do. */
+fun MotionEvent.isInjected(pointerIndex: Int): Boolean =
+    getToolType(pointerIndex) == MotionEvent.TOOL_TYPE_UNKNOWN
+
+```
+
+`app/src/main/java/dev/rapidfire/engine/TapEngine.kt`:
+
+```kt
+package dev.rapidfire.engine
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.accessibilityservice.GestureDescription.StrokeDescription
+import android.graphics.Path
+import android.os.Handler
+import android.os.Process
+import android.os.SystemClock
+import dev.rapidfire.diagnostics.SessionRecorder
+import dev.rapidfire.settings.TriggerSettings
+
+/**
+ * Chains gestures of one or more taps for as long as the trigger is active. Confined to the
+ * thread of [handler].
+ *
+ * Dispatching a gesture cancels the one in flight, so each gesture waits for the previous result.
+ * Up to Android 15 any real touch event also cancels pending taps; automatic batching therefore
+ * falls back to a single tap after a cancellation and doubles again after each success.
+ */
+class TapEngine(private val service: AccessibilityService, private val handler: Handler) {
+
+    var onSessionEnd: (() -> Unit)? = null
+
+    @Volatile
+    var isFiring = false
+        private set
+
+    private val maxTapsPerGesture = GestureDescription.getMaxStrokeCount().coerceIn(1, 20)
+    private val gesturesBySize = arrayOfNulls<GestureDescription>(maxTapsPerGesture + 1)
+    private var abortGesture: GestureDescription? = null
+
+    private var x = 0f
+    private var y = 0f
+    private var pressMs = 1L
+    private var periodMs = 2L
+
+    private var generation = 0
+    private var awaitingResult = false
+    private var autoBatchSize = 1
+    private var lastBatchSize = 1
+    private var lastDispatchMs = 0L
+
+    private val dispatchNext = Runnable { dispatchNextGesture() }
+    private val resultTimeout = Runnable {
+        SessionRecorder.timeouts++
+        generation++
+        awaitingResult = false
+        scheduleNext(cancelled = true)
+    }
+
+    fun configure(tapX: Float, tapY: Float, pressMs: Int, periodMs: Int) {
+        val newX = tapX.coerceAtLeast(0f)
+        val newY = tapY.coerceAtLeast(0f)
+        val newPress = pressMs.toLong().coerceAtLeast(1)
+        val newPeriod = periodMs.toLong().coerceAtLeast(newPress + 1)
+        val unchanged = newX == x && newY == y && newPress == this.pressMs && newPeriod == this.periodMs
+        if (unchanged && abortGesture != null) return
+
+        x = newX
+        y = newY
+        this.pressMs = newPress
+        this.periodMs = newPeriod
+        gesturesBySize.fill(null)
+        abortGesture = createAbortGesture()
+    }
+
+    fun start(downNs: Long) {
+        if (isFiring) return
+        isFiring = true
+        SessionRecorder.begin(downNs, maxTapsPerGesture)
+        dispatchNextGesture()
+        raiseMainThreadPriority()
+    }
+
+    fun stop(releaseNs: Long, reason: String) {
+        if (!isFiring) return
+        isFiring = false
+        handler.removeCallbacks(dispatchNext)
+        handler.removeCallbacks(resultTimeout)
+        SessionRecorder.releaseNs = releaseNs
+        SessionRecorder.stopReason = reason
+        if (awaitingResult) {
+            abortGesture?.let { service.dispatchGesture(it, null, null) }
+            SessionRecorder.pendingTapsAborted = true
+            awaitingResult = false
+        }
+        generation++
+        SessionRecorder.stopNs = System.nanoTime()
+        onSessionEnd?.invoke()
+    }
+
+    private fun dispatchNextGesture() {
+        if (!isFiring || awaitingResult) return
+        val requestedSize = TriggerSettings.tapsPerGesture
+        val size = (if (requestedSize == TriggerSettings.AUTO_BATCH) autoBatchSize else requestedSize)
+            .coerceIn(1, maxTapsPerGesture)
+        val gesture = gestureOf(size)
+        val callback = resultCallback(++generation)
+
+        val dispatchNs = System.nanoTime()
+        awaitingResult = true
+        val accepted = service.dispatchGesture(gesture, callback, handler)
+        lastDispatchMs = SystemClock.uptimeMillis()
+        if (!accepted) {
+            awaitingResult = false
+            SessionRecorder.rejectedGestures++
+            handler.postAtTime(dispatchNext, lastDispatchMs + REJECTED_RETRY_MS)
+            return
+        }
+        lastBatchSize = size
+        SessionRecorder.onDispatched(dispatchNs, size)
+        handler.removeCallbacks(resultTimeout)
+        val gestureDurationMs = (size - 1) * periodMs + pressMs
+        handler.postAtTime(resultTimeout, lastDispatchMs + gestureDurationMs + RESULT_TIMEOUT_MS)
+    }
+
+    private fun resultCallback(gestureGeneration: Int) = object : AccessibilityService.GestureResultCallback() {
+        override fun onCompleted(gesture: GestureDescription?) = onResult(gestureGeneration, cancelled = false)
+        override fun onCancelled(gesture: GestureDescription?) = onResult(gestureGeneration, cancelled = true)
+    }
+
+    private fun onResult(gestureGeneration: Int, cancelled: Boolean) {
+        if (gestureGeneration != generation || !awaitingResult) return
+        awaitingResult = false
+        handler.removeCallbacks(resultTimeout)
+        if (isFiring) SessionRecorder.onGestureResult(cancelled)
+        scheduleNext(cancelled)
+    }
+
+    private fun scheduleNext(cancelled: Boolean) {
+        if (!isFiring) return
+        if (TriggerSettings.tapsPerGesture == TriggerSettings.AUTO_BATCH) {
+            autoBatchSize = if (cancelled) 1 else minOf(maxTapsPerGesture, autoBatchSize * 2)
+        }
+        val now = SystemClock.uptimeMillis()
+        if (cancelled) {
+            handler.postAtTime(dispatchNext, nextSlotAfter(now + CANCELLED_RETRY_MS))
+            return
+        }
+        val due = lastDispatchMs + lastBatchSize * periodMs
+        if (due > now) handler.postAtTime(dispatchNext, due) else dispatchNextGesture()
+    }
+
+    private fun nextSlotAfter(earliestMs: Long): Long {
+        val slot = lastDispatchMs + periodMs
+        if (slot >= earliestMs) return slot
+        val missedPeriods = (earliestMs - slot + periodMs - 1) / periodMs
+        return slot + missedPeriods * periodMs
+    }
+
+    private fun gestureOf(size: Int): GestureDescription =
+        gesturesBySize[size] ?: GestureDescription.Builder().apply {
+            val path = tapPath()
+            repeat(size) { addStroke(StrokeDescription(path, it * periodMs, pressMs)) }
+        }.build().also { gesturesBySize[size] = it }
+
+    /**
+     * Continuing a stroke the system has never seen fails validation and drops every pending tap
+     * without injecting a new one.
+     */
+    private fun createAbortGesture(): GestureDescription {
+        val path = tapPath()
+        val undispatchedStroke = StrokeDescription(path, 0, 1, true)
+        return GestureDescription.Builder()
+            .addStroke(undispatchedStroke.continueStroke(path, 0, 1, false))
+            .build()
+    }
+
+    private fun tapPath() = Path().apply { moveTo(x, y) }
+
+    /**
+     * Gesture results pass through the main thread, whose priority the system resets whenever the
+     * app's own UI leaves the foreground.
+     */
+    private fun raiseMainThreadPriority() {
+        try {
+            Process.setThreadPriority(Process.myPid(), Process.THREAD_PRIORITY_URGENT_DISPLAY)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    private companion object {
+        const val RESULT_TIMEOUT_MS = 300L
+        const val REJECTED_RETRY_MS = 4L
+
+        /** Lifting the finger cancels pending taps just before ACTION_UP arrives; let it arrive first. */
+        const val CANCELLED_RETRY_MS = 2L
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/overlay/ControlPillView.kt`:
+
+```kt
+package dev.rapidfire.overlay
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.View
+import dev.rapidfire.R
+
+/** Floating control: the left half toggles the trigger, the right half toggles edit mode. */
+class ControlPillView(context: Context) : View(context) {
+
+    private var isTriggerEnabled = true
+    private var isEditing = false
+
+    private val density = resources.displayMetrics.density
+    private val bounds = RectF()
+    private val backgroundPaint = fillPaint(0xE0202020.toInt())
+    private val enabledPaint = fillPaint(0xFF2E7D32.toInt())
+    private val disabledPaint = fillPaint(0xFF616161.toInt())
+    private val editingPaint = fillPaint(0xFF1565C0.toInt())
+    private val textPaint = fillPaint(Color.WHITE).apply {
+        textSize = 14 * density
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+
+    fun update(isTriggerEnabled: Boolean, isEditing: Boolean) {
+        this.isTriggerEnabled = isTriggerEnabled
+        this.isEditing = isEditing
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val padding = 3 * density
+        val middle = w / 2f
+
+        canvas.drawPill(0f, 0f, w, h, backgroundPaint)
+        canvas.drawPill(
+            padding, padding, middle - padding / 2, h - padding,
+            if (isTriggerEnabled) enabledPaint else disabledPaint,
+        )
+        if (isEditing) canvas.drawPill(middle + padding / 2, padding, w - padding, h - padding, editingPaint)
+
+        val baseline = h / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
+        val enabledLabel = if (isTriggerEnabled) R.string.pill_on else R.string.pill_off
+        val editLabel = if (isEditing) R.string.pill_done else R.string.pill_edit
+        canvas.drawText(resources.getString(enabledLabel), w / 4f, baseline, textPaint)
+        canvas.drawText(resources.getString(editLabel), w * 3f / 4f, baseline, textPaint)
+    }
+
+    private fun Canvas.drawPill(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) {
+        val cornerRadius = this@ControlPillView.height / 2f
+        bounds.set(left, top, right, bottom)
+        drawRoundRect(bounds, cornerRadius, cornerRadius, paint)
+    }
+
+    private fun fillPaint(fillColor: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/overlay/OverlayWindow.kt`:
+
+```kt
+package dev.rapidfire.overlay
+
+import android.annotation.SuppressLint
+import android.graphics.PixelFormat
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.WindowManager.LayoutParams
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/** A draggable accessibility overlay window positioned by its centre. */
+class OverlayWindow(private val windowManager: WindowManager, private val view: View) {
+
+    private val params = createLayoutParams()
+    private var dragStartRawX = 0f
+    private var dragStartRawY = 0f
+    private var dragStartLeft = 0
+    private var dragStartTop = 0
+
+    val left: Int get() = params.x
+    val top: Int get() = params.y
+    val width: Int get() = params.width
+    val height: Int get() = params.height
+    val centerX: Float get() = params.x + params.width / 2f
+    val centerY: Float get() = params.y + params.height / 2f
+
+    var alpha: Float
+        get() = params.alpha
+        set(value) {
+            params.alpha = value
+        }
+
+    var isTouchable: Boolean
+        get() = params.flags and LayoutParams.FLAG_NOT_TOUCHABLE == 0
+        set(value) {
+            params.flags = if (value) {
+                params.flags and LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            } else {
+                params.flags or LayoutParams.FLAG_NOT_TOUCHABLE
+            }
+        }
+
+    fun setBounds(centerX: Float, centerY: Float, width: Int, height: Int) {
+        params.width = width
+        params.height = height
+        params.x = (centerX - width / 2f).roundToInt()
+        params.y = (centerY - height / 2f).roundToInt()
+    }
+
+    fun show() {
+        if (view.parent == null) windowManager.addView(view, params) else windowManager.updateViewLayout(view, params)
+    }
+
+    fun hide() {
+        if (view.parent != null) windowManager.removeView(view)
+    }
+
+    fun removeImmediately() {
+        if (view.parent != null) windowManager.removeViewImmediate(view)
+    }
+
+    fun beginDrag(event: MotionEvent) {
+        dragStartRawX = event.rawX
+        dragStartRawY = event.rawY
+        dragStartLeft = params.x
+        dragStartTop = params.y
+    }
+
+    fun continueDrag(event: MotionEvent) {
+        params.x = dragStartLeft + (event.rawX - dragStartRawX).roundToInt()
+        params.y = dragStartTop + (event.rawY - dragStartRawY).roundToInt()
+        windowManager.updateViewLayout(view, params)
+    }
+
+    fun isDraggedBeyond(slop: Int, event: MotionEvent): Boolean =
+        abs(event.rawX - dragStartRawX) > slop || abs(event.rawY - dragStartRawY) > slop
+
+    // Positions are absolute screen coordinates, so they must not be mirrored in RTL locales.
+    @SuppressLint("RtlHardcoded")
+    private fun createLayoutParams() = LayoutParams(
+        0,
+        0,
+        LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        LayoutParams.FLAG_NOT_FOCUSABLE or
+            LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+            LayoutParams.FLAG_SPLIT_TOUCH,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.LEFT
+        layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        fitInsetsTypes = 0
+        windowAnimations = 0
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/overlay/TargetMarkerView.kt`:
+
+```kt
+package dev.rapidfire.overlay
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.view.View
+
+class TargetMarkerView(context: Context) : View(context) {
+
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+        color = Color.YELLOW
+    }
+    private val crosshairPaint = Paint().apply {
+        strokeWidth = 2f
+        color = Color.YELLOW
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val centerX = width / 2f
+        val centerY = height / 2f
+        val radius = minOf(centerX, centerY) - ringPaint.strokeWidth
+        canvas.drawCircle(centerX, centerY, radius, ringPaint)
+        canvas.drawLine(centerX - radius, centerY, centerX + radius, centerY, crosshairPaint)
+        canvas.drawLine(centerX, centerY - radius, centerX, centerY + radius, crosshairPaint)
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/overlay/TriggerOverlay.kt`:
+
+```kt
+package dev.rapidfire.overlay
+
+import android.annotation.SuppressLint
+import android.graphics.Rect
+import android.graphics.Region
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import dev.rapidfire.FireService
+import dev.rapidfire.diagnostics.SessionRecorder
+import dev.rapidfire.engine.TapEngine
+import dev.rapidfire.engine.isInjected
+import dev.rapidfire.settings.FireMode
+import dev.rapidfire.settings.TriggerSettings
+import kotlin.math.roundToInt
+
+/**
+ * Owns the trigger, target marker and control pill windows and starts or stops the [engine] from
+ * touches on the trigger. Confined to the service's input thread.
+ */
+@SuppressLint("ClickableViewAccessibility")
+class TriggerOverlay(private val service: FireService, private val engine: TapEngine) {
+
+    @Volatile
+    var isEditing = false
+        private set
+
+    private val windowManager = service.getSystemService(WindowManager::class.java)
+    private val touchSlop = ViewConfiguration.get(service).scaledTouchSlop
+    private val density get() = service.resources.displayMetrics.density
+
+    private val triggerView = TriggerView(service)
+    private val targetView = TargetMarkerView(service)
+    private val pillView = ControlPillView(service)
+
+    private val triggerWindow = OverlayWindow(windowManager, triggerView)
+    private val targetWindow = OverlayWindow(windowManager, targetView).apply { alpha = TARGET_ALPHA }
+    private val pillWindow = OverlayWindow(windowManager, pillView).apply { alpha = PILL_ALPHA }
+
+    private var heldPointerId = MotionEvent.INVALID_POINTER_ID
+    private var isDraggingPill = false
+
+    /** Difference between the requested and the actual on-screen position of the trigger window. */
+    private var screenOffsetX = 0
+    private var screenOffsetY = 0
+    private val locationOnScreen = IntArray(2)
+
+    init {
+        triggerView.setOnTouchListener { _, event -> onTriggerTouch(event) }
+        targetView.setOnTouchListener { _, event -> isEditing && onEditDrag(targetWindow, event, ::onTargetMoved) }
+        pillView.setOnTouchListener { _, event -> onPillTouch(event) }
+    }
+
+    fun refresh() {
+        if (engine.isFiring) stopFiring("settings changed")
+        updateBounds()
+        triggerWindow.alpha = TriggerSettings.opacityPercent / 100f
+        targetWindow.isTouchable = isEditing
+
+        val enabled = TriggerSettings.enabled
+        triggerView.isEditing = isEditing
+        if (enabled) triggerWindow.show() else triggerWindow.hide()
+        if (enabled && TriggerSettings.useSeparateTarget) targetWindow.show() else targetWindow.hide()
+        pillWindow.show()
+        pillView.update(enabled, isEditing)
+
+        updateTapPoint()
+        triggerView.post(::measureScreenOffset)
+    }
+
+    fun setEditing(editing: Boolean) {
+        if (editing) stopFiring("edit mode")
+        isEditing = editing
+        refresh()
+        FireService.notifyStateChanged()
+    }
+
+    fun setEnabled(enabled: Boolean) {
+        if (!enabled) stopFiring("disabled")
+        TriggerSettings.enabled = enabled
+        TriggerSettings.save()
+        refresh()
+        FireService.notifyStateChanged()
+    }
+
+    fun stopFiring(reason: String) = stopFiring(System.nanoTime(), reason)
+
+    fun remove() {
+        stopFiring("overlay removed")
+        triggerWindow.removeImmediately()
+        targetWindow.removeImmediately()
+        pillWindow.removeImmediately()
+    }
+
+    private fun startFiring(downNs: Long, pointerId: Int) {
+        if (engine.isFiring || !TriggerSettings.enabled) return
+        heldPointerId = pointerId
+        engine.start(downNs)
+        triggerView.isFiring = true
+    }
+
+    private fun stopFiring(releaseNs: Long, reason: String) {
+        engine.stop(releaseNs, reason)
+        heldPointerId = MotionEvent.INVALID_POINTER_ID
+        triggerView.isFiring = false
+    }
+
+    private fun updateBounds() {
+        val screen = windowManager.currentWindowMetrics.bounds
+        val radius = (TriggerSettings.radiusDp * density).roundToInt().coerceAtLeast(MIN_RADIUS_PX)
+        val trigger = TriggerSettings.triggerPosition
+        val target = TriggerSettings.targetPosition
+        val pill = TriggerSettings.pillPosition
+
+        if (!trigger.isSet) trigger.set(screen.width() * 0.8f, screen.height() * 0.7f)
+        if (!target.isSet) target.set(trigger.x, trigger.y + radius + TARGET_GAP_DP * density)
+        if (!pill.isSet) pill.set(screen.width() / 2f, PILL_TOP_DP * density)
+
+        val targetRadius = (TARGET_RADIUS_DP * density).roundToInt()
+        triggerWindow.setBounds(trigger.x, trigger.y, 2 * radius, 2 * radius)
+        targetWindow.setBounds(target.x, target.y, 2 * targetRadius, 2 * targetRadius)
+        pillWindow.setBounds(
+            pill.x,
+            pill.y,
+            (PILL_WIDTH_DP * density).roundToInt(),
+            (PILL_HEIGHT_DP * density).roundToInt(),
+        )
+    }
+
+    private fun measureScreenOffset() {
+        if (triggerView.parent == null) return
+        triggerView.getLocationOnScreen(locationOnScreen)
+        screenOffsetX = locationOnScreen[0] - triggerWindow.left
+        screenOffsetY = locationOnScreen[1] - triggerWindow.top
+        updateTapPoint()
+    }
+
+    private fun updateTapPoint() {
+        val left = triggerWindow.left + screenOffsetX
+        val top = triggerWindow.top + screenOffsetY
+        val tapX: Int
+        val tapY: Int
+        if (TriggerSettings.useSeparateTarget) {
+            tapX = (TriggerSettings.targetPosition.x + screenOffsetX).roundToInt()
+            tapY = (TriggerSettings.targetPosition.y + screenOffsetY).roundToInt()
+        } else {
+            tapX = left + triggerWindow.width / 2
+            tapY = top + triggerWindow.height / 2
+        }
+        engine.configure(tapX.toFloat(), tapY.toFloat(), TriggerSettings.pressMs, TriggerSettings.periodMs)
+        updateTouchableRegion(tapX - left, tapY - top)
+    }
+
+    /**
+     * Injected taps are hit-tested like real ones, so a tap point under the trigger needs a hole in
+     * the trigger's touchable region to reach the app below.
+     */
+    private fun updateTouchableRegion(tapX: Int, tapY: Int) {
+        val surfaceControl = triggerView.rootSurfaceControl ?: return
+        val bounds = Rect(0, 0, triggerWindow.width, triggerWindow.height)
+        if (isEditing || !bounds.contains(tapX, tapY)) {
+            surfaceControl.setTouchableRegion(null)
+            return
+        }
+        val region = Region(bounds)
+        region.op(Rect(tapX - 1, tapY - 1, tapX + 2, tapY + 2), Region.Op.DIFFERENCE)
+        surfaceControl.setTouchableRegion(region)
+    }
+
+    private fun onTriggerTouch(event: MotionEvent): Boolean {
+        val action = event.actionMasked
+        val isDown = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN
+        when {
+            event.isInjected(event.actionIndex) -> if (isDown) SessionRecorder.selfHits++
+            isEditing -> onEditDrag(triggerWindow, event, ::onTriggerMoved)
+            TriggerSettings.fireMode == FireMode.TOGGLE -> if (isDown) toggleFiring(event)
+            else -> onHoldTouch(event)
+        }
+        return true
+    }
+
+    private fun toggleFiring(event: MotionEvent) {
+        if (engine.isFiring) {
+            stopFiring(event.eventTimeNanos, "toggle tap")
+        } else {
+            startFiring(event.eventTimeNanos, event.getPointerId(event.actionIndex))
+        }
+    }
+
+    private fun onHoldTouch(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> startFiring(event.eventTimeNanos, event.getPointerId(0))
+            MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == heldPointerId) {
+                stopFiring(event.eventTimeNanos, "finger up")
+            }
+            MotionEvent.ACTION_UP -> stopFiring(event.eventTimeNanos, "finger up")
+            MotionEvent.ACTION_CANCEL -> stopFiring(event.eventTimeNanos, "touch cancelled by system")
+        }
+    }
+
+    private fun onEditDrag(window: OverlayWindow, event: MotionEvent, onFinished: () -> Unit): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> window.beginDrag(event)
+            MotionEvent.ACTION_MOVE -> window.continueDrag(event)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> onFinished()
+        }
+        return true
+    }
+
+    private fun onTriggerMoved() {
+        TriggerSettings.triggerPosition.set(triggerWindow.centerX, triggerWindow.centerY)
+        TriggerSettings.save()
+        triggerView.post(::measureScreenOffset)
+    }
+
+    private fun onTargetMoved() {
+        TriggerSettings.targetPosition.set(targetWindow.centerX, targetWindow.centerY)
+        TriggerSettings.save()
+        updateTapPoint()
+    }
+
+    private fun onPillTouch(event: MotionEvent): Boolean {
+        if (event.isInjected(event.actionIndex)) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (engine.isFiring) stopFiring(event.eventTimeNanos, "control pill")
+                isDraggingPill = false
+                pillWindow.beginDrag(event)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (pillWindow.isDraggedBeyond(touchSlop, event)) isDraggingPill = true
+                if (isDraggingPill) pillWindow.continueDrag(event)
+            }
+            MotionEvent.ACTION_UP -> when {
+                isDraggingPill -> {
+                    TriggerSettings.pillPosition.set(pillWindow.centerX, pillWindow.centerY)
+                    TriggerSettings.save()
+                }
+                event.x < pillView.width / 2f -> setEnabled(!TriggerSettings.enabled)
+                else -> setEditing(!isEditing)
+            }
+        }
+        return true
+    }
+
+    private companion object {
+        const val MIN_RADIUS_PX = 8
+        const val TARGET_RADIUS_DP = 14
+        const val TARGET_GAP_DP = 16
+        const val TARGET_ALPHA = 0.9f
+        const val PILL_WIDTH_DP = 150
+        const val PILL_HEIGHT_DP = 40
+        const val PILL_TOP_DP = 48
+        const val PILL_ALPHA = 0.85f
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/overlay/TriggerView.kt`:
+
+```kt
+package dev.rapidfire.overlay
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.view.View
+
+class TriggerView(context: Context) : View(context) {
+
+    var isFiring = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    var isEditing = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 4f
+    }
+    private val crosshairPaint = Paint().apply {
+        strokeWidth = 2f
+        color = Color.WHITE
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val centerX = width / 2f
+        val centerY = height / 2f
+        val radius = minOf(centerX, centerY) - ringPaint.strokeWidth
+        val crosshair = radius * 0.25f
+
+        fillPaint.color = when {
+            isEditing -> EDITING_COLOR
+            isFiring -> FIRING_COLOR
+            else -> IDLE_COLOR
+        }
+        ringPaint.color = if (isEditing) Color.YELLOW else Color.WHITE
+
+        canvas.drawCircle(centerX, centerY, radius, fillPaint)
+        canvas.drawCircle(centerX, centerY, radius, ringPaint)
+        canvas.drawLine(centerX - crosshair, centerY, centerX + crosshair, centerY, crosshairPaint)
+        canvas.drawLine(centerX, centerY - crosshair, centerX, centerY + crosshair, crosshairPaint)
+    }
+
+    private companion object {
+        const val EDITING_COLOR = 0xFF2979FF.toInt()
+        const val FIRING_COLOR = 0xFFFF1744.toInt()
+        const val IDLE_COLOR = 0xFF9E9E9E.toInt()
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/settings/SavedPosition.kt`:
+
+```kt
+package dev.rapidfire.settings
+
+import android.content.SharedPreferences
+
+/** Centre of an overlay window in screen pixels, stored separately for portrait and landscape. */
+class SavedPosition(private val keyPrefix: String) {
+    private val xs = floatArrayOf(UNSET, UNSET)
+    private val ys = floatArrayOf(UNSET, UNSET)
+
+    private val orientation get() = if (TriggerSettings.isLandscape) 1 else 0
+
+    val x: Float get() = xs[orientation]
+    val y: Float get() = ys[orientation]
+    val isSet: Boolean get() = x >= 0f
+
+    fun set(x: Float, y: Float) {
+        val index = orientation
+        xs[index] = x
+        ys[index] = y
+    }
+
+    fun readFrom(preferences: SharedPreferences) {
+        for (i in xs.indices) {
+            xs[i] = preferences.getFloat("${keyPrefix}X$i", UNSET)
+            ys[i] = preferences.getFloat("${keyPrefix}Y$i", UNSET)
+        }
+    }
+
+    fun writeTo(editor: SharedPreferences.Editor) {
+        for (i in xs.indices) {
+            editor.putFloat("${keyPrefix}X$i", xs[i])
+            editor.putFloat("${keyPrefix}Y$i", ys[i])
+        }
+    }
+
+    private companion object {
+        const val UNSET = -1f
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/settings/TriggerSettings.kt`:
+
+```kt
+package dev.rapidfire.settings
+
+import android.content.Context
+import android.content.SharedPreferences
+
+enum class FireMode { HOLD, TOGGLE }
+
+object TriggerSettings {
+    /** Lets the engine choose the number of taps per gesture. */
+    const val AUTO_BATCH = 0
+
+    private const val PREFERENCES_NAME = "rapidfire"
+    private const val DEFAULT_RADIUS_DP = 40
+    private const val DEFAULT_OPACITY_PERCENT = 35
+
+    @Volatile var enabled = true
+    @Volatile var fireMode = FireMode.HOLD
+    @Volatile var radiusDp = DEFAULT_RADIUS_DP
+    @Volatile var opacityPercent = DEFAULT_OPACITY_PERCENT
+    @Volatile var useSeparateTarget = false
+    @Volatile var pressMs = 1
+    @Volatile var intervalMs = 0
+    @Volatile var tapsPerGesture = AUTO_BATCH
+    @Volatile var isLandscape = false
+
+    val triggerPosition = SavedPosition("trig")
+    val targetPosition = SavedPosition("tgt")
+    val pillPosition = SavedPosition("pill")
+
+    /** Start-to-start tap period. A tap must end before the next one starts. */
+    val periodMs: Int get() = maxOf(intervalMs, pressMs + 1)
+
+    private val positions = listOf(triggerPosition, targetPosition, pillPosition)
+    private lateinit var preferences: SharedPreferences
+
+    fun load(context: Context) {
+        if (::preferences.isInitialized) return
+        preferences = context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        with(preferences) {
+            enabled = getBoolean("enabled", true)
+            fireMode = FireMode.entries.getOrElse(getInt("mode", 0)) { FireMode.HOLD }
+            radiusDp = getInt("radiusDp", DEFAULT_RADIUS_DP)
+            opacityPercent = getInt("opacityPct", DEFAULT_OPACITY_PERCENT)
+            useSeparateTarget = getBoolean("customTarget", false)
+            pressMs = getInt("pressMs", 1).coerceAtLeast(1)
+            intervalMs = getInt("intervalMs", 0).coerceAtLeast(0)
+            tapsPerGesture = getInt("batch", AUTO_BATCH).coerceAtLeast(AUTO_BATCH)
+            positions.forEach { it.readFrom(this) }
+        }
+    }
+
+    fun save() {
+        if (!::preferences.isInitialized) return
+        val editor = preferences.edit()
+            .putBoolean("enabled", enabled)
+            .putInt("mode", fireMode.ordinal)
+            .putInt("radiusDp", radiusDp)
+            .putInt("opacityPct", opacityPercent)
+            .putBoolean("customTarget", useSeparateTarget)
+            .putInt("pressMs", pressMs)
+            .putInt("intervalMs", intervalMs)
+            .putInt("batch", tapsPerGesture)
+        positions.forEach { it.writeTo(editor) }
+        editor.apply()
+    }
+}
+
+```
+
+`app/src/main/java/dev/rapidfire/ui/WindowInsets.kt`:
+
+```kt
+package dev.rapidfire.ui
+
+import android.view.View
+import android.view.WindowInsets
+
+fun View.applySystemBarPadding() {
+    setOnApplyWindowInsetsListener { view, windowInsets ->
+        val insets = windowInsets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+        view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+        windowInsets
+    }
+}
+
+```
+
+`app/src/main/res/values/strings.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RapidFire</string>
+
+    <string name="service_label">RapidFire trigger</string>
+    <string name="service_summary">Floating rapid-fire trigger</string>
+    <string name="service_description">Draws a floating trigger over other apps and, while you hold it, taps repeatedly at the point you chose. It does not read screen content or collect any data.</string>
+    <string name="service_running">Service: running</string>
+    <string name="service_off">Service: OFF — turn it on below</string>
+    <string name="turn_on_service">Turn on the accessibility service</string>
+    <string name="open_app_info">App info (⋮ → Allow restricted settings, battery: Unrestricted)</string>
+    <string name="trigger_enabled">Trigger enabled</string>
+
+    <string name="disclosure_title">Accessibility permission</string>
+    <string name="disclosure_message">RapidFire uses Android\'s accessibility service API for two things only:\n\n• drawing the floating trigger over other apps, and\n• performing taps at the point you choose while you hold the trigger.\n\nIt does not read screen content, collect data or use the network.\n\nOn the next screen open \"Installed apps\" → RapidFire and turn it on. If Android says the setting is restricted, open App info → ⋮ → Allow restricted settings first.</string>
+    <string name="disclosure_accept">Agree, open settings</string>
+    <string name="disclosure_decline">Not now</string>
+
+    <string name="section_behaviour">Trigger behaviour</string>
+    <string name="mode_hold">Hold to fire</string>
+    <string name="mode_toggle">Tap to start / tap to stop</string>
+    <string name="section_tap_point">Where taps land</string>
+    <string name="tap_point_under_trigger">Under the trigger (place it on the fire button)</string>
+    <string name="tap_point_separate">Separate target point (yellow marker)</string>
+
+    <string name="section_appearance">Look</string>
+    <string name="trigger_radius">Trigger radius</string>
+    <string name="opacity">Opacity</string>
+
+    <string name="section_speed">Speed</string>
+    <string name="preset_max">Max</string>
+    <string name="preset_120_hz">Game 120 Hz</string>
+    <string name="preset_60_hz">Game 60 Hz</string>
+    <string name="press_duration">Press duration</string>
+    <string name="interval">Interval (tap start to tap start)</string>
+    <string name="taps_per_gesture">Taps per gesture</string>
+    <string name="speed_note">Press 1 ms is the fastest the system allows, but many games read touches once per frame and miss taps shorter than a frame. If shots are missed, use a game preset. Check the real numbers in Diagnostics.</string>
+
+    <string name="slider_label">%1$s: %2$s</string>
+    <string name="value_dp">%d dp</string>
+    <string name="value_percent">%d %%</string>
+    <string name="value_ms">%d ms</string>
+    <string name="value_minimum_ms">minimum (%d ms)</string>
+    <string name="value_auto">auto</string>
+
+    <string name="section_position">Position</string>
+    <string name="edit_positions">Edit positions</string>
+    <string name="finish_editing">Finish editing</string>
+    <string name="position_note">In edit mode, drag the circle onto the game\'s fire button (and the yellow target, if used). Tap DONE on the floating pill when finished. Portrait and landscape positions are saved separately.</string>
+
+    <string name="section_limits">Limits set by Android</string>
+    <string name="limits_note">• Injected taps are a second touch device. Android 15/16 allows only one touch device per window, so while it fires, your own finger inside the game window (joystick, aim) can get cancelled. Touches on the overlay or on other windows are not affected.\n• Up to Android 15, every movement of a real finger cancels injected taps that have not been sent yet; the engine re-sends within 2 ms and switches to one tap per gesture when that happens.\n• Android 13 and early 14 builds cancel your held finger on the first injected tap; there, use tap-to-start / tap-to-stop.\n• Some games ignore injected taps entirely, and many games\' rules forbid auto-fire tools.</string>
+
+    <string name="pill_on">ON</string>
+    <string name="pill_off">OFF</string>
+    <string name="pill_edit">EDIT</string>
+    <string name="pill_done">DONE</string>
+
+    <string name="section_diagnostics">Diagnostics</string>
+    <string name="open_diagnostics">Open diagnostics</string>
+    <string name="diagnostics_label">RapidFire diagnostics</string>
+    <string name="diagnostics_service_off">Accessibility service is OFF.\n\n%s</string>
+    <string name="reset">Reset</string>
+    <string name="copy_report">Copy report</string>
+    <string name="copied">Copied</string>
+    <string name="pad_hint">Test pad: put the tap point here and hold</string>
+    <string name="pad_received_taps">Taps received last session: %d</string>
+</resources>
+
+```
+
+`app/src/main/res/xml/accessibility_service_config.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/service_description"
+    android:isAccessibilityTool="false"
+    android:summary="@string/service_summary" />
+
+```
+
+`build.gradle.kts`:
+
+```kts
+plugins {
+    id("com.android.application") version "9.5.3" apply false
+}
+
+```
+
+`gradle.properties`:
+
+```properties
+org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+
+```
+
+`gradle/wrapper/gradle-wrapper.properties`:
+
+```properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.6.0-bin.zip
+networkTimeout=10000
+retries=0
+retryBackOffMs=500
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+```
+
+`gradlew`:
+
+```
+#!/bin/sh
+
+#
+# Copyright © 2015 the original authors.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+##############################################################################
+#
+#   gradlew start up script for POSIX generated by Gradle.
+#
+#   Important for running:
+#
+#   (1) You need a POSIX-compliant shell to run this script. If your /bin/sh is
+#       noncompliant, but you have some other compliant shell such as ksh or
+#       bash, then to run this script, type that shell name before the whole
+#       command line, like:
+#
+#           ksh gradlew
+#
+#       Busybox and similar reduced shells will NOT work, because this script
+#       requires all of these POSIX shell features:
+#         * functions;
+#         * expansions «$var», «${var}», «${var:-default}», «${var+SET}»,
+#           «${var#prefix}», «${var%suffix}», and «$( cmd )»;
+#         * compound commands having a testable exit status, especially «case»;
+#         * various built-in commands including «command», «set», and «ulimit».
+#
+#   Important for patching:
+#
+#   (2) This script targets any POSIX shell, so it avoids extensions provided
+#       by Bash, Ksh, etc; in particular arrays are avoided.
+#
+#       The "traditional" practice of packing multiple parameters into a
+#       space-separated string is a well documented source of bugs and security
+#       problems, so this is (mostly) avoided, by progressively accumulating
+#       options in "$@", and eventually passing that to Java.
+#
+#       Where the inherited environment variables (DEFAULT_JVM_OPTS, JAVA_OPTS,
+#       and GRADLE_OPTS) rely on word-splitting, this is performed explicitly;
+#       see the in-line comments for details.
+#
+#       There are tweaks for specific operating systems such as AIX, CygWin,
+#       Darwin, MinGW, and NonStop.
+#
+#   (3) This script is generated from the Groovy template
+#       https://github.com/gradle/gradle/blob/3d91ce3b8caaf77ad09f381f43615b715b53f72c/platforms/jvm/plugins-application/src/main/resources/org/gradle/api/internal/plugins/unixStartScript.txt
+#       within the Gradle project.
+#
+#       You can find Gradle at https://github.com/gradle/gradle/.
+#
+##############################################################################
+
+# Attempt to set APP_HOME
+
+# Resolve links: $0 may be a link
+app_path=$0
+
+# Need this for daisy-chained symlinks.
+while
+    APP_HOME=${app_path%"${app_path##*/}"}  # leaves a trailing /; empty if no leading path
+    [ -h "$app_path" ]
+do
+    ls=$( ls -ld "$app_path" )
+    link=${ls#*' -> '}
+    case $link in             #(
+      /*)   app_path=$link ;; #(
+      *)    app_path=$APP_HOME$link ;;
+    esac
+done
+
+# This is normally unused
+# shellcheck disable=SC2034
+APP_BASE_NAME=${0##*/}
+# Discard cd standard output in case $CDPATH is set (https://github.com/gradle/gradle/issues/25036)
+APP_HOME=$( cd -P "${APP_HOME:-./}" > /dev/null && printf '%s\n' "$PWD" ) || exit
+
+# Use the maximum available, or set MAX_FD != -1 to use that value.
+MAX_FD=maximum
+
+warn () {
+    echo "$*"
+} >&2
+
+die () {
+    echo
+    echo "$*"
+    echo
+    exit 1
+} >&2
+
+# OS specific support (must be 'true' or 'false').
+cygwin=false
+msys=false
+darwin=false
+nonstop=false
+case "$( uname )" in                #(
+  CYGWIN* )         cygwin=true  ;; #(
+  Darwin* )         darwin=true  ;; #(
+  MSYS* | MINGW* )  msys=true    ;; #(
+  NONSTOP* )        nonstop=true ;;
+esac
+
+
+
+# Determine the Java command to use to start the JVM.
+if [ -n "$JAVA_HOME" ] ; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
+        # IBM's JDK on AIX uses strange locations for the executables
+        JAVACMD=$JAVA_HOME/jre/sh/java
+    else
+        JAVACMD=$JAVA_HOME/bin/java
+    fi
+    if [ ! -x "$JAVACMD" ] ; then
+        die "ERROR: JAVA_HOME is set to an invalid directory: $JAVA_HOME
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+else
+    JAVACMD=java
+    if ! command -v java >/dev/null 2>&1
+    then
+        die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+fi
+
+# Increase the maximum file descriptors if we can.
+if ! "$cygwin" && ! "$darwin" && ! "$nonstop" ; then
+    case $MAX_FD in #(
+      max*)
+        # In POSIX sh, ulimit -H is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        MAX_FD=$( ulimit -H -n ) ||
+            warn "Could not query maximum file descriptor limit"
+    esac
+    case $MAX_FD in  #(
+      '' | soft) :;; #(
+      *)
+        # In POSIX sh, ulimit -n is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        ulimit -n "$MAX_FD" ||
+            warn "Could not set maximum file descriptor limit to $MAX_FD"
+    esac
+fi
+
+# Collect all arguments for the java command, stacking in reverse order:
+#   * args from the command line
+#   * the main class name
+#   * -classpath
+#   * -D...appname settings
+#   * --module-path (only if needed)
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and GRADLE_OPTS environment variables.
+
+# For Cygwin or MSYS, switch paths to Windows format before running java
+if "$cygwin" || "$msys" ; then
+    APP_HOME=$( cygpath --path --mixed "$APP_HOME" )
+
+    JAVACMD=$( cygpath --unix "$JAVACMD" )
+
+    # Now convert the arguments - kludge to limit ourselves to /bin/sh
+    for arg do
+        if
+            case $arg in                                #(
+              -*)   false ;;                            # don't mess with options #(
+              /?*)  t=${arg#/} t=/${t%%/*}              # looks like a POSIX filepath
+                    [ -e "$t" ] ;;                      #(
+              *)    false ;;
+            esac
+        then
+            arg=$( cygpath --path --ignore --mixed "$arg" )
+        fi
+        # Roll the args list around exactly as many times as the number of
+        # args, so each arg winds up back in the position where it started, but
+        # possibly modified.
+        #
+        # NB: a `for` loop captures its iteration list before it begins, so
+        # changing the positional parameters here affects neither the number of
+        # iterations, nor the values presented in `arg`.
+        shift                   # remove old arg
+        set -- "$@" "$arg"      # push replacement arg
+    done
+fi
+
+
+# Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
+
+# Collect all arguments for the java command:
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and optsEnvironmentVar are not allowed to contain shell fragments,
+#     and any embedded shellness will be escaped.
+#   * For example: A user cannot expect ${Hostname} to be expanded, as it is an environment variable and will be
+#     treated as '${Hostname}' itself on the command line.
+
+set -- \
+        "-Dorg.gradle.appname=$APP_BASE_NAME" \
+        -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" \
+        "$@"
+
+# Stop when "xargs" is not available.
+if ! command -v xargs >/dev/null 2>&1
+then
+    die "xargs is not available"
+fi
+
+# Use "xargs" to parse quoted args.
+#
+# With -n1 it outputs one arg per line, with the quotes and backslashes removed.
+#
+# In Bash we could simply go:
+#
+#   readarray ARGS < <( xargs -n1 <<<"$var" ) &&
+#   set -- "${ARGS[@]}" "$@"
+#
+# but POSIX shell has neither arrays nor command substitution, so instead we
+# post-process each arg (as a line of input to sed) to backslash-escape any
+# character that might be a shell metacharacter, then use eval to reverse
+# that process (while maintaining the separation between arguments), and wrap
+# the whole thing up as a single "set" statement.
+#
+# This will of course break if any of these variables contains a newline or
+# an unmatched quote.
+#
+
+eval "set -- $(
+        printf '%s\n' "$DEFAULT_JVM_OPTS $JAVA_OPTS $GRADLE_OPTS" |
+        xargs -n1 |
+        sed ' s~[^-[:alnum:]+,./:=@_]~\\&~g; ' |
+        tr '\n' ' '
+    )" '"$@"'
+
+exec "$JAVACMD" "$@"
+
+```
+
+`gradlew.bat`:
+
+```bat
+@rem
+@rem Copyright 2015 the original author or authors.
+@rem
+@rem Licensed under the Apache License, Version 2.0 (the "License");
+@rem you may not use this file except in compliance with the License.
+@rem You may obtain a copy of the License at
+@rem
+@rem      https://www.apache.org/licenses/LICENSE-2.0
+@rem
+@rem Unless required by applicable law or agreed to in writing, software
+@rem distributed under the License is distributed on an "AS IS" BASIS,
+@rem WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+@rem See the License for the specific language governing permissions and
+@rem limitations under the License.
+@rem
+@rem SPDX-License-Identifier: Apache-2.0
+@rem
+
+@if "%DEBUG%"=="" @echo off
+@rem ##########################################################################
+@rem
+@rem  gradlew startup script for Windows
+@rem
+@rem ##########################################################################
+
+@rem Set local scope for the variables, and ensure extensions are enabled
+setlocal EnableExtensions
+
+set DIRNAME=%~dp0
+if "%DIRNAME%"=="" set DIRNAME=.
+@rem This is normally unused
+set APP_BASE_NAME=%~n0
+set APP_HOME=%DIRNAME%
+
+@rem Resolve any "." and ".." in APP_HOME to make it shorter.
+for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
+
+@rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
+
+@rem Find java.exe
+if defined JAVA_HOME goto findJavaFromJavaHome
+
+set JAVA_EXE=java.exe
+%JAVA_EXE% -version >NUL 2>&1
+if %ERRORLEVEL% equ 0 goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH. 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+"%COMSPEC%" /c exit 1
+
+:findJavaFromJavaHome
+set JAVA_HOME=%JAVA_HOME:"=%
+set JAVA_EXE=%JAVA_HOME%/bin/java.exe
+
+if exist "%JAVA_EXE%" goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME% 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+"%COMSPEC%" /c exit 1
+
+:execute
+@rem Setup the command line
+
+
+
+@rem Execute gradlew
+@rem endlocal doesn't take effect until after the line is parsed and variables are expanded
+@rem which allows us to clear the local environment before executing the java command
+endlocal & "%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -jar "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" %* & call :exitWithErrorLevel
+
+:exitWithErrorLevel
+@rem Use "%COMSPEC%" /c exit to allow operators to work properly in scripts
+"%COMSPEC%" /c exit %ERRORLEVEL%
+
+```
+
+`settings.gradle.kts`:
+
+```kts
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "RapidFire"
+include(":app")
+
+```
