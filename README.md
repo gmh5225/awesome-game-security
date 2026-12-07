@@ -1398,6 +1398,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/wesmar/KernelResearchKit [Windows 11 kernel research framework — boot-time DSE bypass on 25H2 by surgically patching SeCiCallbacks via native subsystem to load unsigned drivers; anti-loop protection and dual-path architecture]
 - https://github.com/wesmar/BootBypass [Advanced native-mode utility for bypassing DSE and HVCI — smart SeCiCallbacks patching and independent Memory Integrity management via subsystem:native for early-phase security research and driver development]
 - https://github.com/wesmar/kvc [Unsigned driver loading via DSE bypass (g_CiOptions patch, skci.dll hijack, SeCiCallbacks redirection) and PP/PPL manipulation for LSASS memory dumping on HVCI/VBS-enabled Windows]
+- https://github.com/hfiref0x/TDL [VBoxDrv-based x64 driver loader that maps driverless images into kernel memory to bypass DSE without patching g_CiOptions (PatchGuard-friendly)]
 
 > Windows Kernel Explorer
 - https://github.com/NullArray/WinKernel-Resources [Guide]
