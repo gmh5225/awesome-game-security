@@ -3119,6 +3119,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [NoMercy](entities/no-mercy.md) — MIT OSS AC "gold standard" reference (mq1n fork; Open Source Anti Cheat System)
 - [NoMoreBugCheck](entities/nomore-bugcheck.md) — NSG650; runtime kernel driver; KeBugCheckEx code patch + restore logic suppresses standard BSOD path (kernel-hooking / crash-safety bypass experiment)
 - [NoMoreBugCheck Reloaded](entities/nomore-bugcheck-reloaded.md) — NSG650; UEFI no-BSOD PoC (EFI loader patches kernel during boot; export lookup + pattern search + memory overwrite; moves bugcheck interception from runtime driver to firmware stage; early boot patching research)
+- [No Asteroids Save Editor](entities/no-asteroids-editor.md) — mubix; Go *No Asteroids* Steam save editor (loopback browser UI; Cloud/world file discovery; documented JSON fields; bounded progression edits; ZIP backups, atomic writes, conflict detection; cheat / Save)
 - [No Packs Hacks](entities/no-packs-hacks.md) — imoody1; Fabric **26.3** Minecraft Java client mod; pre-load screening of server-mandatory and manual resource packs (HTTPS hardening, zip traversal/bomb/hash checks, malicious TTF/OTF handling, consent UI + decline logs; cheat / game:minecraft)
 - [NoahGameFrame](entities/noahgameframe.md) — C++ server engine (OGRE/BigWorld-inspired; Game Network / Server Engine)
 - [Nomad](entities/nomad.md) — kernel AC-style mapped-driver detector (thread stack walk, entry-point validation, big-pool abnormal refs, IOCTL hook signals; C++ WDK; Rwkeith; README Mapped Driver)
