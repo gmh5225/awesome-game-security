@@ -18,7 +18,7 @@ Written in **Nix**, the module wires **Lanzaboote**, **UEFI Secure Boot**, **TPM
 
 ## Positioning
 
-Sits beside other **NixOS EAC Linux v2** stacks [[eac-nix]], [[nix-cachyos-eac]], and distro guides [[cachyos-eac-secure-boot]], [[gentoo-eac-v2-fortnite]], [[easyanticheat-voidlinux]], [[eacv2-artix-linux]], and auditing [[eac-compliance]] within [[easy-anti-cheat]] platform-trust research.
+Sits beside other **NixOS EAC Linux v2** stacks [[eac-nix]], [[nix-cachyos-eac]], Fortnite launch/FPS guide [[fortnite-linux-fps-guide]], and distro guides [[cachyos-eac-secure-boot]], [[gentoo-eac-v2-fortnite]], [[easyanticheat-voidlinux]], [[eacv2-artix-linux]], and auditing [[eac-compliance]] within [[easy-anti-cheat]] platform-trust research.
 
 ## Links
 
@@ -26,4 +26,4 @@ Sits beside other **NixOS EAC Linux v2** stacks [[eac-nix]], [[nix-cachyos-eac]]
 
 ## Related
 
-[[eac-nix]] · [[nix-cachyos-eac]] · [[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[gentoo-eac-v2-fortnite]] · [[easyanticheat-voidlinux]] · [[eacv2-artix-linux]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
+[[eac-nix]] · [[nix-cachyos-eac]] · [[fortnite-linux-fps-guide]] · [[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[gentoo-eac-v2-fortnite]] · [[easyanticheat-voidlinux]] · [[eacv2-artix-linux]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
