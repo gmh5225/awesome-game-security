@@ -1,0 +1,5090 @@
+Project Path: arc_mubix_scrap_scrap_editor_5jqe_ujz
+
+Source Tree:
+
+```txt
+arc_mubix_scrap_scrap_editor_5jqe_ujz
+├── Dockerfile
+├── LICENSE
+├── README.md
+├── cmd
+│   └── scrapscrap
+│       └── main.go
+├── docs
+│   ├── DEVELOPMENT.md
+│   ├── SAVE-FORMAT.md
+│   ├── UPGRADE-LIMITS.md
+│   ├── WINDOWS.md
+│   └── images
+├── go.mod
+├── internal
+│   ├── save
+│   │   ├── catalog.go
+│   │   ├── discoveries_test.go
+│   │   ├── document.go
+│   │   ├── document_test.go
+│   │   ├── inventory.go
+│   │   ├── inventory_test.go
+│   │   ├── os7_test.go
+│   │   ├── profiles.go
+│   │   ├── profiles_test.go
+│   │   ├── progression.go
+│   │   ├── relic_names.json
+│   │   ├── store.go
+│   │   ├── store_test.go
+│   │   ├── upgrade_profiles.json
+│   │   ├── upgrades_test.go
+│   │   └── world.go
+│   └── web
+│       ├── assets
+│       │   ├── app.js
+│       │   ├── history.js
+│       │   ├── index.html
+│       │   └── style.css
+│       ├── server.go
+│       └── server_test.go
+├── scripts
+│   └── publish-latest.sh
+└── tools
+    └── release
+        ├── main.go
+        └── main_test.go
+
+```
+
+`Dockerfile`:
+
+```
+FROM golang:1.25-bookworm AS source
+WORKDIR /src
+COPY go.mod ./
+COPY cmd ./cmd
+COPY internal ./internal
+COPY tools ./tools
+COPY LICENSE ./
+COPY docs/WINDOWS.md ./docs/WINDOWS.md
+
+FROM source AS test
+RUN go test -race ./... && go vet ./...
+
+FROM test AS build
+ARG VERSION=dev
+RUN go run ./tools/release -version "$VERSION" -out /out
+
+FROM scratch AS artifacts
+COPY --from=build /out/ /
+
+```
+
+`LICENSE`:
+
+```
+BSD 3-Clause License
+
+Copyright (c) 2026, SCRAPSCRAP Save Workshop contributors
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+```
+
+`README.md`:
+
+```md
+# SCRAPSCRAP Save Workshop
+
+An unofficial, offline save editor for [SCRAPSCRAP](https://store.steampowered.com/app/5279840/SCRAPSCRAP/).
+Change inventory quantities, choose an OS level, and adjust upgrade sliders from a
+browser interface. Every saved edit includes a backup.
+
+## Download
+
+| Windows PC | Download |
+| --- | --- |
+| Most Intel/AMD PCs | [Windows x64 ZIP](https://github.com/mubix/scrap_scrap_editor/releases/download/latest/SCRAPSCRAP-Editor-windows-x64.zip) |
+| Windows on ARM | [Windows ARM64 ZIP](https://github.com/mubix/scrap_scrap_editor/releases/download/latest/SCRAPSCRAP-Editor-windows-arm64.zip) |
+
+These links follow the [latest release](https://github.com/mubix/scrap_scrap_editor/releases/latest).
+Extract the ZIP before running it. No installation, Go runtime, internet connection,
+or browser extension is needed. The executable is unsigned.
+
+## 1. Open your save
+
+Close SCRAPSCRAP and wait for Steam Cloud to finish syncing. Run
+`SCRAPSCRAP-Editor.exe`, or `SCRAPSCRAP-Editor-arm64.exe` on ARM.
+
+The editor opens in your default browser and finds saves here:
+
+```text
+%USERPROFILE%\AppData\LocalLow\maisonbap\ScrapScrap
+```
+
+Keep the console window open while editing. Choose your **save slot** in the
+sidebar. If you keep saves elsewhere, select **Change folder** and enter that path.
+
+## 2. Change your inventory
+
+Set quantities for Scrap, Power cells, Floppy disks, Trash cubes and RAM.
+Known items appear even when absent from the save: set a missing item above zero
+to add it. Leaving a missing item at zero makes no change.
+
+![Inventory quantities, save-slot selector, and review controls](docs/images/inventory.png)
+
+Screenshots use an illustrative save. Labels marked **Inferred** have not been
+confirmed as exact in-game names.
+
+## 3. Choose OS and upgrades
+
+Open **Upgrades** and check **Enable experimental fields**.
+
+- Choose OS 1–7. The list shows only upgrades available at that OS.
+- Set levels with a slider or number box. Each control shows the OS-specific maximum.
+- Use the Player, Robots or Machines filter, or search by name.
+- Set a missing upgrade above zero to add its saved level.
+
+Raising OS reveals more options without granting them automatically. Lowering OS
+shows any required reductions. Open **Show affected upgrades**, then use
+**Fit upgrades to OS** to stage them for review.
+
+![OS selection and upgrade sliders filtered to Boost Jump](docs/images/upgrades.png)
+
+There are 45 mapped upgrade types. Limits were observed in game **1.0.114-b61f4**,
+save format **3**. OS 0 is an uninitialized value without an upgrade profile.
+
+Upgrade edits remain experimental. They do not create robots or machines, satisfy
+signal gates, spend resources, or reproduce every side effect of buying upgrades.
+OS 6/7 reference profiles had three signal downloads; the editor notes when a save
+has fewer. Test new changes in-game, including their effects after saving/reloading.
+
+## 4. Review and save
+
+Select **Review changes**. Check the field, owner, current value and new value.
+Additions are explicitly marked. Nothing is written until you confirm the game is
+closed and select **Back up & save**.
+
+![Review dialog showing an OS change and a missing upgrade being added](docs/images/review.png)
+
+Use **Discard** to abandon unsaved edits. If the game or another program changes
+the save while you are editing, reload it and review again.
+
+When finished, choose **Quit editor**, then reopen SCRAPSCRAP. Closing the browser
+tab alone does not stop the editor.
+
+## Restore a backup
+
+Open **Backups** to restore an editor backup or the game's `.bak`/`.old` file.
+The current file is backed up before restoration. Recovery is available even when
+the current save cannot be decoded.
+
+Editor backups live in `.scrapscrap-editor-backups` inside the save folder.
+World-save restoration does not roll back the separate event history.
+See [Windows instructions](docs/WINDOWS.md) for manual recovery and command-line flags.
+
+## If the browser does not open
+
+The console prints a local URL like this. Copy the **complete URL from your own
+console**, including the session token:
+
+```text
+SCRAPSCRAP Save Workshop latest-<commit>
+
+Save folder: C:\Users\Player\AppData\LocalLow\maisonbap\ScrapScrap
+Open: http://127.0.0.1:58730/#<session-token>
+
+Close SCRAPSCRAP before editing. Keep this window open while using the editor.
+Use Quit editor in the browser or press Ctrl+C to stop.
+```
+
+The port and token change between launches. The server listens only on
+`127.0.0.1`. Nothing is uploaded; there are no external assets or telemetry.
+
+## Other views and file handling
+
+**World** shows robots, relics and machinery read-only. **History** shows recent
+progression events with filters and search. **Inspect save** displays decoded JSON.
+**Player** and **Progress** expose additional experimental fields.
+
+The editor detects gzip or plain JSON and preserves unedited decoded bytes,
+including unknown fields, large IDs and floating-point spellings. Game backups,
+companion history and unrelated saves are not overwritten.
+
+## Mappings for other editor authors
+
+- [Save format and mappings](docs/SAVE-FORMAT.md): five item IDs, owner identities,
+  player/progress fields, robot kinds, all 13 known relic IDs, world structures,
+  progression-event meanings and preservation rules.
+- [Upgrade limits](docs/UPGRADE-LIMITS.md): all 45 stat codes, scopes and OS 1–7 caps.
+- [Upgrade JSON catalog](internal/save/upgrade_profiles.json) and
+  [relic JSON catalog](internal/save/relic_names.json): reusable mappings.
+
+The reference distinguishes confirmed names, inferred meanings and unknown
+behavior. Personal save files are not distributed.
+
+## Build from source
+
+Go 1.25+ is required. From the repository root, test and package both Windows
+architectures into an empty output directory:
+
+```sh
+go test ./...
+go vet ./...
+go run ./tools/release -version dev -out dist
+```
+
+Alternatively, build with Docker; no Go installation is needed on the host:
+
+```sh
+docker build --target artifacts --output type=local,dest=dist .
+```
+
+Both routes produce executables, ZIPs with instructions/license, and SHA-256
+checksums. The application uses Go's standard library with no external dependencies.
+
+Pushes to `main` run Linux and Windows checks and update the rolling **latest**
+release. No version tag is required. Pull requests run checks without publishing.
+See [development and release details](docs/DEVELOPMENT.md).
+
+Licensed under [BSD 3-Clause](LICENSE). Unaffiliated with Maison Bap.
+Game names and identifiers are used to describe compatibility.
+
+```
+
+`cmd/scrapscrap/main.go`:
+
+```go
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"time"
+
+	"github.com/mubix/scrap_scrap_editor/internal/save"
+	"github.com/mubix/scrap_scrap_editor/internal/web"
+)
+
+var version = "dev"
+
+func main() {
+	defaultDir, err := save.DefaultDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	dir := flag.String("dir", defaultDir, "SCRAPSCRAP save directory")
+	port := flag.Int("port", 0, "loopback port (0 chooses an available port)")
+	noBrowser := flag.Bool("no-browser", false, "print the URL without launching a browser")
+	showVersion := flag.Bool("version", false, "print version and exit")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println("SCRAPSCRAP Save Workshop", version)
+		return
+	}
+	if *port < 0 || *port > 65535 {
+		log.Fatal("port must be from 0 to 65535")
+	}
+	listener, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil {
+		log.Fatal(err)
+	}
+	app, err := web.New(*dir, listener.Addr().String())
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer app.Close()
+	server := &http.Server{Handler: app.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
+	app.Shutdown = func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = server.Shutdown(ctx)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	go func() { <-ctx.Done(); app.Shutdown() }()
+	url := "http://" + listener.Addr().String() + "/#" + app.Token
+	fmt.Printf("SCRAPSCRAP Save Workshop %s\n\nSave folder: %s\nOpen: %s\n\nClose SCRAPSCRAP before editing. Keep this window open while using the editor.\nUse Quit editor in the browser or press Ctrl+C to stop.\n", version, *dir, url)
+	if !*noBrowser {
+		go func() {
+			if err := openBrowser(url); err != nil {
+				log.Printf("Could not open the browser. Copy the URL above: %v", err)
+			}
+		}()
+	}
+	if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+func openBrowser(url string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	// Reap the helper process; it is not the editor's lifetime controller.
+	return cmd.Run()
+}
+
+```
+
+`docs/DEVELOPMENT.md`:
+
+```md
+# Development
+
+The application uses Go's standard library and embedded HTML/CSS/JavaScript.
+Go 1.25+ is required for rooted filesystem access. Windows is the supported
+end-user platform; Linux is also used for development and testing.
+
+## Source layout
+
+| Path | Purpose |
+| --- | --- |
+| `cmd/scrapscrap` | Executable, default save location, loopback server and browser launch |
+| `internal/save` | Lossless token edits, catalogs, validation, file storage and backups |
+| `internal/web` | Authenticated local API and embedded browser interface |
+| `tools/release` | Cross-compilation, ZIP packaging, license and SHA-256 checksums |
+| `docs` | User instructions and reusable format/mapping reference |
+
+Tests use reduced, self-contained fixtures. Do not submit personal saves, Steam
+metadata, recordings, or game logs in commits or public issues. For a format bug,
+provide the game version, error, and a minimal redacted example when possible.
+
+## Checks and builds
+
+```sh
+go test -race ./...
+go vet ./...
+go test ./internal/save -run '^$' -fuzz FuzzDecode -fuzztime 10s -parallel 2
+go run ./tools/release -version dev -out dist
+```
+
+Race detection requires a C compiler and CGO. On a system without that toolchain,
+run the ordinary suite with go test ./...; the Docker build includes race checks.
+
+The output directory must be empty. Packaging creates x64/ARM64 executables,
+ZIPs containing each executable plus instructions/license, and SHA256SUMS.txt.
+Use `-version latest-<commit>` to embed a source identifier; `-version` on the
+editor prints that identifier. Packaging never includes files from the save folder.
+
+The Dockerfile runs race tests and vet before packaging:
+
+```sh
+docker build --target artifacts --output type=local,dest=dist .
+```
+
+The build context is allowlisted to source, required documentation and license.
+No game files or generated artifacts are required.
+
+## Rolling GitHub release
+
+`.github/workflows/release.yml` runs for pushes to `main`, pull requests targeting
+`main`, and manual dispatches. Linux checks include race detection and vet;
+Windows runs the unit suite. The build uses the latest Go 1.25 patch and pinned
+GitHub Actions revisions.
+
+After successful checks, a main-branch run publishes Windows x64/ARM64 builds
+to the existing `latest` release, or creates it on the first run. The tag moves
+to the built commit; release notes identify that commit. Downloads keep stable
+names and include checksums. Manual version tags are unnecessary.
+
+Publishing is serialized. A build that is no longer the current main commit
+is skipped at publication, preventing an older queued run from replacing a
+newer release. Pull-request jobs have read-only permissions and cannot publish.
+
+The workflow uses the repository's GITHUB_TOKEN; no personal token is needed.
+Repository policy must permit Actions to write contents and update the `latest`
+tag. Keep release immutability disabled for this rolling release: it deliberately
+replaces assets and moves its tag. The branch itself is never force-pushed.
+
+GitHub Actions must run in the destination repository to validate hosted Windows
+behavior and actual release publication. A local/container build does not prove
+that those hosted permissions are configured.
+
+Release behavior uses the [Git reference API](https://docs.github.com/en/rest/git/refs)
+and [GitHub CLI release commands](https://cli.github.com/manual/gh_release).
+
+```
+
+`docs/SAVE-FORMAT.md`:
+
+```md
+# Save format and mappings
+
+This reference describes save format **3**, observed in SCRAPSCRAP
+**1.0.114-b61f4**. It documents the data needed to implement an independent editor.
+It is an observed format, not an official game specification. Later game versions
+may change it.
+
+Examples below are minimal structural examples, not complete playable saves.
+Field names and IDs are case-sensitive. Preserve unrecognized properties.
+
+## Files and encoding
+
+Default Windows directory:
+
+```text
+%USERPROFILE%\AppData\LocalLow\maisonbap\ScrapScrap
+```
+
+| File | Meaning | Observed encoding |
+| --- | --- | --- |
+| `scrap-save-N.json` | World/save slot N | Gzip-compressed JSON |
+| `scrap-save-N.json.bak` | Game backup for slot N | Same world format |
+| `scrap-save-N.json.old` | Older game save for slot N | Same world format |
+| `scrap-progression-N.json` | Event history for the same slot | Plain JSON |
+| `.scrapscrap-editor-backups/` | This editor's exact original-byte backups | Original encoding |
+
+Detect gzip from bytes `1f 8b` rather than the filename. The editor also accepts
+plain JSON world saves. A recognized world document is an object containing
+`version` and an `inventory` array. Only `version: 3` is writable.
+
+Do not parse all JSON numbers through IEEE-754 doubles. Saves contain large
+integer IDs and long decimal spellings. A parse-and-reserialize cycle can alter
+values unrelated to an edit. This editor indexes token spans, replaces only
+requested scalars, and inserts minimal records into existing arrays. Gzip header
+metadata is retained, though recompression can change compressed bytes.
+
+The editor's limits are 32 MiB per file, 128 MiB decompressed world JSON, and
+128 nesting levels. Duplicate object keys are rejected to avoid ambiguous edits.
+These are implementation limits, not known game limits.
+
+## Inventory item mappings
+
+Inventory entries use `id` (string) and `count` (integer). Array order can change.
+Use the exact item ID for identification. IDs are opaque strings; do not assume
+a fixed UUID length, convert them to numbers, or add hyphens.
+
+| ID | Item | Evidence |
+| --- | --- | --- |
+| `1a9c4e7b2d5f4836a0c1e8f3b7d24659` | Scrap | Player-reported; consistent with scrap counters |
+| `e6f5a4b3c7d98e04b5c6d7e8f90a1b2c` | Power cells (battery) | Inferred from battery report, power events and PowerCell counter |
+| `0d1663407665497f89cf072dbc6d890f` | Floppy disks | Inferred from pickups and purchase spending |
+| `d5e4f3a2b6c87d93a4b5c6d7e8f90a1b` | Trash cubes | Player-confirmed |
+| `6d1a9c4e0f7b2a5c8b3d9e1f4a6c8b20` | RAM | Player-confirmed; matches RAM events |
+
+```json
+{"inventory":[{"id":"1a9c4e7b2d5f4836a0c1e8f3b7d24659","count":5}]}
+```
+
+An absent known item is displayed as zero. A positive requested count appends one
+`{"id":"…","count":N}` record. Leaving it at zero makes no insertion. Existing
+zero-count entries are edited in place. An existing matching ID, including one
+with a malformed count, prevents creating a duplicate. Unknown IDs already in
+the save can have their count edited; the editor does not invent unknown IDs.
+
+Counts are limited to 0–2,147,483,647 by the editor's integer representation.
+This is **not** a verified in-game carrying limit. Inventory edits do not update
+pickup counters, quests, deposits or event history.
+
+Sources: [inventory.go](../internal/save/inventory.go),
+[catalog.go](../internal/save/catalog.go).
+
+## OS and upgrade records
+
+`pcLevel` is the stored OS level. Profiles are mapped for OS 1–7. Stored 0 appears
+before initialization and has no mapped upgrade profile.
+
+Purchased upgrade levels live in `stats`, not `skills`:
+
+```json
+{
+  "pcLevel":2,
+  "stats":[
+    {"owner":"#host","stat":"damage","level":3},
+    {"owner":"#team","stat":"scrap_bot","level":1}
+  ],
+  "statsSeen":["damage","scrap_bot"],
+  "skills":[]
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `stats[].stat` | Upgrade code; see the complete table below |
+| `stats[].owner` | Scope/identity; part of the record's key |
+| `stats[].level` | Purchased integer level; zero represents an unowned/disabled level |
+| `statsSeen[]` | Encountered upgrade codes; not a complete unlock/cap table |
+| `skills` | Empty in observed saves; no encoding is established |
+
+The identity is the pair **(owner, stat)**. `#host` represents the host player's
+upgrades; `#team` represents shared upgrades. Other owner strings must be
+preserved as separate identities. Never change a team upgrade by selecting the
+first record with a matching stat code.
+
+[UPGRADE-LIMITS.md](UPGRADE-LIMITS.md) lists all **45** stat codes, their observed
+owner, label and maximum at each OS. The corresponding
+[JSON catalog](../internal/save/upgrade_profiles.json) contains:
+
+- `gameVersion`: version used to establish the profiles.
+- `profiles[]`: OS `level`, `available` type count and `referenceSignals`.
+- `definitions[]`: `stat`, `owner`, `label`, UI `category` and `maxByOS`.
+- `maxByOS` has eight entries, indexed by stored OS 0 through 7. Zero means
+  unavailable in that profile. Categories are display groups, not stored game fields.
+
+To add a known missing upgrade, append a minimal `owner/stat/level` object under
+the catalog's observed owner. Require an existing valid stats array. Duplicate
+or malformed matching identities must not cause another insertion. Preserve
+unmapped codes and owner identities. This editor leaves unknown/ambiguous records
+read-only and requires experimental opt-in for level changes.
+
+Validate all changes against the **proposed** OS. Lowering OS requires explicitly
+reducing every editable level above the target profile cap, including types
+unavailable there (cap zero). Raising OS does not grant upgrades automatically.
+
+The OS 6/7 maximum profiles had three signal downloads; OS 1–5 had zero. This
+does not establish exact per-upgrade signal thresholds or a prerequisite tree.
+Do not infer those from purchase order. Editing `pcLevel` or `stats` does not
+spend resources, create robot/machine instances, update `statsSeen`, or reproduce
+every side effect of a game purchase.
+
+## Player and progress fields
+
+These are individually editable experimental fields. The bounds below describe
+this editor's validation, **not verified game maxima or units**. Missing fields
+are left missing. Integer fields accept whole nonnegative values; number fields
+accept finite JSON numbers. Booleans remain JSON `true`/`false`.
+
+| JSON path | Type | Editor bounds / interpretation |
+| --- | --- | --- |
+| `player.saved` | Boolean | Read-only snapshot marker; false may cause player values to be ignored |
+| `player.battery` | Number | 0–1e9; current battery value, units not established |
+| `player.batteryBars` | Integer | 0–2,147,483,647; relationship to battery unverified |
+| `player.stamina` | Number | 0–1e9; current stamina value |
+| `player.staminaBars` | Integer | 0–2,147,483,647; relationship to stamina unverified |
+| `player.compactCooldown` | Number | 0–1e9 |
+| `player.rocketCooldown` | Number | 0–1e9; stored name retained |
+| `player.energyBlastCooldown` | Number | 0–1e9 |
+| `player.px`, `py`, `pz` | Number | -1e6–1e6; position components |
+| `player.yaw`, `pitch` | Number | -360000–360000; orientation components |
+| `player.grace` | Boolean | Grace flag; full behavior unmapped |
+| `player.graceRemaining` | Number | 0–1e9; units/related state unverified |
+| `pcLevel` | Integer | 0–7; OS selection |
+| `signalDownloads` | Integer | 0–2,147,483,647; does not synthesize signal prerequisites |
+| `lostScrap` | Integer | 0–2,147,483,647 |
+| `warpBaseCooldown` | Number | 0–1e9 |
+| `playSeconds` | Number | 0–1e12; played time in seconds |
+| `newGamePlus` | Boolean | Named progress flag; transition behavior unverified |
+| `noReboot` | Boolean | Named progress flag; related state unverified |
+| `crewLocked` | Boolean | Named progress flag; related state unverified |
+
+`player.saved` is not enabled automatically. The editor does not assume battery
+bars, upgrades and current battery values can be reconstructed from one another.
+See [document.go](../internal/save/document.go) for the writable field allowlist.
+
+## Robot and world mappings
+
+Robot instances are separate from shared robot upgrade levels.
+
+| `robots[].kind` | Inferred type | Related shared upgrade code |
+| ---: | --- | --- |
+| 0 | Scrap Bot | `scrap_bot` |
+| 1 | Scrap Hauler | `transport_bot` |
+| 2 | Compact Bot | `compact_bot` |
+| 3 | Cube Hauler | `power_bot` |
+
+These type names are inferred from matching purchases and instance counts.
+Unknown kinds remain unmapped. Observed instance fields include `kind`,
+`battery`, `wait`, position `px/py/pz` and rotation components `rx/ry/rz/rw`.
+Battery units, wait-state codes and rotation conventions are not established.
+Changing an upgrade level alone does not add, remove or recharge these instances.
+
+| Structure | Observed fields / representation | Interpretation boundary |
+| --- | --- | --- |
+| `machines[]` | Objects with `kind`, `unlock`, `fill`, `cook`, `cooking`, `backlog` | Kinds 0 and 1 observed; names, units and transitions unmapped |
+| `magnets[]` | Objects with `unlock`, `cooldown` | Related world state; preserve other fields |
+| `cranes[]` | String IDs | Opaque identifiers |
+| `relics[]` | String IDs | Named mappings below |
+| `scannables[]` | Saved scan records | Count is not a lifetime scan total |
+| `puzzles[]` | Saved solved-puzzle records | Preserve entries without reconstructing world state |
+| `sideQuests[]` | Objects; `complete` boolean is counted | Other quest fields and transitions unmapped |
+
+All these structures are read-only in this editor. Other top-level data such as
+`counters`, `towerNext`, `towerScrap`, `cleanup`, `crew` and `upkeep` is preserved.
+Some names suggest their role, but no complete editing schema is established.
+Unknown world/physics arrays and identifiers must survive unrelated edits.
+
+Source: [world.go](../internal/save/world.go).
+
+## Relic IDs
+
+Names are matched to relic discovery events. They identify stored entries;
+they do not establish how to grant the corresponding world pickup.
+
+| Relic ID | Name |
+| --- | --- |
+| `7a6a01a7844f5411ea173e7b0b5f077f` | Bap Boy |
+| `c1b8c36e501a41c29d0acf5856f509cc` | Bippo Lighter |
+| `ef91e135434074bbfbca7a55c9315d31` | Bowling Pin |
+| `12514db0ca52644508a4cc2b03952f7a` | Boxing Gloves |
+| `81ec63fa37fa48b49b716f27d5ad3eee` | Cartoon Tape |
+| `076838ea4a7fb4e24bfb13c5bef230e7` | Digital Camera |
+| `a11b22c33d44e55f6677889900aabb07` | Ducky |
+| `655bf62c2b67c49e08531fbcd8d99e07` | Figurine |
+| `2828bc6529de4f3a866249dad626c5ad` | Flip Phone |
+| `6d99b03ad4a5c48d286f56878dc565d1` | Plant in a Boot |
+| `1a93d79213d184ba58529223dcc17baf` | Soccer Ball |
+| `272c55eaff7c494aa38dff627a32c520` | Toy Plane |
+| `29bfa8215f404d088d32f4d468114bf4` | Ukulele |
+
+
+Machine-readable mapping: [relic_names.json](../internal/save/relic_names.json).
+
+## Progression event mappings
+
+History is a separate plain JSON document:
+
+```json
+{
+  "version":3,
+  "gameVersion":"1.0.114-b61f4",
+  "startedUtc":"2026-01-01T00:00:00Z",
+  "playSeconds":120,
+  "events":[
+    {"t":60,"kind":"power","amount":2,"held":8,"source":"collect","player":0}
+  ]
+}
+```
+
+| Event field | Meaning |
+| --- | --- |
+| `t` | Played-time position in seconds |
+| `kind` | Event category |
+| `name` | Display name when recorded |
+| `id` | Opaque item, upgrade purchase or world identifier |
+| `amount` | Meaning depends on kind/source; not always a resource delta |
+| `held` | Recorded resource balance when relevant |
+| `source` | Context, such as collect, skill, recharge or crane |
+| `player` | Numeric player identifier; preserve numeric text |
+
+| Kind / source | Observed interpretation |
+| --- | --- |
+| `power` | Power-cell resource event; signed amount |
+| `floppy` | Floppy-disk resource event; signed amount |
+| `ram` | RAM resource event; signed amount |
+| Resource event / `collect` | Pickup |
+| Resource event / `skill` | Upgrade-related resource spending |
+| Resource event / `crane` | Crane-related resource spending |
+| `skill` | Upgrade purchase; positive amount is an observed power-cell cost, **not the resulting upgrade level** |
+| `spend` / `recharge` | Positive stored power-cell cost; displayed as spending |
+| `spend` / `crane` | Positive stored power-cell cost; displayed as spending |
+| `relic` | Named relic discovery; no invented resource delta |
+| `cleanup` | Recorded cleanup value; units unknown, not assumed to be a percentage |
+| Other combinations | Preserve verbatim; meaning unknown |
+
+Zero-cost skill entries can have separate RAM or floppy events. Crane activity
+can include separate negative RAM events. Repeated purchases can reuse IDs;
+counting distinct event IDs does not establish a level or maximum.
+
+This editor displays the latest 200 events, but never rewrites or truncates the
+history file. Missing or malformed history does not prevent world-save editing.
+Restoring a world backup does not rewind history, so historical balances can
+differ from the restored inventory.
+
+Sources: [progression.go](../internal/save/progression.go),
+[history.js](../internal/web/assets/history.js).
+
+## Writing and validating another editor
+
+1. Close the game and wait for Cloud writes to finish. Read the selected slot.
+2. Detect encoding, validate format, and preserve exact original bytes as a backup.
+3. Identify inventory by ID and upgrades by (owner, stat), not by array order.
+4. Validate the complete change plan against the proposed OS and known field types.
+5. Replace only selected tokens or append supported minimal records. Preserve
+   unknown values, number spellings, array order and unrelated whitespace.
+6. Revalidate the resulting JSON, preserve compression metadata, and stage the
+   replacement in the same directory.
+7. Check the original revision again, sync and rename the staged file into place.
+   Never delete the current save to make a failed replacement succeed.
+8. Verify the displayed result and actual effect in-game, then save/reload again.
+
+The editor uses SHA-256 revisions and an exclusive write lock to coordinate its
+own writes. External game/Cloud writers do not honor that lock. It confines file
+access to the chosen save directory and rejects symlinks for saves/backups.
+See [store.go](../internal/save/store.go) and its tests for recovery behavior.
+
+Existing inventory quantity edits were confirmed in-game. New entry insertion
+and direct OS/upgrade changes still require effect-specific testing. A mapped
+field or known maximum does not prove that changing it alone recreates a purchase.
+
+```
+
+`docs/UPGRADE-LIMITS.md`:
+
+```md
+# Upgrade codes and OS limits
+
+Observed maximum purchased levels in game **1.0.114-b61f4**, save format 3.
+These profiles were established by maxing the available upgrades at each OS.
+They are empirical limits, not an official specification or extracted skill tree.
+
+A dash means unavailable at that OS. Level zero is unowned. Stored OS 0 has no
+mapped profile. The full [save-format reference](SAVE-FORMAT.md) explains owner
+identity, insertion rules, other fields and remaining uncertainties.
+
+| OS | Available types | Reference signal downloads |
+| ---: | ---: | ---: |
+| 1 | 5 | 0 |
+| 2 | 9 | 0 |
+| 3 | 18 | 0 |
+| 4 | 23 | 0 |
+| 5 | 30 | 0 |
+| 6 | 34 | 3 |
+| 7 | 45 | 3 |
+
+OS 6/7 references had three signal downloads. This does not identify a separate
+signal requirement for each upgrade. Level edits alone do not create world
+instances or perform all purchase side effects.
+
+| Stat code | Label | Owner | OS 1 | OS 2 | OS 3 | OS 4 | OS 5 | OS 6 | OS 7 |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `damage` | Damage | `#host` | 2 | 3 | 3 | 4 | 4 | 5 | 5 |
+| `attack` | Punch Speed | `#host` | — | — | 1 | 1 | 1 | 2 | 3 |
+| `speed` | Move Speed | `#host` | — | — | 1 | 2 | 3 | 3 | 3 |
+| `stamina` | Stamina | `#host` | 2 | 3 | 4 | 5 | 6 | 8 | 8 |
+| `battery` | Battery | `#host` | 3 | 4 | 5 | 6 | 7 | 9 | 11 |
+| `scrap` | Scrap Capacity | `#host` | 2 | 3 | 4 | 6 | 9 | 10 | 10 |
+| `cube` | Cube Capacity | `#host` | 2 | 3 | 4 | 6 | 9 | 10 | 10 |
+| `chain` | Chain Scrap | `#host` | — | 1 | 2 | 4 | 5 | 6 | 6 |
+| `auto_collect` | Auto Collect | `#host` | — | 1 | 1 | 1 | 1 | 1 | 1 |
+| `compact` | Compact | `#host` | — | 1 | 1 | 1 | 1 | 1 | 1 |
+| `compact_cooldown` | Compact Cooldown | `#host` | — | — | 1 | 2 | 3 | 3 | 3 |
+| `compact_battery` | Battery Refill | `#host` | — | — | — | 1 | 1 | 1 | 1 |
+| `boost_jump` | Boost Jump | `#host` | — | — | 1 | 1 | 2 | 2 | 3 |
+| `boost_jump_cooldown` | Boost Jump Cooldown | `#host` | — | — | — | 1 | 1 | 2 | 2 |
+| `energy_blast` | Energy Blast | `#host` | — | — | — | — | 1 | 1 | 1 |
+| `blast_cooldown` | Energy Blast Cooldown | `#host` | — | — | — | — | — | 1 | 3 |
+| `blast_radius` | Energy Blast Radius | `#host` | — | — | — | — | — | — | 1 |
+| `cluster_blast` | Bomblets | `#host` | — | — | — | — | — | — | 1 |
+| `black_hole` | Black Hole | `#host` | — | — | — | — | — | 1 | 1 |
+| `ground_pound` | Ground Pound | `#host` | — | — | — | — | — | — | 1 |
+| `shockwave_swing` | Shockwave Swing | `#host` | — | — | — | — | — | — | 1 |
+| `scanner` | Scan Range | `#host` | — | — | 1 | 1 | 2 | 2 | 3 |
+| `scrap_bot` | Scrap Bot | `#team` | — | 1 | 1 | 2 | 3 | 4 | 5 |
+| `bot_knuckles` | Robot Damage | `#team` | — | — | 1 | 2 | 3 | 4 | 4 |
+| `scrap_bot_plus` | Robot Chain Scrap | `#team` | — | — | — | 1 | 2 | 3 | 3 |
+| `transport_bot` | Scrap Hauler | `#team` | — | — | 1 | 2 | 3 | 4 | 5 |
+| `transport_plus` | Scrap Hauler Capacity | `#team` | — | — | 1 | 2 | 3 | 3 | 3 |
+| `compact_bot` | Compact Bot | `#team` | — | — | — | 1 | 2 | 3 | 5 |
+| `compact_bot_plus` | Instant Compact | `#team` | — | — | — | — | — | 1 | 1 |
+| `power_bot` | Cube Hauler | `#team` | — | — | — | — | 1 | 2 | 3 |
+| `power_plus` | Cube Hauler Capacity | `#team` | — | — | — | — | 1 | 2 | 3 |
+| `robot_speed` | Robot Move Speed | `#team` | — | — | — | 1 | 2 | 2 | 3 |
+| `robot_battery` | Robot Battery | `#team` | — | — | — | — | 1 | 1 | 2 |
+| `warp_home` | Warp Home | `#team` | — | — | — | — | — | — | 1 |
+| `press_batch` | Press Batch | `#team` | — | — | 1 | 1 | 2 | 2 | 3 |
+| `press_instant` | Instant Press | `#team` | — | — | — | — | — | — | 1 |
+| `magnet` | Magnet | `#team` | — | — | — | — | 1 | 1 | 1 |
+| `magnet_strength` | Magnet Strength | `#team` | — | — | — | — | 1 | 1 | 2 |
+| `magnet_cooldown` | Magnet Cooldown | `#team` | — | — | — | — | — | 1 | 2 |
+| `auto_magnet` | Auto Magnet | `#team` | — | — | — | — | — | — | 1 |
+| `auto_crane` | Auto Crane | `#team` | — | — | — | — | 1 | 1 | 1 |
+| `mega_magnet` | Magnet Overcharge | `#team` | — | — | — | — | — | — | 1 |
+| `mega_black_hole` | Event Horizon | `#team` | — | — | — | — | — | — | 1 |
+| `mega_compact` | Compact Overcharge | `#team` | — | — | — | — | — | — | 1 |
+| `mega_robot_battery` | Infinite Robot Battery | `#team` | — | — | — | — | — | — | 1 |
+
+Machine-readable source: [upgrade_profiles.json](../internal/save/upgrade_profiles.json).
+Each maxByOS array is indexed by stored OS 0–7. The catalog and documentation
+are distributed under the repository BSD 3-Clause license.
+
+```
+
+`docs/WINDOWS.md`:
+
+```md
+SCRAPSCRAP Save Workshop
+
+1. Download the latest Windows ZIP from this repository's Releases page.
+   Choose x64 for most PCs, or arm64 for Windows on ARM.
+2. Extract the ZIP. Close SCRAPSCRAP and wait for Steam Cloud to finish syncing.
+3. Run SCRAPSCRAP-Editor.exe (or SCRAPSCRAP-Editor-arm64.exe).
+4. Keep the console open. The editor opens in your default browser.
+5. Select a save slot, edit values, and select Review changes.
+6. Confirm that the game is closed, then Back up & save.
+7. Use Quit editor before reopening the game.
+
+Default save folder:
+%USERPROFILE%\AppData\LocalLow\maisonbap\ScrapScrap
+
+If the browser does not open, copy the complete URL from the console.
+Closing the browser tab does not stop the editor; use Quit editor or close
+its console. The executable is unsigned.
+
+Inventory
+All five known item types are listed. Missing items start at zero; set a positive
+quantity to add them. Review marks additions explicitly. Existing zero-count
+items are changed in place.
+
+Upgrades
+Enable experimental fields, select an OS, then use the sliders or number boxes.
+Only upgrades available at that OS are shown. Missing upgrades start at zero.
+When lowering the OS, open Show affected upgrades and use Fit upgrades to OS
+to stage the required reductions. Review changes lists each reduction.
+
+Limits were observed in game 1.0.114-b61f4, save format 3. OS 0 is an uninitialized
+value without an upgrade profile; select OS 1–7 to use upgrade sliders.
+OS 6/7 maximum profiles had three signal downloads. The editor notes when your
+save has fewer; individual signal requirements remain unmapped.
+
+Level edits do not create/remove robot instances, create machines, satisfy
+prerequisites, spend resources, or rewrite history. Unknown, malformed and
+ambiguous records stay read-only. Player/progress fields are experimental too.
+Player values may be ignored when player.saved is false.
+
+Check a small change in-game first, including its effect and persistence after
+saving/reloading. Direct upgrade edits and missing-item additions have not all
+been verified in-game.
+
+Backups and recovery
+Every write creates an exact backup under:
+<save folder>\.scrapscrap-editor-backups\
+
+Open Backups to restore an editor backup or the game's .bak/.old files.
+This works even if the current save cannot be decoded. Restoring first backs up
+the displaced file. It does not roll back progression history, so history may
+differ from current inventory after editing or restoring.
+
+Manual recovery: close the game/editor, copy a known-good backup somewhere safe,
+then copy it over the matching scrap-save-N.json. Keep the .json extension.
+
+If the save changed, reload and review again. For a write-lock error, close every
+editor instance. Only when none is running, remove .scrapscrap-editor-write.lock
+from the save folder and reopen.
+
+Optional PowerShell commands
+.\SCRAPSCRAP-Editor.exe -dir 'D:\My save copies'
+.\SCRAPSCRAP-Editor.exe -no-browser
+.\SCRAPSCRAP-Editor.exe -port 58730
+.\SCRAPSCRAP-Editor.exe -version
+
+No Go runtime or internet connection is required. The browser server is bound to
+127.0.0.1 and uses a fresh session token on each launch. Nothing is uploaded.
+See LICENSE.txt for BSD 3-Clause terms. Unofficial; unaffiliated with Maison Bap.
+
+```
+
+`go.mod`:
+
+```mod
+module github.com/mubix/scrap_scrap_editor
+
+go 1.25.0
+
+```
+
+`internal/save/catalog.go`:
+
+```go
+package save
+
+import (
+	"fmt"
+	"strconv"
+)
+
+// Labels come from the player's report and observed progression events, not array order.
+func inventoryInfo(id string, index int) (label, note, confidence string) {
+	switch id {
+	case "1a9c4e7b2d5f4836a0c1e8f3b7d24659":
+		return "Scrap", "Community-reported name; consistent with scrap counters.", "Reported"
+	case "e6f5a4b3c7d98e04b5c6d7e8f90a1b2c":
+		return "Power cells (battery)", "Reported as a battery; consistent with power events and the PowerCell counter. Confirm the name in-game.", "Inferred"
+	case "0d1663407665497f89cf072dbc6d890f":
+		return "Floppy disks", "Inferred from floppy pickups and purchase spending. Confirm the item in-game.", "Inferred"
+	case "d5e4f3a2b6c87d93a4b5c6d7e8f90a1b":
+		return "Trash cubes", "Community-confirmed item name; matches cube collection and deposit counts.", "Confirmed"
+	case "6d1a9c4e0f7b2a5c8b3d9e1f4a6c8b20":
+		return "RAM", "Community-confirmed item name; matches RAM pickup and spending events.", "Confirmed"
+	default:
+		return fmt.Sprintf("Item %d", index+1), "Unmapped item. Use the exact ID to identify it before editing.", "Unmapped"
+	}
+}
+
+var statLabels = func() map[string]string {
+	out := map[string]string{}
+	for _, d := range upgradeCatalog.Definitions {
+		out[d.Stat] = d.Label
+	}
+	return out
+}()
+
+type UpgradeRecord struct {
+	Category string `json:"category"`
+	Missing  bool   `json:"missing"`
+	Path     string `json:"path"`
+	Stat     string `json:"stat"`
+	Label    string `json:"label"`
+	Owner    string `json:"owner"`
+	Level    string `json:"level"`
+	Editable bool   `json:"editable"`
+}
+
+func (d *Document) Upgrades() []UpgradeRecord {
+	out := []UpgradeRecord{}
+	stats := d.root.obj["stats"]
+	if stats == nil {
+		return out
+	}
+	identities := map[[2]string]int{}
+	for _, entry := range stats.arr {
+		identities[[2]string{d.stringAt(entry.obj["stat"]), d.stringAt(entry.obj["owner"])}]++
+	}
+	for i, entry := range stats.arr {
+		stat, owner := d.stringAt(entry.obj["stat"]), d.stringAt(entry.obj["owner"])
+		label, known := statLabels[stat]
+		if !known {
+			label = stat
+		}
+		if label == "" {
+			label = fmt.Sprintf("Unrecognized upgrade %d", i+1)
+		}
+		level := d.scalar(entry.obj["level"])
+		number, err := strconv.ParseInt(level, 10, 32)
+		editable := known && owner != "" && err == nil && number >= 0 && identities[[2]string{stat, owner}] == 1
+		out = append(out, UpgradeRecord{Path: fmt.Sprintf("/stats/%d/level", i), Stat: stat, Label: label, Owner: owner, Level: level, Editable: editable, Category: statDefinitions[stat].Category})
+	}
+	return out
+}
+func (d *Document) upgradeFields() []Field {
+	fields := []Field{}
+	for _, record := range d.UpgradeOptions() {
+		if !record.Editable {
+			continue
+		}
+		fields = append(fields, Field{Path: record.Path, Label: record.Label, Group: "Upgrades", Kind: "int", Value: record.Level, Owner: record.Owner, Stat: record.Stat, Note: upgradeNote(record.Stat), Min: 0, Max: float64(statDefinitions[record.Stat].MaxByOS[7]), Experimental: true, Missing: record.Missing})
+	}
+	return fields
+}
+
+func upgradeNote(stat string) string {
+	if stat == "scrap_bot" || stat == "transport_bot" || stat == "compact_bot" || stat == "power_bot" {
+		return "This changes the shared upgrade level only. The editor does not create, remove, or recharge robots."
+	}
+	return "Limits follow maxed OS checkpoints. Editing levels does not purchase prerequisites or change related world records."
+}
+
+```
+
+`internal/save/discoveries_test.go`:
+
+```go
+package save
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+const discoveryFixture = `{"version":3,"pcLevel":4,"inventory":[{"id":"6d1a9c4e0f7b2a5c8b3d9e1f4a6c8b20","count":2},{"id":"d5e4f3a2b6c87d93a4b5c6d7e8f90a1b","count":4}],"stats":[{"owner":"#host","stat":"stamina","level":3},{"owner":"#host","stat":"auto_collect","level":1},{"owner":"#host","stat":"chain","level":1},{"owner":"#host","stat":"compact","level":1},{"owner":"#team","stat":"scrap_bot","level":1},{"owner":"#host","stat":"scrap_bot","level":2}],"robots":[{"kind":0,"px":-21.759504318237306,"py":-17.424840927124025,"pz":-15.192256927490235,"rx":0.0,"ry":0.9101496338844299,"rz":0.0,"rw":0.41427960991859438,"battery":0.0,"wait":2,"future":18446744073709551615}],"relics":["c1b8c36e501a41c29d0acf5856f509cc","unknown-relic"],"scannables":["scan-a","scan-b"],"puzzles":["puzzle-a"],"sideQuests":[{"complete":true},{"complete":false}],"skills":[]}`
+
+func TestNewUpgradeLabelsAndSharedOwner(t *testing.T) {
+	d, err := Decode([]byte(discoveryFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := d.Upgrades()
+	wantNames := []string{"Stamina", "Auto Collect", "Chain Scrap", "Compact", "Scrap Bot", "Scrap Bot"}
+	for i, r := range records {
+		if r.Label != wantNames[i] || !r.Editable {
+			t.Fatal(r)
+		}
+		if _, err := d.Apply([]Change{{r.Path, "4"}}, false); err == nil {
+			t.Fatal("experimental guard missing")
+		}
+	}
+	out, err := d.Apply([]Change{{"/stats/4/level", "2"}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(discoveryFixture, `"owner":"#team","stat":"scrap_bot","level":1`, `"owner":"#team","stat":"scrap_bot","level":2`, 1)
+	if string(out) != want {
+		t.Fatal("team edit touched other owner or world")
+	}
+	fields := d.Fields()
+	if fields[0].Label != "RAM" || fields[0].Confidence != "Confirmed" || fields[1].Label != "Trash cubes" || fields[1].Confidence != "Confirmed" {
+		t.Fatal(fields[:2])
+	}
+}
+func TestWorldReadOnlyAndExactValues(t *testing.T) {
+	d, err := Decode([]byte(discoveryFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := d.Summary().World
+	if len(w.Robots) != 1 || w.Robots[0].Confidence != "Inferred" || w.Robots[0].X != "-21.759504318237306" || w.Robots[0].Battery != "0.0" {
+		t.Fatal(w.Robots)
+	}
+	if len(w.Relics) != 2 || w.Relics[0].Label != "Bippo Lighter" || w.Relics[1].Confidence != "Unmapped" || w.Relics[1].ID != "unknown-relic" {
+		t.Fatal(w.Relics)
+	}
+	if w.ScanRecordCount != 2 || w.SolvedPuzzleCount != 1 || w.CompletedSideQuests != 1 || w.SideQuestCount != 2 {
+		t.Fatal(w)
+	}
+	for _, path := range []string{"/robots/0/battery", "/robots/0/px", "/robots/0/wait", "/robots/0/kind", "/relics/0", "/sideQuests/0/complete", "/stats/4/owner"} {
+		if _, err = d.Apply([]Change{{path, "2"}}, true); err == nil {
+			t.Fatal("world path editable", path)
+		}
+	}
+	compressed := zipped(t, []byte(discoveryFixture))
+	gz, err := Decode(compressed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := gz.Apply([]Change{{"/stats/0/level", "4"}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := Decode(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(discoveryFixture, `"stat":"stamina","level":3`, `"stat":"stamina","level":4`, 1)
+	if !bytes.Equal(reloaded.JSON, []byte(want)) {
+		t.Fatal("gzip world changed")
+	}
+}
+func TestMalformedWorldSummaryDoesNotPanic(t *testing.T) {
+	for _, world := range []string{`"robots":null,"relics":null`, `"robots":[null,true,{}],"relics":[true,{},null]`, `"robots":{"unexpected":1},"sideQuests":[null,true,{}]`} {
+		d, err := Decode([]byte(`{"version":3,"inventory":[],` + world + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = d.Summary()
+	}
+}
+
+```
+
+`internal/save/document.go`:
+
+```go
+// Package save edits selected scalar tokens and appends known inventory and upgrade records,
+// preserving every other JSON byte.
+package save
+
+import (
+	"bytes"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+const MaxFile = 32 << 20
+const MaxJSON = 128 << 20
+
+type node struct {
+	start, end int
+	kind       byte
+	obj        map[string]*node
+	arr        []*node
+}
+type Document struct {
+	Raw, JSON  []byte
+	root       *node
+	compressed bool
+	header     gzip.Header
+}
+type Field struct {
+	Missing      bool    `json:"missing,omitempty"`
+	Confidence   string  `json:"confidence,omitempty"`
+	Owner        string  `json:"owner,omitempty"`
+	Stat         string  `json:"stat,omitempty"`
+	Path         string  `json:"path"`
+	Label        string  `json:"label"`
+	Group        string  `json:"group"`
+	Kind         string  `json:"kind"`
+	Value        string  `json:"value"`
+	ItemID       string  `json:"itemId,omitempty"`
+	Note         string  `json:"note,omitempty"`
+	Min          float64 `json:"min"`
+	Max          float64 `json:"max"`
+	Experimental bool    `json:"experimental"`
+}
+type Change struct {
+	Path  string `json:"path"`
+	Value string `json:"value"`
+}
+type Summary struct {
+	UpgradeOptions []UpgradeRecord `json:"upgradeOptions"`
+	UpgradeCatalog UpgradeCatalog  `json:"upgradeCatalog"`
+	World          WorldSummary    `json:"world"`
+	Upgrades       []UpgradeRecord `json:"upgrades"`
+	SeenStats      []string        `json:"seenStats"`
+	Version        string          `json:"version"`
+	Compression    string          `json:"compression"`
+	PlaySeconds    string          `json:"playSeconds"`
+	SkillCount     int             `json:"skillCount"`
+	InventoryCount int             `json:"inventoryCount"`
+	Editable       bool            `json:"editable"`
+	PlayerSaved    bool            `json:"playerSaved"`
+	Fields         []Field         `json:"fields"`
+}
+
+func Hash(data []byte) string { h := sha256.Sum256(data); return hex.EncodeToString(h[:]) }
+func Decode(raw []byte) (*Document, error) {
+	if len(raw) > MaxFile {
+		return nil, errors.New("save exceeds the 32 MiB file limit")
+	}
+	d := &Document{Raw: raw, JSON: raw}
+	if len(raw) >= 2 && raw[0] == 0x1f && raw[1] == 0x8b {
+		input := bytes.NewReader(raw)
+		r, err := gzip.NewReader(input)
+		if err != nil {
+			return nil, fmt.Errorf("invalid gzip save: %w", err)
+		}
+		r.Multistream(false)
+		d.header = r.Header
+		d.compressed = true
+		d.JSON, err = io.ReadAll(io.LimitReader(r, MaxJSON+1))
+		closeErr := r.Close()
+		if err != nil {
+			return nil, fmt.Errorf("damaged gzip save: %w", err)
+		}
+		if closeErr != nil {
+			return nil, closeErr
+		}
+		if len(d.JSON) > MaxJSON {
+			return nil, errors.New("decoded save exceeds the 128 MiB limit")
+		}
+		if input.Len() != 0 {
+			return nil, errors.New("unexpected data after gzip stream")
+		}
+	}
+	if !json.Valid(d.JSON) {
+		return nil, errors.New("save does not contain valid JSON")
+	}
+	p := parser{data: d.JSON}
+	root, err := p.value(0)
+	if err != nil {
+		return nil, err
+	}
+	d.root = root
+	if root.kind != '{' || root.obj["version"] == nil || root.obj["inventory"] == nil || root.obj["inventory"].kind != '[' {
+		return nil, errors.New("not a recognized SCRAPSCRAP world save (expected version and inventory)")
+	}
+	return d, nil
+}
+func (d *Document) scalar(n *node) string {
+	if n == nil {
+		return ""
+	}
+	return string(d.JSON[n.start:n.end])
+}
+func (d *Document) stringAt(n *node) string {
+	var s string
+	if n != nil {
+		_ = json.Unmarshal(d.JSON[n.start:n.end], &s)
+	}
+	return s
+}
+func (d *Document) Summary() Summary {
+	s := Summary{Version: d.scalar(d.root.obj["version"]), Compression: "JSON", Fields: d.Fields(), PlaySeconds: d.scalar(d.root.obj["playSeconds"])}
+	if d.compressed {
+		s.Compression = "gzip"
+	}
+	s.Editable = s.Version == "3"
+	s.Upgrades = d.Upgrades()
+	s.UpgradeOptions = d.UpgradeOptions()
+	s.UpgradeCatalog = upgradeCatalog
+	s.World = d.World()
+	s.SeenStats = []string{}
+	if seen := d.root.obj["statsSeen"]; seen != nil {
+		for _, entry := range seen.arr {
+			if value := d.stringAt(entry); value != "" {
+				s.SeenStats = append(s.SeenStats, value)
+			}
+		}
+	}
+	if n := d.root.obj["skills"]; n != nil {
+		s.SkillCount = len(n.arr)
+	}
+	s.InventoryCount = len(d.root.obj["inventory"].arr)
+	if n := d.root.obj["player"]; n != nil {
+		s.PlayerSaved = d.scalar(n.obj["saved"]) == "true"
+	}
+	return s
+}
+func (d *Document) Fields() []Field {
+	fields := []Field{}
+	add := func(n *node, path, label, group, kind, note, id string, min, max float64, experimental bool) {
+		if n == nil {
+			return
+		}
+		if kind == "bool" {
+			if n.kind != 't' && n.kind != 'f' {
+				return
+			}
+		} else {
+			if n.kind != 'n' {
+				return
+			}
+		}
+		fields = append(fields, Field{Path: path, Label: label, Group: group, Kind: kind, Value: d.scalar(n), Note: note, ItemID: id, Min: min, Max: max, Experimental: experimental})
+	}
+	fields = append(fields, d.inventoryFields()...)
+	player := d.root.obj["player"]
+	if player != nil {
+		for _, v := range []struct {
+			k, label, kind string
+			min, max       float64
+		}{
+			{"battery", "Battery", "number", 0, 1e9}, {"batteryBars", "Battery bars", "int", 0, 2147483647}, {"stamina", "Stamina", "number", 0, 1e9}, {"staminaBars", "Stamina bars", "int", 0, 2147483647},
+			{"compactCooldown", "Compact cooldown", "number", 0, 1e9}, {"rocketCooldown", "Rocket cooldown", "number", 0, 1e9}, {"energyBlastCooldown", "Energy blast cooldown", "number", 0, 1e9},
+			{"px", "Position X", "number", -1e6, 1e6}, {"py", "Position Y", "number", -1e6, 1e6}, {"pz", "Position Z", "number", -1e6, 1e6}, {"yaw", "Yaw", "number", -360000, 360000}, {"pitch", "Pitch", "number", -360000, 360000},
+			{"grace", "Grace enabled", "bool", 0, 0}, {"graceRemaining", "Grace remaining", "number", 0, 1e9},
+		} {
+			add(player.obj[v.k], "/player/"+v.k, v.label, "Player", v.kind, "Player fields are experimental. Values may be ignored when player.saved is false.", "", v.min, v.max, true)
+		}
+	}
+	for _, v := range []struct {
+		k, label, kind string
+		max            float64
+	}{
+		{"signalDownloads", "Signal downloads", "int", 2147483647}, {"lostScrap", "Lost scrap", "int", 2147483647}, {"warpBaseCooldown", "Warp to base cooldown", "number", 1e9},
+		{"playSeconds", "Play time (seconds)", "number", 1e12}, {"newGamePlus", "New game plus", "bool", 0}, {"noReboot", "No reboot", "bool", 0}, {"crewLocked", "Crew locked", "bool", 0},
+	} {
+		add(d.root.obj[v.k], "/"+v.k, v.label, "Progress", v.kind, "Experimental: related game state may also be required. This changes only the displayed field.", "", 0, v.max, true)
+	}
+	fields = append(fields, d.upgradeFields()...)
+	add(d.root.obj["pcLevel"], "/pcLevel", "SCRAP OS level", "Upgrades", "int", "Upgrade availability and limits follow recorded OS 1–7 checkpoints. OS changes do not grant signal progress or world objects.", "", 0, 7, true)
+	return fields
+}
+func (d *Document) Apply(changes []Change, experimental bool) ([]byte, error) {
+	if d.scalar(d.root.obj["version"]) != "3" {
+		return nil, errors.New("only save format version 3 is currently editable")
+	}
+	if len(changes) == 0 || len(changes) > 256 {
+		return nil, errors.New("provide between 1 and 256 changes")
+	}
+	fields := map[string]Field{}
+	for _, f := range d.Fields() {
+		fields[f.Path] = f
+	}
+	if err := d.validateUpgradePlan(changes, fields); err != nil {
+		return nil, err
+	}
+	type edit struct {
+		n     *node
+		value string
+	}
+	edits := []edit{}
+	additions := map[string][]string{}
+	seen := map[string]bool{}
+	for _, c := range changes {
+		f, ok := fields[c.Path]
+		if !ok {
+			return nil, fmt.Errorf("field is not editable: %s", c.Path)
+		}
+		if seen[c.Path] {
+			return nil, fmt.Errorf("duplicate field: %s", c.Path)
+		}
+		seen[c.Path] = true
+		if f.Experimental && !experimental {
+			return nil, errors.New("enable experimental fields to change upgrade, player, or progress values")
+		}
+		if err := validate(f, c.Value); err != nil {
+			return nil, fmt.Errorf("%s: %w", f.Label, err)
+		}
+		if f.Missing {
+			quantity, _ := strconv.ParseInt(c.Value, 10, 32)
+			if quantity > 0 {
+				if f.Stat != "" {
+					owner, _ := json.Marshal(f.Owner)
+					stat, _ := json.Marshal(f.Stat)
+					additions["stats"] = append(additions["stats"], fmt.Sprintf("{\"owner\":%s,\"stat\":%s,\"level\":%s}", owner, stat, c.Value))
+				} else {
+					id, _ := json.Marshal(f.ItemID)
+					additions["inventory"] = append(additions["inventory"], fmt.Sprintf("{\"id\":%s,\"count\":%s}", id, c.Value))
+				}
+			}
+			continue
+		}
+		n := d.pointer(c.Path)
+		if c.Value != f.Value {
+			edits = append(edits, edit{n, c.Value})
+		}
+	}
+	for _, key := range []string{"inventory", "stats"} {
+		entries := additions[key]
+		if len(entries) == 0 {
+			continue
+		}
+		array := d.root.obj[key]
+		position, prefix := array.start+1, ""
+		if len(array.arr) > 0 {
+			position, prefix = array.arr[len(array.arr)-1].end, ","
+		}
+		edits = append(edits, edit{&node{start: position, end: position}, prefix + strings.Join(entries, ",")})
+	}
+	if len(edits) == 0 {
+		return nil, errors.New("no values changed")
+	}
+	sort.Slice(edits, func(i, j int) bool { return edits[i].n.start < edits[j].n.start })
+	var out bytes.Buffer
+	offset := 0
+	for _, e := range edits {
+		out.Write(d.JSON[offset:e.n.start])
+		out.WriteString(e.value)
+		offset = e.n.end
+	}
+	out.Write(d.JSON[offset:])
+	if !json.Valid(out.Bytes()) {
+		return nil, errors.New("edited document failed JSON validation")
+	}
+	if out.Len() > MaxJSON {
+		return nil, errors.New("edited document exceeds the decoded size limit")
+	}
+	if !d.compressed {
+		if out.Len() > MaxFile {
+			return nil, errors.New("edited save exceeds the file limit")
+		}
+		return out.Bytes(), nil
+	}
+	var compressed bytes.Buffer
+	w := gzip.NewWriter(&compressed)
+	w.Header = d.header
+	if _, err := w.Write(out.Bytes()); err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil {
+		return nil, err
+	}
+	if compressed.Len() > MaxFile {
+		return nil, errors.New("edited save exceeds the file limit")
+	}
+	return compressed.Bytes(), nil
+}
+func validate(f Field, s string) error {
+	if f.Kind == "bool" {
+		if s != "true" && s != "false" {
+			return errors.New("choose true or false")
+		}
+		return nil
+	}
+	if s == "" || strings.TrimSpace(s) != s || !json.Valid([]byte(s)) {
+		return errors.New("enter a valid JSON number")
+	}
+	// Reject JSON strings, arrays, booleans, infinities, and values outside editor safety bounds.
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(n) || math.IsInf(n, 0) {
+		return errors.New("enter a finite number")
+	}
+	if f.Kind == "int" {
+		if _, err := strconv.ParseInt(s, 10, 32); err != nil {
+			return errors.New("enter a whole number from 0 to 2147483647")
+		}
+	}
+	if n < f.Min || n > f.Max {
+		return fmt.Errorf("enter a value between %g and %g", f.Min, f.Max)
+	}
+	return nil
+}
+func (d *Document) pointer(path string) *node {
+	n := d.root
+	for _, p := range strings.Split(strings.TrimPrefix(path, "/"), "/") {
+		if n.kind == '[' {
+			i, _ := strconv.Atoi(p)
+			n = n.arr[i]
+		} else {
+			n = n.obj[p]
+		}
+	}
+	return n
+}
+
+// A small scanner records source spans after encoding/json has validated syntax.
+// Rejecting duplicate keys avoids ambiguous edits across JSON implementations.
+type parser struct {
+	data []byte
+	i    int
+}
+
+func (p *parser) ws() {
+	for p.i < len(p.data) && strings.ContainsRune(" \t\r\n", rune(p.data[p.i])) {
+		p.i++
+	}
+}
+func (p *parser) quoted() (string, error) {
+	start := p.i
+	p.i++
+	for p.data[p.i] != '"' {
+		if p.data[p.i] == '\\' {
+			p.i++
+		}
+		p.i++
+	}
+	p.i++
+	var s string
+	err := json.Unmarshal(p.data[start:p.i], &s)
+	return s, err
+}
+func (p *parser) value(depth int) (*node, error) {
+	if depth > 128 {
+		return nil, errors.New("save nesting exceeds limit")
+	}
+	p.ws()
+	n := &node{start: p.i, kind: p.data[p.i]}
+	switch n.kind {
+	case '{':
+		n.obj = map[string]*node{}
+		p.i++
+		p.ws()
+		for p.data[p.i] != '}' {
+			key, err := p.quoted()
+			if err != nil {
+				return nil, err
+			}
+			if _, ok := n.obj[key]; ok {
+				return nil, fmt.Errorf("duplicate JSON key: %s", key)
+			}
+			p.ws()
+			p.i++
+			child, err := p.value(depth + 1)
+			if err != nil {
+				return nil, err
+			}
+			n.obj[key] = child
+			p.ws()
+			if p.data[p.i] == ',' {
+				p.i++
+				p.ws()
+			} else {
+				break
+			}
+		}
+		p.i++
+	case '[':
+		p.i++
+		p.ws()
+		for p.data[p.i] != ']' {
+			child, err := p.value(depth + 1)
+			if err != nil {
+				return nil, err
+			}
+			n.arr = append(n.arr, child)
+			p.ws()
+			if p.data[p.i] == ',' {
+				p.i++
+				p.ws()
+			} else {
+				break
+			}
+		}
+		p.i++
+	case '"':
+		if _, err := p.quoted(); err != nil {
+			return nil, err
+		}
+	default:
+		for p.i < len(p.data) && !strings.ContainsRune(" \t\r\n,]}", rune(p.data[p.i])) {
+			p.i++
+		}
+		if n.kind == '-' || (n.kind >= '0' && n.kind <= '9') {
+			n.kind = 'n'
+		}
+	}
+	n.end = p.i
+	return n, nil
+}
+
+```
+
+`internal/save/document_test.go`:
+
+```go
+package save
+
+import (
+	"bytes"
+	"compress/gzip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const fixture = "{\n  \"version\":3, \"inventory\":[{\"id\":\"test-item\",\"count\":5,\"future\":123456789012345678901}], \"skills\":[], \"player\":{\"saved\":false,\"battery\":0.0,\"px\":-12.345}, \"pcLevel\":0, \"playSeconds\":423.6583557128906, \"newGamePlus\":false, \"world\":{\"large\":18446744073709551615,\"tiny\":0.000000000000000000000001,\"text\":\"id \\\" / ~ \\u0041\"} }\n"
+
+func zipped(t *testing.T, raw []byte) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	w := gzip.NewWriter(&b)
+	w.Header = gzip.Header{Name: "save.json", Comment: "kept", Extra: []byte{1, 2}, ModTime: time.Unix(1234567, 0), OS: 10}
+	if _, err := w.Write(raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+func TestExactScalarPreservation(t *testing.T) {
+	for _, compressed := range []bool{false, true} {
+		t.Run(map[bool]string{false: "plain", true: "gzip"}[compressed], func(t *testing.T) {
+			raw := []byte(fixture)
+			if compressed {
+				raw = zipped(t, raw)
+			}
+			d, err := Decode(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := d.Apply([]Change{{"/inventory/0/count", "12"}}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited, err := Decode(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := strings.Replace(fixture, `"count":5`, `"count":12`, 1)
+			if string(edited.JSON) != want {
+				t.Fatal("unselected bytes changed")
+			}
+			if compressed && (edited.header.Name != "save.json" || edited.header.Comment != "kept" || edited.header.OS != 10 || !bytes.Equal(edited.header.Extra, []byte{1, 2}) || !edited.header.ModTime.Equal(d.header.ModTime)) {
+				t.Fatal("gzip metadata changed")
+			}
+		})
+	}
+}
+func TestValidation(t *testing.T) {
+	d, _ := Decode([]byte(fixture))
+	for _, bad := range []string{"-1", "2147483648", "1.5", "1e2", "01", "+5", "NaN", "Infinity", "null", "true", "\"8\"", " 8", "", "[]"} {
+		t.Run(bad, func(t *testing.T) {
+			if _, err := d.Apply([]Change{{"/inventory/0/count", bad}}, false); err == nil {
+				t.Fatal("accepted invalid count")
+			}
+		})
+	}
+	for _, count := range []string{"0", "2147483647"} {
+		if _, err := d.Apply([]Change{{"/inventory/0/count", count}}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, path := range []string{"/version", "/world/large", "/skills/0", "/inventory/0/id", "/inventory/9/count", "../../save"} {
+		if _, err := d.Apply([]Change{{path, "9"}}, true); err == nil {
+			t.Fatalf("accepted %s", path)
+		}
+	}
+	if _, err := d.Apply([]Change{{"/inventory/0/count", "7"}, {"/inventory/0/count", "9"}}, false); err == nil {
+		t.Fatal("accepted duplicates")
+	}
+	if _, err := d.Apply([]Change{{"/inventory/0/count", "5"}}, false); err == nil {
+		t.Fatal("accepted no-op")
+	}
+	if _, err := d.Apply(nil, false); err == nil {
+		t.Fatal("accepted empty patch")
+	}
+}
+func TestExperimental(t *testing.T) {
+	d, _ := Decode([]byte(fixture))
+	patch := []Change{{"/player/battery", "1.25"}, {"/newGamePlus", "true"}, {"/player/px", "-42.5"}}
+	if _, err := d.Apply(patch, false); err == nil {
+		t.Fatal("missing experimental guard")
+	}
+	out, err := d.Apply(patch, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(out, []byte(`"px":-42.5`)) {
+		t.Fatal("position unchanged")
+	}
+	if _, err := d.Apply([]Change{{"/newGamePlus", "1"}}, true); err == nil {
+		t.Fatal("accepted non-boolean")
+	}
+}
+func TestUnsupportedAndMalformed(t *testing.T) {
+	for _, raw := range []string{`{}`, `null`, `[]`, `{"version":3,"inventory":null}`, `{"version":3,"inventory":[],"version":3}`, `{"version":3,"inventory":[],"x":{"a":1,"a":2}}`, fixture + "x", `{"version":3,`} {
+		if _, err := Decode([]byte(raw)); err == nil {
+			t.Fatalf("accepted %s", raw)
+		}
+	}
+	d, err := Decode([]byte(strings.Replace(fixture, `"version":3`, `"version":4`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Summary().Editable {
+		t.Fatal("future version editable")
+	}
+	if _, err = d.Apply([]Change{{"/inventory/0/count", "7"}}, false); err == nil {
+		t.Fatal("wrote unknown version")
+	}
+	raw := zipped(t, []byte(fixture))
+	raw[len(raw)-8] ^= 0xff
+	if _, err := Decode(raw); err == nil {
+		t.Fatal("accepted corrupt CRC")
+	}
+	if _, err := Decode(append(zipped(t, []byte(fixture)), 1)); err == nil {
+		t.Fatal("accepted trailing gzip data")
+	}
+}
+func TestDefaultDir(t *testing.T) {
+	t.Setenv("USERPROFILE", filepath.Join(t.TempDir(), "profile"))
+	dir, err := DefaultDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(os.Getenv("USERPROFILE"), "AppData", "LocalLow", "maisonbap", "ScrapScrap")
+	if dir != want {
+		t.Fatalf("%s != %s", dir, want)
+	}
+}
+func FuzzDecode(f *testing.F) {
+	f.Add([]byte(fixture))
+	f.Add([]byte(upgradedFixture))
+	f.Add([]byte(discoveryFixture))
+	f.Add([]byte(os7Fixture))
+	f.Add([]byte(`{"version":3,"inventory":[],"x":[true,false,null,{},["a\\b"]]}`))
+	f.Add([]byte{0x1f, 0x8b, 0})
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		if len(raw) > 1<<20 {
+			t.Skip()
+		}
+		d, err := Decode(raw)
+		if err != nil {
+			return
+		}
+		_ = d.Summary()
+		for _, field := range d.inventoryFields() {
+			if field.Missing {
+				out, err := d.Apply([]Change{{field.Path, "1"}}, false)
+				if err == nil {
+					if _, err = Decode(out); err != nil {
+						t.Fatal(err)
+					}
+				}
+				break
+			}
+		}
+	})
+}
+
+```
+
+`internal/save/inventory.go`:
+
+```go
+package save
+
+import "fmt"
+
+// Only these observed IDs can be inserted. Existing unknown items keep their IDs.
+var knownItemIDs = []string{
+	"1a9c4e7b2d5f4836a0c1e8f3b7d24659",
+	"e6f5a4b3c7d98e04b5c6d7e8f90a1b2c",
+	"0d1663407665497f89cf072dbc6d890f",
+	"d5e4f3a2b6c87d93a4b5c6d7e8f90a1b",
+	"6d1a9c4e0f7b2a5c8b3d9e1f4a6c8b20",
+}
+
+func (d *Document) inventoryFields() []Field {
+	fields := []Field{}
+	present := map[string]bool{}
+	for i, item := range d.root.obj["inventory"].arr {
+		id := d.stringAt(item.obj["id"])
+		present[id] = true // A malformed or duplicate existing record must never cause an insertion.
+		count := item.obj["count"]
+		if count == nil || count.kind != 'n' {
+			continue
+		}
+		label, note, confidence := inventoryInfo(id, i)
+		fields = append(fields, Field{Path: fmt.Sprintf("/inventory/%d/count", i), Label: label, Group: "Inventory", Kind: "int", Value: d.scalar(count), ItemID: id, Note: note, Confidence: confidence, Min: 0, Max: 2147483647})
+	}
+	for _, id := range knownItemIDs {
+		if present[id] {
+			continue
+		}
+		label, note, confidence := inventoryInfo(id, 0)
+		fields = append(fields, Field{Path: "/inventory/add/" + id, Label: label, Group: "Inventory", Kind: "int", Value: "0", ItemID: id, Note: note, Confidence: confidence, Min: 0, Max: 2147483647, Missing: true})
+	}
+	return fields
+}
+
+```
+
+`internal/save/inventory_test.go`:
+
+```go
+package save
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const ramID = "6d1a9c4e0f7b2a5c8b3d9e1f4a6c8b20"
+const cubeID = "d5e4f3a2b6c87d93a4b5c6d7e8f90a1b"
+
+func TestAddInventoryPreservesUnselectedBytes(t *testing.T) {
+	for _, gz := range []bool{false, true} {
+		raw := []byte(fixture)
+		if gz {
+			raw = zipped(t, raw)
+		}
+		d, err := Decode(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := d.Apply([]Change{{"/inventory/add/" + ramID, "12"}, {"/inventory/0/count", "7"}, {"/inventory/add/" + cubeID, "4"}}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		updated, err := Decode(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := strings.Replace(fixture, `"count":5`, `"count":7`, 1)
+		want = strings.Replace(want, `123456789012345678901}]`, `123456789012345678901},{"id":"`+ramID+`","count":12},{"id":"`+cubeID+`","count":4}]`, 1)
+		if string(updated.JSON) != want {
+			t.Fatal("insertion changed existing bytes")
+		}
+		if updated.Summary().InventoryCount != 3 {
+			t.Fatal("wrong record count")
+		}
+		for _, f := range updated.Fields() {
+			if f.ItemID == ramID && (f.Missing || f.Value != "12") {
+				t.Fatal(f)
+			}
+		}
+		if gz && (updated.header.Name != d.header.Name || !bytes.Equal(updated.header.Extra, d.header.Extra)) {
+			t.Fatal("gzip header changed")
+		}
+	}
+}
+func TestEmptyInventoryAndZeroAreNotDuplicates(t *testing.T) {
+	for _, array := range []string{"[]", "[ \n\t ]"} {
+		d, err := Decode([]byte(`{"version":3,"inventory":` + array + `,"unknown":18446744073709551615}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(d.inventoryFields()) != 5 {
+			t.Fatal("known placeholders missing")
+		}
+		if _, err = d.Apply([]Change{{"/inventory/add/" + ramID, "0"}}, false); err == nil {
+			t.Fatal("zero created an entry")
+		}
+		out, err := d.Apply([]Change{{"/inventory/add/" + ramID, "2147483647"}, {"/inventory/add/" + cubeID, "0"}}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := strings.Replace(string(d.JSON), "[", "[{\"id\":\""+ramID+"\",\"count\":2147483647}", 1)
+		if string(out) != want {
+			t.Fatal("empty inventory whitespace changed")
+		}
+	}
+	d, _ := Decode([]byte(`{"version":3,"inventory":[{"id":"` + ramID + `","count":0}]}`))
+	fields := d.inventoryFields()
+	if fields[0].Missing || fields[0].Value != "0" || len(fields) != 5 {
+		t.Fatal(fields)
+	}
+	if _, err := d.Apply([]Change{{"/inventory/add/" + ramID, "2"}}, false); err == nil {
+		t.Fatal("duplicated existing zero-count item")
+	}
+	out, err := d.Apply([]Change{{"/inventory/0/count", "2"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(string(out), ramID) != 1 {
+		t.Fatal("duplicate ID")
+	}
+}
+func TestInventoryAdditionValidation(t *testing.T) {
+	d, _ := Decode([]byte(fixture))
+	for _, value := range []string{"-1", "1.5", "2147483648", "1e2", "null", "", `1},{"id":"bad","count":1`} {
+		if _, err := d.Apply([]Change{{"/inventory/add/" + ramID, value}}, false); err == nil {
+			t.Fatal("accepted", value)
+		}
+	}
+	for _, path := range []string{"/inventory/add/unknown", "/inventory/add/test-item", "/inventory/1/count", "/inventory/-/count"} {
+		if _, err := d.Apply([]Change{{path, "2"}}, false); err == nil {
+			t.Fatal("accepted", path)
+		}
+	}
+	if _, err := d.Apply([]Change{{"/inventory/add/" + ramID, "2"}, {"/inventory/add/" + ramID, "3"}}, false); err == nil {
+		t.Fatal("accepted duplicate request")
+	}
+	for _, count := range []string{`"broken"`, "null"} {
+		malformed, _ := Decode([]byte(`{"version":3,"inventory":[{"id":"` + ramID + `","count":` + count + `}]}`))
+		if _, err := malformed.Apply([]Change{{"/inventory/add/" + ramID, "2"}}, false); err == nil {
+			t.Fatal("duplicated malformed existing record")
+		}
+	}
+}
+func TestInventoryAdditionBackupAndStaleRevision(t *testing.T) {
+	s, raw := testStore(t)
+	result, err := s.Apply(slot, Hash(raw), []Change{{"/inventory/add/" + ramID, "3"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, err := os.ReadFile(filepath.Join(s.Dir, result.Backup))
+	if err != nil || !bytes.Equal(backup, raw) {
+		t.Fatal("original not backed up")
+	}
+	if _, err = s.Apply(slot, Hash(raw), []Change{{"/inventory/add/" + ramID, "4"}}, false); err == nil {
+		t.Fatal("stale addition accepted")
+	}
+	if _, err = s.Apply(slot, result.Revision, []Change{{"/inventory/add/" + ramID, "4"}}, false); err == nil {
+		t.Fatal("duplicate ID addition accepted")
+	}
+	if _, err = s.Restore(slot, result.Revision, filepath.Base(result.Backup)); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := os.ReadFile(filepath.Join(s.Dir, slot))
+	if err != nil || !bytes.Equal(restored, raw) {
+		t.Fatal("restore differs")
+	}
+}
+
+```
+
+`internal/save/os7_test.go`:
+
+```go
+package save
+
+import (
+	"strings"
+	"testing"
+)
+
+const os7Fixture = `{"version":3,"inventory":[],"pcLevel":7,"stats":[{"stat":"compact_bot","owner":"#team","level":5},{"stat":"power_bot","owner":"#team","level":3},{"stat":"robot_battery","owner":"#team","level":2},{"stat":"magnet_cooldown","owner":"#team","level":2},{"stat":"attack","owner":"#host","level":1}],"robots":[{"kind":0},{"kind":1},{"kind":2},{"kind":3},{"kind":8}],"relics":["272c55eaff7c494aa38dff627a32c520"],"machines":[{"kind":0,"unlock":0,"fill":25,"cook":0.0,"cooking":false,"backlog":0,"future":18446744073709551615}],"magnets":[{"unlock":1,"cooldown":43.584224700927737}],"cranes":["crane-a","crane-b"]}`
+
+func TestOS7AndWorldDiscoveries(t *testing.T) {
+	d, err := Decode([]byte(os7Fixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := d.World()
+	if w.Robots[1].Label != "Scrap Hauler" || w.Robots[2].Label != "Compact Bot" || w.Robots[3].Label != "Cube Hauler" || w.Robots[4].Confidence != "Unmapped" {
+		t.Fatal(w.Robots)
+	}
+	if w.Relics[0].Label != "Toy Plane" || w.MachineCount != 1 || w.MagnetCount != 1 || w.CraneCount != 2 || len(w.Devices) != 4 {
+		t.Fatal(w)
+	}
+	if w.Devices[1].Fields[1].Value != "43.584224700927737" {
+		t.Fatal("float spelling changed")
+	}
+	for _, path := range []string{"/machines/0/fill", "/magnets/0/unlock", "/cranes/0"} {
+		if _, err := d.Apply([]Change{{path, "2"}}, true); err == nil {
+			t.Fatal("world state editable", path)
+		}
+	}
+	for _, level := range []string{"8", "-1"} {
+		if _, err := d.Apply([]Change{{"/pcLevel", level}}, true); err == nil {
+			t.Fatal("OS bound ignored")
+		}
+	}
+	out, err := d.Apply([]Change{{"/pcLevel", "6"}, {"/stats/0/level", "3"}, {"/stats/1/level", "2"}, {"/stats/2/level", "1"}, {"/stats/3/level", "1"}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(os7Fixture, `"pcLevel":7`, `"pcLevel":6`, 1)
+	want = strings.Replace(want, `"stat":"compact_bot","owner":"#team","level":5`, `"stat":"compact_bot","owner":"#team","level":3`, 1)
+	want = strings.Replace(want, `"stat":"power_bot","owner":"#team","level":3`, `"stat":"power_bot","owner":"#team","level":2`, 1)
+	want = strings.Replace(want, `"stat":"robot_battery","owner":"#team","level":2`, `"stat":"robot_battery","owner":"#team","level":1`, 1)
+	want = strings.Replace(want, `"stat":"magnet_cooldown","owner":"#team","level":2`, `"stat":"magnet_cooldown","owner":"#team","level":1`, 1)
+	if string(out) != want {
+		t.Fatal("OS/upgrade edit changed world")
+	}
+	for _, r := range d.Upgrades() {
+		if !r.Editable {
+			t.Fatal("new upgrade unmapped", r)
+		}
+	}
+}
+
+```
+
+`internal/save/profiles.go`:
+
+```go
+package save
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+//go:embed upgrade_profiles.json
+var profileJSON []byte
+
+type UpgradeDefinition struct {
+	Stat     string `json:"stat"`
+	Owner    string `json:"owner"`
+	Label    string `json:"label"`
+	Category string `json:"category"`
+	MaxByOS  [8]int `json:"maxByOS"`
+}
+type OSProfile struct {
+	Level            int `json:"level"`
+	ReferenceSignals int `json:"referenceSignals"`
+	Available        int `json:"available"`
+}
+type UpgradeCatalog struct {
+	GameVersion string              `json:"gameVersion"`
+	Profiles    []OSProfile         `json:"profiles"`
+	Definitions []UpgradeDefinition `json:"definitions"`
+}
+
+var upgradeCatalog = loadUpgradeCatalog()
+var statDefinitions = func() map[string]UpgradeDefinition {
+	out := map[string]UpgradeDefinition{}
+	for _, d := range upgradeCatalog.Definitions {
+		out[d.Stat] = d
+	}
+	return out
+}()
+
+func loadUpgradeCatalog() UpgradeCatalog {
+	var c UpgradeCatalog
+	if err := json.Unmarshal(profileJSON, &c); err != nil {
+		panic(err)
+	}
+	seen := map[string]bool{}
+	for _, d := range c.Definitions {
+		if seen[d.Stat] || d.Stat == "" || (d.Owner != "#host" && d.Owner != "#team") {
+			panic("invalid upgrade profile identity")
+		}
+		seen[d.Stat] = true
+		for os, v := range d.MaxByOS {
+			if v < 0 || (os > 0 && v < d.MaxByOS[os-1]) {
+				panic("invalid upgrade profile limit")
+			}
+		}
+	}
+	if len(c.Profiles) != 7 {
+		panic("expected seven OS profiles")
+	}
+	for i, p := range c.Profiles {
+		if p.Level != i+1 {
+			panic("unordered OS profiles")
+		}
+		count := 0
+		for _, d := range c.Definitions {
+			if d.MaxByOS[p.Level] > 0 {
+				count++
+			}
+		}
+		if count != p.Available {
+			panic("inconsistent available upgrades")
+		}
+	}
+	return c
+}
+func upgradeLimit(stat string, os int) (int, bool) {
+	d, ok := statDefinitions[stat]
+	if !ok || os < 0 || os > 7 {
+		return 0, false
+	}
+	return d.MaxByOS[os], true
+}
+
+// UpgradeOptions includes zero-level placeholders for known, absent identities.
+// Present malformed or duplicate identities never produce a second record.
+func (d *Document) UpgradeOptions() []UpgradeRecord {
+	out := d.Upgrades()
+	stats := d.root.obj["stats"]
+	if stats == nil || stats.kind != '[' {
+		return out
+	}
+	present := map[[2]string]bool{}
+	for _, r := range out {
+		present[[2]string{r.Owner, r.Stat}] = true
+	}
+	for _, def := range upgradeCatalog.Definitions {
+		if present[[2]string{def.Owner, def.Stat}] {
+			continue
+		}
+		out = append(out, UpgradeRecord{Path: "/stats/add/" + strings.TrimPrefix(def.Owner, "#") + "/" + def.Stat, Stat: def.Stat, Owner: def.Owner, Label: def.Label, Category: def.Category, Level: "0", Editable: true, Missing: true})
+	}
+	return out
+}
+func (d *Document) validateUpgradePlan(changes []Change, fields map[string]Field) error {
+	osText := d.scalar(d.root.obj["pcLevel"])
+	nextOS := osText
+	proposed := map[string]string{}
+	editsUpgrade := false
+	for _, c := range changes {
+		proposed[c.Path] = c.Value
+		if c.Path == "/pcLevel" {
+			nextOS = c.Value
+			editsUpgrade = true
+		}
+		if fields[c.Path].Stat != "" {
+			editsUpgrade = true
+		}
+	}
+	if !editsUpgrade {
+		return nil
+	}
+	os, err := strconv.Atoi(nextOS)
+	if err != nil || os < 0 || os > 7 {
+		return fmt.Errorf("choose an OS level from 0 to 7 before editing upgrades")
+	}
+	for _, c := range changes {
+		f, ok := fields[c.Path]
+		if !ok || f.Stat == "" {
+			continue
+		}
+		limit, known := upgradeLimit(f.Stat, os)
+		if !known {
+			return fmt.Errorf("upgrade limit is unknown: %s", f.Label)
+		}
+		f.Max = float64(limit)
+		if err := validate(f, c.Value); err != nil {
+			return fmt.Errorf("%s at OS %d: %w", f.Label, os, err)
+		}
+	}
+	if nextOS != osText {
+		for _, r := range d.Upgrades() {
+			if !r.Editable {
+				continue
+			}
+			value := r.Level
+			if v, ok := proposed[r.Path]; ok {
+				value = v
+			}
+			level, err := strconv.ParseInt(value, 10, 32)
+			if err != nil {
+				return fmt.Errorf("invalid level for %s", r.Label)
+			}
+			limit, _ := upgradeLimit(r.Stat, os)
+			if level > int64(limit) {
+				return fmt.Errorf("%s (%s) must be reduced to %d or less for OS %d; review the OS adjustments", r.Label, r.Owner, limit, os)
+			}
+		}
+	}
+	return nil
+}
+
+```
+
+`internal/save/profiles_test.go`:
+
+```go
+package save
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+)
+
+func TestOSLimitsAndNewUpgradeRecords(t *testing.T) {
+	raw := `{ "version":3, "inventory":[], "pcLevel":1, "stats":[  ], "signalDownloads":0, "future":18446744073709551615 }`
+	d, err := Decode([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.UpgradeOptions()) != 45 {
+		t.Fatal("missing known options")
+	}
+	added := []Change{{"/stats/add/host/damage", "2"}, {"/stats/add/host/battery", "3"}}
+	if _, err = d.Apply(added, false); err == nil {
+		t.Fatal("missing opt-in")
+	}
+	out, err := d.Apply(added, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(raw, "[  ]", `[{"owner":"#host","stat":"damage","level":2},{"owner":"#host","stat":"battery","level":3}  ]`, 1)
+	if string(out) != want {
+		t.Fatalf("changed unrelated bytes: %s", out)
+	}
+	next, err := Decode(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(next.Upgrades()) != 2 {
+		t.Fatal(next.Upgrades())
+	}
+	for _, patch := range [][]Change{
+		{{"/stats/add/host/chain", "1"}},  // locked until OS2
+		{{"/stats/add/host/damage", "3"}}, // OS1 cap2
+		{{"/stats/add/team/damage", "1"}}, // unknown insertion scope
+		{{"/stats/add/host/unmapped", "1"}},
+		{{"/stats/add/host/damage", "1"}, {"/stats/add/host/damage", "2"}},
+	} {
+		if _, err = d.Apply(patch, true); err == nil {
+			t.Fatal("accepted bad addition", patch)
+		}
+	}
+	if _, err = next.Apply([]Change{{"/stats/add/host/damage", "1"}}, true); err == nil {
+		t.Fatal("duplicate identity added")
+	}
+	if _, err = d.Apply([]Change{{"/stats/add/host/damage", "0"}}, true); err == nil {
+		t.Fatal("inserted zero level")
+	}
+	patch := []Change{{"/pcLevel", "2"}, {"/stats/add/host/chain", "1"}, {"/stats/add/team/scrap_bot", "1"}}
+	if _, err = d.Apply(patch, true); err != nil {
+		t.Fatal("target OS not used", err)
+	}
+}
+func TestOSDowngradeRequiresExplicitReductions(t *testing.T) {
+	raw := `{"version":3,"inventory":[],"pcLevel":7,"stats":[{"owner":"#host","stat":"battery","level":11},{"owner":"#team","stat":"scrap_bot","level":5},{"owner":"#host","stat":"unknown","level":900}],"robots":[{"kind":0,"battery":387.3047790527344}],"signalDownloads":3}`
+	d, _ := Decode(zipped(t, []byte(raw)))
+	if _, err := d.Apply([]Change{{"/pcLevel", "1"}}, true); err == nil {
+		t.Fatal("unreviewed downgrade accepted")
+	}
+	changes := []Change{{"/pcLevel", "1"}, {"/stats/0/level", "3"}, {"/stats/1/level", "0"}}
+	out, err := d.Apply(changes, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := Decode(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(raw, `"pcLevel":7`, `"pcLevel":1`, 1)
+	want = strings.Replace(want, `"level":11`, `"level":3`, 1)
+	want = strings.Replace(want, `"level":5`, `"level":0`, 1)
+	if string(after.JSON) != want {
+		t.Fatal("downgrade changed unrelated world/signals/unknown upgrades")
+	}
+}
+func TestLimitsForEveryUpgradeAndOS(t *testing.T) {
+	for osLevel := 1; osLevel <= 7; osLevel++ {
+		d, err := Decode([]byte(`{"version":3,"inventory":[],"pcLevel":` + strconv.Itoa(osLevel) + `,"stats":[]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		available := 0
+		for _, field := range d.upgradeFields() {
+			cap, _ := upgradeLimit(field.Stat, osLevel)
+			if _, err = d.Apply([]Change{{field.Path, strconv.Itoa(cap + 1)}}, true); err == nil {
+				t.Fatal("cap bypass", field.Stat, osLevel)
+			}
+			if cap > 0 {
+				available++
+				out, err := d.Apply([]Change{{field.Path, strconv.Itoa(cap)}}, true)
+				if err != nil {
+					t.Fatal(field.Stat, osLevel, err)
+				}
+				next, err := Decode(out)
+				if err != nil || len(next.Upgrades()) != 1 {
+					t.Fatal("bad insertion", err)
+				}
+			}
+		}
+		if available != upgradeCatalog.Profiles[osLevel-1].Available {
+			t.Fatal(available)
+		}
+	}
+}
+func TestMalformedStatsNeverCreateReplacementRecords(t *testing.T) {
+	for _, stats := range []string{`null`, `{}`, `[{"owner":"#host","stat":"damage","level":"bad"}]`, `[{"owner":"#host","stat":"damage","level":1},{"owner":"#host","stat":"damage","level":2}]`} {
+		d, err := Decode([]byte(`{"version":3,"inventory":[],"pcLevel":2,"stats":` + stats + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = d.Apply([]Change{{"/stats/add/host/damage", "2"}}, true); err == nil {
+			t.Fatal("created ambiguous duplicate")
+		}
+	}
+}
+
+```
+
+`internal/save/progression.go`:
+
+```go
+package save
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+)
+
+// Progression is optional, read-only context. It never authorizes a world-save edit.
+type Progression struct {
+	Available   bool            `json:"available"`
+	Problem     string          `json:"problem,omitempty"`
+	GameVersion string          `json:"gameVersion,omitempty"`
+	StartedUTC  string          `json:"startedUtc,omitempty"`
+	PlaySeconds string          `json:"playSeconds,omitempty"`
+	TotalEvents int             `json:"totalEvents"`
+	Events      []ProgressEvent `json:"events"`
+}
+type ProgressEvent struct {
+	Time   string `json:"time"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	ID     string `json:"id"`
+	Amount string `json:"amount"`
+	Held   string `json:"held"`
+	Source string `json:"source"`
+	Player string `json:"player"`
+}
+
+func decodeProgression(raw []byte) (Progression, error) {
+	var source struct {
+		Version     json.Number `json:"version"`
+		GameVersion string      `json:"gameVersion"`
+		StartedUTC  string      `json:"startedUtc"`
+		PlaySeconds json.Number `json:"playSeconds"`
+		Events      []struct {
+			Time   json.Number `json:"t"`
+			Kind   string      `json:"kind"`
+			Name   string      `json:"name"`
+			ID     string      `json:"id"`
+			Amount json.Number `json:"amount"`
+			Held   json.Number `json:"held"`
+			Source string      `json:"source"`
+			Player json.Number `json:"player"`
+		} `json:"events"`
+	}
+	if len(raw) > MaxFile {
+		return Progression{}, fmt.Errorf("progression file exceeds size limit")
+	}
+	if err := json.Unmarshal(raw, &source); err != nil {
+		return Progression{}, fmt.Errorf("invalid progression JSON: %w", err)
+	}
+	if source.Version != "3" || source.Events == nil {
+		return Progression{}, fmt.Errorf("unsupported progression format; expected version 3 and an events array")
+	}
+	result := Progression{Available: true, GameVersion: source.GameVersion, StartedUTC: source.StartedUTC, PlaySeconds: string(source.PlaySeconds), TotalEvents: len(source.Events), Events: []ProgressEvent{}}
+	start := 0
+	if len(source.Events) > 200 {
+		start = len(source.Events) - 200
+	}
+	for _, e := range source.Events[start:] {
+		result.Events = append(result.Events, ProgressEvent{string(e.Time), e.Kind, e.Name, e.ID, string(e.Amount), string(e.Held), e.Source, string(e.Player)})
+	}
+	return result, nil
+}
+func (s *Store) progression(name string) Progression {
+	id := slotPattern.FindStringSubmatch(name)[1]
+	raw, err := s.read("scrap-progression-" + id + ".json")
+	if os.IsNotExist(err) {
+		return Progression{Events: []ProgressEvent{}, Problem: "No progression file found for this slot. Save editing is still available."}
+	}
+	if err != nil {
+		return Progression{Events: []ProgressEvent{}, Problem: "Could not read progression history: " + err.Error()}
+	}
+	p, err := decodeProgression(raw)
+	if err != nil {
+		return Progression{Events: []ProgressEvent{}, Problem: err.Error()}
+	}
+	return p
+}
+
+```
+
+`internal/save/relic_names.json`:
+
+```json
+{
+  "076838ea4a7fb4e24bfb13c5bef230e7": "Digital Camera",
+  "12514db0ca52644508a4cc2b03952f7a": "Boxing Gloves",
+  "1a93d79213d184ba58529223dcc17baf": "Soccer Ball",
+  "272c55eaff7c494aa38dff627a32c520": "Toy Plane",
+  "2828bc6529de4f3a866249dad626c5ad": "Flip Phone",
+  "29bfa8215f404d088d32f4d468114bf4": "Ukulele",
+  "655bf62c2b67c49e08531fbcd8d99e07": "Figurine",
+  "6d99b03ad4a5c48d286f56878dc565d1": "Plant in a Boot",
+  "7a6a01a7844f5411ea173e7b0b5f077f": "Bap Boy",
+  "81ec63fa37fa48b49b716f27d5ad3eee": "Cartoon Tape",
+  "a11b22c33d44e55f6677889900aabb07": "Ducky",
+  "c1b8c36e501a41c29d0acf5856f509cc": "Bippo Lighter",
+  "ef91e135434074bbfbca7a55c9315d31": "Bowling Pin"
+}
+
+```
+
+`internal/save/store.go`:
+
+```go
+package save
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const backupDir = ".scrapscrap-editor-backups"
+const lockName = ".scrapscrap-editor-write.lock"
+
+var slotPattern = regexp.MustCompile(`^scrap-save-([0-9]+)\.json$`)
+var ErrConflict = errors.New("the save changed on disk; reload it and review your changes again")
+
+type Store struct {
+	Dir  string
+	root *os.Root
+	mu   sync.Mutex
+}
+type Slot struct {
+	Name     string    `json:"name"`
+	Slot     string    `json:"slot"`
+	Modified time.Time `json:"modified"`
+	Size     int64     `json:"size"`
+}
+type View struct {
+	Progression Progression `json:"progression"`
+	Directory   string      `json:"directory"`
+	Name        string      `json:"name"`
+	Revision    string      `json:"revision"`
+	Summary     Summary     `json:"summary"`
+	Problem     string      `json:"problem,omitempty"`
+}
+type Backup struct {
+	Name     string    `json:"name"`
+	Modified time.Time `json:"modified"`
+	Size     int64     `json:"size"`
+	Source   string    `json:"source"`
+}
+type Saved struct {
+	Backup   string `json:"backup"`
+	Revision string `json:"revision"`
+}
+
+func DefaultDir() (string, error) {
+	home := os.Getenv("USERPROFILE")
+	if home == "" {
+		var err error
+		home, err = os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+	}
+	return filepath.Join(home, "AppData", "LocalLow", "maisonbap", "ScrapScrap"), nil
+}
+func Open(dir string) (*Store, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(abs)
+	if err != nil {
+		return nil, fmt.Errorf("cannot open save folder: %w", err)
+	}
+	return &Store{Dir: abs, root: root}, nil
+}
+func (s *Store) Close() error { return s.root.Close() }
+func (s *Store) Slots() ([]Slot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	dir, err := s.root.Open(".")
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	entries, err := dir.ReadDir(-1)
+	if err != nil {
+		return nil, err
+	}
+	slots := []Slot{}
+	for _, e := range entries {
+		m := slotPattern.FindStringSubmatch(e.Name())
+		if m == nil || !e.Type().IsRegular() {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		slots = append(slots, Slot{e.Name(), m[1], info.ModTime(), info.Size()})
+	}
+	sort.Slice(slots, func(i, j int) bool {
+		a, b := slots[i].Slot, slots[j].Slot
+		if len(a) != len(b) {
+			return len(a) < len(b)
+		}
+		return a < b
+	})
+	return slots, nil
+}
+func checkSlot(name string) error {
+	if !slotPattern.MatchString(name) {
+		return errors.New("invalid save filename")
+	}
+	return nil
+}
+func (s *Store) read(name string) ([]byte, error) {
+	info, err := s.root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("save must be a regular file, not a symlink")
+	}
+	if info.Size() > MaxFile {
+		return nil, errors.New("file exceeds 32 MiB limit")
+	}
+	f, err := s.root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, MaxFile+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxFile {
+		return nil, errors.New("file exceeds 32 MiB limit")
+	}
+	return data, nil
+}
+func (s *Store) Load(name string) (View, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := View{Name: name, Directory: s.Dir}
+	if err := checkSlot(name); err != nil {
+		return v, err
+	}
+	raw, err := s.read(name)
+	if err != nil {
+		return v, err
+	}
+	v.Revision = Hash(raw)
+	d, err := Decode(raw)
+	if err != nil {
+		v.Problem = err.Error()
+		return v, nil
+	}
+	v.Summary = d.Summary()
+	v.Progression = s.progression(name)
+	return v, nil
+}
+func (s *Store) Inspect(name string) ([]byte, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := checkSlot(name); err != nil {
+		return nil, err
+	}
+	raw, err := s.read(name)
+	if err != nil {
+		return nil, err
+	}
+	d, err := Decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	return d.JSON, nil
+}
+func (s *Store) Backups(name string) ([]Backup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := checkSlot(name); err != nil {
+		return nil, err
+	}
+	out := []Backup{}
+	for _, entry := range []struct{ suffix, label string }{{".bak", "Game backup"}, {".old", "Older save (.old)"}} {
+		if info, err := s.root.Lstat(name + entry.suffix); err == nil && info.Mode().IsRegular() {
+			out = append(out, Backup{name + entry.suffix, info.ModTime(), info.Size(), entry.label})
+		}
+	}
+	dir, err := s.root.Open(backupDir)
+	if os.IsNotExist(err) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	entries, err := dir.ReadDir(-1)
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range entries {
+		if validBackup(name, e.Name()) && e.Type().IsRegular() {
+			info, err := e.Info()
+			if err == nil {
+				out = append(out, Backup{e.Name(), info.ModTime(), info.Size(), "Editor backup"})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Modified.After(out[j].Modified) })
+	return out, nil
+}
+func validBackup(slot, name string) bool {
+	return filepath.Base(name) == name && !strings.ContainsAny(name, "/\\") && strings.HasPrefix(name, slot+".") && strings.HasSuffix(name, ".bak") && name != slot+".bak"
+}
+func (s *Store) Apply(name, revision string, changes []Change, experimental bool) (Saved, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := checkSlot(name); err != nil {
+		return Saved{}, err
+	}
+	unlock, err := s.lock()
+	if err != nil {
+		return Saved{}, err
+	}
+	defer unlock()
+	raw, err := s.read(name)
+	if err != nil {
+		return Saved{}, err
+	}
+	if Hash(raw) != revision {
+		return Saved{}, ErrConflict
+	}
+	d, err := Decode(raw)
+	if err != nil {
+		return Saved{}, err
+	}
+	updated, err := d.Apply(changes, experimental)
+	if err != nil {
+		return Saved{}, err
+	}
+	return s.replace(name, raw, updated)
+}
+func (s *Store) Restore(name, revision, backup string) (Saved, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := checkSlot(name); err != nil {
+		return Saved{}, err
+	}
+	unlock, err := s.lock()
+	if err != nil {
+		return Saved{}, err
+	}
+	defer unlock()
+	path := ""
+	if backup == name+".bak" || backup == name+".old" {
+		path = backup
+	} else if validBackup(name, backup) {
+		path = filepath.Join(backupDir, backup)
+	} else {
+		return Saved{}, errors.New("invalid backup for this slot")
+	}
+	restored, err := s.read(path)
+	if err != nil {
+		return Saved{}, err
+	}
+	if _, err = Decode(restored); err != nil {
+		return Saved{}, fmt.Errorf("backup is not valid: %w", err)
+	}
+	current, err := s.read(name)
+	if err != nil {
+		return Saved{}, err
+	}
+	if Hash(current) != revision {
+		return Saved{}, ErrConflict
+	}
+	if Hash(restored) == revision {
+		return Saved{}, errors.New("this backup is identical to the current save")
+	}
+	return s.replace(name, current, restored)
+}
+func (s *Store) lock() (func(), error) {
+	f, err := s.root.OpenFile(lockName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return nil, fmt.Errorf("cannot acquire editor write lock; close other editor instances. If all are closed, remove %s: %w", lockName, err)
+	}
+	_ = f.Close()
+	return func() { _ = s.root.Remove(lockName) }, nil
+}
+func randomID() (string, error) {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+func (s *Store) writeNew(name string, data []byte, mode os.FileMode) error {
+	f, err := s.root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	ok := false
+	defer func() {
+		_ = f.Close()
+		if !ok {
+			_ = s.root.Remove(name)
+		}
+	}()
+	n, err := f.Write(data)
+	if err != nil {
+		return err
+	}
+	if n != len(data) {
+		return io.ErrShortWrite
+	}
+	if err = f.Sync(); err != nil {
+		return err
+	}
+	if err = f.Close(); err != nil {
+		return err
+	}
+	ok = true
+	return nil
+}
+func (s *Store) replace(name string, current, next []byte) (Saved, error) {
+	// Verify the replacement before creating a backup or touching the original.
+	if _, err := Decode(next); err != nil {
+		return Saved{}, err
+	}
+	if err := s.root.Mkdir(backupDir, 0700); err != nil && !os.IsExist(err) {
+		return Saved{}, err
+	}
+	info, err := s.root.Lstat(backupDir)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return Saved{}, errors.New("backup location must be a real directory")
+	}
+	id, err := randomID()
+	if err != nil {
+		return Saved{}, err
+	}
+	backup := filepath.Join(backupDir, name+"."+time.Now().UTC().Format("20060102T150405.000000000Z")+"-"+id+".bak")
+	if err = s.writeNew(backup, current, 0600); err != nil {
+		return Saved{}, fmt.Errorf("backup failed; save was not changed: %w", err)
+	}
+	// Stage in the same directory. Never remove the destination to make rename succeed.
+	targetInfo, err := s.root.Lstat(name)
+	if err != nil {
+		return Saved{}, err
+	}
+	temp := ".scrapscrap-editor-" + id + ".tmp"
+	if err = s.writeNew(temp, next, targetInfo.Mode().Perm()); err != nil {
+		return Saved{}, err
+	}
+	defer s.root.Remove(temp)
+	actual, err := s.read(name)
+	if err != nil {
+		return Saved{}, err
+	}
+	if Hash(actual) != Hash(current) {
+		return Saved{}, ErrConflict
+	}
+	if err = s.root.Rename(temp, name); err != nil {
+		return Saved{}, fmt.Errorf("could not replace save (close the game); backup kept at %s: %w", backup, err)
+	}
+	return Saved{Backup: backup, Revision: Hash(next)}, nil
+}
+
+```
+
+`internal/save/store_test.go`:
+
+```go
+package save
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+)
+
+const slot = "scrap-save-1.json"
+
+func testStore(t *testing.T) (*Store, []byte) {
+	t.Helper()
+	dir := t.TempDir()
+	raw := zipped(t, []byte(fixture))
+	if err := os.WriteFile(filepath.Join(dir, slot), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s, raw
+}
+func TestBackupEditRestore(t *testing.T) {
+	s, raw := testStore(t)
+	if err := os.WriteFile(filepath.Join(s.Dir, slot+".bak"), raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	progress := []byte(`{"events":[{"kind":"power","held":1}]}`)
+	os.WriteFile(filepath.Join(s.Dir, "scrap-progression-1.json"), progress, 0600)
+	v, _ := s.Load(slot)
+	result, err := s.Apply(slot, v.Revision, []Change{{"/inventory/0/count", "8"}}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, err := os.ReadFile(filepath.Join(s.Dir, result.Backup))
+	if err != nil || !bytes.Equal(backup, raw) {
+		t.Fatal("backup is not exact original")
+	}
+	current, _ := os.ReadFile(filepath.Join(s.Dir, slot))
+	if bytes.Equal(current, raw) {
+		t.Fatal("save not edited")
+	}
+	gameBackup, _ := os.ReadFile(filepath.Join(s.Dir, slot+".bak"))
+	if !bytes.Equal(gameBackup, raw) {
+		t.Fatal("game backup overwritten")
+	}
+	afterProgress, _ := os.ReadFile(filepath.Join(s.Dir, "scrap-progression-1.json"))
+	if !bytes.Equal(afterProgress, progress) {
+		t.Fatal("progression modified")
+	}
+	backups, err := s.Backups(slot)
+	if err != nil || len(backups) != 2 {
+		t.Fatal("missing backups", backups, err)
+	}
+	restored, err := s.Restore(slot, result.Revision, filepath.Base(result.Backup))
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(filepath.Join(s.Dir, slot))
+	if !bytes.Equal(after, raw) {
+		t.Fatal("restore not exact")
+	}
+	undo, _ := os.ReadFile(filepath.Join(s.Dir, restored.Backup))
+	if !bytes.Equal(undo, current) {
+		t.Fatal("restore did not back up displaced file")
+	}
+}
+func TestConflictAndInvalidDoNotWrite(t *testing.T) {
+	s, raw := testStore(t)
+	_, err := s.Apply(slot, "stale", []Change{{"/inventory/0/count", "8"}}, false)
+	if !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	_, err = s.Apply(slot, Hash(raw), []Change{{"/version", "9"}}, false)
+	if err == nil {
+		t.Fatal("accepted invalid path")
+	}
+	after, _ := os.ReadFile(filepath.Join(s.Dir, slot))
+	if !bytes.Equal(raw, after) {
+		t.Fatal("save changed")
+	}
+	backups, _ := s.Backups(slot)
+	if len(backups) != 0 {
+		t.Fatal("unexpected backup")
+	}
+}
+func TestConcurrentWrites(t *testing.T) {
+	s, raw := testStore(t)
+	var wg sync.WaitGroup
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := s.Apply(slot, Hash(raw), []Change{{"/inventory/0/count", "8"}}, false)
+			results <- err
+		}()
+	}
+	wg.Wait()
+	close(results)
+	success, conflicts := 0, 0
+	for err := range results {
+		if err == nil {
+			success++
+		} else if errors.Is(err, ErrConflict) {
+			conflicts++
+		} else {
+			t.Fatal(err)
+		}
+	}
+	if success != 1 || conflicts != 1 {
+		t.Fatal(success, conflicts)
+	}
+}
+func TestWriteLock(t *testing.T) {
+	s, raw := testStore(t)
+	os.WriteFile(filepath.Join(s.Dir, lockName), nil, 0600)
+	if _, err := s.Apply(slot, Hash(raw), []Change{{"/inventory/0/count", "8"}}, false); err == nil {
+		t.Fatal("ignored lock")
+	}
+	after, _ := os.ReadFile(filepath.Join(s.Dir, slot))
+	if !bytes.Equal(raw, after) {
+		t.Fatal("changed locked save")
+	}
+}
+func TestBackupFailureLeavesOriginal(t *testing.T) {
+	s, raw := testStore(t)
+	os.WriteFile(filepath.Join(s.Dir, backupDir), []byte("not a directory"), 0600)
+	if _, err := s.Apply(slot, Hash(raw), []Change{{"/inventory/0/count", "8"}}, false); err == nil {
+		t.Fatal("ignored backup failure")
+	}
+	after, _ := os.ReadFile(filepath.Join(s.Dir, slot))
+	if !bytes.Equal(raw, after) {
+		t.Fatal("changed unbacked-up save")
+	}
+}
+func TestRecoveryFromDamagedSave(t *testing.T) {
+	s, raw := testStore(t)
+	os.WriteFile(filepath.Join(s.Dir, slot+".bak"), raw, 0600)
+	broken := []byte("corrupt save")
+	os.WriteFile(filepath.Join(s.Dir, slot), broken, 0600)
+	v, err := s.Load(slot)
+	if err != nil || v.Problem == "" || v.Revision != Hash(broken) {
+		t.Fatal(v, err)
+	}
+	r, err := s.Restore(slot, v.Revision, slot+".bak")
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy, _ := os.ReadFile(filepath.Join(s.Dir, r.Backup))
+	if !bytes.Equal(copy, broken) {
+		t.Fatal("damaged file not preserved")
+	}
+	current, _ := os.ReadFile(filepath.Join(s.Dir, slot))
+	if !bytes.Equal(current, raw) {
+		t.Fatal("recovery failed")
+	}
+}
+func TestPathAndBackupIsolation(t *testing.T) {
+	s, raw := testStore(t)
+	for _, name := range []string{"../scrap-save-1.json", "/tmp/scrap-save-1.json", "scrap-save-1.json.bak", "scrap-progression-1.json", `..\scrap-save-1.json`} {
+		if _, err := s.Load(name); err == nil {
+			t.Fatal("path accepted", name)
+		}
+	}
+	for _, name := range []string{"../scrap-save-1.json.bak", "scrap-save-2.json.bak", "scrap-save-1.json../outside.bak", `scrap-save-1.json..\outside.bak`} {
+		if _, err := s.Restore(slot, Hash(raw), name); err == nil {
+			t.Fatal("backup accepted", name)
+		}
+	}
+	outside := filepath.Join(t.TempDir(), "outside.json")
+	os.WriteFile(outside, raw, 0600)
+	if err := os.Symlink(outside, filepath.Join(s.Dir, "scrap-save-2.json")); err != nil {
+		t.Skip("symlinks unavailable")
+	}
+	if _, err := s.Load("scrap-save-2.json"); err == nil {
+		t.Fatal("symlink accepted")
+	}
+	slots, _ := s.Slots()
+	if len(slots) != 1 {
+		t.Fatal("symlink listed")
+	}
+}
+
+```
+
+`internal/save/upgrade_profiles.json`:
+
+```json
+{
+  "gameVersion": "1.0.114-b61f4",
+  "profiles": [
+    {
+      "level": 1,
+      "referenceSignals": 0,
+      "available": 5
+    },
+    {
+      "level": 2,
+      "referenceSignals": 0,
+      "available": 9
+    },
+    {
+      "level": 3,
+      "referenceSignals": 0,
+      "available": 18
+    },
+    {
+      "level": 4,
+      "referenceSignals": 0,
+      "available": 23
+    },
+    {
+      "level": 5,
+      "referenceSignals": 0,
+      "available": 30
+    },
+    {
+      "level": 6,
+      "referenceSignals": 3,
+      "available": 34
+    },
+    {
+      "level": 7,
+      "referenceSignals": 3,
+      "available": 45
+    }
+  ],
+  "definitions": [
+    {
+      "stat": "damage",
+      "owner": "#host",
+      "label": "Damage",
+      "category": "player",
+      "maxByOS": [
+        0,
+        2,
+        3,
+        3,
+        4,
+        4,
+        5,
+        5
+      ]
+    },
+    {
+      "stat": "attack",
+      "owner": "#host",
+      "label": "Punch Speed",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "stat": "speed",
+      "owner": "#host",
+      "label": "Move Speed",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "stat": "stamina",
+      "owner": "#host",
+      "label": "Stamina",
+      "category": "player",
+      "maxByOS": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        8
+      ]
+    },
+    {
+      "stat": "battery",
+      "owner": "#host",
+      "label": "Battery",
+      "category": "player",
+      "maxByOS": [
+        0,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        11
+      ]
+    },
+    {
+      "stat": "scrap",
+      "owner": "#host",
+      "label": "Scrap Capacity",
+      "category": "player",
+      "maxByOS": [
+        0,
+        2,
+        3,
+        4,
+        6,
+        9,
+        10,
+        10
+      ]
+    },
+    {
+      "stat": "cube",
+      "owner": "#host",
+      "label": "Cube Capacity",
+      "category": "player",
+      "maxByOS": [
+        0,
+        2,
+        3,
+        4,
+        6,
+        9,
+        10,
+        10
+      ]
+    },
+    {
+      "stat": "chain",
+      "owner": "#host",
+      "label": "Chain Scrap",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        6
+      ]
+    },
+    {
+      "stat": "auto_collect",
+      "owner": "#host",
+      "label": "Auto Collect",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "compact",
+      "owner": "#host",
+      "label": "Compact",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "compact_cooldown",
+      "owner": "#host",
+      "label": "Compact Cooldown",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "stat": "compact_battery",
+      "owner": "#host",
+      "label": "Battery Refill",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "boost_jump",
+      "owner": "#host",
+      "label": "Boost Jump",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "stat": "boost_jump_cooldown",
+      "owner": "#host",
+      "label": "Boost Jump Cooldown",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ]
+    },
+    {
+      "stat": "energy_blast",
+      "owner": "#host",
+      "label": "Energy Blast",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "blast_cooldown",
+      "owner": "#host",
+      "label": "Energy Blast Cooldown",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        3
+      ]
+    },
+    {
+      "stat": "blast_radius",
+      "owner": "#host",
+      "label": "Energy Blast Radius",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "cluster_blast",
+      "owner": "#host",
+      "label": "Bomblets",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "black_hole",
+      "owner": "#host",
+      "label": "Black Hole",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "ground_pound",
+      "owner": "#host",
+      "label": "Ground Pound",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "shockwave_swing",
+      "owner": "#host",
+      "label": "Shockwave Swing",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "scanner",
+      "owner": "#host",
+      "label": "Scan Range",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "stat": "scrap_bot",
+      "owner": "#team",
+      "label": "Scrap Bot",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "stat": "bot_knuckles",
+      "owner": "#team",
+      "label": "Robot Damage",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        2,
+        3,
+        4,
+        4
+      ]
+    },
+    {
+      "stat": "scrap_bot_plus",
+      "owner": "#team",
+      "label": "Robot Chain Scrap",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        3,
+        3
+      ]
+    },
+    {
+      "stat": "transport_bot",
+      "owner": "#team",
+      "label": "Scrap Hauler",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "stat": "transport_plus",
+      "owner": "#team",
+      "label": "Scrap Hauler Capacity",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        2,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "stat": "compact_bot",
+      "owner": "#team",
+      "label": "Compact Bot",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        3,
+        5
+      ]
+    },
+    {
+      "stat": "compact_bot_plus",
+      "owner": "#team",
+      "label": "Instant Compact",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "power_bot",
+      "owner": "#team",
+      "label": "Cube Hauler",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "stat": "power_plus",
+      "owner": "#team",
+      "label": "Cube Hauler Capacity",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "stat": "robot_speed",
+      "owner": "#team",
+      "label": "Robot Move Speed",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "stat": "robot_battery",
+      "owner": "#team",
+      "label": "Robot Battery",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        2
+      ]
+    },
+    {
+      "stat": "warp_home",
+      "owner": "#team",
+      "label": "Warp Home",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "press_batch",
+      "owner": "#team",
+      "label": "Press Batch",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+        3
+      ]
+    },
+    {
+      "stat": "press_instant",
+      "owner": "#team",
+      "label": "Instant Press",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "magnet",
+      "owner": "#team",
+      "label": "Magnet",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "magnet_strength",
+      "owner": "#team",
+      "label": "Magnet Strength",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        2
+      ]
+    },
+    {
+      "stat": "magnet_cooldown",
+      "owner": "#team",
+      "label": "Magnet Cooldown",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "stat": "auto_magnet",
+      "owner": "#team",
+      "label": "Auto Magnet",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "auto_crane",
+      "owner": "#team",
+      "label": "Auto Crane",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "stat": "mega_magnet",
+      "owner": "#team",
+      "label": "Magnet Overcharge",
+      "category": "machines",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "mega_black_hole",
+      "owner": "#team",
+      "label": "Event Horizon",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "mega_compact",
+      "owner": "#team",
+      "label": "Compact Overcharge",
+      "category": "player",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "stat": "mega_robot_battery",
+      "owner": "#team",
+      "label": "Infinite Robot Battery",
+      "category": "robots",
+      "maxByOS": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}
+
+```
+
+`internal/save/upgrades_test.go`:
+
+```go
+package save
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const upgradedFixture = `{"version":3,"inventory":[{"id":"0d1663407665497f89cf072dbc6d890f","count":2},{"id":"e6f5a4b3c7d98e04b5c6d7e8f90a1b2c","count":1}],"stats":[{"owner":"#host","stat":"damage","level":1,"future":18446744073709551615},{"owner":"another-player","stat":"damage","level":3},{"owner":"#host","stat":"battery","level":1},{"owner":"#host","stat":"unknown_stat","level":8}],"statsSeen":["damage","battery","stamina"],"skills":[],"pcLevel":2}`
+
+func TestUpgradeOwnerAndTokenPreservation(t *testing.T) {
+	d, err := Decode([]byte(upgradedFixture))
+	if err != nil {
+		t.Fatal(err)
+	}
+	records := d.Summary().Upgrades
+	if len(records) != 4 || records[0].Label != "Damage" || records[1].Owner != "another-player" || records[3].Editable {
+		t.Fatal(records)
+	}
+	if _, err = d.Apply([]Change{{"/stats/0/level", "2"}}, false); err == nil {
+		t.Fatal("missing experimental guard")
+	}
+	out, err := d.Apply([]Change{{"/stats/0/level", "2"}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Replace(upgradedFixture, `"level":1,"future"`, `"level":2,"future"`, 1)
+	if string(out) != want {
+		t.Fatal("unselected owner/unknown fields changed")
+	}
+	for _, path := range []string{"/stats/0/owner", "/stats/0/stat", "/stats/3/level", "/stats/4/level", "/statsSeen/2"} {
+		if _, err = d.Apply([]Change{{path, "2"}}, true); err == nil {
+			t.Fatal("accepted unsupported field", path)
+		}
+	}
+	fields := d.Fields()
+	if fields[0].Label != "Floppy disks" || fields[0].Confidence != "Inferred" || fields[1].Label != "Power cells (battery)" {
+		t.Fatal("inventory labels depend on order", fields)
+	}
+	foundOS := false
+	for _, f := range fields {
+		if f.Path == "/pcLevel" {
+			foundOS = f.Group == "Upgrades" && f.Experimental
+		}
+	}
+	if !foundOS {
+		t.Fatal("missing OS upgrade control")
+	}
+}
+func TestAmbiguousOrMalformedUpgradesReadOnly(t *testing.T) {
+	cases := []string{
+		`[{"stat":"damage","owner":"#host","level":1},{"stat":"damage","owner":"#host","level":2}]`,
+		`[{"stat":"damage","level":1}]`, `[{"stat":"damage","owner":"#host","level":1.5}]`,
+		`[{"stat":"damage","owner":"#host","level":-1}]`, `[{"stat":"damage","owner":"#host","level":2147483648}]`,
+		`[null]`, `[true]`, `[{"stat":"damage","owner":"#host","level":"1"}]`,
+	}
+	for _, stats := range cases {
+		d, err := Decode([]byte(`{"version":3,"inventory":[],"stats":` + stats + `}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range d.Upgrades() {
+			if r.Editable {
+				t.Fatal("ambiguous record editable", r)
+			}
+		}
+		if _, err = d.Apply([]Change{{"/stats/0/level", "2"}}, true); err == nil {
+			t.Fatal("wrote ambiguous record")
+		}
+	}
+}
+func TestProgressionOptionalAndNeverWritten(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, slot), []byte(upgradedFixture), 0600)
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	v, err := s.Load(slot)
+	if err != nil || v.Progression.Available || v.Problem != "" {
+		t.Fatal(v, err)
+	}
+	progression := []byte(`{"version":3,"gameVersion":"test","playSeconds":100.00000000000001,"events":[{"t":90.123456789012345,"kind":"skill","name":"Damage","id":"skill-id","amount":1,"held":0,"source":"","player":0}]}`)
+	os.WriteFile(filepath.Join(dir, "scrap-progression-1.json"), progression, 0600)
+	v, err = s.Load(slot)
+	if err != nil || !v.Progression.Available || v.Progression.Events[0].Time != "90.123456789012345" {
+		t.Fatal(v, err)
+	}
+	if _, err = s.Apply(slot, v.Revision, []Change{{"/stats/0/level", "2"}}, true); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(filepath.Join(dir, "scrap-progression-1.json"))
+	if !bytes.Equal(after, progression) {
+		t.Fatal("history changed")
+	}
+	os.WriteFile(filepath.Join(dir, "scrap-progression-1.json"), []byte(`broken`), 0600)
+	v, err = s.Load(slot)
+	if err != nil || v.Problem != "" || v.Progression.Problem == "" || v.Progression.Available {
+		t.Fatal("history failure blocked save", v, err)
+	}
+	if _, err = s.Apply(slot, v.Revision, []Change{{"/stats/0/level", "3"}}, true); err != nil {
+		t.Fatal("history failure blocked edit", err)
+	}
+	os.WriteFile(filepath.Join(dir, "scrap-progression-2.json"), progression, 0600)
+	os.Remove(filepath.Join(dir, "scrap-progression-1.json"))
+	v, _ = s.Load(slot)
+	if v.Progression.Available {
+		t.Fatal("borrowed another slot's history")
+	}
+}
+func TestHistoryLimitsAndFormat(t *testing.T) {
+	events := make([]map[string]any, 205)
+	for i := range events {
+		events[i] = map[string]any{"t": i, "kind": "power", "amount": 1, "held": i}
+	}
+	raw, _ := json.Marshal(map[string]any{"version": 3, "events": events})
+	p, err := decodeProgression(raw)
+	if err != nil || p.TotalEvents != 205 || len(p.Events) != 200 || p.Events[0].Time != "5" {
+		t.Fatal(p, err)
+	}
+	for _, bad := range []string{`{}`, `{"version":4,"events":[]}`, `{"version":3,"events":null}`, `{"version":3,"events":[{"t":"nonnumeric"}]}`} {
+		if _, err := decodeProgression([]byte(bad)); err == nil {
+			t.Fatal("accepted malformed history", bad)
+		}
+	}
+}
+func TestOldBackupRestore(t *testing.T) {
+	s, raw := testStore(t)
+	old := []byte(strings.Replace(fixture, `"count":5`, `"count":9`, 1))
+	os.WriteFile(filepath.Join(s.Dir, slot+".old"), old, 0600)
+	backups, err := s.Backups(slot)
+	if err != nil || len(backups) != 1 || backups[0].Source != "Older save (.old)" {
+		t.Fatal(backups, err)
+	}
+	result, err := s.Restore(slot, Hash(raw), slot+".old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(filepath.Join(s.Dir, result.Backup))
+	if !bytes.Equal(before, raw) {
+		t.Fatal("current not backed up")
+	}
+	after, _ := os.ReadFile(filepath.Join(s.Dir, slot))
+	if !bytes.Equal(after, old) {
+		t.Fatal("old not restored exactly")
+	}
+	untouched, _ := os.ReadFile(filepath.Join(s.Dir, slot+".old"))
+	if !bytes.Equal(untouched, old) {
+		t.Fatal("old source modified")
+	}
+}
+
+```
+
+`internal/save/world.go`:
+
+```go
+package save
+
+import (
+	_ "embed"
+	"encoding/json"
+	"fmt"
+)
+
+//go:embed relic_names.json
+var relicJSON []byte
+var knownRelics = func() map[string]string {
+	var names map[string]string
+	if err := json.Unmarshal(relicJSON, &names); err != nil {
+		panic(err)
+	}
+	return names
+}()
+
+// WorldSummary is a read-only projection. These paths are never added to Fields.
+type WorldSummary struct {
+	Devices             []DeviceRecord `json:"devices"`
+	MachineCount        int            `json:"machineCount"`
+	MagnetCount         int            `json:"magnetCount"`
+	CraneCount          int            `json:"craneCount"`
+	Robots              []RobotRecord  `json:"robots"`
+	Relics              []RelicRecord  `json:"relics"`
+	ScanRecordCount     int            `json:"scanRecordCount"`
+	SolvedPuzzleCount   int            `json:"solvedPuzzleCount"`
+	SideQuestCount      int            `json:"sideQuestCount"`
+	CompletedSideQuests int            `json:"completedSideQuests"`
+}
+type DeviceRecord struct {
+	Label  string        `json:"label"`
+	Fields []RecordValue `json:"fields"`
+}
+type RecordValue struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+type RobotRecord struct {
+	Label      string `json:"label"`
+	Confidence string `json:"confidence"`
+	Kind       string `json:"kind"`
+	Battery    string `json:"battery"`
+	Wait       string `json:"wait"`
+	X          string `json:"x"`
+	Y          string `json:"y"`
+	Z          string `json:"z"`
+}
+type RelicRecord struct {
+	ID         string `json:"id"`
+	Label      string `json:"label"`
+	Confidence string `json:"confidence"`
+}
+
+func (d *Document) World() WorldSummary {
+	w := WorldSummary{Robots: []RobotRecord{}, Relics: []RelicRecord{}, Devices: []DeviceRecord{}}
+	if robots := d.root.obj["robots"]; robots != nil {
+		for i, r := range robots.arr {
+			kind := d.scalar(r.obj["kind"])
+			label, confidence := fmt.Sprintf("Robot %d", i+1), "Unmapped"
+			if name, ok := map[string]string{"0": "Scrap Bot", "1": "Scrap Hauler", "2": "Compact Bot", "3": "Cube Hauler"}[kind]; ok {
+				label = name
+				confidence = "Inferred"
+			}
+			w.Robots = append(w.Robots, RobotRecord{Label: label, Confidence: confidence, Kind: kind, Battery: d.scalar(r.obj["battery"]), Wait: d.scalar(r.obj["wait"]), X: d.scalar(r.obj["px"]), Y: d.scalar(r.obj["py"]), Z: d.scalar(r.obj["pz"])})
+		}
+	}
+	if relics := d.root.obj["relics"]; relics != nil {
+		for _, r := range relics.arr {
+			id := d.stringAt(r)
+			label, confidence := "Unmapped relic", "Unmapped"
+			if name, ok := knownRelics[id]; ok {
+				label = name
+				confidence = "Named in history"
+			}
+			w.Relics = append(w.Relics, RelicRecord{id, label, confidence})
+		}
+	}
+	if n := d.root.obj["scannables"]; n != nil {
+		w.ScanRecordCount = len(n.arr)
+	}
+	if n := d.root.obj["puzzles"]; n != nil {
+		w.SolvedPuzzleCount = len(n.arr)
+	}
+	if n := d.root.obj["sideQuests"]; n != nil {
+		w.SideQuestCount = len(n.arr)
+		for _, q := range n.arr {
+			if d.scalar(q.obj["complete"]) == "true" {
+				w.CompletedSideQuests++
+			}
+		}
+	}
+	for _, group := range []struct {
+		key, label string
+		keys       []string
+	}{
+		{"machines", "Machine", []string{"kind", "unlock", "fill", "cook", "cooking", "backlog"}},
+		{"magnets", "Magnet", []string{"unlock", "cooldown"}},
+	} {
+		if n := d.root.obj[group.key]; n != nil {
+			if group.key == "machines" {
+				w.MachineCount = len(n.arr)
+			} else {
+				w.MagnetCount = len(n.arr)
+			}
+			for i, record := range n.arr {
+				device := DeviceRecord{Label: fmt.Sprintf("%s %d", group.label, i+1), Fields: []RecordValue{}}
+				for _, key := range group.keys {
+					device.Fields = append(device.Fields, RecordValue{key, d.scalar(record.obj[key])})
+				}
+				w.Devices = append(w.Devices, device)
+			}
+		}
+	}
+	if n := d.root.obj["cranes"]; n != nil {
+		w.CraneCount = len(n.arr)
+		for i, record := range n.arr {
+			w.Devices = append(w.Devices, DeviceRecord{fmt.Sprintf("Crane %d", i+1), []RecordValue{{"ID", d.stringAt(record)}}})
+		}
+	}
+	return w
+}
+
+```
+
+`internal/web/assets/app.js`:
+
+```js
+'use strict';
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1) || sessionStorage.getItem('scrapscrap-session') || '';
+if (location.hash) { sessionStorage.setItem('scrapscrap-session', token); history.replaceState(null, '', location.pathname); }
+let state = null, view = null, section = 'Inventory', experimental = false, busy = false, stopped = false;
+let changes = new Map(), pending = null, renderID = 0;
+let upgradeFilter = 'all', upgradeSearch = '';
+function node(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
+function notice(text, error = false) { delete $('notice').dataset.validation; $('notice').textContent = text; $('notice').className = error ? 'error' : ''; $('notice').hidden = !text; }
+async function api(path, data, plain = false) {
+ const headers = { Authorization: 'Bearer ' + token };
+ const options = { headers, cache: 'no-store' };
+ if (data !== undefined) { options.method = 'POST'; headers['Content-Type'] = 'application/json'; options.body = JSON.stringify(data); }
+ let response;
+ try { response = await fetch('/api/' + path, options); } catch { throw new Error('The editor is not reachable. Reopen the .exe and use its new browser window.'); }
+ if (!response.ok) { let result; try { result = await response.json(); } catch { result = { error: 'The editor rejected this request.' }; } throw new Error(result.error || 'Request failed.'); }
+ return plain ? response.text() : response.json();
+}
+async function run(action) {
+ if (busy || stopped) return;
+ busy = true; updateSavebar();
+ try { await action(); } catch (error) { notice(error.message, true); }
+ finally { busy = false; updateSavebar(); }
+}
+function ownerName(owner) { return owner === '#host' ? 'Host' : owner === '#team' ? 'Shared team' : owner || 'Unspecified owner'; }
+function title(field) { return field.stat ? field.label + ' (' + ownerName(field.owner) + ')' : field.label; }
+function discardOK() { return !changes.size || confirm('Discard your unsaved changes?'); }
+function updateSavebar() {
+ $('change-count').textContent = changes.size ? `${changes.size} unsaved change${changes.size === 1 ? '' : 's'}` : 'No unsaved changes';
+ $('review').disabled = !changes.size || busy || stopped;
+ $('discard').disabled = !changes.size || busy || stopped;
+ $('reload').disabled = busy || stopped;
+ $('slot').disabled = busy || stopped || !state?.slots.length;
+}
+function setState(data) {
+ state = data; $('directory').textContent = data.directory; $('folder-input').value = data.directory;
+ $('slot').replaceChildren();
+ if (!data.slots.length) { const opt = node('option', 'No saves found'); opt.value = ''; $('slot').append(opt); }
+ for (const slot of data.slots) { const opt = node('option', 'Slot ' + slot.slot); opt.value = slot.name; $('slot').append(opt); }
+ if (data.problem) { $('folder-details').open = true; notice(data.problem, true); }
+ else if (!data.slots.length) { $('folder-details').open = true; notice('No scrap-save-*.json files found. Save your game once, or choose another folder.'); }
+}
+async function loadSlot(name) {
+ view = name ? await api('save?name=' + encodeURIComponent(name)) : null;
+ changes.clear(); $('slot').value = name || '';
+ const slot = state?.slots.find(s => s.name === name);
+ $('slot-info').textContent = slot ? 'Modified ' + new Date(slot.modified).toLocaleString() : '';
+ $('file-name').textContent = name || 'Choose a save folder to begin.';
+ $('save-meta').textContent = view && !view.problem ? `Format ${view.summary.version} / ${view.summary.compression}\n${Math.floor(Number(view.summary.playSeconds || 0) / 60)} minutes played` : '';
+ if (view?.problem) notice('This save could not be decoded: ' + view.problem + '. You can still restore a valid backup.', true);
+ else if (view && !view.summary.editable) notice('This save version is read-only. Editing is currently supported for format 3.', true);
+ await render(); updateSavebar();
+}
+async function reload() {
+ if (!discardOK()) return;
+ const name = view?.name; const data = await api('state'); setState(data);
+ await loadSlot(data.slots.some(s => s.name === name) ? name : data.slots[0]?.name);
+}
+function empty(heading, text) { const box = node('div', undefined, 'empty'); box.append(node('h2', heading), node('p', text)); $('content').append(box); }
+function experimentalControl() {
+ const label = node('label', undefined, 'experimental'); const checkbox = node('input'); checkbox.type = 'checkbox'; checkbox.checked = experimental; checkbox.id = 'experimental';
+ const copy = node('span'); copy.append(node('strong', 'Enable experimental fields'), node('p', 'Direct edits and their effects have not all been verified in-game. Related progression may also be required.'));
+ label.append(checkbox, copy);
+ checkbox.addEventListener('change', () => {
+  if (!checkbox.checked) {
+   const advanced = (view.summary.fields || []).filter(f => f.experimental && changes.has(f.path));
+   if (advanced.length && !confirm('Discard changes to experimental fields?')) { checkbox.checked = true; return; }
+   advanced.forEach(f => changes.delete(f.path));
+  }
+  experimental = checkbox.checked; render().catch(e => notice(e.message, true)); updateSavebar();
+ });
+ $('content').append(label);
+}
+function inputFor(field) {
+ const input = node('input'); const current = changes.get(field.path) ?? field.value;
+ input.dataset.path = field.path; input.id = 'field-' + field.path.replaceAll('/', '-'); input.setAttribute('aria-label', title(field));
+ const enabled = view.summary.editable && (!field.experimental || experimental);
+ input.disabled = !enabled;
+ if (field.kind === 'bool') { input.type = 'checkbox'; input.checked = current === 'true'; }
+ else { input.type = 'number'; input.step = field.kind === 'int' ? '1' : 'any'; input.min = String(field.min); input.max = String(field.max); input.value = current; input.required = true; input.inputMode = field.kind === 'int' ? 'numeric' : 'decimal'; }
+ input.addEventListener('input', () => {
+  if ($('notice').dataset.validation === 'true') notice('');
+  const value = field.kind === 'bool' ? String(input.checked) : input.value;
+  if (value === field.value) changes.delete(field.path); else changes.set(field.path, value);
+  updateSavebar();
+ });
+ return input;
+}
+async function render() {
+ const id = ++renderID; const content = $('content'); content.replaceChildren(); $('section-title').textContent = section;
+ document.querySelectorAll('[data-section]').forEach(b => { if (b.dataset.section === section) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+ if (!view) { empty('A clean start.', 'Open the folder containing your SCRAPSCRAP saves. On Windows, the editor finds the default location automatically.'); return; }
+ if (section === 'Backups') {
+  content.append(node('p', 'Restore an editor snapshot, the game’s .bak, or an older .old save. Your current file is backed up first. Purchase history stays unchanged.', 'intro'));
+  const backups = await api('backups?name=' + encodeURIComponent(view.name)); if (id !== renderID) return;
+  if (!backups.length) { empty('No backups yet.', 'Your first edit will create a timestamped backup here.'); return; }
+  const list = node('div', undefined, 'backup-list');
+  for (const backup of backups) {
+   const row = node('div', undefined, 'backup-row'); const info = node('div');
+   info.append(node('strong', new Date(backup.modified).toLocaleString()), node('p', `${backup.source} / ${(backup.size / 1024).toFixed(1)} KB`), node('p', backup.name));
+   const button = node('button', 'Restore'); button.addEventListener('click', () => { if (!busy && discardOK()) openReview({ restore: backup }); }); row.append(info, button); list.append(row);
+  }
+  content.append(list); return;
+ }
+ if (view.problem) { empty('This file needs recovery.', 'Open Backups to restore an earlier save. The damaged file will be kept in a new editor backup before it is replaced.'); return; }
+ if (section === 'Inspect') {
+  content.append(node('p', 'Read-only decoded JSON. The original number text is preserved, including large world-object IDs. This view shows the file on disk, before unsaved edits.', 'intro'));
+  const raw = await api('inspect?name=' + encodeURIComponent(view.name), undefined, true); if (id !== renderID) return;
+  const actions = node('div', undefined, 'inspect-actions'); const download = node('button', 'Download decoded JSON');
+  download.addEventListener('click', () => { const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); const a = node('a'); a.href = url; a.download = view.name.replace('.json', '.decoded.json'); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
+  actions.append(download); const text = node('textarea'); text.readOnly = true; text.value = raw; text.setAttribute('aria-label', 'Decoded save JSON'); text.wrap = 'off'; content.append(actions, text); return;
+ }
+ if (section === 'Upgrades') { renderUpgrades(); return; }
+ if (section === 'History') { renderHistory(); return; }
+ if (section === 'World') { renderWorld(); return; }
+ const fields = (view.summary.fields || []).filter(f => f.group === section);
+ if (section === 'Inventory') {
+  content.append(node('p', 'All known item types are listed, even when absent from this save. Set a missing item above zero to add it. Leaving it at zero makes no change.', 'intro'));
+  if (!fields.length) { empty('No supported inventory entries.', 'No recognized items are available for this save.'); return; }
+  const table = node('table', undefined, 'inventory-table'), head = node('thead'), tr = node('tr'); tr.append(node('th', 'Item'), node('th', 'Quantity')); head.append(tr); const body = node('tbody');
+  fields.forEach(field => {
+   const row = node('tr'), info = node('td'), amount = node('td'); const heading = node('div', title(field), 'item-title');
+   if (field.confidence) heading.append(node('span', field.confidence, 'tentative'));
+   info.append(heading, node('div', field.itemId || 'No item ID', 'item-id'), node('p', field.note, 'field-note'));
+   const input = inputFor(field); amount.append(input, node('span', field.missing ? 'Not in save · set above 0 to add' : 'On disk: ' + field.value, 'field-before')); row.append(info, amount); body.append(row);
+  }); table.append(head, body); content.append(table); return;
+ }
+ experimentalControl();
+ if (section === 'Player' && !view.summary.playerSaved) content.append(node('p', 'This save has player.saved = false. The game may ignore these values. The editor does not enable the player snapshot automatically.', 'intro'));
+ if (section === 'Progress') content.append(node('p', 'Individual values only. Changing a flag does not grant its prerequisites or update the progression event log.', 'intro'));
+ const grid = node('div', undefined, 'fields-grid');
+ fields.forEach(field => { const box = node('div', undefined, 'field' + (field.kind === 'bool' ? ' check' : '')); const label = node('label', title(field)), input = inputFor(field); label.htmlFor = input.id;
+  if (field.kind === 'bool') { label.prepend(input); box.append(label); } else box.append(label, input);
+  box.append(node('small', 'On disk: ' + field.value, 'field-before')); grid.append(box);
+ }); content.append(grid);
+ if (!fields.length) empty('No matching fields.', 'This save does not contain the fields supported by this section.');
+}
+function validateChanges() {
+ for (const [path, value] of changes) {
+  const field = view.summary.fields.find(f => f.path === path);
+  if (field.kind === 'bool') continue;
+  const valid = field.kind === 'int' ? /^(0|[1-9][0-9]*)$/.test(value) : /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/.test(value);
+  const number = Number(value), maximum = field.stat ? upgradeMaximum(field) : field.max;
+  if (!valid || !Number.isFinite(number) || number < field.min || number > maximum) throw new Error(`${title(field)}: enter ${field.kind === 'int' ? 'a whole number' : 'a number'} between ${field.min} and ${maximum}.`);
+ }
+}
+function openReview(action) {
+ if (!action.restore) validateChanges();
+ if (!action.restore && changes.has('/pcLevel') && osAdjustments().length) throw new Error('Fit upgrades to the selected OS before reviewing this change.');
+ pending = action; $('review-content').replaceChildren(); $('dialog-error').hidden = true; $('game-closed').checked = false; $('commit').disabled = true;
+ $('review-title').textContent = action.restore ? 'Restore this backup?' : 'Review changes';
+ $('review-description').textContent = action.restore ? 'This replaces ' + view.name + '. A new backup will preserve your current file. Any unsaved edits will be discarded after a successful restore.' : 'Only the listed edits and additions will be applied. A timestamped backup will preserve your current file.';
+ $('commit').textContent = action.restore ? 'Back up & restore' : 'Back up & save';
+ if (action.restore) $('review-content').append(node('p', action.restore.name, 'path'));
+ else {
+  const table = node('table', undefined, 'review-table'), head = node('thead'), tr = node('tr'); tr.append(node('th', 'Field'), node('th', 'Current'), node('th', 'New')); head.append(tr); const body = node('tbody');
+  for (const [path, value] of changes) { const field = view.summary.fields.find(f => f.path === path); const row = node('tr'); row.append(node('td', field.group + ' / ' + title(field) + (field.missing ? (field.stat ? ' — Add upgrade' : ' — Add item') : '')), node('td', field.missing ? 'Not in save (0)' : field.value), node('td', value)); body.append(row); }
+  table.append(head, body); $('review-content').append(table);
+ }
+ $('review-dialog').showModal();
+}
+$('review').addEventListener('click', () => { try { openReview({}); } catch (e) { notice(e.message, true); $('notice').dataset.validation = 'true'; } });
+$('game-closed').addEventListener('change', () => { $('commit').disabled = !$('game-closed').checked || busy; });
+$('cancel-review').addEventListener('click', () => { if (!busy) $('review-dialog').close(); });
+$('review-dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+$('commit').addEventListener('click', () => run(async () => {
+ if (!$('game-closed').checked || !pending) return;
+ $('commit').disabled = true; $('cancel-review').disabled = true; $('review-dialog').querySelector('.dialog-close').disabled = true; $('game-closed').disabled = true;
+ const restoring = !!pending.restore;
+ try {
+  const base = { name: view.name, revision: view.revision, directory: view.directory, gameClosed: true };
+  const result = await api(restoring ? 'restore' : 'apply', restoring ? { ...base, backup: pending.restore.name } : { ...base, changes: [...changes].map(([path, value]) => ({ path, value })), experimental });
+  changes.clear(); $('review-dialog').close();
+  await reload();
+  notice((restoring ? 'Backup restored.' : 'Changes saved.') + ' Previous file kept at ' + result.backup);
+ } catch (error) { $('dialog-error').textContent = error.message; $('dialog-error').hidden = false; }
+ finally { $('commit').disabled = !$('game-closed').checked; $('cancel-review').disabled = false; $('review-dialog').querySelector('.dialog-close').disabled = false; $('game-closed').disabled = false; }
+}));
+$('discard').addEventListener('click', () => run(async () => { if (discardOK()) { changes.clear(); await render(); } }));
+$('reload').addEventListener('click', () => run(async () => { if (discardOK()) { notice(''); changes.clear(); await reload(); } }));
+$('slot').addEventListener('change', () => { const name = $('slot').value; if (!discardOK()) { $('slot').value = view?.name || ''; return; } run(async () => { notice(''); await loadSlot(name); }); });
+$('folder-form').addEventListener('submit', event => { event.preventDefault(); run(async () => { if (!discardOK()) return; const data = await api('open', { dir: $('folder-input').value }); changes.clear(); notice(''); setState(data); await loadSlot(data.slots[0]?.name); }); });
+document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => run(async () => { section = button.dataset.section; await render(); })));
+$('quit').addEventListener('click', () => run(async () => { if (!discardOK()) return; await api('quit', {}); changes.clear(); stopped = true; $('content').replaceChildren(); empty('Editor closed.', 'You can close this browser tab. Run the .exe again when you want to edit another save.'); notice(''); $('quit').disabled = true; document.querySelectorAll('aside button, aside input, aside select, [data-section]').forEach(n => { n.disabled = true; }); }));
+window.addEventListener('beforeunload', event => { if (changes.size) { event.preventDefault(); event.returnValue = ''; } });
+run(async () => { if (!token) throw new Error('Open the complete URL shown in the editor window to start a session.'); const data = await api('state'); setState(data); await loadSlot(data.slots[0]?.name); });
+
+
+function selectedOS() {
+ const field=(view?.summary.fields || []).find(f=>f.path==='/pcLevel');
+ const value=field ? changes.get(field.path) ?? field.value : '';
+ return /^(0|[1-7])$/.test(value) ? Number(value) : -1;
+}
+function upgradeMaximum(field, os = selectedOS()) {
+ const definition=view?.summary.upgradeCatalog?.definitions.find(d=>d.stat===field.stat);
+ return definition && os>=0 ? definition.maxByOS[os] : 0;
+}
+function osAdjustments() {
+ const os=selectedOS(); if(os<0)return [];
+ return (view.summary.fields || []).filter(f=>f.stat).map(field=>({field,value:changes.get(field.path)??field.value,max:upgradeMaximum(field,os)})).filter(entry=>Number(entry.value)>entry.max);
+}
+function renderUpgrades() {
+ const content=$('content'), fields=view.summary.fields || [], records=view.summary.upgradeOptions || view.summary.upgrades || [], catalog=view.summary.upgradeCatalog;
+ content.append(node('p','Choose an OS, then set the available upgrade levels. Each slider stops at the limit from a maxed in-game checkpoint.','intro'));
+ experimentalControl();
+ const osField=fields.find(f=>f.path==='/pcLevel');
+ if(!osField) { empty('OS level unavailable','This save has no supported OS field. Inspect save can show its original data.'); return; }
+ const box=node('section',undefined,'os-level'), copy=node('div'), control=node('div'), osTitle=node('h2','SCRAP OS'), osDescription=node('p','','field-note');
+ copy.append(osTitle,osDescription);
+ const osInput=inputFor(osField), osLabel=node('label','OS level'), osSlider=node('input');
+ osLabel.htmlFor=osInput.id;osSlider.type='range';osSlider.min='0';osSlider.max='7';osSlider.step='1';osSlider.value=osInput.value;osSlider.disabled=osInput.disabled;osSlider.id='os-slider';osSlider.setAttribute('aria-label','SCRAP OS level slider');
+ control.append(osLabel,osSlider,osInput,node('small','On disk: '+osField.value,'field-before'));box.append(copy,control);content.append(box);
+ const evidence=node('p','','profile-evidence');evidence.id='profile-evidence';content.append(evidence);
+ const adjustments=node('section',undefined,'os-adjustments');adjustments.id='os-adjustments';content.append(adjustments);
+ const controls=node('div',undefined,'history-controls'), groupBox=node('div'), searchBox=node('div'), groupLabel=node('label','Upgrade group'), searchLabel=node('label','Search upgrades'), select=node('select'), search=node('input');
+ select.id='upgrade-filter';groupLabel.htmlFor=select.id;
+ for(const [value,label] of [['all','All upgrades'],['player','Player'],['robots','Robots'],['machines','Machines'],['other','Other']]) {const option=node('option',label);option.value=value;select.append(option);}
+ select.value=upgradeFilter;search.id='upgrade-search';search.type='search';search.placeholder='Name, stat code, or owner';search.value=upgradeSearch;searchLabel.htmlFor=search.id;
+ groupBox.append(groupLabel,select);searchBox.append(searchLabel,search);controls.append(groupBox,searchBox);content.append(controls);
+ const tally=node('p','','muted');tally.id='upgrade-tally';tally.setAttribute('aria-live','polite');content.append(tally);
+ const table=node('table',undefined,'inventory-table upgrade-table'), head=node('thead'), heading=node('tr'), body=node('tbody');
+ heading.append(node('th','Upgrade / owner'),node('th','Level'));head.append(heading);table.append(head,body);content.append(table);
+ const noMatch=node('p','','empty');content.append(noMatch);
+ const fieldMap=new Map(fields.map(f=>[f.path,f]));
+ function refreshAdjustments(){
+  adjustments.replaceChildren();const entries=osAdjustments();adjustments.hidden=!entries.length;
+  if(!entries.length)return;
+  const title=node('h3',entries.length+' levels exceed the OS '+selectedOS()+' limits');
+  const text=node('p','Review these reductions before saving an OS change. Robot and machine instances will stay as saved.','field-note');
+  const button=node('button','Fit upgrades to OS '+selectedOS());button.id='fit-os';button.disabled=!view.summary.editable||!experimental;
+  button.addEventListener('click',()=>{
+   for(const {field,max} of entries){const value=String(max);if(value===field.value)changes.delete(field.path);else changes.set(field.path,value);}
+   notice('');refreshRows();updateSavebar();
+  });
+  const detail=node('details'), summary=node('summary','Show affected upgrades'), list=node('ul');
+  for(const {field,value,max} of entries)list.append(node('li',titleForAdjustment(field,value,max)));
+  detail.append(summary,list);adjustments.append(title,text,button,detail);
+ }
+ function refreshRows(){
+  body.replaceChildren();const os=selectedOS(), query=upgradeSearch.trim().toLocaleLowerCase();let available=0,shown=0;
+  for(const record of records){
+   const field=fieldMap.get(record.path);if(!field||!field.stat||!record.editable)continue;
+   const cap=upgradeMaximum(field,os);if(cap===0)continue;available++;
+   const category=record.category||upgradeCategory(record);
+   if(upgradeFilter!=='all'&&category!==upgradeFilter)continue;
+   if(query&&![record.label,record.stat,ownerName(record.owner)].join(' ').toLocaleLowerCase().includes(query))continue;
+   shown++;
+   const row=node('tr'),info=node('td'),level=node('td');row.dataset.stat=record.stat;row.dataset.owner=record.owner;
+   info.append(node('div',record.label,'item-title'),node('p',ownerName(record.owner),'upgrade-owner'),node('div',record.stat,'item-id'));
+   if(['scrap_bot','transport_bot','compact_bot','power_bot'].includes(record.stat))info.append(node('p',field.note,'field-note'));
+   const input=inputFor(field),range=node('input'),amount=node('div',undefined,'upgrade-amount');
+   input.max=String(cap);range.type='range';range.min='0';range.max=String(cap);range.step='1';range.value=input.value;range.disabled=input.disabled;range.className='upgrade-slider';range.setAttribute('aria-label',title(field)+' slider');
+   range.addEventListener('input',()=>{input.value=range.value;input.dispatchEvent(new Event('input'));});
+   input.addEventListener('input',()=>{if(input.validity.valid)range.value=input.value;refreshAdjustments();});
+   amount.append(input,node('span','/ '+cap,'upgrade-cap'));level.append(range,amount,node('small','Max '+cap+' at OS '+os,'field-before'),node('small',field.missing?'Not in save · set above 0 to add':'On disk: '+field.value,'field-before'));
+   row.append(info,level);body.append(row);
+  }
+  const profile=catalog?.profiles.find(p=>p.level===os), signals=fields.find(f=>f.path==='/signalDownloads')?.value || '0';
+  osTitle.textContent=os>=0?'SCRAP OS '+os:'SCRAP OS';
+  osDescription.textContent=os===0?'Choose OS 1–7 to use the upgrade sliders. OS 0 preserves an uninitialized save.':'Raising the OS reveals more upgrades. Lowering it may require level reductions, which are included in your review.';
+  evidence.textContent=profile?'Limits from maxed OS '+os+' checkpoints • game '+catalog.gameVersion+'.':''; 
+  if(profile?.referenceSignals>Number(signals))evidence.textContent+=' Reference signal downloads: '+profile.referenceSignals+'; this save: '+signals+'. Signal progress stays unchanged.';
+  tally.textContent=shown+' of '+available+' available upgrades shown'+(profile?'; '+(catalog.definitions.length-profile.available)+' locked at this OS.':'.');
+  table.hidden=shown===0;noMatch.hidden=shown!==0;noMatch.textContent=os<1?'Select OS 1–7 to view its upgrade sliders.':available?'No upgrades match this filter.':'No supported upgrade list was found in this save.';
+  refreshAdjustments();
+ }
+ osInput.addEventListener('input',()=>{if(osInput.validity.valid)osSlider.value=osInput.value;refreshRows();});
+ osSlider.addEventListener('input',()=>{osInput.value=osSlider.value;osInput.dispatchEvent(new Event('input'));});
+ select.addEventListener('change',()=>{upgradeFilter=select.value;refreshRows();});
+ search.addEventListener('input',()=>{upgradeSearch=search.value;refreshRows();});
+ refreshRows();
+ const unmapped=records.filter(r=>!r.editable);
+ if(unmapped.length){
+  const detail=node('details',undefined,'seen-stats'),summary=node('summary',unmapped.length+' unmapped or ambiguous records (read-only)'),list=node('ul');
+  for(const r of unmapped)list.append(node('li',r.label+' ('+ownerName(r.owner)+'): '+r.level));
+  detail.append(summary,list);content.append(detail);
+ }
+ content.append(node('p','Level edits do not spend resources, satisfy prerequisites, or create robot and machine instances. Test new upgrades in-game after saving.','intro upgrade-footnote'));
+}
+function titleForAdjustment(field,value,max){return title(field)+': '+value+' → '+max;}
+let historyFilter = 'all', historySearch = '';
+function renderHistory() {
+ const content = $('content'), history = view.progression;
+ content.append(node('p', 'Read-only events from this slot’s progression file. Editing does not change this history. Purchase costs are shown as spending; they are not upgrade levels.', 'intro'));
+ if (!history?.available) { empty('History unavailable', history?.problem || 'No progression history was loaded. Save editing is still available.'); return; }
+ content.append(node('p', `Game ${history.gameVersion || 'version not recorded'} / ${history.totalEvents} recorded events`, 'muted'));
+ if (!history.events.length) { empty('No events recorded yet.', 'Purchases and resource events will appear here after the game records them.'); return; }
+ if (history.totalEvents > history.events.length) content.append(node('p', `Only the most recent ${history.events.length} events are loaded. Filters apply to these events.`, 'muted'));
+ const controls = node('div', undefined, 'history-controls'), filterLabel = node('label', 'Show events'), select = node('select'), searchLabel = node('label', 'Search history'), search = node('input');
+ select.id = 'history-filter'; filterLabel.htmlFor = select.id;
+ for (const [value, text] of [['all','All events'],['skill','Upgrade purchases'],['resources','Resources'],['world','World discoveries']]) { const option = node('option', text); option.value = value; select.append(option); }
+ select.value = historyFilter; search.type = 'search'; search.id = 'history-search'; searchLabel.htmlFor = search.id; search.value = historySearch; search.placeholder = 'Name, item ID, or event';
+ const filterBox = node('div'), searchBox = node('div'); filterBox.append(filterLabel, select); searchBox.append(searchLabel, search); controls.append(filterBox, searchBox); content.append(controls);
+ const tally = node('p', '', 'muted'); tally.setAttribute('aria-live', 'polite'); content.append(tally);
+ const wrap = node('div', undefined, 'history-wrap'), table = node('table', undefined, 'history-table'), head = node('thead'), heading = node('tr'), body = node('tbody');
+ ['Play time', 'Event', 'Resource change', 'Resource held'].forEach(text => heading.append(node('th', text))); head.append(heading); table.append(head, body); wrap.append(table); content.append(wrap);
+ const noMatch = node('p', 'No events match this filter.', 'empty'); noMatch.hidden = true; content.append(noMatch);
+ function refresh() {
+  body.replaceChildren(); const query = historySearch.trim().toLocaleLowerCase();
+  const events = [...history.events].reverse().filter(event => {
+   const matches = historyFilter === 'all' || historyFilter === 'skill' && event.kind === 'skill' || historyFilter === 'resources' && ['power','floppy','ram','spend'].includes(event.kind) || historyFilter === 'world' && ['cleanup','relic'].includes(event.kind);
+   const display = formatProgressEvent(event);
+   return matches && (!query || [event.kind,event.name,event.id,event.source,display.name,display.description].join(' ').toLocaleLowerCase().includes(query));
+  });
+  for (const event of events) {
+   const row = node('tr'), detail = node('td'), display = formatProgressEvent(event), time = Number(event.time);
+   const formatted = event.time !== '' && Number.isFinite(time) && time >= 0 ? `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}` : '—';
+   detail.append(node('strong', display.name), node('small', display.description));
+   if (display.showID) detail.append(node('code', event.id));
+   row.append(node('td', formatted), detail, node('td', display.change), node('td', display.held)); body.append(row);
+  }
+  tally.textContent = `${events.length} of ${history.events.length} loaded events shown`;
+  noMatch.hidden = events.length !== 0; wrap.hidden = events.length === 0;
+ }
+ select.addEventListener('change', () => { historyFilter = select.value; refresh(); });
+ search.addEventListener('input', () => { historySearch = search.value; refresh(); });
+ refresh();
+}
+function renderWorld() {
+ const content = $('content'), world = view.summary.world;
+ content.append(node('p', 'Saved robots, recovered relics, and progress records. This view is read-only; upgrade edits do not directly create robots or change these records.', 'intro'));
+ if (!world) { empty('No world summary available.', 'Inspect save shows the original JSON.'); return; }
+ const stats = node('dl', undefined, 'world-summary');
+ for (const [label, value] of [['Robots',world.robots.length],['Recovered relics',world.relics.length],['Solved puzzle records',world.solvedPuzzleCount],['Side quests marked complete',`${world.completedSideQuests} / ${world.sideQuestCount}`],['Saved scan records',world.scanRecordCount],['Machines',world.machineCount],['Magnets',world.magnetCount],['Crane records',world.craneCount]]) { const pair = node('div'); pair.append(node('dt', label), node('dd', String(value))); stats.append(pair); }
+ content.append(stats);
+ const columns = node('div', undefined, 'world-columns'), robots = node('section'), relics = node('section'); robots.append(node('h2', 'Robots')); relics.append(node('h2', 'Relics'));
+ if (!world.robots.length) robots.append(node('p', 'No robot records in this save.', 'muted'));
+ world.robots.forEach((robot,index) => {
+  const card = node('article', undefined, 'world-record'), heading = node('h3', `${index + 1}. ${robot.label}`); heading.append(node('span', robot.confidence, 'tentative')); card.append(heading);
+  const data = node('dl');
+  for (const [label,value] of [['Saved battery',robot.battery],['Kind code',robot.kind],['Wait code',robot.wait],['Position X',robot.x],['Position Y',robot.y],['Position Z',robot.z]]) { const pair = node('div'); pair.append(node('dt', label), node('dd', value || 'Not recorded')); data.append(pair); }
+  card.append(data, node('p', 'Battery units and wait-state meanings are not mapped. Robot state is preserved as stored.', 'field-note')); robots.append(card);
+ });
+ if (!world.relics.length) relics.append(node('p', 'No recovered relics in this save.', 'muted'));
+ for (const relic of world.relics) { const card = node('article', undefined, 'world-record'), heading = node('h3', relic.label); heading.append(node('span', relic.confidence, 'tentative')); card.append(heading,node('p',relic.id || 'ID not recorded','item-id')); relics.append(card); }
+ columns.append(robots,relics); content.append(columns);
+ if (world.devices?.length) {
+  content.append(node('h2','Machines, magnets, and cranes'),node('p','Saved values are shown read-only. Machine state and unlock codes are still being mapped.','muted'));
+  const devices=node('div',undefined,'world-columns');
+  for (const device of world.devices) {
+   const card=node('article',undefined,'world-record'), data=node('dl');
+   card.append(node('h3',device.label));
+   for (const field of device.fields) { const pair=node('div'); pair.append(node('dt',field.label),node('dd',field.value || 'Not recorded')); data.append(pair); }
+   card.append(data); devices.append(card);
+  }
+  content.append(devices);
+ }
+}
+
+function upgradeCategory(record) {
+ if (['scrap_bot','bot_knuckles','transport_bot','compact_bot','power_bot','robot_speed','robot_battery'].includes(record.stat)) return 'robots';
+ if (['press_batch','press_instant','magnet','magnet_strength','magnet_cooldown','auto_magnet','auto_crane'].includes(record.stat)) return 'machines';
+ return record.owner === '#host' || record.stat === 'warp_home' ? 'player' : 'other';
+}
+
+```
+
+`internal/web/assets/history.js`:
+
+```js
+'use strict';
+// Event amounts have different meanings. Return display text without mutating the event.
+function formatProgressEvent(event) {
+ const resourceNames = { power: 'Power cells', floppy: 'Floppy disks', ram: 'RAM' };
+ const amount = event.amount ?? '', n = Number(amount);
+ const result = { name: event.name || event.kind || 'Unknown event', description: 'Recorded event', change: '—', held: '—', showID: !!event.id };
+ const positive = amount !== '' && Number.isFinite(n) && n > 0;
+ if (event.kind === 'skill') {
+  result.name = event.name || event.id || 'Unnamed upgrade';
+  result.description = positive ? 'Purchased for ' + amount + (n === 1 ? ' power cell' : ' power cells') : 'Upgrade purchase recorded';
+  if (positive) { result.change = '-' + amount; result.held = event.held || '—'; }
+ } else if (Object.hasOwn(resourceNames, event.kind)) {
+  result.name = resourceNames[event.kind];
+  result.description = event.source === 'skill' ? 'Spent on ' + (event.name || 'an upgrade') : event.source === 'collect' ? 'Collected' : event.source === 'crane' ? 'Spent on crane' + (event.name ? ': ' + event.name : '') : event.source || 'Recorded resource event';
+  result.change = amount === '' ? '—' : positive ? '+' + amount : amount;
+  result.held = event.held || '—';
+ } else if (event.kind === 'spend' && ['recharge','crane'].includes(event.source)) {
+  result.name = 'Power cells'; result.description = event.source === 'crane' ? 'Spent on crane' + (event.name ? ': ' + event.name : '') : 'Spent on recharge';
+  result.change = positive ? '-' + amount : amount !== '' && Number.isFinite(n) && n < 0 ? amount : '—';
+  result.held = event.held || '—';
+ } else if (event.kind === 'relic') {
+  result.name = event.name || event.id || 'Unnamed relic'; result.description = 'Relic recovered';
+ } else if (event.kind === 'cleanup') {
+  result.name = 'Cleanup event'; result.description = amount === '' ? 'Recorded cleanup event' : 'Recorded value: ' + amount;
+ } else {
+  result.description = 'Unmapped event; resource meaning is unknown';
+ }
+ return result;
+}
+
+```
+
+`internal/web/assets/index.html`:
+
+```html
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SCRAPSCRAP Save Workshop</title><link rel="stylesheet" href="/style.css"><script src="/history.js" defer></script><script src="/app.js" defer></script></head>
+<body>
+<a class="skip" href="#workspace">Skip to editor</a>
+<header class="topbar"><a class="brand" href="/" aria-label="Save Workshop home"><span class="wordmark" aria-hidden="true">SCRAP<br>SCRAP</span><span>Save Workshop<small>Unofficial save editor</small></span></a><div class="header-actions"><span class="offline">Runs on your computer</span><button id="quit" class="quiet">Quit editor</button></div></header>
+<div class="app-shell">
+<aside class="sidebar">
+ <label for="slot" class="section-label">Save slot</label><select id="slot" aria-label="Save slot"><option>Finding saves…</option></select><p id="slot-info" class="muted"></p>
+ <nav aria-label="Editor sections" id="sections"><button data-section="Inventory" aria-current="page">Inventory</button><button data-section="Upgrades">Upgrades</button><button data-section="Player">Player</button><button data-section="Progress">Progress</button><button data-section="World">World</button><button data-section="History">History</button><div class="nav-gap"></div><button data-section="Backups">Backups</button><button data-section="Inspect">Inspect save</button></nav>
+ <div class="folder"><h2>Save folder</h2><p id="directory" class="path"></p><details id="folder-details"><summary>Change folder</summary><form id="folder-form"><label for="folder-input">Folder path</label><input id="folder-input" type="text" spellcheck="false" autocomplete="off"><button type="submit">Open folder</button><p class="muted">Leave blank to use the default Windows location.</p></form></details><button id="reload" class="quiet">Reload from disk</button></div>
+</aside>
+<main id="workspace" tabindex="-1">
+ <div id="notice" role="status" aria-live="polite" hidden></div>
+ <div class="workspace-heading"><div><p id="file-name" class="muted">Your save, on your terms.</p><h1 id="section-title">Inventory</h1></div><p id="save-meta" class="save-meta"></p></div>
+ <p class="game-notice">Close SCRAPSCRAP before saving or restoring. Let Steam Cloud finish syncing before you open the game again.</p>
+ <div id="content"><p class="empty">Opening your save folder…</p></div>
+ <footer class="savebar"><div><strong id="change-count">No unsaved changes</strong><small id="save-help">Every write includes a backup.</small></div><div class="save-actions"><button id="discard" class="quiet" disabled>Discard</button><button id="review" class="primary" disabled>Review changes</button></div></footer>
+</main>
+</div>
+<dialog id="review-dialog" aria-labelledby="review-title"><form method="dialog"><button class="dialog-close quiet" aria-label="Close review">Close</button></form><h2 id="review-title">Review changes</h2><p id="review-description"></p><div id="review-content"></div><label class="checkline"><input id="game-closed" type="checkbox"> SCRAPSCRAP is closed and Steam Cloud has finished syncing.</label><p id="dialog-error" class="error-text" role="alert" hidden></p><div class="dialog-actions"><button id="cancel-review" class="quiet">Cancel</button><button id="commit" class="primary" disabled>Back up &amp; save</button></div></dialog>
+</body></html>
+
+```
+
+`internal/web/assets/style.css`:
+
+```css
+:root{--paper:#e9eef0;--ink:#192e35;--petrol:#164b59;--yellow:#efc752;--steel:#526971;--line:#c5d0d4;--white:#fff;--error:#a12b24;--space:24px;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);background:var(--paper);font-size:16px}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,summary,select,input[type=checkbox]{cursor:pointer}button{min-height:44px;padding:10px 17px;border:1px solid var(--line);border-radius:6px;background:var(--white);color:var(--ink);font-weight:600}button:hover:not(:disabled){border-color:var(--petrol);background:#f2f6f7}button:disabled{opacity:.5;cursor:not-allowed}button.primary{background:var(--petrol);color:var(--white);border-color:var(--petrol)}button.primary:hover:not(:disabled){background:#0c3945}button.quiet{background:transparent}input,select{min-height:44px;padding:10px 12px;border:1px solid #93a5ab;border-radius:5px;background:white;color:var(--ink);max-width:100%}input:disabled{background:#eef1f2;color:#60747a;cursor:not-allowed}input[type=checkbox]{width:20px;height:20px;min-height:20px;accent-color:var(--petrol);flex-shrink:0}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #9c6b00;outline-offset:3px}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.2px;line-height:1.1;margin-bottom:0;font-weight:750}h2{font-size:23px;letter-spacing:-.4px}h3{font-size:18px}p{line-height:1.55}small,.muted{color:var(--steel);font-size:14px}.muted{margin-bottom:10px}.topbar{height:104px;display:flex;align-items:center;justify-content:space-between;padding:0 36px;background:var(--white);border-bottom:1px solid var(--line);gap:24px}.brand{display:flex;align-items:center;gap:20px;font-size:23px;letter-spacing:-.5px;font-weight:650;color:var(--ink);text-decoration:none}.brand small{display:block;font-size:13px;font-weight:400;letter-spacing:0;margin-top:4px}.wordmark{background:var(--yellow);padding:8px 11px 10px;font-size:24px;font-weight:900;line-height:.86;letter-spacing:-1.5px;transform:rotate(-3deg);border-radius:2px;color:#28373c}.header-actions{display:flex;align-items:center;gap:22px}.offline{font-size:13px;color:var(--steel)}.offline:before{content:"";display:inline-block;width:7px;height:7px;background:var(--petrol);border-radius:50%;margin-right:8px}.app-shell{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:calc(100vh - 104px)}.sidebar{padding:32px 22px;border-right:1px solid var(--line)}.section-label{display:block;font-weight:650;margin-bottom:10px}.sidebar select{width:100%;background:var(--white);font-weight:600}.sidebar #slot-info{margin-top:9px;font-size:12px;min-height:36px}.sidebar nav{display:grid;gap:4px;margin:24px -10px 32px}.sidebar nav button{text-align:left;border-color:transparent;background:transparent;font-weight:500;padding-left:18px}.sidebar nav button[aria-current=page]{background:var(--petrol);color:white;font-weight:650}.nav-gap{height:14px}.folder{border-top:1px solid var(--line);padding-top:22px}.folder h2{font-size:14px;letter-spacing:0;margin-bottom:8px}.path{font-size:12px;overflow-wrap:anywhere;color:var(--steel);line-height:1.7}.folder summary{font-size:14px;min-height:44px;padding:11px 0;color:var(--petrol);font-weight:600}.folder form{display:grid;gap:10px;margin-bottom:12px}.folder form label{font-size:13px}.folder form p{font-size:12px}.folder .quiet{width:100%;font-size:13px}main{padding:38px clamp(22px,4vw,62px) 0;min-width:0;display:flex;flex-direction:column;align-items:stretch;outline:0}.workspace-heading{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:26px}.workspace-heading .muted{font-size:13px}.save-meta{text-align:right;font-size:13px;line-height:1.7;color:var(--steel);white-space:pre-line;margin:0}.game-notice{padding:13px 17px;border-left:4px solid var(--yellow);font-size:14px;margin-bottom:30px;background:#f6f8f9;line-height:1.5}#content{flex:1;min-height:340px}.intro{max-width:760px;color:var(--steel);font-size:15px;margin-bottom:22px}.inventory-table{width:100%;border-collapse:collapse;background:var(--white);border-radius:8px;overflow:hidden}.inventory-table th{text-align:left;font-size:13px;font-weight:500;color:var(--steel);padding:15px 22px;background:#f6f8f9}.inventory-table td{padding:24px 22px;border-top:1px solid var(--paper);vertical-align:top}.inventory-table th:last-child{width:190px}.item-title{font-size:19px;font-weight:650;margin-bottom:7px}.item-id{font-family:Consolas,"Courier New",monospace;font-size:12px;overflow-wrap:anywhere;color:var(--steel);margin-top:8px}.inventory-table input{width:148px;font-size:20px;font-variant-numeric:tabular-nums;text-align:right}.field-note{font-size:12px;color:var(--steel);line-height:1.5;max-width:480px}.tentative{display:inline-block;font-size:11px;color:#695312;border:1px solid #d6c28b;border-radius:4px;padding:2px 5px;margin-left:8px;vertical-align:middle;font-weight:500}.field-before{display:block;font-size:12px;color:var(--steel);margin-top:8px}.experimental{display:flex;align-items:flex-start;gap:11px;padding:16px 18px;background:#fcf5df;border:1px solid #dac58d;border-radius:6px;margin-bottom:24px;max-width:850px}.experimental p{font-size:13px;margin:4px 0 0;color:#675628}.experimental strong{font-size:14px}.fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px;max-width:860px}.field{display:flex;flex-direction:column;gap:8px}.field label{font-size:14px;font-weight:600}.field input{width:100%}.field.check{min-height:70px;justify-content:center}.field.check label{display:flex;gap:12px;align-items:center}.savebar{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0;margin-top:40px;background:var(--paper);border-top:1px solid var(--line);z-index:2}.savebar strong{display:block;font-size:14px}.savebar small{display:block;font-size:12px;margin-top:5px}.save-actions{display:flex;gap:10px}.empty{padding:36px 0;max-width:650px;color:var(--steel);line-height:1.7}.empty h2{color:var(--ink)}#notice{border:1px solid #8eaeb6;background:#f5fbfc;border-radius:6px;padding:15px 18px;font-size:14px;margin-bottom:22px;overflow-wrap:anywhere}#notice.error{border-color:#cd9389;background:#fff1ee;color:#7d251f}dialog{width:min(720px,calc(100% - 32px));border:1px solid var(--line);border-radius:12px;padding:30px;color:var(--ink);box-shadow:0 20px 80px #14282f40;max-height:90vh}dialog::backdrop{background:#102d3b80}dialog h2{margin-top:8px;padding-right:70px}dialog p{font-size:14px;color:var(--steel)}.dialog-close{float:right}.dialog-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:26px}.checkline{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.5;margin-top:25px}.review-table{width:100%;border-collapse:collapse;font-size:14px;margin:20px 0}.review-table td,.review-table th{text-align:left;padding:12px 8px;border-bottom:1px solid var(--paper);overflow-wrap:anywhere}.review-table th{font-size:12px;color:var(--steel)}.review-table td:last-child{font-weight:650;color:var(--petrol)}.error-text{color:var(--error);margin-top:18px}.backup-list{display:grid;gap:12px}.backup-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 22px;background:white;border-radius:6px}.backup-row p{margin:6px 0 0;font-size:12px;color:var(--steel);overflow-wrap:anywhere}.backup-row strong{font-size:15px}.backup-row button{flex-shrink:0}.inspect-actions{display:flex;gap:12px;margin-bottom:18px}textarea{display:block;min-height:390px;width:100%;resize:vertical;border:1px solid var(--line);border-radius:6px;padding:18px;font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.6;white-space:pre;tab-size:2;background:white;color:var(--ink)}.skip{position:absolute;left:15px;top:-80px;background:white;padding:12px;z-index:10}.skip:focus{top:10px}[hidden]{display:none!important}
+@media(min-width:1450px){main{padding-right:max(62px,calc((100vw - 1380px)/2))}}
+@media(max-width:850px){.topbar{padding:0 22px}.offline{display:none}.app-shell{grid-template-columns:220px minmax(0,1fr)}.sidebar{padding:26px 16px}.inventory-table td,.inventory-table th{padding:18px 14px}.inventory-table input{width:120px}.inventory-table th:last-child{width:145px}.fields-grid{grid-template-columns:1fr}.save-meta{display:none}.savebar{align-items:flex-start;flex-direction:column}.save-actions{width:100%;justify-content:flex-end}}
+@media(max-width:600px){.topbar{height:88px;padding:0 16px;gap:10px}.brand{font-size:18px;gap:14px}.brand small{font-size:11px}.wordmark{font-size:21px}.header-actions{gap:0}.header-actions button{font-size:12px;padding:8px}.app-shell{display:block}.sidebar{border-right:0;border-bottom:1px solid var(--line);padding:18px 20px}.sidebar #slot-info{min-height:0;margin-bottom:0}.sidebar nav{display:flex;gap:4px;overflow:auto;margin:16px -6px 8px}.sidebar nav button{white-space:nowrap;padding:10px 13px;font-size:13px}.nav-gap{display:none}.folder{padding-top:14px;margin-top:12px}.folder h2{display:none}.folder .path{margin-bottom:4px}.folder>button{width:auto}.folder details{display:inline-block;vertical-align:top;margin-right:12px}.folder details[open]{display:block}.folder form{max-width:none}main{padding:24px 20px 0}.workspace-heading{margin-bottom:22px}.game-notice{font-size:12px;margin-bottom:24px}.inventory-table,.inventory-table tbody,.inventory-table tr,.inventory-table td{display:block}.inventory-table thead{display:none}.inventory-table td{border:0;padding:16px 18px}.inventory-table tr+tr{border-top:1px solid var(--line)}.inventory-table td+td{padding-top:0}.inventory-table input{width:100%;text-align:left;font-size:22px}.item-title{font-size:18px}.savebar{margin-top:26px;padding:15px 0;gap:10px}.save-actions button{flex:1;padding:10px}.save-actions{justify-content:stretch}.backup-row{align-items:flex-start;flex-direction:column}.backup-row button{align-self:flex-end}dialog{padding:22px}.review-table{font-size:12px}.review-table th,.review-table td{padding:10px 4px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background-color .12s,border-color .12s}}
+.field input[type=checkbox]{width:20px}
+input,select,textarea,button{scroll-margin-bottom:160px}
+.upgrade-owner{font-size:14px;margin:0;color:var(--petrol);font-weight:600}.upgrade-table{margin-bottom:28px}.os-level{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:28px;align-items:center;background:var(--white);border:1px solid var(--line);padding:24px;border-radius:8px;margin:24px 0}.os-level h2{margin-bottom:10px}.os-level label{display:block;font-size:13px;margin-bottom:8px}.os-level input{width:100%}.os-level p{margin-bottom:0}.seen-stats{margin:28px 0}.seen-stats h3{margin-bottom:9px}.seen-stats ul{display:flex;gap:10px;flex-wrap:wrap;list-style:none;padding:0;margin:14px 0}.seen-stats li{border:1px solid var(--line);border-radius:5px;padding:7px 12px;font-size:13px}.upgrade-footnote{margin-top:25px}.history-wrap{overflow-x:auto;max-width:100%;border-radius:8px;background:white}.history-table{width:100%;border-collapse:collapse;font-size:14px}.history-table th{text-align:left;font-size:13px;font-weight:500;color:var(--steel);padding:16px;background:#f6f8f9}.history-table td{padding:17px 16px;border-top:1px solid var(--paper);vertical-align:top}.history-table td:first-child{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--steel)}.history-table small,.history-table code{display:block;margin-top:6px;font-size:12px;color:var(--steel)}.history-table code{overflow-wrap:anywhere}.history-table td:nth-last-child(-n+2){font-variant-numeric:tabular-nums;white-space:nowrap}.history-table th:last-child{width:70px}
+@media(max-width:600px){.os-level{grid-template-columns:1fr;gap:18px;padding:20px}.history-table th,.history-table td{padding:12px 9px;font-size:12px}.history-table code{font-size:10px}.history-table th:last-child{width:auto}}
+.history-controls{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;margin:22px 0 16px}.history-controls label{display:block;font-size:13px;font-weight:600;margin-bottom:7px}.history-controls input,.history-controls select{width:100%}.world-summary{display:flex;flex-wrap:wrap;gap:18px 34px;margin:8px 0 32px;padding:22px 0;border-block:1px solid var(--line)}.world-summary dt{color:var(--steel);font-size:13px}.world-summary dd{margin:7px 0 0;font-size:25px;font-weight:650;font-variant-numeric:tabular-nums}.world-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}.world-record{background:white;padding:22px;border-radius:8px;margin-bottom:16px}.world-record h3{line-height:1.6;margin-bottom:16px}.world-record .tentative{margin-left:7px}.world-record dl{margin:0 0 16px}.world-record dl>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--paper)}.world-record dt{color:var(--steel);font-size:13px}.world-record dd{margin:0;font-size:13px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.world-record p{margin-bottom:0}.history-table th{white-space:normal}
+@media(max-width:1000px){.world-columns{grid-template-columns:1fr}}
+@media(max-width:600px){.history-controls{grid-template-columns:1fr;gap:12px}.world-record{padding:18px}.world-summary{gap:20px 24px}.world-record dl>div{grid-template-columns:110px minmax(0,1fr)}}
+
+.os-level input[type=range]{padding:0;min-height:36px;background:transparent;border:0;accent-color:var(--petrol);cursor:pointer}.os-level input[type=number]{text-align:center;font-variant-numeric:tabular-nums}
+
+.upgrade-table th:last-child{width:340px}.upgrade-table input[type=range]{display:block;width:100%;min-height:44px;padding:0;border:0;background:transparent;accent-color:var(--petrol);cursor:pointer}.upgrade-amount{display:flex;align-items:center;gap:10px;justify-content:flex-end}.upgrade-amount input[type=number]{width:90px;font-size:19px}.upgrade-cap{font-size:18px;color:var(--steel);min-width:35px;font-variant-numeric:tabular-nums}.profile-evidence{font-size:13px;color:var(--steel);max-width:850px;line-height:1.6}.os-adjustments{padding:20px;border:1px solid #dac58d;border-radius:6px;background:#fcf5df;margin-bottom:22px}.os-adjustments h3{margin-bottom:8px}.os-adjustments details{margin-top:16px;font-size:13px}.os-adjustments summary{cursor:pointer;min-height:44px;display:flex;align-items:center}.os-adjustments ul{padding-left:22px;line-height:1.9}.upgrade-table .field-before{margin-top:5px}.upgrade-footnote{margin-top:24px}
+@media(max-width:850px){.upgrade-table th:last-child{width:220px}}
+@media(max-width:600px){.upgrade-amount{justify-content:flex-start}.upgrade-table input[type=range]{width:100%}.upgrade-amount input[type=number]{width:90px}.os-adjustments{padding:18px}.os-adjustments button{width:100%}}
+
+```
+
+`internal/web/server.go`:
+
+```go
+package web
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mubix/scrap_scrap_editor/internal/save"
+)
+
+//go:embed assets/*
+var assets embed.FS
+
+type Server struct {
+	mu           sync.Mutex
+	store        *save.Store
+	dir, problem string
+	Host, Token  string
+	Shutdown     func()
+}
+
+func New(dir, host string) (*Server, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	s := &Server{dir: dir, Host: host, Token: hex.EncodeToString(b)}
+	s.store, _ = save.Open(dir)
+	if s.store == nil {
+		s.problem = "Save folder was not found. Choose your SCRAPSCRAP folder below."
+	} else {
+		s.dir = s.store.Dir
+	}
+	return s, nil
+}
+func (s *Server) Close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.store != nil {
+		_ = s.store.Close()
+	}
+}
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	sub, _ := fs.Sub(assets, "assets")
+	mux.Handle("/", http.FileServer(http.FS(sub)))
+	mux.HandleFunc("/api/", s.api)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		if r.Host != s.Host {
+			http.Error(w, "Unexpected host", http.StatusForbidden)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+s.Host {
+			http.Error(w, "Unexpected origin", http.StatusForbidden)
+			return
+		}
+		if site := r.Header.Get("Sec-Fetch-Site"); site == "cross-site" {
+			http.Error(w, "Cross-site request blocked", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+func reply(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+func failure(w http.ResponseWriter, err error) {
+	status := http.StatusBadRequest
+	if errors.Is(err, save.ErrConflict) {
+		status = http.StatusConflict
+	}
+	reply(w, status, map[string]string{"error": err.Error()})
+}
+func body(w http.ResponseWriter, r *http.Request, v any) error {
+	if strings.Split(r.Header.Get("Content-Type"), ";")[0] != "application/json" {
+		return errors.New("expected application/json")
+	}
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return err
+	}
+	var extra any
+	if err := d.Decode(&extra); err != io.EOF {
+		return errors.New("unexpected trailing request data")
+	}
+	return nil
+}
+func (s *Server) api(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if subtle.ConstantTimeCompare([]byte(token), []byte(s.Token)) != 1 {
+		reply(w, http.StatusUnauthorized, map[string]string{"error": "Session expired or missing. Open the URL shown in the editor window."})
+		return
+	}
+	methods := map[string]string{"/api/state": "GET", "/api/open": "POST", "/api/save": "GET", "/api/inspect": "GET", "/api/backups": "GET", "/api/apply": "POST", "/api/restore": "POST", "/api/quit": "POST"}
+	method, ok := methods[r.URL.Path]
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != method {
+		w.Header().Set("Allow", method)
+		reply(w, 405, map[string]string{"error": "method not allowed"})
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if r.URL.Path == "/api/quit" {
+		var req struct{}
+		if err := body(w, r, &req); err != nil {
+			failure(w, err)
+			return
+		}
+		reply(w, 200, map[string]bool{"ok": true})
+		if s.Shutdown != nil {
+			go func() { time.Sleep(100 * time.Millisecond); s.Shutdown() }()
+		}
+		return
+	}
+	if r.URL.Path == "/api/open" {
+		var req struct {
+			Dir string `json:"dir"`
+		}
+		if err := body(w, r, &req); err != nil {
+			failure(w, err)
+			return
+		}
+		dir := strings.Trim(strings.TrimSpace(req.Dir), "\"")
+		if dir == "" {
+			dir, _ = save.DefaultDir()
+		}
+		next, err := save.Open(dir)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		if s.store != nil {
+			_ = s.store.Close()
+		}
+		s.store = next
+		s.dir = next.Dir
+		s.problem = ""
+	}
+	if r.URL.Path == "/api/state" || r.URL.Path == "/api/open" {
+		slots := []save.Slot{}
+		if s.store != nil {
+			var err error
+			slots, err = s.store.Slots()
+			if err != nil {
+				failure(w, err)
+				return
+			}
+		}
+		reply(w, 200, map[string]any{"directory": s.dir, "slots": slots, "problem": s.problem})
+		return
+	}
+	if s.store == nil {
+		failure(w, errors.New("choose an existing save folder first"))
+		return
+	}
+	name := r.URL.Query().Get("name")
+	switch r.URL.Path {
+	case "/api/save":
+		v, err := s.store.Load(name)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		reply(w, 200, v)
+	case "/api/backups":
+		v, err := s.store.Backups(name)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		reply(w, 200, v)
+	case "/api/inspect":
+		v, err := s.store.Inspect(name)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write(v)
+	case "/api/apply":
+		var req struct {
+			Directory    string        `json:"directory"`
+			Name         string        `json:"name"`
+			Revision     string        `json:"revision"`
+			Changes      []save.Change `json:"changes"`
+			Experimental bool          `json:"experimental"`
+			GameClosed   bool          `json:"gameClosed"`
+		}
+		if err := body(w, r, &req); err != nil {
+			failure(w, err)
+			return
+		}
+		if req.Directory != s.dir {
+			failure(w, save.ErrConflict)
+			return
+		}
+		if !req.GameClosed {
+			failure(w, errors.New("close the game before saving"))
+			return
+		}
+		result, err := s.store.Apply(req.Name, req.Revision, req.Changes, req.Experimental)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		reply(w, 200, result)
+	case "/api/restore":
+		var req struct {
+			Directory  string `json:"directory"`
+			Name       string `json:"name"`
+			Revision   string `json:"revision"`
+			Backup     string `json:"backup"`
+			GameClosed bool   `json:"gameClosed"`
+		}
+		if err := body(w, r, &req); err != nil {
+			failure(w, err)
+			return
+		}
+		if req.Directory != s.dir {
+			failure(w, save.ErrConflict)
+			return
+		}
+		if !req.GameClosed {
+			failure(w, errors.New("close the game before restoring"))
+			return
+		}
+		result, err := s.store.Restore(req.Name, req.Revision, req.Backup)
+		if err != nil {
+			failure(w, err)
+			return
+		}
+		reply(w, 200, result)
+	}
+}
+
+```
+
+`internal/web/server_test.go`:
+
+```go
+package web
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func setup(t *testing.T) *Server {
+	t.Helper()
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "scrap-save-1.json"), []byte(`{"version":3,"inventory":[{"id":"test","count":5}],"skills":[]}`), 0600)
+	s, err := New(dir, "127.0.0.1:54321")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	return s
+}
+func request(s *Server, method, path, body, token, origin, host string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "http://"+host+path, strings.NewReader(body))
+	r.Host = host
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if origin != "" {
+		r.Header.Set("Origin", origin)
+	}
+	if method == "POST" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	return w
+}
+func TestAPIBoundaries(t *testing.T) {
+	s := setup(t)
+	for _, tc := range []struct {
+		name, method, path, token, origin, host string
+		status                                  int
+	}{
+		{"missing token", "GET", "/api/state", "", "", s.Host, 401}, {"wrong token", "GET", "/api/state", "bad", "", s.Host, 401}, {"cross origin", "GET", "/api/state", s.Token, "https://evil.example", s.Host, 403}, {"wrong host", "GET", "/api/state", s.Token, "", "evil.example", 403}, {"read ok", "GET", "/api/state", s.Token, "http://" + s.Host, s.Host, 200}, {"mutate with GET", "GET", "/api/apply", s.Token, "", s.Host, 405}, {"root page", "GET", "/", "", "", s.Host, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := request(s, tc.method, tc.path, "", tc.token, tc.origin, tc.host)
+			if w.Code != tc.status {
+				t.Fatal(w.Code, w.Body.String())
+			}
+			if w.Header().Get("Content-Security-Policy") == "" {
+				t.Fatal("missing CSP")
+			}
+		})
+	}
+}
+func TestSaveAndRestoreAPI(t *testing.T) {
+	s := setup(t)
+	get := request(s, "GET", "/api/save?name=scrap-save-1.json", "", s.Token, "", s.Host)
+	var v struct {
+		Revision string `json:"revision"`
+	}
+	json.Unmarshal(get.Body.Bytes(), &v)
+	payload := `{"name":"scrap-save-1.json","revision":"` + v.Revision + `","changes":[{"path":"/inventory/0/count","value":"6"}],"experimental":false,"gameClosed":true}`
+	dirJSON, _ := json.Marshal(s.dir)
+	payload = strings.TrimSuffix(payload, "}") + `,"directory":` + string(dirJSON) + "}"
+	denied := request(s, "POST", "/api/apply", strings.Replace(payload, `"gameClosed":true`, `"gameClosed":false`, 1), s.Token, "", s.Host)
+	if denied.Code != 400 {
+		t.Fatal(denied.Code)
+	}
+	w := request(s, "POST", "/api/apply", payload, s.Token, "", s.Host)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	stale := request(s, "POST", "/api/apply", payload, s.Token, "", s.Host)
+	if stale.Code != 409 {
+		t.Fatal("no stale conflict", stale.Code)
+	}
+	var result struct{ Revision, Backup string }
+	json.Unmarshal(w.Body.Bytes(), &result)
+	restore := `{"name":"scrap-save-1.json","revision":"` + result.Revision + `","backup":"` + filepath.Base(result.Backup) + `","gameClosed":true}`
+	restore = strings.TrimSuffix(restore, "}") + `,"directory":` + string(dirJSON) + "}"
+	w = request(s, "POST", "/api/restore", restore, s.Token, "", s.Host)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	inspect := request(s, "GET", "/api/inspect?name=scrap-save-1.json", "", s.Token, "", s.Host)
+	if !strings.Contains(inspect.Body.String(), `"count":5`) {
+		t.Fatal("restore failed")
+	}
+}
+func TestBadRequests(t *testing.T) {
+	s := setup(t)
+	for _, body := range []string{`{}`, `{"dir":"/does-not-exist"}`, `{"dir":"x","unknown":true}`, `{} {}`, strings.Repeat(" ", 65537) + `{}`} {
+		w := request(s, "POST", "/api/open", body, s.Token, "", s.Host)
+		if w.Code != 400 {
+			t.Fatal(w.Code)
+		}
+	}
+	r := httptest.NewRequest(http.MethodPost, "http://"+s.Host+"/api/apply", strings.NewReader(`{}`))
+	r.Header.Set("Authorization", "Bearer "+s.Token)
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 400 {
+		t.Fatal("accepted missing content type")
+	}
+}
+
+func TestWrongDirectoryIsConflict(t *testing.T) {
+	s := setup(t)
+	original := s.dir
+	v, _ := s.store.Load("scrap-save-1.json")
+	clone := t.TempDir()
+	raw, _ := os.ReadFile(filepath.Join(original, "scrap-save-1.json"))
+	os.WriteFile(filepath.Join(clone, "scrap-save-1.json"), raw, 0600)
+	openBody, _ := json.Marshal(map[string]string{"dir": clone})
+	w := request(s, "POST", "/api/open", string(openBody), s.Token, "", s.Host)
+	if w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	body, _ := json.Marshal(map[string]any{"name": v.Name, "revision": v.Revision, "directory": original, "changes": []map[string]string{{"path": "/inventory/0/count", "value": "8"}}, "gameClosed": true, "experimental": false})
+	w = request(s, "POST", "/api/apply", string(body), s.Token, "", s.Host)
+	if w.Code != 409 {
+		t.Fatal("stale tab could write another directory", w.Code, w.Body.String())
+	}
+	after, _ := os.ReadFile(filepath.Join(clone, "scrap-save-1.json"))
+	if string(after) != string(raw) {
+		t.Fatal("other directory modified")
+	}
+}
+
+```
+
+`scripts/publish-latest.sh`:
+
+```sh
+#!/usr/bin/env bash
+# Invoked only by the serialized release job after both test jobs pass.
+set -euo pipefail
+
+: "${GH_REPO:?GH_REPO is required}"
+: "${GITHUB_SHA:?GITHUB_SHA is required}"
+: "${GH_TOKEN:?GH_TOKEN is required}"
+
+main_sha=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq '.object.sha')
+if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+  echo "A newer main commit exists; leaving latest unchanged."
+  exit 0
+fi
+
+(cd dist && sha256sum --check SHA256SUMS.txt)
+assets=(
+  dist/SCRAPSCRAP-Editor.exe
+  dist/SCRAPSCRAP-Editor-arm64.exe
+  dist/SCRAPSCRAP-Editor-windows-x64.zip
+  dist/SCRAPSCRAP-Editor-windows-arm64.zip
+  dist/READ-ME.txt
+  dist/LICENSE.txt
+  dist/SHA256SUMS.txt
+)
+for asset in "${assets[@]}"; do test -s "$asset"; done
+
+notes=$(mktemp)
+trap 'rm -f "$notes"' EXIT
+cat > "$notes" <<EOF
+Windows builds from commit [$GITHUB_SHA](https://github.com/$GH_REPO/commit/$GITHUB_SHA).
+
+Choose the x64 ZIP for most Windows PCs, or arm64 for Windows on ARM.
+Extract the ZIP and read READ-ME.txt. Close SCRAPSCRAP and let Steam Cloud
+finish syncing before editing. Each save creates a backup.
+
+This rolling release is replaced after successful main-branch builds.
+Verify downloads using SHA256SUMS.txt. Source code is licensed under BSD 3-Clause.
+EOF
+
+# Distinguish a missing reference from authentication/network failures.
+tag_count=$(gh api "repos/$GH_REPO/git/matching-refs/tags/latest" \
+  --jq '[.[] | select(.ref == "refs/tags/latest")] | length')
+if [[ "$tag_count" == 0 ]]; then
+  gh api --method POST "repos/$GH_REPO/git/refs" \
+    -f ref=refs/tags/latest -f sha="$GITHUB_SHA" > /dev/null
+else
+  gh api --method PATCH "repos/$GH_REPO/git/refs/tags/latest" \
+    -f sha="$GITHUB_SHA" -F force=true > /dev/null
+fi
+
+release_ids=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+  --jq '.[] | select(.tag_name == "latest") | .id')
+if [[ -z "$release_ids" ]]; then
+  gh release create latest "${assets[@]}" --verify-tag \
+    --title "Latest build" --notes-file "$notes" --latest
+else
+  gh release upload latest "${assets[@]}" --clobber
+  gh release edit latest --title "Latest build" --notes-file "$notes" \
+    --draft=false --prerelease=false --latest
+fi
+
+```
+
+`tools/release/main.go`:
+
+```go
+// Command release builds and packages the Windows editor using only Go's standard library.
+package main
+
+import (
+	"archive/zip"
+	"crypto/sha256"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+)
+
+var versionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
+
+func main() {
+	version := flag.String("version", "dev", "version or source identifier embedded in the editor")
+	out := flag.String("out", "dist", "empty output directory")
+	flag.Parse()
+	if err := build(*version, *out); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+func build(version, out string) error {
+	if !versionPattern.MatchString(version) {
+		return fmt.Errorf("invalid version: use letters, digits, dots, underscores or hyphens")
+	}
+	if err := os.MkdirAll(out, 0755); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		return err
+	}
+	if len(entries) != 0 {
+		return fmt.Errorf("output directory must be empty: %s", out)
+	}
+	for _, entry := range []struct{ src, dst string }{{"docs/WINDOWS.md", "READ-ME.txt"}, {"LICENSE", "LICENSE.txt"}} {
+		data, err := os.ReadFile(entry.src)
+		if err != nil {
+			return err
+		}
+		if err = os.WriteFile(filepath.Join(out, entry.dst), data, 0644); err != nil {
+			return err
+		}
+	}
+	names := []string{"READ-ME.txt", "LICENSE.txt"}
+	for _, target := range []struct{ arch, label, exe string }{{"amd64", "x64", "SCRAPSCRAP-Editor.exe"}, {"arm64", "arm64", "SCRAPSCRAP-Editor-arm64.exe"}} {
+		cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w -X main.version="+version, "-o", filepath.Join(out, target.exe), "./cmd/scrapscrap")
+		cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=windows", "GOARCH="+target.arch)
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		if err := cmd.Run(); err != nil {
+			return fmt.Errorf("build %s: %w", target.arch, err)
+		}
+		archive := "SCRAPSCRAP-Editor-windows-" + target.label + ".zip"
+		if err := writeZip(out, archive, []string{target.exe, "READ-ME.txt", "LICENSE.txt"}); err != nil {
+			return err
+		}
+		names = append(names, target.exe, archive)
+	}
+	sort.Strings(names)
+	manifest, err := os.Create(filepath.Join(out, "SHA256SUMS.txt"))
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		file, err := os.Open(filepath.Join(out, name))
+		if err != nil {
+			manifest.Close()
+			return err
+		}
+		hash := sha256.New()
+		_, err = io.Copy(hash, file)
+		closeErr := file.Close()
+		if err != nil {
+			manifest.Close()
+			return err
+		}
+		if closeErr != nil {
+			manifest.Close()
+			return closeErr
+		}
+		if _, err = fmt.Fprintf(manifest, "%x  %s\n", hash.Sum(nil), name); err != nil {
+			manifest.Close()
+			return err
+		}
+	}
+	if err = manifest.Close(); err != nil {
+		return err
+	}
+	fmt.Println("Windows x64/ARM64 packages and checksums written to", out)
+	return nil
+}
+func writeZip(dir, name string, entries []string) error {
+	output, err := os.Create(filepath.Join(dir, name))
+	if err != nil {
+		return err
+	}
+	z := zip.NewWriter(output)
+	for _, entry := range entries {
+		data, err := os.ReadFile(filepath.Join(dir, entry))
+		if err != nil {
+			z.Close()
+			output.Close()
+			return err
+		}
+		w, err := z.Create(entry)
+		if err != nil {
+			z.Close()
+			output.Close()
+			return err
+		}
+		if _, err = w.Write(data); err != nil {
+			z.Close()
+			output.Close()
+			return err
+		}
+	}
+	if err = z.Close(); err != nil {
+		output.Close()
+		return err
+	}
+	return output.Close()
+}
+
+```
+
+`tools/release/main_test.go`:
+
+```go
+package main
+
+import (
+	"archive/zip"
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestPackageIncludesOnlyNamedFiles(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string][]byte{"editor.exe": {0, 255, 1, 2}, "LICENSE.txt": []byte("license\n"), "personal-save.json": []byte("private")} {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writeZip(dir, "release.zip", []string{"editor.exe", "LICENSE.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.OpenReader(filepath.Join(dir, "release.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	if len(z.File) != 2 {
+		t.Fatal("unexpected archive content")
+	}
+	for _, entry := range z.File {
+		if entry.Name != "editor.exe" && entry.Name != "LICENSE.txt" {
+			t.Fatal("unexpected entry", entry.Name)
+		}
+		r, err := entry.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := io.ReadAll(r)
+		r.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := os.ReadFile(filepath.Join(dir, entry.Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(got, want) {
+			t.Fatal("archive bytes changed")
+		}
+	}
+}
+func TestBuildRejectsUnsafeVersionAndNonemptyOutput(t *testing.T) {
+	dir := t.TempDir()
+	for _, version := range []string{"", "has space", "x -X main.version=oops", "$(command)"} {
+		if err := build(version, dir); err == nil {
+			t.Fatal("accepted version", version)
+		}
+	}
+	marker := filepath.Join(dir, "keep.txt")
+	if err := os.WriteFile(marker, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := build("dev", dir); err == nil {
+		t.Fatal("overwrote existing output")
+	}
+	if data, err := os.ReadFile(marker); err != nil || string(data) != "keep" {
+		t.Fatal("existing output changed")
+	}
+}
+
+```
