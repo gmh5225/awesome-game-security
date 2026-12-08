@@ -1354,6 +1354,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [device_xiaomi_mondrian](entities/device-xiaomi-mondrian.md) — Pixel Experience Plus device tree for Redmi K60 / POCO F5 Pro (mondrian; Waipio / SM8475)
 - [DaliVM](entities/dalivm.md) — Python Dalvik VM emulator (DEX execution, Android API mocking, static analysis, string decryption, Multi-DEX; no Android runtime)
 - [Dalvikus](entities/dalvikus.md) — Android smali editor / Dalvik bytecode RE tool (ethical research)
+- [dex2c](entities/dex2c.md) — Dalvik-to-C++ JNI APK hardener (Anon4You; dexlib2 + ZIP repack; multi-dex, RegisterNatives, OLLVM, in-memory packed natives; Termux/JDK 17/NDK; cheat / APK hardening)
 - [dex2jar](entities/dex2jar.md) — DEX↔JAR toolset (d2j-baksmali / APK sign / DEX manip; mobile RE)
 - [DexBuilder](entities/dexbuilder.md) — LSPosed C++ DEX bytecode generator (AOSP-derived dexmaker alternative; runtime integration; Android framework/tooling)
 - [dexcheck](entities/dexcheck.md) — read-only CoD/Warzone screenshare forensics (ablanchard-dev; PowerShell ~40 probes + macOS Bash; cheat/DMA/capture/Cronus·XIM/anti-forensic/multi-user persistence; Prefetch/BAM/DAM/USN/DMA·PCIe/HWID; CLEAN/SUSPECT/critical verdicts; no host writes; Anti Cheat / Guide)

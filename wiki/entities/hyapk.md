@@ -31,4 +31,4 @@ README lane: Anti Cheat → Binary Packer — complements smali-level obfuscatio
 
 ## Related
 
-[[mobile-anti-cheat]] · [[overviews/mobile-security]] · [[overviews/anti-cheat]] · [[overviews/reverse-engineering]] · [[obfuscapk]] · [[appsealing-reversal]] · [[pairipcore]] · [[android-unpacker]] · [[apkid]] · [[jadx]] · [[frida]] · [[antifrida]]
+[[mobile-anti-cheat]] · [[overviews/mobile-security]] · [[overviews/anti-cheat]] · [[overviews/reverse-engineering]] · [[dex2c]] · [[obfuscapk]] · [[appsealing-reversal]] · [[pairipcore]] · [[android-unpacker]] · [[apkid]] · [[jadx]] · [[frida]] · [[antifrida]]
