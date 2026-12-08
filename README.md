@@ -4959,6 +4959,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/optic-fyi/windows-driver [Rust KMDF kernel driver for Optic service supervision: IOCTL heartbeat, missed-ping tamper logging, and status snapshots for on-device anti-cheat monitoring]
 - https://github.com/lauralex/OAC [Open Anti-Cheat: x64 Windows kernel driver plus user-mode scanner reference implementation with ObCallbacks handle filtering and cross-view integrity checks]
 - https://github.com/Fakih-Hamid/anti-cheat-integrity-prototype [Windows usermode integrity monitor: periodic VirtualQueryEx/ReadProcessMemory executable-region scans, Authenticode verification of loaded modules, and heuristic cheat verdicts with a signature database]
+- https://github.com/amandykovxd/anticheat [Hybrid Ring 0/3 Windows process-integrity telemetry: WDM callbacks, user-mode memory scanner, versioned IOCTL ABI, and tamper-evident JSONL]
 - https://github.com/nikitaxyxz/aegis-anti-cheat [Windows kernel-driver anti-cheat (Aegis.sys) with handle ACL filtering, user-mode policy service, and in-game client SDK for integrity and debugger checks]
 - https://github.com/matinsanei/Chornobyl-Recall [STALKER 2 UE5.5 hardcore BR mod scaffold with Launcher-AntiCheat and Ring-0 ObRegisterCallbacks driver stripping external process/thread access]
 - https://github.com/violetweather/Certael [Server-authoritative open-source anti-cheat framework with Godot/Unity/Unreal adapters]
