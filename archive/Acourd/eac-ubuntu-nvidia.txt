@@ -1,0 +1,985 @@
+Project Path: arc_Acourd_eac-ubuntu-nvidia_moao7xq8
+
+Source Tree:
+
+```txt
+arc_Acourd_eac-ubuntu-nvidia_moao7xq8
+├── LICENSE
+├── README.es.md
+├── README.md
+├── assets
+│   └── banner.svg
+└── setup-eac-nvidia.sh
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Adrián Becerra
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.es.md`:
+
+```md
+# eac-ubuntu-nvidia
+
+![eac-ubuntu-nvidia banner](assets/banner.svg)
+
+> [English](README.md) | **Español**
+
+Asistente guiado y bilingüe (**Español / English**) para configurar **Easy Anti-Cheat Linux v2 (Fortnite)** en **Ubuntu, Zorin OS, Linux Mint, Pop!_OS y Debian** con tarjetas **NVIDIA** y **UEFI Secure Boot**.
+
+---
+
+## Por qué existe este proyecto
+
+Mientras que en Arch/CachyOS existen kernels firmados específicos (`linux-cachyos-eac`), en Ubuntu, Zorin OS o Mint con tarjeta NVIDIA suelen aparecer tres problemas al intentar jugar Fortnite:
+
+1. **Faltan los parámetros de arranque de EAC v2** (`lockdown=integrity`, `iommu.passthrough=0`, `kexec` desactivado, BPF LSM).
+2. **Secure Boot rechaza el driver NVIDIA** (`modprobe: ERROR: could not insert 'nvidia': Key was rejected by service`) cuando DKMS compila un módulo local sin firma que eclipsa al paquete firmado por Canonical.
+3. **Menú GRUB oculto (`GRUB_TIMEOUT=0`) y logs volátiles**, que te dejan a ciegas si un kernel se traba al encender.
+
+Este script diagnostica tu equipo automáticamente, te explica qué va a hacer en lenguaje claro, respalda tu configuración de arranque y empareja EAC v2 con **drivers NVIDIA firmados**.
+
+---
+
+## Sistemas compatibles
+
+- **Distribuciones:** Ubuntu 24.04+, Zorin OS 18+, Linux Mint 22+, Pop!_OS, Debian (con GRUB y `apt`)
+- **Gráficas:** NVIDIA (y laptops híbridas AMD/Intel + NVIDIA)
+- **Requisitos de BIOS:** **UEFI Secure Boot activado** y **TPM 2.0** activo
+
+---
+
+## Uso rápido
+
+```bash
+git clone https://github.com/Acourd/eac-ubuntu-nvidia.git
+cd eac-ubuntu-nvidia
+chmod +x setup-eac-nvidia.sh
+sudo ./setup-eac-nvidia.sh
+```
+
+### Modo simulación (sin modificar nada)
+Revisa qué detecta en tu PC y qué comandos aplicaría antes de tocar el sistema:
+
+```bash
+./setup-eac-nvidia.sh --dry-run
+```
+
+### Deshacer cambios de GRUB
+```bash
+sudo ./setup-eac-nvidia.sh --uninstall
+```
+
+---
+
+## Qué driver NVIDIA conviene elegir
+
+| Rama | Estado con EAC + Secure Boot | Notas |
+| :--- | :--- | :--- |
+| **`580` (Recomendado)** | **Estable** | Rama de producción con paquetes oficiales pre-firmados por Canonical (`linux-modules-nvidia-580-*`) en múltiples kernels. |
+| **`595`** | Precaución | En algunos equipos híbridos con `iommu.passthrough=0` + `lockdown` puede dar fallos de memoria DRM (`NvKmsKapiMemory`) o no tener paquete firmado en kernels previos. |
+| **`570` / `550`** | Respaldo | Útiles si tu repositorio no incluye la rama `580`. |
+
+---
+
+## Comprobación después de reiniciar
+
+```bash
+nvidia-smi                                  # Debe mostrar tu tarjeta NVIDIA
+mokutil --sb-state                          # Debe mostrar: SecureBoot enabled
+cat /sys/kernel/security/lockdown           # Debe mostrar: [integrity]
+cat /proc/sys/kernel/kexec_load_disabled    # Debe devolver: 1
+```
+
+### Opción Práctica (Sin MOK) vs. Avanzada (MOK) — Nota importante
+- **Modo Guiado (`--guided`, por defecto):** Siempre usa **módulos pre-firmados por Ubuntu/Canonical** y retira módulos DKMS sin firma que estorben. **Ventaja:** cero pantallas azules en el arranque. Además deja intactos tu menú/espera de GRUB y la persistencia del journal. Si tu kernel no tiene paquete pre-firmado, te avisa sin activar MOK a la fuerza.
+- **Modo Experimental (`--experimental`):** Te deja activar **llave MOK** (`MOK.der` en `/boot/efi/MOK.der`) si usas kernels custom sin paquete pre-firmado, así como ajustes opcionales de menú GRUB visible (3s) y logs persistentes (`/var/log/journal`). **Ventaja:** una vez registrada la llave en UEFI, futuras compilaciones DKMS funcionan con Secure Boot — **Advertencia:** exige navegar la pantalla azul `MOK Management` al reiniciar:
+  - Elige **Enroll MOK** → **Continue** → **Yes** → escribe la contraseña temporal que creaste → **Reboot**.
+  - Si tu BIOS solo muestra **Enroll key from disk** vs **Enroll hash from disk**: elige **Enroll key from disk** → **EFI** → **`MOK.der`** (nunca `hash`).
+
+---
+
+## Actualizaciones de Kernel y Daños Colaterales
+
+Los módulos pre-firmados por Canonical (`linux-modules-nvidia-<rama>-<kver>`) están firmados **para cada versión específica de kernel oficial**, no con una firma universal para cualquier kernel. Si una actualización instala un kernel más nuevo antes de que exista su paquete `linux-modules-nvidia-*` (o si instalas un kernel custom/mainline), Secure Boot bloqueará el módulo NVIDIA sin firma (`Key was rejected by service`) y ese kernel puede arrancar sin gráfica dedicada o sin pantalla.
+
+### 1. Cómo comprobar qué kernels tienen módulo NVIDIA firmado
+```bash
+uname -r                                  # Kernel que estás usando ahora
+ls /boot/vmlinuz-*                        # Todos los kernels instalados
+dpkg -l | grep linux-modules-nvidia       # Paquetes de módulos NVIDIA firmados
+```
+
+### 2. Daños colaterales al actualizar o desinstalar un kernel
+- **Nunca desinstales el kernel en uso (`uname -r`)** ni el **último kernel que sí funciona**: tu PC puede quedar sin poder arrancar.
+- **No borres archivos de `/boot` a mano** (`rm /boot/...`): usa siempre `apt` para no dejar entradas rotas en GRUB o `initramfs`.
+- **Cuidado con `apt autoremove`:** si arrancaste en un kernel nuevo donde falló NVIDIA, `autoremove` podría intentar borrar tu kernel anterior que sí funcionaba si no arrancas primero en él.
+- **Vigila el espacio libre en `/boot`:** acumular kernels viejos puede llenar `/boot` y provocar que una actualización de `initramfs` o de drivers quede a medias.
+
+### 3. Forma segura de recuperar y quitar un kernel problemático
+1. Reinicia y elige tu **kernel anterior que sí funciona** en GRUB (**Opciones avanzadas para Ubuntu/Zorin**).
+2. Comprueba que `nvidia-smi` responde bien en ese kernel de respaldo.
+3. Solo después de confirmar que ese kernel arranca sin fallos, purga el kernel problemático y actualiza GRUB:
+   ```bash
+   sudo apt purge linux-image-<version-problematica> linux-headers-<version-problematica>
+   sudo update-grub
+   ```
+
+---
+
+## Licencia
+
+Licencia MIT — consulta [LICENSE](LICENSE).
+
+```
+
+`README.md`:
+
+```md
+# eac-ubuntu-nvidia
+
+![eac-ubuntu-nvidia banner](assets/banner.svg)
+
+> **English** | [Español](README.es.md)
+
+Guided, bilingual (**English / Español**) setup script to configure **Easy Anti-Cheat Linux v2 (Fortnite)** on **Ubuntu, Zorin OS, Linux Mint, Pop!_OS, and Debian** systems with **NVIDIA GPUs** and **UEFI Secure Boot**.
+
+---
+
+## Why This Exists
+
+While Arch/CachyOS users have dedicated signed EAC kernels (`linux-cachyos-eac`), Debian/Ubuntu-based users with NVIDIA GPUs run into three common roadblocks when enabling EAC Linux v2:
+
+1. **Missing GRUB integrity flags** (`lockdown=integrity`, `iommu.passthrough=0`, `kexec` disabled, BPF LSM).
+2. **Secure Boot rejecting local DKMS NVIDIA modules** (`modprobe: ERROR: could not insert 'nvidia': Key was rejected by service`), even when Canonical pre-signed modules are available.
+3. **Silent boot freezes with hidden GRUB** (`GRUB_TIMEOUT=0`) and volatile logs, leaving users stuck without a fallback kernel.
+
+This script diagnoses your hardware automatically, explains every change in plain language, backs up your GRUB config, and pairs EAC v2 with **Canonical-signed NVIDIA drivers**.
+
+---
+
+## Supported Systems
+
+- **Distributions:** Ubuntu 24.04+, Zorin OS 18+, Linux Mint 22+, Pop!_OS, Debian (with GRUB + `apt`)
+- **GPUs:** NVIDIA (Pascal / Turing / Ampere / Ada) + Hybrid AMD/Intel laptops
+- **Requirements:** UEFI **Secure Boot enabled** and **TPM 2.0** active in BIOS
+
+---
+
+## Quick Start
+
+```bash
+git clone https://github.com/Acourd/eac-ubuntu-nvidia.git
+cd eac-ubuntu-nvidia
+chmod +x setup-eac-nvidia.sh
+sudo ./setup-eac-nvidia.sh
+```
+
+### Safe Preview (Dry-Run)
+Inspect your system and see exactly what would be changed without touching any files:
+
+```bash
+./setup-eac-nvidia.sh --dry-run
+```
+
+### Uninstall / Revert GRUB Changes
+```bash
+sudo ./setup-eac-nvidia.sh --uninstall
+```
+
+---
+
+## Which NVIDIA Driver Should I Choose?
+
+| Branch | Status with EAC + Secure Boot | Notes |
+| :--- | :--- | :--- |
+| **`580` (Recommended)** | **Stable** | Long-term production branch with official Canonical pre-signed `linux-modules-nvidia-580-*` packages across kernels (e.g. `6.17` and `7.0`). |
+| **`595`** | Caution | May lack pre-signed modules for secondary kernels or trigger DRM memory allocation issues (`NvKmsKapiMemory`) under `iommu.passthrough=0` on some hybrid laptops. |
+| **`570` / `550`** | Fallback | Good fallback if `580` is not packaged in your distro release. |
+
+---
+
+## Post-Reboot Verification
+
+After rebooting, confirm everything is active:
+
+```bash
+nvidia-smi                                  # Must show your NVIDIA GPU
+mokutil --sb-state                          # Must show: SecureBoot enabled
+cat /sys/kernel/security/lockdown           # Must show: [integrity]
+cat /proc/sys/kernel/kexec_load_disabled    # Must return: 1
+```
+
+### Practical (No-MOK) vs. Advanced (MOK) — Important Note
+- **Guided Mode (`--guided`, default):** Always prefers **Ubuntu/Canonical pre-signed modules** and removes conflicting unsigned DKMS modules. **Advantage:** zero blue BIOS screens on reboot. It also leaves your GRUB timeout/menu visibility and systemd journal persistence untouched. If your kernel has no pre-signed package, Guided Mode warns you instead of auto-triggering MOK.
+- **Experimental Mode (`--experimental`):** Lets you opt into **MOK key enrollment** (`MOK.der` copied to `/boot/efi/MOK.der`) if you run custom/newer kernels without pre-signed packages, as well as optional GRUB 3s menu visibility and persistent journal logs (`/var/log/journal`). **Advantage:** once enrolled in UEFI, future DKMS builds work automatically with Secure Boot — **Warning:** requires navigating the blue `MOK Management` screen on reboot:
+  - Choose **Enroll MOK** → **Continue** → **Yes** → enter the temporary password you created → **Reboot**.
+  - If your firmware only shows **Enroll key from disk** vs **Enroll hash from disk**: pick **Enroll key from disk** → **EFI** → **`MOK.der`** (never `hash`).
+
+---
+
+## Kernel Updates & Removing Problematic Kernels (Collateral Risks)
+
+Canonical pre-signed modules (`linux-modules-nvidia-<branch>-<kver>`) are built **per kernel version**, not as one universal signature for every kernel. If a system update installs a newer kernel before its matching `linux-modules-nvidia-*` package is available (or if you install a custom/mainline kernel), Secure Boot will reject unsigned NVIDIA modules (`Key was rejected by service`) and you can lose GPU acceleration or display output on that kernel.
+
+### 1. Check which kernels have a Canonical-signed NVIDIA module
+```bash
+uname -r                                  # Currently running kernel
+ls /boot/vmlinuz-*                        # All installed kernels
+dpkg -l | grep linux-modules-nvidia       # Signed NVIDIA module packages installed
+```
+
+### 2. Collateral risks before removing a kernel
+- **Never remove the currently running kernel (`uname -r`)** or the **last working kernel** on the system; doing so can leave your PC unbootable.
+- **Don't delete `/boot` files manually** (`rm /boot/...`): always use `apt` so `initramfs` and GRUB entries stay consistent.
+- **Beware of `apt autoremove`:** if you just booted into a brand-new kernel whose NVIDIA driver failed, `autoremove` might try to remove the older working fallback kernel unless you protect or boot back into it first.
+- **Keep `/boot` free space healthy:** orphaned kernels can fill `/boot` and cause future `initramfs` or driver updates to fail halfway.
+
+### 3. Safe way to recover and remove an unsigned/problematic kernel
+1. Reboot and select your **previous working kernel** in GRUB (**Advanced options for Ubuntu/Zorin**).
+2. Confirm `nvidia-smi` works in that fallback kernel.
+3. Only after verifying the fallback kernel boots cleanly, remove the problematic kernel version and refresh GRUB:
+   ```bash
+   sudo apt purge linux-image-<problematic-version> linux-headers-<problematic-version>
+   sudo update-grub
+   ```
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
+
+```
+
+`assets/banner.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="eac-ubuntu-nvidia macOS dark banner">
+  <defs>
+    <linearGradient id="macSurface" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090D14"/>
+      <stop offset="55%" stop-color="#111724"/>
+      <stop offset="100%" stop-color="#0C111B"/>
+    </linearGradient>
+    <radialGradient id="macGlowTop" cx="84%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="macGlowBottom" cx="14%" cy="86%" r="46%">
+      <stop offset="0%" stop-color="#76B900" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#76B900" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="macGpuCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#161E2E"/>
+      <stop offset="100%" stop-color="#101623"/>
+    </linearGradient>
+    <radialGradient id="macCardGlow" cx="50%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Base Midnight macOS-style Container -->
+  <rect width="1200" height="360" rx="28" fill="url(#macSurface)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#macGlowTop)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#macGlowBottom)"/>
+  <!-- Sobrio azul-negro / slate outline -->
+  <rect x="1.5" y="1.5" width="1197" height="357" rx="27" fill="none" stroke="#334155" stroke-width="1.5"/>
+
+  <!-- Left Column: Material You Typography & Tonal Chips -->
+  <!-- Eyebrow Tonal Pill -->
+  <rect x="56" y="42" width="310" height="30" rx="15" fill="#172033" stroke="#25324D" stroke-width="1"/>
+  <circle cx="74" cy="57" r="4.5" fill="#76B900"/>
+  <text x="88" y="61.5" font-family="SF Pro Display, Google Sans, Inter, DejaVu Sans, sans-serif" font-size="12" font-weight="700" fill="#CBD5E1">LINUX  •  SECURE BOOT  •  NVIDIA</text>
+
+  <!-- Display Title & Subtitle -->
+  <text x="56" y="128" font-family="SF Pro Display, Google Sans, Inter, DejaVu Sans, sans-serif" font-size="52" font-weight="800" fill="#F8FAFC">eac-ubuntu-nvidia</text>
+  <text x="56" y="166" font-family="SF Pro Text, Google Sans, Inter, DejaVu Sans, sans-serif" font-size="19.5" font-weight="500" fill="#94A3B8">Guided Easy Anti-Cheat Linux v2 setup for Fortnite on Ubuntu &amp; Debian</text>
+
+  <!-- Tonal Chips -->
+  <g transform="translate(56, 194)" font-family="SF Pro Text, Google Sans, Inter, DejaVu Sans, sans-serif" font-size="13.5" font-weight="600">
+    <rect x="0" y="0" width="212" height="38" rx="19" fill="#161E2E" stroke="#26334D" stroke-width="1"/>
+    <circle cx="20" cy="19" r="4" fill="#38BDF8"/>
+    <text x="34" y="23.5" fill="#E2E8F0">Ubuntu 24.04 / 26.04</text>
+
+    <rect x="224" y="0" width="236" height="38" rx="19" fill="#161E2E" stroke="#26334D" stroke-width="1"/>
+    <circle cx="244" cy="19" r="4" fill="#76B900"/>
+    <text x="258" y="23.5" fill="#E2E8F0">Zorin OS • Mint • Debian</text>
+
+    <rect x="472" y="0" width="236" height="38" rx="19" fill="#161E2E" stroke="#26334D" stroke-width="1"/>
+    <circle cx="492" cy="19" r="4" fill="#34D399"/>
+    <text x="506" y="23.5" fill="#E2E8F0">Canonical Signed NVIDIA</text>
+  </g>
+
+  <!-- Bottom Tonal Command Container -->
+  <rect x="56" y="256" width="708" height="52" rx="26" fill="#121927" stroke="#25324D" stroke-width="1"/>
+  <rect x="68" y="266" width="118" height="32" rx="16" fill="#76B900"/>
+  <text x="127" y="287" text-anchor="middle" font-family="SF Pro Text, Google Sans, Inter, DejaVu Sans, sans-serif" font-size="13" font-weight="700" fill="#090D14">ES / EN Guided</text>
+  <text x="204" y="287" font-family="SF Mono, JetBrains Mono, DejaVu Sans Mono, monospace" font-size="14" font-weight="500" fill="#94A3B8">sudo ./setup-eac-nvidia.sh  •  --guided  •  --experimental</text>
+
+  <!-- Right Column: Elevated macOS-Dark Card with GPU Icon -->
+  <g transform="translate(868, 42)">
+    <rect x="0" y="0" width="276" height="276" rx="32" fill="url(#macGpuCard)" stroke="#2A3852" stroke-width="1.5"/>
+    <rect x="0" y="0" width="276" height="276" rx="32" fill="url(#macCardGlow)"/>
+
+    <!-- GPU Card Illustration -->
+    <rect x="44" y="68" width="188" height="104" rx="18" fill="#0C111B" stroke="#475569" stroke-width="2.5"/>
+    <!-- Left I/O Bracket -->
+    <path d="M44 56 V186 M34 56 H44" stroke="#94A3B8" stroke-width="4.5" stroke-linecap="round"/>
+    <!-- PCIe Gold Contacts -->
+    <rect x="74" y="172" width="84" height="11" rx="3" fill="#F59E0B" fill-opacity="0.9"/>
+    <rect x="168" y="172" width="28" height="11" rx="3" fill="#F59E0B" fill-opacity="0.9"/>
+
+    <!-- Left Fan (NVIDIA Green) -->
+    <circle cx="98" cy="120" r="32" fill="#090D14" stroke="#76B900" stroke-width="2.8"/>
+    <circle cx="98" cy="120" r="8.5" fill="#A3E635"/>
+    <path d="M98 90 C110 96 112 108 98 120 M128 120 C122 132 110 134 98 120 M98 150 C86 144 84 132 98 120 M68 120 C74 108 86 106 98 120" fill="none" stroke="#76B900" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- Right Fan (macOS Ice Blue) -->
+    <circle cx="178" cy="120" r="32" fill="#090D14" stroke="#38BDF8" stroke-width="2.8"/>
+    <circle cx="178" cy="120" r="8.5" fill="#7DD3FC"/>
+    <path d="M178 90 C190 96 192 108 178 120 M208 120 C202 132 190 134 178 120 M178 150 C166 144 164 132 178 120 M148 120 C154 108 166 106 178 120" fill="none" stroke="#38BDF8" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- Bottom Tonal Label Pill -->
+    <rect x="52" y="218" width="172" height="30" rx="15" fill="#172033" stroke="#26334D" stroke-width="1"/>
+    <text x="138" y="237.5" text-anchor="middle" font-family="SF Mono, JetBrains Mono, DejaVu Sans Mono, monospace" font-size="11.5" font-weight="700" fill="#CBD5E1">NVIDIA • EAC LINUX</text>
+  </g>
+</svg>
+
+```
+
+`setup-eac-nvidia.sh`:
+
+```sh
+#!/usr/bin/env bash
+# =============================================================================
+# eac-ubuntu-nvidia — Guided & Experimental Setup for EAC Linux v2 (Fortnite)
+# Supports: Ubuntu 24.04+, Zorin OS 18+, Linux Mint 22+, Pop!_OS / Debian
+# Focus:    NVIDIA GPUs + UEFI Secure Boot + Kernel Lockdown Integrity
+# =============================================================================
+
+set -euo pipefail
+
+VERSION="1.1.0"
+ORIG_ARGS=("$@")
+LANG_CODE=""
+MODE=""          # guided | experimental
+DRY_RUN=0
+UNINSTALL=0
+AUTO_YES=0
+SELECTED_BRANCH=""
+
+# Toggles (1 = enabled, 0 = skipped). Guided Mode keeps GRUB UX off by default.
+DO_EAC_CFG=1
+CUSTOM_EAC_LINE=""
+DO_GRUB_UX=0
+DO_NVIDIA=1
+NVIDIA_SIGN_STRATEGY="canonical" # canonical | mok
+
+EAC_CFG="/etc/default/grub.d/eac.cfg"
+GRUB_FILE="/etc/default/grub"
+GRUB_BACKUP="/etc/default/grub.eac-backup"
+MOK_DER="/var/lib/shim-signed/mok/MOK.der"
+EFI_MOK="/boot/efi/MOK.der"
+DEFAULT_EAC_ARGS="lsm=landlock,lockdown,yama,integrity,apparmor,bpf lockdown=integrity iommu.passthrough=0 intel_iommu=on sysctl.kernel.kexec_load_disabled=1"
+
+# Colors (safe fallback if not a TTY)
+if [[ -t 1 ]]; then
+  C_RESET='\033[0m'
+  C_BOLD='\033[1m'
+  C_DIM='\033[2m'
+  C_BLUE='\033[1;34m'
+  C_CYAN='\033[1;36m'
+  C_GREEN='\033[1;32m'
+  C_YELLOW='\033[1;33m'
+  C_RED='\033[1;31m'
+  C_MAGENTA='\033[1;35m'
+else
+  C_RESET='' C_BOLD='' C_DIM='' C_BLUE='' C_CYAN='' C_GREEN='' C_YELLOW='' C_RED='' C_MAGENTA=''
+fi
+
+usage() {
+  cat <<'EOF'
+Usage: sudo ./setup-eac-nvidia.sh [OPTIONS]
+
+Options:
+  --lang es|en       Set interface language (skip prompt)
+  --guided           Run Guided Mode (recommended defaults)
+  --experimental     Run Experimental / Custom Mode (step-by-step toggles)
+  --driver <branch>  NVIDIA driver branch (e.g. 580, 595, 570, 550)
+  --dry-run          Inspect system and show planned actions without modifying anything
+  --uninstall        Remove EAC GRUB config and restore grub backup
+  --yes              Skip interactive confirmation prompts
+  -h, --help         Show this help
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --lang)
+      LANG_CODE="${2:-}"
+      shift 2
+      ;;
+    --guided)
+      MODE="guided"
+      shift
+      ;;
+    --experimental|--custom)
+      MODE="experimental"
+      shift
+      ;;
+    --driver)
+      SELECTED_BRANCH="${2:-}"
+      shift 2
+      ;;
+    --dry-run)
+      DRY_RUN=1
+      shift
+      ;;
+    --uninstall)
+      UNINSTALL=1
+      shift
+      ;;
+    --yes)
+      AUTO_YES=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1"
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+msg() {
+  local es_text="$1"
+  local en_text="$2"
+  if [[ "$LANG_CODE" == "en" ]]; then
+    echo -e "$en_text"
+  else
+    echo -e "$es_text"
+  fi
+}
+
+draw_header() {
+  echo ""
+  echo -e "${C_CYAN}┌──────────────────────────────────────────────────────────────┐${C_RESET}"
+  echo -e "${C_CYAN}│${C_RESET}  ${C_BOLD}EAC Linux v2 (Fortnite) + NVIDIA Setup${C_RESET}            ${C_DIM}v${VERSION}${C_RESET}  ${C_CYAN}│${C_RESET}"
+  echo -e "${C_CYAN}│${C_RESET}  ${C_DIM}Ubuntu • Zorin OS • Linux Mint • Pop!_OS • Debian${C_RESET}           ${C_CYAN}│${C_RESET}"
+  echo -e "${C_CYAN}└──────────────────────────────────────────────────────────────┘${C_RESET}"
+}
+
+step_banner() {
+  local progress="$1"
+  local num="$2"
+  local es_title="$3"
+  local en_title="$4"
+  echo ""
+  echo -e "${C_BLUE}╭─[${C_CYAN}${progress}${C_BLUE}]────────────────────────────────────────────────────────╮${C_RESET}"
+  if [[ "$LANG_CODE" == "en" ]]; then
+    printf "${C_BLUE}│${C_RESET}  ${C_BOLD}STEP %s:${C_RESET} %-50s ${C_BLUE}│${C_RESET}\n" "$num" "$en_title"
+  else
+    printf "${C_BLUE}│${C_RESET}  ${C_BOLD}PASO %s:${C_RESET} %-50s ${C_BLUE}│${C_RESET}\n" "$num" "$es_title"
+  fi
+  echo -e "${C_BLUE}╰──────────────────────────────────────────────────────────────╯${C_RESET}"
+}
+
+badge_ok()   { echo -e "  ${C_GREEN}[ OK ]${C_RESET} $1"; }
+badge_warn() { echo -e "  ${C_YELLOW}[WARN]${C_RESET} $1"; }
+badge_err()  { echo -e "  ${C_RED}[FAIL]${C_RESET} $1"; }
+badge_info() { echo -e "  ${C_CYAN}[INFO]${C_RESET} $1"; }
+
+choose_language() {
+  if [[ "$LANG_CODE" == "es" || "$LANG_CODE" == "en" ]]; then
+    return
+  fi
+  draw_header
+  echo ""
+  echo -e "  ${C_BOLD}Select your language / Elige tu idioma:${C_RESET}"
+  echo -e "    ${C_CYAN}1)${C_RESET} Español"
+  echo -e "    ${C_CYAN}2)${C_RESET} English"
+  echo ""
+  read -rp "  Opción / Option [1/2] (default 1): " lang_choice || true
+  case "${lang_choice:-1}" in
+    2|en|EN|english|English) LANG_CODE="en" ;;
+    *) LANG_CODE="es" ;;
+  esac
+}
+
+choose_mode() {
+  if [[ "$MODE" == "guided" || "$MODE" == "experimental" ]]; then
+    return
+  fi
+  if [[ "$AUTO_YES" -eq 1 ]]; then
+    MODE="guided"
+    return
+  fi
+  echo ""
+  msg "  ${C_BOLD}Elige el modo de configuración:${C_RESET}" \
+      "  ${C_BOLD}Choose setup mode:${C_RESET}"
+  msg "    ${C_GREEN}1) Modo Guiado (Recomendado)${C_RESET} — Aplica la configuración segura automática paso a paso." \
+      "    ${C_GREEN}1) Guided Mode (Recommended)${C_RESET} — Applies the safe automatic setup step by step."
+  msg "    ${C_MAGENTA}2) Modo Experimental / Flexible${C_RESET} — Decide cada paso (parámetros EAC, GRUB, rama NVIDIA y estrategia de firma)." \
+      "    ${C_MAGENTA}2) Experimental / Custom Mode${C_RESET} — Choose every step individually (EAC flags, GRUB, NVIDIA branch & signing method)."
+  echo ""
+  read -rp "  Modo / Mode [1/2] (default 1): " mode_choice || true
+  case "${mode_choice:-1}" in
+    2|exp|experimental|custom) MODE="experimental" ;;
+    *) MODE="guided" ;;
+  esac
+}
+
+confirm_or_exit() {
+  local es_q="$1"
+  local en_q="$2"
+  if [[ "$AUTO_YES" -eq 1 || "$DRY_RUN" -eq 1 ]]; then
+    return 0
+  fi
+  local ans=""
+  if [[ "$LANG_CODE" == "en" ]]; then
+    read -rp "  $en_q [Y/n]: " ans || true
+  else
+    read -rp "  $es_q [S/n]: " ans || true
+  fi
+  case "${ans:-s}" in
+    n|N|no|NO)
+      msg "\n  ${C_YELLOW}Cancelado por el usuario. No se hicieron cambios.${C_RESET}" \
+          "\n  ${C_YELLOW}Cancelled by user. No changes were made.${C_RESET}"
+      read -rp "  Enter para cerrar / Press Enter to exit..." || true
+      exit 0
+      ;;
+  esac
+}
+
+ask_yes_no() {
+  local es_q="$1"
+  local en_q="$2"
+  local default_ans="${3:-y}"
+  if [[ "$AUTO_YES" -eq 1 || "$DRY_RUN" -eq 1 ]]; then
+    [[ "$default_ans" == "y" ]]
+    return
+  fi
+  local ans=""
+  if [[ "$LANG_CODE" == "en" ]]; then
+    read -rp "  $en_q [Y/n]: " ans || true
+  else
+    read -rp "  $es_q [S/n]: " ans || true
+  fi
+  ans="${ans:-$default_ans}"
+  [[ "$ans" =~ ^[sSyY] ]]
+}
+
+run_cmd() {
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo -e "  ${C_DIM}[dry-run] $*${C_RESET}"
+  else
+    "$@"
+  fi
+}
+
+require_root_if_writing() {
+  if [[ "$DRY_RUN" -eq 0 && "${EUID}" -ne 0 ]]; then
+    echo ""
+    msg "  ${C_YELLOW}Se necesitan permisos de administrador (sudo) para continuar.${C_RESET}" \
+        "  ${C_YELLOW}Administrator privileges (sudo) are required to continue.${C_RESET}"
+    if command -v sudo >/dev/null 2>&1; then
+      local extra_args=("--lang" "$LANG_CODE")
+      [[ -n "$MODE" ]] && extra_args+=("--${MODE}")
+      exec sudo "$0" "${extra_args[@]}" "${ORIG_ARGS[@]}"
+    else
+      badge_err "$(msg 'Ejecuta este script como root.' 'Please run this script as root.')"
+      read -rp "  Enter para cerrar / Press Enter to close..." || true
+      exit 1
+    fi
+  fi
+}
+
+handle_uninstall() {
+  require_root_if_writing
+  step_banner "↺" "↺" "Revertir configuración de EAC Linux v2" "Revert EAC Linux v2 Configuration"
+  if [[ -f "$EAC_CFG" ]]; then
+    run_cmd rm -f "$EAC_CFG"
+    badge_ok "$(msg "Eliminado: $EAC_CFG" "Removed: $EAC_CFG")"
+  else
+    badge_info "$(msg "No existía $EAC_CFG" "$EAC_CFG was not present")"
+  fi
+  if [[ -f "$GRUB_BACKUP" ]]; then
+    run_cmd cp "$GRUB_BACKUP" "$GRUB_FILE"
+    badge_ok "$(msg "Restaurado respaldo: $GRUB_FILE" "Restored backup: $GRUB_FILE")"
+  fi
+  run_cmd update-grub
+  echo ""
+  badge_ok "$(msg 'Listo. Reinicia para volver al arranque normal.' 'Done. Reboot to return to normal boot parameters.')"
+  if [[ "$AUTO_YES" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
+    read -rp "  Presiona Enter para salir / Press Enter to exit..." || true
+  fi
+  exit 0
+}
+
+detect_system() {
+  KVER="$(uname -r)"
+  DISTRO_NAME="$(. /etc/os-release 2>/dev/null && echo "${PRETTY_NAME:-Linux}" || echo "Linux")"
+  CPU_VENDOR="$(grep -m1 -oE 'AuthenticAMD|GenuineIntel' /proc/cpuinfo 2>/dev/null || echo "Unknown")"
+  HAS_NVIDIA_PCI="$(lspci 2>/dev/null | grep -iE 'vga|3d|display' | grep -i nvidia || true)"
+
+  if command -v mokutil >/dev/null 2>&1; then
+    SB_STATE="$(mokutil --sb-state 2>/dev/null || echo "unknown")"
+  else
+    SB_STATE="mokutil_missing"
+  fi
+
+  if [[ -e /dev/tpmrm0 || -d /sys/class/tpm/tpm0 ]]; then
+    TPM_STATE="present"
+  else
+    TPM_STATE="missing"
+  fi
+
+  CURRENT_DRV_PKG="$(dpkg-query -W -f='${Package} (${Version})\n' 'nvidia-driver-*' 2>/dev/null | grep -v 'binary' | head -n1 || true)"
+  CURRENT_BRANCH="$(echo "$CURRENT_DRV_PKG" | sed -nE 's/^nvidia-driver-([0-9]+).*/\1/p')"
+  ACTIVE_SMI="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -n1 || true)"
+  DKMS_LIST="$(dkms status nvidia 2>/dev/null || true)"
+}
+
+choose_driver_branch() {
+  if [[ -n "$SELECTED_BRANCH" ]]; then
+    return
+  fi
+
+  local rec_branch="580"
+  echo ""
+  msg "  ${C_BOLD}Guía rápida de drivers NVIDIA para EAC + Secure Boot:${C_RESET}" \
+      "  ${C_BOLD}Quick NVIDIA driver guide for EAC + Secure Boot:${C_RESET}"
+  msg "    • ${C_GREEN}580 (Recomendado):${C_RESET} Rama estable con módulos firmados por Ubuntu/Canonical." \
+      "    • ${C_GREEN}580 (Recommended):${C_RESET} Stable branch with Ubuntu/Canonical pre-signed modules."
+  msg "    • ${C_YELLOW}595:${C_RESET} En algunos equipos con iommu.passthrough=0 + lockdown puede fallar al asignar memoria DRM o carecer de módulos firmados en ciertos kernels." \
+      "    • ${C_YELLOW}595:${C_RESET} On some laptops with iommu.passthrough=0 + lockdown it may fail DRM memory allocation or lack signed modules for older kernels."
+  msg "    • ${C_DIM}570 / 550:${C_RESET} Respaldo si tu repo no ofrece 580." \
+      "    • ${C_DIM}570 / 550:${C_RESET} Fallback if your repo does not offer 580."
+
+  echo ""
+  msg "  ${C_BOLD}Estrategia de firma para Secure Boot (Sin MOK vs. MOK):${C_RESET}" \
+      "  ${C_BOLD}Secure Boot Signing Strategy (No-MOK vs. MOK):${C_RESET}"
+  msg "    • ${C_GREEN}Práctica — Sin MOK (Por defecto en Modo Guiado):${C_RESET} usa el módulo oficial firmado por Canonical y retira DKMS local. Cero pantallas azules al reiniciar." \
+      "    • ${C_GREEN}Practical — No MOK (Default in Guided Mode):${C_RESET} uses Ubuntu/Canonical's pre-signed module and removes local DKMS. Zero blue BIOS screens on reboot."
+  msg "    • ${C_YELLOW}Avanzada — Llave MOK (Solo Modo Experimental):${C_RESET} útil si usas un kernel custom sin paquete firmado (sirve para futuras actualizaciones), pero exige navegar la pantalla azul MOK Management al reiniciar." \
+      "    • ${C_YELLOW}Advanced — MOK Key (Experimental Mode only):${C_RESET} useful for custom kernels without pre-signed packages (persists across updates), but requires navigating the blue MOK Management screen at reboot."
+
+  if [[ "$AUTO_YES" -eq 1 || "$DRY_RUN" -eq 1 ]]; then
+    SELECTED_BRANCH="$rec_branch"
+    return
+  fi
+
+  echo ""
+  if [[ -n "$CURRENT_BRANCH" ]]; then
+    msg "  Tu rama actual detectada es: ${C_CYAN}${CURRENT_BRANCH}${C_RESET}" \
+        "  Your detected current branch is: ${C_CYAN}${CURRENT_BRANCH}${C_RESET}"
+  fi
+  if [[ "$LANG_CODE" == "en" ]]; then
+    read -rp "  Which NVIDIA branch do you want to use? [580/595/570/550] (default 580): " br || true
+  else
+    read -rp "  ¿Qué rama NVIDIA quieres usar? [580/595/570/550] (por defecto 580): " br || true
+  fi
+  SELECTED_BRANCH="${br:-$rec_branch}"
+}
+
+configure_experimental_options() {
+  echo ""
+  msg "  ${C_MAGENTA}${C_BOLD}Configuración flexible (Modo Experimental):${C_RESET}" \
+      "  ${C_MAGENTA}${C_BOLD}Flexible Configuration (Experimental Mode):${C_RESET}"
+
+  if ask_yes_no "1) ¿Configurar parámetros EAC Linux v2 en ${EAC_CFG}?" "1) Configure EAC Linux v2 boot flags in ${EAC_CFG}?" "y"; then
+    DO_EAC_CFG=1
+    if [[ "$AUTO_YES" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
+      echo -e "     ${C_DIM}Default: ${DEFAULT_EAC_ARGS}${C_RESET}"
+      if ask_yes_no "   ¿Quieres editar manualmente los flags del kernel?" "   Do you want to manually edit the kernel flags?" "n"; then
+        read -rp "   Flags: " CUSTOM_EAC_LINE || true
+      fi
+    fi
+  else
+    DO_EAC_CFG=0
+  fi
+
+  if ask_yes_no "2) [Diagnóstico opcional] ¿Activar menú GRUB visible (3s) y logs persistentes (/var/log/journal)?" "2) [Optional diagnostics] Enable 3s visible GRUB menu and persistent logs (/var/log/journal)?" "n"; then
+    DO_GRUB_UX=1
+  else
+    DO_GRUB_UX=0
+  fi
+
+  if ask_yes_no "3) ¿Instalar / ajustar el driver NVIDIA?" "3) Install / configure the NVIDIA driver?" "y"; then
+    DO_NVIDIA=1
+    choose_driver_branch
+    if [[ "$AUTO_YES" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
+      echo ""
+      msg "   ${C_YELLOW}⚠ Advertencia sobre MOK:${C_RESET} la opción MOK requiere interactuar con la pantalla azul del BIOS al reiniciar." \
+          "   ${C_YELLOW}⚠ MOK Warning:${C_RESET} the MOK option requires navigating a blue BIOS/UEFI screen on reboot."
+      msg "   Elige estrategia de firma para Secure Boot:" "   Choose Secure Boot signing strategy:"
+      msg "     a) Práctica (Sin MOK — Recomendada): módulo pre-firmado Canonical + limpiar DKMS" \
+          "     a) Practical (No MOK — Recommended): Canonical pre-signed module + clean DKMS"
+      msg "     b) Avanzada (MOK): forzar DKMS + copiar/importar llave MOK (/boot/efi/MOK.der)" \
+          "     b) Advanced (MOK): force DKMS + copy/import MOK key (/boot/efi/MOK.der)"
+      read -rp "   Opción / Option [a/b] (default a): " strat || true
+      case "${strat:-a}" in
+        b|B|mok) NVIDIA_SIGN_STRATEGY="mok" ;;
+        *) NVIDIA_SIGN_STRATEGY="canonical" ;;
+      esac
+    fi
+  else
+    DO_NVIDIA=0
+  fi
+}
+
+main() {
+  choose_language
+  if [[ "$UNINSTALL" -eq 1 ]]; then
+    handle_uninstall
+  fi
+
+  choose_mode
+  require_root_if_writing
+
+  draw_header
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo ""
+    badge_warn "$(msg 'MODO SIMULACIÓN (DRY-RUN) — No se modificará ningún archivo' 'DRY-RUN MODE — No files will be modified')"
+  fi
+  if [[ "$MODE" == "experimental" ]]; then
+    badge_info "$(msg 'Modo activo: Experimental / Flexible' 'Active mode: Experimental / Custom')"
+  else
+    badge_info "$(msg 'Modo activo: Guiado (Recomendado)' 'Active mode: Guided (Recommended)')"
+  fi
+
+  # ---------------------------------------------------------------------------
+  # STEP 1: System Diagnosis
+  # ---------------------------------------------------------------------------
+  step_banner "■□□□" "1/4" "Diagnóstico de tu equipo" "System Diagnosis"
+  detect_system
+
+  badge_info "$(msg "Sistema:    ${C_BOLD}${DISTRO_NAME}${C_RESET}" "OS:         ${C_BOLD}${DISTRO_NAME}${C_RESET}")"
+  badge_info "$(msg "Kernel:     ${C_BOLD}${KVER}${C_RESET}" "Kernel:     ${C_BOLD}${KVER}${C_RESET}")"
+  badge_info "$(msg "CPU:        ${CPU_VENDOR}" "CPU:        ${CPU_VENDOR}")"
+
+  if [[ -n "$HAS_NVIDIA_PCI" ]]; then
+    badge_ok "GPU NVIDIA: ${HAS_NVIDIA_PCI}"
+  else
+    badge_err "$(msg 'GPU NVIDIA: No detectada en lspci' 'NVIDIA GPU: Not detected in lspci')"
+  fi
+
+  if echo "$SB_STATE" | grep -qi "enabled"; then
+    badge_ok "Secure Boot: ON ($SB_STATE)"
+  else
+    badge_warn "$(msg "Secure Boot: OFF / No verificado ($SB_STATE) — EAC v2 exige activarlo en BIOS" \
+                      "Secure Boot: OFF / Unverified ($SB_STATE) — EAC v2 requires enabling it in BIOS")"
+  fi
+
+  if [[ "$TPM_STATE" == "present" ]]; then
+    badge_ok "TPM 2.0: $(msg 'Detectado' 'Detected')"
+  else
+    badge_warn "TPM 2.0: $(msg 'No detectado (/dev/tpmrm0)' 'Not detected (/dev/tpmrm0)')"
+  fi
+
+  if [[ -n "$CURRENT_DRV_PKG" ]]; then
+    badge_info "Driver pkg: ${CURRENT_DRV_PKG}"
+  else
+    badge_warn "$(msg 'Driver pkg: Ninguno detectado' 'Driver pkg: None detected')"
+  fi
+
+  if [[ -n "$ACTIVE_SMI" ]]; then
+    badge_ok "$(msg "Driver vivo: ${ACTIVE_SMI} (cargado)" "Live driver: ${ACTIVE_SMI} (loaded)")"
+  else
+    badge_warn "$(msg "Driver vivo: No cargado en ${KVER}" "Live driver: Not loaded on ${KVER}")"
+  fi
+
+  if [[ "$CURRENT_BRANCH" == "595" ]]; then
+    echo ""
+    badge_warn "$(msg 'Tienes la rama 595. Se recomienda cambiar a 580 para evitar fallos DRM o de firma.' \
+                      'Branch 595 detected. Switching to 580 is recommended to avoid DRM or signing issues.')"
+  fi
+
+  # Check other installed kernels for missing signed NVIDIA packages
+  local other_kernels
+  other_kernels="$(ls /boot/vmlinuz-* 2>/dev/null | sed 's|/boot/vmlinuz-||' | sort -u || true)"
+  if [[ -n "$other_kernels" ]]; then
+    local missing_k=""
+    while IFS= read -r kv; do
+      [[ -z "$kv" ]] && continue
+      if ! dpkg-query -W -f='${db:Status-Abbrev}\n' "linux-modules-nvidia-*-${kv}" 2>/dev/null | grep -q '^ii'; then
+        missing_k+="${kv} "
+      fi
+    done <<< "$other_kernels"
+    if [[ -n "$missing_k" ]]; then
+      badge_warn "$(msg "Kernels instalados sin módulo NVIDIA pre-firmado: ${missing_k}" \
+                        "Installed kernels without a pre-signed NVIDIA module: ${missing_k}")"
+      msg "    ${C_DIM}Si actualizas a un kernel sin módulo firmado, NVIDIA puede fallar con Secure Boot.${C_RESET}" \
+          "    ${C_DIM}If you boot into a kernel without a signed module, NVIDIA may fail under Secure Boot.${C_RESET}"
+    fi
+  fi
+
+  if [[ "$MODE" == "experimental" ]]; then
+    configure_experimental_options
+  else
+    DO_GRUB_UX=0
+    choose_driver_branch
+    echo ""
+    msg "  ${C_BOLD}Resumen de lo que hará el Modo Guiado (mínimo y limpio):${C_RESET}" \
+        "  ${C_BOLD}Summary of Guided Mode actions (minimal & clean):${C_RESET}"
+    msg "    1. Configurar EAC Linux v2 en ${EAC_CFG} (con respaldo de ${GRUB_FILE})." \
+        "    1. Configure EAC Linux v2 in ${EAC_CFG} (backing up ${GRUB_FILE})."
+    msg "    2. Instalar NVIDIA ${SELECTED_BRANCH} con módulos pre-firmados por Canonical (sin MOK)." \
+        "    2. Install NVIDIA ${SELECTED_BRANCH} with Canonical pre-signed modules (no MOK)."
+    msg "    ${C_DIM}Nota: Tu menú GRUB y logs no se modifican en Modo Guiado (disponible en --experimental).${C_RESET}" \
+        "    ${C_DIM}Note: Your GRUB menu and logs are untouched in Guided Mode (available in --experimental).${C_RESET}"
+    echo ""
+    confirm_or_exit "¿Deseas continuar y aplicar estos cambios?" "Do you want to continue and apply these changes?"
+  fi
+
+  # ---------------------------------------------------------------------------
+  # STEP 2: GRUB & Boot Safety
+  # ---------------------------------------------------------------------------
+  step_banner "■■□□" "2/4" "Configurando GRUB y respaldo seguro" "Configuring GRUB and Safe Fallback"
+
+  if [[ "$DO_EAC_CFG" -eq 1 || "$DO_GRUB_UX" -eq 1 ]]; then
+    if [[ -f "$GRUB_FILE" && ! -f "$GRUB_BACKUP" ]]; then
+      run_cmd cp "$GRUB_FILE" "$GRUB_BACKUP"
+      badge_ok "$(msg "Respaldo guardado: $GRUB_BACKUP" "Backup saved: $GRUB_BACKUP")"
+    fi
+  fi
+
+  if [[ "$DO_EAC_CFG" -eq 1 ]]; then
+    local eac_args="${CUSTOM_EAC_LINE:-$DEFAULT_EAC_ARGS}"
+    run_cmd mkdir -p /etc/default/grub.d
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo -e "  ${C_DIM}[dry-run] write $EAC_CFG ($eac_args)${C_RESET}"
+    else
+      cat <<EOF > "$EAC_CFG"
+# EAC Linux v2 (Fortnite) boot integrity flags
+GRUB_CMDLINE_LINUX_DEFAULT="\$GRUB_CMDLINE_LINUX_DEFAULT ${eac_args}"
+EOF
+    fi
+    badge_ok "$(msg "Escrito: $EAC_CFG" "Written: $EAC_CFG")"
+  else
+    badge_info "$(msg 'Paso omitido: eac.cfg' 'Skipped: eac.cfg')"
+  fi
+
+  if [[ "$DO_GRUB_UX" -eq 1 ]]; then
+    run_cmd mkdir -p /var/log/journal
+    if [[ -f "$GRUB_FILE" ]]; then
+      run_cmd sed -i 's/GRUB_TIMEOUT_STYLE=hidden/GRUB_TIMEOUT_STYLE=menu/; s/GRUB_TIMEOUT=0/GRUB_TIMEOUT=3/' "$GRUB_FILE"
+    fi
+    badge_ok "$(msg 'GRUB visible 3s + /var/log/journal activados.' '3s visible GRUB + /var/log/journal enabled.')"
+  else
+    badge_info "$(msg 'Paso omitido: menú GRUB y journal' 'Skipped: GRUB menu & journal')"
+  fi
+
+  if [[ "$DO_EAC_CFG" -eq 1 || "$DO_GRUB_UX" -eq 1 ]]; then
+    run_cmd update-grub
+    badge_ok "$(msg 'GRUB regenerado.' 'GRUB regenerated.')"
+  fi
+
+  # ---------------------------------------------------------------------------
+  # STEP 3: Signed NVIDIA Driver & DKMS Conflict Resolution
+  # ---------------------------------------------------------------------------
+  step_banner "■■■□" "3/4" "Configurando driver NVIDIA" "Configuring NVIDIA Driver"
+
+  if [[ "$DO_NVIDIA" -eq 0 ]]; then
+    badge_info "$(msg 'Paso omitido por el usuario: driver NVIDIA' 'Skipped by user: NVIDIA driver')"
+  else
+    run_cmd apt-get update
+    run_cmd apt-get install -y mokutil "nvidia-driver-${SELECTED_BRANCH}"
+
+    local signed_pkg="linux-modules-nvidia-${SELECTED_BRANCH}-${KVER}"
+    if [[ "$NVIDIA_SIGN_STRATEGY" == "canonical" ]] && apt-cache show "$signed_pkg" >/dev/null 2>&1; then
+      badge_ok "$(msg "Paquete pre-firmado disponible: $signed_pkg" "Pre-signed package available: $signed_pkg")"
+      run_cmd apt-get install -y "$signed_pkg"
+
+      if [[ -n "$DKMS_LIST" ]]; then
+        local dkms_ver
+        dkms_ver="$(echo "$DKMS_LIST" | head -n1 | sed -nE 's/^nvidia\/([^,]+),.*/\1/p')"
+        if [[ -n "$dkms_ver" ]]; then
+          badge_info "$(msg "Retirando copia DKMS sin firma ($dkms_ver)..." "Removing unsigned DKMS copy ($dkms_ver)...")"
+          run_cmd dkms remove -m nvidia -v "$dkms_ver" -k "$KVER" || true
+          run_cmd depmod -a "$KVER" || true
+        fi
+      fi
+    else
+      if [[ "$MODE" == "guided" ]]; then
+        badge_warn "$(msg "No existe paquete pre-firmado exacto para ${KVER}." "No exact pre-signed package exists for ${KVER}.")"
+        msg "    • En Modo Guiado NO se activa MOK automáticamente para evitar bloqueos en pantalla azul." \
+            "    • Guided Mode does NOT auto-trigger MOK to avoid confusing blue BIOS screens."
+        msg "    • Opciones: (1) usar un kernel estándar Ubuntu con paquete firmado, o (2) ejecutar --experimental y elegir MOK." \
+            "    • Options: (1) use a standard Ubuntu kernel with a signed package, or (2) run --experimental and pick MOK."
+      else
+        badge_warn "$(msg "Usando flujo DKMS + llave MOK para ${KVER}." "Using DKMS + MOK key flow for ${KVER}.")"
+        if [[ -f "$MOK_DER" && -d /boot/efi ]]; then
+          run_cmd cp "$MOK_DER" "$EFI_MOK"
+          badge_ok "$(msg "Llave copiada a ${EFI_MOK}" "Key copied to ${EFI_MOK}")"
+          if [[ "$DRY_RUN" -eq 0 ]]; then
+            mokutil --import "$MOK_DER" || true
+          else
+            echo -e "  ${C_DIM}[dry-run] mokutil --import $MOK_DER${C_RESET}"
+          fi
+        fi
+      fi
+    fi
+  fi
+
+  # ---------------------------------------------------------------------------
+  # STEP 4: Final Instructions
+  # ---------------------------------------------------------------------------
+  step_banner "■■■■" "4/4" "Pasos finales y verificación" "Final Steps & Verification"
+
+  msg "  1. ${C_BOLD}Reinicia tu computadora.${C_RESET}" \
+      "  1. ${C_BOLD}Reboot your computer.${C_RESET}"
+  msg "  2. Si aparece la pantalla azul ${C_CYAN}MOK Management${C_RESET}:" \
+      "  2. If the blue ${C_CYAN}MOK Management${C_RESET} screen appears:"
+  msg "       • Elige ${C_GREEN}Enroll MOK${C_RESET} -> Continue -> Yes -> tu contraseña -> Reboot." \
+      "       • Choose ${C_GREEN}Enroll MOK${C_RESET} -> Continue -> Yes -> your password -> Reboot."
+  msg "       • Si solo ves 'Enroll key from disk' vs 'hash': elige ${C_GREEN}Enroll key from disk -> EFI -> MOK.der${C_RESET} (nunca hash)." \
+      "       • If you only see 'Enroll key from disk' vs 'hash': choose ${C_GREEN}Enroll key from disk -> EFI -> MOK.der${C_RESET} (never hash)."
+  msg "  3. Al volver al escritorio, comprueba todo con:" \
+      "  3. Once back on your desktop, verify with:"
+  echo -e "       ${C_CYAN}nvidia-smi${C_RESET}"
+  echo -e "       ${C_CYAN}cat /sys/kernel/security/lockdown${C_RESET}         ${C_DIM}# [integrity]${C_RESET}"
+  echo -e "       ${C_CYAN}cat /proc/sys/kernel/kexec_load_disabled${C_RESET}  ${C_DIM}# 1${C_RESET}"
+  echo ""
+  msg "  ${C_DIM}Para revertir GRUB en cualquier momento: sudo $0 --uninstall${C_RESET}" \
+      "  ${C_DIM}To revert GRUB changes at any time: sudo $0 --uninstall${C_RESET}"
+  echo ""
+
+  if [[ "$AUTO_YES" -eq 0 && "$DRY_RUN" -eq 0 ]]; then
+    read -rp "  Presiona Enter para salir / Press Enter to exit..." || true
+  fi
+}
+
+main
+
+```
