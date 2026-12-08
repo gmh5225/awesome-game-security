@@ -180,6 +180,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [big5-decode-ida](entities/big5-decode-ida.md) — IDA plugin: decode bytes as Big5 (Python; cheat / IDA Plugins)
 - [BigBaseV2](entities/bigbasev2.md) — GTA V C++/Lua mod-menu base (rendering / modding / hooking; cheat / game:gta5; gmh5225)
 - [BigWhiteTool](entities/bigwhite-tool.md) — Android native UE memory/SDK utility (C/C++ NDK; GName/GObject metadata traversal, process R/W, SDK dump; ImGui Vulkan/OpenGL overlay; offset finding + runtime inspection; BigWhite666; cheat / [SDK Dump For Android])
+- [Bills Must Be Paid Save Editor](entities/bills-must-be-paid-editor.md) — mubix; Go *Bills Must Be Paid* Windows save editor (loopback UI; Steam LocalLow discovery; Unity JSON v5; byte-preserving field splices; economy/progression edits; verified backups + Windows replace writes; cheat / Save)
 - [abyss](entities/abyss.md) — Android system call hook (C/C++; asset pipelines, SDK generation, hooking; cheat / RE tools)
 - [abyss-engine](entities/abyss-engine.md) — clean-room classic ARPG engine reimplementation (AbyssEngine; C; SDL2/FFmpeg/zlib/libarchive; rendering, audio, scene management, MPQ assets; cross-platform; modding/legacy-behavior research; Game Engine / source; `[ARPG]`)
 - [Ab1BaS GameCheck](entities/ab1bas-gamecheck.md) — ab1bas0 read-only PowerShell crash and FACEIT/Vanguard/EAC/BattlEye compatibility diagnostics (Secure Boot/TPM/HVCI, AC services, conflicts; no admin/network; desktop+clipboard report; Anti Cheat)

@@ -23,4 +23,4 @@ Unofficial desktop save editor for the Steam game *No Asteroids* (mubix/no_aster
 
 ## Related
 
-[[scrap-scrap-editor]] · [[pal-edit]] · [[lx-save-editor]] · [[netview]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]]
+[[bills-must-be-paid-editor]] · [[scrap-scrap-editor]] · [[pal-edit]] · [[lx-save-editor]] · [[netview]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]]

@@ -23,4 +23,4 @@ Unofficial offline save editor for the SCRAPSCRAP PC game (mubix/scrap_scrap_edi
 
 ## Related
 
-[[no-asteroids-editor]] · [[pal-edit]] · [[lx-save-editor]] · [[netview]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]]
+[[bills-must-be-paid-editor]] · [[no-asteroids-editor]] · [[pal-edit]] · [[lx-save-editor]] · [[netview]] · [[overviews/game-hacking]] · [[overviews/reverse-engineering]]
