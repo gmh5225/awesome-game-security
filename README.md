@@ -3827,6 +3827,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/AimTuxOfficial/AimTux [Linux]
 - https://github.com/seksea/gamesneeze [Linux]
 - https://github.com/otvv/csgo-linux-cheat-sdk [Linux]
+- https://github.com/infurik/lol- [Minimal Linux CS:GO overlay (ESP, spectators) with SDL/Paint hooks and a build/load toolbox]
 - https://github.com/EternityX/DEADCELL-CSGO
 - https://github.com/nbqofficial/kernel-csgo
 - https://github.com/HeathHowren/CSGO-Cheats
@@ -4509,6 +4510,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://technology.riotgames.com/news/riots-approach-anti-cheat
 - https://github.com/gmh5225/WeirdAntiCheatIdeas
 - https://github.com/xhscfq/anti-cheat-research-index [Structured research index covering anti-cheat architecture, Windows kernel security, VT-x/EPT virtualization, graphics integrity, and reverse engineering references]
+- https://github.com/randheimer/anticheat-mechanisms-explained [Chaptered reverse-engineering write-ups on BattlEye and EasyAntiCheat kernel drivers (architecture, HWID telemetry, integrity checks, and comparisons)]
 - https://github.com/ANTI-CHEAT-OBSERVATORY/ANTI-CHEAT-OBSERVATORY.github.io [Version-scoped, source-backed anti-cheat catalog (Astro/TypeScript) with scoped claims, evidence origins, dispute handling, and static GitHub Pages export]
 - https://github.com/thexin7/kernel-cve-analysis [Defensive write-ups on publicly disclosed Windows kernel CVEs from an anti-cheat/EDR telemetry and mitigation perspective]
 - https://github.com/gmh5225/AntiCheat-chrysalis
@@ -4684,6 +4686,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/frkngksl/HintInject [Hint/Name Table]
 - https://github.com/ClaudiuGeorgiu/Obfuscapk [Android]
 - https://github.com/beto2-dev/Hyapk [Android APK/game protection packer with per-method VMP (HyVm), dex2c, smali renaming, resource encryption, and anti-tamper/anti-debug/anti-Frida/anti-root checks]
+- https://github.com/anon4you/dex2c [Termux-oriented Dalvik-to-C++ JNI compiler for APK hardening with optional OLLVM, in-memory packed natives, and RegisterNatives support]
 - https://github.com/magnussen7/Embuche [ELF]
 - https://github.com/EgeBalci/amber
 - https://github.com/SamLarenN/PePacker
