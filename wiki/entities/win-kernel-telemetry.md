@@ -39,4 +39,4 @@ Hands-on **Windows kernel driver lab** (dancing4am/win-kernel-telemetry) teachin
 
 ## Related
 
-[[kernel-callbacks]] · [[kernel-ac]] · [[mini-anti-cheat-v2]] · [[peregrine-anticheat]] · [[overviews/anti-cheat]] · [[overviews/windows-kernel]]
+[[kernel-callbacks]] · [[kernel-ac]] · [[mini-anti-cheat-v2]] · [[amandykovxd-anticheat]] · [[peregrine-anticheat]] · [[overviews/anti-cheat]] · [[overviews/windows-kernel]]
