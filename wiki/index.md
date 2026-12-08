@@ -3917,6 +3917,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [smo-recomp](entities/smo-recomp.md) — *Super Mario Odyssey* Switch 1.4.1 AArch64 static recomp to native Windows x64 (Python lifter→C; Clang build; Unicorn per-function difftest; custom Switch runtime + NVN→Vulkan/Maxwell→SPIR-V; SDL3 input; BYO decrypted dump; Coz-0; Cheat / Source)
 - [scc](entities/scc.md) — open-source shellcode compiler (Vector35; C/C++ CMake; compact PIC output; Binary Ninja integration; internal CTF origin; shellcode compiler / exploit-dev codegen)
 - [scfw](entities/scfw.md) — cross-platform C++ Windows shellcode framework (AC shellcode engine & tricks)
+- [SCRAPSCRAP Save Workshop](entities/scrap-scrap-editor.md) — mubix; Go offline SCRAPSCRAP save editor (loopback HTTP UI; gzip-JSON world saves v3; inventory/OS/upgrades; backups, write locks, review-before-write; cheat / Save)
 - [scrcpy](entities/scrcpy.md) — upstream Android screen mirror/control over USB/TCP (C/Java; audio, recording, virtual display, HID input; low latency; no root; Genymobile)
 - [screencapture](entities/screencapture.md) — Windows DXGI Desktop Duplication capture library (C++/C#; multi-monitor GPU copy; `[DX11]`)
 - [screenshot](entities/screenshot.md) — Windows capture-method comparison (BitBlt/DDA/PrintWindow/DWM; AC screenshot research; README `[BitBlt]`; gmh5225)
