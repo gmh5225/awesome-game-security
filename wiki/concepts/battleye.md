@@ -45,7 +45,8 @@ sources:
   - wiki/sources/descriptions/AkitaYui__AkHeartbeat-BE.md
   - wiki/sources/descriptions/Aki2k__BEDaisy.md
   - wiki/sources/descriptions/brandenbailey23__r6-siege-battleye-launch-bug.md
-updated: 2026-09-09
+  - wiki/sources/descriptions/randheimer__anticheat-mechanisms-explained.md
+updated: 2026-12-08
 confidence: medium
 ---
 
@@ -109,6 +110,8 @@ BEDaisy APC instrumentation is studied via [[goodeye]]: a kernel callback runs i
 
 [[bedaisy-reversal]] (dllcrt0) documents the full scope of BEDaisy kernel checks and reporting: integrity validation, callback enumeration, HAL table verification, manual-mapped driver detection, object handle protection, filesystem minifilter checks, physical memory scanning, CSRSS integrity validation, graphics component verification, and thread/image notification callbacks. (source: wiki/sources/descriptions/dllcrt0__bedaisy-reversal.md)
 
+Chaptered dual-vendor kernel AC documentation [[anticheat-mechanisms-explained]] (randheimer; static markdown; **BEDaisy.sys** on GTA V plus **EasyAntiCheat_EOS.sys** on Fortnite/EOS) maps driver lifecycles, HWID telemetry (ACPI/SMBIOS/storage/GPU), integrity and anti-tamper paths, loaded-driver and certificate-store audits, and process/thread subsystem checks with BattlEye↔EAC comparisons—guide-lane reference beside IOCTL-focused dumps such as [[battleye-re]]. (source: wiki/sources/descriptions/randheimer__anticheat-mechanisms-explained.md)
+
 [[battleye-shellcode]] (dllcrt0) publishes decompiled BE user-mode shellcode modules for runtime integrity checks: AutoHotKey detection, swap-chain [[present-hook]] scanning, and stack-walking return-address validation—complementing dump/reimplement samples such as [[be-battleye-shellcode]] with readable scan-stage source. (source: wiki/sources/descriptions/dllcrt0__battleye-shellcode.md)
 
 [[battleye-decryption]] (dllcrt0) decrypts BattlEye's multi-layered encrypted communication packets between **BEService** and **BEDaisy** over named pipes—XOR-based generic packet decryption, hardware-information crypto, and second-stage key-derived routines for client↔driver protocol RE. (source: wiki/sources/descriptions/dllcrt0__battleye-decryption.md)
@@ -129,4 +132,4 @@ GTA V Enhanced BattlEye integration research such as [[akheartbeat-be]] (AkitaYu
 
 ## Related
 
-[[easy-anti-cheat]] · [[vanguard]] · [[pubg-p2c-re]] · [[dayz-server-battleye-remover]] · [[akheartbeat-be]] · [[battleye-re]] · [[bedaisy-reversal]] · [[battleye-decryption]] · [[battleye-shellcode]] · [[blindeye]] · [[be-shellcode]] · [[be-battleye-shellcode]] · [[be-shellcode-dump]] · [[be-shellcode-tester]] · [[battleye-shellcode-dumper]] · [[battleye-region-walking]] · [[battleye-rust]] · [[battleye-handler-bypass]] · [[badeye]] · [[bedaisy]] · [[bedaisy-bypass]] · [[be-forcer-fortnite]] · [[be-emulator]] · [[beclient]] · [[beservice-intcallbacks]] · [[arma3beclient]] · [[r6-external]] · [[r6s-external-v2]] · [[external-r6s-cheat]] · [[r6-cheat-dumper]] · [[rainbow-6-siege-cheat]] · [[rainbow-six-siege-rs6-external-esp-aimbot-hack-cheat]] · [[r6s-internal-cheat]] · [[r6-internal-v3]] · [[r6-siege-battleye-launch-bug]] · [[fakeeye]] · [[noeye]] · [[goodeye]] · [[splendid-implanter]] · [[battleye-user-mode-bypass]] · [[system-thread-finder]] · [[stealth-sytem-thread-finder-be]] · [[skiphook]] · [[present-hook-detection]] · [[present-hook]] · [[libelevate]] · [[overviews/anti-cheat]] · [[kernel-callbacks]]
+[[anticheat-mechanisms-explained]] · [[easy-anti-cheat]] · [[vanguard]] · [[pubg-p2c-re]] · [[dayz-server-battleye-remover]] · [[akheartbeat-be]] · [[battleye-re]] · [[bedaisy-reversal]] · [[battleye-decryption]] · [[battleye-shellcode]] · [[blindeye]] · [[be-shellcode]] · [[be-battleye-shellcode]] · [[be-shellcode-dump]] · [[be-shellcode-tester]] · [[battleye-shellcode-dumper]] · [[battleye-region-walking]] · [[battleye-rust]] · [[battleye-handler-bypass]] · [[badeye]] · [[bedaisy]] · [[bedaisy-bypass]] · [[be-forcer-fortnite]] · [[be-emulator]] · [[beclient]] · [[beservice-intcallbacks]] · [[arma3beclient]] · [[r6-external]] · [[r6s-external-v2]] · [[external-r6s-cheat]] · [[r6-cheat-dumper]] · [[rainbow-6-siege-cheat]] · [[rainbow-six-siege-rs6-external-esp-aimbot-hack-cheat]] · [[r6s-internal-cheat]] · [[r6-internal-v3]] · [[r6-siege-battleye-launch-bug]] · [[fakeeye]] · [[noeye]] · [[goodeye]] · [[splendid-implanter]] · [[battleye-user-mode-bypass]] · [[system-thread-finder]] · [[stealth-sytem-thread-finder-be]] · [[skiphook]] · [[present-hook-detection]] · [[present-hook]] · [[libelevate]] · [[overviews/anti-cheat]] · [[kernel-callbacks]]
