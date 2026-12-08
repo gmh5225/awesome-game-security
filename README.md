@@ -5315,6 +5315,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/87andrewh/DeepAimDetector [Deep Learning]
 - https://github.com/waldo-vision/waldo [Deep Learning]
 - https://github.com/waldo-vision/aimbot-detection-prototype [Deep Learning]
+- https://github.com/KrTeaparty/FPS_game_cheat_detection [Research code and I3D feature assets for video-based FPS cheat/bot detection with HUD masking audit and same-match evaluation]
 - https://github.com/gmh5225/anti-cheat [Deep Learning for CSGO]
 - https://github.com/hkx3upper/Karlann [Keyboard]
 - https://github.com/AsuNa-jp/HotkeybasedKeyloggerDetector [Detect RegisterHotKey API]
