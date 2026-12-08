@@ -70,7 +70,8 @@ sources:
   - wiki/sources/descriptions/bvishwesh__AntiCheat-Engine.md
   - wiki/sources/descriptions/PanodManodee__AntiCheat-with-XGBoost.md
   - wiki/sources/descriptions/Shri-abi__anti-cheat-aimbot-reanalysis.md
-updated: 2026-12-05
+  - wiki/sources/descriptions/KrTeaparty__FPS_game_cheat_detection.md
+updated: 2026-12-08
 confidence: medium
 ---
 
@@ -140,6 +141,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[deepaimdetector]] — 87andrewh SourceTV demo LSTM prototype (Go demo parser → view-angle delta + crosshair-to-target angular features around attack events; Python notebooks; classifies legit-aimbot-assisted gunfights; research experiment; Anti Cheat / Deep Learning) (source: wiki/sources/descriptions/87andrewh__DeepAimDetector.md)
 - [[yaacs-anticheat]] — oykuoner CS2 demo pitch/yaw telemetry research pipeline (Python; demoparser2 HLTV parsing; 100-tick spatiotemporal features from Fitts' Law + Minimum Jerk Model; heuristic rule engine vs Random Forest; synthetic + real datasets for honest/pro/aimbot/humanised-evasion profiles; privacy-preserving server-side aimbot detection without client memory probes; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/oykuoner__YAACS-AntiCheat.md)
 - [[cs2-overwatch]] — magicnothief CPU-friendly offline CS2 demo review pipeline (Python; hard rules + ray-cast visibility + CS2CD-trained ML behavior scoring + calibrated suspicion tiers; optional local LLM evidence summaries via llama.cpp; browser UI + CLI; ONNX inference; optional YOLO vision cross-checks; privacy-preserving local review; Anti Cheat / Analysis Framework) (source: wiki/sources/descriptions/magicnothief__cs2-overwatch.md)
+- [[fps-game-cheat-detection]] — KrTeaparty reproducible FPS **match-video** cheat/bot detection (I3D on HUD-masked frames; RTFM/MGFN/UR-DMU baselines; match-level metrics and temporal localization; HUD/overlay leakage audits with planted cues and same-match control players; human-review-oriented false-positive control; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/KrTeaparty__FPS_game_cheat_detection.md)
 - [[nullcs]] — gjones01 offline CS2 demo research pipeline (Python; demoparser2/awpy per-engagement windows; 1D-CNN on aim/mouse/visibility/timing ticks + XGBoost over ~450 player features for lobby rankings with evidence tables; Next.js + FastAPI-style worker; human-review-first—not production AC; Anti Cheat / Analysis Framework) (source: wiki/sources/descriptions/gjones01__NullCS.md)
 - [[sentinel-anticheat-chess]] — AbdulAmi09 chess integrity platform (Python FastAPI + Next.js; Regan-style move-quality baseline + seven statistical signal layers—complexity, timing, historical play, behavioral/online/environmental cues—fused to explainable risk tiers; Stockfish PGN + Maia human-likeness; optional XGBoost/Isolation Forest; hash-chained audit logging, case management, live monitoring, partner API; human-review-first engine-assistance detection; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/AbdulAmi09__SentinelAntiCheat.md)
 - [[chess-anti-cheat]] — MaksymSakundiak TensorFlow/Keras engine-assistance scorer (move embeddings + bidirectional LSTM + Conv1D + color; Lichess PGN→HDF5 ingest; player-split training; clock-annotation timing/low-variance think-time features; interactive risk-factor explanations; reproducible ML baseline—not federation arbiter workflow; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/MaksymSakundiak__chess-anti-cheat.md)
