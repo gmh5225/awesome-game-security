@@ -18,7 +18,7 @@ The script diagnoses the system, backs up **GRUB** configuration, applies requir
 
 ## Positioning
 
-Targets players and researchers who need reproducible **EAC Linux v2 + Secure Boot + NVIDIA** compliance on common Ubuntu-family desktops without manual kernel and driver troubleshooting. Sits beside Arch auditors [[eac-compliance]], unsupported-distro guides [[gentoo-eac-v2-fortnite]], [[epic-fortnite-opensuse]], [[eacv2-artix-linux]], and Nix stacks [[nixos-eac]] / [[eac-nix]] within [[easy-anti-cheat]] platform-trust research.
+Targets players and researchers who need reproducible **EAC Linux v2 + Secure Boot + NVIDIA** compliance on common Ubuntu-family desktops without manual kernel and driver troubleshooting. Sits beside Fedora tray maintainer [[nv-guardian]], Arch auditors [[eac-compliance]], unsupported-distro guides [[gentoo-eac-v2-fortnite]], [[epic-fortnite-opensuse]], [[eacv2-artix-linux]], and Nix stacks [[nixos-eac]] / [[eac-nix]] within [[easy-anti-cheat]] platform-trust research.
 
 ## Links
 
@@ -26,4 +26,4 @@ Targets players and researchers who need reproducible **EAC Linux v2 + Secure Bo
 
 ## Related
 
-[[eac-compliance]] · [[cachyos-eac-secure-boot]] · [[gentoo-eac-v2-fortnite]] · [[epic-fortnite-opensuse]] · [[nixos-eac]] · [[fortnite-ac-reversal]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
+[[nv-guardian]] · [[eac-compliance]] · [[cachyos-eac-secure-boot]] · [[gentoo-eac-v2-fortnite]] · [[epic-fortnite-opensuse]] · [[nixos-eac]] · [[fortnite-ac-reversal]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
