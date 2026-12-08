@@ -2763,6 +2763,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [league-unpacker](entities/league-unpacker.md) — LoL `.text` decrypt/dump tool (DLL injection; IDA static analysis; manual base input; gmh5225; cheat / game:lol [Dump])
 - [leaguesharp](entities/leaguesharp.md) — LoL scripting/modding platform (JungleTimerHax, SkinHax, champion resize; LoL internal APIs; gmh5225; cheat / game:lol)
 - [leaguesharp-loader](entities/leaguesharp-loader.md) — C# LeagueSharp loader (DirectX + hooking; bootstrap for LeagueSharp modules; gmh5225; cheat / game:lol)
+- [lol- (Minimal Overlay)](entities/lol-.md) — minimal Linux CS:GO overlay (infurik; ESP/spectators; SDL/Paint/FrameStageNotify; VMT + pattern scan; ImGui; cheat / game:csgo [Linux])
 - [lol-client](entities/lol-client.md) — custom/modified LoL client for protocol and game-state research (gmh5225; cheat / game:lol)
 - [lol-offset-dumper](entities/lol-offset-dumper.md) — C/C++ LoL live-process offset dumper (memory analysis; gmh5225; cheat / game:lol [Dump])
 - [lol-patcher](entities/lol-patcher.md) — experimental LoL client patcher/mod (gmh5225; frozen Feb 2020; cheat / game:lol)
