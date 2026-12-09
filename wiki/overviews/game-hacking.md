@@ -32,8 +32,8 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, terminal emulators, file/memory explorers, application/kernel CVEs, bootloader bypass, key attestation, custom ROMs, device trees, kernel source, root, kernel driver development, network exploration, cellular/SIM manipulation, memory loading) and iOS (e.g., jailbreak).
 *   **Console-Specific Hacking:** Techniques tailored to specific console platforms.
 *   **DMA Attacks:** Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
-- [[entities/roblox]]::
-*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
+- [[entities/roblox]]
+*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
 ## Types of Cheats
 Common game cheats include:

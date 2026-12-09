@@ -1,12 +1,1 @@
-- 2026-12-09: Ingested `description:Vgarzaniti/HUDmind`
-  - New entity: `wiki/entities/vgarzaniti-hudmind.md`
-  - Updated `wiki/overviews/anti-cheat.md`
-  - Updated `wiki/concepts/ai.md`
-  - Updated `wiki/index.md`
-- 2026-12-09: Ingested `description:NitricAcidDev/Omega-VI`
-  - New entity: `wiki/entities/nitricaciddev-omega-vi.md`
-  - New concept: `wiki/concepts/compatibility-layer.md`
-  - New concept: `wiki/concepts/xbox.md`
-  - Updated `wiki/overviews/game-engine.md`
-  - Updated `wiki/overviews/graphics-api.md`
-  - Updated `wiki/index.md`
+- 2026-12-09: Linted wiki/index.md and fixed broken wikilinks.

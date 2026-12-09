@@ -36,7 +36,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Streamproof Functionality**: Features designed to evade detection by anti-cheat systems, often seen in private cheats like the [[entities/inspectionfortresss-dune-awakening-helper-2026]]. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakening-helper-2026.md)
 
 ## Protection Techniques
-*   **Anti-Cheat Safe AI Tools**: Tools like [[vgarzaniti-hudmind]] are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe. (source: wiki/sources/descriptions/Vgarzaniti__HUDmind.md)
+*   **Anti-Cheat Safe AI Tools**: Tools like [[entities/vgarzaniti-hudmind]] are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe. (source: wiki/sources/descriptions/Vgarzaniti__HUDmind.md)
 *   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.
 *   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like mixed boolean-arithmetic, control flow flattening, binary packing, anti-disassembly, and fixing VMProtect/Themida/OLLVM.
 *   **Code Integrity:** Ensuring that game files and memory are not tampered with. This involves page protection, CLR protection, and dump fixes.
