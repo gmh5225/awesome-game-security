@@ -6,6 +6,7 @@ sources:
   - wiki/sources/skills/reverse-engineering.md
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/1llu50ry__mcp-reverse.md
+  - wiki/sources/descriptions/gnkev__System-Monitor.md
   - wiki/sources/descriptions/Manya3084__SF33RDSXBRecompo.md
   - wiki/sources/descriptions/didslima__PokeV-Recomp.md
   - wiki/sources/descriptions/raulzrrs__letsgo-recomp.md

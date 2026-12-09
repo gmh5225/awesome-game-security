@@ -7,6 +7,7 @@ sources:
   - wiki/sources/README-categories.md
 updated: 2026-12-09
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
+  - wiki/sources/descriptions/gnkev__System-Monitor.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
 confidence: high
 ---

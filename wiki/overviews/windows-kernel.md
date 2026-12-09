@@ -7,6 +7,7 @@ sources:
   - wiki/sources/README-categories.md
 updated: 2026-12-09
   - wiki/sources/descriptions/superhelten__elytraguard.md
+  - wiki/sources/descriptions/gnkev__System-Monitor.md
 confidence: high
 ---
 
