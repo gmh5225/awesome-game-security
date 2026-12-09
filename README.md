@@ -818,8 +818,11 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Halen84/ImGuiRDR2Hook
 
 ## Cheat
+- https://github.com/desrdev/ghidra-fr60 [A Ghidra plugin for Fujitsu FR60 Processors, focusing on a chip used in the Sony PSX, relevant for game reverse engineering.]
+- https://github.com/Lazaer-YZY/ds3-recomp [Dark Souls III (PS4) statically recompiled to native Android arm64, involving reverse engineering for game porting.]
 > Guide
 - https://github.com/dsasmblr/game-hacking
+- https://github.com/JourneymanImagine/hacks-arizona-rp-2026 [Hacks for Arizona RP game, including job menu, house notes, and vehicle list.]
 - https://github.com/dsasmblr/hacking-online-games
 - https://github.com/jbro129/android-modding [A collection of repositories related to Android game modding]
 - https://github.com/liuyiyi0219-arch/unity-apk-reverse [40-chapter hands-on Unity mobile APK reverse-engineering course covering IL2CPP, Lua, DEX, Frida, and asset extraction with runnable demos and auto-graded labs]
@@ -908,6 +911,9 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Wverit/MMOD [Windows memory scanner and offline single-player modding workbench with pointer chains, UE/Unity/Godot introspection, decompiler, and trainer export]
 - https://github.com/qb-0/pymew [Python external cheat library for cross-platform process memory access and a target-attached overlay render loop on Windows and Linux]
 - https://github.com/WangXuan95/Xilinx-FPGA-PCIe-XDMA-Tutorial [DMA Tutorial]
+- https://github.com/Kevincruz2005/firewall-x [DMA recovery for QNX 8.0, containing in-flight DMA behind the IOMMU when a driver fails.]
+- https://github.com/rahul-6266/multi-channel-dma-controller [A 4-channel programmable DMA controller in Verilog, important for understanding and potentially exploiting DMA in game security.]
+- https://github.com/gnkev/system-monitor [Windows hardware monitor with an in-game overlay for displaying system stats.]
 - https://github.com/NetKingJ/awesome-android-security [Android (Samsung) Security Research References]
 - https://github.com/savagedamage/android-security-wizard [Integrated Android security research corpus (SKILL.md + 20 companions) covering native RE, Frida/Shizuku instrumentation, commercial protector bypass, kernel exploit methodology, and malware triage]
 - https://github.com/shakevsky/keybuster [Samsung TrustZone Keymaster TA research client — send unfiltered requests via libkeymaster_helper; USENIX Security'22 supplemental; CVE-2021-25444/25490 PoC]
@@ -1537,6 +1543,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/sad0p/venom [Linux Kernel Rookit Hooking Mechanism]
 
 > Magisk
+- https://github.com/tokitauhid/tailscale-on-rooted-android [Utilizes Magisk on rooted Android devices to create a persistent Tailscale gateway, relevant to mobile game security due to Magisk usage.]
 - https://github.com/PShocker/Zygisk-MagiskHide
 - https://github.com/longpoxin/hideroot
 - https://github.com/canyie/Riru-MomoHider
@@ -4526,6 +4533,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 ## Anti Cheat
 > Guide
 - [How Kernel Anti-Cheats Work: A Deep Dive into Modern Game Protection](https://s4dbrd.github.io/posts/how-kernel-anti-cheats-work)
+- https://github.com/BigBE4TS/OptiMax-Pro-Tuner [Windows performance utility for competitive gaming, designed to be zero-injection and anti-cheat compatible, featuring kernel-level optimizations.]
+- https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/s4dbrd/s4dbrd.github.io [Jekyll blog source for anti-cheat, BattlEye, Win32k, and Windows kernel/game protection research posts]
 - [An in-depth exploration of how C programs transform from source code to executable binaries. This repository contains a comprehensive guide to understanding linking, loading, and executable formats](https://github.com/gmh5225/underTheHoodOfExecutables)
 - https://technology.riotgames.com/news/riots-approach-anti-cheat
@@ -4537,6 +4546,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ANTI-CHEAT-OBSERVATORY/ANTI-CHEAT-OBSERVATORY.github.io [Version-scoped, source-backed anti-cheat catalog (Astro/TypeScript) with scoped claims, evidence origins, dispute handling, and static GitHub Pages export]
 - https://github.com/thexin7/kernel-cve-analysis [Defensive write-ups on publicly disclosed Windows kernel CVEs from an anti-cheat/EDR telemetry and mitigation perspective]
 - https://github.com/gmh5225/AntiCheat-chrysalis
+- https://github.com/luyuwang957-stack/guardac-minecraft-anti-enhancement [Server-side integrity enforcement and detection anti-cheat system specifically for Minecraft.]
 - https://www.unknowncheats.me/forum/anti-cheat-bypass/481731-tutorial-ring3-anticheat-project.html
 - https://github.com/gmh5225/awesome-executable-packing [Executable File Packing]
 - https://anti-debug.checkpoint.com [Anti Debug]
@@ -5838,6 +5848,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 
 ## Windows Security Features
+- https://github.com/aryanroy40020107-svg/os-kernels-rtos-mobile-security-windows-mega-explorer [A multi-version OS kernel explorer covering Linux, mobile OS, and Windows Internals, crucial for kernel-level game security research.]
 - https://github.com/fsquirt/SEWindows [TPM-based verifier for CPU virtualization, IOMMU, Secure Boot, VBS/HVCI, DSE, and vulnerable driver blocklist — local PCR replay and remote attestation]
 - https://github.com/windowsthumbsupsvg/kevar-integrity-checker [Open-source Windows checker for tournament hosts to verify Secure Boot, Kernel DMA Protection, HVCI, and TPM 2.0 before competitive play]
 - https://github.com/CodeMaxx/windows-runtime-attestation-report [C++ sample calling GetRuntimeAttestationReport to dump signed driver and kernel hotpatch attestation reports (VBS/HVCI)]
