@@ -37,6 +37,7 @@ Common game cheats include:
 *   **Aimbots:** Automatically target enemies. For example, the [[CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
+*   **Dune Awakening Helper**: An undetected private cheat for Dune: Awakening, offering God Mode, infinite resources, flight, item spawning, and sandworm control. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakening-helper-2026.md)
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
 *   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.

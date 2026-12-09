@@ -1,2 +1,2 @@
 
-- **2026-12-09**: Ingested description:Lazaer-YZY/ds3-recomp, creating entity for Lazaer-YZY/ds3-recomp and updating game-hacking, reverse-engineering, mobile-security overviews.
+- **2026-12-09**: Ingested description:InspectionFortresss/dune-awakening-helper-2026, creating entity for InspectionFortresss/dune-awakening-helper-2026 and updating game-hacking, anti-cheat overviews.

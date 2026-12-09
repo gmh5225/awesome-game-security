@@ -768,4 +768,5 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zyven Anticheat](wiki/entities/zyven-anticheat.md)
 - [Glassbone](wiki/entities/glassbone.md)
 - [Glassbone](wiki/entities/glassbone.md)
+- [InspectionFortresss/dune-awakening-helper-2026](wiki/entities/inspectionfortresss-dune-awakening-helper-2026.md)
 - [Lazaer-YZY/ds3-recomp](wiki/entities/lazaer-yzy-ds3-recomp.md)

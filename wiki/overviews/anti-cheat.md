@@ -30,6 +30,8 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Android Root Detection:** Identifying rooted Android devices often used for mobile cheats.
 *   **DMA Detection:** Detecting direct memory access attacks.
 
+*   **Streamproof Functionality**: Features designed to evade detection by anti-cheat systems, often seen in private cheats like the [[Dune Awakening Helper (InspectionFortresss)]]. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakening-helper-2026.md)
+
 ## Protection Techniques
 *   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.
 *   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like mixed boolean-arithmetic, control flow flattening, binary packing, anti-disassembly, and fixing VMProtect/Themida/OLLVM.
