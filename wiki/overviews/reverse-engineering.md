@@ -30,10 +30,10 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   Fiddler: A web debugging proxy.
 *   **Frameworks/Plugins:**
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
-    *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
+    *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[entities/malpedia-flossed-plugin]])
 
 
-*   **Static Recompilation**: Recompiling code from one platform to another, often used in porting games to new platforms. For example, [TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp](wiki/entities/thebozos-breath-of-fire-dragon-quarter-recomp.md) is a native PC port of a PS2 game achieved through static recompilation. (source: wiki/sources/descriptions/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md)
+For example, [[entities/thebozos-breath-of-fire-dragon-quarter-recomp]]
 
 ## Related Concepts
 

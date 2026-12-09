@@ -13,10 +13,11 @@ Compiled knowledge catalog for awesome-game-security.
 - [GameHacking](wiki/overviews/game-hacking.md)
 - [GameNetwork](wiki/overviews/game-network.md)
 - [GraphicsApi](wiki/overviews/graphics-api.md)
-- [MobileSecurity](wiki/over/mobile-security.md)
+- [MobileSecurity](wiki/overviews/mobile-security.md)
+- [Overview](wiki/overviews/overview.md)
+- [README-categories](wiki/overviews/README-categories.md)
 - [ReverseEngineering](wiki/overviews/reverse-engineering.md)
 - [WindowsKernel](wiki/overviews/windows-kernel.md)
-- [Overview](wiki/overviews/overview.md)
 ## Concepts
 - [Linux Kernel](wiki/concepts/linux-kernel.md)
 - [AiAimbotDetection](wiki/concepts/ai-aimbot-detection.md)

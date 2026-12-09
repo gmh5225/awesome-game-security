@@ -12,7 +12,6 @@ sources:
   - wiki/sources/descriptions/gnkev__System-Monitor.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
   - wiki/sources/descriptions/STS78721__SkywardTears.md
-  - wiki/sources/descriptions/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md
   - wiki/sources/descriptions/JaceG__ThorDex.md
 updated: 2026-12-09
 confidence: high
@@ -30,10 +29,8 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.
 *   **Windows Kernel Explorer / Linux Kernel Explorer:** Utilizing tools to inspect and interact with the operating system kernel for advanced hacking.
 *   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, terminal emulators, file/memory explorers, application/kernel CVEs, bootloader bypass, key attestation, custom ROMs, device trees, kernel source, root, kernel driver development, network exploration, cellular/SIM manipulation, memory loading) and iOS (e.g., jailbreak).
-    *   [[entities/jaceg-thordex]]: An Android application offering guides for Pokémon fan games and ROM hacks, implying game hacking techniques for mobile devices. (source: wiki/sources/descriptions/JaceG__ThorDex.md)
 *   **Console-Specific Hacking:** Techniques tailored to specific console platforms.
-- [[entities/roblox]]: Scripts and tools designed to automate gameplay, provide ESP, and bypass anti-AFK measures in Roblox games (e.g., [[entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026]], [[entities/grabrajareachs-volleyball-legends-helper-2026]], [[entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026]], [[entities/comptrollerfaucets-dandys-world-helper-2026]], [[entities/championwarblere-violence-district-helper-rbx]]).
-- **Arizona RP Notes 2026**: A collection of notes and example settings for Arizona RP, an open-world multiplayer roleplaying game, providing text-based organizational tools across Windows, macOS, and Linux. (source: wiki/sources/descriptions/JourneymanImagine__hacks-arizona-rp-2026.md)
+- [[entities/roblox]]::
 *   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
 ## Types of Cheats
