@@ -4,3 +4,4 @@
 - 2026-12-09: Ingested description:GrabRajaReachs/volleyball-legends-helper-2026
 - 2026-12-09: Ingested description:ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026. Created wiki/entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md and wiki/index.md.
 - 2026-12-09: Ingested description:GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4. Created wiki/entities/gnao20-scaner-cs-1-6-cheatsweep-0-0-1-4.md and updated wiki/overviews/anti-cheat.md and wiki/index.md.
+- 2026-12-09: Ingested description:ComptrollerFaucets/dandys-world-helper-2026. Created wiki/entities/comptrollerfaucets-dandys-world-helper-2026.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md, wiki/overviews/anti-cheat.md and wiki/index.md.

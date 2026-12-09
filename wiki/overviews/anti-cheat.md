@@ -6,6 +6,7 @@ sources:
   - wiki/sources/skills/anti-cheat.md
   - wiki/sources/README-categories.md
 updated: 2026-12-09
+  - wiki/sources/descriptions/ComptrollerFaucets__dandys-world-helper-2026.md
 confidence: high
 ---
 

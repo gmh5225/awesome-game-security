@@ -247,6 +247,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Memdump](entities/zygisk-memdump.md)
 - [Zygisk Mod](entities/zygisk-mod.md)
 - [Zygisk Myinjector](entities/zygisk-myinjector.md)
+- [ComptrollerFaucets/dandys-world-helper-2026](entities/comptrollerfaucets-dandys-world-helper-2026.md)
 - [ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026](entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md)
 - [Zygisk Next Next](entities/zygisk-next-next.md)
 - [Zygisk On Kernelsu](entities/zygisk-on-kernelsu.md)

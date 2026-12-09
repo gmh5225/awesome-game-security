@@ -6,6 +6,7 @@ sources:
   - wiki/sources/descriptions/GrabRajaReachs__volleyball-legends-helper-2026.md
   - wiki/sources/descriptions/ComptrollerFaucets__throw-an-egg-into-space-helper-rbx-2026.md
 updated: 2026-12-09
+  - wiki/sources/descriptions/ComptrollerFaucets__dandys-world-helper-2026.md
 confidence: medium
 ---
 
