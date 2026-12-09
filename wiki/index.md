@@ -247,6 +247,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Memdump](entities/zygisk-memdump.md)
 - [Zygisk Mod](entities/zygisk-mod.md)
 - [Zygisk Myinjector](entities/zygisk-myinjector.md)
+- [ChampionWarblere/Violence-District-Helper-RBX](entities/championwarblere-violence-district-helper-rbx.md)
 - [ComptrollerFaucets/dandys-world-helper-2026](entities/comptrollerfaucets-dandys-world-helper-2026.md)
 - [ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026](entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md)
 - [Zygisk Next Next](entities/zygisk-next-next.md)
@@ -259,3 +260,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md)
 - [Starocean101 Grand Theft Auto 6 Game Save Editor](entities/starocean101-grand-theft-auto-6-game-save-editor-.md)
 - [GrabRajaReachs/volleyball-legends-helper-2026](entities/grabrajareachs-volleyball-legends-helper-2026.md)
+- [ChampionWarblere/Violence-District-Helper-RBX](entities/championwarblere-violence-district-helper-rbx.md)

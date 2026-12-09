@@ -7,6 +7,7 @@ sources:
   - wiki/sources/README-categories.md
 updated: 2026-12-09
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
+  - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
 confidence: high
 ---
 
@@ -17,7 +18,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Reverse Engineering:** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves tools like disassemblers, debuggers, and decompilers.
 *   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state.
 *   **Code Injection:** Injecting custom code into a running game process to modify its behavior.
-- [Roblox Cheats](/concepts/roblox-cheats.md): Scripts and tools designed to automate gameplay, provide ESP, and bypass anti-AFK measures in Roblox games (e.g., [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md), [GrabRajaReachs/volleyball-legends-helper-2026](entities/grabrajareachs-volleyball-legends-helper-2026.md), [ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026](entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md), [ComptrollerFaucets/dandys-world-helper-2026](entities/comptrollerfaucets-dandys-world-helper-2026.md)).
+- [Roblox Cheats](/concepts/roblox-cheats.md): Scripts and tools designed to automate gameplay, provide ESP, and bypass anti-AFK measures in Roblox games (e.g., [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md), [GrabRajaReachs/volleyball-legends-helper-2026](entities/grabrajareachs-volleyball-legends-helper-2026.md), [ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026](entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md), [ComptrollerFaucets/dandys-world-helper-2026](entities/comptrollerfaucets-dandys-world-helper-2026.md), [ChampionWarblere/Violence-District-Helper-RBX](entities/championwarblere-violence-district-helper-rbx.md)).
 *   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [Starocean101 Grand Theft Auto 6 Game Save Editor](entities/starocean101-grand-theft-auto-6-game-save-editor-.md)). (source: wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md)
 ## Types of Cheats
 Common game cheats include:

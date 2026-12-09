@@ -7,3 +7,4 @@
 - 2026-12-09: Ingested description:ComptrollerFaucets/dandys-world-helper-2026. Created wiki/entities/comptrollerfaucets-dandys-world-helper-2026.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md, wiki/overviews/anti-cheat.md and wiki/index.md.
 - 2026-12-09: Ingested description:ChampionWarblere/mvs-rbx-2026. Created wiki/entities/championwarblere-mvs-rbx-2026.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md, wiki/overviews/anti-cheat.md and wiki/index.md.
 - 2026-12-09: Ingested description:ChampionWarblere/build-your-world-helper-rbx. Created wiki/entities/championwarblere-build-your-world-helper-rbx.md and updated wiki/entities/roblox.md and wiki/index.md.
+- 2026-12-09: Ingested description:ChampionWarblere/Violence-District-Helper-RBX. Created wiki/entities/championwarblere-violence-district-helper-rbx.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md, wiki/overviews/anti-cheat.md and wiki/index.md.
