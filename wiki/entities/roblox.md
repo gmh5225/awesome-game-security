@@ -2,7 +2,8 @@
 title: Roblox
 kind: entity
 topics: [game-hacking, anti-cheat]
-sources: []
+sources:
+  - wiki/sources/descriptions/GrabRajaReachs__volleyball-legends-helper-2026.md
 updated: 2026-12-09
 confidence: medium
 ---
