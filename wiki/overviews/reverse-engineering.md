@@ -98,6 +98,10 @@ sources:
   - wiki/sources/descriptions/artmih24__TeleParser.md
   - wiki/sources/descriptions/arisada__midgetpack.md
   - wiki/sources/descriptions/arlyon__awesome-wow-rust.md
+  - wiki/sources/descriptions/zodiacon__KernelBrowser.md
+  - wiki/sources/descriptions/zodiacon__KernelBrowser.md
+  - wiki/sources/descriptions/zodiacon__KernelBrowser.md
+  - wiki/sources/descriptions/zodiacon__KernelBrowser.md
   - wiki/sources/descriptions/arx-oioi__-AntiCheat-Anogs-Tencent-.md
   - wiki/sources/descriptions/april-ivy__Apwil.md
   - wiki/sources/descriptions/angr__angrop.md

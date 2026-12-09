@@ -18,6 +18,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [WindowsKernel](wiki/overviews/windows-kernel.md)
 - [Overview](wiki/overviews/overview.md)
 ## Concepts
+- [Linux Kernel](wiki/concepts/linux-kernel.md)
 - [AiAimbotDetection](wiki/concepts/ai-aimbot-detection.md)
 - [AI](wiki/concepts/ai.md)
 - [AntiScreenshotCapture](wiki/concepts/anti-screenshot-capture.md)
@@ -83,7 +84,9 @@ Compiled knowledge catalog for awesome-game-security.
 - [Wavefront Obj](wiki/concepts/wavefront-obj.md)
 - [WorldToScreen](wiki/concepts/world-to-screen.md)
 - [Zygisk](wiki/concepts/zygisk.md)
+- [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
 ## Entities
+- [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
 - [NeverC & NeverD](wiki/entities/neverc-neverd.md)
 - [PhysX SDK](wiki/entities/physx-sdk.md)
 - [WontreeRblxDumper](wiki/entities/wontree-rblx-dumper.md)
