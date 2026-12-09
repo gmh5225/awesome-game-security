@@ -19,6 +19,8 @@ Compiled knowledge catalog for awesome-game-security.
 - [ReverseEngineering](wiki/overviews/reverse-engineering.md)
 - [WindowsKernel](wiki/overviews/windows-kernel.md)
 ## Concepts
+- [Compatibility Layer](wiki/concepts/compatibility-layer.md)
+- [Xbox](wiki/concepts/xbox.md)
 - [Linux Kernel](wiki/concepts/linux-kernel.md)
 - [AiAimbotDetection](wiki/concepts/ai-aimbot-detection.md)
 - [AI](wiki/concepts/ai.md)
@@ -88,6 +90,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Malware Analysis](wiki/concepts/malware-analysis.md)
 - [String Obfuscation](wiki/concepts/string-obfuscation.md)
 ## Entities
+- [NitricAcidDev/Omega-VI](wiki/entities/nitricaciddev-omega-vi.md)
 - [CashierScissors HWID Spoofer (Robrun/Tarkov/Fortnite/Rust)](wiki/entities/cashierscissors-hwid-spoofer-robrun-rust-tarkov-fortnite.md)
 - [JaceG/ThorDex](wiki/entities/jaceg-thordex.md)
 - [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
@@ -101,7 +104,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [VolcanoAC Core](wiki/entities/volcano-ac-core.md)
 - [Wkpe](wiki/entities/wkpe.md)
 - [Wloc](wiki/entities/wloc.md)
-- [Wmi Static Spoofer](wiki/entities/wmi-static-spoofer.md)
+- [Wmi Static Spoofer](wiki/entities/wmi-static-spoofing.md)
 - [Wnf Driver Meme](wiki/entities/wnf-driver-meme.md)
 - [Wolf Ce](wiki/entities/wolf-ce.md)
 - [Wontree RBLX Dumper](wiki/entities/wontree-rblx-dumper.md)
