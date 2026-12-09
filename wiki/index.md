@@ -367,6 +367,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Hacking](wiki/entities/hacking.md)
 - [Hardware Anti Cheat](wiki/entities/hardware-anti-cheat.md)
 - [Hwid Spoofer](wiki/entities/hwid-spoofer.md)
+- [MLBB GAME TWEAK (Hafiezanarman/MLBB_GAME_TWEAK)](wiki/entities/hafiezanarman-mlbb-game-tweak.md)
 - [Hypixel Anti Cheat](wiki/entities/hypixel-anti-cheat.md)
 - [Il2Cpp](wiki/entities/il2cpp.md)
 - [Il2Cpp Dumper](wiki/entities/il2cpp-dumper.md)
