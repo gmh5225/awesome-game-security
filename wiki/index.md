@@ -17,11 +17,10 @@ Compiled knowledge catalog for awesome-game-security.
 - [Overview](wiki/overviews/overview.md)
 - [README Categories Overview](wiki/overviews/README-categories.md)
 - [Reverse Engineering](wiki/overviews/reverse-engineering.md)
-- [README Categories Overview](wiki/overviews/README-categories.md)
 - [Windows Kernel](wiki/overviews/windows-kernel.md)
 ## Concepts
 - [Extra Sensory Perception (ESP)](wiki/concepts/esp.md)
-- [Aimbot](wiki/concepts/aimbot.md)
+- [AI Aimbot Detection](wiki/concepts/ai-aimbot-detection.md)
 - [Anti Screenshot Capture](wiki/concepts/anti-screenshot-capture.md)
 - [Assurance Boundaries](wiki/concepts/assurance-boundaries.md)
 - [Battleye](wiki/concepts/battleye.md)
