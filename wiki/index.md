@@ -254,6 +254,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zyven Anticheat](entities/zyven-anticheat.md)
 - [GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4](entities/gnao20-scaner-cs-1-6-cheatsweep-0-0-1-4.md)
 - [Roblox](entities/roblox.md)
+- [ChampionWarblere/build-your-world-helper-rbx](entities/championwarblere-build-your-world-helper-rbx.md)
 - [ChampionWarblere/mvs-rbx-2026](entities/championwarblere-mvs-rbx-2026.md)
 - [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md)
 - [Starocean101 Grand Theft Auto 6 Game Save Editor](entities/starocean101-grand-theft-auto-6-game-save-editor-.md)

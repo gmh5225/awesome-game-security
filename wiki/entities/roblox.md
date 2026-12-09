@@ -8,6 +8,7 @@ sources:
 updated: 2026-12-09
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
   - wiki/sources/descriptions/ComptrollerFaucets__dandys-world-helper-2026.md
+  - wiki/sources/descriptions/ChampionWarblere__build-your-world-helper-rbx.md
 confidence: medium
 ---
 
