@@ -1,1 +1,1 @@
-- 2026-12-09: Ingested `readme:categories`. Updated overviews for `game-engine`, `graphics-api`, `game-hacking`, `anti-cheat`, `windows-kernel`. Created new overviews for `game-network`, `game-development`, and `emulation`.
+- 2026-12-09: Ingested `description:tokitauhid/tailscale-on-rooted-android`. Created entity page `wiki/entities/tokitauhid-tailscale-on-rooted-android.md`.

@@ -526,6 +526,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Testing](wiki/entities/testing.md)
 - [The Last Of Us Part 1](wiki/entities/the-last-of-us-part-1.md)
 - [The Legend Of Zelda Tears Of The Kingdom](wiki/entities/the-legend-of-zelda-tears-of-the-kingdom.md)
+- [Tokitauhid Tailscale on Rooted Android](wiki/entities/tokitauhid-tailscale-on-rooted-android.md)
 - [Tool](wiki/entities/tool.md)
 - [Tool Kit](wiki/entities/tool-kit.md)
 - [Trainer](wiki/entities/trainer.md)
