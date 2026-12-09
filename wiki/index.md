@@ -75,6 +75,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [World To Screen](wiki/concepts/world-to-screen.md)
 - [Zygisk](wiki/concepts/zygisk.md)
 ## Entities
+- [LTX FiveM Anticheat](wiki/entities/ltxac-ltx-fivem-anticheat.md)
 - [CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)](wiki/entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md)
 - [0xcrosscrush](wiki/entities/0xcrosscrush.md)
 - [0xdea Frida Scripts](wiki/entities/0xdea-frida-scripts.md)
