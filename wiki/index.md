@@ -247,5 +247,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [ZygiskOnKernelsu](wiki/entities/zygisk-on-kernelsu.md)
 - [ZyvenAnticheat](wiki/entities/zyven-anticheat.md)
 - [SkywardTears](wiki/entities/skyward-tears.md)
+- [Nexus Droid](wiki/entities/destroyed-team-nexus-droid.md)
 - [Malpedia Flossed Plugin](wiki/entities/malpedia-flossed-plugin.md)
 ## Other Resources
