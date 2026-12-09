@@ -762,3 +762,5 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Next Next](wiki/entities/zygisk-next-next.md)
 - [Zygisk On Kernelsu](wiki/entities/zygisk-on-kernelsu.md)
 - [Zyven Anticheat](wiki/entities/zyven-anticheat.md)
+- [Glassbone](wiki/entities/glassbone.md)
+- [Glassbone](wiki/entities/glassbone.md)

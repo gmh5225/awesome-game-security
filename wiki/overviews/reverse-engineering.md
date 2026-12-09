@@ -108,6 +108,7 @@ sources:
   - wiki/sources/descriptions/AntonKukoba1__BetterCallStack.md
   - wiki/sources/descriptions/AllsafeCyberSecurity__awesome-ghidra.md
   - wiki/sources/descriptions/AloneMonkey__frida-ios-dump.md
+  - wiki/sources/descriptions/rennerdo30__glassbone.md
   - wiki/sources/descriptions/everettjf__copyapp.md
   - wiki/sources/descriptions/AlonSoko__karta-x-configs.md
   - wiki/sources/descriptions/a0yark__Duckov_marketmod.md
