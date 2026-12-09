@@ -1,0 +1,10 @@
+---
+title: Roblox
+kind: entity
+topics: [game-hacking, anti-cheat]
+sources: []
+updated: 2026-12-09
+confidence: medium
+---
+
+Roblox is an online game platform and game creation system developed by Roblox Corporation. It allows users to program games and play games created by other users. Due to its popularity, it is a frequent target for game hacking and cheating.

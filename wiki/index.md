@@ -250,3 +250,5 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Next Next](entities/zygisk-next-next.md)
 - [Zygisk On Kernelsu](entities/zygisk-on-kernelsu.md)
 - [Zyven Anticheat](entities/zyven-anticheat.md)
+- [Roblox](entities/roblox.md)
+- [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md)

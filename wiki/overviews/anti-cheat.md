@@ -24,7 +24,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like mixed boolean-arithmetic, control flow flattening, and binary packing.
 *   **Code Integrity:** Ensuring that game files and memory are not tampered with.
 *   **Driver Signature Enforcement:** On Windows, requiring kernel-mode drivers to be digitally signed, complicating the use of unsigned cheat drivers.
-*   **Game Engine Protection:** Specific measures implemented within game engines (e.g., Unreal, Unity) to deter hacking.
+*   **Game Engine Protection:** Specific measures implemented within game engines (e.g., Unreal, Unity, [Roblox](entities/roblox.md)) to deter hacking.
 
 *   **Toolkits for Research:** Projects like `shywolf91/aos-demo-toolkit` provide tools for parsing, rendering, and aim forensics research, which are relevant for anti-cheat analysis. (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
 

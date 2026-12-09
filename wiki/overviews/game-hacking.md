@@ -16,6 +16,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Reverse Engineering:** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves tools like disassemblers, debuggers, and decompilers.
 *   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state.
 *   **Code Injection:** Injecting custom code into a running game process to modify its behavior.
+*   **Roblox Cheats**: Scripts and tools designed to automate gameplay, provide ESP, and bypass anti-AFK measures in Roblox games (e.g., [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md)). (source: wiki/sources/descriptions/plateravenkinkn__snipe-for-animals-helper-rbx-2026.md)
 
 ## Types of Cheats
 Common game cheats include:
