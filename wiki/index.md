@@ -87,6 +87,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Malware Analysis](wiki/concepts/malware-analysis.md)
 - [String Obfuscation](wiki/concepts/string-obfuscation.md)
 ## Entities
+- [TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp](wiki/entities/thebozos-breath-of-fire-dragon-quarter-recomp.md)
 - [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
 - [NeverC & NeverD](wiki/entities/neverc-neverd.md)
 - [PhysX SDK](wiki/entities/physx-sdk.md)
