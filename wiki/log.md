@@ -1,7 +1,5 @@
 
-### Lint Report - 2026-12-09
-
-- Fixed `wiki/index.md` to correct the link for `Call Of Duty Warzone`.
-- Removed broken wikilinks from `wiki/overviews/reverse-engineering.md`.
-- Removed broken wikilinks from `wiki/overviews/overview.md`.
-- Removed broken wikilinks from `wiki/overviews/mobile-security.md`.
+Date: 2026-12-09
+Wiki linting complete. Found and fixed 1 broken link.
+Details:
+- Removed malformed link referencing "all-abo" in wiki/overviews/reverse-engineering.md.
