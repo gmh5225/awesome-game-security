@@ -1,0 +1,31 @@
+---
+title: Game Assets
+kind: concept
+topics: [game-development, graphics-api]
+sources:
+  - wiki/sources/README-categories.md
+updated: 2026-12-09
+confidence: medium
+---
+
+Game assets are the raw content used to create a game, including models, textures, audio, animations, and levels. Managing and protecting these assets is a key aspect of game development and security. Attackers may attempt to extract, modify, or inject custom assets for various purposes, including modding, cheating, or intellectual property theft.
+
+## Key Aspects
+*   **Asset Creation:** Tools and workflows for generating game content (e.g., 3D modeling software, image editors, sound studios).
+*   **Asset Management:** Systems for organizing, versioning, and deploying assets within a game project.
+*   **Asset Formats:** Various file formats used to store different types of game assets (e.g., glTF for 3D models, PNG/JPG for textures).
+*   **Asset Protection:** Techniques to prevent unauthorized access, modification, or redistribution of game assets.
+
+## Relevant Tools and Concepts
+*   `Retro3DGraphicsCollection`: A collection of retro 3D graphics.
+*   `retro-game-console-icons`: Retro game console icons.
+*   `sprite-sheet-creator`: AI 2D pixel-art sprite sheets & parallax backgrounds.
+*   `sprite-gen`: Codex/Claude skill for generating 2D game sprites and animation atlases.
+*   `GOWTool`: A tool for God of War 2018.
+*   `glTF`: Runtime 3D Asset Delivery format.
+*   `tinygltf`: Header-only C++11 tiny glTF 2.0 library.
+*   `3d-asset-factory`: CLI-first YAML to 3D asset pipeline.
+*   `UAssetGUI`: Viewing and modifying UE4 game assets.
+*   `UETools`: Accessing, reading and deserializing UE4 assets.
+*   `UAssetAPI`: Low-level .NET library for reading and writing Unreal Engine game assets.
+*   `paksmith`: Rust cross-platform Unreal Engine pak/UAsset explorer and extractor.

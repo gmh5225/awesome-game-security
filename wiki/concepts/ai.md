@@ -1,0 +1,22 @@
+---
+title: AI
+kind: concept
+topics: [game-development]
+sources:
+  - wiki/sources/README-categories.md
+updated: 2026-12-09
+confidence: medium
+---
+
+Artificial Intelligence (AI) in games encompasses a wide range of techniques for controlling non-player characters (NPCs), generating content, and even assisting game development. In the context of game security, AI can be both a target for manipulation (e.g., AI aimbots) and a tool for anti-cheat detection.
+
+## Key Areas
+*   **Game AI:** Algorithms and techniques for creating intelligent and reactive game agents, including pathfinding, decision trees, and state machines.
+*   **AI in Game Development:** Tools leveraging AI for tasks like asset generation (image-to-3D, sprite sheets), code generation, and automated testing.
+
+## Relevant Tools and Concepts
+*   `GameAI-paper-list`: A collection of papers on game AI.
+*   `modly`: Local image-to-3D mesh desktop app using open-source AI on GPU.
+*   `image-blaster`: Claude skillset for single image to 3D meshes, Gaussian splat environment, and SFX.
+*   `3d-asset-factory`: CLI-first YAML to 3D asset pipeline using GPT Image 2.0.
+*   `sprite-sheet-creator`: AI 2D pixel-art sprite sheets & parallax backgrounds.
