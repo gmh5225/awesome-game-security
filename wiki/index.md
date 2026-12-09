@@ -226,4 +226,3 @@ Compiled knowledge catalog for awesome-game-security.
 - [ZygiskOnKernelsu](wiki/entities/zygisk-on-kernelsu.md)
 - [ZyvenAnticheat](wiki/entities/zyven-anticheat.md)
 ## Other Resources
-- [ESP](wiki/ESP.md)
