@@ -12,6 +12,8 @@ updated: 2026-12-09
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
   - wiki/sources/descriptions/gnkev__System-Monitor.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
+  - wiki/sources/descriptions/STS78721__SkywardTears.md
+updated: 2026-12-09
 confidence: high
 ---
 
@@ -47,3 +49,4 @@ Understanding game development practices, including engine architecture, scripti
 
 ## Game Tools
 Various tools assist in game hacking, ranging from generic reverse engineering suites (e.g., IDA Pro, Ghidra, x64dbg) to game-specific utilities for asset extraction, memory scanning, and process manipulation.
+*   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[entities/skyward-tears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)

@@ -225,4 +225,5 @@ Compiled knowledge catalog for awesome-game-security.
 - [ZygiskNextNext](wiki/entities/zygisk-next-next.md)
 - [ZygiskOnKernelsu](wiki/entities/zygisk-on-kernelsu.md)
 - [ZyvenAnticheat](wiki/entities/zyven-anticheat.md)
+- [SkywardTears](wiki/entities/skyward-tears.md)
 ## Other Resources
