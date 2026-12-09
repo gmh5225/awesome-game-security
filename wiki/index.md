@@ -84,7 +84,8 @@ Compiled knowledge catalog for awesome-game-security.
 - [Wavefront Obj](wiki/concepts/wavefront-obj.md)
 - [WorldToScreen](wiki/concepts/world-to-screen.md)
 - [Zygisk](wiki/concepts/zygisk.md)
-- [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
+- [Malware Analysis](wiki/concepts/malware-analysis.md)
+- [String Obfuscation](wiki/concepts/string-obfuscation.md)
 ## Entities
 - [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
 - [NeverC & NeverD](wiki/entities/neverc-neverd.md)
@@ -242,4 +243,5 @@ Compiled knowledge catalog for awesome-game-security.
 - [ZygiskOnKernelsu](wiki/entities/zygisk-on-kernelsu.md)
 - [ZyvenAnticheat](wiki/entities/zyven-anticheat.md)
 - [SkywardTears](wiki/entities/skyward-tears.md)
+- [Malpedia Flossed Plugin](wiki/entities/malpedia-flossed-plugin.md)
 ## Other Resources

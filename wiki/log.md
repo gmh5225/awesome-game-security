@@ -1,1 +1,2 @@
-2026-12-09: Ingested description:zodiacon/KernelBrowser. Created wiki/entities/zodiacon-kernelbrowser.md and wiki/concepts/linux-kernel.md. Updated wiki/overviews/reverse-engineering.md, wiki/overviews/windows-kernel.md and wiki/index.md.
+2026-12-09
+- Ingested description:malpedia/malpedia-flossed-plugin. Created wiki/entities/malpedia-flossed-plugin.md, updated wiki/overviews/reverse-engineering.md, created wiki/concepts/malware-analysis.md, created wiki/concepts/string-obfuscation.md, and updated wiki/index.md.
