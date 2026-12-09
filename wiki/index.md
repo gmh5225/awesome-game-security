@@ -15,7 +15,9 @@ Compiled knowledge catalog for awesome-game-security.
 - [Graphics Api](wiki/overviews/graphics-api.md)
 - [Mobile Security](wiki/overviews/mobile-security.md)
 - [Overview](wiki/overviews/overview.md)
+- [README Categories Overview](wiki/overviews/README-categories.md)
 - [Reverse Engineering](wiki/overviews/reverse-engineering.md)
+- [README Categories Overview](wiki/overviews/README-categories.md)
 - [Windows Kernel](wiki/overviews/windows-kernel.md)
 ## Concepts
 - [Ai Aimbot Detection](wiki/concepts/ai-aimbot-detection.md)

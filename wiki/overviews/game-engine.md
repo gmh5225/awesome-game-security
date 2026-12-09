@@ -11,7 +11,8 @@ confidence: high
 
 Game engines are the foundational software frameworks used for developing video games. They provide a suite of tools and functionalities for graphics rendering, physics simulation, sound, scripting, animation, AI, networking, and more. Understanding game engines is crucial for game security as many vulnerabilities and cheat mechanisms exploit engine-specific features or design.
 
-## Core Components
+## Key Aspects
+*   **Guide & Source:** Resources providing guidance and source code examples for various aspects of game engine development and use.
 *   **Rendering Engine:** Handles 2D or 3D graphics rendering.
 *   **Physics Engine:** Simulates realistic physical interactions.
 *   **Sound Engine:** Manages audio effects and music.
@@ -24,13 +25,13 @@ Popular game engines include:
 *   **Unity:** Versatile and widely used for 2D, 3D, mobile, and VR games.
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
 *   **Lumix Engine:** A modern, open-source 3D game engine.
-*   **Source Engine:** Valve's proprietary engine used for titles like Half-Life and Counter-Strike.
 
 ## Game Engine Plugins
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
 *   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine.
 *   **Unity Engine Plugins:** Extensions specifically for Unity Engine.
 *   **Godot Engine Plugins:** Extensions specifically for Godot Engine.
+*   **Lumix Engine Plugins:** Extensions specifically for Lumix Engine.
 *   **Graphics Plugins:** For advanced rendering effects or integrations.
 *   **Input/Output Plugins:** For handling specialized hardware or peripherals.
 *   **Security Plugins:** Built-in or third-party tools for anti-cheat or DRM.
