@@ -1,7 +1,7 @@
 
-## 2026-12-09
+### Lint Report - 2026-12-09
 
-- Wiki linting and index update.
-- Corrected typo in `wiki/index.md` from `Dma Pcie` to `Pcie Dma`.
-- Updated `wiki/index.md` with sorted lists for overviews, concepts, and entities.
-- Corrected `[[concepts/roblox-cheats]]` to `[[entities/roblox-cheats]]` in `wiki/overviews/game-hacking.md`.
+- Fixed `wiki/index.md` to correct the link for `Call Of Duty Warzone`.
+- Removed broken wikilinks from `wiki/overviews/reverse-engineering.md`.
+- Removed broken wikilinks from `wiki/overviews/overview.md`.
+- Removed broken wikilinks from `wiki/overviews/mobile-security.md`.
