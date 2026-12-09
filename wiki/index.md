@@ -15,7 +15,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [GraphicsApi](wiki/overviews/graphics-api.md)
 - [MobileSecurity](wiki/overviews/mobile-security.md)
 - [Overview](wiki/overviews/overview.md)
-- [READMECategories](wiki/overviews/README-categories.md)
+- [README-categories](wiki/overviews/README-categories.md)
 - [ReverseEngineering](wiki/overviews/reverse-engineering.md)
 - [WindowsKernel](wiki/overviews/windows-kernel.md)
 ## Concepts

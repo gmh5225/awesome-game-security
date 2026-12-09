@@ -23,7 +23,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Memory Integrity Checks:** Scanning game memory for unauthorized modifications or known cheat signatures. This includes detection of shellcode, memory integrity violations, and attempts to hide.
 *   **Driver-Based Anti-Cheat:** Operating at the kernel level to gain a deeper view of system activity and protect game processes from manipulation. Examples include BattlEye and Easy Anti-Cheat. Detection capabilities extend to vulnerable drivers, hacked hypervisors, and virtual environments.
 *   **API Hook Detection:** Identifying attempts to intercept or modify game or system API calls.
-*   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement). This includes detection of triggerbots, aimbots, speedhacks, ESP, and wallhacks. For example, the [[CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)]] is a specific instance of a cheat providing aimbot and ESP functionalities. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
+*   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement). This includes detection of triggerbots, aimbots, speedhacks, ESP, and wallhacks. For example, the [[entities/cs2-cheat-esp-aimbot]] is a specific instance of a cheat providing aimbot and ESP functionalities. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Virtual Environment Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 *   **HWID Spoofing Detection:** Preventing players from bypassing bans by changing hardware identifiers.
 *   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally. (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md)
@@ -44,7 +44,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 
 *   **Toolkits for Research:** Projects like `shywolf91/aos-demo-toolkit` provide tools for parsing, rendering, and aim forensics research, which are relevant for anti-cheat analysis. (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
 *   **Server-Side Anti-Cheat:** Implementations like GuardAC for Minecraft analyze player behavior and game data on the server to detect and prevent cheating. (source: wiki/sources/descriptions/luyuwang957-stack__guardac-minecraft-anti-enhancement.md)
-    Another example is [[LTX FiveM Anticheat]], designed for FiveM servers, offering server-side protections and an Event Shield. (source: wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md)
+    Another example is [[entities/ltx-fivem-anticheat]], designed for FiveM servers, offering server-side protections and an Event Shield. (source: wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md)
 
 ## Analysis and Bypass
 Reverse engineering and analysis frameworks are often used by cheat developers to understand anti-cheat mechanisms and develop bypasses. This creates a continuous cat-and-mouse game between anti-cheat developers and cheat creators. Anti-cheat analysis frameworks and open-source anti-cheat systems contribute to this ongoing research.
