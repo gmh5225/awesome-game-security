@@ -16,10 +16,17 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 ## Core Hacking Techniques
 *   **Memory Editing:** Modifying values in a game's runtime memory (e.g., health, ammo, coordinates).
 *   **Reverse Engineering:** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves tools like disassemblers, debuggers, and decompilers.
-*   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state.
+*   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state. This includes tools for packet capture and parsing.
 *   **Code Injection:** Injecting custom code into a running game process to modify its behavior.
-- [[concepts/roblox-cheats]]: Scripts and tools designed to automate gameplay, provide ESP, and bypass anti-AFK measures in Roblox games (e.g., [Plateravenkinkn-Snipe-For-Animals-Helper-Rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md), [Grabrajareachs-Volleyball-Legends-Helper-2026](entities/grabrajareachs-volleyball-legends-helper-2026.md), [Comptrollerfaucets-Throw-An-Egg-Into-Space-Helper-Rbx-2026](entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md), [Comptrollerfaucets-Dandys-World-Helper-2026](entities/comptrollerfaucets-dandys-world-helper-2026.md), [Championwarblere-Violence-District-Helper-Rbx](entities/championwarblere-violence-district-helper-rbx.md)).
-*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [Starocean101-Grand-Theft-Auto-6-Game-Save-Editor](entities/starocean101-grand-theft-auto-6-game-save-editor-.md)). (source: wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md)
+*   **Debugging and Dynamic Binary Instrumentation:** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
+*   **Launcher Abuser:** Exploiting vulnerabilities or features in game launchers to bypass security measures or inject cheats.
+*   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.
+*   **Windows Kernel Explorer / Linux Kernel Explorer:** Utilizing tools to inspect and interact with the operating system kernel for advanced hacking.
+*   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, terminal emulators, file/memory explorers, application/kernel CVEs, bootloader bypass, key attestation, custom ROMs, device trees, kernel source, root, kernel driver development, network exploration, cellular/SIM manipulation, memory loading) and iOS (e.g., jailbreak).
+*   **Console-Specific Hacking:** Techniques tailored to specific console platforms.
+- [[concepts/roblox-cheats]]: Scripts and tools designed to automate gameplay, provide ESP, and bypass anti-AFK measures in Roblox games (e.g., [Plateravenkinkn-Snipe-For-Animals-Helper-Rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md), [Grabrajareachs-Volleyball-Legends-Helper-2026](entities/grabrajareachs-volleyball-legends-helper-rbx-2026.md), [Comptrollerfaucets-Throw-An-Egg-Into-Space-Helper-Rbx-2026](entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md), [Comptrollerfaucets-Dandys-World-Helper-2026](entities/comptrollerfaucets-dandys-world-helper-rbx-2026.md), [Championwarblere-Violence-District-Helper-Rbx](entities/championwarblere-violence-district-helper-rbx.md)).
+*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [Starocean101-Grand-Theft-Auto-6-Game-Save-Editor](entities/starocean101-grand-the-ft-auto-6-game-save-editor-.md)). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
+
 ## Types of Cheats
 Common game cheats include:
 *   **Aimbots:** Automatically target enemies.
@@ -27,6 +34,7 @@ Common game cheats include:
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
+*   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.
 
 ## Game Development Context
 Understanding game development practices, including engine architecture, scripting, and asset management, is essential for both developing and defending against game hacks. Tools used in game development can often be repurposed for hacking or reverse engineering.

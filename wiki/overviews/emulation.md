@@ -1,0 +1,26 @@
+---
+title: Emulation
+kind: overview
+topics: [emulation]
+sources:
+  - wiki/sources/README-categories.md
+updated: 2026-12-09
+confidence: medium
+---
+
+Emulation involves running software designed for one system on a different system. In the context of game security, emulation is a double-edged sword: it can be used for preservation and research, but also for bypassing anti-cheat systems, enabling unauthorized modifications, or creating environments conducive to cheating.
+
+## Types of Emulation
+*   **Operating System Emulators:**
+    *   **Windows Emulator:** Running Windows applications or the entire OS within another environment. This includes hypervisor-based emulators or user-mode emulators.
+    *   **Linux Emulator:** Running Linux applications or environments.
+    *   **Android Emulator:** Running Android apps or the Android OS, often used for mobile game development, testing, and sometimes for bypassing mobile anti-cheats.
+    *   **iOS Emulator:** Running iOS apps or the iOS environment, primarily for development and testing.
+*   **Game Console Emulators:**
+    *   **Game Boy, GameCube/Wii, Nintendo 3DS, Nintendo Switch, Xbox, PlayStation Emulators:** Software that replicates the hardware and software environment of various game consoles. These are often used for playing older games, but can also be platforms for cheat development and analysis of game internals without modifying original hardware.
+
+## Security Concerns
+*   **Anti-Cheat Bypass:** Emulated environments can often circumvent hardware-based anti-cheat checks or provide easier access to game memory and processes.
+*   **Exploit Development:** Emulators offer a controlled environment for reverse engineering games and developing exploits without risking the original console or PC setup.
+*   **Modding and Cheating:** Emulated consoles often allow for easy loading of custom firmware, mods, and cheats that would be difficult or impossible on genuine hardware.
+*   **Integrity Verification:** Anti-cheat systems may attempt to detect if a game is running within an emulated environment to prevent cheating.

@@ -21,8 +21,12 @@ Modern Windows versions include several security features that impact game and a
 *   **HVCI (Hypervisor-Protected Code Integrity):** Uses virtualization-based security to protect kernel-mode processes and drivers from tampering.
 *   **PatchGuard:** A feature that prevents unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
 *   **Driver Signature Enforcement (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers.
-*   **CET (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks.
+*   **CET (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks, including shadow stack protections.
 *   **TPM (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation.
+*   **SEH (Structured Exception Handling):** A mechanism for handling hardware and software exceptions.
 
-## Kernel Exploitation and Tricks
-Exploiting vulnerabilities in the Windows kernel or utilizing low-level "tricks" (e.g., direct physical memory access, advanced hooking techniques in Ring 0/Ring 3) can provide powerful capabilities for both offensive and defensive game security operations.
+## Kernel Exploitation and Low-Level Tricks
+Exploiting vulnerabilities in the Windows kernel or utilizing low-level "tricks" (e.g., direct physical memory access, advanced hooking techniques in Ring 0/Ring 3) can provide powerful capabilities for both offensive and defensive game security operations. These include techniques like page table manipulation (PTE Hook, PF Hook), attacking Copy-on-Write (COW) mechanisms, and bypassing `MmCopyMemory`.
+
+## Windows Subsystem for Linux (WSL) and Windows Subsystem for Android (WSA)
+These features allow running Linux and Android environments on Windows, which can have implications for game security. For instance, WSA involves building custom kernels and handling Android's security features within a Windows context.

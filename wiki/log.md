@@ -1,12 +1,1 @@
-- 2026-12-09: Ingested description:shywolf91/aos-demo-toolkit. Created wiki/entities/shywolf91-aos-demo-toolkit.md and updated wiki/overviews/anti-cheat.md and wiki/index.md.
-- 2026-12-09: Ingested description:plateravenkinkn/snipe-for-animals-helper-rbx-2026. Created wiki/entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md and wiki/entities/roblox.md. Updated wiki/index.md.
-- 2026-12-09: Ingested description:Starocean101/Grand-theft-auto-6-game-save-editor-. Created wiki/entities/starocean101-grand-theft-auto-6-game-save-editor-.md and updated wiki/overviews/game-hacking.md and wiki/index.md.
-- 2026-12-09: Ingested description:GrabRajaReachs/volleyball-legends-helper-2026
-- 2026-12-09: Ingested description:ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026. Created wiki/entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md and wiki/index.md.
-- 2026-12-09: Ingested description:GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4. Created wiki/entities/gnao20-scaner-cs-1-6-cheatsweep-0-0-1-4.md and updated wiki/overviews/anti-cheat.md and wiki/index.md.
-- 2026-12-09: Ingested description:ComptrollerFaucets/dandys-world-helper-2026. Created wiki/entities/comptrollerfaucets-dandys-world-helper-2026.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md, wiki/overviews/anti-cheat.md and wiki/index.md.
-- 2026-12-09: Ingested description:ChampionWarblere/mvs-rbx-2026. Created wiki/entities/championwarblere-mvs-rbx-2026.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md, wiki/overviews/anti-cheat.md and wiki/index.md.
-- 2026-12-09: Ingested description:ChampionWarblere/build-your-world-helper-rbx. Created wiki/entities/championwarblere-build-your-world-helper-rbx.md and updated wiki/entities/roblox.md and wiki/index.md.
-- 2026-12-09: Ingested description:ChampionWarblere/Violence-District-Helper-RBX. Created wiki/entities/championwarblere-violence-district-helper-rbx.md and updated wiki/entities/roblox.md, wiki/overviews/game-hacking.md, wiki/overviews/anti-cheat.md and wiki/index.md.
-- 2026-12-09: Linted wiki on 2026-12-09. Modified 4 files for index and wikilinks.
-- 2026-12-09: Linted wiki. Fixed index.md and one broken wikilink.
+- 2026-12-09: Ingested `readme:categories`. Updated overviews for `game-engine`, `graphics-api`, `game-hacking`, `anti-cheat`, `windows-kernel`. Created new overviews for `game-network`, `game-development`, and `emulation`.

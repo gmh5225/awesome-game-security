@@ -1,11 +1,17 @@
+---
+title: Wiki Index
+---
 # Wiki Index
 Compiled knowledge catalog for awesome-game-security.
 > Maintained via `scripts/update-wiki-cli.py`. See [AGENTS](AGENTS.md) for schema.
 ## Overviews
 - [Anti Cheat](wiki/overviews/anti-cheat.md)
 - [Dma Attack](wiki/overviews/dma-attack.md)
+- [Emulation](wiki/overviews/emulation.md)
+- [Game Development](wiki/overviews/game-development.md)
 - [Game Engine](wiki/overviews/game-engine.md)
 - [Game Hacking](wiki/overviews/game-hacking.md)
+- [Game Network](wiki/overviews/game-network.md)
 - [Graphics Api](wiki/overviews/graphics-api.md)
 - [Mobile Security](wiki/overviews/mobile-security.md)
 - [Overview](wiki/overviews/overview.md)
@@ -734,7 +740,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Frida](wiki/entities/zygisk-frida.md)
 - [Zygisk Gadget Stealth](wiki/entities/zygisk-gadget-stealth.md)
 - [Zygisk Il2Cppdumper](wiki/entities/zygisk-il2cppdumper.md)
-- [Zygisk Il2Cppfucker](wiki/entities/zygisk-il2cppfucker.md)
+- [Zygisk Il2Cppfucker](wiki/entities/zygisk-il2Cppfucker.md)
 - [Zygisk Imgui Menu](wiki/entities/zygisk-imgui-menu.md)
 - [Zygisk Imgui Mod Menu](wiki/entities/zygisk-imgui-mod-menu.md)
 - [Zygisk Imgui Modmenu](wiki/entities/zygisk-imgui-modmenu.md)

@@ -23,10 +23,14 @@ Popular game engines include:
 *   **Unreal Engine:** Known for high-fidelity graphics and used in many AAA titles.
 *   **Unity:** Versatile and widely used for 2D, 3D, mobile, and VR games.
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
+*   **Lumix Engine:** A modern, open-source 3D game engine.
 *   **Source Engine:** Valve's proprietary engine used for titles like Half-Life and Counter-Strike.
 
 ## Game Engine Plugins
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
+*   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine.
+*   **Unity Engine Plugins:** Extensions specifically for Unity Engine.
+*   **Godot Engine Plugins:** Extensions specifically for Godot Engine.
 *   **Graphics Plugins:** For advanced rendering effects or integrations.
 *   **Input/Output Plugins:** For handling specialized hardware or peripherals.
 *   **Security Plugins:** Built-in or third-party tools for anti-cheat or DRM.

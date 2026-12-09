@@ -15,22 +15,27 @@ confidence: high
 Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system.
 
 ## Detection Mechanisms
-*   **Memory Integrity Checks:** Scanning game memory for unauthorized modifications or known cheat signatures.
-*   **Driver-Based Anti-Cheat:** Operating at the kernel level to gain a deeper view of system activity and protect game processes from manipulation. Examples include BattlEye and Easy Anti-Cheat.
+*   **Memory Integrity Checks:** Scanning game memory for unauthorized modifications or known cheat signatures. This includes detection of shellcode, memory integrity violations, and attempts to hide.
+*   **Driver-Based Anti-Cheat:** Operating at the kernel level to gain a deeper view of system activity and protect game processes from manipulation. Examples include BattlEye and Easy Anti-Cheat. Detection capabilities extend to vulnerable drivers, hacked hypervisors, and virtual environments.
 *   **API Hook Detection:** Identifying attempts to intercept or modify game or system API calls.
-*   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement).
+*   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement). This includes detection of triggerbots, aimbots, speedhacks, ESP, and wallhacks.
 *   **Virtual Environment Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 *   **HWID Spoofing Detection:** Preventing players from bypassing bans by changing hardware identifiers.
 *   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally. (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md)
+*   **Android Root Detection:** Identifying rooted Android devices often used for mobile cheats.
+*   **DMA Detection:** Detecting direct memory access attacks.
 
 ## Protection Techniques
 *   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.
-*   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like mixed boolean-arithmetic, control flow flattening, and binary packing.
-*   **Code Integrity:** Ensuring that game files and memory are not tampered with.
+*   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like mixed boolean-arithmetic, control flow flattening, binary packing, anti-disassembly, and fixing VMProtect/Themida/OLLVM.
+*   **Code Integrity:** Ensuring that game files and memory are not tampered with. This involves page protection, CLR protection, and dump fixes.
 *   **Driver Signature Enforcement:** On Windows, requiring kernel-mode drivers to be digitally signed, complicating the use of unsigned cheat drivers.
-*   **Game Engine Protection:** Specific measures implemented within game engines (e.g., Unreal, Unity, [Roblox](entities/roblox.md)) to deter hacking.
+*   **Game Engine Protection:** Specific measures implemented within game engines (e.g., Unreal, Unity, Source, [Roblox](entities/roblox.md)) to deter hacking.
+*   **Compile Time Protections:** Implementing security measures during the compilation process.
+*   **Shellcode Engine & Tricks:** Using dynamic shellcode and advanced execution tricks to evade detection.
+*   **Screenshot Anti-Cheat:** Capturing screenshots to verify legitimate gameplay and detect visual cheats.
 
 *   **Toolkits for Research:** Projects like `shywolf91/aos-demo-toolkit` provide tools for parsing, rendering, and aim forensics research, which are relevant for anti-cheat analysis. (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
 
 ## Analysis and Bypass
-Reverse engineering and analysis frameworks are often used by cheat developers to understand anti-cheat mechanisms and develop bypasses. This creates a continuous cat-and-mouse game between anti-cheat developers and cheat creators.
+Reverse engineering and analysis frameworks are often used by cheat developers to understand anti-cheat mechanisms and develop bypasses. This creates a continuous cat-and-mouse game between anti-cheat developers and cheat creators. Anti-cheat analysis frameworks and open-source anti-cheat systems contribute to this ongoing research.
