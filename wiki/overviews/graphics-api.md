@@ -18,7 +18,7 @@ Graphics APIs provide the interface between software applications and graphics h
 *   **Vulkan:** A low-overhead, cross-platform 3D graphics and compute API, offering more direct control over GPU hardware. Subcategories include: Guide, API, and Hook.
 
 ## Rendering
-The process of generating an image from a model, often involving stages like geometry processing, rasterization, and shading. Security concerns arise when rendering pipelines are manipulated to gain unfair advantages, for example, by modifying shaders or rendering parameters. [[NitricAcidDev/Omega-VI]] uses techniques like ray tracing, shader translation, frame generation, DLSS, and FSR for graphics enhancement. Sample links include:
+The process of generating an image from a model, often involving stages like geometry processing, rasterization, and shading. Security concerns arise when rendering pipelines are manipulated to gain unfair advantages, for example, by modifying shaders or rendering parameters. [[entities/NitricAcidDev-Omega-VI]] uses techniques like ray tracing, shader translation, frame generation, DLSS, and FSR for graphics enhancement. Sample links include:
 *   `bkaradzic/bgfx` [Rendering library]
 *   `DiligentGraphics/DiligentEngine` [Rendering library]
 *   `LukasBanana/LLGL` [Thin C++ abstraction over OpenGL, D3D11/12, Vulkan, and Metal]

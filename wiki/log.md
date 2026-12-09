@@ -1,2 +1,1 @@
-
-- [2026-12-09] Linted wiki/index.md and checked wikilinks on overview pages.
+- [2026-12-09] Linted wiki/index.md and updated entries for Overviews, Concepts, and Entities sections. Fixed wikilink in wiki/overviews/graphics-api.md.
