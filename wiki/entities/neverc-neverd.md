@@ -1,7 +1,7 @@
 ---
 title: NeverC & NeverD
 kind: entity
-topics: [game-development, reverse-engineering]
+topics: [game-hacking, anti-cheat]
 sources:
   - wiki/sources/README-categories.md
 updated: 2026-12-09

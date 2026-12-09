@@ -13,6 +13,7 @@ Artificial Intelligence (AI) in games encompasses a wide range of techniques for
 ## Key Areas
 *   **Game AI:** Algorithms and techniques for creating intelligent and reactive game agents, including pathfinding, decision trees, and state machines.
 *   **AI in Game Development:** Tools leveraging AI for tasks like asset generation (image-to-3D, sprite sheets), code generation, and automated testing.
+*   **AI in Game Security:** AI models and machine learning for cheat detection, anomaly detection, and automated vulnerability analysis. For instance, AI could be used to identify unusual player behaviors indicative of aimbots or other cheats.
 
 ## Relevant Tools and Concepts
 *   `GameAI-paper-list`: A collection of papers on game AI.

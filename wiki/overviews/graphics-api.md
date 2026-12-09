@@ -12,15 +12,31 @@ confidence: high
 Graphics APIs provide the interface between software applications and graphics hardware, enabling the rendering of 2D and 3D images. In game security, these APIs are often targeted for various purposes, including developing visual cheats (e.g., ESP, wallhacks) or for anti-cheat detection methods (e.g., screenshot capture, integrity checks on rendering calls).
 
 ## Major Graphics APIs
-*   **DirectX:** Microsoft's collection of APIs for handling multimedia tasks, especially game programming on Windows and Xbox. It includes Direct3D for 3D graphics. Aspects covered include guides, hooking mechanisms, development tools, emulation, compatibility layers, and overlays.
-*   **OpenGL:** A cross-platform, cross-language API for rendering 2D and 3D vector graphics. Resources often include guides, source code, and hooking techniques.
-*   **Vulkan:** A low-overhead, cross-platform 3D graphics and compute API, offering more direct control over GPU hardware. This API involves guides, API specifications, and hooking methods.
+*   **DirectX:** Microsoft's collection of APIs for handling multimedia tasks, especially game programming on Windows and Xbox. It includes Direct3D for 3D graphics. Subcategories include: Guide, Hook, Tools, Emulation, Compatibility, and Overlay.
+*   **OpenGL:** A cross-platform, cross-language API for rendering 2D and 3D vector graphics. Subcategories include: Guide, Source, and Hook.
+*   **Vulkan:** A low-overhead, cross-platform 3D graphics and compute API, offering more direct control over GPU hardware. Subcategories include: Guide, API, and Hook.
 
 ## Rendering
-The process of generating an image from a model, often involving stages like geometry processing, rasterization, and shading. Security concerns arise when rendering pipelines are manipulated to gain unfair advantages, for example, by modifying shaders or rendering parameters.
+The process of generating an image from a model, often involving stages like geometry processing, rasterization, and shading. Security concerns arise when rendering pipelines are manipulated to gain unfair advantages, for example, by modifying shaders or rendering parameters. Sample links include:
+*   `bkaradzic/bgfx` [Rendering library]
+*   `DiligentGraphics/DiligentEngine` [Rendering library]
+*   `LukasBanana/LLGL` [Thin C++ abstraction over OpenGL, D3D11/12, Vulkan, and Metal]
+*   `kanition/pbrtbook` [Physically Based Rendering: From Theory To Implementation]
+*   `keith2018/SoftGLRender`
+*   `DQLin/VolumetricReSTIRRelease`
+*   `HackerPoet/NonEuclidean`
+*   `paroj/gltut` [OpenGL Render]
+*   `ashawkey/raytracing` [RayTracer]
+*   `sultim-t/xash-rt` [Xash3D FWGS with a real-time path tracing]
+*   `crosire/reshade` [A generic post-processing injector for games and video software]
+*   `harukumo/HorizonEngine` [3D rendering engine]
 
 ## 3D Graphics
-Techniques and algorithms for creating and manipulating three-dimensional images. This area is central to game visuals and a common target for modifications that alter the visual output or provide information not intended for the player (e.g., wireframe modes, rendering hidden objects).
+Techniques and algorithms for creating and manipulating three-dimensional images. This area is central to game visuals and a common target for modifications that alter the visual output or provide information not intended for the player (e.g., wireframe modes, rendering hidden objects). Sample links include:
+*   `gmh5225/nv-graphics-mesa`
+*   `MethanePowered/MethaneKit` [DirectX 12, Metal & Vulkan]
+*   `mrdoob/three.js` [JavaScript 3D Library]
+*   `playcanvas/supersplat` [3D Gaussian Splat Editor]
 
 ## API Hooks and Overlays
 Graphics APIs are frequently hooked to inject custom code, allowing for:

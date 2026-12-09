@@ -16,6 +16,7 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **JWT / Auth Token:** The use of JSON Web Tokens or other authentication tokens for player authentication and authorization, which can be targets for bypass or session hijacking.
 *   **Location / Geocoding:** Features related to player location and regional servers, which can be abused for geo-spoofing or bypassing region locks.
 *   **Server Engine:** The backend infrastructure that manages game state, player connections, and game logic.
+*   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic, including deep packet inspection for game-specific protocols.
 
 ## Security Considerations
 *   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats.

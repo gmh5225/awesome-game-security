@@ -26,7 +26,7 @@ Popular game engines include:
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
 *   **Lumix Engine:** A modern, open-source 3D game engine.
 
-## Game Engine Plugins
+## Game Engine Plugins and Subcategories
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
 *   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine.
 *   **Unity Engine Plugins:** Extensions specifically for Unity Engine.

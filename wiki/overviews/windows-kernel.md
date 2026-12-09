@@ -9,9 +9,6 @@ updated: 2026-12-09
   - wiki/sources/descriptions/superhelten__elytraguard.md
   - wiki/sources/descriptions/gnkev__System-Monitor.md
 - [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
-- [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
-- [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
-- [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
   - wiki/sources/descriptions/BigBE4TS__OptiMax-Pro-Tuner.md
   - wiki/sources/descriptions/rennerdo30__glassbone.md
 confidence: high

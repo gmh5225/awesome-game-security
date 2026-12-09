@@ -30,6 +30,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Windows Kernel Explorer / Linux Kernel Explorer:** Utilizing tools to inspect and interact with the operating system kernel for advanced hacking.
 *   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, terminal emulators, file/memory explorers, application/kernel CVEs, bootloader bypass, key attestation, custom ROMs, device trees, kernel source, root, kernel driver development, network exploration, cellular/SIM manipulation, memory loading) and iOS (e.g., jailbreak).
 *   **Console-Specific Hacking:** Techniques tailored to specific console platforms.
+*   **DMA Attacks:** Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
 - [[entities/roblox]]::
 *   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
@@ -42,6 +43,9 @@ Common game cheats include:
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
 *   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.
+*   **Custom Launchers / Game Modification Tools:** Tools that allow users to launch modified versions of games or apply custom patches and alterations.
+
+*   **Custom Launchers / Game Modification Tools:** Tools that allow users to launch modified versions of games or apply custom patches and alterations.
 
 ## Game Development Context
 Understanding game development practices, including engine architecture, scripting, and asset management, is essential for both developing and defending against game hacks. Tools used in game development can often be repurposed for hacking or reverse engineering.

@@ -1,10 +1,10 @@
 ---
 title: WSL
 kind: entity
-topics: [windows-kernel, overview]
+topics: [windows-kernel]
 sources:
   - wiki/sources/descriptions/microsoft__WSL.md
-updated: 2026-07-30
+updated: 2026-12-09
 confidence: medium
 ---
 

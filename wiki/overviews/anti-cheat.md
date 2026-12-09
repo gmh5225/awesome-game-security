@@ -29,6 +29,8 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally. (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md)
 *   **Android Root Detection:** Identifying rooted Android devices often used for mobile cheats.
 *   **DMA Detection:** Detecting direct memory access attacks.
+*   **Virtual Machine / Hypervisor Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
+*   **Virtual Machine / Hypervisor Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 
 *   **Streamproof Functionality**: Features designed to evade detection by anti-cheat systems, often seen in private cheats like the [[entities/inspectionfortresss-dune-awakening-helper-2026]]. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakening-helper-2026.md)
 

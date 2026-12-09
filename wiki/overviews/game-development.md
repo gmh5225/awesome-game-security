@@ -19,6 +19,7 @@ Game development encompasses the entire process of creating video games, from co
 *   **Game Tools:** Utilities and software used to aid game development, such as level editors, profilers, and debugging tools. These can sometimes be repurposed for hacking or reverse engineering.
 *   **Game Manager:** Software for managing game libraries, installations, and updates.
 *   **Game CI:** Continuous Integration practices for game development, automating builds, tests, and deployments, which require secure pipelines.
+*   **MCP Server & Security:** Management Console Program server considerations and security implications in game development workflows.
 *   **Mathematics for Games:** Essential mathematical concepts and libraries used in game development for physics, graphics, and AI.
 *   **Task Scheduler:** Integration of task scheduling systems within game or development environments.
 
