@@ -41,7 +41,7 @@ from description_paths import (
 )
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_MODEL = "composer-2.5-fast"
+DEFAULT_MODEL = "gemini-3.5-flash"
 DESC_DIR = ROOT_DIR / "description"
 
 # GitHub-hosted jobs still cap at ~6h; --commit-every saves progress.
