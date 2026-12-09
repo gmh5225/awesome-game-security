@@ -648,9 +648,13 @@ sources:
   - wiki/sources/descriptions/renumeration__frida-hider.md
   - wiki/sources/descriptions/zelect0r__rdes.md
   - wiki/sources/descriptions/arash25363__Universal-Recovery-Manager.md
-updated: 2026-12-08
+updated: 2026-12-09
 confidence: high
 ---
+
+## Overview
+
+- [[entities/Lazaer-YZY-ds3-recomp]]: This project aims to recompile and patch Dark Souls 3 for Android, integrating various performance and graphics optimizations. (source: wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md)
 
 
 

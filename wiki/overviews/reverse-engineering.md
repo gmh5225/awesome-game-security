@@ -1588,9 +1588,14 @@ sources:
   - wiki/sources/descriptions/bawertl__bawertL-Zelda-OoTR-PS5-Cheat-Menu.md
   - wiki/sources/descriptions/Antidote1911__dollydbg.md
   - wiki/sources/descriptions/Zertrox123__x64-mac-recomp.md
-updated: 2026-12-08
+  - wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md
+updated: 2026-12-09
 confidence: high
 ---
+
+## Overview
+
+- [[entities/Lazaer-YZY-ds3-recomp]]: This project aims to recompile and patch Dark Souls 3 for Android, involving reverse engineering for game porting. (source: wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md)
 
 
 

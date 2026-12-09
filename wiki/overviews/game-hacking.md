@@ -7,6 +7,8 @@ sources:
   - wiki/sources/README-categories.md
 updated: 2026-12-09
   - wiki/sources/descriptions/JourneymanImagine__hacks-arizona-rp-2026.md
+  - wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md
+  - wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
   - wiki/sources/descriptions/gnkev__System-Monitor.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md

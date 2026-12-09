@@ -75,6 +75,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [World To Screen](wiki/concepts/world-to-screen.md)
 - [Zygisk](wiki/concepts/zygisk.md)
 ## Entities
+- [Lazaer-YZY/ds3-recomp](wiki/entities/lazaer-yzy-ds3-recomp.md)
 - [LTX FiveM Anticheat](wiki/entities/ltxac-ltx-fivem-anticheat.md)
 - [CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)](wiki/entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md)
 - [0xcrosscrush](wiki/entities/0xcrosscrush.md)
@@ -767,3 +768,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zyven Anticheat](wiki/entities/zyven-anticheat.md)
 - [Glassbone](wiki/entities/glassbone.md)
 - [Glassbone](wiki/entities/glassbone.md)
+- [Lazaer-YZY/ds3-recomp](wiki/entities/lazaer-yzy-ds3-recomp.md)
