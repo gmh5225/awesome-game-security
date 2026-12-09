@@ -4529,6 +4529,12 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/teamfortress2_internal
 - https://github.com/gmh5225/Cunthook [linux]
 - https://github.com/gmh5225/Fedoraware
+- https://github.com/rajsharmafullstackdev-ops/cs2-cheat-esp-aimbot [CS2 cheat with ESP and aimbot functionalities.]
+- https://github.com/InspectionFortresss/dune-awakening-helper-2026 [Undetected private cheat for Dune Awakening on Windows, Steam, and Xbox.]
+- https://github.com/STS78721/SkywardTears [A project to run Zelda: Tears of the Kingdom (Switch) natively on Windows, featuring a 'Celestial F1 menu' for potential game modifications.]
+- https://github.com/rajsharmafullstackdev-ops/cs2-cheat-esp-aimbot [CS2 cheat with ESP and aimbot functionalities.]
+- https://github.com/InspectionFortresss/dune-awakening-helper-2026 [Undetected private cheat for Dune Awakening on Windows, Steam, and Xbox.]
+- https://github.com/STS78721/SkywardTears [A project to run Zelda: Tears of the Kingdom (Switch) natively on Windows, featuring a 'Celestial F1 menu' for potential game modifications.]
 
 ## Anti Cheat
 > Guide
@@ -4537,6 +4543,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/s4dbrd/s4dbrd.github.io [Jekyll blog source for anti-cheat, BattlEye, Win32k, and Windows kernel/game protection research posts]
 - [An in-depth exploration of how C programs transform from source code to executable binaries. This repository contains a comprehensive guide to understanding linking, loading, and executable formats](https://github.com/gmh5225/underTheHoodOfExecutables)
+- https://github.com/ltxac/ltx-fivem-anticheat [Server-side anti-cheat for FiveM (QBCore, Qbox, ESX).]
+- https://github.com/ltxac/ltx-fivem-anticheat [Server-side anti-cheat for FiveM (QBCore, Qbox, ESX).]
 - https://technology.riotgames.com/news/riots-approach-anti-cheat
 - https://github.com/GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4 [CheatSweep: a security analysis utility to detect cheats, injectors, and unauthorized modifications in games like CS1.6, CS2, and Minecraft.]
 - https://github.com/shywolf91/aos-demo-toolkit [Ace of Spades demo toolkit for parsing, rendering, and aim forensics research, relevant for anti-cheat.]
@@ -5850,6 +5858,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 ## Windows Security Features
 - https://github.com/aryanroy40020107-svg/os-kernels-rtos-mobile-security-windows-mega-explorer [A multi-version OS kernel explorer covering Linux, mobile OS, and Windows Internals, crucial for kernel-level game security research.]
 - https://github.com/fsquirt/SEWindows [TPM-based verifier for CPU virtualization, IOMMU, Secure Boot, VBS/HVCI, DSE, and vulnerable driver blocklist — local PCR replay and remote attestation]
+- https://github.com/rennerdo30/glassbone [Run Windows .exe and .sys drivers natively on Linux, a compatibility layer that could be relevant for game security analysis.]
 - https://github.com/windowsthumbsupsvg/kevar-integrity-checker [Open-source Windows checker for tournament hosts to verify Secure Boot, Kernel DMA Protection, HVCI, and TPM 2.0 before competitive play]
 - https://github.com/CodeMaxx/windows-runtime-attestation-report [C++ sample calling GetRuntimeAttestationReport to dump signed driver and kernel hotpatch attestation reports (VBS/HVCI)]
 - https://github.com/yardenshafir/cet-research [CET]
@@ -5909,6 +5918,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Droid-VM/DroidVM [Android VM manager on Snapdragon: Gunyah hypervisor; crosvm/QEMU; UEFI Linux/Windows; VirGL/GfxStream GPU, VNC, VirtFS; root required]
 - https://github.com/quarkslab/AERoot [Root]
 - https://github.com/Jordan231111/BluestacksRoot [BlueStacks 5 / MSI App Player one-file root toolkit with embedded Kitsune Magisk (Android 9/11/13) and disk-integrity bypass]
+- https://github.com/Hafiezanarman/MLBB_GAME_TWEAK [A Magisk module for Mobile Legends, offering root-based tweaks and performance tuning relevant for mobile game security analysis.]
 
 ## IOS Emulator
 - https://github.com/ChefKissInc/qemu-apple-silicon
