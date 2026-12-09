@@ -747,6 +747,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Imgui Modmenu](wiki/entities/zygisk-imgui-modmenu.md)
 - [Zygisk Magiskhide](wiki/entities/zygisk-magiskhide.md)
 - [Zygisk Memdump](wiki/entities/zygisk-memdump.md)
+- [ElytraGuard](wiki/entities/elytraguard.md)
 - [Zygisk Mod](wiki/entities/zygisk-mod.md)
 - [Zygisk Myinjector](wiki/entities/zygisk-myinjector.md)
 - [Zygisk Next Next](wiki/entities/zygisk-next-next.md)

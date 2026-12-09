@@ -6,6 +6,7 @@ sources:
   - wiki/sources/skills/windows-kernel.md
   - wiki/sources/README-categories.md
 updated: 2026-12-09
+  - wiki/sources/descriptions/superhelten__elytraguard.md
 confidence: high
 ---
 
