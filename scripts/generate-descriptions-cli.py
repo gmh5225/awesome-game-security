@@ -20,7 +20,7 @@ Usage:
     python scripts/generate-descriptions-cli.py --repos owner/repo other/repo
     DESC_REPOS="owner/repo" python scripts/generate-descriptions-cli.py --repos-env DESC_REPOS
     python scripts/generate-descriptions-cli.py --limit 5
-    python scripts/generate-descriptions-cli.py --model gemini-3.5-flash
+    python scripts/generate-descriptions-cli.py --model gemini-2.5-flash
     python scripts/generate-descriptions-cli.py --dry-run
 """
 
