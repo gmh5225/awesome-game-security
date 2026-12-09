@@ -72,6 +72,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [World To Screen](wiki/concepts/world-to-screen.md)
 - [Zygisk](wiki/concepts/zygisk.md)
 ## Entities
+- [JourneymanImagine Hacks Arizona RP 2026](wiki/entities/journeymanimagine-hacks-arizona-rp-2026.md)
 - [0Xcrosscrush](wiki/entities/0xcrosscrush.md)
 - [0Xdea Frida Scripts](wiki/entities/0xdea-frida-scripts.md)
 - [1 6 C2](wiki/entities/1-6-c2.md)
