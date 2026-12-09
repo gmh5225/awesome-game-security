@@ -857,6 +857,27 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/guided-hacking
 - https://gamehacking.academy
 - https://github.com/GameHackingAcademy
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/Violence-District-Helper-RBX [Undetected cheat for Violence District (Roblox) with various features including aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/build-your-world-helper-rbx [Undetected cheat for Build Your World (Roblox) with auto-building, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/mvs-rbx-2026 [Undetected cheat for Murderers VS Sheriffs (Roblox) with aimbot, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026 [Undetected cheat for Throw An Egg Into Space (Roblox) with automation, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/dandys-world-helper-2026 [Undetected cheat for Dandy's World (Roblox) with auto-farming, ESP, and anti-AFK.]
+- https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
+- https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor- [Offline save editor for GTA VI (PS5) with cheats for money, items, and completion.]
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/Violence-District-Helper-RBX [Undetected cheat for Violence District (Roblox) with various features including aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/build-your-world-helper-rbx [Undetected cheat for Build Your World (Roblox) with auto-building, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/build-your-world-helper-rbx [Undetected cheat for Build Your World (Roblox) with auto-building, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/mvs-rbx-2026 [Undetected cheat for Murderers VS Sheriffs (Roblox) with aimbot, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026 [Undetected cheat for Throw An Egg Into Space (Roblox) with automation, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026 [Undetected cheat for Throw An Egg Into Space (Roblox) with automation, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/dandys-world-helper-2026 [Undetected cheat for Dandy's World (Roblox) with auto-farming, ESP, and anti-AFK.]
+- https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
+- https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
+- https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor- [Offline save editor for GTA VI (PS5) with cheats for money, items, and completion.]
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
 - https://github.com/deavers/re-dojo [Interactive offline game-hacking and reverse-engineering academy: tiered curriculum, C++20 dojo labs, crackmes, auto-grader, and a companion web RPG]
 - https://github.com/Entkenntnis/htw [Self-hostable Hack The Web browser game: Node.js hacking puzzles and tasks for hands-on web security practice]
 - https://github.com/GameHackingBook/GameHackingCode [Example code for the No Starch Press Game Hacking book]
@@ -4508,6 +4529,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/s4dbrd/s4dbrd.github.io [Jekyll blog source for anti-cheat, BattlEye, Win32k, and Windows kernel/game protection research posts]
 - [An in-depth exploration of how C programs transform from source code to executable binaries. This repository contains a comprehensive guide to understanding linking, loading, and executable formats](https://github.com/gmh5225/underTheHoodOfExecutables)
 - https://technology.riotgames.com/news/riots-approach-anti-cheat
+- https://github.com/GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4 [CheatSweep: a security analysis utility to detect cheats, injectors, and unauthorized modifications in games like CS1.6, CS2, and Minecraft.]
+- https://github.com/shywolf91/aos-demo-toolkit [Ace of Spades demo toolkit for parsing, rendering, and aim forensics research, relevant for anti-cheat.]
 - https://github.com/gmh5225/WeirdAntiCheatIdeas
 - https://github.com/xhscfq/anti-cheat-research-index [Structured research index covering anti-cheat architecture, Windows kernel security, VT-x/EPT virtualization, graphics integrity, and reverse engineering references]
 - https://github.com/randheimer/anticheat-mechanisms-explained [Chaptered reverse-engineering write-ups on BattlEye and EasyAntiCheat kernel drivers (architecture, HWID telemetry, integrity checks, and comparisons)]
