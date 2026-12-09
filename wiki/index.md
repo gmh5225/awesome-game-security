@@ -159,6 +159,8 @@ Compiled knowledge catalog for awesome-game-security.
 - [Xenondumper](entities/xenondumper.md)
 - [Xfiles](entities/xfiles.md)
 - [Xfindout](entities/xfindout.md)
+- [shywolf91/aos-demo-toolkit](entities/shywolf91-aos-demo-toolkit.md)
+- [shywolf91/aos-demo-toolkit](entities/shywolf91-aos-demo-toolkit.md)
 - [Xiangbing Injector](entities/zhangbing-injector.md)
 - [Xiaomin C400 Pwn](entities/xiaomi-c400-pwn.md)
 - [Xiaomin Hyperos Bootloader Bypass](entities/xiaomi-hyperos-bootloader-bypass.md)
