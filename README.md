@@ -819,6 +819,9 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Halen84/ImGuiRDR2Hook
 
 ## Cheat
+
+> Linux Kernel Explorer
+- https://github.com/zodiacon/KernelBrowser [A native Windows (C++/WTL) browser for the Linux kernel sources, allowing navigation and analysis.]
 - https://github.com/desrdev/ghidra-fr60 [A Ghidra plugin for Fujitsu FR60 Processors, focusing on a chip used in the Sony PSX, relevant for game reverse engineering.]
 - https://github.com/Lazaer-YZY/ds3-recomp [Dark Souls III (PS4) statically recompiled to native Android arm64, involving reverse engineering for game porting.]
 - https://github.com/DestroyedTeam/NexusDroid [A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.]
