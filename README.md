@@ -790,6 +790,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Source
 - https://github.com/brackeen/glfm [Write OpenGL ES code in C/C++]
+- https://github.com/TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp [Native PC port of a PS2 game through static recompilation and reverse engineering.]
 
 > Hook
 - https://github.com/bruhmoment21/UniversalHookX
@@ -820,6 +821,9 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 ## Cheat
 - https://github.com/desrdev/ghidra-fr60 [A Ghidra plugin for Fujitsu FR60 Processors, focusing on a chip used in the Sony PSX, relevant for game reverse engineering.]
 - https://github.com/Lazaer-YZY/ds3-recomp [Dark Souls III (PS4) statically recompiled to native Android arm64, involving reverse engineering for game porting.]
+- https://github.com/DestroyedTeam/NexusDroid [A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.]
+- https://github.com/CashierScissors/HWID-Spoofer-robrun-rust-tarkov-fortnite [A kernel-driver HWID spoofer that bypasses BattlEye, Xenuine, and Easy Anti-Cheat for various games.]
+- https://github.com/JaceG/ThorDex [Guides for fan games and ROM hacks on the AYN Thor, implying game hacking techniques.]
 > Guide
 - https://github.com/dsasmblr/game-hacking
 - https://github.com/JourneymanImagine/hacks-arizona-rp-2026 [Hacks for Arizona RP game, including job menu, house notes, and vehicle list.]
@@ -911,6 +915,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Wverit/MMOD [Windows memory scanner and offline single-player modding workbench with pointer chains, UE/Unity/Godot introspection, decompiler, and trainer export]
 - https://github.com/qb-0/pymew [Python external cheat library for cross-platform process memory access and a target-attached overlay render loop on Windows and Linux]
 - https://github.com/WangXuan95/Xilinx-FPGA-PCIe-XDMA-Tutorial [DMA Tutorial]
+- https://github.com/Vanderhell/storevia [Portable C99 DMA helpers for embedded systems, relevant to hardware-assisted cheating and anti-cheat.]
 - https://github.com/Kevincruz2005/firewall-x [DMA recovery for QNX 8.0, containing in-flight DMA behind the IOMMU when a driver fails.]
 - https://github.com/rahul-6266/multi-channel-dma-controller [A 4-channel programmable DMA controller in Verilog, important for understanding and potentially exploiting DMA in game security.]
 - https://github.com/gnkev/system-monitor [Windows hardware monitor with an in-game overlay for displaying system stats.]
@@ -927,6 +932,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Debugging
 - https://github.com/stars/gmh5225/lists/debugger [List]
+- https://github.com/malpedia/malpedia-flossed-plugin [Plugin for IDA Pro, Binary Ninja, and Ghidra for MalpediaFLOSSed string lookups.]
 - https://github.com/cheat-engine/cheat-engine
 - https://github.com/L-Spiro/MhsX [64-bit from-scratch MHS successor: memory searcher/debugger with expression scans, regex/string search, floating-point studio, hex editor, and scripting]
 - https://github.com/NulledNah/cheat-engine-undetectable [Modified Cheat Engine with user-mode evasion, direct syscalls, and BYOVD kernel bridge for AC research]
@@ -4586,6 +4592,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Krimziee/SecureBootCheck [Read-only PowerShell diagnostic that explains why Secure Boot or TPM 2.0 blocks kernel anti-cheat titles and gives step-by-step fixes without modifying the system]
 - https://github.com/ab1bas0/ab1bas-gamecheck [Read-only PowerShell crash and anti-cheat diagnostics (FACEIT, Vanguard, EAC, BattlEye): Windows logs, TPM/Secure Boot/HVCI checks; no admin rights or network]
 - https://github.com/arioofarmani/iG-Windows-Tuner [Auditable PowerShell/WPF Windows 11 competitive-gaming tuner with reversible snapshots, security hardening, and per-anti-cheat readiness checks without disabling VBS, TPM, or Defender]
+- https://github.com/jessesmithkind321-dev/Volcano-AC-Core [An open-source anti-cheat detector for Roblox.]
 
 > Stress Testing
 - https://github.com/niemand-sec/AntiCheat-Testing-Framework [Testing Framework]
