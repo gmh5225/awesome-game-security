@@ -11,6 +11,7 @@ updated: 2026-12-09
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
   - wiki/sources/descriptions/ComptrollerFaucets__dandys-world-helper-2026.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
+  - wiki/sources/descriptions/BigBE4TS__OptiMax-Pro-Tuner.md
 confidence: high
 ---
 
