@@ -1,0 +1,625 @@
+Project Path: arc_aryanroy40020107-svg_os-kernels-rtos-mobile-security-windows-mega-explorer_taxod6vx
+
+Source Tree:
+
+```txt
+arc_aryanroy40020107-svg_os-kernels-rtos-mobile-security-windows-mega-explorer_taxod6vx
+├── LICENSE
+├── README.md
+└── build_html.py
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 ARYAN ROY
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# os-kernels-rtos-mobile-security-windows-mega-explorer
+Multi-version clickable C/C++/Python/Rust explorer across 48 OS milestones: Server Linux (3.10 -> 6.6 -> Latest), Debian/systemd, Ubuntu snapd, Tails OS, Kali Linux, Hard/Soft RTOS (FreeRTOS V9 -> V11 SMP, Zephyr 1.14 -> Latest), Mobile OS (Android AOSP Binder/Zygote, Symbian EKA2 Nanokernel), and Windows Internals (Microsoft WSL, etc.)
+
+```
+
+`build_html.py`:
+
+```py
+#!/usr/bin/env python3
+import difflib
+import html
+import json
+import os
+import pathlib
+import re
+import sys
+from collections import defaultdict
+
+MAX_SITE_BYTES = 880 * 1024 * 1024  # Safely below GitHub Pages 1 GB limit
+
+VERSION_META = [
+    # --- 1. MINIX 3 MICROKERNEL ARCHITECTURE (4 Milestones) ---
+    {"tag": "minix-3.1.8", "era": "MINIX 1 (Classic Microkernel): Ring-0 Kernel, IPC & User-Space Servers", "notes": "Tanenbaum's pure microkernel: message-passing IPC, isolated VFS/PM servers, and driver restarts.", "repo_label": "Stichting-MINIX-Research-Foundation/minix", "start_files": ["kernel/proc.c", "kernel/main.c", "servers/vfs/main.c", "servers/pm/main.c"]},
+    {"tag": "minix-3.2.1", "era": "MINIX 2 (Breakthrough): NetBSD Userland Integration & Virtual Memory Server", "notes": "Added dedicated user-space VM server (servers/vm/) and NetBSD POSIX userland compatibility.", "repo_label": "Stichting-MINIX-Research-Foundation/minix", "start_files": ["kernel/proc.c", "servers/vm/main.c", "servers/vfs/main.c"]},
+    {"tag": "minix-3.3.0", "era": "MINIX 3 (ARM + x86): Self-Healing Driver Isolation & Reincarnation Server", "notes": "Reincarnation server (servers/rs/) automatically restarting crashed drivers without kernel panic.", "repo_label": "Stichting-MINIX-Research-Foundation/minix", "start_files": ["minix/kernel/proc.c", "minix/servers/rs/manager.c", "minix/servers/vm/main.c"]},
+    {"tag": "minix-latest", "era": "MINIX 4 (Modern): Full Microkernel, IPC, VM, VFS & Reincarnation Servers", "notes": "Complete modern MINIX 3 microkernel codebase showing strict privilege separation.", "repo_label": "Stichting-MINIX-Research-Foundation/minix", "start_files": ["minix/kernel/proc.c", "minix/kernel/system.c", "minix/servers/vfs/main.c"]},
+
+    # --- 2. SERVER LINUX KERNEL: COMPLETE SUBSYSTEM STAIRCASE (6 Milestones) ---
+    {"tag": "srvlinux-2.6.32", "era": "Server Linux 1 (RHEL6 Era): Early CFS Scheduler, Slab/Slub & ext4", "notes": "Foundational enterprise server Linux kernel: CFS red-black tree scheduler, SLUB, and ext4.", "repo_label": "torvalds/linux", "start_files": ["kernel/sched.c", "mm/slub.c", "fs/ext4/inode.c"]},
+    {"tag": "srvlinux-3.10", "era": "Server Linux 2 (RHEL7/CentOS7 Era): NUMA Balancing, cgroups & XFS", "notes": "Automatic NUMA memory balancing, namespaces/cgroups for Docker birth, and XFS.", "repo_label": "torvalds/linux", "start_files": ["kernel/sched/fair.c", "mm/page_alloc.c", "fs/xfs/xfs_inode.c"]},
+    {"tag": "srvlinux-4.18", "era": "Server Linux 3 (RHEL8 Era): eBPF XDP, cgroup v2 & PSI Pressure", "notes": "Unified cgroup v2 hierarchy, Pressure Stall Information (PSI), and XDP packet hooks.", "repo_label": "torvalds/linux", "start_files": ["kernel/sched/fair.c", "kernel/cgroup/cgroup.c", "mm/vmscan.c"]},
+    {"tag": "srvlinux-5.14", "era": "Server Linux 4 (RHEL9 Era): io_uring Async Rings & Memory Folios", "notes": "Zero-syscall io_uring rings, BPF LSM hooks, and multi-page memory folios.", "repo_label": "torvalds/linux", "start_files": ["kernel/sched/fair.c", "mm/folio-compat.c", "ipc/mqueue.c"]},
+    {"tag": "srvlinux-6.6", "era": "Server Linux 5 (6.6 LTS): EEVDF Virtual-Deadline Scheduler & Maple Tree VMA", "notes": "Replaced CFS lag heuristics with EEVDF scheduling and lockless Maple Tree VMAs.", "repo_label": "torvalds/linux", "start_files": ["kernel/sched/fair.c", "mm/mmap.c", "mm/page_alloc.c"]},
+    {"tag": "srvlinux-latest", "era": "Server Linux 6 (Modern): Full Kernel Sched, MM, VFS/ext4/XFS & Arch", "notes": "Modern Linux server kernel internals across scheduling, memory, IPC, and filesystems.", "repo_label": "torvalds/linux", "start_files": ["kernel/sched/fair.c", "mm/mmap.c", "fs/ext4/inode.c"]},
+
+    # --- 3. FREEBSD SERVER & UNIX KERNEL (4 Milestones) ---
+    {"tag": "freebsd-11", "era": "FreeBSD 1 (Classic): ULE Scheduler, VFS, VM & Jails", "notes": "FreeBSD ULE SMP scheduler, BSD virtual memory (sys/vm/), and OS-level Jails isolation.", "repo_label": "freebsd/freebsd-src", "start_files": ["sys/kern/sched_ule.c", "sys/kern/kern_jail.c", "sys/vm/vm_page.c"]},
+    {"tag": "freebsd-13", "era": "FreeBSD 2 (Breakthrough): OpenZFS Integration, Capsicum & Epoch Reclamation", "notes": "Lockless epoch-based memory reclamation, Capsicum capability sandboxing, and ZFS.", "repo_label": "freebsd/freebsd-src", "start_files": ["sys/kern/sched_ule.c", "sys/kern/sys_capability.c", "sys/vm/vm_fault.c"]},
+    {"tag": "freebsd-14", "era": "FreeBSD 3 (Modern LTS): KTLS Offload, High-Core-Count VM & Jails", "notes": "Kernel TLS offload, NUMA-aware page daemon, and modern BSD kernel subsystems.", "repo_label": "freebsd/freebsd-src", "start_files": ["sys/kern/sched_ule.c", "sys/kern/kern_jail.c", "sys/vm/vm_pageout.c"]},
+    {"tag": "freebsd-latest", "era": "FreeBSD 4 (Modern): Production BSD Kernel, ULE Scheduler & VM", "notes": "Modern FreeBSD kernel powering Netflix Open Connect, PlayStation OS, and storage servers.", "repo_label": "freebsd/freebsd-src", "start_files": ["sys/kern/sched_ule.c", "sys/kern/vfs_subr.c", "sys/vm/vm_page.c"]},
+    # --- 4. DEBIAN, UBUNTU, TAILS OS & KALI LINUX DISTRO ARCHITECTURE (12 Milestones) ---
+    {"tag": "debian-dpkg-1.18", "era": "Debian 1 (Classic): C Package Database, Dependency Solver & Triggers", "notes": "Debian's foundational C dpkg state machine, atomic file unpacker, and dependency graph.", "repo_label": "guillemj/dpkg", "start_files": ["src/main.c", "lib/dpkg/dbmodify.c", "lib/dpkg/parse.c"]},
+    {"tag": "debian-dpkg-latest", "era": "Debian 2 (Modern): Production C Package Manager & Archive Engine", "notes": "Modern Debian dpkg C core powering Debian, Ubuntu, Kali, and Tails package ecosystems.", "repo_label": "guillemj/dpkg", "start_files": ["src/main.c", "lib/dpkg/dbmodify.c", "src/unpack.c"]},
+    {"tag": "systemd-v232", "era": "Debian/Ubuntu Init 1 (2016): PID 1 Service Manager, Cgroups & Journald", "notes": "Parallel socket-activated PID 1 init daemon, cgroup process tracking, and binary journald.", "repo_label": "systemd/systemd", "start_files": ["src/core/manager.c", "src/core/unit.c", "src/journal/journald-server.c"]},
+    {"tag": "systemd-latest", "era": "Debian/Ubuntu Init 2 (Modern): Production PID 1, OOMD, Networkd & Udev", "notes": "Modern systemd C service manager, cgroup v2 slices, udev device manager, and journald.", "repo_label": "systemd/systemd", "start_files": ["src/core/manager.c", "src/core/unit.c", "src/core/cgroup.c"]},
+    {"tag": "ubuntu-snapd-2.40", "era": "Ubuntu 1 (2019): Transactional Snap Confinement & AppArmor/Seccomp", "notes": "Ubuntu's transactional squashfs mount manager, AppArmor profile generator, and sandbox.", "repo_label": "canonical/snapd", "start_files": ["overlord/snapstate/snapmgr.go", "sandbox/apparmor/apparmor.go"]},
+    {"tag": "ubuntu-snapd-latest", "era": "Ubuntu 2 (Modern): Production Overlord State Engine & C snap-confine", "notes": "Modern Ubuntu snapd overlord state machine, interface connections, and C snap-confine.", "repo_label": "canonical/snapd", "start_files": ["overlord/snapstate/snapmgr.go", "cmd/snap-confine/snap-confine.c"]},
+    {"tag": "tails-4.0", "era": "Tails OS 1 (Amnesic Live OS): Tor Stream Isolation & MAC Spoofing", "notes": "Privacy-hardened Debian live OS: Tor transparent proxy, MAC address anonymizer, and RAM wipe.", "repo_label": "tails/tails", "start_files": ["config/chroot_local-includes/usr/local/lib/tails-shell-library/tor.sh"]},
+    {"tag": "tails-5.0", "era": "Tails OS 2 (Breakthrough): Wayland Sandboxing & Persistent Storage LUKS2", "notes": "Hardened Wayland application isolation, Onion Circuits, and LUKS2 encrypted persistence.", "repo_label": "tails/tails", "start_files": ["config/chroot_local-includes/usr/local/bin/tails-persistent-storage"]},
+    {"tag": "tails-latest", "era": "Tails OS 3 (Modern): Production Amnesic Privacy OS Scripts & Hooks", "notes": "Modern Tails OS chroot hooks, Tor stream isolation, amnesia memory erasure, and boot hardening.", "repo_label": "tails/tails", "start_files": ["config/chroot_local-includes/usr/local/lib/tails-shell-library/tor.sh"]},
+    {"tag": "kali-live-build", "era": "Kali Linux 1 (OS Build Core): Debian Live-Build Security Image Architecture", "notes": "Kali Linux offensive-security OS image builder, kernel module hooks, and metapackage trees.", "repo_label": "kalilinux/build-scripts/live-build-config", "start_files": ["build.sh"]},
+    {"tag": "kali-msf-5.0", "era": "Kali Security Engine 1: Metasploit Modular Exploit, Payload & Rex Core", "notes": "Core offensive security framework engine, socket/evasion Rex library, and session handlers.", "repo_label": "rapid7/metasploit-framework", "start_files": ["lib/msf/core/framework.rb", "lib/msf/core/exploit.rb"]},
+    {"tag": "kali-msf-latest", "era": "Kali Security Engine 2 (Modern): Production Exploit/Post/Payload Runtime", "notes": "Modern Kali Linux Metasploit framework core, RPC daemon, and Meterpreter session architecture.", "repo_label": "rapid7/metasploit-framework", "start_files": ["lib/msf/core/framework.rb", "lib/msf/core/session_manager.rb"]},
+
+    # --- 5. HARD RTOS & SOFT RTOS: FREERTOS & ZEPHYR RTOS (10 Milestones) ---
+    {"tag": "freertos-v9", "era": "FreeRTOS 1 (Classic Hard RTOS): Static Allocation & Deterministic Scheduler", "notes": "Zero-malloc deterministic task scheduler (tasks.c), priority queues (queue.c), and timers.", "repo_label": "FreeRTOS/FreeRTOS-Kernel", "start_files": ["tasks.c", "queue.c", "timers.c", "list.c"]},
+    {"tag": "freertos-v10.0", "era": "FreeRTOS 2 (Breakthrough): Lock-Free Stream & Message Buffers", "notes": "Single-reader/single-writer zero-copy stream_buffer.c for ISR-to-task real-time audio/DMA.", "repo_label": "FreeRTOS/FreeRTOS-Kernel", "start_files": ["tasks.c", "stream_buffer.c", "queue.c"]},
+    {"tag": "freertos-v10.4", "era": "FreeRTOS 3 (ARMv8-M TrustZone & MPU): Hardware Memory-Protected RTOS", "notes": "Hardware Memory Protection Unit (MPU) task isolation and ARM TrustZone secure context switching.", "repo_label": "FreeRTOS/FreeRTOS-Kernel", "start_files": ["tasks.c", "portable/GCC/ARM_CM4F/port.c"]},
+    {"tag": "freertos-v11", "era": "FreeRTOS 4 (Breakthrough): Symmetric Multi-Processing (SMP) Multi-Core RTOS", "notes": "Multi-core SMP task affinity, spinlocks, and cross-core interrupt yield in FreeRTOS V11.", "repo_label": "FreeRTOS/FreeRTOS-Kernel", "start_files": ["tasks.c", "queue.c", "event_groups.c"]},
+    {"tag": "freertos-latest", "era": "FreeRTOS 5 (Modern): Production Hard Real-Time Microkernel", "notes": "Modern FreeRTOS C kernel: preemptive/cooperative scheduler, task notifications, and SMP.", "repo_label": "FreeRTOS/FreeRTOS-Kernel", "start_files": ["tasks.c", "queue.c", "stream_buffer.c", "timers.c"]},
+    {"tag": "zephyr-1.14", "era": "Zephyr RTOS 1 (First LTS): Hard/Soft RTOS Scheduler & Device Tree", "notes": "Linux Foundation scalable RTOS: priority/EDF scheduler (kernel/sched.c) and static devicetree.", "repo_label": "zephyrproject-rtos/zephyr", "start_files": ["kernel/sched.c", "kernel/thread.c", "kernel/mutex.c"]},
+    {"tag": "zephyr-2.7", "era": "Zephyr RTOS 2 (LTS Breakthrough): SMP Multi-Core, Userspace MPU & BLE", "notes": "Hardware-enforced userspace threads, SMP spinlocks, and full Bluetooth Low Energy stack.", "repo_label": "zephyrproject-rtos/zephyr", "start_files": ["kernel/sched.c", "kernel/userspace.c", "kernel/smp.c"]},
+    {"tag": "zephyr-3.4", "era": "Zephyr RTOS 3 (2023): Pinctrl, Async DMA/SPI & Subsys Networking", "notes": "Asynchronous driver model, zero-copy net_buf packet pools, and power management states.", "repo_label": "zephyrproject-rtos/zephyr", "start_files": ["kernel/sched.c", "subsys/net/ip/net_core.c"]},
+    {"tag": "zephyr-3.7", "era": "Zephyr RTOS 4 (2024 LTS): Modern Hard/Soft RTOS Kernel & LLEXT Loader", "notes": "Linkable loadable extensions (LLEXT), tickless idle, and deterministic deadline scheduling.", "repo_label": "zephyrproject-rtos/zephyr", "start_files": ["kernel/sched.c", "kernel/thread.c", "kernel/work.c"]},
+    {"tag": "zephyr-latest", "era": "Zephyr RTOS 5 (Modern): Full Kernel, Drivers, Subsys & Arch", "notes": "Modern Zephyr RTOS C kernel powering wearables, industrial controllers, and IoT silicon.", "repo_label": "zephyrproject-rtos/zephyr", "start_files": ["kernel/sched.c", "kernel/thread.c", "kernel/sem.c"]},
+
+    # --- 6. MOBILE OS: ANDROID AOSP & SYMBIAN OS EKA2 NANOKERNEL (6 Milestones) ---
+    {"tag": "android-oreo", "era": "Android AOSP 1 (Treble Breakthrough): Binder IPC, Init & Zygote", "notes": "Project Treble HAL split, C++ Binder kernel-userspace IPC (libs/binder), and Android init.", "repo_label": "aosp-mirror/platform_system_core", "start_files": ["init/init.cpp", "libcutils/ashmem-dev.cpp"]},
+    {"tag": "android-12", "era": "Android AOSP 2 (2021): Modern C++ Init, Property Service & LMKD", "notes": "Userspace Low Memory Killer Daemon (lmkd), apexd modular OS containers, and cgroup profiles.", "repo_label": "aosp-mirror/platform_system_core", "start_files": ["init/init.cpp", "init/property_service.cpp"]},
+    {"tag": "android-latest", "era": "Android AOSP 3 (Modern): Production System Core, Init & Fastboot/ADB", "notes": "Modern Android OS core daemons, init state machine, and low-level hardware abstraction.", "repo_label": "aosp-mirror/platform_system_core", "start_files": ["init/init.cpp", "init/service.cpp"]},
+    {"tag": "aosp-fw-latest", "era": "Android Framework (Modern): ActivityManager, WindowManager & Zygote", "notes": "Core Android OS Java/C++ system_server services orchestrating app lifecycles and Binder.", "repo_label": "aosp-mirror/platform_frameworks_base", "start_files": ["core/java/com/android/internal/os/ZygoteInit.java"]},
+    {"tag": "symbian-eka2-1", "era": "Symbian OS 1 (EKA2 Nanokernel): Preemptive Hard-RT Nanokernel & Threads", "notes": "Symbian's dual-layer microkernel: hard-real-time nanokernel (nkern) + Symbian OS personality.", "repo_label": "SymbianSource/oss.FCL.sf.os.kernelhwsrv", "start_files": ["kernel/eka/nkern/nkern.cpp", "kernel/eka/kernel/sthread.cpp"]},
+    {"tag": "symbian-eka2-2", "era": "Symbian OS 2 (Memory Model & IPC): Moving/Multiple MMU & Client-Server", "notes": "ARM MMU page-table switching, chunk memory models, and asynchronous Active Object IPC.", "repo_label": "SymbianSource/oss.FCL.sf.os.kernelhwsrv", "start_files": ["kernel/eka/kernel/sserver.cpp", "kernel/eka/memmodel/epoc/mmubase/mmubase.cpp"]},
+    # --- 7. WINDOWS NT KERNEL & OFFICIAL MICROSOFT OPEN-SOURCE INTERNALS (8 Milestones) ---
+    {"tag": "reactos-0.4.7", "era": "Windows NT Kernel 1 (ReactOS): NT Executive, IRQL, DPC & Object Manager", "notes": "Open-source Windows NT kernel: KiDispatchInterrupt, IRQL scheduler (ntoskrnl/ke/), and Ob.", "repo_label": "reactos/reactos", "start_files": ["ntoskrnl/ke/thrdobj.c", "ntoskrnl/mm/ARM3/pagfault.c", "ntoskrnl/ob/obhandle.c"]},
+    {"tag": "reactos-0.4.13", "era": "Windows NT Kernel 2: NT Virtual Memory (ARM3), I/O Manager & Win32k", "notes": "NT Virtual Address Descriptors (VAD), IRP I/O packet stack (ntoskrnl/io/), and Win32 subsystem.", "repo_label": "reactos/reactos", "start_files": ["ntoskrnl/io/iomgr/irp.c", "ntoskrnl/mm/ARM3/virtual.c", "win32ss/user/ntuser/window.c"]},
+    {"tag": "reactos-latest", "era": "Windows NT Kernel 3 (Modern): Production NT Kernel, MM, I/O & Win32k", "notes": "Modern open-source Windows NT kernel architecture: scheduler, memory manager, and Win32k.", "repo_label": "reactos/reactos", "start_files": ["ntoskrnl/ke/thrdobj.c", "ntoskrnl/io/iomgr/irp.c", "ntoskrnl/mm/ARM3/virtual.c"]},
+    {"tag": "ms-wsl-latest", "era": "Microsoft WSL (Official Open-Source): Windows Subsystem for Linux Core", "notes": "Microsoft's official open-source WSL runtime, Plan9 filesystem bridge, and Linux-NT interop.", "repo_label": "microsoft/WSL", "start_files": ["src/windows/service/exe/ServiceMain.cpp"]},
+    {"tag": "ms-terminal-latest", "era": "Microsoft Windows Terminal & ConPTY (Official Open-Source)", "notes": "Official Windows Console Host (OpenConsole) and Pseudo-Console (ConPTY) PTY engine.", "repo_label": "microsoft/terminal", "start_files": ["src/host/srvinit.cpp", "src/interactivity/win32/ConIoSrv.cpp"]},
+]
+
+MACHINE_HOTSPOTS = [
+    ("minix-latest", "minix/kernel/proc.c", "MINIX 3 ring-0 microkernel IPC message-passing & privilege-separated scheduling"),
+    ("srvlinux-latest", "kernel/sched/fair.c", "Server Linux EEVDF virtual-deadline CPU scheduler & load balancer"),
+    ("freebsd-latest", "sys/kern/sched_ule.c", "FreeBSD ULE SMP thread scheduler & per-CPU runqueues"),
+    ("systemd-latest", "src/core/manager.c", "Debian/Ubuntu PID 1 service manager, socket activation & cgroup v2 controller"),
+    ("tails-latest", "config/chroot_local-includes/usr/local/lib/tails-shell-library/tor.sh", "Tails OS amnesic Tor stream isolation & anti-forensic hardening"),
+    ("freertos-latest", "tasks.c", "Hard RTOS deterministic preemptive priority task scheduler & tick handler"),
+    ("zephyr-latest", "kernel/sched.c", "Zephyr RTOS scalable priority/deadline scheduler & SMP spinlock core"),
+    ("android-latest", "init/init.cpp", "Android OS PID 1 init state machine, property service & SELinux domain setup"),
+    ("symbian-eka2-1", "kernel/eka/nkern/nkern.cpp", "Symbian EKA2 hard-real-time nanokernel thread & fast-mutex scheduler"),
+    ("reactos-latest", "ntoskrnl/io/iomgr/irp.c", "Windows NT I/O Request Packet (IRP) driver stack & asynchronous completion"),
+]
+
+VERSIONS = [v["tag"] for v in VERSION_META]
+VALID_EXTS = (".c", ".cc", ".cpp", ".cu", ".cuh", ".h", ".hpp", ".py", ".go", ".rb", ".java", ".sh")
+SKIP_DIRS = {".git", "test", "tests", "doc", "docs", "third_party", "benchmark", "testing"}
+
+IGNORE_WORDS = {
+    "if", "else", "elif", "for", "while", "do", "switch", "case", "default", "break",
+    "continue", "return", "goto", "sizeof", "typedef", "struct", "union", "enum",
+    "class", "namespace", "template", "typename", "using", "public", "private",
+    "protected", "virtual", "override", "final", "static", "extern", "const",
+    "constexpr", "volatile", "inline", "void", "char", "short", "int", "long",
+    "float", "double", "bool", "auto", "signed", "unsigned", "NULL", "nullptr",
+    "true", "false", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "int32_t",
+    "int64_t", "size_t", "def", "import", "from", "as", "pass", "None", "True",
+    "False", "self", "cls", "std", "func", "var", "end", "then", "fi", "done"
+}
+
+CORE_PRIMITIVES = {
+    "proc", "task_struct", "rq", "mm_struct", "vm_area_struct", "thread", "td_sched",
+    "Manager", "Unit", "TCB_t", "Queue_t", "StreamBuffer_t", "k_thread", "NThread",
+    "DThread", "KPROCESS", "KTHREAD", "IRP", "ETHREAD", "EPROCESS", "ZygoteInit"
+}
+
+ARCH_IFDEF_RE = re.compile(r"^\s*#\s*(?:if|ifdef|elif)\b.*(?:CONFIG_SMP|CONFIG_PREEMPT|__x86_64__|__aarch64__|__ARM_ARCH|_WIN32|_M_X64)")
+
+BROAD_DEF_RE = re.compile(
+    r"^\s*(?:"
+    r"#\s*define\s+([a-zA-Z_]\w{2,})"
+    r"|(?:public|private|protected|export|default|abstract|final|override|static|async|virtual|inline|extern|NTAPI|WINAPI|\s)*"
+    r"(?:def|class|struct|enum|union|trait|interface|type|func|module)\s+([a-zA-Z_]\w{2,})"
+    r"|(?:public|private|protected|override|static|async|NTAPI|WINAPI|\s)*([a-zA-Z_]\w{2,})\s*\([^;{}]*\)\s*(?::\s*[\w<>\[\],\s|?]+)?\s*\{?\s*$"
+    r")"
+)
+
+ANY_IMPORT_RE = re.compile(
+    r"""^\s*(?:#\s*include\s*[<"]([^>"]+)[>"]|(?:from|import|require|require_relative)\s+['"]?([a-zA-Z0-9_./@-]+))"""
+)
+def scan_dir(base_dir: pathlib.Path):
+    files = {}
+    if not base_dir.exists():
+        return files
+    for root, dirs, filenames in os.walk(base_dir):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for fname in filenames:
+            if fname.endswith(VALID_EXTS) and not fname.startswith("test_"):
+                full_path = pathlib.Path(root) / fname
+                rel_path = full_path.relative_to(base_dir).as_posix()
+                files[rel_path] = full_path.read_text(encoding="utf-8", errors="replace")
+    return files
+
+
+def index_version(files: dict):
+    defs = defaultdict(list)
+    tooltips = {}
+    for path, text in files.items():
+        for idx, line in enumerate(text.splitlines(), 1):
+            stripped = line.lstrip()
+            if not stripped or stripped.startswith(("//", "/*", "*", "if", "for", "while", "switch", "catch", "return")):
+                continue
+            m = BROAD_DEF_RE.match(line)
+            if m:
+                sym = next((g for g in m.groups() if g), None)
+                if sym and sym not in IGNORE_WORDS and len(sym) >= 3:
+                    defs[sym].append([path, idx])
+                    tooltips.setdefault(sym, stripped[:120])
+
+    known = set(defs.keys())
+    def_locs = {tuple(loc) for locs in defs.values() for loc in locs}
+    refs = defaultdict(list)
+
+    for path, text in files.items():
+        for idx, line in enumerate(text.splitlines(), 1):
+            code_part = line.split("//")[0].split("#")[0]
+            for m in re.finditer(r"\b([a-zA-Z_]\w{2,})\b", code_part):
+                w = m.group(1)
+                if w in known and len(refs[w]) < 600 and (path, idx) not in def_locs:
+                    refs[w].append([path, idx])
+
+    xref = {sym: {"defs": defs[sym][:60], "refs": refs[sym]} for sym in known}
+    return xref, tooltips
+
+
+def compute_added_lines(prev_text: str | None, cur_text: str) -> set:
+    if not prev_text:
+        return set()
+    added = set()
+    matcher = difflib.SequenceMatcher(None, prev_text.splitlines(), cur_text.splitlines(), autojunk=False)
+    for tag, _, _, j1, j2 in matcher.get_opcodes():
+        if tag in ("insert", "replace"):
+            added.update(range(j1 + 1, j2 + 1))
+    return added
+HTML_TEMPLATE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{tag} — {path}</title>
+<style>
+  body {{ margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: #0d1117; color: #c9d1d9; display: flex; flex-direction: column; height: 100vh; }}
+  header {{ background: #161b22; padding: 10px 16px; border-bottom: 1px solid #30363d; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }}
+  select, button, input {{ background: #21262d; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 4px 10px; cursor: pointer; }}
+  .pills {{ display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 16px; background: #161b22; border-bottom: 1px solid #30363d; }}
+  .pill {{ background: #1f6feb22; color: #58a6ff; padding: 2px 8px; border-radius: 12px; font-size: 12px; text-decoration: none; }}
+  .workspace {{ display: flex; flex: 1; overflow: hidden; }}
+  .code-pane {{ flex: 1; overflow: auto; padding: 12px 0; }}
+  .line {{ display: flex; padding: 0 16px; line-height: 1.45; font-size: 13px; white-space: pre; }}
+  .line:target {{ background: #bb800933; }}
+  .line.added {{ border-left: 3px solid #3fb950; background: #2ea04315; }}
+  .line.arch-hw {{ border-left: 3px solid #d29922; background: #d2992218; }}
+  .lno {{ width: 52px; color: #6e7681; text-decoration: none; user-select: none; flex-shrink: 0; }}
+  .sym {{ color: #79c0ff; cursor: pointer; }}
+  .sym:hover {{ text-decoration: underline; }}
+  .ipc {{ color: #ff7b72; font-weight: bold; cursor: pointer; }}
+  .inc {{ color: #a5d6ff; text-decoration: underline; }}
+  #xref-modal {{ display: none; position: fixed; bottom: 16px; right: 24px; width: 460px; max-height: 55vh; overflow: auto; background: #161b22; border: 1px solid #58a6ff; border-radius: 8px; padding: 12px; z-index: 50; box-shadow: 0 8px 24px #000000aa; }}
+  #notes-drawer {{ width: 360px; background: #161b22; border-left: 1px solid #30363d; padding: 12px; display: none; flex-direction: column; gap: 8px; overflow-y: auto; }}
+  textarea {{ flex: 1; min-height: 140px; background: #0d1117; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; padding: 8px; font-family: sans-serif; }}
+  .drop-zone {{ border: 1px dashed #58a6ff; border-radius: 6px; padding: 10px; text-align: center; font-size: 12px; color: #8b949e; }}
+</style>
+</head>
+<body>
+<header><a href="{root_rel}index.html" style="color:#58a6ff;text-decoration:none;font-weight:bold;">MINIX, Server Linux, FreeBSD, Debian/Ubuntu/Tails/Kali, RTOS, Mobile &amp; Windows NT Explorer</a>
+  <select onchange="switchVersion(this.value)">{version_options}</select>
+  <span>{path}</span>
+  <button onclick="toggleNotes()">Notes &amp; Multi-PDF Vault</button>
+</header>
+<div class="pills">{pills_html}</div>
+<div class="workspace">
+  <div class="code-pane">{code_html}</div>
+  <aside id="notes-drawer">
+    <strong>Dual-Key Encrypted Notes &amp; Multi-PDF Vault</strong>
+    <small style="color:#8b949e;">Default / Master Recovery Key: <code>GATE_CS_MASTER_2026</code></small>
+    <input type="password" id="note-pass" value="GATE_CS_MASTER_2026" placeholder="Password (or Master Recovery Key)">
+    <select id="note-scope">
+      <option value="file:{path}">File: {path}</option>
+      <option value="mod:{module_dir}">Module: {module_dir}/</option>
+    </select>
+    <textarea id="note-text" placeholder="Write MINIX IPC, Linux EEVDF/MM, FreeBSD ULE, Tails/Kali, FreeRTOS/Zephyr, Android/Symbian, or Windows NT/WSL notes..."></textarea>
+    <div class="drop-zone">
+      Add / Append PDFs or Diagrams:
+      <input type="file" id="note-file" accept=".pdf,image/*" multiple style="margin-top:6px;width:100%;">
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button onclick="saveVault(false)" style="border-color:#3fb950;color:#3fb950;">Save / Append PDFs</button>
+      <button onclick="loadVault()">Load / Decrypt</button>
+    </div>
+    <div id="attachments-list"></div>
+  </aside>
+</div>
+<div id="xref-modal"></div>
+<script src="{root_rel}{tag}/xref_index.js"></script>
+<script>
+const ROOT_REL = "{root_rel}";
+const CUR_TAG = "{tag}";
+const CUR_PATH = "{path}";
+const MASTER_KEY = "GATE_CS_MASTER_2026";
+let currentVaultState = {{ text: "", attachments: [] }};
+
+function switchVersion(newTag) {{
+  window.location.href = ROOT_REL + newTag + "/" + CUR_PATH + ".html";
+}}
+
+function showXref(sym) {{
+  const data = window.XREF_INDEX && window.XREF_INDEX[sym];
+  if (!data) return;
+  const box = document.getElementById("xref-modal");
+  let html = `<div style="display:flex;justify-content:space-between;"><strong>${{sym}}</strong><button onclick="this.parentElement.parentElement.style.display='none'">✕</button></div>`;
+  html += `<div style="color:#3fb950;margin-top:6px;">Definitions (${{data.defs.length}})</div>`;
+  data.defs.forEach(([f, l]) => {{
+    html += `<div><a style="color:#58a6ff" href="${{ROOT_REL}}${{CUR_TAG}}/${{f}}.html#L${{l}}">${{f}}:${{l}}</a></div>`;
+  }});
+  html += `<div style="color:#d29922;margin-top:6px;">References (${{data.refs.length}})</div>`;
+  data.refs.forEach(([f, l]) => {{
+    html += `<div><a style="color:#c9d1d9" href="${{ROOT_REL}}${{CUR_TAG}}/${{f}}.html#L${{l}}">${{f}}:${{l}}</a></div>`;
+  }});
+  box.innerHTML = html;
+  box.style.display = "block";
+}}
+
+function toggleNotes() {{
+  const d = document.getElementById("notes-drawer");
+  d.style.display = d.style.display === "none" ? "flex" : "none";
+}}
+
+function openDB() {{
+  return new Promise((res, rej) => {{
+    const req = indexedDB.open("OsKernelsRtosMobileWindowsVault", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("notes");
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  }});
+}}
+
+async function deriveKey(password, salt) {{
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {{ name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }},
+    baseKey,
+    {{ name: "AES-GCM", length: 256 }},
+    false,
+    ["encrypt", "decrypt"]
+  );
+}}
+async function encryptWithPass(password, plainBytes) {{
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt);
+  const cipher = await crypto.subtle.encrypt({{ name: "AES-GCM", iv }}, key, plainBytes);
+  return {{ salt: Array.from(salt), iv: Array.from(iv), cipher: Array.from(new Uint8Array(cipher)) }};
+}}
+
+async function decryptWithPass(password, slot) {{
+  const key = await deriveKey(password, new Uint8Array(slot.salt));
+  return crypto.subtle.decrypt({{ name: "AES-GCM", iv: new Uint8Array(slot.iv) }}, key, new Uint8Array(slot.cipher));
+}}
+
+function renderAttachments() {{
+  const list = document.getElementById("attachments-list");
+  list.innerHTML = "";
+  currentVaultState.attachments.forEach((att, idx) => {{
+    const blob = new Blob([new Uint8Array(att.bytes)], {{ type: att.type || "application/pdf" }});
+    const url = URL.createObjectURL(blob);
+    list.innerHTML += `<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;background:#0d1117;padding:4px 8px;border-radius:4px;border:1px solid #30363d;">` +
+      `<a style="color:#58a6ff;font-size:12px;overflow:hidden;text-overflow:ellipsis;" href="${{url}}" download="${{att.name}}" target="_blank">${{att.name}}</a>` +
+      `<button style="padding:1px 6px;color:#ff7b72;font-size:11px;" onclick="removeAttachment(${{idx}})">✕</button></div>`;
+  }});
+}}
+
+async function removeAttachment(idx) {{
+  currentVaultState.attachments.splice(idx, 1);
+  renderAttachments();
+  await saveVault(true);
+}}
+
+async function saveVault(skipFileInput = false) {{
+  const pass = document.getElementById("note-pass").value.trim() || MASTER_KEY;
+  const scope = document.getElementById("note-scope").value;
+  currentVaultState.text = document.getElementById("note-text").value;
+
+  if (!skipFileInput) {{
+    const fileInput = document.getElementById("note-file");
+    for (const f of fileInput.files) {{
+      const buf = await f.arrayBuffer();
+      currentVaultState.attachments.push({{ name: f.name, type: f.type, addedAt: new Date().toISOString(), bytes: Array.from(new Uint8Array(buf)) }});
+    }}
+    fileInput.value = "";
+  }}
+
+  const plainBytes = new TextEncoder().encode(JSON.stringify(currentVaultState));
+  const userSlot = await encryptWithPass(pass, plainBytes);
+  const masterSlot = await encryptWithPass(MASTER_KEY, plainBytes);
+  const db = await openDB();
+  const tx = db.transaction("notes", "readwrite");
+  tx.objectStore("notes").put({{ userSlot, masterSlot, savedAt: new Date().toISOString() }}, scope);
+  renderAttachments();
+  alert("Encrypted & saved locally (recoverable via your password OR Master Key)!");
+}}
+async function loadVault() {{
+  const pass = document.getElementById("note-pass").value.trim() || MASTER_KEY;
+  const scope = document.getElementById("note-scope").value;
+  const db = await openDB();
+  const tx = db.transaction("notes", "readonly");
+  const req = tx.objectStore("notes").get(scope);
+  req.onsuccess = async () => {{
+    if (!req.result) {{
+      currentVaultState = {{ text: "", attachments: [] }};
+      renderAttachments();
+      return alert("No saved notes or PDFs for this scope yet.");
+    }}
+    try {{
+      let plain;
+      if (req.result.userSlot) {{
+        try {{
+          plain = await decryptWithPass(pass, req.result.userSlot);
+        }} catch (_) {{
+          plain = await decryptWithPass(pass, req.result.masterSlot);
+        }}
+      }} else {{
+        plain = await decryptWithPass(pass, req.result);
+      }}
+      currentVaultState = JSON.parse(new TextDecoder().decode(plain));
+      document.getElementById("note-text").value = currentVaultState.text || "";
+      renderAttachments();
+    }} catch (e) {{
+      alert("Wrong password. Tip: enter Master Recovery Key GATE_CS_MASTER_2026.");
+    }}
+  }};
+}}
+</script>
+</body>
+</html>
+"""
+
+
+def main():
+    repos_root = pathlib.Path(sys.argv[1])
+    out_dir = pathlib.Path(sys.argv[2])
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    version_files = {}
+    for v in VERSION_META:
+        tag = v["tag"]
+        print(f"Scanning {tag}...")
+        version_files[tag] = scan_dir(repos_root / tag)
+
+    total_written_bytes = 0
+    prev_files = {}
+    prev_family = None
+    for v in VERSION_META:
+        tag = v["tag"]
+        family = tag.split("-")[0]
+        files = version_files[tag]
+        if not files:
+            continue
+        if total_written_bytes >= MAX_SITE_BYTES:
+            print(f"Reached {total_written_bytes / (1024*1024):.1f} MB safety cap; skipping remaining milestones.")
+            version_files[tag] = {}
+            continue
+
+        print(f"Indexing & rendering {tag} ({len(files)} files)...")
+        all_paths = set(files.keys())
+        xref, tooltips = index_version(files)
+        known = set(xref.keys())
+
+        tag_dir = out_dir / tag
+        tag_dir.mkdir(parents=True, exist_ok=True)
+        xref_bytes = ("window.XREF_INDEX = " + json.dumps(xref) + ";").encode("utf-8")
+        (tag_dir / "xref_index.js").write_bytes(xref_bytes)
+        total_written_bytes += len(xref_bytes)
+
+        rendered_count = 0
+        for path, text in files.items():
+            if total_written_bytes >= MAX_SITE_BYTES:
+                break
+            prev_text = prev_files.get(path) if family == prev_family else None
+            added_lines = compute_added_lines(prev_text if prev_text != text else None, text)
+
+            depth = len(pathlib.PurePosixPath(path).parts)
+            root_rel = "../" * depth
+            pills = []
+            code_rows = []
+
+            for idx, raw_line in enumerate(text.splitlines(), 1):
+                m_def = BROAD_DEF_RE.match(raw_line)
+                if m_def and len(pills) < 14:
+                    sym_p = next((g for g in m_def.groups() if g), None)
+                    if sym_p and sym_p not in IGNORE_WORDS:
+                        pills.append(f'<a class="pill" href="#L{idx}">{html.escape(sym_p)}</a>')
+
+                esc = html.escape(raw_line)
+                imp_m = ANY_IMPORT_RE.match(raw_line)
+                linked_import = False
+                if imp_m:
+                    raw_mod = imp_m.group(1) or imp_m.group(2)
+                    mod_as_path = raw_mod.replace(".", "/")
+                    target = next(
+                        (cand for cand in all_paths if cand == raw_mod or cand.endswith(f"/{raw_mod}") or any(cand.endswith(f"/{mod_as_path}{ext}") for ext in VALID_EXTS)),
+                        None
+                    )
+                    if target:
+                        rel_href = os.path.relpath(f"{tag}/{target}.html", f"{tag}/{pathlib.PurePosixPath(path).parent}").replace("\\", "/")
+                        esc_mod = html.escape(raw_mod)
+                        rendered_line = esc.replace(esc_mod, f'<a class="inc" href="{rel_href}">{esc_mod}</a>', 1)
+                        linked_import = True
+                if not linked_import:
+                    def repl(m):
+                        w = m.group(1)
+                        if w in CORE_PRIMITIVES:
+                            return f'<span class="ipc" onclick="showXref(\'{w}\')">{w}</span>'
+                        if w in known:
+                            tip = html.escape(tooltips.get(w, ""), quote=True)
+                            return f'<span class="sym" title="{tip}" onclick="showXref(\'{w}\')">{w}</span>'
+                        return w
+                    rendered_line = re.sub(r"\b([a-zA-Z_]\w{2,})\b", repl, esc)
+
+                if ARCH_IFDEF_RE.match(raw_line):
+                    cls = "line arch-hw"
+                elif idx in added_lines:
+                    cls = "line added"
+                else:
+                    cls = "line"
+                code_rows.append(f'<div class="{cls}" id="L{idx}"><a class="lno" href="#L{idx}">{idx}</a><span>{rendered_line}</span></div>')
+
+            ver_opts = "".join(f'<option value="{ver}" {"selected" if ver == tag else ""}>{ver}</option>' for ver in VERSIONS if version_files.get(ver))
+            mod_dir = str(pathlib.PurePosixPath(path).parent)
+            out_file = tag_dir / f"{path}.html"
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            html_bytes = HTML_TEMPLATE.format(
+                tag=tag, path=path, root_rel=root_rel, version_options=ver_opts,
+                pills_html="".join(pills), code_html="\n".join(code_rows), module_dir=mod_dir
+            ).encode("utf-8")
+            out_file.write_bytes(html_bytes)
+            total_written_bytes += len(html_bytes)
+            rendered_count += 1
+
+        prev_files = files
+        prev_family = family
+        quick_links = "".join(
+            f'<li><a href="{sf}.html" style="color:#58a6ff;">{sf}</a></li>'
+            for sf in v["start_files"] if sf in all_paths
+        )
+        file_list = "".join(f'<li><a href="{p}.html" style="color:#c9d1d9;">{p}</a></li>' for p in sorted(files)[:rendered_count])
+        (out_dir / tag / "index.html").write_text(
+            f'<body style="background:#0d1117;color:#c9d1d9;font-family:monospace;padding:20px;">'
+            f'<p><a href="../index.html" style="color:#58a6ff;">&larr; All MINIX, Linux, FreeBSD, Debian/Ubuntu/Tails/Kali, RTOS, Mobile &amp; Windows NT Milestones</a></p>'
+            f'<h2>{tag} — {v["era"]}</h2>'
+            f'<p style="color:#8b949e;">{v["notes"]}</p>'
+            f'<h3 style="color:#3fb950;">Start Here</h3><ul>{quick_links}</ul>'
+            f'<h3>All Indexed Files ({rendered_count})</h3><ul>{file_list}</ul></body>',
+            encoding="utf-8"
+        )
+
+    print(f"Total site size generated: {total_written_bytes / (1024*1024):.1f} MB")
+
+    rows = []
+    for v in VERSION_META:
+        tag = v["tag"]
+        count = len(version_files[tag])
+        if not count:
+            continue
+        start_html = "<br>".join(
+            f'<a href="{tag}/{sf}.html" style="color:#79c0ff;font-size:12px;">{pathlib.PurePosixPath(sf).name}</a>'
+            for sf in v["start_files"] if sf in version_files[tag]
+        )
+        rows.append(
+            f'<tr style="border-bottom:1px solid #30363d;">'
+            f'<td style="padding:12px;"><a href="{tag}/index.html" style="color:#58a6ff;font-weight:bold;">{tag}</a></td>'
+            f'<td style="padding:12px;color:#3fb950;">{v["era"]}</td>'
+            f'<td style="padding:12px;">{v["repo_label"]}</td>'
+            f'<td style="padding:12px;">{count} files</td>'
+            f'<td style="padding:12px;">{start_html}</td>'
+            f'<td style="padding:12px;color:#8b949e;font-family:sans-serif;">{v["notes"]}</td>'
+            f'</tr>'
+        )
+
+    hw_rows = "".join(
+        f'<tr style="border-bottom:1px solid #30363d;">'
+        f'<td style="padding:10px;"><a href="{htag}/{hp}.html" style="color:#ff7b72;">{htag}/{hp}</a></td>'
+        f'<td style="padding:10px;color:#d29922;">{desc}</td>'
+        f'</tr>'
+        for htag, hp, desc in MACHINE_HOTSPOTS if hp in version_files.get(htag, {})
+    )
+
+    front_html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MINIX, Server Linux, FreeBSD, Debian/Ubuntu/Tails/Kali, RTOS, Mobile &amp; Windows NT Mega-Explorer (47 Milestones)</title>
+<style>
+  body {{ background: #0d1117; color: #c9d1d9; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; padding: 32px; max-width: 1260px; margin: auto; }}
+  h1, h2 {{ color: #f0f6fc; }}
+  table {{ width: 100%; border-collapse: collapse; margin-top: 16px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; overflow: hidden; }}
+  th {{ text-align: left; padding: 12px; background: #21262d; color: #f0f6fc; border-bottom: 1px solid #30363d; }}
+</style>
+</head>
+<body>
+  <h1>MINIX, Server Linux, FreeBSD, Debian/Ubuntu/Tails/Kali, RTOS, Mobile &amp; Windows NT Mega-Explorer (47 Milestones)</h1>
+  <p style="color:#8b949e;font-family:sans-serif;line-height:1.6;">
+    Traces 47 architectural milestones across <strong>MINIX 3</strong>, <strong>Server Linux (2.6.32 &rarr; 6.6 &rarr; Latest)</strong>, <strong>FreeBSD</strong>, <strong>Debian dpkg &amp; systemd</strong>, <strong>Ubuntu snapd</strong>, <strong>Tails OS</strong>, <strong>Kali Linux</strong>, <strong>FreeRTOS &amp; Zephyr RTOS</strong>, <strong>Android AOSP &amp; Symbian EKA2</strong>, and <strong>Windows NT (ReactOS Kernel + Microsoft WSL &amp; ConPTY)</strong>.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Milestone</th>
+        <th>Architectural Era</th>
+        <th>Repository</th>
+        <th>Indexed Files</th>
+        <th>Start Here</th>
+        <th>Key Breakthroughs</th>
+      </tr>
+    </thead>
+    <tbody>{"".join(rows)}</tbody>
+  </table>
+
+  <h2 style="margin-top:32px;color:#ff7b72;">Microkernel IPC, EEVDF/ULE Schedulers, Hard RTOS Ticks, Nanokernel &amp; NT IRP Hotspots</h2>
+  <table>
+    <thead>
+      <tr><th>Engine / Hardware Boundary File</th><th>Architectural Role</th></tr>
+    </thead>
+    <tbody>{hw_rows}</tbody>
+  </table>
+</body>
+</html>"""
+    (out_dir / "index.html").write_text(front_html, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
+
+```

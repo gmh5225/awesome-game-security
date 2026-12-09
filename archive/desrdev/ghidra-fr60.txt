@@ -1,0 +1,4158 @@
+Project Path: arc_desrdev_ghidra-fr60_25gm8mhb
+
+Source Tree:
+
+```txt
+arc_desrdev_ghidra-fr60_25gm8mhb
+├── LICENSE
+├── Module.manifest
+├── build.gradle
+├── data
+│   ├── README.txt
+│   ├── buildLanguage.xml
+│   ├── fr60_utron_syscall_numbers
+│   ├── languages
+│   │   ├── fr60.cspec
+│   │   ├── fr60.dwarf
+│   │   ├── fr60.ldefs
+│   │   ├── fr60.opinion
+│   │   ├── fr60.pspec
+│   │   ├── fr60.sinc
+│   │   ├── fr60.slaspec
+│   │   ├── fr81.slaspec
+│   │   └── fr81ext.sinc
+│   ├── patterns
+│   │   ├── fr60.xml
+│   │   └── patternconstraints.xml
+│   └── sleighArgs.txt
+├── extension.properties
+├── ghidra_scripts
+│   ├── LoadInternalMaskRomScript.java
+│   ├── README.txt
+│   └── ResolveUTronSyscallsScript.java
+├── lib
+│   └── README.txt
+├── os
+│   ├── linux_x86_64
+│   │   └── README.txt
+│   ├── mac_x86_64
+│   │   └── README.txt
+│   └── win_x86_64
+│       └── README.txt
+├── readme.md
+└── src
+    ├── main
+    │   ├── help
+    │   │   └── help
+    │   │       ├── TOC_Source.xml
+    │   │       ├── shared
+    │   │       │   └── Frontpage.css
+    │   │       └── topics
+    │   │           └── fr60
+    │   │               └── help.html
+    │   ├── java
+    │   │   └── fr60
+    │   │       ├── DVRPFirmwareLoader.java
+    │   │       └── fr60Analyzer.java
+    │   └── resources
+    │       └── images
+    │           └── README.txt
+    └── test
+        └── java
+            └── README.test.txt
+
+```
+
+`LICENSE`:
+
+```
+Copyright 2022 Darren Thompson
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
+`build.gradle`:
+
+```gradle
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+// Builds a Ghidra Extension for a given Ghidra installation.
+//
+// An absolute path to the Ghidra installation directory must be supplied either by setting the 
+// GHIDRA_INSTALL_DIR environment variable or Gradle project property:
+//
+//     > export GHIDRA_INSTALL_DIR=<Absolute path to Ghidra> 
+//     > gradle
+//
+//         or
+//
+//     > gradle -PGHIDRA_INSTALL_DIR=<Absolute path to Ghidra>
+//
+// Gradle should be invoked from the directory of the project to build.  Please see the
+// application.gradle.version property in <GHIDRA_INSTALL_DIR>/Ghidra/application.properties
+// for the correction version of Gradle to use for the Ghidra installation you specify.
+
+//----------------------START "DO NOT MODIFY" SECTION------------------------------
+def ghidraInstallDir
+
+if (System.env.GHIDRA_INSTALL_DIR) {
+	ghidraInstallDir = System.env.GHIDRA_INSTALL_DIR
+}
+else if (project.hasProperty("GHIDRA_INSTALL_DIR")) {
+	ghidraInstallDir = project.getProperty("GHIDRA_INSTALL_DIR")
+}
+
+if (ghidraInstallDir) {
+	apply from: new File(ghidraInstallDir).getCanonicalPath() + "/support/buildExtension.gradle"
+}
+else {
+	throw new GradleException("GHIDRA_INSTALL_DIR is not defined!")
+}
+//----------------------END "DO NOT MODIFY" SECTION-------------------------------
+
+repositories {
+	// Declare dependency repositories here.  This is not needed if dependencies are manually 
+	// dropped into the lib/ directory.
+	// See https://docs.gradle.org/current/userguide/declaring_repositories.html for more info.
+	// Ex: mavenCentral()
+}
+
+dependencies {
+	// Any external dependencies added here will automatically be copied to the lib/ directory when
+	// this extension is built.	
+}
+
+```
+
+`data/README.txt`:
+
+```txt
+The "data" directory is intended to hold data files that will be used by this module and will
+not end up in the .jar file, but will be present in the zip or tar file.  Typically, data
+files are placed here rather than in the resources directory if the user may need to edit them.
+
+An optional data/languages directory can exist for the purpose of containing various Sleigh language
+specification files and importer opinion files.  
+
+The data/buildLanguage.xml is used for building the contents of the data/languages directory.
+
+The skel language definition has been commented-out within the skel.ldefs file so that the 
+skeleton language does not show-up within Ghidra.
+
+See the Sleigh language documentation (docs/languages/index.html) for details Sleigh language 
+specification syntax.
+ 
+```
+
+`data/buildLanguage.xml`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  + Compile sleigh languages within this module.
+  + Sleigh compiler options are read from the sleighArgs.txt file.
+  + Eclipse: right-click on this file and choose menu item "Run As->Ant Build"
+  -->
+                                     
+<project name="privateBuildDeveloper" default="sleighCompile">
+	
+	<property name="sleigh.compile.class" value="ghidra.pcodeCPort.slgh_compile.SleighCompile"/>
+
+	<!--Import optional ant properties.  GhidraDev Eclipse plugin produces this so this file can find the Ghidra installation-->
+	<import file="../.antProperties.xml" optional="false" />
+	
+	<target name="sleighCompile">
+	    
+		<!-- If language module is detached from installation, get Ghidra installation directory path from imported properties -->
+		<property name="framework.path" value="${ghidra.install.dir}/Ghidra/Framework"/>
+		
+		<path id="sleigh.class.path">
+			<fileset dir="${framework.path}/SoftwareModeling/lib">
+				<include name="*.jar"/>
+			</fileset>
+			<fileset dir="${framework.path}/Generic/lib">
+				<include name="*.jar"/>
+			</fileset>
+			<fileset dir="${framework.path}/Utility/lib">
+				<include name="*.jar"/>
+			</fileset>
+		</path>
+		
+		<available classname="${sleigh.compile.class}" classpathref="sleigh.class.path" property="sleigh.compile.exists"/>
+			
+		<fail unless="sleigh.compile.exists" />
+		
+		<java classname="${sleigh.compile.class}"
+			classpathref="sleigh.class.path"
+			fork="true"
+			failonerror="true">
+			<jvmarg value="-Xmx2048M"/>
+			<arg value="-i"/>
+			<arg value="sleighArgs.txt"/>
+			<arg value="-a"/>
+			<arg value="./languages"/>
+		</java>
+		
+ 	</target>
+
+</project>
+
+```
+
+`data/fr60_utron_syscall_numbers`:
+
+```
+#format = number(decimal) syscall_name
+-23 sta_tsk
+-21 ext_tsk
+-25 ter_tsk
+-30 dis_dsp
+-29 ena_dsp
+-27 chg_pri
+-28 rot_rdq
+-31 rel_wai
+-24 get_tid
+-20 ref_tsk
+-33 sus_tsk
+-35 rsm_tsk
+-36 frsm_tsk
+-38 slp_tsk
+-37 tslp_tsk
+-39 wup_tsk
+-40 can_wup
+-55 sig_sem
+-53 wai_sem
+-107 preq_sem
+-171 twai_sem
+-52 ref_sem
+-48 set_flg
+-47 clr_flg
+-46 wai_flg
+-106 pol_flg
+-170 twai_flg
+-44 ref_flg
+-63 snd_msg
+-61 rcv_msg
+-108 prcv_msg
+-172 trcv_msg
+-60 ref_mbx
+-141 get_blk
+-104 pget_blk
+-143 rel_blk
+-140 ref_mpl
+-77 get_blf
+-103 pget_blf
+-167 tget_blf
+-79 ref_blf
+-76 ref_mpf
+-69 ret_int
+-8 loc_cpu
+-7 unl_cpu
+-67 chg_ilm
+-68 ref_ilm
+-83 set_tim
+-84 get_tim
+-85 dly_Tsk
+-90 def_cyc
+-94 act_cyc
+-92 ref_cyc
+-89 def_alm
+-91 ref_alm
+-93 ret_tmr
+-16 get_ver
+-12 ref_sys
+```
+
+`data/languages/fr60.cspec`:
+
+```cspec
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- See Relax specification: Ghidra/Framework/SoftwareModeling/data/languages/compiler_spec.rxg -->
+
+<compiler_spec>
+  <data_organization>
+    <absolute_max_alignment value="0" />
+    <machine_alignment value="2" />
+    <default_alignment value="1" />
+    <default_pointer_alignment value="2" />
+    <pointer_size value="4" />
+    <wchar_size value="2" />
+    <short_size value="2" />
+    <integer_size value="4" />
+    <float_size value="4" />
+    <size_alignment_map>
+      <entry size="1" alignment="1"/>
+      <entry size="2" alignment="2"/>
+      <entry size="4" alignment="4"/>
+    </size_alignment_map>
+  </data_organization>
+  <global>
+    <range space="ram"/>
+  </global>
+  <stackpointer register="SP" space="ram" growth="negative"/>
+  <returnaddress>
+    <register name="RP"/>
+  </returnaddress>
+  <funcptr align="2"/>
+  <default_proto>
+    <prototype name="fcc911" extrapop="0" stackshift="0" strategy="register">
+      <input killedbycall="true">
+        <pentry minsize="1" maxsize="4" extension="inttype">
+          <register name="R4"/>
+        </pentry>
+        <pentry minsize="1" maxsize="4" extension="inttype">
+          <register name="R5"/>
+        </pentry>
+        <pentry minsize="1" maxsize="4" extension="inttype">
+          <register name="R6"/>
+        </pentry>
+        <pentry minsize="1" maxsize="4" extension="inttype">
+          <register name="R7"/>
+        </pentry>
+        <pentry minsize="1" maxsize="500" align="4">
+          <addr offset="0" space="stack"/>
+        </pentry>
+      </input>
+      <output>
+        <pentry minsize="1" maxsize="4" extension="inttype">
+          <register name="R4"/>
+        </pentry>
+        <pentry minsize="5" maxsize="8">
+          <addr space="join" piece1="R4" piece2="R5"/>
+        </pentry>
+      </output>
+      <killedbycall>
+        <register name="R0"/>
+        <register name="R1"/>
+        <register name="R2"/>
+        <register name="R3"/>
+        <register name="R12"/>
+        <register name="AC"/>        
+      </killedbycall>
+      <unaffected>
+        <register name="SP"/>
+        <register name="FP"/>
+        <register name="R8"/>
+        <register name="R9"/>
+        <register name="R10"/>
+        <register name="R11"/>
+      </unaffected>
+    </prototype>
+  </default_proto>
+  <prototype name="syscall" extrapop="0" stackshift="0" strategy="register">
+    <input killedbycall="true">
+      <pentry minsize="1" maxsize="4">
+        <register name="R4"/>
+      </pentry>
+      <pentry minsize="1" maxsize="4">
+        <register name="R5"/>
+      </pentry>
+      <pentry minsize="1" maxsize="4">
+        <register name="R6"/>
+      </pentry>
+      <pentry minsize="1" maxsize="4">
+        <register name="R7"/>
+      </pentry>
+      <pentry minsize="1" maxsize="500" align="4">
+        <addr offset="0" space="stack"/>
+      </pentry>
+    </input>
+    <output>
+      <pentry minsize="1" maxsize="4">
+        <register name="R12"/>
+      </pentry>
+      <pentry minsize="1" maxsize="4">
+        <register name="AC"/>
+      </pentry>
+    </output>
+      <killedbycall>
+        <register name="R0"/>
+        <register name="R1"/>
+        <register name="R2"/>
+        <register name="R3"/>    
+      </killedbycall>
+      <unaffected>
+        <register name="SP"/>
+        <register name="FP"/>
+        <register name="R8"/>
+        <register name="R9"/>
+        <register name="R10"/>
+        <register name="R11"/>
+      </unaffected>
+  </prototype>
+</compiler_spec>
+
+```
+
+`data/languages/fr60.dwarf`:
+
+```dwarf
+<dwarf>
+	<register_mappings>
+		<register_mapping dwarf="0" ghidra="R0" auto_count="13"/> <!-- R0..R11 -->
+		<register_mapping dwarf="13" ghidra="AC"/>
+		<register_mapping dwarf="14" ghidra="FP"/>
+		<register_mapping dwarf="15" ghidra="SP" stackpointer="true/>
+		<register_mapping dwarf="16" ghidra="PC"/>
+		<register_mapping dwarf="17" ghidra="RP"/>
+		<register_mapping dwarf="18" ghidra="SSP"/>
+		<register_mapping dwarf="19" ghidra="USP"/>
+		<register_mapping dwarf="20" ghidra="MDH"/>
+		<register_mapping dwarf="21" ghidra="MDL"/>
+		<register_mapping dwarf="22" ghidra="PS"/>
+		<register_mapping dwarf="23" ghidra="TBR"/>
+	</register_mappings>
+	<call_frame_cfa value="0"/>
+	<use_formal_parameter_storage/>
+</dwarf>
+```
+
+`data/languages/fr60.ldefs`:
+
+```ldefs
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- See Relax specification: Ghidra/Framework/SoftwareModeling/data/languages/language_definitions.rxg -->
+
+<language_definitions>
+  <language processor="FR60"
+            endian="big"
+            size="32"
+            variant="default"
+            version="1.1"
+            slafile="fr60.sla"
+            processorspec="fr60.pspec"
+            id="fr60:BE:16:default">
+   <description>Fujitsu FR 60 Instruction Set</description>
+   <compiler name="fcc911" spec="fr60.cspec" id="fcc911"/>
+   <external_name tool="gnu" name="fr30"/>
+   <external_name tool="DWARF.register.mapping.file" name="fr60.dwarf"/>
+  </language>
+
+  <language processor="FR81"
+            endian="big"
+            size="32"
+            variant="default"
+            version="1.1"
+            slafile="fr81.sla"
+            processorspec="fr60.pspec"
+            id="fr81:BE:16:default">
+   <description>Fujitsu FR 60 Instruction Set</description>
+   <compiler name="fcc911" spec="fr60.cspec" id="fcc911"/>
+   <external_name tool="gnu" name="fr30"/>
+   <external_name tool="DWARF.register.mapping.file" name="fr60.dwarf"/>
+  </language>
+</language_definitions>
+
+```
+
+`data/languages/fr60.opinion`:
+
+```opinion
+<opinions>
+<!-- Example of importer opinions - commented-out to prevent use by Ghidra -->
+<!-- The primary and secondary constraint values must be specifide as a decimal string -->
+<!--
+    <constraint loader="Executable and Linking Format (ELF)" compilerSpecID="default">
+    		<constraint primary="40"   secondary="123"  processor="Skel"  size="16" variant="default" />
+    </constraint>
+    <constraint loader="MS Common Object File Format (COFF)" compilerSpecID="default">
+        <constraint primary="61"                    processor="Skel"  size="16" variant="default" />
+    </constraint>
+-->
+	<constraint loader="DVRP Firmware Loader" compilerSpecID="fcc911">
+		<constraint processor="fr60" size="16" variant="default" />
+	</constraint>
+</opinions>
+
+```
+
+`data/languages/fr60.pspec`:
+
+```pspec
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- See Relax specification: Ghidra/Framework/SoftwareModeling/data/languages/processor_spec.rxg -->
+
+<processor_spec>
+  <programcounter register="PC"/>
+  <default_symbols>
+    <!-- Memory IO setup registers -->
+    <symbol name="ASR0" address="ram:640"/>
+    <symbol name="ASR1" address="ram:644"/>
+    <symbol name="ASR2" address="ram:648"/>
+    <symbol name="ASR3" address="ram:64c"/>
+    <symbol name="ASR4" address="ram:650"/>
+    <symbol name="ASR5" address="ram:654"/>
+    <symbol name="ASR6" address="ram:658"/>
+    <symbol name="ASR7" address="ram:65c"/>
+
+    <symbol name="ACR0" address="ram:642"/>
+    <symbol name="ACR1" address="ram:646"/>
+    <symbol name="ACR2" address="ram:64a"/>
+    <symbol name="ACR3" address="ram:64e"/>
+    <symbol name="ACR4" address="ram:652"/>
+    <symbol name="ACR5" address="ram:656"/>
+    <symbol name="ACR6" address="ram:65a"/>
+    <symbol name="ACR7" address="ram:65e"/>
+
+    <symbol name="ARW0" address="ram:660"/>
+    <symbol name="ARW1" address="ram:662"/>
+    <symbol name="ARW2" address="ram:664"/>
+    <symbol name="ARW3" address="ram:666"/>
+    <symbol name="ARW4" address="ram:668"/>
+    <symbol name="ARW5" address="ram:66a"/>
+    <symbol name="ARW6" address="ram:66c"/>
+    <symbol name="ARW7" address="ram:66e"/>
+
+    <symbol name="MCRA" address="ram:670"/>
+    <symbol name="MCRB" address="ram:671"/>
+
+    <symbol name="IOWR0" address="ram:678"/>
+    <symbol name="IOWR1" address="ram:679"/>
+
+    <symbol name="CSER" address="ram:680"/>
+    <symbol name="CHER" address="ram:681"/>
+
+    <symbol name="TCR" address="ram:683"/>
+
+    <symbol name="RCR" address="ram:684"/>
+
+    <!-- I/O Port Registers -->
+    <symbol name="PDR0" address="ram:0"/>
+    <symbol name="PDR1" address="ram:1"/>
+    <symbol name="PDR2" address="ram:2"/>
+    <symbol name="PDR6" address="ram:6"/>
+    <symbol name="PDR8" address="ram:8"/>
+    <symbol name="PDR9" address="ram:9"/>
+    <symbol name="PDRA" address="ram:a"/>
+    <symbol name="PDRB" address="ram:b"/>
+    <symbol name="PDRG" address="ram:10"/>
+    <symbol name="PDRH" address="ram:11"/>
+    <symbol name="PDRJ" address="ram:13"/>
+
+    <symbol name="DDR0" address="ram:600"/>
+    <symbol name="DDR1" address="ram:601"/>
+    <symbol name="DDR2" address="ram:602"/>
+    <symbol name="DDR6" address="ram:606"/>
+    <symbol name="DDR8" address="ram:608"/>
+    <symbol name="DDR9" address="ram:609"/>
+    <symbol name="DDRA" address="ram:60a"/>
+    <symbol name="DDRB" address="ram:60b"/>
+    <symbol name="DDRG" address="ram:400"/>
+    <symbol name="DDRH" address="ram:401"/>
+    <symbol name="DDRJ" address="ram:403"/>
+
+    <symbol name="PCR0" address="ram:620"/>
+    <symbol name="PCR1" address="ram:621"/>
+    <symbol name="PCR2" address="ram:622"/>
+    <symbol name="PCR6" address="ram:626"/>
+    <symbol name="PCR8" address="ram:628"/>
+    <symbol name="PCR9" address="ram:629"/>
+    <symbol name="PCRA" address="ram:62a"/>
+    <symbol name="PCRB" address="ram:62b"/>
+    <symbol name="PCRH" address="ram:423"/>
+    <!-- No pull-up control register for PDRG & PDRJ -->
+
+    <symbol name="PFR6" address="ram:616"/>
+    <symbol name="PFR8" address="ram:618"/>
+    <symbol name="PFR9" address="ram:619"/>
+    <symbol name="PFRA1" address="ram:61a"/>
+    <symbol name="PFRB1" address="ram:61b"/>
+    <symbol name="PFRB2" address="ram:61c"/>
+    <symbol name="PFRA2" address="ram:61e"/>
+    <symbol name="PFRG" address="ram:410"/>
+    <symbol name="PFRH" address="ram:411"/>
+    <symbol name="PFRJ" address="ram:413"/>
+    <symbol name="PFR61" address="ram:417"/>
+
+    <!-- 16-bit Reload Timer -->
+    <symbol name="TMCSR0" address="ram:4e"/>
+    <symbol name="TMCSR1" address="ram:56"/>
+    <symbol name="TMCSR2" address="ram:5e"/>
+
+    <symbol name="TMR0" address="ram:4a"/>
+    <symbol name="TMR1" address="ram:52"/>
+    <symbol name="TMR2" address="ram:5A"/>
+
+    <symbol name="TMRLR0" address="ram:48"/>
+    <symbol name="TMRLR1" address="ram:50"/>
+    <symbol name="TMRLR2" address="ram:58"/>
+
+    <!-- PPG PWM Timer -->
+    <symbol name="PCNH0" address="ram:126"/>
+    <symbol name="PCNH1" address="ram:12e"/>
+    <symbol name="PCNH2" address="ram:136"/>
+    <symbol name="PCNH3" address="ram:13e"/>
+
+    <symbol name="PCNL0" address="ram:127"/>
+    <symbol name="PCNL1" address="ram:12f"/>
+    <symbol name="PCNL2" address="ram:137"/>
+    <symbol name="PCNL3" address="ram:13f"/>
+
+    <symbol name="PCSR0" address="ram:122"/>
+    <symbol name="PCSR1" address="ram:12a"/>
+    <symbol name="PCSR2" address="ram:132"/>
+    <symbol name="PCSR3" address="ram:13a"/>
+
+    <symbol name="PDUT0" address="ram:124"/>
+    <symbol name="PDUT1" address="ram:12c"/>
+    <symbol name="PDUT2" address="ram:134"/>
+    <symbol name="PDUT3" address="ram:13c"/>
+
+    <symbol name="PTMR0" address="ram:120"/>
+    <symbol name="PTMR1" address="ram:128"/>
+    <symbol name="PTMR2" address="ram:130"/>
+    <symbol name="PTMR3" address="ram:138"/>
+
+    <symbol name="GCN10" address="ram:118"/>
+    <symbol name="GCN20" address="ram:11B"/>
+
+    <!-- U-Timer UART Baud Gen -->
+    <symbol name="UTIM0" address="ram:64"/>
+    <symbol name="UTIM1" address="ram:6c"/>
+    <symbol name="UTIM2" address="ram:74"/>
+
+    <symbol name="UTIMR0" address="ram:64"/>
+    <symbol name="UTIMR1" address="ram:6c"/>
+    <symbol name="UTIMR2" address="ram:74"/>
+
+    <symbol name="UTIMC0" address="ram:67"/>
+    <symbol name="UTIMC1" address="ram:6f"/>
+    <symbol name="UTIMC2" address="ram:77"/>
+
+    <!-- External Interrupt and NMI Controller -->
+    <symbol name="ENIR" address="ram:41"/>
+    <symbol name="EIRR" address="ram:40"/>
+    <symbol name="ELVR" address="ram:42"/>
+
+    <!-- Delayed Interrupt Module -->
+    <symbol name="DICR" address="ram:44"/>
+
+    <!-- Interrupt Controller -->
+    <symbol name="ICR00" address="ram:440"/>
+    <symbol name="ICR01" address="ram:441"/>
+    <symbol name="ICR02" address="ram:442"/>
+    <symbol name="ICR03" address="ram:443"/>
+    <symbol name="ICR04" address="ram:444"/>
+    <symbol name="ICR05" address="ram:445"/>
+    <symbol name="ICR06" address="ram:446"/>
+    <symbol name="ICR07" address="ram:447"/>
+    <symbol name="ICR08" address="ram:448"/>
+    <symbol name="ICR09" address="ram:449"/>
+    <symbol name="ICR10" address="ram:44a"/>
+    <symbol name="ICR11" address="ram:44b"/>
+    <symbol name="ICR12" address="ram:44c"/>
+    <symbol name="ICR13" address="ram:44d"/>
+    <symbol name="ICR14" address="ram:44e"/>
+    <symbol name="ICR15" address="ram:44f"/>
+    <symbol name="ICR16" address="ram:450"/>
+    <symbol name="ICR17" address="ram:451"/>
+    <symbol name="ICR18" address="ram:452"/>
+    <symbol name="ICR19" address="ram:453"/>
+    <symbol name="ICR20" address="ram:454"/>
+    <symbol name="ICR21" address="ram:455"/>
+    <symbol name="ICR22" address="ram:456"/>
+    <symbol name="ICR23" address="ram:457"/>
+    <symbol name="ICR24" address="ram:458"/>
+    <symbol name="ICR25" address="ram:459"/>
+    <symbol name="ICR26" address="ram:45a"/>
+    <symbol name="ICR27" address="ram:45b"/>
+    <symbol name="ICR28" address="ram:45c"/>
+    <symbol name="ICR29" address="ram:45d"/>
+    <symbol name="ICR30" address="ram:45e"/>
+    <symbol name="ICR31" address="ram:45f"/>
+    <symbol name="ICR32" address="ram:460"/>
+    <symbol name="ICR33" address="ram:461"/>
+    <symbol name="ICR34" address="ram:462"/>
+    <symbol name="ICR35" address="ram:463"/>
+    <symbol name="ICR36" address="ram:464"/>
+    <symbol name="ICR37" address="ram:465"/>
+    <symbol name="ICR38" address="ram:466"/>
+    <symbol name="ICR39" address="ram:467"/>
+    <symbol name="ICR40" address="ram:468"/>
+    <symbol name="ICR41" address="ram:469"/>
+    <symbol name="ICR42" address="ram:46a"/>
+    <symbol name="ICR43" address="ram:46b"/>
+    <symbol name="ICR44" address="ram:46c"/>
+    <symbol name="ICR45" address="ram:46d"/>
+    <symbol name="ICR46" address="ram:46e"/>
+    <symbol name="ICR47" address="ram:46f"/>
+
+    <symbol name="HRCL" address="ram:45"/>
+
+    <!-- Interrupt Vector Table -->
+    <symbol name="Reset" address="ram:ffffc" entry="true" type="code_ptr"/>
+    <symbol name="Mode_vector" address="ram:ffff8" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffff4" address="ram:ffff4" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffff0" address="ram:ffff0" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fffec" address="ram:fffec" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fffe8" address="ram:fffe8" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fffe4" address="ram:fffe4" entry="true" type="code_ptr"/>
+    <symbol name="No_coprocessor_trap" address="ram:fffe0" entry="true" type="code_ptr"/>
+    <symbol name="Coprocessor_error_trap" address="ram:fffdc" entry="true" type="code_ptr"/>
+    <symbol name="INTE_instruction" address="ram:fffd8" entry="true" type="code_ptr"/>
+    <symbol name="Instruction_break_exception" address="ram:fffd4" entry="true" type="code_ptr"/>
+    <symbol name="Operand_break_trap" address="ram:fffd0" entry="true" type="code_ptr"/>
+    <symbol name="Step_trace_trap" address="ram:fffcc" entry="true" type="code_ptr"/>
+    <symbol name="NMI_request_tool" address="ram:fffc8" entry="true" type="code_ptr"/>
+    <symbol name="Undefined_instruction_exception" address="ram:fffc4" entry="true" type="code_ptr"/>
+    <symbol name="NMI_request" address="ram:fffc0" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_0" address="ram:fffbc" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_1" address="ram:fffb8" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_2" address="ram:fffb4" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_3" address="ram:fffb0" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_4" address="ram:fffac" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_5" address="ram:fffa8" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_6" address="ram:fffa4" entry="true" type="code_ptr"/>
+    <symbol name="External_Interrupt_7" address="ram:fffa0" entry="true" type="code_ptr"/>
+    <symbol name="Reload_Timer_0" address="ram:fff9c" entry="true" type="code_ptr"/>
+    <symbol name="Reload_Timer_1" address="ram:fff98" entry="true" type="code_ptr"/>
+    <symbol name="Reload_Timer_2" address="ram:fff94" entry="true" type="code_ptr"/>
+    <symbol name="UART0_reception_completed" address="ram:fff90" entry="true" type="code_ptr"/>
+    <symbol name="UART1_reception_completed" address="ram:fff8c" entry="true" type="code_ptr"/>
+    <symbol name="UART2_reception_completed" address="ram:fff88" entry="true" type="code_ptr"/>
+    <symbol name="UART0_transmission_completed" address="ram:fff84" entry="true" type="code_ptr"/>
+    <symbol name="UART1_transmission_completed" address="ram:fff80" entry="true" type="code_ptr"/>
+    <symbol name="UART2_transmission_completed" address="ram:fff7c" entry="true" type="code_ptr"/>
+    <symbol name="DMAC0_end_error" address="ram:fff78" entry="true" type="code_ptr"/>
+    <symbol name="DMAC1_end_error" address="ram:fff74" entry="true" type="code_ptr"/>
+    <symbol name="DMAC2_end_error" address="ram:fff70" entry="true" type="code_ptr"/>
+    <symbol name="DMAC3_end_error" address="ram:fff6c" entry="true" type="code_ptr"/>
+    <symbol name="DMAC4_end_error" address="ram:fff68" entry="true" type="code_ptr"/>
+    <symbol name="A_D" address="ram:fff64" entry="true" type="code_ptr"/>
+    <symbol name="PPG0" address="ram:fff60" entry="true" type="code_ptr"/>
+    <symbol name="PPG1" address="ram:fff5c" entry="true" type="code_ptr"/>
+    <symbol name="PPG2" address="ram:fff58" entry="true" type="code_ptr"/>
+    <symbol name="PPG3" address="ram:fff54" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff50" address="ram:fff50" entry="true" type="code_ptr"/>
+    <symbol name="U_TIMER0" address="ram:fff4c" entry="true" type="code_ptr"/>
+    <symbol name="U_TIMER1" address="ram:fff48" entry="true" type="code_ptr"/>
+    <symbol name="U_TIMER2" address="ram:fff44" entry="true" type="code_ptr"/>
+    <symbol name="Time_base_timer_overflow" address="ram:fff40" entry="true" type="code_ptr"/>
+    <symbol name="I2C_IF0" address="ram:fff3c" entry="true" type="code_ptr"/>
+    <symbol name="I2C_IF1" address="ram:fff38" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff34" address="ram:fff34" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff30" address="ram:fff30" entry="true" type="code_ptr"/>
+    <symbol name="Free_run_timer_16bit" address="ram:fff2c" entry="true" type="code_ptr"/>
+    <symbol name="ICU0_fetch" address="ram:fff28" entry="true" type="code_ptr"/>
+    <symbol name="ICU1_fetch" address="ram:fff24" entry="true" type="code_ptr"/>
+    <symbol name="ICU2_fetch" address="ram:fff20" entry="true" type="code_ptr"/>
+    <symbol name="ICU3_fetch" address="ram:fff1c" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff18" address="ram:fff18" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff14" address="ram:fff14" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff10" address="ram:fff10" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff0c" address="ram:fff0c" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff08" address="ram:fff08" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_fff04" address="ram:fff04" entry="true" type="code_ptr"/>
+    <symbol name="Delayed_interrupt_source_bit" address="ram:fff00" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_REALOS_ffefc" address="ram:ffefc" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_REALOS_ffef8" address="ram:ffef8" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffef4" address="ram:ffef4" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffef0" address="ram:ffef0" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffeec" address="ram:ffeec" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffee8" address="ram:ffee8" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffee4" address="ram:ffee4" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffee0" address="ram:ffee0" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffedc" address="ram:ffedc" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffed8" address="ram:ffed8" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffed4" address="ram:ffed4" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffed0" address="ram:ffed0" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffecc" address="ram:ffecc" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffec8" address="ram:ffec8" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffec4" address="ram:ffec4" entry="true" type="code_ptr"/>
+    <symbol name="Reserved_for_system_ffec0" address="ram:ffec0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_50" address="ram:ffebc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_51" address="ram:ffeb8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_52" address="ram:ffeb4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_53" address="ram:ffeb0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_54" address="ram:ffeac" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_55" address="ram:ffea8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_56" address="ram:ffea4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_57" address="ram:ffea0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_58" address="ram:ffe9c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_59" address="ram:ffe98" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_5a" address="ram:ffe94" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_5b" address="ram:ffe90" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_5c" address="ram:ffe8c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_5d" address="ram:ffe88" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_5e" address="ram:ffe84" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_5f" address="ram:ffe80" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_60" address="ram:ffe7c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_61" address="ram:ffe78" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_62" address="ram:ffe74" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_63" address="ram:ffe70" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_64" address="ram:ffe6c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_65" address="ram:ffe68" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_66" address="ram:ffe64" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_67" address="ram:ffe60" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_68" address="ram:ffe5c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_69" address="ram:ffe58" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_6a" address="ram:ffe54" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_6b" address="ram:ffe50" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_6c" address="ram:ffe4c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_6d" address="ram:ffe48" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_6e" address="ram:ffe44" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_6f" address="ram:ffe40" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_70" address="ram:ffe3c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_71" address="ram:ffe38" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_72" address="ram:ffe34" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_73" address="ram:ffe30" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_74" address="ram:ffe2c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_75" address="ram:ffe28" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_76" address="ram:ffe24" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_77" address="ram:ffe20" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_78" address="ram:ffe1c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_79" address="ram:ffe18" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_7a" address="ram:ffe14" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_7b" address="ram:ffe10" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_7c" address="ram:ffe0c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_7d" address="ram:ffe08" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_7e" address="ram:ffe04" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_7f" address="ram:ffe00" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_80" address="ram:ffdfc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_81" address="ram:ffdf8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_82" address="ram:ffdf4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_83" address="ram:ffdf0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_84" address="ram:ffdec" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_85" address="ram:ffde8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_86" address="ram:ffde4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_87" address="ram:ffde0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_88" address="ram:ffddc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_89" address="ram:ffdd8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_8a" address="ram:ffdd4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_8b" address="ram:ffdd0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_8c" address="ram:ffdcc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_8d" address="ram:ffdc8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_8e" address="ram:ffdc4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_8f" address="ram:ffdc0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_90" address="ram:ffdbc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_91" address="ram:ffdb8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_92" address="ram:ffdb4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_93" address="ram:ffdb0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_94" address="ram:ffdac" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_95" address="ram:ffda8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_96" address="ram:ffda4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_97" address="ram:ffda0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_98" address="ram:ffd9c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_99" address="ram:ffd98" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_9a" address="ram:ffd94" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_9b" address="ram:ffd90" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_9c" address="ram:ffd8c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_9d" address="ram:ffd88" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_9e" address="ram:ffd84" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_9f" address="ram:ffd80" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a0" address="ram:ffd7c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a1" address="ram:ffd78" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a2" address="ram:ffd74" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a3" address="ram:ffd70" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a4" address="ram:ffd6c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a5" address="ram:ffd68" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a6" address="ram:ffd64" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a7" address="ram:ffd60" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a8" address="ram:ffd5c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_a9" address="ram:ffd58" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_aa" address="ram:ffd54" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ab" address="ram:ffd50" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ac" address="ram:ffd4c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ad" address="ram:ffd48" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ae" address="ram:ffd44" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_af" address="ram:ffd40" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b0" address="ram:ffd3c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b1" address="ram:ffd38" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b2" address="ram:ffd34" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b3" address="ram:ffd30" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b4" address="ram:ffd2c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b5" address="ram:ffd28" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b6" address="ram:ffd24" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b7" address="ram:ffd20" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b8" address="ram:ffd1c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_b9" address="ram:ffd18" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ba" address="ram:ffd14" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_bb" address="ram:ffd10" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_bc" address="ram:ffd0c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_bd" address="ram:ffd08" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_be" address="ram:ffd04" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_bf" address="ram:ffd00" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c0" address="ram:ffcfc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c1" address="ram:ffcf8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c2" address="ram:ffcf4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c3" address="ram:ffcf0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c4" address="ram:ffcec" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c5" address="ram:ffce8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c6" address="ram:ffce4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c7" address="ram:ffce0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c8" address="ram:ffcdc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_c9" address="ram:ffcd8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ca" address="ram:ffcd4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_cb" address="ram:ffcd0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_cc" address="ram:ffccc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_cd" address="ram:ffcc8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ce" address="ram:ffcc4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_cf" address="ram:ffcc0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d0" address="ram:ffcbc" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d1" address="ram:ffcb8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d2" address="ram:ffcb4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d3" address="ram:ffcb0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d4" address="ram:ffcac" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d5" address="ram:ffca8" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d6" address="ram:ffca4" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d7" address="ram:ffca0" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d8" address="ram:ffc9c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_d9" address="ram:ffc98" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_da" address="ram:ffc94" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_db" address="ram:ffc90" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_dc" address="ram:ffc8c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_dd" address="ram:ffc88" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_de" address="ram:ffc84" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_df" address="ram:ffc80" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e0" address="ram:ffc7c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e1" address="ram:ffc78" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e2" address="ram:ffc74" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e3" address="ram:ffc70" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e4" address="ram:ffc6c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e5" address="ram:ffc68" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e6" address="ram:ffc64" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e7" address="ram:ffc60" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e8" address="ram:ffc5c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_e9" address="ram:ffc58" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ea" address="ram:ffc54" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_eb" address="ram:ffc50" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ec" address="ram:ffc4c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ed" address="ram:ffc48" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ee" address="ram:ffc44" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ef" address="ram:ffc40" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f0" address="ram:ffc3c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f1" address="ram:ffc38" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f2" address="ram:ffc34" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f3" address="ram:ffc30" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f4" address="ram:ffc2c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f5" address="ram:ffc28" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f6" address="ram:ffc24" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f7" address="ram:ffc20" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f8" address="ram:ffc1c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_f9" address="ram:ffc18" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_fa" address="ram:ffc14" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_fb" address="ram:ffc10" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_fc" address="ram:ffc0c" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_fd" address="ram:ffc08" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_fe" address="ram:ffc04" entry="true" type="code_ptr"/>
+    <symbol name="INT_ram_ff" address="ram:ffc00" entry="true" type="code_ptr"/>
+
+    <!-- A/D Converter -->
+    <symbol name="ADCS" address="ram:7A"/>
+    <symbol name="ADCR" address="ram:78"/>
+    <symbol name="ADCR0" address="ram:7c"/>
+    <symbol name="ADCR1" address="ram:7d"/>
+    <symbol name="ADCR2" address="ram:7e"/>
+    <symbol name="ADCR3" address="ram:7f"/>
+
+    <!-- UART -->
+    <symbol name="SMR0" address="ram:63"/>
+    <symbol name="SMR1" address="ram:6b"/>
+    <symbol name="SMR2" address="ram:73"/>
+
+    <symbol name="SCR0" address="ram:62"/>
+    <symbol name="SCR1" address="ram:6a"/>
+    <symbol name="SCR2" address="ram:72"/>
+
+    <symbol name="SDIR0" address="ram:61"/>
+    <symbol name="SDIR1" address="ram:69"/>
+    <symbol name="SDIR2" address="ram:71"/>
+
+    <symbol name="SDOR0" address="ram:61"/>
+    <symbol name="SDOR1" address="ram:69"/>
+    <symbol name="SDOR2" address="ram:71"/>
+
+    <symbol name="SSR0" address="ram:60"/>
+    <symbol name="SSR1" address="ram:68"/>
+    <symbol name="SSR2" address="ram:70"/>
+
+    <!-- DMA Controller -->
+    <symbol name="DMACA0" address="ram:200"/>
+    <symbol name="DMACA1" address="ram:208"/>
+    <symbol name="DMACA2" address="ram:210"/>
+    <symbol name="DMACA3" address="ram:218"/>
+    <symbol name="DMACA4" address="ram:220"/>
+
+    <symbol name="DMACB0" address="ram:204"/>
+    <symbol name="DMACB1" address="ram:20c"/>
+    <symbol name="DMACB2" address="ram:214"/>
+    <symbol name="DMACB3" address="ram:21c"/>
+    <symbol name="DMACB4" address="ram:224"/>
+
+    <symbol name="DMASA0" address="ram:1000"/>
+    <symbol name="DMASA1" address="ram:1008"/>
+    <symbol name="DMASA2" address="ram:1010"/>
+    <symbol name="DMASA3" address="ram:1018"/>
+    <symbol name="DMASA4" address="ram:1020"/>
+
+    <symbol name="DMADA0" address="ram:1004"/>
+    <symbol name="DMADA1" address="ram:100c"/>
+    <symbol name="DMADA2" address="ram:1014"/>
+    <symbol name="DMADA3" address="ram:101c"/>
+    <symbol name="DMADA4" address="ram:1024"/>
+
+    <symbol name="DMACR" address="ram:2040"/>
+
+    <!-- Bit search module -->
+    <symbol name="BSD0" address="ram:3f0"/>
+    <symbol name="BSD1" address="ram:3f4"/>
+    <symbol name="BSCD" address="ram:3f8"/>
+    <symbol name="BSRR" address="ram:3fc"/>
+
+    <!-- I2C Interface -->
+    <symbol name="IBCR0" address="ram:94"/>
+    <symbol name="IBCR1" address="ram:b4"/>
+
+    <symbol name="IBSR0" address="ram:95"/>
+    <symbol name="IBSR1" address="ram:b5"/>
+
+    <symbol name="ITBA0" address="ram:96"/>
+    <symbol name="ITBA1" address="ram:b6"/>
+
+    <symbol name="ITMK0" address="ram:98"/>
+    <symbol name="ITMK1" address="ram:b8"/>
+
+    <symbol name="ISBA0" address="ram:9b"/>
+    <symbol name="ISBA1" address="ram:bb"/>
+
+    <symbol name="ISMK0" address="ram:9a"/>
+    <symbol name="ISMK1" address="ram:ba"/>
+
+    <symbol name="IDAR0" address="ram:9d"/>
+    <symbol name="IDAR1" address="ram:bd"/>
+
+    <symbol name="ICCR0" address="ram:9e"/>
+    <symbol name="ICCR1" address="ram:be"/>
+
+    <symbol name="IDBL0" address="ram:9f"/>
+    <symbol name="IDBL1" address="ram:bf"/>
+
+    <!-- 16-bit free run timer -->
+    <symbol name="TCDT" address="ram:d4"/>
+    <symbol name="TCCS" address="ram:d7"/>
+
+    <!-- Input capture -->
+    <symbol name="IPCP0" address="ram:da"/>
+    <symbol name="IPCP1" address="ram:d8"/>
+    <symbol name="IPCP2" address="ram:de"/>
+    <symbol name="IPCP3" address="ram:dc"/>
+
+    <symbol name="ICS23" address="ram:e1"/>
+    <symbol name="ICS01" address="ram:e3"/>
+
+  </default_symbols>
+</processor_spec>
+
+```
+
+`data/languages/fr60.sinc`:
+
+```sinc
+
+define token instr (16)
+    op16     = (0,15)
+    op14     = (2,15)
+    op12     = (4,15)
+    op8      = (8,15)
+    op7      = (9,15)
+    op5      = (11,15)
+    op4      = (12,15)
+
+    cc       = (8,11)
+    i8       = (4,11)
+    o8       = (4,11) signed
+    u5       = (4,8)
+    s5       = (4,8) signed
+    u4       = (4,7)
+    i4       = (4,7) signed
+    rj       = (4,7)
+    rs4_4    = (4,7)
+
+    rel11    = (0,10) signed
+    u8       = (0,7)
+    s8       = (0,7) signed
+    rel8     = (0,7) signed
+    dir8     = (0,7)
+
+    stmrlist7 = (0,0)
+    stmrlist6 = (1,1)
+    stmrlist5 = (2,2)
+    stmrlist4 = (3,3)
+    stmrlist3 = (4,4)
+    stmrlist2 = (5,5)
+    stmrlist1 = (6,6)
+    stmrlist0 = (7,7)
+    stmrlist7N = (0,0)
+    stmrlist6N = (0,1)
+    stmrlist5N = (0,2)
+    stmrlist4N = (0,3)
+    stmrlist3N = (0,4)
+    stmrlist2N = (0,5)
+    stmrlist1N = (0,6)
+    ldmrlist0 = (0,0)
+    ldmrlist1 = (1,1)
+    ldmrlist2 = (2,2)
+    ldmrlist3 = (3,3)
+    ldmrlist4 = (4,4)
+    ldmrlist5 = (5,5)
+    ldmrlist6 = (6,6)
+    ldmrlist7 = (7,7)
+    ldmrlist1N = (1,7)
+    ldmrlist2N = (2,7)
+    ldmrlist3N = (3,7)
+    ldmrlist4N = (4,7)
+    ldmrlist5N = (5,7)
+    ldmrlist6N = (6,7)
+    ldmrlist7N = (7,7)
+
+    ccu4     = (0,3)
+    ri       = (0,3)
+    rs       = (0,3)
+    i16      = (0,15)
+    cri      = (0,3)
+    crj      = (4,7)
+    copcc    = (9,15)
+
+@ifdef FR81_EXTENSION
+    fri      = (0,3)
+    frj      = (4,7)
+    frk      = (8,11)
+
+    fcc      = (0,3)
+
+    rel20hi  = (0,3) signed
+    rel20lo  = (0,15)
+    o14shi   = (0,2) signed
+    o14uhi   = (0,2) signed
+    o14lo    = (4,15)
+    u16      = (0,15)
+@endif
+;
+
+define token instr32 (32)
+    i32      = (0,31)
+;
+
+attach variables [ ri rj ] [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 AC FP SP ];
+
+@ifndef FR81_EXTENSION
+attach variables [ rs rs4_4 ] [ TBR RP SSP USP MDH MDL _ _ _ _ _ _ _ _ _ _ ];
+@else
+attach variables [ rs rs4_4 ] [ TBR RP SSP USP MDH MDL BP FCR ESR _ _ _ _ _ _ DBR ];
+@endif
+
+# ====
+
+macro resultFlags(result) {
+    N = (result s< 0);
+    Z = (result == 0);
+}
+
+macro addFlags(result, val1, val2) {
+    resultFlags(result);
+    V = scarry(val1, val2);
+    C = carry(val1, val2);
+}
+
+macro subFlags(result, val1, val2) {
+    resultFlags(result);
+    V = sborrow(val1, val2);
+    C = (val1 < val2);
+}
+
+macro mulFlags64(val1, val2) {
+    N = (MDL s< 0);
+    Z = (MD == 0);
+    V = (val1 != 0 && (val1 > (0xFFFFFFFFFFFFFFFF / val2)));
+}
+
+macro unpackCCR() {
+    S = PS[5,1];
+    I = PS[4,1];
+    N = PS[3,1];
+    Z = PS[2,1];
+    V = PS[1,1];
+    C = PS[0,1];
+}
+
+macro packCCR() {
+    PS[0,1] = C;
+    PS[1,1] = V;
+    PS[2,1] = Z;
+    PS[3,1] = N;
+    PS[4,1] = I;
+    PS[5,1] = S;
+}
+
+# Pack before an instruction reads from PS
+macro packProgramStatus() {
+    packCCR();
+    PS[8,1] = T;
+    PS[9,1] = D0;
+    PS[10,1] = D1;
+    PS[16,4] = ILM;
+}
+
+# Unpack after an instruction writes to PS
+macro unpackProgramStatus() {
+    ILM = PS[16,4];
+    D1 = PS[10,1];
+    D0 = PS[9,1];
+    T = PS[8,1];
+    unpackCCR();
+}
+
+# ====
+
+define pcodeop _interrupt_prelude;
+define pcodeop dma_write_chan;
+define pcodeop dma_read_chan;
+
+define pcodeop copop;
+define pcodeop copld;
+define pcodeop copst;
+define pcodeop copsv;
+
+define pcodeop clz;
+
+# ====
+
+bandl_ext: u4 is u4 {
+    local value:1 = 0xf0 | u4;
+    export value;
+}
+
+bandh_ext: u4 is u4 {
+    local value:1 = 0x0f | (u4 << 4);
+    export value;
+}
+
+REL: reloc is rel8 [ reloc = inst_next + (rel8 << 1); ] {
+    export *:2 reloc;
+}
+
+REL_SEXT11: reloc is rel11 [ reloc = inst_next + (rel11 << 1); ] {
+    export *:2 reloc;
+}
+
+DIR8_REL: reloc is dir8 [ reloc = dir8 << 2; ] {
+    export *:4 reloc;
+}
+
+DIR8H_REL: reloc is dir8 [ reloc = dir8 << 1; ] {
+    export *:2 reloc;
+}
+
+DIR8B_REL: reloc is dir8 [ reloc = dir8 * 1; ] {
+    export *:1 reloc;
+}
+
+# If "R15" is specified in the parameter "stmrlist", the contents of "R15"
+# retained before the instruction is executed will be written to memory
+stm_r15:   SP          is SP & stmrlist7=1                          {              SP = SP - 4; *[ram]:4 SP = SP + 4; }
+stm_r15:   ""          is epsilon                                   {                                                 }
+
+stm_r14:   FP          is FP & stm_r15 & stmrlist6=1 & stmrlist7N=0  { build stm_r15; SP = SP - 4; *[ram]:4 SP = FP;  }
+stm_r14:   FP,stm_r15  is FP & stm_r15 & stmrlist6=1                 { build stm_r15; SP = SP - 4; *[ram]:4 SP = FP;  }
+stm_r14:   stm_r15     is stm_r15                                    { build stm_r15;                                 }
+
+stm_r13:   AC          is AC & stm_r14 & stmrlist5=1 & stmrlist6N=0  { build stm_r14; SP = SP - 4; *[ram]:4 SP = AC;  }
+stm_r13:   AC,stm_r14  is AC & stm_r14 & stmrlist5=1                 { build stm_r14; SP = SP - 4; *[ram]:4 SP = AC;  }
+stm_r13:   stm_r14     is stm_r14                                    { build stm_r14;                                 }
+
+stm_r12:   R12         is R12 & stm_r13 & stmrlist4=1 & stmrlist5N=0 { build stm_r13; SP = SP - 4; *[ram]:4 SP = R12; }
+stm_r12:   R12,stm_r13 is R12 & stm_r13 & stmrlist4=1                { build stm_r13; SP = SP - 4; *[ram]:4 SP = R12; }
+stm_r12:   stm_r13     is stm_r13                                    { build stm_r13;                                 }
+
+stm_r11:   R11         is R11 & stm_r12 & stmrlist3=1 & stmrlist4N=0 { build stm_r12; SP = SP - 4; *[ram]:4 SP = R11; }
+stm_r11:   R11,stm_r12 is R11 & stm_r12 & stmrlist3=1                { build stm_r12; SP = SP - 4; *[ram]:4 SP = R11; }
+stm_r11:   stm_r12     is stm_r12                                    { build stm_r12;                                 }
+
+stm_r10:   R10         is R10 & stm_r11 & stmrlist2=1 & stmrlist3N=0 { build stm_r11; SP = SP - 4; *[ram]:4 SP = R10; }
+stm_r10:   R10,stm_r11 is R10 & stm_r11 & stmrlist2=1                { build stm_r11; SP = SP - 4; *[ram]:4 SP = R10; }
+stm_r10:   stm_r11     is stm_r11                                    { build stm_r11;                                 }
+
+stm_r9:    R9          is R9 & stm_r10 & stmrlist1=1 & stmrlist2N=0  { build stm_r10; SP = SP - 4; *[ram]:4 SP = R9;  }
+stm_r9:    R9,stm_r10  is R9 & stm_r10 & stmrlist1=1                 { build stm_r10; SP = SP - 4; *[ram]:4 SP = R9;  }
+stm_r9:    stm_r10     is stm_r10                                    { build stm_r10;                                 }
+
+stm1_list: R8          is R8 & stm_r9 & stmrlist0=1 & stmrlist1N=0   { build stm_r9; SP = SP - 4; *[ram]:4 SP = R8;   }
+stm1_list: R8,stm_r9   is R8 & stm_r9 & stmrlist0=1                  { build stm_r9; SP = SP - 4; *[ram]:4 SP = R8;   }
+stm1_list: stm_r9      is stm_r9                                     { build stm_r9;                                  }
+
+
+stm_r7:    R7          is R7 & stmrlist7=1                         {                SP = SP - 4; *[ram]:4 SP = R7; }
+stm_r7:    ""          is epsilon                                  {                                               }
+
+stm_r6:    R6          is R6 & stm_r7 & stmrlist6=1 & stmrlist7N=0 { build stm_r7; SP = SP - 4; *[ram]:4 SP = R6;  }
+stm_r6:    R6,stm_r7   is R6 & stm_r7 & stmrlist6=1                { build stm_r7; SP = SP - 4; *[ram]:4 SP = R6;  }
+stm_r6:    stm_r7      is stm_r7                                   { build stm_r7;                                 }
+
+stm_r5:    R5          is R5 & stm_r6 & stmrlist5=1 & stmrlist6N=0 { build stm_r6; SP = SP - 4; *[ram]:4 SP = R5;  }
+stm_r5:    R5,stm_r6  is R5 & stm_r6 & stmrlist5=1                 { build stm_r6; SP = SP - 4; *[ram]:4 SP = R5;  }
+stm_r5:    stm_r6     is stm_r6                                    { build stm_r6;                                 }
+
+stm_r4:    R4         is R4 & stm_r5 & stmrlist4=1 & stmrlist5N=0  { build stm_r5; SP = SP - 4; *[ram]:4 SP = R4;  }
+stm_r4:    R4,stm_r5  is R4 & stm_r5 & stmrlist4=1                 { build stm_r5; SP = SP - 4; *[ram]:4 SP = R4;  }
+stm_r4:    stm_r5     is stm_r5                                    { build stm_r5;                                 }
+
+stm_r3:    R3         is R3 & stm_r4 & stmrlist3=1 & stmrlist4N=0  { build stm_r4; SP = SP - 4; *[ram]:4 SP = R3;  }
+stm_r3:    R3,stm_r4  is R3 & stm_r4 & stmrlist3=1                 { build stm_r4; SP = SP - 4; *[ram]:4 SP = R3;  }
+stm_r3:    stm_r4     is stm_r4                                    { build stm_r4;                                 }
+
+stm_r2:    R2         is R2 & stm_r3 & stmrlist2=1 & stmrlist3N=0  { build stm_r3; SP = SP - 4; *[ram]:4 SP = R2;  }
+stm_r2:    R2,stm_r3  is R2 & stm_r3 & stmrlist2=1                 { build stm_r3; SP = SP - 4; *[ram]:4 SP = R2;  }
+stm_r2:    stm_r3     is stm_r3                                    { build stm_r3;                                 }
+
+stm_r1:    R1          is R1 & stm_r2 & stmrlist1=1 & stmrlist2N=0 { build stm_r2;  SP = SP - 4; *[ram]:4 SP = R1; }
+stm_r1:    R1,stm_r2   is R1 & stm_r2 & stmrlist1=1                { build stm_r2;  SP = SP - 4; *[ram]:4 SP = R1; }
+stm_r1:    stm_r2      is stm_r2                                   { build stm_r2;                                 }
+
+stm0_list: R0          is R0 & stm_r1 & stmrlist0=1 & stmrlist1N=0 { build stm_r1; SP = SP - 4; *[ram]:4 SP = R0;  }
+stm0_list: R0,stm_r1   is R0 & stm_r1 & stmrlist0=1                { build stm_r1; SP = SP - 4; *[ram]:4 SP = R0;  }
+stm0_list: stm_r1      is stm_r1                                   { build stm_r1;                                 }
+
+# If "R15" is specified in the parameter "stmrlist", the final contents of "R15"
+# will be readfrom memory
+ldm_r15:   SP          is SP & ldmrlist7=1                           { SP = *[ram]:4 SP;                             }
+ldm_r15:   ""          is epsilon                                    {                                               }
+
+ldm_r14:   FP          is FP & ldm_r15 & ldmrlist6=1 & ldmrlist7N=0  { FP = *[ram]:4 SP; SP = SP + 4; build ldm_r15; }
+ldm_r14:   FP,ldm_r15  is FP & ldm_r15 & ldmrlist6=1                 { FP = *[ram]:4 SP; SP = SP + 4; build ldm_r15; }
+ldm_r14:   ldm_r15     is ldm_r15                                    {                                build ldm_r15; }
+
+ldm_r13:   AC          is AC & ldm_r14 & ldmrlist5=1 & ldmrlist6N=0  { AC = *[ram]:4 SP; SP = SP + 4; build ldm_r14; }
+ldm_r13:   AC,ldm_r14  is AC & ldm_r14 & ldmrlist5=1                 { AC = *[ram]:4 SP; SP = SP + 4; build ldm_r14; }
+ldm_r13:   ldm_r14     is ldm_r14                                    {                                build ldm_r14; }
+
+ldm_r12:   R12         is R12 & ldm_r13 & ldmrlist4=1 & ldmrlist5N=0 { R12 = *[ram]:4 SP; SP = SP + 4; build ldm_r13; }
+ldm_r12:   R12,ldm_r13 is R12 & ldm_r13 & ldmrlist4=1                { R12 = *[ram]:4 SP; SP = SP + 4; build ldm_r13; }
+ldm_r12:   ldm_r13     is ldm_r13                                    {                                 build ldm_r13; }
+
+ldm_r11:   R11         is R11 & ldm_r12 & ldmrlist3=1 & ldmrlist4N=0 { R11 = *[ram]:4 SP; SP = SP + 4; build ldm_r12; }
+ldm_r11:   R11,ldm_r12 is R11 & ldm_r12 & ldmrlist3=1                { R11 = *[ram]:4 SP; SP = SP + 4; build ldm_r12; }
+ldm_r11:   ldm_r12     is ldm_r12                                    {                                 build ldm_r12; }
+
+ldm_r10:   R10         is R10 & ldm_r11 & ldmrlist2=1 & ldmrlist3N=0 { R10 = *[ram]:4 SP; SP = SP + 4; build ldm_r11; }
+ldm_r10:   R10,ldm_r11 is R10 & ldm_r11 & ldmrlist2=1                { R10 = *[ram]:4 SP; SP = SP + 4; build ldm_r11; }
+ldm_r10:   ldm_r11     is ldm_r11                                    {                                 build ldm_r11; }
+
+ldm_r9:    R9          is R9 & ldm_r10 & ldmrlist1=1 & ldmrlist2N=0{ R9 = *[ram]:4 SP;  SP = SP + 4; build ldm_r10; }
+ldm_r9:    R9,ldm_r10  is R9 & ldm_r10 & ldmrlist1=1               { R9 = *[ram]:4 SP;  SP = SP + 4; build ldm_r10; }
+ldm_r9:    ldm_r10     is ldm_r10                                  {                                 build ldm_r10; }
+
+ldm1_list: R8          is R8 & ldm_r9 & ldmrlist0=1 & ldmrlist1N=0 { R8 = *[ram]:4 SP;   SP = SP + 4; build ldm_r9; }
+ldm1_list: R8,ldm_r9   is R8 & ldm_r9 & ldmrlist0=1                { R8 = *[ram]:4 SP;   SP = SP + 4; build ldm_r9; }
+ldm1_list: ldm_r9      is ldm_r9                                   {                                  build ldm_r9; }
+
+
+ldm_r7:    R7          is R7 & ldmrlist7=1                         { R7 = *[ram]:4 SP; SP = SP + 4;                }
+ldm_r7:    ""          is epsilon                                  {                                               }
+
+ldm_r6:    R6          is R6 & ldm_r7 & ldmrlist6=1 & ldmrlist7N=0 { R6 = *[ram]:4 SP;  SP = SP + 4; build ldm_r7; }
+ldm_r6:    R6,ldm_r7   is R6 & ldm_r7 & ldmrlist6=1                { R6 = *[ram]:4 SP;  SP = SP + 4; build ldm_r7; }
+ldm_r6:    ldm_r7      is ldm_r7                                   {                                 build ldm_r7; }
+
+ldm_r5:    R5          is R5 & ldm_r6 & ldmrlist5=1 & ldmrlist6N=0 { R5 = *[ram]:4 SP;  SP = SP + 4; build ldm_r6; }
+ldm_r5:    R5,ldm_r6   is R5 & ldm_r6 & ldmrlist5=1                { R5 = *[ram]:4 SP;  SP = SP + 4; build ldm_r6; }
+ldm_r5:    ldm_r6      is ldm_r6                                   {                                 build ldm_r6; }
+
+ldm_r4:    R4          is R4 & ldm_r5 & ldmrlist4=1 & ldmrlist5N=0 { R4 = *[ram]:4 SP;  SP = SP + 4; build ldm_r5; }
+ldm_r4:    R4,ldm_r5   is R4 & ldm_r5 & ldmrlist4=1                { R4 = *[ram]:4 SP;  SP = SP + 4; build ldm_r5; }
+ldm_r4:    ldm_r5      is ldm_r5                                   {                                 build ldm_r5; }
+
+ldm_r3:    R3          is R3 & ldm_r4 & ldmrlist3=1 & ldmrlist4N=0 { R3 = *[ram]:4 SP;  SP = SP + 4; build ldm_r4; }
+ldm_r3:    R3,ldm_r4   is R3 & ldm_r4 & ldmrlist3=1                { R3 = *[ram]:4 SP;  SP = SP + 4; build ldm_r4; }
+ldm_r3:    ldm_r4      is ldm_r4                                   {                                 build ldm_r4; }
+
+ldm_r2:    R2          is R2 & ldm_r3 & ldmrlist2=1 & ldmrlist3N=0 { R2 = *[ram]:4 SP;  SP = SP + 4; build ldm_r3; }
+ldm_r2:    R2,ldm_r3   is R2 & ldm_r3 & ldmrlist2=1                { R2 = *[ram]:4 SP;  SP = SP + 4; build ldm_r3; }
+ldm_r2:    ldm_r3      is ldm_r3                                   {                                 build ldm_r3; }
+
+ldm_r1:    R1          is R1 & ldm_r2 & ldmrlist1=1 & ldmrlist2N=0 {  R1 = *[ram]:4 SP; SP = SP + 4; build ldm_r2; }
+ldm_r1:    R1,ldm_r2   is R1 & ldm_r2 & ldmrlist1=1                {  R1 = *[ram]:4 SP; SP = SP + 4; build ldm_r2; }
+ldm_r1:    ldm_r2      is ldm_r2                                   {                                 build ldm_r2; }
+
+ldm0_list: R0          is R0 & ldm_r1 & ldmrlist0=1 & ldmrlist1N=0 { R0 = *[ram]:4 SP;  SP = SP + 4; build ldm_r1; }
+ldm0_list: R0,ldm_r1   is R0 & ldm_r1 & ldmrlist0=1                { R0 = *[ram]:4 SP;  SP = SP + 4; build ldm_r1; }
+ldm0_list: ldm_r1      is ldm_r1                                   {                                 build ldm_r1; }
+
+
+CC: "RA" is cc=0x0 { local tmp:1 = 1; export tmp; }
+CC: "NO" is cc=0x1 { local tmp:1 = 0; export tmp; }
+CC: "EQ" is cc=0x2 { local tmp:1 = (Z != 0); export tmp; }
+CC: "NE" is cc=0x3 { local tmp:1 = (Z == 0); export tmp; }
+CC: "C"  is cc=0x4 { local tmp:1 = (C != 0); export tmp; }
+CC: "NC" is cc=0x5 { local tmp:1 = (C == 0); export tmp; }
+CC: "N"  is cc=0x6 { local tmp:1 = (N != 0); export tmp; }
+CC: "P"  is cc=0x7 { local tmp:1 = (N == 0); export tmp; }
+CC: "V"  is cc=0x8 { local tmp:1 = (V != 0); export tmp; }
+CC: "NV" is cc=0x9 { local tmp:1 = (V == 0); export tmp; }
+CC: "LT" is cc=0xA { local tmp:1 = ((V != N) != 0); export tmp; }
+CC: "GE" is cc=0xB { local tmp:1 = ((V != N) == 0); export tmp; }
+CC: "LE" is cc=0xC { local tmp:1 = (((V != N) | Z) != 0); export tmp; }
+CC: "GT" is cc=0xD { local tmp:1 = (((V != N) | Z) == 0); export tmp; }
+CC: "LS" is cc=0xE { local tmp:1 = ((C | Z) != 0); export tmp; }
+CC: "HI" is cc=0xF { local tmp:1 = ((C | Z) == 0); export tmp; }
+
+
+# minus extension: higher bits are complemented by adding '1'
+# Magic bit flip used to get positive value
+neg4: -val is u4 [ val = (u4 ^ 0xf) + 1; ] { local res:4 = 0xfffffff0 | u4; export res; }
+
+
+# ====
+
+# ADD Rj, Ri A A6 1 CCCC Ri + Rj --> Ri
+:ADD rj, ri is op8=0xa6 & rj & ri {
+    local res:4 = ri + rj;
+    addFlags(res, ri, rj);
+    ri = res;
+}
+
+# ADD #s5, Ri C’ A4 1 CCCC Ri + s5 --> Ri
+:ADD #s5, ri is op7=0x52 & s5 & ri {
+	local res:4 = ri + s5;
+	addFlags(res, ri, s5);
+	ri = res;
+}
+
+# ADD #u4, Ri C A4 1 CCCC Ri + extu(i4) --> Ri (zero extension)
+:ADD #u4, ri is op8=0xa4 & u4 & ri {
+    local res:4 = ri + u4;
+    addFlags(res, ri, u4);
+    ri = res;
+}
+
+# ADD2 #u4, Ri C A5 1 CCCC Ri + extn(i4) --> Ri  (minus extension)
+:ADD2 #neg4, ri is op8=0xa5 & neg4 & ri {
+    local res:4 = ri + neg4;
+    addFlags(res, ri, neg4);
+    ri = res;
+}
+
+# ADDC Rj, Ri A A7 1 CCCC Ri + Rj + c --> Ri (addition with carry)
+:ADDC rj, ri is op8=0xa7 & rj & ri {
+    local res:4 = ri + rj + zext(C:1);
+    addFlags(res, ri, (rj + zext(C:1)));
+    ri = res;
+}
+
+# ADDN Rj, Ri A A2 1 ---- Ri + Rj --> Ri
+:ADDN rj, ri is op8=0xa2 & rj & ri {
+    ri = ri + rj;
+}
+
+# ADDN #s5, Ri C’ A0 1 ---- Ri + s5 --> Ri
+:ADDN #s5, ri is op7=0x50 & s5 & ri {
+    ri = s5 + ri;
+}
+
+# ADDN #u4, Ri C A0 1 ---- Ri + extu(i4) --> Ri (zero extension)
+:ADDN #u4, ri is op8=0xa0 & u4 & ri {
+    ri = ri + u4;
+}
+
+# ADDN2 #u4, Ri C A1 1 ---- Ri + extn(i4) --> Ri (minus extension)
+:ADDN2 #neg4, ri is op8=0xa1 & neg4 & ri {
+    ri = ri + neg4;
+}
+
+# ====
+
+# SUB Rj, Ri A AC 1 CCCC Ri - Rj --> Ri
+:SUB rj, ri is op8=0xac & rj & ri {
+    local res:4 = ri - rj;
+    subFlags(res, ri, rj);
+    ri = res;
+}
+
+# SUBC Rj, Ri A AD 1 CCCC Ri - Rj - c --> Ri (addition with carry)
+:SUBC rj, ri is op8=0xad & rj & ri {
+    local res:4 = ri - rj - zext(C);
+    subFlags(res, ri, (rj - zext(C)));
+    ri = res;
+}
+
+# SUBN Rj, Ri A AE 1 ---- Ri - Rj --> Ri
+:SUBN rj, ri is op8=0xae & rj & ri {
+    ri = ri - rj;
+}
+
+# ====
+
+# CMP Rj, Ri A AA 1 CCCC Ri - R
+:CMP rj, ri is op8=0xaa & rj & ri {
+    local res:4 = ri - rj;
+    subFlags(res, ri, rj);
+}
+
+# CMP #s5, Ri C’ A8 1 CCCC Ri - s5
+:CMP #s5, ri is op7=0x54 & s5 & ri {
+    local res:4 = ri - s5;
+    subFlags(res, ri, s5);
+}
+
+# CMP #u4, Ri C A8 1 CCCC Ri - extu(i4) (zero extension)
+:CMP #u4, ri is op8=0xa8 & u4 & ri {
+    local res:4 = ri - u4;
+    subFlags(res, ri, u4);
+}
+
+# CMP2 #u4, Ri C A9 1 CCCC Ri - extn(i4) Minus extension
+:CMP2 #neg4, ri is op8=0xa9 & neg4 & ri {
+    local res:4 = ri - neg4;
+    subFlags(res, ri, neg4);
+}
+
+# ====
+
+# AND Rj, Ri A 82 1 CC-- Ri &= Rj  Word
+:AND rj, ri is op8=0x82 & rj & ri {
+    ri = ri & rj;
+    resultFlags(ri);
+}
+
+# AND Rj, @Ri A 84 1+2a CC-- (Ri) &= Rj  Word
+:AND rj, @ri is op8=0x84 & rj & ri {
+    local res:4 = *:4 ri & rj;
+    resultFlags(res);
+    *:4 ri = res;
+}
+
+# ANDH Rj, @Ri A 85 1+2a CC-- (Ri) &= Rj  Halfword
+:ANDH rj, @ri is op8=0x85 & rj & ri {
+    local res:2 = *:2 ri & rj:2;
+    resultFlags(res);
+    *:2 ri = res;
+}
+
+# ANDB Rj, @Ri A 86 1+2a CC-- (Ri) &= Rj  Byte
+:ANDB rj, @ri is op8=0x86 & rj & ri {
+    local res:1 = *:1 ri & rj:1;
+    resultFlags(res);
+    *:1 ri = res;
+}
+
+# ====
+
+# OR Rj, Ri A 92 1 CC-- Ri | = Rj  Word
+:OR rj, ri is op8=0x92 & rj & ri {
+    ri = ri | rj;
+    resultFlags(ri);
+}
+
+# OR Rj, @Ri A 94 1+2a CC-- (Ri) | = Rj  Word
+:OR rj, @ri is op8=0x94 & rj & ri {
+    local res:4 = *:4 ri | rj;
+    resultFlags(res);
+    *:4 ri = res;
+}
+
+# ORH Rj, @Ri A 95 1+2a CC-- (Ri) | = Rj  Halfword
+:ORH rj, @ri is op8=0x95 & rj & ri {
+    local res:2 = *:2 ri | rj:2;
+    resultFlags(res);
+    *:2 ri = res;
+}
+
+# ORB Rj, @Ri A 96 1+2a CC-- (Ri) | = Rj  Byte
+:ORB rj, @ri is op8=0x96 & rj & ri {
+    local res:1 = *:1 ri | rj:1;
+    resultFlags(res);
+    *:1 ri = res;
+}
+
+# ====
+
+# EOR Rj, Ri A 9A 1 CC-- Ri ^ = Rj  Word
+:EOR rj, ri is op8=0x9a & rj & ri {
+    ri = ri ^ rj;
+    resultFlags(ri);
+}
+
+# EOR Rj, @Ri A 9C 1+2a CC-- (Ri) ^ = Rj  Word
+:EOR rj, @ri is op8=0x9c & rj & ri {
+    local res:4 = *:4 ri ^ rj;
+    resultFlags(res);
+    *:4 ri = res;
+}
+
+# EORH Rj, @Ri A 9D 1+2a CC-- (Ri) ^ = Rj  Halfword
+:EORH rj, @ri is op8=0x9d & rj & ri {
+    local res:2 = *:2 ri ^ rj:2;
+    resultFlags(res);
+    *:2 ri = res;
+}
+
+# EORB Rj, @Ri A 9E 1+2a CC-- (Ri) ^ = Rj  Byte
+:EORB rj, @ri is op8=0x9e & rj & ri {
+    local res:1 = *:1 ri ^ rj:1;
+    resultFlags(res);
+    *:1 ri = res;
+}
+
+# ====
+
+# BANDL #u4, @Ri C 80 1+2a ---- (Ri)&=(0xF0+u4)
+:BANDL #bandl_ext, @ri is op8=0x80 & bandl_ext & ri {
+    *:1 ri = bandl_ext & *:1 ri;
+}
+
+# BANDH #u4, @Ri C 81 1+2a ---- (Ri)&=((u4<<4)+0x0F)
+:BANDH #bandh_ext, @ri is op8=0x81 & bandh_ext & ri {
+    *:1 ri = bandh_ext & *:1 ri;
+}
+
+# ====
+
+# BORL #u4, @Ri C 90 1+2a ---- (Ri) | = u4
+:BORL #u4, @ri is op8=0x90 & u4 & ri {
+    *:1 ri = u4:1 | *:1 ri;
+}
+
+# BORLH #u4, @Ri C 91 1+2a ---- (Ri) | = (u4<<4)
+:BORH #u4, @ri is op8=0x91 & u4 & ri {
+    *:1 ri = (u4:1 << 4) | *:1 ri;
+}
+
+# ====
+
+# BEORL #u4, @Ri C 98 1+2a ---- (Ri) ^ = u4
+:BEORL #u4, @ri is op8=0x98 & u4 & ri {
+    *:1 ri = u4:1 ^ *:1 ri;
+}
+
+# BEORH #u4, @Ri C 99 1+2a ---- (Ri) ^ = (u4<<4)
+:BEORH #u4, @ri is op8=0x99 & u4 & ri {
+    *:1 ri = (u4:1 << 4) ^ *:1 ri;
+}
+
+# ====
+
+# BTSTL #u4, @Ri C 88 2+a 0C-- (Ri) & u4
+:BTSTL #u4, @ri is op8=0x88 & u4 & ri {
+    local res:1 = u4:1 & *:1 ri;
+    resultFlags(res);
+}
+
+# BTSTH #u4, @Ri C 89 2+a CC-- (Ri) & (u4<<4)
+:BTSTH #u4, @ri is op8=0x89 & u4 & ri {
+    local res:1 = (u4:1 << 4) & *:1 ri;
+    resultFlags(res);
+}
+
+# ====
+
+# MUL Rj,Ri A AF 5 CCC- Ri x Rj --> MDH,MDL
+:MUL rj, ri is op8=0xaf & rj & ri {
+    local full:8 = sext(rj) * sext(ri);
+    MDL = full:4;
+    MDH = full(4);
+    mulFlags64(rj, ri);
+}
+
+# MULU Rj,Ri A AB 5 CCC- Ri x Rj --> MDH,MDL
+:MULU rj, ri is op8=0xab & rj & ri {
+    local full:8 = zext(rj) * zext(ri);
+    MDL = full:4;
+    MDH = full(4);
+    mulFlags64(rj, ri);
+}
+
+# MULH Rj,Ri A BF 3 CC-- Ri x Rj --> MDL
+:MULH rj, ri is op8=0xbf & rj & ri {
+    MDL = sext(rj:2) * sext(ri:2);
+    resultFlags(MDL);
+}
+
+# MULUH Rj,Ri A BB 3 CC-- Ri x Rj --> MDL
+:MULUH rj, ri is op8=0xbb & rj & ri {
+    MDL = zext(rj:2) * zext(ri:2);
+    resultFlags(MDL);
+}
+
+# ====
+
+# DIV0S Ri E 97-4 1 ---- Step operation
+:DIV0S ri is op12=0x974 & ri {
+    D0 = MDL s< 0;
+    D1 = D0 && (ri s< 0);
+    local ext64:8 = sext(MDL);
+    MDL = ext64:4;
+    MDH = ext64(4);
+}
+
+# DIV0U Ri E 97-5 1 ---- 32bits/32bits=32bits
+:DIV0U ri is op12=0x975 & ri {
+    D0 = 0;
+    D1 = 0;
+    MDH = 0x00000000;
+}
+
+# DIV1 Ri E 97-6 d -C-C
+:DIV1 ri is op12=0x976 & ri {
+    MD = MD << 1;
+
+    local temp:4 = 0;
+    if (D1 == 0) goto <D1_ZERO_OP>;
+        temp = MDH + ri;
+        C = carry(MDH, ri);
+        goto <D1_OP>;
+    <D1_ZERO_OP>
+        temp = MDH - ri;
+        C = MDH < ri;
+    <D1_OP>
+
+    if (D0 ^ D1 ^ C != 0) goto <END>;
+        MDH = temp;
+        MDL = MDL | 0x1;
+    <END>
+
+    Z = MDH == 0;
+}
+
+# DIV2 Ri E 97-7 1 -C-C
+:DIV2 ri is op12=0x977 & ri {
+    if (D1 == 0) goto <D1_ZERO_OP2>;
+        C = carry(MDH, ri);
+        Z = (MDH + ri) == 0;
+        goto <D1_OP2>;
+    <D1_ZERO_OP2>
+        C = MDH < ri;
+        Z = (MDH - ri) == 0;
+    <D1_OP2>
+
+    if (Z != 1) goto <END>;
+        MDH = 0x00000000;
+    <END>
+    Z = MDH == 0;
+}
+
+# DIV3 E 9F-6 1 ----
+:DIV3 is op16=0x9f60 & ri {
+    if (Z != 1) goto <END>;
+        MDL = MDL + 0x1;
+    <END>
+}
+
+# DIV4S E 9F-7 1 ----
+:DIV4S is op16=0x9f70 & ri {
+    if (D1 != 1) goto <END>;
+        MDL = 0 - MDL;
+    <END>
+}
+
+# ====
+
+# LSL Rj, Ri A B6 1 CC-C Ri << Rj --> Ri
+:LSL rj, ri is op8=0xb6 & rj & ri {
+    local shiftAmount = rj & 0x1f;
+    C = ((ri << shiftAmount -1) & 0x80000000) != 0;
+    ri = ri << shiftAmount;
+    resultFlags(ri);
+}
+
+# LSL #u5, Ri (u5:0 to 31) C' B4 1 CC-C Ri << u5 --> Ri
+:LSL #u5, ri is op7=0x5A & u5 & ri {
+    local shiftAmount = u5;
+    C = ((ri << shiftAmount -1) & 0x80000000) != 0;
+    ri = ri << shiftAmount;
+    resultFlags(ri);
+}
+
+# LSL #u4, Ri C B4 1 CC-C Ri << u4 --> Ri
+:LSL #u4, ri is op8=0xb4 & u4 & ri {
+    local shiftAmount = u4;
+    C = ((ri << shiftAmount -1) & 0x80000000) != 0;
+    ri = ri << shiftAmount;
+    resultFlags(ri);
+}
+
+# LSL2 #u4, Ri C B5 1 CC-C Ri <<(u4+16) --> Ri
+:LSL2 #u4_imm, ri is op8=0xb5 & u4 & ri [ u4_imm = u4 + 16; ] {
+    C = ((ri << u4_imm -1) & 0x80000000) != 0;
+    ri = ri << u4_imm;
+    resultFlags(ri);
+}
+
+# ====
+
+# LSR Rj, Ri A B2 1 CC-C Ri >> Rj --> Ri
+:LSR rj, ri is op8=0xb2 & rj & ri {
+    local shiftAmount = rj & 0x1f;
+    C = ((ri >> shiftAmount -1) & 0x1) != 0;
+    ri = ri >> shiftAmount;
+    resultFlags(ri);
+}
+
+#LSR #u5, Ri (u5:0 to 31) C' B0 1 CC-C Ri >> u5 --> Ri
+:LSR #u5, ri is op7=0x58 & u5 & ri {
+    local shiftAmount = u5;
+    C = ((ri >> shiftAmount -1) & 0x1) != 0;
+    ri = ri >> shiftAmount;
+    resultFlags(ri);
+}
+
+#LSR #u4, Ri C B0 1 CC-C Ri >> u4 --> Ri
+:LSR #u4, ri is op8=0xb0 & u4 & ri {
+    local shiftAmount = u4;
+    C = ((ri >> shiftAmount -1) & 0x1) != 0;
+    ri = ri >> shiftAmount;
+    resultFlags(ri);
+}
+
+#LSR2 #u4, Ri C B1 1 CC-C Ri >>(u4+16) --> Ri
+:LSR2 #u4_imm, ri is op8=0xb1 & u4 & ri [ u4_imm = u4 + 16; ] {
+    C = ((ri >> u4_imm -1) & 0x1) != 0;
+    ri = ri >> u4_imm;
+    resultFlags(ri);
+}
+
+# ====
+
+#ASR Rj, Ri A BA 1 CC-C Ri >> Rj --> Ri
+:ASR rj, ri is op8=0xba & rj & ri {
+    local shiftAmount = rj & 0x1f;
+    C = ((ri s>> shiftAmount -1) & 0x1) != 0;
+    ri = ri s>> shiftAmount;
+    resultFlags(ri);
+}
+
+#ASR #u5, Ri (u5:0 to 31) C' B8 1 CC-C Ri >> u5 --> Ri
+:ASR #u5, ri is op7=0x5C & u5 & ri {
+    local shiftAmount = u5;
+    C = ((ri s>> shiftAmount -1) & 0x1) != 0;
+    ri = ri s>> shiftAmount;
+    resultFlags(ri);
+}
+
+#ASR #u4, Ri C B8 1 CC-C Ri >> u4 --> Ri
+:ASR #u4, ri is op8=0xb8 & u4 & ri {
+    local shiftAmount = u4;
+    C = ((ri s>> shiftAmount -1) & 0x1) != 0;
+    ri = ri s>> shiftAmount;
+    resultFlags(ri);
+}
+
+#ASR2 #u4, Ri C B9 1 CC-C Ri >>(u4+16) --> Ri
+:ASR2 #u4_imm, ri is op8=0xb9 & u4 & ri [ u4_imm = u4 + 16; ] {
+    C = ((ri >> u4_imm -1) & 0x1) != 0;
+    ri = ri >> u4_imm;
+    resultFlags(ri);
+}
+
+# ====
+
+# LDI:32 #i32, Ri E 9F-8 3 ---- i32 --> Ri
+:LDI^":32" #i32, ri is op12=0x9f8 & ri ; i32 {
+    ri = i32;
+}
+
+# LDI:20 #i20, Ri C 9B 2 ---- i20 --> Ri
+:LDI^":20" #i20, ri is op8=0x9b & ri & u4; i16 [ i20 = (u4 << 16) + i16; ] {
+    ri = i20;
+}
+
+# LDI:8 #i8, Ri B C0 1 ---- i8 --> Ri
+:LDI^":8" #i8, ri is op4=0xc & i8 & ri {
+    ri = i8;
+}
+
+# ====
+
+# LD @Rj, Ri A 04 b ---- (Rj) --> Ri
+:LD @rj, ri is op8=0x04 & rj & ri {
+    ri = *:4 rj;
+}
+
+# LD @(R13,Rj), Ri A 00 b ---- (R13+Rj) --> Ri
+:LD @(AC, rj), ri is op8=0x00 & rj & ri & AC {
+    ri = *:4 (AC + rj);
+}
+
+# LD @(R14,disp10), Ri B 20 b ---- (R14+disp10) --> Ri
+:LD @(FP, o8_imm), ri is op4=0x2 & o8 & ri & FP [ o8_imm = o8 << 2; ]{
+    ri = *:4 (FP + o8_imm);
+}
+
+# LD @(R15,udisp6), Ri C 03 b ---- (R15+udisp6) --> Ri
+:LD @(SP, u4_imm), ri is op8=0x03 & u4 & ri & SP [ u4_imm = u4 << 2; ] {
+    ri = *:4 (SP + u4_imm);
+}
+
+# LD @R15+, Ri E 07-0 b ---- (R15) --> Ri,R15+=4
+:LD @SP+, ri is op12=0x070 & ri & SP {
+    ri = *:4 SP;
+    SP = SP + 4;
+}
+
+# LD @R15+, Rs E 07-8 b ---- (R15) --> Rs, R15+=4
+:LD @SP+, rs is op12=0x078 & rs & SP {
+    rs = *:4 SP;
+    SP = SP + 4;
+}
+
+# LD @R15+, PS E 07-9 1+a+b CCCC (R15) --> PS, R15+=4
+:LD @SP+, PS is op16=0x0790 & SP & PS {
+    PS = *:4 SP;
+    unpackProgramStatus();
+    SP = SP + 4;
+}
+
+# ====
+
+# LDUH @Rj, Ri A 05 b ---- (Rj) -->Ri Zero extension
+:LDUH @rj, ri is op8=0x05 & rj & ri {
+    ri = zext(*:2 rj);
+}
+
+# LDUH @(R13,Rj), Ri A 01 b ---- (R13+Rj) -->Ri Zero extension
+:LDUH @(AC, rj), ri is op8=0x01 & rj & ri & AC {
+    ri = zext(*:2 (AC + rj));
+}
+
+# LDUH @(R14,disp9), Ri B 40 b ---- (R14+disp9) -->Ri Zero extension
+:LDUH @(FP, o8_imm), ri is op4=0x4 & o8 & ri & FP [ o8_imm = o8 << 1; ] {
+    ri = zext(*:2 (FP + o8_imm));
+}
+
+# ====
+
+# LDUB @Rj, Ri A 06 b ---- (Rj) -->Ri Zero extension
+:LDUB @rj, ri is op8=0x06 & rj & ri {
+    ri = zext(*:1 rj);
+}
+
+# LDUB @(R13,Rj), Ri A 02 b ---- (R13+Rj) -->Ri Zero extension
+:LDUB @(AC, rj), ri is op8=0x02 & rj & ri & AC {
+    ri = zext(*:1 (AC + rj));
+}
+
+# LDUB @(R14,disp8), Ri B 60 b ---- (R14+disp8) -->Ri Zero extension
+:LDUB @(FP, o8), ri is op4=0x6 & o8 & ri & FP {
+    ri = zext(*:1 (FP + o8));
+}
+
+# ====
+
+# ST Ri, @Rj A 14 a ---- Ri --> (Rj)
+:ST ri, @rj is op8=0x14 & rj & ri {
+    *:4 rj = ri;
+}
+
+# ST Ri, @(R13,Rj) A 10 a ---- Ri --> (R13+Rj)
+:ST ri, @(AC, rj) is op8=0x10 & rj & ri & AC {
+    *:4 (AC + rj) = ri;
+}
+
+# ST Ri, @(R14,disp10) B 30 a ---- Ri --> (R14+disp10)
+:ST ri, @(FP, o8_imm) is op4=0x3 & o8 & ri & FP [ o8_imm = o8 << 2; ] {
+    *:4 (FP + o8_imm) = ri;
+}
+
+# ST Ri, @(R15,udisp6) C 13 a ---- Ri --> (R15+udisp6)
+:ST ri, @(SP, u4_imm) is op8=0x13 & u4 & ri & SP [ u4_imm = u4 << 2; ] {
+    *:4 (SP + u4_imm) = ri;
+}
+
+# ST Ri, @-R15 E 17-0 a ---- R15-=4,Ri --> (R15)
+:ST ri, @-SP is op12=0x170 & ri & SP {
+    SP = SP - 4;
+    *:4 SP = ri;
+}
+
+# ST Rs, @-R15 E 17-8 a ---- R15-=4, Rs --> (R15)
+:ST rs, @-SP is op12=0x178 & rs & SP {
+    SP = SP - 4;
+    *:4 SP = rs;
+}
+
+# ST PS, @-R15 E 17-9 a ---- R15-=4, PS --> (R15)
+:ST PS, @-SP is op16=0x1790 & SP & PS {
+    SP = SP - 4;
+    packProgramStatus();
+    *:4 SP = PS;
+}
+
+# ====
+
+# STH Ri, @Rj A 15 a ---- Ri --> (Rj)
+:STH ri, @rj is op8=0x15 & rj & ri {
+    *:2 rj = ri:2;
+}
+
+# STH Ri, @(R13,Rj) A 11 a ---- Ri --> (R13+Rj)
+:STH ri, @(AC, rj) is op8=0x11 & rj & ri & AC {
+    *:2 (AC + rj) = ri:2;
+}
+
+# STH Ri, @(R14,disp9) B 50 a ---- Ri --> (R14+disp9)
+:STH ri, @(FP, o8imm) is op4=0x5 & o8 & ri & FP [ o8imm = o8 << 1; ] {
+    *:2 (FP + o8imm) = ri:2;
+}
+
+# ====
+
+# STB Ri, @Rj A 16 a ---- Ri --> (Rj)
+:STB ri, @rj is op8=0x16 & rj & ri {
+    *:1 rj = ri:1;
+}
+
+# STB Ri, @(R13,Rj) A 12 a ---- Ri --> (R13+Rj)
+:STB ri, @(AC, rj) is op8=0x12 & rj & ri & AC {
+    *:1 (AC + rj) = ri:1;
+}
+
+# STB Ri, @(R14,disp8) B 70 a ---- Ri --> (R14+disp8)
+:STB ri, @(FP, o8) is op4=0x7 & o8 & ri & FP {
+    *:1 (FP + o8) = ri:1;
+}
+
+# ====
+
+# MOV Rj, Ri A 8B 1 ---- Rj --> Ri
+:MOV rj, ri is op8=0x8b & rj & ri {
+    ri = rj;
+}
+
+# MOV Rs, Ri A B7 1 ---- Rs --> Ri
+:MOV rs4_4, ri is op8=0xb7 & rs4_4 & ri {
+    ri = rs4_4;
+}
+
+# MOV Ri, Rs E B3 1 ---- Ri --> Rs
+:MOV ri, rs4_4 is op8=0xb3 & rs4_4 & ri {
+    rs4_4 = ri;
+}
+
+# MOV PS, Ri E 17-1 1 ---- PS --> Ri
+:MOV PS, ri is op12=0x171 & ri & PS {
+    packProgramStatus();
+    ri = PS;
+}
+
+# MOV Ri, PS E 07-1 c CCCC Ri --> PS
+:MOV ri, PS is op12=0x071 & ri & PS {
+    PS = ri;
+    unpackProgramStatus();
+}
+
+# ====
+
+# JMP @Ri E 97-0 2 ---- Ri --> PC
+:JMP @ri is op12=0x970 & ri {
+    goto [ri];
+}
+
+# JMP:D @Ri E 9F-0 1 ---- Ri --> PC
+:JMP^":D" @ri is op12=0x9f0 & ri {
+    delayslot(1);
+    goto [ri];
+}
+
+# CALL label12 F D0 2 ---- PC+2-->RP , PC+2+(label12-PC-2)-->PC
+:CALL REL_SEXT11 is op5=0x1A & REL_SEXT11 {
+    RP = inst_next;
+    call REL_SEXT11;
+}
+
+# CALL:D label12 F D8 1 ---- PC+4 --> RP, PC+2+(label12-PC-2) --> PC
+:CALL^":D" REL_SEXT11 is op5=0x1b & REL_SEXT11 {
+    RP = inst_next;
+    delayslot(1);
+    call REL_SEXT11;
+}
+
+# CALL @Ri E 97-1 2 ---- PC+2-->RP ,Ri-->PC
+:CALL @ri is op12=0x971 & ri {
+    RP = inst_next;
+    call [ri];
+}
+
+# CALL:D @Ri E 9F-1 1 ---- PC+4 --> RP ,Ri --> PC
+:CALL^":D" @ri is op12=0x9f1 & ri {
+    RP = inst_next;
+    delayslot(1);
+    call [ri];
+}
+
+# RET E 97-2 2 ---- RP --> PC
+:RET is op16=0x9720 {
+    return [RP];
+}
+
+# RET:D E 9F-2 1 ---- RP --> PC
+:RET^":D" is op16=0x9f20 {
+    delayslot(1);
+    return [RP];
+}
+
+# INT #u8 D AC 3+3a ---- SSP-=4,PS --> (SSP),SSP-=4,PC+2 --> (SSP),(TBR+0x3FC-u8x4) --> PC
+:INT #u8 is op8=0x1f & u8 {
+    local ea:4 = inst_next;
+    # Could packProgramStatus() into PS, but letting pcodeop handle that;
+    _interrupt_prelude(PS, ea);
+    call [((TBR + 0x3FC) - (sext(u8:2) << 2))];
+}
+
+# INTE E 9F-3 3+3a ---- SSP-=4,PS --> (SSP),SSP-=4,PC+2 --> (SSP),(TBR+0x3D8) -->PC
+:INTE is op16=0x9F30 unimpl # Emulator only
+
+# RETI E 97-3 2+2A CCCC (R15) --> PC,R15-=4,(R15) --> PS,R15-=4
+:RETI is op16=0x9730 {
+    local tempsp:4 = *:4 SP;
+    SP = SP + 4;
+    PS = *:4 SP;
+    SP = SP + 4;
+    unpackProgramStatus();
+    return [tempsp];
+}
+
+# ====
+
+# BRA label9 D E0 2 ---- PC+2+(label9-PC-2) -->PC
+# BNO label9 D E1 1 ---- No branch
+# BEQ label9 D E2 2/1 ---- if(Z==1) then PC+2+(label9-PC-2) -->PC
+# BNE label9 D E3 2/1 ---- s/Z==0
+# BC label9 D E4 2/1 ---- s/C==1
+# BNC label9 D E5 2/1 ---- s/C==0
+# BN label9 D E6 2/1 ---- s/N==1
+# BP label9 D E7 2/1 ---- s/N==0
+# BV label9 D E8 2/1 ---- s/V==1
+# BNV label9 D E9 2/1 ---- s/V==0
+# BLT label9 D EA 2/1 ---- s/V xor N==1
+# BGE label9 D EB 2/1 ---- s/V xor N==0
+# BLE label9 D EC 2/1 ---- s/(V xor N) or Z==1
+# BGT label9 D ED 2/1 ---- s/(V xor N) or Z==0
+# BLS label9 D EE 2/1 ---- s/C or Z==1
+# BHI label9 D EF 2/1 ---- s/C or Z==0
+:B^CC REL is op4=0xE & CC & REL
+{
+    if (CC != 0) goto REL;
+}
+
+:B^CC^":D" REL is op4=0xF & CC & REL
+{
+    delayslot(1);
+    if (CC != 0) goto REL;
+}
+
+# special case to improve decompiled code
+:BRA REL is op4=0xE & cc=0 & REL {
+	goto REL;
+}
+:BRA^":D" REL is op4=0xF & cc=0 & REL {
+    delayslot(1);
+    goto REL;
+}
+
+
+# ====
+
+# DMOV @dir10, R13 D 08 b ---- (dir10) --> R13
+:DMOV @DIR8_REL, AC is op8=0x08 & DIR8_REL & AC {
+    AC = DIR8_REL;
+}
+
+# DMOV R13, @dir10 D 18 a ---- R13 --> (dir10)
+:DMOV AC, @DIR8_REL is op8=0x18 & DIR8_REL & AC {
+    DIR8_REL = AC;
+}
+
+# DMOV @dir10, @R13+ D 0C 2a ---- (dir10) --> (R13),R13+=4
+:DMOV @DIR8_REL, @AC+ is op8=0x0c & DIR8_REL & AC {
+    *:4 AC = DIR8_REL;
+    AC = AC + 4;
+}
+
+# DMOV @R13+, @dir10 D 1C 2a ---- (R13) --> (dir10),R13+=4
+:DMOV AC+, @DIR8_REL is op8=0x1c & DIR8_REL & AC {
+    DIR8_REL = *:4 AC;
+    AC = AC + 4;
+}
+
+# DMOV @dir10, @-R15 D 0B 2a ---- R15-=4,(R15) --> (dir10)
+:DMOV @DIR8_REL, @-SP is op8=0x0b & DIR8_REL & SP {
+    SP = SP - 4;
+    *:4 SP = DIR8_REL;
+}
+
+# DMOV @R15+, @dir10 D 1B 2a ---- (R15) --> (dir10),R15+=4
+:DMOV @SP+, @DIR8_REL is op8=0x1b & DIR8_REL & SP {
+    DIR8_REL = *:4 SP;
+    SP = SP + 4;
+}
+
+# ====
+
+# DMOVH @dir9, R13 D 09 b ---- (dir9) --> R13
+:DMOVH @DIR8H_REL, AC is op8=0x09 & DIR8H_REL & AC {
+    AC = zext(DIR8H_REL);
+}
+
+# DMOVH R13, @dir9 D 19 a ---- R13 --> (dir9)
+:DMOVH AC, @DIR8H_REL is op8=0x19 & DIR8H_REL & AC {
+    DIR8H_REL = AC:2;
+}
+
+# DMOVH @dir9, @R13+ D 0D 2a ---- (dir9) --> (R13),R13+=2
+:DMOVH @DIR8H_REL, @AC+ is op8=0x0d & DIR8H_REL & AC {
+    *:2 AC = DIR8H_REL;
+    AC = AC + 2;
+}
+
+# DMOVH @R13+, @dir9 D 1D 2a ---- (R13) --> (dir9),R13+=2
+:DMOVH @AC+, @DIR8H_REL is op8=0x1d & DIR8H_REL & AC {
+    DIR8H_REL = *:2 AC;
+    AC = AC + 2;
+}
+
+# ====
+
+# DMOVB @dir8, R13 D 0A b ---- (dir8) --> R13
+:DMOVB @DIR8B_REL, AC is op8=0x0a & DIR8B_REL & AC {
+    AC = zext(DIR8B_REL);
+}
+
+# DMOVB R13, @dir8 D 1A a ---- R13 --> (dir8)
+:DMOVB AC, @DIR8B_REL is op8=0x1a & DIR8B_REL & AC {
+    DIR8B_REL = AC:1;
+}
+
+# DMOVB @dir8, @R13+ D 0E 2a ---- (dir8) --> (R13),R13++
+:DMOVB @DIR8B_REL, @AC+ is op8=0x0e & DIR8B_REL & AC {
+    *:1 AC = DIR8B_REL;
+    AC = AC + 1;
+}
+
+# DMOVB @R13+, @dir8 D 1E 2a ---- (R13) --> (dir8),R13++
+:DMOVB AC+, @DIR8B_REL is op8=0x1e & DIR8B_REL & AC {
+    DIR8B_REL = *:1 AC;
+    AC = AC + 1;
+}
+
+# ====
+
+# LDRES @Ri+, #u4 C BC a ---- (Ri) --> u4 resource, Ri+=4
+:LDRES @ri+, #u4 is op8=0xbc & u4 & ri {
+    local tmp:4 = u4;
+    dma_write_chan(tmp, *:4 ri);
+    ri = ri + 4;
+}
+
+# STRES #u4, @Ri+ C BD a ---- u4 resource --> (Ri), Ri+=4
+:STRES #u4, @ri+ is op8=0xbd & u4 & ri {
+    local tmp:4 = u4;
+    *:4 ri = dma_read_chan(tmp);
+    ri = ri + 4;
+}
+
+# ====
+
+@ifndef FR81_EXTENSION
+
+# COPOP #u4, #u8, CRj, CRi E 9F-C 2+a ---- Operation instruction
+:COPOP #ccu4, #copcc, crj, cri is op12=0x9fc & ccu4 ; copcc & crj & cri {
+    local tmp0:4 = ccu4;
+    local tmp1:4 = copcc;
+    local tmp2:4 = crj;
+    local tmp3:4 = cri;
+    copop(tmp0, tmp1, tmp2, tmp3);
+}
+
+# COPLD #u4, #u8, Rj, CRi E 9F-D 1+2a ---- Rj --> CRi
+:COPLD #ccu4, #copcc, rj, cri is op12=0x9fd & ccu4 ; copcc & rj & cri {
+    local tmp0:4 = ccu4;
+    local tmp1:4 = copcc;
+    local tmp2:4 = cri;
+    copld(tmp0, tmp1, rj, tmp2);
+}
+
+# COPST #u4, #u8, CRj, Ri E 9F-E 1+2a ---- CRj --> Ri
+:COPST #ccu4, #copcc, crj, ri is op12=0x9fe & ccu4 ; copcc & crj & ri {
+    local tmp0:4 = ccu4;
+    local tmp1:4 = copcc;
+    local tmp2:4 = crj;
+    ri = copst(tmp0, tmp1, tmp2, ri);
+}
+
+# COPSV #u4, #u8, CRj, Ri E 9F-F 1+2a ---- CRj --> Ri
+:COPSV #ccu4, #copcc, crj, ri is op12=0x9ff & ccu4 & copcc & crj & ri {
+    local tmp0:4 = ccu4;
+    local tmp1:4 = copcc;
+    local tmp2:4 = crj;
+    ri = copsv(tmp0, tmp1, tmp2, ri);
+}
+
+@endif # FR81_EXTENSION
+
+# ====
+
+# NOP E 9F-A 1 ---- No change
+:NOP is op16=0x9fa0 {
+    # There is no NOP SLEIGH operation
+    # "unimpl" will break disassembly
+    # Empty braces will produce `sleigh` warning
+    # This should get treated as a NOP w/o warnings
+    local tmp_nop:1 = 0;
+    tmp_nop = tmp_nop;
+}
+
+# ====
+
+# ANDCCR #u8 D 83 c CCCC CCR and u8 --> CCR
+:ANDCCR #u8 is op8=0x83 & u8 {
+    S = S & ((0b00100000 & u8:1) != 0);
+    I = I & ((0b00010000 & u8:1) != 0);
+    N = N & ((0b00001000 & u8:1) != 0);
+    Z = Z & ((0b00000100 & u8:1) != 0);
+    V = V & ((0b00000010 & u8:1) != 0);
+    C = C & ((0b00000001 & u8:1) != 0);
+}
+
+# ORCCR #u8 D 93 c CCCC CCR or u8 --> CCR
+:ORCCR #u8 is op8=0x93 & u8 {
+    S = S | ((0b00100000 & u8:1) != 0);
+    I = I | ((0b00010000 & u8:1) != 0);
+    N = N | ((0b00001000 & u8:1) != 0);
+    Z = Z | ((0b00000100 & u8:1) != 0);
+    V = V | ((0b00000010 & u8:1) != 0);
+    C = C | ((0b00000001 & u8:1) != 0);
+}
+
+# STILM #u8 D 87 1 ---- i8 --> ILM
+:STILM #u8 is op8=0x87 & u8 {
+    ILM = u8:1 & 0x0f;
+}
+
+# ADDSP #s10 D A3 1 ---- R15 += s10
+:ADDSP #s8_imm is op8=0xa3 & s8 [ s8_imm = s8 << 2; ] {
+    SP = SP + s8_imm;
+}
+
+# ====
+
+# EXTSB Ri E 97-8 1 ---- Sign extension 8 --> 32bit
+:EXTSB ri is op12=0x978 & ri {
+    ri = sext(ri:1);
+}
+
+# EXTUB Ri E 97-9 1 ---- Zero extension 8 --> 32bit
+:EXTUB ri is op12=0x979 & ri {
+    ri = zext(ri:1);
+}
+
+# EXTSH Ri E 97-A 1 ---- Sign extension 16 --> 32bit
+:EXTSH ri is op12=0x97a & ri {
+    ri = sext(ri:2);
+}
+
+# EXTUH Ri E 97-B 1 ---- Zero extension 16 --> 32bit
+:EXTUH ri is op12=0x97b & ri {
+    ri = zext(ri:2);
+}
+
+# LDM0 (reglist) D 8C ---- (R15) --> reglist,R15 increment- Load multi R0-R7
+:LDM0 (ldm0_list) is op8=0x8c & ldm0_list
+{
+    build ldm0_list;
+}
+
+# LDM1 (reglist) D 8D ---- (R15) --> reglist,R15 increment- Load multi R8-R15
+:LDM1 (ldm1_list) is op8=0x8d & ldm1_list
+{
+    build ldm1_list;
+}
+
+# STM0 (reglist) D 8E ---- R15 decrement,reglist --> (R15)- Store multi R0-R7
+:STM0 (stm0_list) is op8=0x8e & stm0_list
+{
+    build stm0_list;
+}
+
+# STM1 (reglist) D 8F ---- R15 decrement,reglist --> (R15)- Store multi R8-R15
+:STM1 (stm1_list) is op8=0x8f & stm1_list
+{
+    build stm1_list;
+}
+
+# ====
+
+# ENTER #u10 D 0F 1+a ---- R14 --> (R15 - 4),R15 - 4 --> R14,R15 - u10 --> R15
+:ENTER #u8_imm is op8=0x0f & u8 [ u8_imm = u8 << 2; ] {
+    *:4 (SP - 4) = FP;
+    FP = SP - 4;
+    SP = SP - u8_imm;
+}
+
+# LEAVE E 9F-9 b ---- R14 + 4 --> R15,(R15 - 4) --> R14
+:LEAVE is op16=0x9f90 {
+    SP = FP + 4;
+    FP = *:4 (SP - 4);
+}
+
+# ====
+
+# XCHB @Rj, Ri*5 A 8A 2a ---- Ri --> TEMP,(Rj) --> Ri,TEMP --> (Rj)
+:XCHB @rj, ri is op8=0x8a & rj & ri {
+    local temp:1 = ri:1;
+    ri = zext(*:1 rj);
+    *:1 rj = temp;
+}
+
+
+```
+
+`data/languages/fr60.slaspec`:
+
+```slaspec
+define endian=big;
+define alignment=2;
+
+define space register type=register_space size=4;
+
+define space ram type=ram_space size=4 wordsize=1 default;
+
+define register offset=0x00 size=4 [ PC RP SSP USP MDH MDL PS TBR ];           #R13 #R14 #R15
+define register offset=0x00 size=8 [ _     _       MD      _      ];
+define register offset=0x20 size=4 [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12  _    _    _  ];
+define register offset=0x20 size=4 [ _  _  _  _  _  _  _  _  _  _  _   _   _    AC   FP   SP ];
+
+# Fake flag registers for cleaner p-code decomp
+# Instead of reading/writing bits to PS directly in each instruction
+# these registers are used and then synced when there is PS access
+define register offset=0x80 size=1 [ ILM D1 D0 T S I N Z V C ];
+
+@include "fr60.sinc"
+
+```
+
+`data/languages/fr81.slaspec`:
+
+```slaspec
+define endian=big;
+define alignment=2;
+
+define space register type=register_space size=4;
+
+define space ram type=ram_space size=4 wordsize=1 default;
+
+define register offset=0x00 size=4 [ PC RP SSP USP MDH MDL PS TBR BP FCR ESR DBR];
+define register offset=0x00 size=8 [ _     _       MD      ];
+define register offset=0x40 size=4 [ R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12  _    _    _  ];
+define register offset=0x40 size=4 [ _  _  _  _  _  _  _  _  _  _  _   _   _    AC   FP   SP ];
+
+define register offset=0x80 size=4 [ FR0 FR1 FR2 FR3 FR4 FR5 FR6 FR7 FR8 FR9 FR10 FR11 FR12 FR13 FR14 FR15 ];
+
+# Fake flag registers for cleaner p-code decomp
+# Instead of reading/writing bits to PS directly in each instruction
+# these registers are used and then synced when there is PS access
+define register offset=0x100 size=1 [ ILM D1 D0 T S I N Z V C ];
+
+
+@define FR81_EXTENSION
+
+@include "fr60.sinc"
+@include "fr81ext.sinc"
+
+```
+
+`data/languages/fr81ext.sinc`:
+
+```sinc
+
+# Additional instructions according to
+# "FR81 32-bit microcontroller PROGRAMMING MANUAL"
+# document number CM71-00105-1E (490 pages)
+
+
+attach variables [ fri frj frk ] [ FR0 FR1 FR2 FR3 FR4 FR5 FR6 FR7 FR8 FR9 FR10 FR11 FR12 FR13 FR14 FR15 ];
+
+# Floating point condition code flags
+@define FCR_E "FCR[31,1]"	# equal
+@define FCR_L "FCR[30,1]"	# less than
+@define FCR_G "FCR[29,1]"	# greater than
+@define FCR_U "FCR[28,1]"	# unordered - cannot compare
+
+define token fldm_fstm_list(16)
+    fldm0  = (0,0)
+    fldm1  = (1,1)
+    fldm2  = (2,2)
+    fldm3  = (3,3)
+    fldm4  = (4,4)
+    fldm5  = (5,5)
+    fldm6  = (6,6)
+    fldm7  = (7,7)
+    fldm8  = (8,8)
+    fldm9  = (9,9)
+    fldm10 = (10,10)
+    fldm11 = (11,11)
+    fldm12 = (12,12)
+    fldm13 = (13,13)
+    fldm14 = (14,14)
+    fldm15 = (15,15)
+
+    fstm15 = (0,0)
+    fstm14 = (1,1)
+    fstm13 = (2,2)
+    fstm12 = (3,3)
+    fstm11 = (4,4)
+    fstm10 = (5,5)
+    fstm9  = (6,6)
+    fstm8  = (7,7)
+    fstm7  = (8,8)
+    fstm6  = (9,9)
+    fstm5  = (10,10)
+    fstm4  = (11,11)
+    fstm3  = (12,12)
+    fstm2  = (13,13)
+    fstm1  = (14,14)
+    fstm0  = (15,15)
+;
+
+
+Label21: addr is rel20hi ; rel20lo
+[ addr = ((rel20hi << 17) | (rel20lo << 1)) + inst_next; ] {
+	export *:4 addr; 
+}
+# LCALL Label21 (7.96)
+:LCALL Label21 is op12=0x072... & Label21 {
+	RP = inst_next;
+	call Label21;
+}
+# LCALL:D label21 (7.97)
+:LCALL^":D" Label21 is op12=0x172... & Label21 {
+    delayslot(1);
+	RP = inst_next + 2;
+	call Label21;
+}
+
+
+# MOV Rj, FRi (7.131)
+:MOV ri, fri is op12=0x073 & ri ; fri {
+	fri = ri;
+}
+# MOV FRj, Ri (7.132)
+:MOV fri, ri is op12=0x173 & ri ; fri {
+	ri = fri;
+}
+
+# LD @(BP, udisp18), Ri (7.103)
+:LD @(BP, udisp18), ri is op12=0x074 & ri ; u16 & BP
+[ udisp18 = u16 * 4; ] {
+	ri = *:4 (BP + udisp18);
+}
+# ST Ri, @(BP, udisp18) (7.154)
+:ST ri, @(BP, udisp18) is op12=0x174 & ri ; u16 & BP
+[ udisp18 = u16 * 4; ] {
+	*:4 (BP + udisp18) = ri;
+}
+
+# LDUH @(BP, udisp17), Ri (7.118)
+:LDUH @(BP, udisp17), ri is op12=0x075 & ri ; u16 & BP
+[ udisp17 = u16 * 2; ] {
+	ri = zext(*:2 (BP + udisp17));
+}
+# STH Ri, @(BP, udisp17) (7.164)
+:STH ri, @(BP, udisp17) is op12=0x175 & ri ; u16 & BP
+[ udisp17 = u16 * 2; ] {
+	*:2 (BP + udisp17) = ri:2;
+}
+
+# LDUB @(BP, udisp16), Ri (7.144)
+:LDUB @(BP, udisp16), ri is op12=0x076 & ri ; u16 & BP
+[ udisp16 = u16 * 1; ] {
+	ri = zext(*:1 (BP + udisp16));
+}
+# STUB Ri, @(BP, udisp16) (7.160)
+:STUB ri, @(BP, udisp16) is op12=0x176 & ri ; u16 & BP
+[ udisp16 = u16 * 1; ] {
+	*:1 (BP + udisp16) = ri:1;
+}
+
+# FLD @(BP, udisp18), FRi (7.75)
+:FLD @(BP, udisp18), fri is op12=0x077 & fri ; u16 & BP
+[ udisp18 = u16 * 4; ] {
+	fri = *:4 (BP + udisp18);
+}
+# FST FRi, @(BP, udisp18) (7.88)
+:FST fri, @(BP, udisp18) is op12=0x177 & fri ; u16 & BP
+[ udisp18 = u16 * 4; ] {
+	*:4 (BP + udisp18) = fri;
+}
+
+# FLD @Rj, FRi (7.70)
+:FLD @^ri, fri is op12=0x07C & ri ; fri {
+	fri = *:4 ri;
+}
+# FST FRi, @Rj (7.83)
+:FST fri, @^ri is op12=0x17C & ri ; fri {
+	*:4 ri = fri;
+}
+
+# FLD @(R13, Rj), FRi (7.71)
+:FLD @(ri, AC), fri is op12=0x07E & ri ; fri & AC {
+	fri = *:4 (AC + ri);
+}
+# FST FRi, @(R13, Rj) (7.84)
+:FST fri, @(AC, ri) is op12=0x17E & ri ; fri & AC {
+	*:4 (AC + ri) = fri;
+}
+
+# FADDs FRk, FRj, FRi (7.64)
+:FADDs frk, frj, fri is op16=0x07A0 ; fri & frj & frk {
+	fri = frk f+ frj;
+}
+
+# FSUBs FRk, FRj, FRi (7.91)
+:FSUBs frk, frj, fri is op16=0x07A2 ; fri & frj & frk {
+	fri = frk f- frj;
+}
+
+# FCMPs FRk, FRj, FRi (7.67)
+:FCMPs frk, frj is op16=0x07A4 ; frj & frk {
+	local e:4 = zext(frk f== frj) << 31;
+	local l:4 = zext(frk f< frj) << 30;
+	local g:4 = zext(frk f> frj) << 29;
+	local u:4 = zext(nan(frk) || nan(frj)) << 28;
+	FCR = (FCR & 0x0fffffff) | e | l | g | u;
+}
+
+# FMADDs FRk, FRj, FRi (7.77)
+:FMADDs frk, frj, fri is op16=0x07A5 ; fri & frj & frk {
+	fri = frk f* frj f+ fri;
+}
+
+# FMSUBs FRk, FRj, FRi (7.79)
+:FMSUBs frk, frj, fri is op16=0x07A6 ; fri & frj & frk {
+	fri = frk f* frj f- fri;
+}
+
+# FMULs FRk, FRj, FRi (7.80)
+:FMULs frk, frj, fri is op16=0x07A7 ; fri & frj & frk {
+	fri = frk f* frj;
+}
+
+# FiTOs FRj, FRi (7.69)
+:FMULs frj, fri is op16=0x07A8 ; fri & frj {
+	fri = int2float(frj);
+}
+
+# FsTOi FRj, FRi (7.90)
+:FMULs frj, fri is op16=0x07A9 ; fri & frj {
+	fri = round(frj); # not sure how rounding works in this CPU
+}
+
+# FDIVs FRk, FRj, FRi (7.68)
+:FDIVs frk, frj, fri is op16=0x07AA ; fri & frj & frk {
+	fri = frk f/ frj;
+}
+
+# FSQRTs FRj, FRi (7.82)
+:FSQRTs frj, fri is op16=0x07AB ; fri & frj {
+	fri = sqrt(frj);
+}
+
+# FABSs FRj, FRi (7.63)
+:FABSs frj, fri is op16=0x07AC ; fri & frj {
+	fri = abs(frj);
+}
+
+# FMOVs FRj, FRi (7.78)
+:FMOVs frj, fri is op16=0x07AE ; fri & frj {
+	fri = frj;
+}
+
+# FNEGs FRj, FRi (7.81)
+:FNEGs frj, fri is op16=0x07AF ; fri & frj {
+	fri = 0 f- frj;
+}
+
+
+# FLD @(R14, disp16), FRi (7.72)
+:FLD @(FP, disp16), fri is op14=(0x07D0>>2) & o14shi ; o14lo & fri & FP
+[ disp16 = ((o14shi << 12) | o14lo) * 4; ] {
+	fri = *:4 (FP + disp16);
+}
+# FST FRi, @(R14, disp16) (7.85)
+:FST fri, @(FP, disp16) is op14=(0x17D0>>2) & o14shi ; o14lo & fri & FP
+[ disp16 = ((o14shi << 12) | o14lo) * 4; ] {
+	*:4 (FP + disp16) = fri;
+}
+
+# FLD @(R15, udisp16), FRi (7.73)
+:FLD @(SP, udisp16), fri is op14=(0x07D4>>2) & o14uhi ; o14lo & fri & SP
+[ udisp16 = ((o14uhi << 12) | o14lo) * 4; ] {
+	fri = *:4 (SP + udisp16);
+}
+# FST FRi, @(R15, udisp16) (7.86)
+:FST fri, @(SP, udisp16) is op14=(0x17D4>>2) & o14uhi ; o14lo & fri & SP
+[ udisp16 = ((o14uhi << 12) | o14lo) * 4; ] {
+	*:4 (SP + udisp16) = fri;
+}
+
+# FLD @R15+, FRi (7.74)
+:FLD @SP+, fri is op14=(0x07D8>>2) ; fri & SP {
+	fri = *:4 SP;
+	SP = SP + 4;
+}
+# FST FRi, @-R15 (7.87)
+:FST fri, @-SP is op14=(0x17D8>>2) ; fri & SP {
+	SP = SP - 4;
+	*:4 SP = fri;
+}
+
+# FLDM (frlist) (7.76)
+fldm_fr15:	FR15			is FR15 & fldm15=1							{ FR15 = *:4 SP; SP = SP + 4; }
+fldm_fr15:	""				is 		  fldm15=0							{ }
+
+fldm_fr14:	FR14			is FR14 & fldm_fr15 & fldm14=1 & fldm15=0	{ FR14 = *:4 SP; SP = SP + 4;	build fldm_fr15; }
+fldm_fr14:	FR14,fldm_fr15	is FR14 & fldm_fr15 & fldm14=1 & fldm15=1	{ FR14 = *:4 SP; SP = SP + 4;	build fldm_fr15; }
+fldm_fr14:	     fldm_fr15	is 		  fldm_fr15 & fldm14=0				{ build fldm_fr15; }
+
+fldm_fr13:	FR13			is FR13 & fldm_fr14 & fldm13=1 & fldm14=0	{ FR13 = *:4 SP; SP = SP + 4;	build fldm_fr14; }
+fldm_fr13:	FR13,fldm_fr14	is FR13 & fldm_fr14 & fldm13=1 & fldm14=1	{ FR13 = *:4 SP; SP = SP + 4;	build fldm_fr14; }
+fldm_fr13:	     fldm_fr14	is 		  fldm_fr14 & fldm13=0				{ 								build fldm_fr14; }
+
+fldm_fr12:	FR12			is FR12 & fldm_fr13 & fldm12=1 & fldm13=0	{ FR12 = *:4 SP; SP = SP + 4;	build fldm_fr13; }
+fldm_fr12:	FR12,fldm_fr13	is FR12 & fldm_fr13 & fldm12=1 & fldm13=1	{ FR12 = *:4 SP; SP = SP + 4;	build fldm_fr13; }
+fldm_fr12:	     fldm_fr13	is 		  fldm_fr13 & fldm12=0				{ 								build fldm_fr13; }
+
+fldm_fr11:	FR11			is FR11 & fldm_fr12 & fldm11=1 & fldm12=0	{ FR11 = *:4 SP; SP = SP + 4;	build fldm_fr12; }
+fldm_fr11:	FR11,fldm_fr12	is FR11 & fldm_fr12 & fldm11=1 & fldm12=1	{ FR11 = *:4 SP; SP = SP + 4;	build fldm_fr12; }
+fldm_fr11:	     fldm_fr12	is 		  fldm_fr12 & fldm11=0				{ 								build fldm_fr12; }
+
+fldm_fr10:	FR10			is FR10 & fldm_fr11 & fldm10=1 & fldm11=0	{ FR10 = *:4 SP; SP = SP + 4;	build fldm_fr11; }
+fldm_fr10:	FR10,fldm_fr11	is FR10 & fldm_fr11 & fldm10=1 & fldm11=1	{ FR10 = *:4 SP; SP = SP + 4;	build fldm_fr11; }
+fldm_fr10:	     fldm_fr11	is 		  fldm_fr11 & fldm10=0				{ 								build fldm_fr11; }
+
+fldm_fr9:	FR9				is FR9  & fldm_fr10 & fldm9=1 & fldm10=0	{ FR9 = *:4 SP; SP = SP + 4;	build fldm_fr10; }
+fldm_fr9:	FR9,fldm_fr10	is FR9  & fldm_fr10 & fldm9=1 & fldm10=1	{ FR9 = *:4 SP; SP = SP + 4;	build fldm_fr10; }
+fldm_fr9:	    fldm_fr10	is 		  fldm_fr10 & fldm9=0				{ 								build fldm_fr10; }
+
+fldm_fr8:	FR8				is FR8  & fldm_fr9 & fldm8=1 & fldm9=0		{ FR8 = *:4 SP; SP = SP + 4;	build fldm_fr9; }
+fldm_fr8:	FR8,fldm_fr9	is FR8  & fldm_fr9 & fldm8=1 & fldm9=1		{ FR8 = *:4 SP; SP = SP + 4;	build fldm_fr9; }
+fldm_fr8:	    fldm_fr9	is 		  fldm_fr9 & fldm8=0				{ 								build fldm_fr9; }
+
+fldm_fr7:	FR7				is FR7  & fldm_fr8 & fldm7=1 & fldm8=0		{ FR7 = *:4 SP; SP = SP + 4;	build fldm_fr8; }
+fldm_fr7:	FR7,fldm_fr8	is FR7  & fldm_fr8 & fldm7=1 & fldm8=1		{ FR7 = *:4 SP; SP = SP + 4;	build fldm_fr8; }
+fldm_fr7:	    fldm_fr8	is 		  fldm_fr8 & fldm7=0				{ 								build fldm_fr8; }
+
+fldm_fr6:	FR6				is FR6  & fldm_fr7 & fldm6=1 & fldm7=0		{ FR6 = *:4 SP; SP = SP + 4;	build fldm_fr7; }
+fldm_fr6:	FR6,fldm_fr7	is FR6  & fldm_fr7 & fldm6=1 & fldm7=1		{ FR6 = *:4 SP; SP = SP + 4;	build fldm_fr7; }
+fldm_fr6:	    fldm_fr7	is 		  fldm_fr7 & fldm6=0				{ 								build fldm_fr7; }
+
+fldm_fr5:	FR5				is FR5  & fldm_fr6 & fldm5=1 & fldm6=0		{ FR5 = *:4 SP; SP = SP + 4;	build fldm_fr6; }
+fldm_fr5:	FR5,fldm_fr6	is FR5  & fldm_fr6 & fldm5=1 & fldm6=1		{ FR5 = *:4 SP; SP = SP + 4;	build fldm_fr6; }
+fldm_fr5:	    fldm_fr6	is 		  fldm_fr6 & fldm5=0				{ 								build fldm_fr6; }
+
+fldm_fr4:	FR4				is FR4  & fldm_fr5 & fldm6=1 & fldm5=0		{ FR4 = *:4 SP; SP = SP + 4;	build fldm_fr5; }
+fldm_fr4:	FR4,fldm_fr5	is FR4  & fldm_fr5 & fldm6=1 & fldm5=1		{ FR4 = *:4 SP; SP = SP + 4;	build fldm_fr5; }
+fldm_fr4:	    fldm_fr5	is 		  fldm_fr5 & fldm6=0				{ 								build fldm_fr5; }
+
+fldm_fr3:	FR3				is FR3  & fldm_fr4 & fldm5=1 & fldm4=0		{ FR3 = *:4 SP; SP = SP + 4;	build fldm_fr4; }
+fldm_fr3:	FR3,fldm_fr4	is FR3  & fldm_fr4 & fldm5=1 & fldm4=1		{ FR3 = *:4 SP; SP = SP + 4;	build fldm_fr4; }
+fldm_fr3:	    fldm_fr4	is 		  fldm_fr4 & fldm5=0				{ 								build fldm_fr4; }
+
+fldm_fr2:	FR2				is FR2  & fldm_fr3 & fldm4=1 & fldm3=0		{ FR2 = *:4 SP; SP = SP + 4;	build fldm_fr3; }
+fldm_fr2:	FR2,fldm_fr3	is FR2  & fldm_fr3 & fldm4=1 & fldm3=1		{ FR2 = *:4 SP; SP = SP + 4;	build fldm_fr3; }
+fldm_fr2:	    fldm_fr3	is 		  fldm_fr3 & fldm4=0				{ 								build fldm_fr3; }
+
+fldm_fr1:	FR1				is FR1  & fldm_fr2 & fldm3=1 & fldm2=0		{ FR1 = *:4 SP; SP = SP + 4;	build fldm_fr2; }
+fldm_fr1:	FR1,fldm_fr2	is FR1  & fldm_fr2 & fldm3=1 & fldm2=1		{ FR1 = *:4 SP; SP = SP + 4;	build fldm_fr2; }
+fldm_fr1:	    fldm_fr2	is 		  fldm_fr2 & fldm3=0				{ 								build fldm_fr2; }
+
+fldm_fr0:	FR0				is FR0  & fldm_fr1 & fldm2=1 & fldm1=0		{ FR0 = *:4 SP; SP = SP + 4;	build fldm_fr1; }
+fldm_fr0:	FR0,fldm_fr1	is FR0  & fldm_fr1 & fldm2=1 & fldm1=1		{ FR0 = *:4 SP; SP = SP + 4;	build fldm_fr1; }
+fldm_fr0:	    fldm_fr1	is 		  fldm_fr1 & fldm2=0				{ 								build fldm_fr1; }
+
+:FLDM (fldm_fr0) is op14=(0x07DC>>2) ; fldm_fr0 {
+    build fldm_fr0;
+}
+
+
+# FSTM (frlist) (7.89)
+
+fstm_fr15:	FR15			is FR15 & fstm15=1							{ *:4 SP = FR15; SP = SP - 4; }
+fstm_fr15:	""				is 		  fstm15=0							{ }
+
+fstm_fr14:	FR14			is FR14 & fstm_fr15 & fstm14=1 & fstm15=0	{ build fstm_fr15; *:4 SP = FR14; SP = SP - 4; }
+fstm_fr14:	FR14,fstm_fr15	is FR14 & fstm_fr15 & fstm14=1 & fstm15=1	{ build fstm_fr15; *:4 SP = FR14; SP = SP - 4; }
+fstm_fr14:	     fstm_fr15	is 		  fstm_fr15 & fstm14=0				{ build fstm_fr15; }
+
+fstm_fr13:	FR13			is FR13 & fstm_fr14 & fstm13=1 & fstm14=0	{ build fstm_fr14; *:4 SP = FR13; SP = SP - 4; }
+fstm_fr13:	FR13,fstm_fr14	is FR13 & fstm_fr14 & fstm13=1 & fstm14=1	{ build fstm_fr14; *:4 SP = FR13; SP = SP - 4; }
+fstm_fr13:	     fstm_fr14	is 		  fstm_fr14 & fstm13=0				{ build fstm_fr14; }
+
+fstm_fr12:	FR12			is FR12 & fstm_fr13 & fstm12=1 & fstm13=0	{ build fstm_fr13; *:4 SP = FR12; SP = SP - 4; }
+fstm_fr12:	FR12,fstm_fr13	is FR12 & fstm_fr13 & fstm12=1 & fstm13=1	{ build fstm_fr13; *:4 SP = FR12; SP = SP - 4; }
+fstm_fr12:	     fstm_fr13	is 		  fstm_fr13 & fstm12=0				{ build fstm_fr13; }
+
+fstm_fr11:	FR11			is FR11 & fstm_fr12 & fstm11=1 & fstm12=0	{ build fstm_fr12; *:4 SP = FR11; SP = SP - 4; }
+fstm_fr11:	FR11,fstm_fr12	is FR11 & fstm_fr12 & fstm11=1 & fstm12=1	{ build fstm_fr12; *:4 SP = FR11; SP = SP - 4; }
+fstm_fr11:	     fstm_fr12	is 		  fstm_fr12 & fstm11=0				{ build fstm_fr12; }
+
+fstm_fr10:	FR10			is FR10 & fstm_fr11 & fstm10=1 & fstm11=0	{ build fstm_fr11; *:4 SP = FR10; SP = SP - 4; }
+fstm_fr10:	FR10,fstm_fr11	is FR10 & fstm_fr11 & fstm10=1 & fstm11=1	{ build fstm_fr11; *:4 SP = FR10; SP = SP - 4; }
+fstm_fr10:	     fstm_fr11	is 		  fstm_fr11 & fstm10=0				{ build fstm_fr11; }
+
+fstm_fr9:	FR9				is FR9 & fstm_fr10 & fstm9=1 & fstm10=0		{ build fstm_fr10; *:4 SP = FR9; SP = SP - 4; }
+fstm_fr9:	FR9,fstm_fr10	is FR9 & fstm_fr10 & fstm9=1 & fstm10=1		{ build fstm_fr10; *:4 SP = FR9; SP = SP - 4; }
+fstm_fr9:	    fstm_fr10	is 		 fstm_fr10 & fstm9=0				{ build fstm_fr10; }
+
+fstm_fr8:	FR8				is FR8 & fstm_fr9 & fstm8=1 & fstm9=0		{ build fstm_fr9; *:4 SP = FR8; SP = SP - 4; }
+fstm_fr8:	FR8,fstm_fr9	is FR8 & fstm_fr9 & fstm8=1 & fstm9=1		{ build fstm_fr9; *:4 SP = FR8; SP = SP - 4; }
+fstm_fr8:	    fstm_fr9	is 		 fstm_fr9 & fstm8=0					{ build fstm_fr9; }
+
+fstm_fr7:	FR7				is FR7 & fstm_fr8 & fstm7=1 & fstm8=0		{ build fstm_fr8; *:4 SP = FR7; SP = SP - 4; }
+fstm_fr7:	FR7,fstm_fr8	is FR7 & fstm_fr8 & fstm7=1 & fstm8=1		{ build fstm_fr8; *:4 SP = FR7; SP = SP - 4; }
+fstm_fr7:	    fstm_fr8	is 		 fstm_fr8 & fstm7=0					{ build fstm_fr8; }
+
+fstm_fr6:	FR6				is FR6 & fstm_fr7 & fstm6=1 & fstm7=0		{ build fstm_fr7; *:4 SP = FR6; SP = SP - 4; }
+fstm_fr6:	FR6,fstm_fr7	is FR6 & fstm_fr7 & fstm6=1 & fstm7=1		{ build fstm_fr7; *:4 SP = FR6; SP = SP - 4; }
+fstm_fr6:	    fstm_fr7	is 		 fstm_fr7 & fstm6=0					{ build fstm_fr7; }
+
+fstm_fr5:	FR5				is FR5 & fstm_fr6 & fstm5=1 & fstm6=0		{ build fstm_fr6; *:4 SP = FR5; SP = SP - 4; }
+fstm_fr5:	FR5,fstm_fr6	is FR5 & fstm_fr6 & fstm5=1 & fstm6=1		{ build fstm_fr6; *:4 SP = FR5; SP = SP - 4; }
+fstm_fr5:	    fstm_fr6	is 		 fstm_fr6 & fstm5=0					{ build fstm_fr6; }
+
+fstm_fr4:	FR4				is FR4 & fstm_fr5 & fstm4=1 & fstm5=0		{ build fstm_fr5; *:4 SP = FR4; SP = SP - 4; }
+fstm_fr4:	FR4,fstm_fr5	is FR4 & fstm_fr5 & fstm4=1 & fstm5=1		{ build fstm_fr5; *:4 SP = FR4; SP = SP - 4; }
+fstm_fr4:	    fstm_fr5	is 		 fstm_fr5 & fstm4=0					{ build fstm_fr5; }
+
+fstm_fr3:	FR3				is FR3 & fstm_fr4 & fstm3=1 & fstm4=0		{ build fstm_fr4; *:4 SP = FR3; SP = SP - 4; }
+fstm_fr3:	FR3,fstm_fr4	is FR3 & fstm_fr4 & fstm3=1 & fstm4=1		{ build fstm_fr4; *:4 SP = FR3; SP = SP - 4; }
+fstm_fr3:	    fstm_fr4	is 		 fstm_fr4 & fstm3=0					{ build fstm_fr4; }
+
+fstm_fr2:	FR2				is FR2 & fstm_fr3 & fstm2=1 & fstm3=0		{ build fstm_fr3; *:4 SP = FR2; SP = SP - 4; }
+fstm_fr2:	FR2,fstm_fr3	is FR2 & fstm_fr3 & fstm2=1 & fstm3=1		{ build fstm_fr3; *:4 SP = FR2; SP = SP - 4; }
+fstm_fr2:	    fstm_fr3	is 		 fstm_fr3 & fstm2=0					{ build fstm_fr3; }
+
+fstm_fr1:	FR1				is FR1 & fstm_fr2 & fstm1=1 & fstm2=0		{ build fstm_fr2; *:4 SP = FR1; SP = SP - 4; }
+fstm_fr1:	FR1,fstm_fr2	is FR1 & fstm_fr2 & fstm1=1 & fstm2=1		{ build fstm_fr2; *:4 SP = FR1; SP = SP - 4; }
+fstm_fr1:	    fstm_fr2	is 		 fstm_fr2 & fstm1=0					{ build fstm_fr2; }
+
+fstm_fr0:	FR0				is FR0 & fstm_fr1 & fstm0=1 & fstm1=0		{ build fstm_fr1; *:4 SP = FR0; SP = SP - 4; }
+fstm_fr0:	FR0,fstm_fr1	is FR0 & fstm_fr1 & fstm0=1 & fstm1=1		{ build fstm_fr1; *:4 SP = FR0; SP = SP - 4; }
+fstm_fr0:	    fstm_fr1	is 		 fstm_fr1 & fstm0=0					{ build fstm_fr1; }
+
+:FSTM (fstm_fr0) is op14=(0x17DC>>2) ; fstm_fr0 {
+	build fstm_fr0;
+}
+
+FCC: "N"	is fcc=0x0 { local tmp:1 = 0; export tmp; }
+FCC: "U"	is fcc=0x1 { local tmp:1 = $(FCR_U) != 0; export tmp; }
+FCC: "G"	is fcc=0x2 { local tmp:1 = $(FCR_G) != 0; export tmp; }
+FCC: "UG"	is fcc=0x3 { local tmp:1 = ($(FCR_U) | $(FCR_G)) != 0; export tmp; }
+FCC: "L"	is fcc=0x4 { local tmp:1 = $(FCR_L) != 0; export tmp; }
+FCC: "UL"	is fcc=0x5 { local tmp:1 = ($(FCR_U) | $(FCR_L)) != 0; export tmp; }
+FCC: "LG"	is fcc=0x6 { local tmp:1 = ($(FCR_L) | $(FCR_G)) != 0; export tmp; }
+FCC: "NE"	is fcc=0x7 { local tmp:1 = ($(FCR_L) | $(FCR_G) | $(FCR_U)) != 0; export tmp; }
+FCC: "E"	is fcc=0x8 { local tmp:1 = $(FCR_E) != 0; export tmp; }
+FCC: "UE"	is fcc=0x9 { local tmp:1 = ($(FCR_E) | $(FCR_U)) != 0; export tmp; }
+FCC: "GE"	is fcc=0xA { local tmp:1 = ($(FCR_G) | $(FCR_E)) != 0; export tmp; }
+FCC: "UGE"	is fcc=0xB { local tmp:1 = ($(FCR_U) | $(FCR_G) | $(FCR_E)) != 0; export tmp; }
+FCC: "LE"	is fcc=0xC { local tmp:1 = ($(FCR_L) | $(FCR_E)) != 0; export tmp; }
+FCC: "ULE" 	is fcc=0xD { local tmp:1 = ($(FCR_E) | $(FCR_L) | $(FCR_U)) != 0; export tmp; }
+FCC: "O"	is fcc=0xE { local tmp:1 = ($(FCR_E) | $(FCR_L) | $(FCR_G)) != 0; export tmp; }
+FCC: "A"	is fcc=0xF { local tmp:1 = 1; export tmp; }
+
+Label17: addr is i16 [ addr = inst_next + (i16 * 2); ] { export *:1 addr; }
+
+# FBcc label17 (7.65)
+:FB^FCC Label17 is op12=0x07F & FCC ; Label17 {
+    if (FCC) goto Label17;
+}
+# FBcc:D label17 (7.66)
+:FB^FCC^":D" Label17 is op12=0x17F & FCC ; Label17 {
+    delayslot(1);
+    if (FCC) goto Label17;
+}
+
+
+# SRCH0 Ri E 97-C ---- search_zero(Ri) --> Ri
+:SRCH0 ri is op12=0x97c & ri {
+    local tmp:4 = ~ri;
+    ri = 32;
+    if (tmp == 0) goto inst_next;
+    ri = clz(tmp);
+}
+
+# SRCH1 Ri E 97-D ---- search_one(Ri) --> Ri
+:SRCH1 ri is op12=0x97d & ri {
+    local tmp:4 = ri;
+    ri = 32;
+    if (tmp == 0) goto inst_next;
+    ri = clz(tmp);
+}
+
+# SRCHC Ri E 97-E ---- search_change(Ri) --> Ri
+:SRCHC ri is op12=0x97e & ri {
+    local tmp:4 = ri;
+    local neg = tmp s< 0;
+    tmp = (tmp * zext(neg == 0)) + (~tmp * zext(neg != 0));
+    ri = 32;
+    if (tmp == 0) goto inst_next;
+    ri = clz(tmp);
+}
+
+```
+
+`data/patterns/fr60.xml`:
+
+```xml
+<patternlist>
+  <patternpairs totalbits="16" postbits="16">
+    <prepatterns>
+      <data> 0x97 0x20 </data> <!-- RET -->
+      <data> 0x9f 0x20 0x.. 0x.. </data> <!-- RET ; delay -->
+    </prepatterns>
+    <postpatterns>
+      <data> 0x17 0x8. 0x0f 0x.. </data> <!-- ST ; ENTER-->
+      <data> 0x8f 0x.. 0x17 0x8. 0x0f 0x.. </data> <!-- STM1 ; ST ; ENTER-->
+      <data> 0x8e 0x.. 0x8f 0x.. 0x17 0x8. 0x0f 0x.. </data> <!-- STM0 ; STM1 ; ST ; ENTER-->
+      <codeboundary />
+      <possiblefuncstart/>
+    </postpatterns>
+  </patternpairs>
+</patternlist>
+
+```
+
+`data/patterns/patternconstraints.xml`:
+
+```xml
+<patternconstraints>
+  <language id="fr60:BE:16:default">
+    <patternfile>fr60.xml</patternfile>
+  </language>
+</patternconstraints>
+
+```
+
+`data/sleighArgs.txt`:
+
+```txt
+# Add sleigh compiler options to this file (one per line) which will
+# be used when compiling each language within this module.
+# All options should start with a '-' character.
+#
+# IMPORTANT: The -a option should NOT be specified
+#
+```
+
+`extension.properties`:
+
+```properties
+name=@extname@
+description=Fujitsu FR60 processor language, loader, and analysis support for Ghidra.
+author=
+createdOn=2022-03-13
+version=@extversion@
+
+```
+
+`ghidra_scripts/LoadInternalMaskRomScript.java`:
+
+```java
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+// Loads a dumped DVRP internal mask ROM into the existing Internal ROM block.
+//@category Memory
+
+import java.io.File;
+import java.nio.file.Files;
+
+import ghidra.app.script.GhidraScript;
+import ghidra.program.model.mem.MemoryBlock;
+
+public class LoadInternalMaskRomScript extends GhidraScript {
+
+	private static final long INTERNAL_ROM_BASE = 0x000ff000L;
+	private static final long INTERNAL_ROM_SIZE = 0x00010000L;
+	private static final String INTERNAL_ROM_BLOCK_NAME = "Internal ROM";
+
+	@Override
+	protected void run() throws Exception {
+		MemoryBlock internalRom = currentProgram.getMemory().getBlock(INTERNAL_ROM_BLOCK_NAME);
+		if (internalRom == null) {
+			popup("Current program does not contain an Internal ROM memory block.");
+			return;
+		}
+
+		if (internalRom.getStart().getOffset() != INTERNAL_ROM_BASE ||
+				internalRom.getSize() != INTERNAL_ROM_SIZE) {
+			popup(String.format(
+				"Internal ROM block has unexpected layout: start=%s size=0x%x",
+				internalRom.getStart(), internalRom.getSize()));
+			return;
+		}
+
+		File romFile = askFile("Select Internal Mask ROM Dump", "Load");
+		byte[] romBytes = Files.readAllBytes(romFile.toPath());
+
+		if (romBytes.length == 0) {
+			popup("Selected ROM dump is empty.");
+			return;
+		}
+
+		if (romBytes.length > INTERNAL_ROM_SIZE) {
+			popup(String.format(
+				"ROM dump is too large: 0x%x bytes, expected at most 0x%x bytes.",
+				romBytes.length, INTERNAL_ROM_SIZE));
+			return;
+		}
+
+		int tx = currentProgram.startTransaction("Load Internal Mask ROM");
+		boolean success = false;
+		try {
+			currentProgram.getMemory().setBytes(toAddr(INTERNAL_ROM_BASE), romBytes);
+			success = true;
+		}
+		finally {
+			currentProgram.endTransaction(tx, success);
+		}
+
+		printf("Loaded 0x%x bytes from %s into %s at %s\n", romBytes.length,
+			romFile.getName(), INTERNAL_ROM_BLOCK_NAME, toAddr(INTERNAL_ROM_BASE));
+	}
+}
+
+```
+
+`ghidra_scripts/README.txt`:
+
+```txt
+Java source directory to hold module-specific Ghidra scripts.
+
+```
+
+`ghidra_scripts/ResolveUTronSyscallsScript.java`:
+
+```java
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ * 
+ * Modifications for FR60 uTron support copyright 2022 Darren Thompson
+ * Licensed under Apache License, Version 2.0.
+ */
+//Uses overriding references and the symbolic propogator to resolve system calls
+//@category Analysis
+import java.io.*;
+import java.util.*;
+import java.util.Map.Entry;
+import java.util.function.Predicate;
+
+import generic.jar.ResourceFile;
+import ghidra.app.cmd.function.ApplyFunctionDataTypesCmd;
+import ghidra.app.cmd.memory.AddUninitializedMemoryBlockCmd;
+import ghidra.app.plugin.core.analysis.AutoAnalysisManager;
+import ghidra.app.plugin.core.analysis.ConstantPropagationContextEvaluator;
+import ghidra.app.script.GhidraScript;
+import ghidra.app.services.DataTypeManagerService;
+import ghidra.app.util.opinion.ElfLoader;
+import ghidra.framework.Application;
+import ghidra.program.model.address.*;
+import ghidra.program.model.data.DataTypeManager;
+import ghidra.program.model.lang.Register;
+import ghidra.program.model.lang.SpaceNames;
+import ghidra.program.model.listing.*;
+import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.pcode.PcodeOp;
+import ghidra.program.model.symbol.*;
+import ghidra.program.util.ContextEvaluator;
+import ghidra.program.util.SymbolicPropogator;
+import ghidra.program.util.SymbolicPropogator.Value;
+import ghidra.util.Msg;
+import ghidra.util.exception.CancelledException;
+import ghidra.util.task.TaskMonitor;
+
+/**
+ * This script will resolve system calls for FR60 uTron binaries.
+ * It assumes that in the x64 case, the syscall native instruction is used to make system calls,
+ * and in the x86 case, system calls are made via an indirect call to GS:[0x10].
+ * It should be straightforward to modify this script for other cases.
+ */
+public class ResolveUTronSyscallsScript extends GhidraScript {
+
+	//disassembles to "INT 0x40"
+	private static final byte[] fr60_bytes = { 0x1f, 0x40 };
+
+	private static final String fr60 = "FR60";
+
+	private static final String SYSCALL_SPACE_NAME = "syscall";
+
+	private static final int SYSCALL_SPACE_LENGTH = 0xFF;
+
+	//this is the name of the userop (aka CALLOTHER) in the pcode translation of the
+	//native "syscall" instruction
+	private static final String SYSCALL_X64_CALLOTHER = "syscall";
+
+	//a set of names of all syscalls that do not return
+	private static final Set<String> noreturnSyscalls = Set.of("exit", "exit_group");
+
+	//tests whether an instruction is making a system call
+	private Predicate<Instruction> tester;
+
+	//register holding the syscall number
+	private String syscallRegister;
+
+	//datatype archive containing signature of system calls
+	private String datatypeArchiveName;
+
+	//file containing map from syscall numbers to syscall names
+	//note that different architectures can have different system call numbers, even
+	//if they're both Linux...
+	private String syscallFileName;
+
+	//the type of overriding reference to apply 
+	private RefType overrideType;
+
+	//the calling convention to use for system calls (must be defined in the appropriate .cspec file)
+	private String callingConvention;
+
+	@Override
+	protected void run() throws Exception {
+
+		if (!currentProgram.getLanguage().getProcessor().toString().equals(fr60)) {
+			popup("This script is intended for fr60 uTron files");
+			return;
+		}
+
+		tester = ResolveUTronSyscallsScript::checkFr60Instruction;
+		syscallRegister = "R12";
+		datatypeArchiveName = "fuji_utron";
+		syscallFileName = "fr60_utron_syscall_numbers";
+		overrideType = RefType.CALL_OVERRIDE_UNCONDITIONAL;
+		callingConvention = "syscall";
+
+		//get the space where the system calls live.  
+		//If it doesn't exist, create it.
+		AddressSpace syscallSpace =
+			currentProgram.getAddressFactory().getAddressSpace(SYSCALL_SPACE_NAME);
+		if (syscallSpace == null) {
+			//don't muck with address spaces if you don't have exclusive access to the program.
+			if (!currentProgram.hasExclusiveAccess()) {
+				popup("Must have exclusive access to " + currentProgram.getName() +
+					" to run this script");
+				return;
+			}
+			Address startAddr = currentProgram.getAddressFactory().getAddressSpace(
+				SpaceNames.OTHER_SPACE_NAME).getAddress(0x0L);
+			AddUninitializedMemoryBlockCmd cmd = new AddUninitializedMemoryBlockCmd(
+				SYSCALL_SPACE_NAME, null, this.getClass().getName(), startAddr,
+				SYSCALL_SPACE_LENGTH, true, true, true, false, true);
+			if (!cmd.applyTo(currentProgram)) {
+				popup("Failed to create " + SYSCALL_SPACE_NAME);
+				return;
+			}
+			syscallSpace = currentProgram.getAddressFactory().getAddressSpace(SYSCALL_SPACE_NAME);
+		}
+		else {
+			printf("AddressSpace %s found, continuing...\n", SYSCALL_SPACE_NAME);
+		}
+
+		//get all of the functions that contain system calls
+		//note that this will not find system call instructions that are not in defined functions
+		Map<Function, Set<Address>> funcsToCalls = getSyscallsInFunctions(currentProgram, monitor);
+
+		if (funcsToCalls.isEmpty()) {
+			popup("No system calls found (within defined functions)");
+			return;
+		}
+
+		//get the system call number at each callsite of a system call.
+		//note that this is not guaranteed to succeed at a given system call call site -
+		//it might be hard (or impossible) to determine a specific constant
+		Map<Address, Long> addressesToSyscalls =
+			resolveConstants(funcsToCalls, currentProgram, monitor);
+
+		if (addressesToSyscalls.isEmpty()) {
+			popup("Couldn't resolve any syscall constants");
+			return;
+		}
+
+		//get the map from system call numbers to system call names
+		//you might have to create this yourself!
+		Map<Long, String> syscallNumbersToNames = getSyscallNumberMap();
+
+		//at each system call call site where a constant could be determined, create
+		//the system call (if not already created), then add the appropriate overriding reference
+		//use syscallNumbersToNames to name the created functions
+		//if there's not a name corresponding to the constant use a default 
+		for (Entry<Address, Long> entry : addressesToSyscalls.entrySet()) {
+			Address callSite = entry.getKey();
+			Long offset = entry.getValue();
+			//syscall values for uTron are negative, use positive address space
+			Address callTarget = syscallSpace.getAddress(offset * -1);
+			Function callee = currentProgram.getFunctionManager().getFunctionAt(callTarget);
+			if (callee == null) {
+				String funcName = "syscall_" + String.format("%08X", offset);
+				if (syscallNumbersToNames.get(offset) != null) {
+					funcName = syscallNumbersToNames.get(offset);
+				}
+				callee = createFunction(callTarget, funcName);
+				
+				if (callee == null) {
+					printf("Could not map " + funcName + ".");
+					continue;
+				}
+				callee.setCallingConvention(callingConvention);
+
+				//check if the function name is one of the non-returning syscalls
+				if (noreturnSyscalls.contains(funcName)) {
+					callee.setNoReturn(true);
+				}
+			}
+			Reference ref = currentProgram.getReferenceManager().addMemoryReference(callSite,
+				callTarget, overrideType, SourceType.USER_DEFINED, Reference.MNEMONIC);
+			//overriding references must be primary to be active
+			currentProgram.getReferenceManager().setPrimary(ref, true);
+		}
+
+		//finally, open the appropriate data type archive and apply its function data types
+		//to the new system call space, so that the system calls have the correct signatures
+		AutoAnalysisManager mgr = AutoAnalysisManager.getAnalysisManager(currentProgram);
+		DataTypeManagerService service = mgr.getDataTypeManagerService();
+		List<DataTypeManager> dataTypeManagers = Arrays.asList(service.getDataTypeManagers());
+		ApplyFunctionDataTypesCmd cmd = new ApplyFunctionDataTypesCmd(dataTypeManagers,
+			new AddressSet(syscallSpace.getMinAddress(), syscallSpace.getMaxAddress()),
+			SourceType.USER_DEFINED, false, false);
+		cmd.applyTo(currentProgram);
+	}
+
+	//TODO: better error checking!
+	private Map<Long, String> getSyscallNumberMap() {
+		Map<Long, String> syscallMap = new HashMap<>();
+		ResourceFile rFile = Application.findDataFileInAnyModule(syscallFileName);
+		if (rFile == null) {
+			popup("Error opening syscall number file, using default names");
+			return syscallMap;
+		}
+		try (FileReader fReader = new FileReader(rFile.getFile(false));
+				BufferedReader bReader = new BufferedReader(fReader)) {
+			String line = null;
+			while ((line = bReader.readLine()) != null) {
+				//lines starting with # are comments
+				if (!line.startsWith("#")) {
+					String[] parts = line.trim().split(" ");
+					Long number = Long.parseLong(parts[0]);
+					syscallMap.put(number, parts[1]);
+				}
+			}
+		}
+		catch (IOException e) {
+			Msg.showError(this, null, "Error reading syscall map file", e.getMessage(), e);
+		}
+		return syscallMap;
+	}
+
+	/**
+	 * Scans through all of the functions defined in {@code program} and returns
+	 * a map which takes a function to the set of address in its body which contain
+	 * system calls
+	 * @param program program containing functions
+	 * @param tMonitor monitor
+	 * @return map function -> addresses in function containing syscalls
+	 * @throws CancelledException if the user cancels
+	 */
+	private Map<Function, Set<Address>> getSyscallsInFunctions(Program program,
+			TaskMonitor tMonitor) throws CancelledException {
+		Map<Function, Set<Address>> funcsToCalls = new HashMap<>();
+		for (Function func : program.getFunctionManager().getFunctionsNoStubs(true)) {
+			tMonitor.checkCanceled();
+			for (Instruction inst : program.getListing().getInstructions(func.getBody(), true)) {
+				if (tester.test(inst)) {
+					Set<Address> callSites = funcsToCalls.get(func);
+					if (callSites == null) {
+						callSites = new HashSet<>();
+						funcsToCalls.put(func, callSites);
+					}
+					callSites.add(inst.getAddress());
+				}
+			}
+		}
+		return funcsToCalls;
+	}
+
+	/**
+	 * Uses the symbolic propogator to attempt to determine the constant value in
+	 * the syscall register at each system call instruction
+	 * 
+	 * @param funcsToCalls map from functions containing syscalls to address in each function of 
+	 * the system call
+	 * @param program containing the functions
+	 * @return map from addresses of system calls to system call numbers
+	 * @throws CancelledException if the user cancels
+	 */
+	private Map<Address, Long> resolveConstants(Map<Function, Set<Address>> funcsToCalls,
+			Program program, TaskMonitor tMonitor) throws CancelledException {
+		Map<Address, Long> addressesToSyscalls = new HashMap<>();
+		Register syscallReg = program.getLanguage().getRegister(syscallRegister);
+		for (Function func : funcsToCalls.keySet()) {
+			Address start = func.getEntryPoint();
+			ContextEvaluator eval = new ConstantPropagationContextEvaluator(tMonitor, true);
+			SymbolicPropogator symEval = new SymbolicPropogator(program, true);
+			symEval.flowConstants(start, func.getBody(), eval, true, tMonitor);
+			for (Address callSite : funcsToCalls.get(func)) {
+				Value val = symEval.getRegisterValue(callSite, syscallReg);
+				if (val == null) {
+					createBookmark(callSite, "System Call",
+						"Couldn't resolve value of " + syscallReg);
+					printf("Couldn't resolve value of " + syscallReg + " at " + callSite + "\n");
+					continue;
+				}
+				addressesToSyscalls.put(callSite, val.getValue());
+			}
+		}
+		return addressesToSyscalls;
+	}
+
+	/**
+	 * Checks whether an fr60 native instruction is a system call
+	 * @param inst instruction to check
+	 * @return true precisely when the instruction is a system call
+	 */
+	private static boolean checkFr60Instruction(Instruction inst) {
+		try {
+			return Arrays.equals(fr60_bytes, inst.getBytes());
+		}
+		catch (MemoryAccessException e) {
+			Msg.info(ResolveUTronSyscallsScript.class,
+				"MemoryAccessException at " + inst.getAddress().toString());
+			return false;
+		}
+	}
+}
+
+```
+
+`lib/README.txt`:
+
+```txt
+The "lib" directory is intended to hold Jar files which this module is dependent upon.  Jar files 
+may be placed in this directory manually, or automatically by maven via the dependencies block
+of this module's build.gradle file.
+```
+
+`os/linux_x86_64/README.txt`:
+
+```txt
+The "os/linux_x86_64" directory is intended to hold Linux native binaries
+which this module is dependent upon.   This directory may be eliminated for a specific 
+module if native binaries are not provided for the corresponding platform.
+
+```
+
+`os/mac_x86_64/README.txt`:
+
+```txt
+The "os/mac_x86_64" directory is intended to hold macOS (OS X) native binaries
+which this module is dependent upon.   This directory may be eliminated for a specific 
+module if native binaries are not provided for the corresponding platform.
+
+```
+
+`os/win_x86_64/README.txt`:
+
+```txt
+The "os/win_x86_64" directory is intended to hold MS Windows native binaries (.exe)
+which this module is dependent upon.   This directory may be eliminated for a specific 
+module if native binaries are not provided for the corresponding platform.
+
+```
+
+`readme.md`:
+
+```md
+Fujitsu FR60 Ghidra Plugin
+----
+This repository contains a plugin for Ghidra that enables decompilation support for FR60 processors from Fujitsu. In
+particular this project targets the MB91302A used in the PlayStation PSX. It includes a loader for the DVRP firmware
+used in the PSX to help automatically setup memory ranges.
+
+There is no reason why this plugin cannot be used with other processors from this instruction family, however some
+functionality may be unimplemented, specifically the Co-Processor logic is completely stubbed out in this plugin.
+
+## Building
+This project is tested on Ghidra 12.0.4 and requires Java 21. Use the Gradle wrapper bundled with
+the target Ghidra install so the build matches Ghidra's required Gradle version.
+```shell
+export GHIDRA_INSTALL_DIR=/path/to/ghidra_12.0.4_PUBLIC
+"$GHIDRA_INSTALL_DIR/support/gradle/gradlew" buildExtension \
+  -PGHIDRA_INSTALL_DIR="$GHIDRA_INSTALL_DIR"
+```
+
+## Installing
+Builds are distributed on the [RELEASES](https://github.com/desrdev/ghidra-fr60/releases) page. These can be installed
+directly into Ghidra by selecting `File -> Install Extensions` from the main Ghidra UI.
+
+The installation includes support for the FR60 instruction set, as well as a file loader that can detect DVRP UDM
+containers and raw flash images. The loader parses the image headers and automatically maps the firmware into the
+expected FR60 memory ranges.
+
+The decompiler will also automatically identify function calls that align with the Fujitsu C/C++ compiler's output,
+however given hand rolled assembly was commonly used, not all functions will be correctly identified.
+
+There is also an included script, `ResolveUTronSyscalls`, which will scan the application and identify the standard Fujitsu μTron syscalls,
+automatically naming these syscalls. The function definition of each syscall is defined in the Fujitsu documentation
+[HERE](https://www.fujitsu.com/downloads/MICRO/fma/pdfmcu/resofrke-cm71-00321-3e.pdf).
+
+For systems where the internal mask ROM has been dumped separately, the included `LoadInternalMaskRomScript` script can
+write that raw dump into the existing `Internal ROM` block at `0x000ff000`.
+
+Would be great to have a way to automatically load these function signatures with this script, contributions welcome!
+
+```
+
+`src/main/help/help/TOC_Source.xml`:
+
+```xml
+<?xml version='1.0' encoding='ISO-8859-1' ?>
+<!-- 
+
+	This is an XML file intended to be parsed by the Ghidra help system.  It is loosely based 
+	upon the JavaHelp table of contents document format.  The Ghidra help system uses a 
+	TOC_Source.xml file to allow a module with help to define how its contents appear in the 
+	Ghidra help viewer's table of contents.  The main document (in the Base module) 
+	defines a basic structure for the 
+	Ghidra table of contents system.  Other TOC_Source.xml files may use this structure to insert
+	their files directly into this structure (and optionally define a substructure).
+	
+	
+	In this document, a tag can be either a <tocdef> or a <tocref>.  The former is a definition
+	of an XML item that may have a link and may contain other <tocdef> and <tocref> children.  
+	<tocdef> items may be referred to in other documents by using a <tocref> tag with the 
+	appropriate id attribute value.  Using these two tags allows any module to define a place 
+	in the table of contents system (<tocdef>), which also provides a place for 
+	other TOC_Source.xml files to insert content (<tocref>).  
+	
+	During the help build time, all TOC_Source.xml files will be parsed and	validated to ensure
+	that all <tocref> tags point to valid <tocdef> tags.  From these files will be generated
+	<module name>_TOC.xml files, which are table of contents files written in the format 
+	desired by the JavaHelp system.   Additionally, the genated files will be merged together
+	as they are loaded by the JavaHelp system.  In the end, when displaying help in the Ghidra
+	help GUI, there will be on table of contents that has been created from the definitions in 
+	all of the modules' TOC_Source.xml files.
+
+	
+	Tags and Attributes
+	
+	<tocdef>
+	-id          - the name of the definition (this must be unique across all TOC_Source.xml files)	
+	-text        - the display text of the node, as seen in the help GUI
+	-target**    - the file to display when the node is clicked in the GUI
+	-sortgroup   - this is a string that defines where a given node should appear under a given
+	               parent.  The string values will be sorted by the JavaHelp system using
+	               a javax.text.RulesBasedCollator.  If this attribute is not specified, then
+	               the text of attribute will be used.
+
+	<tocref>
+	-id			 - The id of the <tocdef> that this reference points to 
+	
+	**The URL for the target is relative and should start with 'help/topics'.  This text is 
+	used by the Ghidra help system to provide a universal starting point for all links so that
+	they can be resolved at runtime, across modules.
+	
+	
+-->
+
+
+<tocroot>
+	<!-- Uncomment and adjust fields to add help topic to help system's Table of Contents
+	<tocref id="Ghidra Functionality">
+		<tocdef id="HelpAnchor" text="My Feature" target="help/topics/my_topic/help.html" />
+	</tocref>
+	-->
+</tocroot>
+
+```
+
+`src/main/help/help/shared/Frontpage.css`:
+
+```css
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+/*
+									WARNING!
+    This file is copied to all help directories.  If you change this file, you must copy it 
+    to each src/main/help/help/shared directory.									
+									
+	
+	Java Help Note:  JavaHelp does not accept sizes (like in 'margin-top') in anything but 
+	px (pixel) or with no type marking. 
+
+*/ 
+
+body { margin-bottom: 50px; margin-left: 10px; margin-right: 10px; margin-top: 10px; } /* some padding to improve readability */ 
+li { font-family:times new roman; font-size:14pt; }
+h1 { color:#000080; font-family:times new roman; font-size:36pt; font-style:italic; font-weight:bold; text-align:center; }
+h2 { margin: 10px; margin-top: 20px; color:#984c4c; font-family:times new roman; font-size:18pt; font-weight:bold; }
+h3 { margin-left: 10px; margin-top: 20px; color:#0000ff; font-family:times new roman; `font-size:14pt; font-weight:bold;  }
+h4 { margin-left: 10px; margin-top: 20px; font-family:times new roman; font-size:14pt; font-style:italic; }
+ 
+/*
+	 P tag code.  Most of the help files nest P tags inside of blockquote tags (the was the 
+	 way it had been done in the beginning).  The net effect is that the text is indented.  In 
+	 modern HTML we would use CSS to do this.  We need to support the Ghidra P tags, nested in
+	 blockquote tags, as well as naked P tags.  The following two lines accomplish this.  Note
+	 that the 'blockquote p' definition will inherit from the first 'p' definition.
+*/
+p { margin-left: 40px; font-family:times new roman; font-size:14pt; }
+blockquote p { margin-left: 10px; }
+
+p.providedbyplugin { color:#7f7f7f; margin-left: 10px; font-size:14pt; margin-top:100px  }
+p.ProvidedByPlugin { color:#7f7f7f; margin-left: 10px; font-size:14pt; margin-top:100px }
+p.relatedtopic { color:#800080; margin-left: 10px; font-size:14pt; }
+p.RelatedTopic { color:#800080; margin-left: 10px; font-size:14pt; }
+
+/* 
+	We wish for a tables to have space between it and the preceding element, so that text
+	is not too close to the top of the table.  Also, nest the table a bit so that it is clear
+	the table relates to the preceding text.
+*/
+table { margin-left: 20px; margin-top: 10px; width: 80%;}
+td { font-family:times new roman; font-size:14pt; vertical-align: top; }
+th { font-family:times new roman; font-size:14pt; font-weight:bold; background-color: #EDF3FE; }
+
+/*
+	Code-like formatting for things such as file system paths and proper names of classes, 
+	methods, etc.  To apply this to a file path, use this syntax:
+		<CODE CLASS="path">...</CODE>
+*/
+code { color: black; font-weight: bold; font-family: courier new, monospace; font-size: 14pt; white-space: nowrap; }
+code.path { color: #4682B4; font-weight: bold; font-family: courier new, monospace; font-size: 14pt; white-space: nowrap; }
+
+```
+
+`src/main/help/help/topics/fr60/help.html`:
+
+```html
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+
+<HTML>
+  <HEAD>
+    <META name="generator" content=
+    "HTML Tidy for Java (vers. 2009-12-01), see jtidy.sourceforge.net">
+    <META http-equiv="Content-Language" content="en-us">
+    <META http-equiv="Content-Type" content="text/html; charset=windows-1252">
+    <META name="GENERATOR" content="Microsoft FrontPage 4.0">
+    <META name="ProgId" content="FrontPage.Editor.Document">
+
+    <TITLE>Skeleton Help File for a Module</TITLE>
+    <LINK rel="stylesheet" type="text/css" href="help/shared/DefaultStyle.css">
+  </HEAD>
+
+  <BODY>
+    <H1><a name="HelpAnchor"></a>Skeleton Help File for a Module</H1>
+
+    <P>This is a simple skeleton help topic. For a better description of what should and should not
+    go in here, see the "sample" Ghidra extension in the Extensions/Ghidra directory, or see your 
+    favorite help topic. In general, language modules do not have their own help topics.</P>
+  </BODY>
+</HTML>
+
+```
+
+`src/main/java/fr60/DVRPFirmwareLoader.java`:
+
+```java
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package fr60;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+
+import ghidra.app.util.bin.BinaryReader;
+import ghidra.app.util.bin.ByteProvider;
+import ghidra.app.util.opinion.AbstractLibrarySupportLoader;
+import ghidra.app.util.opinion.LoadSpec;
+import ghidra.app.util.opinion.Loader.ImporterSettings;
+import ghidra.framework.store.LockException;
+import ghidra.program.flatapi.FlatProgramAPI;
+import ghidra.program.model.address.AddressOverflowException;
+import ghidra.program.model.lang.LanguageCompilerSpecPair;
+import ghidra.program.model.listing.Program;
+import ghidra.program.model.mem.Memory;
+import ghidra.program.model.mem.MemoryAccessException;
+import ghidra.program.model.mem.MemoryBlock;
+import ghidra.program.model.mem.MemoryConflictException;
+import ghidra.util.exception.CancelledException;
+import ghidra.util.task.TaskMonitor;
+
+/**
+ * Loads DVRP UDM containers and raw flash images into the FR60 memory map.
+ */
+public class DVRPFirmwareLoader extends AbstractLibrarySupportLoader {
+
+	private static final byte[] UDM_MAGIC = "DVRP".getBytes(StandardCharsets.US_ASCII);
+	private static final long RAW_FLASH_MAGIC = 0x46d271a4L;
+	private static final long FIRMWARE_HEADER_MAGIC = 0x84271fb1L;
+
+	private static final LanguageCompilerSpecPair LANGUAGE_COMPILER_SPEC =
+		new LanguageCompilerSpecPair("fr60:BE:16:default", "fcc911");
+
+	private static final long FLASH_BASE = 0x00400000L;
+	private static final long EXTERNAL_RAM_BASE = 0x10000000L;
+	private static final long EXTERNAL_RAM_SIZE = 0x01000000L;
+
+	private static final long ROM_LOWER_BASE = 0x00040000L;
+	private static final int ROM_LOWER_VISIBLE_OFFSET = 0x00040000;
+	private static final int ROM_LOWER_VISIBLE_SIZE = 0x000a0000;
+	private static final int ROM_LOWER_VISIBLE_END =
+		ROM_LOWER_VISIBLE_OFFSET + ROM_LOWER_VISIBLE_SIZE;
+	private static final long INTERNAL_ROM_BASE = 0x000ff000L;
+	private static final long INTERNAL_ROM_SIZE = 0x00010000L;
+
+	private static final int FLASH_HEADER_SIZE = 0x20;
+	private static final int FIRMWARE_HEADER_SIZE = 0x18;
+
+	@Override
+	public String getName() {
+		return "DVRP Firmware Loader";
+	}
+
+	@Override
+	public Collection<LoadSpec> findSupportedLoadSpecs(ByteProvider provider) throws IOException {
+		List<LoadSpec> loadSpecs = new ArrayList<>();
+
+		if (isUdm(provider) || tryReadRawFlashImage(provider) != null) {
+			loadSpecs.add(new LoadSpec(this, 0, LANGUAGE_COMPILER_SPEC, true));
+		}
+
+		return loadSpecs;
+	}
+
+	@Override
+	protected void load(Program program, ImporterSettings settings)
+			throws CancelledException, IOException {
+		ByteProvider provider = settings.provider();
+		TaskMonitor monitor = settings.monitor();
+		FlatProgramAPI api = new FlatProgramAPI(program, monitor);
+		Memory mem = program.getMemory();
+
+		try {
+			if (isUdm(provider)) {
+				loadUdm(program, provider, api, mem, monitor);
+				return;
+			}
+
+			RawFlashImage rawFlashImage = tryReadRawFlashImage(provider);
+			if (rawFlashImage != null) {
+				loadRawFlash(program, provider, rawFlashImage, api, mem, monitor);
+				return;
+			}
+
+			throw new IOException("Unsupported DVRP image format");
+		}
+		catch (LockException e) {
+			throw new IOException("Failed to create DVRP memory map", e);
+		}
+		catch (MemoryConflictException e) {
+			throw new IOException("DVRP memory block layout overlaps existing memory", e);
+		}
+		catch (AddressOverflowException e) {
+			throw new IOException("DVRP memory map contains an invalid address", e);
+		}
+		catch (IllegalArgumentException e) {
+			throw new IOException("DVRP image contains invalid address data", e);
+		}
+		catch (MemoryAccessException e) {
+			throw new IOException("Failed to write DVRP image bytes into memory", e);
+		}
+	}
+
+	private boolean isUdm(ByteProvider provider) throws IOException {
+		if (provider.length() < UDM_MAGIC.length) {
+			return false;
+		}
+		return Arrays.equals(UDM_MAGIC, provider.readBytes(0, UDM_MAGIC.length));
+	}
+
+	private void loadUdm(Program program, ByteProvider provider, FlatProgramAPI api, Memory mem,
+			TaskMonitor monitor)
+			throws IOException, LockException, MemoryConflictException, AddressOverflowException,
+			MemoryAccessException, CancelledException {
+		BinaryReader reader = new BinaryReader(provider, false);
+
+		long romLowerSize = reader.readUnsignedInt(0x10);
+		long romLowerOffset = reader.readUnsignedInt(0x18);
+		long romUpperSize = reader.readUnsignedInt(0x24);
+		long romUpperOffset = reader.readUnsignedInt(0x30);
+		long romEntryPoint = reader.readUnsignedInt(0x40);
+
+		byte[] lowerRomBytes = readBytes(reader, romLowerOffset, romLowerSize, "UDM lower ROM");
+		if (lowerRomBytes.length < ROM_LOWER_VISIBLE_END) {
+			throw new IOException("UDM lower ROM is too small to populate the visible ROM window");
+		}
+
+		if (romUpperSize < FIRMWARE_HEADER_SIZE) {
+			throw new IOException("UDM upper ROM size is smaller than a firmware header");
+		}
+
+		byte[] romUpperBytes = readBytes(reader,
+			romUpperOffset + romLowerOffset + FIRMWARE_HEADER_SIZE,
+			romUpperSize - FIRMWARE_HEADER_SIZE, "UDM upper ROM payload");
+		byte[] visibleLowerBytes =
+			Arrays.copyOfRange(lowerRomBytes, ROM_LOWER_VISIBLE_OFFSET, ROM_LOWER_VISIBLE_END);
+
+		createHardwareBlocks(mem, api, monitor);
+		createUdmRomBlocks(mem, api, monitor);
+
+		mem.setBytes(api.toAddr(ROM_LOWER_BASE), visibleLowerBytes);
+		mem.setBytes(api.toAddr(EXTERNAL_RAM_BASE), romUpperBytes);
+
+		markEntryPoint(api, romEntryPoint, "_rom_entry");
+	}
+
+	private RawFlashImage tryReadRawFlashImage(ByteProvider provider) throws IOException {
+		if (provider.length() < FLASH_HEADER_SIZE) {
+			return null;
+		}
+
+		BinaryReader reader = new BinaryReader(provider, false);
+		DvrpFlashHeader flashHeader = readFlashHeader(reader);
+		if (flashHeader.magic != RAW_FLASH_MAGIC) {
+			return null;
+		}
+
+		long firmAOffset = toFlashFileOffset(flashHeader.firmAPtr, provider.length(), "firmA");
+		DvrpFirmwareHeader firmAHeader = readFirmwareHeader(reader, firmAOffset, "firmA");
+		validateExternalRamRange(firmAHeader.copyToAddr, firmAHeader.copySize,
+			"firmA payload destination");
+
+		return new RawFlashImage(flashHeader, firmAHeader, firmAOffset);
+	}
+
+	private void loadRawFlash(Program program, ByteProvider provider, RawFlashImage rawFlashImage,
+			FlatProgramAPI api, Memory mem, TaskMonitor monitor)
+			throws IOException, LockException, MemoryConflictException, AddressOverflowException,
+			MemoryAccessException, CancelledException {
+		createHardwareBlocks(mem, api, monitor);
+		createFlashBlock(mem, api, monitor, provider.length());
+
+		byte[] flashBytes = readProviderBytes(provider, 0, provider.length(), "raw flash image");
+		mem.setBytes(api.toAddr(FLASH_BASE), flashBytes);
+
+		long firmAPayloadOffset = rawFlashImage.firmAOffset + rawFlashImage.firmAHeader.headerLen;
+		byte[] firmABytes = readProviderBytes(provider, firmAPayloadOffset,
+			rawFlashImage.firmAHeader.copySize, "firmA payload");
+		mem.setBytes(api.toAddr(rawFlashImage.firmAHeader.copyToAddr), firmABytes);
+
+		markEntryPoint(api, rawFlashImage.firmAHeader.entryPoint, "_firmA_entry");
+	}
+
+	private DvrpFlashHeader readFlashHeader(BinaryReader reader) throws IOException {
+		validateRange(reader, 0, FLASH_HEADER_SIZE, "raw flash header");
+
+		return new DvrpFlashHeader(
+			reader.readUnsignedInt(0x00),
+			reader.readUnsignedInt(0x04),
+			reader.readUnsignedShort(0x08),
+			reader.readUnsignedShort(0x0a),
+			reader.readUnsignedShort(0x0c),
+			reader.readUnsignedShort(0x0e),
+			reader.readUnsignedInt(0x10),
+			reader.readUnsignedInt(0x14),
+			reader.readUnsignedInt(0x18),
+			reader.readUnsignedInt(0x1c));
+	}
+
+	private DvrpFirmwareHeader readFirmwareHeader(BinaryReader reader, long headerOffset,
+			String description) throws IOException {
+		validateRange(reader, headerOffset, FIRMWARE_HEADER_SIZE, description + " header");
+
+		long magic = reader.readUnsignedInt(headerOffset + 0x00);
+		if (magic != FIRMWARE_HEADER_MAGIC) {
+			throw new IOException(description + " header magic mismatch");
+		}
+
+		long headerLen = reader.readUnsignedInt(headerOffset + 0x04);
+		long copyToAddr = reader.readUnsignedInt(headerOffset + 0x08);
+		long copySize = reader.readUnsignedInt(headerOffset + 0x0c);
+		long checksum = reader.readUnsignedInt(headerOffset + 0x10);
+		long entryPoint = reader.readUnsignedInt(headerOffset + 0x14);
+
+		if (headerLen < FIRMWARE_HEADER_SIZE) {
+			throw new IOException(description + " header length is too small");
+		}
+
+		validateRange(reader, headerOffset + headerLen, copySize, description + " payload");
+
+		return new DvrpFirmwareHeader(magic, headerLen, copyToAddr, copySize, checksum,
+			entryPoint);
+	}
+
+	private long toFlashFileOffset(long flashAddress, long fileLength, String description)
+			throws IOException {
+		if (flashAddress < FLASH_BASE) {
+			throw new IOException(description + " pointer is below the flash base");
+		}
+
+		long fileOffset = flashAddress - FLASH_BASE;
+		if (fileOffset >= fileLength) {
+			throw new IOException(description + " pointer is outside the flash image");
+		}
+
+		return fileOffset;
+	}
+
+	private void validateExternalRamRange(long address, long size, String description)
+			throws IOException {
+		long end = address + size;
+		if (end < address || address < EXTERNAL_RAM_BASE ||
+				end > EXTERNAL_RAM_BASE + EXTERNAL_RAM_SIZE) {
+			throw new IOException(description + " does not fit in external RAM");
+		}
+	}
+
+	private void validateRange(BinaryReader reader, long offset, long size, String description)
+			throws IOException {
+		int length = toInt(size, description);
+		if (!reader.isValidRange(offset, length)) {
+			throw new IOException(description + " is outside the image");
+		}
+	}
+
+	private byte[] readBytes(BinaryReader reader, long offset, long size, String description)
+			throws IOException {
+		validateRange(reader, offset, size, description);
+		return reader.readByteArray(offset, toInt(size, description));
+	}
+
+	private byte[] readProviderBytes(ByteProvider provider, long offset, long size,
+			String description) throws IOException {
+		int length = toInt(size, description);
+		if (offset < 0 || offset + length > provider.length()) {
+			throw new IOException(description + " is outside the image");
+		}
+		return provider.readBytes(offset, length);
+	}
+
+	private int toInt(long value, String description) throws IOException {
+		if (value < 0 || value > Integer.MAX_VALUE) {
+			throw new IOException(description + " exceeds Java array limits");
+		}
+		return (int) value;
+	}
+
+	private void createHardwareBlocks(Memory mem, FlatProgramAPI api, TaskMonitor monitor)
+			throws LockException, MemoryConflictException, AddressOverflowException,
+			CancelledException {
+		MemoryBlock block = createInitializedBlock(mem, api, monitor, "External RAM",
+			EXTERNAL_RAM_BASE, EXTERNAL_RAM_SIZE, true, true, true, false);
+		block = createInitializedBlock(mem, api, monitor, "Internal ROM", INTERNAL_ROM_BASE,
+			INTERNAL_ROM_SIZE, true, false, true, false);
+
+		block = createUninitializedBlock(mem, api, "Byte I/O", 0x00000000L, 0x100, true, true,
+			false, true);
+		block = createUninitializedBlock(mem, api, "Direct I/O", 0x00000100L, 0x300, true, true,
+			false, true);
+		block = createUninitializedBlock(mem, api, "I/O", 0x00000400L, 0xfc00, true, true,
+			false, true);
+		block = createUninitializedBlock(mem, api, "Internal RAM", 0x0003f000L, 0x1000, true,
+			true, true, false);
+
+		block = createUninitializedBlock(mem, api, "SPEED", 0x01010000L, 0x10000, true, true,
+			false, true);
+		block = createUninitializedBlock(mem, api, "Unk 16bit", 0x01020000L, 0x10000, true,
+			true, false, true);
+		block = createUninitializedBlock(mem, api, "SPEED 8bit", 0x01040000L, 0x20000, true,
+			true, false, true);
+		block = createUninitializedBlock(mem, api, "CPLD", 0x01070000L, 0x10000, true, true,
+			false, true);
+		block = createUninitializedBlock(mem, api, "ATAL", 0x02000000L, 0x400000, true, true,
+			false, true);
+		createUninitializedBlock(mem, api, "ATAH", 0x02400000L, 0x400000, true, true, false,
+			true);
+	}
+
+	private void createUdmRomBlocks(Memory mem, FlatProgramAPI api, TaskMonitor monitor)
+			throws LockException, MemoryConflictException, AddressOverflowException,
+			CancelledException {
+		createInitializedBlock(mem, api, monitor, "ROM Lower", ROM_LOWER_BASE,
+			ROM_LOWER_VISIBLE_SIZE, true, false, true, false);
+	}
+
+	private void createFlashBlock(Memory mem, FlatProgramAPI api, TaskMonitor monitor,
+			long flashSize)
+			throws LockException, MemoryConflictException, AddressOverflowException,
+			CancelledException {
+		createInitializedBlock(mem, api, monitor, "Flash ROM", FLASH_BASE, flashSize, true,
+			false, true, false);
+	}
+
+	private MemoryBlock createInitializedBlock(Memory mem, FlatProgramAPI api, TaskMonitor monitor,
+			String name, long address, long size, boolean read, boolean write, boolean execute,
+			boolean isVolatile)
+			throws LockException, MemoryConflictException, AddressOverflowException,
+			CancelledException {
+		MemoryBlock block = mem.createInitializedBlock(name, api.toAddr(address), size, (byte) 0x00,
+			monitor, false);
+		block.setRead(read);
+		block.setWrite(write);
+		block.setExecute(execute);
+		block.setVolatile(isVolatile);
+		return block;
+	}
+
+	private MemoryBlock createUninitializedBlock(Memory mem, FlatProgramAPI api, String name,
+			long address, long size, boolean read, boolean write, boolean execute,
+			boolean isVolatile)
+			throws LockException, MemoryConflictException, AddressOverflowException {
+		MemoryBlock block = mem.createUninitializedBlock(name, api.toAddr(address), size, false);
+		block.setRead(read);
+		block.setWrite(write);
+		block.setExecute(execute);
+		block.setVolatile(isVolatile);
+		return block;
+	}
+
+	private void markEntryPoint(FlatProgramAPI api, long entryPoint, String functionName)
+			throws CancelledException {
+		api.addEntryPoint(api.toAddr(entryPoint));
+		api.disassemble(api.toAddr(entryPoint));
+		api.createFunction(api.toAddr(entryPoint), functionName);
+	}
+
+	private static class DvrpFlashHeader {
+		private final long magic;
+		private final long asr;
+		private final int awr;
+		private final int mcra;
+		private final int rcr;
+		private final int iowr;
+		private final long firmAPtr;
+		private final long firmAMetaPtr;
+		private final long firmBPtr;
+		private final long firmBMetaPtr;
+
+		private DvrpFlashHeader(long magic, long asr, int awr, int mcra, int rcr, int iowr,
+				long firmAPtr, long firmAMetaPtr, long firmBPtr, long firmBMetaPtr) {
+			this.magic = magic;
+			this.asr = asr;
+			this.awr = awr;
+			this.mcra = mcra;
+			this.rcr = rcr;
+			this.iowr = iowr;
+			this.firmAPtr = firmAPtr;
+			this.firmAMetaPtr = firmAMetaPtr;
+			this.firmBPtr = firmBPtr;
+			this.firmBMetaPtr = firmBMetaPtr;
+		}
+	}
+
+	private static class DvrpFirmwareHeader {
+		private final long magic;
+		private final long headerLen;
+		private final long copyToAddr;
+		private final long copySize;
+		private final long checksum;
+		private final long entryPoint;
+
+		private DvrpFirmwareHeader(long magic, long headerLen, long copyToAddr, long copySize,
+				long checksum, long entryPoint) {
+			this.magic = magic;
+			this.headerLen = headerLen;
+			this.copyToAddr = copyToAddr;
+			this.copySize = copySize;
+			this.checksum = checksum;
+			this.entryPoint = entryPoint;
+		}
+	}
+
+	private static class RawFlashImage {
+		private final DvrpFlashHeader flashHeader;
+		private final DvrpFirmwareHeader firmAHeader;
+		private final long firmAOffset;
+
+		private RawFlashImage(DvrpFlashHeader flashHeader, DvrpFirmwareHeader firmAHeader,
+				long firmAOffset) {
+			this.flashHeader = flashHeader;
+			this.firmAHeader = firmAHeader;
+			this.firmAOffset = firmAOffset;
+		}
+	}
+}
+
+```
+
+`src/main/java/fr60/fr60Analyzer.java`:
+
+```java
+/* ###
+ * IP: GHIDRA
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ * 
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package fr60;
+
+import ghidra.app.services.AbstractAnalyzer;
+import ghidra.app.services.AnalyzerType;
+import ghidra.app.util.importer.MessageLog;
+import ghidra.framework.options.Options;
+import ghidra.program.model.address.AddressSetView;
+import ghidra.program.model.listing.Program;
+import ghidra.util.exception.CancelledException;
+import ghidra.util.task.TaskMonitor;
+
+/**
+ * TODO: Provide class-level documentation that describes what this analyzer does.
+ */
+public class fr60Analyzer extends AbstractAnalyzer {
+
+	public fr60Analyzer() {
+
+		// TODO: Name the analyzer and give it a description.
+
+		super("My Analyzer", "Analyzer description goes here", AnalyzerType.BYTE_ANALYZER);
+	}
+
+	@Override
+	public boolean getDefaultEnablement(Program program) {
+
+		// TODO: Return true if analyzer should be enabled by default
+
+		return false;
+	}
+
+	@Override
+	public boolean canAnalyze(Program program) {
+
+		// TODO: Examine 'program' to determine of this analyzer should analyze it.  Return true
+		// if it can.
+
+		return false;
+	}
+
+	@Override
+	public void registerOptions(Options options, Program program) {
+
+		// TODO: If this analyzer has custom options, register them here
+
+		options.registerOption("Option name goes here", false, null,
+			"Option description goes here");
+	}
+
+	@Override
+	public boolean added(Program program, AddressSetView set, TaskMonitor monitor, MessageLog log)
+			throws CancelledException {
+
+		// TODO: Perform analysis when things get added to the 'program'.  Return true if the
+		// analysis succeeded.
+
+		return false;
+	}
+}
+
+```
+
+`src/main/resources/images/README.txt`:
+
+```txt
+The "src/resources/images" directory is intended to hold all image/icon files used by
+this module.
+
+```
+
+`src/test/java/README.test.txt`:
+
+```txt
+The "test" directory is intended to hold unit test cases.  The package structure within
+this folder should correspond to that found in the "src" folder.
+
+```
