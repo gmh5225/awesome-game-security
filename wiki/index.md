@@ -14,10 +14,10 @@ Compiled knowledge catalog for awesome-game-security.
 - [GameNetwork](wiki/overviews/game-network.md)
 - [GraphicsApi](wiki/overviews/graphics-api.md)
 - [MobileSecurity](wiki/overviews/mobile-security.md)
-- [Overview](wiki/overviews/overview.md)
-- [README-categories](wiki/overviews/README-categories.md)
 - [ReverseEngineering](wiki/overviews/reverse-engineering.md)
 - [WindowsKernel](wiki/overviews/windows-kernel.md)
+- [Overview](wiki/overviews/overview.md)
+- [README-categories](wiki/overviews/README-categories.md)
 ## Concepts
 - [AiAimbotDetection](wiki/concepts/ai-aimbot-detection.md)
 - [AntiScreenshotCapture](wiki/concepts/anti-screenshot-capture.md)
