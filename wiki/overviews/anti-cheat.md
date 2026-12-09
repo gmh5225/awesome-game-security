@@ -18,6 +18,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement).
 *   **Virtual Environment Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 *   **HWID Spoofing Detection:** Preventing players from bypassing bans by changing hardware identifiers.
+*   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally. (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md)
 
 ## Protection Techniques
 *   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.
