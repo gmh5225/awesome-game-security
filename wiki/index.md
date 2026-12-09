@@ -203,6 +203,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Yolov5Pubg](wiki/entities/yolov5-pubg.md)
 - [Yolov8OverlayCs2](wiki/entities/yolov8-overlay-cs2.md)
 - [Yourgamelib](wiki/entities/yourgamelib.md)
+- [Vanderhell/storevia](wiki/entities/vanderhell-storevia.md)
 - [Yumekage](wiki/entities/yumekage.md)
 - [YummyPaste](wiki/entities/yummy-paste.md)
 - [Yuri](wiki/entities/yuri.md)
