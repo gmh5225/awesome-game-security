@@ -252,3 +252,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zyven Anticheat](entities/zyven-anticheat.md)
 - [Roblox](entities/roblox.md)
 - [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md)
+- [Starocean101 Grand Theft Auto 6 Game Save Editor](entities/starocean101-grand-theft-auto-6-game-save-editor-.md)

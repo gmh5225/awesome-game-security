@@ -1,2 +1,3 @@
 - 2026-12-09: Ingested description:shywolf91/aos-demo-toolkit. Created wiki/entities/shywolf91-aos-demo-toolkit.md and updated wiki/overviews/anti-cheat.md and wiki/index.md.
 - 2026-12-09: Ingested description:plateravenkinkn/snipe-for-animals-helper-rbx-2026. Created wiki/entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md and wiki/entities/roblox.md. Updated wiki/index.md.
+- 2026-12-09: Ingested description:Starocean101/Grand-theft-auto-6-game-save-editor-. Created wiki/entities/starocean101-grand-theft-auto-6-game-save-editor-.md and updated wiki/overviews/game-hacking.md and wiki/index.md.
