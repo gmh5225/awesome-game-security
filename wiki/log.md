@@ -1,2 +1,3 @@
 - 2026-12-09: Ingested `description:tokitauhid/tailscale-on-rooted-android`. Created entity page `wiki/entities/tokitauhid-tailscale-on-rooted-android.md`.
 - 2026-12-09: Ingested `description:superhelten/elytraguard`. Created entity page `wiki/entities/elytraguard.md`. Updated overview pages `anti-cheat.md` and `windows-kernel.md`.
+- 2026-12-09: Ingested `description:rahul-6266/multi-channel-dma-controller`. Created entity page `wiki/entities/multi-channel-dma-controller.md`. Updated overview pages `concepts/dma.md` and `overviews/dma-attack.md`.

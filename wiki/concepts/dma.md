@@ -56,6 +56,7 @@ sources:
   - wiki/sources/descriptions/xairy__dma-attacks.md
   - wiki/sources/descriptions/RUC601__un-dma-v2.md
   - wiki/sources/descriptions/camraa__dma.md
+  - wiki/sources/descriptions/rahul-6266__multi-channel-dma-controller.md
 updated: 2026-12-02
 confidence: high
 ---

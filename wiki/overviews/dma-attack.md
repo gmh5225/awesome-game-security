@@ -108,6 +108,7 @@ sources:
   - wiki/sources/descriptions/Guosstar__rx25-dma-reader.md
   - wiki/sources/descriptions/CmdSuv__NoEscapeAC.md
   - wiki/sources/descriptions/xairy__dma-attacks.md
+  - wiki/sources/descriptions/rahul-6266__multi-channel-dma-controller.md
   - wiki/sources/descriptions/zzjjmkk__eagle-eye.md
   - wiki/sources/descriptions/RUC601__un-dma-v2.md
   - wiki/sources/descriptions/VoltCyclone__PCILeechFWGenerator.md
