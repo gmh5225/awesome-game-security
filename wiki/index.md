@@ -20,7 +20,8 @@ Compiled knowledge catalog for awesome-game-security.
 - [README Categories Overview](wiki/overviews/README-categories.md)
 - [Windows Kernel](wiki/overviews/windows-kernel.md)
 ## Concepts
-- [Ai Aimbot Detection](wiki/concepts/ai-aimbot-detection.md)
+- [Extra Sensory Perception (ESP)](wiki/concepts/esp.md)
+- [Aimbot](wiki/concepts/aimbot.md)
 - [Anti Screenshot Capture](wiki/concepts/anti-screenshot-capture.md)
 - [Assurance Boundaries](wiki/concepts/assurance-boundaries.md)
 - [Battleye](wiki/concepts/battleye.md)
@@ -74,6 +75,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [World To Screen](wiki/concepts/world-to-screen.md)
 - [Zygisk](wiki/concepts/zygisk.md)
 ## Entities
+- [CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)](wiki/entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md)
 - [0xcrosscrush](wiki/entities/0xcrosscrush.md)
 - [0xdea Frida Scripts](wiki/entities/0xdea-frida-scripts.md)
 - [1 6 C2](wiki/entities/1-6-c2.md)
@@ -293,7 +295,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Engine Source](wiki/entities/engine-source.md)
 - [Endpoint](wiki/entities/endpoint.md)
 - [Epic Games](wiki/entities/epic-games.md)
-- [Esp](wiki/entities/esp.md)
+- [Extra Sensory Perception (ESP)](wiki/concepts/esp.md)
 - [Esp Dma](wiki/entities/esp-dma.md)
 - [Esp Overlay](wiki/entities/esp-overlay.md)
 - [Etw](wiki/entities/etw.md)

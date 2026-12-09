@@ -32,8 +32,8 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 
 ## Types of Cheats
 Common game cheats include:
-*   **Aimbots:** Automatically target enemies.
-*   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls).
+*   **Aimbots:** Automatically target enemies. For example, the [[CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
+*   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
