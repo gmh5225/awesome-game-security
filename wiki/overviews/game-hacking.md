@@ -6,6 +6,7 @@ sources:
   - wiki/sources/skills/game-hacking.md
   - wiki/sources/README-categories.md
 updated: 2026-12-09
+  - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
 confidence: high
 ---
 
