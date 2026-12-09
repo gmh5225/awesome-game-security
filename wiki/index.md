@@ -264,4 +264,5 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk On Kernelsu](wiki/entities/zygisk-on-kernelsu.md)
 - [Zyven Anticheat](wiki/entities/zyven-anticheat.md)
 - [Devnolanfr/get-fortnite-dawn](wiki/entities/devnolanfr-get-fortnite-dawn.md)
+- [HUDMind (Vgarzaniti/HUDmind)](wiki/entities/vgarzaniti-hudmind.md)
 ## Other Resources

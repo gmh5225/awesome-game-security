@@ -1,1 +1,5 @@
-- 2026-12-09: Ingested description:devnolanfr/get-fortnite-dawn
+- 2026-12-09: Ingested `description:Vgarzaniti/HUDmind`
+  - New entity: `wiki/entities/vgarzaniti-hudmind.md`
+  - Updated `wiki/overviews/anti-cheat.md`
+  - Updated `wiki/concepts/ai.md`
+  - Updated `wiki/index.md`
