@@ -10,7 +10,8 @@ sources:
   - wiki/sources/descriptions/GJR787878__DeviceResetSpoofer.md
   - wiki/sources/descriptions/odzhan__hwid.md
   - wiki/sources/descriptions/divagr18__gpu-instance-fingerprint.md
-updated: 2026-11-02
+  - wiki/sources/descriptions/CashierScissors__HWID-Spoofer-robrun-rust-tarkov-fortnite.md
+updated: 2026-12-09
 confidence: medium
 ---
 
@@ -38,7 +39,7 @@ Techniques that **replace or mask hardware identifiers** queried by anti-cheat, 
 - **NIC driver hook** — replace MAC in NDIS miniport responses
 - **Coordinated spoofers** — rotate multiple identifiers together to defeat composite fingerprints
 
-Kernel-mode samples such as [[hwid-kernel-spoofer]] (gmh5225; C/C++; kernel driver development; cheat / HWID) and user-mode/registry-oriented tools such as [[negativespoofer]] (SamuelTulach; C++; cheat / HWID) illustrate common implementation lanes. UEFI pre-boot SMBIOS spoofing such as [[perfectsmbios]] (Th3Spl; UEFI; cheat / HWID) operates before the OS loads. Mobile post-clear identity rotation such as [[device-reset-spoofer]] (GJR787878; Android; cheat / HWID) sits in a parallel mobile ban-evasion lane. (source: wiki/sources/descriptions/gmh5225__HWID-Kernel-Spoofer.md) (source: wiki/sources/descriptions/SamuelTulach__negativespoofer.md) (source: wiki/sources/descriptions/Th3Spl__PerfectSMBios.md) (source: wiki/sources/descriptions/GJR787878__DeviceResetSpoofer.md)
+Kernel-mode samples such as [[hwid-kernel-spoofer]] (gmh5225; C/C++; kernel driver development; cheat / HWID), [[cashierscissors-hwid-spoofer-robrun-rust-tarkov-fortnite]] (CashierScissors; kernel-driver; bypasses BattlEye, Xenuine, Easy Anti-Cheat; for Robrun, Tarkov, Fortnite, Rust) and user-mode/registry-oriented tools such as [[negativespoofer]] (SamuelTulach; C++; cheat / HWID) illustrate common implementation lanes. UEFI pre-boot SMBIOS spoofing such as [[perfectsmbios]] (Th3Spl; UEFI; cheat / HWID) operates before the OS loads. Mobile post-clear identity rotation such as [[device-reset-spoofer]] (GJR787878; Android; cheat / HWID) sits in a parallel mobile ban-evasion lane. (source: wiki/sources/descriptions/gmh5225__HWID-Kernel-Spoofer.md) (source: wiki/sources/descriptions/SamuelTulach__negativespoofer.md) (source: wiki/sources/descriptions/Th3Spl__PerfectSMBios.md) (source: wiki/sources/descriptions/GJR787878__DeviceResetSpoofer.md) (source: wiki/sources/descriptions/CashierScissors__HWID-Spoofer-robrun-rust-tarkov-fortnite.md)
 
 ## Defensive inventory
 

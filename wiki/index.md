@@ -87,6 +87,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Malware Analysis](wiki/concepts/malware-analysis.md)
 - [String Obfuscation](wiki/concepts/string-obfuscation.md)
 ## Entities
+- [CashierScissors HWID Spoofer (Robrun/Tarkov/Fortnite/Rust)](wiki/entities/cashierscissors-hwid-spoofer-robrun-rust-tarkov-fortnite.md)
 - [TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp](wiki/entities/thebozos-breath-of-fire-dragon-quarter-recomp.md)
 - [KernelBrowser](wiki/entities/zodiacon-kernelbrowser.md)
 - [NeverC & NeverD](wiki/entities/neverc-neverd.md)
