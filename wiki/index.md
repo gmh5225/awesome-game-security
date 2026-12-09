@@ -227,6 +227,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zodiak](wiki/entities/zodiak.md)
 - [ZombiesVsPlants](wiki/entities/zombies-vs-plants.md)
 - [Zyemu](wiki/entities/zyemu.md)
+- [VolcanoAC Core](wiki/entities/volcano-ac-core.md)
 - [ZygiskDumpDex](wiki/entities/zygisk-dump-dex.md)
 - [ZygiskFrida](wiki/entities/zygisk-frida.md)
 - [ZygiskGadgetStealth](wiki/entities/zygisk-gadget-stealth.md)
