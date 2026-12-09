@@ -206,6 +206,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Yourgamelib](wiki/entities/yourgamelib.md)
 - [Vanderhell/storevia](wiki/entities/vanderhell-storevia.md)
 - [Yumekage](wiki/entities/yumekage.md)
+- [JaceG/ThorDex](wiki/entities/jaceg-thordex.md)
 - [YummyPaste](wiki/entities/yummy-paste.md)
 - [Yuri](wiki/entities/yuri.md)
 - [YuzuAndroid](wiki/entities/yuzu-android.md)
