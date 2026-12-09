@@ -1312,6 +1312,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/nhpcc502/MBA-Obfuscator [Non-linear Mixed Boolean-Arithmetic Expressions]
 - https://github.com/z1ko/mutaben [A simple mixed-boolean-arithmetic (MBA) generator witten in python]
 - https://github.com/LostOxygen/gnn_deobfuscation [Mixed boolean arithmetic deobfuscation using graph neural networks]
+- https://github.com/devnolanfr/get-fortnite-dawn [Fortnite cheat kit with HWID spoofer, aimbot, and ESP.]
 - https://github.com/MBA-research/mba-wasm [Mixed Boolean-Arithmetic in Rust for WebAssembly]
 - https://github.com/trailofbits/CoBRA [Coefficient-Based Reconstruction of Arithmetic — a Mixed Boolean-Arithmetic (MBA) expression simplifier for deobfuscation]
 - https://github.com/thalium/rumba [Cracking MBAs - An MBA simplification library]
@@ -4646,6 +4647,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [EDRSandblast/KernellandBypass/ETWThreatIntel.c](https://github.com/wavestone-cdt/EDRSandblast/blob/master/EDRSandblast/KernellandBypass/ETWThreatIntel.c) [ETW Testing]
 - https://github.com/daswareinfach/Battleye-VAC-EAC-Kernel-Bypass [FsFilter Testing]
 - https://github.com/Kudaes/Puzzle [Set of PoC to abuse Windows minifilters functionality]
+- https://github.com/Vgarzaniti/HUDmind [Real-time AI eSports tactical coach with anti-cheat safe features.]
+- https://github.com/snipecraftads-ship-it/-sus-Minecraft [Minecraft moderation and investigation plugin with anti-cheat integrations.]
 - https://github.com/gmh5225/MMFCodeInjection [User APC + File Mapping Testing]
 - https://github.com/liors619/TtdAntiDebugging [Debug Testing]
 - https://github.com/gmh5225/cheat-attack-thread-slemu [Hearbeat Testing]
@@ -5985,6 +5988,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/exploits-forsale/collateral-damage [Kernel exploit for Xbox SystemOS using CVE-2024-30088]
 - https://github.com/Byrom90/XenonDumper [Dumps files & data required to use the Xenon Xbox 360 Low Level Emulator]
 - https://github.com/exjam/xbox360-emu [A xbox 360 emulator]
+- https://github.com/NitricAcidDev/Omega-VI [Compatibility layer for running Xbox Series executables on Windows, involving console API translation.]
 
 ## PlayStation
 - https://github.com/DrYenyen/Drive-Cloning-For-PS4-PS5 [Research and instructions for cloning PS4 and PS5 internal storage drives]
