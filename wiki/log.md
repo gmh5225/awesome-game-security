@@ -1,2 +1,3 @@
-- 2026-12-09: Ingested description:luyuwang957-stack/guardac-minecraft-anti-enhancement
-- 2026-12-09: Ingested description:gnkev/System-Monitor
+
+## 2026-12-09
+- Ingested description:desrdev/ghidra-fr60

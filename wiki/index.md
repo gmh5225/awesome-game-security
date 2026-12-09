@@ -748,6 +748,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Imgui Mod Menu](wiki/entities/zygisk-imgui-mod-menu.md)
 - [Zygisk Imgui Modmenu](wiki/entities/zygisk-imgui-modmenu.md)
 - [Zygisk Magiskhide](wiki/entities/zygisk-magiskhide.md)
+- [Ghidra FR60 Processor Module](wiki/entities/ghidra-fr60.md)
 - [Zygisk Memdump](wiki/entities/zygisk-memdump.md)
 - [ElytraGuard](wiki/entities/elytraguard.md)
 - [System Monitor](wiki/entities/gnkev-system-monitor.md)

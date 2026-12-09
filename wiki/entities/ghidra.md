@@ -20,4 +20,4 @@ Upstream base for the Ghidra plugin and automation ecosystem in this catalog: [[
 
 ## Related
 
-[[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[ghidra-bridge]] · [[gdbghidra]] · [[dragonhook]] · [[ghidra-frida-hook-gen]] · [[enigma]] · [[ghidra-decompiler-plugins]] · [[ghiradec]] · [[ghidra-headless-mcp]] · [[ghidrassist]] · [[ghidra-openai]] · [[ghidrametrics]] · [[retdec]] · [[iaito]]
+[[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[ghidra-bridge]] · [[gdbghidra]] · [[dragonhook]] · [[ghidra-frida-hook-gen]] · [[enigma]] · [[ghidra-decompiler-plugins]] · [[ghiradec]] · [[ghidra-headless-mcp]] · [[ghidrassist]] · [[ghidra-openai]] · [[ghidrametrics]] · [[retdec]] · [[iaito]] · [[ghidra-fr60]]
