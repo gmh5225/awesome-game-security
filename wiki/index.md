@@ -421,6 +421,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Menu Imgui](wiki/entities/menu-imgui.md)
 - [Metaverse](wiki/entities/metaverse.md)
 - [Minecraft](wiki/entities/minecraft.md)
+- [GuardAC Minecraft Anti-Enhancement](wiki/entities/guardac-minecraft-anti-enhancement.md)
 - [Minecraft Cheat](wiki/entities/minecraft-cheat.md)
 - [Minecraft Client](wiki/entities/minecraft-client.md)
 - [Minecraft Hack](wiki/entities/minecraft-hack.md)

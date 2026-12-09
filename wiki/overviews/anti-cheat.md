@@ -37,6 +37,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Screenshot Anti-Cheat:** Capturing screenshots to verify legitimate gameplay and detect visual cheats.
 
 *   **Toolkits for Research:** Projects like `shywolf91/aos-demo-toolkit` provide tools for parsing, rendering, and aim forensics research, which are relevant for anti-cheat analysis. (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
+*   **Server-Side Anti-Cheat:** Implementations like GuardAC for Minecraft analyze player behavior and game data on the server to detect and prevent cheating. (source: wiki/sources/descriptions/luyuwang957-stack__guardac-minecraft-anti-enhancement.md)
 
 ## Analysis and Bypass
 Reverse engineering and analysis frameworks are often used by cheat developers to understand anti-cheat mechanisms and develop bypasses. This creates a continuous cat-and-mouse game between anti-cheat developers and cheat creators. Anti-cheat analysis frameworks and open-source anti-cheat systems contribute to this ongoing research.
