@@ -37,8 +37,8 @@ For example, [[entities/thebozos-breath-of-fire-dragon-quarter-recomp]]
 
 ## Related Concepts
 
-*   [[Malware Analysis]]
-*   [[Anti-Cheat]]
-*   [[Memory Acquisition Path]]
-*   [[Dynamic Binary Instrumentation]]
-*   [[String Obfuscation]]
+*   [[concepts/malware-analysis]]
+*   [[overviews/anti-cheat]]
+*   [[concepts/memory-acquisition-path]]
+*   [[concepts/dynamic-binary-instrumentation]]
+*   [[concepts/string-obfuscation]]

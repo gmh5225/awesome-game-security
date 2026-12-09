@@ -656,7 +656,7 @@ confidence: high
 
 ## Overview
 
-- [[entities/Lazaer-YZY-ds3-recomp]]: This project aims to recompile and patch Dark Souls 3 for Android, integrating various performance and graphics optimizations. (source: wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md)
+- [[entities/lazaer-yzy-ds3-recomp]]: This project aims to recompile and patch Dark Souls 3 for Android, integrating various performance and graphics optimizations. (source: wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md)
 
 
 
