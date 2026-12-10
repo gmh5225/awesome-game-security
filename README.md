@@ -817,8 +817,18 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DrNseven/VulkanWallhack [Vulkan hook DLL (MinHook) for model stride bruteforce and in-game wallhack toggles; inject early into Vulkan titles]
 - https://github.com/Sh0ckFR/Universal-Dear-ImGui-Hook
 - https://github.com/Halen84/ImGuiRDR2Hook
+- https://github.com/GrouseAnnihilate/battlefield-6-tool-2026 [Battlefield 6 cheat with ESP, no recoil, and aimbot.]
+- https://github.com/Escanorrepo/VALORANT-RoomLens-contributors [Fast on-screen VALORANT room code OCR.]
+- https://github.com/Harborclaamend/gta-5-online-tool-2026 [GTA 5 Online Tool with Wallhack, Fly Hack, No Recoil.]
+- https://github.com/StitchCarpenterDone/counter-strike-2-software-2026 [Counter-Strike 2 software with Radar, No Recoil, Speedhack.]
+- https://github.com/Megaphistrainer/battlefield-6-cheat-download [Battlefield 6 cheat with ESP, aimbot and radar.]
 
 ## Cheat
+- https://github.com/GrouseAnnihilate/battlefield-6-tool-2026 [Battlefield 6 cheat with ESP, no recoil, and aimbot.]
+- https://github.com/Escanorrepo/VALORANT-RoomLens-contributors [Fast on-screen VALORANT room code OCR.]
+- https://github.com/Harborclaamend/gta-5-online-tool-2026 [GTA 5 Online Tool with Wallhack, Fly Hack, No Recoil.]
+- https://github.com/StitchCarpenterDone/counter-strike-2-software-2026 [Counter-Strike 2 software with Radar, No Recoil, Speedhack.]
+- https://github.com/Megaphistrainer/battlefield-6-cheat-download [Battlefield 6 cheat with ESP, aimbot and radar.]
 
 > Linux Kernel Explorer
 - https://github.com/zodiacon/KernelBrowser [A native Windows (C++/WTL) browser for the Linux kernel sources, allowing navigation and analysis.]
@@ -4549,6 +4559,11 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/STS78721/SkywardTears [A project to run Zelda: Tears of the Kingdom (Switch) natively on Windows, featuring a 'Celestial F1 menu' for potential game modifications.]
 
 ## Anti Cheat
+- https://github.com/ardazgn/netguard [Static security scanner for FiveM Lua resources.]
+- https://github.com/EverVerity/AtlasAC [Zero-trace desktop anti-cheat scanner.]
+- https://github.com/hyperastro/osuVendetta [AI anti-cheat for osu!.]
+- https://github.com/satyam0N/free-minecraft-anticheat-plugin [Free Minecraft AntiCheat plugin with 27 checks.]
+- https://github.com/EverVerity/AtlasAC-Mobile [On-device Android anti-cheat scanner.]
 - https://github.com/aeyakovenko/lean-svm-jit [Formally verified sBPF to x86-64 JIT compiler with strong security guarantees against exploits and undefined behavior, relevant for hardening game environments or anti-cheat systems.]
 > Guide
 - [How Kernel Anti-Cheats Work: A Deep Dive into Modern Game Protection](https://s4dbrd.github.io/posts/how-kernel-anti-cheats-work)
@@ -5728,6 +5743,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/MS-Vulnerable-Driver-List [Convert Microsoft's blocklist to a hash list]
 
 ## Some Tricks
+- https://github.com/DhruvDagarREAL/Obsidian-Reverse-Engineering [Obsidian reverse engineering for security boundaries.]
+- https://github.com/pabeda1337/vmp-unpacker [Static VMProtect unpacker.]
 > Windows Ring0
 - https://www.unknowncheats.me/forum/general-programming-and-reversing/495279-messagebox-kernel-mode.html [Msgbox]
 - https://back.engineering/01/12/2020/ [Page Table Manipulation]
