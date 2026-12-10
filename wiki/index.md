@@ -93,6 +93,7 @@
 - [[harborclaamend-gta-5-online-tool-2026]]
 
 ## Entities
+- [[grouseannihilate-battlefield-6-tool-2026]]
 - [[megaphistrainer-battlefield-6-cheat-download]]
 - [[megaphistrainer-battlefield-6-cheat-download]]
 - [[counter-strike-2-software-2026]]
