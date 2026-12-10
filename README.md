@@ -5880,6 +5880,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/yardenshafir/cet-research [CET]
 - https://github.com/gmh5225/CET-win10 [CET]
 - [HyperGuard](https://windows-internals.com/hyperguard-secure-kernel-patch-guard-part-1-skpg-initialization)
+- [OLEG x402 Tools](https://x402.fored.id/) - 90+ pay-per-call DevSecOps, DNS/TLS, webhook security, JSON Schema, GitHub supply-chain & technical SEO audit endpoints over Base USDC HTTP 402 and Streamable HTTP MCP (`https://x402.fored.id/mcp`), plus a free 10s web security scan at [fored.id/audit](https://fored.id/audit).
 - https://github.com/gmh5225/QueryShadowStack [Shadow Stack]
 - https://github.com/synacktiv/windows_kernel_shadow_stack [Shadow Stack]
 - https://namazso.github.io/x86/html/INCSSPD_INCSSPQ.html [CET]
