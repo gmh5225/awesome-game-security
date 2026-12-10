@@ -48,7 +48,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 
 *   **Toolkits for Research:** Projects like `shywolf91/aos-demo-toolkit` provide tools for parsing, rendering, and aim forensics research, which are relevant for anti-cheat analysis. (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
 *   **Server-Side Anti-Cheat:** Implementations like GuardAC for Minecraft analyze player behavior and game data on the server to detect and prevent cheating. (source: wiki/sources/descriptions/luyuwang957-stack__guardac-minecraft-anti-enhancement.md)
-    Another example is [[entities/ltx-fivem-anticheat]], designed for FiveM servers, offering server-side protections and an Event Shield. (source: wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md)
+    Another example is [[entities/ltxac-ltx-fivem-anticheat]], designed for FiveM servers, offering server-side protections and an Event Shield. (source: wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md)
     [[entities/volcano-ac-core]] is a Roblox-specific anti-cheat system that uses a modular architecture for customizable detection and reversible enforcement. (source: wiki/sources/descriptions/jessesmithkind321-dev__Volcano-AC-Core.md)
 
 ## Analysis and Bypass

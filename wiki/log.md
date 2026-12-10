@@ -1,6 +1,5 @@
 
-- Ingested description:aeyakovenko/lean-svm-jit
-  - Created `wiki/entities/lean-svm-jit.md`
-  - Updated `wiki/overviews/anti-cheat.md`
-  - Updated `wiki/overviews/game-hacking.md`
-  - Updated `wiki/index.md`
+- Linted wiki
+  - Date: 2026-12-10
+  - Fixed `wiki/index.md` entity entries.
+  - Fixed broken wikilink in `wiki/overviews/anti-cheat.md`.
