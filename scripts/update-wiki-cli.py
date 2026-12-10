@@ -751,7 +751,9 @@ Date: {today}
 
 Steps:
 1. Read wiki/index.md and list files under wiki/overviews, wiki/concepts, wiki/entities.
-2. Fix index.md so it matches files on disk (add missing, remove dead entries).
+2. Update wiki/index.md only by adding pages that exist on disk but are missing,
+   and by removing links whose target file does not exist. Keep every remaining
+   bullet's text and order. Do not rewrite, summarize, or replace the index.
 3. Spot-check wikilinks on overview pages; fix broken [[links]] when the target
    clearly exists under another name, or remove dead links.
 4. Do not invent large new content. Prefer structural repairs.

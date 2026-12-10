@@ -853,7 +853,9 @@ def section_exists_in_readme(
     if cat not in heading_index:
         return False
     if sub is None:
-        return True
+        # A category that already has `>` lines is not a valid placement.
+        # Bullets belong under a subcategory, not between `##` and `> Guide`.
+        return len(heading_index[cat]) == 0
     return sub in heading_index[cat]
 
 
@@ -888,9 +890,12 @@ Shortlist ONLY if ALL hold:
   OR obfuscation / packer / binary protection / hardening relevant here)
 - Not empty stub, spam, pure mirror, adware, or unrelated megaproject
 - Not a near-duplicate of something already in README
-- You can name an EXISTING README section for it:
-  format exactly like `## Category > Subcategory` or `## Category`
-  (Category/Subcategory must already exist in README.md — do not invent sections)
+- You can name an EXISTING README section for it.
+  Format: `## Category > Subcategory` when that category has `>` lines.
+  A bare `## Category` is valid only when the category has no subcategories.
+  Category and subcategory must already exist — do not invent sections.
+  `Guide` is only for guides, write-ups, and tutorials. Scanners, cheats,
+  plugins, and utilities do not go in Guide, and never above the first `>`.
 
 Reject when uncertain. Precision over recall.
 
@@ -952,8 +957,10 @@ Confirm (approve) ONLY if ALL hold; otherwise reject in this pass.
 
 If you confirm one or more repos:
 1. Edit ONLY `README.md`
-2. Insert each confirmed repo as ONE line in the correct existing section:
+2. Insert each confirmed repo as ONE line under the matching existing `>` subcategory:
    `- https://github.com/owner/repo [brief description]`
+   If the category has subcategories, do not place the line under the bare `##` heading
+   and do not place it above the first `>`. `Guide` is only for guides and write-ups.
 3. Description must be short and accurate; do not invent features
 4. Do not reorder unrelated entries; insert near related items when obvious
 5. Do not touch Contents/TOC
@@ -1166,7 +1173,7 @@ def load_or_salvage_pass_json(
 ) -> dict[str, Any] | None:
     """Load the pass file, or recover it when the model only printed JSON.
 
-    gemini-2.5-flash often exits 0 after pasting screen.json / decision.json
+    The SDK model often exits 0 after pasting screen.json / decision.json
     into the assistant message and never writes the file. The review then
     dies with "missing/invalid" even though the document is in the log.
     """

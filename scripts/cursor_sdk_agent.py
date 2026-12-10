@@ -20,7 +20,7 @@ except ImportError:
         "Install with: python3 -m pip install 'cursor-sdk>=1.0.26'"
     )
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash"
 
 # Transient Cursor / upstream capacity errors — retry with backoff.
 # CI logs show bare ``([resource_exhausted] Error)`` with no wiki edits.
