@@ -9,6 +9,7 @@ sources:
   - wiki/sources/descriptions/anbox__anbox.md
   - wiki/sources/descriptions/anbox__anbox.md
   - wiki/sources/descriptions/EpicGames__lore.md
+  - wiki/sources/descriptions/EverVerity__AtlasAC-Mobile.md
 updated: 2026-12-10
 confidence: high
 ---
