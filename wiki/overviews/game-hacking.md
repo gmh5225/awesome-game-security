@@ -29,7 +29,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Debugging and [[wiki/concepts/dynamic-binary-instrumentation | dynamic-binary-instrumentation]] (DBI):** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
 *   **Launcher Abuser:** Exploiting vulnerabilities or features in game launchers to bypass security measures or inject cheats.
 *   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.
-*   **Kernel Explorers:** Utilizing tools like [[windows-kernel-explorer]] and [[linux-kernel-explorer]] to inspect and interact with the operating system kernel for advanced hacking.
+*   **Kernel Explorers:** Utilizing tools like [[windows-kernel | windows-kernel-explorer]] and [[linux-kernel | linux-kernel-explorer]] to inspect and interact with the operating system kernel for advanced hacking.
 *   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading) and iOS (e.g., jailbreak).
 *   **Console-Specific Hacking:** Techniques tailored to specific console platforms.
 *   **[[dma-attack]]:** Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
