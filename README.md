@@ -1091,6 +1091,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/BataBo/ACEPatcher [.NET Patcher]
 - https://github.com/waryas/KACE [Emulate Drivers in RING3 with self context mapping or unicorn]
 - https://github.com/Qfrost911/KACE [Emulate Drivers in RING3 with self context mapping or unicorn]
+- https://github.com/mrexodia/driver_unpacking [User-mode emulation framework for Windows kernel drivers to facilitate analysis and unpacking of driver binaries in x64dbg using a fake ntoskrnl.exe mockup]
 - https://github.com/VollRagm/PTView [Browse Page Tables on Windows]
 - https://github.com/iBotPeaches/Apktool [Apk]
 - https://github.com/user1342/Obfu-DE-Scate [Apk]
@@ -1269,6 +1270,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/alexbevi/ghidra-manager [CLI to install Ghidra, manage plugins (incl. GhidraMCP), launch projects, and compare binaries]
 - https://github.com/LaurieWired/Malimite [iOS and macOS Decompiler]
 - https://github.com/azw413/Glass [Rust mobile-first disassembler for APK/DEX/smali and AArch64 .so/.dylib; CFG, xref, CLI/MCP automation]
+- https://github.com/cocomelonc/unaot [CLI parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers with symbol recovery, relocations decoding, and a Ghidra loader]
 - https://github.com/0xbigshaq/apatchy [Fuzzing Framework for Apache HTTPD Server]
 - https://github.com/HullaBrian/ttd-capa-cpp [TTD capa]
 - https://binarybacktrace.com/tools/rubber_room [Rubber Room, a browser tool for PE analysis, x86-64 disassembly, decompilation and Win32 emulation; alpha, nothing is uploaded]
@@ -3300,7 +3302,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DrNseven/D3D11-Wallhack
 
 > HWID
-- https://github.com/rhinkcaff/The-Void [A C# HWID spoofer for Windows featuring temporary and permanent spoofing modes modifying SMBIOS, disk, MAC, GPU, and registry identifiers.]
 - https://github.com/CashierScissors/HWID-Spoofer-robrun-rust-tarkov-fortnite [A kernel-driver HWID spoofer that bypasses BattlEye, Xenuine, and Easy Anti-Cheat for various games.]
 - https://github.com/dword64/Ow-Anti-Flag
 - https://github.com/btbd/hwid
