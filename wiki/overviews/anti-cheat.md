@@ -45,7 +45,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.
 *   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like mixed boolean-arithmetic, control flow flattening, binary packing, anti-disassembly, obfuscation engines, and fixing VMProtect/Themida/OLLVM.
 *   **Code Integrity:** Ensuring that game files and memory are not tampered with. This involves page protection, CLR protection, dump fixes, encrypting variables, and lazy importing.
-*   **[[driver-signature-enforcement | Driver Signature Enforcement]]:** On Windows, requiring kernel-mode drivers to be digitally signed, complicating the use of unsigned cheat drivers. This includes PatchGuard-related protections.
+*   [[driver-signature-enforcement | Driver Signature Enforcement]]: On Windows, requiring kernel-mode drivers to be digitally signed, complicating the use of unsigned cheat drivers. This includes PatchGuard-related protections.
 *   **Game Engine Protection:** Specific measures implemented within game engines (e.g., Unreal, Unity, Source, Roblox) to deter hacking.
 *   **Compile Time Protections:** Implementing security measures during the compilation process, which can include Anti-Cheat Programming techniques.
 *   **Shellcode Engine & Tricks:** Using dynamic shellcode and advanced execution tricks to evade detection.
