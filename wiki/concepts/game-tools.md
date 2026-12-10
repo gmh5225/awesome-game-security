@@ -4,7 +4,7 @@ kind: concept
 topics: [game-development, game-hacking]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-09
+updated: 2026-12-10
 confidence: medium
 ---
 
@@ -27,3 +27,4 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   `PixiEditor`: Universal Editor for 2D needs.
 *   `fivem-backdoor-scanner`: Static scanner for FiveM/RedM server resources.
 *   `spyder`: Greybel multi-purpose in-game toolkit for Grey Hack.
+*   [[valorant-roomlens-contributors]]: Local on-screen OCR utility to quickly identify and copy in-game room codes from gameplay or video feeds without anti-cheat interaction. (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)

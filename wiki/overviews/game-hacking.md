@@ -13,6 +13,7 @@ sources:
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
   - wiki/sources/descriptions/STS78721__SkywardTears.md
   - wiki/sources/descriptions/JaceG__ThorDex.md
+  - wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md
 updated: 2026-12-10
   - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
   - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
@@ -59,3 +60,4 @@ Understanding game development practices, including engine architecture, scripti
 ## Game Tools
 Various tools assist in game hacking, ranging from generic reverse engineering suites (e.g., ida-pro, ghidra, [[x64dbg]]) to game-specific utilities for asset extraction, memory scanning, and process manipulation.
 *   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[skywardtears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)
+*   **VALORANT RoomLens:** An external Python/Qt on-screen OCR tool to capture and copy room codes without process memory or anti-cheat interaction. [[valorant-roomlens-contributors]] (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)
