@@ -1025,6 +1025,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/lightview/fnv-speedhack [Fallout: New Vegas speed control via NVSE plugin, dinput8 proxy, and optional Steam Deck Decky paddles]
 
 > RE Tools
+- https://github.com/bootleg/ret-sync [Synchronizes debugging sessions (WinDbg, GDB, LLDB, x64dbg) with major disassemblers including IDA Pro, Ghidra, and Binary Ninja.]
 - https://github.com/DhruvDagarREAL/Obsidian-Reverse-Engineering [Obsidian reverse engineering for security boundaries.]
 - https://dogbolt.org
 - https://github.com/msd0pe-1/cve-maker [Tool to find CVEs and Exploits]
@@ -1540,6 +1541,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Fox2Code/FoxMagiskModuleManager [A module manager for Magisk]
 - https://github.com/MMRLApp/WebUI-X-Portable [Portable Android app providing the MMRL WebUI X interface for browsing, installing, and managing Magisk/APatch/KernelSU modules]
 - https://github.com/zelect0r/zamr [Curated MMRL module repository for Magisk/KernelSU/APatch (Play Integrity Fix, Zygisk, root-hide, TEESimulator)]
+- https://github.com/zelect0r/zamr-app [An open-source companion Android application to browse, install, and manage systemless modules for Magisk, KernelSU, and APatch.]
 - https://github.com/zelect0r/rdes [Magisk/KernelSU/APatch module to toggle root off for daily use and restore via OrangeFox ramdisk hook, with multilingual WebUI]
 - https://github.com/Yass5002/magisk-hub [Active-source directory and static site for Magisk/KernelSU/APatch modules with schema validation and automated release sync]
 - https://github.com/stupidgiraffe/android-root-feed-bridge [RootAtlas: auto-synced federated index of MMRL, KernelSU Next, and independent Android root module repositories]
@@ -3172,6 +3174,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DeckCheatz/DeckCheatz [AGPL Rust trainer launcher for Steam Deck and Linux with Flatpak/Nix packaging and Proton/Wine-friendly trainer UI]
 - https://github.com/Qiming-Liu/Decky-Game-Cheats-Manager [Decky Loader plugin to search, download, and launch Game Cheats Manager trainers on Steam Deck with Proton sidecars and per-game associations]
 - https://github.com/linconlou/wemod-deck-companion [Python Linux and Steam Deck launcher companion to run WeMod trainers through Proton/Wine with game detection and overlay UI]
+- https://github.com/SLAYER-CODE/RGC2.0-war3.exe-Linux [A reproducible installation guide and launcher scripts to run Warcraft III and Ranked Gaming Client (RGC) anti-cheat on Linux under Wine.]
 
 > Anti Screenshot
 - https://github.com/KANKOSHEV/NoScreen [Hide Window]
@@ -3806,6 +3809,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/fail46/OHack [An open-source hack for World of Warcraft]
 - https://github.com/adde88/SkyEngine [Wow Lua Unlocker]
 - https://github.com/gmh5225/WOW-WowAutoFishing [Auto Fishing]
+- https://github.com/Lunat1q/PatNagle [An external visual fishing bot for World of Warcraft that leverages pixel-scanning computer vision without memory reading or injection.]
 
 > Game:Warcraft III
 - https://github.com/stijnherfst/HiveWE [editor]
@@ -5511,6 +5515,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/iqrw0/DieDMAProtection [IOMMU]
 - https://github.com/tandasat/HelloIommuPkg [The sample DXE runtime driver demonstrating how to program DMA remapping]
 - https://github.com/grimh3xx/dmaguard [Read-only Rust CLI auditing host DMA exposure via ACPI DMAR/IVRS, Kernel DMA Protection, Thunderbolt policy, and IOMMU posture]
+- https://github.com/TyTonTech/TyTonDetector [A Windows desktop app in Rust that scans the operating system to detect Direct Memory Access (DMA) cheat hardware, unauthorized drivers, and HWID spoofers.]
 - https://github.com/ekknod/drvscan [Scanner]
 - https://github.com/gmh5225/PCIE-Detector [Config Space]
 
@@ -5631,6 +5636,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/codedevdev/irontrace [Windows hardware and forensic integrity scanner for game-server anti-cheat with DMA/PCIe/USB watchlists and explainable integrity reports]
 - https://github.com/hawkeye-Leo/hawkeye [Official GitHub Pages site for Hawkeye — Windows kernel security and anti-cheat research console with live probing, ETW, and automated detection reports (GPL source in hawkeye-community)]
 - https://github.com/winzysss/JarAnalyzer [Windows Minecraft screenshare cheat forensics scanner — MFT-walks disks, scans JAR constant pools against blacklists, flags obfuscated archives, exports evidence reports]
+- https://github.com/EverVerity/Kami-InjectionFucker [A deep forensic analysis and JVM injection detection engine designed for Minecraft screenshare verification.]
 - https://github.com/ItzMeow80/jvm-inspector [PowerShell Minecraft screenshare forensics: live JVM audit (javaagents, injection flags) plus disk scans for renamed/repacked jars and cheat signatures]
 - https://github.com/saturnus25/EZCatch [Portable Windows Rust/.NET Minecraft Java screenshare scanner for cheat JARs, running instances, JVM artifacts, and exportable HTML/JSON evidence reports]
 - https://github.com/robinb7610-rgb/glowsmp-ss [Read-only PowerShell Minecraft screenshare for Glow SMP: one-time Discord codes, cheat signature scans, and staff-channel reports]
