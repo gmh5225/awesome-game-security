@@ -19,6 +19,13 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
 
 ## Tools and Techniques
 
+*   **Static Unpackers:**
+    *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
+
+*   **Static Unpackers:**
+    *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
+
+
 Many specialized tools and techniques are used in reverse engineering for game security:
 
 *   **Disassemblers/Decompilers:**

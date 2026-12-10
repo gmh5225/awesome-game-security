@@ -26,6 +26,7 @@
 - [[task-scheduler]]
 - [[unreal-object-model]]
 - [[vanguard]]
+- [[vmprotect]]
 - [[wavefront-obj]]
 - [[world-to-screen]]
 - [[xbox]]
@@ -89,6 +90,7 @@
 - [[binary-evidence]]
 
 ## Entities
+- [[pabeda1337__vmp-unpacker]]
 - [[zygisk-imgui-modmenu]]
 - [[zygisk-magiskhide]]
 - [[zygisk-memdump]]
