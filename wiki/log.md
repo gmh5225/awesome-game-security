@@ -1,1 +1,2 @@
 - [2026-12-09] Linted wiki/index.md and updated entries for Overviews, Concepts, and Entities sections. Fixed wikilink in wiki/overviews/graphics-api.md.
+- [2026-12-10] Ingested `readme:categories` and updated `wiki/overviews/README-categories.md`.

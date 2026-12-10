@@ -1,5 +1,11 @@
 ---
 title: Reverse Engineering
+kind: overview
+topics: [reverse-engineering]
+sources:
+  - wiki/sources/README-categories.md
+updated: 2026-12-10
+confidence: medium
 ---
 # Reverse Engineering
 
@@ -31,7 +37,6 @@ Many specialized tools and techniques are used in reverse engineering for game s
 *   **Frameworks/Plugins:**
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[entities/malpedia-flossed-plugin]])
-
 
 For example, [[entities/thebozos-breath-of-fire-dragon-quarter-recomp]]
 

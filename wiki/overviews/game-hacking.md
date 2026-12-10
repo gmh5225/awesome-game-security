@@ -13,7 +13,7 @@ sources:
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
   - wiki/sources/descriptions/STS78721__SkywardTears.md
   - wiki/sources/descriptions/JaceG__ThorDex.md
-updated: 2026-12-09
+updated: 2026-12-10
   - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
 confidence: high
 ---
@@ -22,30 +22,28 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 
 ## Core Hacking Techniques
 *   **Memory Editing:** Modifying values in a game's runtime memory (e.g., health, ammo, coordinates).
-*   **Reverse Engineering:** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves tools like disassemblers, debuggers, and decompilers.
+*   **Reverse Engineering (RE Tools):** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves specialized RE tools like disassemblers, debuggers, and decompilers. Techniques include handling mixed boolean-arithmetic, fixing protections like VMP, Themida, and OLLVM.
 *   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state. This includes tools for packet capture and parsing.
 *   **Code Injection:** Injecting custom code into a running game process to modify its behavior.
-*   **Debugging and Dynamic Binary Instrumentation:** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
+*   **Debugging and Dynamic Binary Instrumentation (DBI):** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
 *   **Launcher Abuser:** Exploiting vulnerabilities or features in game launchers to bypass security measures or inject cheats.
 *   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.
-*   **Windows Kernel Explorer / Linux Kernel Explorer:** Utilizing tools to inspect and interact with the operating system kernel for advanced hacking.
-*   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, terminal emulators, file/memory explorers, application/kernel CVEs, bootloader bypass, key attestation, custom ROMs, device trees, kernel source, root, kernel driver development, network exploration, cellular/SIM manipulation, memory loading) and iOS (e.g., jailbreak).
+*   **Kernel Explorers:** Utilizing tools like Windows Kernel Explorer and Linux Kernel Explorer to inspect and interact with the operating system kernel for advanced hacking.
+*   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading) and iOS (e.g., jailbreak).
 *   **Console-Specific Hacking:** Techniques tailored to specific console platforms.
 *   **DMA Attacks:** Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
 - [[entities/roblox]]
-*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
+*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-the-ft-auto-6-game-save-editor]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
 ## Types of Cheats
 Common game cheats include:
 *   **Aimbots:** Automatically target enemies. For example, the [[entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
-*   **Dune Awakening Helper**: An undetected private cheat for Dune: Awakening, offering God Mode, infinite resources, flight, item spawning, and sandworm control. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakening-helper-2026.md)
+*   **Dune Awakening Helper**: An undetected private cheat for Dune: Awakening, offering God Mode, infinite resources, flight, item spawning, and sandworm control. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakenin-g-helper-2026.md)
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
 *   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.
-*   **Custom Launchers / Game Modification Tools:** Tools that allow users to launch modified versions of games or apply custom patches and alterations.
-
 *   **Custom Launchers / Game Modification Tools:** Tools that allow users to launch modified versions of games or apply custom patches and alterations.
 
 ## Game Development Context

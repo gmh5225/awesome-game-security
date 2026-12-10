@@ -4,7 +4,7 @@ kind: overview
 topics: [emulation]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-09
+updated: 2026-12-10
   - wiki/sources/descriptions/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md
 confidence: medium
 ---
@@ -16,9 +16,14 @@ Emulation involves running software designed for one system on a different syste
     *   **Windows Emulator:** Running Windows applications or the entire OS within another environment. This includes hypervisor-based emulators or user-mode emulators.
     *   **Linux Emulator:** Running Linux applications or environments.
     *   **Android Emulator:** Running Android apps or the Android OS, often used for mobile game development, testing, and sometimes for bypassing mobile anti-cheats.
-    *   **iOS Emulator:** Running iOS apps or the iOS environment, primarily for development and testing.
+    *   **IOS Emulator:** Running iOS apps or the iOS environment, primarily for development and testing.
 *   **Game Console Emulators:**
-    *   **Game Boy, GameCube/Wii, Nintendo 3DS, Nintendo Switch, Xbox, PlayStation Emulators:** Software that replicates the hardware and software environment of various game consoles. These are often used for playing older games, but can also be platforms for cheat development and analysis of game internals without modifying original hardware.
+    *   **Game Boy:** Emulation and hacking specific to Game Boy systems.
+    *   **GameCube/Wii:** Emulation and hacking specific to GameCube and Wii systems.
+    *   **Nintendo 3DS:** Emulation and hacking specific to Nintendo 3DS systems.
+    *   **Nintendo Switch:** Emulation and hacking specific to Nintendo Switch systems.
+    *   **Xbox:** Emulation and hacking specific to Xbox systems.
+    *   **PlayStation:** Emulation and hacking specific to PlayStation systems.
 
 ## Security Concerns
 *   **Anti-Cheat Bypass:** Emulated environments can often circumvent hardware-based anti-cheat checks or provide easier access to game memory and processes.

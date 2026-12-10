@@ -251,7 +251,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Il2cppdumper](wiki/entities/zygisk-il2cppdumper.md)
 - [Zygisk Il2cppfucker](wiki/entities/zygisk-il2cppfucker.md)
 - [Zygisk Imgui Menu](wiki/entities/zygisk-imgui-menu.md)
-- [Zygisk Imgui Mod Menu](wiki/entities/zygisk-imgui-mod-menu.md)
+- [Zygisk Imgui Mod Menu](wiki/entities/zygisk-imgui-modmenu.md)
 - [Zygisk Imgui Modmenu](wiki/entities/zygisk-imgui-modmenu.md)
 - [Zygisk Magiskhide](wiki/entities/zygisk-magiskhide.md)
 - [Zygisk Memdump](wiki/entities/zygisk-memdump.md)

@@ -4,48 +4,48 @@ kind: overview
 topics: [readme]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-09
+updated: 2026-12-10
 confidence: medium
 ---
 
-This page provides an overview of the top-level categories extracted from the `README.md` file, which serve as a high-level organization for the `awesome-game-security` project. Each category maps to a major section in the main `README.md` and contains a collection of related resources and links.
+This page lists the top-level categories extracted from the `README.md` file, which organize the `awesome-game-security` project.
 
 ## Categories
 
-*   **NeverC & NeverD — Your Compiler & Decoder for the AI Era**: This section likely introduces a tool or concept related to AI-powered compilation and decoding, indicating advanced tooling within the game security context.
-*   **Game Engine**: Focuses on various game engines, their components, plugins, and detection methods. Crucial for understanding the foundational software frameworks of games.
-*   **Mathematics**: Covers mathematical concepts and libraries relevant to game development and security, often underpinning physics, graphics, and AI.
-*   **Renderer**: Deals with rendering libraries and techniques, including modern graphics APIs and their application in game visuals. This category often touches upon how graphics are manipulated for both legitimate and illegitimate purposes.
-*   **3D Graphics**: Specific to the creation and manipulation of three-dimensional graphics, a fundamental aspect of modern games and a common area for visual cheats.
-*   **AI**: Explores artificial intelligence in games, ranging from NPC behavior to AI-powered anti-cheat systems and asset generation.
-*   **Image Codec**: Covers image encoding and decoding technologies, which are relevant for asset management and potentially for analyzing game assets.
-*   **Wavefront Obj**: Focuses on the Wavefront .obj file format, commonly used for 3D models.
-*   **Task Scheduler**: Relates to task scheduling within game environments, which can be relevant for performance optimization and understanding game loop mechanics.
-*   **Game Network**: Addresses the networking aspects of multiplayer games, including protocols, packet manipulation, and security concerns like authentication and DDoS protection.
-*   **PhysX SDK**: Dedicated to NVIDIA's PhysX SDK, a popular physics engine used in many games.
-*   **Game Develop**: A broad category encompassing general game development guides, AI agents, asset management, hot patching, testing, and various development tools.
-*   **Game Assets**: Covers the creation and management of game assets, including 2D sprites, 3D models, and their associated tooling.
-*   **Game Hot Patch**: Mechanisms for deploying updates and fixes to live games.
-*   **Game Testing**: Methodologies and tools for quality assurance, including functional testing, performance testing, and security testing.
-*   **Game Tools**: Utilities and software used to aid game development, such as level editors, profilers, and debugging tools.
-*   **Game Manager**: Software for managing game libraries, installations, and updates.
-*   **Game CI**: Continuous Integration practices for game development.
-*   **DirectX**: Microsoft's suite of APIs for multimedia and game programming on Windows and Xbox, including graphics, input, and sound.
-*   **OpenGL**: A cross-platform API for 2D and 3D graphics rendering.
-*   **Vulkan**: A low-overhead, cross-platform 3D graphics and compute API.
-*   **Cheat**: A comprehensive section covering various game hacking techniques, types of cheats, and mobile/console-specific hacking methods.
-*   **Anti Cheat**: Focuses on systems and techniques designed to prevent and detect cheating in video games, including detection mechanisms, protection techniques, and analysis methods.
-*   **Some Tricks**: A collection of low-level exploitation techniques and "tricks" relevant to game security, often operating at the kernel level.
-*   **Windows Security Features**: Covers security features within the Windows operating system that impact game and anti-cheat development, such as HVCI, PatchGuard, and DSE.
-*   **WSL**: Discusses the Windows Subsystem for Linux and its implications for game security.
-*   **WSA**: Covers the Windows Subsystem for Android and its relevance to game security.
-*   **Windows Emulator**: Focuses on emulating Windows environments.
-*   **Linux Emulator**: Focuses on emulating Linux environments.
-*   **Android Emulator**: Focuses on emulating Android environments.
-*   **IOS Emulator**: Focuses on emulating iOS environments.
-*   **Game Boy**: Emulation and hacking specific to Game Boy systems.
-*   **GameCube/Wii**: Emulation and hacking specific to GameCube and Wii systems.
-*   **Nintendo 3DS**: Emulation and hacking specific to Nintendo 3DS systems.
-*   **Nintendo Switch**: Emulation and hacking specific to Nintendo Switch systems.
-*   **Xbox**: Emulation and hacking specific to Xbox systems.
-*   **PlayStation**: Emulation and hacking specific to PlayStation systems.
+*   **NeverC & NeverD — Your Compiler & Decoder for the AI Era**
+*   **Game Engine**: Guide; Source; Game Engine Plugins:Unreal; Game Engine Plugins:Unity; Game Engine Plugins:Godot; Game Engine Plugins:Lumix; Game Engine Detector
+*   **Mathematics**
+*   **Renderer**
+*   **3D Graphics**
+*   **AI**
+*   **Image Codec**
+*   **Wavefront Obj**
+*   **Task Scheduler**
+*   **Game Network**: Guide; Source; JWT / Auth Token; Location / Geocoding
+*   **PhysX SDK**
+*   **Game Develop**: Guide; Source; MCP server; MCP server security; AI Agents
+*   **Game Assets**
+*   **Game Hot Patch**
+*   **Game Testing**
+*   **Game Tools**
+*   **Game Manager**
+*   **Game CI**
+*   **DirectX**: Guide; Hook; Tools; Emulation; Compatibility; Overlay
+*   **OpenGL**: Guide; Source; Hook
+*   **Vulkan**: Guide; API; Hook
+*   **Cheat**: Linux Kernel Explorer; Guide; Debugging; Packet Sniffer&Filter; Packet Capture&Parse; SpeedHack; RE Tools; Mixed boolean-arithmetic; Fix VMP; Fix Themida; Fix OLLVM; Dynamic Binary Instrumentation; Launcher Abuser; PatchGuard-related; Driver Signature enforcement; Windows Kernel Explorer; Linux Kernel Explorer; Magisk; Xposed; Frida; Hook ART(android); Hook syscall(android); Android Terminal Emulator; Android File Explorer; Android Memory Explorer; Android Application CVE; Android Kernel CVE; Android Bootloader Bypass; Android Key Attestation; IoT / Smart devices; Android ROM; Android Device Trees; Android Kernel Source; Android Root; Android Kernel driver development; Android Kernel Explorer; Android Kernel Driver; Android Network Explorer; Cellular / SIM; Android memory loading
+*   **Anti Cheat**: Guide; Stress Testing; Driver Unit Test Framework; Anti Debugging; Page Protection; Binary Packer; CLR Protection; Anti Disassembly; Sample Unpacker; Dump Fix; Encrypt Variable; Lazy Importer; Anti-Cheat Programming; Compile Time; Shellcode Engine & Tricks; Obfuscation Engine; Screenshot; Game Engine Protection:Unreal; Game Engine Protection:Unity; Game Engine Protection:Source; Open Source Anti Cheat System; Analysis Framework; Detection:Hook; Detection:Memory Integrity; Detection:ShellCode; Detection:Attach; Detection:Triggerbot & Aimbot; Detection:Hide; Detection:Vulnerable Driver; Detection: Hacked Hypervisor; Detection:Virtual Environments; Detection:HWID; Detection:SpeedHack; Detection:Injection; Detection:Spoof Stack; Detection:ESP; Detection:DMA; Detection:Wall Hack; Detection:Obfuscation; Detection:Android root
+*   **Some Tricks**: Windows Ring0; Windows Ring3; Linux; Android
+*   **Windows Security Features**
+*   **WSL**
+*   **WSA**
+*   **Windows Emulator**
+*   **Linux Emulator**
+*   **Android Emulator**
+*   **IOS Emulator**
+*   **Game Boy**
+*   **GameCube/Wii**
+*   **Nintendo 3DS**
+*   **Nintendo Switch**
+*   **Xbox**
+*   **PlayStation**
