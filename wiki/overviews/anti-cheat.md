@@ -18,6 +18,7 @@ updated: 2026-12-10
 confidence: high
   - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
   - wiki/sources/descriptions/satyam0N__free-minecraft-anticheat-plugin.md
+  - wiki/sources/descriptions/EverVerity__AtlasAC.md
 ---
 
 Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system.
