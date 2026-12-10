@@ -4,8 +4,8 @@ kind: overview
 topics: [emulation]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-10
   - wiki/sources/descriptions/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md
+updated: 2026-12-10
 confidence: medium
 ---
 
@@ -13,16 +13,16 @@ Emulation involves running software designed for one system on a different syste
 
 ## Types of Emulation
 *   **Operating System Emulators:**
-    *   **Windows Emulator:** Emulating Windows environments using Wine, hypervisors (WHP), or user-space emulators (`brunodev85/winlator`, `x86matthew/WinVisor`, `momo5502/vmtrace`, `mojtabafalleh/emulator`, `binsnake/KUBERA`, `ShallowFeather/KDemu`, `noahware/kernemul`).
+    *   **Windows Emulator:** Emulating Windows environments using Wine, hypervisors (WHP), or user-space emulators (`rennerdo30/glassbone`, `brunodev85/winlator`, `x86matthew/WinVisor`, `momo5502/vmtrace`, `mojtabafalleh/emulator`, `binsnake/KUBERA`, `ShallowFeather/KDemu`, `noahware/kernemul`).
     *   **Linux Emulator:** Running x86-64 programs on other architectures like RISC-V Linux (`OFFTKP/felix86`).
-    *   **Android Emulator:** Tools for emulating Android devices, often for development or bypass (`Genymobile`, `anbox`, `reveny/Android-Compatibility-Layer`, `jwmcglynn/android-emulator`, `NKS1608/kiln-android-emulator`, `AbdurahmanAlmehdi/jidr`, `google/android-emulator-hypervisor-driver`, `ant4g0nist/rudroid`, `qemu-gvm/qemu-gvm`, `Droid-VM/DroidVM`, `quarkslab/AERoot`).
+    *   **Android Emulator:** Tools for emulating Android devices, often for development or bypass (`DestroyedTeam/NexusDroid`, `Genymobile`, `anbox`, `reveny/Android-Compatibility-Layer`, `jwmcglynn/android-emulator`, `NKS1608/kiln-android-emulator`, `AbdurahmanAlmehdi/jidr`, `google/android-emulator-hypervisor-driver`, `ant4g0nist/rudroid`, `qemu-gvm/qemu-gvm`, `Droid-VM/DroidVM`, `quarkslab/AERoot`).
     *   **IOS Emulator:** Emulating iOS environments on macOS or Windows (`ChefKissInc/qemu-apple-silicon`, `Lakr233/vphone-cli`, `zqxwce/vphone-ws`, `34306/vphone-aio`, `atomsprout/vphone-windows`, `jprx/darwin-vm`, `oosexgang/hackios-xnu-kernel`).
 *   **Game Console Emulators:**
     *   **Game Boy:** Emulators and related tools (`xkevio/kevboy`, `vojty/feather-gb`, `lidor30/pokedaisy`, `chrismaltby/gb-studio`, `ryanmsartor/rc2tools`, `kroy-the-rabbit/openfpga-GBC-cheats-ui`).
     *   **GameCube/Wii:** Emulators like Dolphin (`ioncodes/gecko`, `alishobeiri/gamecube-webgpu`, `simplysanatori/gc-wii-game-fixes`).
     *   **Nintendo 3DS:** Emulators and tools for 3DS systems (`Hydr8gon/3Beans`, `samaBR85/CTRComposer`, `samaBR85/OcarinaCTRComposer`, `simplysanatori/3ds-game-fixes`).
-    *   **Nintendo Switch:** Emulators and custom firmwares (`yuzu-mirror`, `Logboy2000/yuzu-archive`, `qqq26/nuzu`, `RemiPelloux/OpenSw`, `enjoyerofslop/droidplay-core`, `NspxMiguel/NXbox`, `niakw/ProsperoEden-Encore`, `CTCaer/hekate`, `Atmosphere-NX/Atmosphere`, `tomvita/SE-tools`, `jakcron/nstool`).
-    *   **[[concepts/xbox | Xbox]]**: Emulators and research for Xbox and Xbox 360 (`xemu-project/xemu`, `xenia-project/xenia`, `wmarti/xenia-mac`, `rexdex/recompiler`, `3bdull4h2008/mcla-pc`, `andeecollard/jsrf-recomp`, `wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp`, `megarohas/nhl-legacy-remaster`, `nefariousjosiah/WWE-SVR2009-RECOMP`, `IcyModz420/X360GameHack2025`, `exploits-forsale/collateral-damage`, `By90/XenonDumper`).
+    *   **Nintendo Switch:** Emulators and custom firmwares (`STS78721/SkywardTears`, `yuzu-mirror`, `Logboy2000/yuzu-archive`, `qqq26/nuzu`, `RemiPelloux/OpenSw`, `enjoyerofslop/droidplay-core`, `NspxMiguel/NXbox`, `niakw/ProsperoEden-Encore`, `CTCaer/hekate`, `Atmosphere-NX/Atmosphere`, `tomvita/SE-tools`, `jakcron/nstool`).
+    *   **[[concepts/xbox | Xbox]]**: Emulators and research for Xbox and Xbox 360 (`xemu-project/xemu`, `xenia-project/xenia`, `wmarti/xenia-mac`, `rexdex/recompiler`, `3bdull4h2008/mcla-pc`, `andeecollard/jsrf-recomp`, `wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp`, `megarohas/nhl-legacy-remaster`, `nefariousjosiah/WWE-SVR2009-RECOMP`, `IcyModz420/X360GameHack2025`, `exploits-forsale/collateral-damage`, `Byrom90/XenonDumper`).
     *   **PlayStation:** Research and tools for PS4 and PS5 (`DrYenyen/Drive-Cloning-For-PS4-PS5`, `flatz/620ddda6d64acca6d1c990dc3080ac0e`, `ps5-linux/ps5-linux-loader`, `zorde23/kyty-gpu-hybrid`, `Ston3dd/ReaperPy`, `NetVar1337/SlopStation`, `cragson/a53-code-exec`, `Gezine/BD-UN-JB`, `ntfargo/CSSFontFace-Exploit`, `ArabPixel/PSFree-Enhanced`, `AldySan/Remote-Package-Installer-NG`, `kromossomom-debug/orbis-web-manager`).
 
 ## Security Concerns
