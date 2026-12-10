@@ -1,0 +1,14 @@
+---
+title: Static Analysis
+kind: concept
+topics: [security, code-analysis]
+updated: 2026-12-10
+confidence: medium
+---
+# Static Analysis
+
+Static analysis is a method of computer program debugging that is done by examining the code without executing the program. This process helps detect potential vulnerabilities, bugs, and maintain coding standards before runtime. In game security, static analysis can be used to scan game resources or binaries for common exploit patterns, insecure configurations, or suspicious code structures.
+
+## Related Tools
+
+- [[ardazgn-netguard]] is a static security scanner for FiveM Lua resources.

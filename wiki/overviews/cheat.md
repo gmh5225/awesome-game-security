@@ -1,0 +1,26 @@
+---
+title: Cheat
+kind: overview
+topics: [cheat, game-hacking]
+sources:
+  - wiki/sources/README-categories.md
+updated: 2026-12-10
+confidence: high
+---
+
+Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with over 3000 links, indicating a broad and active area of research and development for both offensive and defensive security.
+
+## Major Cheating Categories
+
+*   **Platform-Specific Cheats:** Techniques and tools tailored for specific operating systems (e.g., [[windows-kernel | Windows Kernel Explorer]], Linux Kernel Explorer), mobile platforms (Android, iOS), or game consoles (Game Boy, GameCube/Wii, Nintendo 3DS, Nintendo Switch, Xbox, PlayStation).
+*   **Low-Level Exploits:** Cheats leveraging kernel-level access, root privileges (Magisk, Xposed), or hardware-based attacks ([[dma | DMA]]). This includes techniques like [[some-tricks | Windows Ring0/Ring3]] manipulation.
+*   **In-Game Manipulations:** Methods like SpeedHack, aimbots, ESP (Extra Sensory Perception), and wallhacks that directly alter game logic or provide hidden information.
+*   **Reverse Engineering Tools:** Use of tools like Ghidra, Frida, and debuggers to analyze game binaries, understand their internal workings, and identify vulnerabilities for cheat development.
+*   **Obfuscation Bypasses:** Techniques to counter anti-cheat obfuscation methods such as Fix Themida, Fix VMP, and Fix OLLVM. This involves Dynamic Binary Instrumentation.
+*   **Emulation-Based Cheating:** Utilizing [[emulation | emulators]] to run games in controlled environments where cheating is easier to implement and harder to detect.
+*   **Network-Based Cheats:** [[game-network | Packet Sniffer & Filter]] and Packet Capture & Parse for manipulating game network traffic.
+*   **Loader and Injection Techniques:** Methods for injecting cheat code into running game processes, often abusing legitimate system functionalities. This includes Launcher Abuser techniques.
+*   **PatchGuard-related:** Techniques to interact with or bypass Windows PatchGuard.
+*   **Driver Signature Enforcement:** Bypassing driver signature enforcement to load unsigned cheat drivers.
+*   **Mobile-Specific Cheats:** Techniques leveraging Magisk, Xposed, Frida, Hook ART (Android), Hook syscall (Android), Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading.
+*   **IoT / Smart devices:** Cheating in games on IoT or smart devices.

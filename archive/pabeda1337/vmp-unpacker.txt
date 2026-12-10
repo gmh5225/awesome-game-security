@@ -1,0 +1,1890 @@
+Project Path: arc_pabeda1337_vmp-unpacker_d93yp7_u
+
+Source Tree:
+
+```txt
+arc_pabeda1337_vmp-unpacker_d93yp7_u
+├── CMakeLists.txt
+├── README.md
+├── bytes.h
+├── detector.cpp
+├── detector.h
+├── entropy.cpp
+├── entropy.h
+├── includes.h
+├── io.cpp
+├── io.h
+├── lzma_decompress.cpp
+├── lzma_decompress.h
+├── main.cpp
+├── pattern.cpp
+├── pattern.h
+├── pe.cpp
+├── pe.h
+├── types.h
+├── unpacker.cpp
+├── unpacker.h
+├── vcpkg.json
+├── vmp_unpacker.sln
+├── vmp_unpacker.vcxproj
+└── vmp_unpacker.vcxproj.filters
+
+```
+
+`CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.25)
+project(vmp_unpacker LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(LibLZMA REQUIRED)
+
+add_executable(vmp_unpacker
+    main.cpp
+    pattern.cpp
+    entropy.cpp
+    pe.cpp
+    detector.cpp
+    lzma_decompress.cpp
+    unpacker.cpp
+    io.cpp
+    includes.h
+    types.h
+    bytes.h
+    pattern.h
+    entropy.h
+    pe.h
+    detector.h
+    lzma_decompress.h
+    unpacker.h
+    io.h
+)
+target_link_libraries(vmp_unpacker PRIVATE LibLZMA::LibLZMA)
+
+if(MSVC)
+    target_compile_options(vmp_unpacker PRIVATE /W4 /permissive- /Zc:__cplusplus)
+else()
+    target_compile_options(vmp_unpacker PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+```
+
+`README.md`:
+
+```md
+Static unpacker for VMProtect, supports 2.0.x-3.x.x
+
+# Usage
+vmp_unpacker.exe <input_file> <output_file>
+
+vmp_unpacker.exe example_input.exe example_output.exe
+
+```
+
+`bytes.h`:
+
+```h
+#pragma once
+
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+
+#include "types.h"
+
+namespace vmp {
+
+	template< std::unsigned_integral t >
+	[[nodiscard]] __forceinline constexpr t read_le( byte_view data, std::size_t offset ) noexcept {
+		t value{ };
+		for( std::size_t i = 0; i < sizeof( t ); ++i ) {
+			value |= static_cast< t >( std::to_integer< std::uint8_t >( data[ offset + i ] ) ) << ( i * 8 );
+		}
+		return value;
+	}
+
+	template< std::unsigned_integral t >
+	__forceinline constexpr void write_le( byte_span data, std::size_t offset, t value ) noexcept {
+		for( std::size_t i = 0; i < sizeof( t ); ++i ) {
+			data[ offset + i ] = static_cast< std::byte >( value & 0xFF );
+			value >>= 8;
+		}
+	}
+
+	[[nodiscard]] __forceinline constexpr std::byte    b ( std::uint8_t v ) noexcept { return std::byte{ v }; }
+	[[nodiscard]] __forceinline constexpr std::uint8_t u8( std::byte    v ) noexcept { return std::to_integer< std::uint8_t >( v ); }
+
+	[[nodiscard]] __forceinline constexpr std::uint32_t rol32( std::uint32_t v, unsigned n ) noexcept {
+		n &= 31;
+		return ( v << n ) | ( v >> ( ( 32 - n ) & 31 ) );
+	}
+
+}
+
+```
+
+`detector.cpp`:
+
+```cpp
+#include "includes.h"
+
+namespace vmp {
+
+	[[nodiscard]] std::string vmp_result_t::to_string( ) const {
+		if( !detected ) return "VMProtect: Not detected";
+
+		std::string out = "VMProtect";
+		if( !version.empty( ) ) out += " v" + version;
+		if( !options.empty( ) ) out += " [" + options + "]";
+		return out;
+	}
+
+	[[nodiscard]] static int get_instruction_length( byte_view data ) noexcept {
+		if( data.size( ) < 2 ) return 1;
+
+		const auto opcode = u8( data[ 0 ] );
+
+		if( opcode == 0x0F && data.size( ) >= 2 ) {
+			const auto modrm = u8( data[ 1 ] );
+			return ( ( modrm & 0xC0 ) == 0xC0 ) ? 2 : 3;
+		}
+
+		const auto modrm = u8( data[ 1 ] );
+		switch( ( modrm >> 6 ) & 3 ) {
+		case 0:
+			if( ( modrm & 7 ) == 5 ) return 6;
+			if( ( modrm & 7 ) == 4 ) return 3;
+			return 2;
+		case 1: return ( ( modrm & 7 ) == 4 ) ? 4 : 3;
+		case 2: return ( ( modrm & 7 ) == 4 ) ? 7 : 6;
+		case 3: return 2;
+		}
+		return 2;
+	}
+
+	[[nodiscard]] static int analyze_vm_instruction( byte_view data, int& vm_ops ) noexcept {
+		if( data.size( ) < 2 ) return 0;
+
+		const auto opcode = u8( data[ 0 ] );
+
+		switch( opcode ) {
+		case 0x9C: case 0x9D: case 0x60: case 0x61:
+		case 0xF8: case 0xF9: case 0xF5:
+			++vm_ops; return 1;
+
+		case 0xF6: case 0xF7: {
+			const auto modrm = u8( data[ 1 ] );
+			const auto reg   = ( modrm >> 3 ) & 7;
+			if( reg == 2 || reg == 3 ) ++vm_ops;
+			return get_instruction_length( data );
+		}
+
+		case 0xD0: case 0xD1: case 0xD2: case 0xD3:
+		case 0x30: case 0x31: case 0x32: case 0x33:
+			++vm_ops; return get_instruction_length( data );
+
+		case 0x0F: {
+			const auto second = u8( data[ 1 ] );
+			switch( second ) {
+			case 0x31:                                                   ++vm_ops; return 2;
+			case 0xA3: case 0xAB: case 0xB3: case 0xBB: case 0xBC: case 0xBD:
+			                                                             ++vm_ops; return get_instruction_length( data );
+			case 0xC8: case 0xC9: case 0xCA: case 0xCB:
+			case 0xCC: case 0xCD: case 0xCE: case 0xCF:                  ++vm_ops; return 2;
+			default:                                                     return 0;
+			}
+		}
+		default: return 0;
+		}
+	}
+
+	[[nodiscard]] vmp_result_t detect_by_vmp_sections( const pe_file_t& pe ) {
+		vmp_result_t r;
+		if( pe.sections.empty( ) ) return r;
+
+		const auto reloc    = get_relocs_section  ( pe );
+		const auto resource = get_resource_section( pe );
+
+		std::string last_name;
+		for( std::ptrdiff_t i = static_cast< std::ptrdiff_t >( pe.sections.size( ) ) - 1; i >= 0; --i ) {
+			if( reloc    && static_cast< std::size_t >( i ) == *reloc )    continue;
+			if( resource && static_cast< std::size_t >( i ) == *resource ) continue;
+
+			last_name = pe.sections[ i ].name;
+			if( last_name.empty( ) ) break;
+
+			const auto ends_with_digit = [ & ]( char d ) { return !last_name.empty( ) && last_name.back( ) == d; };
+
+			if( i > 0 && last_name == ".vmp0" ) {
+				r.detected = true;
+			}
+			else if( i > 1 && ends_with_digit( '1' ) ) {
+				auto base = section_collision( pe, "0", "1" );
+				if( !base.empty( ) && has_section_named( pe, base + "1" ) ) r.detected = true;
+			}
+			else if( i > 2 && ends_with_digit( '2' ) ) {
+				auto base = section_collision( pe, "1", "2" );
+				if( !base.empty( ) && has_section_named( pe, base + "1" ) && has_section_named( pe, base + "0" ) ) r.detected = true;
+			}
+			else if( i > 3 && ends_with_digit( '3' ) ) {
+				auto base = section_collision( pe, "2", "3" );
+				if( !base.empty( ) && has_section_named( pe, base + "2" ) && has_section_named( pe, base + "1" ) && has_section_named( pe, base + "0" ) ) r.detected = true;
+			}
+			break;
+		}
+
+		if( r.detected ) {
+			r.version = pe.is_64 ? "2.XX-3.XX" : "1.X-3.XX";
+			if( !last_name.empty( ) && last_name.back( ) == '0' ) r.options = "Min protection";
+		}
+		return r;
+	}
+
+	[[nodiscard]] vmp_result_t detect_by_section_characteristics( const pe_file_t& pe ) {
+		static constexpr std::array< std::uint32_t, 5 > vmp_chars{
+			0x60000060, 0xE0000060, 0xE0000040, 0x68000060, 0xE2000060,
+		};
+
+		for( const auto& s : pe.sections ) {
+			for( auto ch : vmp_chars ) {
+				if( s.characteristics == ch && s.name.starts_with( ".vmp" ) )
+					return { .detected = true, .version = "1.X-3.XX" };
+			}
+		}
+
+		auto base = section_collision( pe, "0", "1" );
+		if( base.empty( ) ) return { };
+
+		for( int i = 0; i <= 2; ++i ) {
+			const auto name = std::format( "{}{}", base, i );
+			if( !has_section_named( pe, name ) ) continue;
+
+			for( const auto& s : pe.sections ) {
+				if( s.name != name ) continue;
+				for( auto ch : vmp_chars ) {
+					if( s.characteristics == ch ) return { .detected = true, .version = "1.X-3.XX" };
+				}
+			}
+		}
+		return { };
+	}
+
+	[[nodiscard]] vmp_result_t detect_by_entry_point( const pe_file_t& pe ) {
+		struct ep_signature_t { std::string_view pattern; std::string_view version; std::string_view options; };
+		static const std::array< ep_signature_t, 9 > sigs{ {
+			{ "68 ?? ?? ?? ?? E9",                                                                                                                    "1.60-2.05", "" },
+			{ "68 ?? ?? ?? ?? E8",                                                                                                                    "1.60-2.05", "" },
+			{ "54 C7 04 24 ?? ?? ?? ?? 9C 60 C7 44 24 ?? ?? ?? ?? ?? C6 44 24 ?? ?? 88 74 24 ?? 60",                                                  "2.06",      "" },
+			{ "E8 $$ $$ $$ $$ E9 $$ $$ $$ $$ 88 04 24 88 1C 24 C7 04 24 ?? ?? ?? ?? 9C E8",                                                           "2.07",      "" },
+			{ "9C E8 $$ $$ $$ $$ E8 $$ $$ $$ $$ C7 44 24 ?? ?? ?? ?? ?? E9 $$ $$ $$ $$ E8 $$ $$ $$ $$ C7 44 24 ?? ?? ?? ?? ?? 52 60 68",              "2.12-2.13", "" },
+			{ "9C 9C C7 44 24 ?? ?? ?? ?? ?? 9C C7 44 24 ?? ?? ?? ?? ?? 9C 52 8D 64 24 ?? E9",                                                        "2.12-2.13", "" },
+			{ "68 ?? ?? ?? ?? E8 $$ $$ $$ $$ 41 57 41 50 44 8A C3 50 41 0F 96 C0 57 41 51 48 C7 C7",                                                  "3.0X",      "" },
+			{ "9C E9",                                                                                                                                "2.X",       "" },
+			{ "9C FF",                                                                                                                                "2.X",       "" },
+		} };
+
+		auto ep_off = rva_to_raw( pe, pe.entry_point_rva );
+		if( !ep_off ) return { };
+		if( *ep_off + 20 > pe.data.size( ) ) return { };
+
+		for( const auto& s : sigs ) {
+			auto pat = parse_hex_pattern( s.pattern, true );
+			if( matches_at( pe.data, pat, *ep_off ) ) {
+				return { .detected = true, .version = std::string{ s.version }, .options = std::string{ s.options } };
+			}
+		}
+		return { };
+	}
+
+	[[nodiscard]] vmp_result_t detect_by_deep_scan( const pe_file_t& pe ) {
+		auto ep_off = rva_to_raw( pe, pe.entry_point_rva );
+		if( !ep_off ) return { };
+		if( *ep_off + 1000 > pe.data.size( ) ) return { };
+
+		int         vm_ops              = 0;
+		int         instruction_count   = 0;
+		auto        offset              = *ep_off;
+		bool        found_fresh_exit    = false;
+
+		while( instruction_count < 1000 && offset < pe.data.size( ) - 15 ) {
+			const auto opcode = u8( pe.data[ offset ] );
+
+			if( offset + 6 < pe.data.size( ) && opcode == 0x8B && offset + 2 < pe.data.size( ) ) {
+				const auto modrm = u8( pe.data[ offset + 1 ] );
+				const auto sib   = u8( pe.data[ offset + 2 ] );
+				if( ( modrm == 0x14 || modrm == 0x1C || modrm == 0x0C ) && sib == 0x85 ) break;
+			}
+
+			if( opcode == 0xC3 || opcode == 0xC2 ) {
+				if( instruction_count < 200 ) found_fresh_exit = true;
+				break;
+			}
+
+			if( opcode == 0xFF && offset + 1 < pe.data.size( ) ) {
+				const auto modrm = u8( pe.data[ offset + 1 ] );
+				const auto reg   = ( modrm >> 3 ) & 7;
+				if( reg == 4 && ( modrm & 0xC0 ) == 0xC0 ) { found_fresh_exit = true; break; }
+				if( reg == 2 ) break;
+			}
+
+			const int size = analyze_vm_instruction( { pe.data.data( ) + offset, pe.data.size( ) - offset }, vm_ops );
+			offset += ( size > 0 ) ? static_cast< std::size_t >( size ) : 1;
+			++instruction_count;
+		}
+
+		if( vm_ops > 10 && instruction_count < 200 ) {
+			return { .detected = true, .version = found_fresh_exit ? "new" : "old", .options = "DS" };
+		}
+		return { };
+	}
+
+	[[nodiscard]] bool detect_vmp2_heuristic( const pe_file_t& pe ) {
+		const auto n = pe.sections.size( );
+		if( n <= 7 ) return false;
+
+		int        n_count = 5;
+		const auto rsrc    = get_resource_section( pe );
+		const auto reloc   = get_relocs_section  ( pe );
+
+		if( rsrc  && *rsrc  > n - static_cast< std::size_t >( n_count ) ) ++n_count;
+		if( reloc && *reloc > n - static_cast< std::size_t >( n_count ) ) ++n_count;
+
+		int                          detect_count = 0;
+		std::optional< std::size_t > last_vmp_section;
+
+		for( std::size_t i = n - static_cast< std::size_t >( n_count ); i < n; ++i ) {
+			if( rsrc  && i == *rsrc  ) continue;
+			if( reloc && i == *reloc ) continue;
+
+			const auto& s = pe.sections[ i ];
+			if( s.size_of_raw_data == 0 && s.pointer_to_raw_data == 0 ) ++detect_count;
+			if( s.size_of_raw_data != 0 && s.pointer_to_raw_data != 0 ) last_vmp_section = i;
+		}
+
+		if( detect_count < 3 || !last_vmp_section ) return false;
+		if( get_entry_point_section( pe ) != last_vmp_section ) return false;
+
+		const auto& s   = pe.sections[ *last_vmp_section ];
+		const auto  end = s.pointer_to_raw_data + s.size_of_raw_data;
+		if( end > pe.data.size( ) ) return false;
+
+		byte_view section_data{ pe.data.data( ) + s.pointer_to_raw_data, s.size_of_raw_data };
+
+		if( s.characteristics == 0xE0000060 && calculate_entropy( section_data ) > 7.6 ) return true;
+
+		if( ( s.characteristics & 0x20000000 ) != 0 ) {
+			static constexpr std::array< std::byte, 3 > sig{ b( 0x9C ), b( 0x8D ), b( 0x64 ) };
+			int         count = 0;
+			std::size_t i     = 0;
+			while( i + sig.size( ) <= section_data.size( ) ) {
+				auto idx = find_pattern( section_data.subspan( i ), sig );
+				if( !idx ) break;
+				if( ++count >= 2 ) return true;
+				i += *idx + sig.size( );
+			}
+		}
+		return false;
+	}
+
+	[[nodiscard]] vmp_result_t detect_vmp310( const pe_file_t& pe ) {
+		auto ep_idx = get_entry_point_section( pe );
+		if( !ep_idx || *ep_idx < 1 ) return { };
+
+		const auto& stub = pe.sections[ *ep_idx ];
+		constexpr std::uint32_t exec_read = k_section_mem_execute | k_section_mem_read;
+		if( ( stub.characteristics & exec_read ) != exec_read || stub.size_of_raw_data == 0 ) return { };
+
+		int packed = 0;
+		for( std::size_t i = 0; i < *ep_idx; ++i ) {
+			const auto& s = pe.sections[ i ];
+			if( s.size_of_raw_data == 0 && s.pointer_to_raw_data == 0 &&
+			    ( s.characteristics & k_section_cnt_uninit_data ) == 0 ) {
+				++packed;
+			}
+		}
+		if( packed < 3 ) return { };
+
+		const auto end = stub.pointer_to_raw_data + stub.size_of_raw_data;
+		if( end > pe.data.size( ) ) return { };
+		byte_view stub_data{ pe.data.data( ) + stub.pointer_to_raw_data, stub.size_of_raw_data };
+		if( calculate_entropy( stub_data ) < 7.0 ) return { };
+
+		return { .detected = true, .version = "3.10+" };
+	}
+
+	[[nodiscard]] static bool version_needs_layout_refine( std::string_view v ) noexcept {
+		return v.empty( ) || v == "2.X" || v == "2.XX-3.XX" || v == "1.X-3.XX" || v == "old" || v == "new";
+	}
+
+	[[nodiscard]] vmp_result_t refine_version_by_packer_layout( const pe_file_t& pe, vmp_result_t result, const packer_locate_t& loc ) {
+		if( !result.detected || !version_needs_layout_refine( result.version ) ) return result;
+
+		if( loc.content ) {
+			result.version = "3.12+";
+			return result;
+		}
+		if( loc.v39 ) {
+			if( auto v = detect_vmp310( pe ); v.detected ) result.version = v.version;
+			else                                           result.version = "3.9+";
+		}
+		return result;
+	}
+
+	[[nodiscard]] static vmp_result_t check_packed_variant( const pe_file_t& pe, vmp_result_t r ) {
+		int kernel32 = 0;
+		for( const auto& imp : pe.imports ) {
+			const auto ci_equal = [ ]( char a, char b ) {
+				return std::tolower( static_cast< unsigned char >( a ) ) ==
+				       std::tolower( static_cast< unsigned char >( b ) );
+			};
+			if( std::ranges::equal( imp.library_name, std::string_view{ "KERNEL32.dll" }, ci_equal ) ) {
+				++kernel32;
+			}
+			if( kernel32 < 2 ) continue;
+
+			if( pe.is_64 ) {
+				auto pat = parse_hex_pattern(
+					"4D 5A ?? 00 ?? 00 00 00 04 00 ?? 00 FF FF 00 00 "
+					"B8 00 00 00 00 00 00 00 40 00 ?? 00 00 00 00 00 "
+					"00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 "
+					"00 00 00 00 00 00 00 00 00 00 00 00 80 00 00 00 "
+					"?? ?? ?? 0E ?? B4 09 CD 21 B8 01 4C CD" );
+
+				if( pe.data.size( ) >= pat.size( ) && matches_at( pe.data, pat, 0 ) ) {
+					r.detected = true;
+					if( !r.options.empty( ) ) r.options += ", ";
+					r.options += "Packed";
+				}
+			}
+			break;
+		}
+		return r;
+	}
+
+	[[nodiscard]] vmp_result_t detect_vmprotect( const pe_file_t& pe ) {
+		if( is_net_assembly( pe ) ) return { };
+
+		auto r = detect_by_vmp_sections( pe );
+		// 3.10+ shape is structurally unambiguous (stub entropy, N virtual-only
+		// predecessors) — check it before the entry-point pattern match, which
+		// can false-positive on that family (e.g. the first few stub bytes may
+		// coincidentally match a legacy "push imm32; jmp/call" prologue).
+		if( !r.detected ) r = detect_vmp310                    ( pe );
+		if( !r.detected ) r = detect_by_entry_point            ( pe );
+		if( !r.detected ) r = detect_by_section_characteristics( pe );
+		if( !r.detected && detect_vmp2_heuristic( pe ) )        { r.detected = true; r.version = "2.X"; }
+		if( !r.detected ) r = detect_by_deep_scan              ( pe );
+
+		r = check_packed_variant( pe, std::move( r ) );
+
+		if( r.detected && pe.sections.size( ) < 3 )                                                   r.detected = false;
+		else if( r.detected && pe.sections.size( ) == 3 && pe.sections[ 0 ].size_of_raw_data == 0 )   r.detected = false;
+
+		return r;
+	}
+
+	[[nodiscard]] vmp_result_t detect_vmprotect( bytes data ) {
+		auto pe_or = parse_pe( std::move( data ) );
+		if( !pe_or ) return { };
+		parse_imports( *pe_or );
+		return detect_vmprotect( *pe_or );
+	}
+
+}
+
+```
+
+`detector.h`:
+
+```h
+#pragma once
+
+#include <string>
+
+#include "types.h"
+#include "pe.h"
+#include "unpacker.h"
+
+namespace vmp {
+
+	struct vmp_result_t {
+	public:
+		bool        detected{ };
+		std::string version;
+		std::string options;
+
+	public:
+		[[nodiscard]] std::string to_string( ) const;
+	};
+
+	[[nodiscard]] vmp_result_t detect_by_vmp_sections            ( const pe_file_t& pe );
+	[[nodiscard]] vmp_result_t detect_by_section_characteristics ( const pe_file_t& pe );
+	[[nodiscard]] vmp_result_t detect_by_entry_point             ( const pe_file_t& pe );
+	[[nodiscard]] vmp_result_t detect_by_deep_scan               ( const pe_file_t& pe );
+	[[nodiscard]] bool         detect_vmp2_heuristic             ( const pe_file_t& pe );
+
+	// Recognises 3.10+ output. That version randomises every section name on
+	// each build, so ".vmp0", the name-collision trick and the entry point
+	// signatures all miss. The stub's shape still gives it away: it owns the
+	// entry point, it is executable, and the originals it swallowed are left
+	// in front of it as virtual-only sections.
+	[[nodiscard]] vmp_result_t detect_vmp310                     ( const pe_file_t& pe );
+
+	// Promotes an ambiguous detection ("", "2.X", "2.XX-3.XX", "1.X-3.XX",
+	// "old", "new") to "3.9+" or "3.10+" once the v3.9+ encrypted layout is
+	// confirmed.
+	[[nodiscard]] vmp_result_t refine_version_by_packer_layout   ( const pe_file_t& pe, vmp_result_t result, const packer_locate_t& loc );
+
+	[[nodiscard]] vmp_result_t detect_vmprotect( const pe_file_t& pe );
+	[[nodiscard]] vmp_result_t detect_vmprotect( bytes data );
+
+}
+
+```
+
+`entropy.cpp`:
+
+```cpp
+#include "includes.h"
+
+namespace vmp {
+
+	[[nodiscard]] double calculate_entropy( byte_view data ) noexcept {
+		if( data.empty( ) ) return 0.0;
+
+		std::array< std::size_t, 256 > freq{ };
+		for( auto x : data ) ++freq[ u8( x ) ];
+
+		const double len     = static_cast< double >( data.size( ) );
+		double       entropy = 0.0;
+
+		for( auto c : freq ) {
+			if( c == 0 ) continue;
+			const double p = static_cast< double >( c ) / len;
+			entropy -= p * std::log2( p );
+		}
+		return entropy;
+	}
+
+}
+
+```
+
+`entropy.h`:
+
+```h
+#pragma once
+
+#include "types.h"
+
+namespace vmp {
+
+	[[nodiscard]] double calculate_entropy( byte_view data ) noexcept;
+
+}
+
+```
+
+`includes.h`:
+
+```h
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <charconv>
+#include <cmath>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <expected>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <memory>
+#include <optional>
+#include <print>
+#include <ranges>
+#include <span>
+#include <sstream>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <lzma.h>
+
+#include "types.h"
+
+#include "bytes.h"
+#include "pattern.h"
+#include "entropy.h"
+
+#include "pe.h"
+
+#include "lzma_decompress.h"
+#include "unpacker.h"
+#include "detector.h"
+
+#include "io.h"
+
+```
+
+`io.cpp`:
+
+```cpp
+#include "includes.h"
+
+namespace vmp {
+
+	[[nodiscard]] result< bytes > read_file( const std::filesystem::path& path ) {
+		std::ifstream in{ path, std::ios::binary | std::ios::ate };
+		if( !in ) return std::unexpected( std::format( "could not open {}", path.string( ) ) );
+
+		const auto size = static_cast< std::streamsize >( in.tellg( ) );
+		in.seekg( 0 );
+
+		bytes buf( static_cast< std::size_t >( size ) );
+		if( !in.read( reinterpret_cast< char* >( buf.data( ) ), size ) )
+			return std::unexpected( std::format( "read failed for {}", path.string( ) ) );
+		return buf;
+	}
+
+	[[nodiscard]] result< void > write_file( const std::filesystem::path& path, byte_view data ) {
+		std::ofstream out{ path, std::ios::binary | std::ios::trunc };
+		if( !out ) return std::unexpected( std::format( "could not open {} for writing", path.string( ) ) );
+
+		if( !out.write( reinterpret_cast< const char* >( data.data( ) ), static_cast< std::streamsize >( data.size( ) ) ) )
+			return std::unexpected( std::format( "write failed for {}", path.string( ) ) );
+		return { };
+	}
+
+}
+
+```
+
+`io.h`:
+
+```h
+#pragma once
+
+#include <filesystem>
+
+#include "types.h"
+
+namespace vmp {
+
+	[[nodiscard]] result< bytes > read_file ( const std::filesystem::path& path );
+	[[nodiscard]] result< void  > write_file( const std::filesystem::path& path, byte_view data );
+
+}
+
+```
+
+`lzma_decompress.cpp`:
+
+```cpp
+#include "includes.h"
+
+namespace vmp {
+
+	[[nodiscard]] result< bytes > decompress_lzma( byte_view props, byte_view compressed, std::size_t limit, bool* eof_out ) {
+		if( eof_out ) *eof_out = false;
+		if( props.size( ) != k_lzma_props_size )
+			return std::unexpected( std::format( "LZMA props must be {} bytes, got {}", k_lzma_props_size, props.size( ) ) );
+
+		std::array< std::byte, 13 > header{ };
+		std::ranges::copy( props, header.begin( ) );
+		write_le< std::uint64_t >( header, 5, 0xFFFFFFFFFFFFFFFFULL );
+
+		lzma_stream stream = LZMA_STREAM_INIT;
+		if( lzma_alone_decoder( &stream, UINT64_MAX ) != LZMA_OK )
+			return std::unexpected( "failed to initialise LZMA decoder" );
+
+		auto cleanup = std::unique_ptr< lzma_stream, void( * )( lzma_stream* ) >{
+			&stream, [ ]( lzma_stream* s ){ lzma_end( s ); }
+		};
+
+		bytes             out;
+		const std::size_t initial = std::min< std::size_t >( limit, static_cast< std::size_t >( 1 ) << 16 );
+		out.resize( initial );
+		std::size_t out_used = 0;
+		bool        hit_cap  = false;
+		bool        eof      = false;
+
+		auto run = [ & ]( byte_view input, lzma_action action ) -> result< void > {
+			stream.next_in  = reinterpret_cast< const std::uint8_t* >( input.data( ) );
+			stream.avail_in = input.size( );
+
+			while( true ) {
+				if( out_used == out.size( ) ) {
+					if( out.size( ) >= limit ) { hit_cap = true; return { }; }
+					const std::size_t next = std::min< std::size_t >( limit, out.size( ) * 2 );
+					out.resize( next );
+				}
+				stream.next_out  = reinterpret_cast< std::uint8_t* >( out.data( ) + out_used );
+				stream.avail_out = out.size( ) - out_used;
+
+				const auto ret = lzma_code( &stream, action );
+				out_used       = out.size( ) - stream.avail_out;
+
+				if( ret == LZMA_STREAM_END ) { eof = true; return { }; }
+				if( ret != LZMA_OK )
+					return std::unexpected( std::format( "lzma_code failed with code {}", static_cast< int >( ret ) ) );
+
+				if( action == LZMA_RUN && stream.avail_in == 0 ) return { };
+			}
+		};
+
+		if( auto r = run( byte_view{ header }, LZMA_RUN    ); !r ) return std::unexpected( r.error( ) );
+		if( !hit_cap && !eof ) {
+			if( auto r = run( compressed, LZMA_FINISH ); !r ) return std::unexpected( r.error( ) );
+		}
+
+		if( eof_out ) *eof_out = eof;
+		out.resize( out_used );
+		return out;
+	}
+
+	[[nodiscard]] bool probe_lzma( byte_view props, byte_view compressed ) noexcept {
+		auto r = decompress_lzma( props, compressed, k_lzma_probe_size );
+		if( !r ) return false;
+		return !r->empty( );
+	}
+
+}
+
+```
+
+`lzma_decompress.h`:
+
+```h
+#pragma once
+
+#include <cstddef>
+#include <limits>
+
+#include "types.h"
+
+namespace vmp {
+
+	// Decode at most `limit` bytes. The block header does not carry a size, so
+	// without the cap a corrupt or hostile stream could expand without bound.
+	// If `eof_out` is non-null, it is set true iff the stream ended cleanly
+	// (LZMA_STREAM_END) within `limit`.
+	[[nodiscard]] result< bytes > decompress_lzma( byte_view props, byte_view compressed,
+	                                               std::size_t limit = std::numeric_limits< std::size_t >::max( ),
+	                                               bool* eof_out = nullptr );
+
+	// Reports whether `compressed` starts a stream that decodes far enough to be
+	// worth trusting. Blocks shorter than the probe still count, as long as they
+	// ended cleanly. Used to confirm a candidate v3.9+ PACKER_INFO really decodes.
+	[[nodiscard]] bool probe_lzma( byte_view props, byte_view compressed ) noexcept;
+
+}
+
+```
+
+`main.cpp`:
+
+```cpp
+#include "includes.h"
+
+int main( int argc, char** argv ) {
+	using namespace vmp;
+
+	if( argc < 3 ) {
+		std::println( stderr, "Usage: {} <packed.exe> <output.exe>", argv[ 0 ] );
+		return 1;
+	}
+
+	const std::filesystem::path packed_path  { argv[ 1 ] };
+	const std::filesystem::path unpacked_path{ argv[ 2 ] };
+
+	auto data = read_file( packed_path );
+	if( !data ) {
+		std::println( stderr, "Error reading input file: {}", data.error( ) );
+		return 1;
+	}
+	std::println( "Loaded \"{}\" - {} bytes\n", packed_path.string( ), data->size( ) );
+
+	auto pe_or = parse_pe( bytes{ *data } );
+	if( !pe_or ) {
+		std::println( stderr, "Error parsing pe file: {}", pe_or.error( ) );
+		return 1;
+	}
+	parse_imports( *pe_or );
+
+	auto vmp = detect_vmprotect( *pe_or );
+
+	std::optional< packer_locate_t > loc;
+	if( auto dests = packed_sections( *pe_or ); !dests.empty( ) ) {
+		if( auto found = locate_packer_info( *pe_or, dests ) ) {
+			vmp = refine_version_by_packer_layout( *pe_or, vmp, *found );
+			loc = std::move( *found );
+		}
+	}
+
+	if( !vmp.detected ) std::println( "Warning: VMProtect signature not found. The file may still be packed" );
+	else                std::println( "{}", vmp.to_string( ) );
+
+	std::println( "" );
+	auto unpacked = unpack_pe( std::move( *data ), loc ? &*loc : nullptr );
+	if( !unpacked ) {
+		std::println( stderr, "\nUnpacking failed: {}", unpacked.error( ) );
+		return 1;
+	}
+	std::println( "\nUnpacked image size: {} bytes", unpacked->size( ) );
+
+	if( auto w = write_file( unpacked_path, *unpacked ); !w ) {
+		std::println( stderr, "Error writing output file: {}", w.error( ) );
+		return 1;
+	}
+	std::println( "Unpacked file written to \"{}\"", unpacked_path.string( ) );
+	return 0;
+}
+
+```
+
+`pattern.cpp`:
+
+```cpp
+#include "includes.h"
+
+namespace vmp {
+
+	[[nodiscard]] bytes parse_hex_pattern( std::string_view pattern, bool allow_dollar ) {
+		bytes              out;
+		std::istringstream iss{ std::string{ pattern } };
+		std::string        token;
+
+		while( iss >> token ) {
+			if( token == "??" || ( allow_dollar && token == "$$" ) ) {
+				out.push_back( b( 0xFF ) );
+				continue;
+			}
+
+			unsigned int v = 0;
+			auto         r = std::from_chars( token.data( ), token.data( ) + token.size( ), v, 16 );
+			if( r.ec != std::errc{ } ) v = 0;
+			out.push_back( b( static_cast< std::uint8_t >( v ) ) );
+		}
+		return out;
+	}
+
+	[[nodiscard]] bool matches_at( byte_view data, byte_view pattern, std::size_t offset ) noexcept {
+		if( offset + pattern.size( ) > data.size( ) ) return false;
+
+		for( std::size_t j = 0; j < pattern.size( ); ++j ) {
+			if( u8( pattern[ j ] ) != 0xFF && data[ offset + j ] != pattern[ j ] ) return false;
+		}
+		return true;
+	}
+
+	[[nodiscard]] std::optional< std::size_t > find_pattern( byte_view data, byte_view pattern ) noexcept {
+		if( pattern.empty( ) || data.size( ) < pattern.size( ) ) return std::nullopt;
+
+		for( std::size_t i = 0; i + pattern.size( ) <= data.size( ); ++i ) {
+			if( matches_at( data, pattern, i ) ) return i;
+		}
+		return std::nullopt;
+	}
+
+	[[nodiscard]] std::size_t count_pattern( byte_view data, byte_view pattern ) noexcept {
+		std::size_t count = 0;
+		std::size_t off   = 0;
+
+		while( true ) {
+			auto sub = data.subspan( off );
+			auto idx = find_pattern( sub, pattern );
+			if( !idx ) break;
+
+			++count;
+			off += *idx + pattern.size( );
+			if( off >= data.size( ) ) break;
+		}
+		return count;
+	}
+
+}
+
+```
+
+`pattern.h`:
+
+```h
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <string_view>
+
+#include "types.h"
+
+namespace vmp {
+
+	[[nodiscard]] bytes                        parse_hex_pattern( std::string_view pattern, bool allow_dollar = false );
+	[[nodiscard]] bool                         matches_at       ( byte_view data, byte_view pattern, std::size_t offset ) noexcept;
+	[[nodiscard]] std::optional< std::size_t > find_pattern     ( byte_view data, byte_view pattern ) noexcept;
+	[[nodiscard]] std::size_t                  count_pattern    ( byte_view data, byte_view pattern ) noexcept;
+
+}
+
+```
+
+`pe.cpp`:
+
+```cpp
+#include "includes.h"
+
+namespace vmp {
+
+	[[nodiscard]] result< pe_file_t > parse_pe( bytes raw ) {
+		if( raw.size( ) < 64 ) return std::unexpected( "file too small to be a PE" );
+
+		byte_view view{ raw };
+
+		if( read_le< std::uint16_t >( view, 0 ) != k_dos_signature )
+			return std::unexpected( "invalid DOS signature" );
+
+		const auto lfanew = static_cast< std::int32_t >( read_le< std::uint32_t >( view, 60 ) );
+		if( lfanew < 0 || static_cast< std::size_t >( lfanew ) + 24 > raw.size( ) )
+			return std::unexpected( std::format( "NT headers offset 0x{:X} is out of file bounds", lfanew ) );
+
+		if( read_le< std::uint32_t >( view, static_cast< std::size_t >( lfanew ) ) != k_nt_signature )
+			return std::unexpected( "invalid NT signature" );
+
+		pe_file_t pe;
+		pe.nt_headers_offset = static_cast< std::size_t >( lfanew );
+		pe.data              = std::move( raw );
+		view                 = byte_view{ pe.data };
+
+		const std::size_t fh_off             = pe.nt_headers_offset + 4;
+		const auto        num_sections       = read_le< std::uint16_t >( view, fh_off + 2 );
+		const auto        size_of_opt_header = read_le< std::uint16_t >( view, fh_off + 16 );
+		const std::size_t oh_off             = fh_off + 20;
+
+		if( oh_off + 2 > pe.data.size( ) )
+			return std::unexpected( "optional header is out of file bounds" );
+
+		const auto magic   = read_le< std::uint16_t >( view, oh_off );
+		pe.is_64           = ( magic == k_pe32_plus_magic );
+		pe.entry_point_rva = read_le< std::uint32_t >( view, oh_off + 16 );
+		pe.size_of_image   = read_le< std::uint32_t >( view, oh_off + 56 );
+		pe.size_of_headers = read_le< std::uint32_t >( view, oh_off + 60 );
+
+		const std::size_t num_dirs_off = pe.is_64 ? oh_off + 108 : oh_off + 92;
+		const std::size_t dd_off       = pe.is_64 ? oh_off + 112 : oh_off + 96;
+		const auto        num_dirs     = read_le< std::uint32_t >( view, num_dirs_off );
+
+		for( std::size_t i = 0; i < k_num_data_dirs && i < num_dirs; ++i ) {
+			const std::size_t entry = dd_off + i * 8;
+			if( entry + 8 > pe.data.size( ) ) break;
+			pe.data_directories[ i ].virtual_address = read_le< std::uint32_t >( view, entry );
+			pe.data_directories[ i ].size            = read_le< std::uint32_t >( view, entry + 4 );
+		}
+
+		const std::size_t sections_off = oh_off + size_of_opt_header;
+		pe.sections.reserve( num_sections );
+
+		for( std::size_t i = 0; i < num_sections; ++i ) {
+			const std::size_t s_off = sections_off + i * 40;
+			if( s_off + 40 > pe.data.size( ) )
+				return std::unexpected( std::format( "section header {} is out of file bounds", i ) );
+
+			std::string name;
+			name.reserve( 8 );
+			for( std::size_t k = 0; k < 8; ++k ) {
+				const auto c = u8( pe.data[ s_off + k ] );
+				if( c == 0 ) break;
+				name.push_back( static_cast< char >( c ) );
+			}
+
+			pe.sections.push_back( {
+				.name                = std::move( name ),
+				.virtual_size        = read_le< std::uint32_t >( view, s_off + 8 ),
+				.virtual_address     = read_le< std::uint32_t >( view, s_off + 12 ),
+				.size_of_raw_data    = read_le< std::uint32_t >( view, s_off + 16 ),
+				.pointer_to_raw_data = read_le< std::uint32_t >( view, s_off + 20 ),
+				.characteristics     = read_le< std::uint32_t >( view, s_off + 36 ),
+			} );
+		}
+		return pe;
+	}
+
+	[[nodiscard]] result< std::uint32_t > rva_to_raw( const pe_file_t& pe, std::uint32_t rva ) {
+		if( rva < pe.size_of_headers ) {
+			if( rva >= pe.data.size( ) )
+				return std::unexpected( std::format( "header RVA 0x{:X} is out of file bounds", rva ) );
+			return rva;
+		}
+
+		for( const auto& s : pe.sections ) {
+			if( rva < s.virtual_address || rva >= s.virtual_address + s.virtual_size ) continue;
+
+			if( s.pointer_to_raw_data == 0 )
+				return std::unexpected( std::format( "RVA 0x{:X} is in section \"{}\" which has no raw data", rva, s.name ) );
+
+			const std::uint32_t offset_in_section = rva - s.virtual_address;
+			if( offset_in_section >= s.size_of_raw_data )
+				return std::unexpected( std::format( "RVA 0x{:X} is in the virtual-only (BSS) part of section \"{}\"", rva, s.name ) );
+
+			const std::uint32_t raw = s.pointer_to_raw_data + offset_in_section;
+			if( raw >= pe.data.size( ) )
+				return std::unexpected( std::format( "computed raw offset 0x{:X} for RVA 0x{:X} is out of file bounds", raw, rva ) );
+			return raw;
+		}
+		return std::unexpected( std::format( "RVA 0x{:X} was not found in any section", rva ) );
+	}
+
+	void parse_imports( pe_file_t& pe ) {
+		const auto import_dir_rva = pe.data_directories[ k_dir_import ].virtual_address;
+		if( import_dir_rva == 0 ) return;
+
+		auto import_raw_off = rva_to_raw( pe, import_dir_rva );
+		if( !import_raw_off ) return;
+
+		byte_view   view{ pe.data };
+		std::size_t off = *import_raw_off;
+
+		while( off + 20 <= pe.data.size( ) ) {
+			const auto name_rva = read_le< std::uint32_t >( view, off + 12 );
+			if( name_rva == 0 ) break;
+
+			auto name_off = rva_to_raw( pe, name_rva );
+			if( !name_off ) { off += 20; continue; }
+
+			std::string lib;
+			for( std::size_t i = *name_off; i < pe.data.size( ); ++i ) {
+				const auto c = u8( pe.data[ i ] );
+				if( c == 0 ) break;
+				lib.push_back( static_cast< char >( c ) );
+			}
+
+			if( !lib.empty( ) ) pe.imports.push_back( { std::move( lib ) } );
+			off += 20;
+		}
+	}
+
+	[[nodiscard]] bool is_net_assembly( const pe_file_t& pe ) noexcept {
+		const auto& dd = pe.data_directories[ k_dir_clr ];
+		return dd.virtual_address != 0 && dd.size > 0;
+	}
+
+	[[nodiscard]] std::optional< std::size_t > section_by_dir( const pe_file_t& pe, std::size_t dir, std::string_view fallback_name ) {
+		for( std::size_t i = 0; i < pe.sections.size( ); ++i ) {
+			if( pe.sections[ i ].name == fallback_name ) return i;
+		}
+
+		const auto rva = pe.data_directories[ dir ].virtual_address;
+		if( rva == 0 ) return std::nullopt;
+
+		for( std::size_t i = 0; i < pe.sections.size( ); ++i ) {
+			const auto& s = pe.sections[ i ];
+			if( rva >= s.virtual_address && rva < s.virtual_address + s.virtual_size ) return i;
+		}
+		return std::nullopt;
+	}
+
+	[[nodiscard]] std::optional< std::size_t > get_relocs_section  ( const pe_file_t& pe ) { return section_by_dir( pe, k_dir_base_reloc, ".reloc" ); }
+	[[nodiscard]] std::optional< std::size_t > get_resource_section( const pe_file_t& pe ) { return section_by_dir( pe, k_dir_resource,   ".rsrc"  ); }
+
+	[[nodiscard]] std::optional< std::size_t > get_entry_point_section( const pe_file_t& pe ) {
+		const auto ep = pe.entry_point_rva;
+		for( std::size_t i = 0; i < pe.sections.size( ); ++i ) {
+			const auto& s = pe.sections[ i ];
+			if( ep >= s.virtual_address && ep < s.virtual_address + s.virtual_size ) return i;
+		}
+		return std::nullopt;
+	}
+
+	[[nodiscard]] bool has_section_named( const pe_file_t& pe, std::string_view name ) noexcept {
+		return std::ranges::any_of( pe.sections, [ & ]( const auto& s ){ return s.name == name; } );
+	}
+
+	[[nodiscard]] std::string section_collision( const pe_file_t& pe, std::string_view suffix1, std::string_view suffix2 ) {
+		for( const auto& s : pe.sections ) {
+			if( !s.name.ends_with( suffix1 ) ) continue;
+
+			std::string base = s.name.substr( 0, s.name.size( ) - suffix1.size( ) );
+			if( has_section_named( pe, base + std::string{ suffix2 } ) ) return base;
+		}
+		return { };
+	}
+
+	[[nodiscard]] std::vector< section_info_t > packed_sections( const pe_file_t& pe ) {
+		std::vector< section_info_t > out;
+		for( const auto& s : pe.sections ) {
+			const bool virtual_only = ( s.size_of_raw_data == 0 && s.pointer_to_raw_data == 0 );
+			const bool not_uninit   = ( s.characteristics & k_section_cnt_uninit_data ) == 0;
+			if( virtual_only && not_uninit ) out.push_back( s );
+		}
+		return out;
+	}
+
+	[[nodiscard]] std::string_view section_name_at( const pe_file_t& pe, std::uint32_t rva ) noexcept {
+		for( const auto& s : pe.sections ) {
+			if( rva >= s.virtual_address && rva < s.virtual_address + s.virtual_size ) return s.name;
+		}
+		return "?";
+	}
+
+}
+
+```
+
+`pe.h`:
+
+```h
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "types.h"
+
+namespace vmp {
+
+	struct section_info_t {
+		std::string   name;
+		std::uint32_t virtual_size;
+		std::uint32_t virtual_address;
+		std::uint32_t size_of_raw_data;
+		std::uint32_t pointer_to_raw_data;
+		std::uint32_t characteristics;
+	};
+
+	struct data_directory_t {
+		std::uint32_t virtual_address;
+		std::uint32_t size;
+	};
+
+	struct import_entry_t {
+		std::string library_name;
+	};
+
+	struct pe_file_t {
+	public:
+		bytes         data;
+
+	public:
+		bool          is_64{ };
+		std::uint32_t size_of_image{ };
+		std::uint32_t size_of_headers{ };
+		std::uint32_t entry_point_rva{ };
+		std::size_t   nt_headers_offset{ };
+
+	public:
+		std::vector< section_info_t >                    sections;
+		std::vector< import_entry_t >                    imports;
+		std::array< data_directory_t, k_num_data_dirs >  data_directories{ };
+	};
+
+	struct packer_info_t {
+		std::uint32_t src;
+		std::uint32_t dst;
+	};
+
+	[[nodiscard]] result< pe_file_t >           parse_pe                ( bytes raw );
+	[[nodiscard]] result< std::uint32_t >       rva_to_raw              ( const pe_file_t& pe, std::uint32_t rva );
+	void                                        parse_imports           ( pe_file_t& pe );
+
+	[[nodiscard]] bool                          is_net_assembly         ( const pe_file_t& pe ) noexcept;
+	[[nodiscard]] std::optional< std::size_t >  section_by_dir          ( const pe_file_t& pe, std::size_t dir, std::string_view fallback_name );
+
+	[[nodiscard]] std::optional< std::size_t >  get_relocs_section      ( const pe_file_t& pe );
+	[[nodiscard]] std::optional< std::size_t >  get_resource_section    ( const pe_file_t& pe );
+	[[nodiscard]] std::optional< std::size_t >  get_entry_point_section ( const pe_file_t& pe );
+
+	[[nodiscard]] bool                          has_section_named       ( const pe_file_t& pe, std::string_view name ) noexcept;
+	[[nodiscard]] std::string                   section_collision       ( const pe_file_t& pe, std::string_view suffix1, std::string_view suffix2 );
+
+	// Lists the sections whose contents the packer moved into LZMA blocks: they
+	// keep their headers but carry no raw data. Uninitialised sections are
+	// skipped, since there was never anything to compress.
+	[[nodiscard]] std::vector< section_info_t > packed_sections         ( const pe_file_t& pe );
+
+	[[nodiscard]] std::string_view              section_name_at         ( const pe_file_t& pe, std::uint32_t rva ) noexcept;
+
+}
+
+```
+
+`types.h`:
+
+```h
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace vmp {
+
+	using bytes     = std::vector< std::byte >;
+	using byte_view = std::span< const std::byte >;
+	using byte_span = std::span< std::byte >;
+
+	template< typename t >
+	using result = std::expected< t, std::string >;
+
+	inline constexpr std::uint16_t k_dos_signature    = 0x5A4D;
+	inline constexpr std::uint32_t k_nt_signature     = 0x00004550;
+	inline constexpr std::uint16_t k_pe32_magic       = 0x010B;
+	inline constexpr std::uint16_t k_pe32_plus_magic  = 0x020B;
+
+	inline constexpr std::uint32_t k_section_cnt_uninit_data = 0x00000080;
+	inline constexpr std::uint32_t k_section_mem_execute     = 0x20000000;
+	inline constexpr std::uint32_t k_section_mem_read        = 0x40000000;
+
+	inline constexpr std::size_t k_dir_import     = 1;
+	inline constexpr std::size_t k_dir_resource   = 2;
+	inline constexpr std::size_t k_dir_base_reloc = 5;
+	inline constexpr std::size_t k_dir_clr        = 14;
+	inline constexpr std::size_t k_num_data_dirs  = 16;
+
+	inline constexpr std::size_t k_lzma_props_size = 5;
+
+	// From 3.10 on the LZMA properties are no longer stored in the image; the loader
+	// carries the stock lc=3 lp=0 pb=2 settings. The dictionary size only bounds match
+	// distances, so it has to be generous: 1MB already fails on VMProtect's own
+	// runtime block, 64MB covers every sample.
+	inline constexpr std::array< std::byte, k_lzma_props_size > k_default_lzma_props{
+		std::byte{ 0x5D }, std::byte{ 0x00 }, std::byte{ 0x00 }, std::byte{ 0x00 }, std::byte{ 0x04 },
+	};
+
+	// How much of a block to decode when confirming a candidate PACKER_INFO.
+	inline constexpr std::size_t k_lzma_probe_size = 512;
+
+}
+
+```
+
+`unpacker.cpp`:
+
+```cpp
+#include "includes.h"
+
+#include <unordered_map>
+#include <unordered_set>
+
+namespace vmp {
+
+	[[nodiscard]] std::optional< packer_locate_t > find_packer_info_legacy( const pe_file_t& pe, const std::vector< section_info_t >& dests ) {
+		bytes rva_pattern;
+		for( const auto& s : dests ) {
+			for( int k = 0; k < 4; ++k ) rva_pattern.push_back( b( 0xFF ) );
+
+			std::array< std::byte, 4 > va_bytes{ };
+			write_le< std::uint32_t >( va_bytes, 0, s.virtual_address );
+			for( auto by : va_bytes ) rva_pattern.push_back( by );
+		}
+
+		auto match = find_pattern( pe.data, rva_pattern );
+		if( !match || *match < 8 ) return std::nullopt;
+
+		const std::size_t pi_base    = *match - 8;
+		byte_view         raw{ pe.data };
+		const auto        props_rva  = read_le< std::uint32_t >( raw, pi_base );
+
+		auto props_raw_off = rva_to_raw( pe, props_rva );
+		if( !props_raw_off ) return std::nullopt;
+		if( *props_raw_off + k_lzma_props_size > pe.data.size( ) ) return std::nullopt;
+
+		packer_locate_t loc;
+		loc.legacy  = true;
+		loc.pi_base = pi_base;
+		loc.props.assign( pe.data.begin( ) + *props_raw_off,
+		                  pe.data.begin( ) + *props_raw_off + k_lzma_props_size );
+
+		for( std::size_t i = 0; i < dests.size( ); ++i ) {
+			const std::size_t entry_off = pi_base + ( i + 1 ) * 8;
+			if( entry_off + 8 > pe.data.size( ) ) return std::nullopt;
+			loc.entries.push_back( {
+				.src = read_le< std::uint32_t >( raw, entry_off ),
+				.dst = read_le< std::uint32_t >( raw, entry_off + 4 ),
+			} );
+		}
+		return loc;
+	}
+
+	[[nodiscard]] std::optional< packer_locate_t > find_packer_info_v39( const pe_file_t& pe, const std::vector< section_info_t >& dests ) {
+		// A single entry carries too little structure to tell a real table from
+		// a stray pointer. Real output always has the stub's own runtime block too.
+		const std::size_t n = dests.size( );
+		if( n < 2 ) return std::nullopt;
+
+		std::unordered_set< std::uint32_t > is_dest;
+		is_dest.reserve( n );
+		for( const auto& s : dests ) is_dest.insert( s.virtual_address );
+
+		byte_view         raw{ pe.data };
+		const std::size_t data_sz = pe.data.size( );
+
+		// A raw LZMA stream opens with the range coder's init byte, always zero.
+		auto block_offset = [ & ]( std::size_t entry_off ) -> std::optional< std::uint32_t > {
+			if( entry_off + 8 > data_sz ) return std::nullopt;
+			auto r = rva_to_raw( pe, read_le< std::uint32_t >( raw, entry_off ) );
+			if( !r ) return std::nullopt;
+			if( u8( pe.data[ *r ] ) != 0 ) return std::nullopt;
+			return *r;
+		};
+
+		const byte_view props_default{ k_default_lzma_props };
+
+		if( 8 * n > data_sz ) return std::nullopt;
+		for( std::size_t i = 0; i + 8 * n <= data_sz; ++i ) {
+			bool plausible = true;
+			for( std::size_t k = 0; k < n && plausible; ++k ) {
+				plausible = block_offset( i + k * 8 ).has_value( );
+			}
+			if( !plausible ) continue;
+
+			const std::uint32_t stored = read_le< std::uint32_t >( raw, i + 4 );
+			for( const auto& seed : dests ) {
+				const std::uint32_t key = stored ^ seed.virtual_address;
+
+				std::vector< packer_info_t >        entries;
+				std::unordered_set< std::uint32_t > seen;
+				entries.reserve( n );
+				seen   .reserve( n );
+				for( std::size_t k = 0; k < n; ++k ) {
+					const std::uint32_t enc = read_le< std::uint32_t >( raw, i + k * 8 + 4 );
+					const std::uint32_t dst = enc ^ rol32( key, static_cast< unsigned >( 7 * k ) );
+					if( !is_dest.contains( dst ) || seen.contains( dst ) ) break;
+					seen.insert( dst );
+					entries.push_back( {
+						.src = read_le< std::uint32_t >( raw, i + k * 8 ),
+						.dst = dst,
+					} );
+				}
+				if( entries.size( ) != n ) continue;
+
+				// Cheap insurance for short tables, where the permutation check
+				// alone leaves some room: confirm every block really decodes.
+				bool decodes = true;
+				for( std::size_t k = 0; k < n && decodes; ++k ) {
+					const auto raw_off = *block_offset( i + k * 8 );
+					decodes = probe_lzma( props_default,
+					                      byte_view{ pe.data.data( ) + raw_off, data_sz - raw_off } );
+				}
+				if( !decodes ) continue;
+
+				packer_locate_t loc;
+				loc.v39     = true;
+				loc.pi_base = i;
+				loc.props.assign( props_default.begin( ), props_default.end( ) );
+				loc.entries = std::move( entries );
+				return loc;
+			}
+		}
+		return std::nullopt;
+	}
+
+	[[nodiscard]] std::optional< packer_locate_t > find_packer_info_content( const pe_file_t& pe, const std::vector< section_info_t >& dests ) {
+		// Need a stub section: contains the entry point, executable, has raw data.
+		auto ep_idx = get_entry_point_section( pe );
+		if( !ep_idx ) return std::nullopt;
+		const auto& stub = pe.sections[ *ep_idx ];
+		if( stub.pointer_to_raw_data == 0 || stub.size_of_raw_data == 0 ) return std::nullopt;
+		if( ( stub.characteristics & k_section_mem_execute ) == 0 )       return std::nullopt;
+
+		const std::size_t stub_raw = stub.pointer_to_raw_data;
+		const std::size_t stub_end = std::min< std::size_t >( stub_raw + stub.size_of_raw_data, pe.data.size( ) );
+		if( stub_end <= stub_raw + 16 ) return std::nullopt;
+
+		// Decompressed streams never exceed the largest packed VS by more than a
+		// file-alignment page; cap generously so we reject blow-up candidates early.
+		std::size_t max_vs = 0;
+		for( const auto& d : dests ) if( d.virtual_size > max_vs ) max_vs = d.virtual_size;
+		const std::size_t out_limit = max_vs + 0x4000;
+
+		struct stream_t { std::uint32_t src_rva; std::size_t out_size; };
+		std::vector< stream_t > streams;
+		streams.reserve( dests.size( ) + 8 );
+
+		const byte_view props_default{ k_default_lzma_props };
+
+		for( std::size_t off = stub_raw; off + 8 < stub_end; ++off ) {
+			if( u8( pe.data[ off ] ) != 0 ) continue;  // LZMA range-coder init byte
+
+			bool eof = false;
+			auto out = decompress_lzma(
+				props_default,
+				byte_view{ pe.data.data( ) + off, pe.data.size( ) - off },
+				out_limit, &eof );
+			if( !out || !eof || out->size( ) < 0x100 ) continue;
+
+			streams.push_back( {
+				.src_rva  = static_cast< std::uint32_t >( ( off - stub_raw ) + stub.virtual_address ),
+				.out_size = out->size( ),
+			} );
+		}
+
+		if( streams.size( ) < dests.size( ) ) return std::nullopt;
+
+		// Greedy match: process sections largest-VS first so .PX2 etc. claim their
+		// huge streams before any smaller ambiguous match can steal them.
+		std::vector< section_info_t > dests_sorted{ dests };
+		std::ranges::sort( dests_sorted, [ ]( const auto& a, const auto& b ) { return a.virtual_size > b.virtual_size; } );
+
+		std::vector< char > used( streams.size( ), 0 );
+		std::vector< packer_info_t > entries;
+		entries.reserve( dests.size( ) );
+
+		const auto diff_cost = [ ]( std::size_t s, std::size_t vs ) -> std::size_t {
+			return ( s > vs ) ? ( s - vs ) : ( vs - s );
+		};
+
+		for( const auto& dest : dests_sorted ) {
+			std::size_t best      = SIZE_MAX;
+			std::size_t best_cost = SIZE_MAX;
+			for( std::size_t i = 0; i < streams.size( ); ++i ) {
+				if( used[ i ] ) continue;
+				const std::size_t cost = diff_cost( streams[ i ].out_size, dest.virtual_size );
+				if( cost < best_cost ) { best_cost = cost; best = i; }
+			}
+			if( best == SIZE_MAX ) return std::nullopt;
+			used[ best ] = 1;
+			entries.push_back( {
+				.src = streams[ best ].src_rva,
+				.dst = dest.virtual_address,
+			} );
+		}
+
+		std::ranges::sort( entries, [ ]( const auto& a, const auto& b ) { return a.dst < b.dst; } );
+
+		packer_locate_t loc;
+		loc.content = true;
+		loc.pi_base = 0;
+		loc.props.assign( props_default.begin( ), props_default.end( ) );
+		loc.entries = std::move( entries );
+		return loc;
+	}
+
+	[[nodiscard]] result< packer_locate_t > locate_packer_info( const pe_file_t& pe, const std::vector< section_info_t >& dests ) {
+		if( auto legacy  = find_packer_info_legacy ( pe, dests ) ) return std::move( *legacy  );
+		if( auto v39     = find_packer_info_v39    ( pe, dests ) ) return std::move( *v39     );
+		if( auto content = find_packer_info_content( pe, dests ) ) return std::move( *content );
+		return std::unexpected( "could not locate PACKER_INFO in packed PE" );
+	}
+
+	[[nodiscard]] result< bytes > unpack_pe( bytes original, const packer_locate_t* preloc ) {
+		auto pe_or = parse_pe( std::move( original ) );
+		if( !pe_or ) return std::unexpected( "failed to parse packed PE: " + pe_or.error( ) );
+		auto& pe = *pe_or;
+
+		if( pe.size_of_headers > pe.data.size( ) )
+			return std::unexpected( std::format( "sizeOfHeaders (0x{:X}) exceeds file size", pe.size_of_headers ) );
+
+		bytes unpacked( pe.size_of_image );
+		std::ranges::copy( pe.data | std::views::take( pe.size_of_headers ), unpacked.begin( ) );
+
+		for( const auto& s : pe.sections ) {
+			if( s.pointer_to_raw_data == 0 || s.size_of_raw_data == 0 ) continue;
+
+			const auto src_end = s.pointer_to_raw_data + s.size_of_raw_data;
+			const auto dst_end = s.virtual_address     + s.size_of_raw_data;
+
+			if( src_end > pe.data.size( ) || dst_end > unpacked.size( ) ) {
+				std::println( "  Warning: section \"{}\" raw data out of bounds, skipping", s.name );
+				continue;
+			}
+
+			std::ranges::copy(
+				byte_view{ pe.data.data( ) + s.pointer_to_raw_data, s.size_of_raw_data },
+				unpacked.begin( ) + s.virtual_address );
+		}
+
+		byte_span         unpacked_span{ unpacked };
+		const std::size_t fh_off             = pe.nt_headers_offset + 4;
+		const auto        size_of_opt_header = read_le< std::uint16_t >( byte_view{ unpacked }, fh_off + 16 );
+		const std::size_t sections_off       = fh_off + 20 + size_of_opt_header;
+
+		for( std::size_t i = 0; i < pe.sections.size( ); ++i ) {
+			const auto&       s     = pe.sections[ i ];
+			const std::size_t s_off = sections_off + i * 40;
+			write_le< std::uint32_t >( unpacked_span, s_off + 20, s.virtual_address );
+			if( s.virtual_size > 0 ) write_le< std::uint32_t >( unpacked_span, s_off + 16, s.virtual_size );
+		}
+
+		const auto dests = packed_sections( pe );
+		if( dests.empty( ) ) {
+			std::println( "  No virtual-only sections found; no LZMA blocks to decompress." );
+			return unpacked;
+		}
+
+		packer_locate_t loc;
+		if( preloc ) {
+			loc = *preloc;
+		}
+		else {
+			auto l = locate_packer_info( pe, dests );
+			if( !l ) return std::unexpected( l.error( ) );
+			loc = std::move( *l );
+		}
+
+		{
+			std::string hex;
+			for( auto by : loc.props ) hex += std::format( "{:02X}", u8( by ) );
+			if( loc.legacy ) {
+				std::println( "PACKER_INFO at file offset 0x{:X}: {} plaintext {{Src,Dst}} entries, LZMA props {}",
+				              loc.pi_base, loc.entries.size( ), hex );
+			}
+			else if( loc.v39 ) {
+				std::println( "PACKER_INFO at file offset 0x{:X}: {} {{Src,Dst^key}} entries, implicit LZMA props {}",
+				              loc.pi_base, loc.entries.size( ), hex );
+			}
+			else if( loc.content ) {
+				std::println( "PACKER_INFO reconstructed by content-match: {} streams, implicit LZMA props {}",
+				              loc.entries.size( ), hex );
+			}
+		}
+
+		byte_view lzma_props{ loc.props };
+		for( std::size_t i = 0; i < loc.entries.size( ); ++i ) {
+			const auto& entry = loc.entries[ i ];
+
+			auto comp_raw_off = rva_to_raw( pe, entry.src );
+			if( !comp_raw_off )                 return std::unexpected( std::format( "block {}: failed to resolve compressed data RVA 0x{:X}: {}", i, entry.src, comp_raw_off.error( ) ) );
+			if( entry.dst >= unpacked.size( ) ) return std::unexpected( std::format( "block {}: destination RVA 0x{:X} is outside unpacked image", i, entry.dst ) );
+
+			const std::size_t dst_off   = entry.dst;
+			const std::size_t available = unpacked.size( ) - dst_off;
+
+			byte_view compressed{ pe.data.data( ) + *comp_raw_off, pe.data.size( ) - *comp_raw_off };
+			auto      decompressed = decompress_lzma( lzma_props, compressed, available );
+			if( !decompressed ) return std::unexpected( std::format( "block {}: LZMA decompression failed: {}", i, decompressed.error( ) ) );
+
+			std::size_t copy_len = decompressed->size( );
+			if( copy_len > available ) copy_len = available;
+
+			std::ranges::copy_n( decompressed->begin( ), static_cast< std::ptrdiff_t >( copy_len ), unpacked.begin( ) + dst_off );
+
+			std::println( "  Block {} ({}): SrcRVA=0x{:08X} DstRVA=0x{:08X} DecompressedSize={}",
+			              i, section_name_at( pe, entry.dst ), entry.src, entry.dst, decompressed->size( ) );
+		}
+
+		return unpacked;
+	}
+
+}
+
+```
+
+`unpacker.h`:
+
+```h
+#pragma once
+
+#include <optional>
+#include <vector>
+
+#include "types.h"
+#include "pe.h"
+
+namespace vmp {
+
+	struct packer_locate_t {
+		bool                         legacy{ };
+		bool                         v39{ };
+		bool                         content{ };  // 3.12+: no table in the image, matched by LZMA stream size
+		std::size_t                  pi_base{ };
+		bytes                        props;   // 5 bytes; from the image for legacy, k_default_lzma_props for v39/content
+		std::vector< packer_info_t > entries;
+	};
+
+	// Matches the older table of 8-byte {Src,Dst} entries by anchoring on the
+	// destination RVAs, which are just the packed sections' addresses.
+	// PACKER_INFO[0] is not a block: it points at the 5 LZMA property bytes.
+	// Returns the offset of the first block entry.
+	[[nodiscard]] std::optional< packer_locate_t > find_packer_info_legacy( const pe_file_t& pe, const std::vector< section_info_t >& dests );
+
+	// Locates the encrypted table used from 3.9 on. Entries are still 8 bytes,
+	// but the destination is stored as Dst^key, where the loader rotates key left
+	// by 7 bits before each entry. Recovers the key by seeding it from entry 0
+	// against each candidate section and requiring every remaining entry to
+	// decrypt to a distinct packed section (a permutation check), then confirms
+	// each block decodes.
+	[[nodiscard]] std::optional< packer_locate_t > find_packer_info_v39   ( const pe_file_t& pe, const std::vector< section_info_t >& dests );
+
+	// 3.12+: the loader no longer exposes a readable PACKER_INFO — the (Src,Dst)
+	// pairs are embedded in the VM bytecode. We rebuild the table statically by
+	// enumerating every EOF-terminated LZMA stream in the stub section (stock
+	// props) and matching each to the packed section whose virtual size it is
+	// closest to. Produces entries = {Src_RVA, Dst_RVA} the same way as the
+	// other locators, so unpack_pe can consume it unchanged.
+	[[nodiscard]] std::optional< packer_locate_t > find_packer_info_content( const pe_file_t& pe, const std::vector< section_info_t >& dests );
+
+	// Tries legacy, then v3.9+, then 3.12+ content-match.
+	[[nodiscard]] result< packer_locate_t >        locate_packer_info     ( const pe_file_t& pe, const std::vector< section_info_t >& dests );
+
+	[[nodiscard]] result< bytes >                  unpack_pe              ( bytes original, const packer_locate_t* preloc = nullptr );
+
+}
+
+```
+
+`vcpkg.json`:
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "vmp-unpacker",
+  "version-string": "0.1.0",
+  "description": "rawr",
+  "dependencies": [
+    "liblzma"
+  ]
+}
+
+```
+
+`vmp_unpacker.sln`:
+
+```sln
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.10.0.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "vmp_unpacker", "vmp_unpacker.vcxproj", "{C1B2A3D4-E5F6-4789-A0B1-C2D3E4F5A6B7}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C1B2A3D4-E5F6-4789-A0B1-C2D3E4F5A6B7}.Debug|x64.ActiveCfg = Debug|x64
+		{C1B2A3D4-E5F6-4789-A0B1-C2D3E4F5A6B7}.Debug|x64.Build.0 = Debug|x64
+		{C1B2A3D4-E5F6-4789-A0B1-C2D3E4F5A6B7}.Release|x64.ActiveCfg = Release|x64
+		{C1B2A3D4-E5F6-4789-A0B1-C2D3E4F5A6B7}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {7A6E5D4C-3B2A-4190-8F8E-7D6C5B4A3928}
+	EndGlobalSection
+EndGlobal
+
+```
+
+`vmp_unpacker.vcxproj`:
+
+```vcxproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{C1B2A3D4-E5F6-4789-A0B1-C2D3E4F5A6B7}</ProjectGuid>
+    <RootNamespace>vmp_unpacker</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <!-- vcpkg manifest mode: deps from vcpkg.json are restored automatically.
+         Defaults to the user's vcpkg default-triplet (typically x64-windows / dynamic CRT). -->
+    <VcpkgEnableManifest>true</VcpkgEnableManifest>
+    <VcpkgManifestInstall>true</VcpkgManifestInstall>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)build\$(Platform)\$(Configuration)\obj\$(ProjectName)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpplatest</LanguageStandard>
+      <ConformanceMode>true</ConformanceMode>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/utf-8 /Zc:__cplusplus /Zc:preprocessor %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="pattern.cpp" />
+    <ClCompile Include="entropy.cpp" />
+    <ClCompile Include="pe.cpp" />
+    <ClCompile Include="detector.cpp" />
+    <ClCompile Include="lzma_decompress.cpp" />
+    <ClCompile Include="unpacker.cpp" />
+    <ClCompile Include="io.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="includes.h" />
+    <ClInclude Include="types.h" />
+    <ClInclude Include="bytes.h" />
+    <ClInclude Include="pattern.h" />
+    <ClInclude Include="entropy.h" />
+    <ClInclude Include="pe.h" />
+    <ClInclude Include="detector.h" />
+    <ClInclude Include="lzma_decompress.h" />
+    <ClInclude Include="unpacker.h" />
+    <ClInclude Include="io.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="vcpkg.json" />
+    <None Include="CMakeLists.txt" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" />
+</Project>
+```
+
+`vmp_unpacker.vcxproj.filters`:
+
+```filters
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;ixx</Extensions>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{93995380-89BD-4B04-88EB-625FBE52EBFB}</UniqueIdentifier>
+      <Extensions>h;hh;hpp;hxx;inl;inc</Extensions>
+    </Filter>
+    <Filter Include="Build">
+      <UniqueIdentifier>{A0B1C2D3-4E5F-4678-9012-3456789ABCDE}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pattern.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="entropy.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="pe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="detector.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="lzma_decompress.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="unpacker.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="io.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="includes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="types.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="bytes.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pattern.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="entropy.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="pe.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="detector.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="lzma_decompress.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="unpacker.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="io.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="vcpkg.json">
+      <Filter>Build</Filter>
+    </None>
+    <None Include="CMakeLists.txt">
+      <Filter>Build</Filter>
+    </None>
+  </ItemGroup>
+</Project>
+
+```

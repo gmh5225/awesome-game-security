@@ -1,0 +1,1630 @@
+Project Path: arc_Vanderhell_storevia_w01rei4o
+
+Source Tree:
+
+```txt
+arc_Vanderhell_storevia_w01rei4o
+├── CHANGELOG.md
+├── CMakeLists.txt
+├── CONTRIBUTING.md
+├── LICENSE
+├── NOTICE
+├── README.md
+├── SECURITY.md
+├── assets
+│   └── banner.svg
+├── cmake
+│   └── StoreviaConfig.cmake.in
+├── docs
+│   ├── API_REFERENCE.md
+│   ├── ARCHITECTURE.md
+│   ├── FAMILY_GUIDE.md
+│   ├── PERFORMANCE.md
+│   └── TESTING.md
+├── examples
+│   └── dma_chunking.c
+├── include
+│   └── storevia
+│       ├── dma_chunk_count_u32.h
+│       ├── dma_descriptor_span_u32.h
+│       ├── dma_last_chunk_u32.h
+│       ├── eeprom_max_wear_slot_u32.h
+│       ├── eeprom_min_wear_slot_u32.h
+│       ├── opt_budget_remaining_u32.h
+│       ├── opt_stagnation_count_u32.h
+│       └── pool_block_index_u32.h
+├── src
+│   ├── dma_chunk_count_u32.c
+│   ├── dma_descriptor_span_u32.c
+│   ├── dma_last_chunk_u32.c
+│   ├── eeprom_max_wear_slot_u32.c
+│   ├── eeprom_min_wear_slot_u32.c
+│   ├── opt_budget_remaining_u32.c
+│   ├── opt_stagnation_count_u32.c
+│   └── pool_block_index_u32.c
+└── tests
+    ├── dma_chunk_count_u32_differential.c
+    ├── dma_descriptor_span_u32_differential.c
+    ├── dma_last_chunk_u32_differential.c
+    ├── eeprom_max_wear_slot_u32_test.c
+    ├── eeprom_min_wear_slot_u32_test.c
+    ├── hardware_esp32s3
+    │   ├── CMakeLists.txt
+    │   ├── main
+    │   │   ├── CMakeLists.txt
+    │   │   ├── hw_trace.c
+    │   │   └── runner.c
+    │   └── sdkconfig.defaults
+    ├── opt_budget_remaining_u32_differential.c
+    ├── opt_stagnation_count_u32_test.c
+    ├── oracle
+    │   └── accepted_budget_reference
+    │       ├── include
+    │       │   └── roundmath
+    │       │       └── rm_opt_budget_remaining_u32.h
+    │       ├── src
+    │       │   └── rm_opt_budget_remaining_u32.c
+    │       └── tests
+    │           └── test_rm_opt_budget_remaining_u32.c
+    ├── package_consumer
+    │   ├── CMakeLists.txt
+    │   └── main.c
+    └── pool_block_index_u32_test.c
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+## Unreleased
+
+- Added the saturating unsigned remaining-budget operation and its differential test.
+- Kept test and compatibility fixtures outside the installed production package.
+- Shortened generated oracle build paths for MSVC portability.
+- Added an optional DMA chunking example and package-consumer coverage for the remaining-budget operation.
+
+```
+
+`CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.20)
+project(Storevia VERSION 0.1.0 LANGUAGES C)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+option(STOREVIA_BUILD_TESTS "Build Storevia test suites" OFF)
+option(STOREVIA_BUILD_EXAMPLES "Build Storevia examples" OFF)
+option(STOREVIA_STRICT_WARNINGS "Enable strict warnings on Storevia targets" ON)
+
+set(STOREVIA_SOURCES
+    src/dma_chunk_count_u32.c
+    src/dma_descriptor_span_u32.c
+    src/dma_last_chunk_u32.c
+    src/eeprom_max_wear_slot_u32.c
+    src/eeprom_min_wear_slot_u32.c
+    src/opt_stagnation_count_u32.c
+    src/opt_budget_remaining_u32.c
+    src/pool_block_index_u32.c)
+
+add_library(storevia STATIC ${STOREVIA_SOURCES})
+add_library(Storevia::Storevia ALIAS storevia)
+set_target_properties(storevia PROPERTIES
+    EXPORT_NAME Storevia
+    C_STANDARD 99
+    C_STANDARD_REQUIRED YES
+    C_EXTENSIONS NO)
+target_compile_features(storevia PUBLIC c_std_99)
+target_include_directories(storevia PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+if(STOREVIA_STRICT_WARNINGS)
+  if(MSVC)
+    target_compile_options(storevia PRIVATE /W4 /WX)
+  else()
+    target_compile_options(storevia PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  endif()
+endif()
+
+install(TARGETS storevia EXPORT StoreviaTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(DIRECTORY include/storevia/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/storevia)
+install(EXPORT StoreviaTargets FILE StoreviaTargets.cmake NAMESPACE Storevia::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Storevia)
+configure_package_config_file(cmake/StoreviaConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/StoreviaConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Storevia)
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/StoreviaConfigVersion.cmake
+    VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/StoreviaConfig.cmake
+              ${CMAKE_CURRENT_BINARY_DIR}/StoreviaConfigVersion.cmake
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Storevia)
+
+if(STOREVIA_BUILD_TESTS)
+  enable_testing()
+  file(GLOB STOREVIA_PUBLIC_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/storevia/*.h")
+  foreach(public_header IN LISTS STOREVIA_PUBLIC_HEADERS)
+    get_filename_component(header_name "${public_header}" NAME)
+    get_filename_component(header_stem "${public_header}" NAME_WE)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/header_${header_stem}.c"
+        "#include <storevia/${header_name}>\nint main(void) { return 0; }\n")
+    add_executable("storevia_header_${header_stem}" "${CMAKE_CURRENT_BINARY_DIR}/generated/header_${header_stem}.c")
+    target_link_libraries("storevia_header_${header_stem}" PRIVATE Storevia::Storevia)
+    target_compile_features("storevia_header_${header_stem}" PRIVATE c_std_99)
+    if(STOREVIA_STRICT_WARNINGS)
+      if(MSVC)
+        target_compile_options("storevia_header_${header_stem}" PRIVATE /W4 /WX)
+      else()
+        target_compile_options("storevia_header_${header_stem}" PRIVATE -Wall -Wextra -Wpedantic -Werror)
+      endif()
+    endif()
+    add_test(NAME "Storevia_header_${header_stem}" COMMAND "storevia_header_${header_stem}")
+  endforeach()
+
+  include(CheckLanguage)
+  check_language(CXX)
+  if(CMAKE_CXX_COMPILER)
+    enable_language(CXX)
+    file(GLOB STOREVIA_CXX_HEADERS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/storevia/*.h")
+    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/all_headers.cpp" "")
+    foreach(public_header IN LISTS STOREVIA_CXX_HEADERS)
+      get_filename_component(header_name "${public_header}" NAME)
+      file(APPEND "${CMAKE_CURRENT_BINARY_DIR}/generated/all_headers.cpp" "#include <storevia/${header_name}>\n")
+    endforeach()
+    file(APPEND "${CMAKE_CURRENT_BINARY_DIR}/generated/all_headers.cpp" "int main() { return 0; }\n")
+    add_executable(storevia_cpp_headers "${CMAKE_CURRENT_BINARY_DIR}/generated/all_headers.cpp")
+    target_link_libraries(storevia_cpp_headers PRIVATE Storevia::Storevia)
+    set_target_properties(storevia_cpp_headers PROPERTIES CXX_STANDARD 98 CXX_STANDARD_REQUIRED YES CXX_EXTENSIONS NO)
+    add_test(NAME Storevia_cpp_public_headers COMMAND storevia_cpp_headers)
+  endif()
+
+  file(GLOB STOREVIA_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/*.c")
+  foreach(test_source IN LISTS STOREVIA_TESTS)
+    get_filename_component(test_stem "${test_source}" NAME_WE)
+    add_executable("storevia_test_${test_stem}" "${test_source}")
+    target_link_libraries("storevia_test_${test_stem}" PRIVATE Storevia::Storevia)
+    target_compile_features("storevia_test_${test_stem}" PRIVATE c_std_99)
+    if(STOREVIA_STRICT_WARNINGS)
+      if(MSVC)
+        target_compile_options("storevia_test_${test_stem}" PRIVATE /W4 /WX /UNDEBUG)
+      else()
+        target_compile_options("storevia_test_${test_stem}" PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
+      endif()
+    endif()
+    add_test(NAME "Storevia_unit_${test_stem}" COMMAND "storevia_test_${test_stem}")
+  endforeach()
+
+endif()
+
+
+if(STOREVIA_BUILD_EXAMPLES)
+  add_executable(storevia_dma_chunking_example examples/dma_chunking.c)
+  target_link_libraries(storevia_dma_chunking_example PRIVATE Storevia::Storevia)
+  target_compile_features(storevia_dma_chunking_example PRIVATE c_std_99)
+  if(STOREVIA_STRICT_WARNINGS)
+    if(MSVC)
+      target_compile_options(storevia_dma_chunking_example PRIVATE /W4 /WX)
+    else()
+      target_compile_options(storevia_dma_chunking_example PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+  endif()
+endif()
+
+```
+
+`CONTRIBUTING.md`:
+
+```md
+# Contributing
+
+Keep changes focused on the existing storage and transfer operations. Preserve C99 compatibility, public contracts, deterministic behavior, caller ownership, and the library's no-required-heap/no-OS design.
+
+Before submitting a change, configure with strict warnings and tests enabled:
+
+```sh
+cmake -S . -B build -DSTOREVIA_BUILD_TESTS=ON -DSTOREVIA_BUILD_ARCHIVED_MODULE_TESTS=ON -DSTOREVIA_BUILD_MODULE_SOURCE_CHECKS=ON -DSTOREVIA_STRICT_WARNINGS=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+
+Run the suite in Release too. Add a deterministic regression test for each confirmed defect; do not weaken existing oracle checks. Keep platform-specific tooling optional and test-only.
+
+```
+
+`LICENSE`:
+
+```
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or Derivative Works
+          a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works that
+          You distribute, all copyright, patent, trademark, and attribution
+          notices from the Source form of the Work, excluding those notices
+          that do not pertain to any part of the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or agreed
+      to in writing, Licensor provides the Work (and each Contributor
+      provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES
+      OR CONDITIONS OF ANY KIND, either express or implied, including,
+      without limitation, any warranties or conditions of TITLE,
+      NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR
+      PURPOSE. You are solely responsible for determining the appropriateness
+      of using or redistributing the Work and assume any risks associated
+      with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+```
+
+`NOTICE`:
+
+```
+Copyright 2026 Vanderhell
+
+This project is licensed under the Apache License, Version 2.0. You may obtain a copy of the License at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an AS IS BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
+```
+
+`README.md`:
+
+```md
+<p align="center"><img src="assets/banner.svg" alt="Storevia"></p>
+
+# Storevia
+
+Storevia is a small C99 library for deterministic storage and transfer bookkeeping in embedded and systems software. It provides DMA chunk calculations, EEPROM wear-slot selection, fixed-pool indexing, caller-owned stagnation state, and saturating remaining-budget arithmetic.
+
+## Capabilities
+
+The library provides eight independently callable operations, each with its own public header and implementation file. The API covers transfer sizing, descriptor spans, wear-slot selection, pool indexing and saturating counter/budget bookkeeping. See the API reference for exact constraints and failure semantics.
+
+- C99 implementation with caller-owned inputs, outputs, and state
+- Separate source translation units for selective integration
+- No required operating-system service or dynamic allocation
+
+## Build and test
+
+```sh
+cmake -S . -B build -DSTOREVIA_BUILD_TESTS=ON -DSTOREVIA_BUILD_ARCHIVED_MODULE_TESTS=ON -DSTOREVIA_BUILD_MODULE_SOURCE_CHECKS=ON -DSTOREVIA_STRICT_WARNINGS=ON -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
+```
+
+Build the optional usage example by adding `-DSTOREVIA_BUILD_EXAMPLES=ON` during configuration. Its source is [`examples/dma_chunking.c`](examples/dma_chunking.c).
+
+For direct source integration, include the selected header under `include/storevia/` and compile its matching `src/<operation>.c`. For CMake, use `add_subdirectory()` and link `Storevia::Storevia`; after install, use `find_package(Storevia CONFIG REQUIRED)` and the same target.
+
+```c
+#include <stdint.h>
+#include <storevia/dma_chunk_count_u32.h>
+
+int main(void)
+{
+    uint32_t count = 0u;
+    return storevia_dma_chunk_count_u32(10u, 4u, &count) && count == 3u ? 0 : 1;
+}
+```
+
+## Validation status
+
+## Documentation
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+```
+
+`SECURITY.md`:
+
+```md
+# Security policy
+
+Storevia is a small arithmetic and bookkeeping library and does not process network input or manage persistent storage itself. Integrators remain responsible for validating external data and for the lifetime and accessibility of caller-owned buffers.
+
+Please do not publish details of a suspected security issue before the maintainers have had a chance to review it. Use GitHub's private vulnerability reporting for this repository when available; otherwise contact the repository maintainers privately through GitHub.
+
+```
+
+`assets/banner.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+<title id="title">Storevia</title><desc id="desc">Project banner for Storevia.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101a33"/><stop offset="1" stop-color="#173b55"/></linearGradient><radialGradient id="accent"><stop offset="0" stop-color="#48e0c0" stop-opacity=".35"/><stop offset="1" stop-color="#48e0c0" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="320" rx="28" fill="url(#bg)"/><circle cx="1020" cy="30" r="370" fill="url(#accent)"/><path d="M0 257 C260 205 440 330 710 255 S1020 213 1200 250" fill="none" stroke="#48e0c0" stroke-opacity=".35" stroke-width="2"/><g fill="#48e0c0" opacity=".7"><circle cx="912" cy="81" r="4"/><circle cx="1036" cy="187" r="5"/><circle cx="1135" cy="104" r="3"/><circle cx="845" cy="224" r="3"/></g>
+<text x="76" y="130" fill="#f3f7fb" font-family="Segoe UI,Arial,sans-serif" font-size="54" font-weight="700" letter-spacing="2">Storevia</text><text x="80" y="260" fill="#48e0c0" font-family="Segoe UI,Arial,sans-serif" font-size="15" letter-spacing="3">VANDERHELL / C99</text></svg>
+
+```
+
+`cmake/StoreviaConfig.cmake.in`:
+
+```in
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/StoreviaTargets.cmake")
+check_required_components(Storevia)
+
+```
+
+`docs/API_REFERENCE.md`:
+
+```md
+# Storevia API reference
+
+Storevia exports **8 C99 functions** in the `storevia_` namespace. This reference records each function's representation, accepted inputs, failure behavior and direct test. Inputs and outputs are caller-owned. There is no required heap or operating-system service.
+
+## DMA and transfer calculations
+
+### `storevia_dma_chunk_count_u32`
+
+- Header: [`dma_chunk_count_u32.h`](../include/storevia/dma_chunk_count_u32.h)
+- Signature: `bool storevia_dma_chunk_count_u32(uint32_t total_bytes, uint32_t chunk_size, uint32_t *out_count);`
+- Returns the ceiling of `total_bytes / chunk_size`; zero total is valid and produces zero. `chunk_size` and output pointer must be nonzero/non-NULL. On failure, output is unchanged.
+- Test: [`dma_chunk_count_u32_differential.c`](../tests/dma_chunk_count_u32_differential.c), including boundary cases and one million seeded comparisons against a widened quotient reference.
+
+### `storevia_dma_last_chunk_u32`
+
+- Header: [`dma_last_chunk_u32.h`](../include/storevia/dma_last_chunk_u32.h)
+- Signature: `bool storevia_dma_last_chunk_u32(uint32_t total_bytes, uint32_t chunk_size, uint32_t *out_last_bytes);`
+- Requires positive total and chunk sizes and a non-NULL output. Returns the remainder, or the full chunk size when division is exact. On failure, output is unchanged.
+- Test: [`dma_last_chunk_u32_differential.c`](../tests/dma_last_chunk_u32_differential.c), including boundaries, invalid inputs, output preservation and one million deterministic cases.
+
+### `storevia_dma_descriptor_span_u32`
+
+- Header: [`dma_descriptor_span_u32.h`](../include/storevia/dma_descriptor_span_u32.h)
+- Signature: `bool storevia_dma_descriptor_span_u32(uint32_t total_bytes, uint32_t max_chunk_bytes, uint32_t descriptor_index, uint32_t *out_offset, uint32_t *out_length);`
+- Requires positive total and maximum chunk sizes. Index must be below the ceiling chunk count. Both outputs must be non-NULL, distinct, and refer to non-overlapping `uint32_t` objects. Returns the descriptor's byte offset and length; the final descriptor may be shorter. Failure preserves both outputs.
+- Test: [`dma_descriptor_span_u32_differential.c`](../tests/dma_descriptor_span_u32_differential.c), with a widened exact reference, boundaries, invalid indices, alias rejection, failure preservation and one million seeded cases.
+
+## Storage and optimization state
+
+### `storevia_eeprom_min_wear_slot_u32`
+
+- Header: [`eeprom_min_wear_slot_u32.h`](../include/storevia/eeprom_min_wear_slot_u32.h)
+- Signature: `bool storevia_eeprom_min_wear_slot_u32(const uint32_t *values, size_t count, size_t *index);`
+- Requires a readable array with `count > 0` and a non-NULL output index that does not overlap the array. Selects the first minimum; failure preserves the output.
+- Test: [`eeprom_min_wear_slot_u32_test.c`](../tests/eeprom_min_wear_slot_u32_test.c), with extrema, ties, invalid parameters and 100,000 deterministic array/reference comparisons.
+
+### `storevia_eeprom_max_wear_slot_u32`
+
+- Header: [`eeprom_max_wear_slot_u32.h`](../include/storevia/eeprom_max_wear_slot_u32.h)
+- Signature: `bool storevia_eeprom_max_wear_slot_u32(const uint32_t *values, size_t count, size_t *index);`
+- Requires a readable array with `count > 0` and a non-NULL output index that does not overlap the array. Selects the first maximum; failure preserves the output.
+- Test: [`eeprom_max_wear_slot_u32_test.c`](../tests/eeprom_max_wear_slot_u32_test.c), with extrema, ties, invalid parameters and 100,000 deterministic array/reference comparisons.
+
+### `storevia_opt_stagnation_count_u32`
+
+- Header: [`opt_stagnation_count_u32.h`](../include/storevia/opt_stagnation_count_u32.h)
+- Signature: `bool storevia_opt_stagnation_count_u32(uint32_t *count, bool improved);`
+- Requires a non-NULL caller-owned counter. Improvement resets it to zero; otherwise it increments with saturation at `UINT32_MAX`. Failure leaves the state unchanged.
+- Test: [`opt_stagnation_count_u32_test.c`](../tests/opt_stagnation_count_u32_test.c), including transitions, saturation, NULL handling and one million deterministic updates.
+
+### `storevia_pool_block_index_u32`
+
+- Header: [`pool_block_index_u32.h`](../include/storevia/pool_block_index_u32.h)
+- Signature: `bool storevia_pool_block_index_u32(uint32_t offset_bytes, uint32_t block_size_bytes, uint32_t block_count, uint32_t *index);`
+- Block size and count must be positive. Offset must be an exact block boundary and its quotient must be less than block count. Requires non-NULL output; failure preserves it.
+- Test: [`pool_block_index_u32_test.c`](../tests/pool_block_index_u32_test.c), including 100,000 deterministic cases, boundaries and output preservation.
+
+### `storevia_opt_budget_remaining_u32`
+
+- Header: [`opt_budget_remaining_u32.h`](../include/storevia/opt_budget_remaining_u32.h)
+- Signature: `uint32_t storevia_opt_budget_remaining_u32(uint32_t budget, uint32_t consumed);`
+- For all `uint32_t` input pairs, returns `budget - consumed` when `consumed < budget`, and zero otherwise. This is saturating budget arithmetic, not modular subtraction.
+- Test: [`opt_budget_remaining_u32_differential.c`](../tests/opt_budget_remaining_u32_differential.c), all pairwise combinations of selected boundaries and one million seeded cases against a `uint64_t` reference.
+
+## Hardware evidence
+
+Build instructions are in [Testing](TESTING.md).
+
+```
+
+`docs/ARCHITECTURE.md`:
+
+```md
+# Architecture
+
+- `include/storevia/` contains the eight installed public operation headers and aggregate header.
+- `src/` contains one C99 translation unit per public operation.
+- `tests/` contains direct tests, an installed-package consumer, and test-only compatibility headers.
+- `docs/` records public contracts, validation, and measurements.
+
+CMake builds the static target `Storevia::Storevia`, exports package config files for `find_package(Storevia CONFIG)`, and provides unique `STOREVIA_*` options. Production source membership is explicit; tests and retained module checks are opt-in.
+
+For direct integration, include `include/` and compile only the selected `src/<operation>.c` files. Public APIs use the `storevia_` prefix. The product target declares no required heap, operating-system, or external-library dependency.
+
+```
+
+`docs/FAMILY_GUIDE.md`:
+
+```md
+# Functional guide
+
+Storevia contains small deterministic helpers for storage and transfer bookkeeping:
+
+- **DMA chunking:** count chunks, describe one descriptor, and calculate the final chunk size.
+- **EEPROM wear selection:** choose a minimum- or maximum-wear slot with deterministic tie behavior.
+- **Memory pool indexing:** convert a byte offset to a block index under the documented alignment and capacity rules.
+- **Optimization state:** maintain a caller-owned stagnation counter.
+- **Budget arithmetic:** return unused unsigned work budget with saturation at zero.
+
+Each operation is independently includable through its public header. Use [API Reference](API_REFERENCE.md) and the header contract for supported domains and errors.
+
+```
+
+`docs/PERFORMANCE.md`:
+
+```md
+# Performance measurements
+
+## ESP32-S3 validation build (2026-12-08)
+
+- Target: ESP32-S3 at 240 MHz.
+- Toolchain: ESP-IDF 5.5.1, Xtensa GCC 14.2.0.
+- Optimization: `-O3`; test checks retained.
+- Hardware test programs: 9/9 passed.
+- Validation application image: 183,200 bytes, including ESP-IDF runtime and validation harness; this is not isolated Storevia library size.
+- Per-operation cycle counts: NOT MEASURED.
+- Isolated library flash, static RAM and stack usage: NOT MEASURED.
+- Main-task stack configured at 24,576 bytes; this is not measured consumption or a proven bound.
+
+## ESP32-S3 API profiling - 2026-12-09
+
+Measured on the ESP32-S3 revision v0.2 at 240 MHz using ESP-IDF 5.5.1 and Xtensa GCC 14.2.0 (`-O3`). Profiling is opt-in in the hardware project (`-D HW_PROFILE_MODE=ON`); the normal hardware test build does not compile profiler hooks or skip test cases. The profile build applied `-finstrument-functions` to library translation units. Values are observed cycles per call (mean, minimum and maximum) for calls reached by those tests. The instrumentation excludes each function's own entry/exit hook work from its local interval, but nested library calls are included and their profiler hook work can affect the caller interval. Maximum values are observations, not worst-case execution-time bounds. A call count of zero means the profile test set did not reach that API.
+
+The uninstrumented validation link map attributes **407 bytes of linked flash sections** and **0 bytes of linked static RAM sections** to `8` production source objects. These are source-object contributions from the test-linked build, not a universal full-library package size. Runtime, test harness and profiler sections are excluded. Stack usage was not measured.
+
+| Public API | Calls | Mean cycles | Minimum | Maximum |
+|---|---:|---:|---:|---:|
+| `storevia_dma_chunk_count_u32` | 1065564 | 50 | 38 | 1517 |
+| `storevia_dma_descriptor_span_u32` | 1004224 | 62 | 46 | 1510 |
+| `storevia_dma_last_chunk_u32` | 1065564 | 50 | 42 | 1515 |
+| `storevia_eeprom_max_wear_slot_u32` | 100005 | 219 | 42 | 1746 |
+| `storevia_eeprom_min_wear_slot_u32` | 100005 | 219 | 43 | 1692 |
+| `storevia_opt_budget_remaining_u32` | 1000050 | 34 | 34 | 1470 |
+| `storevia_opt_stagnation_count_u32` | 2131080 | 47 | 37 | 1481 |
+| `storevia_pool_block_index_u32` | 100003 | 49 | 49 | 1483 |
+
+```
+
+`docs/TESTING.md`:
+
+```md
+# Testing
+
+## Build and run
+
+The library test suite is registered with CTest. A strict Release build can be configured and run with:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSTOREVIA_BUILD_TESTS=ON -DSTOREVIA_STRICT_WARNINGS=ON
+cmake --build build --config Release --parallel
+ctest --test-dir build --config Release --output-on-failure
+```
+
+Use a separate build directory for Debug builds. With a single-configuration generator, set CMAKE_BUILD_TYPE to Debug or Release at configure time. With a multi-configuration generator, select the configuration with --config for build and -C for CTest.
+
+Test cases are maintained in the tests directory. Optional extended or compiler-specific test targets are controlled by the CMake options documented in the root CMakeLists.txt.
+
+## Direct-call coverage and sanitizer validation ? 2026-12-08
+
+- Direct API call scan: 8/8 public callable functions are called from test source compiled into a CTest-registered executable. This records direct call coverage; it is not branch or exhaustive correctness coverage.
+- Sanitizers: MSYS2 Clang 22.1.7, Debug, `-fsanitize=address,undefined` ? configure, build and all registered CTest tests passed.
+- Host matrix: GCC 16.1.0 and Clang 22.1.8 (Windows GNU target), Debug and Release; MSVC 19.42.34444.0, Debug and Release ? configure, build and CTest passed.
+
+
+## ESP32-S3 validation (2026-12-08)
+
+The hardware runner executed 9 test programs and reported `STOREVIA_HW_ALL_PASS|passed=9/9|first_failed=0`. The target operated at 240 MHz using ESP-IDF 5.5.1 and Xtensa GCC 14.2.0 with `-O3`; test checks are retained. The validation application was written only to the application slot.
+
+```
+
+`examples/dma_chunking.c`:
+
+```c
+#include <storevia/dma_chunk_count_u32.h>
+#include <storevia/dma_descriptor_span_u32.h>
+
+#include <inttypes.h>
+#include <stdint.h>
+#include <stdio.h>
+
+int main(void)
+{
+    uint32_t count = 0u;
+    uint32_t offset = 0u;
+    uint32_t length = 0u;
+
+    if (!storevia_dma_chunk_count_u32(UINT32_C(1000), UINT32_C(256), &count) ||
+        !storevia_dma_descriptor_span_u32(UINT32_C(1000), UINT32_C(256),
+                                           count - 1u, &offset, &length)) {
+        return 1;
+    }
+    (void)printf("%" PRIu32 " chunks; final span starts at %" PRIu32
+                 " and contains %" PRIu32 " bytes\n", count, offset, length);
+    return 0;
+}
+
+```
+
+`include/storevia/dma_chunk_count_u32.h`:
+
+```h
+#ifndef STOREVIA_API_DMA_CHUNK_COUNT_U32_H
+#define STOREVIA_API_DMA_CHUNK_COUNT_U32_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Store ceil(total_bytes / chunk_size) in out_count. A zero total is valid
+ * and produces zero. chunk_size and out_count must be nonzero/non-NULL.
+ * Failure leaves *out_count unchanged. */
+bool storevia_dma_chunk_count_u32(uint32_t total_bytes,uint32_t chunk_size,uint32_t *out_count);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_API_DMA_CHUNK_COUNT_U32_H */
+
+```
+
+`include/storevia/dma_descriptor_span_u32.h`:
+
+```h
+#ifndef STOREVIA_API_DMA_DESCRIPTOR_SPAN_U32_H
+#define STOREVIA_API_DMA_DESCRIPTOR_SPAN_U32_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Return the byte offset and length for descriptor_index in a transfer split
+ * into chunks no larger than max_chunk_bytes. total_bytes and max_chunk_bytes
+ * must be nonzero; both output pointers must be non-NULL, distinct and refer
+ * to non-overlapping uint32_t objects. Failure leaves both outputs unchanged. */
+bool storevia_dma_descriptor_span_u32(uint32_t total_bytes,uint32_t max_chunk_bytes,uint32_t descriptor_index,uint32_t *out_offset,uint32_t *out_length);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_API_DMA_DESCRIPTOR_SPAN_U32_H */
+
+```
+
+`include/storevia/dma_last_chunk_u32.h`:
+
+```h
+#ifndef STOREVIA_API_DMA_LAST_CHUNK_U32_H
+#define STOREVIA_API_DMA_LAST_CHUNK_U32_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Return the byte length of the final chunk in a nonempty transfer. Both
+ * total_bytes and chunk_size must be nonzero; out_last_bytes must be non-NULL.
+ * Failure leaves *out_last_bytes unchanged. */
+bool storevia_dma_last_chunk_u32(uint32_t total_bytes,uint32_t chunk_size,uint32_t *out_last_bytes);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_API_DMA_LAST_CHUNK_U32_H */
+
+```
+
+`include/storevia/eeprom_max_wear_slot_u32.h`:
+
+```h
+#ifndef STOREVIA_API_EEPROM_MAX_WEAR_SLOT_U32_H
+#define STOREVIA_API_EEPROM_MAX_WEAR_SLOT_U32_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Return first slot with greatest unsigned wear. index must not overlap values.
+ * Requires count>0 and readable values[0..count); failure preserves *index.
+ */
+bool storevia_eeprom_max_wear_slot_u32(const uint32_t *values, size_t count,
+                                 size_t *index);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_API_EEPROM_MAX_WEAR_SLOT_U32_H */
+
+```
+
+`include/storevia/eeprom_min_wear_slot_u32.h`:
+
+```h
+#ifndef STOREVIA_API_EEPROM_MIN_WEAR_SLOT_U32_H
+#define STOREVIA_API_EEPROM_MIN_WEAR_SLOT_U32_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Return the first slot with the smallest unsigned wear count.
+ * Requires 1 <= count <= SIZE_MAX and valid readable values[0..count).
+ * index must be non-null and not overlap values. Failure leaves *index unchanged.
+ */
+bool storevia_eeprom_min_wear_slot_u32(const uint32_t *values, size_t count,
+                                 size_t *index);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_API_EEPROM_MIN_WEAR_SLOT_U32_H */
+
+```
+
+`include/storevia/opt_budget_remaining_u32.h`:
+
+```h
+#ifndef STOREVIA_OPT_BUDGET_REMAINING_U32_H
+#define STOREVIA_OPT_BUDGET_REMAINING_U32_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Return the unused budget, saturating at zero when consumed >= budget. */
+uint32_t storevia_opt_budget_remaining_u32(uint32_t budget, uint32_t consumed);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_OPT_BUDGET_REMAINING_U32_H */
+
+```
+
+`include/storevia/opt_stagnation_count_u32.h`:
+
+```h
+#ifndef STOREVIA_API_OPT_STAGNATION_COUNT_U32_H
+#define STOREVIA_API_OPT_STAGNATION_COUNT_U32_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+
+/* Set count to zero on improvement. Otherwise increment it, saturating at
+ * UINT32_MAX. count must be non-NULL; failure leaves it unchanged. */
+/* Update caller-owned consecutive no-improvement count. An improvement resets
+ * to zero; otherwise it increments with saturation at UINT32_MAX. */
+bool storevia_opt_stagnation_count_u32(uint32_t *count, bool improved);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_API_OPT_STAGNATION_COUNT_U32_H */
+
+```
+
+`include/storevia/pool_block_index_u32.h`:
+
+```h
+#ifndef STOREVIA_API_POOL_BLOCK_INDEX_U32_H
+#define STOREVIA_API_POOL_BLOCK_INDEX_U32_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Convert an exact block-aligned byte offset to its zero-based block index.
+ * block_size_bytes and block_count must be nonzero, and offset/block_size
+ * must be less than block_count. Failure leaves *index unchanged. */
+/* Map a byte offset from the start of a fixed-block pool to its block index.
+ * Requires nonzero block_size/count, an exact block boundary, and index<count.
+ * On failure returns false without changing *index. */
+bool storevia_pool_block_index_u32(uint32_t offset_bytes, uint32_t block_size_bytes,
+                             uint32_t block_count, uint32_t *index);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* STOREVIA_API_POOL_BLOCK_INDEX_U32_H */
+
+```
+
+`src/dma_chunk_count_u32.c`:
+
+```c
+#include <storevia/dma_chunk_count_u32.h>
+#include <stddef.h>
+bool storevia_dma_chunk_count_u32(uint32_t total_bytes,uint32_t chunk_size,uint32_t *out_count){uint32_t q,r;if(out_count==NULL||chunk_size==0u)return false;q=total_bytes/chunk_size;r=total_bytes%chunk_size;*out_count=q+(r!=0u);return true;}
+
+```
+
+`src/dma_descriptor_span_u32.c`:
+
+```c
+#include <storevia/dma_descriptor_span_u32.h>
+#include <stddef.h>
+bool storevia_dma_descriptor_span_u32(uint32_t total_bytes,uint32_t max_chunk_bytes,uint32_t descriptor_index,uint32_t *out_offset,uint32_t *out_length){uint32_t q,r,count,offset,remaining;if(out_offset==NULL||out_length==NULL||out_offset==out_length||total_bytes==0u||max_chunk_bytes==0u)return false;q=total_bytes/max_chunk_bytes;r=total_bytes%max_chunk_bytes;count=q+(r!=0u);if(descriptor_index>=count)return false;offset=descriptor_index*max_chunk_bytes;remaining=total_bytes-offset;*out_offset=offset;*out_length=remaining<max_chunk_bytes?remaining:max_chunk_bytes;return true;}
+
+```
+
+`src/dma_last_chunk_u32.c`:
+
+```c
+#include <storevia/dma_last_chunk_u32.h>
+#include <stddef.h>
+bool storevia_dma_last_chunk_u32(uint32_t total_bytes,uint32_t chunk_size,uint32_t *out_last_bytes){uint32_t rem;if(out_last_bytes==NULL||total_bytes==0u||chunk_size==0u)return false;rem=total_bytes%chunk_size;*out_last_bytes=rem==0u?chunk_size:rem;return true;}
+
+```
+
+`src/eeprom_max_wear_slot_u32.c`:
+
+```c
+#include <stddef.h>
+#include <storevia/eeprom_max_wear_slot_u32.h>
+
+bool storevia_eeprom_max_wear_slot_u32(const uint32_t *values, size_t count,
+                                 size_t *index)
+{
+    size_t best;
+    size_t i;
+
+    if (values == NULL || index == NULL || count == 0u) {
+        return false;
+    }
+    best = 0u;
+    for (i = 1u; i < count; ++i) {
+        if (values[i] > values[best]) {
+            best = i;
+        }
+    }
+    *index = best;
+    return true;
+}
+
+```
+
+`src/eeprom_min_wear_slot_u32.c`:
+
+```c
+#include <stddef.h>
+#include <storevia/eeprom_min_wear_slot_u32.h>
+
+bool storevia_eeprom_min_wear_slot_u32(const uint32_t *values, size_t count,
+                                 size_t *index)
+{
+    size_t best;
+    size_t i;
+
+    if (values == NULL || index == NULL || count == 0u) {
+        return false;
+    }
+    best = 0u;
+    for (i = 1u; i < count; ++i) {
+        if (values[i] < values[best]) {
+            best = i;
+        }
+    }
+    *index = best;
+    return true;
+}
+
+```
+
+`src/opt_budget_remaining_u32.c`:
+
+```c
+#include <storevia/opt_budget_remaining_u32.h>
+
+uint32_t storevia_opt_budget_remaining_u32(uint32_t budget, uint32_t consumed)
+{
+    return consumed >= budget ? UINT32_C(0) : budget - consumed;
+}
+
+```
+
+`src/opt_stagnation_count_u32.c`:
+
+```c
+#include <storevia/opt_stagnation_count_u32.h>
+#include <stddef.h>
+
+bool storevia_opt_stagnation_count_u32(uint32_t *count, bool improved)
+{
+    if (count == NULL) return false;
+    if (improved) {
+        *count = 0u;
+    } else if (*count != UINT32_MAX) {
+        ++*count;
+    }
+    return true;
+}
+
+```
+
+`src/pool_block_index_u32.c`:
+
+```c
+#include <storevia/pool_block_index_u32.h>
+#include <stddef.h>
+
+bool storevia_pool_block_index_u32(uint32_t offset_bytes, uint32_t block_size_bytes,
+                             uint32_t block_count, uint32_t *index)
+{
+    uint32_t quotient;
+    if (index == NULL || block_size_bytes == 0u || block_count == 0u) return false;
+    if (offset_bytes % block_size_bytes != 0u) return false;
+    quotient = offset_bytes / block_size_bytes;
+    if (quotient >= block_count) return false;
+    *index = quotient;
+    return true;
+}
+
+```
+
+`tests/dma_chunk_count_u32_differential.c`:
+
+```c
+#include <storevia/dma_chunk_count_u32.h>
+#include <stdint.h>
+#include <stddef.h>
+static uint32_t state=UINT32_C(0x2301C0DE);static uint32_t next(void){state^=state<<13;state^=state>>17;state^=state<<5;return state;}
+static int check(uint32_t total,uint32_t chunk){uint64_t ref;uint32_t got=UINT32_C(0xA55AA55A);int ok=storevia_dma_chunk_count_u32(total,chunk,&got);if(chunk==0u)return !ok&&got==UINT32_C(0xA55AA55A)?0:1;ref=((uint64_t)total+chunk-1u)/chunk;if(!ok||got!=ref)return 2;if((uint64_t)got*chunk<total||(got!=0u&&(uint64_t)(got-1u)*chunk>=total))return 3;return 0;}
+int main(void){uint32_t i,total,chunk,c=0;static const uint32_t edge[]={0u,1u,2u,UINT32_MAX-1u,UINT32_MAX};for(total=0;total<256;total++)for(chunk=0;chunk<256;chunk++){if(check(total,chunk))return 1;++c;}for(i=0;i<25;i++){if(check(edge[i%5],edge[(i/5)%5]))return 2;++c;}for(i=0;i<1000000;i++){total=next();chunk=next();if(check(total,chunk))return 3;++c;}if(c!=UINT32_C(1065561))return 4;{uint32_t v=7;if(storevia_dma_chunk_count_u32(1,0,&v)||v!=7)return 5;if(storevia_dma_chunk_count_u32(1,1,NULL))return 6;}return 0;}
+
+```
+
+`tests/dma_descriptor_span_u32_differential.c`:
+
+```c
+#include <storevia/dma_descriptor_span_u32.h>
+#include <stdint.h>
+#include <stddef.h>
+static uint32_t state=UINT32_C(0x2309C0DE);static uint32_t next(void){state^=state<<13;state^=state>>17;state^=state<<5;return state;}
+static int check(uint32_t total,uint32_t max,uint32_t index){uint64_t count,offset,len;uint32_t a=UINT32_C(0xA55AA55A),b=UINT32_C(0x5AA55AA5);int valid=total!=0&&max!=0;count=valid?((uint64_t)total+max-1u)/max:0;valid=valid&&(uint64_t)index<count;int got=storevia_dma_descriptor_span_u32(total,max,index,&a,&b);if(got!=valid)return 1;if(!valid)return a==UINT32_C(0xA55AA55A)&&b==UINT32_C(0x5AA55AA5)?0:2;offset=(uint64_t)index*max;len=(uint64_t)total-offset;if(len>max)len=max;if(a!=offset||b!=len||offset+len>total)return 3;return 0;}
+int main(void){uint32_t t,m,i,n=0;static const uint32_t edge[]={0u,1u,2u,UINT32_MAX-1u,UINT32_MAX};for(t=0;t<16;t++)for(m=0;m<16;m++)for(i=0;i<16;i++){if(check(t,m,i))return 1;++n;}for(t=0;t<125;t++){if(check(edge[t%5],edge[(t/5)%5],edge[(t/25)%5]))return 2;++n;}for(t=0;t<1000000;t++){uint32_t x=next(),y=next(),z=next();if(check(x,y,z))return 3;++n;}if(n!=UINT32_C(1004221))return 4;{uint32_t a=7,b=9;if(storevia_dma_descriptor_span_u32(8,4,2,&a,&b)||a!=7||b!=9)return 5;if(storevia_dma_descriptor_span_u32(8,4,0,&a,&a)||a!=7)return 6;if(storevia_dma_descriptor_span_u32(8,4,0,NULL,&b)||b!=9)return 7;}return 0;}
+
+```
+
+`tests/dma_last_chunk_u32_differential.c`:
+
+```c
+#include <storevia/dma_last_chunk_u32.h>
+#include <stdint.h>
+#include <stddef.h>
+static uint32_t state=UINT32_C(0x2302C0DE);static uint32_t next(void){state^=state<<13;state^=state>>17;state^=state<<5;return state;}
+static int check(uint32_t total,uint32_t chunk){uint32_t out=UINT32_C(0xA55AA55A);int ok=storevia_dma_last_chunk_u32(total,chunk,&out);if(total==0||chunk==0)return !ok&&out==UINT32_C(0xA55AA55A)?0:1;if(!ok)return 2;{uint32_t want=total%chunk;if(want==0)want=chunk;if(out!=want||out==0||out>chunk||out>total||(uint64_t)(total-out)%chunk!=0)return 3;}return 0;}
+int main(void){uint32_t i,t,c,n=0;static const uint32_t edge[]={0u,1u,2u,UINT32_MAX-1u,UINT32_MAX};for(t=0;t<256;t++)for(c=0;c<256;c++){if(check(t,c))return 1;++n;}for(i=0;i<25;i++){if(check(edge[i%5],edge[(i/5)%5]))return 2;++n;}for(i=0;i<1000000;i++){t=next();c=next();if(check(t,c))return 3;++n;}if(n!=UINT32_C(1065561))return 4;{uint32_t x=9;if(storevia_dma_last_chunk_u32(1,0,&x)||x!=9)return 5;if(storevia_dma_last_chunk_u32(0,1,&x)||x!=9)return 6;if(storevia_dma_last_chunk_u32(1,1,NULL))return 7;}return 0;}
+
+```
+
+`tests/eeprom_max_wear_slot_u32_test.c`:
+
+```c
+#include <stddef.h>
+#include <storevia/eeprom_max_wear_slot_u32.h>
+#include <assert.h>
+#include <stdint.h>
+static uint32_t state=UINT32_C(0x4728C0DE);
+static uint32_t next_u32(void){state^=state<<13;state^=state>>17;state^=state<<5;return state;}
+int main(void){uint32_t a[32],i,j,round;size_t index=99u;const uint32_t edge[]={0u,1u,UINT32_C(0x7fffffff),UINT32_C(0x80000000),UINT32_MAX};assert(storevia_eeprom_max_wear_slot_u32(edge,5u,&index)&&index==4u);{uint32_t tie[]={UINT32_MAX,7u,UINT32_MAX,8u};assert(storevia_eeprom_max_wear_slot_u32(tie,4u,&index)&&index==0u);}assert(!storevia_eeprom_max_wear_slot_u32(edge,0u,&index)&&index==0u);assert(!storevia_eeprom_max_wear_slot_u32(NULL,5u,&index)&&index==0u);assert(!storevia_eeprom_max_wear_slot_u32(edge,5u,NULL));for(round=0u;round<100000u;++round){size_t n=(size_t)(next_u32()%32u)+1u;size_t expected=0u;for(i=0u;i<(uint32_t)n;++i)a[i]=next_u32();for(j=1u;j<(uint32_t)n;++j)if(a[j]>a[expected])expected=j;index=SIZE_MAX;assert(storevia_eeprom_max_wear_slot_u32(a,n,&index)&&index==expected);}return 0;}
+
+```
+
+`tests/eeprom_min_wear_slot_u32_test.c`:
+
+```c
+#include <storevia/eeprom_min_wear_slot_u32.h>
+#include <assert.h>
+#include <stdint.h>
+#include <stddef.h>
+static uint32_t state=UINT32_C(0x4727C0DE);
+static uint32_t next_u32(void){state^=state<<13;state^=state>>17;state^=state<<5;return state;}
+int main(void){
+ uint32_t a[32],i,j,round; size_t index=77u;
+ const uint32_t edge[]={0u,1u,UINT32_C(0x7fffffff),UINT32_C(0x80000000),UINT32_MAX};
+ assert(storevia_eeprom_min_wear_slot_u32(edge,5u,&index)&&index==0u);
+ {uint32_t tie[]={UINT32_MAX,7u,7u,8u};assert(storevia_eeprom_min_wear_slot_u32(tie,4u,&index)&&index==1u);}
+ assert(!storevia_eeprom_min_wear_slot_u32(edge,0u,&index)&&index==1u);
+ assert(!storevia_eeprom_min_wear_slot_u32(edge,5u,NULL));
+ assert(!storevia_eeprom_min_wear_slot_u32(NULL,5u,&index)&&index==1u);
+ for(round=0u;round<100000u;++round){size_t n=(size_t)(next_u32()%32u)+1u;size_t expected=0u;for(i=0u;i<(uint32_t)n;++i)a[i]=next_u32();for(j=1u;j<(uint32_t)n;++j)if(a[j]<a[expected])expected=j;index=SIZE_MAX;assert(storevia_eeprom_min_wear_slot_u32(a,n,&index)&&index==expected);}
+ return 0;
+}
+
+```
+
+`tests/hardware_esp32s3/CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.16)
+set(COMPONENTS main)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(HwValidation)
+
+```
+
+`tests/hardware_esp32s3/main/CMakeLists.txt`:
+
+```txt
+set(ROOT "${CMAKE_CURRENT_LIST_DIR}/../../..")
+set(HW_TEST_SOURCES
+"${ROOT}/tests/dma_chunk_count_u32_differential.c"
+"${ROOT}/tests/dma_descriptor_span_u32_differential.c"
+"${ROOT}/tests/dma_last_chunk_u32_differential.c"
+"${ROOT}/tests/eeprom_max_wear_slot_u32_test.c"
+"${ROOT}/tests/eeprom_min_wear_slot_u32_test.c"
+"${ROOT}/tests/opt_budget_remaining_u32_differential.c"
+"${ROOT}/tests/opt_stagnation_count_u32_test.c"
+"${ROOT}/tests/pool_block_index_u32_test.c"
+"${ROOT}/tests/package_consumer/main.c"
+)
+set(HW_LIBRARY_SOURCES
+"${ROOT}/src/dma_descriptor_span_u32.c"
+"${ROOT}/src/dma_chunk_count_u32.c"
+"${ROOT}/src/dma_last_chunk_u32.c"
+"${ROOT}/src/eeprom_max_wear_slot_u32.c"
+"${ROOT}/src/eeprom_min_wear_slot_u32.c"
+"${ROOT}/src/opt_budget_remaining_u32.c"
+"${ROOT}/src/opt_stagnation_count_u32.c"
+"${ROOT}/src/pool_block_index_u32.c"
+)
+option(HW_PROFILE_MODE "Enable library cycle profiling" OFF)
+set(HW_PROFILE_SOURCES)
+if(HW_PROFILE_MODE)
+  list(APPEND HW_PROFILE_SOURCES "hw_trace.c")
+endif()
+idf_component_register(SRCS "runner.c" ${HW_PROFILE_SOURCES} ${HW_TEST_SOURCES} ${HW_LIBRARY_SOURCES}
+  INCLUDE_DIRS "${ROOT}/include" "${ROOT}/src" "${ROOT}/tests")
+if(HW_PROFILE_MODE)
+  set_source_files_properties("runner.c" PROPERTIES COMPILE_DEFINITIONS "HW_PROFILE_MODE")
+endif()
+set_source_files_properties("runner.c" ${HW_TEST_SOURCES} ${HW_LIBRARY_SOURCES}
+  PROPERTIES COMPILE_OPTIONS "-std=gnu99;-O3;-UNDEBUG")
+if(HW_PROFILE_MODE)
+  set_source_files_properties(${HW_LIBRARY_SOURCES}
+    PROPERTIES COMPILE_OPTIONS "-std=gnu99;-O3;-UNDEBUG;-finstrument-functions")
+endif()
+set_source_files_properties("${ROOT}/tests/dma_chunk_count_u32_differential.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_0)
+set_source_files_properties("${ROOT}/tests/dma_descriptor_span_u32_differential.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_1)
+set_source_files_properties("${ROOT}/tests/dma_last_chunk_u32_differential.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_2)
+set_source_files_properties("${ROOT}/tests/eeprom_max_wear_slot_u32_test.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_3)
+set_source_files_properties("${ROOT}/tests/eeprom_min_wear_slot_u32_test.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_4)
+set_source_files_properties("${ROOT}/tests/opt_budget_remaining_u32_differential.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_5)
+set_source_files_properties("${ROOT}/tests/opt_stagnation_count_u32_test.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_6)
+set_source_files_properties("${ROOT}/tests/pool_block_index_u32_test.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_7)
+set_source_files_properties("${ROOT}/tests/package_consumer/main.c" PROPERTIES COMPILE_DEFINITIONS main=hw_test_9)
+
+```
+
+`tests/hardware_esp32s3/main/hw_trace.c`:
+
+```c
+#include <stdint.h>
+#include <stdio.h>
+
+#define TRACE_MAX_FUNCTIONS 512u
+#define TRACE_MAX_DEPTH 32u
+#define TRACE_HASH_SIZE 1024u
+
+typedef struct {
+    uintptr_t address;
+    uint64_t total_cycles;
+    uint32_t calls;
+    uint32_t min_cycles;
+    uint32_t max_cycles;
+} trace_stat;
+
+static trace_stat stats[TRACE_MAX_FUNCTIONS];
+static uint16_t stat_hash[TRACE_HASH_SIZE];
+static uint32_t stats_used;
+static uintptr_t active_fn[TRACE_MAX_DEPTH];
+static trace_stat *active_stat[TRACE_MAX_DEPTH];
+static uint32_t active_start[TRACE_MAX_DEPTH];
+static uint32_t depth;
+static uint32_t skipped_depth;
+static uint32_t dropped;
+
+static __attribute__((no_instrument_function)) uint32_t read_ccount(void) {
+    uint32_t value;
+    __asm__ volatile("rsr.ccount %0" : "=a"(value));
+    return value;
+}
+
+static __attribute__((no_instrument_function)) trace_stat *find_stat(uintptr_t fn) {
+    uint32_t bucket = (uint32_t)((fn >> 2) & (TRACE_HASH_SIZE - 1u));
+    for (uint32_t probe = 0u; probe < TRACE_HASH_SIZE; ++probe) {
+        const uint16_t stored = stat_hash[bucket];
+        if (stored == 0u) {
+            if (stats_used >= TRACE_MAX_FUNCTIONS) { ++dropped; return NULL; }
+            const uint32_t index = stats_used++;
+            stats[index].address = fn;
+            stats[index].min_cycles = UINT32_MAX;
+            stat_hash[bucket] = (uint16_t)(index + 1u);
+            return &stats[index];
+        }
+        trace_stat *stat = &stats[(uint32_t)stored - 1u];
+        if (stat->address == fn) return stat;
+        bucket = (bucket + 1u) & (TRACE_HASH_SIZE - 1u);
+    }
+    ++dropped;
+    return NULL;
+}
+
+void __attribute__((no_instrument_function)) __cyg_profile_func_enter(void *fn, void *caller) {
+    (void)caller;
+    if (skipped_depth != 0u) { ++skipped_depth; return; }
+    if (depth >= TRACE_MAX_DEPTH) { ++dropped; skipped_depth = 1u; return; }
+    active_fn[depth] = (uintptr_t)fn;
+    active_stat[depth] = find_stat((uintptr_t)fn);
+    active_start[depth] = read_ccount();
+    ++depth;
+}
+
+void __attribute__((no_instrument_function)) __cyg_profile_func_exit(void *fn, void *caller) {
+    (void)caller;
+    const uint32_t end = read_ccount();
+    if (skipped_depth != 0u) { --skipped_depth; return; }
+    if (depth == 0u) { ++dropped; return; }
+    --depth;
+    const uint32_t elapsed = end - active_start[depth];
+    if (active_fn[depth] != (uintptr_t)fn) { ++dropped; return; }
+    trace_stat *stat = active_stat[depth];
+    if (stat == NULL) return;
+    stat->total_cycles += elapsed;
+    ++stat->calls;
+    if (elapsed < stat->min_cycles) stat->min_cycles = elapsed;
+    if (elapsed > stat->max_cycles) stat->max_cycles = elapsed;
+}
+
+void __attribute__((no_instrument_function)) hw_trace_dump(void) {
+    uint32_t entries = 0u;
+    for (uint32_t i = 0u; i < stats_used; ++i) {
+        const trace_stat *s = &stats[i];
+        if (s->address == 0u || s->calls == 0u) continue;
+        ++entries;
+        printf("TRACE|%08lx|calls=%lu|mean=%llu|min=%lu|max=%lu\n",
+               (unsigned long)s->address,
+               (unsigned long)s->calls,
+               (unsigned long long)(s->total_cycles / s->calls),
+               (unsigned long)s->min_cycles,
+               (unsigned long)s->max_cycles);
+    }
+    printf("TRACE_SUMMARY|functions=%lu|dropped=%lu\n",
+           (unsigned long)entries, (unsigned long)dropped);
+}
+
+```
+
+`tests/hardware_esp32s3/main/runner.c`:
+
+```c
+#ifdef HW_PROFILE_MODE
+void hw_trace_dump(void);
+#endif
+#include <stdio.h>
+#include <stddef.h>
+typedef int (*hw_test_fn)(void);
+typedef struct { const char *name; hw_test_fn run; } hw_test_case;
+int hw_test_0(void);
+static int invoke_0(void) { return hw_test_0(); }
+int hw_test_1(void);
+static int invoke_1(void) { return hw_test_1(); }
+int hw_test_2(void);
+static int invoke_2(void) { return hw_test_2(); }
+int hw_test_3(void);
+static int invoke_3(void) { return hw_test_3(); }
+int hw_test_4(void);
+static int invoke_4(void) { return hw_test_4(); }
+int hw_test_5(void);
+static int invoke_5(void) { return hw_test_5(); }
+int hw_test_6(void);
+static int invoke_6(void) { return hw_test_6(); }
+int hw_test_7(void);
+static int invoke_7(void) { return hw_test_7(); }
+int hw_test_9(void);
+static int invoke_9(void) { return hw_test_9(); }
+static const hw_test_case tests[] = {
+  { "dma_chunk_count_u32_differential", invoke_0 },
+  { "dma_descriptor_span_u32_differential", invoke_1 },
+  { "dma_last_chunk_u32_differential", invoke_2 },
+  { "eeprom_max_wear_slot_u32_test", invoke_3 },
+  { "eeprom_min_wear_slot_u32_test", invoke_4 },
+  { "opt_budget_remaining_u32_differential", invoke_5 },
+  { "opt_stagnation_count_u32_test", invoke_6 },
+  { "pool_block_index_u32_test", invoke_7 },
+  { "main", invoke_9 },
+};
+void app_main(void) {
+  unsigned passed=0u, first_failed=0u;
+  const unsigned total=(unsigned)(sizeof(tests)/sizeof(tests[0]));
+  printf("HW_RUNNING|total=%u\n",total);
+  for (unsigned i=0u; i<total; ++i) {
+    const int rc=tests[i].run();
+    if (rc==0) { ++passed; printf("HW_TEST_PASS|index=%u|test=%s\n",i+1u,tests[i].name); }
+    else { if(first_failed==0u) first_failed=i+1u; printf("HW_FAIL|index=%u|test=%s|rc=%d\n",i+1u,tests[i].name,rc); }
+  }
+  if (passed==total) printf("STOREVIA_HW_ALL_PASS|passed=%u/%u|first_failed=0\n",passed,total);
+  else printf("STOREVIA_HW_FAIL|passed=%u/%u|first_failed=%u\n",passed,total,first_failed);
+#ifdef HW_PROFILE_MODE
+  hw_trace_dump();
+#endif
+}
+
+```
+
+`tests/hardware_esp32s3/sdkconfig.defaults`:
+
+```defaults
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_ESP_TASK_WDT_EN=n
+CONFIG_ESP_TASK_WDT_INIT=n
+CONFIG_ESPTOOLPY_HEADER_FLASHSIZE_UPDATE=y
+
+
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576
+
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=24576
+
+```
+
+`tests/opt_budget_remaining_u32_differential.c`:
+
+```c
+#include <storevia/opt_budget_remaining_u32.h>
+
+#include <stdint.h>
+#include <stdio.h>
+
+#define CHECK(condition) do { \
+    if (!(condition)) { \
+        fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        return 1; \
+    } \
+} while (0)
+
+static uint32_t next_u32(uint32_t *state)
+{
+    *state ^= *state << 13u;
+    *state ^= *state >> 17u;
+    *state ^= *state << 5u;
+    return *state;
+}
+
+static uint32_t reference(uint32_t budget, uint32_t consumed)
+{
+    const uint64_t b = budget;
+    const uint64_t c = consumed;
+    return c >= b ? UINT32_C(0) : (uint32_t)(b - c);
+}
+
+int main(void)
+{
+    static const uint32_t boundary[] = {
+        UINT32_C(0), UINT32_C(1), UINT32_C(2), UINT32_C(0x7fffffff),
+        UINT32_C(0x80000000), UINT32_C(0xfffffffe), UINT32_MAX
+    };
+    uint32_t state = UINT32_C(0xbadc0ffe);
+    uint32_t i;
+    size_t a, b;
+
+    for (a = 0u; a < sizeof boundary / sizeof boundary[0]; ++a) {
+        for (b = 0u; b < sizeof boundary / sizeof boundary[0]; ++b) {
+            const uint32_t expected = reference(boundary[a], boundary[b]);
+            const uint32_t actual = storevia_opt_budget_remaining_u32(boundary[a], boundary[b]);
+            CHECK(actual == expected);
+            CHECK(actual <= boundary[a]);
+        }
+    }
+
+    for (i = 0u; i < UINT32_C(1000000); ++i) {
+        const uint32_t budget = next_u32(&state);
+        const uint32_t consumed = next_u32(&state);
+        const uint32_t expected = reference(budget, consumed);
+        const uint32_t actual = storevia_opt_budget_remaining_u32(budget, consumed);
+        CHECK(actual == expected);
+        CHECK(actual <= budget);
+    }
+
+    return 0;
+}
+
+```
+
+`tests/opt_stagnation_count_u32_test.c`:
+
+```c
+#include <storevia/opt_stagnation_count_u32.h>
+#include <assert.h>
+#include <stdint.h>
+#include <stddef.h>
+
+int main(void)
+{
+    uint32_t count = 0u;
+    uint32_t i, latest_improvement = 0u;
+    assert(storevia_opt_stagnation_count_u32(&count, false) && count == 1u);
+    assert(storevia_opt_stagnation_count_u32(&count, false) && count == 2u);
+    assert(storevia_opt_stagnation_count_u32(&count, true) && count == 0u);
+    count = UINT32_MAX - 1u;
+    assert(storevia_opt_stagnation_count_u32(&count, false) && count == UINT32_MAX);
+    assert(storevia_opt_stagnation_count_u32(&count, false) && count == UINT32_MAX);
+    assert(storevia_opt_stagnation_count_u32(&count, true) && count == 0u);
+    for (i = 0u; i < 65536u; ++i) {
+        count = i;
+        assert(storevia_opt_stagnation_count_u32(&count, true) && count == 0u);
+        count = i;
+        assert(storevia_opt_stagnation_count_u32(&count, false) && count == i + 1u);
+    }
+    count = 0u;
+    for (i = 0u; i < 1000000u; ++i) {
+        const bool improved = (i % 997u) == 0u;
+        assert(storevia_opt_stagnation_count_u32(&count, improved));
+        if (improved) latest_improvement = i;
+        assert(count == i - latest_improvement);
+    }
+    count = UINT32_MAX - 1u;
+    for (i = 0u; i < 1000000u; ++i)
+        assert(storevia_opt_stagnation_count_u32(&count, false));
+    assert(count == UINT32_MAX);
+    count = 42u;
+    assert(!storevia_opt_stagnation_count_u32(NULL, false) && count == 42u);
+    assert(!storevia_opt_stagnation_count_u32(NULL, true) && count == 42u);
+    return 0;
+}
+
+```
+
+`tests/oracle/accepted_budget_reference/include/roundmath/rm_opt_budget_remaining_u32.h`:
+
+```h
+#ifndef ROUNDMATH_RM_OPT_BUDGET_REMAINING_U32_H
+#define ROUNDMATH_RM_OPT_BUDGET_REMAINING_U32_H
+
+#include <stdint.h>
+
+/* Return budget - consumed, saturating at zero when consumed >= budget. */
+uint32_t rm_opt_budget_remaining_u32(uint32_t budget, uint32_t consumed);
+
+#endif
+
+```
+
+`tests/oracle/accepted_budget_reference/src/rm_opt_budget_remaining_u32.c`:
+
+```c
+#include "roundmath/rm_opt_budget_remaining_u32.h"
+
+uint32_t rm_opt_budget_remaining_u32(uint32_t budget, uint32_t consumed)
+{
+    return consumed >= budget ? 0u : budget - consumed;
+}
+
+```
+
+`tests/oracle/accepted_budget_reference/tests/test_rm_opt_budget_remaining_u32.c`:
+
+```c
+#include "roundmath/rm_opt_budget_remaining_u32.h"
+#include <assert.h>
+#include <stdint.h>
+
+static uint32_t state = UINT32_C(0xBADC0FFE);
+
+static uint32_t next_u32(void)
+{
+    state ^= state << 13u;
+    state ^= state >> 17u;
+    state ^= state << 5u;
+    return state;
+}
+
+int main(void)
+{
+    uint32_t budget, consumed, i;
+    assert(rm_opt_budget_remaining_u32(0u, 0u) == 0u);
+    assert(rm_opt_budget_remaining_u32(0u, UINT32_MAX) == 0u);
+    assert(rm_opt_budget_remaining_u32(UINT32_MAX, 0u) == UINT32_MAX);
+    assert(rm_opt_budget_remaining_u32(UINT32_MAX, UINT32_MAX) == 0u);
+    assert(rm_opt_budget_remaining_u32(7u, 7u) == 0u);
+    assert(rm_opt_budget_remaining_u32(7u, 8u) == 0u);
+    assert(rm_opt_budget_remaining_u32(8u, 7u) == 1u);
+
+    for (budget = 0u; budget <= 255u; ++budget) {
+        for (consumed = 0u; consumed <= 255u; ++consumed) {
+            const uint32_t expected = consumed >= budget ? 0u :
+                (uint32_t)((uint64_t)budget - (uint64_t)consumed);
+            assert(rm_opt_budget_remaining_u32(budget, consumed) == expected);
+            assert(expected <= budget);
+            assert(expected + (consumed < budget ? consumed : budget) == budget);
+        }
+    }
+    for (i = 0u; i < 1000000u; ++i) {
+        budget = next_u32();
+        consumed = next_u32();
+        const uint32_t expected = consumed >= budget ? 0u :
+            (uint32_t)((uint64_t)budget - (uint64_t)consumed);
+        assert(rm_opt_budget_remaining_u32(budget, consumed) == expected);
+        assert(expected <= budget);
+    }
+    return 0;
+}
+
+```
+
+`tests/package_consumer/CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.20)
+project(StoreviaConsumer LANGUAGES C)
+find_package(Storevia CONFIG REQUIRED)
+enable_testing()
+add_executable(storevia_consumer main.c)
+target_link_libraries(storevia_consumer PRIVATE Storevia::Storevia)
+add_test(NAME storevia_installed_consumer COMMAND storevia_consumer)
+
+```
+
+`tests/package_consumer/main.c`:
+
+```c
+#include <storevia/dma_chunk_count_u32.h>
+#include <storevia/opt_budget_remaining_u32.h>
+#include <stdint.h>
+
+int main(void)
+{
+    uint32_t count = 0u;
+    return storevia_dma_chunk_count_u32(10u, 4u, &count) && count == 3u &&
+        storevia_opt_budget_remaining_u32(10u, 4u) == 6u ? 0 : 1;
+}
+
+```
+
+`tests/pool_block_index_u32_test.c`:
+
+```c
+#include <storevia/pool_block_index_u32.h>
+#include <stdint.h>
+#include <stdio.h>
+int main(void)
+{
+    uint32_t out=77u, x=UINT32_C(0x4801);
+    if (!storevia_pool_block_index_u32(48u,16u,4u,&out) || out!=3u) return 1;
+    out=77u;
+    if (storevia_pool_block_index_u32(17u,16u,4u,&out) || out!=77u) return 2;
+    if (storevia_pool_block_index_u32(64u,16u,4u,&out) || out!=77u) return 3;
+    for (uint32_t i=0;i<100000u;++i) {
+        uint32_t off,size,count,expected;
+        x=x*UINT32_C(1664525)+UINT32_C(1013904223); off=x;
+        x=x*UINT32_C(1664525)+UINT32_C(1013904223); size=x;
+        x=x*UINT32_C(1664525)+UINT32_C(1013904223); count=x;
+        expected=size!=0u && count!=0u && off%size==0u && off/size<count;
+        out=77u;
+        if (storevia_pool_block_index_u32(off,size,count,&out)!=(expected!=0u)) return 4;
+        if (expected && out!=off/size) return 5;
+        if (!expected && out!=77u) return 6;
+    }
+    (void)puts("pool block index C regression PASS");
+    return 0;
+}
+
+```

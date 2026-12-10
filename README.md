@@ -790,6 +790,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Source
 - https://github.com/brackeen/glfm [Write OpenGL ES code in C/C++]
+- https://github.com/TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp [Native PC port of a PS2 game through static recompilation and reverse engineering.]
 
 > Hook
 - https://github.com/bruhmoment21/UniversalHookX
@@ -816,10 +817,29 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DrNseven/VulkanWallhack [Vulkan hook DLL (MinHook) for model stride bruteforce and in-game wallhack toggles; inject early into Vulkan titles]
 - https://github.com/Sh0ckFR/Universal-Dear-ImGui-Hook
 - https://github.com/Halen84/ImGuiRDR2Hook
+- https://github.com/GrouseAnnihilate/battlefield-6-tool-2026 [Battlefield 6 cheat with ESP, no recoil, and aimbot.]
+- https://github.com/Escanorrepo/VALORANT-RoomLens-contributors [Fast on-screen VALORANT room code OCR.]
+- https://github.com/Harborclaamend/gta-5-online-tool-2026 [GTA 5 Online Tool with Wallhack, Fly Hack, No Recoil.]
+- https://github.com/StitchCarpenterDone/counter-strike-2-software-2026 [Counter-Strike 2 software with Radar, No Recoil, Speedhack.]
+- https://github.com/Megaphistrainer/battlefield-6-cheat-download [Battlefield 6 cheat with ESP, aimbot and radar.]
 
 ## Cheat
+- https://github.com/GrouseAnnihilate/battlefield-6-tool-2026 [Battlefield 6 cheat with ESP, no recoil, and aimbot.]
+- https://github.com/Escanorrepo/VALORANT-RoomLens-contributors [Fast on-screen VALORANT room code OCR.]
+- https://github.com/Harborclaamend/gta-5-online-tool-2026 [GTA 5 Online Tool with Wallhack, Fly Hack, No Recoil.]
+- https://github.com/StitchCarpenterDone/counter-strike-2-software-2026 [Counter-Strike 2 software with Radar, No Recoil, Speedhack.]
+- https://github.com/Megaphistrainer/battlefield-6-cheat-download [Battlefield 6 cheat with ESP, aimbot and radar.]
+
+> Linux Kernel Explorer
+- https://github.com/zodiacon/KernelBrowser [A native Windows (C++/WTL) browser for the Linux kernel sources, allowing navigation and analysis.]
+- https://github.com/desrdev/ghidra-fr60 [A Ghidra plugin for Fujitsu FR60 Processors, focusing on a chip used in the Sony PSX, relevant for game reverse engineering.]
+- https://github.com/Lazaer-YZY/ds3-recomp [Dark Souls III (PS4) statically recompiled to native Android arm64, involving reverse engineering for game porting.]
+- https://github.com/DestroyedTeam/NexusDroid [A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.]
+- https://github.com/CashierScissors/HWID-Spoofer-robrun-rust-tarkov-fortnite [A kernel-driver HWID spoofer that bypasses BattlEye, Xenuine, and Easy Anti-Cheat for various games.]
+- https://github.com/JaceG/ThorDex [Guides for fan games and ROM hacks on the AYN Thor, implying game hacking techniques.]
 > Guide
 - https://github.com/dsasmblr/game-hacking
+- https://github.com/JourneymanImagine/hacks-arizona-rp-2026 [Hacks for Arizona RP game, including job menu, house notes, and vehicle list.]
 - https://github.com/dsasmblr/hacking-online-games
 - https://github.com/jbro129/android-modding [A collection of repositories related to Android game modding]
 - https://github.com/liuyiyi0219-arch/unity-apk-reverse [40-chapter hands-on Unity mobile APK reverse-engineering course covering IL2CPP, Lua, DEX, Frida, and asset extraction with runnable demos and auto-graded labs]
@@ -857,6 +877,27 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/guided-hacking
 - https://gamehacking.academy
 - https://github.com/GameHackingAcademy
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/Violence-District-Helper-RBX [Undetected cheat for Violence District (Roblox) with various features including aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/build-your-world-helper-rbx [Undetected cheat for Build Your World (Roblox) with auto-building, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/mvs-rbx-2026 [Undetected cheat for Murderers VS Sheriffs (Roblox) with aimbot, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026 [Undetected cheat for Throw An Egg Into Space (Roblox) with automation, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/dandys-world-helper-2026 [Undetected cheat for Dandy's World (Roblox) with auto-farming, ESP, and anti-AFK.]
+- https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
+- https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor- [Offline save editor for GTA VI (PS5) with cheats for money, items, and completion.]
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/Violence-District-Helper-RBX [Undetected cheat for Violence District (Roblox) with various features including aimbot, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/build-your-world-helper-rbx [Undetected cheat for Build Your World (Roblox) with auto-building, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/build-your-world-helper-rbx [Undetected cheat for Build Your World (Roblox) with auto-building, ESP, and anti-AFK.]
+- https://github.com/ChampionWarblere/mvs-rbx-2026 [Undetected cheat for Murderers VS Sheriffs (Roblox) with aimbot, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026 [Undetected cheat for Throw An Egg Into Space (Roblox) with automation, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026 [Undetected cheat for Throw An Egg Into Space (Roblox) with automation, ESP, and anti-AFK.]
+- https://github.com/ComptrollerFaucets/dandys-world-helper-2026 [Undetected cheat for Dandy's World (Roblox) with auto-farming, ESP, and anti-AFK.]
+- https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
+- https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
+- https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor- [Offline save editor for GTA VI (PS5) with cheats for money, items, and completion.]
+- https://github.com/GrabRajaReachs/volleyball-legends-helper-2026 [Undetected cheat for Volleyball Legends (Roblox) with various features like aimbot, ESP, and anti-AFK.]
 - https://github.com/deavers/re-dojo [Interactive offline game-hacking and reverse-engineering academy: tiered curriculum, C++20 dojo labs, crackmes, auto-grader, and a companion web RPG]
 - https://github.com/Entkenntnis/htw [Self-hostable Hack The Web browser game: Node.js hacking puzzles and tasks for hands-on web security practice]
 - https://github.com/GameHackingBook/GameHackingCode [Example code for the No Starch Press Game Hacking book]
@@ -887,6 +928,10 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Wverit/MMOD [Windows memory scanner and offline single-player modding workbench with pointer chains, UE/Unity/Godot introspection, decompiler, and trainer export]
 - https://github.com/qb-0/pymew [Python external cheat library for cross-platform process memory access and a target-attached overlay render loop on Windows and Linux]
 - https://github.com/WangXuan95/Xilinx-FPGA-PCIe-XDMA-Tutorial [DMA Tutorial]
+- https://github.com/Vanderhell/storevia [Portable C99 DMA helpers for embedded systems, relevant to hardware-assisted cheating and anti-cheat.]
+- https://github.com/Kevincruz2005/firewall-x [DMA recovery for QNX 8.0, containing in-flight DMA behind the IOMMU when a driver fails.]
+- https://github.com/rahul-6266/multi-channel-dma-controller [A 4-channel programmable DMA controller in Verilog, important for understanding and potentially exploiting DMA in game security.]
+- https://github.com/gnkev/system-monitor [Windows hardware monitor with an in-game overlay for displaying system stats.]
 - https://github.com/NetKingJ/awesome-android-security [Android (Samsung) Security Research References]
 - https://github.com/savagedamage/android-security-wizard [Integrated Android security research corpus (SKILL.md + 20 companions) covering native RE, Frida/Shizuku instrumentation, commercial protector bypass, kernel exploit methodology, and malware triage]
 - https://github.com/shakevsky/keybuster [Samsung TrustZone Keymaster TA research client — send unfiltered requests via libkeymaster_helper; USENIX Security'22 supplemental; CVE-2021-25444/25490 PoC]
@@ -900,6 +945,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Debugging
 - https://github.com/stars/gmh5225/lists/debugger [List]
+- https://github.com/malpedia/malpedia-flossed-plugin [Plugin for IDA Pro, Binary Ninja, and Ghidra for MalpediaFLOSSed string lookups.]
 - https://github.com/cheat-engine/cheat-engine
 - https://github.com/L-Spiro/MhsX [64-bit from-scratch MHS successor: memory searcher/debugger with expression scans, regex/string search, floating-point studio, hex editor, and scripting]
 - https://github.com/NulledNah/cheat-engine-undetectable [Modified Cheat Engine with user-mode evasion, direct syscalls, and BYOVD kernel bridge for AC research]
@@ -1276,6 +1322,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/nhpcc502/MBA-Obfuscator [Non-linear Mixed Boolean-Arithmetic Expressions]
 - https://github.com/z1ko/mutaben [A simple mixed-boolean-arithmetic (MBA) generator witten in python]
 - https://github.com/LostOxygen/gnn_deobfuscation [Mixed boolean arithmetic deobfuscation using graph neural networks]
+- https://github.com/devnolanfr/get-fortnite-dawn [Fortnite cheat kit with HWID spoofer, aimbot, and ESP.]
 - https://github.com/MBA-research/mba-wasm [Mixed Boolean-Arithmetic in Rust for WebAssembly]
 - https://github.com/trailofbits/CoBRA [Coefficient-Based Reconstruction of Arithmetic — a Mixed Boolean-Arithmetic (MBA) expression simplifier for deobfuscation]
 - https://github.com/thalium/rumba [Cracking MBAs - An MBA simplification library]
@@ -1516,6 +1563,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/sad0p/venom [Linux Kernel Rookit Hooking Mechanism]
 
 > Magisk
+- https://github.com/tokitauhid/tailscale-on-rooted-android [Utilizes Magisk on rooted Android devices to create a persistent Tailscale gateway, relevant to mobile game security due to Magisk usage.]
 - https://github.com/PShocker/Zygisk-MagiskHide
 - https://github.com/longpoxin/hideroot
 - https://github.com/canyie/Riru-MomoHider
@@ -2667,6 +2715,8 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 > DMA
 - https://github.com/JPShag/DMA-FW-Guide-2.0 [Guide]
 - https://github.com/Silverr12/DMA-CFW-Guide [Guide to building custom/modified DMA attack firmware based on pcileech-fpga]
+- https://github.com/SettlementBison/EAC-Individual-DMA-Firmware-2026 [Private DMA firmware for Easy Anti-Cheat (EAC) firmware]
+
 - https://github.com/16SalomonArs/Pcileech-DMA-Firmware-Guide [Windows-first guide to building custom PCILeech FPGA DMA firmware (donor analysis, BAR/TLP, Vivado)]
 - https://github.com/Rakeshmonkee/DMA [Guide]
 - https://github.com/acageduser/DMA-Attack-Firmware-Customization [Guide to disguising LambdaConcept PCIe Screamer Squirrel DMA firmware as a Realtek RTL8111 NIC to evade anti-cheat PCIe enumeration]
@@ -4501,19 +4551,38 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/teamfortress2_internal
 - https://github.com/gmh5225/Cunthook [linux]
 - https://github.com/gmh5225/Fedoraware
+- https://github.com/rajsharmafullstackdev-ops/cs2-cheat-esp-aimbot [CS2 cheat with ESP and aimbot functionalities.]
+- https://github.com/InspectionFortresss/dune-awakening-helper-2026 [Undetected private cheat for Dune Awakening on Windows, Steam, and Xbox.]
+- https://github.com/STS78721/SkywardTears [A project to run Zelda: Tears of the Kingdom (Switch) natively on Windows, featuring a 'Celestial F1 menu' for potential game modifications.]
+- https://github.com/rajsharmafullstackdev-ops/cs2-cheat-esp-aimbot [CS2 cheat with ESP and aimbot functionalities.]
+- https://github.com/InspectionFortresss/dune-awakening-helper-2026 [Undetected private cheat for Dune Awakening on Windows, Steam, and Xbox.]
+- https://github.com/STS78721/SkywardTears [A project to run Zelda: Tears of the Kingdom (Switch) natively on Windows, featuring a 'Celestial F1 menu' for potential game modifications.]
 
 ## Anti Cheat
+- https://github.com/ardazgn/netguard [Static security scanner for FiveM Lua resources.]
+- https://github.com/EverVerity/AtlasAC [Zero-trace desktop anti-cheat scanner.]
+- https://github.com/hyperastro/osuVendetta [AI anti-cheat for osu!.]
+- https://github.com/satyam0N/free-minecraft-anticheat-plugin [Free Minecraft AntiCheat plugin with 27 checks.]
+- https://github.com/EverVerity/AtlasAC-Mobile [On-device Android anti-cheat scanner.]
+- https://github.com/aeyakovenko/lean-svm-jit [Formally verified sBPF to x86-64 JIT compiler with strong security guarantees against exploits and undefined behavior, relevant for hardening game environments or anti-cheat systems.]
 > Guide
 - [How Kernel Anti-Cheats Work: A Deep Dive into Modern Game Protection](https://s4dbrd.github.io/posts/how-kernel-anti-cheats-work)
+- https://github.com/BigBE4TS/OptiMax-Pro-Tuner [Windows performance utility for competitive gaming, designed to be zero-injection and anti-cheat compatible, featuring kernel-level optimizations.]
+- https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/s4dbrd/s4dbrd.github.io [Jekyll blog source for anti-cheat, BattlEye, Win32k, and Windows kernel/game protection research posts]
 - [An in-depth exploration of how C programs transform from source code to executable binaries. This repository contains a comprehensive guide to understanding linking, loading, and executable formats](https://github.com/gmh5225/underTheHoodOfExecutables)
+- https://github.com/ltxac/ltx-fivem-anticheat [Server-side anti-cheat for FiveM (QBCore, Qbox, ESX).]
+- https://github.com/ltxac/ltx-fivem-anticheat [Server-side anti-cheat for FiveM (QBCore, Qbox, ESX).]
 - https://technology.riotgames.com/news/riots-approach-anti-cheat
+- https://github.com/GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4 [CheatSweep: a security analysis utility to detect cheats, injectors, and unauthorized modifications in games like CS1.6, CS2, and Minecraft.]
+- https://github.com/shywolf91/aos-demo-toolkit [Ace of Spades demo toolkit for parsing, rendering, and aim forensics research, relevant for anti-cheat.]
 - https://github.com/gmh5225/WeirdAntiCheatIdeas
 - https://github.com/xhscfq/anti-cheat-research-index [Structured research index covering anti-cheat architecture, Windows kernel security, VT-x/EPT virtualization, graphics integrity, and reverse engineering references]
 - https://github.com/randheimer/anticheat-mechanisms-explained [Chaptered reverse-engineering write-ups on BattlEye and EasyAntiCheat kernel drivers (architecture, HWID telemetry, integrity checks, and comparisons)]
 - https://github.com/ANTI-CHEAT-OBSERVATORY/ANTI-CHEAT-OBSERVATORY.github.io [Version-scoped, source-backed anti-cheat catalog (Astro/TypeScript) with scoped claims, evidence origins, dispute handling, and static GitHub Pages export]
 - https://github.com/thexin7/kernel-cve-analysis [Defensive write-ups on publicly disclosed Windows kernel CVEs from an anti-cheat/EDR telemetry and mitigation perspective]
 - https://github.com/gmh5225/AntiCheat-chrysalis
+- https://github.com/luyuwang957-stack/guardac-minecraft-anti-enhancement [Server-side integrity enforcement and detection anti-cheat system specifically for Minecraft.]
 - https://www.unknowncheats.me/forum/anti-cheat-bypass/481731-tutorial-ring3-anticheat-project.html
 - https://github.com/gmh5225/awesome-executable-packing [Executable File Packing]
 - https://anti-debug.checkpoint.com [Anti Debug]
@@ -4545,6 +4614,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Krimziee/SecureBootCheck [Read-only PowerShell diagnostic that explains why Secure Boot or TPM 2.0 blocks kernel anti-cheat titles and gives step-by-step fixes without modifying the system]
 - https://github.com/ab1bas0/ab1bas-gamecheck [Read-only PowerShell crash and anti-cheat diagnostics (FACEIT, Vanguard, EAC, BattlEye): Windows logs, TPM/Secure Boot/HVCI checks; no admin rights or network]
 - https://github.com/arioofarmani/iG-Windows-Tuner [Auditable PowerShell/WPF Windows 11 competitive-gaming tuner with reversible snapshots, security hardening, and per-anti-cheat readiness checks without disabling VBS, TPM, or Defender]
+- https://github.com/jessesmithkind321-dev/Volcano-AC-Core [An open-source anti-cheat detector for Roblox.]
 
 > Stress Testing
 - https://github.com/niemand-sec/AntiCheat-Testing-Framework [Testing Framework]
@@ -4595,6 +4665,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [EDRSandblast/KernellandBypass/ETWThreatIntel.c](https://github.com/wavestone-cdt/EDRSandblast/blob/master/EDRSandblast/KernellandBypass/ETWThreatIntel.c) [ETW Testing]
 - https://github.com/daswareinfach/Battleye-VAC-EAC-Kernel-Bypass [FsFilter Testing]
 - https://github.com/Kudaes/Puzzle [Set of PoC to abuse Windows minifilters functionality]
+- https://github.com/Vgarzaniti/HUDmind [Real-time AI eSports tactical coach with anti-cheat safe features.]
+- https://github.com/snipecraftads-ship-it/-sus-Minecraft [Minecraft moderation and investigation plugin with anti-cheat integrations.]
 - https://github.com/gmh5225/MMFCodeInjection [User APC + File Mapping Testing]
 - https://github.com/liors619/TtdAntiDebugging [Debug Testing]
 - https://github.com/gmh5225/cheat-attack-thread-slemu [Hearbeat Testing]
@@ -5671,6 +5743,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/MS-Vulnerable-Driver-List [Convert Microsoft's blocklist to a hash list]
 
 ## Some Tricks
+- https://github.com/DhruvDagarREAL/Obsidian-Reverse-Engineering [Obsidian reverse engineering for security boundaries.]
+- https://github.com/pabeda1337/vmp-unpacker [Static VMProtect unpacker.]
 > Windows Ring0
 - https://www.unknowncheats.me/forum/general-programming-and-reversing/495279-messagebox-kernel-mode.html [Msgbox]
 - https://back.engineering/01/12/2020/ [Page Table Manipulation]
@@ -5815,7 +5889,9 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 
 ## Windows Security Features
+- https://github.com/aryanroy40020107-svg/os-kernels-rtos-mobile-security-windows-mega-explorer [A multi-version OS kernel explorer covering Linux, mobile OS, and Windows Internals, crucial for kernel-level game security research.]
 - https://github.com/fsquirt/SEWindows [TPM-based verifier for CPU virtualization, IOMMU, Secure Boot, VBS/HVCI, DSE, and vulnerable driver blocklist — local PCR replay and remote attestation]
+- https://github.com/rennerdo30/glassbone [Run Windows .exe and .sys drivers natively on Linux, a compatibility layer that could be relevant for game security analysis.]
 - https://github.com/windowsthumbsupsvg/kevar-integrity-checker [Open-source Windows checker for tournament hosts to verify Secure Boot, Kernel DMA Protection, HVCI, and TPM 2.0 before competitive play]
 - https://github.com/CodeMaxx/windows-runtime-attestation-report [C++ sample calling GetRuntimeAttestationReport to dump signed driver and kernel hotpatch attestation reports (VBS/HVCI)]
 - https://github.com/yardenshafir/cet-research [CET]
@@ -5875,6 +5951,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Droid-VM/DroidVM [Android VM manager on Snapdragon: Gunyah hypervisor; crosvm/QEMU; UEFI Linux/Windows; VirGL/GfxStream GPU, VNC, VirtFS; root required]
 - https://github.com/quarkslab/AERoot [Root]
 - https://github.com/Jordan231111/BluestacksRoot [BlueStacks 5 / MSI App Player one-file root toolkit with embedded Kitsune Magisk (Android 9/11/13) and disk-integrity bypass]
+- https://github.com/Hafiezanarman/MLBB_GAME_TWEAK [A Magisk module for Mobile Legends, offering root-based tweaks and performance tuning relevant for mobile game security analysis.]
 
 ## IOS Emulator
 - https://github.com/ChefKissInc/qemu-apple-silicon
@@ -5931,6 +6008,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/exploits-forsale/collateral-damage [Kernel exploit for Xbox SystemOS using CVE-2024-30088]
 - https://github.com/Byrom90/XenonDumper [Dumps files & data required to use the Xenon Xbox 360 Low Level Emulator]
 - https://github.com/exjam/xbox360-emu [A xbox 360 emulator]
+- https://github.com/NitricAcidDev/Omega-VI [Compatibility layer for running Xbox Series executables on Windows, involving console API translation.]
 
 ## PlayStation
 - https://github.com/DrYenyen/Drive-Cloning-For-PS4-PS5 [Research and instructions for cloning PS4 and PS5 internal storage drives]

@@ -1,0 +1,29 @@
+---
+title: Game Tools
+kind: concept
+topics: [game-development, game-hacking]
+sources:
+  - wiki/sources/README-categories.md
+updated: 2026-12-09
+confidence: medium
+---
+
+Game tools encompass a wide variety of software applications designed to assist in game development, debugging, analysis, and even modification. These tools can range from official SDKs and editor extensions to community-made utilities for reverse engineering or cheat development. Understanding and utilizing relevant game tools is essential for both game developers and security researchers.
+
+## Key Aspects
+*   **Development Tools:** Utilities for asset creation, level design, scripting, and project management.
+*   **Debugging and Profiling:** Tools to identify and resolve issues in game code and performance.
+*   **Reverse Engineering Tools:** Applications for analyzing compiled game binaries, memory, and network traffic.
+*   **Modding and Hacking Utilities:** Tools used to alter game behavior or inject custom content.
+
+## Relevant Tools
+*   `rce-shield`: RCE hardening toolkit for PC gamers.
+*   `scrcpy`: Display and control Android devices.
+*   `Unreal-Binary-Builder`: Build UE Source.
+*   `UnrealNetworkProfiler`: Network Profiler for UE.
+*   `recastnavigation`: Navigation-mesh Toolset for Games.
+*   `UE-Clang-Format`: UE Clang-Format configuration.
+*   `goldberg_emulator`: Steam emulator.
+*   `PixiEditor`: Universal Editor for 2D needs.
+*   `fivem-backdoor-scanner`: Static scanner for FiveM/RedM server resources.
+*   `spyder`: Greybel multi-purpose in-game toolkit for Grey Hack.

@@ -1,0 +1,29 @@
+---
+title: Game Network
+kind: overview
+topics: [game-network]
+sources:
+  - wiki/sources/README-categories.md
+updated: 2026-12-10
+confidence: medium
+---
+
+Game networking involves the communication infrastructure and protocols that enable multiplayer games. Understanding game network architecture is crucial for game security, as network vulnerabilities can lead to cheating (e.g., lag switching, packet manipulation), denial-of-service attacks, and exploitation of game logic.
+
+## Key Aspects
+*   **Network Protocols:** Games often use custom or adapted network protocols (e.g., UDP for low-latency, TCP for reliable data) for client-server or peer-to-peer communication.
+*   **[[packet-sniffing-and-manipulation]]:** Intercepting, analyzing, and altering network packets to gain an advantage or disrupt gameplay. This includes tools for packet capture and parsing.
+*   **[[jwt-auth-token]]:** The use of JSON Web Tokens or other authentication tokens for player authentication and authorization, which can be targets for bypass or session hijacking.
+*   **[[location-geocoding]]:** Features related to player location and regional servers, which can be abused for geo-spoofing or bypassing region locks.
+*   **[[server-engine]]:** The backend infrastructure that manages game state, player connections, and game logic.
+*   **[[packet-sniffer-filter]]:** Tools for intercepting and manipulating game network traffic, including deep packet inspection for game-specific protocols.
+*   **Guide & Source:** Resources for understanding and implementing game networking.
+*   **JWT / Auth Token:** Specific methods related to JSON Web Tokens and authentication in game networks.
+*   **Location / Geocoding:** Aspects of player location and geolocation services.
+*   **PhysX SDK:** Physics simulation libraries like the PhysX SDK (e.g., NVIDIA PhysX, Bullet3) are often integrated with game networking for synchronized physics (`NVIDIAGameWorks/PhysX`, `NVIDIAGameWorks/PhysX-3.4`, `bulletphysics/bullet3`).
+
+## Security Considerations
+*   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats.
+*   **Data Integrity:** Ensuring that data transmitted over the network is not tampered with.
+*   **Authentication and Authorization:** Robust mechanisms to prevent unauthorized access or impersonation.
+*   **DDoS Protection:** Measures to protect game servers from denial-of-service attacks.

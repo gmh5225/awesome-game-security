@@ -19,7 +19,7 @@ sources:
   - wiki/sources/descriptions/VeryBaaad__ZNNext.md
   - wiki/sources/descriptions/hex91__zygisk-gadget-stealth.md
   - wiki/sources/descriptions/stupidgiraffe__android-root-feed-bridge.md
-updated: 2026-11-15
+updated: 2026-12-09
 confidence: medium
 ---
 
