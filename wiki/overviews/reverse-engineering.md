@@ -5,6 +5,7 @@ topics: [reverse-engineering]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md
+  - wiki/sources/descriptions/mrexodia__driver_unpacking.md
 updated: 2026-12-10
 confidence: medium
 ---
@@ -20,11 +21,9 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
 
 ## Tools and Techniques
 
-*   **Static Unpackers:**
+*   **Unpackers and Emulators:**
     *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
-
-*   **Static Unpackers:**
-    *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
+    *   [[driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
 
 
 Many specialized tools and techniques are used in reverse engineering for game security:
