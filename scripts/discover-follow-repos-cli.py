@@ -644,7 +644,9 @@ Shortlist ONLY if ALL hold:
 
 Reject when uncertain. Precision over recall.
 
-Write ONLY `.github/discover-follow/screen.json` with this shape:
+Write ONLY `.github/discover-follow/screen.json` with this shape.
+Create that file on disk with a file tool. A JSON block in your reply does not
+create the file.
 ```json
 {{
   "pass": 1,
@@ -710,7 +712,9 @@ If you confirm one or more repos:
 
 If NONE are confirmed: do not change README.md.
 
-Always write `.github/discover-follow/decision.json`:
+Always write `.github/discover-follow/decision.json` on disk with a file tool.
+A JSON block in your reply does not create the file.
+Use this shape:
 ```json
 {{
   "pass": 2,
@@ -752,7 +756,7 @@ def run_follow_two_pass_review(
     dry_run: bool = False,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     print("\n=== Pass 1/2: relevance screen via local clones (no README edits) ===")
-    code1 = dr.run_agent(
+    code1, output1 = dr.run_agent_with_output(
         build_follow_screen_prompt(len(candidates)),
         model=model,
         dry_run=dry_run,
@@ -767,7 +771,7 @@ def run_follow_two_pass_review(
         print(build_follow_confirm_prompt(0)[:600])
         return None, None
 
-    screen = dr.load_screen()
+    screen = dr.load_or_salvage_pass_json(output1, kind="screen")
     if screen is None:
         sys.exit(
             f"ERROR: pass 1 finished (exit={code1}) but "
@@ -800,7 +804,7 @@ def run_follow_two_pass_review(
         return screen, dr.load_decision()
 
     print("\n=== Pass 2/2: confirm via clones + README placement ===")
-    code2 = dr.run_agent(
+    code2, output2 = dr.run_agent_with_output(
         build_follow_confirm_prompt(len(shortlisted)),
         model=model,
         dry_run=False,
@@ -808,7 +812,7 @@ def run_follow_two_pass_review(
     )
     dr.discard_side_effects()
 
-    decision = dr.load_decision()
+    decision = dr.load_or_salvage_pass_json(output2, kind="decision")
     if decision is None:
         dr.revert_readme()
         sys.exit(

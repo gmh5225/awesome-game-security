@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from cursor_sdk_agent import DEFAULT_MODEL, get_api_key, run_agent
+from cursor_sdk_agent import DEFAULT_MODEL, get_api_key, run_agent_with_output
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 README_PATH = ROOT_DIR / "README.md"
@@ -894,7 +894,9 @@ Shortlist ONLY if ALL hold:
 
 Reject when uncertain. Precision over recall.
 
-Write ONLY `.github/discover/screen.json` with this shape:
+Write ONLY `.github/discover/screen.json` with this shape.
+Create that file on disk with a file tool. A JSON block in your reply does not
+create the file.
 ```json
 {{
   "pass": 1,
@@ -959,7 +961,9 @@ If you confirm one or more repos:
 
 If NONE are confirmed: do not change README.md.
 
-Always write `.github/discover/decision.json`:
+Always write `.github/discover/decision.json` on disk with a file tool.
+A JSON block in your reply does not create the file.
+Use this shape:
 ```json
 {{
   "pass": 2,
@@ -1052,6 +1056,147 @@ def load_decision() -> dict[str, Any] | None:
     if not isinstance(data["rejected"], list):
         data["rejected"] = []
     return data
+
+
+_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
+
+
+def _loads_lenient(blob: str) -> Any | None:
+    """Parse a JSON object, allowing a single trailing-comma repair."""
+    try:
+        return json.loads(blob)
+    except json.JSONDecodeError:
+        pass
+    repaired = re.sub(r",(\s*[}\]])", r"\1", blob)
+    try:
+        return json.loads(repaired)
+    except json.JSONDecodeError:
+        return None
+
+
+def _scan_balanced_object(text: str, start: int) -> str | None:
+    """Return the brace-balanced object starting at ``start``, or None."""
+    if start >= len(text) or text[start] != "{":
+        return None
+    depth = 0
+    in_str = False
+    esc = False
+    for i in range(start, len(text)):
+        ch = text[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start : i + 1]
+    return None
+
+
+def _iter_json_objects(text: str) -> list[dict[str, Any]]:
+    """JSON objects from fenced blocks and from balanced ``{...}`` spans."""
+    if not text:
+        return []
+    found: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def _add(blob: str) -> None:
+        blob = blob.strip()
+        if not blob.startswith("{") or blob in seen:
+            return
+        seen.add(blob)
+        value = _loads_lenient(blob)
+        if isinstance(value, dict):
+            found.append(value)
+
+    for match in _JSON_FENCE_RE.finditer(text):
+        _add(match.group(1))
+
+    i = 0
+    while i < len(text):
+        if text[i] != "{":
+            i += 1
+            continue
+        blob = _scan_balanced_object(text, i)
+        if blob is None:
+            i += 1
+            continue
+        _add(blob)
+        i += 1
+    return found
+
+
+def _pick_pass_object(text: str, *, kind: str) -> dict[str, Any] | None:
+    """Last richest screen/decision object printed by the agent."""
+    required = "shortlisted" if kind == "screen" else "approved"
+    matches = [
+        obj
+        for obj in _iter_json_objects(text)
+        if isinstance(obj.get(required), list)
+    ]
+    if not matches:
+        return None
+
+    def _score(item: tuple[int, dict[str, Any]]) -> tuple[int, int]:
+        index, obj = item
+        rejected = obj.get("rejected")
+        extra = len(rejected) if isinstance(rejected, list) else 0
+        return (len(obj[required]) + extra, index)
+
+    chosen = dict(max(enumerate(matches), key=_score)[1])
+    chosen.setdefault("pass", 1 if kind == "screen" else 2)
+    if not isinstance(chosen.get("rejected"), list):
+        chosen["rejected"] = []
+    return chosen
+
+
+def load_or_salvage_pass_json(
+    agent_text: str,
+    *,
+    kind: str,
+) -> dict[str, Any] | None:
+    """Load the pass file, or recover it when the model only printed JSON.
+
+    gemini-2.5-flash often exits 0 after pasting screen.json / decision.json
+    into the assistant message and never writes the file. The review then
+    dies with "missing/invalid" even though the document is in the log.
+    """
+    if kind == "screen":
+        dest = SCREEN_PATH
+        label = "shortlisted"
+        loader = load_screen
+    elif kind == "decision":
+        dest = DECISION_PATH
+        label = "approved"
+        loader = load_decision
+    else:
+        raise ValueError(f"unknown pass kind: {kind}")
+    raw = load_json_file(dest)
+    # A real pass file has the list, even when that list is empty.
+    # `{}` or a prose dump is not a pass file — fall through to the transcript.
+    if isinstance(raw, dict) and isinstance(raw.get(label), list):
+        return loader()
+    salvaged = _pick_pass_object(agent_text, kind=kind)
+    if salvaged is None:
+        return None
+    n = len(salvaged.get(label) or [])
+    print(
+        f"note: {dest.relative_to(ROOT_DIR)} missing/invalid — "
+        f"recovered {kind} JSON from agent output ({n} {label})"
+    )
+    write_json(dest, salvaged)
+    if kind == "screen":
+        return load_screen()
+    return load_decision()
 
 
 def candidate_slug_set(candidates: list[dict[str, Any]]) -> set[str]:
@@ -1556,7 +1701,7 @@ def run_two_pass_review(
     dry_run: bool = False,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     print("\n=== Pass 1/2: relevance screen (no README edits) ===")
-    code1 = run_agent(
+    code1, output1 = run_agent_with_output(
         build_screen_prompt(len(candidates)),
         model=model,
         dry_run=dry_run,
@@ -1571,7 +1716,7 @@ def run_two_pass_review(
         print(build_confirm_prompt(0)[:600])
         return None, None
 
-    screen = load_screen()
+    screen = load_or_salvage_pass_json(output1, kind="screen")
     if screen is None:
         sys.exit(
             f"ERROR: pass 1 finished (exit={code1}) but "
@@ -1604,7 +1749,7 @@ def run_two_pass_review(
         return screen, load_decision()
 
     print("\n=== Pass 2/2: confirm relevance + README placement ===")
-    code2 = run_agent(
+    code2, output2 = run_agent_with_output(
         build_confirm_prompt(len(shortlisted)),
         model=model,
         dry_run=False,
@@ -1612,7 +1757,7 @@ def run_two_pass_review(
     )
     discard_side_effects()
 
-    decision = load_decision()
+    decision = load_or_salvage_pass_json(output2, kind="decision")
     if decision is None:
         revert_readme()
         sys.exit(
