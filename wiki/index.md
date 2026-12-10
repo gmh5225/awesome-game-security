@@ -17,6 +17,7 @@
 - [[windows-kernel]]
 
 ## Concepts
+- [[static-analysis]]
 - [[neverc-neverd]]
 - [[resource-selection]]
 - [[some-tricks]]
@@ -90,6 +91,7 @@
 - [[binary-evidence]]
 
 ## Entities
+- [[ardazgn-netguard]]
 - [[pabeda1337__vmp-unpacker]]
 - [[zygisk-imgui-modmenu]]
 - [[zygisk-magiskhide]]

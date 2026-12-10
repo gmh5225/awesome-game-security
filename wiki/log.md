@@ -1,4 +1,4 @@
 
 ## 2026-12-10
 
-- Ingested description:hyperastro/osuVendetta. Created `wiki/entities/hyperastro-osuvendetta.md` and updated `wiki/overviews/anti-cheat.md`, `wiki/concepts/ai-aimbot-detection.md`, and `wiki/index.md`.
+- Ingested description:ardazgn/netguard. Created `wiki/entities/ardazgn-netguard.md`, `wiki/concepts/static-analysis.md` and updated `wiki/index.md`.
