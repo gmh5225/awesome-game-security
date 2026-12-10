@@ -17,6 +17,7 @@
 - [[windows-kernel]]
 
 ## Concepts
+- [[neverc-neverd]]
 - [[resource-selection]]
 - [[some-tricks]]
 - [[source-netvars]]

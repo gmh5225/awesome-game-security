@@ -15,14 +15,18 @@ Graphics APIs provide the interface between software applications and graphics h
 ## Major Graphics APIs
 *   **DirectX:** Microsoft's collection of APIs for handling multimedia tasks, especially game programming on Windows and Xbox. It includes Direct3D for 3D graphics. Subcategories include: Guide, Hook, Tools, Emulation, Compatibility, and Overlay.
     *   **Tools & Emulation:** Utilities for DirectX development, debugging, and compatibility layers.
+    *   **DirectX Hooks:** Techniques to intercept DirectX API calls, often used for injecting overlays or modifying rendering behavior (e.g., `adamhlt/D3D9-Hook-ImGui`, `rdbo/DX11-BaseHook`, `DrNseven/D3D12-Hook-ImGui`).
+    *   **Shader Injection:** Modifying or replacing shaders at runtime for visual exploits or enhancements (e.g., `frostbone25/ShaderInjector`).
 *   **OpenGL:** A cross-platform, cross-language API for rendering 2D and 3D vector graphics. Subcategories include: Guide, Source, and Hook.
+    *   **OpenGL Hooks:** Intercepting OpenGL calls for custom rendering or post-processing (e.g., `bruhmoment21/UniversalHookX`, `ASDAlexander77/opengl32_enhancer`).
 *   **Vulkan:** A low-overhead, cross-platform 3D graphics and compute API, offering more direct control over GPU hardware. Subcategories include: Guide, API, and Hook.
+    *   **Vulkan Hooks:** Techniques for hooking Vulkan API calls, often used for overlays, post-processing, or shader modification (e.g., `Rebzzel/kiero`, `kirchesz/kiero2`, `ales-drnz/vocem-overlay`, `sorche942/VkHook`, `blanec/cyberpunk-better-shaders`, `bruhmoment21/UniversalHookX`, `gmh5225/Vulkan-Hook`).
 
 ## Rendering
 The process of generating an image from a model, often involving stages like geometry processing, rasterization, and shading. Security concerns arise when rendering pipelines are manipulated to gain unfair advantages, for example, by modifying shaders or rendering parameters. NitricAcidDev's Omega-VI is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR for graphics enhancement. Sample links include:
 *   `bkaradzic/bgfx` [Rendering library]
 *   `DiligentGraphics/DiligentEngine` [Rendering library]
-*   `LukasBanana/LLGL` [Thin C++ abstraction over OpenGL, D3D11/12, Vulkan, and Metal]
+*   `LukasBanana/LLGL` [Thin C++ abstraction over OpenGL, D3D11/12, Vulkan, and Metal with C/C#/Go wrappers]
 *   `kanition/pbrtbook` [Physically Based Rendering: From Theory To Implementation]
 *   `keith2018/SoftGLRender`
 *   `DQLin/VolumetricReSTIRRelease`
@@ -41,8 +45,8 @@ Techniques and algorithms for creating and manipulating three-dimensional images
 *   `playcanvas/supersplat` [3D Gaussian Splat Editor]
 
 ## Supporting Components
-*   **Image Codec:** Libraries and tools for encoding and decoding image formats used in games (e.g., `stb`, `libjpeg-turbo`, `tigr`, `olive.c`, `PaintFE`).
-*   **Wavefront Obj:** Parsers and loaders for the Wavefront .obj 3D model format (e.g., `tinyobjloader`, `tobj`).
+*   **Image Codec:** Libraries and tools for encoding and decoding image formats used in games (e.g., `nothings/stb`, `libjpeg-turbo/libjpeg-turbo`, `erkkah/tigr`, `tsoding/olive.c`, `kylejckson/PaintFE`).
+*   **Wavefront Obj:** Parsers and loaders for the Wavefront .obj 3D model format (e.g., `tinyobjloader/tinyobjloader`, `Twinklebear/tobj`).
 
 ## API Hooks and Overlays
 Graphics APIs are frequently hooked to inject custom code, allowing for:

@@ -23,11 +23,14 @@ Kernel-mode drivers run with the highest privilege level (Ring 0) and can access
 ## Windows Security Features
 Modern Windows versions include several security features that impact game and anti-cheat development:
 *   **[[hvci]] (Hypervisor-Protected Code Integrity):** Uses virtualization-based security to protect kernel-mode processes and drivers from tampering.
-*   **[[patchguard]]:** Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
+*   **[[patchguard]]**: Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
 *   **Driver Signature Enforcement (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers.
 *   **CET (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks, including shadow stack protections.
 *   **TPM (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation.
 *   **SEH (Structured Exception Handling):** A mechanism for handling hardware and software exceptions.
+*   **OS Kernel Explorer:** Tools for exploring Windows kernel internals (`aryanroy40020107-svg/os-kernels-rtos-mobile-security-windows-mega-explorer`).
+*   **Secure Boot, VBS/HVCI, DSE, Vulnerable Driver Blocklist Verification:** Tools to verify the integrity of Windows security features (`fsquirt/SEWindows`, `windowsthumbsupsvg/kevar-integrity-checker`).
+*   **Runtime Attestation:** Obtaining signed driver and kernel hotpatch attestation reports (`CodeMaxx/windows-runtime-attestation-report`).
 
 ## Kernel Exploitation and Low-Level Tricks
 Exploiting vulnerabilities in the Windows kernel or utilizing low-level "tricks" (e.g., direct physical memory access, advanced hooking techniques in Ring 0/Ring 3) can provide powerful capabilities for both offensive and defensive game security operations. These include techniques like page table manipulation (PTE Hook, PF Hook), attacking Copy-on-Write (COW) mechanisms, and bypassing `MmCopyMemory`.
@@ -36,6 +39,7 @@ Exploiting vulnerabilities in the Windows kernel or utilizing low-level "tricks"
 WSL allows running a Linux environment directly on Windows, which can be relevant for game security in scenarios involving cross-platform analysis or exploit development targeting Linux components. Key aspects include:
 *   **Kernel Builds:** Custom kernel builds (`microsoft/WSL2-Linux-Kernel`, `sxlmnwb/windows-subsystem-linux`, `Nevuly/WSL2-Linux-Kernel-Rolling`).
 *   **Guides:** Resources for setting up and utilizing WSL (`microsoft/WSL`).
+*   **Compatibility Layer:** Running Windows executables and drivers natively on Linux (`rennerdo30/glassbone`).
 
 ## Windows Subsystem for Android (WSA)
 WSA enables running Android applications on Windows 11. This introduces a new attack surface for mobile game security research and cheat development. Key aspects include:

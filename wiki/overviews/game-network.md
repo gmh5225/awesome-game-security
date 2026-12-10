@@ -20,7 +20,7 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **Guide & Source:** Resources for understanding and implementing game networking.
 *   **JWT / Auth Token:** Specific methods related to JSON Web Tokens and authentication in game networks.
 *   **Location / Geocoding:** Aspects of player location and geolocation services.
-*   **PhysX SDK:** Physics simulation libraries like the PhysX SDK (e.g., NVIDIA PhysX, Bullet3) are often integrated with game networking for synchronized physics.
+*   **PhysX SDK:** Physics simulation libraries like the PhysX SDK (e.g., NVIDIA PhysX, Bullet3) are often integrated with game networking for synchronized physics (`NVIDIAGameWorks/PhysX`, `NVIDIAGameWorks/PhysX-3.4`, `bulletphysics/bullet3`).
 
 ## Security Considerations
 *   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats.
