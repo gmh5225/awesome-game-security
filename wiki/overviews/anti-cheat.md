@@ -38,6 +38,8 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Detection: Wall Hack, Detection: Injection, Detection: Spoof Stack, Detection: ESP, Detection: Obfuscation:** Specific detection methods for these cheat types.
 *   **Detection: Mobile root:** Mobile specific root detection.
 
+*   **AI Anti-cheat for Osu!:** AI models that detect cheaters in rhythm games like osu! by analyzing replay files, utilizing Bi-LSTM models for high accuracy. (source: [[hyperastro-osuvendetta]])
+
 ## Protection Techniques
 *   **Anti-Cheat Safe AI Tools**: Tools like HUDmind are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe.
 *   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.

@@ -97,6 +97,7 @@
 - [[zygisk-mod]]
 - [[zygisk-myinjector]]
 - [[zygisk-next-next]]
+- [[hyperastro-osuvendetta]]
 - [[zygisk-on-kernelsu]]
 - [[zyven-anticheat]]
 - [[free-minecraft-anticheat-plugin]]
