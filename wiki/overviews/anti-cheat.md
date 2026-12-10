@@ -25,7 +25,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Memory Integrity Checks:** Scanning game memory for unauthorized modifications or known cheat signatures. This includes detection of shellcode, memory integrity violations, attempts to hide, and analysis of sample unpackers.
 *   **Driver-Based Anti-Cheat:** Operating at the kernel level to gain a deeper view of system activity and protect game processes from manipulation. Examples include BattlEye and Easy Anti-Cheat. Detection capabilities extend to vulnerable drivers, hacked hypervisors, and virtual environments. This also includes the use of Driver Unit Test Frameworks for robust testing.
 *   **API Hook Detection:** Identifying attempts to intercept or modify game or system API calls.
-*   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement). This includes detection of triggerbots, aimbots, and speedhacks. For example, the | rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot]] is a specific instance of a cheat providing aimbot and ESP functionalities. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
+*   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement). This includes detection of triggerbots, aimbots, and speedhacks. For example, the [[rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot]] is a specific instance of a cheat providing aimbot and ESP functionalities. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Virtual Environment Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 *   **HWID Spoofing Detection:** Preventing players from bypassing bans by changing hardware identifiers.
 *   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally. (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md)
@@ -33,23 +33,23 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **DMA Detection:** Detecting direct memory access attacks.
 *   **Virtual Machine / Hypervisor Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 
-*   **Streamproof Functionality**: Features designed to evade detection by anti-cheat systems, often seen in private cheats like the | inspectionfortresss-dune-awakening-helper-2026]]. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakenin-g-helper-2026.md)
+*   **Streamproof Functionality**: Features designed to evade detection by anti-cheat systems, often seen in private cheats like the [[inspectionfortresss__dune-awakenin-g-helper-2026]]. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakenin-g-helper-2026.md)
 
 ## Protection Techniques
-*   **Anti-Cheat Safe AI Tools**: Tools like | vgarzaniti-hudmind]] are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe. (source: wiki/sources/descriptions/Vgarzaniti__HUDmind.md)
+*   **Anti-Cheat Safe AI Tools**: Tools like [[vgarzaniti__hudmind]] are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe. (source: wiki/sources/descriptions/Vgarzaniti__HUDmind.md)
 *   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.
 *   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like mixed boolean-arithmetic, control flow flattening, binary packing, anti-disassembly, obfuscation engines, and fixing VMProtect/Themida/OLLVM.
 *   **Code Integrity:** Ensuring that game files and memory are not tampered with. This involves page protection, CLR protection, dump fixes, encrypting variables, and lazy importing.
 *   **Driver Signature Enforcement:** On Windows, requiring kernel-mode drivers to be digitally signed, complicating the use of unsigned cheat drivers. This includes PatchGuard-related protections.
-*   **Game Engine Protection:** Specific measures implemented within game engines (e.g., Unreal, Unity, Source, | roblox]]) to deter hacking.
+*   **Game Engine Protection:** Specific measures implemented within game engines (e.g., Unreal, Unity, Source, [[roblox]]) to deter hacking.
 *   **Compile Time Protections:** Implementing security measures during the compilation process, which can include Anti-Cheat Programming techniques.
 *   **Shellcode Engine & Tricks:** Using dynamic shellcode and advanced execution tricks to evade detection.
 *   **Screenshot Anti-Cheat:** Capturing screenshots to verify legitimate gameplay and detect visual cheats.
 
 *   **Toolkits for Research:** Projects like `shywolf91/aos-demo-toolkit` provide tools for parsing, rendering, and aim forensics research, which are relevant for anti-cheat analysis. (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
 *   **Server-Side Anti-Cheat:** Implementations like GuardAC for Minecraft analyze player behavior and game data on the server to detect and prevent cheating. (source: wiki/sources/descriptions/luyuwang957-stack__guardac-minecraft-anti-enhancement.md)
-    Another example is | ltxac-ltx-fivem-anticheat]], designed for FiveM servers, offering server-side protections and an Event Shield. (source: wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md)
-    | volcano-ac-core]] is a Roblox-specific anti-cheat system that uses a modular architecture for customizable detection and reversible enforcement. (source: wiki/sources/descriptions/jessesmithkind321-dev__Volcano-AC-Core.md)
+    Another example is [[ltxac__ltx-fivem-anticheat]], designed for FiveM servers, offering server-side protections and an Event Shield. (source: wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md)
+    [[jessesmithkind321-dev__volcano-ac-core]] is a Roblox-specific anti-cheat system that uses a modular architecture for customizable detection and reversible enforcement. (source: wiki/sources/descriptions/jessesmithkind321-dev__Volcano-AC-Core.md)
 
 ## Analysis and Bypass
 Reverse engineering and analysis frameworks are often used by cheat developers to understand anti-cheat mechanisms and develop bypasses. This creates a continuous cat-and-mouse game between anti-cheat developers and cheat creators. Anti-cheat analysis frameworks and open-source anti-cheat systems contribute to this ongoing research, including methods for stress testing anti-cheat systems.
