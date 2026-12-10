@@ -91,6 +91,8 @@
 - [[binary-evidence]]
 
 ## Entities
+- [[megaphistrainer-battlefield-6-cheat-download]]
+- [[megaphistrainer-battlefield-6-cheat-download]]
 - [[counter-strike-2-software-2026]]
 - [[ardazgn-netguard]]
 - [[pabeda1337__vmp-unpacker]]

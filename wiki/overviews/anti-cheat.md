@@ -38,6 +38,8 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Detection: Wall Hack, Detection: Injection, Detection: Spoof Stack, Detection: ESP, Detection: Obfuscation:** Specific detection methods for these cheat types.
 *   **Detection: Mobile root:** Mobile specific root detection.
 
+*   **Battlefield 6 Cheat**: This cheat is designed for Battlefield 6 and requires a loaded driver for proper functionality, indicating potential anti-cheat bypass mechanisms. [[megaphistrainer-battlefield-6-cheat-download]] (source: wiki/sources/descriptions/Megaphistrainer__battlefield-6-cheat-download.md)
+*   **Battlefield 6 Cheat**: This cheat is designed for Battlefield 6 and requires a loaded driver for proper functionality, indicating potential anti-cheat bypass mechanisms. [[megaphistrainer-battlefield-6-cheat-download]] (source: wiki/sources/descriptions/Megaphistrainer__battlefield-6-cheat-download.md)
 *   **AI Anti-cheat for Osu!:** AI models that detect cheaters in rhythm games like osu! by analyzing replay files, utilizing Bi-LSTM models for high accuracy. (source: [[hyperastro-osuvendetta]])
 
 ## Protection Techniques
