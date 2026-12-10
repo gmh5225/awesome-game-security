@@ -25,3 +25,5 @@
 2026-12-10 03:07:10 - Reviewed wikilinks in wiki/overviews/reverse-engineering.md
 2026-12-10 03:07:14 - Reviewed wikilinks in wiki/overviews/windows-kernel.md
 2026-12-10 03:07:16 - All overview files wikilinks reviewed.
+
+- 2026-12-10: Linted wiki: updated index.md and spot-checked overview wikilinks.
