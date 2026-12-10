@@ -36,9 +36,9 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   Fiddler: A web debugging proxy.
 *   **Frameworks/Plugins:**
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
-    *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[wiki/entities/malpedia-flossed-plugin | malpedia-flossed-plugin]])
+    *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. (| malpedia-flossed-plugin]])
 
-For example, [[wiki/entities/thebozos-breath-of-fire-dragon-quarter-recomp | thebozos-breath-of-fire-dragon-quarter-recomp]]
+For example, | thebozos-breath-of-fire-dragon-quarter-recomp]]
 
 ## Related Concepts
 
