@@ -15,6 +15,8 @@ sources:
   - wiki/sources/descriptions/JaceG__ThorDex.md
 updated: 2026-12-10
   - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
+  - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
+
 confidence: high
   - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
 ---
