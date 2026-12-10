@@ -3300,6 +3300,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DrNseven/D3D11-Wallhack
 
 > HWID
+- https://github.com/rhinkcaff/The-Void [A C# HWID spoofer for Windows featuring temporary and permanent spoofing modes modifying SMBIOS, disk, MAC, GPU, and registry identifiers.]
 - https://github.com/CashierScissors/HWID-Spoofer-robrun-rust-tarkov-fortnite [A kernel-driver HWID spoofer that bypasses BattlEye, Xenuine, and Easy Anti-Cheat for various games.]
 - https://github.com/dword64/Ow-Anti-Flag
 - https://github.com/btbd/hwid
