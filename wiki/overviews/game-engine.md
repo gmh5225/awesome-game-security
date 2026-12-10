@@ -14,7 +14,13 @@ Game engines are the foundational software frameworks used for developing video 
 
 ## Key Aspects
 *   **Guide & Source:** Resources providing guidance and source code examples for various aspects of game engine development and use.
-*   **Rendering Engine:** Handles 2D or 3D graphics rendering.
+*   **Source:** Direct access to game engine source code for deeper understanding and modification.
+*   **Rendering Engine:** Handles 2D or 3D graphics rendering, often with specialized plugins for advanced effects.
+*   **Game Engine Plugins:** Extensions specifically for various engines like Unreal, Unity, Godot, and Lumix.
+*   **Game Engine Detector:** Tools and techniques to identify the underlying game engine.
+*   **Guide:** Resources and documentation for game engine development and usage.
+
+
 *   **Physics Engine:** Simulates realistic physical interactions.
 *   **Sound Engine:** Manages audio effects and music.
 *   **Scripting:** Allows game logic to be defined, often using languages like C#, C++, or visual scripting.

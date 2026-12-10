@@ -17,6 +17,10 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **[[location-geocoding]]:** Features related to player location and regional servers, which can be abused for geo-spoofing or bypassing region locks.
 *   **[[server-engine]]:** The backend infrastructure that manages game state, player connections, and game logic.
 *   **[[packet-sniffer-filter]]:** Tools for intercepting and manipulating game network traffic, including deep packet inspection for game-specific protocols.
+*   **Guide & Source:** Resources for understanding and implementing game networking.
+*   **JWT / Auth Token:** Specific methods related to JSON Web Tokens and authentication in game networks.
+*   **Location / Geocoding:** Aspects of player location and geolocation services.
+*   **PhysX SDK:** Physics simulation libraries like the PhysX SDK (e.g., NVIDIA PhysX, Bullet3) are often integrated with game networking for synchronized physics.
 
 ## Security Considerations
 *   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats.

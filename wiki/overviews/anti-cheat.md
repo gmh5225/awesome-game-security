@@ -33,6 +33,11 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **DMA Detection:** Detecting direct memory access attacks.
 *   **Virtual Machine / Hypervisor Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 
+*   **Hardware-Based Detection:** Including `HWID Spoofing Detection` and `DMA Detection`.
+*   **Software-Based Detection:** `Memory Integrity Checks`, `API Hook Detection`, `Virtual Environment Detection`, `Android Root Detection`, `Local Cheat Detection`.
+*   **Behavioral Analysis:** Detecting `Triggerbot & Aimbot` and `SpeedHack`.
+*   **Engine-Specific Protection Analysis:** For Unreal, Unity, and Source engines.
+
 *   **Streamproof Functionality**: Features designed to evade detection by anti-cheat systems, often seen in private cheats.
 
 ## Protection Techniques
@@ -45,6 +50,13 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Compile Time Protections:** Implementing security measures during the compilation process, which can include Anti-Cheat Programming techniques.
 *   **Shellcode Engine & Tricks:** Using dynamic shellcode and advanced execution tricks to evade detection.
 *   **Screenshot Anti-Cheat:** Capturing screenshots to verify legitimate gameplay and detect visual cheats.
+
+*   **Anti-Debugging:** Obstructing debuggers and analysis.
+*   **Code and Data Obfuscation:** Techniques like `Binary Packer`, `CLR Protection`, `Anti Disassembly`, `Mixed boolean-arithmetic`, `Compile Time` protections, `Shellcode Engine & Tricks`, and `Obfuscation Engine` to make reverse engineering harder, including fixes for `Fix VMP`, `Fix Themida`, `Fix OLLVM`.
+*   **Code Integrity & Monitoring:** `Page Protection`, `Dump Fix`, `Encrypt Variable`, `Lazy Importer`, `Screenshot` monitoring.
+*   **Driver-Level Protections:** `Driver Signature Enforcement`, `PatchGuard-related`, `Driver Unit Test Framework`.
+*   **Game Engine Protection:** Specific measures for `Unreal`, `Unity`, `Source` engines.
+*   **Analysis Frameworks & Open Source Systems:** `Analysis Framework` and `Open Source Anti Cheat System` for collaborative security efforts.
 
 *   **Toolkits for Research:** Projects like `shywolf91/aos-demo-toolkit` provide tools for parsing, rendering, and aim forensics research, which are relevant for anti-cheat analysis. (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
 *   **Server-Side Anti-Cheat:** Implementations like GuardAC for Minecraft analyze player behavior and game data on the server to detect and prevent cheating. (source: wiki/sources/descriptions/luyuwang957-stack__guardac-minecraft-anti-enhancement.md)

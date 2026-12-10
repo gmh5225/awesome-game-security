@@ -1,7 +1,7 @@
 # Wiki Index
 
 ## Overviews
-- [[README-categories]]
+- [[cheat]]
 - [[anti-cheat]]
 - [[dma-attack]]
 - [[emulation]]
@@ -1897,5 +1897,4 @@
 - [[ghidrapy-functionstringassociate]]
 - [[ghidrascripts]]
 - [[ghidrassist]]
-- [[ghidrassist-mcp]]
 - [[ghidrassist-mcp]]

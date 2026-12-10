@@ -14,6 +14,7 @@ Graphics APIs provide the interface between software applications and graphics h
 
 ## Major Graphics APIs
 *   **DirectX:** Microsoft's collection of APIs for handling multimedia tasks, especially game programming on Windows and Xbox. It includes Direct3D for 3D graphics. Subcategories include: Guide, Hook, Tools, Emulation, Compatibility, and Overlay.
+    *   **Tools & Emulation:** Utilities for DirectX development, debugging, and compatibility layers.
 *   **OpenGL:** A cross-platform, cross-language API for rendering 2D and 3D vector graphics. Subcategories include: Guide, Source, and Hook.
 *   **Vulkan:** A low-overhead, cross-platform 3D graphics and compute API, offering more direct control over GPU hardware. Subcategories include: Guide, API, and Hook.
 
@@ -38,6 +39,10 @@ Techniques and algorithms for creating and manipulating three-dimensional images
 *   `MethanePowered/MethaneKit` [DirectX 12, Metal & Vulkan]
 *   `mrdoob/three.js` [JavaScript 3D Library]
 *   `playcanvas/supersplat` [3D Gaussian Splat Editor]
+
+## Supporting Components
+*   **Image Codec:** Libraries and tools for encoding and decoding image formats used in games (e.g., `stb`, `libjpeg-turbo`, `tigr`, `olive.c`, `PaintFE`).
+*   **Wavefront Obj:** Parsers and loaders for the Wavefront .obj 3D model format (e.g., `tinyobjloader`, `tobj`).
 
 ## API Hooks and Overlays
 Graphics APIs are frequently hooked to inject custom code, allowing for:
