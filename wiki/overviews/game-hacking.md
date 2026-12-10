@@ -16,6 +16,7 @@ sources:
 updated: 2026-12-10
   - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
   - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
+  - wiki/sources/descriptions/Harborclaamend__gta-5-online-tool-2026.md
 
 confidence: high
   - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
@@ -40,7 +41,9 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 ## Types of Cheats
 Common game cheats include:
 *   **Battlefield 6 Cheat**: This cheat features an external overlay with player ESP, aimbot, and radar, along with recoil/spread control and loot/vehicle markers. It runs on Windows 10/11 x64 for EA App/Steam versions of Battlefield 6. [[megaphistrainer-battlefield-6-cheat-download]] (source: wiki/sources/descriptions/Megaphistrainer__battlefield-6-cheat-download.md)
+*   **GTA 5 Online Tool**: A companion tool that offers planning and notes functionalities, alongside advanced hacking features like Wallhack, Fly Hack, and No Recoil. Implemented in Python, PHP, and Lua. [[harborclaamend-gta-5-online-tool-2026]] (source: wiki/sources/descriptions/Harborclaamend__gta-5-online-tool-2026.md)
 *   **Battlefield 6 Cheat**: This cheat features an external overlay with player ESP, aimbot, and radar, along with recoil/spread control and loot/vehicle markers. It runs on Windows 10/11 x64 for EA App/Steam versions of Battlefield 6. [[megaphistrainer-battlefield-6-cheat-download]] (source: wiki/sources/descriptions/Megaphistrainer__battlefield-6-cheat-download.md)
+*   **GTA 5 Online Tool**: A companion tool that offers planning and notes functionalities, alongside advanced hacking features like Wallhack, Fly Hack, and No Recoil. Implemented in Python, PHP, and Lua. [[harborclaamend-gta-5-online-tool-2026]] (source: wiki/sources/descriptions/Harborclaamend__gta-5-online-tool-2026.md)
 *   **Aimbots:** Automatically target enemies. For example, the [[cs2-cheat-esp-aimbot]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[cs2-cheat-esp-aimbot]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
