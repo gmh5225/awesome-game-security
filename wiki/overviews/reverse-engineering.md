@@ -4,6 +4,7 @@ kind: overview
 topics: [reverse-engineering]
 sources:
   - wiki/sources/README-categories.md
+  - wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md
 updated: 2026-12-10
 confidence: medium
 ---
@@ -44,6 +45,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
 *   **Frameworks/Plugins:**
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
+    *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
 
 
 ## Related Concepts
