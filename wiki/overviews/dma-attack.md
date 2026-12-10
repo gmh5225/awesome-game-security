@@ -133,7 +133,7 @@ Structured reading for newcomers: [[xairy__dma-attacks]] (xairy; talk slides, vi
 | VT-d/AMD-Vi, ACS, ATS/PASID, domains, hypervisors, trust anchors | [[iommu]], [[hvci]] |
 | ACPI advertisement vs Windows policy vs live unit vs requester coverage | [[iommu-state-verification]] |
 | Fingerprinting, forensics, Thunderbolt/USB4, memory-access evidence | Layered detection pipeline below; [[codedevdev__irontrace]], [[ekknod__drvscan]], [[dray973__aetheris]] |
-| Host driver or kernel-only mechanisms | [[wiki/overviews/windows-kernel | windows-kernel]] |
+| Host driver or kernel-only mechanisms | windows-kernel |
 | Disputed implementation, performance, or detectability claims | [[research-rigor]] |
 
 Use sibling skill topics when one boundary dominates the question; apply [[research-rigor]] before turning architecture claims into findings. (source: wiki/sources/skills/dma-attack.md)
