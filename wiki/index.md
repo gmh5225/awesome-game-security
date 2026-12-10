@@ -89,7 +89,6 @@
 - [[zygisk]]
 
 ## Entities
-- [[0xcrosscrush]]
 - [[0xdea-frida-scripts]]
 - [[1-6-c2]]
 - [[2-pac]]
@@ -1896,3 +1895,4 @@
 - [[ghidrascripts]]
 - [[ghidrassist]]
 - [[ghidrassist-mcp]]
+---DEAD_ENTITIES_END---
