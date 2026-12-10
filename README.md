@@ -4547,6 +4547,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/STS78721/SkywardTears [A project to run Zelda: Tears of the Kingdom (Switch) natively on Windows, featuring a 'Celestial F1 menu' for potential game modifications.]
 
 ## Anti Cheat
+- https://github.com/aeyakovenko/lean-svm-jit [Formally verified sBPF to x86-64 JIT compiler with strong security guarantees against exploits and undefined behavior, relevant for hardening game environments or anti-cheat systems.]
 > Guide
 - [How Kernel Anti-Cheats Work: A Deep Dive into Modern Game Protection](https://s4dbrd.github.io/posts/how-kernel-anti-cheats-work)
 - https://github.com/BigBE4TS/OptiMax-Pro-Tuner [Windows performance utility for competitive gaming, designed to be zero-injection and anti-cheat compatible, featuring kernel-level optimizations.]
