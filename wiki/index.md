@@ -259,6 +259,8 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk Myinjector](wiki/entities/zygisk-myinjector.md)
 - [Zygisk Next Next](wiki/entities/zygisk-next-next.md)
 - [Zygisk On Kernelsu](wiki/entities/zygisk-on-kernelsu.md)
+- [Zygisk On Kernelsu](wiki/entities/zygisk-on-kernelsu.md)
+- [Lean Svm Jit](wiki/entities/lean-svm-jit.md)
 - [Zyven Anticheat](wiki/entities/zyven-anticheat.md)
 
 ## Other Resources

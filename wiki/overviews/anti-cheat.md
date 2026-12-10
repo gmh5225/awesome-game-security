@@ -16,6 +16,7 @@ updated: 2026-12-10
   - wiki/sources/descriptions/BigBE4TS__OptiMax-Pro-Tuner.md
   - wiki/sources/descriptions/rennerdo30__glassbone.md
 confidence: high
+  - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
 ---
 
 Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system.

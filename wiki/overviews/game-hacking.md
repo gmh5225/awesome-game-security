@@ -16,6 +16,7 @@ sources:
 updated: 2026-12-10
   - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
 confidence: high
+  - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
 ---
 
 Game hacking involves modifying game code or data to achieve unintended behavior, often for competitive advantage. This field encompasses a wide range of techniques, from simple memory editing to complex reverse engineering and exploit development.
