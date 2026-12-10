@@ -33,13 +33,13 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading) and iOS (e.g., jailbreak).
 *   **Console-Specific Hacking:** Techniques tailored to specific console platforms.
 *   **DMA Attacks:** Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
-- [[entities/roblox]]
-*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-the-ft-auto-6-game-save-editor]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
+- [[wiki/entities/roblox.md | roblox]]
+*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[wiki/entities/starocean101-grand-the-ft-auto-6-game-save-editor.md | starocean101-grand-the-ft-auto-6-game-save-editor]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
 ## Types of Cheats
 Common game cheats include:
-*   **Aimbots:** Automatically target enemies. For example, the [[entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
-*   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
+*   **Aimbots:** Automatically target enemies. For example, the [[wiki/entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md | rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
+*   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[wiki/entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md | rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
 *   **Dune Awakening Helper**: An undetected private cheat for Dune: Awakening, offering God Mode, infinite resources, flight, item spawning, and sandworm control. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakenin-g-helper-2026.md)
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
@@ -52,4 +52,4 @@ Understanding game development practices, including engine architecture, scripti
 
 ## Game Tools
 Various tools assist in game hacking, ranging from generic reverse engineering suites (e.g., IDA Pro, Ghidra, x64dbg) to game-specific utilities for asset extraction, memory scanning, and process manipulation.
-*   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[entities/skyward-tears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)
+*   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[wiki/entities/skyward-tears.md | skyward-tears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)

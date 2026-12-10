@@ -26,7 +26,7 @@ Popular game engines include:
 *   **Unity:** Versatile and widely used for 2D, 3D, mobile, and VR games.
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
 *   **Lumix Engine:** A modern, open-source 3D game engine.
-*   [[entities/NitricAcidDev-Omega-VI]] is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR.
+*   [[wiki/entities/NitricAcidDev-Omega-VI.md | NitricAcidDev-Omega-VI]] is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR.
 
 ## Game Engine Plugins and Subcategories
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
