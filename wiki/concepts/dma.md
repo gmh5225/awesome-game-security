@@ -57,7 +57,8 @@ sources:
   - wiki/sources/descriptions/RUC601__un-dma-v2.md
   - wiki/sources/descriptions/camraa__dma.md
   - wiki/sources/descriptions/rahul-6266__multi-channel-dma-controller.md
-updated: 2026-12-02
+  - wiki/sources/descriptions/SettlementBison__EAC-Individual-DMA-Firmware-2026.md
+updated: 2026-12-10
 confidence: high
 ---
 
@@ -95,5 +96,5 @@ No single PCIe or IOMMU signal is durable; production AC layers **causally disti
 
 ## Related
 
-[[iommu]] · [[hvci]] · [[pcileech]] · [[pcileech-dma-proxy]] · [[pcie-detector]] · [[drvscan]] · [[dma-pe-dumper]] · [[volk-dma]] · [[dmalib]] · [[dmalibrary]] · [[pcileech-fpga]] · [[pcileechgen]] · [[pcileech-dma-fullstealth]] · [[pcileech-quantumstealth-max]] · [[pcileech-dma-nvme-vmd]] · [[pcileech-wifi]] · [[ddma]] · [[ddma-1]] · [[fpga-dma-multi-tool]] · [[dma-tools-rs]] · [[nexus-forge]] · [[mewtools]] · [[camraa-dma]] · [[memtools]] · [[dma-pcie-board-75t]] · [[litepcie]] · [[cyclone-v-pcie-avmm-dma]] · [[xilinx-fpga-pcie-xdma-tutorial]] · [[learn-fpga-programming]] · [[dma-fw-guide-2.0]] · [[dma-cfw-guide]] · [[pcileech-dma-firmware-guide]] · [[entities/dma]] · [[pciem]] · [[physpatch]] · [[x670e-tomahawk-anticheat-update]] · [[dma-invoker]] · [[dma-speedtest-memflow-rs]] · [[dma-cheat-engine-loader]] · [[cheat-engine-dma-plugin]] · [[cheatengine-dma]] · [[csgo-dma-overlay]] · [[dma-cheat-base]] · [[overviews/dma-attack]] · [[overviews/anti-cheat]]
+[[iommu]] · [[hvci]] · [[pcileech]] · [[pcileech-dma-proxy]] · [[pcie-detector]] · [[drvscan]] · [[dma-pe-dumper]] · [[volk-dma]] · [[dmalib]] · [[dmalibrary]] · [[pcileech-fpga]] · [[pcileechgen]] · [[pcileech-dma-fullstealth]] · [[pcileech-quantumstealth-max]] · [[pcileech-dma-nvme-vmd]] · [[pcileech-wifi]] · [[ddma]] · [[ddma-1]] · [[fpga-dma-multi-tool]] · [[dma-tools-rs]] · [[nexus-forge]] · [[mewtools]] · [[camraa-dma]] · [[memtools]] · [[dma-pcie-board-75t]] · [[litepcie]] · [[cyclone-v-pcie-avmm-dma]] · [[xilinx-fpga-pcie-xdma-tutorial]] · [[learn-fpga-programming]] · [[dma-fw-guide-2.0]] · [[dma-cfw-guide]] · [[pcileech-dma-firmware-guide]] · [[entities/dma]] · [[pciem]] · [[physpatch]] · [[x670e-tomahawk-anticheat-update]] · [[dma-invoker]] · [[dma-speedtest-memflow-rs]] · [[dma-cheat-engine-loader]] · [[cheat-engine-dma-plugin]] · [[cheatengine-dma]] · [[csgo-dma-overlay]] · [[dma-cheat-base]] · [[overviews/dma-attack]] · [[overviews/anti-cheat]] · [[eac-individual-dma-firmware-2026]] · [[eac-individual-dma-firmware-2026]]
 

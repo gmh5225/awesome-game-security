@@ -1383,6 +1383,8 @@
 - [[e3]]
 - [[e9patch]]
 - [[eac]]
+- [[eac-individual-dma-firmware-2026]]
+- [[eac-individual-dma-firmware-2026]]
 - [[eac-analysis]]
 - [[eac-bypass]]
 - [[eac-bypass-1]]
