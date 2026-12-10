@@ -38,12 +38,11 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
 
-For example, [[thebozos__breath_of_fire_dragon_quarter_recomp]]
 
 ## Related Concepts
 
-*   [[wiki/concepts/malware-analysis | malware-analysis]]
-*   [[wiki/overviews/anti-cheat | anti-cheat]]
-*   [[wiki/concepts/memory-acquisition-path | memory-acquisition-path]]
-*   [[wiki/concepts/dynamic-binary-instrumentation | dynamic-binary-instrumentation]]
-*   [[wiki/concepts/string-obfuscation | string-obfuscation]]
+*   [[malware-analysis]]
+*   [[anti-cheat]]
+*   [[memory-acquisition-path]]
+*   [[dynamic-binary-instrumentation]]
+*   [[string-obfuscation]]

@@ -23,22 +23,22 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 
 ## Core Hacking Techniques
 *   **Memory Editing:** Modifying values in a game's runtime memory (e.g., health, ammo, coordinates).
-*   **Reverse Engineering (RE Tools):** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves specialized RE tools like disassemblers, debuggers, and decompilers. Techniques include handling [[mixed-boolean-arithmetic | wiki/concepts/mixed-boolean-arithmetic.md]], fixing protections like VMP, Themida, and OLLVM.
+*   **Reverse Engineering (RE Tools):** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves specialized RE tools like disassemblers, debuggers, and decompilers. Techniques include handling [[mixed-boolean-arithmetic]], fixing protections like VMP, Themida, and OLLVM.
 *   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state. This includes tools for packet capture and parsing.
 *   **Code Injection:** Injecting custom code into a running game process to modify its behavior.
 *   **Debugging and [[dynamic-binary-instrumentation]] (DBI):** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
 *   **Launcher Abuser:** Exploiting vulnerabilities or features in game launchers to bypass security measures or inject cheats.
 *   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.
-*   **Kernel Explorers:** Utilizing tools like [[windows-kernel | windows-kernel-explorer]] and [[linux-kernel | linux-kernel-explorer]] to inspect and interact with the operating system kernel for advanced hacking.
+*   **Kernel Explorers:** Utilizing tools like [[windows-kernel]] and [[linux-kernel]] to inspect and interact with the operating system kernel for advanced hacking.
 *   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading) and iOS (e.g., jailbreak).
 *   [[dma-attack]]: Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
 - roblox
-*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[starocean101__grand-the-ft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
+*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[grand-the-ft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
 ## Types of Cheats
 Common game cheats include:
-*   **Aimbots:** Automatically target enemies. For example, the [[rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
-*   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
+*   **Aimbots:** Automatically target enemies. For example, the [[cs2-cheat-esp-aimbot]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
+*   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[cs2-cheat-esp-aimbot]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
 *   **Dune Awakening Helper**: An undetected private cheat for Dune: Awakening, offering God Mode, infinite resources, flight, item spawning, and sandworm control. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakenin-g-helper-2026.md)
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
@@ -51,4 +51,4 @@ Understanding game development practices, including engine architecture, scripti
 
 ## Game Tools
 Various tools assist in game hacking, ranging from generic reverse engineering suites (e.g., ida-pro, ghidra, [[x64dbg]]) to game-specific utilities for asset extraction, memory scanning, and process manipulation.
-*   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[sts78721__skywardtears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)
+*   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[skywardtears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)

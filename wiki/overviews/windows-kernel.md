@@ -22,8 +22,8 @@ Kernel-mode drivers run with the highest privilege level (Ring 0) and can access
 
 ## Windows Security Features
 Modern Windows versions include several security features that impact game and anti-cheat development:
-*   **[[wiki/concepts/hvci | HVCI]] (Hypervisor-Protected Code Integrity):** Uses virtualization-based security to protect kernel-mode processes and drivers from tampering.
-*   **[[wiki/concepts/patchguard | PatchGuard-related]]:** Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
+*   **[[hvci]] (Hypervisor-Protected Code Integrity):** Uses virtualization-based security to protect kernel-mode processes and drivers from tampering.
+*   **[[patchguard]]:** Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
 *   **Driver Signature Enforcement (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers.
 *   **CET (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks, including shadow stack protections.
 *   **TPM (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation.
