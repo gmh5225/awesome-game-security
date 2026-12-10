@@ -97,6 +97,7 @@
 - [[zygisk-next-next]]
 - [[zygisk-on-kernelsu]]
 - [[zyven-anticheat]]
+- [[free-minecraft-anticheat-plugin]]
 - [[yw4recomp]]
 - [[zam64-zemina]]
 - [[zamr]]
