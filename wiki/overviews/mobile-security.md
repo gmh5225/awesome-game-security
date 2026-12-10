@@ -37,7 +37,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
 
 *   **Emulators:** While useful for development, emulators can also be used to bypass anti-cheat systems. Mobile-specific emulators include Android Emulator and iOS Emulator.
-    *   [[entities/DestroyedTeam-NexusDroid]]: A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.
+    *   [[wiki/entities/destroyedteam-nexusdroid.md | DestroyedTeam NexusDroid]]: A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.
 
 ## Security Challenges
 *   **Root Detection & Jailbreak Detection:** Anti-cheat systems actively detect rooted or jailbroken devices.

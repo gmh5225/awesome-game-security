@@ -1,2 +1,13 @@
 
 - 2026-12-10: Fixed broken wikilinks and citation formats in wiki/overviews/dma-attack.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/mobile-security.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/windows-kernel.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/anti-cheat.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/reverse-engineering.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/emulation.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/game-development.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/game-engine.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/game-hacking.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/game-network.md.
+- 2026-12-10: Fixed broken wikilinks in wiki/overviews/graphics-api.md.
+- 2026-12-10: Completed spot-check and fix of wikilinks in overview pages.

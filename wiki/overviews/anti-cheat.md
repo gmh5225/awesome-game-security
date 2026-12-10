@@ -6,17 +6,17 @@ sources:
   - wiki/sources/skills/anti-cheat.md
   - wiki/sources/README-categories.md
 updated: 2026-12-10
-  - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
-  - wiki/sources/descriptions/superhelten__elytraguard.md
+  - wiki/sources/descriptions/[[wiki/entities/devnolanfr__get-fortnite-dawn.md | devnolanfr__get-fortnite-dawn]].md
+  - wiki/sources/descriptions/[[wiki/entities/superhelten__elytraguard.md | superhelten__elytraguard]].md
   - wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md
-  - wiki/sources/descriptions/gnkev__System-Monitor.md
+  - wiki/sources/descriptions/[[wiki/entities/gnkev__system-monitor.md | gnkev__System-Monitor]].md
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
   - wiki/sources/descriptions/ComptrollerFaucets__dandys-world-helper-2026.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
-  - wiki/sources/descriptions/BigBE4TS__OptiMax-Pro-Tuner.md
-  - wiki/sources/descriptions/rennerdo30__glassbone.md
+  - wiki/sources/descriptions/[[wiki/entities/BigBE4TS__OptiMax-Pro-Tuner.md | BigBE4TS__OptiMax-Pro-Tuner]].md
+  - wiki/sources/descriptions/[[wiki/entities/rennerdo30__glassbone.md | rennerdo30__glassbone]].md
 confidence: high
-  - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
+  - wiki/sources/descriptions/[[wiki/entities/aeyakovenko__lean-svm-jit.md | aeyakovenko__lean-svm-jit]].md
 ---
 
 Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system.
