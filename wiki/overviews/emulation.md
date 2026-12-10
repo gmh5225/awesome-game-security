@@ -5,7 +5,7 @@ topics: [emulation]
 sources:
   - wiki/sources/README-categories.md
 updated: 2026-12-10
-  - wiki/sources/descriptions/[[wiki/entities/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md | TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp]].md
+  - wiki/sources/descriptions/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md
 confidence: medium
 ---
 

@@ -5,10 +5,10 @@ topics: [windows-kernel]
 sources:
   - wiki/sources/skills/windows-kernel.md
   - wiki/sources/README-categories.md
-  - wiki/sources/descriptions/[[wiki/entities/superhelten__elytraguard.md | superhelten__elytraguard]].md
-  - wiki/sources/descriptions/[[wiki/entities/gnkev__System-Monitor.md | gnkev__System-Monitor]].md
-  - wiki/sources/descriptions/[[wiki/entities/BigBE4TS__OptiMax-Pro-Tuner.md | BigBE4TS__OptiMax-Pro-Tuner]].md
-  - wiki/sources/descriptions/[[wiki/entities/rennerdo30__glassbone.md | rennerdo30__glassbone]].md
+  - wiki/sources/descriptions/superhelten__elytraguard.md
+  - wiki/sources/descriptions/gnkev__System-Monitor.md
+  - wiki/sources/descriptions/BigBE4TS__OptiMax-Pro-Tuner.md
+  - wiki/sources/descriptions/rennerdo30__glassbone.md
 updated: 2026-12-10
 confidence: high
 ---
@@ -22,11 +22,11 @@ Kernel-mode drivers run with the highest privilege level (Ring 0) and can access
 
 ## Windows Security Features
 Modern Windows versions include several security features that impact game and anti-cheat development:
-*   **[[wiki/concepts/hvci.md | HVCI]] (Hypervisor-Protected Code Integrity):** Uses virtualization-based security to protect kernel-mode processes and drivers from tampering.
-*   **[[wiki/concepts/patchguard.md | PatchGuard-related]]:** Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
-*   **[[wiki/concepts/driver-signature-enforcement.md | Driver Signature Enforcement]] (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers.
-*   **[[wiki/concepts/cet.md | CET]] (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks, including shadow stack protections.
-*   **[[wiki/concepts/tpm.md | TPM]] (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation.
+*   **[[wiki/concepts/hvci | HVCI]] (Hypervisor-Protected Code Integrity):** Uses virtualization-based security to protect kernel-mode processes and drivers from tampering.
+*   **[[wiki/concepts/patchguard | PatchGuard-related]]:** Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
+*   **[[wiki/concepts/driver-signature-enforcement | Driver Signature Enforcement]] (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers.
+*   **[[wiki/concepts/cet | CET]] (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks, including shadow stack protections.
+*   **[[wiki/concepts/tpm | TPM]] (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation.
 *   **SEH (Structured Exception Handling):** A mechanism for handling hardware and software exceptions.
 
 ## Kernel Exploitation and Low-Level Tricks
