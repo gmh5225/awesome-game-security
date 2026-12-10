@@ -2705,6 +2705,8 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 > DMA
 - https://github.com/JPShag/DMA-FW-Guide-2.0 [Guide]
 - https://github.com/Silverr12/DMA-CFW-Guide [Guide to building custom/modified DMA attack firmware based on pcileech-fpga]
+- https://github.com/SettlementBison/EAC-Individual-DMA-Firmware-2026 [Private DMA firmware for Easy Anti-Cheat (EAC) firmware]
+
 - https://github.com/16SalomonArs/Pcileech-DMA-Firmware-Guide [Windows-first guide to building custom PCILeech FPGA DMA firmware (donor analysis, BAR/TLP, Vivado)]
 - https://github.com/Rakeshmonkee/DMA [Guide]
 - https://github.com/acageduser/DMA-Attack-Firmware-Customization [Guide to disguising LambdaConcept PCIe Screamer Squirrel DMA firmware as a Realtek RTL8111 NIC to evade anti-cheat PCIe enumeration]
