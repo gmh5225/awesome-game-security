@@ -18,6 +18,7 @@ sources:
   - wiki/sources/descriptions/satyam0N__free-minecraft-anticheat-plugin.md
   - wiki/sources/descriptions/EverVerity__AtlasAC.md
   - wiki/sources/descriptions/EverVerity__Kami-InjectionFucker.md
+  - wiki/sources/descriptions/amandykovxd__movecheck.md
 updated: 2026-12-11
 confidence: high
 ---
@@ -36,7 +37,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Android Root Detection:** Identifying rooted Android devices often used for mobile cheats.
 *   **[[dma | DMA Detection]]:** Detecting direct memory access attacks.
 *   **Engine-Specific Protection Analysis:** For Game Engine Protection: Unreal, Game Engine Protection: Unity, Game Engine Protection: Source.
-*   **Open Source Anti Cheat System:** Development and analysis of open-source anti-cheat solutions.
+*   **Open Source Anti Cheat System:** Development and analysis of open-source anti-cheat solutions, including lightweight, deterministic validation libraries like [[movecheck]] (source: wiki/sources/descriptions/amandykovxd__movecheck.md).
 *   **Analysis Framework:** Frameworks for analyzing anti-cheat systems.
 *   **Detection: Wall Hack, Detection: Injection, Detection: Spoof Stack, Detection: ESP, Detection: Obfuscation:** Specific detection methods for these cheat types.
 *   **Detection: Mobile root:** Mobile specific root detection.
