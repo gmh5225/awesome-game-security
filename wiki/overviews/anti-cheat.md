@@ -5,7 +5,6 @@ topics: [anti-cheat]
 sources:
   - wiki/sources/skills/anti-cheat.md
   - wiki/sources/README-categories.md
-updated: 2026-12-11
   - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
   - wiki/sources/descriptions/superhelten__elytraguard.md
   - wiki/sources/descriptions/ltxac__ltx-fivem-anticheat.md
@@ -15,10 +14,12 @@ updated: 2026-12-11
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
   - wiki/sources/descriptions/BigBE4TS__OptiMax-Pro-Tuner.md
   - wiki/sources/descriptions/rennerdo30__glassbone.md
-confidence: high
   - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
   - wiki/sources/descriptions/satyam0N__free-minecraft-anticheat-plugin.md
   - wiki/sources/descriptions/EverVerity__AtlasAC.md
+  - wiki/sources/descriptions/EverVerity__Kami-InjectionFucker.md
+updated: 2026-12-11
+confidence: high
 ---
 
 Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system.
@@ -31,6 +32,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Virtual Environment Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 *   **HWID Spoofing Detection:** Preventing players from bypassing bans by changing hardware identifiers.
 *   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally. (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md)
+*   **Screenshare and JVM Forensics:** Offline, read-only scanners designed to inspect active JVM process memory for dynamic agents or inline hooks, audit file system journals for tampering, and verify system integrity during moderated competitive matches (e.g., [[kami-injectionfucker]]). (source: wiki/sources/descriptions/EverVerity__Kami-InjectionFucker.md)
 *   **Android Root Detection:** Identifying rooted Android devices often used for mobile cheats.
 *   **[[dma | DMA Detection]]:** Detecting direct memory access attacks.
 *   **Engine-Specific Protection Analysis:** For Game Engine Protection: Unreal, Game Engine Protection: Unity, Game Engine Protection: Source.
