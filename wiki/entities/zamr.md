@@ -16,7 +16,7 @@ Module metadata is published as JSON track and update manifests, served through 
 
 Listed in the README under **Cheat → Magisk** as a curated MMRL module repository (Play Integrity Fix, Zygisk, root-hide, TEESimulator).
 
-Complements module managers such as [[fox-magisk-module-manager]] and WebUI hosts such as [[webui-x-portable]]; sits in the same root/integrity lane as [[awesome-android-root]], [[spoofing-collection]], and per-app spoof modules [[hidemyandroid]] / [[copg]].
+Complements companion module managers such as [[zamr-app]] and [[fox-magisk-module-manager]], and WebUI hosts such as [[webui-x-portable]]; sits in the same root/integrity lane as [[awesome-android-root]], [[spoofing-collection]], and per-app spoof modules [[hidemyandroid]] / [[copg]].
 
 ## Links
 
@@ -24,4 +24,4 @@ Complements module managers such as [[fox-magisk-module-manager]] and WebUI host
 
 ## Related
 
-[[overviews/mobile-security]] · [[overviews/game-hacking]] · [[magisk]] · [[kernelsu]] · [[zygisk]] · [[fox-magisk-module-manager]] · [[webui-x-portable]] · [[mobile-anti-cheat]] · [[awesome-android-root]] · [[spoofing-collection]]
+[[overviews/mobile-security]] · [[overviews/game-hacking]] · [[magisk]] · [[kernelsu]] · [[zygisk]] · [[zamr-app]] · [[fox-magisk-module-manager]] · [[webui-x-portable]] · [[mobile-anti-cheat]] · [[awesome-android-root]] · [[spoofing-collection]]

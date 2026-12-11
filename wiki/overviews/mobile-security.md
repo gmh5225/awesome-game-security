@@ -10,7 +10,8 @@ sources:
   - wiki/sources/descriptions/anbox__anbox.md
   - wiki/sources/descriptions/EpicGames__lore.md
   - wiki/sources/descriptions/EverVerity__AtlasAC-Mobile.md
-updated: 2026-12-10
+  - wiki/sources/descriptions/zelect0r__zamr-app.md
+updated: 2026-12-11
 confidence: high
 ---
 
@@ -19,6 +20,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 ## Key Aspects of Mobile Game Security
 *   **Android Hacking:** Techniques and tools specific to the Android operating system, such as:
     *   **Magisk & Xposed:** Frameworks for modifying Android system behavior without altering the official system partition.
+    *   **Root Module Managers:** Companion applications such as [[fox-magisk-module-manager]] and [[zamr-app]] that discover, download, and install systemless modules across Magisk, KernelSU, and APatch environments.
     *   **Frida:** A dynamic instrumentation toolkit used for hooking functions in Android applications.
     *   **Hook ART (Android Runtime) & Hook syscall (Android):** Intercepting and modifying core Android functions and system calls.
     *   **Android Terminal Emulator, File Explorer, Memory Explorer:** Tools for direct interaction with the Android environment.

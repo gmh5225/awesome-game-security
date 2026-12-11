@@ -1,4 +1,5 @@
 
+- 2026-12-11: Ingested description:zelect0r/zamr-app, created zamr-app entity, updated zamr entity, mobile-security overview, and mobile-anti-cheat concept
 - 2026-12-11: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3318
 - 2026-12-11: Ingested description:EverVerity/Kami-InjectionFucker
 - 2026-12-11: Ingested description:Lunat1q/PatNagle, added patnagle entity and updated related concept/overview pages
