@@ -1,0 +1,3252 @@
+Project Path: arc_amandykovxd_movecheck_33v4abu3
+
+Source Tree:
+
+```txt
+arc_amandykovxd_movecheck_33v4abu3
+├── CHANGELOG.md
+├── CMakeLists.txt
+├── CONTRIBUTING.md
+├── LICENSE
+├── README.md
+├── SECURITY.md
+├── cmake
+│   └── MovecheckWarnings.cmake
+├── fuzz
+│   ├── CMakeLists.txt
+│   ├── fuzz_update.c
+│   └── standalone.c
+├── include
+│   └── movecheck
+│       └── movecheck.h
+├── src
+│   ├── clock.c
+│   ├── common.c
+│   ├── mc_internal.h
+│   ├── move.c
+│   └── rate.c
+├── tests
+│   ├── CMakeLists.txt
+│   ├── mc_test.h
+│   ├── test_clock.c
+│   ├── test_determinism.c
+│   ├── test_move.c
+│   └── test_rate.c
+└── tools
+    └── mc_prng.h
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/) (pre-1.0: minor versions may break
+the API).
+
+## [Unreleased]
+
+### Added
+
+- `mc_clock`: speedhack / clock-drift detection with a bounded time-credit
+  bucket, reason codes, continuous score and an informational clock-rate
+  estimate.
+- `mc_move`: movement validation with per-state speed limits (signed
+  buckets), teleport detection, vertical limits, optional acceleration limit,
+  state-change grace, and engine hooks for ground distance (jump height,
+  hover) and segment collision (noclip).
+- `mc_rate`: action cadence (fire rate) validation using GCRA with a jitter
+  tolerance and a leaky violation budget.
+- Unit and property tests (CTest), CI on Linux (gcc, clang), macOS (clang)
+  and Windows (MSVC).
+- libFuzzer target for all update functions with invariant checks, a
+  `fuzz_smoke` CTest that runs it on every compiler, an ASan/UBSan build
+  option (`MOVECHECK_SANITIZE`), and a cross-platform determinism test.
+
+### Changed
+
+- `mc_move_set_position` now takes the config and ignores coordinates
+  outside `max_coord`. Found by fuzzing: a huge reference position could
+  overflow the velocity estimate.
+
+```
+
+`CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.14)
+
+project(movecheck
+    VERSION 0.1.0
+    DESCRIPTION "Server-side movement and timing validation for multiplayer games"
+    HOMEPAGE_URL "https://github.com/amandykovxd/movecheck"
+    LANGUAGES C)
+
+if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
+    set(MOVECHECK_TOP_LEVEL ON)
+else()
+    set(MOVECHECK_TOP_LEVEL OFF)
+endif()
+
+option(MOVECHECK_BUILD_TESTS "Build unit and property tests" ${MOVECHECK_TOP_LEVEL})
+option(MOVECHECK_BUILD_FUZZ "Build the libFuzzer target (clang only)" OFF)
+option(MOVECHECK_SANITIZE "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
+option(MOVECHECK_WERROR "Treat warnings as errors" OFF)
+
+include(cmake/MovecheckWarnings.cmake)
+
+add_library(movecheck
+    src/common.c
+    src/clock.c
+    src/move.c
+    src/rate.c)
+add_library(movecheck::movecheck ALIAS movecheck)
+
+target_include_directories(movecheck PUBLIC ${PROJECT_SOURCE_DIR}/include)
+set_target_properties(movecheck PROPERTIES
+    C_STANDARD 99
+    C_STANDARD_REQUIRED ON
+    C_EXTENSIONS OFF
+    VERSION ${PROJECT_VERSION}
+    SOVERSION ${PROJECT_VERSION_MAJOR}
+    WINDOWS_EXPORT_ALL_SYMBOLS ON)
+movecheck_set_warnings(movecheck)
+# Determinism: forbid fused multiply-add contraction so results do not
+# depend on whether the target has FMA instructions.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(movecheck PRIVATE -ffp-contract=off)
+endif()
+# sqrt/isfinite: libm is a separate library on most non-Apple Unix systems.
+if(UNIX AND NOT APPLE)
+    target_link_libraries(movecheck PUBLIC m)
+endif()
+
+if(MOVECHECK_SANITIZE)
+    if(MSVC)
+        message(FATAL_ERROR "MOVECHECK_SANITIZE is only supported with GCC/Clang")
+    endif()
+    set(MOVECHECK_SAN_FLAGS -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_compile_options(${MOVECHECK_SAN_FLAGS})
+    add_link_options(${MOVECHECK_SAN_FLAGS})
+    target_compile_options(movecheck PRIVATE ${MOVECHECK_SAN_FLAGS})
+    target_link_options(movecheck PUBLIC ${MOVECHECK_SAN_FLAGS})
+endif()
+
+if(MOVECHECK_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+if(MOVECHECK_BUILD_FUZZ)
+    add_subdirectory(fuzz)
+endif()
+
+```
+
+`CONTRIBUTING.md`:
+
+```md
+# Contributing
+
+Thanks for considering a contribution. Issues labeled
+[`good first issue`](https://github.com/amandykovxd/movecheck/labels/good%20first%20issue)
+are scoped to be approachable.
+
+## Build and test
+
+```sh
+cmake -S . -B build -DMOVECHECK_WERROR=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Sanitizers (GCC/Clang):
+
+```sh
+cmake -S . -B build-san -DCMAKE_BUILD_TYPE=Debug -DMOVECHECK_SANITIZE=ON
+cmake --build build-san && ctest --test-dir build-san --output-on-failure
+```
+
+Fuzzing (clang with libFuzzer; on macOS use Homebrew `llvm`, Apple clang
+does not ship libFuzzer):
+
+```sh
+CC=clang cmake -S . -B build-fuzz -DMOVECHECK_BUILD_FUZZ=ON -DMOVECHECK_BUILD_TESTS=OFF
+cmake --build build-fuzz
+./build-fuzz/fuzz/fuzz_update -max_total_time=300 corpus/
+```
+
+Without libFuzzer, `fuzz_smoke [iterations] [seed]` runs the same target with
+random inputs, and `fuzz_smoke crash-file...` replays files.
+
+## Rules for changes to the library (`src/`, `include/`)
+
+- C99, no heap allocation, no global mutable state, no I/O.
+- Every update function must stay total: any input (NaN, inf, huge values,
+  reordering) must neither crash nor produce a non-finite score. Add new
+  state fields to the fuzz target's invariant checks.
+- Only `+ - * /`, comparisons and `sqrt` in floating-point code, so results
+  stay bit-reproducible. If you change behaviour on purpose, update
+  `EXPECTED_HASH` in `tests/test_determinism.c` and explain why in the PR.
+- New checks need: a unit test for the detection, a property test for "no
+  false positives under stated conditions", and a CHANGELOG entry under
+  `[Unreleased]`.
+- Warnings are errors in CI (`-Wall -Wextra -Wpedantic`, MSVC `/W4`).
+
+## Style
+
+4-space indentation, `snake_case`, `mc_` prefix for public symbols, braces on
+the same line except for function definitions. Keep comments about *why*.
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 amandykovxd
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# movecheck
+
+[![CI](https://github.com/amandykovxd/movecheck/actions/workflows/ci.yml/badge.svg)](https://github.com/amandykovxd/movecheck/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Server-side movement and timing validation for multiplayer games, in plain C99.
+
+Client-side anticheat can be bypassed; an authoritative server should still
+sanity-check what clients *claim*. movecheck is a small, engine-agnostic
+library you call on the server once per received input.
+
+> Status: **early development, not released yet.** The three checkers below
+> are implemented, unit/property tested, fuzzed and green in CI. Packaging
+> (install/find_package/pkg-config), a C++ wrapper, examples, an evaluation
+> simulator and longer design docs are **not done yet** — see
+> [Status and roadmap](#status-and-roadmap). The API will change before 1.0.
+
+## Threat model
+
+What server-side checks like these **can** catch, given the server receives
+the client's claimed time, position and actions:
+
+- **Clock speedhacks** (client simulation runs faster than real time): the
+  client claims more simulated time than the server saw pass.
+- **Movement beyond what the game allows**: too fast for the current
+  movement state, teleports, rising/hovering without support, moving through
+  geometry (the last two need your engine's collision queries via callbacks).
+- **Action cadence violations**: firing faster than the weapon's RPM, ability
+  spam, forged action timestamps.
+
+What they **cannot** catch:
+
+- Aimbots, triggerbots, wallhacks/ESP, radar, information leaks. Those need
+  server-side visibility culling, statistical aim analysis or client-side
+  protection.
+- Cheats that stay inside the configured limits: a 1.04x speed cheat with a
+  5% tolerance, a lag switch that stays within the delay spread you tolerate,
+  macros that fire exactly at the legal rate.
+- Anything when the server trusts the client for the state that defines the
+  limits (e.g. the client says "I'm in a vehicle"). Limits must come from
+  server-side state.
+
+Bounded gains you are explicitly allowing (see the checker sections below):
+
+- `mc_clock`: an attacker can bank at most `credit_cap` seconds of extra time
+  plus `drift_tolerance` seconds per second.
+- `mc_move`: `speed_tolerance` (default 5%) above each limit, plus `budget`
+  units of accumulated overshoot before a violation; at most
+  `teleport_distance` in one step without an immediate verdict.
+- `mc_rate`: actions may come `tolerance` seconds early, and the debt leaks
+  at `budget_recovery` per second.
+
+## Clock / speedhack checker (`mc_clock`)
+
+A speedhack makes the client's simulation clock run faster than real time,
+so the client claims more simulated time than the server saw pass. For every
+packet carrying the client's simulation time, the checker updates a bounded
+"time credit" bucket:
+
+```
+credit = clamp(credit + server_elapsed * (1 + drift_tolerance) - client_elapsed,
+               -credit_cap, credit_cap)
+```
+
+and reports a VIOLATION when `credit <= 0`.
+
+- **No false positives** while the spread of one-way delay the player sees
+  (jitter plus lag spikes) stays below `credit_cap`: the sum telescopes, so
+  an honest client's credit never drops below `credit_cap - spread`.
+- **Detection time** for a clock at rate `r` is at most
+  `credit_cap / (r - 1 - drift_tolerance)`: with the defaults (0.5 s, 1%)
+  that is 5.6 s for 1.1x and 0.51 s for 2x.
+- Reordered and duplicated packets add no client time, so they can neither
+  cause false positives nor be used to bank credit.
+- NaN, infinities, out-of-range values and a server clock going backwards
+  are reported as `MC_REASON_INVALID_INPUT` without touching the state.
+
+Each update returns a score in [0, 1], a verdict (`ok` / `suspect` /
+`violation`) and reason codes. A smoothed clock-rate estimate (e.g. 1.30)
+is kept in the state for logging.
+
+```c
+#include <movecheck/movecheck.h>
+
+mc_clock_config cfg;
+mc_clock_config_default(&cfg);             /* credit_cap 0.5 s, drift 1% */
+if (mc_clock_config_validate(&cfg) != 0) abort();
+
+mc_clock_state player;                     /* one per player, caller-owned */
+mc_clock_init(&player, &cfg);
+
+/* for every input packet, in arrival order */
+mc_result r;
+mc_clock_update(&player, &cfg, client_tick * tick_interval, server_monotonic_now, &r);
+if (r.verdict == MC_VERDICT_VIOLATION) { /* resync / flag / kick per your policy */ }
+```
+
+
+## Movement checker (`mc_move`)
+
+Validates the positions a client reports against per-state limits
+(walk/sprint/vehicle/..., up to 8 states) for horizontal speed, rise and
+fall speed, and optionally acceleration.
+
+- Speed overshoot goes into signed buckets,
+  `debt = max(0, debt + distance - max_speed * (1 + tol) * dt)`, so moving
+  below the limit pays back earlier overshoot and position noise cancels.
+  At 1.3x walking speed (6 u/s) the default budget of 2 units is exhausted
+  in 1.33 s.
+- A single step overshooting by more than `teleport_distance` is an
+  immediate VIOLATION (`MC_REASON_TELEPORT`). Mark server-initiated
+  relocations with `MC_SAMPLE_TELEPORT_OK`; after rejecting a move, call
+  `mc_move_set_position` with the authoritative position.
+- `dt` is the client's time step, capped at the server-observed interval
+  plus `max_time_skew`, so a forged timestamp can't buy distance. Sustained
+  clock speedhacks are `mc_clock`'s job — run both.
+- Optional engine hooks: `ground_distance` enables jump-height and hover
+  checks, `segment_blocked` enables a noclip check. Both are plain C function
+  pointers with a `void *user`.
+- `state_grace` applies the more permissive of the old and new state for a
+  short window after a state change; `extra_allowance` covers knockback and
+  moving platforms the server applied itself.
+
+```c
+mc_move_config mv;
+mc_move_config_default(&mv);              /* state 0: 6 u/s, Z-up */
+mv.state_count = 2;
+mv.states[1] = mv.states[0];
+mv.states[1].max_speed = 9.0;             /* sprint */
+mc_move_state st;
+mc_move_init(&st, &mv);
+
+mc_move_sample s = {0};
+s.client_time = client_time;  s.server_time = server_now;
+s.pos[0] = x;  s.pos[1] = y;  s.pos[2] = z;
+s.state = sprinting ? 1 : 0;              /* as the SERVER sees it */
+mc_move_update(&st, &mv, &s, &r);
+```
+
+## Action rate checker (`mc_rate`)
+
+Validates action cadence such as weapon fire rate with the Generic Cell Rate
+Algorithm: an action at `t` conforms if `t >= TAT - tolerance`, then
+`TAT = max(t, TAT) + min_interval`. Nonconforming actions should be dropped
+by the game (`r.reasons & MC_RATE_REJECT_MASK`); they don't advance the
+schedule, so a client firing 1.5x too fast gets every other shot rejected.
+Each one adds 1 to a leaky debt; VIOLATION when it reaches `budget`.
+
+Actions sent no faster than `min_interval` and observed through a delay
+spread of at most `tolerance` always conform. Prefer timing actions by the
+client's (clock-validated) timestamp: then `tolerance` only has to cover
+frame quantization.
+
+```c
+mc_rate_config rifle;
+mc_rate_config_default(&rifle);
+rifle.min_interval = 60.0 / 600.0;   /* 600 RPM */
+rifle.tolerance = 0.02;
+mc_rate_state st;                    /* one per player per weapon */
+mc_rate_init(&st, &rifle);
+
+mc_rate_update(&st, &rifle, shot_client_time, &r);
+if (r.reasons & MC_RATE_REJECT_MASK) { /* don't apply this shot */ }
+```
+
+## Guarantees
+
+- No heap allocation, no global mutable state, no I/O; you own the config
+  and state structs. Thread-compatible: one state per player, different
+  players may be updated on different threads.
+- Total: every update function accepts any input (NaN, infinities, huge
+  values, reordered or duplicated packets) without crashing or producing a
+  non-finite score; invalid input is reported as `MC_REASON_INVALID_INPUT`
+  and leaves the state untouched. Checked by a libFuzzer target (120 s per CI
+  run), a seeded `fuzz_smoke` CTest on every compiler, and an ASan/UBSan
+  build of the whole test suite.
+- Deterministic: IEEE-754 doubles using only `+ - * /`, comparisons and
+  `sqrt`; built with `-ffp-contract=off` on GCC/Clang. A golden-hash test
+  (`tests/test_determinism.c`) checks bit-identical results on Linux
+  x86-64 (gcc, clang), macOS arm64 and Windows x64 (MSVC) in CI. Don't build
+  with `-ffast-math` or `/fp:fast`.
+
+## Building
+
+Plain C99, no dependencies beyond libm. Either compile the four files in
+`src/` into your project with `include/` on the include path, or:
+
+```sh
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Options: `MOVECHECK_BUILD_TESTS`, `MOVECHECK_WERROR`,
+`MOVECHECK_SANITIZE` (ASan+UBSan), `MOVECHECK_BUILD_FUZZ` (clang/libFuzzer).
+`add_subdirectory(movecheck)` works and builds tests only when top-level.
+There are no install rules yet ([#5](https://github.com/amandykovxd/movecheck/issues/5)).
+
+## Limitations
+
+- Needs a client timestamp or tick number in your protocol; without it
+  `mc_clock` can't work. Limits must come from server-side state.
+- `mc_clock` tolerates lag spikes only up to `credit_cap`; a longer spike is
+  indistinguishable from a burst of forged time and is flagged (there is a
+  test that pins this down). After a violation, recovery takes up to
+  `credit_cap / drift_tolerance` seconds unless you re-init
+  ([#11](https://github.com/amandykovxd/movecheck/issues/11)).
+- `mc_move` knows nothing about slopes, ladders, water or scripted motion
+  unless you model them as states, `extra_allowance` or hooks. Sustained
+  clock speedhacks with legal per-tick movement are not caught by `mc_move`;
+  run `mc_clock` too.
+- `mc_rate` in client-timestamp mode rejects honest actions that arrive
+  reordered ([#10](https://github.com/amandykovxd/movecheck/issues/10)).
+- No real-traffic evaluation yet. Detection times quoted above are the
+  closed-form bounds, asserted by unit tests on synthetic traces.
+
+## Status and roadmap
+
+Done: `mc_clock`, `mc_move`, `mc_rate`; unit and property tests; fuzzing;
+sanitizers; determinism test; CI on Linux/macOS/Windows.
+
+Not done yet (contributions welcome; *good first issue* ones are small):
+
+- [#4](https://github.com/amandykovxd/movecheck/issues/4) C++11 wrapper header
+- [#5](https://github.com/amandykovxd/movecheck/issues/5) CMake install, `find_package`, pkg-config
+- [#6](https://github.com/amandykovxd/movecheck/issues/6) examples (quickstart, minimal UDP server)
+- [#7](https://github.com/amandykovxd/movecheck/issues/7) evaluation simulator and a measured detection / false-positive table
+- [#8](https://github.com/amandykovxd/movecheck/issues/8) design document with full derivations
+- [#9](https://github.com/amandykovxd/movecheck/issues/9) Godot / Unreal integration snippets
+- [#10](https://github.com/amandykovxd/movecheck/issues/10), [#11](https://github.com/amandykovxd/movecheck/issues/11), [#12](https://github.com/amandykovxd/movecheck/issues/12), [#13](https://github.com/amandykovxd/movecheck/issues/13), [#14](https://github.com/amandykovxd/movecheck/issues/14): reorder window for `mc_rate`, clock resync API, fuzz corpus, single-header build, state serialization
+
+## License
+
+MIT, see [LICENSE](LICENSE). Contributions welcome, see
+[CONTRIBUTING.md](CONTRIBUTING.md); security reports, see [SECURITY.md](SECURITY.md).
+
+```
+
+`SECURITY.md`:
+
+```md
+# Security policy
+
+## Supported versions
+
+movecheck is pre-1.0. Only the latest release on `main` receives fixes.
+
+## Reporting a vulnerability
+
+Please report security issues privately through GitHub's
+[private vulnerability reporting](https://github.com/amandykovxd/movecheck/security/advisories/new)
+rather than a public issue.
+
+In scope:
+
+- memory-safety bugs, crashes, hangs, or non-finite scores reachable from
+  client-controlled inputs (timestamps, positions, state indices, action
+  times) with a config that passes `*_config_validate`;
+- inputs that make a checker accept behaviour it is documented to flag
+  (for example a way to gain unbounded time credit, or move arbitrarily far
+  without a teleport verdict) — i.e. a bypass of a documented bound.
+
+Out of scope: cheats that the README's threat model already lists as not
+detectable by server-side checks (aimbots, wallhacks, ESP, input automation
+within legal limits), and false positives caused by network conditions
+outside the documented bounds (these are normal bugs/issues).
+
+Please include a minimal input sequence (a fuzz crash file or a small C
+snippet) and the config. I aim to acknowledge reports within 7 days.
+
+```
+
+`cmake/MovecheckWarnings.cmake`:
+
+```cmake
+function(movecheck_set_warnings target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /W4)
+        if(MOVECHECK_WERROR)
+            target_compile_options(${target} PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wshadow
+            $<$<COMPILE_LANGUAGE:C>:-Wstrict-prototypes -Wmissing-prototypes>)
+        if(MOVECHECK_WERROR)
+            target_compile_options(${target} PRIVATE -Werror)
+        endif()
+    endif()
+endfunction()
+
+```
+
+`fuzz/CMakeLists.txt`:
+
+```txt
+if(NOT CMAKE_C_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "MOVECHECK_BUILD_FUZZ requires clang (libFuzzer)")
+endif()
+add_executable(fuzz_update fuzz_update.c)
+target_link_libraries(fuzz_update PRIVATE movecheck::movecheck)
+target_compile_options(fuzz_update PRIVATE -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all)
+target_link_options(fuzz_update PRIVATE -fsanitize=fuzzer,address,undefined)
+target_compile_options(movecheck PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all)
+target_link_options(movecheck PUBLIC -fsanitize=address,undefined)
+
+```
+
+`fuzz/fuzz_update.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ *
+ * libFuzzer target for all three update functions. The input is decoded as
+ * a stream of operations; values are either raw IEEE-754 bit patterns
+ * (NaN, inf, subnormals, huge magnitudes) or small deltas from the previous
+ * value so the fuzzer can also reach deep, realistic states (reordering,
+ * duplicates, bursts). After every call the outputs and state are checked
+ * for invariants; any violation aborts.
+ */
+#include "movecheck/movecheck.h"
+
+#include <math.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
+
+typedef struct reader {
+    const uint8_t *p;
+    size_t n;
+} reader;
+
+static uint8_t rd_u8(reader *r)
+{
+    uint8_t v = 0;
+    if (r->n) {
+        v = *r->p++;
+        r->n--;
+    }
+    return v;
+}
+
+static double rd_raw(reader *r)
+{
+    uint64_t bits = 0;
+    double d;
+    int i;
+    for (i = 0; i < 8; i++) bits = (bits << 8) | rd_u8(r);
+    memcpy(&d, &bits, sizeof d);
+    return d;
+}
+
+/* Either a raw double or prev + small signed delta. */
+static double rd_val(reader *r, double prev, double scale)
+{
+    uint8_t mode = rd_u8(r);
+    if ((mode & 3u) == 0) return rd_raw(r);
+    {
+        int16_t q = (int16_t)(((uint16_t)rd_u8(r) << 8) | rd_u8(r));
+        return prev + (double)q * scale * (double)(mode >> 2);
+    }
+}
+
+#include <stdio.h>
+
+static void require_at(int cond, const char *expr, int line)
+{
+    if (!cond) {
+        fprintf(stderr, "fuzz_update.c:%d: invariant failed: %s\n", line, expr);
+        abort();
+    }
+}
+#define require(c) require_at((c) ? 1 : 0, #c, __LINE__)
+
+static void check_result(const mc_result *res, mc_verdict ret)
+{
+    const uint32_t known = (1u << 10) - 1u;
+    require(ret == res->verdict);
+    require(res->verdict == MC_VERDICT_OK || res->verdict == MC_VERDICT_SUSPECT ||
+            res->verdict == MC_VERDICT_VIOLATION);
+    require(isfinite(res->score) && res->score >= 0.0 && res->score <= 1.0);
+    require((res->reasons & ~known) == 0);
+}
+
+/* Hook behaviour is also driven by the input. */
+typedef struct hook_ctx {
+    reader *r;
+} hook_ctx;
+
+static double fz_ground(void *user, const double pos[3])
+{
+    hook_ctx *h = (hook_ctx *)user;
+    uint8_t m = rd_u8(h->r);
+    require(isfinite(pos[0]) && isfinite(pos[1]) && isfinite(pos[2]));
+    switch (m & 3u) {
+    case 0: return pos[2];
+    case 1: return -1.0;
+    case 2: return NAN;
+    default: return rd_raw(h->r);
+    }
+}
+
+static int fz_blocked(void *user, const double from[3], const double to[3])
+{
+    hook_ctx *h = (hook_ctx *)user;
+    require(isfinite(from[0]) && isfinite(to[0]));
+    return rd_u8(h->r) & 1;
+}
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
+{
+    reader r;
+    hook_ctx hc;
+    mc_clock_config cc;
+    mc_move_config mcfg;
+    mc_rate_config rc;
+    mc_clock_state cs;
+    mc_move_state ms;
+    mc_rate_state rs;
+    double ct = 0.0, st = 0.0, pos[3] = {0, 0, 0}, rt = 0.0;
+    uint8_t setup;
+    int ops = 0;
+
+    r.p = data;
+    r.n = size;
+    hc.r = &r;
+
+    mc_clock_config_default(&cc);
+    mc_move_config_default(&mcfg);
+    mc_rate_config_default(&rc);
+
+    setup = rd_u8(&r);
+    if (setup & 1u) { /* fuzzed configs; fall back to defaults if invalid */
+        mc_clock_config c2 = cc;
+        mc_rate_config r2 = rc;
+        mc_move_config m2 = mcfg;
+        c2.credit_cap = rd_raw(&r);
+        c2.drift_tolerance = rd_raw(&r);
+        if (mc_clock_config_validate(&c2) == 0) cc = c2;
+        r2.min_interval = rd_raw(&r);
+        r2.tolerance = rd_raw(&r);
+        if (mc_rate_config_validate(&r2) == 0) rc = r2;
+        m2.states[0].max_speed = rd_raw(&r);
+        m2.states[0].max_accel = rd_raw(&r);
+        m2.budget = rd_raw(&r);
+        m2.up_axis = rd_u8(&r) % 4u;
+        if (mc_move_config_validate(&m2) == 0) mcfg = m2;
+    }
+    if (setup & 2u) mcfg.hooks.ground_distance = fz_ground;
+    if (setup & 4u) mcfg.hooks.segment_blocked = fz_blocked;
+    if (setup & 8u) {
+        mcfg.state_count = 2;
+        mcfg.states[1] = mcfg.states[0];
+        mcfg.states[1].flags = MC_STATE_ALLOW_FLIGHT;
+    }
+    mcfg.hooks.user = &hc;
+    require(mc_clock_config_validate(&cc) == 0);
+    require(mc_move_config_validate(&mcfg) == 0);
+    require(mc_rate_config_validate(&rc) == 0);
+
+    mc_clock_init(&cs, &cc);
+    mc_move_init(&ms, &mcfg);
+    mc_rate_init(&rs, &rc);
+
+    while (r.n > 0 && ops++ < 4096) {
+        uint8_t op = rd_u8(&r);
+        mc_result res;
+        mc_verdict v;
+        switch (op % 4u) {
+        case 0:
+            ct = rd_val(&r, ct, 1.0 / 1024.0);
+            st = rd_val(&r, st, 1.0 / 1024.0);
+            v = mc_clock_update(&cs, &cc, ct, st, &res);
+            check_result(&res, v);
+            require(cs.credit >= -cc.credit_cap && cs.credit <= cc.credit_cap);
+            require(isfinite(cs.rate));
+            require(isfinite(mc_clock_score(&cs, &cc)));
+            break;
+        case 1: {
+            mc_move_sample s;
+            memset(&s, 0, sizeof s);
+            ct = rd_val(&r, ct, 1.0 / 1024.0);
+            st = rd_val(&r, st, 1.0 / 1024.0);
+            pos[0] = rd_val(&r, pos[0], 1.0 / 256.0);
+            pos[1] = rd_val(&r, pos[1], 1.0 / 256.0);
+            pos[2] = rd_val(&r, pos[2], 1.0 / 256.0);
+            s.client_time = ct;
+            s.server_time = st;
+            memcpy(s.pos, pos, sizeof pos);
+            s.state = rd_u8(&r) % 3u;
+            s.flags = (rd_u8(&r) & 0x0f) == 0 ? MC_SAMPLE_TELEPORT_OK : 0u;
+            s.extra_allowance = (op & 0x80) ? rd_raw(&r) : 0.0;
+            v = mc_move_update(&ms, &mcfg, &s, &res);
+            check_result(&res, v);
+            require(isfinite(ms.speed_debt) && ms.speed_debt >= 0.0 && ms.speed_debt <= 2.0 * mcfg.budget);
+            require(isfinite(ms.vertical_debt) && ms.vertical_debt >= 0.0 && ms.vertical_debt <= 2.0 * mcfg.budget);
+            require(isfinite(ms.penalty_debt) && ms.penalty_debt >= 0.0 && ms.penalty_debt <= 2.0 * mcfg.budget);
+            require(isfinite(ms.last_vel[0]) && isfinite(ms.last_vel[1]));
+            require(isfinite(ms.air_time) && isfinite(ms.rise_excess));
+            break;
+        }
+        case 2:
+            rt = rd_val(&r, rt, 1.0 / 4096.0);
+            v = mc_rate_update(&rs, &rc, rt, &res);
+            check_result(&res, v);
+            require(isfinite(rs.tat) && isfinite(rs.debt));
+            require(rs.debt >= 0.0 && rs.debt <= 2.0 * rc.budget);
+            break;
+        default:
+            if (op & 0x10) {
+                double p[3];
+                p[0] = rd_raw(&r);
+                p[1] = rd_raw(&r);
+                p[2] = rd_raw(&r);
+                mc_move_set_position(&ms, &mcfg, p);
+                require(fabs(ms.last_pos[0]) <= mcfg.max_coord &&
+                        fabs(ms.last_pos[1]) <= mcfg.max_coord &&
+                        fabs(ms.last_pos[2]) <= mcfg.max_coord);
+            } else {
+                (void)mc_reason_name((uint32_t)rd_u8(&r) << (op & 7u));
+                (void)mc_verdict_name((mc_verdict)(op >> 4));
+            }
+            break;
+        }
+    }
+    return 0;
+}
+
+```
+
+`fuzz/standalone.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ *
+ * Driver for the fuzz target without libFuzzer (any compiler):
+ *   fuzz_smoke [iterations] [seed]   random inputs biased towards special values
+ *   fuzz_smoke file...               replay corpus/crash files
+ */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "mc_prng.h"
+
+int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
+
+static const uint64_t specials[] = {
+    0x7ff8000000000000ull, /* NaN */
+    0x7ff0000000000000ull, /* +inf */
+    0xfff0000000000000ull, /* -inf */
+    0x7fefffffffffffffull, /* DBL_MAX */
+    0x0000000000000001ull, /* smallest subnormal */
+    0x8000000000000000ull, /* -0 */
+    0x41cdcd6500000000ull, /* 1e9 */
+    0x41cdcd6500000001ull, /* just above 1e9 */
+};
+
+static int run_file(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    uint8_t *buf;
+    long n;
+    if (!f) {
+        perror(path);
+        return 1;
+    }
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    buf = (uint8_t *)malloc(n > 0 ? (size_t)n : 1u);
+    if (!buf || (n > 0 && fread(buf, 1, (size_t)n, f) != (size_t)n)) {
+        fclose(f);
+        free(buf);
+        return 1;
+    }
+    fclose(f);
+    LLVMFuzzerTestOneInput(buf, (size_t)n);
+    free(buf);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    long iters = 20000, i;
+    uint64_t seed = 1;
+    mc_prng rng;
+    static uint8_t buf[4096];
+
+    if (argc > 1 && (argv[1][0] < '0' || argv[1][0] > '9')) {
+        int k, rc = 0;
+        for (k = 1; k < argc; k++) rc |= run_file(argv[k]);
+        printf("replayed %d file(s)\n", argc - 1);
+        return rc;
+    }
+    if (argc > 1) iters = strtol(argv[1], NULL, 10);
+    if (argc > 2) seed = (uint64_t)strtoull(argv[2], NULL, 10);
+    mc_prng_seed(&rng, seed);
+    for (i = 0; i < iters; i++) {
+        size_t n = (size_t)(mc_prng_next(&rng) % sizeof buf), j = 0;
+        while (j < n) {
+            uint64_t x = mc_prng_next(&rng);
+            if ((x & 15u) == 0 && j + 8 <= n) {
+                uint64_t s = specials[(x >> 4) % (sizeof specials / sizeof specials[0])];
+                int b;
+                for (b = 7; b >= 0; b--) buf[j++] = (uint8_t)(s >> (8 * b));
+            } else if ((x & 15u) < 6) {
+                buf[j++] = (uint8_t)((x >> 8) & 0x0c); /* small-delta mode, op 0 */
+            } else {
+                buf[j++] = (uint8_t)(x >> 8);
+            }
+        }
+        LLVMFuzzerTestOneInput(buf, n);
+    }
+    printf("ran %ld random inputs (seed %llu) without invariant failures\n", iters,
+           (unsigned long long)seed);
+    return 0;
+}
+
+```
+
+`include/movecheck/movecheck.h`:
+
+```h
+/*
+ * movecheck - server-side movement and timing validation for multiplayer games.
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * Three independent checkers, each with a caller-owned config and state struct:
+ *
+ *   mc_clock_*  speedhack / clock-drift detection (client time vs server time)
+ *   mc_move_*   movement validation (speed, acceleration, teleport, vertical,
+ *               optional engine collision hooks)
+ *   mc_rate_*   action cadence validation (fire rate, ability spam)
+ *
+ * Properties of every function in this header:
+ *   - no heap allocation, no global mutable state, no I/O;
+ *   - thread-compatible: distinct state structs may be used from different
+ *     threads concurrently; one state struct must not be updated concurrently;
+ *   - deterministic: the same inputs and config produce the same outputs.
+ *     All arithmetic is IEEE-754 double precision using +, -, *, / and sqrt
+ *     only (see README, "Guarantees");
+ *   - total: any input value, including NaN, +/-inf and huge magnitudes, is
+ *     handled without crashing and without producing a non-finite score.
+ *     Update functions require a config that passed the matching
+ *     *_config_validate() call.
+ *
+ * Units: times are in seconds (double). Positions are in whatever unit the
+ * game uses; speeds and distances in the config must use the same unit.
+ */
+#ifndef MOVECHECK_H
+#define MOVECHECK_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define MOVECHECK_VERSION_MAJOR 0
+#define MOVECHECK_VERSION_MINOR 1
+#define MOVECHECK_VERSION_PATCH 0
+#define MOVECHECK_VERSION_STRING "0.1.0"
+
+/* Returns MOVECHECK_VERSION_STRING of the compiled library. */
+const char *mc_version(void);
+
+/* ------------------------------------------------------------------------ */
+/* Common result type                                                       */
+/* ------------------------------------------------------------------------ */
+
+typedef enum mc_verdict {
+    MC_VERDICT_OK = 0,        /* nothing notable */
+    MC_VERDICT_SUSPECT = 1,   /* score >= suspect threshold, or invalid input */
+    MC_VERDICT_VIOLATION = 2  /* budget exhausted (score >= 1) or teleport */
+} mc_verdict;
+
+/* Reason codes. mc_result.reasons holds the bits raised by one update. */
+#define MC_REASON_INVALID_INPUT  (1u << 0)  /* NaN/inf/out-of-range input; state not updated */
+#define MC_REASON_STALE          (1u << 1)  /* older than an already-seen sample (reordered/duplicate) */
+#define MC_REASON_CLOCK_AHEAD    (1u << 2)  /* client time outran server time; time credit spent */
+#define MC_REASON_SPEED          (1u << 3)  /* horizontal displacement above the speed limit */
+#define MC_REASON_ACCEL          (1u << 4)  /* velocity changed faster than the accel limit */
+#define MC_REASON_TELEPORT       (1u << 5)  /* single-step excess above teleport_distance */
+#define MC_REASON_VERTICAL       (1u << 6)  /* rose/fell faster than allowed or rose above jump height */
+#define MC_REASON_HOVER          (1u << 7)  /* airborne and not descending for too long (ground hook) */
+#define MC_REASON_COLLISION      (1u << 8)  /* moved through blocking geometry (segment hook) */
+#define MC_REASON_RATE           (1u << 9)  /* action arrived earlier than the allowed cadence */
+
+typedef struct mc_result {
+    mc_verdict verdict;
+    uint32_t reasons;  /* MC_REASON_* bits raised by this update */
+    double score;      /* budget consumption in [0, 1]; 1 means exhausted */
+} mc_result;
+
+/* Name of a single MC_REASON_* bit ("speed", "teleport", ...), or "unknown". */
+const char *mc_reason_name(uint32_t reason_bit);
+/* "ok", "suspect", "violation" or "unknown". */
+const char *mc_verdict_name(mc_verdict verdict);
+
+/* ------------------------------------------------------------------------ */
+/* Clock / speedhack detection                                              */
+/* ------------------------------------------------------------------------ */
+/*
+ * Feed one call per client packet that carries a client simulation time
+ * (e.g. tick_number * tick_interval), together with the server's monotonic
+ * receive time. The checker keeps a "time credit" bucket:
+ *
+ *   credit += (server_elapsed * (1 + drift_tolerance)) - client_elapsed
+ *   credit  = min(credit, credit_cap), floored at -credit_cap
+ *
+ * An honest client never drives credit below credit_cap - (Dmax - Dmin),
+ * where Dmax - Dmin is the spread of one-way delay (jitter + lag spikes) the
+ * player experiences, so there are no false positives while that spread
+ * stays below credit_cap. A client whose clock runs at rate r > 1 loses
+ * credit at (r - 1 - drift_tolerance) seconds per second and is flagged
+ * after at most credit_cap / (r - 1 - drift_tolerance) seconds.
+ * The derivation is summarized in the README.
+ */
+
+typedef struct mc_clock_config {
+    double credit_cap;       /* seconds of client-time lead tolerated. Default 0.5 */
+    double drift_tolerance;  /* fractional clock-rate allowance. Default 0.01 (1%) */
+    double suspect_score;    /* score at or above which verdict is SUSPECT. Default 0.5 */
+    double rate_window;      /* seconds per sample of the rate estimate. Default 2.0 */
+    double rate_smoothing;   /* EWMA weight of a new rate sample, (0,1]. Default 0.3 */
+    double max_time;         /* |time| above this is invalid input. Default 1e9 */
+} mc_clock_config;
+
+typedef struct mc_clock_state {
+    double last_server;   /* server time of the last accepted packet */
+    double last_client;   /* highest client time seen */
+    double credit;        /* seconds, in [-credit_cap, credit_cap] */
+    double win_server;    /* rate-estimate window anchor (server time) */
+    double win_client;    /* rate-estimate window anchor (client time) */
+    double rate;          /* smoothed client/server clock-rate estimate (1.0 = honest) */
+    uint32_t has_rate;    /* nonzero once rate holds at least one window */
+    uint32_t initialized;
+    uint32_t reasons_seen; /* OR of all reasons raised since init */
+    uint64_t packets;
+    uint64_t invalid;
+    uint64_t stale;
+} mc_clock_state;
+
+void mc_clock_config_default(mc_clock_config *cfg);
+/* Returns 0 if cfg is usable, -1 otherwise. */
+int mc_clock_config_validate(const mc_clock_config *cfg);
+void mc_clock_init(mc_clock_state *st, const mc_clock_config *cfg);
+/* out may be NULL. Returns out->verdict. */
+mc_verdict mc_clock_update(mc_clock_state *st, const mc_clock_config *cfg,
+                           double client_time, double server_time,
+                           mc_result *out);
+/* Current score without feeding a packet. */
+double mc_clock_score(const mc_clock_state *st, const mc_clock_config *cfg);
+
+/* ------------------------------------------------------------------------ */
+/* Movement validation                                                      */
+/* ------------------------------------------------------------------------ */
+/*
+ * Feed one call per position update, in arrival order. dt is the client
+ * time step, clamped to server_elapsed + max_time_skew. Speed checks use a
+ * Lindley-style bucket (the same idea as the clock checker):
+ *
+ *   speed_debt = max(0, speed_debt + |dxy| - max_speed*(1+tol)*dt - extra)
+ *
+ * so moving below the limit pays back earlier overshoot and per-sample
+ * position noise cancels instead of accumulating. Vertical speed works the
+ * same way. Acceleration, jump-height, hover and collision checks add
+ * non-negative excess to penalty_debt, which leaks at budget_recovery.
+ * score = (speed_debt + vertical_debt + penalty_debt) / budget, and a single
+ * sample whose speed/vertical overshoot exceeds teleport_distance is an
+ * immediate VIOLATION with MC_REASON_TELEPORT.
+ *
+ * Movement checks trust the client's time step only as far as
+ * max_time_skew allows; sustained clock speedhacks are the clock checker's
+ * job. Run both.
+ */
+
+#define MC_MAX_MOVE_STATES 8
+
+/* mc_move_limits.flags */
+#define MC_STATE_ALLOW_FLIGHT (1u << 0)  /* skip jump-height and hover checks */
+
+typedef struct mc_move_limits {
+    double max_speed;       /* horizontal speed limit, units/s */
+    double max_accel;       /* horizontal acceleration limit, units/s^2; <= 0 disables */
+    double max_rise_speed;  /* upward speed limit, units/s */
+    double max_fall_speed;  /* downward speed limit, units/s */
+    uint32_t flags;         /* MC_STATE_* */
+} mc_move_limits;
+
+/*
+ * Optional engine hooks. Either pointer may be NULL to disable that check.
+ * Hooks are called synchronously from mc_move_update and must not call back
+ * into the same mc_move_state.
+ */
+typedef struct mc_move_hooks {
+    /* Nonzero if the straight segment from -> to passes through blocking
+       geometry (noclip check). */
+    int (*segment_blocked)(void *user, const double from[3], const double to[3]);
+    /* Distance from pos down to walkable ground (>= 0), or a negative value
+       if there is no ground within the engine's query range. */
+    double (*ground_distance)(void *user, const double pos[3]);
+    void *user;
+} mc_move_hooks;
+
+typedef struct mc_move_config {
+    mc_move_limits states[MC_MAX_MOVE_STATES]; /* indexed by mc_move_sample.state */
+    uint32_t state_count;      /* number of valid entries in states[]. Default 1 */
+    uint32_t up_axis;          /* 0 = X, 1 = Y (Godot/Unity), 2 = Z (Unreal). Default 2 */
+    double speed_tolerance;    /* fractional slack on every speed/accel limit. Default 0.05 */
+    double position_tolerance; /* absolute slack of the single-sample checks
+                                  (acceleration, jump height), units. Default 0.1 */
+    double max_time_skew;      /* client dt is clamped to server dt + this, s. Default 0.5 */
+    double state_grace;        /* s after a state change during which the more
+                                  permissive of old/new limits applies. Default 0.25 */
+    double teleport_distance;  /* single-sample excess that is an instant
+                                  violation, units. Default 8.0 */
+    double budget;             /* excess-displacement budget, units. Default 2.0 */
+    double budget_recovery;    /* penalty debt forgiven per second, units/s. Default 0.5 */
+    double suspect_score;      /* Default 0.5 */
+    double max_jump_height;    /* ground hook: max rise above last ground, units. Default 2.0 */
+    double max_air_time;       /* ground hook: s airborne without descending
+                                  before HOVER is raised. Default 1.0 */
+    double hover_penalty;      /* ground hook: debt added per second of hovering. Default 2.0 */
+    double ground_epsilon;     /* ground hook: distance counted as grounded. Default 0.05 */
+    double max_coord;          /* |coordinate| above this is invalid. Default 1e7 */
+    double max_time;           /* |time| above this is invalid. Default 1e9 */
+    mc_move_hooks hooks;       /* Default: all NULL */
+} mc_move_config;
+
+/* mc_move_sample.flags */
+#define MC_SAMPLE_TELEPORT_OK (1u << 0)  /* server-initiated relocation (respawn,
+                                            portal): accept pos, skip checks */
+
+typedef struct mc_move_sample {
+    double client_time;     /* client simulation time of this position, s */
+    double server_time;     /* server monotonic receive time, s */
+    double pos[3];          /* position reported by the client */
+    uint32_t state;         /* index into config states[], as the server sees it */
+    uint32_t flags;         /* MC_SAMPLE_* */
+    double extra_allowance; /* displacement the server itself imparted since the
+                               last sample (knockback, moving platform), units */
+} mc_move_sample;
+
+typedef struct mc_move_state {
+    double last_client;
+    double last_server;
+    double last_pos[3];
+    double last_vel[2];      /* horizontal velocity estimate */
+    double speed_debt;       /* horizontal excess displacement owed, units */
+    double vertical_debt;    /* vertical excess displacement owed, units */
+    double penalty_debt;     /* accel/jump/hover/collision excess, units; leaks */
+    double ground_height;    /* up-coordinate when last grounded */
+    double air_time;         /* s airborne while not descending */
+    double rise_excess;      /* highest jump-height excess counted this airtime */
+    double state_change_time;
+    uint32_t cur_state;
+    uint32_t prev_state;
+    uint32_t has_vel;
+    uint32_t initialized;
+    uint32_t reasons_seen;
+    uint64_t samples;
+    uint64_t invalid;
+    uint64_t stale;
+    uint64_t teleports;
+} mc_move_state;
+
+/* Default config: one state (index 0) with walk-like limits
+   (6 u/s, accel disabled, rise 10 u/s, fall 60 u/s). */
+void mc_move_config_default(mc_move_config *cfg);
+int mc_move_config_validate(const mc_move_config *cfg);
+void mc_move_init(mc_move_state *st, const mc_move_config *cfg);
+mc_verdict mc_move_update(mc_move_state *st, const mc_move_config *cfg,
+                          const mc_move_sample *sample, mc_result *out);
+/* Overwrite the reference position after the server rejects/corrects a move
+   (rubber-banding). Does not change debt. Ignored if the state is not
+   initialized or any coordinate is non-finite or above cfg->max_coord. */
+void mc_move_set_position(mc_move_state *st, const mc_move_config *cfg, const double pos[3]);
+double mc_move_score(const mc_move_state *st, const mc_move_config *cfg);
+
+/* ------------------------------------------------------------------------ */
+/* Action rate limiting                                                     */
+/* ------------------------------------------------------------------------ */
+/*
+ * Generic Cell Rate Algorithm (virtual scheduling form). An action at time t
+ * conforms if t >= tat - tolerance, after which tat = max(t, tat) + min_interval.
+ * Nonconforming actions do not advance tat, add 1 to debt, and should be
+ * rejected by the game. Use one state per (player, weapon/action).
+ */
+
+typedef struct mc_rate_config {
+    double min_interval;    /* s between actions, e.g. 60.0 / rpm. Default 0.1 */
+    double tolerance;       /* s an action may come early. Default 0.02 */
+    double budget;          /* nonconforming actions before violation. Default 3 */
+    double budget_recovery; /* debt forgiven per second. Default 0.2 */
+    double suspect_score;   /* Default 0.5 */
+    double max_time;        /* Default 1e9 */
+} mc_rate_config;
+
+typedef struct mc_rate_state {
+    double tat;        /* theoretical arrival time of the next action */
+    double debt;
+    double last_time;  /* latest action time seen */
+    uint32_t initialized;
+    uint32_t reasons_seen;
+    uint64_t events;
+    uint64_t rejected;
+    uint64_t invalid;
+} mc_rate_state;
+
+/* Reject the action if any of these bits is set in mc_result.reasons. */
+#define MC_RATE_REJECT_MASK (MC_REASON_RATE | MC_REASON_STALE | MC_REASON_INVALID_INPUT)
+
+void mc_rate_config_default(mc_rate_config *cfg);
+int mc_rate_config_validate(const mc_rate_config *cfg);
+void mc_rate_init(mc_rate_state *st, const mc_rate_config *cfg);
+mc_verdict mc_rate_update(mc_rate_state *st, const mc_rate_config *cfg,
+                          double time, mc_result *out);
+double mc_rate_score(const mc_rate_state *st, const mc_rate_config *cfg);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* MOVECHECK_H */
+
+```
+
+`src/clock.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ *
+ * Speedhack / clock-drift detection with a bounded "time credit" bucket.
+ * The model and the false-positive bound are summarized in the README.
+ */
+#include "mc_internal.h"
+
+#include <string.h>
+
+void mc_clock_config_default(mc_clock_config *cfg)
+{
+    if (!cfg) return;
+    cfg->credit_cap = 0.5;
+    cfg->drift_tolerance = 0.01;
+    cfg->suspect_score = 0.5;
+    cfg->rate_window = 2.0;
+    cfg->rate_smoothing = 0.3;
+    cfg->max_time = 1e9;
+}
+
+int mc_clock_config_validate(const mc_clock_config *cfg)
+{
+    if (!cfg) return -1;
+    if (!mc_finite(cfg->credit_cap) || cfg->credit_cap < 1e-6 || cfg->credit_cap > 1e6) return -1;
+    if (!mc_finite(cfg->drift_tolerance) || cfg->drift_tolerance < 0.0 || cfg->drift_tolerance >= 1.0) return -1;
+    if (!mc_finite(cfg->suspect_score) || cfg->suspect_score <= 0.0 || cfg->suspect_score > 1.0) return -1;
+    if (!mc_finite(cfg->rate_window) || cfg->rate_window < 1e-3 || cfg->rate_window > 1e6) return -1;
+    if (!mc_finite(cfg->rate_smoothing) || cfg->rate_smoothing <= 0.0 || cfg->rate_smoothing > 1.0) return -1;
+    if (!mc_finite(cfg->max_time) || cfg->max_time <= 0.0 || cfg->max_time > 1e12) return -1;
+    return 0;
+}
+
+void mc_clock_init(mc_clock_state *st, const mc_clock_config *cfg)
+{
+    (void)cfg;
+    if (!st) return;
+    memset(st, 0, sizeof *st);
+}
+
+static double clock_score(const mc_clock_state *st, const mc_clock_config *cfg)
+{
+    if (!st->initialized) return 0.0;
+    /* credit == cap -> 0, credit == 0 -> 1 */
+    return mc_clamp01((cfg->credit_cap - st->credit) / cfg->credit_cap);
+}
+
+double mc_clock_score(const mc_clock_state *st, const mc_clock_config *cfg)
+{
+    if (!st || !cfg) return 0.0;
+    return clock_score(st, cfg);
+}
+
+mc_verdict mc_clock_update(mc_clock_state *st, const mc_clock_config *cfg,
+                           double client_time, double server_time,
+                           mc_result *out)
+{
+    uint32_t reasons = 0;
+    double score;
+    mc_verdict v;
+
+    if (!st || !cfg) return mc_emit(out, MC_VERDICT_SUSPECT, MC_REASON_INVALID_INPUT, 0.0);
+
+    if (!mc_in_range(client_time, cfg->max_time) ||
+        !mc_in_range(server_time, cfg->max_time) ||
+        (st->initialized && server_time < st->last_server)) {
+        /* Reject without touching the estimator. A server clock going
+           backwards is a caller bug; a non-finite client time never comes
+           from an honest client. */
+        st->invalid++;
+        st->reasons_seen |= MC_REASON_INVALID_INPUT;
+        score = clock_score(st, cfg);
+        v = mc_verdict_max(mc_verdict_from_score(score, cfg->suspect_score), MC_VERDICT_SUSPECT);
+        return mc_emit(out, v, MC_REASON_INVALID_INPUT, score);
+    }
+
+    st->packets++;
+    if (!st->initialized) {
+        st->initialized = 1;
+        st->last_server = server_time;
+        st->last_client = client_time;
+        st->credit = cfg->credit_cap;
+        st->win_server = server_time;
+        st->win_client = client_time;
+        return mc_emit(out, MC_VERDICT_OK, 0, 0.0);
+    }
+
+    {
+        const double ds = server_time - st->last_server; /* >= 0 */
+        double dc = client_time - st->last_client;
+        double credit;
+
+        if (dc < 0.0) {
+            /* Reordered packet: client time is behind one already seen.
+               Credit only moves forward with the newest client time, so the
+               sum telescopes and reordering cannot be used to gain credit. */
+            reasons |= MC_REASON_STALE;
+            st->stale++;
+            dc = 0.0;
+        } else if (dc == 0.0 && ds == 0.0) {
+            reasons |= MC_REASON_STALE; /* exact duplicate */
+            st->stale++;
+        }
+
+        credit = st->credit + ds * (1.0 + cfg->drift_tolerance) - dc;
+        if (dc > ds * (1.0 + cfg->drift_tolerance)) reasons |= MC_REASON_CLOCK_AHEAD;
+        credit = mc_min(credit, cfg->credit_cap);
+        credit = mc_max(credit, -cfg->credit_cap);
+        st->credit = credit;
+
+        st->last_server = server_time;
+        if (dc > 0.0) st->last_client = client_time;
+    }
+
+    /* Informational clock-rate estimate over windows of >= rate_window
+       seconds of server time. Not used for the verdict. */
+    {
+        const double span = st->last_server - st->win_server;
+        if (span >= cfg->rate_window) {
+            const double sample = (st->last_client - st->win_client) / span;
+            if (!st->has_rate) {
+                st->rate = sample;
+                st->has_rate = 1;
+            } else
+                st->rate += cfg->rate_smoothing * (sample - st->rate);
+            st->win_server = st->last_server;
+            st->win_client = st->last_client;
+        }
+    }
+
+    score = clock_score(st, cfg);
+    v = mc_verdict_from_score(score, cfg->suspect_score);
+    /* CLOCK_AHEAD on its own is normal jitter; only report it once the
+       bucket is actually below full. */
+    if (score <= 0.0) reasons &= ~MC_REASON_CLOCK_AHEAD;
+    st->reasons_seen |= reasons;
+    return mc_emit(out, v, reasons, score);
+}
+
+```
+
+`src/common.c`:
+
+```c
+/* SPDX-License-Identifier: MIT */
+#include "mc_internal.h"
+
+const char *mc_version(void) { return MOVECHECK_VERSION_STRING; }
+
+const char *mc_reason_name(uint32_t reason_bit)
+{
+    switch (reason_bit) {
+    case MC_REASON_INVALID_INPUT: return "invalid_input";
+    case MC_REASON_STALE: return "stale";
+    case MC_REASON_CLOCK_AHEAD: return "clock_ahead";
+    case MC_REASON_SPEED: return "speed";
+    case MC_REASON_ACCEL: return "accel";
+    case MC_REASON_TELEPORT: return "teleport";
+    case MC_REASON_VERTICAL: return "vertical";
+    case MC_REASON_HOVER: return "hover";
+    case MC_REASON_COLLISION: return "collision";
+    case MC_REASON_RATE: return "rate";
+    default: return "unknown";
+    }
+}
+
+const char *mc_verdict_name(mc_verdict verdict)
+{
+    switch (verdict) {
+    case MC_VERDICT_OK: return "ok";
+    case MC_VERDICT_SUSPECT: return "suspect";
+    case MC_VERDICT_VIOLATION: return "violation";
+    default: return "unknown";
+    }
+}
+
+```
+
+`src/mc_internal.h`:
+
+```h
+/* SPDX-License-Identifier: MIT */
+#ifndef MC_INTERNAL_H
+#define MC_INTERNAL_H
+
+#include <math.h>
+#include "movecheck/movecheck.h"
+
+static inline int mc_finite(double x) { return isfinite(x) != 0; }
+
+/* Finite and |x| <= limit. */
+static inline int mc_in_range(double x, double limit)
+{
+    return mc_finite(x) && x <= limit && x >= -limit;
+}
+
+static inline double mc_min(double a, double b) { return a < b ? a : b; }
+static inline double mc_max(double a, double b) { return a > b ? a : b; }
+
+static inline double mc_clamp01(double x)
+{
+    if (!(x > 0.0)) return 0.0; /* also maps NaN to 0 */
+    return x < 1.0 ? x : 1.0;
+}
+
+static inline mc_verdict mc_verdict_from_score(double score, double suspect)
+{
+    if (score >= 1.0) return MC_VERDICT_VIOLATION;
+    if (score >= suspect) return MC_VERDICT_SUSPECT;
+    return MC_VERDICT_OK;
+}
+
+static inline mc_verdict mc_verdict_max(mc_verdict a, mc_verdict b)
+{
+    return a > b ? a : b;
+}
+
+static inline mc_verdict mc_emit(mc_result *out, mc_verdict v, uint32_t reasons,
+                                 double score)
+{
+    if (out) {
+        out->verdict = v;
+        out->reasons = reasons;
+        out->score = score;
+    }
+    return v;
+}
+
+#endif
+
+```
+
+`src/move.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ *
+ * Movement validation. Every check is expressed as displacement (game units)
+ * beyond what the limits allow; see the comment in movecheck.h.
+ */
+#include "mc_internal.h"
+
+#include <string.h>
+
+#define MC_LIMIT_MAX 1e9
+#define MC_MIN_VEL_DT 1e-3
+
+void mc_move_config_default(mc_move_config *cfg)
+{
+    if (!cfg) return;
+    memset(cfg, 0, sizeof *cfg);
+    cfg->states[0].max_speed = 6.0;
+    cfg->states[0].max_accel = 0.0;
+    cfg->states[0].max_rise_speed = 10.0;
+    cfg->states[0].max_fall_speed = 60.0;
+    cfg->states[0].flags = 0;
+    cfg->state_count = 1;
+    cfg->up_axis = 2;
+    cfg->speed_tolerance = 0.05;
+    cfg->position_tolerance = 0.1;
+    cfg->max_time_skew = 0.5;
+    cfg->state_grace = 0.25;
+    cfg->teleport_distance = 8.0;
+    cfg->budget = 2.0;
+    cfg->budget_recovery = 0.5;
+    cfg->suspect_score = 0.5;
+    cfg->max_jump_height = 2.0;
+    cfg->max_air_time = 1.0;
+    cfg->hover_penalty = 2.0;
+    cfg->ground_epsilon = 0.05;
+    cfg->max_coord = 1e7;
+    cfg->max_time = 1e9;
+}
+
+static int nonneg(double x, double hi) { return mc_finite(x) && x >= 0.0 && x <= hi; }
+static int positive(double x, double hi) { return mc_finite(x) && x > 0.0 && x <= hi; }
+
+int mc_move_config_validate(const mc_move_config *cfg)
+{
+    uint32_t i;
+    if (!cfg) return -1;
+    if (cfg->state_count < 1 || cfg->state_count > MC_MAX_MOVE_STATES) return -1;
+    if (cfg->up_axis > 2) return -1;
+    for (i = 0; i < cfg->state_count; i++) {
+        const mc_move_limits *l = &cfg->states[i];
+        if (!nonneg(l->max_speed, MC_LIMIT_MAX)) return -1;
+        if (!mc_finite(l->max_accel) || l->max_accel > MC_LIMIT_MAX) return -1;
+        if (!nonneg(l->max_rise_speed, MC_LIMIT_MAX)) return -1;
+        if (!nonneg(l->max_fall_speed, MC_LIMIT_MAX)) return -1;
+    }
+    if (!nonneg(cfg->speed_tolerance, 10.0)) return -1;
+    if (!nonneg(cfg->position_tolerance, MC_LIMIT_MAX)) return -1;
+    if (!nonneg(cfg->max_time_skew, 1e6)) return -1;
+    if (!nonneg(cfg->state_grace, 1e6)) return -1;
+    if (!positive(cfg->teleport_distance, MC_LIMIT_MAX)) return -1;
+    if (!positive(cfg->budget, MC_LIMIT_MAX)) return -1;
+    if (!nonneg(cfg->budget_recovery, MC_LIMIT_MAX)) return -1;
+    if (!positive(cfg->suspect_score, 1.0)) return -1;
+    if (!nonneg(cfg->max_jump_height, MC_LIMIT_MAX)) return -1;
+    if (!nonneg(cfg->max_air_time, 1e6)) return -1;
+    if (!nonneg(cfg->hover_penalty, MC_LIMIT_MAX)) return -1;
+    if (!nonneg(cfg->ground_epsilon, MC_LIMIT_MAX)) return -1;
+    if (!positive(cfg->max_coord, 1e12)) return -1;
+    if (!positive(cfg->max_time, 1e12)) return -1;
+    return 0;
+}
+
+void mc_move_init(mc_move_state *st, const mc_move_config *cfg)
+{
+    (void)cfg;
+    if (!st) return;
+    memset(st, 0, sizeof *st);
+}
+
+static double move_score(const mc_move_state *st, const mc_move_config *cfg)
+{
+    return mc_clamp01((st->speed_debt + st->vertical_debt + st->penalty_debt) / cfg->budget);
+}
+
+double mc_move_score(const mc_move_state *st, const mc_move_config *cfg)
+{
+    if (!st || !cfg) return 0.0;
+    return move_score(st, cfg);
+}
+
+void mc_move_set_position(mc_move_state *st, const mc_move_config *cfg, const double pos[3])
+{
+    if (!st || !cfg || !pos || !st->initialized) return;
+    if (!mc_in_range(pos[0], cfg->max_coord) || !mc_in_range(pos[1], cfg->max_coord) ||
+        !mc_in_range(pos[2], cfg->max_coord))
+        return;
+    st->last_pos[0] = pos[0];
+    st->last_pos[1] = pos[1];
+    st->last_pos[2] = pos[2];
+    st->has_vel = 0;
+}
+
+static int sample_valid(const mc_move_state *st, const mc_move_config *cfg,
+                        const mc_move_sample *s)
+{
+    if (!mc_in_range(s->client_time, cfg->max_time)) return 0;
+    if (!mc_in_range(s->server_time, cfg->max_time)) return 0;
+    if (!mc_in_range(s->pos[0], cfg->max_coord)) return 0;
+    if (!mc_in_range(s->pos[1], cfg->max_coord)) return 0;
+    if (!mc_in_range(s->pos[2], cfg->max_coord)) return 0;
+    if (s->state >= cfg->state_count) return 0;
+    if (!mc_finite(s->extra_allowance) || s->extra_allowance < 0.0 ||
+        s->extra_allowance > cfg->max_coord)
+        return 0;
+    if (st->initialized && s->server_time < st->last_server) return 0;
+    return 1;
+}
+
+/* Limits in effect: during the grace window after a state change, take the
+   more permissive of the old and new state. */
+static mc_move_limits effective_limits(const mc_move_state *st, const mc_move_config *cfg,
+                                       double now)
+{
+    mc_move_limits l = cfg->states[st->cur_state];
+    if (st->prev_state != st->cur_state && now - st->state_change_time <= cfg->state_grace) {
+        const mc_move_limits *p = &cfg->states[st->prev_state];
+        l.max_speed = mc_max(l.max_speed, p->max_speed);
+        if (l.max_accel <= 0.0 || p->max_accel <= 0.0)
+            l.max_accel = 0.0; /* either side unchecked -> unchecked */
+        else
+            l.max_accel = mc_max(l.max_accel, p->max_accel);
+        l.max_rise_speed = mc_max(l.max_rise_speed, p->max_rise_speed);
+        l.max_fall_speed = mc_max(l.max_fall_speed, p->max_fall_speed);
+        l.flags |= p->flags;
+    }
+    return l;
+}
+
+static void reset_reference(mc_move_state *st, const mc_move_sample *s, uint32_t up)
+{
+    st->last_client = s->client_time;
+    st->last_server = s->server_time;
+    st->last_pos[0] = s->pos[0];
+    st->last_pos[1] = s->pos[1];
+    st->last_pos[2] = s->pos[2];
+    st->last_vel[0] = 0.0;
+    st->last_vel[1] = 0.0;
+    st->has_vel = 0;
+    st->ground_height = s->pos[up];
+    st->air_time = 0.0;
+    st->rise_excess = 0.0;
+    st->cur_state = s->state;
+    st->prev_state = s->state;
+    st->state_change_time = s->client_time;
+}
+
+mc_verdict mc_move_update(mc_move_state *st, const mc_move_config *cfg,
+                          const mc_move_sample *s, mc_result *out)
+{
+    const uint32_t up = cfg ? cfg->up_axis : 2u;
+    const uint32_t h0 = up == 0 ? 1u : 0u;
+    const uint32_t h1 = up == 2 ? 1u : 2u;
+    uint32_t reasons = 0;
+    double score, dt, excess = 0.0, step_excess = 0.0; /* excess: penalty_debt input */
+    double dx, dy, dz, hd, slack, tol;
+    mc_move_limits L;
+    mc_verdict v;
+
+    if (!st || !cfg) return mc_emit(out, MC_VERDICT_SUSPECT, MC_REASON_INVALID_INPUT, 0.0);
+
+    if (!s || !sample_valid(st, cfg, s)) {
+        st->invalid++;
+        st->reasons_seen |= MC_REASON_INVALID_INPUT;
+        score = move_score(st, cfg);
+        v = mc_verdict_max(mc_verdict_from_score(score, cfg->suspect_score), MC_VERDICT_SUSPECT);
+        return mc_emit(out, v, MC_REASON_INVALID_INPUT, score);
+    }
+
+    st->samples++;
+    if (!st->initialized || (s->flags & MC_SAMPLE_TELEPORT_OK)) {
+        st->initialized = 1;
+        reset_reference(st, s, up);
+        score = move_score(st, cfg);
+        return mc_emit(out, mc_verdict_from_score(score, cfg->suspect_score), 0, score);
+    }
+
+    if (s->client_time < st->last_client) {
+        /* Reordered: a newer position is already the reference. */
+        st->stale++;
+        st->reasons_seen |= MC_REASON_STALE;
+        score = move_score(st, cfg);
+        return mc_emit(out, mc_verdict_from_score(score, cfg->suspect_score), MC_REASON_STALE, score);
+    }
+
+    /* Client-claimed elapsed time, capped by what the server actually saw
+       plus a skew allowance, so a forged timestamp cannot buy distance. */
+    dt = mc_min(s->client_time - st->last_client,
+                (s->server_time - st->last_server) + cfg->max_time_skew);
+
+    if (s->state != st->cur_state) {
+        st->prev_state = st->cur_state;
+        st->cur_state = s->state;
+        st->state_change_time = s->client_time;
+    }
+    L = effective_limits(st, cfg, s->client_time);
+
+    tol = 1.0 + cfg->speed_tolerance;
+    slack = cfg->position_tolerance + s->extra_allowance;
+    dx = s->pos[h0] - st->last_pos[h0];
+    dy = s->pos[h1] - st->last_pos[h1];
+    dz = s->pos[up] - st->last_pos[up];
+    hd = sqrt(dx * dx + dy * dy);
+
+    {   /* horizontal speed: signed term, debt floored at zero */
+        const double term = hd - (L.max_speed * tol * dt + s->extra_allowance);
+        if (term > 0.0) {
+            step_excess += term;
+            reasons |= MC_REASON_SPEED;
+        }
+        st->speed_debt = mc_min(mc_max(0.0, st->speed_debt + term), 2.0 * cfg->budget);
+    }
+    {   /* vertical speed */
+        const double term = dz > 0.0 ? dz - (L.max_rise_speed * tol * dt + s->extra_allowance)
+                                     : -dz - (L.max_fall_speed * tol * dt + s->extra_allowance);
+        if (term > 0.0) {
+            step_excess += term;
+            reasons |= MC_REASON_VERTICAL;
+        }
+        st->vertical_debt = mc_min(mc_max(0.0, st->vertical_debt + term), 2.0 * cfg->budget);
+    }
+
+    if (L.max_accel > 0.0 && st->has_vel) {
+        /* Deviation of this step from the previous velocity extrapolated
+           over dt; a bounded acceleration a can deviate by at most a*dt^2. */
+        const double ex0 = dx - st->last_vel[0] * dt;
+        const double ex1 = dy - st->last_vel[1] * dt;
+        const double dev = sqrt(ex0 * ex0 + ex1 * ex1);
+        const double ex = dev - (L.max_accel * tol * dt * dt + slack);
+        if (ex > 0.0) {
+            excess += ex;
+            reasons |= MC_REASON_ACCEL;
+        }
+    }
+    if (dt >= MC_MIN_VEL_DT) {
+        st->last_vel[0] = dx / dt;
+        st->last_vel[1] = dy / dt;
+        st->has_vel = 1;
+    }
+
+    if (cfg->hooks.segment_blocked && (hd > 0.0 || dz != 0.0)) {
+        double from[3], to[3];
+        int k;
+        for (k = 0; k < 3; k++) {
+            from[k] = st->last_pos[k];
+            to[k] = s->pos[k];
+        }
+        if (cfg->hooks.segment_blocked(cfg->hooks.user, from, to)) {
+            excess += sqrt(hd * hd + dz * dz);
+            reasons |= MC_REASON_COLLISION;
+        }
+    }
+
+    if (cfg->hooks.ground_distance) {
+        if (L.flags & MC_STATE_ALLOW_FLIGHT) {
+            st->ground_height = s->pos[up];
+            st->air_time = 0.0;
+            st->rise_excess = 0.0;
+        } else {
+            double p[3], gd;
+            p[0] = s->pos[0];
+            p[1] = s->pos[1];
+            p[2] = s->pos[2];
+            gd = cfg->hooks.ground_distance(cfg->hooks.user, p);
+            if (mc_finite(gd) && gd >= 0.0 && gd <= cfg->ground_epsilon) {
+                st->ground_height = s->pos[up];
+                st->air_time = 0.0;
+                st->rise_excess = 0.0;
+            } else {
+                const double jump_ex =
+                    (s->pos[up] - st->ground_height) - (cfg->max_jump_height + slack);
+                if (jump_ex > st->rise_excess) {
+                    /* count only the new part, once per airtime */
+                    excess += jump_ex - st->rise_excess;
+                    st->rise_excess = jump_ex;
+                    reasons |= MC_REASON_VERTICAL;
+                }
+                if (dz >= 0.0) {
+                    const double before = st->air_time;
+                    st->air_time += dt;
+                    if (st->air_time > cfg->max_air_time) {
+                        const double over = st->air_time - mc_max(before, cfg->max_air_time);
+                        excess += cfg->hover_penalty * over;
+                        reasons |= MC_REASON_HOVER;
+                    }
+                }
+            }
+        }
+    }
+
+    st->penalty_debt = mc_max(0.0, st->penalty_debt - cfg->budget_recovery * dt) + excess;
+    /* Keep debts bounded so a flagged player can recover in finite time and
+       the values stay finite under adversarial input. */
+    st->penalty_debt = mc_min(st->penalty_debt, 2.0 * cfg->budget);
+
+    st->last_client = s->client_time;
+    st->last_server = s->server_time;
+    st->last_pos[0] = s->pos[0];
+    st->last_pos[1] = s->pos[1];
+    st->last_pos[2] = s->pos[2];
+
+    score = move_score(st, cfg);
+    v = mc_verdict_from_score(score, cfg->suspect_score);
+    if (step_excess > cfg->teleport_distance) {
+        reasons |= MC_REASON_TELEPORT;
+        st->teleports++;
+        v = MC_VERDICT_VIOLATION;
+    }
+    st->reasons_seen |= reasons;
+    return mc_emit(out, v, reasons, score);
+}
+
+```
+
+`src/rate.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ *
+ * Action cadence validation with the Generic Cell Rate Algorithm (virtual
+ * scheduling form) plus a leaky debt bucket for the verdict.
+ */
+#include "mc_internal.h"
+
+#include <string.h>
+
+void mc_rate_config_default(mc_rate_config *cfg)
+{
+    if (!cfg) return;
+    cfg->min_interval = 0.1;
+    cfg->tolerance = 0.02;
+    cfg->budget = 3.0;
+    cfg->budget_recovery = 0.2;
+    cfg->suspect_score = 0.5;
+    cfg->max_time = 1e9;
+}
+
+int mc_rate_config_validate(const mc_rate_config *cfg)
+{
+    if (!cfg) return -1;
+    if (!mc_finite(cfg->min_interval) || cfg->min_interval <= 0.0 || cfg->min_interval > 1e6) return -1;
+    if (!mc_finite(cfg->tolerance) || cfg->tolerance < 0.0 || cfg->tolerance > 1e6) return -1;
+    if (!mc_finite(cfg->budget) || cfg->budget <= 0.0 || cfg->budget > 1e9) return -1;
+    if (!mc_finite(cfg->budget_recovery) || cfg->budget_recovery < 0.0 || cfg->budget_recovery > 1e9) return -1;
+    if (!mc_finite(cfg->suspect_score) || cfg->suspect_score <= 0.0 || cfg->suspect_score > 1.0) return -1;
+    if (!mc_finite(cfg->max_time) || cfg->max_time <= 0.0 || cfg->max_time > 1e12) return -1;
+    return 0;
+}
+
+void mc_rate_init(mc_rate_state *st, const mc_rate_config *cfg)
+{
+    (void)cfg;
+    if (!st) return;
+    memset(st, 0, sizeof *st);
+}
+
+static double rate_score(const mc_rate_state *st, const mc_rate_config *cfg)
+{
+    return mc_clamp01(st->debt / cfg->budget);
+}
+
+double mc_rate_score(const mc_rate_state *st, const mc_rate_config *cfg)
+{
+    if (!st || !cfg) return 0.0;
+    return rate_score(st, cfg);
+}
+
+mc_verdict mc_rate_update(mc_rate_state *st, const mc_rate_config *cfg,
+                          double t, mc_result *out)
+{
+    uint32_t reasons = 0;
+    double score;
+
+    if (!st || !cfg) return mc_emit(out, MC_VERDICT_SUSPECT, MC_REASON_INVALID_INPUT, 0.0);
+
+    if (!mc_in_range(t, cfg->max_time)) {
+        st->invalid++;
+        st->reasons_seen |= MC_REASON_INVALID_INPUT;
+        score = rate_score(st, cfg);
+        return mc_emit(out,
+                       mc_verdict_max(mc_verdict_from_score(score, cfg->suspect_score),
+                                      MC_VERDICT_SUSPECT),
+                       MC_REASON_INVALID_INPUT, score);
+    }
+
+    st->events++;
+    if (!st->initialized) {
+        st->initialized = 1;
+        st->tat = t + cfg->min_interval;
+        st->last_time = t;
+        return mc_emit(out, MC_VERDICT_OK, 0, 0.0);
+    }
+
+    if (t < st->last_time) {
+        /* Reordered action (older than one already processed). It is
+           rejected (the caller should not apply it) but not charged: a
+           client gains nothing from it. Equal times go through the normal
+           check; de-duplicate retransmitted actions by sequence number
+           before calling. */
+        st->rejected++;
+        st->reasons_seen |= MC_REASON_STALE;
+        score = rate_score(st, cfg);
+        return mc_emit(out, mc_verdict_from_score(score, cfg->suspect_score),
+                       MC_REASON_STALE, score);
+    }
+
+    st->debt = mc_max(0.0, st->debt - cfg->budget_recovery * (t - st->last_time));
+    st->last_time = t;
+
+    if (t < st->tat - cfg->tolerance) {
+        st->rejected++;
+        st->debt = mc_min(st->debt + 1.0, 2.0 * cfg->budget);
+        reasons |= MC_REASON_RATE;
+    } else {
+        st->tat = mc_max(t, st->tat) + cfg->min_interval;
+    }
+
+    st->reasons_seen |= reasons;
+    score = rate_score(st, cfg);
+    return mc_emit(out, mc_verdict_from_score(score, cfg->suspect_score), reasons, score);
+}
+
+```
+
+`tests/CMakeLists.txt`:
+
+```txt
+function(movecheck_add_test name)
+    add_executable(${name} ${ARGN})
+    target_link_libraries(${name} PRIVATE movecheck::movecheck)
+    target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/tools)
+    movecheck_set_warnings(${name})
+    if(MSVC)
+        target_compile_definitions(${name} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    endif()
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+movecheck_add_test(test_clock test_clock.c)
+movecheck_add_test(test_move test_move.c)
+movecheck_add_test(test_rate test_rate.c)
+
+# Fuzz target driven by a seeded random generator; runs on every compiler.
+add_executable(fuzz_smoke ${PROJECT_SOURCE_DIR}/fuzz/fuzz_update.c ${PROJECT_SOURCE_DIR}/fuzz/standalone.c)
+target_link_libraries(fuzz_smoke PRIVATE movecheck::movecheck)
+target_include_directories(fuzz_smoke PRIVATE ${PROJECT_SOURCE_DIR}/tools)
+movecheck_set_warnings(fuzz_smoke)
+if(MSVC)
+    target_compile_definitions(fuzz_smoke PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
+add_test(NAME fuzz_smoke COMMAND fuzz_smoke 20000 1)
+
+movecheck_add_test(test_determinism test_determinism.c)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(test_determinism PRIVATE -ffp-contract=off)
+endif()
+
+```
+
+`tests/mc_test.h`:
+
+```h
+/* SPDX-License-Identifier: MIT -- minimal test harness, no dependencies. */
+#ifndef MC_TEST_H
+#define MC_TEST_H
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+static int mc_test_failures = 0;
+static int mc_test_checks = 0;
+static int mc_test_cases = 0;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        mc_test_checks++;                                                        \
+        if (!(cond)) {                                                           \
+            mc_test_failures++;                                                  \
+            fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond); \
+        }                                                                        \
+    } while (0)
+
+#define CHECK_NEAR(a, b, eps)                                                    \
+    do {                                                                         \
+        double mc_a_ = (a), mc_b_ = (b);                                         \
+        mc_test_checks++;                                                        \
+        if (!(fabs(mc_a_ - mc_b_) <= (eps))) {                                   \
+            mc_test_failures++;                                                  \
+            fprintf(stderr, "%s:%d: CHECK_NEAR failed: %s=%.17g %s=%.17g eps=%g\n", \
+                    __FILE__, __LINE__, #a, mc_a_, #b, mc_b_, (double)(eps));    \
+        }                                                                        \
+    } while (0)
+
+#define RUN(fn)                                                                  \
+    do {                                                                         \
+        int before_ = mc_test_failures;                                          \
+        mc_test_cases++;                                                         \
+        fn();                                                                    \
+        printf("%s %s\n", mc_test_failures == before_ ? "PASS" : "FAIL", #fn);   \
+    } while (0)
+
+#define TEST_MAIN_END()                                                          \
+    do {                                                                         \
+        printf("%d cases, %d checks, %d failures\n", mc_test_cases, mc_test_checks, \
+               mc_test_failures);                                                \
+        return mc_test_failures ? EXIT_FAILURE : EXIT_SUCCESS;                   \
+    } while (0)
+
+#endif
+
+```
+
+`tests/test_clock.c`:
+
+```c
+/* SPDX-License-Identifier: MIT */
+#include "movecheck/movecheck.h"
+#include "mc_test.h"
+#include "mc_prng.h"
+
+#include <string.h>
+
+#define TICK (1.0 / 60.0)
+#define MAXP 20000
+
+typedef struct pkt {
+    double client;
+    double server;
+} pkt;
+
+static int by_server(const void *a, const void *b)
+{
+    const pkt *x = (const pkt *)a, *y = (const pkt *)b;
+    if (x->server < y->server) return -1;
+    if (x->server > y->server) return 1;
+    return 0;
+}
+
+static pkt g_pkts[MAXP];
+
+/* Feeds packets in arrival order. Returns first server time with a
+   VIOLATION, or -1. Also reports the max score seen. */
+static double feed(const mc_clock_config *cfg, pkt *p, int n, double *max_score)
+{
+    mc_clock_state st;
+    double first = -1.0;
+    int i;
+    qsort(p, (size_t)n, sizeof *p, by_server);
+    mc_clock_init(&st, cfg);
+    if (max_score) *max_score = 0.0;
+    for (i = 0; i < n; i++) {
+        mc_result r;
+        mc_clock_update(&st, cfg, p[i].client, p[i].server, &r);
+        if (max_score && r.score > *max_score) *max_score = r.score;
+        if (r.verdict == MC_VERDICT_VIOLATION && first < 0.0) first = p[i].server;
+    }
+    return first;
+}
+
+static void test_defaults_validate(void)
+{
+    mc_clock_config c;
+    mc_clock_config_default(&c);
+    CHECK(mc_clock_config_validate(&c) == 0);
+    CHECK(mc_clock_config_validate(NULL) == -1);
+    c.credit_cap = 0.0;
+    CHECK(mc_clock_config_validate(&c) == -1);
+    mc_clock_config_default(&c);
+    c.drift_tolerance = NAN;
+    CHECK(mc_clock_config_validate(&c) == -1);
+    mc_clock_config_default(&c);
+    c.rate_smoothing = 1.5;
+    CHECK(mc_clock_config_validate(&c) == -1);
+    mc_clock_config_default(&c);
+    c.max_time = INFINITY;
+    CHECK(mc_clock_config_validate(&c) == -1);
+}
+
+static void test_honest_constant_latency(void)
+{
+    mc_clock_config c;
+    int i, n = 0;
+    double ms;
+    mc_clock_config_default(&c);
+    for (i = 0; i < 3600; i++) {
+        g_pkts[n].client = 1000.0 + i * TICK;
+        g_pkts[n].server = 5.0 + i * TICK + 0.080;
+        n++;
+    }
+    CHECK(feed(&c, g_pkts, n, &ms) < 0.0);
+    CHECK(ms < 1e-9);
+}
+
+static void test_speedhack_2x_detect_time(void)
+{
+    mc_clock_config c;
+    int i, n = 0;
+    double t, expected;
+    mc_clock_config_default(&c);
+    for (i = 0; i < 600; i++) {
+        double real = i * TICK;
+        g_pkts[n].client = 2.0 * real;
+        g_pkts[n].server = real + 0.05;
+        n++;
+    }
+    t = feed(&c, g_pkts, n, NULL) - 0.05;
+    expected = c.credit_cap / (2.0 - 1.0 - c.drift_tolerance);
+    CHECK(t > 0.0);
+    CHECK(fabs(t - expected) <= 2.0 * TICK);
+}
+
+static void test_speedhack_1_1x_detect_time(void)
+{
+    mc_clock_config c;
+    int i, n = 0;
+    double t, expected;
+    mc_clock_config_default(&c);
+    for (i = 0; i < 1200; i++) {
+        double real = i * TICK;
+        g_pkts[n].client = 1.1 * real;
+        g_pkts[n].server = real + 0.05;
+        n++;
+    }
+    t = feed(&c, g_pkts, n, NULL) - 0.05;
+    expected = c.credit_cap / (1.1 - 1.0 - c.drift_tolerance);
+    CHECK(t > 0.0);
+    CHECK(fabs(t - expected) <= 2.0 * TICK);
+}
+
+static void test_within_drift_tolerance_never_flags(void)
+{
+    mc_clock_config c;
+    int i, n = 0;
+    double ms;
+    mc_clock_config_default(&c);
+    for (i = 0; i < 18000; i++) { /* 5 minutes */
+        double real = i * TICK;
+        g_pkts[n].client = (1.0 + 0.0099) * real;
+        g_pkts[n].server = real + 0.05;
+        n++;
+    }
+    CHECK(feed(&c, g_pkts, n, &ms) < 0.0);
+    CHECK(ms < 1e-6);
+}
+
+/* Property: delay spread below credit_cap, clock drift below
+   drift_tolerance, loss, duplication and reordering never produce a
+   violation, and the score never exceeds spread / cap. */
+static void test_property_honest_jitter(void)
+{
+    mc_clock_config c;
+    int seed;
+    mc_clock_config_default(&c);
+    for (seed = 1; seed <= 300; seed++) {
+        mc_prng r;
+        int i, n = 0;
+        double spread, dmin, drift, loss, ms, offset;
+        mc_prng_seed(&r, (uint64_t)seed);
+        spread = mc_prng_range(&r, 0.0, 0.95 * c.credit_cap);
+        dmin = mc_prng_range(&r, 0.0, 0.3);
+        drift = mc_prng_range(&r, -0.009, 0.009);
+        loss = mc_prng_range(&r, 0.0, 0.3);
+        offset = mc_prng_range(&r, -1e5, 1e5);
+        for (i = 0; i < 3000 && n < MAXP - 2; i++) {
+            double real = i * TICK;
+            pkt p;
+            if (mc_prng_unit(&r) < loss) continue;
+            p.client = offset + real * (1.0 + drift);
+            p.server = 100.0 + real + dmin + spread * mc_prng_unit(&r);
+            g_pkts[n++] = p;
+            if (mc_prng_unit(&r) < 0.02) { /* duplicate with its own delay */
+                p.server = 100.0 + real + dmin + spread * mc_prng_unit(&r);
+                g_pkts[n++] = p;
+            }
+        }
+        CHECK(feed(&c, g_pkts, n, &ms) < 0.0);
+        CHECK(ms <= spread / c.credit_cap + 1e-6);
+    }
+}
+
+/* A lag spike holds packets and releases them in a burst. */
+static int build_spike(double spike_start, double spike_len, double base)
+{
+    int i, n = 0;
+    for (i = 0; i < 1800; i++) {
+        double real = i * TICK;
+        double arrive = real + base;
+        if (real >= spike_start && real < spike_start + spike_len)
+            arrive = spike_start + spike_len + base;
+        g_pkts[n].client = real;
+        g_pkts[n].server = arrive;
+        n++;
+    }
+    return n;
+}
+
+static void test_lag_spike_below_cap_ok(void)
+{
+    mc_clock_config c;
+    int n;
+    mc_clock_config_default(&c);
+    n = build_spike(10.0, 0.45, 0.04);
+    CHECK(feed(&c, g_pkts, n, NULL) < 0.0);
+}
+
+static void test_lag_spike_above_cap_flags(void)
+{
+    /* Documented limitation: a spike longer than credit_cap is
+       indistinguishable from a burst of forged time. */
+    mc_clock_config c;
+    int n;
+    mc_clock_config_default(&c);
+    n = build_spike(10.0, 0.8, 0.04);
+    CHECK(feed(&c, g_pkts, n, NULL) > 0.0);
+    c.credit_cap = 1.0;
+    n = build_spike(10.0, 0.8, 0.04);
+    CHECK(feed(&c, g_pkts, n, NULL) < 0.0);
+}
+
+static void test_slow_clock_not_flagged_rate_reported(void)
+{
+    mc_clock_config c;
+    mc_clock_state st;
+    int i;
+    mc_clock_config_default(&c);
+    mc_clock_init(&st, &c);
+    for (i = 0; i < 1200; i++) {
+        mc_result r;
+        mc_clock_update(&st, &c, 0.5 * i * TICK, i * TICK, &r);
+        CHECK(r.verdict == MC_VERDICT_OK);
+    }
+    CHECK(st.has_rate);
+    CHECK_NEAR(st.rate, 0.5, 0.01);
+}
+
+static void test_rate_estimate_speedhack(void)
+{
+    mc_clock_config c;
+    mc_clock_state st;
+    int i;
+    mc_clock_config_default(&c);
+    mc_clock_init(&st, &c);
+    CHECK(!st.has_rate);
+    for (i = 0; i < 1200; i++) mc_clock_update(&st, &c, 1.3 * i * TICK, i * TICK, NULL);
+    CHECK(st.has_rate);
+    CHECK_NEAR(st.rate, 1.3, 0.01);
+    CHECK(st.reasons_seen & MC_REASON_CLOCK_AHEAD);
+}
+
+static void test_invalid_inputs(void)
+{
+    mc_clock_config c;
+    mc_clock_state st, before;
+    mc_result r;
+    mc_clock_config_default(&c);
+    mc_clock_init(&st, &c);
+    mc_clock_update(&st, &c, 1.0, 1.0, &r);
+    CHECK(r.verdict == MC_VERDICT_OK && r.reasons == 0);
+    memcpy(&before, &st, sizeof st);
+
+    mc_clock_update(&st, &c, NAN, 2.0, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    CHECK(r.verdict == MC_VERDICT_SUSPECT);
+    mc_clock_update(&st, &c, 2.0, INFINITY, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    mc_clock_update(&st, &c, 1e300, 2.0, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    mc_clock_update(&st, &c, -INFINITY, 2.0, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    mc_clock_update(&st, &c, 2.0, 0.5, &r); /* server time backwards */
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    CHECK(st.invalid == 5);
+    CHECK(st.credit == before.credit);
+    CHECK(st.last_client == before.last_client);
+    CHECK(st.last_server == before.last_server);
+
+    CHECK(mc_clock_update(NULL, &c, 1.0, 1.0, &r) == MC_VERDICT_SUSPECT);
+    CHECK(mc_clock_update(&st, NULL, 1.0, 1.0, NULL) == MC_VERDICT_SUSPECT);
+}
+
+static void test_reorder_and_duplicates(void)
+{
+    mc_clock_config c;
+    mc_clock_state st;
+    mc_result r;
+    mc_clock_config_default(&c);
+    mc_clock_init(&st, &c);
+    mc_clock_update(&st, &c, 0.0, 0.0, &r);
+    mc_clock_update(&st, &c, 0.2, 0.2, &r);
+    mc_clock_update(&st, &c, 0.1, 0.21, &r); /* older packet arrives late */
+    CHECK(r.reasons & MC_REASON_STALE);
+    CHECK(r.verdict == MC_VERDICT_OK);
+    mc_clock_update(&st, &c, 0.1, 0.21, &r); /* exact duplicate */
+    CHECK(r.reasons & MC_REASON_STALE);
+    CHECK(st.stale == 2);
+    CHECK(st.last_client == 0.2);
+}
+
+static void test_forward_jump_is_violation_and_bounded(void)
+{
+    mc_clock_config c;
+    mc_clock_state st;
+    mc_result r;
+    mc_clock_config_default(&c);
+    mc_clock_init(&st, &c);
+    mc_clock_update(&st, &c, 0.0, 0.0, &r);
+    mc_clock_update(&st, &c, 100.0, 0.016, &r);
+    CHECK(r.verdict == MC_VERDICT_VIOLATION);
+    CHECK(r.reasons & MC_REASON_CLOCK_AHEAD);
+    CHECK(r.score == 1.0);
+    CHECK(st.credit == -c.credit_cap);
+}
+
+static void test_credit_never_exceeds_cap_after_idle(void)
+{
+    /* Idle for an hour, then burst more than cap of client time. */
+    mc_clock_config c;
+    mc_clock_state st;
+    mc_result r;
+    int i;
+    mc_clock_config_default(&c);
+    mc_clock_init(&st, &c);
+    mc_clock_update(&st, &c, 0.0, 0.0, &r);
+    mc_clock_update(&st, &c, 0.0, 3600.0, &r);
+    CHECK(st.credit == c.credit_cap);
+    for (i = 1; i <= 60; i++) mc_clock_update(&st, &c, i * TICK, 3600.0, &r);
+    CHECK(r.verdict == MC_VERDICT_VIOLATION);
+}
+
+static void test_names(void)
+{
+    CHECK(strcmp(mc_reason_name(MC_REASON_TELEPORT), "teleport") == 0);
+    CHECK(strcmp(mc_reason_name(0), "unknown") == 0);
+    CHECK(strcmp(mc_reason_name(MC_REASON_SPEED | MC_REASON_RATE), "unknown") == 0);
+    CHECK(strcmp(mc_verdict_name(MC_VERDICT_VIOLATION), "violation") == 0);
+    CHECK(strcmp(mc_verdict_name((mc_verdict)7), "unknown") == 0);
+    CHECK(strcmp(mc_version(), MOVECHECK_VERSION_STRING) == 0);
+}
+
+int main(void)
+{
+    RUN(test_defaults_validate);
+    RUN(test_honest_constant_latency);
+    RUN(test_speedhack_2x_detect_time);
+    RUN(test_speedhack_1_1x_detect_time);
+    RUN(test_within_drift_tolerance_never_flags);
+    RUN(test_property_honest_jitter);
+    RUN(test_lag_spike_below_cap_ok);
+    RUN(test_lag_spike_above_cap_flags);
+    RUN(test_slow_clock_not_flagged_rate_reported);
+    RUN(test_rate_estimate_speedhack);
+    RUN(test_invalid_inputs);
+    RUN(test_reorder_and_duplicates);
+    RUN(test_forward_jump_is_violation_and_bounded);
+    RUN(test_credit_never_exceeds_cap_after_idle);
+    RUN(test_names);
+    TEST_MAIN_END();
+}
+
+```
+
+`tests/test_determinism.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ *
+ * Cross-platform determinism check: drives all three checkers with a fixed
+ * pseudo-random trace (generated with integer PRNG + basic arithmetic only)
+ * and hashes every output bit pattern. The expected hash was recorded on
+ * macOS arm64 (Apple clang); CI verifies it on Linux x86-64 (gcc, clang),
+ * macOS and Windows (MSVC). Built with -ffp-contract=off on GCC/Clang.
+ */
+#include "movecheck/movecheck.h"
+#include "mc_test.h"
+#include "mc_prng.h"
+
+#include <string.h>
+
+#define EXPECTED_HASH 0xe1b526cc8fc8a732ull
+
+static uint64_t g_hash = 0xcbf29ce484222325ull;
+
+static void mix_u64(uint64_t x)
+{
+    int i;
+    for (i = 0; i < 8; i++) {
+        g_hash ^= (x >> (8 * i)) & 0xffu;
+        g_hash *= 0x100000001b3ull;
+    }
+}
+
+static void mix_result(const mc_result *r)
+{
+    uint64_t bits;
+    memcpy(&bits, &r->score, sizeof bits);
+    mix_u64((uint64_t)r->verdict);
+    mix_u64(r->reasons);
+    mix_u64(bits);
+}
+
+static double flat_ground(void *user, const double pos[3])
+{
+    (void)user;
+    return pos[2];
+}
+
+int main(void)
+{
+    mc_prng rng;
+    mc_clock_config cc;
+    mc_move_config mcf;
+    mc_rate_config rc;
+    mc_clock_state cs;
+    mc_move_state ms;
+    mc_rate_state rs;
+    double pos[3] = {100.0, -50.0, 0.0}, vz = 0.0, server = 10.0, shot = 0.0;
+    int i;
+
+    mc_prng_seed(&rng, 20261211u);
+    mc_clock_config_default(&cc);
+    mc_move_config_default(&mcf);
+    mcf.states[0].max_accel = 30.0;
+    mcf.hooks.ground_distance = flat_ground;
+    mc_rate_config_default(&rc);
+    mc_clock_init(&cs, &cc);
+    mc_move_init(&ms, &mcf);
+    mc_rate_init(&rs, &rc);
+
+    for (i = 0; i < 20000; i++) {
+        const double t = i / 60.0;
+        /* cheat phase in the middle of the trace exercises all branches */
+        const double rate = (i > 8000 && i < 9000) ? 1.25 : 1.0;
+        const double speed = (i > 12000 && i < 13000) ? 8.0 : 5.5;
+        mc_result r;
+        mc_move_sample s;
+        double d = 0.03 + 0.12 * mc_prng_unit(&rng);
+        double nserver = 10.0 + t + d;
+        if (nserver > server) server = nserver;
+
+        mc_clock_update(&cs, &cc, rate * t, server, &r);
+        mix_result(&r);
+
+        pos[0] += speed * (1.0 / 60.0) * (mc_prng_unit(&rng) - 0.2);
+        pos[1] += speed * (1.0 / 60.0) * (mc_prng_unit(&rng) - 0.5);
+        if (pos[2] <= 0.0 && mc_prng_unit(&rng) < 0.01) vz = 5.0;
+        if (pos[2] > 0.0 || vz > 0.0) {
+            pos[2] += vz * (1.0 / 60.0);
+            vz -= 9.81 / 60.0;
+            if (pos[2] < 0.0) pos[2] = 0.0, vz = 0.0;
+        }
+        if (i % 3000 == 2999) pos[0] += 25.0; /* teleport */
+        memset(&s, 0, sizeof s);
+        s.client_time = t;
+        s.server_time = server;
+        memcpy(s.pos, pos, sizeof pos);
+        mc_move_update(&ms, &mcf, &s, &r);
+        mix_result(&r);
+
+        if (mc_prng_unit(&rng) < 0.2) {
+            shot += 0.07 + 0.06 * mc_prng_unit(&rng);
+            mc_rate_update(&rs, &rc, shot, &r);
+            mix_result(&r);
+        }
+    }
+    {
+        uint64_t b;
+        memcpy(&b, &cs.credit, sizeof b);
+        mix_u64(b);
+        memcpy(&b, &cs.rate, sizeof b);
+        mix_u64(b);
+        memcpy(&b, &ms.penalty_debt, sizeof b);
+        mix_u64(b);
+        memcpy(&b, &rs.tat, sizeof b);
+        mix_u64(b);
+    }
+    printf("determinism hash: 0x%016llx\n", (unsigned long long)g_hash);
+    printf("counters: clock_stale=%llu move_teleports=%llu rate_rejected=%llu\n",
+           (unsigned long long)cs.stale, (unsigned long long)ms.teleports,
+           (unsigned long long)rs.rejected);
+    CHECK(ms.teleports > 0);
+    CHECK(rs.rejected > 0);
+    CHECK(cs.reasons_seen & MC_REASON_CLOCK_AHEAD);
+    CHECK(g_hash == EXPECTED_HASH);
+    mc_test_cases = 1;
+    TEST_MAIN_END();
+}
+
+```
+
+`tests/test_move.c`:
+
+```c
+/* SPDX-License-Identifier: MIT */
+#include "movecheck/movecheck.h"
+#include "mc_test.h"
+#include "mc_prng.h"
+
+#include <string.h>
+
+#define TICK (1.0 / 60.0)
+
+enum { WALK = 0, SPRINT = 1, VEHICLE = 2 };
+
+static void three_state_config(mc_move_config *c)
+{
+    mc_move_config_default(c);
+    c->state_count = 3;
+    c->states[WALK] = c->states[0];
+    c->states[SPRINT] = c->states[0];
+    c->states[SPRINT].max_speed = 9.0;
+    c->states[VEHICLE] = c->states[0];
+    c->states[VEHICLE].max_speed = 40.0;
+    c->states[VEHICLE].flags = MC_STATE_ALLOW_FLIGHT;
+}
+
+static mc_move_sample sample(double t, double x, double y, double z, uint32_t state)
+{
+    mc_move_sample s;
+    memset(&s, 0, sizeof s);
+    s.client_time = t;
+    s.server_time = t + 0.05;
+    s.pos[0] = x;
+    s.pos[1] = y;
+    s.pos[2] = z;
+    s.state = state;
+    return s;
+}
+
+/* Walk in +x at `speed` for `seconds`. Returns first violation time or -1. */
+static double run_straight(const mc_move_config *c, double speed, double seconds,
+                           uint32_t *reasons_seen)
+{
+    mc_move_state st;
+    double first = -1.0;
+    int i, n = (int)(seconds / TICK);
+    mc_move_init(&st, c);
+    for (i = 0; i <= n; i++) {
+        mc_result r;
+        mc_move_sample s = sample(i * TICK, speed * i * TICK, 0.0, 0.0, 0);
+        mc_move_update(&st, c, &s, &r);
+        if (r.verdict == MC_VERDICT_VIOLATION && first < 0.0) first = s.client_time;
+    }
+    if (reasons_seen) *reasons_seen = st.reasons_seen;
+    return first;
+}
+
+static void test_config_validate(void)
+{
+    mc_move_config c;
+    mc_move_config_default(&c);
+    CHECK(mc_move_config_validate(&c) == 0);
+    CHECK(mc_move_config_validate(NULL) == -1);
+    c.state_count = 0;
+    CHECK(mc_move_config_validate(&c) == -1);
+    c.state_count = MC_MAX_MOVE_STATES + 1;
+    CHECK(mc_move_config_validate(&c) == -1);
+    mc_move_config_default(&c);
+    c.up_axis = 3;
+    CHECK(mc_move_config_validate(&c) == -1);
+    mc_move_config_default(&c);
+    c.states[0].max_speed = -1.0;
+    CHECK(mc_move_config_validate(&c) == -1);
+    mc_move_config_default(&c);
+    c.budget = 0.0;
+    CHECK(mc_move_config_validate(&c) == -1);
+    mc_move_config_default(&c);
+    c.teleport_distance = NAN;
+    CHECK(mc_move_config_validate(&c) == -1);
+    three_state_config(&c);
+    CHECK(mc_move_config_validate(&c) == 0);
+}
+
+static void test_walk_at_limit_ok(void)
+{
+    mc_move_config c;
+    uint32_t seen;
+    mc_move_config_default(&c);
+    CHECK(run_straight(&c, 6.0, 30.0, &seen) < 0.0);
+    CHECK(seen == 0);
+    CHECK(run_straight(&c, 6.0 * 1.04, 30.0, &seen) < 0.0);
+}
+
+static void test_speed_cheat_detect_time(void)
+{
+    mc_move_config c;
+    double t, expected;
+    uint32_t seen;
+    mc_move_config_default(&c);
+    /* Overshoot rate is (1.3 - 1.05) * 6 = 1.5 units/s; budget 2 -> 1.33 s. */
+    t = run_straight(&c, 6.0 * 1.3, 10.0, &seen);
+    expected = c.budget / ((1.3 - 1.0 - c.speed_tolerance) * 6.0);
+    CHECK(t > 0.0);
+    CHECK(fabs(t - expected) <= 2.0 * TICK);
+    CHECK(seen & MC_REASON_SPEED);
+    CHECK(!(seen & MC_REASON_TELEPORT));
+}
+
+static void test_teleport_immediate(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    mc_move_sample s;
+    mc_move_config_default(&c);
+    mc_move_init(&st, &c);
+    s = sample(0.0, 0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    s = sample(TICK, 20.0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.verdict == MC_VERDICT_VIOLATION);
+    CHECK(r.reasons & MC_REASON_TELEPORT);
+    CHECK(st.teleports == 1);
+}
+
+static void test_teleport_ok_flag_and_set_position(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    mc_move_sample s;
+    double p[3] = {0.0, 0.0, 0.0};
+    mc_move_config_default(&c);
+    mc_move_init(&st, &c);
+    s = sample(0.0, 0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    s = sample(TICK, 500.0, 0, 0, 0);
+    s.flags = MC_SAMPLE_TELEPORT_OK;
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.verdict == MC_VERDICT_OK && r.reasons == 0);
+    s = sample(2 * TICK, 500.05, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.verdict == MC_VERDICT_OK);
+
+    /* Server rejects a move and rubber-bands the player. */
+    s = sample(3 * TICK, 530.0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons & MC_REASON_TELEPORT);
+    p[0] = 500.05;
+    mc_move_set_position(&st, &c, p);
+    s = sample(4 * TICK, 500.1, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(!(r.reasons & MC_REASON_TELEPORT));
+}
+
+static void test_extra_allowance(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    mc_move_sample s;
+    mc_move_config_default(&c);
+    mc_move_init(&st, &c);
+    s = sample(0.0, 0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    s = sample(TICK, 12.0, 0, 0, 0); /* knockback of 12 units */
+    s.extra_allowance = 12.0;
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.verdict == MC_VERDICT_OK);
+    CHECK(r.reasons == 0);
+}
+
+static void test_state_grace(void)
+{
+    /* Client switches walk->sprint; the server learns about it late and
+       keeps reporting the old state for a moment. The reverse case (server
+       already sprint, client decelerating) is always fine. */
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    int i;
+    double x = 0.0;
+    three_state_config(&c);
+    c.budget = 0.3;
+    mc_move_init(&st, &c);
+    for (i = 0; i < 120; i++) {
+        mc_move_sample s;
+        /* sprinting from t=1s; server switches state to SPRINT at 1.0s
+           but goes back to WALK at 1.5s while the client still sprints for
+           0.2s (within state_grace=0.25) */
+        double t = i * TICK;
+        uint32_t state = (t >= 1.0 && t < 1.5) ? SPRINT : WALK;
+        double speed = (t >= 1.0 && t < 1.7) ? 9.0 : 6.0;
+        if (i > 0) x += speed * TICK;
+        s = sample(t, x, 0, 0, state);
+        mc_move_update(&st, &c, &s, &r);
+        CHECK(r.verdict != MC_VERDICT_VIOLATION);
+    }
+    /* Same thing without grace is flagged. */
+    c.state_grace = 0.0;
+    mc_move_init(&st, &c);
+    x = 0.0;
+    {
+        int flagged = 0;
+        for (i = 0; i < 120; i++) {
+            mc_move_sample s;
+            double t = i * TICK;
+            uint32_t state = (t >= 1.0 && t < 1.5) ? SPRINT : WALK;
+            double speed = (t >= 1.0 && t < 1.7) ? 9.0 : 6.0;
+            if (i > 0) x += speed * TICK;
+            s = sample(t, x, 0, 0, state);
+            mc_move_update(&st, &c, &s, &r);
+            if (r.verdict == MC_VERDICT_VIOLATION) flagged = 1;
+        }
+        CHECK(flagged);
+    }
+}
+
+static void test_forged_dt_is_clamped(void)
+{
+    /* Client claims 10 s elapsed while the server saw 16 ms. */
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    mc_move_sample s;
+    mc_move_config_default(&c);
+    mc_move_init(&st, &c);
+    s = sample(0.0, 0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    s = sample(10.0, 50.0, 0, 0, 0);
+    s.server_time = 0.05 + TICK;
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.verdict == MC_VERDICT_VIOLATION);
+    CHECK(r.reasons & MC_REASON_TELEPORT);
+}
+
+static void test_acceleration(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    int i;
+    double x = 0.0;
+    uint32_t seen = 0;
+    mc_move_config_default(&c);
+    c.states[0].max_accel = 20.0;
+    mc_move_init(&st, &c);
+    /* Accelerate at 15 u/s^2 from 0 to 6: fine. */
+    for (i = 0; i < 60; i++) {
+        mc_move_sample s;
+        double t = i * TICK;
+        double v = 15.0 * t < 6.0 ? 15.0 * t : 6.0;
+        x += v * TICK;
+        s = sample(t, x, 0, 0, 0);
+        mc_move_update(&st, &c, &s, &r);
+        seen |= r.reasons;
+    }
+    CHECK(!(seen & MC_REASON_ACCEL));
+    /* Instant reversal from +6 to -6 at 60 Hz: deviation 0.2 > 0.0058 + 0.1 */
+    {
+        mc_move_sample s;
+        x -= 6.0 * TICK;
+        s = sample(60 * TICK, x, 0, 0, 0);
+        mc_move_update(&st, &c, &s, &r);
+        CHECK(r.reasons & MC_REASON_ACCEL);
+    }
+}
+
+static void test_vertical_speed(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    int i, flagged = 0;
+    mc_move_config_default(&c);
+    mc_move_init(&st, &c);
+    for (i = 0; i < 120; i++) { /* rising at 15 u/s, limit 10 */
+        mc_move_sample s = sample(i * TICK, 0, 0, 15.0 * i * TICK, 0);
+        mc_move_update(&st, &c, &s, &r);
+        if (r.verdict == MC_VERDICT_VIOLATION) flagged = 1;
+    }
+    CHECK(flagged);
+    CHECK(st.reasons_seen & MC_REASON_VERTICAL);
+}
+
+/* Flat world at z = 0 with a wall at x in [10, 11]. */
+static int g_hook_calls = 0;
+static double flat_ground(void *user, const double pos[3])
+{
+    (void)user;
+    g_hook_calls++;
+    return pos[2];
+}
+static int wall_blocks(void *user, const double from[3], const double to[3])
+{
+    (void)user;
+    return (from[0] < 10.0 && to[0] > 11.0) || (from[0] > 11.0 && to[0] < 10.0);
+}
+
+static void test_hover_hook(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    int i, flagged = 0;
+    mc_move_config_default(&c);
+    c.hooks.ground_distance = flat_ground;
+    mc_move_init(&st, &c);
+    /* Honest jump: v0 = 5, g = 9.81, lands after ~1.02 s */
+    for (i = 0; i < 180; i++) {
+        double t = i * TICK, z = 5.0 * t - 0.5 * 9.81 * t * t;
+        mc_move_sample s = sample(t, 0, 0, z > 0.0 ? z : 0.0, 0);
+        mc_move_update(&st, &c, &s, &r);
+        CHECK(r.verdict == MC_VERDICT_OK);
+    }
+    /* Rise to 1.5 and hover there for 3 s */
+    mc_move_init(&st, &c);
+    for (i = 0; i < 240; i++) {
+        double t = i * TICK, z = t < 0.5 ? 3.0 * t : 1.5;
+        mc_move_sample s = sample(t, 0, 0, z, 0);
+        mc_move_update(&st, &c, &s, &r);
+        if (r.verdict == MC_VERDICT_VIOLATION) flagged = 1;
+    }
+    CHECK(flagged);
+    CHECK(st.reasons_seen & MC_REASON_HOVER);
+    CHECK(!(st.reasons_seen & MC_REASON_VERTICAL));
+}
+
+static void test_jump_height_hook(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    int i;
+    mc_move_config_default(&c);
+    c.hooks.ground_distance = flat_ground;
+    mc_move_init(&st, &c);
+    /* climb steadily to 6 units in 1 s (rise speed OK, jump height not) */
+    for (i = 0; i <= 60; i++) {
+        mc_move_sample s = sample(i * TICK, 0, 0, 6.0 * i * TICK, 0);
+        mc_move_update(&st, &c, &s, &r);
+    }
+    CHECK(st.reasons_seen & MC_REASON_VERTICAL);
+    CHECK(r.verdict == MC_VERDICT_VIOLATION);
+    /* counted once per airtime: the tracked overshoot is the final one */
+    CHECK(st.rise_excess > 3.8 && st.rise_excess < 3.95);
+}
+
+static void test_flight_state_skips_air_checks(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    int i;
+    three_state_config(&c);
+    c.hooks.ground_distance = flat_ground;
+    mc_move_init(&st, &c);
+    for (i = 0; i < 600; i++) {
+        double t = i * TICK;
+        mc_move_sample s = sample(t, 0, 0, t < 1.0 ? 5.0 * t : 5.0, VEHICLE);
+        mc_move_update(&st, &c, &s, &r);
+        CHECK(r.verdict == MC_VERDICT_OK);
+    }
+}
+
+static void test_collision_hook(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    mc_move_sample s;
+    mc_move_config_default(&c);
+    c.hooks.segment_blocked = wall_blocks;
+    c.budget = 1.0;
+    mc_move_init(&st, &c);
+    s = sample(0.0, 9.5, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    s = sample(0.4, 11.5, 0, 0, 0); /* 2 units in 0.4 s: speed fine */
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons & MC_REASON_COLLISION);
+    CHECK(!(r.reasons & MC_REASON_SPEED));
+    CHECK(r.verdict == MC_VERDICT_VIOLATION);
+}
+
+static void test_hooks_called(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_move_sample s;
+    mc_move_config_default(&c);
+    c.hooks.ground_distance = flat_ground;
+    g_hook_calls = 0;
+    mc_move_init(&st, &c);
+    s = sample(0.0, 0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, NULL);
+    s = sample(TICK, 0.05, 0, 0, 0);
+    mc_move_update(&st, &c, &s, NULL);
+    CHECK(g_hook_calls == 1);
+}
+
+static void test_y_up_axis(void)
+{
+    mc_move_config c;
+    mc_move_state st;
+    mc_result r;
+    int i;
+    mc_move_config_default(&c);
+    c.up_axis = 1;
+    c.states[0].max_rise_speed = 1.0;
+    mc_move_init(&st, &c);
+    for (i = 0; i < 120; i++) { /* walk at 5 u/s in x/z plane: fine */
+        mc_move_sample s = sample(i * TICK, 3.0 * i * TICK, 0, 4.0 * i * TICK, 0);
+        mc_move_update(&st, &c, &s, &r);
+        CHECK(r.verdict == MC_VERDICT_OK);
+    }
+}
+
+static void test_invalid_and_stale(void)
+{
+    mc_move_config c;
+    mc_move_state st, before;
+    mc_result r;
+    mc_move_sample s;
+    mc_move_config_default(&c);
+    mc_move_init(&st, &c);
+    s = sample(1.0, 0, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    s = sample(1.1, 0.5, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    memcpy(&before, &st, sizeof st);
+
+    s = sample(1.2, NAN, 0, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT && r.verdict == MC_VERDICT_SUSPECT);
+    s = sample(1.2, 0, INFINITY, 0, 0);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    s = sample(1.2, 0, 0, 1e30, 0);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    s = sample(1.2, 0, 0, 0, 99);
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    s = sample(1.2, 0, 0, 0, 0);
+    s.extra_allowance = -1.0;
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    s = sample(1.2, 0, 0, 0, 0);
+    s.server_time = 0.0;
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    CHECK(mc_move_update(&st, &c, NULL, &r) == MC_VERDICT_SUSPECT);
+    CHECK(st.invalid == 7);
+    CHECK(memcmp(st.last_pos, before.last_pos, sizeof st.last_pos) == 0);
+    CHECK(st.last_client == before.last_client);
+
+    s = sample(1.05, 0.2, 0, 0, 0); /* reordered: older client time, arrives later */
+    s.server_time = 1.2;
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.reasons == MC_REASON_STALE);
+    CHECK(st.last_pos[0] == 0.5);
+
+    s = sample(1.1, 0.5, 0, 0, 0); /* duplicate */
+    s.server_time = 1.2;
+    mc_move_update(&st, &c, &s, &r);
+    CHECK(r.verdict == MC_VERDICT_OK);
+}
+
+/* Property: random honest movement (bounded speed and acceleration, state
+   changes known to the server, float32-quantized positions, loss,
+   reordering) never produces a violation. */
+static void test_property_honest_movement(void)
+{
+    mc_move_config c;
+    int seed;
+    three_state_config(&c);
+    c.hooks.ground_distance = flat_ground;
+    c.states[WALK].max_accel = 40.0;
+    c.states[SPRINT].max_accel = 40.0;
+    for (seed = 1; seed <= 200; seed++) {
+        mc_prng rng;
+        mc_move_state st;
+        double pos[3] = {0, 0, 0}, vel[3] = {0, 0, 0}, target[2] = {0, 0};
+        double next_change = 0.0, held_t = -1.0, held[3] = {0, 0, 0};
+        double last_arrival = 0.0;
+        uint32_t state = WALK;
+        int i, violations = 0;
+        mc_prng_seed(&rng, (uint64_t)seed * 7919u);
+        mc_move_init(&st, &c);
+        pos[0] = mc_prng_range(&rng, -1000.0, 1000.0);
+        pos[1] = mc_prng_range(&rng, -1000.0, 1000.0);
+        for (i = 0; i < 3600; i++) {
+            const double t = i * TICK;
+            double dvx, dvy, dv, maxdv = 30.0 * TICK;
+            mc_move_sample s;
+            mc_result r;
+            if (t >= next_change) {
+                double sp, ang = mc_prng_range(&rng, 0.0, 6.283185307179586);
+                state = mc_prng_unit(&rng) < 0.4 ? SPRINT : WALK;
+                sp = mc_prng_range(&rng, 0.0, c.states[state].max_speed);
+                target[0] = sp * cos(ang);
+                target[1] = sp * sin(ang);
+                next_change = t + mc_prng_range(&rng, 0.3, 4.0);
+                if (pos[2] <= 0.0 && mc_prng_unit(&rng) < 0.3) vel[2] = 5.0; /* jump */
+            }
+            /* when slowing from sprint to walk, keep SPRINT until slow */
+            {
+                double cur = sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
+                if (cur > c.states[WALK].max_speed) state = SPRINT;
+            }
+            dvx = target[0] - vel[0];
+            dvy = target[1] - vel[1];
+            dv = sqrt(dvx * dvx + dvy * dvy);
+            if (dv > maxdv) {
+                dvx *= maxdv / dv;
+                dvy *= maxdv / dv;
+            }
+            vel[0] += dvx;
+            vel[1] += dvy;
+            if (pos[2] > 0.0 || vel[2] > 0.0) vel[2] -= 9.81 * TICK;
+            pos[0] += vel[0] * TICK;
+            pos[1] += vel[1] * TICK;
+            pos[2] += vel[2] * TICK;
+            if (pos[2] < 0.0) {
+                pos[2] = 0.0;
+                vel[2] = 0.0;
+            }
+            if (mc_prng_unit(&rng) < 0.1) continue; /* loss */
+            s = sample(t, (float)pos[0], (float)pos[1], (float)pos[2], state);
+            /* FIFO delivery with jitter: arrival times are monotonic */
+            s.server_time = 50.0 + t + mc_prng_range(&rng, 0.02, 0.2);
+            if (s.server_time < last_arrival) s.server_time = last_arrival;
+            last_arrival = s.server_time;
+            if (held_t < 0.0 && mc_prng_unit(&rng) < 0.02) {
+                /* hold this one back: it arrives after the next packet */
+                held_t = t;
+                memcpy(held, s.pos, sizeof held);
+                continue;
+            }
+            mc_move_update(&st, &c, &s, &r);
+            if (r.verdict == MC_VERDICT_VIOLATION) violations++;
+            if (held_t >= 0.0) {
+                mc_move_sample h = sample(held_t, held[0], held[1], held[2], state);
+                h.server_time = s.server_time;
+                mc_move_update(&st, &c, &h, &r);
+                CHECK(r.reasons == MC_REASON_STALE);
+                held_t = -1.0;
+            }
+        }
+        CHECK(violations == 0);
+        CHECK(st.reasons_seen == 0 || st.reasons_seen == MC_REASON_STALE);
+    }
+}
+
+int main(void)
+{
+    RUN(test_config_validate);
+    RUN(test_walk_at_limit_ok);
+    RUN(test_speed_cheat_detect_time);
+    RUN(test_teleport_immediate);
+    RUN(test_teleport_ok_flag_and_set_position);
+    RUN(test_extra_allowance);
+    RUN(test_state_grace);
+    RUN(test_forged_dt_is_clamped);
+    RUN(test_acceleration);
+    RUN(test_vertical_speed);
+    RUN(test_hover_hook);
+    RUN(test_jump_height_hook);
+    RUN(test_flight_state_skips_air_checks);
+    RUN(test_collision_hook);
+    RUN(test_hooks_called);
+    RUN(test_y_up_axis);
+    RUN(test_invalid_and_stale);
+    RUN(test_property_honest_movement);
+    TEST_MAIN_END();
+}
+
+```
+
+`tests/test_rate.c`:
+
+```c
+/* SPDX-License-Identifier: MIT */
+#include "movecheck/movecheck.h"
+#include "mc_test.h"
+#include "mc_prng.h"
+
+#include <string.h>
+
+static void test_config_validate(void)
+{
+    mc_rate_config c;
+    mc_rate_config_default(&c);
+    CHECK(mc_rate_config_validate(&c) == 0);
+    CHECK(mc_rate_config_validate(NULL) == -1);
+    c.min_interval = 0.0;
+    CHECK(mc_rate_config_validate(&c) == -1);
+    mc_rate_config_default(&c);
+    c.tolerance = -0.1;
+    CHECK(mc_rate_config_validate(&c) == -1);
+    mc_rate_config_default(&c);
+    c.budget = INFINITY;
+    CHECK(mc_rate_config_validate(&c) == -1);
+}
+
+/* Fire `n` actions every `interval` seconds starting at t0. Returns the
+   time of the first violation (relative to t0) or -1. */
+static double fire(const mc_rate_config *c, mc_rate_state *st, double t0, double interval,
+                   int n, uint64_t *rejected)
+{
+    double first = -1.0;
+    int i;
+    uint64_t before = st->rejected;
+    for (i = 0; i < n; i++) {
+        mc_result r;
+        mc_rate_update(st, c, t0 + i * interval, &r);
+        if (r.verdict == MC_VERDICT_VIOLATION && first < 0.0) first = i * interval;
+    }
+    if (rejected) *rejected = st->rejected - before;
+    return first;
+}
+
+static void test_exact_cadence_ok(void)
+{
+    mc_rate_config c;
+    mc_rate_state st;
+    uint64_t rej;
+    mc_rate_config_default(&c);
+    mc_rate_init(&st, &c);
+    CHECK(fire(&c, &st, 1000.0, 0.1, 5000, &rej) < 0.0);
+    CHECK(rej == 0);
+}
+
+static void test_frame_aligned_client_fire(void)
+{
+    /* 600 RPM at 60 fps: the client fires on the first frame where the
+       weapon is ready; frame times accumulate rounding error. */
+    mc_rate_config c;
+    mc_rate_state st;
+    double frame = 0.0, ready = 0.0;
+    int i;
+    mc_rate_config_default(&c);
+    mc_rate_init(&st, &c);
+    for (i = 0; i < 60 * 600; i++) {
+        frame += 1.0 / 60.0;
+        if (frame >= ready) {
+            mc_result r;
+            mc_rate_update(&st, &c, frame, &r);
+            CHECK(r.reasons == 0);
+            ready = frame + 0.1;
+        }
+    }
+    CHECK(st.rejected == 0);
+}
+
+static void test_rapid_fire_1_5x(void)
+{
+    mc_rate_config c;
+    mc_rate_state st;
+    uint64_t rej;
+    double t;
+    mc_rate_config_default(&c);
+    mc_rate_init(&st, &c);
+    t = fire(&c, &st, 0.0, 0.1 / 1.5, 300, &rej);
+    CHECK(t > 0.0 && t < 1.0);
+    /* A rejected action does not advance the schedule, and the next
+       accepted one restarts it from its own time, so every other shot is
+       rejected and the accepted cadence (0.133 s) is slower than legal. */
+    CHECK(rej >= 145 && rej <= 155);
+}
+
+static void test_rapid_fire_1_05x_eventually(void)
+{
+    mc_rate_config c;
+    mc_rate_state st;
+    double t;
+    mc_rate_config_default(&c);
+    mc_rate_init(&st, &c);
+    t = fire(&c, &st, 0.0, 0.1 / 1.05, 600, NULL);
+    CHECK(t > 1.0 && t < 5.0); /* measured: 2.19 s */
+}
+
+static void test_rejects_do_not_advance_schedule(void)
+{
+    mc_rate_config c;
+    mc_rate_state st;
+    mc_result r;
+    mc_rate_config_default(&c);
+    mc_rate_init(&st, &c);
+    mc_rate_update(&st, &c, 0.0, &r);
+    mc_rate_update(&st, &c, 0.01, &r);
+    CHECK(r.reasons == MC_REASON_RATE);
+    CHECK(r.reasons & MC_RATE_REJECT_MASK);
+    mc_rate_update(&st, &c, 0.1, &r);
+    CHECK(r.reasons == 0);
+}
+
+static void test_debt_recovers(void)
+{
+    mc_rate_config c;
+    mc_rate_state st;
+    mc_result r;
+    mc_rate_config_default(&c);
+    mc_rate_init(&st, &c);
+    mc_rate_update(&st, &c, 0.0, &r);
+    mc_rate_update(&st, &c, 0.01, &r);
+    mc_rate_update(&st, &c, 0.02, &r);
+    CHECK_NEAR(st.debt, 2.0 - 0.2 * 0.01, 1e-12);
+    CHECK(r.verdict == MC_VERDICT_SUSPECT);
+    mc_rate_update(&st, &c, 20.0, &r);
+    CHECK(st.debt == 0.0);
+    CHECK(r.verdict == MC_VERDICT_OK && r.score == 0.0);
+}
+
+/* Property (GCRA / CDV tolerance): actions sent no faster than
+   min_interval and delivered FIFO with delay spread <= tolerance always
+   conform when timed by server receive time. */
+static void test_property_server_time_jitter(void)
+{
+    mc_rate_config c;
+    int seed;
+    mc_rate_config_default(&c);
+    for (seed = 1; seed <= 300; seed++) {
+        mc_prng rng;
+        mc_rate_state st;
+        double send = 0.0, last_arrival = 0.0, dmin, spread;
+        int i;
+        mc_prng_seed(&rng, (uint64_t)seed);
+        c.min_interval = mc_prng_range(&rng, 0.03, 1.0);
+        c.tolerance = mc_prng_range(&rng, 0.0, 0.3);
+        spread = c.tolerance * mc_prng_unit(&rng);
+        dmin = mc_prng_range(&rng, 0.0, 0.2);
+        mc_rate_init(&st, &c);
+        for (i = 0; i < 2000; i++) {
+            mc_result r;
+            double arrival;
+            send += c.min_interval;
+            if (mc_prng_unit(&rng) < 0.3) send += mc_prng_range(&rng, 0.0, 2.0); /* pause */
+            arrival = send + dmin + spread * mc_prng_unit(&rng);
+            if (arrival < last_arrival) arrival = last_arrival;
+            last_arrival = arrival;
+            mc_rate_update(&st, &c, arrival, &r);
+            CHECK(r.reasons == 0);
+        }
+    }
+}
+
+static void test_stale_and_invalid(void)
+{
+    mc_rate_config c;
+    mc_rate_state st;
+    mc_result r;
+    mc_rate_config_default(&c);
+    mc_rate_init(&st, &c);
+    mc_rate_update(&st, &c, 1.0, &r);
+    mc_rate_update(&st, &c, 1.2, &r);
+    mc_rate_update(&st, &c, 1.1, &r);
+    CHECK(r.reasons == MC_REASON_STALE);
+    CHECK(st.debt == 0.0);
+    mc_rate_update(&st, &c, NAN, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT && r.verdict == MC_VERDICT_SUSPECT);
+    mc_rate_update(&st, &c, -INFINITY, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    mc_rate_update(&st, &c, 1e200, &r);
+    CHECK(r.reasons == MC_REASON_INVALID_INPUT);
+    CHECK(st.invalid == 3);
+    CHECK(st.last_time == 1.2);
+    CHECK(mc_rate_update(NULL, &c, 1.0, NULL) == MC_VERDICT_SUSPECT);
+}
+
+int main(void)
+{
+    RUN(test_config_validate);
+    RUN(test_exact_cadence_ok);
+    RUN(test_frame_aligned_client_fire);
+    RUN(test_rapid_fire_1_5x);
+    RUN(test_rapid_fire_1_05x_eventually);
+    RUN(test_rejects_do_not_advance_schedule);
+    RUN(test_debt_recovers);
+    RUN(test_property_server_time_jitter);
+    RUN(test_stale_and_invalid);
+    TEST_MAIN_END();
+}
+
+```
+
+`tools/mc_prng.h`:
+
+```h
+/* SPDX-License-Identifier: MIT
+ *
+ * Small deterministic PRNG (splitmix64 seeding + xoshiro256**) shared by the
+ * simulator, the property tests and the fuzz smoke driver. Not part of the
+ * library API.
+ */
+#ifndef MC_PRNG_H
+#define MC_PRNG_H
+
+#include <stdint.h>
+
+typedef struct mc_prng {
+    uint64_t s[4];
+} mc_prng;
+
+static inline uint64_t mc_prng_splitmix(uint64_t *x)
+{
+    uint64_t z = (*x += 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    return z ^ (z >> 31);
+}
+
+static inline void mc_prng_seed(mc_prng *r, uint64_t seed)
+{
+    int i;
+    for (i = 0; i < 4; i++) r->s[i] = mc_prng_splitmix(&seed);
+}
+
+static inline uint64_t mc_prng_rotl(uint64_t x, int k) { return (x << k) | (x >> (64 - k)); }
+
+static inline uint64_t mc_prng_next(mc_prng *r)
+{
+    uint64_t *s = r->s;
+    const uint64_t result = mc_prng_rotl(s[1] * 5, 7) * 9;
+    const uint64_t t = s[1] << 17;
+    s[2] ^= s[0];
+    s[3] ^= s[1];
+    s[1] ^= s[2];
+    s[0] ^= s[3];
+    s[2] ^= t;
+    s[3] = mc_prng_rotl(s[3], 45);
+    return result;
+}
+
+/* Uniform in [0, 1). */
+static inline double mc_prng_unit(mc_prng *r)
+{
+    return (double)(mc_prng_next(r) >> 11) * (1.0 / 9007199254740992.0);
+}
+
+/* Uniform in [lo, hi). */
+static inline double mc_prng_range(mc_prng *r, double lo, double hi)
+{
+    return lo + (hi - lo) * mc_prng_unit(r);
+}
+
+#endif
+
+```
