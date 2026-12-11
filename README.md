@@ -1276,7 +1276,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/0xbigshaq/apatchy [Fuzzing Framework for Apache HTTPD Server]
 - https://github.com/HullaBrian/ttd-capa-cpp [TTD capa]
 - https://binarybacktrace.com/tools/rubber_room [Rubber Room, a browser tool for PE analysis, x86-64 disassembly, decompilation and Win32 emulation; alpha, nothing is uploaded]
-- https://github.com/alex09x/xref [Command-line RE for ELF, Mach-O and PE binaries, .NET assemblies and Unity IL2CPP: cross-references, call graphs, pseudo-C and pseudo-C#, with JSON and MCP output for agents]
 
 
 > Mixed boolean-arithmetic
@@ -4854,6 +4853,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/aloqqgem/fighting-system [Roblox Luau melee combat reference with server lag compensation, client prediction reconciliation, and server-side combat validation tests]
 - https://github.com/jshdcn/anti-cheating-assistant [AI agent skill with anti-cheat playbooks, underground-slang lexicon sync, three-flow risk modeling, and Python workflows for business security consulting]
 - https://github.com/smoothjazzchazz/game-integrity-code [Lean 4 formalization and paper draft on adversarially resilient game state transitions and legal-history enforcement]
+- https://github.com/amandykovxd/movecheck [Server-side movement, clock speedhack, and fire-rate validation library for multiplayer game servers; plain C99, engine-agnostic, fuzzed, and fully allocation-free.]
 
 > Compile Time
 - https://github.com/ManulMap/malstring [Using c++23 compile-time magic to produce obfuscated PIC strings and arrays]
@@ -4998,6 +4998,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/talsec/Free-RASP-Unity-POC [Unity freeRASP plugin for mobile root/jailbreak, Frida, tamper, and integrity detection]
 - https://github.com/phajmvawnsix/com.sipvlib.anticheat [Unity UPM anti-cheat: server-verified GameTime plus root/jailbreak/emulator/debugger checks]
 - https://github.com/huangzhuzhu75-bit/game-release-guard [Multi-engine AI security Skills plus local Unity/Unreal release CLI and GUI for backup, audit, staging, and pre-ship hardening workflows]
+- https://github.com/amandykovxd/memward [Client-side anti-tamper toolkit for Unity games, featuring memory value masking, tamper detection, HMAC-signed local saves, and speedhack detection.]
 
 > Game Engine Protection:Source
 - [Source Engine serverside anti-cheat plugin. (CS:S, CS:GO, CS:P, TF2)](https://github.com/kanekikun420/NoCheatZ-3)
