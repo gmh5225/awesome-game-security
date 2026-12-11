@@ -3165,6 +3165,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Renaus-FI/steam-auto-profiler [Bash tooling that classifies Steam AppIDs (including competitive anti-cheat titles) and applies safe Proton/Wayland launch profiles on Linux]
 - https://github.com/ruodou233/mac-game-library-advisor [Claude/agent skill to classify a Steam library on Mac by native play, Wine/GPTK viability, and kernel anti-cheat blockers (EAC, BE, Vanguard)]
 - https://github.com/douglasjunior/gluon [Open-source Proton-style compatibility tool for the native macOS Steam client on Apple Silicon (Wine, Metal, Vulkan/DX12 via GPTK) to run Windows-only Steam games]
+- https://github.com/KobraPlayz/BridgeBoost [Unofficial companion launcher to configure DXVK, MoltenVK, and Rosetta options for running demanding DX12, UE5, and Denuvo Anti-Cheat games on Apple Silicon via Bridgeplay]
 - https://github.com/miyu-agent/game-compat [Agent skill and CLI aggregating ProtonDB, AreWeAntiCheatYet, caniplayonlinux, Steam Deck verification, and MacGamingDB for Linux/Mac playability and anti-cheat status]
 - https://github.com/cookisx682-dotcom/psi [Python Steam client enhancer for Linux: in-library ProtonDB ratings, anti-cheat Linux compatibility panels, collections, and store warnings without patching Steam]
 - https://github.com/ertunc-ozbay/pointblank-linux [Rust standalone launcher to run Point Blank (Zepetto/TAM) on Linux with unmodified CheatBlocker anti-cheat via Wine-GE/Proton, TLS-aligned runner, and prefix setup]
