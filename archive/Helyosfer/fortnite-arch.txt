@@ -1,0 +1,2007 @@
+Project Path: arc_Helyosfer_fortnite-arch_t_d6nlon
+
+Source Tree:
+
+```txt
+arc_Helyosfer_fortnite-arch_t_d6nlon
+├── LICENSE
+├── README.md
+├── docs
+│   └── superpowers
+│       ├── plans
+│       │   └── 2026-12-11-doctor-snapshot-fix.md
+│       └── specs
+│           └── 2026-12-11-doctor-snapshot-fix-design.md
+├── fortnite-arch.sh
+└── tests
+    └── run.sh
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Helyosfer
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# fortnite-arch
+
+[![shellcheck](https://github.com/Helyosfer/fortnite-arch/actions/workflows/shellcheck.yml/badge.svg)](https://github.com/Helyosfer/fortnite-arch/actions/workflows/shellcheck.yml)
+
+**Arch Linux'ta, CachyOS'a geçmeden Fortnite oynamak için Easy Anti-Cheat Linux v2 kurulumu.**
+
+Fortnite artık Linux'ta resmî olarak çalışıyor. Ama anti-cheat (Easy Anti-Cheat Linux v2), oyunu ancak bilgisayarın açılış zincirine güvenebiliyorsa başlatıyor. Arch Linux'ta oyunu açmaya çalışınca şu hatayı alıyorsunuz:
+
+```
+Fortnite unavailable on Linux: this machine does not meet Easy Anti-Cheat's requirements
+```
+
+Bu repo, CachyOS'un bu iş için yayınladığı imzalı kerneli ve kurulum aracını **düz Arch Linux'ta** kullanmanızı sağlıyor. Günlük sisteminize dokunmuyor: EAC kerneli ayrı bir açılış seçeneği olarak ekleniyor. Oyun oynayacağınız zaman onunla açıyorsunuz, işiniz bitince normal sisteminize dönüyorsunuz.
+
+> [!WARNING]
+> Bu işlem kernel, önyükleyici ve Secure Boot anahtarlarını değiştirir. Yanlış giden bir adım sistemin açılmamasına yol açabilir. **Başlamadan önce yedek alın** ve elinizde bir Arch kurulum USB'si bulunsun. Betik olduğu gibi sunulur; kullanarak olası riskleri kabul etmiş olursunuz.
+
+## İçindekiler
+
+- [Anti-cheat ne istiyor?](#anti-cheat-ne-istiyor)
+- [Bu betik ne yapıyor?](#bu-betik-ne-yapıyor)
+- [Gereksinimler](#gereksinimler)
+- [Kurulum](#kurulum)
+- [Günlük kullanım](#günlük-kullanım)
+- [Sorunları bulmak: doctor ve fix](#sorunları-bulmak-doctor-ve-fix)
+- [Snapshot ve geri yükleme](#snapshot-ve-geri-yükleme)
+- [Epic Games Launcher](#epic-games-launcher)
+- [NVIDIA'lı dizüstülerde oyun donuyorsa](#nvidialı-dizüstülerde-oyun-donuyorsa)
+- [Bilinen kısıtlar](#bilinen-kısıtlar)
+- [Sorun giderme](#sorun-giderme)
+- [Kaldırmak](#kaldırmak)
+- [Projenin durumu](#projenin-durumu)
+- [Kaynaklar](#kaynaklar)
+
+## Anti-cheat ne istiyor?
+
+Easy Anti-Cheat, Linux'ta kendi sürücüsünü yüklemek yerine bilgisayarın açılışından beri kimsenin kernele müdahale etmediğini görmek istiyor. Kontrol ettikleri:
+
+| Gereksinim | Neden |
+|---|---|
+| **Secure Boot** açık, kernel Epic'in tanıdığı bir anahtarla imzalı | Açılışta yalnızca güvenilir yazılım çalışsın |
+| **TPM 2.0** | Açılışta neyin, hangi anahtarla doğrulandığının kaydı |
+| **Lockdown** kipi, yalnızca imzalı modüller | Root kullanıcısı bile çalışan kerneli değiştiremesin |
+| **IOMMU** açık | Belleğe doğrudan erişen hile kartlarına (DMA) karşı |
+| **kexec** kapalı, BPF LSM etkin | Secure Boot'un atlatılmasına karşı |
+
+Arch'ın kendi kernelleri (`linux`, `linux-zen`, `linux-lts`) Epic'in tanıdığı bir anahtarla imzalı olmadığı için bu kontrolü geçemiyor. CachyOS'un `linux-cachyos-eac` kerneli geçiyor.
+
+## Bu betik ne yapıyor?
+
+Secure Boot anahtar kaydı, kernel imzaları ve açılış girdisi gibi hassas kısımları **yeniden yazmadık**. Asıl işi CachyOS'un kendi, test edilmiş [`eac-setup`](https://github.com/CachyOS/CachyOS-Settings/blob/master/usr/bin/eac-setup) betiği yapıyor. `fortnite-arch.sh` onun etrafında şunları yapıyor:
+
+1. **Kontrol:** UEFI, TPM 2.0, IOMMU, Secure Boot durumu, önyükleyici, NVIDIA sürücüsü, DKMS modülleri ve systemd sürüm uyumu. Engel varsa kurulumu başlatmaz.
+2. **Snapshot:** Bir şeyi değiştirmeden önce kökün Btrfs snapshot'ını alır, `/boot`'u yedekler ve geri yükleme talimatını yazar. Ayrıntılar: [Snapshot ve geri yükleme](#snapshot-ve-geri-yükleme).
+3. **CachyOS deposu:** CachyOS imza anahtarını tanıtır, `[cachyos]` deposunu `/etc/pacman.conf` dosyasının **sonuna** ekler ve önce dosyanın yedeğini alır. Depo en sonda olduğu için Arch'ın paketleri öncelikli kalır; sisteminiz CachyOS'a dönüşmez. CachyOS'tan yalnızca Arch'ta olmayan EAC paketleri gelir.
+4. **NVIDIA:** `nvidia-open-dkms` yüklüyse, EAC'nin NVIDIA paketiyle çakıştığı için sizden onay alarak `nvidia-open` ile değiştirir.
+5. **eac-setup:** `eac-setup` ve `eac-status` betiklerini CachyOS'un `cachyos-settings` paketinden çıkarıp `/usr/local/bin` altına kurar. Paketin imzası CachyOS anahtarıyla (`882DCFE4…8DB35A47`) doğrulanır; imza tutmazsa hiçbir şey kurulmaz. Paketin geri kalanı (CachyOS'un sistem ayarları, zram, ananicy vb.) kurulmaz.
+6. **Kurulum:** `eac-setup`'ı çalıştırır. Bundan sonraki soruları CachyOS'un betiği sorar. Betik Secure Boot anahtarlarınızı oluşturur ve Microsoft anahtarlarıyla birlikte kaydeder. Ardından CachyOS sertifikasını ekler, EAC kernelini ve imzalı systemd-boot'u kurar, normal kernellerinizi kendi anahtarınızla imzalar ve EAC açılış girdisini oluşturur.
+
+Kurulumdan sonra `doctor` komutu logları okuyup bilinen hataları (yanlış kernel, NVIDIA donması, Epic'in Proton hatası, DX11/Performans modu) bulur, `fix` komutu da bulduklarını onay alarak düzeltir.
+
+## Gereksinimler
+
+- Arch Linux, UEFI kipinde kurulu
+- Önyükleyici: **systemd-boot** (EFI bölümü `/boot`'a bağlı), **Limine** veya **rEFInd**. GRUB, CachyOS tarafında deneysel.
+- BIOS'ta **TPM 2.0** (AMD fTPM / Intel PTT yeterli) ve **IOMMU** (AMD-Vi / VT-d) açık
+- Ekran kartı: AMD, Intel veya NVIDIA Turing ve sonrası (GTX 16, RTX 20 ve üstü). Eski NVIDIA kartlar için [Bilinen kısıtlar](#bilinen-kısıtlar) bölümüne bakın.
+- `git`, `curl`, `sudo`
+
+## Kurulum
+
+### 1. Repoyu indirin
+
+```bash
+git clone https://github.com/Helyosfer/fortnite-arch.git
+```
+
+```bash
+cd fortnite-arch
+```
+
+Ya da yalnızca betiği [Releases](https://github.com/Helyosfer/fortnite-arch/releases) sayfasından indirip doğrulayın:
+
+```bash
+curl -fLO https://github.com/Helyosfer/fortnite-arch/releases/download/v0.2.0/fortnite-arch.sh
+```
+
+```bash
+curl -fLO https://github.com/Helyosfer/fortnite-arch/releases/download/v0.2.0/SHA256SUMS
+```
+
+```bash
+sha256sum -c SHA256SUMS && chmod +x fortnite-arch.sh
+```
+
+`fortnite-arch.sh: OK` yazmıyorsa dosyayı kullanmayın.
+
+### 2. Sistemi kontrol edin
+
+Bu komut hiçbir şeyi değiştirmez:
+
+```bash
+./fortnite-arch.sh check
+```
+
+Örnek çıktı (ASUS TUF, Ryzen 7 260 + RTX 5060, kurulum yapılmış bir sistem):
+
+```
+==> Sistem kontrol ediliyor (hiçbir şey değiştirilmez)
+    [ TAMAM ] Arch Linux
+    [ TAMAM ] UEFI ile açılmış
+    [ TAMAM ] TPM 2.0 var
+    [ TAMAM ] IOMMU BIOS'ta açık
+    [ TAMAM ] Secure Boot açık
+    [ TAMAM ] Önyükleyici: systemd-boot, EFI bölümü: /boot
+    [ TAMAM ] [cachyos] deposu pacman.conf'ta var
+    [ TAMAM ] NVIDIA: nvidia-open (EAC için linux-cachyos-eac-nvidia-open eklenecek)
+    [ UYARI ] nvidia-open yalnızca 'linux' kerneli için. Diğer kernellerinizde NVIDIA sürücüsü yok.
+
+    [ TAMAM ] Kurulum için engel görünmüyor. Devam: ./fortnite-arch.sh install
+```
+
+`[ HATA ]` satırı varsa önce onu düzeltin. `[ UYARI ]` satırlarını okuyun ama kurulumu engellemezler.
+
+### 3. BIOS'u Setup Mode'a alın
+
+Secure Boot'u daha önce `sbctl` ile kurmadıysanız BIOS'a girin:
+
+```bash
+systemctl reboot --firmware-setup
+```
+
+Secure Boot'u **Setup Mode**'a alın. Seçeneğin adı üreticiye göre değişir: "Reset to Setup Mode", "Clear Secure Boot Keys", "Delete All Secure Boot Variables" gibi. Secure Boot'un kendisi şimdilik **kapalı** kalsın.
+
+> [!CAUTION]
+> ASUS ve Gigabyte anakartlarda internetteki bazı rehberlerin önerdiği `sbctl enroll-keys --firmware-builtin` komutunu kullanmayın; "Secure Boot Violation" hatasına yol açabiliyor. `eac-setup` bunu sizin yerinize doğru şekilde yapıyor.
+
+### 4. Kurun
+
+```bash
+./fortnite-arch.sh install
+```
+
+Betiği `sudo` olmadan çalıştırın; gerektiğinde parola sorulur. Her adımda ne yapılacağı yazılır ve onay istenir.
+
+Kurulum, bir şeyi değiştirmeden önce [snapshot](#snapshot-ve-geri-yükleme) alır ve geri yükleme talimatını ekrana basar. **O talimatın fotoğrafını çekin** veya bir USB'ye kaydedin.
+
+### 5. Secure Boot'u açın
+
+Kurulum bitince Secure Boot hâlâ kapalıysa:
+
+```bash
+systemctl reboot --firmware-setup
+```
+
+BIOS'ta Secure Boot'u **Enabled** yapın. Sistem normal kernelinizle açılmalı.
+
+### 6. EAC ile açın ve kontrol edin
+
+```bash
+./fortnite-arch.sh boot
+```
+
+EAC kerneliyle açıldıktan sonra:
+
+```bash
+./fortnite-arch.sh status
+```
+
+Her satır `[ OK ]` olmalı, son satırda `All checks passed` yazmalı. Ardından Epic Games Launcher'dan Fortnite'ı açın.
+
+## Günlük kullanım
+
+| Ne yapmak istiyorsunuz? | Komut |
+|---|---|
+| Fortnite oynamak | `./fortnite-arch.sh boot` (veya menüdeki "Reboot into Easy Anti-Cheat") |
+| Normal sisteme dönmek | Normal şekilde yeniden başlatın |
+| EAC açılışını kontrol etmek | `./fortnite-arch.sh status` |
+| Bir sorun var mı bakmak | `./fortnite-arch.sh doctor` (hiçbir şeyi değiştirmez) |
+| Bir değişiklikten önce geri dönüş noktası almak | `./fortnite-arch.sh snapshot` |
+| Güncellemek | `sudo pacman -Syu`. EAC kerneli de güncellenir, normal kernellerinizi sbctl kendiliğinden yeniden imzalar. |
+| eac-setup'ı yenilemek | `./fortnite-arch.sh install` (tekrar çalıştırmak güvenli; yapılmış adımlar atlanır) |
+
+`boot` komutu yalnızca **bir sonraki açılışı** EAC ile yapar; varsayılan açılışınız değişmez. systemd-boot menüsünden "CachyOS (EAC)" seçeneğini elle de seçebilirsiniz.
+
+Kernel parametrelerinizi değiştirirseniz `install` komutunu yeniden çalıştırın; EAC girdisi parametrelerin o anki kopyasını tutar.
+
+## Sorunları bulmak: doctor ve fix
+
+```bash
+./fortnite-arch.sh doctor
+```
+
+`doctor` hiçbir şeyi değiştirmez ve `sudo` istemez. Şunlara bakar:
+
+| Nereye bakıyor | Ne arıyor | Ne anlama geliyor |
+|---|---|---|
+| Sistem | `check`'in tüm kontrolleri, ekran kartları, çalışan kernel, lockdown ve BPF LSM | Anti-cheat gereksinimleri |
+| Anti-cheat servisinin logu (son 7 gün) | `no active game`, EAC olmayan bir açılışta | Oyun yanlış kernelde açılmış; anti-cheat başlatmamış |
+| Kernel logu (son iki açılış) | `NVRM: Xid 109 CTX SWITCH TIMEOUT` | NVIDIA'da oyun donması |
+| En yeni Epic Games Launcher logu | `PROTON_RUNTIME_MISSING`, `FORTNITE_LINUX_UNAVAILABLE`, sıfırdan farklı çıkış kodu | Proton eksik; EAC gereksinimleri karşılanmamış; oyun çökmüş |
+| Fortnite'ın ayar dosyası | Görüntü modu | DX11 veya Performans modu NVIDIA'da donmaya yol açtı |
+| NVIDIA ayarları | Güç yönetimi dosyası, Epic kısayolundaki VKD3D ayarı | Donma çözümleri uygulanmış mı |
+
+Eski, çözülmüş hatalar sorun olarak gösterilmez: bir donmadan sonra donmasız bir oyun oturumu varsa `doctor` bunu "tekrarlamadı" diye yazar.
+
+Örnek çıktı (sorunları çözülmüş sistem, EAC açılışında):
+
+```
+==> Loglar (son 7 gün; biraz sürebilir)
+    [ TAMAM ] NVIDIA donması (Xid 109) en son 10.12 16:13 tarihinde görüldü; sonraki oyun oturumlarında tekrarlamadı.
+    [ TAMAM ] Oyun EAC olmayan kernelde açılmaya çalışılmış (10.12 15:46); sonra EAC kernelinde oynanmış.
+    [ TAMAM ] Son Epic logunda bilinen bir hata yok (EpicGamesLauncher_2026-12-10_18-26-31.log)
+
+==> Oyun ayarları
+    [ TAMAM ] Görüntü modu: DirectX 12
+    [ TAMAM ] NVIDIA güç yönetimi kapalı (/etc/modprobe.d/nvidia-no-runtime-pm.conf)
+    [ TAMAM ] Epic kısayolunda VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains var
+
+==> Özet
+    [ TAMAM ] Bilinen bir sorun görünmüyor.
+```
+
+Bir sorun bulunduysa:
+
+```bash
+./fortnite-arch.sh fix
+```
+
+`fix` önce `doctor`'ı çalıştırır, sonra otomatik düzeltilebilenleri **tek tek, onay alarak** uygular. Bir sistem dosyası değişecekse önce snapshot almayı önerir. Yeniden başlatma gerektiren adım (EAC kerneline geçmek) en sona kalır ve ayrıca sorulur. Oyun içi görüntü modu gibi betiğin yapamadıklarını "Elle yapılacaklar" olarak listeler.
+
+## Snapshot ve geri yükleme
+
+```bash
+./fortnite-arch.sh snapshot
+```
+
+`install` bunu kendisi de çalıştırır. Ne alınır:
+
+| Ne | Nereye |
+|---|---|
+| Kökün salt okunur Btrfs snapshot'ı | Btrfs'in üst düzeyinde `@fortnite-arch/<zaman>/root` (normalde bağlı değildir, görmezsiniz) |
+| `/boot` içeriği (Windows'un `EFI/Microsoft` klasörü hariç) | `@fortnite-arch/<zaman>/boot.tar` |
+| Paket listesi | `@fortnite-arch/<zaman>/paketler.txt` |
+| Bu makineye özel geri yükleme komutları | `@fortnite-arch/<zaman>/GERI-YUKLE.txt`, ayrıca `/boot/fortnite-arch-GERI-YUKLE.txt` |
+
+**Neden yalnızca snapshot yetmiyor:** Kernel ve önyükleyici dosyaları `/boot`'ta, yani Btrfs'te değil FAT32 bir bölümde duruyor; bu yüzden ayrıca yedekleniyor. Secure Boot anahtarlarının BIOS'taki kopyası ise diskte değil, anakartın hafızasında. Onları hiçbir yedek geri getiremez. Açılışta Secure Boot hatası alırsanız BIOS'tan Secure Boot'u kapatın.
+
+**Kök snapshot'ı yalnızca basit düzende alınır:** kök Btrfs'in `@` gibi bir alt biriminde, EFI bölümü `/boot`'ta, disk şifresiz, `subvolid=` sabitlenmemiş. Başka bir düzende (ext4, LUKS, `/efi`, snapper'ın iç içe düzeni…) betik kök snapshot'ını **almaz**. Yalnızca `/boot`'u ve paket listesini `/var/backups/fortnite-arch/` altına yedekler ve bunu açıkça söyler. Bunun nedeni, yanlış bir geri yükleme talimatının hiç talimat olmamasından daha tehlikeli olması. `install` bu durumda devam etmek için ayrıca onay ister.
+
+**Snapshot bir yedek değildir.** Aynı diskte durur; disk bozulursa o da gider. Önemli dosyalarınızı ayrıca başka bir diske yedekleyin.
+
+Ev klasörünüz (`@home`) ve `@log` gibi diğer alt birimler snapshot'a girmez, geri yüklemede de değişmez.
+
+> [!CAUTION]
+> Geri yükleme adımları **henüz denenmedi**. Talimat Arch kurulum USB'sinden çalıştırılmak üzere yazılır: eski kökü `@.bozuk-<zaman>` olarak kenara alır, snapshot'tan yeni bir `@` oluşturur, Secure Boot imza anahtarlarını (`/var/lib/sbctl`) yeni sisteme taşır ve `/boot`'u yedekten geri yazar (EFI bölümünü silmez).
+
+## Epic Games Launcher
+
+Başlatıcıyı Epic'in kendi sitesinden AppImage olarak indirin:
+
+```bash
+mkdir -p ~/Applications
+```
+
+```bash
+mv ~/Downloads/EpicGamesLauncher-x86_64-*.AppImage ~/Applications/EpicGamesLauncher.AppImage
+```
+
+```bash
+chmod +x ~/Applications/EpicGamesLauncher.AppImage
+```
+
+```bash
+APPIMAGE_EXTRACT_AND_RUN=1 ~/Applications/EpicGamesLauncher.AppImage
+```
+
+`APPIMAGE_EXTRACT_AND_RUN=1`, FUSE kurulu olmayan sistemlerde AppImage'ın açılmasını sağlar. Fortnite'ı kurarken başlatıcı **Proton**'u ve **Easy Anti-Cheat servisini** indirmeyi teklif eder; ikisini de onaylayın.
+
+## NVIDIA'lı dizüstülerde oyun donuyorsa
+
+Hibrit ekran kartlı bir dizüstünde (AMD + RTX 5060 Mobile), oyun "Performans" görüntü modunda donuyordu. Kernel logunda her seferinde `NVRM: Xid 109 ... CTX SWITCH TIMEOUT` hatası vardı (`doctor` bunu bulur). Yalnızca güç ayarını değiştirmek yetmedi; donma, aşağıdakilerin hepsi yapılınca durdu:
+
+1. Oyun içinden görüntü modunu **DirectX 12** yapmak.
+2. Aşağıdaki komut. İsteğe bağlıdır ve her adımı ayrı ayrı sorar:
+
+```bash
+./fortnite-arch.sh nvidia-fix
+```
+
+Komut iki şey yapar:
+
+- **NVIDIA'nın çalışma zamanı güç yönetimini kapatır** (`/etc/modprobe.d/nvidia-no-runtime-pm.conf`). Harici kart hiç uyumaz, yani pilde daha çok harcar. Geri almak için dosyayı silip `sudo mkinitcpio -P` çalıştırın.
+- **Bir menü kısayolu oluşturur.** Kısayol, başlatıcıyı `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` ile açar ve uygulama menüsünde "Epic Games Launcher" adıyla görünür.
+
+Oyununuz donmuyorsa bu adıma gerek yok.
+
+## Bilinen kısıtlar
+
+- **NVIDIA + linux-zen/linux-lts:** `nvidia-open-dkms`, EAC'nin NVIDIA paketiyle çakışıyor. Yerine kurulan `nvidia-open` yalnızca standart `linux` kernelini kapsıyor. Yani bu kurulumdan sonra linux-zen veya linux-lts ile açarsanız NVIDIA kartı çalışmaz. Günlük kullanım için `linux` kernelini seçin. `linux` yüklü değilse `nvidia-open` onu da kurar.
+- **NVIDIA 580xx (GTX 900/10 serisi):** Düz Arch'ta desteklenmiyor. AUR'daki `nvidia-580xx-dkms`, EAC paketiyle çakışıyor ve sürümleri uyuşmuyor. `check` bu durumda kurulumu durdurur.
+- **DKMS modülleri EAC açılışında yüklenmez.** EAC kerneli yalnızca kendisiyle birlikte imzalanmış modülleri kabul ediyor. NVIDIA, ZFS ve r8125 için hazır paketler var (`eac-setup` kendisi seçer). VirtualBox gibi diğerleri yalnızca normal açılışta çalışır.
+- **Sürüm bağımlılıkları:** `systemd-boot-cachyos-signed` belirli bir systemd sürümüne, `linux-cachyos-eac-nvidia-open` ise belirli bir NVIDIA sürümüne bağlı. Arch bunları CachyOS'tan önce güncellerse `pacman -Syu` bağımlılık hatası verebilir; CachyOS'un paketi güncellemesini bekleyin. `check` komutu systemd uyuşmazlığını gösterir.
+- **Windows + BitLocker:** Secure Boot anahtarları değiştiği için BitLocker bir kez kurtarma anahtarını sorabilir. Anahtarı önceden Microsoft hesabınızdan bulun. TPM ile açılan LUKS diskler de parola sorar.
+- **EAC açılışında** hazırda bekletme (hibernate) ve kernele dokunan bazı araçlar çalışmaz (lockdown kipi). EAC açılışını yalnızca oyun için kullanın.
+- **Steam Deck** desteklenmiyor.
+
+## Sorun giderme
+
+Önce `./fortnite-arch.sh doctor` çalıştırın; aşağıdakilerin çoğunu kendisi bulur.
+
+| Belirti | Çözüm |
+|---|---|
+| "does not meet Easy Anti-Cheat's requirements" | Büyük ihtimalle normal kernelle açtınız. `uname -r` çıktısı `-cachyos-eac` ile bitmeli. `./fortnite-arch.sh boot` ile açın, sonra `status` ile kontrol edin. |
+| Oyun yükleme ekranında takılıp kalıyor | EAC kernelini kurup henüz onunla açmamışsınızdır. `pkill Fortnite`, ardından `./fortnite-arch.sh boot`. |
+| "Secure Boot Violation", sistem açılmıyor | BIOS'tan Secure Boot'u kapatın, sistemi açın. Anahtarları BIOS'tan temizleyip (Setup Mode) `./fortnite-arch.sh install` ile yeniden kurun. |
+| Normal sistem Secure Boot açıkken açılmıyor | Normal kernel imzasız kalmış. Secure Boot'u geçici kapatıp açın, `install`'u yeniden çalıştırın. |
+| `status`: "Boot was also verified by Database Key" | sbctl, EAC kernelini kendi anahtarınızla da imzalamış. `sudo pacman -Syu`, ardından `./fortnite-arch.sh install`. |
+| EAC açılışında ekran kartı çalışmıyor | NVIDIA modül paketi eksik. `./fortnite-arch.sh check` çıktısındaki NVIDIA satırına bakın. |
+| `pacman -Syu` "systemd=…" veya "nvidia-utils=…" bağımlılık hatası | CachyOS paketi henüz güncellenmemiş. Birkaç gün bekleyin. |
+
+Sorun devam ederse bir [issue](https://github.com/Helyosfer/fortnite-arch/issues) açın ve şunları ekleyin: `./fortnite-arch.sh doctor` çıktısı, EAC açılışındaysanız `./fortnite-arch.sh status` çıktısı, `uname -r` çıktısı ve ekran kartınız.
+
+## Kaldırmak
+
+Normal açılış seçeneğiyle açtığınız sürece EAC kerneli hiçbir şeyi etkilemez. Tamamen kaldırmak için aşağıdaki adımlar var; **henüz denenmedi**, dikkatli olun:
+
+```bash
+sudo pacman -Rns linux-cachyos-eac linux-cachyos-eac-nvidia-open systemd-boot-cachyos-signed cachyos-eac-signing-key
+```
+
+```bash
+sudo rm -f /boot/loader/entries/cachyos-eac.conf /usr/local/bin/eac-setup /usr/local/bin/eac-status /usr/local/share/applications/cachyos-eac-boot.desktop
+```
+
+```bash
+sudo cp /etc/pacman.conf.bak-fortnite-arch /etc/pacman.conf
+```
+
+Alınan snapshot'ları silmek için `snapshot` komutunun sonunda yazdığı komutları kullanın; `/boot/fortnite-arch-GERI-YUKLE.txt` dosyasını da silebilirsiniz.
+
+NVIDIA DKMS sürücüsüne dönmek için `sudo pacman -S nvidia-open-dkms`. Secure Boot'u kullanmak istemiyorsanız BIOS'tan kapatabilirsiniz; Secure Boot anahtarlarınız kayıtlı kalır.
+
+## Projenin durumu
+
+Bu proje yeni. Dürüst olmak gerekirse:
+
+- Elle yapılan kurulum, ASUS TUF dizüstünde test edildi: Arch Linux, KDE Plasma, systemd-boot, Ryzen 7 260 ve RTX 5060 Mobile. Fortnite bu kurulumla çalıştı.
+- `check` komutu ve imzalı paketin doğrulanması bu sistemde test edildi.
+- `doctor` bu sistemde gerçek loglarla test edildi; dünkü donmayı ve yanlış kernel denemesini doğru buldu. `fix` onaylara "hayır" verilerek denendi. Log ayrıştırma, disk düzeni tanıma ve geri yükleme talimatı için otomatik testler var (`bash tests/run.sh`).
+- `snapshot`, `sudo` gerektirdiği için henüz yalnızca bir kez, geliştiricinin makinesinde çalıştırılacak; **geri yükleme hiç denenmedi**. Bu yüzden sürüm "ön sürüm" (pre-release) olarak işaretli.
+- `install` komutu henüz **temiz bir Arch kurulumunda baştan sona denenmedi**. Asıl işi yapan `eac-setup` CachyOS'ta yaygın olarak kullanılıyor, ama düz Arch'ta deneyiminizi issue olarak paylaşırsanız çok yardımcı olur.
+- Limine, rEFInd ve GRUB `eac-setup` tarafından destekleniyor, ancak bu repoyla denenmedi.
+
+## Sisteminiz farklıysa
+
+Bu repoyu ve aldığınız hatayı bir yapay zekâ asistanına verip kendi sisteminize uyarlatabilirsiniz. **Ancak yapay zekâ hata yapabilir:** var olmayan paket adları uydurabilir veya sisteminize uymayan komutlar önerebilir. Önerilen komutları ne yaptığını anlamadan çalıştırmayın ve CachyOS wiki'sinden teyit edin.
+
+## Kaynaklar
+
+- [CachyOS wiki: Easy Anti-Cheat (Linux v2)](https://wiki.cachyos.org/configuration/easy_anti_cheat/)
+- [CachyOS wiki: Secure Boot Setup](https://wiki.cachyos.org/configuration/secure_boot_setup/)
+- [CachyOS Kasım 2026 sürüm notları](https://cachyos.org/blog/2611-november-release/)
+- [`eac-setup` kaynak kodu (CachyOS-Settings, GPL-3.0)](https://github.com/CachyOS/CachyOS-Settings/blob/master/usr/bin/eac-setup)
+
+## Lisans
+
+[MIT](LICENSE). Bu repo `eac-setup`'ı içermez; kurulum sırasında CachyOS'un imzalı paketinden indirir. `eac-setup`, CachyOS tarafından GPL-3.0 lisansıyla yayınlanmaktadır.
+
+Bu proje CachyOS veya Epic Games ile bağlantılı değildir. Fortnite ve Easy Anti-Cheat, Epic Games, Inc.'in ticari markalarıdır.
+
+```
+
+`docs/superpowers/plans/2026-12-11-doctor-snapshot-fix.md`:
+
+```md
+# doctor / snapshot / fix Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Add `doctor`, `snapshot`, `fix` to `fortnite-arch.sh`, snapshot before `install`, ship v0.2.0 as a pre-release.
+
+**Architecture:** Everything stays in the single `fortnite-arch.sh` (existing pattern). External commands that tests must fake go through thin wrappers (`_journal`, `_findmnt`, `_lsblk`, `_bootctl_esp`, `_uname_r`) and overridable path variables. Commands that must keep `set -e` while called from `||` (`snapshot` from `install`/`fix`) run as a child process: `bash "$SELF" snapshot`.
+
+**Tech Stack:** Bash 5, journalctl, btrfs-progs, bsdtar, findmnt/lsblk, shellcheck. Tests: plain Bash in `tests/run.sh` (no framework).
+
+**Spec:** `docs/superpowers/specs/2026-12-11-doctor-snapshot-fix-design.md`
+
+## Global Constraints
+
+- `set -euo pipefail`; never `cmd | grep -q`: capture to a variable first. `LC_ALL=C` for parsed output.
+- No new dependencies. Script refuses to run as root. Must stay `source`-able.
+- `doctor` never writes and never calls `as_root`.
+- Every system change asks first (`confirm`, default No), except `fix`'s snapshot question (default Yes).
+- Exit codes: `doctor` 1 only when `check_system` reports `[ HATA ]`; `snapshot` 0 full, 3 partial (no root snapshot), 1 failure.
+
+## Review Focus
+
+1. Journal unreadable → log checks print "atlandı", never "temiz". Test: `test_journal_unreadable`.
+2. Game session that ends right after an Xid must NOT count as clean. Test: `test_xid_session_containing_xid_not_clean`.
+3. Unsupported disk layouts (subvolid pin, LUKS, ESP not /boot, nested/top-level subvol, ext4) → partial mode with a reason. Tests: `test_layout_*`.
+4. Old Epic log with errors, newest clean → no finding. Test: `test_epic_newest_only`.
+5. `boot.tar` must not contain `EFI/Microsoft`; restore text must never wipe the ESP. Test: `test_restore_text`.
+
+---
+
+### Task 1: Test harness + `doctor`
+
+**Files:** Modify `fortnite-arch.sh`; Create `tests/run.sh`; Modify `.github/workflows/shellcheck.yml` (run `bash tests/run.sh`, shellcheck it too).
+
+**Interfaces (produces):**
+- `check_system` → returns number of HATA via exit status 0/1 (old `cmd_check` body minus final line); `cmd_check` wraps it.
+- `FIXES=()` (IDs: `NVIDIA_PM`, `LAUNCHER_VKD3D`, `KERNEL`), `MANUAL=()` (strings) filled by `cmd_doctor`.
+- `collect_events` → stdout lines `EPOCH TYPE PID EAC` (TYPE ∈ `X` Xid109, `S` session start, `E` "monitored game(s) exited", `N` "no active game"; EAC 1 if that boot ran `*cachyos-eac*`). Xid only from boots 0 and -1; EAC lines from boots whose last entry ≥ 7 days ago.
+- `analyze_events` (stdin = events) → prints `XID_LAST= XID_RESOLVED= NOGAME_LAST= NOGAME_RESOLVED=`; clean session = has S and E, no X in [S,E]; Xid resolved ⇔ a clean session starts after last X; nogame resolved ⇔ an E with EAC=1 after last N.
+- `fortnite_rhi FILE` → `dx12 | dx11 | perf | unknown:<raw> | none`.
+- `latest_epic_log` → newest `EpicGamesLauncher_*.log` path or empty.
+- `journal_readable` → 0 iff `_journal -k -n1 -q` prints something.
+
+- [ ] Tests: `test_analyze_resolved` (X at 100, session S200/E300 → resolved), `test_xid_session_containing_xid_not_clean` (S50, X100, E150 → not resolved), `test_nogame_resolved_by_eac_session`, `test_rhi_values` (sm6→dx12, PreferredRHI=dx11→dx11, es31→perf, missing→none), `test_epic_newest_only`, `test_journal_unreadable`, `test_doctor_kernel_info_not_error` (eac installed, running zen → rc 0, FIXES contains KERNEL).
+- [ ] Run, see failures; implement; run `bash tests/run.sh` → all PASS; run real `./fortnite-arch.sh doctor` on this machine → Xid shown as resolved, rc 0.
+- [ ] shellcheck clean; commit.
+
+### Task 2: `snapshot`
+
+**Interfaces (produces):** `snapshot_layout` sets `SNAP_MODE` (`btrfs|partial`), `SNAP_REASON`, `ROOT_DEV`, `ROOT_SUBVOL` (e.g. `@`), `ROOT_UUID`, `ESP_UUID`; `render_restore TS` prints restore text; `cmd_snapshot`.
+
+- [ ] Tests: `test_layout_supported` (`/dev/x[/@]`, cmdline `rootflags=subvol=@`, ESP `/boot`, no crypt), `test_layout_subvolid`, `test_layout_crypt`, `test_layout_esp_efi`, `test_layout_nested` (`[/@/.snapshots/1/snapshot]`), `test_layout_ext4`, `test_restore_text` (contains `mv /mnt/@ /mnt/@.bozuk-TS`, `var/lib/sbctl`, both UUIDs; does not contain `-delete`).
+- [ ] Implement: temp mount `subvolid=5`, `trap` unmount; `@fortnite-arch/TS/{root,boot.tar,paketler.txt,GERI-YUKLE.txt}`; `bsdtar --exclude './EFI/Microsoft'`; free space ≥ 2× `du -sb /boot`; copy text to `/boot/fortnite-arch-GERI-YUKLE.txt`; print text; list snapshots + delete hint. Partial: `/var/backups/fortnite-arch/TS/`, exit 3.
+- [ ] Tests PASS, shellcheck, commit. (Real run needs sudo: left to the user.)
+
+### Task 3: `fix`, `install` hook, `nvidia-fix` refactor, README, release
+
+- [ ] Split `cmd_nvidia_fix` into `fix_nvidia_pm` and `fix_launcher_vkd3d`; `cmd_nvidia_fix` calls both.
+- [ ] `cmd_fix`: doctor → if FIXES empty "Yapılacak bir şey yok" → snapshot question if NVIDIA_PM present → NVIDIA_PM, LAUNCHER_VKD3D, KERNEL (`cmd_boot`) each confirmed → print MANUAL.
+- [ ] `cmd_install`: after risk confirm, `bash "$SELF" snapshot`; rc 3 or 1 → confirm continue without full snapshot.
+- [ ] Test `test_fix_nothing_to_do`. README: new commands, "Snapshot ve geri yükleme", SHA256 verify; VERSION=0.2.0.
+- [ ] Push, CI green, `gh release create v0.2.0 --prerelease` with `fortnite-arch.sh` + `SHA256SUMS`.
+
+```
+
+`docs/superpowers/specs/2026-12-11-doctor-snapshot-fix-design.md`:
+
+```md
+# Tasarım: `doctor`, `snapshot` ve `fix` komutları (v0.2.0)
+
+Tarih: 2026-12-11 · Durum: onay bekliyor
+
+## Amaç ve neden
+
+Kullanıcı Arch Linux'ta Fortnite'ı çalıştırırken üç tür sorunla karşılaştı: yanlış kernel
+(oyun hiç açılmadı), EAC gereksinimleri (Secure Boot, imzalı kernel) ve NVIDIA donması
+(Xid 109). Bunların her biri loglarda iz bırakıyor ama okuması zor. İstenen şey:
+
+- sistemi ve ekran kartını tanıyan,
+- loglardaki bilinen hataları bulup ne anlama geldiğini Türkçe söyleyen,
+- düzeltilebilecekleri onay alarak düzelten,
+- değişiklikten önce geri dönüş noktası (snapshot) alan
+
+bir araç. Kurulum hâlâ yalnızca bir donanımda denendiği için **güvenlik, otomasyondan önce
+gelir**: hiçbir değişiklik sorulmadan yapılmaz, sistemi değiştirmeyen komutlar ayrı tutulur.
+
+## Hedefler
+
+1. `doctor`: hiçbir şey değiştirmeden, root gerektirmeden sistemi ve logları inceler, her
+   bulgu için kanıt ve çözüm yazar.
+2. `snapshot`: kökün salt okunur Btrfs snapshot'ını alır, `/boot` (EFI bölümü) içeriğini
+   arşivler, paket listesini ve adım adım geri yükleme talimatını yanına yazar.
+3. `fix`: `doctor`'ın düzeltilebilir bulgularını tek tek, onay alarak uygular; root gerektiren
+   ilk değişiklikten önce snapshot önerir.
+4. `install`, başlamadan önce `snapshot` alır.
+5. GitHub Release v0.2.0: `fortnite-arch.sh` ve `SHA256SUMS`.
+
+## Hedef olmayanlar
+
+- AUR paketi (ileride yalnızca betiği kuran bir paket olarak düşünülebilir).
+- BIOS'taki Secure Boot anahtarlarını yedeklemek veya geri yüklemek (diskte değiller).
+- Fortnite'ın ayar dosyasını (`GameUserSettings.ini`) değiştirmek: oyun açıkken üzerine
+  yazılabilir; DX12 seçimi kullanıcıya oyun içinden yaptırılır.
+- Fortnite ile ilgisiz donanım sorunları (ör. bu makinedeki rtw89 Wi-Fi hatası).
+- Snapshot'ları otomatik silmek veya otomatik geri yüklemek.
+- Snapper/Timeshift kurmak veya yapılandırmak.
+
+## Kaçınılacaklar (teknik olarak çalışsa bile başarısızlık sayılır)
+
+- Kullanıcıya sormadan sistem dosyası değiştirmek veya yeniden başlatmak.
+- Snapshot alınamadığı hâlde "yedek alındı" demek.
+- `doctor`'ın root istemesi ya da bir şey yazması.
+- Eski (çözülmüş) bir hatayı güncelmiş gibi göstermek: her bulgu tarihini yazar.
+
+## Kısıtlar
+
+- Bash, `set -euo pipefail`; çıktılar `komut | grep -q` yerine önce değişkene alınır
+  (pipefail tuzağı). Çıktısı ayrıştırılan komutlar `LC_ALL=C` ile çalışır.
+- Yeni bağımlılık yok: `btrfs-progs`, `bsdtar` (libarchive), `journalctl`, `findmnt`
+  Arch'ta zaten var. `lspci` olmayabilir; ekran kartı `/sys/bus/pci` üzerinden okunur.
+- shellcheck CI'ı geçmeli. Betik `source` edilebilir kalmalı (testler için).
+- Betik root olarak çalıştırılamaz (mevcut kural); root işlemleri `as_root` ile.
+
+## Değerlendirilen yollar
+
+| Yol | Ne | Neden seçilmedi / seçildi |
+|---|---|---|
+| A | Betiğe `doctor`, `snapshot`, `fix` eklemek; GitHub Release | **Seçildi.** Her adım görünür ve onaylı; sistemi değiştirmeyen kısım ayrı. |
+| B | Her şeyi otomatik düzelten kurulum | BIOS Setup Mode adımı otomatikleşemez; tek donanımda denendi. |
+| C | AUR paketi | Paket kurulumu soru soramaz, BIOS'a giremez; Secure Boot anahtarı değiştirmemeli. |
+
+## Tasarım
+
+### Ortak: bulgu modeli
+
+Her bulgu bir satır üretir:
+
+```
+    [ UYARI ] NVIDIA donması (Xid 109) görüldü: 10 Ara 16:13, GameThread
+              Kanıt: journalctl -k -b 0
+              Çözüm: ./fortnite-arch.sh fix  (NVIDIA_PM, LAUNCHER_VKD3D) + oyunda DirectX 12
+```
+
+`doctor` bulguları bir diziye (`FINDINGS`) kimlikleriyle ekler; `fix` aynı fonksiyonu
+çağırıp bu diziyi okur. Çıkış kodu: `[ HATA ]` varsa 1, yoksa 0.
+
+### `doctor` (root yok, yazma yok)
+
+Bölüm 1, **Sistem**: `cmd_check`'in mevcut kontrolleri (yeniden kullanılır, kod
+kopyalanmaz) ve ek olarak:
+
+| Kimlik | Kontrol | Kaynak | Düzeltilebilir mi |
+|---|---|---|---|
+| GPU | Ekran kartları ve hibrit mi | `/sys/bus/pci/devices/*/{class,vendor}` (0x03xxxx; 10de NVIDIA, 1002 AMD, 8086 Intel) | Bilgi |
+| KERNEL | Çalışan kernel EAC mi (`uname -r` içinde `cachyos-eac`), EAC kerneli kurulu mu | `uname -r`, `pacman -Q linux-cachyos-eac` | `fix`: `boot` önerir (yeniden başlatır, ayrıca sorar) |
+| LOCKDOWN | `integrity` seçili mi, BPF LSM var mı (yalnızca EAC kernelindeyken) | `/sys/kernel/security/{lockdown,lsm}` | Bilgi (`status` önerilir) |
+| JOURNAL | Kullanıcı sistem journal'ını okuyabiliyor mu: `journalctl -k -n1 -q` **çıktı veriyor mu** (çıkış kodu yetmez; yetkisiz kullanıcıda da 0 döner) | `journalctl` | Bilgi; okunamazsa log kontrolleri "atlandı (journal okunamıyor; wheel veya systemd-journal grubu gerekir)" der, temiz sonuç göstermez |
+
+**Önem dereceleri:** `[ HATA ]` (çıkış kodu 1) yalnızca `cmd_check`'in mevcut engelleri içindir.
+KERNEL "EAC kerneli kurulu değil" ise UYARI; "şu an EAC kernelinde değilsiniz" ise bilgi
+(günlük kullanımda normal durum, her açılışta hata vermemeli). Log bulguları UYARI'dır.
+
+Bölüm 2, **Loglar**. Zaman aralıkları: kernel logu için şu anki ve bir önceki açılış
+(`-b 0`, `-b -1`); EAC servis logu için son 7 gün; Epic için en yeni log dosyası. Her
+bulgu en son tarihini yazar.
+
+**Çözülmüş sayma kuralı:** Bir Xid 109 bulgusundan **sonra**, aynı veya daha yeni bir
+açılışta Xid'siz biten bir oyun oturumu varsa (EAC logunda `monitored game(s) exited` ve
+o oturum süresince yeni Xid yok), bulgu `[ TAMAM ]` olarak "en son <tarih>'te görüldü,
+sonraki oturumlarda tekrarlamadı" diye yazılır; düzeltme önerilmez. Bu makinede beklenen
+sonuç budur (16:13'teki Xid'den sonra 16:36, 18:15 ve 11 Ara oturumları temiz).
+EAC_NO_GAME için de aynı kural: sonrasında EAC kernelinde başarılı bir oturum varsa
+çözülmüş sayılır.
+
+| Kimlik | Belirti | Kaynak | Anlamı / çözüm |
+|---|---|---|---|
+| EAC_NO_GAME | `Service shutting down: no active game` EAC olmayan bir açılışta | `journalctl -t easyanticheat_eos` + o açılışın kerneli | Oyun yanlış kernelde açılmış → `boot` |
+| XID109 | `NVRM: Xid ... 109 ... CTX SWITCH TIMEOUT` | `journalctl -k -b 0` ve `-b -1` | Donma → NVIDIA_PM + LAUNCHER_VKD3D + DX12. `NVIDIA_PM_CONF` varken de görüldüyse "güç ayarı tek başına yetmedi" der |
+| EPIC_PROTON | `PROTON_RUNTIME_MISSING` | En yeni Epic log dosyası (`~/.local/share/com.epicgames.eglv2/logs/`) | Başlatıcının istediği Proton'u indirmek (Epic kendisi sorar) |
+| EPIC_LINUX | `FORTNITE_LINUX_UNAVAILABLE` | Aynı | EAC gereksinimleri karşılanmamış / yanlış kernel |
+| GAME_EXIT | `Game session ended exit_code_hex` sıfır değil | Aynı | Bilgi, kodu yazar |
+
+Yalnızca **en yeni** Epic log dosyasına bakılır; eski dosyalardaki çözülmüş hatalar
+gösterilmez.
+
+Bölüm 3, **Oyun ayarları**:
+
+| Kimlik | Kontrol | Kaynak | Çözüm |
+|---|---|---|---|
+| RHI | `[D3DRHIPreference]` altında `PreferredRHI` / `PreferredFeatureLevel` | `.../compatdata/Fortnite/pfx/.../GameUserSettings.ini` | `sm6` veya `dx12` → DX12 (bu makinede çalışan); `dx11` veya `es31` → "Performans/DX11 olabilir, oyun içinden DirectX 12 seçin". Tanınmayan değer ham hâliyle yazılır |
+| NVIDIA_PM | NVIDIA varsa `NVIDIA_PM_CONF` mevcut mu | dosya | `fix` |
+| LAUNCHER_VKD3D | NVIDIA varsa Epic kısayolunda `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` var mı | `~/.local/share/applications/epic-games-launcher.desktop` | `fix` |
+
+### `snapshot`
+
+Akış:
+
+1. Kökün dosya sistemini `findmnt -no FSTYPE,SOURCE /` ile bulur. Kaynak
+   `/dev/X[/@]` biçiminde; aygıt ve alt birim adı (`@`) buradan ayrılır.
+
+   **Desteklenen düzen (yalnızca bu):** kök Btrfs, üst düzeyin hemen altındaki adlı bir alt
+   birim (`/@` gibi; iç içe değil, `subvolid=5` değil), `/proc/cmdline` içinde
+   `rootflags=subvol=` var, `subvolid=` ne cmdline'da ne fstab'da geçiyor, kök aygıtı
+   LUKS/dm-crypt değil (`lsblk -no TYPE` içinde `crypt` yok), EFI bölümü `/boot`'a
+   bağlı (`bootctl --print-esp-path` = `/boot`), `/usr`, `/etc`, `/var`, `/var/lib`,
+   `/var/lib/pacman` ayrı bağlı değil, kökte etkin swap dosyası yok (kod incelemesinde
+   eklendi). Bunlardan biri tutmazsa kök snapshot'ı
+   **alınmaz**, 3. adımdaki Btrfs olmayan yol izlenir ve nedeni yazılır. Diğer düzenler
+   için ayrı geri yükleme talimatı yazılmaz (yanlış talimat, talimatsızlıktan tehlikeli).
+
+2. **Btrfs ise ve düzen destekleniyorsa:** üst düzeyi (`subvolid=5`) geçici bir klasöre bağlar
+   (`mktemp -d`, `trap` ile mutlaka ayırır), şu düzeni kurar:
+
+   ```
+   <btrfs üst düzey>/
+     @fortnite-arch/            (sıradan klasör, sistemde bağlı değil)
+       2026-12-11_19-30-00/
+         root/                  (@'nin salt okunur snapshot'ı)
+         boot.tar               (/boot içeriği, bsdtar)
+         paketler.txt           (pacman -Q)
+         GERI-YUKLE.txt         (bu makineye özel komutlar: UUID, alt birim adı)
+   ```
+
+   Not: `@home`, `@log`, `@pkg` gibi ayrı alt birimler ve `@` içindeki iç içe alt birimler
+   (`/var/lib/machines`, Docker vb.) snapshot'a girmez; ev klasörü etkilenmez ve bu
+   bilinçli bir tercih. `GERI-YUKLE.txt` bunu yazar.
+
+   `boot.tar`, `EFI/Microsoft` klasörünü **içermez** (Windows önyükleyicisine dokunulmaz).
+
+   `GERI-YUKLE.txt`, sistem bozulduğunda bağlanmamış bir alt birimin içinde kalıp
+   okunamaz. Bu yüzden: snapshot bitince ekrana tamamı basılır ("telefonunuzla fotoğrafını
+   çekin veya bir USB'ye kaydedin" uyarısıyla) ve bir kopyası EFI bölümüne
+   (`/boot/fortnite-arch-GERI-YUKLE.txt`) yazılır; FAT32 her kurtarma ortamından okunur.
+3. **Btrfs değilse:** kök snapshot'ı alınamaz. Yine de `boot.tar`, `paketler.txt` ve
+   `GERI-YUKLE.txt` `/var/backups/fortnite-arch/<zaman>/` altına yazılır, büyük bir
+   `[ UYARI ]` verilir. `install` bu durumda devam için ayrıca onay ister.
+4. Yer kontrolü: `/boot` boyutunun iki katı boş yer yoksa durur.
+5. Sonunda mevcut snapshot'ları listeler ve silme komutunu gösterir (silmez).
+
+`GERI-YUKLE.txt` (Arch kurulum USB'sinden):
+
+```
+mount -o subvolid=5 UUID=<kök-uuid> /mnt
+mv /mnt/@ /mnt/@.bozuk-<zaman>
+btrfs subvolume snapshot /mnt/@fortnite-arch/<zaman>/root /mnt/@
+# Secure Boot imza anahtarları: BIOS'a kayıtlı olanlarla eşleşen anahtarlar yeni
+# sistemde kalsın (yoksa kernel imzalanamaz, install yeniden Setup Mode ister)
+rm -rf /mnt/@/var/lib/sbctl
+cp -a /mnt/@.bozuk-<zaman>/var/lib/sbctl /mnt/@/var/lib/sbctl   # varsa
+mount UUID=<esp-uuid> /mnt/@/boot
+bsdtar -xf /mnt/@fortnite-arch/<zaman>/boot.tar -C /mnt/@/boot   # üzerine yazar, silmez
+umount -R /mnt ; reboot
+```
+
+Talimatın altında açıklamalar:
+- EFI bölümü silinmez, yalnızca yedekteki dosyalar üzerine yazılır. Sonradan eklenen
+  dosyalar (ör. `vmlinuz-linux-cachyos-eac`, `loader/entries/cachyos-eac.conf`) kalır;
+  zararsızdır, istenirse elle silinir.
+- BIOS'taki Secure Boot anahtarları bu yedeğin içinde değildir. Açılışta Secure Boot
+  hatası alırsanız BIOS'ta Secure Boot'u kapatın.
+- `@.bozuk-<zaman>` her şey yolundaysa sonra silinebilir: `btrfs subvolume delete`.
+- İç içe alt birimler (varsa) `@.bozuk-<zaman>` içinde kalır.
+
+Bu talimat **test edilmedi** olarak işaretlenir.
+
+### `fix`
+
+1. `doctor`'ı çalıştırır (çıktısını gösterir).
+2. Düzeltilebilir bulgu yoksa "yapılacak bir şey yok" der ve çıkar.
+3. Root gerektiren bir düzeltme varsa, ilkinden önce "Önce snapshot alınsın mı? [E/h]"
+   sorar (varsayılan evet).
+4. Sıra: NVIDIA_PM → LAUNCHER_VKD3D → KERNEL. Her biri ayrı onay. KERNEL en sonda,
+   çünkü yeniden başlatır.
+5. Sonunda düzeltilemeyenleri (RHI, EPIC_*, 580xx, DKMS…) "elle yapılacaklar" olarak
+   listeler.
+
+`nvidia-fix` geriye dönük uyumluluk için kalır ve aynı fonksiyonları çağırır.
+
+### `install` değişikliği
+
+Risk onayından hemen sonra `snapshot` çalışır. Snapshot başarısız olursa kurulum durur
+(kullanıcı "snapshot olmadan devam" derse sürer).
+
+### Sürüm ve yayın
+
+- `VERSION=0.2.0`, README'ye yeni komutlar ve "Snapshot ve geri yükleme" bölümü.
+- Etiket `v0.2.0`; `gh release create --prerelease` ile `fortnite-arch.sh` ve
+  `SHA256SUMS` yüklenir. README'ye indirip `sha256sum -c` ile doğrulama komutu eklenir.
+- **Ön sürüm (pre-release)** olarak yayınlanır: `snapshot` ve geri yükleme gerçek
+  makinede denenene kadar "kararlı" etiketi verilmez. Kullanıcı `snapshot`'ı kendi
+  makinesinde çalıştırıp sonucu doğruladıktan sonra pre-release işareti kaldırılır.
+
+## Test
+
+- `doctor`: bu makinede gerçek çalıştırma (root gerekmez). Ek olarak sahte girdilerle:
+  Xid'li/Xid'siz kernel logu, `es31`/`sm6` ini, PROTON_RUNTIME_MISSING içeren log,
+  journal okunamaz durumu. Komutlar (`journalctl`, `uname`) fonksiyon üzerinden çağrılır
+  ki testte `source` edilip taklit edilebilsin.
+- `snapshot`: root gerektirdiği için asıl çalıştırmayı kullanıcı yapar; betik tarafında
+  yol ayrıştırma ve `GERI-YUKLE.txt` üretimi saf fonksiyon olarak test edilir. Mümkünse
+  bir loopback Btrfs imajında (`truncate` + `mkfs.btrfs`) uçtan uca denenir; bu da root
+  ister, kullanıcıya sorulur.
+- `fix`: onaylara "hayır" verilerek akış denenir; "evet" yolu kullanıcının makinesinde
+  zaten uygulanmış ayarlar için "zaten ayarlı" demeli.
+- shellcheck + `bash -n`, CI'da.
+
+## Tasarımı yazanın kendi verdiği kararlar (kullanıcı kontrol etsin)
+
+İnceleme sonrası eklendi; kullanıcı onaylamadan önce bunları görmeli:
+
+1. Snapshot yalnızca basit düzende (Btrfs `@` + EFI `/boot`, LUKS yok) alınır; başka
+   düzenlerde yalnızca `/boot` yedeği ve paket listesi.
+2. Xid 109 ve "no active game" bulguları, sonrasında temiz bir oyun oturumu varsa
+   "çözülmüş" sayılır.
+3. Geri yüklemede Secure Boot imza anahtarları (`/var/lib/sbctl`) yeni sisteme taşınır.
+4. Geri yükleme EFI bölümünü silmez, Windows dosyalarına dokunmaz.
+5. Geri yükleme talimatı ekrana basılır ve EFI bölümüne de kopyalanır.
+6. Sürüm, ön sürüm (pre-release) olarak yayınlanır.
+7. "EAC kernelinde değilsiniz" hata değil, bilgi satırıdır.
+
+## Uygulayana kalanlar
+
+- Bulgu dizisinin tam veri yapısı, yardımcı fonksiyon adları.
+- Zaman damgası biçimi, renkler.
+- `es31` değerinin Fortnite'ta gerçekten Performans moduna karşılık geldiği bu makinede
+  doğrulanamadı; mesaj "olabilir" diye yazılmalı.
+
+```
+
+`fortnite-arch.sh`:
+
+```sh
+#!/usr/bin/env bash
+# fortnite-arch: Arch Linux'ta Fortnite için Easy Anti-Cheat Linux v2 kurulumu.
+#
+# Asıl işi CachyOS'un kendi eac-setup betiği yapar (Secure Boot anahtarları,
+# imzalı kernel, açılış girdisi). Bu betik onun etrafında yalnızca şunları yapar:
+#   1. sistemi kontrol eder (check),
+#   2. CachyOS deposunu /etc/pacman.conf dosyasının SONUNA ekler,
+#   3. NVIDIA DKMS sürücüsünü EAC kerneliyle uyumlu pakete geçirir,
+#   4. eac-setup ve eac-status betiklerini CachyOS'un imzalı cachyos-settings
+#      paketinden çıkarıp /usr/local/bin altına kurar (paketin geri kalanını,
+#      yani CachyOS'un sistem ayarlarını kurmaz),
+#   5. eac-setup'ı çalıştırır.
+#
+# Ayrıca: doctor (logları okuyup bilinen hataları bulur, hiçbir şey değiştirmez),
+# snapshot (kökün Btrfs snapshot'ı ve /boot yedeği), fix (doctor'ın bulduklarını
+# onay alarak düzeltir).
+#
+# Kullanım: ./fortnite-arch.sh check | doctor | snapshot | install | fix | boot | status | nvidia-fix | help
+
+set -euo pipefail
+
+VERSION=0.2.0
+
+CACHY_KEY=882DCFE48E2051D48E2562ABF3B607488DB35A47
+# shellcheck disable=SC2016  # $arch ve $repo pacman.conf içinde kalmalı
+CACHY_SERVER='https://mirror.cachyos.org/repo/$arch/$repo'
+CACHY_MARK='# fortnite-arch: CachyOS deposu (EAC kerneli için)'
+PACMAN_CONF=${PACMAN_CONF:-/etc/pacman.conf}
+OS_RELEASE=${OS_RELEASE:-/etc/os-release}
+PACMAN_BACKUP=/etc/pacman.conf.bak-fortnite-arch
+BIN_DIR=/usr/local/bin
+EAC_LAUNCHER=/usr/local/share/applications/cachyos-eac-boot.desktop
+EFI_GLOBAL=8be4df61-93ca-11d2-aa0d-00e098032b8c
+NVIDIA_PM_CONF=/etc/modprobe.d/nvidia-no-runtime-pm.conf
+EPIC_DIR=${EPIC_DIR:-$HOME/.local/share/com.epicgames.eglv2}
+EPIC_APPIMAGE=$HOME/Applications/EpicGamesLauncher.AppImage
+EPIC_DESKTOP=$HOME/.local/share/applications/epic-games-launcher.desktop
+FORTNITE_INI_REL=compat/compatdata/Fortnite/pfx/drive_c/users/steamuser/AppData/Local/FortniteGame/Saved/Config/WindowsClient/GameUserSettings.ini
+VKD3D_FIX=VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains
+CMDLINE_FILE=${CMDLINE_FILE:-/proc/cmdline}
+FSTAB=${FSTAB:-/etc/fstab}
+SECURITY_DIR=${SECURITY_DIR:-/sys/kernel/security}
+PCI_DIR=${PCI_DIR:-/sys/bus/pci/devices}
+SNAP_DIR_NAME=@fortnite-arch
+PARTIAL_BACKUP_DIR=/var/backups/fortnite-arch
+RESTORE_COPY_NAME=fortnite-arch-GERI-YUKLE.txt
+SELF=$(readlink -f "${BASH_SOURCE[0]}")
+
+# doctor'ın doldurduğu durum (fix de okur)
+FIXES=() MANUAL=() XID_ACTIVE=0 HAS_NVIDIA=0 GPU_COUNT=0
+
+# Testlerde taklit edilebilsin diye dış komutlar bu sarmalayıcılardan çağrılır.
+_journal()     { LC_ALL=C journalctl --no-pager "$@"; }
+_uname_r()     { uname -r; }
+_findmnt()     { findmnt "$@"; }
+_lsblk()       { lsblk "$@"; }
+_bootctl_esp() { bootctl --print-esp-path 2>/dev/null || echo '?'; }
+_swapon()      { swapon --show=NAME,TYPE --noheadings --raw 2>/dev/null || true; }
+
+if [ -t 1 ]; then
+    C_OK=$'\e[32m' C_WARN=$'\e[33m' C_BAD=$'\e[31m' C_STEP=$'\e[1;36m' C_END=$'\e[0m'
+else
+    C_OK='' C_WARN='' C_BAD='' C_STEP='' C_END=''
+fi
+
+step() { echo; echo "${C_STEP}==> $*${C_END}"; }
+ok()   { echo "    ${C_OK}[ TAMAM ]${C_END} $*"; }
+warn() { echo "    ${C_WARN}[ UYARI ]${C_END} $*"; }
+bad()  { echo "    ${C_BAD}[ HATA  ]${C_END} $*"; }
+info() { echo "              $*"; }
+die()  { echo "${C_BAD}Hata:${C_END} $*" >&2; exit 1; }
+
+confirm() {
+    local answer
+    read -r -p "    $* [e/H] " answer
+    [[ "$answer" == [eEyY]* ]]
+}
+
+# Varsayılanı "evet" olan soru
+confirm_yes() {
+    local answer
+    read -r -p "    $* [E/h] " answer
+    [[ -z "$answer" || "$answer" == [eEyY]* ]]
+}
+
+fmt_time() { date -d "@$1" '+%d.%m %H:%M'; }
+
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo "$@"; fi
+}
+
+# Bir EFI değişkeninin değeri (ilk 4 bayt öznitelik, 5. bayt değer). Okunamazsa "?"
+efivar_value() {
+    local f=/sys/firmware/efi/efivars/$1-$EFI_GLOBAL
+    if [ -r "$f" ]; then od -An -t u1 -j4 -N1 "$f" | tr -d ' '; else echo '?'; fi
+}
+
+has_cachyos_repo() {
+    grep -qE '^[[:space:]]*\[cachyos\]' "$PACMAN_CONF"
+}
+
+installed() {
+    pacman -Qq "$1" >/dev/null 2>&1
+}
+
+# Yüklü kernel paketleri (EAC kerneli hariç)
+other_kernels() {
+    local p
+    for p in $(pacman -Qq 2>/dev/null); do
+        case "$p" in
+            linux | linux-zen | linux-lts | linux-hardened | linux-rt | linux-rt-lts) echo "$p" ;;
+        esac
+    done
+}
+
+# Not: pipefail açıkken "komut | grep -q" yanlış sonuç verebilir (grep erken
+# çıkınca komut SIGPIPE alır; bootctl de /boot'u okuyamayınca hata döner).
+# Bu yüzden çıktılar önce değişkene alınır.
+boot_manager() {
+    local status
+    status=$(LC_ALL=C bootctl status 2>/dev/null || true)
+    if grep -q 'Product: systemd-boot' <<< "$status"; then
+        echo systemd-boot
+    elif installed limine; then
+        echo limine
+    elif installed refind; then
+        echo refind
+    elif installed grub; then
+        echo grub
+    else
+        echo bilinmiyor
+    fi
+}
+
+# ---------------------------------------------------------------- check
+
+check_system() {
+    local fails=0 id sb sm bm esp kernels
+
+    step "Sistem kontrol ediliyor (hiçbir şey değiştirilmez)"
+
+    # shellcheck disable=SC1090
+    id=$(. "$OS_RELEASE" && echo "${ID:-}")
+    case "$id" in
+        arch) ok "Arch Linux" ;;
+        cachyos)
+            bad "CachyOS kullanıyorsunuz, bu betiğe gerek yok. Doğrudan: sudo eac-setup"
+            fails=$((fails + 1)) ;;
+        *)
+            bad "Bu betik yalnızca Arch Linux için yazıldı (bulunan: ${id:-bilinmiyor})"
+            fails=$((fails + 1)) ;;
+    esac
+
+    if [ -d /sys/firmware/efi ]; then
+        ok "UEFI ile açılmış"
+    else
+        bad "Sistem UEFI ile açılmamış (Legacy/CSM). EAC için UEFI şart."
+        fails=$((fails + 1))
+    fi
+
+    if [ "$(cat /sys/class/tpm/tpm0/tpm_version_major 2>/dev/null)" = 2 ]; then
+        ok "TPM 2.0 var"
+    else
+        bad "TPM 2.0 bulunamadı. BIOS'tan açın (AMD fTPM / Intel PTT)."
+        fails=$((fails + 1))
+    fi
+
+    if compgen -G '/sys/firmware/acpi/tables/DMAR*' >/dev/null \
+       || compgen -G '/sys/firmware/acpi/tables/IVRS*' >/dev/null; then
+        ok "IOMMU BIOS'ta açık"
+    else
+        bad "IOMMU kapalı. BIOS'tan açın (AMD: IOMMU / AMD-Vi, Intel: VT-d)."
+        fails=$((fails + 1))
+    fi
+
+    sb=$(efivar_value SecureBoot)
+    sm=$(efivar_value SetupMode)
+    if [ "$sb" = 1 ]; then
+        ok "Secure Boot açık"
+    elif [ "$sm" = 1 ]; then
+        ok "Secure Boot Setup Mode'da (anahtar kaydına hazır)"
+    else
+        warn "Secure Boot kapalı ve Setup Mode'da değil."
+        info "Daha önce sbctl ile anahtar kurmadıysanız BIOS'tan Setup Mode'a alın:"
+        info "  systemctl reboot --firmware-setup"
+    fi
+
+    bm=$(boot_manager)
+    esp=$(_bootctl_esp)
+    case "$bm" in
+        systemd-boot | refind)
+            if [ "$esp" = /boot ]; then
+                ok "Önyükleyici: $bm, EFI bölümü: /boot"
+            else
+                bad "$bm ile EFI bölümü /boot'a bağlı olmalı (şu an: $esp)."
+                fails=$((fails + 1))
+            fi ;;
+        limine) ok "Önyükleyici: Limine" ;;
+        grub) warn "Önyükleyici: GRUB. CachyOS'ta GRUB desteği deneysel." ;;
+        *)
+            bad "Desteklenen önyükleyici bulunamadı (systemd-boot, Limine, rEFInd, GRUB)."
+            fails=$((fails + 1)) ;;
+    esac
+
+    if grep -q '\.snapshots' "$CMDLINE_FILE"; then
+        bad "Sistem bir Btrfs anlık görüntüsünden açılmış. Önce normal sisteminizi açın."
+        fails=$((fails + 1))
+    fi
+
+    if has_cachyos_repo; then
+        ok "[cachyos] deposu pacman.conf'ta var"
+    else
+        info "[cachyos] deposu yok, install sırasında pacman.conf'un sonuna eklenecek."
+    fi
+
+    kernels=$(other_kernels | tr '\n' ' ')
+    if installed nvidia-open-dkms; then
+        warn "nvidia-open-dkms yüklü. EAC'nin NVIDIA paketiyle çakışıyor."
+        info "install, onu nvidia-open ile değiştirecek (sizden onay alarak)."
+        info "nvidia-open YALNIZCA 'linux' kerneli için sürücü içerir. Yüklü kerneller: ${kernels:-yok}"
+        if ! installed linux; then
+            warn "'linux' kerneli yüklü değil; nvidia-open onu da kuracak."
+        fi
+        if [ -n "$(other_kernels | grep -vx linux || true)" ]; then
+            warn "linux-zen/lts gibi diğer kernellerde bundan sonra NVIDIA sürücüsü olmaz."
+        fi
+    elif installed nvidia-open; then
+        ok "NVIDIA: nvidia-open (EAC için linux-cachyos-eac-nvidia-open eklenecek)"
+        if [ -n "$(other_kernels | grep -vx linux || true)" ]; then
+            warn "nvidia-open yalnızca 'linux' kerneli için. Diğer kernellerinizde NVIDIA sürücüsü yok."
+        fi
+    elif grep -q 'nvidia-580xx' <<< "$(pacman -Qq 2>/dev/null)"; then
+        bad "NVIDIA 580xx sürücüsü (GTX 900/10 serisi) düz Arch'ta desteklenmiyor."
+        info "AUR'daki nvidia-580xx-dkms, EAC paketiyle çakışıyor ve sürümleri uyuşmuyor;"
+        info "kurulum normal kernellerinizdeki NVIDIA sürücüsünü silebilir."
+        fails=$((fails + 1))
+    elif installed nvidia || installed nvidia-dkms; then
+        warn "Kapalı kaynak NVIDIA sürücüsü yüklü. eac-setup bunu tanımıyor;"
+        info "EAC açılışında NVIDIA çalışmayabilir."
+    fi
+
+    local dkms_other=''
+    if command -v dkms >/dev/null; then
+        dkms_other=$(dkms status 2>/dev/null | grep -v -i nvidia || true)
+    fi
+    if [ -n "$dkms_other" ]; then
+        warn "Başka DKMS modülleri var. EAC açılışında bunlar yüklenmez:"
+        local line
+        while IFS= read -r line; do info "$line"; done <<< "$dkms_other"
+    fi
+
+    if has_cachyos_repo; then
+        local need have
+        need=$(LC_ALL=C pacman -Si cachyos/systemd-boot-cachyos-signed 2>/dev/null \
+               | sed -n 's/^Depends On *: .*systemd=\([^ ]*\).*/\1/p')
+        have=$(pacman -Q systemd 2>/dev/null | awk '{print $2}')
+        if [ -n "$need" ] && [ "$need" != "$have" ]; then
+            warn "systemd-boot-cachyos-signed systemd $need istiyor, sizde $have var."
+            info "CachyOS paketi güncelleyene kadar kurulum/güncelleme hata verebilir."
+        fi
+    fi
+
+    if [ "$fails" -gt 0 ]; then
+        echo
+        bad "$fails sorun var. Önce [ HATA ] satırlarını düzeltin."
+        return 1
+    fi
+}
+
+cmd_check() {
+    check_system || return 1
+    echo
+    ok "Kurulum için engel görünmüyor. Devam: ./fortnite-arch.sh install"
+}
+
+# ---------------------------------------------------------------- doctor
+
+# Son 7 günün açılışları: "sıra boot-id" satırları
+recent_boots() {
+    local cutoff list
+    cutoff=$(date -d '7 days ago' +%F)
+    list=$(_journal --list-boots 2>/dev/null || true)
+    awk -v c="$cutoff" '$1 ~ /^-?[0-9]+$/ && $8 >= c { print $1, $2 }' <<< "$list"
+}
+
+# Loglardan olay listesi: "ZAMAN TÜR PID EAC"
+#   X: NVIDIA Xid 109 (yalnızca şu anki ve bir önceki açılış)
+#   S: EAC servis oturumunun ilk satırı, E: "monitored game(s) exited",
+#   N: "no active game". EAC=1: o açılış EAC kerneliyle yapılmış.
+collect_events() {
+    local idx id kver eac log xid
+    while read -r idx id; do
+        [ -n "$id" ] || continue
+        kver=$(_journal -b "$id" -k -o cat --grep='^Linux version' 2>/dev/null || true)
+        if [[ "$kver" == *cachyos-eac* ]]; then eac=1; else eac=0; fi
+        log=$(_journal -b "$id" -t easyanticheat_eos -o short-unix 2>/dev/null || true)
+        awk -v k="$eac" -v b="$idx" '
+            match($0, /easyanticheat_eos\[[0-9]+\]/) {
+                pid = b ":" substr($0, RSTART + 18, RLENGTH - 19)
+                t = int($1)
+                if (!(pid in seen)) { seen[pid] = 1; print t, "S", pid, k }
+                if (/monitored game\(s\) exited/) print t, "E", pid, k
+                if (/no active game/) print t, "N", pid, k
+            }' <<< "$log"
+        if [ "$idx" = 0 ] || [ "$idx" = -1 ]; then
+            xid=$(_journal -b "$id" -k -o short-unix --grep='NVRM: Xid .*: 109,' 2>/dev/null || true)
+            awk -v k="$eac" '/^[0-9]/ { print int($1), "X", "-", k }' <<< "$xid"
+        fi
+    done <<< "$(recent_boots)"
+}
+
+# Olayları yorumlar. Temiz oturum: başı ve sonu olan, arasında Xid olmayan oturum.
+# Xid çözülmüş: son Xid'den sonra başlayan temiz bir oturum var.
+# "no active game" çözülmüş: sonrasında EAC kernelinde biten bir oturum var.
+analyze_events() {
+    sort -n | awk '
+        $2 == "X" { x[++nx] = $1 + 0; xl = $1 + 0 }
+        $2 == "S" { if (!($3 in st)) st[$3] = $1 + 0 }
+        $2 == "N" && $4 == 0 { nl = $1 + 0 }
+        $2 == "E" {
+            if ($3 in st) {
+                clean = 1
+                for (i = 1; i <= nx; i++) if (x[i] >= st[$3] && x[i] <= $1 + 0) clean = 0
+                if (clean) cs[++nc] = st[$3]
+            }
+            if ($4 == 1) ee[++ne] = $1 + 0
+        }
+        END {
+            xr = 0; if (xl != "") for (i = 1; i <= nc; i++) if (cs[i] > xl) xr = 1
+            nr = 0; if (nl != "") for (i = 1; i <= ne; i++) if (ee[i] > nl) nr = 1
+            printf "XID_LAST=%s XID_RESOLVED=%d NOGAME_LAST=%s NOGAME_RESOLVED=%d\n", xl, xr, nl, nr
+        }'
+}
+
+# Fortnite görüntü modu: dx12 | dx11 | perf | unknown:<değer> | none
+fortnite_rhi() {
+    local f=$1 rhi fl
+    if [ ! -r "$f" ]; then echo none; return 0; fi
+    rhi=$(sed -n 's/^PreferredRHI=//p' "$f" | tr -d '\r' | tail -n1)
+    fl=$(sed -n 's/^PreferredFeatureLevel=//p' "$f" | tr -d '\r' | tail -n1)
+    if [ "$fl" = es31 ]; then echo perf
+    elif [ "$rhi" = dx11 ]; then echo dx11
+    elif [ "$rhi" = dx12 ] || { [ -z "$rhi" ] && [ "$fl" = sm6 ]; }; then echo dx12
+    elif [ -n "$rhi" ]; then echo "unknown:$rhi"
+    elif [ -n "$fl" ]; then echo "unknown:$fl"
+    else echo none
+    fi
+}
+
+latest_epic_log() {
+    local f newest=''
+    for f in "$EPIC_DIR"/logs/EpicGamesLauncher_*.log; do
+        [ -f "$f" ] || continue
+        if [ -z "$newest" ] || [ "$f" -nt "$newest" ]; then newest=$f; fi
+    done
+    echo "$newest"
+}
+
+# journalctl yetkisiz kullanıcıda da 0 döner; çıktı gelip gelmediğine bakılır.
+journal_readable() {
+    local out
+    out=$(_journal -k -n1 -q 2>/dev/null || true)
+    [ -n "$out" ]
+}
+
+detect_gpus() {
+    local d class vendor name line
+    HAS_NVIDIA=0 GPU_COUNT=0
+    for d in "$PCI_DIR"/*; do
+        [ -r "$d/class" ] || continue
+        class=$(<"$d/class")
+        [[ "$class" == 0x03* ]] || continue
+        vendor=$(<"$d/vendor")
+        case "$vendor" in
+            0x10de) name=NVIDIA; HAS_NVIDIA=1 ;;
+            0x1002) name=AMD ;;
+            0x8086) name=Intel ;;
+            *) name=$vendor ;;
+        esac
+        if command -v lspci >/dev/null; then
+            line=$(lspci -s "${d##*/}" 2>/dev/null || true)
+            if [ -n "$line" ]; then name=${line#*: }; fi
+        fi
+        GPU_COUNT=$((GPU_COUNT + 1))
+        ok "Ekran kartı: $name"
+    done
+    if [ "$GPU_COUNT" -gt 1 ]; then info "Hibrit grafik (iki ekran kartı)."; fi
+}
+
+doctor_kernel() {
+    local k
+    k=$(_uname_r)
+    if ! installed linux-cachyos-eac; then
+        warn "EAC kerneli (linux-cachyos-eac) kurulu değil."
+        info "Kurmak için: ./fortnite-arch.sh install"
+        return 0
+    fi
+    if [[ "$k" == *cachyos-eac* ]]; then
+        ok "EAC kerneliyle açılmış ($k)"
+    else
+        info "Şu an EAC kernelinde değilsiniz ($k). Günlük kullanımda bu normal."
+        info "Oyun için: ./fortnite-arch.sh boot"
+        FIXES+=(KERNEL)
+    fi
+}
+
+doctor_lockdown() {
+    [[ "$(_uname_r)" == *cachyos-eac* ]] || return 0
+    local lockdown lsm
+    lockdown=$(cat "$SECURITY_DIR/lockdown" 2>/dev/null || true)
+    lsm=$(cat "$SECURITY_DIR/lsm" 2>/dev/null || true)
+    if [[ "$lockdown" == *'[integrity]'* ]]; then
+        ok "Kernel lockdown: integrity"
+    else
+        warn "Kernel lockdown integrity değil (${lockdown:-okunamadı}). Ayrıntı: ./fortnite-arch.sh status"
+    fi
+    if [[ ",$lsm," == *,bpf,* ]]; then
+        ok "BPF LSM etkin"
+    else
+        warn "BPF LSM etkin değil (${lsm:-okunamadı}). Ayrıntı: ./fortnite-arch.sh status"
+    fi
+}
+
+doctor_logs() {
+    step "Loglar (son 7 gün; biraz sürebilir)"
+    if ! journal_readable; then
+        warn "Sistem logları okunamıyor; log kontrolleri atlandı."
+        info "Kullanıcınızın wheel veya systemd-journal grubunda olması gerekir."
+    else
+        local res xl xr nl nr
+        res=$(collect_events | analyze_events)
+        read -r xl xr nl nr <<< "$res"
+        xl=${xl#XID_LAST=} xr=${xr#XID_RESOLVED=} nl=${nl#NOGAME_LAST=} nr=${nr#NOGAME_RESOLVED=}
+
+        if [ -z "$xl" ]; then
+            if [ "$HAS_NVIDIA" = 1 ]; then ok "NVIDIA donması (Xid 109) görülmedi (son iki açılış)"; fi
+        elif [ "$xr" = 1 ]; then
+            ok "NVIDIA donması (Xid 109) en son $(fmt_time "$xl") tarihinde görüldü; sonraki oyun oturumlarında tekrarlamadı."
+        else
+            XID_ACTIVE=1
+            warn "NVIDIA donması (Xid 109 CTX SWITCH TIMEOUT): en son $(fmt_time "$xl")"
+            info "Kanıt: journalctl -k -b 0 | grep Xid"
+            if [ -f "$NVIDIA_PM_CONF" ] && [ "$(stat -c %Y "$NVIDIA_PM_CONF")" -lt "$xl" ]; then
+                info "Güç ayarı yazıldıktan sonra da görülmüş: tek başına yetmiyor."
+            fi
+            info "Çözüm: güç ayarı + başlatıcı kısayolu + oyunda DirectX 12 (aşağıda)."
+        fi
+
+        if [ -n "$nl" ]; then
+            if [ "$nr" = 1 ]; then
+                ok "Oyun EAC olmayan kernelde açılmaya çalışılmış ($(fmt_time "$nl")); sonra EAC kernelinde oynanmış."
+            else
+                warn "Oyun EAC kerneli olmadan açılmaya çalışılmış ($(fmt_time "$nl")): anti-cheat oyunu başlatmadı."
+                info "Kanıt: journalctl -t easyanticheat_eos (\"no active game\")"
+                info "Çözüm: ./fortnite-arch.sh boot ile EAC kerneline geçip oyunu öyle açın."
+            fi
+        fi
+    fi
+
+    local log content codes found=0
+    log=$(latest_epic_log)
+    if [ -z "$log" ]; then
+        info "Epic Games Launcher logu bulunamadı ($EPIC_DIR/logs)."
+        return 0
+    fi
+    content=$(<"$log")
+    if grep -q 'PROTON_RUNTIME_MISSING' <<< "$content"; then
+        found=1
+        warn "Epic: Proton çalışma ortamı eksik (PROTON_RUNTIME_MISSING)"
+        info "Kanıt: ${log##*/}"
+        MANUAL+=("Epic Games Launcher'ın istediği Proton'u indirin (başlatıcı kendisi sorar).")
+    fi
+    if grep -q 'FORTNITE_LINUX_UNAVAILABLE' <<< "$content"; then
+        found=1
+        warn "Epic: Fortnite bu sistemde açılamaz dedi (FORTNITE_LINUX_UNAVAILABLE)"
+        info "Kanıt: ${log##*/}"
+        info "Genelde EAC kernelinde değilken veya EAC gereksinimleri eksikken çıkar."
+        MANUAL+=("EAC kerneliyle açın (./fortnite-arch.sh boot) ve ./fortnite-arch.sh status ile kontrol edin.")
+    fi
+    codes=$(grep -o 'exit_code_hex=0x[0-9a-fA-F]*' <<< "$content" | sed 's/.*=//' | grep -vE '^0x0+$' || true)
+    if [ -n "$codes" ]; then
+        found=1
+        warn "Oyun sıfırdan farklı bir kodla kapanmış: ${codes##*$'\n'} (${log##*/})"
+    fi
+    if [ "$found" = 0 ]; then ok "Son Epic logunda bilinen bir hata yok (${log##*/})"; fi
+}
+
+doctor_game() {
+    step "Oyun ayarları"
+    local rhi
+    rhi=$(fortnite_rhi "$EPIC_DIR/$FORTNITE_INI_REL")
+    case "$rhi" in
+        dx12) ok "Görüntü modu: DirectX 12" ;;
+        dx11)
+            warn "Görüntü modu: DirectX 11"
+            MANUAL+=("Oyun içinden görüntü modunu DirectX 12 yapın.") ;;
+        perf)
+            warn "Görüntü modu Performans (DX11) olabilir. NVIDIA'da donmaya yol açtı."
+            MANUAL+=("Oyun içinden görüntü modunu DirectX 12 yapın.") ;;
+        unknown:*) info "Görüntü modu tanınmadı: ${rhi#unknown:}" ;;
+        *) info "Fortnite ayar dosyası bulunamadı veya görüntü modu henüz yazılmamış." ;;
+    esac
+
+    [ "$HAS_NVIDIA" = 1 ] || return 0
+    local desktop=''
+    if [ -f "$EPIC_DESKTOP" ]; then desktop=$(<"$EPIC_DESKTOP"); fi
+
+    if [ -f "$NVIDIA_PM_CONF" ]; then
+        ok "NVIDIA güç yönetimi kapalı ($NVIDIA_PM_CONF)"
+    elif [ "$XID_ACTIVE" = 1 ]; then
+        warn "NVIDIA güç yönetimi açık; donmaya katkı yapıyor olabilir."
+        FIXES+=(NVIDIA_PM)
+    else
+        info "NVIDIA güç yönetimi açık. Oyun donarsa: ./fortnite-arch.sh nvidia-fix"
+    fi
+
+    if [[ "$desktop" == *"$VKD3D_FIX"* ]]; then
+        ok "Epic kısayolunda $VKD3D_FIX var"
+    elif [ "$XID_ACTIVE" = 1 ]; then
+        warn "Epic kısayolunda $VKD3D_FIX yok."
+        FIXES+=(LAUNCHER_VKD3D)
+    else
+        info "Epic kısayolunda VKD3D ayarı yok. Oyun donarsa: ./fortnite-arch.sh nvidia-fix"
+    fi
+}
+
+print_manual() {
+    local m
+    if [ "${#MANUAL[@]}" -gt 0 ]; then
+        echo
+        warn "Elle yapılacaklar:"
+        for m in "${MANUAL[@]}"; do info "- $m"; done
+    fi
+}
+
+cmd_doctor() {
+    FIXES=() MANUAL=() XID_ACTIVE=0 HAS_NVIDIA=0
+    local rc=0
+    check_system || rc=1
+
+    step "Donanım ve kernel"
+    detect_gpus
+    doctor_kernel
+    doctor_lockdown
+
+    doctor_logs
+    doctor_game
+
+    step "Özet"
+    if [ "${#FIXES[@]}" -gt 0 ]; then
+        info "Otomatik düzeltilebilecekler: ${FIXES[*]}"
+        info "Uygulamak için (her biri ayrıca sorulur): ./fortnite-arch.sh fix"
+    fi
+    print_manual
+    if [ "${#FIXES[@]}" -eq 0 ] && [ "${#MANUAL[@]}" -eq 0 ] && [ "$rc" = 0 ]; then
+        ok "Bilinen bir sorun görünmüyor."
+    fi
+    return "$rc"
+}
+
+# ---------------------------------------------------------------- snapshot
+
+# Kökün düzenini inceler. Yalnızca geri yükleme talimatını güvenle yazabildiğimiz
+# basit düzende SNAP_MODE=btrfs olur; aksi hâlde partial ve SNAP_REASON dolar.
+snapshot_layout() {
+    SNAP_MODE=partial SNAP_REASON='' ROOT_DEV='' ROOT_SUBVOL='' ROOT_UUID='' ESP_UUID='' ESP_PATH=/boot
+    local fstype src sub cmdline fsopts types esp targets p name type
+
+    esp=$(_bootctl_esp)
+    if [[ "$esp" == /* ]]; then ESP_PATH=$esp; fi
+    read -r fstype src <<< "$(_findmnt -no FSTYPE,SOURCE / 2>/dev/null || true)"
+    ROOT_UUID=$(_findmnt -no UUID / 2>/dev/null | tail -n1 || true)
+    # Otomatik bağlanan /boot'ta findmnt iki satır verir (autofs + vfat): vfat olanı al
+    ESP_UUID=$(_findmnt -no UUID -t vfat "$ESP_PATH" 2>/dev/null | tail -n1 || true)
+
+    if [ "$fstype" != btrfs ]; then
+        SNAP_REASON="kök dosya sistemi ${fstype:-bilinmiyor} (Btrfs değil)"; return 0
+    fi
+    ROOT_DEV=${src%%\[*}
+    sub=''
+    if [[ "$src" == *\[*\] ]]; then sub=${src#*\[}; sub=${sub%\]}; sub=${sub#/}; fi
+    if [ -z "$sub" ]; then
+        SNAP_REASON="kök Btrfs'in üst düzeyinde, adlı bir alt birimde değil"; return 0
+    fi
+    if [[ "$sub" == */* ]]; then
+        SNAP_REASON="kök alt birimi ($sub) üst düzeyin hemen altında değil"; return 0
+    fi
+
+    cmdline=$(<"$CMDLINE_FILE")
+    if [[ "$cmdline" == *subvolid=* ]]; then
+        SNAP_REASON="kernel komut satırında subvolid= var"; return 0
+    fi
+    if [[ "$cmdline" != *rootflags=*subvol=* ]]; then
+        SNAP_REASON="kernel komut satırında rootflags=subvol= yok"; return 0
+    fi
+    fsopts=$(awk '$1 !~ /^#/ && $2 == "/" { print $4 }' "$FSTAB" 2>/dev/null || true)
+    if [[ "$fsopts" == *subvolid=* ]]; then
+        SNAP_REASON="/etc/fstab içinde kök için subvolid= var"; return 0
+    fi
+    types=$(_lsblk -sno TYPE "$ROOT_DEV" 2>/dev/null || true)
+    if [[ "$types" == *crypt* ]]; then
+        SNAP_REASON="kök diski şifreli (LUKS)"; return 0
+    fi
+    if [ "$esp" != /boot ]; then
+        SNAP_REASON="EFI bölümü /boot'a bağlı değil ($esp)"; return 0
+    fi
+    # Bunlar ayrı bağlıysa geri yükleme pacman veritabanını ve paket dosyalarını
+    # birbirinden ayırır (paketler kurulu görünür ama dosyaları olmaz).
+    targets=$(_findmnt -rno TARGET 2>/dev/null || true)
+    targets+=$'\n'$(awk '$1 !~ /^#/ { print $2 }' "$FSTAB" 2>/dev/null || true)
+    for p in /usr /etc /var /var/lib /var/lib/pacman; do
+        if grep -qxF "$p" <<< "$targets"; then
+            SNAP_REASON="$p ayrı bağlanmış; kökle birlikte geri yüklenemez"; return 0
+        fi
+    done
+    # Btrfs, içinde etkin swap dosyası olan bir alt birimin snapshot'ını almaz.
+    while read -r name type; do
+        [ "$type" = file ] || continue
+        if [ "$(_findmnt -no TARGET -T "$name" 2>/dev/null || true)" = / ]; then
+            SNAP_REASON="kökte etkin bir swap dosyası var ($name)"; return 0
+        fi
+    done <<< "$(_swapon)"
+    if [ -z "$ROOT_UUID" ] || [ -z "$ESP_UUID" ]; then
+        SNAP_REASON="disk UUID'leri okunamadı"; return 0
+    fi
+    ROOT_SUBVOL=$sub
+    SNAP_MODE=btrfs
+}
+
+render_restore() {
+    local ts=$1 s=$ROOT_SUBVOL
+    cat <<EOF
+fortnite-arch geri yükleme talimatı (snapshot: $ts)
+BU TALİMAT TEST EDİLMEDİ. Emin değilseniz önce birine danışın.
+
+Sistem açılmazsa Arch Linux kurulum USB'siyle açın ve sırayla çalıştırın:
+
+mount -o subvolid=5 UUID=$ROOT_UUID /mnt
+mv /mnt/$s /mnt/$s.bozuk-$ts
+btrfs subvolume snapshot /mnt/$SNAP_DIR_NAME/$ts/root /mnt/$s
+# Secure Boot imza anahtarları BIOS'takilerle eşleşsin diye yeni sisteme taşınır:
+if [ -d /mnt/$s.bozuk-$ts/var/lib/sbctl ]; then rm -rf /mnt/$s/var/lib/sbctl; cp -a /mnt/$s.bozuk-$ts/var/lib/sbctl /mnt/$s/var/lib/sbctl; fi
+mount UUID=$ESP_UUID /mnt/$s/boot
+bsdtar -xf /mnt/$SNAP_DIR_NAME/$ts/boot.tar -C /mnt/$s/boot
+umount -R /mnt
+reboot
+
+Notlar:
+- EFI bölümü silinmez; yedekteki dosyalar üzerine yazılır. Sonradan eklenen dosyalar
+  (ör. vmlinuz-linux-cachyos-eac, loader/entries/cachyos-eac.conf) kalır; zararsızdır.
+- Windows dosyalarına (EFI/Microsoft) dokunulmaz, yedekte de yoktur.
+- BIOS'taki Secure Boot anahtarları bu yedekte değildir. Açılışta Secure Boot hatası
+  alırsanız BIOS'tan Secure Boot'u kapatın.
+- Ev klasörü ($s dışındaki alt birimler, ör. @home) bu snapshot'a girmez, değişmez.
+- $s içindeki iç içe alt birimler (varsa) $s.bozuk-$ts içinde kalır.
+- Her şey yolundaysa eski sistemi silebilirsiniz:
+  btrfs subvolume delete /mnt/$s.bozuk-$ts
+EOF
+}
+
+render_restore_partial() {
+    local ts=$1 dir=$2 uuid=${ESP_UUID:-BOLUM-UUID}
+    cat <<EOF
+fortnite-arch geri yükleme talimatı (yedek: $ts)
+BU TALİMAT TEST EDİLMEDİ.
+
+Kök dosya sisteminin snapshot'ı ALINAMADI: $SNAP_REASON
+Bu yedekte yalnızca şunlar var:
+  $dir/boot.tar      ($ESP_PATH içeriği, EFI/Microsoft hariç)
+  $dir/paketler.txt  (pacman -Q çıktısı)
+
+$ESP_PATH'yi geri yüklemek için (kurulum USB'sinden, kök diskinizi /mnt'ye bağladıktan sonra):
+mount UUID=$uuid /mnt$ESP_PATH   # BOLUM-UUID yazıyorsa: lsblk -f ile bulun
+bsdtar -xf /mnt$dir/boot.tar -C /mnt$ESP_PATH
+
+Paketleri eski sürümlerine döndürmek için paketler.txt'yi ve /var/cache/pacman/pkg
+içindeki eski paketleri kullanabilirsiniz (pacman -U).
+BIOS'taki Secure Boot anahtarları bu yedekte değildir.
+EOF
+}
+
+cmd_snapshot() {
+    local ts dir mnt='' boot_size free text rc=0
+    ts=$(date +%Y-%m-%d_%H-%M-%S)
+
+    step "Geri dönüş noktası (snapshot)"
+    snapshot_layout
+
+    boot_size=$(as_root du -sb "$ESP_PATH" | awk '{ print $1 }')
+    free=$(df --output=avail -B1 / | tail -n1 | tr -d ' ')
+    if [ "$free" -lt $((boot_size * 2)) ]; then
+        die "Yeterli boş yer yok (gereken: $((boot_size * 2 / 1048576)) MB)."
+    fi
+
+    if [ "$SNAP_MODE" = btrfs ]; then
+        mnt=$(mktemp -d)
+        # shellcheck disable=SC2064  # mnt şimdi genişlesin
+        trap "as_root umount '$mnt' 2>/dev/null || true; rmdir '$mnt' 2>/dev/null || true" EXIT
+        as_root mount -o subvolid=5 "$ROOT_DEV" "$mnt"
+        [ -d "$mnt/$ROOT_SUBVOL" ] || die "Alt birim bulunamadı: $ROOT_SUBVOL"
+        dir=$mnt/$SNAP_DIR_NAME/$ts
+        as_root mkdir -p "$dir"
+        as_root btrfs subvolume snapshot -r "$mnt/$ROOT_SUBVOL" "$dir/root" >/dev/null
+        ok "Kökün salt okunur snapshot'ı alındı: $SNAP_DIR_NAME/$ts/root"
+        text=$(render_restore "$ts")
+    else
+        warn "Kökün snapshot'ı alınamıyor: $SNAP_REASON"
+        info "Yalnızca $ESP_PATH yedeği ve paket listesi alınacak."
+        dir=$PARTIAL_BACKUP_DIR/$ts
+        as_root mkdir -p "$dir"
+        text=$(render_restore_partial "$ts" "$dir")
+        rc=3
+    fi
+
+    as_root bsdtar -cf "$dir/boot.tar" --exclude './EFI/Microsoft' -C "$ESP_PATH" .
+    ok "$ESP_PATH yedeklendi (EFI/Microsoft hariç)"
+    pacman -Q | as_root tee "$dir/paketler.txt" >/dev/null
+    printf '%s\n' "$text" | as_root tee "$dir/GERI-YUKLE.txt" >/dev/null
+    local copy=''
+    if [ -n "$ESP_UUID" ]; then
+        copy=$ESP_PATH/$RESTORE_COPY_NAME
+        printf '%s\n' "$text" | as_root tee "$copy" >/dev/null
+    fi
+    ok "Paket listesi ve geri yükleme talimatı yazıldı"
+
+    echo
+    echo "------------------------------------------------------------------------"
+    printf '%s\n' "$text"
+    echo "------------------------------------------------------------------------"
+    echo
+    warn "Bu talimatın fotoğrafını çekin veya bir USB'ye kaydedin."
+    info "Sistem açılmazsa diskteki kopyasına ulaşmak zor olur."
+    if [ -n "$copy" ]; then info "Bir kopyası EFI bölümünde de var: $copy"; fi
+
+    if [ -n "$mnt" ]; then
+        echo
+        info "Mevcut snapshot'lar:"
+        local s list
+        list=$(as_root ls "$mnt/$SNAP_DIR_NAME")
+        while IFS= read -r s; do info "  $s"; done <<< "$list"
+        info "Bir snapshot'ı silmek için (dikkat, geri alınamaz):"
+        info "  sudo mount -o subvolid=5 UUID=$ROOT_UUID /mnt"
+        info "  sudo btrfs subvolume delete /mnt/$SNAP_DIR_NAME/<zaman>/root"
+        info "  sudo rm -r /mnt/$SNAP_DIR_NAME/<zaman> && sudo umount /mnt"
+    fi
+    return "$rc"
+}
+
+# ---------------------------------------------------------------- install
+
+add_cachyos_repo() {
+    step "CachyOS deposu"
+
+    if pacman-key --list-keys "$CACHY_KEY" >/dev/null 2>&1; then
+        ok "CachyOS imza anahtarı zaten tanıtılmış"
+    else
+        info "CachyOS imza anahtarı içe aktarılıyor ($CACHY_KEY)"
+        as_root pacman-key --recv-keys "$CACHY_KEY" --keyserver hkps://keyserver.ubuntu.com
+        as_root pacman-key --lsign-key "$CACHY_KEY"
+    fi
+
+    if has_cachyos_repo; then
+        ok "[cachyos] zaten pacman.conf'ta"
+    else
+        as_root cp "$PACMAN_CONF" "$PACMAN_BACKUP"
+        printf '\n%s\n[cachyos]\nServer = %s\n' "$CACHY_MARK" "$CACHY_SERVER" \
+            | as_root tee -a "$PACMAN_CONF" >/dev/null
+        ok "[cachyos] pacman.conf'un sonuna eklendi (yedek: $PACMAN_BACKUP)"
+        info "En sonda olduğu için Arch paketleri öncelikli kalır."
+    fi
+
+    info "Sistem güncelleniyor (yarım güncelleme olmasın diye -Syu):"
+    as_root pacman -Syu
+}
+
+prepare_nvidia() {
+    installed nvidia-open-dkms || return 0
+
+    step "NVIDIA sürücüsü"
+    info "nvidia-open-dkms, EAC kernelinin NVIDIA paketiyle çakışıyor. Yerine nvidia-open"
+    info "kurulacak. nvidia-open YALNIZCA 'linux' kerneli için sürücü içerir; linux-zen,"
+    info "linux-lts gibi kernellerle açarsanız NVIDIA kartı çalışmaz."
+    if ! installed linux; then
+        info "'linux' kerneli yüklü değil, nvidia-open onu da kuracak."
+    fi
+    confirm "nvidia-open-dkms kaldırılıp nvidia-open kurulsun mu?" \
+        || die "İptal edildi. NVIDIA değişmeden EAC kurulumu tamamlanamaz."
+    as_root pacman -S --needed --ask 4 extra/nvidia-open
+}
+
+# eac-setup ve eac-status'u imzalı cachyos-settings paketinden çıkarır.
+# Kök yetkisi gerektirmez; dosyaları $1 klasörüne bırakır.
+fetch_eac_tools() {
+    local dir=$1 url file out
+
+    url=$(pacman -Sp cachyos/cachyos-settings 2>/dev/null | tail -n1)
+    [[ "$url" == https://* ]] || die "cachyos-settings paketinin adresi bulunamadı. [cachyos] deposu ekli mi?"
+    file=$dir/$(basename "$url")
+
+    curl -fsSL -o "$file" "$url" || die "İndirilemedi: $url"
+    curl -fsSL -o "$file.sig" "$url.sig" || die "İmza indirilemedi: $url.sig"
+
+    # LC_ALL=C: Türkçe sistemde gpg "Good signature" yerine "İyi imza" yazar
+    out=$(LC_ALL=C pacman-key --verify "$file.sig" "$file" 2>&1) || die "İmza doğrulanamadı:
+$out"
+    if ! grep -q 'Good signature' <<< "$out" || ! grep -q "$CACHY_KEY" <<< "$out"; then
+        die "Paket CachyOS anahtarıyla imzalanmamış:
+$out"
+    fi
+
+    bsdtar -xf "$file" -C "$dir" usr/bin/eac-setup usr/bin/eac-status
+    basename "$url" | sed 's/\.pkg\.tar\.zst$//'
+}
+
+install_eac_tools() {
+    local tmp pkg
+
+    step "eac-setup ve eac-status (CachyOS'un imzalı paketinden)"
+    tmp=$(mktemp -d)
+    # shellcheck disable=SC2064  # tmp şimdi genişlesin
+    trap "rm -rf '$tmp'" EXIT
+
+    pkg=$(fetch_eac_tools "$tmp")
+    ok "İmza doğrulandı: $pkg"
+    as_root install -Dm755 "$tmp/usr/bin/eac-setup" "$BIN_DIR/eac-setup"
+    as_root install -Dm755 "$tmp/usr/bin/eac-status" "$BIN_DIR/eac-status"
+    ok "Kuruldu: $BIN_DIR/eac-setup, $BIN_DIR/eac-status"
+}
+
+# eac-setup menü kısayolunu /usr/bin/eac-setup'a yazıyor; bizde /usr/local/bin'de.
+fix_launcher() {
+    if [ -f "$EAC_LAUNCHER" ] && grep -q '/usr/bin/eac-setup' "$EAC_LAUNCHER"; then
+        as_root sed -i "s|/usr/bin/eac-setup|$BIN_DIR/eac-setup|g" "$EAC_LAUNCHER"
+    fi
+}
+
+# snapshot ayrı bir süreçte çalışır: "||" içinde çağrılan fonksiyonlarda bash
+# set -e'yi yok sayar, bu da yarım kalan bir adımın fark edilmemesi demek.
+take_snapshot_or_ask() {
+    local rc=0
+    bash "$SELF" snapshot || rc=$?
+    case "$rc" in
+        0) ;;
+        3) confirm "Kökün snapshot'ı alınamadı (yalnızca /boot yedeklendi). Yine de devam edilsin mi?" \
+               || die "İptal edildi." ;;
+        *) confirm "Snapshot alınamadı. Snapshot OLMADAN devam edilsin mi?" || die "İptal edildi." ;;
+    esac
+}
+
+cmd_install() {
+    cmd_check || die "Kontroller geçmedi, kurulum yapılmadı."
+
+    step "Başlamadan önce"
+    info "Bu işlem kernel, önyükleyici ve Secure Boot anahtarlarını değiştirir."
+    info " - Önemli dosyalarınızın yedeğini alın, elinizde bir Arch kurulum USB'si olsun."
+    info " - Windows + BitLocker kullanıyorsanız kurtarma anahtarınızı hazır edin."
+    info " - Bu betik olduğu gibi sunulur; olası riskleri kabul etmiş olursunuz."
+    confirm "Yedeğimi aldım, riskleri kabul ediyorum. Devam edilsin mi?" || die "İptal edildi."
+
+    take_snapshot_or_ask
+
+    add_cachyos_repo
+    prepare_nvidia
+    install_eac_tools
+
+    step "CachyOS eac-setup çalıştırılıyor"
+    info "Bundan sonraki soruları CachyOS'un betiği soruyor."
+    as_root env "PATH=$BIN_DIR:/usr/bin" "$BIN_DIR/eac-setup"
+    fix_launcher
+
+    step "Bitti"
+    info "Secure Boot kapalıysa BIOS'tan açın:   systemctl reboot --firmware-setup"
+    info "Oyun için EAC ile yeniden başlatın:    ./fortnite-arch.sh boot"
+    info "EAC açılışında kontrol:                ./fortnite-arch.sh status"
+    info "NVIDIA'lı dizüstünde oyun donarsa:     ./fortnite-arch.sh nvidia-fix"
+}
+
+# ---------------------------------------------------------------- boot / status
+
+require_tools() {
+    [ -x "$BIN_DIR/eac-setup" ] || die "eac-setup kurulu değil. Önce: ./fortnite-arch.sh install"
+}
+
+cmd_boot() {
+    require_tools
+    as_root env "PATH=$BIN_DIR:/usr/bin" "$BIN_DIR/eac-setup" boot
+}
+
+cmd_status() {
+    require_tools
+    as_root "$BIN_DIR/eac-status"
+}
+
+# ---------------------------------------------------------------- nvidia-fix
+
+fix_nvidia_pm() {
+    echo
+    info "NVIDIA çalışma zamanı güç yönetimini kapatmak."
+    info "Harici kart hiç uyumaz, pilde daha çok harcar."
+    if [ -f "$NVIDIA_PM_CONF" ]; then
+        ok "Zaten ayarlı: $NVIDIA_PM_CONF"
+    elif confirm "Uygulansın mı?"; then
+        echo 'options nvidia NVreg_DynamicPowerManagement=0x00' \
+            | as_root tee "$NVIDIA_PM_CONF" >/dev/null
+        as_root mkinitcpio -P
+        ok "Yazıldı: $NVIDIA_PM_CONF (yeniden başlatınca geçerli)"
+    fi
+}
+
+fix_launcher_vkd3d() {
+    local appimage=$EPIC_APPIMAGE
+    echo
+    info "Epic Games Launcher'ı VK_NV_raw_access_chains kapalı açan menü kısayolu."
+    if [ ! -f "$appimage" ]; then
+        read -r -p "    AppImage dosyasının yolu: " appimage
+        [ -f "$appimage" ] || die "Dosya bulunamadı: $appimage"
+    fi
+    if confirm "$EPIC_DESKTOP yazılsın mı?"; then
+        mkdir -p "$(dirname "$EPIC_DESKTOP")"
+        cat > "$EPIC_DESKTOP" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Epic Games Launcher
+Exec=env APPIMAGE_EXTRACT_AND_RUN=1 $VKD3D_FIX "$appimage"
+Terminal=false
+Categories=Game;
+EOF
+        ok "Yazıldı: $EPIC_DESKTOP"
+    fi
+}
+
+cmd_nvidia_fix() {
+    step "NVIDIA'lı dizüstüler için donma ayarları"
+    info "Oyun içinden görüntü modunu da DirectX 12 yapın (bunu betik yapamaz)."
+    fix_nvidia_pm
+    fix_launcher_vkd3d
+}
+
+# ---------------------------------------------------------------- fix
+
+has_fix() {
+    local f
+    for f in "${FIXES[@]}"; do [ "$f" = "$1" ] && return 0; done
+    return 1
+}
+
+cmd_fix() {
+    cmd_doctor || true
+
+    step "Düzeltmeler"
+    if [ "${#FIXES[@]}" -eq 0 ]; then
+        ok "Yapılacak bir şey yok (otomatik düzeltilebilecek bir sorun bulunmadı)."
+        return 0
+    fi
+
+    if has_fix NVIDIA_PM && confirm_yes "Sistem dosyası değişecek. Önce snapshot alınsın mı?"; then
+        take_snapshot_or_ask
+    fi
+    if has_fix NVIDIA_PM; then fix_nvidia_pm; fi
+    if has_fix LAUNCHER_VKD3D; then fix_launcher_vkd3d; fi
+    print_manual
+    if has_fix KERNEL; then
+        echo
+        if confirm "EAC kerneliyle şimdi yeniden başlatılsın mı?"; then cmd_boot; fi
+    fi
+}
+
+# ---------------------------------------------------------------- main
+
+cmd_help() {
+    cat <<EOF
+fortnite-arch $VERSION: Arch Linux'ta Fortnite için Easy Anti-Cheat Linux v2
+
+Kullanım: ./fortnite-arch.sh KOMUT
+
+  check       Sistemi kontrol eder, hiçbir şey değiştirmez
+  doctor      Sistemi, logları ve oyun ayarlarını inceleyip bilinen hataları
+              açıklar; hiçbir şey değiştirmez
+  snapshot    Kökün Btrfs snapshot'ını alır, /boot'u yedekler, geri yükleme
+              talimatı yazar
+  install     Önce snapshot alır, CachyOS deposunu ekler, eac-setup ile EAC
+              kernelini kurar
+  fix         doctor'ın bulduklarını tek tek, onay alarak düzeltir
+  boot        Bir sonraki açılışı EAC ile yapar ve hemen yeniden başlatır
+  status      EAC açılışında gereksinimleri kontrol eder (eac-status)
+  nvidia-fix  NVIDIA'lı dizüstülerde oyun donmasına karşı isteğe bağlı ayarlar
+  help        Bu yardım
+
+sudo olmadan çalıştırın; gerektiğinde parola sorulur.
+EOF
+}
+
+main() {
+    if [ "$(id -u)" -eq 0 ]; then
+        die "Betiği sudo olmadan çalıştırın; gerektiğinde parola sorulur."
+    fi
+    case "${1:-help}" in
+        check) cmd_check ;;
+        doctor) cmd_doctor ;;
+        snapshot) cmd_snapshot ;;
+        install) cmd_install ;;
+        fix) cmd_fix ;;
+        boot) cmd_boot ;;
+        status) cmd_status ;;
+        nvidia-fix) cmd_nvidia_fix ;;
+        help | -h | --help) cmd_help ;;
+        *) cmd_help; exit 1 ;;
+    esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi
+
+```
+
+`tests/run.sh`:
+
+```sh
+#!/usr/bin/env bash
+# fortnite-arch.sh için testler. Sistemi değiştirmez, root istemez.
+# Kullanım: bash tests/run.sh
+# shellcheck disable=SC2317,SC2329,SC2034  # fonksiyonlar dolaylı çağrılıyor, değişkenler betikte okunuyor
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# shellcheck source=fortnite-arch.sh
+source "$ROOT/fortnite-arch.sh"
+set +e  # testler kendi hatalarını sayar
+
+PASS=0 FAIL=0
+pass() { PASS=$((PASS + 1)); echo "ok   $1"; }
+fail() { FAIL=$((FAIL + 1)); echo "FAIL $1: $2"; }
+expect_eq() { # isim beklenen gerçek
+    if [ "$2" = "$3" ]; then pass "$1"; else fail "$1" "beklenen [$2], gelen [$3]"; fi
+}
+expect_has() { # isim metin parça
+    if [[ "$2" == *"$3"* ]]; then pass "$1"; else fail "$1" "[$3] yok"; fi
+}
+expect_not() { # isim metin parça
+    if [[ "$2" != *"$3"* ]]; then pass "$1"; else fail "$1" "[$3] olmamalıydı"; fi
+}
+
+# ---------------------------------------------------------------- analyze_events
+
+test_analyze_resolved() {
+    local out
+    out=$(printf '%s\n' '100 X - 1' '200 S 7 1' '300 E 7 1' | analyze_events)
+    expect_has test_analyze_resolved "$out" 'XID_LAST=100'
+    expect_has test_analyze_resolved_flag "$out" 'XID_RESOLVED=1'
+}
+
+test_xid_session_containing_xid_not_clean() {
+    local out
+    out=$(printf '%s\n' '50 S 7 1' '100 X - 1' '150 E 7 1' | analyze_events)
+    expect_has test_xid_session_containing_xid_not_clean "$out" 'XID_RESOLVED=0'
+}
+
+test_nogame_resolved_by_eac_session() {
+    local out
+    out=$(printf '%s\n' '10 S 1 0' '20 N 1 0' '30 S 2 1' '40 E 2 1' | analyze_events)
+    expect_has test_nogame_last "$out" 'NOGAME_LAST=20'
+    expect_has test_nogame_resolved_by_eac_session "$out" 'NOGAME_RESOLVED=1'
+    out=$(printf '%s\n' '10 S 1 0' '20 N 1 0' | analyze_events)
+    expect_has test_nogame_unresolved "$out" 'NOGAME_RESOLVED=0'
+    out=$(printf '%s\n' '10 S 1 1' '20 N 1 1' | analyze_events)
+    expect_has test_nogame_on_eac_boot_ignored "$out" 'NOGAME_LAST= '
+    out=$(printf '%s\n' '10 S 1 1' '20 E 1 1' | analyze_events)
+    expect_has test_no_events_empty "$out" 'XID_LAST= '
+}
+
+# ---------------------------------------------------------------- fortnite_rhi
+
+test_rhi_values() {
+    local f=$TMP/gus.ini
+    printf '[D3DRHIPreference]\nPreferredFeatureLevel=sm6\n' > "$f"
+    expect_eq test_rhi_sm6 dx12 "$(fortnite_rhi "$f")"
+    printf '[D3DRHIPreference]\nPreferredRHI=dx11\nPreferredFeatureLevel=sm5\n' > "$f"
+    expect_eq test_rhi_dx11 dx11 "$(fortnite_rhi "$f")"
+    printf '[D3DRHIPreference]\nPreferredRHI=dx11\nPreferredFeatureLevel=es31\n' > "$f"
+    expect_eq test_rhi_es31 perf "$(fortnite_rhi "$f")"
+    printf '[D3DRHIPreference]\nPreferredRHI=dx12\n' > "$f"
+    expect_eq test_rhi_dx12 dx12 "$(fortnite_rhi "$f")"
+    printf '[D3DRHIPreference]\nPreferredRHI=vulkan\n' > "$f"
+    expect_eq test_rhi_unknown unknown:vulkan "$(fortnite_rhi "$f")"
+    printf '[x]\n' > "$f"
+    expect_eq test_rhi_none none "$(fortnite_rhi "$f")"
+    expect_eq test_rhi_missing_file none "$(fortnite_rhi "$TMP/yok.ini")"
+}
+
+# ---------------------------------------------------------------- Epic logları
+
+test_epic_newest_only() {
+    local d=$TMP/epic/logs
+    mkdir -p "$d"
+    echo 'IPC command refused: PROTON_RUNTIME_MISSING' > "$d/EpicGamesLauncher_2026-12-10_12-00-00.log"
+    touch -d '2026-12-10 12:00' "$d/EpicGamesLauncher_2026-12-10_12-00-00.log"
+    echo 'temiz' > "$d/EpicGamesLauncher_2026-12-10_18-00-00.log"
+    EPIC_DIR=$TMP/epic
+    expect_eq test_epic_newest_only "$d/EpicGamesLauncher_2026-12-10_18-00-00.log" "$(latest_epic_log)"
+    EPIC_DIR=$TMP/bos
+    expect_eq test_epic_no_logs '' "$(latest_epic_log)"
+}
+
+# ---------------------------------------------------------------- journal
+
+test_journal_unreadable() {
+    _journal() { :; }
+    if journal_readable; then fail test_journal_unreadable "okunabilir sanıldı"; else pass test_journal_unreadable; fi
+    _journal() { echo 'Dec 10 kernel: x'; }
+    if journal_readable; then pass test_journal_readable; else fail test_journal_readable "okunamaz sanıldı"; fi
+}
+
+# ---------------------------------------------------------------- doctor: kernel
+
+test_doctor_kernel_info_not_error() {
+    _uname_r() { echo 7.3.8-zen1-1-zen; }
+    installed() { [ "$1" = linux-cachyos-eac ]; }
+    FIXES=() MANUAL=()
+    local out
+    out=$(doctor_kernel; echo "FIXES=${FIXES[*]}")
+    expect_not test_doctor_kernel_info_not_error "$out" 'HATA'
+    expect_has test_doctor_kernel_fix "$out" 'FIXES=KERNEL'
+    _uname_r() { echo 7.3.7-3-cachyos-eac; }
+    out=$(doctor_kernel; echo "FIXES=${FIXES[*]}")
+    expect_has test_doctor_kernel_on_eac "$out" 'FIXES='
+    expect_not test_doctor_kernel_on_eac_nofix "$out" 'KERNEL'
+    installed() { false; }
+    out=$(doctor_kernel)
+    expect_has test_doctor_kernel_missing "$out" 'UYARI'
+    unset -f _uname_r installed
+    source "$ROOT/fortnite-arch.sh"; set +e
+}
+
+# ---------------------------------------------------------------- snapshot düzeni
+
+# Sahte sistem: değişkenlerle doldurulur
+fake_layout() { # fstype source cmdline esp crypt(0/1)
+    F_FSTYPE=$1 F_SOURCE=$2 F_ESP=$4 F_CRYPT=$5
+    F_ESPUUID=ESPUUID F_TARGETS=$'/\n/home\n/var/log' F_SWAP='' F_SWAPTARGET=''
+    printf '%s\n' "$3" > "$TMP/cmdline"
+    printf 'UUID=aaaa / btrfs rw,subvol=/@ 0 0\n' > "$TMP/fstab"
+    CMDLINE_FILE=$TMP/cmdline FSTAB=$TMP/fstab
+    _findmnt() {
+        case "$*" in
+            *FSTYPE,SOURCE*) echo "$F_FSTYPE $F_SOURCE" ;;
+            *'-t vfat'*) printf '%s\n' "$F_ESPUUID" ;;
+            *'-rno TARGET'*) printf '%s\n' "$F_TARGETS" ;;
+            *'TARGET -T'*) echo "$F_SWAPTARGET" ;;
+            *UUID*) echo ROOTUUID ;;
+        esac
+    }
+    _lsblk() { if [ "$F_CRYPT" = 1 ]; then printf 'part\ncrypt\n'; else echo part; fi; }
+    _bootctl_esp() { echo "$F_ESP"; }
+    _swapon() { if [ -n "$F_SWAP" ]; then echo "$F_SWAP"; fi; }
+}
+
+test_layout() {
+    fake_layout btrfs '/dev/nvme0n1p2[/@]' 'root=x rootflags=subvol=@ rw' /boot 0
+    snapshot_layout
+    expect_eq test_layout_supported btrfs "$SNAP_MODE"
+    expect_eq test_layout_subvol @ "$ROOT_SUBVOL"
+    expect_eq test_layout_dev /dev/nvme0n1p2 "$ROOT_DEV"
+    expect_eq test_layout_uuid ROOTUUID "$ROOT_UUID"
+    expect_eq test_layout_espuuid ESPUUID "$ESP_UUID"
+
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@,subvolid=256' /boot 0
+    snapshot_layout; expect_eq test_layout_subvolid partial "$SNAP_MODE"
+    expect_has test_layout_subvolid_reason "$SNAP_REASON" subvolid
+
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@' /boot 0
+    printf 'UUID=a / btrfs subvolid=256,subvol=/@ 0 0\n' > "$TMP/fstab"
+    snapshot_layout; expect_eq test_layout_subvolid_fstab partial "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/mapper/root[/@]' 'rootflags=subvol=@' /boot 1
+    snapshot_layout; expect_eq test_layout_crypt partial "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@' /efi 0
+    snapshot_layout; expect_eq test_layout_esp_efi partial "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/x[/@/.snapshots/1/snapshot]' 'rootflags=subvol=@/.snapshots/1/snapshot' /boot 0
+    snapshot_layout; expect_eq test_layout_nested partial "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/x' 'root=x' /boot 0
+    snapshot_layout; expect_eq test_layout_toplevel partial "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/x[/@]' 'root=x rw' /boot 0
+    snapshot_layout; expect_eq test_layout_no_rootflags partial "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@' /boot 0
+    F_ESPUUID=$'\nESPUUID'   # otomatik bağlanan /boot: autofs + vfat
+    snapshot_layout; expect_eq test_layout_automount_uuid ESPUUID "$ESP_UUID"
+    expect_eq test_layout_automount_mode btrfs "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@' /boot 0
+    F_TARGETS=$'/\n/home\n/var'
+    snapshot_layout; expect_eq test_layout_separate_var partial "$SNAP_MODE"
+    expect_has test_layout_separate_var_reason "$SNAP_REASON" /var
+
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@' /boot 0
+    F_SWAP='/swapfile file' F_SWAPTARGET=/
+    snapshot_layout; expect_eq test_layout_swapfile partial "$SNAP_MODE"
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@' /boot 0
+    F_SWAP='/swap/swapfile file' F_SWAPTARGET=/swap
+    snapshot_layout; expect_eq test_layout_swapfile_own_subvol btrfs "$SNAP_MODE"
+
+    fake_layout btrfs '/dev/x[/@]' 'rootflags=subvol=@' /efi 0
+    snapshot_layout; expect_eq test_layout_esp_path /efi "$ESP_PATH"
+    expect_has test_restore_partial_efi "$(render_restore_partial TS /var/backups/fortnite-arch/TS)" '-C /mnt/efi'
+
+    fake_layout ext4 '/dev/x' 'root=x' /boot 0
+    snapshot_layout; expect_eq test_layout_ext4 partial "$SNAP_MODE"
+    expect_has test_layout_ext4_reason "$SNAP_REASON" ext4
+}
+
+test_restore_text() {
+    ROOT_SUBVOL=@ ROOT_UUID=ROOTUUID ESP_UUID=ESPUUID
+    local t
+    t=$(render_restore TS)
+    expect_has test_restore_mv "$t" 'mv /mnt/@ /mnt/@.bozuk-TS'
+    expect_has test_restore_snap "$t" 'btrfs subvolume snapshot /mnt/@fortnite-arch/TS/root /mnt/@'
+    expect_has test_restore_sbctl "$t" 'var/lib/sbctl'
+    expect_has test_restore_rootuuid "$t" 'UUID=ROOTUUID'
+    expect_has test_restore_espuuid "$t" 'UUID=ESPUUID'
+    expect_not test_restore_no_wipe "$t" '-delete'
+    expect_has test_restore_untested "$t" 'TEST EDİLMEDİ'
+}
+
+# ---------------------------------------------------------------- fix
+
+test_fix_nothing_to_do() {
+    cmd_doctor() { FIXES=() MANUAL=(); }
+    local out
+    out=$(cmd_fix 2>&1)
+    expect_has test_fix_nothing_to_do "$out" 'Yapılacak bir şey yok'
+    unset -f cmd_doctor
+    source "$ROOT/fortnite-arch.sh"; set +e
+}
+
+for t in $(declare -F | awk '{print $3}' | grep '^test_'); do "$t"; done
+
+echo
+echo "$PASS geçti, $FAIL başarısız"
+[ "$FAIL" -eq 0 ]
+
+```
