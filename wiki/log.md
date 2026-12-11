@@ -1,4 +1,5 @@
 
+- 2026-12-11: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3318
 - 2026-12-11: Ingested description:EverVerity/Kami-InjectionFucker
 - 2026-12-11: Ingested description:Lunat1q/PatNagle, added patnagle entity and updated related concept/overview pages
 - 2026-12-11: Ingested description:SLAYER-CODE/RGC2.0-war3.exe-Linux
