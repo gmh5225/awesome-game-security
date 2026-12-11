@@ -1,4 +1,5 @@
 
+- 2026-12-11: Ingested description:amandykovxd/memward, created memward entity, updated anti-cheat and game-engine overviews
 - 2026-12-11: Ingested description:amandykovxd/movecheck, created movecheck entity, updated detector-operations concept and anti-cheat overview
 - 2026-12-11: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3322
 - 2026-12-11: Ingested description:Kevin6giao/pvz2cthd-reverse, created pvz2cthd-reverse entity, updated frida and mobile-anti-cheat concepts

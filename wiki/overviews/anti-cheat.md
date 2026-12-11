@@ -19,6 +19,7 @@ sources:
   - wiki/sources/descriptions/EverVerity__AtlasAC.md
   - wiki/sources/descriptions/EverVerity__Kami-InjectionFucker.md
   - wiki/sources/descriptions/amandykovxd__movecheck.md
+  - wiki/sources/descriptions/amandykovxd__memward.md
 updated: 2026-12-11
 confidence: high
 ---
@@ -57,7 +58,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Shellcode Engine & Tricks:** Using dynamic shellcode and advanced execution tricks to evade detection.
 *   **Screenshot Anti-Cheat:** Capturing screenshots to verify legitimate gameplay and detect visual cheats.
 *   **Binary Packer, CLR Protection, Anti Disassembly, Sample Unpacker:** Techniques for protecting and analyzing packed/obfuscated binaries.
-*   **Encrypt Variable, Lazy Importer:** Methods for protecting game data and code.
+*   **Encrypt Variable, Lazy Importer:** Methods for protecting game data and code. This includes client-side memory masking toolkits like [[memward]] designed to mask variables in Unity/C# games with per-instance dynamic keys and checksums (source: wiki/sources/descriptions/amandykovxd__memward.md).
 *   **Shellcode Engine & Tricks, Obfuscation Engine:** Advanced techniques for code obfuscation and execution.
 
 ## Analysis and Bypass

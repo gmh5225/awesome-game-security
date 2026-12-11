@@ -7,6 +7,7 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/NitricAcidDev__Omega-VI.md
   - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
+  - wiki/sources/descriptions/amandykovxd__memward.md
 updated: 2026-12-11
 confidence: high
 ---
@@ -38,7 +39,7 @@ Popular game engines include:
 ## Game Engine Plugins and Subcategories
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
 *   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine.
-*   **Unity Engine Plugins:** Extensions specifically for Unity Engine.
+*   **Unity Engine Plugins:** Extensions specifically for Unity Engine, such as [[memward]], an anti-tamper and security library for C# and Unity variables, saves, and speedhack detection (source: wiki/sources/descriptions/amandykovxd__memward.md).
 *   **Godot Engine Plugins:** Extensions specifically for Godot Engine.
 *   **Lumix Engine Plugins:** Extensions specifically for Lumix Engine.
 *   **Graphics Plugins:** For advanced rendering effects or integrations.
