@@ -831,6 +831,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/dsasmblr/hacking-online-games
 - https://github.com/jbro129/android-modding [A collection of repositories related to Android game modding]
 - https://github.com/liuyiyi0219-arch/unity-apk-reverse [40-chapter hands-on Unity mobile APK reverse-engineering course covering IL2CPP, Lua, DEX, Frida, and asset extraction with runnable demos and auto-graded labs]
+- https://github.com/Kevin6giao/pvz2cthd-reverse [Android game reverse engineering notes and tooling for Plants vs. Zombies 2, covering save decryption (Rijndael-192/RTON), ARM32 PIE cross-reference scanning, ARM32 PLT patching, and native Zig hook implementations.]
 - https://github.com/kovidomi/game-reversing
 - https://github.com/Vieuxnorris/farcry-6-hack [Offline Far Cry 6 RE learning project: in-process C++ DLL with aimbot, skeleton ESP, D2D overlay, fc6probe scanner, and Python tooling over game systems (Havok, aim-assist targets)]
 - https://github.com/xxchaosxx210/SplinterCellTrainer [C#/WPF Windows trainer for Tom Clancy's Splinter Cell (Steam build 252083) with ESP overlay, god-mode flags, and movement/detection tweaks via a 32-bit game helper]
