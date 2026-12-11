@@ -6,6 +6,7 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md
   - wiki/sources/descriptions/mrexodia__driver_unpacking.md
+  - wiki/sources/descriptions/cocomelonc__unaot.md
 updated: 2026-12-10
 confidence: medium
 ---
@@ -24,6 +25,8 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
 *   **Unpackers and Emulators:**
     *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
     *   [[driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
+*   **Static Parsers and WebAssembly RE:**
+    *   [[unaot]]: A static parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers. It recovers symbols, relocations, and function boundaries, and provides a Ghidra loader. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
 
 
 Many specialized tools and techniques are used in reverse engineering for game security:

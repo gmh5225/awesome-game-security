@@ -2,6 +2,8 @@
 title: Static Analysis
 kind: concept
 topics: [security, code-analysis]
+sources:
+  - wiki/sources/descriptions/cocomelonc__unaot.md
 updated: 2026-12-10
 confidence: medium
 ---
@@ -12,3 +14,4 @@ Static analysis is a method of computer program debugging that is done by examin
 ## Related Tools
 
 - [[ardazgn-netguard]] is a static security scanner for FiveM Lua resources.
+- [[unaot]] is a static parser and symbol recovery tool for WebAssembly Micro Runtime (WAMR) AOT files, enabling static disassembly and mapping without executing the embedded native code. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
