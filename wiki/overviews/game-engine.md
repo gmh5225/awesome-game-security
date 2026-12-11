@@ -7,7 +7,7 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/NitricAcidDev__Omega-VI.md
   - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
-updated: 2026-12-10
+updated: 2026-12-11
 confidence: high
 ---
 

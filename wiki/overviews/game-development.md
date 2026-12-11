@@ -4,7 +4,7 @@ kind: overview
 topics: [game-development]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-10
+updated: 2026-12-11
 confidence: medium
 ---
 
