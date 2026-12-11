@@ -7,6 +7,7 @@ sources:
   - wiki/sources/descriptions/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md
   - wiki/sources/descriptions/SLAYER-CODE__RGC2.0-war3.exe-Linux.md
   - wiki/sources/descriptions/KobraPlayz__BridgeBoost.md
+  - wiki/sources/descriptions/wkbin__IpaBox.md
 updated: 2026-12-11
 confidence: medium
 ---
@@ -18,7 +19,7 @@ Emulation involves running software designed for one system on a different syste
     *   **Windows Emulator:** Emulating Windows environments using Wine, hypervisors (WHP), or user-space emulators (`rennerdo30/glassbone`, `brunodev85/winlator`, `x86matthew/WinVisor`, `momo5502/vmtrace`, `mojtabafalleh/emulator`, `binsnake/KUBERA`, `ShallowFeather/KDemu`, `noahware/kernemul`), or configuring and launching classic multiplayer environments (e.g. [[entities/rgc2.0-war3.exe-linux | RGC2.0-war3.exe-Linux]] wrapper scripts and memory hooks for Wine) (source: wiki/sources/descriptions/SLAYER-CODE__RGC2.0-war3.exe-Linux.md). This also includes macOS Wine and Rosetta translation layers for Apple Silicon, such as [[bridgeboost]] (cloning and patching Wine for Rosetta fast syscall dispatching, custom virtual memory pointer probing, and GStreamer fixes to run DirectX 12/UE5 games with Denuvo Anti-Cheat compatibility) (source: wiki/sources/descriptions/KobraPlayz__BridgeBoost.md), [[gluon]] (native Steam client hooks and steamclient shims), and [[crossover-patcher]] (targeted binary patches for CrossOver Wine modules).
     *   **Linux Emulator:** Running x86-64 programs on other architectures like RISC-V Linux (`OFFTKP/felix86`).
     *   **Android Emulator:** Tools for emulating Android devices, often for development or bypass (`DestroyedTeam/NexusDroid`, `Genymobile`, `anbox`, `reveny/Android-Compatibility-Layer`, `jwmcglynn/android-emulator`, `NKS1608/kiln-android-emulator`, `AbdurahmanAlmehdi/jidr`, `google/android-emulator-hypervisor-driver`, `ant4g0nist/rudroid`, `qemu-gvm/qemu-gvm`, `Droid-VM/DroidVM`, `quarkslab/AERoot`).
-    *   **IOS Emulator:** Emulating iOS environments on macOS or Windows (`ChefKissInc/qemu-apple-silicon`, `Lakr233/vphone-cli`, `zqxwce/vphone-ws`, `34306/vphone-aio`, `atomsprout/vphone-windows`, `jprx/darwin-vm`, `oosexgang/hackios-xnu-kernel`).
+    *   **IOS Emulator:** Emulating iOS environments on macOS or Windows (`ChefKissInc/qemu-apple-silicon`, `Lakr233/vphone-cli`, `zqxwce/vphone-ws`, `34306/vphone-aio`, `atomsprout/vphone-windows`, `jprx/darwin-vm`, `oosexgang/hackios-xnu-kernel`), or running decrypted iOS applications natively on Android via [[ipabox]] (source: wiki/sources/descriptions/wkbin__IpaBox.md).
 *   **Game Console Emulators:**
     *   **Game Boy:** Emulators and related tools (`xkevio/kevboy`, `vojty/feather-gb`, `lidor30/pokedaisy`, `chrismaltby/gb-studio`, `ryanmsartor/rc2tools`, `kroy-the-rabbit/openfpga-GBC-cheats-ui`).
     *   **GameCube/Wii:** Emulators like Dolphin (`ioncodes/gecko`, `alishobeiri/gamecube-webgpu`, `simplysanatori/gc-wii-game-fixes`).
