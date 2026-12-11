@@ -3653,6 +3653,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [pubgm-sdk-and-offsets](entities/pubgm-sdk-and-offsets.md) — PUBG Mobile UE4 SDK + offsets (1.5 / 1.9; ARM32 reflection dump; cheat / game:pubgm [Offset])
 - [pubgm1.6-deadgame](entities/pubgm1.6-deadgame.md) — PUBG Mobile 1.6 decompiled dump archive (`libtersafe.so` + `libUE4.so`; historical ACE/UE4 native RE; cheat / game:pubgm; gmh5225)
 - [Push](entities/push.md) — in-game overlay + system tuning toolkit (C/C++; D3D8–11/DXGI hooks; CPU/GPU/RAM/storage OSD, frame limiting, sync control; Monitor GPU/CPU/RAM performance; Volkanite)
+- [pvz2cthd-reverse](entities/pvz2cthd-reverse.md) — Plants vs. Zombies 2 Android reverse engineering, analysis, and patching toolkit; save decryption (Rijndael-192/RTON), ARM32 PIE cross-references, ARM32 PLT patching, native Zig hooks, non-root Frida Gadget, local in-process HTTP mock server (Kevin6giao; mobile-security / reverse-engineering)
 - [pwatch](entities/pwatch.md) — Linux/Android HWBP process watch (debug without attach; cheat / debugging)
 - [pwatch-c](entities/pwatch-c.md) — C/C++ HWBP on Linux/Android (process watch without attach; cheat / debugging; enenH)
 - [pwnedboot](entities/pwnedboot.md) — Windows bootloader shim PoC: microcode-update DLL replacement; very-early boot payload + execution remap; Secure Boot bypass research (SamuelTulach; C/C++ gnu-efi + VS)
