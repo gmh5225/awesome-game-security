@@ -1,4 +1,5 @@
 
+- 2026-12-11: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3325
 - 2026-12-11: Ingested description:alex09x/xref, created xref entity, updated reverse-engineering overview and il2cpp concept
 - 2026-12-11: Ingested description:amandykovxd/memward, created memward entity, updated anti-cheat and game-engine overviews
 - 2026-12-11: Ingested description:amandykovxd/movecheck, created movecheck entity, updated detector-operations concept and anti-cheat overview
