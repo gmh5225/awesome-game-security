@@ -736,6 +736,7 @@ Steps:
 Hard constraints:
 - ONLY modify files under wiki/
 - Keep frontmatter valid on new/updated pages
+- Put every new source entry inside the sources list, before updated. updated must stay one YYYY-MM-DD scalar and confidence one word. Never indent list items under updated or confidence; the site catalog sync rejects that date.
 - Print: Done: ingest {item['id']}
 """
 
