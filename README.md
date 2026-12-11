@@ -1548,6 +1548,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/zelect0r/rdes [Magisk/KernelSU/APatch module to toggle root off for daily use and restore via OrangeFox ramdisk hook, with multilingual WebUI]
 - https://github.com/Yass5002/magisk-hub [Active-source directory and static site for Magisk/KernelSU/APatch modules with schema validation and automated release sync]
 - https://github.com/stupidgiraffe/android-root-feed-bridge [RootAtlas: auto-synced federated index of MMRL, KernelSU Next, and independent Android root module repositories]
+- https://github.com/dioedh/root-module-baseline [Android root module baseline repository providing skeletons, validation checks, and build/installation scripts for Magisk, KernelSU, APatch, and LSPosed modules.]
 - https://github.com/Elcapitanoe/pif-config-generator [Automated pipeline to track upstream Android build.prop tags and publish validated Play Integrity Fix (PIF) JSON profiles]
 - https://github.com/VD171/VD-Google [Root Android app and Magisk/KernelSU/APatch WebUI module to inspect Play Integrity, DroidGuard, RCS, and Wallet trust signals on-device with no network]
 - https://github.com/wajahatnaeem056/jerrymanager [KernelSU/APatch/Magisk module with Web UI for Play Integrity attestation, keybox injection, root hiding, and banking-app detection cleanup]
@@ -2121,6 +2122,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://gitlab.com/eshard/d810 [Deobfuscate code at decompilation time by modifying IDA Pro microcode]
 - https://github.com/CKCat/d810 [Deobfuscate code at decompilation time by modifying IDA Pro microcode]
 - https://github.com/w00tzenheimer/d810-ng [D-810ng (Next Generation) is an evolution of d810 to deobfuscate code at decompilation time]
+- https://github.com/nonmirror/d810 [D-810 deobfuscation plugin patched specifically for IDA Pro 9.5 compatibility, updating PySide6 imports, the 3-argument optinsn_t int API, and adding ida-plugin.json.]
 - https://github.com/airbus-seclab/AutoResolv [Resolves functions imported from external libraries]
 - https://github.com/snare/ida-efiutils [EFI binaries]
 - https://github.com/JusticeRage/Gepetto [ChatGPT]
@@ -4221,6 +4223,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Saxmason/Subzero-Fortnite-Cheat [Fortnite external cheat source with aimbot, overlay, and driver comms]
 - https://github.com/raivoansa/fortnite-external-base-source [Fortnite external base with IOCTL RPM, CR3 bypass stub, offsets, and ImGui DX11 overlay]
 - https://github.com/bootmgfw/fortnite-external-cheat-base [External Fortnite cheat base with kernel driver comms, DirectX 11 overlay, and ImGui menu]
+- https://github.com/0x10e/dropzero [External, anti-cheat-safe Fortnite Low-Pull landing calculator in Rust & Tauri v2 utilizing DXGI single-frame bus detection, LAN second-screen WebSocket HUD, and an ephemeral click-through overlay.]
 - https://github.com/lauralex/fn-dma-cheat [DMA]
 
 > Game:Bloodhunt
