@@ -1275,6 +1275,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/0xbigshaq/apatchy [Fuzzing Framework for Apache HTTPD Server]
 - https://github.com/HullaBrian/ttd-capa-cpp [TTD capa]
 - https://binarybacktrace.com/tools/rubber_room [Rubber Room, a browser tool for PE analysis, x86-64 disassembly, decompilation and Win32 emulation; alpha, nothing is uploaded]
+- https://github.com/alex09x/xref [Command-line RE for ELF, Mach-O and PE binaries, .NET assemblies and Unity IL2CPP: cross-references, call graphs, pseudo-C and pseudo-C#, with JSON and MCP output for agents]
 
 
 > Mixed boolean-arithmetic
