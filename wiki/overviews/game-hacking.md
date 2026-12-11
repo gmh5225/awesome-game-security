@@ -7,20 +7,19 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/JourneymanImagine__hacks-arizona-rp-2026.md
   - wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md
-  - wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md
   - wiki/sources/descriptions/ChampionWarblere__mvs-rbx-2026.md
   - wiki/sources/descriptions/gnkev__System-Monitor.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
   - wiki/sources/descriptions/STS78721__SkywardTears.md
   - wiki/sources/descriptions/JaceG__ThorDex.md
   - wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md
-updated: 2026-12-10
   - wiki/sources/descriptions/devnolanfr__get-fortnite-dawn.md
   - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
   - wiki/sources/descriptions/Harborclaamend__gta-5-online-tool-2026.md
-
-confidence: high
   - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
+  - wiki/sources/descriptions/Lunat1q__PatNagle.md
+updated: 2026-12-11
+confidence: high
 ---
 
 Game hacking involves modifying game code or data to achieve unintended behavior, often for competitive advantage. This field encompasses a wide range of techniques, from simple memory editing to complex reverse engineering and exploit development.
@@ -43,14 +42,13 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 Common game cheats include:
 *   **Battlefield 6 Cheat**: This cheat features an external overlay with player ESP, aimbot, and radar, along with recoil/spread control and loot/vehicle markers. It runs on Windows 10/11 x64 for EA App/Steam versions of Battlefield 6. [[megaphistrainer-battlefield-6-cheat-download]] (source: wiki/sources/descriptions/Megaphistrainer__battlefield-6-cheat-download.md)
 *   **GTA 5 Online Tool**: A companion tool that offers planning and notes functionalities, alongside advanced hacking features like Wallhack, Fly Hack, and No Recoil. Implemented in Python, PHP, and Lua. [[harborclaamend-gta-5-online-tool-2026]] (source: wiki/sources/descriptions/Harborclaamend__gta-5-online-tool-2026.md)
-*   **Battlefield 6 Cheat**: This cheat features an external overlay with player ESP, aimbot, and radar, along with recoil/spread control and loot/vehicle markers. It runs on Windows 10/11 x64 for EA App/Steam versions of Battlefield 6. [[megaphistrainer-battlefield-6-cheat-download]] (source: wiki/sources/descriptions/Megaphistrainer__battlefield-6-cheat-download.md)
-*   **GTA 5 Online Tool**: A companion tool that offers planning and notes functionalities, alongside advanced hacking features like Wallhack, Fly Hack, and No Recoil. Implemented in Python, PHP, and Lua. [[harborclaamend-gta-5-online-tool-2026]] (source: wiki/sources/descriptions/Harborclaamend__gta-5-online-tool-2026.md)
 *   **Aimbots:** Automatically target enemies. For example, the [[cs2-cheat-esp-aimbot]] provides Aimbot functionality. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **ESP (Extra Sensory Perception):** Displaying information about players or objects not normally visible (e.g., through walls). For example, the [[cs2-cheat-esp-aimbot]] provides ESP features. (source: wiki/sources/descriptions/rajsharmafullstackdev-ops__cs2-cheat-esp-aimbot.md)
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
 *   **Dune Awakening Helper**: An undetected private cheat for Dune: Awakening, offering God Mode, infinite resources, flight, item spawning, and sandworm control. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakenin-g-helper-2026.md)
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
+*   **Game Automation and Pixel Bots:** Automating gameplay loops (such as fishing or routine actions) using computer-vision and pixel-scanning techniques without modifying game memory. For example, [[patnagle]] implements an external, memory-free World of Warcraft fishing bot in C# using Avalonia UI and simulated Win32 inputs. (source: wiki/sources/descriptions/Lunat1q__PatNagle.md)
 *   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.
 *   **Custom Launchers / Game Modification Tools:** Tools that allow users to launch modified versions of games or apply custom patches and alterations.
 

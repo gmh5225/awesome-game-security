@@ -71,7 +71,8 @@ sources:
   - wiki/sources/descriptions/PanodManodee__AntiCheat-with-XGBoost.md
   - wiki/sources/descriptions/Shri-abi__anti-cheat-aimbot-reanalysis.md
   - wiki/sources/descriptions/KrTeaparty__FPS_game_cheat_detection.md
-updated: 2026-12-08
+  - wiki/sources/descriptions/Lunat1q__PatNagle.md
+updated: 2026-12-11
 confidence: medium
 ---
 
@@ -156,6 +157,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[rust-auto-weapon-detection-opencv-example]] — Facepunch Rust OpenCV weapon detection sample (C++; color filtering + weapon index mapping; screen-based state recognition; no memory reads; YouNeverKnow00)
 - [[battlerite-bot]] — Battlerite arena brawler automation bot (memory or screen recognition; ability casting, targeting, movement; gmh5225)
 - [[auto-simulated-universe]] — Honkai: Star Rail Simulated Universe automation bot (screen recognition + input; pathfinding, combat rotation, blessing selection; gmh5225)
+- [[patnagle]] — C# and Avalonia UI World of Warcraft visual fishing bot; Win32 capture and simulated mouse/keyboard inputs to hook bobber on color changes without process memory interaction (source: wiki/sources/descriptions/Lunat1q__PatNagle.md)
 - [[minecraft-anticheatai]] — Minecraft Paper DeepGuard; ONNX 1D-CNN over server-side behavior sequences (scaffold-bridging focus; BehaviorRecorder + PyTorch training pipeline)
 - [[scaxe-anti-cheat-oss]] — ScaxeTeam open **Safetensors** weights **PRC-Open-0.5.5-1M**; ~1M-parameter **Conformer** encoder for batched float32 short-sequence Minecraft temporal behavior features—integrator supplies extraction and policy; CC BY-NC-SA 4.0 research weights (source: wiki/sources/descriptions/ScaxeTeam__Scaxe-AntiCheat-OSS.md)
 - [[tfg-anticheat-serverside]] — Alexramirezzz Paper/Spigot **1.18.2** thesis autoclicker defense; labelled sessions from cleaned swing/interact streams; threshold rules vs isolation forest/one-class SVM/ensemble/sequence-CNN baselines with adversarial and lag robustness studies; ONNX off-thread inference and CPS rule fail-safe; auditable low-overhead server timing under man-at-the-end client distrust (source: wiki/sources/descriptions/Alexramirezzz__TFG-AntiCheat-ServerSide.md)
