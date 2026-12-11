@@ -8,6 +8,7 @@ sources:
   - wiki/sources/descriptions/mrexodia__driver_unpacking.md
   - wiki/sources/descriptions/cocomelonc__unaot.md
   - wiki/sources/descriptions/bootleg__ret-sync.md
+  - wiki/sources/descriptions/alex09x__xref.md
 updated: 2026-12-11
 confidence: medium
 ---
@@ -26,8 +27,9 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
 *   **Unpackers and Emulators:**
     *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
     *   [[driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
-*   **Static Parsers and WebAssembly RE:**
+*   **Static Parsers and Binary Analysis:**
     *   [[unaot]]: A static parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers. It recovers symbols, relocations, and function boundaries, and provides a Ghidra loader. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
+    *   [[xref]]: An ultra-fast, zero-index binary analysis and reverse engineering tool written in pure Rust, supporting ELF, Mach-O, PE, .NET, and Unity IL2CPP across multiple architectures with parallel query capabilities on multi-core CPUs. (source: wiki/sources/descriptions/alex09x__xref.md)
 
 
 Many specialized tools and techniques are used in reverse engineering for game security:

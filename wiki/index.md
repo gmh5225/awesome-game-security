@@ -4857,6 +4857,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [xv](entities/xv.md) — C++ single-header pointer/value encryption (`xval<T>`; Anti Cheat → Encrypt Variable)
 - [XVolkolak](entities/xvolkolak.md) — emulation-based PE unpacker (XEmulUnpacker / XEmulator single-step to OEP; Qt GUI + CLI; UPX/ASPack/MPRESS + 18 packers; Fix VMP / Unpacker)
 - [XrefsExt](entities/xrefsext.md) — IDA Pro extended-xrefs plugin (cheat / IDA Plugins)
+- [xref](entities/xref.md) — ultra-fast, zero-index binary analysis and reverse engineering tool written in pure Rust; supports ELF, Mach-O, PE, .NET, and Unity IL2CPP across multiple architectures with parallel query capabilities, struct layout recovery, and structured pseudo-C assembly lifting (alex09x; reverse-engineering / game-engine)
 - [Xilinx FPGA PCIe XDMA Tutorial](entities/xilinx-fpga-pcie-xdma-tutorial.md) — Vivado XDMA hands-on tutorial (BRAM R/W, AXI, Linux host C, MPEG2 acceleration; DMA / FPGA education; WangXuan95)
 - [y0x1Server](entities/y0x1-server.md) — uamo11; Ace of Spades 0.75 piqueserver/pyspades dedicated server (Python 3.10+ + Cython/C++; persistent HWID bans; server-side speed/fly/teleport, reach, rapid-fire, snap-aim checks; Docker, ban pub/sub; Anti Cheat / Open Source Anti Cheat System)
 - [yae-achievement](entities/yae-achievement.md) — Genshin Impact yae achievement mod (C#/C++; Unity/IL2CPP; gmh5225)
