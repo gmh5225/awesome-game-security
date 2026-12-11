@@ -4330,6 +4330,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [TurboDiff](entities/turbodiff.md) — IDA Pro plugin: function-level binary diff between two binaries (cheat / IDA Plugins / diff)
 - [Turbulenz Engine](entities/turbulenz-engine.md) — HTML5/TypeScript game engine (WebGL + server services; Game Engine)
 - [tuxgate](entities/tuxgate.md) — LoanPleurmeauBonnin Rust CLI for Riot titles on Linux; read-only Secure Boot/TPM/IOMMU/EFI diagnostics vs EAC Linux attested-boot docs; per-title compatibility DB, test history, dual-boot help; no anti-cheat bypass (Anti Cheat)
+- [TyTon Detector](entities/tytondetector.md) — Windows desktop scanner in Rust/egui that checks the host OS for DMA cheat hardware, custom cheat drivers, overlay windows, and HWID spoofers (TyTonTech; computes risk assessment / cheat likelihood; Anti Cheat / Detection:DMA)
 - [UTM](entities/utm.md) — QEMU VM host for iOS/macOS (Hypervisor.framework / JIT; IOS Emulator)
 - [UkiaRPM](entities/ukia-rpm.md) — M3351AN external CS2 cheat (C++; kernel driver RPM; DirectX 9 ImGui menu + overlay; aimbot/ESP/radar/RCS + config; RPM-based external cheat + kernel driver game-memory comm research; cheat / game:cs2 [External])
 - [Umbrella-HWID-resp-Tool](entities/umbrella-hwid-resp-tool.md) — RhosunAce; documentation-heavy “Umbrella Spoofer” HWID workflow (marketed kernel driver + cleaners + registry/disk/MAC/SMBIOS-oriented changes; hardware-ban framing; elevated install + Secure Boot/AV troubleshooting prose; sparse code)

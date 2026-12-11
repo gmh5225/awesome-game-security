@@ -58,7 +58,8 @@ sources:
   - wiki/sources/descriptions/camraa__dma.md
   - wiki/sources/descriptions/rahul-6266__multi-channel-dma-controller.md
   - wiki/sources/descriptions/SettlementBison__EAC-Individual-DMA-Firmware-2026.md
-updated: 2026-12-10
+  - wiki/sources/descriptions/TyTonTech__TyTonDetector.md
+updated: 2026-12-11
 confidence: high
 ---
 
@@ -82,7 +83,7 @@ Libraries such as [[vanderhell-storevia]] provide C99 DMA helpers for embedded a
 
 No single PCIe or IOMMU signal is durable; production AC layers **causally distinct** evidence and validates joint false-positive rates. (source: wiki/sources/skills/anti-cheat.md)
 
-**Pre-game / inventory:** IOMMU active, interrupt remapping, Secure Boot, VBS/[[hvci]], TPM provisioned, ACS topology verified; full 4 KB config dump per device cross-checked with SMBIOS slots. Kernel config-space drivers such as [[pcie-detector]] (gmh5225) support that inventory lane from ring 0 for Detection:DMA research. (source: wiki/sources/descriptions/gmh5225__PCIE-Detector.md) Scanner/forensics tooling such as [[drvscan]] (ekknod; C; PCIe device enumeration plus pcileech-style physical-memory signature scans) extends the same defensive lane from user mode. (source: wiki/sources/descriptions/ekknod__drvscan.md)
+**Pre-game / inventory:** IOMMU active, interrupt remapping, Secure Boot, VBS/[[hvci]], TPM provisioned, ACS topology verified; full 4 KB config dump per device cross-checked with SMBIOS slots. Kernel config-space drivers such as [[pcie-detector]] (gmh5225) support that inventory lane from ring 0 for Detection:DMA research. (source: wiki/sources/descriptions/gmh5225__PCIE-Detector.md) Scanner/forensics tooling such as [[drvscan]] (ekknod; C; PCIe device enumeration plus pcileech-style physical-memory signature scans) extends the same defensive lane from user mode. (source: wiki/sources/descriptions/ekknod__drvscan.md) Dedicated Windows diagnostic applications like [[tytondetector]] (Rust/egui) scan active PCIe/USB connections, analyze setup history for unplugged hardware, and audit kernel/driver signatures and HWID mismatches to compute a comprehensive cheat likelihood score. (source: wiki/sources/descriptions/TyTonTech__TyTonDetector.md)
 
 **PCIe-layer checks:** VID/DID/SVID/SDID allowlists; capability-chain integrity; Xilinx/signature-residue patterns; BAR mask vs donor model; BAR memory probes (register layouts for NIC/NVMe/XHCI classes); R/W consistency on writable and W1C bits; link-state and AER baselining; completion-latency distribution tests (KS, Anderson–Darling, Hill tail index).
 
@@ -96,5 +97,5 @@ No single PCIe or IOMMU signal is durable; production AC layers **causally disti
 
 ## Related
 
-[[iommu]] · [[hvci]] · [[pcileech]] · [[pcileech-dma-proxy]] · [[pcie-detector]] · [[drvscan]] · [[dma-pe-dumper]] · [[volk-dma]] · [[dmalib]] · [[dmalibrary]] · [[pcileech-fpga]] · [[pcileechgen]] · [[pcileech-dma-fullstealth]] · [[pcileech-quantumstealth-max]] · [[pcileech-dma-nvme-vmd]] · [[pcileech-wifi]] · [[ddma]] · [[ddma-1]] · [[fpga-dma-multi-tool]] · [[dma-tools-rs]] · [[nexus-forge]] · [[mewtools]] · [[camraa-dma]] · [[memtools]] · [[dma-pcie-board-75t]] · [[litepcie]] · [[cyclone-v-pcie-avmm-dma]] · [[xilinx-fpga-pcie-xdma-tutorial]] · [[learn-fpga-programming]] · [[dma-fw-guide-2.0]] · [[dma-cfw-guide]] · [[pcileech-dma-firmware-guide]] · [[entities/dma]] · [[pciem]] · [[physpatch]] · [[x670e-tomahawk-anticheat-update]] · [[dma-invoker]] · [[dma-speedtest-memflow-rs]] · [[dma-cheat-engine-loader]] · [[cheat-engine-dma-plugin]] · [[cheatengine-dma]] · [[csgo-dma-overlay]] · [[dma-cheat-base]] · [[overviews/dma-attack]] · [[overviews/anti-cheat]] · [[eac-individual-dma-firmware-2026]] · [[eac-individual-dma-firmware-2026]]
+[[iommu]] · [[hvci]] · [[pcileech]] · [[pcileech-dma-proxy]] · [[pcie-detector]] · [[drvscan]] · [[tytondetector]] · [[dma-pe-dumper]] · [[volk-dma]] · [[dmalib]] · [[dmalibrary]] · [[pcileech-fpga]] · [[pcileechgen]] · [[pcileech-dma-fullstealth]] · [[pcileech-quantumstealth-max]] · [[pcileech-dma-nvme-vmd]] · [[pcileech-wifi]] · [[ddma]] · [[ddma-1]] · [[fpga-dma-multi-tool]] · [[dma-tools-rs]] · [[nexus-forge]] · [[mewtools]] · [[camraa-dma]] · [[memtools]] · [[dma-pcie-board-75t]] · [[litepcie]] · [[cyclone-v-pcie-avmm-dma]] · [[xilinx-fpga-pcie-xdma-tutorial]] · [[learn-fpga-programming]] · [[dma-fw-guide-2.0]] · [[dma-cfw-guide]] · [[pcileech-dma-firmware-guide]] · [[entities/dma]] · [[pciem]] · [[physpatch]] · [[x670e-tomahawk-anticheat-update]] · [[dma-invoker]] · [[dma-speedtest-memflow-rs]] · [[dma-cheat-engine-loader]] · [[cheat-engine-dma-plugin]] · [[cheatengine-dma]] · [[csgo-dma-overlay]] · [[dma-cheat-base]] · [[overviews/dma-attack]] · [[overviews/anti-cheat]] · [[eac-individual-dma-firmware-2026]] · [[eac-individual-dma-firmware-2026]]
 
