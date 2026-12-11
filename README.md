@@ -1200,6 +1200,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/elkir0/sc2-android-recomp [StarCraft II static recompilation toolkit (x86-32 to ARM64): per-function difftest oracle, D3D9 shader translation, MPQ tools, pcrecomp closure extensions, and Android porting helpers—method and tooling only, no game assets]
 - https://github.com/gamboozino/ngbrecomp [Static recompilation of Ninja Gaiden Black (Xbox OG) to native Linux/Windows with a custom Vulkan renderer; BYO game assets]
 - https://github.com/gamboozino/ng2recomp [Static recompilation of Ninja Gaiden II (Xbox 360) to native Linux/Windows via ReXGlue with a custom Vulkan renderer; BYO game assets]
+- https://github.com/imrburn/wwe12-pc [Static recompilation of WWE '12 (Xbox 360) to native PC and Android with custom Vulkan and DirectX renderers; BYO game assets]
 - https://github.com/Manya3084/SF33RDSXBRecompo [Native x86-64 port of Street Fighter III: 3rd Strike from the original Xbox (3s-decomp-ogxb), with SDL3, Vulkan/OpenGL, and OpenAL—BYO disc, no assets in repo]
 - https://github.com/Coz-0/smo-recomp [Static recompilation of Super Mario Odyssey (Switch 1.4.1) to native Windows x64 with custom runtime and Vulkan renderer; BYO dump, no assets in repo]
 - https://github.com/yozander2009-stack/Metroid-Dread-Recomp [Static recompilation of Metroid Dread (Switch 2.1.0) to native Windows, Linux and Steam Deck with OpenGL/Vulkan runtime and launcher; BYO dump, no game assets in repo]
@@ -1218,6 +1219,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/iCosiSenpai/age-of-decomp [Static recompilation of Hyrule Warriors: Age of Imprisonment (Switch 2) to native Windows and Linux with guided launcher, Vulkan settings, and RecompLauncher integration; BYO .nup only]
 - https://github.com/Elie-0066/SPR-Recomp-Project [Static recompilation of Splatoon Raiders (Switch 2) to native Windows x86-64 with a Vulkan renderer; BYO dump, no game assets]
 - https://github.com/STS78721/MKW-THWOMP [Static recompilation of Mario Kart World (Switch 2, 1.8.0) to native Windows with NVN-on-Vulkan runtime, codegen, and build tooling; BYO dump]
+- https://github.com/sts78721/sunhound [Pure-Rust static recompilation of Star Fox to native Windows PC with custom Vulkan 1.3 shader compiler; BYO game assets]
 - https://github.com/XiONDiGiTaL/EmblemWeave [Rust static recompilation of Fire Emblem: Fortune's Weave (Switch 2) to native Windows with runtime, patches, save editor, and in-game mod/cheat tooling; BYO dump]
 - https://github.com/jmars125/xcx-recomp [Static recompilation of Xenoblade Chronicles X: Definitive Edition (Switch) to native Windows x86-64 with Vulkan renderer; fork of TotK Recomp, BYO game assets]
 - https://github.com/AksharDP/xc2-recomp [Static recompilation of Xenoblade Chronicles 2 (Switch) to native Windows x86-64 with a Vulkan renderer; fork of XCX Recomp, BYO NSP/keys, no game assets in repo]
@@ -2003,6 +2005,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/hzqst/VmwareHardenedLoader
 - https://github.com/d4rksystem/VMwareCloak
 - https://github.com/utmapp/UTM [Virtual machines for iOS and macOS]
+- https://github.com/wkbin/ipabox [An iOS app container for Android to run decrypted iOS (.ipa) apps natively with Vulkan GPU acceleration and a debug bridge]
 
 > Decompiler
 - IDA Pro
@@ -3528,6 +3531,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/txg0fk3/nix-cachyos-eac [Self-updating Nix flake for CachyOS Easy Anti-Cheat Linux v2 kernel, signed systemd-boot, CA material, and Epic easyanticheat_eos service with signature preservation]
 - https://github.com/jaxxen-dev/nixos-eac [NixOS flake/module for EAC Linux v2: CachyOS-signed kernel and systemd-boot beside Lanzaboote, build-time compliance policy checks, and eac-setup/eac-status tooling]
 - https://github.com/CrowOfTheNorth/nv-guardian [Fedora KDE tray app that installs and updates Universal Blue–signed NVIDIA drivers so Easy Anti-Cheat titles run with Secure Boot enabled]
+- https://github.com/mattgrass2001-bit/tgos [Linux gaming OS based on Bazzite with measured boot and TPM attestation to meet Easy Anti-Cheat Linux v2 requirements]
 - https://github.com/Sinclairq/hiearchy-eac [Integrity Checks]
 - https://github.com/Rat431/EAC_Emu [Simple EasyAntiCheat x64 emulator]
 - https://github.com/xBrunoMedeiros/eac-overlay [EAC Overlay]
