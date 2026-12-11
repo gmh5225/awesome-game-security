@@ -3835,6 +3835,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Return-address-spoofer](entities/return-address-spoofer.md) — return-address / stack spoof illustration (C/C++; Cheat Spoof Stack)
 - [Return-address-spoofing](entities/return-address-spoofing.md) — compact x64 return-address spoofing for invoker pipelines (Apex-master; C++ templates + ASM stubs; native function invocation bypass; anti-detection evasion research; Cheat Spoof Stack)
 - [RASD](entities/rasd.md) — R5AC/Apex Legends return-address spoofing detector (cryotb; `RtlCaptureStackBackTrace` stackwalk; gadget + unbacked-RWX heuristics; Detection:Spoof Stack)
+- [RGC2.0-war3.exe-Linux](entities/rgc2.0-war3.exe-linux.md) — reproducible installation guide and launcher scripts to run Warcraft III and Ranked Gaming Client (RGC) anti-cheat on Linux under Wine (SLAYER-CODE; custom memory hooks bypassing DACL access errors; Wine preloader mouse cursor fixes; UDP LAN game packet relay)
 - [ricochet-deobfuscator](entities/ricochet-deobfuscator.md) — Ricochet AC deobfuscator (C/C++; driver / memory analysis)
 - [ricochet-disabler](entities/ricochet-disabler.md) — Ricochet AC disable/bypass (kernel driver + user-mode; COD research)
 - [rider-source-code-access](entities/rider-source-code-access.md) — JetBrains UE plugin; Rider as selectable external source editor in Unreal Editor; cross-platform install discovery; configurable paths; C++ plugin modules; Unreal C++ dev workflow

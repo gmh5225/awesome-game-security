@@ -1,4 +1,5 @@
 
+- 2026-12-11: Ingested description:SLAYER-CODE/RGC2.0-war3.exe-Linux
 - 2026-12-11: Ingested description:TyTonTech/TyTonDetector
 - 2026-12-11: Ingested description:bootleg/ret-sync
 - 2026-12-11: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3316

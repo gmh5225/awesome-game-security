@@ -5,7 +5,8 @@ topics: [emulation]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/TheBozos__Breath_Of_Fire_Dragon_Quarter_Recomp.md
-updated: 2026-12-10
+  - wiki/sources/descriptions/SLAYER-CODE__RGC2.0-war3.exe-Linux.md
+updated: 2026-12-11
 confidence: medium
 ---
 
@@ -13,7 +14,7 @@ Emulation involves running software designed for one system on a different syste
 
 ## Types of Emulation
 *   **Operating System Emulators:**
-    *   **Windows Emulator:** Emulating Windows environments using Wine, hypervisors (WHP), or user-space emulators (`rennerdo30/glassbone`, `brunodev85/winlator`, `x86matthew/WinVisor`, `momo5502/vmtrace`, `mojtabafalleh/emulator`, `binsnake/KUBERA`, `ShallowFeather/KDemu`, `noahware/kernemul`).
+    *   **Windows Emulator:** Emulating Windows environments using Wine, hypervisors (WHP), or user-space emulators (`rennerdo30/glassbone`, `brunodev85/winlator`, `x86matthew/WinVisor`, `momo5502/vmtrace`, `mojtabafalleh/emulator`, `binsnake/KUBERA`, `ShallowFeather/KDemu`, `noahware/kernemul`), or configuring and launching classic multiplayer environments (e.g. [[entities/rgc2.0-war3.exe-linux | RGC2.0-war3.exe-Linux]] wrapper scripts and memory hooks for Wine). (source: wiki/sources/descriptions/SLAYER-CODE__RGC2.0-war3.exe-Linux.md)
     *   **Linux Emulator:** Running x86-64 programs on other architectures like RISC-V Linux (`OFFTKP/felix86`).
     *   **Android Emulator:** Tools for emulating Android devices, often for development or bypass (`DestroyedTeam/NexusDroid`, `Genymobile`, `anbox`, `reveny/Android-Compatibility-Layer`, `jwmcglynn/android-emulator`, `NKS1608/kiln-android-emulator`, `AbdurahmanAlmehdi/jidr`, `google/android-emulator-hypervisor-driver`, `ant4g0nist/rudroid`, `qemu-gvm/qemu-gvm`, `Droid-VM/DroidVM`, `quarkslab/AERoot`).
     *   **IOS Emulator:** Emulating iOS environments on macOS or Windows (`ChefKissInc/qemu-apple-silicon`, `Lakr233/vphone-cli`, `zqxwce/vphone-ws`, `34306/vphone-aio`, `atomsprout/vphone-windows`, `jprx/darwin-vm`, `oosexgang/hackios-xnu-kernel`).
