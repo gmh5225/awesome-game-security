@@ -2018,6 +2018,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/d4rksystem/VMwareCloak
 - https://github.com/utmapp/UTM [Virtual machines for iOS and macOS]
 - https://github.com/wkbin/ipabox [An iOS app container for Android to run decrypted iOS (.ipa) apps natively with Vulkan GPU acceleration and a debug bridge]
+- https://github.com/keowu/HarmonyOS [Independent HarmonyOS NEXT emulator and research workspace built on QEMU, enabling guest inspection, HDC control, and custom system-call tracing for mobile security analysis.]
 
 > Decompiler
 - IDA Pro
@@ -2084,7 +2085,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/kirovgrad/Renamaida [IDA Pro plugin to build JSON instruction signatures from debug libraries and rename unknown library functions via Jaro-Winkler matching]
 - https://github.com/FPSZ/ida-better-information [Single-file IDA Pro plugin and CLI to detect C runtime on stripped binaries, apply FLIRT, rename libc calls, and annotate MMX/SSE math in Hex-Rays (undoable, offline).]
 - https://github.com/FPSZ/ida-better-reverse [IDA Pro plugin and CLI for stripped static ELF: glibc/musl build detection, link-aware FLIRT naming, Hex-Rays libc/syscall notes, variable data-flow views, and zoomable call flowcharts]
-- https://github.com/RenderPipelineExt/ida-rtti [An IDA Pro 9.5 plugin that recovers C++ classes from MSVC and Itanium (GCC/Clang) RTTI]
 - https://github.com/Retro-is-here/WABM [An IDA Pro plugin for analyzing WinAPI usage, mapping API behaviors, and identifying potentially suspicious function call patterns in Windows binaries]
 - https://github.com/gmh5225/sigmakerex [Signature Maker]
 - https://github.com/gmh5225/IDA-Pro-SigMaker [Signature Maker]
