@@ -1,0 +1,791 @@
+Project Path: arc_MarkWatney04_fortnite-linux-vm-m1_ipo3foqr
+
+Source Tree:
+
+```txt
+arc_MarkWatney04_fortnite-linux-vm-m1_ipo3foqr
+├── LICENSE
+├── README.md
+├── REPORT.md
+├── docs
+└── scripts
+    ├── dash-render.zsh
+    ├── dashboard.zsh
+    ├── fetch-partb.zsh
+    ├── guest-epic-restart.sh
+    ├── guest-partb-1.sh
+    ├── guest-partb-2.sh
+    ├── mk-keyring.py
+    ├── pget.sh
+    ├── proton-user_settings.py
+    ├── qmp.py
+    ├── st
+    ├── start-vm.zsh
+    ├── vm-metrics.sh
+    ├── vmclick.py
+    ├── vmshot.py
+    ├── vssh
+    └── watch-launch.zsh
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 fortnite-linux-vm-m1 contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Fortnite on Apple Silicon — the Linux-VM route (honest result)
+
+Running the **PC version of Fortnite** (with Easy Anti-Cheat) inside a Linux
+virtual machine on an Apple Silicon Mac, built only from free and open-source
+parts, and taking it as far as it honestly goes.
+
+> **Result on an M1 Pro: Easy Anti-Cheat refuses the VM.**
+> The official chain launches all the way to EAC. EAC's Linux module then
+> answers `208, "Cannot run under Virtual Machine."` and the game exits.
+> **We stopped there.** Nothing in this repository hides the VM from the
+> anti-cheat, spoofs hardware, or patches EAC or the game. If you want the
+> version that actually plays, see [“What actually works”](#what-actually-works).
+
+![Easy Anti-Cheat: "Cannot run under Virtual Machine"](docs/eac-verdict.png)
+
+<sub>Fortnite 44.00 launched through the real Epic Games Launcher inside the VM
+on an M1 Pro; EAC's own splash reports the VM check.</sub>
+
+## Why this exists
+
+There is no native macOS Fortnite, and CrossOver/Whisky/Wine can't satisfy
+Easy Anti-Cheat. The interesting question is whether a **fully honest** VM —
+real Secure Boot, a real TPM, an IOMMU, kernel lockdown — is enough for EAC's
+Linux path. This repo is the reproducible answer: **it gets all the way to
+EAC, and EAC declines because it is a VM.** That is a policy decision by the
+anti-cheat, not a compatibility bug.
+
+Along the way it produced a few fixes that are useful on their own (see
+[Reusable findings](#reusable-findings)).
+
+## The stack
+
+```
+Fortnite (x86-64, Windows build)
+  → Epic Games Launcher (Linux preview, x86-64)   ─ runs under FEX
+  → GE-Proton + Wine                              ─ runs under FEX
+  → FEX-Emu (x86-64 → AArch64)                    ─ StonkGuy EAC branch, via binfmt_misc
+  → Fedora 45 AArch64 guest                       ─ Secure Boot, TPM 2.0, SMMUv3 IOMMU, lockdown=integrity
+  → QEMU 11 + Apple Hypervisor.framework (HVF)    ─ no nested virtualization needed
+  → Apple M1 Pro
+```
+
+Everything the launcher checks for EAC readiness is **genuinely present**: a
+UEFI with Secure Boot on, a software TPM 2.0 (swtpm, with its own local-CA EK —
+nothing disguised), an emulated SMMUv3 IOMMU with DMA-FQ groups, kernel
+lockdown in integrity mode, the BPF LSM, and kexec disabled.
+
+## What you need
+
+This is for people comfortable in a Terminal. It is **not** one-click.
+
+- An Apple Silicon Mac (built and tested on **M1 Pro, 32 GB, macOS 27.2**).
+- **QEMU 11** with HVF, `swtpm`, and Fedora's AArch64 **edk2** Secure-Boot firmware.
+- A **Fedora 45 AArch64** cloud/base image.
+- A build of **FEX-Emu** (the EAC-compatible branch) plus a Fedora x86-64 RootFS.
+- The **Epic Games Launcher** Linux preview and **your own Epic account**.
+- ~60 GB of free disk (the Fortnite install alone is ~32 GB).
+
+## Reproduce, stage by stage
+
+The `scripts/` folder holds the pieces. The high-level flow:
+
+1. **Host VM.** `scripts/start-vm.zsh` boots the Fedora guest under QEMU/HVF
+   with swtpm, Secure-Boot firmware, an SMMUv3 IOMMU and virtio-gpu. Its
+   header documents every `MEM`/`SMP`/`DISPLAY_MODE`/`MACHINE_EXTRA` option.
+2. **Guest base.** `scripts/guest-partb-1.sh` / `guest-partb-2.sh` install the
+   desktop, toolchain, build FEX, register it through `binfmt_misc`, and set up
+   the passwordless test session (this is a throwaway VM).
+3. **Launcher keyring.** `scripts/mk-keyring.py` + `scripts/proton-user_settings.py`
+   — the launcher needs a Secret Service keyring, and Proton logging has to be
+   injected through `user_settings.py` because the launcher strips `PROTON_LOG*`.
+4. **Run & watch.** `scripts/guest-epic-restart.sh` starts the launcher; you
+   sign in, install Fortnite, and press Play. `scripts/watch-launch.zsh`,
+   `vm-metrics.sh` and the `dashboard.zsh`/`dash-render.zsh` pair follow the
+   launch log live. `scripts/vmshot.py` / `vmclick.py` / `qmp.py` drive the VM
+   over QMP; `scripts/vssh`/`st` are small helpers.
+5. **Verdict.** The launcher’s own "Continue anyway" is the official path past
+   its (x86-only) IOMMU warning. The game then reaches EAC, which returns
+   `Cannot run under Virtual Machine`.
+
+Full technical write-up with every measurement: **[REPORT.md](REPORT.md)**.
+
+## Reusable findings
+
+These are worth knowing even outside this project:
+
+- **virtio-gpu on QEMU 11 + HVF needs `kernel-irqchip=off`.** With HVF's
+  hardware vGIC the GICv2m MSIs for virtio-gpu were lost; the guest never
+  advanced `used_event`, and event-idx then suppressed all further
+  notifications (black screen, Xorg stuck in D-state). QEMU's emulated GICv3
+  delivers them.
+- **swtpm on `virt` needs `ppi=off`** (the PPI page is smaller than HVF's 16 KiB mapping).
+- **The launcher's IOMMU pre-check is x86-only.** It looks for ACPI tables
+  named `DMAR`/`IVRS`; Arm's `IORT` isn't recognised, so a correct SMMUv3 guest
+  is still reported as `IommuDisabled`. "Continue anyway" is the official path.
+- **Go Windows apps (FortniteLauncher.exe) crash under Wine+FEX** until Go's
+  async preemption is off: `GODEBUG=asyncpreemptoff=1`. Go preempts goroutines
+  with `SuspendThread`/`SetThreadContext`, which corrupts register state on FEX.
+
+## What actually works
+
+- **A Mac with M3 or newer** can run Fortnite in a *Windows* VM with memory
+  integrity (which EAC accepts), because M3+ adds nested virtualization. That
+  is a different project — see
+  [matryoshka-vm/fortnite-on-mac](https://github.com/matryoshka-vm/fortnite-on-mac).
+  On M1/M2 that path is impossible: `hv_vm_config_get_el2_supported` returns
+  false, so Windows can't turn on memory integrity.
+- **Streaming from a real Windows PC** (e.g. Moonlight + Sunshine): the game
+  runs on your own PC's hardware, the Mac only shows the picture. Not cloud
+  gaming, and no anti-cheat concerns.
+
+## Not a cheat
+
+This project does not modify Fortnite or Easy Anti-Cheat, does not hide the VM,
+and does not spoof CPUID/SMBIOS/ACPI. It documents an honest attempt and its
+honest outcome. Fortnite is a trademark of Epic Games; this project is not
+affiliated with Epic, Apple, or the FEX / Proton / QEMU projects.
+
+## Licence
+
+Scripts and docs: [MIT](LICENSE). No Microsoft, Apple, Epic or FEX binaries are
+included — fetch those from their original sources.
+
+```
+
+`REPORT.md`:
+
+```md
+# Fortnite on Apple Silicon through a Linux VM: Stage 1 result (2026-12-12)
+
+**Result: Easy Anti-Cheat refuses the VM.** The official chain launched all the way to EAC on an M1 Pro. EAC's `linux64` module answered `208, 'Cannot run under Virtual Machine.'`. We stopped there. We did not try to hide the VM: no CPUID, SMBIOS or ACPI spoofing, and no patching of EAC or game binaries.
+
+## Setup
+
+| Part | Version / setting |
+|---|---|
+| Host | MacBook Pro M1 Pro, 32 GB, macOS 27.2 |
+| Hypervisor | QEMU 11.1.4 (HVF), `-machine virt,iommu=smmuv3,kernel-irqchip=off`, 16 GB RAM, 8 vCPU |
+| Firmware / security | edk2 aarch64 with Secure Boot on; swtpm 0.10.2 TPM 2.0 (`tpm-tis-device`, `ppi=off`) |
+| Guest | Fedora 45 aarch64, kernel 7.2.11-300.fc45; lockdown=integrity, BPF LSM, kexec disabled, SMMUv3 DMA-FQ groups |
+| x86-64 layer | FEX `eac-2611.1` (StonkGuy patches) through binfmt, Fedora x86-64 RootFS |
+| Launcher | Epic Games Launcher Linux preview `P 0.134.0 (Fedora Linux 45)` (x86-64 Tauri app under FEX) |
+| Runtime | GE-Proton11-14 (installed by the launcher), Wine 11.0 |
+| Game | `++Fortnite+Release-44.00-CL-61384392-Windows` (31.8 GB, no HD textures) |
+
+## Launch chain and where it stopped
+
+```
+EpicGamesLauncher ─ proton ─ FortniteBootstrapper.exe (EOS bootstrapper 1.19.1.2)
+  └ FortniteLauncher.exe (caldera-launcher, Go 1.27.4)
+      ├ EasyAntiCheat_EOS_Setup.exe install prod-fn   → "Operation 1 completed successfully"
+      └ FortniteClient-Win64-Shipping_EAC_EOS.exe     (EAC bootstrapper 2.0.0)
+          └ downloads modules/prod-fn/<deployment>/linux64, "Starting Wine module mapping, Wine version: 11.0"
+          └ "Launcher finished with: 208, 'Cannot run under Virtual Machine.'"
+```
+
+The EAC splash showed "Launch Error: Cannot run under Virtual Machine." (`status/eac-verdict.png`).
+
+## Findings that may be useful to others
+
+1. **virtio-gpu on QEMU 11 with HVF needs `kernel-irqchip=off`.** Under HVF's hardware vGIC, the GICv2m MSIs for virtio-gpu got lost. The first lost interrupt meant the guest never advanced `used_event`. With event-idx, that suppressed every later notification (1070 kicks against 2 notifies). The result was hung fences and a stuck Xorg. QEMU's emulated GICv3 (`kernel-irqchip=off`) delivers the MSIs.
+2. **The swtpm TPM on `virt` needs `ppi=off`.**
+3. **The launcher's IOMMU pre-check is x86-only.** `eglv2_lib::compat::eac_readiness` looks for ACPI tables named `DMAR` or `IVRS` (optionally followed by digits). Arm's `IORT` is not recognized, so an SMMUv3 guest with DMA-FQ IOMMU groups gets reported as `IommuDisabled`. The dialog's "Continue anyway" is the official way past it. All other readiness checks passed (Secure Boot, TPM, lockdown, BPF LSM, kexec, taint).
+4. **The launcher strips `PROTON_LOG*` from the game's environment.** On top of that, GE-Proton writes its log only when `SteamGameId` is set. Proton's own `user_settings.py` hook works for diagnostics: set `PROTON_LOG`, `PROTON_LOG_DIR` and `WINEDEBUG` there, and `os.environ.setdefault("SteamGameId", ...)`.
+5. **FortniteLauncher.exe (Go) crashes under Wine + FEX unless Go async preemption is off.**
+   - Symptom: the game "exits" with code 2 after a few seconds. The crash point moves between runs. In one run it was an access violation in `net/http.http2RoundTrip` (a nil `*Request`) right after `requesting anticheat provider`.
+   - Fix: `GODEBUG=asyncpreemptoff=1` in the game's environment (set through `user_settings.py`). With it, FortniteLauncher ran normally and handed off to EAC.
+   - Likely cause: Go preempts goroutines with `SuspendThread`/`SetThreadContext`, and under Wine on FEX that corrupts register state.
+6. **Launcher memory under FEX.** The WebKit web processes grew to about 9 GB during a 2-hour download. After a launcher restart, two orphaned `WebKitWebProcess` (ppid 1) kept running until they were killed.
+
+## Conclusion
+
+On Apple Silicon, the VM route ends at EAC's VM check. That is a policy decision by the anti-cheat, not a compatibility bug. Anything past this point would mean hiding the VM from an anti-cheat, which we won't do.
+
+```
+
+`scripts/dash-render.zsh`:
+
+```zsh
+# dash-render.zsh — one frame of the dashboard; sourced by dashboard.zsh every 2 s (edit freely, applies live)
+B=$HOME/VMs/fn-eac; S=$B/status
+G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; D=$'\e[90m'; C=$'\e[36m'; W=$'\e[1m'; N=$'\e[0m'
+
+rep() { local s="" i; for ((i=0; i<$2; i++)); do s+=$1; done; print -rn -- "$s"; }
+mkbar() { local p=$1 w=${2:-30} f; (( p > 100 )) && p=100; (( p < 0 )) && p=0; f=$(( p * w / 100 )); print -rn -- "$(rep █ $f)$D$(rep ░ $((w - f)))$N"; }
+
+# ---- gather: Mac + VM
+mac_free=$(df -k / | awk 'NR==2{printf "%d", $4/1048576}')
+typeset -A M; M=()
+if pgrep -qf 'qemu-system-aarch64 -name fn-eac'; then
+  vm_state="${G}работает${N}"
+  while IFS='=' read -r key val; do [[ -n $key ]] && M[$key]=$val; done < <(
+    ssh -q -i $B/ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=$B/ssh/known_hosts \
+      -o BatchMode=yes -o ConnectTimeout=2 -p 2222 gamer@127.0.0.1 'bash -s' < $B/scripts/vm-metrics.sh 2>/dev/null)
+  [[ ${M[up]} == 1 ]] && vm_state+=" ${D}(SSH ок, нагрузка ${M[load]}, занято $(( ${M[rootused]:-0} / 1024 )) ГБ)${N}" \
+                      || vm_state+=" ${Y}(SSH пока не отвечает)${N}"
+else
+  vm_state="${D}выключена${N}"
+fi
+
+# ---- live details for running steps
+live_pct=""; live_txt=""
+step_live() {
+  live_pct=""; live_txt=""
+  case $1 in
+    desktop)
+      if [[ ${M[dnf]} == 1 ]]; then live_txt="скачано ${M[dnfcache]:-?} МБ пакетов · в системе ${M[rpms]:-?} пакетов"
+      else live_txt="dnf закончил, ${M[rpms]:-?} пакетов"; fi ;;
+    fex)
+      if [[ -n ${M[pb1err]} ]]; then live_txt="${R}${M[pb1err]}${N}"
+      elif [[ ${M[pb1ninja]} == */* ]]; then
+        local a=${M[pb1ninja]%/*} b=${M[pb1ninja]#*/}; live_pct=$(( a * 100 / b )); live_txt="сборка: $a из $b"
+      else live_txt="${M[pb1phase]:-запуск}"
+        [[ -n ${M[pb1total]} ]] && live_txt+=" (пакетов ${M[pb1total]})"; fi ;;
+    fortnite)
+      local got=${M[fnmb]:-0} tot=${M[dltotal]:-0}
+      (( tot > 0 )) && tot=$(( tot / 1048576 ))
+      [[ -f $S/fn_total_mb ]] && tot=$(<$S/fn_total_mb)
+      if (( tot > 0 )); then live_pct=$(( got * 100 / tot )); live_txt="скачано $(( got / 1024 )).$(( got % 1024 * 10 / 1024 )) из $(( tot / 1024 )) ГБ"
+      else live_txt="скачано $(( got / 1024 )).$(( got % 1024 * 10 / 1024 )) ГБ"; fi
+      # speed + ETA from a 90 s window of samples kept in globals (this file is re-sourced every frame)
+      zmodload -F zsh/datetime p:EPOCHSECONDS 2>/dev/null
+      (( ${+FN_T} )) || typeset -ga FN_T FN_G
+      if (( got > 0 )); then FN_T+=($EPOCHSECONDS); FN_G+=($got); fi
+      while (( ${#FN_T} > 2 && EPOCHSECONDS - FN_T[1] > 90 )); do shift FN_T; shift FN_G; done
+      if (( ${#FN_T} > 1 && FN_T[-1] - FN_T[1] >= 10 )); then
+        local r10=$(( (FN_G[-1] - FN_G[1]) * 10 / (FN_T[-1] - FN_T[1]) ))
+        if (( r10 > 0 )); then
+          live_txt+=" · $(( r10 / 10 )).$(( r10 % 10 )) МБ/с"
+          (( tot > got )) && live_txt+=" · осталось ~$(( (tot - got) * 10 / r10 / 60 + 1 )) мин"
+        fi
+      fi
+      [[ -n ${M[protonmb]} ]] && live_txt+=" · Proton ${M[protonmb]} МБ"
+      [[ -n ${M[dlcat]} ]] && live_txt+=" ${D}(${M[dlcat]})${N}" ;;
+  esac
+}
+
+# ---- frame
+spin=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏); (( k = k % 10 + 1 ))
+out=()
+out+=("")
+out+=("  ${W}FORTNITE НА M1 PRO — ЭТАП 1${N}  ${D}честная проверка EAC v2, без обходов${N}   $(date +%H:%M:%S)")
+out+=("  ${D}$(rep ─ 74)${N}")
+out+=("  Мак: свободно ${mac_free} ГБ · яркость минимум · виртуалка: $vm_state")
+out+=("")
+total=0; done_n=0
+while IFS='|' read -r id st_ title detail; do
+  [[ -z $id ]] && continue
+  (( total++ ))
+  case $st_ in
+    done) (( done_n++ )); icon="${G}✔${N}"; line="${G}${title}${N}"; [[ -n $detail ]] && line+=" ${D}— $detail${N}" ;;
+    run)  icon="${Y}${spin[k]}${N}"; line="${W}${title}${N}" ;;
+    user) icon="${C}●${N}"; line="${C}${title}${N}"; [[ -n $detail ]] && line+=" ${C}— $detail${N}" ;;
+    fail) icon="${R}✖${N}"; line="${R}${title}${N}"; [[ -n $detail ]] && line+=" ${R}— $detail${N}" ;;
+    skip) icon="${D}–${N}"; line="${D}${title} (пропущено)${N}" ;;
+    *)    icon="${D}○${N}"; line="${D}${title}${N}" ;;
+  esac
+  out+=("  $icon  $line")
+  if [[ $st_ == run ]]; then
+    step_live $id
+    [[ -z $live_txt && -n $detail ]] && live_txt=$detail
+    if [[ -n $live_pct ]]; then out+=("       $(mkbar $live_pct 34) ${W}${live_pct}%${N}  ${live_txt}")
+    elif [[ -n $live_txt ]]; then out+=("       ${Y}…${N} ${live_txt}"); fi
+  fi
+done < $S/steps
+out+=("")
+pct=$(( total ? done_n * 100 / total : 0 ))
+out+=("  Всего: $(mkbar $pct 40) ${W}${done_n}/${total}${N} шагов")
+out+=("")
+out+=("  ${D}✔ готово  ${Y}⠋${D} идёт  ${C}●${D} нужен ты  ○ ждёт  ${R}✖${D} ошибка   ·  выход: Ctrl-C${N}")
+
+print -rn -- $'\e[H'
+for l in "${out[@]}"; do print -r -- "$l"$'\e[K'; done
+print -rn -- $'\e[J'
+
+```
+
+`scripts/dashboard.zsh`:
+
+```zsh
+#!/bin/zsh
+# dashboard.zsh — live progress of the Fortnite-on-M1 experiment (Ctrl-C to quit)
+export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
+k=0
+tput civis 2>/dev/null; print -rn -- $'\e[2J'
+trap 'tput cnorm 2>/dev/null; print; exit 0' INT TERM
+while :; do
+  source $HOME/VMs/fn-eac/scripts/dash-render.zsh 2>/dev/null || print -r -- "render error"
+  sleep 2
+done
+
+```
+
+`scripts/fetch-partb.zsh`:
+
+```zsh
+#!/bin/zsh
+# Part B downloads on the Mac over Wi-Fi (en0); copied into the VM afterwards.
+B=~/VMs/fn-eac
+mkdir -p $B/dl/fex-src/tar $B/dl/fedora-rpms $B/dl/epic
+# 1) FEX eac-2611.1 + pinned submodules (codeload tarballs, pinned by commit SHA)
+(
+  cd $B/dl/fex-src/tar
+  curl -s --interface en0 -L --retry 5 -o FEX-ca1beb46.tar.gz https://codeload.github.com/StonkGuy/FEX/tar.gz/ca1beb465ff625fc1cf223918a9b03af537a0f4a &
+  while read -r sm kind sha url; do
+    repo=${${url%.git}#https://github.com/}
+    name=${sm//\//_}
+    curl -s --interface en0 -L --retry 5 -o "$name.tar.gz" "https://codeload.github.com/$repo/tar.gz/$sha" &
+  done < <(grep -vE '^External/(Catch2|tracy) ' $B/dl/fex-src/submodules.txt)
+  wait
+  echo "FEX_SRC_DONE"; ls -l
+) &
+# 2) x86-64 RootFS for FEX (Fedora 45 package)
+( cd $B/dl/fedora-rpms && $B/scripts/pget.sh 'https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/aarch64/os/Packages/f/fex-emu-rootfs-fedora-45%5e20260920.n.0-2.fc45.noarch.rpm' fex-emu-rootfs-fedora-45^20260920.n.0-2.fc45.noarch.rpm 8 && echo ROOTFS_DONE ) &
+# 3) Epic Games Launcher Preview (official CDN)
+( cd $B/dl/epic && $B/scripts/pget.sh 'https://content-download-egs.distro.on.epicgames.com/Builds/EGLv2/0.134.0%2Bgbf12404/Linux/EpicGamesLauncher-x86_64.AppImage?launcherfilename=EpicGamesLauncher-x86_64.AppImage' EpicGamesLauncher-x86_64.AppImage 8 && echo EPIC_DONE ) &
+wait
+echo ALL_PARTB_DL_DONE
+
+```
+
+`scripts/guest-epic-restart.sh`:
+
+```sh
+#!/bin/bash
+# guest-epic-restart.sh — runs INSIDE the VM: (re)start the Epic Games Launcher in gamer's X session
+for p in $(ps -eo pid=,comm= | awk '$2 ~ /^EpicGamesLaunc/ {print $1}'); do kill "$p"; done
+for i in $(seq 1 30); do ps -eo comm= | grep -q '^EpicGamesLaunc' || break; sleep 0.5; done
+export DISPLAY=:0 XAUTHORITY=/run/lightdm/gamer/xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+       XDG_RUNTIME_DIR=/run/user/1000 XDG_CURRENT_DESKTOP=XFCE PROTON_LOG=1 PROTON_LOG_DIR=$HOME/logs
+[ -s ~/logs/epic.log ] && mv ~/logs/epic.log ~/logs/epic-$(date +%H%M%S).log
+cd ~ && setsid -f nohup ~/apps/epic/AppRun > ~/logs/epic.log 2>&1 < /dev/null
+for i in $(seq 1 90); do grep -aq "Startup.Completed" ~/logs/epic.log 2>/dev/null && break; sleep 1; done
+sleep 3; echo "launcher up after ${i}s"
+
+```
+
+`scripts/guest-partb-1.sh`:
+
+```sh
+#!/bin/bash
+# guest-partb-1.sh — runs INSIDE the Fedora VM as user gamer (sudo where needed).
+# 1) Epic's Fedora EAC v2 kernel args, 2) stock FEX + x86-64 RootFS (signature-checked),
+# 3) build StonkGuy/FEX eac-2611.1 (pinned tarballs), 4) register it as the x86/x86-64 binfmt interpreter.
+# Nothing here touches Easy Anti-Cheat itself.
+set -euo pipefail
+DL=~/dl
+
+echo "== dnf parallel downloads"
+grep -q '^max_parallel_downloads' /etc/dnf/dnf.conf || echo 'max_parallel_downloads=10' | sudo tee -a /etc/dnf/dnf.conf >/dev/null
+
+echo "== kernel args from Epic's Fedora guide (intel_iommu is x86-only, omitted on arm64)"
+sudo grubby --update-kernel=ALL --args="lockdown=integrity iommu.passthrough=0 sysctl.kernel.kexec_load_disabled=1"
+sudo grubby --info=DEFAULT | grep -E '^args'
+
+echo "== verify RootFS RPM signature (Fedora key)"
+rm -rf /tmp/kdb && mkdir /tmp/kdb
+rpmkeys --dbpath /tmp/kdb --import /usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-45-$(uname -m)
+rpmkeys --dbpath /tmp/kdb -K "$DL"/fex-emu-rootfs-fedora-*.rpm | tee /dev/stderr | grep -q 'digests signatures OK'
+
+echo "== install stock FEX, RootFS, tools, minimal build deps"
+sudo dnf5 -y install fex-emu fex-emu-thunks fex-emu-utils "$DL"/fex-emu-rootfs-fedora-*.rpm \
+  nasm openssl-devel mesa-vulkan-drivers vulkan-tools squashfs-tools
+
+echo "== unpack StonkGuy/FEX eac-2611.1 + pinned submodules"
+rm -rf ~/src/FEX && mkdir -p ~/src/FEX
+tar xzf "$DL"/fex-src/FEX-ca1beb46.tar.gz -C ~/src/FEX --strip-components=1
+cd ~/src/FEX
+while read -r path type sha url; do
+  name=${path//\//_}
+  dest=$path
+  [[ $path == dependencies/zycore ]] && dest=External/zydis/dependencies/zycore
+  [[ $path == External/Catch2 || $path == External/tracy ]] && continue
+  mkdir -p "$dest"
+  tar xzf "$DL/fex-src/$name.tar.gz" -C "$dest" --strip-components=1
+  echo "  $dest @ ${sha:0:12}"
+done < "$DL"/fex-src/submodules.txt
+
+echo "== build (Release, same flags as the POC's build-fex.sh)"
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DBUILD_TESTING=OFF -DBUILD_THUNKS=OFF -DBUILD_FEXCONFIG=OFF -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DTUNE_CPU=native \
+  -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+cmake --build build -j "$(nproc)"
+ls -l build/Bin/
+
+echo "PARTB1_DONE"
+
+```
+
+`scripts/guest-partb-2.sh`:
+
+```sh
+#!/bin/bash
+# guest-partb-2.sh — runs INSIDE the Fedora VM as gamer. Makes the patched FEX (StonkGuy eac-2611.1) the only
+# x86/x86-64 binfmt handler, prepares the desktop session and unpacks the Epic Games Launcher Preview.
+# Nothing here touches Easy Anti-Cheat.
+set -euo pipefail
+
+echo "== install patched FEX into /opt/fex-eac/bin (FEX starts the FEXServer that sits next to it)"
+sudo install -d /opt/fex-eac/bin
+for b in FEX FEXServer FEXBash FEXGetConfig FEXpidof FEXOfflineCompiler; do
+  sudo install -m755 ~/src/FEX/build/Bin/$b /opt/fex-eac/bin/$b
+done
+sudo ln -sf FEX /opt/fex-eac/bin/FEXInterpreter
+# this build looks for data in /usr/local/share/fex-emu and <bindir>/../share/fex-emu; Fedora's RootFS/thunks live in
+# /usr/share/fex-emu. Without muvm nobody passes the RootFS, so set it in the global config (used by root too).
+sudo install -d /usr/local/share /opt/fex-eac/share
+sudo ln -sfn /usr/share/fex-emu /usr/local/share/fex-emu
+sudo ln -sfn /usr/share/fex-emu /opt/fex-eac/share/fex-emu
+printf '%s\n' '{' '  "Config": {' '    "RootFS": "/usr/share/fex-emu/RootFS/default.erofs"' '  }' '}' | sudo tee /usr/share/fex-emu/Config.json >/dev/null
+
+echo "== binfmt: patched FEX for x86/x86-64; mask qemu-user-static's x86 handlers (registered later, they would win)"
+for f in FEX-x86 FEX-x86_64; do
+  sed 's#:/usr/bin/FEX:#:/opt/fex-eac/bin/FEX:#' /usr/lib/binfmt.d/$f.conf | sudo tee /etc/binfmt.d/$f.conf >/dev/null
+done
+for q in qemu-x86_64-static qemu-i386-static qemu-i486-static; do sudo ln -sf /dev/null /etc/binfmt.d/$q.conf; done
+for e in FEX-x86 FEX-x86_64 qemu-x86_64 qemu-i386 qemu-i486; do
+  if [ -e /proc/sys/fs/binfmt_misc/$e ]; then echo -1 | sudo tee /proc/sys/fs/binfmt_misc/$e >/dev/null; fi
+done
+sudo systemctl restart systemd-binfmt
+echo "registered: $(ls /proc/sys/fs/binfmt_misc/ | grep -E 'FEX|x86|i386|i486' | tr '\n' ' ')"
+grep -h interpreter /proc/sys/fs/binfmt_misc/FEX-x86_64
+
+echo "== polkit: wheel acts without a password, same as the NOPASSWD sudo rule (gamer has no password)"
+sudo tee /etc/polkit-1/rules.d/49-fn-eac-wheel.rules >/dev/null <<'EOF'
+// fn-eac test VM: wheel members are not asked for a password (gamer has none; sudo is NOPASSWD too)
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("wheel")) { return polkit.Result.YES; }
+});
+EOF
+
+echo "== no screen locking (a locked session could not be unlocked: gamer has no password)"
+mkdir -p ~/.config/autostart
+for a in xfce4-screensaver light-locker; do printf '[Desktop Entry]\nHidden=true\n' > ~/.config/autostart/$a.desktop; done
+
+echo "== unpack the Epic Games Launcher Preview AppImage natively (unsquashfs at the runtime's end, no FUSE)"
+A=~/dl/epic/EpicGamesLauncher-x86_64.AppImage
+chmod +x "$A"
+OFF=$(python3 -I -c 'import struct,sys
+h=open(sys.argv[1],"rb").read(64)
+shoff=struct.unpack_from("<Q",h,0x28)[0]; shentsize,shnum=struct.unpack_from("<HH",h,0x3A)
+print(shoff+shentsize*shnum)' "$A")
+MAGIC=$(dd if="$A" bs=1 skip="$OFF" count=4 status=none)
+echo "squashfs offset $OFF magic '$MAGIC'"
+[ "$MAGIC" = "hsqs" ]
+rm -rf ~/apps/epic && mkdir -p ~/apps
+unsquashfs -q -n -no-xattrs -o "$OFF" -d ~/apps/epic "$A"
+ls ~/apps/epic | head -20
+od -An -tx1 -N 20 ~/apps/epic/AppRun 2>/dev/null | head -1 || true
+
+echo "== menu entry (keeps the AppImage's own .desktop: name, icon, URL scheme)"
+mkdir -p ~/.local/share/applications
+D=$(ls ~/apps/epic/*.desktop | head -1)
+sed -E "s#^Exec=[^ ]*#Exec=/home/gamer/apps/epic/AppRun#; s#^TryExec=.*##" "$D" > ~/.local/share/applications/epic-games-launcher.desktop
+I=$(grep -m1 '^Icon=' "$D" | cut -d= -f2)
+[ -n "$I" ] && for ext in png svg; do [ -f ~/apps/epic/$I.$ext ] && sed -i "s#^Icon=.*#Icon=/home/gamer/apps/epic/$I.$ext#" ~/.local/share/applications/epic-games-launcher.desktop; done
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+cat ~/.local/share/applications/epic-games-launcher.desktop
+
+echo "== FEX smoke test (x86-64 uname from the Fedora RootFS, via binfmt)"
+/opt/fex-eac/bin/FEX /usr/bin/uname -m
+"$A" --appimage-version 2>&1 | head -2 || true
+
+echo "PARTB2_DONE"
+
+```
+
+`scripts/mk-keyring.py`:
+
+```py
+# mk-keyring.py — runs INSIDE the VM session: creates an unencrypted (empty password) "Login" keyring in
+# gnome-keyring without any UI prompt and makes it the default Secret Service collection (test VM only).
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+SVC, PATH = "org.freedesktop.secrets", "/org/freedesktop/secrets"
+def call(iface, method, args, sig):
+    return bus.call_sync(SVC, PATH, iface, method, GLib.Variant(sig, args), None, 0, -1, None).unpack()
+aliases = {}
+for a in ("default", "login"):
+    aliases[a] = call("org.freedesktop.Secret.Service", "ReadAlias", (a,), "(s)")[0]
+print("aliases before:", aliases)
+if aliases["default"] == "/":
+    session = call("org.freedesktop.Secret.Service", "OpenSession", ("plain", GLib.Variant("s", "")), "(sv)")[1]
+    props = {"org.freedesktop.Secret.Collection.Label": GLib.Variant("s", "Login")}
+    coll = call("org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface", "CreateWithMasterPassword",
+                (props, (session, b"", b"", "text/plain")), "(a{sv}(oayays))")[0]
+    call("org.freedesktop.Secret.Service", "SetAlias", ("default", coll), "(so)")
+    call("org.freedesktop.Secret.Service", "SetAlias", ("login", coll), "(so)")
+    print("created:", coll)
+print("default ->", call("org.freedesktop.Secret.Service", "ReadAlias", ("default",), "(s)")[0])
+
+```
+
+`scripts/pget.sh`:
+
+```sh
+#!/bin/zsh
+# pget.sh URL OUTFILE [PARTS] — parallel ranged download over Wi-Fi (en0).
+# Each part resumes where it stopped (up to 20 tries); sizes are checked before joining.
+url=$1; out=$2; n=${3:-8}
+size=$(curl -sIL --interface en0 "$url" | tr -d '\r' | awk 'tolower($1)=="content-length:"{s=$2} END{print s}')
+[[ -n $size && $size -gt 0 ]] || { echo "no size"; exit 1; }
+chunk=$(( (size + n - 1) / n ))
+
+fetch_part() {
+  local i=$1 s e want f have tries=0
+  s=$(( i * chunk )); e=$(( s + chunk - 1 )); (( e >= size )) && e=$(( size - 1 ))
+  want=$(( e - s + 1 )); f="$out.part$i"
+  while :; do
+    have=0; [[ -f $f ]] && have=$(stat -f %z "$f")
+    (( have == want )) && return 0
+    (( have > want )) && { echo "part $i too big ($have > $want)"; return 1; }
+    (( tries++ >= 20 )) && { echo "part $i failed after 20 tries"; return 1; }
+    curl -s --interface en0 -L --connect-timeout 20 -r $(( s + have ))-$e "$url" >> "$f" || sleep 2
+  done
+}
+
+for i in $(seq 0 $((n-1))); do fetch_part $i & done
+wait
+for i in $(seq 0 $((n-1))); do
+  s=$(( i * chunk )); e=$(( s + chunk - 1 )); (( e >= size )) && e=$(( size - 1 ))
+  [[ -f "$out.part$i" && $(stat -f %z "$out.part$i") -eq $(( e - s + 1 )) ]] || { echo "part $i incomplete"; exit 1; }
+done
+cat $(for i in $(seq 0 $((n-1))); do echo "$out.part$i"; done) > "$out" && rm -f "$out".part*
+ls -l "$out"; echo "expected $size"
+[[ $(stat -f %z "$out") -eq $size ]]
+
+```
+
+`scripts/proton-user_settings.py`:
+
+```py
+# fn-eac diagnostics: verbose Proton/Wine log for the Fortnite EAC test (delete this file to turn it off).
+# The launcher scrubs PROTON_LOG* from the game's environment, so Proton's own user_settings.py hook is used instead.
+import os
+os.environ.setdefault("SteamGameId", "fneac")  # Proton only writes $PROTON_LOG_DIR/steam-<SteamGameId>.log when this is set
+user_settings = {
+    # Go programs (FortniteLauncher.exe) under Wine+FEX: no async preemption via Suspend/SetThreadContext
+    "GODEBUG": "asyncpreemptoff=1",
+    "PROTON_LOG": "1",
+    "PROTON_LOG_DIR": "/home/gamer/logs",
+    "WINEDEBUG": "+timestamp,+pid,+tid,+seh,+unwind,+threadname,+debugstr,+loaddll,+process,+exec,+wintrust,+crypt,+service",
+}
+
+```
+
+`scripts/qmp.py`:
+
+```py
+# qmp.py '{"execute":...}' ... — send QMP commands to the fn-eac VM, print replies
+import json, socket, sys, os
+s = socket.socket(socket.AF_UNIX); s.connect(os.path.expanduser("~/VMs/fn-eac/vm/qmp.sock")); f = s.makefile("rw")
+json.loads(f.readline())
+def send(o):
+    f.write(json.dumps(o) + "\n"); f.flush()
+    while True:
+        r = json.loads(f.readline())
+        if "return" in r or "error" in r: return r
+send({"execute": "qmp_capabilities"})
+for a in sys.argv[1:]: print(json.dumps(send(json.loads(a)))[:300])
+
+```
+
+`scripts/st`:
+
+```
+#!/bin/zsh
+# st ID STATE [DETAIL...] — update a dashboard step (STATE: done|run|wait|fail|user|skip)
+F=$HOME/VMs/fn-eac/status/steps
+id=$1; st_new=$2; shift 2; d="$*"
+awk -F'|' -v OFS='|' -v id="$id" -v s="$st_new" -v d="$d" '$1==id{$2=s; $4=d} {print}' "$F" > "$F.tmp" && mv "$F.tmp" "$F"
+
+```
+
+`scripts/start-vm.zsh`:
+
+```zsh
+#!/bin/zsh
+# start-vm.zsh — Fedora 45 aarch64 VM on Apple Silicon (HVF, no nested virt needed)
+# Secure Boot: Fedora edk2 "qemuvars" firmware + uefi-vars device (MS certs enrolled)
+# TPM 2.0: swtpm (honest software TPM, local-CA EK cert — nothing disguised)
+# IOMMU: emulated SMMUv3
+# ppi=off: the TPM PPI RAM page is 1 KiB, HVF maps only 16 KiB pages (HV_BAD_ARGUMENT)
+# kernel-irqchip=off: with QEMU 11's HVF hardware vGIC, MSIs via GICv2m never reached virtio-gpu (fences hung,
+#   Xorg stuck); QEMU's emulated GICv3 delivers them. MACHINE_EXTRA= (empty) brings the vGIC back.
+#   DISPLAY_MODE=cocoa ./start-vm.zsh   — with a window (default: headless, SSH on 127.0.0.1:2222)
+#   MEM=16G SMP=8 XRES=1600 YRES=900   — overrides
+set -e
+B=~/VMs/fn-eac
+FW=$B/dl/edk2-extract/usr/share/edk2/aarch64
+[[ -f $B/vm/vars.json ]] || cp $FW/vars.secboot.json $B/vm/vars.json
+
+if ! pgrep -qf "swtpm socket.*$B/tpm"; then
+  rm -f $B/tpm/swtpm-sock
+  swtpm socket --tpm2 --tpmstate dir=$B/tpm \
+    --ctrl type=unixio,path=$B/tpm/swtpm-sock \
+    --log file=$B/tpm/swtpm.log,level=2 --daemon
+  for i in {1..50}; do [[ -S $B/tpm/swtpm-sock ]] && break; sleep 0.1; done
+fi
+
+exec qemu-system-aarch64 \
+  -name fn-eac \
+  -machine virt,accel=hvf,iommu=smmuv3${MACHINE_EXTRA-,kernel-irqchip=off} \
+  -cpu host -smp ${SMP:-6} -m ${MEM:-12G} \
+  -bios $FW/QEMU_EFI.qemuvars.fd \
+  -device uefi-vars-sysbus,jsonfile=$B/vm/vars.json \
+  -chardev socket,id=chrtpm,path=$B/tpm/swtpm-sock \
+  -tpmdev emulator,id=tpm0,chardev=chrtpm \
+  -device tpm-tis-device,tpmdev=tpm0,ppi=off \
+  -drive if=none,id=disk0,file=$B/vm/disk.qcow2,format=qcow2,discard=unmap \
+  -device virtio-blk-pci,drive=disk0,bootindex=1 \
+  -drive if=none,id=seed,file=$B/vm/seed.iso,format=raw,readonly=on \
+  -device virtio-blk-pci,drive=seed \
+  -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 \
+  -device virtio-net-pci,netdev=n0 \
+  -device virtio-gpu-pci,xres=${XRES:-1600},yres=${YRES:-900} \
+  -device qemu-xhci -device usb-kbd -device usb-tablet \
+  -display ${DISPLAY_MODE:-none} \
+  -serial file:$B/vm/serial.log \
+  -qmp unix:$B/vm/qmp.sock,server,nowait \
+  ${=QEMU_EXTRA}
+
+```
+
+`scripts/vm-metrics.sh`:
+
+```sh
+# runs inside the VM (bash -s); prints key=value lines for the dashboard
+echo "up=1"
+if pgrep -x dnf5 >/dev/null; then   # heavy probes only while dnf runs (rpm -qa costs ~1 s CPU)
+  echo "dnf=1"; echo "dnfcache=$(sudo -n du -sm /var/cache/libdnf5 2>/dev/null | cut -f1)"; echo "rpms=$(rpm -qa 2>/dev/null | wc -l)"
+else echo "dnf=0"; fi
+echo "rootused=$(df -BM --output=used / | tail -1 | tr -d ' M')"
+echo "load=$(cut -d' ' -f1 /proc/loadavg)"
+f=$HOME/logs/partb1.log
+if [ -f "$f" ]; then
+  echo "pb1phase=$(grep -aE '^== ' "$f" | tail -1 | sed 's/^== //')"
+  echo "pb1ninja=$(tail -c 6000 "$f" | tr '\r' '\n' | grep -aoE '^\[[0-9]+/[0-9]+\]' | tail -1 | tr -d '[]')"
+  echo "pb1total=$(grep -aoE 'Total size of inbound packages is [0-9.]+ [KMG]iB' "$f" | tail -1 | awk '{print $(NF-1), $NF}')"
+  echo "pb1exit=$(grep -aoE '^EXIT=[0-9]+' "$f" | tail -1 | cut -d= -f2)"
+  echo "pb1err=$(grep -a -m1 -E '(^|: )error:|CMake Error|FAILED:' "$f" | cut -c1-110)"
+fi
+# Fortnite / Proton download probes (launcher installs to ~/Games, Proton to eglv2/compat)
+[ -d "$HOME/Games" ] && echo "fnmb=$(du -sm "$HOME/Games" 2>/dev/null | cut -f1)"
+[ -d "$HOME/.local/share/com.epicgames.eglv2/compat" ] && echo "protonmb=$(du -sm "$HOME/.local/share/com.epicgames.eglv2/compat" 2>/dev/null | cut -f1)"
+L=$HOME/logs/epic.log
+if [ -f "$L" ]; then
+  echo "dlcat=$(grep -aoE 'category=(Download|Install|Compat)\.[A-Za-z.]+' "$L" | tail -1 | cut -d= -f2)"
+  echo "dltotal=$(grep -aoE '(total_?[Dd]ownload_?[Bb]ytes|download_size|total_bytes)[=:]"?[0-9]+' "$L" | tail -1 | grep -oE '[0-9]+$')"
+fi
+
+```
+
+`scripts/vmclick.py`:
+
+```py
+# vmclick.py X Y [W H] — left-click at screen pixel (X,Y) in the VM via QMP (usb-tablet absolute axes)
+import json, socket, sys, time, os
+x, y = int(sys.argv[1]), int(sys.argv[2])
+W, H = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (1600, 900)
+s = socket.socket(socket.AF_UNIX); s.connect(os.path.expanduser('~/VMs/fn-eac/vm/qmp.sock')); f = s.makefile('rw')
+f.readline()
+def cmd(c):
+    f.write(json.dumps(c) + '\n'); f.flush()
+    while True:
+        r = json.loads(f.readline())
+        if 'return' in r or 'error' in r: return r
+cmd({'execute': 'qmp_capabilities'})
+ax = lambda v, m: round(v * 32767 / (m - 1))
+ev = lambda *e: cmd({'execute': 'input-send-event', 'arguments': {'events': list(e)}})
+ev({'type': 'abs', 'data': {'axis': 'x', 'value': ax(x, W)}}, {'type': 'abs', 'data': {'axis': 'y', 'value': ax(y, H)}})
+time.sleep(0.05); ev({'type': 'btn', 'data': {'down': True, 'button': 'left'}})
+time.sleep(0.08); print(ev({'type': 'btn', 'data': {'down': False, 'button': 'left'}}))
+
+```
+
+`scripts/vmshot.py`:
+
+```py
+# vmshot.py OUT.png — screenshot of the VM display through QEMU's QMP socket (screendump)
+import json, socket, sys, os
+out = os.path.abspath(sys.argv[1]); sock = os.path.expanduser("~/VMs/fn-eac/vm/qmp.sock")
+s = socket.socket(socket.AF_UNIX); s.connect(sock); f = s.makefile("rw")
+def cmd(c, **a):
+    f.write(json.dumps({"execute": c, **({"arguments": a} if a else {})}) + "\n"); f.flush()
+    while True:
+        r = json.loads(f.readline())
+        if "return" in r or "error" in r: return r
+json.loads(f.readline())  # greeting
+cmd("qmp_capabilities")
+print(cmd("screendump", filename=out, format="png"))
+
+```
+
+`scripts/vssh`:
+
+```
+#!/bin/zsh
+B=~/VMs/fn-eac
+exec ssh -q -i $B/ssh/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=$B/ssh/known_hosts -o BatchMode=yes -o ServerAliveInterval=15 -p 2222 gamer@127.0.0.1 "$@"
+
+```
+
+`scripts/watch-launch.zsh`:
+
+```zsh
+#!/bin/zsh
+# watch-launch.zsh [MAX_MIN] — follow the launcher log in the VM during a game launch; print the interesting
+# events; exit as soon as something needs a look (a prompt, a spawned/ended game, a failure) or after MAX_MIN.
+B=~/VMs/fn-eac; V=$B/scripts/vssh; max=${1:-45}
+show='(Launch|Compat|Eula|Proton)\.'
+skip='ProcessTableRefreshed|ExternalScan|RowsServed|Settings\.App\.Loaded'
+stop='Launch\.(PromptHeld|Spawned|GameSpawning|ProcessHandedOff|ChildExitedEarly|ChildReaped|SessionEnded|SpawnFailed|ElevationDeclined|ElevationHandedOff|AlreadyRunning)|Compat\.(FortniteEacWarningHeld|RuntimeInstallFailed|ProtonHashMismatch|ProtonUnpackIoFailed|LaunchRefused)|Download\.FailureShown|Eula\.(Prompt|Decision)'
+zmodload zsh/datetime; n=$($V "wc -l < ~/logs/epic.log"); t0=$EPOCHSECONDS
+while (( EPOCHSECONDS - t0 < max * 60 )); do
+  sleep 10
+  out=$($V "tail -n +$((n+1)) ~/logs/epic.log | head -n 5000; echo \"#LINES \$(wc -l < ~/logs/epic.log)\"; ps -eo comm= | grep -c '^EpicGamesLaunc'; du -sm ~/.local/share/com.epicgames.eglv2/compat 2>/dev/null | cut -f1") || { echo "$(date +%T) VM unreachable"; exit 2; }
+  lines=$(print -r -- "$out" | grep -a '^#LINES' | awk '{print $2}'); [[ -n $lines ]] && n=$lines
+  tail2=("${(@f)$(print -r -- "$out" | sed -n '/^#LINES/,$p' | tail -n +2)}")
+  ev=$(print -r -- "$out" | grep -aE "category=$show" | grep -avE "$skip" | sed -E 's/^[0-9-]+T([0-9:.]+)Z.*category=/\1 /' | cut -c1-300)
+  [[ -n $ev ]] && print -r -- "$ev"
+  echo "$(date +%T) launcher=${tail2[1]} compatMB=${tail2[2]}"
+  (( ${tail2[1]:-0} == 0 )) && { echo "launcher exited"; exit 3; }
+  print -r -- "$ev" | grep -qE "$stop" && { echo "STOP on event"; exit 0; }
+done
+echo "timeout after ${max} min"; exit 4
+
+```
