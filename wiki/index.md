@@ -1133,7 +1133,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [UniversalHookX](entities/universalhookx.md) — universal DX9–12/OpenGL/Vulkan ImGui hook library (dummy-device vtable bootstrap; compile-time backend selection; bruhmoment21)
 - [Universal Dear ImGui Hook](entities/universal-dear-imgui-hook.md) — Windows D3D9–12 + partial Vulkan Dear ImGui overlay hook (backend-specific hooks; toggleable in-process menu; overlay prototyping / debug UI; Sh0ckFR)
 - [Universal Recovery Manager](entities/universal-recovery-manager.md) — arash25363; Magisk/KernelSU/APatch WebUI module; dedicated recovery-partition detect/backup/validate/flash with SHA-256 read-back verification; Bash + browser `window.ksu.exec` bridge (Cheat / Magisk)
-- [d810](entities/d810.md) — CKCat; Python IDA Pro microcode deobfuscation at decompilation time; configurable extensible rule sets (malware/game-security RE)
+- [d810](entities/d810.md) — CKCat; Python IDA Pro microcode deobfuscation at decompilation time; configurable extensible rule sets (malware/game-security RE); patched for IDA Pro 9.5 compatibility by NonMirror
 - [d810-ng](entities/d810-ng.md) — d810 next-gen; deobfuscate at decompilation time (Fix OLLVM)
 - [Oh My Dump](entities/oh-my-dump.md) — nevergiveupcpp; IDA Pro 9.x C++20 plugin; JSON wildcard signatures + RIP-relative/offset matching to re-apply names, types, comments, colors, and breakpoints across x86/x64 Windows builds (Cheat / RE Tools)
 - [Oo0l1IVvMm](entities/oo0l1ivvmm.md) — woye969; opt-in IDA Pro 9.x Hex-Rays OLLVM CFF (MIN central-dispatcher / MAX jmp-reg chains; unflat + D-810; disarmed-by-default F5; seagull_core; Fix OLLVM)

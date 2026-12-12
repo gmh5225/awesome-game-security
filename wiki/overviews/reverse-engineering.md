@@ -9,7 +9,8 @@ sources:
   - wiki/sources/descriptions/cocomelonc__unaot.md
   - wiki/sources/descriptions/bootleg__ret-sync.md
   - wiki/sources/descriptions/alex09x__xref.md
-updated: 2026-12-11
+  - wiki/sources/descriptions/NonMirror__d810.md
+updated: 2026-12-12
 confidence: medium
 ---
 # Reverse Engineering
@@ -50,6 +51,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
 *   **Frameworks/Plugins:**
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
     *   [[ret-sync]]: A synchronization toolset connecting live debuggers (WinDbg, GDB, LLDB, x64dbg) with major disassemblers (IDA Pro, Ghidra, Binary Ninja) to enable combined static and dynamic analysis. (source: wiki/sources/descriptions/bootleg__ret-sync.md)
+    *   [[d810]]: A Python IDA Pro plugin for decompilation-time microcode deobfuscation, patched specifically for IDA Pro 9.5 compatibility by NonMirror. (source: wiki/sources/descriptions/NonMirror__d810.md)
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
     *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
 
