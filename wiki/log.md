@@ -1,4 +1,5 @@
 
+- 2026-12-12: Ingested description:neoru-droid/valheim-mod-ru, created valheim-mod-ru entity, updated game-hacking and cheat overviews
 - 2026-12-12: Ingested description:tamler/phontrol, created phontrol entity, updated mobile-security overview and game-testing concept
 - 2026-12-12: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3334
 - 2026-12-12: Ingested description:jesspig/Game-Develop-Autopilot, created game-develop-autopilot entity, updated game-engine overview, ai concept, and godot/godot-mcp entities
