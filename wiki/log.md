@@ -1,4 +1,5 @@
 
+- 2026-12-12: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3338
 - 2026-12-12: Ingested description:Retro-is-here/WABM, created wabm entity, updated static-analysis and malware-analysis concepts
 - 2026-12-12: Ingested description:bobrykmv-lgtm/ChaosAntiCheat, created chaos-anti-cheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-12: Ingested description:jhaizhou-ops/S2Arm, created s2arm entity, updated emulation overview and compatibility-layer concept
