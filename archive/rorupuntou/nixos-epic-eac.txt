@@ -1,0 +1,751 @@
+Project Path: arc_rorupuntou_nixos-epic-eac_qn9egz8k
+
+Source Tree:
+
+```txt
+arc_rorupuntou_nixos-epic-eac_qn9egz8k
+├── LICENSE
+├── README.md
+├── flake.lock
+├── flake.nix
+├── modules
+│   └── epic-eac.nix
+└── pkgs
+    └── epic-games-launcher.nix
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 nixos-epic-eac contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# nixos-epic-eac
+
+Hardware-agnostic NixOS flake and module for running the official **Epic Games Launcher for Linux** (`eglv2`) and **Fortnite** with **Easy Anti-Cheat (Linux v2)** on NixOS — **without touching your daily NixOS kernel or boot security**.
+
+Built on top of [`samos667/eacnix`](https://github.com/samos667/eacnix) and [`nix-community/lanzaboote`](https://github.com/nix-community/lanzaboote), this flake bundles all the NixOS-specific fixes discovered in the wild so you don't have to debug them one by one.
+
+---
+
+## Architecture
+
+Your machine keeps **two completely separate UEFI boot chains** under **Secure Boot ON**:
+
+1. **Daily NixOS (default):** Your normal `systemd-boot` + NixOS kernel signed with your own keys via **Lanzaboote**. Zero EAC modifications leak into your daily boot.
+2. **Gaming boot (`NixOS EAC`, via `sudo eac-reboot`):** Boots an isolated `specialisation.eac` entry through Microsoft-signed `shim` → vendor `grub` → vendor-signed kernel (Bazzite) + signed GPU drivers, passing **12/12 `eacnix-check`** requirements (TPM 2.0, PCR 4/7/8/9, `lockdown=integrity`, `kexec_load_disabled=1`, BPF LSM, IOMMU).
+
+---
+
+## What This Flake Fixes Out of the Box
+
+| Problem on NixOS | Fix Included Here |
+| --- | --- |
+| Official AppImage crashes when launching GE-Proton | Multi-arch (64+32-bit) `buildFHSEnv` with `python3`, `systemd`, Vulkan, PipeWire, TLS certs, and Wine WoW64 libs |
+| Epic's Tauri self-updater fails with `Invalid cross-device link (os error 18)` | Uses a writable `~/.local/share/com.epicgames.eglv2/EpicGamesLauncher.AppImage` and sets `TMPDIR` on the same filesystem |
+| AppImage `0.133.0+` fails to extract (`security.selinux` xattrs, exit 2) | Computes SquashFS offset via Python ELF64 header parsing (avoiding `binfmt_misc`) and extracts with `unsquashfs -no-xattrs` |
+| `EasyAntiCheat_EOS_Setup` fails with **error code 4** | Creates `/usr/local/bin` and `/usr/lib/systemd/system` via `systemd.tmpfiles.rules` inside `specialisation.eac` only |
+| EAC refuses launch (`sysctl.kernel.kexec_load_disabled` not set at boot) | Adds `sysctl.kernel.kexec_load_disabled=1` to `boot.kernelParams` (measured in PCR 8) inside `specialisation.eac` only |
+| EAC setup fails with **error 2 / 209** on Hyprland / minimal WMs | Optional `enableHyprlandPolkit = true` starts `hyprpolkitagent` for EAC's privilege prompt |
+| **DualSense 5 / SDL2 gamepads not detected in Fortnite** | Bundles `SDL2` + `sdl3` and writes GE-Proton's `user_settings.py` (`PROTON_PREFER_SDL=1` + `LD_PRELOAD=/usr/lib64/libxkbcommon.so.0`), bypassing both Epic's `env_clear()` and the NixOS `sdl2-compat` → `libSDL3` ↔ GE-Proton `libxkbcommon` ABI collision |
+| Hybrid NVIDIA laptops: WebKitGTK UI stutters with `nvidia-offload` | `gpu = "nvidia-hybrid-open"` / `"nvidia-hybrid-proprietary"` keeps the launcher UI on the iGPU while routing Vulkan/DX12 games to the NVIDIA dGPU |
+
+---
+
+## Hardware & BIOS Prerequisites
+
+Works on any **x86_64-linux** NixOS machine (Intel or AMD CPU; AMD, Intel, NVIDIA desktop, or NVIDIA hybrid laptop GPU; GNOME, KDE, Hyprland, Sway, etc.) as long as the firmware supports EAC Linux v2's hardware attestation requirements:
+
+- **UEFI boot** (not legacy BIOS / CSM)
+- **TPM 2.0** enabled in BIOS (Intel PTT or AMD fTPM)
+- **IOMMU** enabled in BIOS (Intel VT-d or AMD-Vi)
+- **Secure Boot** capable (enabled via Lanzaboote + Microsoft UEFI keys)
+
+---
+
+## Quick Start
+
+### 1. Add to your `/etc/nixos/flake.nix`
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    epic-eac = {
+      url = "github:rorupuntou/nixos-epic-eac";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { self, nixpkgs, lanzaboote, epic-eac, ... }: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        ./configuration.nix
+        lanzaboote.nixosModules.lanzaboote
+        epic-eac.nixosModules.default
+
+        ({ lib, ... }: {
+          # Daily NixOS signed with Lanzaboote
+          boot.loader.systemd-boot.enable = lib.mkForce false;
+          boot.lanzaboote = {
+            enable = true;
+            pkiBundle = "/var/lib/sbctl";
+          };
+
+          # Epic Games Launcher + isolated EAC specialisation
+          services.epicGamesEac = {
+            enable = true;
+            # Options: "amd" | "intel" | "nvidia-open" | "nvidia-proprietary"
+            #        | "nvidia-hybrid-open" | "nvidia-hybrid-proprietary"
+            gpu = "amd";
+            enableHyprlandPolkit = false; # set true on Hyprland / Sway
+            enableDualSenseSdlFix = true;
+          };
+        })
+      ];
+    };
+  };
+}
+```
+
+### 2. Enable Secure Boot (Lanzaboote) & Rebuild
+
+If you don't have Secure Boot configured yet, follow the [Lanzaboote Quick Start](https://github.com/nix-community/lanzaboote/blob/master/docs/QUICK_START.md):
+
+```bash
+sudo sbctl create-keys
+sudo nixos-rebuild switch --flake /etc/nixos#myhost
+sudo sbctl verify
+# Reboot into BIOS -> Reset to Setup Mode (clear keys) -> Enable Microsoft 3rd-Party UEFI CA if present
+sudo sbctl enroll-keys --microsoft
+# Reboot into BIOS -> Enable Secure Boot -> Boot into daily NixOS
+```
+
+> **Lenovo / INSYDE BIOS gotcha:** Some Lenovo laptops ship without `Microsoft UEFI CA 2023` in `UEFI:db` unless **"Allow Microsoft 3rd Party UEFI CA"** is enabled in BIOS *before* enrolling keys. If `NixOS EAC` fails to load `shimx64.efi` with a Secure Boot violation, enable that BIOS toggle (or append Microsoft UEFI CA 2023 to `db` with `efi-updatevar` signed by your Lanzaboote KEK).
+
+### 3. Enroll the Vendor MOK & Boot `NixOS EAC`
+
+```bash
+sudo eacnix-enroll-mok
+sudo eac-reboot
+```
+
+On reboot, MokManager will appear: choose **Enroll MOK** → **Continue** → **Yes** → enter the password you just set → **Reboot**.
+
+Once booted into `NixOS EAC`, verify all 12 checks pass:
+
+```bash
+sudo eacnix-check
+```
+
+### 4. Install & Launch the Epic Games Launcher
+
+Download the official Linux `.AppImage` from Epic Games, then install it once into your writable user directory:
+
+```bash
+epic-games-launcher --install ~/Downloads/EpicGamesLauncher-*.AppImage
+```
+
+From then on, launch it anytime with:
+
+```bash
+epic-games-launcher
+```
+
+Future Epic Games Launcher updates will auto-update in-place automatically.
+
+---
+
+## Important NixOS Maintenance Tip
+
+If you run `nixos-rebuild switch` **while booted inside `NixOS EAC`** on an NVIDIA machine, always pass `--specialisation eac`:
+
+```bash
+sudo nixos-rebuild switch --specialisation eac --flake /etc/nixos#myhost
+```
+
+Running a plain `nixos-rebuild switch` without `--specialisation eac` while inside `NixOS EAC` switches `/run/opengl-driver` to your daily NixOS NVIDIA userspace version, causing an NVML/Vulkan `Driver/library version mismatch` against the running Bazzite kernel module until you switch back or reboot.
+
+---
+
+## License
+
+MIT — does not bundle or redistribute any proprietary Epic Games or Riot binaries.
+
+```
+
+`flake.lock`:
+
+```lock
+{
+  "nodes": {
+    "crane": {
+      "locked": {
+        "lastModified": 1793836618,
+        "narHash": "sha256-TREenflwEjxOSq292FYwbc3kEm7TDRtXCZRNWEdjBmg=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "79fd63528501446749c09f08cad486a58c7d173e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "eacnix": {
+      "inputs": {
+        "lanzaboote": "lanzaboote",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795112413,
+        "narHash": "sha256-Iad9thJ9RM9z6KajIDRjHrHd0lEMm4GWqPjDS2oTL5U=",
+        "owner": "samos667",
+        "repo": "eacnix",
+        "rev": "f9b97b448fa2e8cb806f3ba542bdb75addc94dcb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "samos667",
+        "repo": "eacnix",
+        "type": "github"
+      }
+    },
+    "lanzaboote": {
+      "inputs": {
+        "crane": "crane",
+        "nixpkgs": [
+          "eacnix",
+          "nixpkgs"
+        ],
+        "pre-commit": [
+          "eacnix"
+        ],
+        "rust-overlay": "rust-overlay"
+      },
+      "locked": {
+        "lastModified": 1794657966,
+        "narHash": "sha256-Yb47Gb1KlSGsedQuAqdDz/NNr9goz9PI+uCBDybN9Cs=",
+        "owner": "nix-community",
+        "repo": "lanzaboote",
+        "rev": "69c7f74b872aae4f360bdd0050106e0fddfed7aa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "lanzaboote",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "eacnix": "eacnix",
+        "nixpkgs": "nixpkgs"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "eacnix",
+          "lanzaboote",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1793870170,
+        "narHash": "sha256-0psEeQjs1g9oWQ6eVVGlCom+X3/uHyr6jSMyHVU57u8=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "19e0e6c951a7a8a7d3232c64e58d26b89df44c60",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
+
+```
+
+`flake.nix`:
+
+```nix
+{
+  description = "Hardware-agnostic NixOS flake for Epic Games Launcher + Easy Anti-Cheat (Linux v2) + Fortnite";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    eacnix = {
+      url = "github:samos667/eacnix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { self, nixpkgs, eacnix }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
+    in
+    {
+      packages.${system} = {
+        epic-games-launcher = pkgs.callPackage ./pkgs/epic-games-launcher.nix {
+          enableNvidiaHybridOffload = false;
+        };
+        epic-games-launcher-nvidia-hybrid = pkgs.callPackage ./pkgs/epic-games-launcher.nix {
+          enableNvidiaHybridOffload = true;
+        };
+        default = self.packages.${system}.epic-games-launcher;
+      };
+
+      apps.${system}.default = {
+        type = "app";
+        program = "${self.packages.${system}.epic-games-launcher}/bin/epic-games-launcher";
+        meta = self.packages.${system}.epic-games-launcher.meta;
+      };
+
+      nixosModules = {
+        epic-eac = import ./modules/epic-eac.nix { inherit eacnix; };
+        default = self.nixosModules.epic-eac;
+      };
+    };
+}
+
+```
+
+`modules/epic-eac.nix`:
+
+```nix
+{ eacnix }:
+{ config, lib, pkgs, ... }:
+
+let
+  cfg = config.services.epicGamesEac;
+
+  isNvidia = lib.elem cfg.gpu [
+    "nvidia-open"
+    "nvidia-proprietary"
+    "nvidia-hybrid-open"
+    "nvidia-hybrid-proprietary"
+  ];
+
+  isNvidiaHybrid = lib.elem cfg.gpu [
+    "nvidia-hybrid-open"
+    "nvidia-hybrid-proprietary"
+  ];
+
+  nvidiaFlavor =
+    if lib.hasSuffix "open" cfg.gpu then "open" else "proprietary";
+
+  launcherPkg = pkgs.callPackage ../pkgs/epic-games-launcher.nix {
+    enableNvidiaHybridOffload = isNvidiaHybrid;
+    enableDualSenseSdlFix = cfg.enableDualSenseSdlFix;
+  };
+in
+{
+  imports = [
+    eacnix.nixosModules.default
+  ];
+
+  options.services.epicGamesEac = {
+    enable = lib.mkEnableOption "Epic Games Launcher + Easy Anti-Cheat (Linux v2) isolated NixOS specialisation";
+
+    gpu = lib.mkOption {
+      type = lib.types.enum [
+        "amd"
+        "intel"
+        "nvidia-open"
+        "nvidia-proprietary"
+        "nvidia-hybrid-open"
+        "nvidia-hybrid-proprietary"
+      ];
+      default = "amd";
+      description = ''
+        GPU configuration for the EAC specialisation and launcher wrapper.
+        Use `nvidia-hybrid-open` (Turing/Ampere/Ada/Blackwell laptops) or
+        `nvidia-hybrid-proprietary` (older NVIDIA laptops) to keep the launcher
+        UI on the iGPU while routing Vulkan/DX12 games to the NVIDIA dGPU.
+      '';
+    };
+
+    vendor = lib.mkOption {
+      type = lib.types.str;
+      default = "bazzite";
+      description = "Signed vendor kernel source for eacnix (e.g. bazzite).";
+    };
+
+    addToBootOrder = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Whether eacnix should append the 'NixOS EAC' UEFI entry to BootOrder.";
+    };
+
+    enableHyprlandPolkit = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Enable a systemd user service for hyprpolkitagent so EAC's graphical
+        privilege prompt works on Hyprland / minimal Wayland compositors.
+        Leave false on GNOME/KDE/XFCE which ship their own Polkit agent.
+      '';
+    };
+
+    enableDualSenseSdlFix = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Automatically configure GE-Proton's user_settings.py to use SDL2
+        (PROTON_PREFER_SDL=1) and preload the FHS libxkbcommon.so.0, fixing
+        the NixOS sdl2-compat -> libSDL3 <-> GE-Proton libxkbcommon ABI mismatch
+        that prevents DualSense 5 and SDL2 gamepads from registering in-game.
+      '';
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    # Multi-arch FHS Epic Games Launcher + Secure Boot / UEFI helpers in PATH
+    environment.systemPackages = [
+      launcherPkg
+      pkgs.sbctl
+      pkgs.efibootmgr
+    ];
+
+    # Required for 32/64-bit Vulkan/OpenGL (Wine/GE-Proton) and UEFI boot entry registration
+    hardware.graphics = {
+      enable = lib.mkDefault true;
+      enable32Bit = lib.mkDefault true;
+    };
+    boot.loader.efi.canTouchEfiVariables = lib.mkDefault true;
+
+    # Polkit + nix-ld for EAC's EasyAntiCheat_EOS_Setup binary
+    security.polkit.enable = true;
+    programs.nix-ld.enable = lib.mkDefault true;
+
+    # Gamepad / DualSense udev permissions (/dev/hidraw*, /dev/input/event*)
+    services.udev.packages = [ pkgs.game-devices-udev-rules ];
+
+    # Optional Polkit agent for Hyprland / minimal Wayland WMs
+    systemd.user.services.hyprpolkitagent = lib.mkIf cfg.enableHyprlandPolkit {
+      description = "Hyprland Polkit Authentication Agent (for EAC setup prompts)";
+      wantedBy = [ "graphical-session.target" ];
+      partOf = [ "graphical-session.target" ];
+      after = [ "graphical-session.target" ];
+      serviceConfig = {
+        ExecStart = "${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent";
+        Restart = "on-failure";
+        RestartSec = 2;
+      };
+    };
+
+    # Bazzite NVIDIA driver packages require accepting the NVIDIA license
+    nixpkgs.config.nvidia.acceptLicense = lib.mkIf isNvidia (lib.mkDefault true);
+
+    # Isolated EAC-compliant boot entry (never modifies daily NixOS kernel/boot)
+    eacnix = {
+      enable = true;
+      vendor = cfg.vendor;
+      nvidia = lib.mkIf isNvidia {
+        enable = true;
+        flavor = nvidiaFlavor;
+      };
+      boot.addToBootOrder = cfg.addToBootOrder;
+    };
+
+    # EAC Linux v2 requirements scoped ONLY to the `eac` specialisation
+    specialisation.eac.configuration = {
+      # Required at boot (measured in TPM PCR 8) by EAC Linux v2
+      boot.kernelParams = [ "sysctl.kernel.kexec_load_disabled=1" ];
+
+      # EasyAntiCheat_EOS_Setup hardcodes /usr/local/bin and /usr/lib/systemd/system;
+      # on NixOS those directories do not exist by default (causes setup error 4).
+      systemd.tmpfiles.rules = [
+        "d /usr/local/bin 0755 root root -"
+        "d /usr/lib/systemd/system 0755 root root -"
+      ];
+    };
+  };
+}
+
+```
+
+`pkgs/epic-games-launcher.nix`:
+
+```nix
+{ lib
+, pkgs
+, enableNvidiaHybridOffload ? false
+, enableDualSenseSdlFix ? true
+}:
+
+let
+  pname = "epic-games-launcher";
+
+  nvidiaHybridEnv = lib.optionalString enableNvidiaHybridOffload ''
+    # Keep WebKitGTK launcher UI smooth on the iGPU while routing Vulkan/DX12
+    # games (e.g. Fortnite) to the discrete NVIDIA GPU.
+    export __NV_PRIME_RENDER_OFFLOAD=1
+    export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
+    export __VK_LAYER_NV_optimus=NVIDIA_only
+    export VKD3D_FILTER_DEVICE_NAME="NVIDIA"
+    export DXVK_FILTER_DEVICE_NAME="NVIDIA"
+  '';
+
+  dualsenseFixScript = lib.optionalString enableDualSenseSdlFix ''
+    # NixOS unstable ships sdl2-compat -> libSDL3.so.0 linked against a newer
+    # libxkbcommon (V_1.10.0) than the one bundled inside GE-Proton.
+    # Epic Games Launcher also calls env_clear() before spawning Proton.
+    # Writing GE-Proton's user_settings.py bypasses env_clear() and preloads
+    # the FHS libxkbcommon so winebus.so initializes SDL2 -> XInput cleanly.
+    for rt in "$DATA_DIR"/compat/runtime/GE-Proton*; do
+      if [ -d "$rt" ]; then
+        cat > "$rt/user_settings.py" <<'EOF'
+user_settings = {
+    "PROTON_PREFER_SDL": "1",
+    "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS": "1",
+    "LD_PRELOAD": "/usr/lib64/libxkbcommon.so.0",
+}
+EOF
+      fi
+    done
+  '';
+in
+pkgs.buildFHSEnv {
+  name = pname;
+
+  targetPkgs = p: (pkgs.appimageTools.defaultFhsEnvArgs.targetPkgs p) ++ (with p; [
+    # Required by GE-Proton (Python runner) and EAC (systemd-run)
+    python3
+    systemd
+    coreutils
+    util-linux
+    gnugrep
+    gnused
+    gawk
+    which
+    file
+    procps
+    cabextract
+    unzip
+    squashfsTools
+    curl
+    cacert
+
+    # Desktop / Wayland integration
+    xdg-utils
+    libnotify
+    gamemode
+    zenity
+
+    # Launcher UI & crypto libraries (GTK/WebKit/CEF)
+    gtk3
+    glib
+    pango
+    cairo
+    harfbuzz
+    expat
+    nss
+    nspr
+    dbus
+    udev
+    fontconfig
+    freetype
+    libsecret
+    libgpg-error
+    libgcrypt
+    gnutls
+    openssl
+  ]);
+
+  # 64-bit + 32-bit libraries for Wine / GE-Proton / Vulkan / Audio / Controllers
+  multiPkgs = p: (pkgs.appimageTools.defaultFhsEnvArgs.multiPkgs p) ++ (with p; [
+    libGL
+    vulkan-loader
+    mesa
+    libdrm
+    libgbm
+    wayland
+    libxkbcommon
+    libx11
+    libxcursor
+    libxi
+    libxrandr
+    libxscrnsaver
+    libxtst
+    libxext
+    libxfixes
+    libxrender
+    libxcomposite
+    libxdamage
+    libxcb
+    pipewire
+    libpulseaudio
+    alsa-lib
+    freetype
+    fontconfig
+    harfbuzz
+    gnutls
+    openssl
+    zlib
+    zstd
+    dbus
+    udev
+    SDL2
+    sdl3
+    hidapi
+    libevdev
+    expat
+    nss
+    nspr
+    libgpg-error
+    libgcrypt
+    gamemode
+  ]);
+
+  runScript = pkgs.writeShellScript "epic-games-launcher-run" ''
+    set -e
+    DATA_DIR="$HOME/.local/share/com.epicgames.eglv2"
+    LOCAL_APPIMAGE="$DATA_DIR/EpicGamesLauncher.AppImage"
+    CACHE_BASE="$HOME/.cache/epic-games-launcher-nix"
+    mkdir -p "$DATA_DIR" "$DATA_DIR/tmp" "$CACHE_BASE"
+
+    # Optional one-time installer: epic-games-launcher --install /path/to/EpicGamesLauncher-*.AppImage
+    if [ "''${1:-}" = "--install" ]; then
+      if [ -z "''${2:-}" ] || [ ! -f "$2" ]; then
+        echo "Usage: epic-games-launcher --install /path/to/EpicGamesLauncher-*.AppImage" >&2
+        exit 1
+      fi
+      cp -f "$2" "$LOCAL_APPIMAGE"
+      chmod u+rwx "$LOCAL_APPIMAGE"
+      echo "Installed AppImage to $LOCAL_APPIMAGE"
+      shift 2
+    fi
+
+    if [ ! -f "$LOCAL_APPIMAGE" ]; then
+      echo "Epic Games Launcher AppImage not found at:" >&2
+      echo "  $LOCAL_APPIMAGE" >&2
+      echo "" >&2
+      echo "Download the official Linux AppImage from Epic Games, then run:" >&2
+      echo "  epic-games-launcher --install /path/to/EpicGamesLauncher-*.AppImage" >&2
+      exit 1
+    fi
+
+    # Keep TMPDIR on the same filesystem as LOCAL_APPIMAGE so Epic's Tauri
+    # self-updater does not fail with EXDEV ("Invalid cross-device link")
+    # when renaming updates downloaded to /tmp (tmpfs).
+    export TMPDIR="$DATA_DIR/tmp"
+
+    HASH=$(sha256sum "$LOCAL_APPIMAGE" | awk '{print $1}')
+    EXTRACT_DIR="$CACHE_BASE/$HASH"
+
+    if [ ! -x "$EXTRACT_DIR/AppRun" ]; then
+      rm -rf "$CACHE_BASE"/*
+      mkdir -p "$EXTRACT_DIR"
+      # Compute exact SquashFS offset from ELF64 header without executing the
+      # AppImage (avoids NixOS binfmt_misc interception).
+      OFFSET=$(python3 -c '
+import struct, sys
+with open(sys.argv[1], "rb") as f:
+    hdr = f.read(64)
+    e_shoff = struct.unpack_from("<Q", hdr, 40)[0]
+    e_shentsize, e_shnum = struct.unpack_from("<HH", hdr, 58)
+    print(e_shoff + e_shentsize * e_shnum)
+' "$LOCAL_APPIMAGE")
+      # -no-xattrs avoids exit code 2 when AppImage SquashFS contains
+      # security.selinux xattrs from Epic's build environment.
+      unsquashfs -q -f -no-xattrs -o "$OFFSET" -d "$EXTRACT_DIR" "$LOCAL_APPIMAGE"
+    fi
+
+    ${dualsenseFixScript}
+
+    export APPIMAGE="$LOCAL_APPIMAGE"
+    export APPDIR="$EXTRACT_DIR"
+    export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
+    export CURL_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+    export SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS=1
+    ${nvidiaHybridEnv}
+
+    exec "$EXTRACT_DIR/AppRun" "$@"
+  '';
+
+  extraInstallCommands = ''
+    mkdir -p $out/share/applications
+    cat > $out/share/applications/epic-games-launcher.desktop <<'EOF'
+[Desktop Entry]
+Name=Epic Games Launcher
+Comment=Play and manage Epic Games titles on Linux
+Exec=epic-games-launcher %u
+Terminal=false
+Type=Application
+Categories=Game;
+MimeType=x-scheme-handler/com.epicgames.launcher;
+StartupNotify=true
+EOF
+  '';
+
+  meta = with lib; {
+    description = "Self-updating multi-arch FHS wrapper for the official Epic Games Launcher on NixOS";
+    homepage = "https://store.epicgames.com/";
+    license = licenses.mit;
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "epic-games-launcher";
+  };
+}
+
+```
