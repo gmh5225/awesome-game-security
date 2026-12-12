@@ -7,12 +7,12 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/DestroyedTeam__NexusDroid.md
   - wiki/sources/descriptions/anbox__anbox.md
-  - wiki/sources/descriptions/anbox__anbox.md
   - wiki/sources/descriptions/EpicGames__lore.md
   - wiki/sources/descriptions/EverVerity__AtlasAC-Mobile.md
   - wiki/sources/descriptions/zelect0r__zamr-app.md
   - wiki/sources/descriptions/wkbin__IpaBox.md
-updated: 2026-12-11
+  - wiki/sources/descriptions/dioedh__root-module-baseline.md
+updated: 2026-12-12
 confidence: high
 ---
 
@@ -22,6 +22,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 *   **Android Hacking:** Techniques and tools specific to the Android operating system, such as:
     *   **Magisk & Xposed:** Frameworks for modifying Android system behavior without altering the official system partition.
     *   **Root Module Managers:** Companion applications such as [[fox-magisk-module-manager]] and [[zamr-app]] that discover, download, and install systemless modules across Magisk, KernelSU, and APatch environments.
+    *   **Root Module Baselines & Templates:** Skeletons and frameworks such as [[root-module-baseline]] (for Magisk, KernelSU, APatch, and LSPosed) and [[lsposed-universal-template]] that provide structured baselines, consistency checks, and automation tools for custom hooks and system-level modifications. (source: wiki/sources/descriptions/dioedh__root-module-baseline.md)
     *   **Frida:** A dynamic instrumentation toolkit used for hooking functions in Android applications.
     *   **Hook ART (Android Runtime) & Hook syscall (Android):** Intercepting and modifying core Android functions and system calls.
     *   **Android Terminal Emulator, File Explorer, Memory Explorer:** Tools for direct interaction with the Android environment.
