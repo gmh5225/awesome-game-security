@@ -4,7 +4,7 @@ kind: entity
 topics: [reverse-engineering, game-hacking]
 sources:
   - wiki/sources/descriptions/UzawaReisaQwQ__codex-vmprotect-unpack-skill.md
-updated: 2026-11-12
+updated: 2026-12-12
 confidence: medium
 ---
 
@@ -16,7 +16,7 @@ confidence: medium
 
 | Component | Role |
 |-----------|------|
-| **vmp-lazy-unpack** tracer | Core dynamic trace path for lazy unpack recovery |
+| [[vmp-lazy-unpack]] tracer | Core dynamic trace path for lazy unpack recovery |
 | **Python helpers** | PE inventory, import-evidence auditing, run comparison, progress logging |
 | **Compatibility shims** | x86 and WinStation adjustments when samples require them |
 
@@ -28,7 +28,7 @@ Reverse engineers and malware or software-protection researchers studying **pack
 
 ## Positioning
 
-Listed under Cheat **Fix VMP** as an **LLM unpack workflow** beside devirtualization-oriented [[vmprotect-llm-skill]] and automated unpackers ([[vmprotect-unpacker]], [[vmp-unpacker]], [[vmprotect-3-x-emulator-memory-dumper]], [[vmpunpack]]). Pair successful dumps with static/dynamic devirtualizers such as [[novmp]], [[vmplift]], or [[vmp-devirt]] when SDK-virtualized regions remain.
+Listed under Cheat **Fix VMP** as an **LLM unpack workflow** beside devirtualization-oriented [[vmprotect-llm-skill]] and automated unpackers ([[vmprotect-unpacker]], [[vmp-unpacker]], [[vmp-lazy-unpack]], [[vmprotect-3-x-emulator-memory-dumper]], [[vmpunpack]]). Pair successful dumps with static/dynamic devirtualizers such as [[novmp]], [[vmplift]], or [[vmp-devirt]] when SDK-virtualized regions remain.
 
 ## Links
 

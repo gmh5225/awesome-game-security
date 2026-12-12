@@ -10,6 +10,7 @@ sources:
   - wiki/sources/descriptions/bootleg__ret-sync.md
   - wiki/sources/descriptions/alex09x__xref.md
   - wiki/sources/descriptions/NonMirror__d810.md
+  - wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md
 updated: 2026-12-12
 confidence: medium
 ---
@@ -27,6 +28,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
 
 *   **Unpackers and Emulators:**
     *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
+    *   [[vmp-lazy-unpack]]: An emulation-based unpacker and import resolver designed for Windows executables protected by VMProtect 3.x, simulating the unpacking process and Windows environment in Rust. (source: wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md)
     *   [[driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
 *   **Static Parsers and Binary Analysis:**
     *   [[unaot]]: A static parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers. It recovers symbols, relocations, and function boundaries, and provides a Ghidra loader. (source: wiki/sources/descriptions/cocomelonc__unaot.md)

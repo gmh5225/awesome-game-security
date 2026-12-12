@@ -1,4 +1,5 @@
 
+- 2026-12-12: Ingested description:x86rc/vmp-lazy-unpack, created vmp-lazy-unpack entity, updated vmprotect concept, reverse-engineering overview, and vmprotect/codex-vmprotect-unpack-skill entities
 - 2026-12-12: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3328
 - 2026-12-12: Ingested description:NonMirror/d810, updated d810 entity, updated control-flow-flattening concept and reverse-engineering overview
 - 2026-12-12: Ingested description:STS78721/SUNHOUND, created sunhound entity, updated static-runtime-evidence concept and emulation overview
