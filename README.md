@@ -1337,6 +1337,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/7777lolonlyyou/VMProtect-LLM-SKILL [LLM-oriented devirtualization workflow skill for VMProtect, Themida, and custom VM protections (Triton, Misasm, LLVM references)]
 - https://github.com/UzawaReisaQwQ/codex-vmprotect-unpack-skill [Codex/Claude agent skill and sample workflow to unpack VMProtect 3.5–3.10.x PEs: strip debugger/VM checks and rebuild IAT for local debugging]
 - https://github.com/ivanpotatoes/VMProtect-Resource-Extractor [Static, Unicorn emulation, and x64dbg plugin workflows to discover and extract VMProtect encrypted PE/DLL resources with manifest output]
+- https://github.com/x86rc/vmp-lazy-unpack [An emulation-based unpacker and import resolver for Windows (x64, x32) VMProtect 3.x binaries, using dynamic emulation to resolve obfuscated imports and reconstruct protected PE files]
 
 > Fix Themida
 - https://github.com/sodareverse/TDE
@@ -3182,6 +3183,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ertunc-ozbay/pointblank-linux [Rust standalone launcher to run Point Blank (Zepetto/TAM) on Linux with unmodified CheatBlocker anti-cheat via Wine-GE/Proton, TLS-aligned runner, and prefix setup]
 - https://github.com/nhaas11/epic-fortnite-opensuse [openSUSE Tumbleweed setup script for official Epic Launcher Fortnite with EAC: Secure Boot, kernel cmdline, SELinux, and Proton/controller fixes (no bypass)]
 - https://github.com/bl4dee/fortnite-linux-fps-guide [NixOS/Linux guide for official Fortnite via EAC Linux v2: trusted-kernel requirements, jaxxen-dev/nixos-eac dual-boot flow, Proton tuning, and NVIDIA Performance-mode fixes]
+- https://github.com/rorupuntou/nixos-epic-eac [Hardware-agnostic NixOS flake and module to run Epic Games Launcher and Fortnite with Easy Anti-Cheat (Linux v2) under Proton/Wine while maintaining secure boot, TPM, and lockdown parameters]
 - https://github.com/BlaMacfly/ArchMod [Native Rust/Tauri cheat panel for Steam games on Proton: launch Windows trainers in the correct prefix, scan memory natively, and share community address profiles]
 - https://github.com/DeckCheatz/DeckCheatz [AGPL Rust trainer launcher for Steam Deck and Linux with Flatpak/Nix packaging and Proton/Wine-friendly trainer UI]
 - https://github.com/Qiming-Liu/Decky-Game-Cheats-Manager [Decky Loader plugin to search, download, and launch Game Cheats Manager trainers on Steam Deck with Proton sidecars and per-game associations]
@@ -3733,6 +3735,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/eabusham2/shama-addon [Fabric Meteor Client addon for Minecraft 1.21.11 with base-finding and utility modules, anti-ESP-oriented features, and CI-built releases]
 - https://github.com/bliper2/jsaclient [Multi-version Minecraft Java utility client (Gradle core/fabric/loader) with movement, visuals, and open-LAN modules; integrates with Meteor when installed]
 - https://github.com/xuanfeng0316/MCBotMod [Fabric mod exposing a live Minecraft Java client over TCP/JSON so external tools can drive native client methods for bots and automation]
+- https://github.com/RTSBlood/argus-minecraft-anticheat [A robust Minecraft server anti-cheat and moderation plugin for Folia 26.3, featuring speed, fly, killaura, reach checks, local Ollama AI chat analysis, an MCP server interface, and a companion 'CheatTest' Fabric mod to simulate cheats]
 
 > Game:Sword With Sauce
 - https://github.com/1hAck-0/UE4-Cheat-Source-Code
