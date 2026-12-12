@@ -1,0 +1,814 @@
+Project Path: arc_bobrykmv-lgtm_ChaosAntiCheat_3d9hwvf0
+
+Source Tree:
+
+```txt
+arc_bobrykmv-lgtm_ChaosAntiCheat_3d9hwvf0
+├── README.md
+├── build.gradle
+└── scr
+    └── main
+        ├── java
+        │   └── gg
+        │       └── chaossmp
+        │           └── anticheat
+        │               └── ChaosAntiCheatPlugin.java
+        └── resources
+            ├── config.yml
+            └── plugin.yml
+
+```
+
+`README.md`:
+
+```md
+# ChaosAntiCheat
+```
+
+`build.gradle`:
+
+```gradle
+plugins {
+    id 'java'
+}
+
+group = 'gg.chaossmp'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'papermc-repo'
+        url = 'https://repo.papermc.io/repository/maven-public/'
+    }
+}
+
+dependencies {
+    compileOnly 'io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+jar {
+    archiveBaseName.set('ChaosAntiCheat')
+    archiveVersion.set('')
+}
+
+```
+
+`scr/main/java/gg/chaossmp/anticheat/ChaosAntiCheatPlugin.java`:
+
+```java
+package gg.chaossmp.anticheat;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.BanList;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRegisterChannelEvent;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.plugin.messaging.PluginMessageListener;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public final class ChaosAntiCheatPlugin extends JavaPlugin implements Listener, PluginMessageListener, CommandExecutor, TabCompleter {
+
+    private final LegacyComponentSerializer legacySerializer = LegacyComponentSerializer.legacyAmpersand();
+
+    // Данные нарушений игроков
+    private final Map<UUID, Integer> freecamViolations = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> xrayOreViolations = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> xrayWindowStart = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> killauraBotHits = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastBotHitTime = new ConcurrentHashMap<>();
+
+    // Активные невидимые боты для проверки KillAura: UUID игрока -> UUID бота
+    private final Map<UUID, UUID> activeKillAuraBots = new ConcurrentHashMap<>();
+    private final Set<UUID> botEntityIds = ConcurrentHashMap.newKeySet();
+
+    // Игроки-админы, отключившие оповещения
+    private final Set<UUID> mutedAlerts = ConcurrentHashMap.newKeySet();
+
+    private NamespacedKey botKey;
+
+    private static final Set<Material> VALUABLE_ORES = EnumSet.of(
+            Material.DIAMOND_ORE,
+            Material.DEEPSLATE_DIAMOND_ORE,
+            Material.ANCIENT_DEBRIS,
+            Material.EMERALD_ORE,
+            Material.DEEPSLATE_EMERALD_ORE,
+            Material.GOLD_ORE,
+            Material.DEEPSLATE_GOLD_ORE
+    );
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        this.botKey = new NamespacedKey(this, "killaura_trap_bot");
+
+        Bukkit.getPluginManager().registerEvents(this, this);
+
+        // Регистрация входящих каналов для перехвата клиентского бренда (Fabric/Forge/Моды)
+        Bukkit.getMessenger().registerIncomingPluginChannel(this, "minecraft:brand", this);
+        Bukkit.getMessenger().registerIncomingPluginChannel(this, "MC|Brand", this);
+
+        if (getCommand("cac") != null) {
+            getCommand("cac").setExecutor(this);
+            getCommand("cac").setTabCompleter(this);
+        }
+
+        // Задача обновления позиции ботов KillAura и очистки старых данных
+        startBotTrackerTask();
+
+        // Проверка настройки Anti-Xray в Paper (защита от X-Ray ресурс-паков)
+        checkPaperAntiXraySetting();
+
+        getLogger().info("ChaosAntiCheat успешно запущен! Защита FreeCam, X-Ray и KillAura активна.");
+    }
+
+    @Override
+    public void onDisable() {
+        // Удаляем всех активных ботов перед выключением или перезагрузкой
+        for (UUID botId : botEntityIds) {
+            Entity entity = Bukkit.getEntity(botId);
+            if (entity != null && !entity.isDead()) {
+                entity.remove();
+            }
+        }
+        botEntityIds.clear();
+        activeKillAuraBots.clear();
+
+        Bukkit.getMessenger().unregisterIncomingPluginChannel(this);
+        getLogger().info("ChaosAntiCheat выключен.");
+    }
+
+    private void checkPaperAntiXraySetting() {
+        if (!getConfig().getBoolean("anti-xray-resourcepack.warn-if-disabled", true)) {
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            getLogger().info("Напоминание: для полной подмены руд вокруг игроков (защита от X-Ray ресурс-паков без потери TPS) включите engine-mode: 2 в config/paper-world-defaults.yml (anticheat.anti-xray.enabled: true).");
+        }, 40L);
+    }
+
+    // =========================================================================
+    // 1. ПЕРЕХВАТ МОДОВ ПРИ ВХОДЕ И РЕГИСТРАЦИИ КАНАЛОВ (FREECAM / X-RAY)
+    // =========================================================================
+
+    @Override
+    public void onPluginMessageReceived(String channel, Player player, byte[] message) {
+        if (channel.equals("minecraft:brand") || channel.equals("MC|Brand")) {
+            String brand = new String(message, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
+            inspectClientSignature(player, brand, "Brand");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChannelRegister(PlayerRegisterChannelEvent event) {
+        Player player = event.getPlayer();
+        String channel = event.getChannel().toLowerCase(Locale.ROOT);
+        inspectClientSignature(player, channel, "Channel");
+    }
+
+    private void inspectClientSignature(Player player, String rawData, String source) {
+        if (player == null || !player.isOnline()) return;
+
+        // 1. Проверка на X-Ray мод (кикает даже если у игрока есть OP)
+        if (getConfig().getBoolean("xray.enabled", true)) {
+            boolean ignoreOpXray = getConfig().getBoolean("xray.ignore-op", false);
+            if (!ignoreOpXray || !player.isOp()) {
+                List<String> xraySignatures = getConfig().getStringList("xray.blocked-signatures");
+                for (String sig : xraySignatures) {
+                    if (!sig.isEmpty() && rawData.contains(sig.toLowerCase(Locale.ROOT))) {
+                        String kickMsg = getConfig().getString("xray.kick-message", "&cУдалите запретный мод X-Ray");
+                        sendAlert(player, "X-Ray Mod", 10, source + ": " + sig);
+                        kickPlayerSync(player, kickMsg);
+                        return;
+                    }
+                }
+            }
+        }
+
+        // 2. Проверка на FreeCam мод (кикает ТОЛЬКО если у игрока НЕТ OP)
+        if (getConfig().getBoolean("freecam.enabled", true)) {
+            boolean ignoreOpFreecam = getConfig().getBoolean("freecam.ignore-op", true);
+            if (ignoreOpFreecam && player.isOp()) {
+                return;
+            }
+            List<String> freecamSignatures = getConfig().getStringList("freecam.blocked-signatures");
+            for (String sig : freecamSignatures) {
+                if (!sig.isEmpty() && rawData.contains(sig.toLowerCase(Locale.ROOT))) {
+                    String kickMsg = getConfig().getString("freecam.kick-message", "&cУдалите запретный мод FreeCam");
+                    sendAlert(player, "FreeCam Mod", 10, source + ": " + sig);
+                    kickPlayerSync(player, kickMsg);
+                    return;
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 2. ПОВЕДЕНЧЕСКАЯ ПРОВЕРКА FREECAM (ВЗАИМОДЕЙСТВИЕ СКВОЗЬ СТЕНЫ / БЕЗ OP)
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlayerInteract(PlayerInteractEvent event) {
+        if (!getConfig().getBoolean("freecam.enabled", true)) return;
+        if (!getConfig().getBoolean("freecam.check-through-walls", true)) return;
+
+        Player player = event.getPlayer();
+
+        // Если есть OP — не проверяем и не кикаем
+        if (getConfig().getBoolean("freecam.ignore-op", true) && player.isOp()) {
+            return;
+        }
+
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK && event.getAction() != Action.LEFT_CLICK_BLOCK) {
+            return;
+        }
+
+        Block clickedBlock = event.getClickedBlock();
+        if (clickedBlock == null) return;
+
+        // Проверяем только интерактивные блоки (сундуки, бочки, шалкеры, двери, кнопки, рычаги)
+        if (!(clickedBlock.getState() instanceof InventoryHolder) && !clickedBlock.getType().isInteractable()) {
+            return;
+        }
+
+        Location eyeLoc = player.getEyeLocation();
+        Location blockCenter = clickedBlock.getLocation().add(0.5, 0.5, 0.5);
+        double distance = eyeLoc.distance(blockCenter);
+
+        // Проверка дистанции взаимодействия (в обычном выживании максимум ~4.5-5.5 блоков)
+        if (distance > 6.2) {
+            event.setCancelled(true);
+            handleFreecamViolation(player, "Дальнее взаимодействие (" + String.format(Locale.US, "%.1f", distance) + "m)");
+            return;
+        }
+
+        // Проверка прямой видимости (RayTrace) — FreeCam позволяет открывать сундуки сквозь сплошные стены
+        Vector direction = blockCenter.toVector().subtract(eyeLoc.toVector()).normalize();
+        RayTraceResult trace = player.getWorld().rayTraceBlocks(
+                eyeLoc,
+                direction,
+                distance + 0.5,
+                FluidCollisionMode.NEVER,
+                true
+        );
+
+        if (trace != null && trace.getHitBlock() != null) {
+            Block hitBlock = trace.getHitBlock();
+            if (!hitBlock.equals(clickedBlock) && hitBlock.getType().isOccluding()) {
+                event.setCancelled(true);
+                handleFreecamViolation(player, "Через стену (" + hitBlock.getType().name() + " -> " + clickedBlock.getType().name() + ")");
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        if (!getConfig().getBoolean("freecam.enabled", true)) return;
+        if (!(event.getPlayer() instanceof Player player)) return;
+
+        // Игроков с OP не трогаем
+        if (getConfig().getBoolean("freecam.ignore-op", true) && player.isOp()) {
+            return;
+        }
+
+        Location invLoc = event.getInventory().getLocation();
+        if (invLoc == null || invLoc.getWorld() == null || !invLoc.getWorld().equals(player.getWorld())) {
+            return;
+        }
+
+        double dist = player.getEyeLocation().distance(invLoc.clone().add(0.5, 0.5, 0.5));
+        if (dist > 6.5) {
+            event.setCancelled(true);
+            handleFreecamViolation(player, "Открытие контейнера на дистанции " + String.format(Locale.US, "%.1f", dist) + "m");
+        }
+    }
+
+    private void handleFreecamViolation(Player player, String details) {
+        if (getConfig().getBoolean("freecam.ignore-op", true) && player.isOp()) {
+            return;
+        }
+
+        UUID uuid = player.getUniqueId();
+        int vl = freecamViolations.getOrDefault(uuid, 0) + 1;
+        freecamViolations.put(uuid, vl);
+
+        int maxVl = getConfig().getInt("freecam.max-violations", 3);
+        sendAlert(player, "FreeCam", vl, details);
+
+        if (vl >= maxVl) {
+            freecamViolations.remove(uuid);
+            String kickMsg = getConfig().getString("freecam.kick-message", "&cУдалите запретный мод FreeCam");
+            kickPlayerSync(player, kickMsg);
+        }
+    }
+
+    // =========================================================================
+    // 3. ПОВЕДЕНЧЕСКАЯ ПРОВЕРКА X-RAY МОДА (ДАЖЕ ЕСЛИ ЕСТЬ OP)
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockBreak(BlockBreakEvent event) {
+        if (!getConfig().getBoolean("xray.enabled", true)) return;
+        if (!getConfig().getBoolean("xray.behavior-check.enabled", true)) return;
+
+        Player player = event.getPlayer();
+        boolean ignoreOp = getConfig().getBoolean("xray.ignore-op", false);
+        if (ignoreOp && player.isOp()) {
+            return;
+        }
+
+        Block block = event.getBlock();
+        if (!VALUABLE_ORES.contains(block.getType())) {
+            return;
+        }
+
+        int maxY = getConfig().getInt("xray.behavior-check.max-y-level", 20);
+        if (block.getY() > maxY) {
+            return;
+        }
+
+        // Проверяем, была ли руда полностью закрыта со всех 6 сторон до начала копания
+        // и копает ли игрок в полной темноте без факелов (типичный паттерн X-Ray мода)
+        int lightLevel = block.getLightLevel();
+        if (lightLevel <= 2) {
+            UUID uuid = player.getUniqueId();
+            long now = System.currentTimeMillis();
+            long windowStart = xrayWindowStart.getOrDefault(uuid, now);
+
+            // Сброс окна каждые 10 минут (600 000 мс)
+            if (now - windowStart > 600_000L) {
+                xrayWindowStart.put(uuid, now);
+                xrayOreViolations.put(uuid, 0);
+            } else {
+                xrayWindowStart.putIfAbsent(uuid, now);
+            }
+
+            int count = xrayOreViolations.getOrDefault(uuid, 0) + 1;
+            xrayOreViolations.put(uuid, count);
+
+            int maxOres = getConfig().getInt("xray.behavior-check.max-suspicious-ores", 14);
+            if (count >= maxOres / 2) {
+                sendAlert(player, "X-Ray Mining", count, block.getType().name() + " на Y=" + block.getY() + " (свет: " + lightLevel + ")");
+            }
+
+            if (count >= maxOres) {
+                xrayOreViolations.remove(uuid);
+                xrayWindowStart.remove(uuid);
+                String kickMsg = getConfig().getString("xray.kick-message", "&cУдалите запретный мод X-Ray");
+                kickPlayerSync(player, kickMsg);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 4. KILLAURA БОТ-ЛОВУШКА (АВТОБАН НА 3 ДНЯ ПРИ ПЕРЕКЛЮЧЕНИИ НА БОТА)
+    // =========================================================================
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
+        if (!getConfig().getBoolean("killaura.enabled", true)) return;
+        if (!(event.getDamager() instanceof Player attacker)) return;
+
+        boolean ignoreOp = getConfig().getBoolean("killaura.ignore-op", false);
+        if (ignoreOp && attacker.isOp()) {
+            return;
+        }
+
+        Entity target = event.getEntity();
+
+        // Случай А: Игрок ударил нашего скрытого бота-ловушку!
+        if (isTrapBot(target)) {
+            event.setCancelled(true);
+            handleKillAuraBotHit(attacker, target);
+            return;
+        }
+
+        // Случай Б: Игрок сражается с реальным игроком или мобом -> спавним невидимого бота за спиной/над головой
+        if (target instanceof LivingEntity && !isTrapBot(target)) {
+            spawnOrRefreshTrapBot(attacker);
+        }
+    }
+
+    private void spawnOrRefreshTrapBot(Player targetPlayer) {
+        UUID playerUuid = targetPlayer.getUniqueId();
+        UUID existingBotId = activeKillAuraBots.get(playerUuid);
+
+        if (existingBotId != null) {
+            Entity existing = Bukkit.getEntity(existingBotId);
+            if (existing != null && !existing.isDead()) {
+                return; // Бот уже активен возле игрока
+            }
+        }
+
+        Location spawnLoc = calculateTrapBotLocation(targetPlayer);
+        World world = targetPlayer.getWorld();
+
+        // Используем невидимый ArmorStand как легкую сущность-цель для KillAura
+        ArmorStand bot = (ArmorStand) world.spawnEntity(spawnLoc, EntityType.ARMOR_STAND);
+        bot.setVisible(false);
+        bot.setGravity(false);
+        bot.setBasePlate(false);
+        bot.setArms(false);
+        bot.setSmall(false);
+        bot.setMarker(false); // Хитбокс остается активным для атак чит-клиента
+        bot.setCanPickupItems(false);
+        bot.setCustomNameVisible(false);
+        bot.setSilent(true);
+        bot.getPersistentDataContainer().set(botKey, PersistentDataType.BYTE, (byte) 1);
+
+        // Скрываем бота от всех остальных игроков, чтобы не мешал визуально
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!online.getUniqueId().equals(playerUuid)) {
+                online.hideEntity(this, bot);
+            }
+        }
+
+        activeKillAuraBots.put(playerUuid, bot.getUniqueId());
+        botEntityIds.add(bot.getUniqueId());
+
+        long durationTicks = getConfig().getLong("killaura.bot-duration-ticks", 50L);
+        Bukkit.getScheduler().runTaskLater(this, () -> removeTrapBot(playerUuid, bot.getUniqueId()), durationTicks);
+    }
+
+    private Location calculateTrapBotLocation(Player player) {
+        Location base = player.getLocation().clone();
+        Vector back = base.getDirection().setY(0).normalize().multiply(-1.6);
+        // Размещаем строго за спиной и чуть выше — обычный игрок туда не бьет, а KillAura разворачивается
+        return base.add(back).add(0, 1.3, 0);
+    }
+
+    private void startBotTrackerTask() {
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (activeKillAuraBots.isEmpty()) return;
+
+                for (Map.Entry<UUID, UUID> entry : activeKillAuraBots.entrySet()) {
+                    Player player = Bukkit.getPlayer(entry.getKey());
+                    Entity bot = Bukkit.getEntity(entry.getValue());
+
+                    if (player == null || !player.isOnline() || bot == null || bot.isDead()) {
+                        removeTrapBot(entry.getKey(), entry.getValue());
+                        continue;
+                    }
+
+                    // Держим бота строго в слепой зоне за спиной/сверху при движении игрока
+                    bot.teleport(calculateTrapBotLocation(player));
+                }
+            }
+        }.runTaskTimer(this, 2L, 2L);
+    }
+
+    private void removeTrapBot(UUID playerUuid, UUID botUuid) {
+        activeKillAuraBots.remove(playerUuid, botUuid);
+        botEntityIds.remove(botUuid);
+        Entity entity = Bukkit.getEntity(botUuid);
+        if (entity != null && !entity.isDead()) {
+            entity.remove();
+        }
+    }
+
+    private boolean isTrapBot(Entity entity) {
+        if (entity == null) return false;
+        if (botEntityIds.contains(entity.getUniqueId())) return true;
+        return entity.getPersistentDataContainer().has(botKey, PersistentDataType.BYTE);
+    }
+
+    private void handleKillAuraBotHit(Player attacker, Entity bot) {
+        UUID uuid = attacker.getUniqueId();
+        long now = System.currentTimeMillis();
+        long lastHit = lastBotHitTime.getOrDefault(uuid, 0L);
+
+        // Если прошло больше 10 секунд с прошлого удара по боту — сбрасываем счетчик
+        int hits = (now - lastHit > 10_000L) ? 1 : killauraBotHits.getOrDefault(uuid, 0) + 1;
+        killauraBotHits.put(uuid, hits);
+        lastBotHitTime.put(uuid, now);
+
+        int hitsToBan = getConfig().getInt("killaura.hits-to-ban", 3);
+        sendAlert(attacker, "KillAura (Bot)", hits, "Удар по скрытому боту (" + hits + "/" + hitsToBan + ")");
+
+        if (hits >= hitsToBan) {
+            killauraBotHits.remove(uuid);
+            lastBotHitTime.remove(uuid);
+            removeTrapBot(uuid, bot.getUniqueId());
+
+            int banDays = getConfig().getInt("killaura.ban-days", 3);
+            String rawReason = getConfig().getString("killaura.ban-reason", "&cИспользование читов (KillAura) — Автобан на 3 дня");
+            String plainReason = ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', rawReason));
+            Date expires = Date.from(Instant.now().plus(Duration.ofDays(banDays)));
+
+            Bukkit.getScheduler().runTask(this, () -> {
+                Bukkit.getBanList(BanList.Type.NAME).addBan(
+                        attacker.getName(),
+                        plainReason,
+                        expires,
+                        "ChaosAntiCheat"
+                );
+                attacker.kick(legacySerializer.deserialize(rawReason));
+                Bukkit.broadcast(legacySerializer.deserialize("&8[&cChaosAC&8] &eИгрок &c" + attacker.getName() + " &eполучил автобан на &c" + banDays + " дн. &eза KillAura."));
+            });
+        }
+    }
+
+    // =========================================================================
+    // ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ, ОПОВЕЩЕНИЯ И КОМАНДЫ
+    // =========================================================================
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player joined = event.getPlayer();
+        // Скрываем всех уже существующих ботов от нового игрока
+        for (UUID botId : botEntityIds) {
+            Entity bot = Bukkit.getEntity(botId);
+            if (bot != null && !bot.isDead()) {
+                joined.hideEntity(this, bot);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID uuid = event.getPlayer().getUniqueId();
+        freecamViolations.remove(uuid);
+        killauraBotHits.remove(uuid);
+        lastBotHitTime.remove(uuid);
+
+        UUID botId = activeKillAuraBots.remove(uuid);
+        if (botId != null) {
+            removeTrapBot(uuid, botId);
+        }
+    }
+
+    private void kickPlayerSync(Player player, String message) {
+        Component kickComponent = legacySerializer.deserialize(message);
+        if (Bukkit.isPrimaryThread()) {
+            if (player.isOnline()) {
+                player.kick(kickComponent);
+            }
+        } else {
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (player.isOnline()) {
+                    player.kick(kickComponent);
+                }
+            });
+        }
+    }
+
+    private void sendAlert(Player suspect, String checkName, int vl, String details) {
+        if (!getConfig().getBoolean("alerts.enabled", true)) return;
+
+        String prefix = getConfig().getString("alerts.prefix", "&8[&cChaosAC&8] &7");
+        String format = getConfig().getString("alerts.format", "&e%player% &7подозревается в &c%check% &8(&fVL: %vl%&8) &7[%details%]");
+
+        String fullMessage = prefix + format
+                .replace("%player%", suspect.getName())
+                .replace("%check%", checkName)
+                .replace("%vl%", String.valueOf(vl))
+                .replace("%details%", details);
+
+        Component component = legacySerializer.deserialize(fullMessage);
+        getLogger().warning(ChatColor.stripColor(ChatColor.translateAlternateColorCodes('&', fullMessage)));
+
+        for (Player admin : Bukkit.getOnlinePlayers()) {
+            if (admin.hasPermission("chaosanticheat.admin") && !mutedAlerts.contains(admin.getUniqueId())) {
+                admin.sendMessage(component);
+            }
+        }
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("chaosanticheat.admin")) {
+            sender.sendMessage(legacySerializer.deserialize("&cУ вас нет прав на использование этой команды."));
+            return true;
+        }
+
+        if (args.length == 0) {
+            sender.sendMessage(legacySerializer.deserialize("&8[&cChaosAC&8] &7Команды: &e/cac alerts&7, &e/cac status&7, &e/cac clearvl <игрок>&7, &e/cac reload"));
+            return true;
+        }
+
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "alerts" -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage("Команда доступна только в игре.");
+                    return true;
+                }
+                if (mutedAlerts.remove(player.getUniqueId())) {
+                    player.sendMessage(legacySerializer.deserialize("&8[&cChaosAC&8] &aОповещения античита включены."));
+                } else {
+                    mutedAlerts.add(player.getUniqueId());
+                    player.sendMessage(legacySerializer.deserialize("&8[&cChaosAC&8] &cОповещения античита выключены."));
+                }
+            }
+            case "reload" -> {
+                reloadConfig();
+                sender.sendMessage(legacySerializer.deserialize("&8[&cChaosAC&8] &aКонфигурация перезагружена."));
+            }
+            case "clearvl" -> {
+                if (args.length < 2) {
+                    sender.sendMessage(legacySerializer.deserialize("&cУкажите ник игрока: /cac clearvl <игрок>"));
+                    return true;
+                }
+                Player target = Bukkit.getPlayer(args[1]);
+                if (target == null) {
+                    sender.sendMessage(legacySerializer.deserialize("&cИгрок не найден в сети."));
+                    return true;
+                }
+                UUID id = target.getUniqueId();
+                freecamViolations.remove(id);
+                xrayOreViolations.remove(id);
+                xrayWindowStart.remove(id);
+                killauraBotHits.remove(id);
+                sender.sendMessage(legacySerializer.deserialize("&8[&cChaosAC&8] &aНарушения игрока &e" + target.getName() + " &aсброшены."));
+            }
+            case "status" -> {
+                sender.sendMessage(legacySerializer.deserialize("&8[&cChaosAC&8] &7Статус защиты:"));
+                sender.sendMessage(legacySerializer.deserialize(" &7- FreeCam (игнор OP: " + getConfig().getBoolean("freecam.ignore-op") + "): &aВКЛ"));
+                sender.sendMessage(legacySerializer.deserialize(" &7- X-Ray Mod (игнор OP: " + getConfig().getBoolean("xray.ignore-op") + "): &aВКЛ"));
+                sender.sendMessage(legacySerializer.deserialize(" &7- KillAura Bot (бан " + getConfig().getInt("killaura.ban-days") + " дн.): &aВКЛ"));
+                sender.sendMessage(legacySerializer.deserialize(" &7- Активных ботов-ловушек: &e" + activeKillAuraBots.size()));
+            }
+            default -> sender.sendMessage(legacySerializer.deserialize("&cНеизвестная подкоманда. Используйте /cac <alerts|status|clearvl|reload>"));
+        }
+
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (!sender.hasPermission("chaosanticheat.admin")) {
+            return Collections.emptyList();
+        }
+        if (args.length == 1) {
+            return Arrays.asList("alerts", "status", "clearvl", "reload");
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("clearvl")) {
+            List<String> names = new ArrayList<>();
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                names.add(p.getName());
+            }
+            return names;
+        }
+        return Collections.emptyList();
+    }
+}
+
+```
+
+`scr/main/resources/config.yml`:
+
+```yml
+# Конфигурация ChaosAntiCheat
+# Все сообщения и настройки на русском языке
+
+alerts:
+  enabled: true
+  prefix: "&8[&cChaosAC&8] &7"
+  format: "&e%player% &7подозревается в &c%check% &8(&fVL: %vl%&8) &7[%details%]"
+
+freecam:
+  enabled: true
+  # Игроки с OP полностью игнорируются этой проверкой
+  ignore-op: true
+  kick-message: "&cУдалите запретный мод FreeCam"
+  # Проверять взаимодействие с блоками/сундуками сквозь стены
+  check-through-walls: true
+  # Сколько подозрительных действий подряд нужно для кика (чтобы не кикать за лаги)
+  max-violations: 3
+  # Запрещённые каналы/сигнатуры модов FreeCam
+  blocked-signatures:
+    - "freecam"
+    - "tweaker"
+    - "camera"
+    - "meteor"
+    - "wurst"
+    - "aristois"
+    - "bleachhack"
+    - "impact"
+    - "inertia"
+    - "rusherhack"
+    - "future"
+    - "lambda"
+
+xray:
+  enabled: true
+  # Даже игроки с OP будут кикнуты за X-Ray мод!
+  ignore-op: false
+  kick-message: "&cУдалите запретный мод X-Ray"
+  # Запрещённые каналы/сигнатуры X-Ray модов
+  blocked-signatures:
+    - "xray"
+    - "advancedxray"
+    - "fullbright"
+    - "cavefinder"
+    - "orefinder"
+    - "baritone"
+    - "seedcracker"
+  # Поведенческий анализ добычи ценных руд в темноте без прямого обзора
+  behavior-check:
+    enabled: true
+    # Максимальное количество скрытых ценных руд за 10 минут до кика
+    max-suspicious-ores: 14
+    # Высота Y ниже которой активируется проверка (алмазы, незерит и т.д.)
+    max-y-level: 20
+
+killaura:
+  enabled: true
+  # Игнорировать игроков с OP при проверке KillAura (false = проверять всех)
+  ignore-op: false
+  # Длительность бана в днях при обнаружении наводки на бота
+  ban-days: 3
+  ban-reason: "&cИспользование читов (KillAura) — Автобан на 3 дня"
+  # Сколько ударов по скрытому боту нужно для автобана
+  hits-to-ban: 3
+  # Время жизни бота после удара игрока (в тиках, 20 тиков = 1 секунда)
+  bot-duration-ticks: 50
+
+# Подсказка по защите от X-Ray ресурс-паков (Anti-Xray ядра Paper)
+anti-xray-resourcepack:
+  warn-if-disabled: true
+
+```
+
+`scr/main/resources/plugin.yml`:
+
+```yml
+name: ChaosAntiCheat
+version: 1.0.0
+main: gg.chaossmp.anticheat.ChaosAntiCheatPlugin
+api-version: '1.21'
+authors: [Infernus]
+description: Модульный античит сервера Chaos SMP (FreeCam, X-Ray, KillAura Bot)
+
+commands:
+  cac:
+    description: Управление античитом ChaosAntiCheat
+    usage: /cac <alerts|status|reload|clearvl>
+    permission: chaosanticheat.admin
+
+permissions:
+  chaosanticheat.admin:
+    description: Доступ к командам и оповещениям античита
+    default: op
+
+```

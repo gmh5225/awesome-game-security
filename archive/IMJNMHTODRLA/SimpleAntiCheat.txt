@@ -1,0 +1,757 @@
+Project Path: arc_IMJNMHTODRLA_SimpleAntiCheat_6uihfnvb
+
+Source Tree:
+
+```txt
+arc_IMJNMHTODRLA_SimpleAntiCheat_6uihfnvb
+├── build.gradle.kts
+├── gradle
+│   └── wrapper
+│       └── gradle-wrapper.properties
+├── gradle.properties
+├── settings.gradle.kts
+└── src
+    └── main
+        ├── kotlin
+        │   └── _RedGold__
+        │       └── simpleAntiCheat
+        │           ├── SimpleAC.kt
+        │           ├── SimpleAntiCheat.kt
+        │           ├── checks
+        │           │   ├── Check.kt
+        │           │   ├── CheckManager.kt
+        │           │   ├── impls
+        │           │   │   ├── HorizontalMovement.kt
+        │           │   │   └── VerticalMovement.kt
+        │           │   └── types
+        │           │       └── PlayerPositionListener.kt
+        │           ├── commands
+        │           │   ├── ACPlayerAdminCommand.kt
+        │           │   └── ACPlayerCommand.kt
+        │           ├── events
+        │           │   ├── ACEventManager.kt
+        │           │   └── behaviors
+        │           │       └── PlayerPositionEvent.kt
+        │           └── players
+        │               ├── ACPlayer.kt
+        │               ├── ACPlayerManager.kt
+        │               ├── ACPlayerSettings.kt
+        │               └── ACPlayerSettingsGui.kt
+        └── resources
+            └── plugin.yml
+
+```
+
+`build.gradle.kts`:
+
+```kts
+plugins {
+    kotlin("jvm") version "2.5.0"
+    id("com.gradleup.shadow") version "9.6.1"
+    id("xyz.jpenilla.run-paper") version "3.1.0"
+}
+
+repositories {
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
+    maven("https://repo.codemc.io/repository/maven-releases/")
+}
+
+dependencies {
+    compileOnly("io.papermc.paper:paper-api:26.3.build.+")
+    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8")
+    compileOnly("com.github.retrooper:packetevents-spigot:2.15.0")
+}
+
+kotlin {
+    jvmToolchain(25)
+}
+
+tasks {
+    build {
+        dependsOn(shadowJar)
+    }
+
+    runServer {
+        // Configure the Minecraft version for our task.
+        // This is the only required configuration besides applying the plugin.
+        // Your plugin's jar (or shadowJar if present) will be used automatically.
+        minecraftVersion("26.3")
+        jvmArgs("-Xms2G", "-Xmx2G")
+    }
+
+    processResources {
+        val props = mapOf("version" to version)
+        filesMatching("plugin.yml") {
+            expand(props)
+        }
+    }
+}
+
+```
+
+`gradle.properties`:
+
+```properties
+group=_RedGold__
+version=1.0.0
+org.gradle.configuration-cache=true
+org.gradle.parallel=true
+org.gradle.caching=true
+
+```
+
+`gradle/wrapper/gradle-wrapper.properties`:
+
+```properties
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+
+```
+
+`settings.gradle.kts`:
+
+```kts
+rootProject.name = "SimpleAntiCheat"
+
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/SimpleAC.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat
+
+import _RedGold__.simpleAntiCheat.events.ACEventManager
+import _RedGold__.simpleAntiCheat.players.ACPlayerManager
+import com.github.retrooper.packetevents.PacketEvents
+import org.bukkit.plugin.java.JavaPlugin
+
+class SimpleAC(plugin: JavaPlugin) {
+    companion object {
+        private var isInit: Boolean = false
+        lateinit var instance: SimpleAC
+            private set
+
+        fun init(plugin: JavaPlugin) {
+            if (isInit) return
+            isInit = true
+
+            instance = SimpleAC(plugin)
+        }
+    }
+
+    val eventManager = ACEventManager()
+    val playerManager = ACPlayerManager(plugin)
+
+    init {
+        PacketEvents.getAPI().eventManager
+            .registerListener(eventManager)
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/SimpleAntiCheat.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat
+
+import _RedGold__.simpleAntiCheat.commands.ACPlayerAdminCommand
+import _RedGold__.simpleAntiCheat.commands.ACPlayerCommand
+import _RedGold__.simpleAntiCheat.players.ACPlayerSettingsListener
+import org.bukkit.plugin.java.JavaPlugin
+
+class SimpleAntiCheat : JavaPlugin() {
+    override fun onEnable() {
+        server.pluginManager.registerEvents(ACPlayerSettingsListener, this)
+
+        getCommand("ac")?.apply {
+            setExecutor(ACPlayerCommand)
+            tabCompleter = ACPlayerCommand
+        }
+
+        getCommand("ac_admin")?.apply {
+            setExecutor(ACPlayerAdminCommand)
+            tabCompleter = ACPlayerAdminCommand
+        }
+
+        SimpleAC.init(this)
+    }
+
+    override fun onDisable() {
+        // Plugin shutdown logic
+    }
+}
+
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/checks/Check.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.checks
+
+import _RedGold__.simpleAntiCheat.players.ACPlayer
+import org.bukkit.Bukkit
+import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.scheduler.BukkitTask
+
+abstract class Check(private val plugin: JavaPlugin, protected val player: ACPlayer) {
+    abstract val checkName: String
+    abstract val setbackViolation: Long
+    abstract val resetVLTime: Long
+
+    private var bukkitVLResetTask: BukkitTask? = null
+
+    private var lastVLTime = 0L
+    var violation = 0L
+        private set
+    var isEnable: Boolean = true
+
+    private fun vlResetTask() {
+        bukkitVLResetTask?.cancel()
+
+        bukkitVLResetTask = Bukkit.getScheduler().runTaskLater(plugin, Runnable {
+            val elapsed  = System.currentTimeMillis() - resetVLTime
+            if (elapsed < resetVLTime * 1000L) return@Runnable
+
+            lastVLTime = 0
+            violation = 0
+        }, resetVLTime * 20L)
+    }
+
+    protected fun flag(): Boolean {
+        if (!isEnable) return false
+
+        violation++
+        lastVLTime = System.currentTimeMillis()
+        vlResetTask()
+
+        player.playerFlag(this)
+
+        return violation % setbackViolation == 0L
+    }
+
+    protected fun setback() {
+        if (!isEnable) return
+
+        player.playerSetback()
+    }
+
+    protected fun flagAndSetback() {
+        if (flag()) setback()
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/checks/CheckManager.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.checks
+
+import _RedGold__.simpleAntiCheat.checks.impls.*
+import _RedGold__.simpleAntiCheat.checks.types.PlayerPositionListener
+import _RedGold__.simpleAntiCheat.events.behaviors.PlayerPositionEvent
+import _RedGold__.simpleAntiCheat.players.ACPlayer
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition
+import org.bukkit.plugin.java.JavaPlugin
+
+class CheckManager(plugin: JavaPlugin, player: ACPlayer) : PlayerPositionEvent {
+    private val checks = mutableSetOf<Check>()
+    private val playerPositionListener = mutableSetOf<PlayerPositionListener>()
+
+    init {
+        val hMovement = HorizontalMovement(plugin, player)
+        val vMovement = VerticalMovement(plugin, player)
+
+        checks.add(hMovement)
+        checks.add(vMovement)
+
+        playerPositionListener.add(hMovement)
+        playerPositionListener.add(vMovement)
+    }
+
+    override fun onPositionReceive(wrapper: WrapperPlayClientPlayerPosition) {
+        for (listener in playerPositionListener)
+            listener.onPositionReceive(wrapper)
+    }
+
+    fun setAllEnableType(boolean: Boolean) {
+        for (check in checks)
+            check.isEnable = boolean
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/checks/impls/HorizontalMovement.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.checks.impls
+
+import _RedGold__.simpleAntiCheat.checks.Check
+import _RedGold__.simpleAntiCheat.checks.types.PlayerPositionListener
+import _RedGold__.simpleAntiCheat.players.ACPlayer
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition
+import org.bukkit.plugin.java.JavaPlugin
+import kotlin.math.sqrt
+
+class HorizontalMovement(plugin: JavaPlugin, player: ACPlayer) : Check(plugin, player), PlayerPositionListener {
+    override val checkName = "HorizontalMovement"
+    override val setbackViolation = 5L
+    override val resetVLTime = 40L
+
+    override fun onPositionReceive(event: WrapperPlayClientPlayerPosition) {
+        val location = event.location
+        val oldLocation = player.lastLocation?: return
+
+        val dx: Double = location.x - oldLocation.x
+        val dz: Double = location.z - oldLocation.z
+
+        if (dx == 0.0 && dz == 0.0) return
+
+        val distance = sqrt(dx * dx + dz * dz)
+        if (distance > 1.8) flagAndSetback()
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/checks/impls/VerticalMovement.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.checks.impls
+
+import _RedGold__.simpleAntiCheat.checks.Check
+import _RedGold__.simpleAntiCheat.checks.types.PlayerPositionListener
+import _RedGold__.simpleAntiCheat.players.ACPlayer
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition
+import org.bukkit.plugin.java.JavaPlugin
+import kotlin.math.abs
+
+class VerticalMovement(plugin: JavaPlugin, player: ACPlayer) : Check(plugin, player), PlayerPositionListener {
+    override val checkName = "VerticalMovement"
+    override val setbackViolation = 5L
+    override val resetVLTime = 60L
+
+    override fun onPositionReceive(event: WrapperPlayClientPlayerPosition) {
+        val location = event.location
+        val oldLocation = player.lastLocation?: return
+
+        val dy: Double = location.y - oldLocation.y
+
+        if (dy == 0.0) return
+
+        if (dy > 0.0)
+            if (dy > 2.0) flagAndSetback()
+        else
+            if (abs(dy) > 8.0) flagAndSetback()
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/checks/types/PlayerPositionListener.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.checks.types
+
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition
+
+interface PlayerPositionListener {
+    fun onPositionReceive(event: WrapperPlayClientPlayerPosition)
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/commands/ACPlayerAdminCommand.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.commands
+
+import _RedGold__.simpleAntiCheat.SimpleAC
+import org.bukkit.Bukkit
+import org.bukkit.command.Command
+import org.bukkit.command.CommandSender
+import org.bukkit.command.TabExecutor
+
+object ACPlayerAdminCommand : TabExecutor {
+    override fun onCommand(
+        sender: CommandSender,
+        command: Command,
+        label: String,
+        args: Array<out String>
+    ): Boolean {
+        val arg0 = args.getOrNull(0)?: return false
+        val arg1 = args.getOrNull(1)?: return false
+
+        val other = Bukkit.getPlayer(arg0)?: return false
+        val acPlayer = SimpleAC.instance.playerManager.get(other.uniqueId)?: return false
+
+        when(arg1) {
+            "enable" -> acPlayer.checkManager.setAllEnableType(true)
+            "disable" -> acPlayer.checkManager.setAllEnableType(false)
+        }
+
+        return true
+    }
+
+    override fun onTabComplete(
+        sender: CommandSender,
+        command: Command,
+        label: String,
+        args: Array<out String>
+    ): List<String> {
+        if (args.size == 1) {
+            val suggestions = Bukkit.getOnlinePlayers().map { it.name }
+            return suggestions.filter {
+                it.startsWith(args[0], ignoreCase = true)
+            }
+        }
+
+        if (args.size == 2) {
+            val suggestions = listOf("enable", "disable")
+            return suggestions.filter {
+                it.startsWith(args[1], ignoreCase = true)
+            }
+        }
+
+        return emptyList()
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/commands/ACPlayerCommand.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.commands
+
+import _RedGold__.simpleAntiCheat.players.ACPlayerSettingsHolder
+import org.bukkit.command.Command
+import org.bukkit.command.CommandSender
+import org.bukkit.command.TabExecutor
+import org.bukkit.entity.Player
+
+object ACPlayerCommand : TabExecutor {
+    override fun onCommand(
+        sender: CommandSender,
+        command: Command,
+        label: String,
+        args: Array<out String>
+    ): Boolean {
+        val player = sender as? Player?: return false
+        val arg0 = args.getOrNull(0)?: return false
+
+        when(arg0) {
+            "settings" -> return ACPlayerSettingsHolder.openInventory(player)
+        }
+
+        return false
+    }
+
+    override fun onTabComplete(
+        sender: CommandSender,
+        command: Command,
+        label: String,
+        args: Array<out String>
+    ): List<String> {
+        if (args.size == 1) return listOf("settings")
+        return emptyList()
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/events/ACEventManager.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.events
+
+import _RedGold__.simpleAntiCheat.SimpleAC
+import _RedGold__.simpleAntiCheat.events.behaviors.*
+import com.github.retrooper.packetevents.event.*
+import com.github.retrooper.packetevents.protocol.packettype.PacketType
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition
+
+class ACEventManager : PacketListenerAbstract(PacketListenerPriority.LOW) {
+    private val playerPositionEvents = mutableSetOf<PlayerPositionEvent>()
+
+    fun addEvents(it: Any) {
+        if (it is PlayerPositionEvent) playerPositionEvents.add(it)
+    }
+
+    override fun onUserLogin(event: UserLoginEvent) {
+        SimpleAC.instance.playerManager.add(event.user)
+    }
+
+    override fun onUserDisconnect(event: UserDisconnectEvent) {
+        SimpleAC.instance.playerManager.remove(event.user.uuid)
+    }
+
+    override fun onPacketReceive(event: PacketReceiveEvent) {
+        if (event.packetType == PacketType.Play.Client.PLAYER_POSITION || event.packetType == PacketType.Play.Client.PLAYER_POSITION_AND_ROTATION)
+            onPositionReceive(WrapperPlayClientPlayerPosition(event))
+    }
+
+    fun onPositionReceive(wrapper: WrapperPlayClientPlayerPosition) {
+        for (event in playerPositionEvents)
+            event.onPositionReceive(wrapper)
+   }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/events/behaviors/PlayerPositionEvent.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.events.behaviors
+
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition
+
+interface PlayerPositionEvent {
+    fun onPositionReceive(wrapper: WrapperPlayClientPlayerPosition)
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/players/ACPlayer.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.players
+
+import _RedGold__.simpleAntiCheat.SimpleAC
+import _RedGold__.simpleAntiCheat.checks.Check
+import _RedGold__.simpleAntiCheat.checks.CheckManager
+import com.github.retrooper.packetevents.protocol.player.User
+import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Bukkit
+import org.bukkit.Location
+import org.bukkit.entity.Player
+import org.bukkit.plugin.java.JavaPlugin
+
+class ACPlayer(plugin: JavaPlugin, val user: User) {
+    private val miniMsg = MiniMessage.miniMessage()
+
+    val checkManager = CheckManager(plugin, this)
+    val settings = ACPlayerSettings()
+
+    val player: Player? get() = Bukkit.getPlayer(user.uuid)
+    val location: Location? get() = player?.location?.clone()
+
+    init {
+        SimpleAC.instance.eventManager.addEvents(checkManager)
+    }
+
+    private var nextTeleport: Location? = null
+
+    private var lastLocationTime: Long = 0
+    var lastLocation: Location? = null
+        private set
+
+    fun update() {
+        nextTeleport?.let {
+            player?.teleport(it)
+            nextTeleport = null
+        }
+
+        val passedTime = System.currentTimeMillis() - lastLocationTime
+
+        if (passedTime > 50) {
+            lastLocation = location?.clone()
+            lastLocationTime = System.currentTimeMillis()
+        }
+    }
+
+    fun playerFlag(check: Check) {
+        if (settings.sendFlagMessage) {
+            val message = miniMsg.deserialize("<dark_gray>[check_name: ${check.checkName}, VL: ${check.violation}]")
+            user.sendMessage(message)
+        }
+
+        lastLocationTime = System.currentTimeMillis() + 50
+    }
+
+    fun playerSetback() {
+        val player = player?: return
+
+        if (!player.isOnline) return
+
+        if (settings.sendSetbackMessage) {
+            val message = miniMsg.deserialize("""
+                <dark_gray><italic>너...🔥🔥 지금 <reset><red><bold>안.티.치.트<reset><dark_gray><italic>에 <reset><white><bold>*Checked*<reset><dark_gray><italic>됐어
+                <reset><green>핵 가능✅ <dark_gray><italic>서버라 하더라도, <reset><white><bold>서버에 영향이 안 가는 정도로만 하자!
+            """.trimIndent())
+
+            user.sendMessage(message)
+        }
+
+        nextTeleport = lastLocation?: player.location
+        lastLocationTime = System.currentTimeMillis() + 50
+    }
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/players/ACPlayerManager.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.players
+
+import com.github.retrooper.packetevents.protocol.player.User
+import org.bukkit.Bukkit
+import org.bukkit.plugin.java.JavaPlugin
+import java.util.UUID
+
+class ACPlayerManager(private val plugin: JavaPlugin) {
+    private class ACPlayerUpdater(plugin: JavaPlugin, players: ACPlayerManager) {
+        init {
+            Bukkit.getScheduler().runTaskTimer(plugin, Runnable {
+                players.players.values.forEach {
+                    it.update()
+                }
+            }, 0L, 1L)
+        }
+    }
+
+    private val updater: ACPlayerUpdater = ACPlayerUpdater(plugin, this)
+    private val players: MutableMap<UUID, ACPlayer> = mutableMapOf()
+
+    fun add(user: User) = players.put(user.uuid, ACPlayer(plugin, user))
+    fun remove(uuid: UUID) = players.remove(uuid)
+
+    fun get(uuid: UUID) = players[uuid]
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/players/ACPlayerSettings.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.players
+
+class ACPlayerSettings {
+    var sendFlagMessage = true
+    var sendSetbackMessage = true
+}
+```
+
+`src/main/kotlin/_RedGold__/simpleAntiCheat/players/ACPlayerSettingsGui.kt`:
+
+```kt
+package _RedGold__.simpleAntiCheat.players
+
+import _RedGold__.simpleAntiCheat.SimpleAC
+import net.kyori.adventure.sound.Sound
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.minimessage.MiniMessage
+import org.bukkit.Bukkit
+import org.bukkit.Material
+import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.event.inventory.InventoryClickEvent
+import org.bukkit.inventory.Inventory
+import org.bukkit.inventory.InventoryHolder
+import org.bukkit.inventory.ItemStack
+
+class ACPlayerSettingsHolder(val owner: Player, val settings: ACPlayerSettings) : InventoryHolder {
+    companion object {
+        fun openInventory(owner: Player): Boolean {
+            val uuid = owner.uniqueId
+            val acPlayer = SimpleAC.instance.playerManager.get(uuid)?: return false
+
+            ACPlayerSettingsHolder(owner, acPlayer.settings)
+            return true
+        }
+    }
+
+    val clickSound = Sound.sound(
+        org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING,
+        Sound.Source.MASTER,
+        1.0f, 2.0f
+    )
+
+    private val inventory: Inventory = Bukkit.createInventory(this, 9, "안티치트 메시지 설정")
+    override fun getInventory() = inventory
+
+    private val mini = MiniMessage.miniMessage()
+
+    private var flagItem = ItemStack(Material.BOOK, 1).apply {
+        val displayName = mini.deserialize("<white><bold><italic:false>플래그 시 메시지 표시 여부")
+        itemMeta = itemMeta.apply { customName(displayName) }
+    }
+
+    private var setbackItem = ItemStack(Material.BOOK, 1).apply {
+        val displayName = mini.deserialize("<white><bold><italic:false>셋백 시 메시지 표시 여부")
+        itemMeta = itemMeta.apply { customName(displayName) }
+    }
+
+    private fun refresh(item: ItemStack, setting: Boolean) {
+        val metadata = item.itemMeta
+
+        val lore = if (setting)
+            mini.deserialize("<reset><green><bold><italic:false>[ <white>활성화 <green>]")
+        else
+            mini.deserialize("<reset><red><bold><italic:false>[ <white>비활성화 <red>]")
+
+        metadata.lore(listOf(Component.empty(), lore))
+        item.itemMeta = metadata
+    }
+
+    fun refreshAll() {
+        refresh(flagItem, settings.sendFlagMessage)
+        refresh(setbackItem, settings.sendSetbackMessage)
+
+        inventory.setItem(3, flagItem)
+        inventory.setItem(5, setbackItem)
+    }
+
+    init {
+        refreshAll()
+
+        owner.openInventory(inventory)
+        owner.playSound(clickSound)
+    }
+}
+
+object ACPlayerSettingsListener : Listener {
+    @EventHandler
+    fun onInventoryClick(event: InventoryClickEvent) {
+        val holder = event.inventory.holder as? ACPlayerSettingsHolder?: return
+
+        event.isCancelled = true
+
+        when(val slot = event.slot) {
+            in 3..5 -> {
+                when(slot) {
+                    3 -> holder.settings.sendFlagMessage = !holder.settings.sendFlagMessage
+                    5 -> holder.settings.sendSetbackMessage = !holder.settings.sendSetbackMessage
+                }
+
+                holder.owner.playSound(holder.clickSound)
+            }
+        }
+
+        holder.refreshAll()
+        holder.owner.updateInventory()
+    }
+}
+```
+
+`src/main/resources/plugin.yml`:
+
+```yml
+name: SimpleAntiCheat
+version: '${version}'
+description: "github: https://github.com/IMJNMHTODRLA/SimpleAntiCheat"
+
+main: _RedGold__.simpleAntiCheat.SimpleAntiCheat
+api-version: '26.3'
+load: STARTUP
+
+commands:
+  ac:
+    description: 이 서버의 주인장이 만든 개쩌는 A.N.T.I. CHEAT 메인 명령어
+    usage: /ac [settings]
+    permission: simpleac.normal
+  ac_admin:
+    description: 이 서버의 주인장이 만든 개쩌는 A.N.T.I. CHEAT 관리자 명령어
+    usage: /ac_admin [player] [enable|disable]
+    permission: simpleac.admin
+
+permissions:
+  simpleac.normal:
+    description: 이 안티치트의 매우 평범한 권한
+    default: true
+  simpleac.admin:
+    description: 이 안티치트의 엄청나고 서버 절대적 권력인 관리자 권한
+    default: op
+```
