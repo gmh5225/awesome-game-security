@@ -20,7 +20,7 @@ sources:
   - wiki/sources/descriptions/EverVerity__Kami-InjectionFucker.md
   - wiki/sources/descriptions/amandykovxd__movecheck.md
   - wiki/sources/descriptions/amandykovxd__memward.md
-updated: 2026-12-11
+updated: 2026-12-12
 confidence: high
 ---
 

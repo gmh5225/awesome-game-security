@@ -4,7 +4,8 @@ kind: overview
 topics: [overview]
 sources:
   - wiki/sources/skills/overview.md
-updated: 2026-12-10
+  - wiki/sources/README-categories.md
+updated: 2026-12-12
 confidence: high
 ---
 

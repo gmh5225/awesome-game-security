@@ -1,4 +1,5 @@
 
+- 2026-12-12: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3334
 - 2026-12-12: Ingested description:jesspig/Game-Develop-Autopilot, created game-develop-autopilot entity, updated game-engine overview, ai concept, and godot/godot-mcp entities
 - 2026-12-12: Ingested description:keowu/HarmonyOS, created harmonyos entity, updated mobile-security and emulation overviews
 - 2026-12-12: Ingested description:rorupuntou/nixos-epic-eac, created nixos-epic-eac entity, updated easy-anti-cheat concept and emulation overview
