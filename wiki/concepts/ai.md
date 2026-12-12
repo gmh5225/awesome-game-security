@@ -6,6 +6,7 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md
   - wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md
+  - wiki/sources/descriptions/bluenight258__game-agent-harness.md
 updated: 2026-12-12
 confidence: medium
 ---
@@ -15,7 +16,7 @@ Artificial Intelligence (AI) in games encompasses a wide range of techniques for
 ## Key Areas
 *   **AI in Game Coaching**: Tools like [[vgarzaniti-hudmind]] leverage AI to provide real-time tactical coaching and assistance to players. (source: wiki/sources/descriptions/Vgarzaniti__HUDmind.md)
 *   **Game AI:** Algorithms and techniques for creating intelligent and reactive game agents, including pathfinding, decision trees, and state machines.
-*   **AI in Game Development:** Tools leveraging AI for tasks like asset generation (image-to-3D, sprite sheets), code generation, and automated testing. Model Context Protocol (MCP) servers like [[godot-mcp]] grant AI assistants full control over the Godot 4.x game engine for runtime scripting and headless scene editing (sources: wiki/sources/descriptions/zeegzoog__godot-mcp.md; wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md). GDExtension-based integration like [[game-develop-autopilot]] exposes running Godot projects directly to AI agents via loopback connections or Unix sockets, enabling direct GDScript evaluation and input injection without brittle UI automation (source: wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md).
+*   **AI in Game Development:** Tools leveraging AI for tasks like asset generation (image-to-3D, sprite sheets), code generation, and automated testing. Model Context Protocol (MCP) servers like [[godot-mcp]] grant AI assistants full control over the Godot 4.x game engine for runtime scripting and headless scene editing (sources: wiki/sources/descriptions/zeegzoog__godot-mcp.md; wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md). GDExtension-based integration like [[game-develop-autopilot]] exposes running Godot projects directly to AI agents via loopback connections or Unix sockets, enabling direct GDScript evaluation and input injection without brittle UI automation (source: wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md). To guarantee system safety and execution stability when running these autonomous agents, platforms like [[game-agent-harness]] provide a cross-engine (Unreal Engine 5 & Godot) secure execution harness with five-layer guardrails, hardware budget gating, and coordinate/vision transmission optimization (source: wiki/sources/descriptions/bluenight258__game-agent-harness.md).
 *   **AI in Game Security:** AI models and machine learning for cheat detection, anomaly detection, and automated vulnerability analysis. For instance, AI could be used to identify unusual player behaviors indicative of aimbots or other cheats.
 
 ## Relevant Tools and Concepts
@@ -24,3 +25,4 @@ Artificial Intelligence (AI) in games encompasses a wide range of techniques for
 *   `image-blaster`: Claude skillset for single image to 3D meshes, Gaussian splat environment, and SFX.
 *   `3d-asset-factory`: CLI-first YAML to 3D asset pipeline using GPT Image 2.0.
 *   `sprite-sheet-creator`: AI 2D pixel-art sprite sheets & parallax backgrounds.
+*   [[game-agent-harness]]: Cross-engine secure game AI Agent execution harness and safety guardrail system supporting Unreal Engine 5 & Godot. (source: wiki/sources/descriptions/bluenight258__game-agent-harness.md)

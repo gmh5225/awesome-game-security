@@ -10,6 +10,7 @@ sources:
   - wiki/sources/descriptions/amandykovxd__memward.md
   - wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md
   - wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md
+  - wiki/sources/descriptions/bluenight258__game-agent-harness.md
 updated: 2026-12-12
 confidence: high
 ---
@@ -40,7 +41,7 @@ Popular game engines include:
 
 ## Game Engine Plugins and Subcategories
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
-*   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine.
+*   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine, and cross-engine integrations such as [[game-agent-harness]] which provides a secure, sandboxed execution harness and five-layer safety guardrail system for game AI agents supporting Unreal Engine 5 and Godot (source: wiki/sources/descriptions/bluenight258__game-agent-harness.md).
 *   **Unity Engine Plugins:** Extensions specifically for Unity Engine, such as [[memward]], an anti-tamper and security library for C# and Unity variables, saves, and speedhack detection (source: wiki/sources/descriptions/amandykovxd__memward.md).
 *   **Godot Engine Plugins:** Extensions specifically for Godot Engine, such as [[godot-mcp]] which provides Model Context Protocol (MCP) servers (implemented in both TypeScript and Rust) for runtime control, scene edits, and simulated inputs to aid dynamic analysis and security auditing (sources: wiki/sources/descriptions/zeegzoog__godot-mcp.md; wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md), and [[game-develop-autopilot]], a GDExtension plugin and native CLI that exposes running Godot projects directly to AI agents for automated playtesting, input injection, and GDScript evaluation (source: wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md).
 *   **Lumix Engine Plugins:** Extensions specifically for Lumix Engine.
