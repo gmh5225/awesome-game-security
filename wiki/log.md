@@ -1,4 +1,5 @@
 
+- 2026-12-12: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3335
 - 2026-12-12: Ingested description:bluenight258/game-agent-harness, created game-agent-harness entity, updated game-engine overview and ai concept
 - 2026-12-12: Ingested description:h4rm0n1c/goblindma, created goblindma entity, updated dma-attack overview and dma concept
 - 2026-12-12: Ingested description:neoru-droid/valheim-mod-ru, created valheim-mod-ru entity, updated game-hacking and cheat overviews
