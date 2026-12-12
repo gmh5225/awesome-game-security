@@ -1890,6 +1890,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/systemnb/RootSocketKit [Root privilege IPC via Unix Socket — Magisk/KernelSU/APatch compatible JNI client, reinforcement-proof, low-latency root ops (OpenProcess, ReadMemory)]
 - https://github.com/AtawurRahmanTanvir/NEXUS [Root-required Kotlin/Compose Android utility for device identity spoofing, environment sanitization, kernel memory purge, and telemetry/log cleanup]
 - https://github.com/reinanbr/uburoot [Installs Ubuntu arm64 in a Magisk/KernelSU/APatch chroot on Android with a real terminal, kernel/hardware opt-ins, and CI-tested releases]
+- https://github.com/alfaragatak87/android-root-playbook [Detailed troubleshooting playbook and tool (cek-keybox.py) for Android root, KernelSU migration, and Play Integrity 3/3 bypasses (Tricky Store, Duck ToolBox)]
 
 > Android Kernel driver development
 - https://github.com/gmh5225/AndroidDriveSignity [Bypass driver signature verification in Android kernel(ARMv8.3)]
@@ -2338,6 +2339,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Vector35/workflow_objc [Objective-C]
 - https://github.com/apekros/binja_sigmaker [Create and find signatures]
 - https://github.com/RenderPipelineExt/binja-signature-maker [Binary Ninja plugin to generate and locate unique IDA-style byte signatures with customizable output templates]
+- https://github.com/RenderPipelineExt/function-string-associate [Binary Ninja and IDA Pro plugin in Rust to associate strings with the functions referencing them via comments]
 - https://github.com/joren485/bndb2pat [Binary Ninja plugin to generate IDA Pro FLIRT .pat pattern files for signature libraries]
 - https://github.com/dayzerosec/AMD-SP-Loader [AMD-SP or PSP firmware]
 - https://github.com/WhatTheFuzz/binaryninja-openai [Integrates OpenAI]
@@ -5037,6 +5039,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4 [CheatSweep: a security analysis utility to detect cheats, injectors, and unauthorized modifications in games like CS1.6, CS2, and Minecraft.]
 - https://github.com/luyuwang957-stack/guardac-minecraft-anti-enhancement [Server-side integrity enforcement and detection anti-cheat system specifically for Minecraft.]
 - https://github.com/jessesmithkind321-dev/Volcano-AC-Core [An open-source anti-cheat detector for Roblox.]
+- https://github.com/mokshprogamerz2/simple-anticheat [A lightweight, server-side starter anti-cheat for Roblox games in Luau, implementing speed, flying, teleportation checks, and rate-limiting RemoteEvents.]
 - https://github.com/snipecraftads-ship-it/-sus-Minecraft [Minecraft moderation and investigation plugin with anti-cheat integrations.]
 - https://github.com/kdevarasetty7/linga-anticheat-system [A free, open-source anti-cheat plugin for Minecraft Paper 26.3 SMPs checking combat, movement, block, and inventory cheats with staff-only alerts.]
 - https://github.com/bobrykmv-lgtm/ChaosAntiCheat [An open-source Minecraft server anti-cheat plugin for Spigot/Paper, featuring packet/channel checks, combat reach/angle checks, click speed checks, and illegal block-break validation.]
