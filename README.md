@@ -278,6 +278,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/TheGeebus/SimpleQuest [Unreal Engine 5.6+ event-driven progression/quest framework with visual graph authoring]
 - [A quick implementation of modular game features for the 'BTS' test](https://github.com/gmh5225/BT_ModularGameFeatures)
 - https://github.com/Natfii/UnrealClaude [Claude Code CLI integration for Unreal Engine 5.7; AI coding assistance with built-in UE5.7 documentation context in the editor]
+- https://github.com/nelaric/unrealmodframework [Unreal Engine game modding framework to expose C++ and Blueprint APIs, set up event hooks, and generate standalone SDKs for modders.]
 
 > Game Engine Plugins:Unity
 - [A markdown viewer for unity](https://github.com/gwaredd/UnityMarkdownViewer)
@@ -1617,6 +1618,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/wchunlin1006/LocusMimic [LSPosed/Xposed Android GPS spoof module with map picker, saved locations, and app/system/mock-provider modes]
 - https://github.com/cxOrz/AnyWhere [Android mock-location app with map picker, joystick movement, and LSPosed module to hide mock-provider detection]
 - https://github.com/Lecheeel/Portal [LSPosed module to mock and spoof Android GNSS, WiFi, cellular, and SIM environment signals for location-based game bypass research]
+- https://github.com/air-pixel/locationmask [Android Xposed/LSPosed module to mock GPS locations, route replays, and sensor outputs directly inside target application processes.]
 - https://github.com/Lecheeel/Guise [LSPosed/libxposed module for per-app device profile spoofing—build fingerprint, identifiers, SIM/cellular, GNSS/Wi‑Fi/BLE replay, and virtual camera]
 - https://github.com/xposed-modules-repo/com.wowsoftware.hidemyandroid [LSPosed/Xposed anti-detect module for profile-based device identifier and environment spoofing (Android ID, GAID, IMEI, SIM, root/LSPosed/VPN hiding)]
 - https://github.com/GJR787878/DeviceResetSpoofer [LSPosed module that auto-generates a new Android device identity after clearing app data (Android ID, GAID, IMEI, MAC, GSF ID hooks)]
@@ -6006,6 +6008,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/qqq26/nuzu [Yuzu based repository]
 - https://github.com/RemiPelloux/OpenSw [Open-source Android ARM64 Switch emulator (Eden-based) with Vulkan rendering, per-game profiles, and live cheat support]
 - https://github.com/enjoyerofslop/droidplay-core [nxnative-based engine and DroidPlay toolchain to run Switch and Switch 2 games natively on arm64 Android via Vulkan; MIT, BYO dumps and prod.keys]
+- https://github.com/jhaizhou-ops/s2arm [Switch and Switch 2 game emulator and static recompiler for iOS, macOS, and Android using Vulkan and Metal.]
 - https://github.com/NspxMiguel/NXbox [Experimental UWP port of Eden running Switch emulation on Xbox Series X|S (ARM64 JIT, OpenGL on D3D12 via Mesa)]
 - https://github.com/niakw/ProsperoEden-Encore [Eden-based Switch (NS1/NS2) emulator homebrew for PS5 FW 13.60 with Vulkan/OpenGL, Dynarmic JIT, per-game profiles, and TV-first DualSense launcher]
 - https://github.com/CTCaer/hekate [A GUI based Nintendo Switch Bootloader]
