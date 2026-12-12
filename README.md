@@ -636,6 +636,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/dreiachse-cyber/image-cockpit-for-codex-workflows [Local cockpit for Codex imagegen workflows — pixel art, region-based editing, animation frames and sprite sheets via codex-handoff inbox/outbox; no direct OpenAI API calls]
 - https://github.com/htdt/godogen [Autonomous game development for Godot, Bevy, and Babylon.js with Claude Code and Codex; plans, generates assets, screenshot-guided self-repair]
 - https://github.com/MRCalderon3D/everything-game-dev-code [Multi-engine AI agent scaffold for Unity/Unreal/Godot/HTML with Claude, Codex, Cursor, OpenCode, and Kiro harnesses]
+- https://github.com/bluenight258/game-agent-harness [Cross-engine AI Agent execution harness for Unreal Engine 5 & Godot 4 with 5-layer safety guardrails, I/O optimization, and cross-engine modality evaluation.]
 - https://github.com/gamedev-skills/awesome-gamedev-agent-skills [66 version-pinned game-dev Agent Skills plus router for Godot/Unity/Unreal and other engines across Cursor/Claude/Codex]
 - https://github.com/m4bwav/modwright [Claude Code plugin and Python CLI that scans PC games for engine/loader, blocks risky anti-cheat contexts, backs up files with hashes, and proves mod load via BepInEx/MelonLoader logs]
 
@@ -2713,6 +2714,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Lagrossa/DFSC4317-Obfuscating-Game-Hacking-Through-Hardware [Course research on FPGA DMA external memory reads for Deadlock, with minimap entity plotting and accompanying paper/slides]
 - https://github.com/enjoy-digital/litepcie [Small footprint and configurable PCIe core]
 - https://github.com/apoj-inc/Cyclone-V-PCIe-AVMM-DMA [Configurable Intel Cyclone V PCIe 2.0 x4 FPGA DMA engine (AVMM, multi-channel FIFOs, MSIX) with Linux driver and userspace examples]
+- https://github.com/h4rm0n1c/goblindma [An experimental PCIe-to-DDR3 DMA engine for the Intel Stratix V hard IP, with a Linux VFIO user-space library and tool.]
 - https://github.com/guosstar/rx25-dma-reader [Two-board FPGA PCIe DMA memory reader over 25G optical link with no driver on the target; LeechCore/PCILeech backend (device rx25) and KMDF driver on initiator only]
 - https://github.com/cakehonolulu/pciem [A Linux framework for synthetic PCIe device emulation entirely in userspace]
 - https://github.com/ufrisk/pcileech
