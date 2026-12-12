@@ -5,7 +5,8 @@ topics: [security, code-analysis]
 sources:
   - wiki/sources/descriptions/cocomelonc__unaot.md
   - wiki/sources/descriptions/bootleg__ret-sync.md
-updated: 2026-12-11
+  - wiki/sources/descriptions/Retro-is-here__WABM.md
+updated: 2026-12-12
 confidence: medium
 ---
 # Static Analysis
@@ -17,3 +18,4 @@ Static analysis is a method of computer program debugging that is done by examin
 - [[ret-sync]] is a synchronization toolset that connects live debugging sessions (WinDbg, GDB, LLDB, x64dbg) with major disassemblers (IDA Pro, Ghidra, Binary Ninja) to enable combined static and dynamic analysis. (source: wiki/sources/descriptions/bootleg__ret-sync.md)
 - [[ardazgn-netguard]] is a static security scanner for FiveM Lua resources.
 - [[unaot]] is a static parser and symbol recovery tool for WebAssembly Micro Runtime (WAMR) AOT files, enabling static disassembly and mapping without executing the embedded native code. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
+- [[wabm]] is an IDA Pro plugin and static analysis tool that automatically analyzes Windows API usage patterns to detect techniques like process injection, hollowing, and persistence. (source: wiki/sources/descriptions/Retro-is-here__WABM.md)

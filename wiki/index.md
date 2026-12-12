@@ -4686,6 +4686,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [WebUI X Portable](entities/webui-x-portable.md) — standalone Kotlin/Compose MMRL WebUI X host; HybridWebUI + JS bridge for Magisk/KernelSU/APatch modules; non-root + spoofed builds (MMRLApp)
 
 - [w1tn3ss](entities/w1tn3ss.md) — C++/C DBI / analysis / patching framework (modding / hooking / memory; Cheat DBI)
+- [WABM](entities/wabm.md) — Retro-is-here; WinAPI usage analysis and behavior mapping IDA Pro plugin; automatically identifies suspicious logical call patterns such as process injection, hollowing, and persistence (cheat / IDA Plugins)
 - [Waldo](entities/waldo.md) — CS2 deep-learning triggerbot/aimbot detection (user-trained model; Detection:Aimbot)
 - [WarriOrb](entities/warriorb.md) — public UE4 action-platformer source release (NotYetGames; C++ gameplay + engine config; code-only study of production Unreal architecture; Game Engine / source)
 - [WardSweep](entities/wardsweep.md) — Windows Rust/WPF AC audit + orphan driver/service/registry/filesystem cleanup (Vanguard, EAC, BE, ACE; quarantine/rollback; poli0981)
