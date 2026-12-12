@@ -8,7 +8,8 @@ sources:
   - wiki/sources/descriptions/NitricAcidDev__Omega-VI.md
   - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
   - wiki/sources/descriptions/amandykovxd__memward.md
-updated: 2026-12-11
+  - wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md
+updated: 2026-12-12
 confidence: high
 ---
 
@@ -40,7 +41,7 @@ Popular game engines include:
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
 *   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine.
 *   **Unity Engine Plugins:** Extensions specifically for Unity Engine, such as [[memward]], an anti-tamper and security library for C# and Unity variables, saves, and speedhack detection (source: wiki/sources/descriptions/amandykovxd__memward.md).
-*   **Godot Engine Plugins:** Extensions specifically for Godot Engine.
+*   **Godot Engine Plugins:** Extensions specifically for Godot Engine, such as [[godot-mcp]] which provides Model Context Protocol (MCP) servers (implemented in both TypeScript and Rust) for runtime control, scene edits, and simulated inputs to aid dynamic analysis and security auditing (sources: wiki/sources/descriptions/zeegzoog__godot-mcp.md; wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md).
 *   **Lumix Engine Plugins:** Extensions specifically for Lumix Engine.
 *   **Graphics Plugins:** For advanced rendering effects or integrations.
 *   **Input/Output Plugins:** For handling specialized hardware or peripherals.
