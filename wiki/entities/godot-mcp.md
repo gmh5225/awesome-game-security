@@ -33,4 +33,4 @@ Key capabilities include headless scene editing, automated unit test runs, and s
 
 ## Related
 
-[[better-godot-mcp]] · [[gamedev-mcp-server]] · [[gddumper]] · [[godot]] · [[overviews/game-engine]] · [[overviews/overview]]
+[[better-godot-mcp]] · [[game-develop-autopilot]] · [[gamedev-mcp-server]] · [[gddumper]] · [[godot]] · [[overviews/game-engine]] · [[overviews/overview]]

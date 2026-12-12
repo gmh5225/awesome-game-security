@@ -1,4 +1,5 @@
 
+- 2026-12-12: Ingested description:jesspig/Game-Develop-Autopilot, created game-develop-autopilot entity, updated game-engine overview, ai concept, and godot/godot-mcp entities
 - 2026-12-12: Ingested description:keowu/HarmonyOS, created harmonyos entity, updated mobile-security and emulation overviews
 - 2026-12-12: Ingested description:rorupuntou/nixos-epic-eac, created nixos-epic-eac entity, updated easy-anti-cheat concept and emulation overview
 - 2026-12-12: Ingested description:x86rc/vmp-lazy-unpack, created vmp-lazy-unpack entity, updated vmprotect concept, reverse-engineering overview, and vmprotect/codex-vmprotect-unpack-skill entities
