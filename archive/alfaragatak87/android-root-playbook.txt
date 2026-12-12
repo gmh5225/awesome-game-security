@@ -1,0 +1,672 @@
+Project Path: arc_alfaragatak87_android-root-playbook_5hree1uh
+
+Source Tree:
+
+```txt
+arc_alfaragatak87_android-root-playbook_5hree1uh
+├── LICENSE
+├── README.md
+├── claude-skill
+│   └── hp-root-playbook
+│       ├── SKILL.md
+│       ├── references
+│       │   ├── gejala-solusi.md
+│       │   ├── kernelsu.md
+│       │   └── play-integrity.md
+│       └── scripts
+│           └── cek-keybox.py
+├── docs
+│   ├── kernelsu.md
+│   ├── play-integrity.md
+│   └── troubleshooting.md
+└── scripts
+    └── cek-keybox.py
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 alfaragatak87
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Android Root Playbook
+
+**Panduan troubleshooting HP Android yang sudah di-root: dari gejala, ke penyebab, ke perbaikan yang terbukti.**
+
+Repo ini berisi catatan nyata dari satu perangkat (Redmi Note 12 4G / `topaz`, custom ROM crDroid, root KernelSU) yang berhasil lolos **Play Integrity 3/3** (BASIC, DEVICE, STRONG) dan tersertifikasi Play Protect, plus masalah-masalah lain yang ditemui di jalan. Setiap langkah disertai cara memastikannya dan sumber resminya, bukan tebakan.
+
+> [!WARNING]
+> Root, unlock bootloader, dan modifikasi sistem bisa membuat perangkat bootloop atau kehilangan data, dan bisa melanggar ketentuan layanan aplikasi tertentu. Gunakan hanya pada perangkat milik sendiri, selalu buat cadangan, dan tanggung sendiri risikonya. Repo ini untuk belajar.
+
+## Isi
+
+| Dokumen | Isi |
+|---|---|
+| [Play Integrity & Play Protect](docs/play-integrity.md) | Syarat lolos 3/3 di Android 13+, fitur integritas bawaan crDroid, perintah Duck ToolBox, prosedur pulih saat verdict turun |
+| [Gejala & solusi](docs/troubleshooting.md) | Tabel gejala -> cara memastikan -> penyebab -> perbaikan (koneksi adb, root, modul bentrok, audio, keamanan) |
+| [Migrasi ke KernelSU](docs/kernelsu.md) | Patch `init_boot` mode LKM, flash aman, jalan pulang ke Magisk, perbedaan yang berdampak |
+| [`scripts/cek-keybox.py`](scripts/cek-keybox.py) | Cek keybox (template? kedaluwarsa? dicabut Google?) tanpa mencetak private key |
+| [`claude-skill/`](claude-skill/hp-root-playbook) | Versi skill untuk Claude Code (playbook yang sama, siap dipakai agen AI) |
+
+## Mulai cepat: gejala -> lihat di mana
+
+| Gejala | Periksa (berurutan) | Dokumen |
+|---|---|---|
+| Play Store "Periksa integritas" hanya `MEETS_BASIC_INTEGRITY` | 1. spoof bawaan ROM aktif? 2. keybox template/kedaluwarsa/dicabut? 3. profil PIF ada? 4. **patch level keystore = patch profil PIF?** 5. sudah reboot? | [play-integrity](docs/play-integrity.md) |
+| "Perangkat tidak disertifikasi" padahal 3/3 lolos | hapus data Play Store, reboot | [play-integrity](docs/play-integrity.md) |
+| Aplikasi bank keluar sendiri setelah pasang modul | dua framework Xposed (LSPosed + Vector) | [troubleshooting](docs/troubleshooting.md) |
+| Skrip root/Termux gagal setelah ganti Magisk -> KernelSU | jalur `su` berbeda, izin Superuser | [troubleshooting](docs/troubleshooting.md) |
+| adb putus-sambung | modul pengatur USB, kabel ke charger, USB debugging mati | [troubleshooting](docs/troubleshooting.md) |
+| Bootloop setelah ubah root/modul | safe mode KernelSU, flash `init_boot` cadangan | [kernelsu](docs/kernelsu.md) |
+
+## Pelajaran terpenting
+
+1. **Satu jalur saja.** Matikan fitur integritas bawaan ROM bila memakai modul (Tricky Store/PIF). Satu modul keystore, satu engine PIF, satu framework Xposed.
+2. **Patch level harus konsisten.** Patch level di modul keystore wajib sama dengan patch level profil PIF. Beda sedikit = hanya BASIC.
+3. **Keybox valid belum tentu diterima.** Tidak dicabut di daftar publik bukan jaminan; keybox publik cepat ditandai. Keybox yang diterbitkan dari TEE perangkat sendiri (RKP) terbukti berhasil.
+4. **Uji di sumber yang benar.** Gunakan Play Store > Opsi developer > Periksa integritas.
+5. **Pastikan, jangan menebak.** Baca logcat, file konfigurasi, dan kode sumber ROM sebelum mengubah apa pun.
+
+## Lingkungan uji
+
+| Komponen | Versi |
+|---|---|
+| Perangkat | Redmi Note 12 4G (`topaz`, Snapdragon 685 / SM6225) |
+| ROM | crDroid 12.8 (Android 16 QPR2), build 10 Mar 2026, unofficial |
+| Kernel | GKI `5.15.178-android13-8` |
+| Root | KernelSU v3.3.1 (LKM, patch `init_boot`) |
+| Zygisk | Zygisk Next 1.5.3 |
+| Keystore | Tricky Store v1.4.1 |
+| Manajer atestasi | Duck ToolBox 0.2.2 (Full) |
+| Lain | LSPosed 2.2.2, HMA-OSS |
+
+Hasil uji: 12 Desember 2026. Aturan Play Integrity berubah dari waktu ke waktu; cek tanggal sebelum mengikuti.
+
+## Struktur repo
+
+```
+android-root-playbook/
+├── README.md
+├── docs/
+│   ├── play-integrity.md
+│   ├── troubleshooting.md
+│   └── kernelsu.md
+├── scripts/
+│   └── cek-keybox.py
+└── claude-skill/
+    └── hp-root-playbook/   (SKILL.md + references + scripts)
+```
+
+## Kontribusi
+
+Temuan baru (perangkat lain, ROM lain, versi modul lain) sangat diterima lewat Issue atau Pull Request. Sertakan: perangkat, ROM + tanggal build, versi root dan modul, gejala, bukti (log/screenshot), dan sumber.
+
+**Jangan pernah mengunggah keybox, private key, atau data pribadi.** `.gitignore` repo ini sudah memblokir `keybox*.xml`.
+
+## Sumber utama
+
+- [5ec1cff/TrickyStore](https://github.com/5ec1cff/TrickyStore)
+- [osm0sis/PlayIntegrityFork](https://github.com/osm0sis/PlayIntegrityFork)
+- [eltavine/Duck-ToolBox](https://github.com/eltavine/Duck-ToolBox)
+- [D3SOX/microg-play-store-workarounds](https://github.com/D3SOX/microg-play-store-workarounds)
+- [crdroidandroid/android_packages_apps_crDroidSettings](https://github.com/crdroidandroid/android_packages_apps_crDroidSettings)
+- [KernelSU docs](https://kernelsu.org/guide/installation.html), [Dr-TSNG/ZygiskNext](https://github.com/Dr-TSNG/ZygiskNext), [JingMatrix/Vector](https://github.com/JingMatrix/Vector)
+
+## Lisensi
+
+[MIT](LICENSE). Nama produk dan merek milik pemiliknya masing-masing.
+
+```
+
+`claude-skill/hp-root-playbook/SKILL.md`:
+
+```md
+---
+name: hp-root-playbook
+description: Troubleshooting playbook for rooted Android phones (tested on Redmi Note 12 4G topaz, crDroid 12.8, KernelSU LKM, Zygisk Next, LSPosed, HMA, Tricky Store, Duck ToolBox). This skill should be used when Play Integrity or Play Protect certification fails (only BASIC, DEVICE/STRONG fail), when banking apps crash or detect root, when root modules conflict or lack a companion module, when scripts lose root after switching Magisk to KernelSU, when adb disconnects, or when auditing KernelSU Superuser grants. It maps each symptom to where the cause lives and the verified fix.
+---
+
+# HP Root Playbook
+
+Pelajaran terbukti (Desember 2026): gejala -> di mana penyebabnya -> perbaikan, dengan sumber resmi. Gunakan hanya pada perangkat milik pengguna sendiri.
+
+## Aturan kerja
+- Jangan menebak. Pastikan dengan data (logcat, file konfigurasi, `dumpsys`) atau sumber resmi (README GitHub, kode sumber ROM). Bila ragu, cari dan baca sumbernya utuh.
+- Bila modul tidak cocok dengan fitur ROM, pakai satu jalur: matikan fitur ROM yang tumpang tindih.
+- Uji Play Integrity lewat Play Store (Opsi developer > Periksa integritas).
+- Cadangkan sebelum mengubah file root. Jangan pernah menampilkan atau mengunggah keybox/private key.
+
+## Alur cepat
+1. Pastikan koneksi: `adb devices` dan `timeout 10 adb shell echo ok`. Di Git Bash Windows: `export MSYS_NO_PATHCONV=1`.
+2. Baca kondisi: modul (`/data/adb/modules/*`, file `disable`/`remove`), setelan integritas ROM, `/data/adb/tricky_store/security_patch.txt`, status Duck (`duckd play-integrity status`).
+3. Cocokkan gejala dengan tabel di bawah, buka referensinya, terapkan, verifikasi.
+
+## Gejala -> lihat di mana
+| Gejala | Periksa (urut) | Referensi |
+|---|---|---|
+| Play Store hanya `MEETS_BASIC_INTEGRITY` | 1) spoof bawaan ROM aktif (crDroid `pi_enable_spoof=1`, logcat `PixelPropsUtils: Blocked key attestation`) 2) keybox template/kedaluwarsa/dicabut 3) profil PIF belum ada/kedaluwarsa 4) **patch level keystore ≠ patch profil PIF** 5) belum reboot | `references/play-integrity.md` |
+| Fingerprint hasil Play Store = fingerprint asli | engine PI belum `configured` / belum reboot | `references/play-integrity.md` |
+| "Perangkat tidak disertifikasi" padahal 3/3 lolos | `pm clear com.android.vending`, reboot | `references/play-integrity.md` |
+| Keybox meragukan | `python scripts/cek-keybox.py <keybox.xml>` | `scripts/cek-keybox.py` |
+| Tidak ada keybox valid | `duckd rkp-device provision --protocol auto --acknowledge-limitations` (TEE perangkat sendiri) | `references/play-integrity.md` |
+| Aplikasi bank keluar sendiri setelah pasang modul | dua framework Xposed (LSPosed + Vector) | `references/gejala-solusi.md` |
+| Modul dobel/rusak | Tricky Addon vs Duck, dua PIF, dua keystore, folder tanpa `module.prop` | `references/gejala-solusi.md` |
+| Skrip kehilangan root setelah ganti root | jalur `su`, izin Superuser, Termux:Boot `stopped=true` | `references/gejala-solusi.md` |
+| Audit siapa punya root | `sulog` KernelSU per uid vs `.allowlist` (uid 1000 = semua app sistem) | `references/kernelsu.md` |
+| Bootloop | safe mode KernelSU / flash `init_boot` cadangan | `references/kernelsu.md` |
+| Speaker pindah ke earpiece saat telepon + game | Game Space `gamespace_calls_mode=1` | `references/gejala-solusi.md` |
+
+## Perawatan berkala
+- Keybox RKP dari perangkat sendiri berlaku sekitar 12 hari: terbitkan ulang dan pasang sebelum habis.
+- Profil PIF Canary punya `estimated_expiry`: buat ulang setelahnya, samakan patch keystore lewat `duckd integrity-transaction apply`, reboot, uji di Play Store.
+
+```
+
+`claude-skill/hp-root-playbook/references/gejala-solusi.md`:
+
+```md
+# Gejala -> penyebab -> perbaikan
+
+Terbukti pada Redmi Note 12 4G (`topaz`), crDroid 12.8, KernelSU LKM (Desember 2026).
+
+Setiap baris: gejala yang terlihat, cara memastikan (jangan menebak), penyebab, perbaikan.
+
+## Koneksi laptop <-> HP
+| Gejala | Pastikan | Penyebab | Perbaikan |
+|---|---|---|---|
+| `adb devices` kosong, Windows tidak punya "ADB Interface" | `Get-PnpDevice -PresentOnly \| ? FriendlyName -match 'ADB'` | kabel ke charger dinding / USB debugging mati (modul Auto USB mematikan adb saat kabel dicabut) | nyalakan Debugging USB + mode Transfer file + colok ke laptop; matikan modul Auto USB |
+| `device` tapi semua `adb shell` macet / `offline` / `(no serial number)` | `timeout 10 adb shell echo ok` | Auto USB mengatur ulang USB; kabel kendor | matikan Auto USB, `adb kill-server`, colok ulang |
+| Path `/data/...` jadi `C:/Program Files/Git/data/...` | pesan error adb | Git Bash MSYS mengubah path | `export MSYS_NO_PATHCONV=1` sebelum perintah adb |
+
+## Root, KernelSU, Termux
+| Gejala | Pastikan | Penyebab | Perbaikan |
+|---|---|---|---|
+| Skrip root gagal setelah pindah Magisk -> KernelSU | `grep -rl /product/bin/su <folder skrip>` | `/product/bin/su` adalah jalur Magisk; KernelSU memakai `/system/bin/su` (hanya muncul untuk uid yang diizinkan) | ubah skrip agar mencoba `/product/bin/su` lalu `/system/bin/su`; beri izin Superuser ke aplikasi terminal |
+| Termux kehilangan root (Magisk) | `magisk --sqlite "select * from policies"` | Magisk menghapus izin uid saat app seuid dipasang/diperbarui | `magisk --sqlite "replace into policies (uid,policy,until,logging,notification) values (10316,2,0,1,0)"` |
+| Termux:Boot tidak menjalankan skrip boot | `~/.termux/boot.log` tidak bertambah; `dumpsys package com.termux.boot \| grep stopped` | paket `stopped=true` -> BOOT_COMPLETED tidak terkirim | `am start -n com.termux.boot/.BootActivity` sekali |
+| Root KernelSU: siapa saja yang benar-benar memakai su | `/data/adb/ksu/log/sulog-*.log`: hitung `type=ioctl_grant_root|sucompat` per `uid=` | allowlist bisa berisi app yang tidak butuh | cabut izin yang tidak dipakai (terutama uid 1000 = semua app sistem); daftar di `/data/adb/ksu/.allowlist` (biner: nama paket 256 byte, lalu uid int32, lalu allow_su) |
+| HP bootloop setelah ubah root/modul | - | modul/flash | KernelSU safe mode: tekan-lepas Vol bawah >3x tepat setelah logo; atau fastboot flash `init_boot_b` cadangan (lihat [kernelsu.md](kernelsu.md)) |
+
+## Modul bentrok / dobel
+| Gejala | Penyebab | Perbaikan |
+|---|---|---|
+| Aplikasi bank (contoh BRImo) keluar sendiri setelah pasang modul "Vector" | Vector = nama baru LSPosed JingMatrix (repo `JingMatrix/LSPosed` dialihkan ke `JingMatrix/Vector`); LSPosed + Vector = dua framework Xposed menyuntik tiap app | pakai satu saja |
+| Folder modul tanpa `module.prop` (contoh `TA_utl`) | instal rusak/sisa; Tricky Addon dobel dengan Duck ToolBox (Duck = port lengkap Tricky Addon) | cadangkan (tar) lalu hapus folder |
+| Dua engine Play Integrity Fork | Duck Full membawa engine PI | jangan pasang PIF/PlayIntegrityFix lain |
+| Encore Tweaks tidak efektif/aneh | dokumentasi Encore: bentrok dengan YAKT, Magnetar, Uperf, fas-rs (thermal mod boleh) | pakai satu modul performa |
+| Zygisk Next: arti setelan | `/data/adb/zygisksu/denylist_enforce` 0=mati 1=enforced 2=Unmount Only; `memory_type` 1=anonymous; `linker` builtin/system | status sehat: deskripsi modul `[✅zygote, Root: ✅KernelSU ...]` |
+
+## Play Integrity
+Lihat [play-integrity.md](play-integrity.md). Ringkas: BASIC saja -> cek berurutan: spoof crDroid (`pi_enable_spoof`), keybox (template/kedaluwarsa/dicabut), profil PIF, **patch keystore = patch profil**, reboot, uji di Play Store.
+
+## Audio / ROM
+| Gejala | Pastikan | Penyebab | Perbaikan |
+|---|---|---|---|
+| Suara pindah ke earpiece (speaker atas), loudspeaker tidak bisa balik sampai reboot, terjadi saat telepon + buka game | `dumpsys audio`: `mAudioModeOwner` = `io.chaldeaprjkt.gamespace` (uid 1000) | Game Space `gamespace_calls_mode=1` (jawab otomatis): `CallListener` memanggil `setMode(MODE_IN_COMMUNICATION)` + `AudioSystem.setForceUse` dan mengembalikan mode lama yang salah | `gamespace_calls_mode=0` di `/data/data/io.chaldeaprjkt.gamespace/shared_prefs/io.chaldeaprjkt.gamespace_preferences.xml`; pulih tanpa reboot: `am force-stop io.chaldeaprjkt.gamespace` |
+| dmesg `fsm_try_init: no found device` | i2c `fs16xx` tanpa driver | chip alternatif tidak terpasang | noise, abaikan |
+
+## Keamanan cepat
+- App asing berbahaya: cek aksesibilitas (`settings get secure enabled_accessibility_services`), device admin, VPN/proxy, CA pengguna (`/data/misc/user/0/cacerts-added`), port (`ss -tlnp`), izin SMS/kamera/mik app pihak ketiga.
+
+```
+
+`claude-skill/hp-root-playbook/references/kernelsu.md`:
+
+```md
+# Migrasi Magisk -> KernelSU (mode LKM)
+
+Diuji pada Redmi Note 12 4G (`topaz`), crDroid 12.8 (Android 16), kernel GKI `5.15.178-android13-8`, KernelSU v3.3.1. Mode LKM hanya mem-patch partisi `init_boot`; kernel tidak diganti, sehingga risikonya setara dengan memasang Magisk.
+
+## Persiapan
+1. Pastikan kernel GKI dan cari KMI dari `uname -r`. Contoh `5.15.178-android13-8-...` -> KMI `5.15-android13-8` -> modul `lkm-aarch64-android13-5.15_kernelsu.ko` dari [rilis KernelSU](https://github.com/tiann/KernelSU/releases).
+2. Cadangkan partisi `init_boot`, `boot`, `vendor_boot`, `dtbo`, `vbmeta` (slot a dan b) dengan `dd` ke komputer, cocokkan sha256.
+3. Simpan `init_boot` **asli** (sebelum Magisk) dan `init_boot` versi Magisk yang sedang jalan (jalan pulang).
+4. Cadangkan `/data/adb` (modul, konfigurasi LSPosed, Tricky Store) dan konfigurasi HMA.
+5. Matikan semua modul sebelum boot pertama (`touch /data/adb/modules/*/disable`). Hapus modul yang khusus Magisk atau mengubah `/system` tanpa metamodule.
+
+## Patch dan flash
+- Patch dari image **asli**, bukan image Magisk:
+  `ksud boot-patch -b init_boot.img -m kernelsu.ko --kmi android13-5.15 --partition init_boot -o <folder_yang_sudah_ada>`
+  Folder output harus dibuat dulu; bila tidak: `write out new boot failed ... os error 2`. `ksud` butuh `magiskboot` di PATH.
+- Verifikasi ramdisk hasil patch: `init` (ksuinit, ±600 KB) + `init.real` + `kernelsu.ko`.
+- Flash: `adb reboot bootloader` -> `fastboot flash init_boot_b <img>` -> `fastboot reboot` (sesuaikan slot aktif).
+- **Jangan** `fastboot boot` pada perangkat/recovery yang tidak mendukungnya (pada topaz dengan OrangeFox dapat brick).
+- Peringatan `Fetching super ... FAILED (remote: 'unknown command')` muncul pada fastboot baru dengan bootloader Xiaomi; aman bila baris `Writing ... OKAY`.
+
+## Setelah boot
+1. Pasang aplikasi KernelSU Manager -> status "Berfungsi (LKM)".
+2. Superuser: beri izin hanya ke aplikasi yang butuh (terminal, shell adb). Bawaan KernelSU menandai aplikasi lain "UMOUNT" (modul dilepas).
+3. Pasang/aktifkan Zygisk Next, lalu modul lain satu per satu dengan reboot di antaranya.
+4. Ubah skrip yang memanggil `/product/bin/su` (jalur Magisk) agar juga mencoba `/system/bin/su`.
+5. Sembunyikan aplikasi KernelSU (`me.weishu.kernelsu`) dari aplikasi bank lewat HMA.
+
+## Jalan pulang
+| Masalah | Tindakan |
+|---|---|
+| Bootloop setelah flash | `fastboot flash init_boot_<slot> <init_boot versi Magisk cadangan>`, lalu pasang ulang APK Magisk |
+| Bootloop karena modul | safe mode KernelSU: tekan-lepas Volume bawah >3x tepat setelah logo pertama; atau `ksud module disable <id>` |
+| Darurat | `fastboot flash init_boot_<slot> <init_boot asli>` (boot tanpa root) |
+
+## Perintah ksud yang berguna
+- `ksud module install <zip>` / `module disable <id>` / `module list`
+- `ksud profile ...` (App Profile), `ksud kernel umount ...`
+- Daftar izin root tidak punya perintah list; baca `/data/adb/ksu/.allowlist` (biner, header `55534b7f`) atau UI KernelSU > Superuser (tampilkan aplikasi sistem lewat menu ⋮).
+- Log penggunaan root: `/data/adb/ksu/log/sulog-*.log` (`type=ioctl_grant_root`, `sucompat`, `root_execve`, dengan `uid=` pemanggil).
+- Bila Shell diberi Superuser, `adb shell` langsung berjalan sebagai uid 0 (`context=u:r:ksu:s0`).
+
+## Perbedaan dengan Magisk yang berdampak
+- Tidak ada DenyList Magisk: gunakan "Umount modules" KernelSU + denylist Zygisk Next.
+- Zygisk tidak bawaan: wajib Zygisk Next (syarat: hanya satu implementasi root aktif).
+- `su` berada di `/system/bin/su` (hanya terlihat oleh uid yang diizinkan), bukan `/product/bin/su`.
+- Modul yang mengubah `/system` membutuhkan metamodule.
+
+Sumber: [KernelSU installation](https://kernelsu.org/guide/installation.html), [rescue from bootloop](https://kernelsu.org/guide/rescue-from-bootloop.html), [difference with Magisk](https://kernelsu.org/guide/difference-with-magisk.html).
+
+```
+
+`claude-skill/hp-root-playbook/references/play-integrity.md`:
+
+```md
+# Play Integrity 3/3 + sertifikasi Play Protect (HP root, KernelSU + Duck ToolBox)
+
+Terbukti 12 Des 2026 di topaz crDroid 12.8 (Android 16 QPR2, build 10 Mar 2026), KernelSU v3.3.1 LKM. Hasil Play Store "Periksa integritas": `MEETS_BASIC_INTEGRITY, MEETS_DEVICE_INTEGRITY, MEETS_STRONG_INTEGRITY`; Play Store > Tentang = "Perangkat disertifikasi".
+
+## Syarat (Android 13+): semua harus benar bersamaan
+Sumber: README `D3SOX/microg-play-store-workarounds` (uji 1 & 12 Des 2026), README `osm0sis/PlayIntegrityFork`, README `5ec1cff/TrickyStore`.
+1. Hanya SATU jalur spoof. Fitur integritas bawaan ROM dimatikan (lihat tabel crDroid di bawah).
+2. Hanya SATU modul keystore: Tricky Store ATAU TEESimulator ATAU OhMyKeymint.
+3. Keybox hardware yang dipercaya Google (tidak dicabut, sertifikat daun belum kedaluwarsa). Keybox AOSP/template = maksimal BASIC.
+4. Profil Play Integrity Fork aktif: `spoofProvider=0`, `spoofVendingSdk=0`, baris `security_patch` terisi.
+5. **Patch level modul keystore = patch level profil PIF.** Beda patch = hanya BASIC (ini penyebab utama kasus 12 Des).
+6. Target keystore memuat `com.google.android.gms` dan `com.android.vending`.
+
+## Fitur integritas bawaan crDroid (build Maret 2026, menu Setelan > crDroid > Misc)
+Sumber: crdroidandroid/android_packages_apps_crDroidSettings commit 79f446874f (`crdroid_settings_misc.xml`, `cr_strings.xml`, `KeyboxDataPreference.java`).
+| Kunci | Judul | Efek | Nilai wajib bila pakai Tricky Store/Duck |
+|---|---|---|---|
+| `settings secure pi_enable_spoof` | Google Play Integrity spoof | spoof model (PixelPropsUtils); logcat `PixelPropsUtils: Blocked key attestation` = keybox tidak dipakai | `0` |
+| `settings secure keybox_data` | Keybox attestation override | keybox crDroid disuntik lewat framework (penyuntik kedua) | kosong (`null`) |
+| `settings secure pi_gms_cert_chain` | Disable forcing strong integrity | bila 1, keybox kustom tidak dipakai untuk STRONG | `0` |
+| `getprop persist.sys.vbmeta.update` | Autofix VBMeta detection | attestation saat boot membuat verified boot hash | biarkan (tidak diset saat berhasil) |
+crDroid 16.0 versi Des 2026 memindah semuanya ke `TrickyStoreService` framework (`spoof_trickystore_*`); ROM build Maret 2026 belum punya. PR #1361 (updater keybox otomatis) ditutup, tidak ada di ROM.
+Verifikasi: `adb shell settings get secure pi_enable_spoof` dst. Bila nilai kembali 1 (pernah terjadi), set 0 lalu reboot.
+
+## Duck ToolBox (eltavine/Duck-ToolBox, Full) = manajer satu pintu
+Binary: `/data/adb/modules/duck-toolbox/bin/duckd` (output JSON). Input `--stdin-json` dibaca dari stdin; format input diambil dari WebUI `webroot/assets/app-*.js`.
+| Tujuan | Perintah |
+|---|---|
+| Status keystore + target + patch | `duckd tricky-store status` |
+| Pasang keybox dari file | `duckd tricky-store keybox install <file>` (cadangan otomatis `keybox.xml.bak`) |
+| Cek prasyarat keybox dari TEE HP sendiri | `duckd rkp-device status` (`prerequisites_met`, `blockers`) |
+| **Terbitkan keybox dari HP sendiri** (Qualcomm/MediaTek) | `duckd rkp-device provision --protocol auto --acknowledge-limitations` -> hasil di `/data/adb/duck-toolbox/var/outputs/rkp-device-*/keybox.xml` |
+| Cari profil PIF otomatis | `echo '{"strong":true,"match_device":false}' \| duckd play-integrity task-start --stdin-json` lalu `echo '{"id":"<id>"}' \| duckd play-integrity task-status --stdin-json` (hasil di `data.result`: `json`, `revision`, `suggested_patch`, `metadata.estimated_expiry`) |
+| Pratinjau patch keystore | `echo '{"patch":"YYYY-MM-DD"}' \| duckd tricky-store patch preview --stdin-json` (ambil `data.revision`) |
+| **Simpan profil + patch keystore sekaligus** | `duckd integrity-transaction apply --stdin-json` dengan `{"engine":{"content":<result.json>,"format":"json","revision":<revision config saat ini dari play-integrity config>},"patch":{"target":"tricky-store","patch":"YYYY-MM-DD","revision":<dari patch preview>,"partitions":null}}` |
+| Status engine PI | `duckd play-integrity status` (`state` harus `configured`, `has_config:true`) |
+| Restart proses PI | `duckd play-integrity restart` (bila `reboot_required:true`, reboot) |
+| Diagnosa | `duckd play-integrity diagnose` |
+Galat yang pernah muncul: `unsupported patch participant` = `patch` dikirim sebagai string, harus objek seperti di atas.
+Jangan pasang modul PIF/PlayIntegrityFix lain bersama Duck Full (Duck sudah membawa engine PI).
+
+## Prosedur pulih bila verdict turun (urut)
+1. Cek fitur crDroid (tabel di atas) -> semua sesuai.
+2. Cek keybox: `python scripts/cek-keybox.py <keybox.xml>` (template? kedaluwarsa? dicabut?). Bila perlu terbitkan ulang lewat `rkp-device provision`, lalu `keybox install`.
+3. Buat profil baru (`task-start`) bila lewat `estimated_expiry`.
+4. Samakan patch keystore dengan `suggested_patch` lewat `integrity-transaction apply` -> cek `/data/adb/tricky_store/security_patch.txt` (contoh benar: `system=202611`, `boot=20261105`, `vendor=20261105`).
+5. Reboot.
+6. Uji HANYA di Play Store: Play Store > avatar > Setelan > Tentang > ketuk "Versi Play Store" 7x (mode developer) > Umum > Opsi developer > Periksa integritas. Mode developer hilang setiap data Play Store dihapus.
+7. Sertifikasi Play Protect belum berubah? README PIF "Failing Play Protect/Store Certification": `pm clear com.android.vending` (+ `com.google.android.odad` bila ada) lalu reboot. Terbukti 12 Des.
+
+## Masa berlaku (wajib dijadwalkan ulang)
+- Keybox RKP dari HP sendiri: sertifikat daun ±12 hari (terbit 10 Des -> s/d 22 Des 2026).
+- Profil Canary Pixel: perkiraan kedaluwarsa tercantum di `metadata.estimated_expiry` (contoh 16 Des 2026).
+- Keybox publik (Yurikey, Tricky Addon "Addon") cepat dicabut/kosong; provider "Addon" kosong (0 byte) per 12 Des 2026.
+
+## Petunjuk diagnosis
+- Hanya BASIC + fingerprint di hasil Play Store = fingerprint asli HP -> engine PI belum aktif/terkonfigurasi.
+- Hanya BASIC + fingerprint Pixel -> PI aktif; masalah di keybox, patch level, atau spoof ROM.
+- logcat `TrickyStore: A RSA device key was requested but could not be found` = keybox hanya ECDSA (RKP Duck); tidak menghalangi 3/3.
+- App Key Attestation "Unknown root certificate" dengan root "Key Attestation CA1" = root Google baru (Juli 2025); app lama belum kenal, bukan masalah.
+- Download dari HP gagal `received corrupt message of type InvalidContentType` = filter HTTPS AdGuard menyadap; unduh dari laptop lalu push.
+
+```
+
+`claude-skill/hp-root-playbook/scripts/cek-keybox.py`:
+
+```py
+"""cek-keybox.py: periksa keybox.xml (Tricky Store/OhMyKeymint) tanpa menampilkan private key.
+
+Input : path keybox.xml (di laptop).
+Output: tiap sertifikat -> subjek ringkas, masa berlaku, status cabut dari daftar resmi Google
+        (https://android.googleapis.com/attestation/status). Juga mendeteksi keybox template
+        (isi "...") yang hanya contoh README.
+Butuh : Python 3 + paket `cryptography`.
+Pakai : python cek-keybox.py <keybox.xml> [--offline]
+"""
+import datetime
+import json
+import re
+import sys
+import urllib.request
+
+STATUS_URL = "https://android.googleapis.com/attestation/status"
+PEM_CERT = re.compile(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", re.S)
+PEM_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(.*?)-----END", re.S)
+
+
+def is_template(xml):
+    """Template README berisi '...' sebagai pengganti kunci/sertifikat."""
+    keys = PEM_KEY.findall(xml)
+    return not keys or all(set(re.sub(r"\s", "", k)) <= {"."} for k in keys)
+
+
+def load_revocations(offline):
+    if offline:
+        return None
+    data = json.load(urllib.request.urlopen(STATUS_URL, timeout=30))
+    return {k.lower().lstrip("0"): v for k, v in data.get("entries", {}).items()}
+
+
+def describe(cert):
+    names = [a.value for a in cert.subject if a.oid.dotted_string in ("2.5.4.10", "2.5.4.3")]
+    return ", ".join(names[:2]) or cert.subject.rfc4514_string()[:60]
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit("pakai: python cek-keybox.py <keybox.xml> [--offline]")
+    xml = open(sys.argv[1], encoding="utf8", errors="ignore").read()
+    algos = re.findall(r'<Key algorithm="([^"]+)"', xml)
+    print(f"ukuran {len(xml)} byte | algoritma kunci: {algos}")
+    if is_template(xml):
+        print("TEMPLATE: isi kunci hanya '...' -> bukan keybox asli, tidak bisa dipakai.")
+        return
+    from cryptography import x509
+
+    revoked = load_revocations("--offline" in sys.argv)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for i, pem in enumerate(PEM_CERT.findall(xml)):
+        cert = x509.load_pem_x509_certificate(pem.encode())
+        serial = format(cert.serial_number, "x").lstrip("0")
+        end = cert.not_valid_after_utc
+        state = "KADALUARSA" if end < now else f"sisa {(end - now).days} hari"
+        if revoked is None:
+            rev = "tidak dicek (offline)"
+        else:
+            entry = revoked.get(serial)
+            rev = f"DICABUT ({entry.get('reason')})" if entry else "tidak"
+        print(f"cert{i}: {describe(cert)} | s/d {end.date()} {state} | dicabut: {rev}")
+    print("Catatan: lolos cek ini belum berarti diterima server Google (bisa ditandai diam-diam).")
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+`docs/kernelsu.md`:
+
+```md
+# Migrasi Magisk -> KernelSU (mode LKM)
+
+Diuji pada Redmi Note 12 4G (`topaz`), crDroid 12.8 (Android 16), kernel GKI `5.15.178-android13-8`, KernelSU v3.3.1. Mode LKM hanya mem-patch partisi `init_boot`; kernel tidak diganti, sehingga risikonya setara dengan memasang Magisk.
+
+## Persiapan
+1. Pastikan kernel GKI dan cari KMI dari `uname -r`. Contoh `5.15.178-android13-8-...` -> KMI `5.15-android13-8` -> modul `lkm-aarch64-android13-5.15_kernelsu.ko` dari [rilis KernelSU](https://github.com/tiann/KernelSU/releases).
+2. Cadangkan partisi `init_boot`, `boot`, `vendor_boot`, `dtbo`, `vbmeta` (slot a dan b) dengan `dd` ke komputer, cocokkan sha256.
+3. Simpan `init_boot` **asli** (sebelum Magisk) dan `init_boot` versi Magisk yang sedang jalan (jalan pulang).
+4. Cadangkan `/data/adb` (modul, konfigurasi LSPosed, Tricky Store) dan konfigurasi HMA.
+5. Matikan semua modul sebelum boot pertama (`touch /data/adb/modules/*/disable`). Hapus modul yang khusus Magisk atau mengubah `/system` tanpa metamodule.
+
+## Patch dan flash
+- Patch dari image **asli**, bukan image Magisk:
+  `ksud boot-patch -b init_boot.img -m kernelsu.ko --kmi android13-5.15 --partition init_boot -o <folder_yang_sudah_ada>`
+  Folder output harus dibuat dulu; bila tidak: `write out new boot failed ... os error 2`. `ksud` butuh `magiskboot` di PATH.
+- Verifikasi ramdisk hasil patch: `init` (ksuinit, ±600 KB) + `init.real` + `kernelsu.ko`.
+- Flash: `adb reboot bootloader` -> `fastboot flash init_boot_b <img>` -> `fastboot reboot` (sesuaikan slot aktif).
+- **Jangan** `fastboot boot` pada perangkat/recovery yang tidak mendukungnya (pada topaz dengan OrangeFox dapat brick).
+- Peringatan `Fetching super ... FAILED (remote: 'unknown command')` muncul pada fastboot baru dengan bootloader Xiaomi; aman bila baris `Writing ... OKAY`.
+
+## Setelah boot
+1. Pasang aplikasi KernelSU Manager -> status "Berfungsi (LKM)".
+2. Superuser: beri izin hanya ke aplikasi yang butuh (terminal, shell adb). Bawaan KernelSU menandai aplikasi lain "UMOUNT" (modul dilepas).
+3. Pasang/aktifkan Zygisk Next, lalu modul lain satu per satu dengan reboot di antaranya.
+4. Ubah skrip yang memanggil `/product/bin/su` (jalur Magisk) agar juga mencoba `/system/bin/su`.
+5. Sembunyikan aplikasi KernelSU (`me.weishu.kernelsu`) dari aplikasi bank lewat HMA.
+
+## Jalan pulang
+| Masalah | Tindakan |
+|---|---|
+| Bootloop setelah flash | `fastboot flash init_boot_<slot> <init_boot versi Magisk cadangan>`, lalu pasang ulang APK Magisk |
+| Bootloop karena modul | safe mode KernelSU: tekan-lepas Volume bawah >3x tepat setelah logo pertama; atau `ksud module disable <id>` |
+| Darurat | `fastboot flash init_boot_<slot> <init_boot asli>` (boot tanpa root) |
+
+## Perintah ksud yang berguna
+- `ksud module install <zip>` / `module disable <id>` / `module list`
+- `ksud profile ...` (App Profile), `ksud kernel umount ...`
+- Daftar izin root tidak punya perintah list; baca `/data/adb/ksu/.allowlist` (biner, header `55534b7f`) atau UI KernelSU > Superuser (tampilkan aplikasi sistem lewat menu ⋮).
+- Log penggunaan root: `/data/adb/ksu/log/sulog-*.log` (`type=ioctl_grant_root`, `sucompat`, `root_execve`, dengan `uid=` pemanggil).
+- Bila Shell diberi Superuser, `adb shell` langsung berjalan sebagai uid 0 (`context=u:r:ksu:s0`).
+
+## Perbedaan dengan Magisk yang berdampak
+- Tidak ada DenyList Magisk: gunakan "Umount modules" KernelSU + denylist Zygisk Next.
+- Zygisk tidak bawaan: wajib Zygisk Next (syarat: hanya satu implementasi root aktif).
+- `su` berada di `/system/bin/su` (hanya terlihat oleh uid yang diizinkan), bukan `/product/bin/su`.
+- Modul yang mengubah `/system` membutuhkan metamodule.
+
+Sumber: [KernelSU installation](https://kernelsu.org/guide/installation.html), [rescue from bootloop](https://kernelsu.org/guide/rescue-from-bootloop.html), [difference with Magisk](https://kernelsu.org/guide/difference-with-magisk.html).
+
+```
+
+`docs/play-integrity.md`:
+
+```md
+# Play Integrity 3/3 + sertifikasi Play Protect (HP root, KernelSU + Duck ToolBox)
+
+Terbukti 12 Des 2026 di topaz crDroid 12.8 (Android 16 QPR2, build 10 Mar 2026), KernelSU v3.3.1 LKM. Hasil Play Store "Periksa integritas": `MEETS_BASIC_INTEGRITY, MEETS_DEVICE_INTEGRITY, MEETS_STRONG_INTEGRITY`; Play Store > Tentang = "Perangkat disertifikasi".
+
+## Syarat (Android 13+): semua harus benar bersamaan
+Sumber: README `D3SOX/microg-play-store-workarounds` (uji 1 & 12 Des 2026), README `osm0sis/PlayIntegrityFork`, README `5ec1cff/TrickyStore`.
+1. Hanya SATU jalur spoof. Fitur integritas bawaan ROM dimatikan (lihat tabel crDroid di bawah).
+2. Hanya SATU modul keystore: Tricky Store ATAU TEESimulator ATAU OhMyKeymint.
+3. Keybox hardware yang dipercaya Google (tidak dicabut, sertifikat daun belum kedaluwarsa). Keybox AOSP/template = maksimal BASIC.
+4. Profil Play Integrity Fork aktif: `spoofProvider=0`, `spoofVendingSdk=0`, baris `security_patch` terisi.
+5. **Patch level modul keystore = patch level profil PIF.** Beda patch = hanya BASIC (ini penyebab utama kasus 12 Des).
+6. Target keystore memuat `com.google.android.gms` dan `com.android.vending`.
+
+## Fitur integritas bawaan crDroid (build Maret 2026, menu Setelan > crDroid > Misc)
+Sumber: crdroidandroid/android_packages_apps_crDroidSettings commit 79f446874f (`crdroid_settings_misc.xml`, `cr_strings.xml`, `KeyboxDataPreference.java`).
+| Kunci | Judul | Efek | Nilai wajib bila pakai Tricky Store/Duck |
+|---|---|---|---|
+| `settings secure pi_enable_spoof` | Google Play Integrity spoof | spoof model (PixelPropsUtils); logcat `PixelPropsUtils: Blocked key attestation` = keybox tidak dipakai | `0` |
+| `settings secure keybox_data` | Keybox attestation override | keybox crDroid disuntik lewat framework (penyuntik kedua) | kosong (`null`) |
+| `settings secure pi_gms_cert_chain` | Disable forcing strong integrity | bila 1, keybox kustom tidak dipakai untuk STRONG | `0` |
+| `getprop persist.sys.vbmeta.update` | Autofix VBMeta detection | attestation saat boot membuat verified boot hash | biarkan (tidak diset saat berhasil) |
+crDroid 16.0 versi Des 2026 memindah semuanya ke `TrickyStoreService` framework (`spoof_trickystore_*`); ROM build Maret 2026 belum punya. PR #1361 (updater keybox otomatis) ditutup, tidak ada di ROM.
+Verifikasi: `adb shell settings get secure pi_enable_spoof` dst. Bila nilai kembali 1 (pernah terjadi), set 0 lalu reboot.
+
+## Duck ToolBox (eltavine/Duck-ToolBox, Full) = manajer satu pintu
+Binary: `/data/adb/modules/duck-toolbox/bin/duckd` (output JSON). Input `--stdin-json` dibaca dari stdin; format input diambil dari WebUI `webroot/assets/app-*.js`.
+| Tujuan | Perintah |
+|---|---|
+| Status keystore + target + patch | `duckd tricky-store status` |
+| Pasang keybox dari file | `duckd tricky-store keybox install <file>` (cadangan otomatis `keybox.xml.bak`) |
+| Cek prasyarat keybox dari TEE HP sendiri | `duckd rkp-device status` (`prerequisites_met`, `blockers`) |
+| **Terbitkan keybox dari HP sendiri** (Qualcomm/MediaTek) | `duckd rkp-device provision --protocol auto --acknowledge-limitations` -> hasil di `/data/adb/duck-toolbox/var/outputs/rkp-device-*/keybox.xml` |
+| Cari profil PIF otomatis | `echo '{"strong":true,"match_device":false}' \| duckd play-integrity task-start --stdin-json` lalu `echo '{"id":"<id>"}' \| duckd play-integrity task-status --stdin-json` (hasil di `data.result`: `json`, `revision`, `suggested_patch`, `metadata.estimated_expiry`) |
+| Pratinjau patch keystore | `echo '{"patch":"YYYY-MM-DD"}' \| duckd tricky-store patch preview --stdin-json` (ambil `data.revision`) |
+| **Simpan profil + patch keystore sekaligus** | `duckd integrity-transaction apply --stdin-json` dengan `{"engine":{"content":<result.json>,"format":"json","revision":<revision config saat ini dari play-integrity config>},"patch":{"target":"tricky-store","patch":"YYYY-MM-DD","revision":<dari patch preview>,"partitions":null}}` |
+| Status engine PI | `duckd play-integrity status` (`state` harus `configured`, `has_config:true`) |
+| Restart proses PI | `duckd play-integrity restart` (bila `reboot_required:true`, reboot) |
+| Diagnosa | `duckd play-integrity diagnose` |
+Galat yang pernah muncul: `unsupported patch participant` = `patch` dikirim sebagai string, harus objek seperti di atas.
+Jangan pasang modul PIF/PlayIntegrityFix lain bersama Duck Full (Duck sudah membawa engine PI).
+
+## Prosedur pulih bila verdict turun (urut)
+1. Cek fitur crDroid (tabel di atas) -> semua sesuai.
+2. Cek keybox: `python ../scripts/cek-keybox.py <keybox.xml>` (template? kedaluwarsa? dicabut?). Bila perlu terbitkan ulang lewat `rkp-device provision`, lalu `keybox install`.
+3. Buat profil baru (`task-start`) bila lewat `estimated_expiry`.
+4. Samakan patch keystore dengan `suggested_patch` lewat `integrity-transaction apply` -> cek `/data/adb/tricky_store/security_patch.txt` (contoh benar: `system=202611`, `boot=20261105`, `vendor=20261105`).
+5. Reboot.
+6. Uji HANYA di Play Store: Play Store > avatar > Setelan > Tentang > ketuk "Versi Play Store" 7x (mode developer) > Umum > Opsi developer > Periksa integritas. Mode developer hilang setiap data Play Store dihapus.
+7. Sertifikasi Play Protect belum berubah? README PIF "Failing Play Protect/Store Certification": `pm clear com.android.vending` (+ `com.google.android.odad` bila ada) lalu reboot. Terbukti 12 Des.
+
+## Masa berlaku (wajib dijadwalkan ulang)
+- Keybox RKP dari HP sendiri: sertifikat daun ±12 hari (terbit 10 Des -> s/d 22 Des 2026).
+- Profil Canary Pixel: perkiraan kedaluwarsa tercantum di `metadata.estimated_expiry` (contoh 16 Des 2026).
+- Keybox publik (Yurikey, Tricky Addon "Addon") cepat dicabut/kosong; provider "Addon" kosong (0 byte) per 12 Des 2026.
+
+## Petunjuk diagnosis
+- Hanya BASIC + fingerprint di hasil Play Store = fingerprint asli HP -> engine PI belum aktif/terkonfigurasi.
+- Hanya BASIC + fingerprint Pixel -> PI aktif; masalah di keybox, patch level, atau spoof ROM.
+- logcat `TrickyStore: A RSA device key was requested but could not be found` = keybox hanya ECDSA (RKP Duck); tidak menghalangi 3/3.
+- App Key Attestation "Unknown root certificate" dengan root "Key Attestation CA1" = root Google baru (Juli 2025); app lama belum kenal, bukan masalah.
+- Download dari HP gagal `received corrupt message of type InvalidContentType` = filter HTTPS AdGuard menyadap; unduh dari laptop lalu push.
+
+```
+
+`docs/troubleshooting.md`:
+
+```md
+# Gejala -> penyebab -> perbaikan
+
+Terbukti pada Redmi Note 12 4G (`topaz`), crDroid 12.8, KernelSU LKM (Desember 2026).
+
+Setiap baris: gejala yang terlihat, cara memastikan (jangan menebak), penyebab, perbaikan.
+
+## Koneksi laptop <-> HP
+| Gejala | Pastikan | Penyebab | Perbaikan |
+|---|---|---|---|
+| `adb devices` kosong, Windows tidak punya "ADB Interface" | `Get-PnpDevice -PresentOnly \| ? FriendlyName -match 'ADB'` | kabel ke charger dinding / USB debugging mati (modul Auto USB mematikan adb saat kabel dicabut) | nyalakan Debugging USB + mode Transfer file + colok ke laptop; matikan modul Auto USB |
+| `device` tapi semua `adb shell` macet / `offline` / `(no serial number)` | `timeout 10 adb shell echo ok` | Auto USB mengatur ulang USB; kabel kendor | matikan Auto USB, `adb kill-server`, colok ulang |
+| Path `/data/...` jadi `C:/Program Files/Git/data/...` | pesan error adb | Git Bash MSYS mengubah path | `export MSYS_NO_PATHCONV=1` sebelum perintah adb |
+
+## Root, KernelSU, Termux
+| Gejala | Pastikan | Penyebab | Perbaikan |
+|---|---|---|---|
+| Skrip root gagal setelah pindah Magisk -> KernelSU | `grep -rl /product/bin/su <folder skrip>` | `/product/bin/su` adalah jalur Magisk; KernelSU memakai `/system/bin/su` (hanya muncul untuk uid yang diizinkan) | ubah skrip agar mencoba `/product/bin/su` lalu `/system/bin/su`; beri izin Superuser ke aplikasi terminal |
+| Termux kehilangan root (Magisk) | `magisk --sqlite "select * from policies"` | Magisk menghapus izin uid saat app seuid dipasang/diperbarui | `magisk --sqlite "replace into policies (uid,policy,until,logging,notification) values (10316,2,0,1,0)"` |
+| Termux:Boot tidak menjalankan skrip boot | `~/.termux/boot.log` tidak bertambah; `dumpsys package com.termux.boot \| grep stopped` | paket `stopped=true` -> BOOT_COMPLETED tidak terkirim | `am start -n com.termux.boot/.BootActivity` sekali |
+| Root KernelSU: siapa saja yang benar-benar memakai su | `/data/adb/ksu/log/sulog-*.log`: hitung `type=ioctl_grant_root|sucompat` per `uid=` | allowlist bisa berisi app yang tidak butuh | cabut izin yang tidak dipakai (terutama uid 1000 = semua app sistem); daftar di `/data/adb/ksu/.allowlist` (biner: nama paket 256 byte, lalu uid int32, lalu allow_su) |
+| HP bootloop setelah ubah root/modul | - | modul/flash | KernelSU safe mode: tekan-lepas Vol bawah >3x tepat setelah logo; atau fastboot flash `init_boot_b` cadangan (lihat [kernelsu.md](kernelsu.md)) |
+
+## Modul bentrok / dobel
+| Gejala | Penyebab | Perbaikan |
+|---|---|---|
+| Aplikasi bank (contoh BRImo) keluar sendiri setelah pasang modul "Vector" | Vector = nama baru LSPosed JingMatrix (repo `JingMatrix/LSPosed` dialihkan ke `JingMatrix/Vector`); LSPosed + Vector = dua framework Xposed menyuntik tiap app | pakai satu saja |
+| Folder modul tanpa `module.prop` (contoh `TA_utl`) | instal rusak/sisa; Tricky Addon dobel dengan Duck ToolBox (Duck = port lengkap Tricky Addon) | cadangkan (tar) lalu hapus folder |
+| Dua engine Play Integrity Fork | Duck Full membawa engine PI | jangan pasang PIF/PlayIntegrityFix lain |
+| Encore Tweaks tidak efektif/aneh | dokumentasi Encore: bentrok dengan YAKT, Magnetar, Uperf, fas-rs (thermal mod boleh) | pakai satu modul performa |
+| Zygisk Next: arti setelan | `/data/adb/zygisksu/denylist_enforce` 0=mati 1=enforced 2=Unmount Only; `memory_type` 1=anonymous; `linker` builtin/system | status sehat: deskripsi modul `[✅zygote, Root: ✅KernelSU ...]` |
+
+## Play Integrity
+Lihat [play-integrity.md](play-integrity.md). Ringkas: BASIC saja -> cek berurutan: spoof crDroid (`pi_enable_spoof`), keybox (template/kedaluwarsa/dicabut), profil PIF, **patch keystore = patch profil**, reboot, uji di Play Store.
+
+## Audio / ROM
+| Gejala | Pastikan | Penyebab | Perbaikan |
+|---|---|---|---|
+| Suara pindah ke earpiece (speaker atas), loudspeaker tidak bisa balik sampai reboot, terjadi saat telepon + buka game | `dumpsys audio`: `mAudioModeOwner` = `io.chaldeaprjkt.gamespace` (uid 1000) | Game Space `gamespace_calls_mode=1` (jawab otomatis): `CallListener` memanggil `setMode(MODE_IN_COMMUNICATION)` + `AudioSystem.setForceUse` dan mengembalikan mode lama yang salah | `gamespace_calls_mode=0` di `/data/data/io.chaldeaprjkt.gamespace/shared_prefs/io.chaldeaprjkt.gamespace_preferences.xml`; pulih tanpa reboot: `am force-stop io.chaldeaprjkt.gamespace` |
+| dmesg `fsm_try_init: no found device` | i2c `fs16xx` tanpa driver | chip alternatif tidak terpasang | noise, abaikan |
+
+## Keamanan cepat
+- App asing berbahaya: cek aksesibilitas (`settings get secure enabled_accessibility_services`), device admin, VPN/proxy, CA pengguna (`/data/misc/user/0/cacerts-added`), port (`ss -tlnp`), izin SMS/kamera/mik app pihak ketiga.
+
+```
+
+`scripts/cek-keybox.py`:
+
+```py
+"""cek-keybox.py: periksa keybox.xml (Tricky Store/OhMyKeymint) tanpa menampilkan private key.
+
+Input : path keybox.xml (di laptop).
+Output: tiap sertifikat -> subjek ringkas, masa berlaku, status cabut dari daftar resmi Google
+        (https://android.googleapis.com/attestation/status). Juga mendeteksi keybox template
+        (isi "...") yang hanya contoh README.
+Butuh : Python 3 + paket `cryptography`.
+Pakai : python cek-keybox.py <keybox.xml> [--offline]
+"""
+import datetime
+import json
+import re
+import sys
+import urllib.request
+
+STATUS_URL = "https://android.googleapis.com/attestation/status"
+PEM_CERT = re.compile(r"-----BEGIN CERTIFICATE-----.*?-----END CERTIFICATE-----", re.S)
+PEM_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----(.*?)-----END", re.S)
+
+
+def is_template(xml):
+    """Template README berisi '...' sebagai pengganti kunci/sertifikat."""
+    keys = PEM_KEY.findall(xml)
+    return not keys or all(set(re.sub(r"\s", "", k)) <= {"."} for k in keys)
+
+
+def load_revocations(offline):
+    if offline:
+        return None
+    data = json.load(urllib.request.urlopen(STATUS_URL, timeout=30))
+    return {k.lower().lstrip("0"): v for k, v in data.get("entries", {}).items()}
+
+
+def describe(cert):
+    names = [a.value for a in cert.subject if a.oid.dotted_string in ("2.5.4.10", "2.5.4.3")]
+    return ", ".join(names[:2]) or cert.subject.rfc4514_string()[:60]
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit("pakai: python cek-keybox.py <keybox.xml> [--offline]")
+    xml = open(sys.argv[1], encoding="utf8", errors="ignore").read()
+    algos = re.findall(r'<Key algorithm="([^"]+)"', xml)
+    print(f"ukuran {len(xml)} byte | algoritma kunci: {algos}")
+    if is_template(xml):
+        print("TEMPLATE: isi kunci hanya '...' -> bukan keybox asli, tidak bisa dipakai.")
+        return
+    from cryptography import x509
+
+    revoked = load_revocations("--offline" in sys.argv)
+    now = datetime.datetime.now(datetime.timezone.utc)
+    for i, pem in enumerate(PEM_CERT.findall(xml)):
+        cert = x509.load_pem_x509_certificate(pem.encode())
+        serial = format(cert.serial_number, "x").lstrip("0")
+        end = cert.not_valid_after_utc
+        state = "KADALUARSA" if end < now else f"sisa {(end - now).days} hari"
+        if revoked is None:
+            rev = "tidak dicek (offline)"
+        else:
+            entry = revoked.get(serial)
+            rev = f"DICABUT ({entry.get('reason')})" if entry else "tidak"
+        print(f"cert{i}: {describe(cert)} | s/d {end.date()} {state} | dicabut: {rev}")
+    print("Catatan: lolos cek ini belum berarti diterima server Google (bisa ditandai diam-diam).")
+
+
+if __name__ == "__main__":
+    main()
+
+```
