@@ -11,6 +11,7 @@ sources:
   - wiki/sources/descriptions/iMrBurn__wwe12-pc.md
   - wiki/sources/descriptions/STS78721__SUNHOUND.md
   - wiki/sources/descriptions/rorupuntou__nixos-epic-eac.md
+  - wiki/sources/descriptions/keowu__HarmonyOS.md
 updated: 2026-12-12
 confidence: medium
 ---
@@ -23,6 +24,7 @@ Emulation involves running software designed for one system on a different syste
     *   **Linux Emulator:** Running x86-64 programs on other architectures like RISC-V Linux (`OFFTKP/felix86`).
     *   **Android Emulator:** Tools for emulating Android devices, often for development or bypass (`DestroyedTeam/NexusDroid`, `Genymobile`, `anbox`, `reveny/Android-Compatibility-Layer`, `jwmcglynn/android-emulator`, `NKS1608/kiln-android-emulator`, `AbdurahmanAlmehdi/jidr`, `google/android-emulator-hypervisor-driver`, `ant4g0nist/rudroid`, `qemu-gvm/qemu-gvm`, `Droid-VM/DroidVM`, `quarkslab/AERoot`).
     *   **IOS Emulator:** Emulating iOS environments on macOS or Windows (`ChefKissInc/qemu-apple-silicon`, `Lakr233/vphone-cli`, `zqxwce/vphone-ws`, `34306/vphone-aio`, `atomsprout/vphone-windows`, `jprx/darwin-vm`, `oosexgang/hackios-xnu-kernel`), or running decrypted iOS applications natively on Android via [[ipabox]] (source: wiki/sources/descriptions/wkbin__IpaBox.md).
+    *   **HarmonyOS Emulator:** Emulating HarmonyOS NEXT environments for guest OS inspection, system call tracing, memory/network monitoring, and analysis outside of DevEco Studio, such as [[harmonyos]] (source: wiki/sources/descriptions/keowu__HarmonyOS.md).
 *   **Game Console Emulators:**
     *   **Game Boy:** Emulators and related tools (`xkevio/kevboy`, `vojty/feather-gb`, `lidor30/pokedaisy`, `chrismaltby/gb-studio`, `ryanmsartor/rc2tools`, `kroy-the-rabbit/openfpga-GBC-cheats-ui`).
     *   **GameCube/Wii:** Emulators like Dolphin (`ioncodes/gecko`, `alishobeiri/gamecube-webgpu`, `simplysanatori/gc-wii-game-fixes`).

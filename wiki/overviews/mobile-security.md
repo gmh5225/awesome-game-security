@@ -12,6 +12,7 @@ sources:
   - wiki/sources/descriptions/zelect0r__zamr-app.md
   - wiki/sources/descriptions/wkbin__IpaBox.md
   - wiki/sources/descriptions/dioedh__root-module-baseline.md
+  - wiki/sources/descriptions/keowu__HarmonyOS.md
 updated: 2026-12-12
 confidence: high
 ---
@@ -41,7 +42,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
 
-*   **Emulators:** While useful for development, emulators can also be used to bypass anti-cheat systems. Mobile-specific emulators include Android Emulator and iOS Emulator, or app containers like [[ipabox]] which run decrypted iOS apps on Android natively (source: wiki/sources/descriptions/wkbin__IpaBox.md).
+*   **Emulators:** While useful for development, emulators can also be used to bypass anti-cheat systems. Mobile-specific emulators include Android Emulator, iOS Emulator, and specialized OS environments like [[harmonyos]] for guest inspection and tracing (source: wiki/sources/descriptions/keowu__HarmonyOS.md), or app containers like [[ipabox]] which run decrypted iOS apps on Android natively (source: wiki/sources/descriptions/wkbin__IpaBox.md).
     *   A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.
 
 ## Security Challenges
