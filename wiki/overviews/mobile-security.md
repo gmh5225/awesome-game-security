@@ -13,6 +13,7 @@ sources:
   - wiki/sources/descriptions/wkbin__IpaBox.md
   - wiki/sources/descriptions/dioedh__root-module-baseline.md
   - wiki/sources/descriptions/keowu__HarmonyOS.md
+  - wiki/sources/descriptions/tamler__phontrol.md
 updated: 2026-12-12
 confidence: high
 ---
@@ -38,6 +39,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Mobile Anti Cheat:** Specific anti-cheat solutions designed for mobile games.
     *   **Mobile Trust Boundaries:** Understanding the security boundaries and attack surface on mobile platforms.
     *   **Mobile Network Trust Evidence:** Verifying the trustworthiness of network connections on mobile devices.
+    *   **Android Automation & Game Testing:** Tools like [[phontrol]] (source: wiki/sources/descriptions/tamler__phontrol.md) that offer lightweight, Rust-based ADB TCP protocol control, local OCR, and rolling game dashcam (Unity/Godot) to enable agentic mobile game testing and QA diagnostics via MCP.
 
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.

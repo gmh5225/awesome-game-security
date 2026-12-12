@@ -4,7 +4,8 @@ kind: concept
 topics: [game-development, anti-cheat]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-09
+  - wiki/sources/descriptions/tamler__phontrol.md
+updated: 2026-12-12
 confidence: medium
 ---
 
@@ -17,6 +18,7 @@ Game testing is a crucial phase in game development to ensure quality, performan
 *   **Security Testing:** Probing for vulnerabilities, exploits, and anti-cheat bypasses.
 
 ## Relevant Tools and Concepts
+*   [[phontrol]]: Rust-based lightweight Android automation CLI and MCP server featuring a rolling game dashcam (Unity/Godot), pixel sampling, and template matching for agentic mobile game testing. (source: wiki/sources/descriptions/tamler__phontrol.md)
 *   `UnityTech/GamesTestAutomationExample`: Ideas on how to do Test Automation in Games (Unity).
 *   `UnityAutomatedQAExamples`: Unity Automated QA Guidebook.
 *   `Airtest`: UI Automation Framework.
