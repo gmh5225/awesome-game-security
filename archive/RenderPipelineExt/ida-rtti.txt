@@ -1,0 +1,4242 @@
+Project Path: arc_RenderPipelineExt_ida-rtti_u2lf9jpz
+
+Source Tree:
+
+```txt
+arc_RenderPipelineExt_ida-rtti_u2lf9jpz
+├── CMakeLists.txt
+├── CMakePresets.json
+├── IdaRtti
+│   ├── CMakeLists.txt
+│   ├── Exports.map
+│   ├── Resources
+│   │   └── IconData.hpp.in
+│   └── Source
+│       ├── Annotate.cpp
+│       ├── Annotate.hpp
+│       ├── Cache.cpp
+│       ├── Cache.hpp
+│       ├── ClassList.cpp
+│       ├── ClassList.hpp
+│       ├── Image.cpp
+│       ├── Image.hpp
+│       ├── Itanium.cpp
+│       ├── Itanium.hpp
+│       ├── Model.cpp
+│       ├── Model.hpp
+│       ├── Msvc.cpp
+│       ├── Msvc.hpp
+│       ├── Plugin.cpp
+│       ├── Types.hpp
+│       ├── VTables.cpp
+│       └── VTables.hpp
+├── LICENSE
+├── README.md
+├── STYLE.md
+├── cmake
+│   ├── IdaRttiOptions.cmake
+│   ├── IdaSdk.cmake
+│   └── Toolchains
+│       └── Windows-ClangCl.cmake
+├── scripts
+│   └── lint.py
+└── tests
+    └── Sample.cpp
+
+```
+
+`CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 4.5)
+project(IdaRtti LANGUAGES CXX)
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
+include(cmake/IdaSdk.cmake)
+include(cmake/IdaRttiOptions.cmake)
+
+add_subdirectory(IdaRtti)
+
+set(sharedCompileCommands "${CMAKE_SOURCE_DIR}/build/compile_commands.json")
+
+if(NOT CMAKE_BINARY_DIR STREQUAL "${CMAKE_SOURCE_DIR}/build")
+  file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/build")
+  file(CREATE_LINK "${CMAKE_BINARY_DIR}/compile_commands.json" "${sharedCompileCommands}" SYMBOLIC)
+endif()
+
+```
+
+`CMakePresets.json`:
+
+```json
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux",
+      "displayName": "Linux x64 (host compiler)",
+      "inherits": "base",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+    },
+    {
+      "name": "linux-gcc",
+      "displayName": "Linux x64 (GCC)",
+      "inherits": "linux",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
+    },
+    {
+      "name": "linux-clang",
+      "displayName": "Linux x64 (Clang)",
+      "inherits": "linux",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "clang++" }
+    },
+    {
+      "name": "linux-debug",
+      "displayName": "Linux x64 (debug)",
+      "inherits": "linux",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "windows-cross",
+      "displayName": "Windows x64 (clang-cl + xwin, from Linux)",
+      "inherits": "base",
+      "toolchainFile": "${sourceDir}/cmake/Toolchains/Windows-ClangCl.cmake",
+      "condition": { "type": "notEquals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows",
+      "displayName": "Windows x64 (MSVC)",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "cl" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "windows-clang-cl",
+      "displayName": "Windows x64 (clang-cl)",
+      "inherits": "windows",
+      "cacheVariables": { "CMAKE_CXX_COMPILER": "clang-cl" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "linux", "configurePreset": "linux" },
+    { "name": "linux-gcc", "configurePreset": "linux-gcc" },
+    { "name": "linux-clang", "configurePreset": "linux-clang" },
+    { "name": "linux-debug", "configurePreset": "linux-debug" },
+    { "name": "windows-cross", "configurePreset": "windows-cross" },
+    { "name": "windows", "configurePreset": "windows" },
+    { "name": "windows-clang-cl", "configurePreset": "windows-clang-cl" }
+  ]
+}
+
+```
+
+`IdaRtti/CMakeLists.txt`:
+
+```txt
+add_library(IdaRtti SHARED
+  Source/Annotate.cpp
+  Source/Cache.cpp
+  Source/ClassList.cpp
+  Source/Image.cpp
+  Source/Itanium.cpp
+  Source/Model.cpp
+  Source/Msvc.cpp
+  Source/Plugin.cpp
+  Source/VTables.cpp
+)
+
+file(READ Resources/Icon.png iconHex HEX)
+string(LENGTH "${iconHex}" iconHexLength)
+math(EXPR iconSize "${iconHexLength} / 2")
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," iconBytes "${iconHex}")
+configure_file(Resources/IconData.hpp.in Generated/IconData.hpp @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS Resources/Icon.png)
+
+target_include_directories(IdaRtti PRIVATE Source "${CMAKE_CURRENT_BINARY_DIR}/Generated")
+target_link_libraries(IdaRtti PRIVATE idasdk::plugin IdaRtti::Options)
+
+set_target_properties(IdaRtti PROPERTIES
+  PREFIX ""
+  OUTPUT_NAME ida-rtti
+  CXX_VISIBILITY_PRESET hidden
+  VISIBILITY_INLINES_HIDDEN ON
+)
+
+if(IDA_NT)
+  target_link_options(IdaRtti PRIVATE /SUBSYSTEM:WINDOWS /MANIFEST:NO)
+else()
+  target_link_options(IdaRtti PRIVATE
+    -static-libstdc++
+    -static-libgcc
+    -Wl,--no-undefined
+    -Wl,--exclude-libs,ALL
+    -Wl,--gc-sections
+    "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/Exports.map"
+  )
+  target_compile_options(IdaRtti PRIVATE -ffunction-sections -fdata-sections)
+  set_property(TARGET IdaRtti APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Exports.map")
+endif()
+
+install(FILES $<TARGET_FILE:IdaRtti> DESTINATION plugins)
+
+```
+
+`IdaRtti/Exports.map`:
+
+```map
+{
+  global: PLUGIN;
+  local: *;
+};
+
+```
+
+`IdaRtti/Resources/IconData.hpp.in`:
+
+```in
+#pragma once
+
+#include <array>
+
+#include "Types.hpp"
+
+namespace rtti {
+
+constexpr std::array<u8, @iconSize@> kIconPng = {@iconBytes@};
+
+}
+
+```
+
+`IdaRtti/Source/Annotate.cpp`:
+
+```cpp
+#include "Annotate.hpp"
+
+#include <algorithm>
+#include <format>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+
+#include <xref.hpp>
+
+#include <bytes.hpp>
+#include <funcs.hpp>
+#include <kernwin.hpp>
+#include <lines.hpp>
+#include <name.hpp>
+#include <offset.hpp>
+#include <typeinf.hpp>
+
+namespace rtti {
+namespace {
+
+class Annotator {
+public:
+    Annotator(const Image& image, const ScanResult& result, const AnnotateOptions& options);
+
+    ScanOutcome Run();
+
+private:
+    void DeclareTypes() const;
+    void ApplyStruct(ea_t address, const char* type) const;
+    void MakePointer(ea_t address) const;
+    void MakeRva(ea_t address) const;
+    void MakeString(ea_t address) const;
+    void Name(ea_t address, const std::string& name) const;
+    std::string Body(usize classIndex) const;
+    std::string Scope(const VTable* vtable) const;
+    ScanOutcome AnnotateMsvc();
+    ScanOutcome AnnotateItanium();
+    ScanOutcome AnnotateVTables();
+    void AnnotateVTable(const VTable& vtable);
+    void DescribeAbove(const VTable& vtable) const;
+    void CommentSlot(ea_t entry, u32 slot) const;
+
+    const Image& m_image;
+    const ScanResult& m_result;
+    const AnnotateOptions& m_options;
+    std::unordered_map<ea_t, const VTable*> m_vtableByLocator;
+};
+
+std::string Encode(i64 value) {
+    std::string out = value < 0 ? "?" : "";
+    u64 magnitude = value < 0 ? u64{0} - static_cast<u64>(value) : static_cast<u64>(value);
+
+    if (magnitude == 0) {
+        return out + "A@";
+    }
+
+    if (magnitude <= 10) {
+        return out + static_cast<char>('0' + magnitude - 1);
+    }
+
+    std::string digits;
+
+    while (magnitude != 0) {
+        digits.insert(digits.begin(), static_cast<char>('A' + (magnitude & 0xF)));
+        magnitude >>= 4;
+    }
+
+    return out + digits + '@';
+}
+
+bool IsDeduplicatedRttiName(std::string_view name) {
+    const usize suffix = name.find_last_of('_');
+
+    if (!name.starts_with("??_") || suffix == std::string_view::npos || suffix + 1 == name.size()) {
+        return false;
+    }
+
+    return std::ranges::all_of(name.substr(suffix + 1),
+                               [](char c) { return c >= '0' && c <= '9'; });
+}
+
+std::string_view StripSlotLabel(std::string_view comment) {
+    if (comment.starts_with("MSVC vtable for ") || comment.starts_with("Itanium vtable for ")) {
+        return {};
+    }
+
+    std::string_view rest = comment;
+
+    if (!rest.starts_with('[')) {
+        return comment;
+    }
+
+    rest.remove_prefix(1);
+    const usize digits = rest.find_first_not_of("0123456789");
+
+    if (digits == 0 || digits == std::string_view::npos ||
+        !rest.substr(digits).starts_with("] +0x")) {
+        return comment;
+    }
+
+    rest.remove_prefix(digits + 5);
+    const usize hex = std::min(rest.find_first_not_of("0123456789abcdefABCDEF"), rest.size());
+
+    if (hex == 0) {
+        return comment;
+    }
+
+    rest.remove_prefix(hex);
+    return rest.starts_with(' ') ? rest.substr(1) : rest;
+}
+
+bool Cancelled(usize index) {
+    constexpr usize kCancelCheckInterval = 256;
+
+    return index % kCancelCheckInterval == 0 && user_cancelled();
+}
+
+Annotator::Annotator(const Image& image, const ScanResult& result, const AnnotateOptions& options)
+    : m_image(image),
+      m_result(result),
+      m_options(options) {
+    for (const VTable& vtable : m_result.vtables) {
+        m_vtableByLocator.emplace(vtable.locator, &vtable);
+    }
+}
+
+ScanOutcome Annotator::Run() {
+    if (m_options.applyTypes) {
+        DeclareTypes();
+    }
+
+    if (AnnotateMsvc() == ScanOutcome::Cancelled || AnnotateItanium() == ScanOutcome::Cancelled) {
+        return ScanOutcome::Cancelled;
+    }
+
+    return AnnotateVTables();
+}
+
+void Annotator::DeclareTypes() const {
+    constexpr const char* kDeclarations = R"(
+struct RttiTypeDescriptor { void *pVFTable; void *spare; };
+struct RttiPmd { int mdisp; int pdisp; int vdisp; };
+struct RttiCompleteObjectLocator {
+  unsigned int signature;
+  unsigned int offset;
+  unsigned int cdOffset;
+  int __offset(OFF32|RVAOFF) pTypeDescriptor;
+  int __offset(OFF32|RVAOFF) pClassDescriptor;
+  int __offset(OFF32|RVAOFF) pSelf;
+};
+struct RttiClassHierarchyDescriptor {
+  unsigned int signature;
+  unsigned int attributes;
+  unsigned int numBaseClasses;
+  int __offset(OFF32|RVAOFF) pBaseClassArray;
+};
+struct RttiBaseClassDescriptor {
+  int __offset(OFF32|RVAOFF) pTypeDescriptor;
+  unsigned int numContainedBases;
+  RttiPmd where;
+  unsigned int attributes;
+};
+struct RttiBaseClassDescriptorEx {
+  int __offset(OFF32|RVAOFF) pTypeDescriptor;
+  unsigned int numContainedBases;
+  RttiPmd where;
+  unsigned int attributes;
+  int __offset(OFF32|RVAOFF) pClassDescriptor;
+};
+struct RttiClassTypeInfo { void *vtable; const char *name; };
+struct RttiSiClassTypeInfo { void *vtable; const char *name; const RttiClassTypeInfo *baseType; };
+struct RttiVmiClassTypeInfo {
+  void *vtable;
+  const char *name;
+  unsigned int flags;
+  unsigned int baseCount;
+};
+struct RttiBaseClassTypeInfo { const RttiClassTypeInfo *baseType; long long offsetFlags; };
+)";
+
+    if (parse_decls(nullptr, kDeclarations, msg, HTI_DCL) != 0) {
+        msg("IDA RTTI: failed to declare the RTTI structure types\n");
+    }
+}
+
+void Annotator::ApplyStruct(ea_t address, const char* type) const {
+    if (!m_options.applyTypes) {
+        return;
+    }
+
+    tinfo_t info;
+
+    if (!info.get_named_type(nullptr, type)) {
+        return;
+    }
+
+    const usize size = info.get_size();
+    del_items(address, DELIT_SIMPLE, size);
+    create_struct(address, size, info.get_tid(), true);
+    apply_tinfo(address, info, TINFO_DEFINITE);
+}
+
+void Annotator::MakePointer(ea_t address) const {
+    if (!m_options.applyTypes) {
+        return;
+    }
+
+    create_qword(address, sizeof(u64), true);
+    op_plain_offset(address, 0, 0);
+}
+
+void Annotator::MakeRva(ea_t address) const {
+    if (!m_options.applyTypes) {
+        return;
+    }
+
+    create_dword(address, sizeof(u32), true);
+    op_offset(address, 0, REF_OFF32 | REFINFO_RVAOFF, BADADDR, m_image.Base());
+}
+
+void Annotator::MakeString(ea_t address) const {
+    if (m_options.applyTypes) {
+        create_strlit(address, 0, STRTYPE_C);
+    }
+}
+
+void Annotator::Name(ea_t address, const std::string& name) const {
+    if (!m_options.applyNames) {
+        return;
+    }
+
+    if (has_user_name(get_flags(address))) {
+        const qstring existing = get_name(address);
+        const std::string_view text(existing.c_str(), existing.length());
+
+        if (text == name || !IsDeduplicatedRttiName(text)) {
+            return;
+        }
+    }
+
+    if (!set_name(address, name.c_str(), SN_NOWARN | SN_NOCHECK)) {
+        set_name(address, name.c_str(), SN_NOWARN | SN_NOCHECK | SN_FORCE);
+    }
+}
+
+std::string Annotator::Body(usize classIndex) const {
+    return m_result.classes[classIndex].mangled.substr(4);
+}
+
+std::string Annotator::Scope(const VTable* vtable) const {
+    if (vtable == nullptr || vtable->subobjectIndex == kNoClass) {
+        return "6B@";
+    }
+
+    return "6B" + Body(vtable->subobjectIndex) + "@";
+}
+
+ScanOutcome Annotator::AnnotateMsvc() {
+    constexpr usize kNameOffset = 2 * sizeof(u64);
+
+    for (usize index = 0; index < m_result.classes.size(); ++index) {
+        const ClassInfo& info = m_result.classes[index];
+
+        if (Cancelled(index)) {
+            return ScanOutcome::Cancelled;
+        }
+
+        if (info.abi != Abi::Msvc) {
+            continue;
+        }
+
+        ApplyStruct(info.typeInfo, "RttiTypeDescriptor");
+        MakeString(info.typeInfo + kNameOffset);
+        Name(info.typeInfo, "??_R0" + info.mangled.substr(1) + "@8");
+    }
+
+    for (usize index = 0; index < m_result.msvcLocators.size(); ++index) {
+        const MsvcLocator& locator = m_result.msvcLocators[index];
+
+        if (Cancelled(index)) {
+            return ScanOutcome::Cancelled;
+        }
+
+        auto vtable = m_vtableByLocator.find(locator.address);
+        ApplyStruct(locator.address, "RttiCompleteObjectLocator");
+        Name(locator.address,
+             "??_R4" + Body(locator.classIndex) +
+                 Scope(vtable != m_vtableByLocator.end() ? vtable->second : nullptr));
+    }
+
+    for (usize index = 0; index < m_result.msvcHierarchies.size(); ++index) {
+        const MsvcHierarchy& hierarchy = m_result.msvcHierarchies[index];
+
+        if (Cancelled(index)) {
+            return ScanOutcome::Cancelled;
+        }
+
+        ApplyStruct(hierarchy.address, "RttiClassHierarchyDescriptor");
+        Name(hierarchy.address, "??_R3" + Body(hierarchy.classIndex) + "8");
+
+        for (usize slot = 0; slot < hierarchy.descriptors.size(); ++slot) {
+            MakeRva(hierarchy.baseArray + slot * sizeof(u32));
+        }
+
+        Name(hierarchy.baseArray, "??_R2" + Body(hierarchy.classIndex) + "8");
+    }
+
+    for (usize index = 0; index < m_result.msvcBaseDescriptors.size(); ++index) {
+        const MsvcBaseDescriptor& descriptor = m_result.msvcBaseDescriptors[index];
+
+        if (Cancelled(index)) {
+            return ScanOutcome::Cancelled;
+        }
+
+        ApplyStruct(descriptor.address,
+                    descriptor.hierarchy != BADADDR ? "RttiBaseClassDescriptorEx"
+                                                    : "RttiBaseClassDescriptor");
+        Name(descriptor.address,
+             "??_R1" + Encode(descriptor.memberOffset) + Encode(descriptor.vbtableOffset) +
+                 Encode(descriptor.vbtableIndex) + Encode(descriptor.attributes) +
+                 Body(descriptor.classIndex) + "8");
+    }
+
+    return ScanOutcome::Completed;
+}
+
+ScanOutcome Annotator::AnnotateItanium() {
+    constexpr usize kVmiHeaderSize = 24;
+    constexpr usize kVmiBaseSize = 16;
+
+    for (usize index = 0; index < m_result.itaniumTypeInfos.size(); ++index) {
+        const ItaniumTypeInfo& typeInfo = m_result.itaniumTypeInfos[index];
+        const ClassInfo& info = m_result.classes[typeInfo.classIndex];
+
+        if (Cancelled(index)) {
+            return ScanOutcome::Cancelled;
+        }
+
+        switch (typeInfo.kind) {
+        case ItaniumKind::Class:
+            ApplyStruct(typeInfo.address, "RttiClassTypeInfo");
+            break;
+        case ItaniumKind::Single:
+            ApplyStruct(typeInfo.address, "RttiSiClassTypeInfo");
+            break;
+        case ItaniumKind::Multiple:
+            ApplyStruct(typeInfo.address, "RttiVmiClassTypeInfo");
+
+            for (u32 slot = 0; slot < typeInfo.baseCount; ++slot) {
+                ApplyStruct(typeInfo.address + kVmiHeaderSize + slot * kVmiBaseSize,
+                            "RttiBaseClassTypeInfo");
+            }
+
+            break;
+        }
+
+        MakeString(typeInfo.name);
+        Name(typeInfo.address, "_ZTI" + info.mangled);
+        Name(typeInfo.name, "_ZTS" + info.mangled);
+    }
+
+    return ScanOutcome::Completed;
+}
+
+ScanOutcome Annotator::AnnotateVTables() {
+    for (usize index = 0; index < m_result.vtables.size(); ++index) {
+        if (Cancelled(index)) {
+            return ScanOutcome::Cancelled;
+        }
+
+        AnnotateVTable(m_result.vtables[index]);
+    }
+
+    return ScanOutcome::Completed;
+}
+
+void Annotator::AnnotateVTable(const VTable& vtable) {
+    const ClassInfo& info = m_result.classes[vtable.classIndex];
+
+    if (info.abi == Abi::Msvc) {
+        MakePointer(vtable.address - sizeof(u64));
+        Name(vtable.address, "??_7" + Body(vtable.classIndex) + Scope(&vtable));
+    } else {
+        if (m_options.applyTypes) {
+            create_qword(vtable.locator, sizeof(u64), true);
+        }
+
+        MakePointer(vtable.locator + sizeof(u64));
+
+        if (vtable.offset == 0 && !info.virtualInheritance) {
+            Name(vtable.locator, "_ZTV" + info.mangled);
+        }
+    }
+
+    if (m_options.addComments) {
+        DescribeAbove(vtable);
+    }
+
+    for (u32 slot = 0; slot < vtable.methodCount; ++slot) {
+        const ea_t entry = vtable.address + slot * sizeof(u64);
+        MakePointer(entry);
+        CommentSlot(entry, slot);
+
+        const ea_t target = m_image.ReadU64(entry).value_or(BADADDR);
+        const Segment* segment = m_image.Find(target);
+
+        if (m_options.createFunctions && segment != nullptr && segment->kind == SegmentKind::Code &&
+            get_func_start(target) == BADADDR) {
+            add_func(target);
+        }
+    }
+}
+
+void Annotator::DescribeAbove(const VTable& vtable) const {
+    const std::string description = DescribeVTable(m_result, vtable);
+    i32 line = E_PREV;
+
+    for (auto part : std::views::split(description, '\n')) {
+        const std::string text(part.begin(), part.end());
+        update_extra_cmt(vtable.address, line++, text.c_str());
+    }
+}
+
+void Annotator::CommentSlot(ea_t entry, u32 slot) const {
+    qstring existing;
+    get_cmt(&existing, entry, false);
+
+    const std::string_view kept = StripSlotLabel({existing.c_str(), existing.length()});
+    std::string comment;
+
+    if (m_options.numberSlots) {
+        comment = std::format("[{}] +{:#x}", slot, slot * sizeof(u64));
+    }
+
+    if (!kept.empty()) {
+        comment += comment.empty() ? "" : " ";
+        comment += kept;
+    }
+
+    if (comment != std::string_view(existing.c_str(), existing.length())) {
+        set_cmt(entry, comment.c_str(), false);
+    }
+}
+
+}
+
+ScanOutcome Annotate(const Image& image, const ScanResult& result, const AnnotateOptions& options) {
+    return Annotator(image, result, options).Run();
+}
+
+}
+
+```
+
+`IdaRtti/Source/Annotate.hpp`:
+
+```hpp
+#pragma once
+
+#include "Image.hpp"
+#include "Model.hpp"
+
+namespace rtti {
+
+struct AnnotateOptions {
+    bool applyTypes;
+    bool applyNames;
+    bool addComments;
+    bool numberSlots;
+    bool createFunctions;
+};
+
+ScanOutcome Annotate(const Image& image, const ScanResult& result, const AnnotateOptions& options);
+
+}
+
+```
+
+`IdaRtti/Source/Cache.cpp`:
+
+```cpp
+#include "Cache.hpp"
+
+#include <cstring>
+#include <string_view>
+
+#include <netnode.hpp>
+
+namespace rtti::cache {
+namespace {
+
+constexpr const char* kNodeName = "$ ida-rtti";
+constexpr u32 kVersion = 1;
+constexpr uchar kTag = 'R';
+
+class Writer {
+public:
+    template <typename T> void Put(T value);
+    void PutString(std::string_view text);
+    const std::vector<u8>& Bytes() const;
+
+private:
+    std::vector<u8> m_bytes;
+};
+
+class Reader {
+public:
+    explicit Reader(std::span<const u8> bytes);
+
+    template <typename T> std::optional<T> Take();
+    std::optional<std::string> TakeString();
+    bool Finished() const;
+
+private:
+    std::span<const u8> m_bytes;
+};
+
+template <typename T> void Writer::Put(T value) {
+    const usize offset = m_bytes.size();
+    m_bytes.resize(offset + sizeof(T));
+    std::memcpy(m_bytes.data() + offset, &value, sizeof(T));
+}
+
+void Writer::PutString(std::string_view text) {
+    Put(static_cast<u32>(text.size()));
+    m_bytes.insert(m_bytes.end(), text.begin(), text.end());
+}
+
+const std::vector<u8>& Writer::Bytes() const {
+    return m_bytes;
+}
+
+Reader::Reader(std::span<const u8> bytes)
+    : m_bytes(bytes) {}
+
+template <typename T> std::optional<T> Reader::Take() {
+    if (m_bytes.size() < sizeof(T)) {
+        return std::nullopt;
+    }
+
+    T value;
+    std::memcpy(&value, m_bytes.data(), sizeof(T));
+    m_bytes = m_bytes.subspan(sizeof(T));
+    return value;
+}
+
+std::optional<std::string> Reader::TakeString() {
+    const std::optional<u32> length = Take<u32>();
+
+    if (!length || m_bytes.size() < *length) {
+        return std::nullopt;
+    }
+
+    std::string text(reinterpret_cast<const char*>(m_bytes.data()), *length);
+    m_bytes = m_bytes.subspan(*length);
+    return text;
+}
+
+bool Reader::Finished() const {
+    return m_bytes.empty();
+}
+
+}
+
+void Save(std::span<const ClassRow> rows) {
+    Writer writer;
+    writer.Put(kVersion);
+    writer.Put(static_cast<u64>(rows.size()));
+
+    for (const ClassRow& row : rows) {
+        writer.Put(static_cast<u64>(row.address));
+
+        for (const std::string& column : row.columns) {
+            writer.PutString(column);
+        }
+    }
+
+    netnode node(kNodeName, 0, true);
+    node.delblob(0, kTag);
+    node.setblob(writer.Bytes().data(), writer.Bytes().size(), 0, kTag);
+}
+
+std::optional<std::vector<ClassRow>> Load() {
+    netnode node(kNodeName);
+    bytevec_t blob;
+
+    if (node == BADNODE || node.getblob(&blob, 0, kTag) < 0) {
+        return std::nullopt;
+    }
+
+    Reader reader({blob.begin(), blob.size()});
+
+    if (reader.Take<u32>() != kVersion) {
+        return std::nullopt;
+    }
+
+    const std::optional<u64> count = reader.Take<u64>();
+
+    if (!count) {
+        return std::nullopt;
+    }
+
+    std::vector<ClassRow> rows;
+
+    for (u64 index = 0; index < *count; ++index) {
+        const std::optional<u64> address = reader.Take<u64>();
+
+        if (!address) {
+            return std::nullopt;
+        }
+
+        ClassRow row{.address = *address, .columns = {}};
+
+        for (std::string& column : row.columns) {
+            std::optional<std::string> text = reader.TakeString();
+
+            if (!text) {
+                return std::nullopt;
+            }
+
+            column = std::move(*text);
+        }
+
+        rows.push_back(std::move(row));
+    }
+
+    return reader.Finished() ? std::optional(std::move(rows)) : std::nullopt;
+}
+
+}
+
+```
+
+`IdaRtti/Source/Cache.hpp`:
+
+```hpp
+#pragma once
+
+#include <optional>
+#include <span>
+#include <vector>
+
+#include "ClassList.hpp"
+
+namespace rtti::cache {
+
+void Save(std::span<const ClassRow> rows);
+std::optional<std::vector<ClassRow>> Load();
+
+}
+
+```
+
+`IdaRtti/Source/ClassList.cpp`:
+
+```cpp
+#include "ClassList.hpp"
+
+#include <array>
+#include <format>
+#include <string>
+#include <vector>
+
+#include <kernwin.hpp>
+
+namespace rtti {
+namespace {
+
+constexpr const char* kTitle = "RTTI classes";
+constexpr std::array<i32, kClassColumnCount> kWidths = {
+    CHCOL_EA | 16,
+    CHCOL_DEC | 7,
+    4,
+    7,
+    40,
+    30,
+    80,
+};
+constexpr std::array<const char*, kClassColumnCount> kHeaders = {
+    "Address",
+    "Methods",
+    "Flags",
+    "ABI",
+    "Class",
+    "Subobject",
+    "Hierarchy",
+};
+
+class ClassList final : public chooser_t {
+public:
+    explicit ClassList(std::vector<ClassRow> rows);
+
+    size_t idaapi get_count() const override;
+    void idaapi get_row(qstrvec_t* out,
+                        i32* outIcon,
+                        chooser_item_attrs_t* outAttributes,
+                        size_t index) const override;
+    ea_t idaapi get_ea(size_t index) const override;
+
+private:
+    std::vector<ClassRow> m_rows;
+};
+
+ClassList::ClassList(std::vector<ClassRow> rows)
+    : chooser_t(CH_RESTORE | CH_QFLT,
+                static_cast<i32>(kClassColumnCount),
+                kWidths.data(),
+                kHeaders.data(),
+                kTitle),
+      m_rows(std::move(rows)) {}
+
+size_t idaapi ClassList::get_count() const {
+    return m_rows.size();
+}
+
+void idaapi ClassList::get_row(qstrvec_t* out,
+                               i32* outIcon,
+                               chooser_item_attrs_t* outAttributes,
+                               size_t index) const {
+    const ClassRow& row = m_rows[index];
+
+    for (usize column = 0; column < kClassColumnCount; ++column) {
+        (*out)[column] = row.columns[column].c_str();
+    }
+
+    *outIcon = -1;
+    outAttributes->flags = 0;
+}
+
+ea_t idaapi ClassList::get_ea(size_t index) const {
+    return m_rows[index].address;
+}
+
+}
+
+std::vector<ClassRow> BuildClassRows(const ScanResult& result) {
+    std::vector<ClassRow> rows;
+    std::vector<bool> hasVTable(result.classes.size(), false);
+
+    for (const VTable& vtable : result.vtables) {
+        const ClassInfo& info = result.classes[vtable.classIndex];
+        hasVTable[vtable.classIndex] = true;
+
+        rows.push_back(ClassRow{
+            .address = vtable.address,
+            .columns = {std::format("{:X}", vtable.address),
+                        std::to_string(vtable.methodCount),
+                        InheritanceFlags(info),
+                        AbiName(info.abi),
+                        info.name,
+                        DescribeSubobject(result, vtable),
+                        DescribeHierarchy(result, info)},
+        });
+    }
+
+    for (usize index = 0; index < result.classes.size(); ++index) {
+        const ClassInfo& info = result.classes[index];
+
+        if (hasVTable[index] || info.isExternal) {
+            continue;
+        }
+
+        rows.push_back(ClassRow{
+            .address = info.typeInfo,
+            .columns = {std::format("{:X}", info.typeInfo),
+                        "",
+                        InheritanceFlags(info),
+                        AbiName(info.abi),
+                        info.name,
+                        "",
+                        DescribeHierarchy(result, info)},
+        });
+    }
+
+    return rows;
+}
+
+void ShowClassList(std::vector<ClassRow> rows) {
+    if (TWidget* existing = find_widget(kTitle); existing != nullptr) {
+        close_widget(existing, 0);
+    }
+
+    auto* list = new ClassList(std::move(rows));
+    list->choose(0);
+}
+
+}
+
+```
+
+`IdaRtti/Source/ClassList.hpp`:
+
+```hpp
+#pragma once
+
+#include <array>
+#include <string>
+#include <vector>
+
+#include "Model.hpp"
+
+namespace rtti {
+
+constexpr usize kClassColumnCount = 7;
+
+struct ClassRow {
+    ea_t address;
+    std::array<std::string, kClassColumnCount> columns;
+};
+
+std::vector<ClassRow> BuildClassRows(const ScanResult& result);
+void ShowClassList(std::vector<ClassRow> rows);
+
+}
+
+```
+
+`IdaRtti/Source/Image.cpp`:
+
+```cpp
+#include "Image.hpp"
+
+#include <algorithm>
+
+#include <bytes.hpp>
+#include <nalt.hpp>
+#include <segment.hpp>
+
+namespace rtti {
+namespace {
+
+SegmentKind Classify(const segment_info_t& segment) {
+    if (segment.get_type() == SEG_XTRN) {
+        return SegmentKind::Extern;
+    }
+
+    if (segment.get_type() == SEG_BSS) {
+        return SegmentKind::Uninitialized;
+    }
+
+    if (segment.get_type() == SEG_CODE || (segment.get_perm() & SEGPERM_EXEC) != 0) {
+        return SegmentKind::Code;
+    }
+
+    return SegmentKind::Data;
+}
+
+}
+
+bool Segment::Contains(ea_t ea) const {
+    return ea >= start && ea < end;
+}
+
+Image Image::Capture() {
+    Image image;
+    image.m_base = get_imagebase();
+
+    const i32 count = get_segm_qty();
+    image.m_segments.reserve(static_cast<usize>(std::max(count, 0)));
+
+    for (i32 index = 0; index < count; ++index) {
+        segment_info_t segment;
+
+        if (!get_segment_info_by_num(&segment, index)) {
+            continue;
+        }
+
+        Segment captured{segment.start_ea, segment.end_ea, Classify(segment), {}};
+
+        if (captured.kind == SegmentKind::Data) {
+            captured.bytes.resize(segment.size());
+            const ssize_t read = get_bytes(captured.bytes.data(),
+                                           static_cast<ssize_t>(captured.bytes.size()),
+                                           captured.start,
+                                           GMB_READALL);
+            captured.bytes.resize(static_cast<usize>(std::max<ssize_t>(read, 0)));
+        }
+
+        image.m_segments.push_back(std::move(captured));
+    }
+
+    std::ranges::sort(image.m_segments, {}, &Segment::start);
+    return image;
+}
+
+ea_t Image::Base() const {
+    return m_base;
+}
+
+std::span<const Segment> Image::Segments() const {
+    return m_segments;
+}
+
+const Segment* Image::Find(ea_t ea) const {
+    auto after = std::ranges::upper_bound(m_segments, ea, {}, &Segment::start);
+
+    if (after == m_segments.begin()) {
+        return nullptr;
+    }
+
+    const Segment& candidate = *std::prev(after);
+    return candidate.Contains(ea) ? &candidate : nullptr;
+}
+
+bool Image::IsMapped(ea_t ea) const {
+    return Find(ea) != nullptr;
+}
+
+bool Image::IsData(ea_t ea) const {
+    const Segment* segment = Find(ea);
+    return segment != nullptr && segment->kind == SegmentKind::Data;
+}
+
+bool Image::IsCallable(ea_t ea) const {
+    const Segment* segment = Find(ea);
+    return segment != nullptr &&
+           (segment->kind == SegmentKind::Code || segment->kind == SegmentKind::Extern);
+}
+
+std::optional<u32> Image::ReadU32(ea_t ea) const {
+    const Segment* segment = Find(ea);
+    return segment != nullptr ? segment->Read<u32>(ea) : std::nullopt;
+}
+
+std::optional<i32> Image::ReadI32(ea_t ea) const {
+    const Segment* segment = Find(ea);
+    return segment != nullptr ? segment->Read<i32>(ea) : std::nullopt;
+}
+
+std::optional<u64> Image::ReadU64(ea_t ea) const {
+    const Segment* segment = Find(ea);
+    return segment != nullptr ? segment->Read<u64>(ea) : std::nullopt;
+}
+
+std::optional<i64> Image::ReadI64(ea_t ea) const {
+    const Segment* segment = Find(ea);
+    return segment != nullptr ? segment->Read<i64>(ea) : std::nullopt;
+}
+
+std::optional<std::string_view> Image::ReadCString(ea_t ea, usize maxLength) const {
+    const Segment* segment = Find(ea);
+
+    if (segment == nullptr || ea - segment->start >= segment->bytes.size()) {
+        return std::nullopt;
+    }
+
+    const usize offset = ea - segment->start;
+    const usize available = std::min(segment->bytes.size() - offset, maxLength + 1);
+    const char* text = reinterpret_cast<const char*>(segment->bytes.data() + offset);
+    const void* terminator = std::memchr(text, 0, available);
+
+    if (terminator == nullptr) {
+        return std::nullopt;
+    }
+
+    return std::string_view(text, static_cast<const char*>(terminator));
+}
+
+}
+
+```
+
+`IdaRtti/Source/Image.hpp`:
+
+```hpp
+#pragma once
+
+#include <cstring>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <vector>
+
+#include <ida.hpp>
+
+#include "Types.hpp"
+
+namespace rtti {
+
+enum class SegmentKind : u8 {
+    Data,
+    Code,
+    Extern,
+    Uninitialized,
+};
+
+struct Segment {
+    ea_t start;
+    ea_t end;
+    SegmentKind kind;
+    std::vector<u8> bytes;
+
+    bool Contains(ea_t ea) const;
+
+    template <typename T> std::optional<T> Read(ea_t ea) const;
+};
+
+class Image {
+public:
+    static Image Capture();
+
+    ea_t Base() const;
+    std::span<const Segment> Segments() const;
+    const Segment* Find(ea_t ea) const;
+    bool IsMapped(ea_t ea) const;
+    bool IsData(ea_t ea) const;
+    bool IsCallable(ea_t ea) const;
+    std::optional<u32> ReadU32(ea_t ea) const;
+    std::optional<i32> ReadI32(ea_t ea) const;
+    std::optional<u64> ReadU64(ea_t ea) const;
+    std::optional<i64> ReadI64(ea_t ea) const;
+    std::optional<std::string_view> ReadCString(ea_t ea, usize maxLength) const;
+
+private:
+    ea_t m_base = 0;
+    std::vector<Segment> m_segments;
+};
+
+template <typename T> std::optional<T> Segment::Read(ea_t ea) const {
+    if (ea < start || ea - start + sizeof(T) > bytes.size()) {
+        return std::nullopt;
+    }
+
+    T value;
+    std::memcpy(&value, bytes.data() + (ea - start), sizeof(T));
+    return value;
+}
+
+}
+
+```
+
+`IdaRtti/Source/Itanium.cpp`:
+
+```cpp
+#include "Itanium.hpp"
+
+#include <algorithm>
+#include <optional>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <unordered_set>
+
+#include <kernwin.hpp>
+#include <name.hpp>
+
+#include "VTables.hpp"
+
+namespace rtti::itanium {
+namespace {
+
+constexpr usize kCancelCheckInterval = 1 << 20;
+constexpr u32 kMaxBases = 1024;
+constexpr usize kTypeInfoHeaderSize = 2 * sizeof(u64);
+constexpr usize kVmiHeaderSize = kTypeInfoHeaderSize + 2 * sizeof(u32);
+constexpr usize kVmiBaseSize = 2 * sizeof(u64);
+
+enum class GroupKind : u8 {
+    Unknown,
+    Class,
+    Single,
+    Multiple,
+    Other,
+};
+
+struct Candidate {
+    ea_t address;
+    ea_t vptr;
+    ea_t name;
+    std::string_view mangled;
+};
+
+struct Group {
+    GroupKind kind;
+    std::vector<usize> members;
+};
+
+struct DirectBase {
+    usize classIndex;
+    i64 offset;
+    bool isVirtual;
+};
+
+class Scanner {
+public:
+    Scanner(const Image& image, ScanResult& result);
+
+    ScanOutcome Run();
+
+private:
+    ScanOutcome FindCandidates();
+    void ClassifyGroups();
+    void InferGroups();
+    bool LooksLikeSingle(const Candidate& candidate) const;
+    bool LooksLikeMultiple(const Candidate& candidate) const;
+    void CollectBaseTargets(const Candidate& candidate,
+                            GroupKind kind,
+                            std::unordered_set<ea_t>& targets) const;
+    void CreateTypeInfos();
+    std::optional<usize> ClassForBase(ea_t address);
+    void ResolveBases();
+    void Flatten(usize classIndex,
+                 i64 offset,
+                 u32 depth,
+                 bool inheritedVirtual,
+                 std::vector<BaseClass>& out) const;
+    ScanOutcome FindVTables();
+
+    const Image& m_image;
+    ScanResult& m_result;
+    std::vector<Candidate> m_candidates;
+    std::unordered_set<ea_t> m_candidateAddresses;
+    std::unordered_map<ea_t, Group> m_groups;
+    std::unordered_map<ea_t, usize> m_classes;
+    std::vector<std::vector<DirectBase>> m_directBases;
+};
+
+bool LooksLikeClassName(std::string_view text) {
+    if (text.starts_with('*')) {
+        text.remove_prefix(1);
+    }
+
+    if (text.size() < 2) {
+        return false;
+    }
+
+    const char first = text.front();
+
+    if (!((first >= '0' && first <= '9') || first == 'N' || first == 'S' || first == 'Z')) {
+        return false;
+    }
+
+    return std::ranges::all_of(text, [](char c) {
+        return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+               c == '_';
+    });
+}
+
+std::optional<std::string> Demangle(std::string_view mangled) {
+    constexpr std::string_view kPrefix = "`typeinfo name for'";
+
+    const std::string symbol = std::string("_ZTS").append(mangled);
+    qstring demangled;
+
+    if (demangle_name(&demangled, symbol.c_str(), 0) <= 0) {
+        return std::nullopt;
+    }
+
+    std::string_view text(demangled.c_str(), demangled.length());
+
+    if (!text.starts_with(kPrefix) || text.size() == kPrefix.size()) {
+        return std::nullopt;
+    }
+
+    text.remove_prefix(kPrefix.size());
+    return std::string(text);
+}
+
+GroupKind KindFromSymbol(ea_t vptr) {
+    const qstring name = get_name(vptr - kTypeInfoHeaderSize);
+    const std::string_view text(name.c_str(), name.length());
+
+    if (text.contains("__si_class_type_info")) {
+        return GroupKind::Single;
+    }
+
+    if (text.contains("__vmi_class_type_info")) {
+        return GroupKind::Multiple;
+    }
+
+    if (text.contains("__class_type_info")) {
+        return GroupKind::Class;
+    }
+
+    if (text.contains("__cxxabiv1")) {
+        return GroupKind::Other;
+    }
+
+    return GroupKind::Unknown;
+}
+
+bool IsConstructionVTable(ea_t address) {
+    constexpr u32 kLookBehind = 4;
+
+    for (u32 slot = 0; slot < kLookBehind; ++slot) {
+        const qstring name = get_name(address - slot * sizeof(u64));
+
+        if (!name.empty()) {
+            return name.starts_with("_ZTC");
+        }
+    }
+
+    return false;
+}
+
+Scanner::Scanner(const Image& image, ScanResult& result)
+    : m_image(image),
+      m_result(result) {}
+
+ScanOutcome Scanner::Run() {
+    if (FindCandidates() == ScanOutcome::Cancelled) {
+        return ScanOutcome::Cancelled;
+    }
+
+    ClassifyGroups();
+    CreateTypeInfos();
+    ResolveBases();
+    return FindVTables();
+}
+
+ScanOutcome Scanner::FindCandidates() {
+    constexpr u64 kNameMask = ~(u64{1} << 63);
+    constexpr usize kMaxNameLength = 4096;
+
+    for (const Segment& segment : m_image.Segments()) {
+        if (segment.kind != SegmentKind::Data) {
+            continue;
+        }
+
+        for (usize offset = 0; offset + kTypeInfoHeaderSize <= segment.bytes.size();
+             offset += sizeof(u64)) {
+            if (offset % kCancelCheckInterval == 0 && user_cancelled()) {
+                return ScanOutcome::Cancelled;
+            }
+
+            const ea_t address = segment.start + offset;
+            const u64 vptr = segment.Read<u64>(address).value_or(0);
+            const Segment* vptrSegment = vptr != 0 ? m_image.Find(vptr) : nullptr;
+
+            if (vptrSegment == nullptr || (vptrSegment->kind != SegmentKind::Data &&
+                                           vptrSegment->kind != SegmentKind::Extern)) {
+                continue;
+            }
+
+            const u64 name = segment.Read<u64>(address + sizeof(u64)).value_or(0) & kNameMask;
+            const std::optional<std::string_view> text = m_image.ReadCString(name, kMaxNameLength);
+
+            if (!text || !LooksLikeClassName(*text)) {
+                continue;
+            }
+
+            std::string_view mangled = *text;
+
+            if (mangled.starts_with('*')) {
+                mangled.remove_prefix(1);
+            }
+
+            m_groups[vptr].members.push_back(m_candidates.size());
+            m_candidateAddresses.insert(address);
+            m_candidates.push_back(Candidate{
+                .address = address,
+                .vptr = vptr,
+                .name = name,
+                .mangled = mangled,
+            });
+        }
+    }
+
+    return ScanOutcome::Completed;
+}
+
+void Scanner::ClassifyGroups() {
+    bool named = false;
+
+    for (auto& [vptr, group] : m_groups) {
+        group.kind = KindFromSymbol(vptr);
+        named = named || (group.kind != GroupKind::Unknown && group.kind != GroupKind::Other);
+    }
+
+    if (!named) {
+        InferGroups();
+    }
+}
+
+void Scanner::InferGroups() {
+    constexpr usize kMinimumMembers = 2;
+
+    Group* single = nullptr;
+    Group* multiple = nullptr;
+    usize singleVotes = 0;
+    usize multipleVotes = 0;
+
+    for (auto& [vptr, group] : m_groups) {
+        if (group.kind != GroupKind::Unknown || group.members.size() < kMinimumMembers) {
+            continue;
+        }
+
+        const auto singles =
+            static_cast<usize>(std::ranges::count_if(group.members, [&](usize index) {
+                return LooksLikeSingle(m_candidates[index]);
+            }));
+        const auto multiples =
+            static_cast<usize>(std::ranges::count_if(group.members, [&](usize index) {
+                return LooksLikeMultiple(m_candidates[index]);
+            }));
+
+        if (singles * 2 > group.members.size() && singles > singleVotes) {
+            single = &group;
+            singleVotes = singles;
+        }
+
+        if (multiples * 2 > group.members.size() && multiples > multipleVotes) {
+            multiple = &group;
+            multipleVotes = multiples;
+        }
+    }
+
+    if (single == multiple) {
+        multiple = nullptr;
+    }
+
+    std::unordered_set<ea_t> targets;
+
+    for (auto [group, kind] :
+         {std::pair{single, GroupKind::Single}, std::pair{multiple, GroupKind::Multiple}}) {
+        if (group == nullptr) {
+            continue;
+        }
+
+        group->kind = kind;
+
+        for (usize index : group->members) {
+            CollectBaseTargets(m_candidates[index], kind, targets);
+        }
+    }
+
+    Group* root = nullptr;
+    usize rootVotes = 0;
+
+    for (auto& [vptr, group] : m_groups) {
+        if (group.kind != GroupKind::Unknown) {
+            continue;
+        }
+
+        const auto votes =
+            static_cast<usize>(std::ranges::count_if(group.members, [&](usize index) {
+                return targets.contains(m_candidates[index].address);
+            }));
+
+        if (votes > rootVotes) {
+            root = &group;
+            rootVotes = votes;
+        }
+    }
+
+    if (root != nullptr) {
+        root->kind = GroupKind::Class;
+    }
+}
+
+bool Scanner::LooksLikeSingle(const Candidate& candidate) const {
+    const std::optional<u64> base = m_image.ReadU64(candidate.address + kTypeInfoHeaderSize);
+    return base && m_candidateAddresses.contains(*base);
+}
+
+bool Scanner::LooksLikeMultiple(const Candidate& candidate) const {
+    constexpr u32 kKnownFlags = 0x13;
+
+    const std::optional<u32> flags = m_image.ReadU32(candidate.address + kTypeInfoHeaderSize);
+    const std::optional<u32> count =
+        m_image.ReadU32(candidate.address + kTypeInfoHeaderSize + sizeof(u32));
+
+    if (!flags || !count || (*flags & ~kKnownFlags) != 0 || *count == 0 || *count > kMaxBases) {
+        return false;
+    }
+
+    const std::optional<u64> base = m_image.ReadU64(candidate.address + kVmiHeaderSize);
+    return base && m_candidateAddresses.contains(*base);
+}
+
+void Scanner::CollectBaseTargets(const Candidate& candidate,
+                                 GroupKind kind,
+                                 std::unordered_set<ea_t>& targets) const {
+    if (kind == GroupKind::Single) {
+        if (const std::optional<u64> base =
+                m_image.ReadU64(candidate.address + kTypeInfoHeaderSize)) {
+            targets.insert(*base);
+        }
+
+        return;
+    }
+
+    const u32 count =
+        m_image.ReadU32(candidate.address + kTypeInfoHeaderSize + sizeof(u32)).value_or(0);
+
+    for (u32 slot = 0; slot < std::min(count, kMaxBases); ++slot) {
+        if (const std::optional<u64> base =
+                m_image.ReadU64(candidate.address + kVmiHeaderSize + slot * kVmiBaseSize)) {
+            targets.insert(*base);
+        }
+    }
+}
+
+void Scanner::CreateTypeInfos() {
+    for (const auto& [vptr, group] : m_groups) {
+        ItaniumKind kind = ItaniumKind::Class;
+
+        switch (group.kind) {
+        case GroupKind::Class:
+            kind = ItaniumKind::Class;
+            break;
+        case GroupKind::Single:
+            kind = ItaniumKind::Single;
+            break;
+        case GroupKind::Multiple:
+            kind = ItaniumKind::Multiple;
+            break;
+        case GroupKind::Unknown:
+        case GroupKind::Other:
+            continue;
+        }
+
+        for (usize member : group.members) {
+            const Candidate& candidate = m_candidates[member];
+            u32 baseCount = 0;
+
+            if (kind == ItaniumKind::Single) {
+                const u64 base =
+                    m_image.ReadU64(candidate.address + kTypeInfoHeaderSize).value_or(0);
+
+                if (base == 0 || !m_image.IsMapped(base)) {
+                    continue;
+                }
+
+                baseCount = 1;
+            }
+
+            if (kind == ItaniumKind::Multiple) {
+                baseCount = m_image.ReadU32(candidate.address + kTypeInfoHeaderSize + sizeof(u32))
+                                .value_or(0);
+                const ea_t last = candidate.address + kVmiHeaderSize + baseCount * kVmiBaseSize;
+
+                if (baseCount == 0 || baseCount > kMaxBases || !m_image.ReadU64(last - 8)) {
+                    continue;
+                }
+            }
+
+            std::optional<std::string> name = Demangle(candidate.mangled);
+
+            if (!name) {
+                continue;
+            }
+
+            const usize classIndex = m_result.classes.size();
+            m_result.classes.push_back(ClassInfo{
+                .abi = Abi::Itanium,
+                .name = std::move(*name),
+                .mangled = std::string(candidate.mangled),
+                .typeInfo = candidate.address,
+                .bases = {},
+                .resolved = false,
+                .isExternal = false,
+                .multipleInheritance = false,
+                .virtualInheritance = false,
+            });
+            m_result.itaniumTypeInfos.push_back(ItaniumTypeInfo{
+                .address = candidate.address,
+                .name = candidate.name,
+                .classIndex = classIndex,
+                .kind = kind,
+                .baseCount = baseCount,
+            });
+            m_classes.emplace(candidate.address, classIndex);
+        }
+    }
+
+    std::ranges::sort(m_result.itaniumTypeInfos, {}, &ItaniumTypeInfo::address);
+}
+
+std::optional<usize> Scanner::ClassForBase(ea_t address) {
+    if (auto found = m_classes.find(address); found != m_classes.end()) {
+        return found->second;
+    }
+
+    const qstring symbol = get_name(address);
+
+    if (!symbol.starts_with("_ZTI")) {
+        return std::nullopt;
+    }
+
+    const std::string_view mangled(symbol.c_str() + 4, symbol.length() - 4);
+    const usize classIndex = m_result.classes.size();
+    m_result.classes.push_back(ClassInfo{
+        .abi = Abi::Itanium,
+        .name = Demangle(mangled).value_or(std::string(mangled)),
+        .mangled = std::string(mangled),
+        .typeInfo = address,
+        .bases = {},
+        .resolved = true,
+        .isExternal = true,
+        .multipleInheritance = false,
+        .virtualInheritance = false,
+    });
+    m_classes.emplace(address, classIndex);
+    return classIndex;
+}
+
+void Scanner::ResolveBases() {
+    constexpr i64 kVirtualMask = 0x1;
+    constexpr i32 kOffsetShift = 8;
+
+    std::vector<std::pair<usize, DirectBase>> found;
+
+    for (const ItaniumTypeInfo& typeInfo : m_result.itaniumTypeInfos) {
+        if (typeInfo.kind == ItaniumKind::Single) {
+            const ea_t base = m_image.ReadU64(typeInfo.address + kTypeInfoHeaderSize).value_or(0);
+
+            if (const std::optional<usize> baseIndex = ClassForBase(base)) {
+                found.emplace_back(typeInfo.classIndex, DirectBase{*baseIndex, 0, false});
+            }
+        }
+
+        if (typeInfo.kind != ItaniumKind::Multiple) {
+            continue;
+        }
+
+        for (u32 slot = 0; slot < typeInfo.baseCount; ++slot) {
+            const ea_t entry = typeInfo.address + kVmiHeaderSize + slot * kVmiBaseSize;
+            const ea_t base = m_image.ReadU64(entry).value_or(0);
+            const i64 offsetFlags = m_image.ReadI64(entry + sizeof(u64)).value_or(0);
+
+            if (const std::optional<usize> baseIndex = ClassForBase(base)) {
+                found.emplace_back(typeInfo.classIndex,
+                                   DirectBase{
+                                       .classIndex = *baseIndex,
+                                       .offset = offsetFlags >> kOffsetShift,
+                                       .isVirtual = (offsetFlags & kVirtualMask) != 0,
+                                   });
+            }
+        }
+    }
+
+    m_directBases.resize(m_result.classes.size());
+
+    for (const auto& [classIndex, base] : found) {
+        m_directBases[classIndex].push_back(base);
+    }
+
+    for (const ItaniumTypeInfo& typeInfo : m_result.itaniumTypeInfos) {
+        ClassInfo& info = m_result.classes[typeInfo.classIndex];
+        std::vector<BaseClass> bases;
+        Flatten(typeInfo.classIndex, 0, 1, false, bases);
+
+        info.multipleInheritance = m_directBases[typeInfo.classIndex].size() > 1;
+        info.virtualInheritance = std::ranges::any_of(bases, &BaseClass::isVirtual);
+        info.bases = std::move(bases);
+        info.resolved = true;
+    }
+}
+
+void Scanner::Flatten(usize classIndex,
+                      i64 offset,
+                      u32 depth,
+                      bool inheritedVirtual,
+                      std::vector<BaseClass>& out) const {
+    constexpr u32 kMaxDepth = 64;
+
+    if (depth > kMaxDepth) {
+        return;
+    }
+
+    for (const DirectBase& base : m_directBases[classIndex]) {
+        const bool isVirtual = inheritedVirtual || base.isVirtual;
+        const i64 baseOffset = isVirtual ? 0 : offset + base.offset;
+
+        out.push_back(BaseClass{
+            .classIndex = base.classIndex,
+            .offset = baseOffset,
+            .depth = depth,
+            .isVirtual = isVirtual,
+        });
+        Flatten(base.classIndex, baseOffset, depth + 1, isVirtual, out);
+    }
+}
+
+ScanOutcome Scanner::FindVTables() {
+    constexpr i64 kMaxOffsetToTop = i64{1} << 28;
+
+    if (m_result.itaniumTypeInfos.empty()) {
+        return ScanOutcome::Completed;
+    }
+
+    std::unordered_set<ea_t> covered;
+
+    for (const ItaniumTypeInfo& typeInfo : m_result.itaniumTypeInfos) {
+        usize size = kTypeInfoHeaderSize;
+
+        if (typeInfo.kind == ItaniumKind::Single) {
+            size += sizeof(u64);
+        }
+
+        if (typeInfo.kind == ItaniumKind::Multiple) {
+            size = kVmiHeaderSize + typeInfo.baseCount * kVmiBaseSize;
+        }
+
+        for (usize offset = 0; offset < size; offset += sizeof(u64)) {
+            covered.insert(typeInfo.address + offset);
+        }
+    }
+
+    const auto [lowest, highest] = std::ranges::minmax(m_classes | std::views::keys);
+    std::unordered_map<usize, std::vector<usize>> claimedVirtualBases;
+
+    for (const Segment& segment : m_image.Segments()) {
+        if (segment.kind != SegmentKind::Data) {
+            continue;
+        }
+
+        for (usize offset = sizeof(u64); offset + 2 * sizeof(u64) <= segment.bytes.size();
+             offset += sizeof(u64)) {
+            if (offset % kCancelCheckInterval == 0 && user_cancelled()) {
+                return ScanOutcome::Cancelled;
+            }
+
+            const ea_t address = segment.start + offset;
+            const u64 value = segment.Read<u64>(address).value_or(0);
+
+            if (value < lowest || value > highest) {
+                continue;
+            }
+
+            auto found = m_classes.find(value);
+
+            if (found == m_classes.end() || covered.contains(address) ||
+                covered.contains(address - sizeof(u64))) {
+                continue;
+            }
+
+            const i64 offsetToTop = segment.Read<i64>(address - sizeof(u64)).value_or(1);
+
+            if (offsetToTop > 0 || offsetToTop < -kMaxOffsetToTop ||
+                IsConstructionVTable(address - sizeof(u64))) {
+                continue;
+            }
+
+            const ea_t vtable = address + sizeof(u64);
+            const u32 methods = CountMethods(m_image, vtable);
+
+            if (methods == 0) {
+                continue;
+            }
+
+            const usize classIndex = found->second;
+            m_result.vtables.push_back(VTable{
+                .classIndex = classIndex,
+                .subobjectIndex = MatchSubobject(m_result.classes[classIndex],
+                                                 -offsetToTop,
+                                                 claimedVirtualBases[classIndex]),
+                .address = vtable,
+                .locator = address - sizeof(u64),
+                .offset = -offsetToTop,
+                .methodCount = methods,
+            });
+        }
+    }
+
+    return ScanOutcome::Completed;
+}
+
+}
+
+ScanOutcome Scan(const Image& image, ScanResult& result) {
+    return Scanner(image, result).Run();
+}
+
+}
+
+```
+
+`IdaRtti/Source/Itanium.hpp`:
+
+```hpp
+#pragma once
+
+#include "Image.hpp"
+#include "Model.hpp"
+
+namespace rtti::itanium {
+
+ScanOutcome Scan(const Image& image, ScanResult& result);
+
+}
+
+```
+
+`IdaRtti/Source/Model.cpp`:
+
+```cpp
+#include "Model.hpp"
+
+#include <format>
+
+namespace rtti {
+
+const char* AbiName(Abi abi) {
+    switch (abi) {
+    case Abi::Msvc:
+        return "MSVC";
+    case Abi::Itanium:
+        return "Itanium";
+    }
+
+    return "?";
+}
+
+std::string InheritanceFlags(const ClassInfo& info) {
+    std::string flags;
+
+    if (info.multipleInheritance) {
+        flags += 'M';
+    }
+
+    if (info.virtualInheritance) {
+        flags += 'V';
+    }
+
+    return flags;
+}
+
+std::string DescribeHierarchy(const ScanResult& result, const ClassInfo& info) {
+    std::string text = info.name;
+    const char* separator = ": ";
+
+    for (const BaseClass& base : info.bases) {
+        if (base.depth != 1) {
+            continue;
+        }
+
+        text += separator;
+        text += base.isVirtual ? "virtual " : "";
+        text += result.classes[base.classIndex].name;
+        separator = ", ";
+    }
+
+    return text;
+}
+
+std::string DescribeSubobject(const ScanResult& result, const VTable& vtable) {
+    if (vtable.subobjectIndex == kNoClass) {
+        return vtable.offset == 0 ? std::string() : std::format("+{:#x}", vtable.offset);
+    }
+
+    return std::format("{} at +{:#x}", result.classes[vtable.subobjectIndex].name, vtable.offset);
+}
+
+std::string DescribeVTable(const ScanResult& result, const VTable& vtable) {
+    const ClassInfo& info = result.classes[vtable.classIndex];
+    std::string text = std::format("{} vtable for {}", AbiName(info.abi), info.name);
+    const std::string subobject = DescribeSubobject(result, vtable);
+
+    if (!subobject.empty()) {
+        text += std::format(" ({})", subobject);
+    }
+
+    text += std::format("\n{}", DescribeHierarchy(result, info));
+    const std::string flags = InheritanceFlags(info);
+
+    if (!flags.empty()) {
+        text += std::format(" [{}]", flags);
+    }
+
+    return text;
+}
+
+}
+
+```
+
+`IdaRtti/Source/Model.hpp`:
+
+```hpp
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include <ida.hpp>
+
+#include "Types.hpp"
+
+namespace rtti {
+
+constexpr usize kNoClass = static_cast<usize>(-1);
+
+enum class Abi : u8 {
+    Msvc,
+    Itanium,
+};
+
+enum class ItaniumKind : u8 {
+    Class,
+    Single,
+    Multiple,
+};
+
+enum class ScanOutcome : u8 {
+    Completed,
+    Cancelled,
+};
+
+struct BaseClass {
+    usize classIndex;
+    i64 offset;
+    u32 depth;
+    bool isVirtual;
+};
+
+struct ClassInfo {
+    Abi abi;
+    std::string name;
+    std::string mangled;
+    ea_t typeInfo;
+    std::vector<BaseClass> bases;
+    bool resolved;
+    bool isExternal;
+    bool multipleInheritance;
+    bool virtualInheritance;
+};
+
+struct VTable {
+    usize classIndex;
+    usize subobjectIndex;
+    ea_t address;
+    ea_t locator;
+    i64 offset;
+    u32 methodCount;
+};
+
+struct MsvcLocator {
+    ea_t address;
+    usize classIndex;
+    u32 offset;
+    u32 constructorOffset;
+    ea_t hierarchy;
+};
+
+struct MsvcHierarchy {
+    ea_t address;
+    ea_t baseArray;
+    usize classIndex;
+    std::vector<usize> descriptors;
+};
+
+struct MsvcBaseDescriptor {
+    ea_t address;
+    usize classIndex;
+    u32 containedBases;
+    i32 memberOffset;
+    i32 vbtableOffset;
+    i32 vbtableIndex;
+    u32 attributes;
+    ea_t hierarchy;
+};
+
+struct ItaniumTypeInfo {
+    ea_t address;
+    ea_t name;
+    usize classIndex;
+    ItaniumKind kind;
+    u32 baseCount;
+};
+
+struct ScanResult {
+    std::vector<ClassInfo> classes;
+    std::vector<VTable> vtables;
+    std::vector<MsvcLocator> msvcLocators;
+    std::vector<MsvcHierarchy> msvcHierarchies;
+    std::vector<MsvcBaseDescriptor> msvcBaseDescriptors;
+    std::vector<ItaniumTypeInfo> itaniumTypeInfos;
+};
+
+const char* AbiName(Abi abi);
+std::string InheritanceFlags(const ClassInfo& info);
+std::string DescribeHierarchy(const ScanResult& result, const ClassInfo& info);
+std::string DescribeSubobject(const ScanResult& result, const VTable& vtable);
+std::string DescribeVTable(const ScanResult& result, const VTable& vtable);
+
+}
+
+```
+
+`IdaRtti/Source/Msvc.cpp`:
+
+```cpp
+#include "Msvc.hpp"
+
+#include <optional>
+#include <string>
+#include <unordered_map>
+
+#include <kernwin.hpp>
+#include <name.hpp>
+
+#include "VTables.hpp"
+
+namespace rtti::msvc {
+namespace {
+
+constexpr usize kCancelCheckInterval = 1 << 20;
+
+class Scanner {
+public:
+    Scanner(const Image& image, ScanResult& result);
+
+    ScanOutcome Run();
+
+private:
+    ea_t Resolve(u32 rva) const;
+    std::optional<usize> ClassForTypeDescriptor(ea_t address);
+    std::optional<usize> ParseBaseDescriptor(ea_t address);
+    std::optional<usize> ParseHierarchy(ea_t address, usize classIndex, u32 depth);
+    void ResolveBases(usize classIndex, const MsvcHierarchy& hierarchy, u32 attributes);
+    void ParseLocator(ea_t address);
+    ScanOutcome FindLocators();
+    ScanOutcome FindVTables();
+
+    const Image& m_image;
+    ScanResult& m_result;
+    std::unordered_map<ea_t, usize> m_classes;
+    std::unordered_map<ea_t, usize> m_hierarchies;
+    std::unordered_map<ea_t, usize> m_descriptors;
+    std::unordered_map<ea_t, usize> m_locators;
+};
+
+Scanner::Scanner(const Image& image, ScanResult& result)
+    : m_image(image),
+      m_result(result) {}
+
+ScanOutcome Scanner::Run() {
+    if (FindLocators() == ScanOutcome::Cancelled) {
+        return ScanOutcome::Cancelled;
+    }
+
+    return FindVTables();
+}
+
+ea_t Scanner::Resolve(u32 rva) const {
+    return m_image.Base() + rva;
+}
+
+std::optional<usize> Scanner::ClassForTypeDescriptor(ea_t address) {
+    constexpr usize kMaxNameLength = 4096;
+
+    if (auto found = m_classes.find(address); found != m_classes.end()) {
+        return found->second;
+    }
+
+    if (!m_image.IsData(address)) {
+        return std::nullopt;
+    }
+
+    const std::optional<std::string_view> name =
+        m_image.ReadCString(address + 2 * sizeof(u64), kMaxNameLength);
+
+    if (!name || !(name->starts_with(".?AV") || name->starts_with(".?AU"))) {
+        return std::nullopt;
+    }
+
+    const std::string vftable = std::string("??_7").append(name->substr(4)).append("6B@");
+    qstring demangled;
+    std::string display(name->substr(4));
+
+    if (demangle_name(&demangled, vftable.c_str(), 0) > 0) {
+        std::string_view text(demangled.c_str(), demangled.length());
+
+        if (text.starts_with("const ")) {
+            text.remove_prefix(6);
+        }
+
+        if (text.ends_with("::`vftable'")) {
+            text.remove_suffix(11);
+        }
+
+        display = text;
+    }
+
+    const usize index = m_result.classes.size();
+    m_result.classes.push_back(ClassInfo{
+        .abi = Abi::Msvc,
+        .name = std::move(display),
+        .mangled = std::string(*name),
+        .typeInfo = address,
+        .bases = {},
+        .resolved = false,
+        .isExternal = false,
+        .multipleInheritance = false,
+        .virtualInheritance = false,
+    });
+    m_classes.emplace(address, index);
+    return index;
+}
+
+std::optional<usize> Scanner::ParseBaseDescriptor(ea_t address) {
+    constexpr u32 kHasHierarchy = 0x40;
+
+    if (auto found = m_descriptors.find(address); found != m_descriptors.end()) {
+        return found->second;
+    }
+
+    const std::optional<u32> typeDescriptor = m_image.ReadU32(address);
+    const std::optional<u32> containedBases = m_image.ReadU32(address + 4);
+    const std::optional<i32> memberOffset = m_image.ReadI32(address + 8);
+    const std::optional<i32> vbtableOffset = m_image.ReadI32(address + 12);
+    const std::optional<i32> vbtableIndex = m_image.ReadI32(address + 16);
+    const std::optional<u32> attributes = m_image.ReadU32(address + 20);
+
+    if (!typeDescriptor || !containedBases || !memberOffset || !vbtableOffset || !vbtableIndex ||
+        !attributes) {
+        return std::nullopt;
+    }
+
+    const std::optional<usize> classIndex = ClassForTypeDescriptor(Resolve(*typeDescriptor));
+
+    if (!classIndex) {
+        return std::nullopt;
+    }
+
+    ea_t hierarchy = BADADDR;
+
+    if ((*attributes & kHasHierarchy) != 0) {
+        const std::optional<u32> rva = m_image.ReadU32(address + 24);
+        hierarchy = rva ? Resolve(*rva) : BADADDR;
+    }
+
+    const usize index = m_result.msvcBaseDescriptors.size();
+    m_result.msvcBaseDescriptors.push_back(MsvcBaseDescriptor{
+        .address = address,
+        .classIndex = *classIndex,
+        .containedBases = *containedBases,
+        .memberOffset = *memberOffset,
+        .vbtableOffset = *vbtableOffset,
+        .vbtableIndex = *vbtableIndex,
+        .attributes = *attributes,
+        .hierarchy = hierarchy,
+    });
+    m_descriptors.emplace(address, index);
+    return index;
+}
+
+std::optional<usize> Scanner::ParseHierarchy(ea_t address, usize classIndex, u32 depth) {
+    constexpr u32 kMaxBaseClasses = 4096;
+    constexpr u32 kMaxDepth = 64;
+
+    if (auto found = m_hierarchies.find(address); found != m_hierarchies.end()) {
+        const usize index = found->second;
+        return m_result.msvcHierarchies[index].classIndex == classIndex
+                   ? std::optional<usize>(index)
+                   : std::nullopt;
+    }
+
+    if (depth > kMaxDepth || !m_image.IsData(address)) {
+        return std::nullopt;
+    }
+
+    const std::optional<u32> signature = m_image.ReadU32(address);
+    const std::optional<u32> attributes = m_image.ReadU32(address + 4);
+    const std::optional<u32> count = m_image.ReadU32(address + 8);
+    const std::optional<u32> baseArrayRva = m_image.ReadU32(address + 12);
+
+    if (signature != 0u || !attributes || !count || *count == 0 || *count > kMaxBaseClasses ||
+        !baseArrayRva) {
+        return std::nullopt;
+    }
+
+    MsvcHierarchy hierarchy{
+        .address = address,
+        .baseArray = Resolve(*baseArrayRva),
+        .classIndex = classIndex,
+        .descriptors = {},
+    };
+
+    for (u32 slot = 0; slot < *count; ++slot) {
+        const std::optional<u32> rva = m_image.ReadU32(hierarchy.baseArray + slot * sizeof(u32));
+        const std::optional<usize> descriptor =
+            rva ? ParseBaseDescriptor(Resolve(*rva)) : std::nullopt;
+
+        if (!descriptor) {
+            return std::nullopt;
+        }
+
+        hierarchy.descriptors.push_back(*descriptor);
+    }
+
+    if (m_result.msvcBaseDescriptors[hierarchy.descriptors.front()].classIndex != classIndex) {
+        return std::nullopt;
+    }
+
+    const usize index = m_result.msvcHierarchies.size();
+    m_hierarchies.emplace(address, index);
+    m_result.msvcHierarchies.push_back(hierarchy);
+
+    if (!m_result.classes[classIndex].resolved) {
+        ResolveBases(classIndex, hierarchy, *attributes);
+    }
+
+    for (usize descriptorIndex : hierarchy.descriptors) {
+        const MsvcBaseDescriptor descriptor = m_result.msvcBaseDescriptors[descriptorIndex];
+
+        if (descriptor.hierarchy != BADADDR && descriptor.classIndex != classIndex) {
+            ParseHierarchy(descriptor.hierarchy, descriptor.classIndex, depth + 1);
+        }
+    }
+
+    return index;
+}
+
+void Scanner::ResolveBases(usize classIndex, const MsvcHierarchy& hierarchy, u32 attributes) {
+    constexpr u32 kMultipleInheritance = 0x1;
+    constexpr u32 kVirtualInheritance = 0x2;
+
+    ClassInfo& info = m_result.classes[classIndex];
+    std::vector<u32> remaining{
+        m_result.msvcBaseDescriptors[hierarchy.descriptors.front()].containedBases,
+    };
+
+    for (usize slot = 1; slot < hierarchy.descriptors.size(); ++slot) {
+        const MsvcBaseDescriptor& descriptor =
+            m_result.msvcBaseDescriptors[hierarchy.descriptors[slot]];
+
+        while (!remaining.empty() && remaining.back() == 0) {
+            remaining.pop_back();
+        }
+
+        const auto depth = static_cast<u32>(std::max<usize>(remaining.size(), 1));
+
+        if (!remaining.empty()) {
+            --remaining.back();
+        }
+
+        if (descriptor.containedBases > 0) {
+            remaining.push_back(descriptor.containedBases);
+        }
+
+        info.bases.push_back(BaseClass{
+            .classIndex = descriptor.classIndex,
+            .offset = descriptor.memberOffset,
+            .depth = depth,
+            .isVirtual = descriptor.vbtableOffset >= 0,
+        });
+    }
+
+    info.multipleInheritance = (attributes & kMultipleInheritance) != 0;
+    info.virtualInheritance = (attributes & kVirtualInheritance) != 0;
+    info.resolved = true;
+}
+
+void Scanner::ParseLocator(ea_t address) {
+    const std::optional<u32> offset = m_image.ReadU32(address + 4);
+    const std::optional<u32> constructorOffset = m_image.ReadU32(address + 8);
+    const std::optional<u32> typeDescriptor = m_image.ReadU32(address + 12);
+    const std::optional<u32> hierarchyRva = m_image.ReadU32(address + 16);
+
+    if (!offset || !constructorOffset || !typeDescriptor || !hierarchyRva) {
+        return;
+    }
+
+    const std::optional<usize> classIndex = ClassForTypeDescriptor(Resolve(*typeDescriptor));
+
+    if (!classIndex) {
+        return;
+    }
+
+    const ea_t hierarchy = Resolve(*hierarchyRva);
+
+    if (!ParseHierarchy(hierarchy, *classIndex, 0)) {
+        return;
+    }
+
+    m_locators.emplace(address, m_result.msvcLocators.size());
+    m_result.msvcLocators.push_back(MsvcLocator{
+        .address = address,
+        .classIndex = *classIndex,
+        .offset = *offset,
+        .constructorOffset = *constructorOffset,
+        .hierarchy = hierarchy,
+    });
+}
+
+ScanOutcome Scanner::FindLocators() {
+    constexpr u32 kSignature = 1;
+    constexpr usize kLocatorSize = 24;
+
+    for (const Segment& segment : m_image.Segments()) {
+        if (segment.kind != SegmentKind::Data) {
+            continue;
+        }
+
+        for (usize offset = 0; offset + kLocatorSize <= segment.bytes.size(); offset += 4) {
+            if (offset % kCancelCheckInterval == 0 && user_cancelled()) {
+                return ScanOutcome::Cancelled;
+            }
+
+            const ea_t address = segment.start + offset;
+
+            if (segment.Read<u32>(address) != kSignature || address < m_image.Base()) {
+                continue;
+            }
+
+            const std::optional<u32> self = segment.Read<u32>(address + 20);
+
+            if (self && address - m_image.Base() == *self) {
+                ParseLocator(address);
+            }
+        }
+    }
+
+    return ScanOutcome::Completed;
+}
+
+ScanOutcome Scanner::FindVTables() {
+    if (m_locators.empty()) {
+        return ScanOutcome::Completed;
+    }
+
+    std::unordered_map<usize, std::vector<usize>> claimedVirtualBases;
+
+    for (const Segment& segment : m_image.Segments()) {
+        if (segment.kind != SegmentKind::Data) {
+            continue;
+        }
+
+        for (usize offset = 0; offset + 2 * sizeof(u64) <= segment.bytes.size();
+             offset += sizeof(u64)) {
+            if (offset % kCancelCheckInterval == 0 && user_cancelled()) {
+                return ScanOutcome::Cancelled;
+            }
+
+            const ea_t address = segment.start + offset;
+            const std::optional<u64> value = segment.Read<u64>(address);
+            auto found = value ? m_locators.find(*value) : m_locators.end();
+
+            if (found == m_locators.end()) {
+                continue;
+            }
+
+            const ea_t vftable = address + sizeof(u64);
+            const u32 methods = CountMethods(m_image, vftable);
+
+            if (methods == 0) {
+                continue;
+            }
+
+            const MsvcLocator& locator = m_result.msvcLocators[found->second];
+            const i64 subobjectOffset = locator.offset;
+            m_result.vtables.push_back(VTable{
+                .classIndex = locator.classIndex,
+                .subobjectIndex = MatchSubobject(m_result.classes[locator.classIndex],
+                                                 subobjectOffset,
+                                                 claimedVirtualBases[locator.classIndex]),
+                .address = vftable,
+                .locator = locator.address,
+                .offset = subobjectOffset,
+                .methodCount = methods,
+            });
+        }
+    }
+
+    return ScanOutcome::Completed;
+}
+
+}
+
+ScanOutcome Scan(const Image& image, ScanResult& result) {
+    return Scanner(image, result).Run();
+}
+
+}
+
+```
+
+`IdaRtti/Source/Msvc.hpp`:
+
+```hpp
+#pragma once
+
+#include "Image.hpp"
+#include "Model.hpp"
+
+namespace rtti::msvc {
+
+ScanOutcome Scan(const Image& image, ScanResult& result);
+
+}
+
+```
+
+`IdaRtti/Source/Plugin.cpp`:
+
+```cpp
+#include <ida.hpp>
+#include <idp.hpp>
+
+#include <auto.hpp>
+#include <kernwin.hpp>
+#include <loader.hpp>
+
+#include "Annotate.hpp"
+#include "Cache.hpp"
+#include "ClassList.hpp"
+#include "IconData.hpp"
+#include "Image.hpp"
+#include "Itanium.hpp"
+#include "Msvc.hpp"
+
+namespace rtti {
+namespace {
+
+constexpr u16 kApplyTypes = 1 << 0;
+constexpr u16 kApplyNames = 1 << 1;
+constexpr u16 kAddComments = 1 << 2;
+constexpr u16 kCreateFunctions = 1 << 3;
+constexpr u16 kShowList = 1 << 4;
+constexpr u16 kNumberSlots = 1 << 5;
+constexpr const char* kShowClassesAction = "ida-rtti:show-classes";
+constexpr const char* kSharedToolbar = "AnalysisToolBar";
+constexpr const char* kOwnToolbar = "IdaRttiToolBar";
+
+class Plugin;
+
+class ShowClassesHandler final : public action_handler_t {
+public:
+    explicit ShowClassesHandler(Plugin& plugin);
+
+    i32 idaapi activate(action_activation_ctx_t* context) override;
+    action_state_t idaapi update(action_update_ctx_t* context) override;
+
+private:
+    Plugin& m_plugin;
+};
+
+class Plugin final : public plugmod_t {
+public:
+    Plugin();
+    Plugin(const Plugin&) = delete;
+    Plugin& operator=(const Plugin&) = delete;
+    ~Plugin() override;
+
+    bool idaapi run(size_t argument) override;
+    void ShowClasses();
+
+private:
+    void InstallButton();
+
+    ShowClassesHandler m_handler{*this};
+    i32 m_icon = -1;
+    bool m_registered = false;
+    bool m_ownsToolbar = false;
+};
+
+ShowClassesHandler::ShowClassesHandler(Plugin& plugin)
+    : m_plugin(plugin) {}
+
+i32 idaapi ShowClassesHandler::activate(action_activation_ctx_t*) {
+    m_plugin.ShowClasses();
+    return 0;
+}
+
+action_state_t idaapi ShowClassesHandler::update(action_update_ctx_t*) {
+    return AST_ENABLE_ALWAYS;
+}
+
+Plugin::Plugin() {
+    if (is_idaq()) {
+        InstallButton();
+    }
+}
+
+Plugin::~Plugin() {
+    if (m_registered) {
+        unregister_action(kShowClassesAction);
+    }
+
+    if (m_ownsToolbar) {
+        delete_toolbar(kOwnToolbar);
+    }
+
+    if (m_icon > 0) {
+        free_custom_icon(m_icon);
+    }
+}
+
+void Plugin::InstallButton() {
+    m_icon = load_custom_icon(kIconPng.data(), static_cast<u32>(kIconPng.size()), "png");
+
+    const action_desc_t action = ACTION_DESC_LITERAL_PLUGMOD(
+        kShowClassesAction,
+        "RTTI classes",
+        &m_handler,
+        this,
+        nullptr,
+        "Show the classes recovered from RTTI, scanning the database if it has no saved results",
+        m_icon
+    );
+    m_registered = register_action(action);
+
+    if (!m_registered) {
+        return;
+    }
+
+    if (!attach_action_to_toolbar(kSharedToolbar, kShowClassesAction)) {
+        m_ownsToolbar = create_toolbar(kOwnToolbar, "IDA RTTI");
+        attach_action_to_toolbar(kOwnToolbar, kShowClassesAction);
+    }
+
+    attach_action_to_menu("View/Open subviews/", kShowClassesAction, SETMENU_APP);
+}
+
+void Plugin::ShowClasses() {
+    std::optional<std::vector<ClassRow>> rows = cache::Load();
+
+    if (!rows) {
+        run(0);
+        return;
+    }
+
+    if (rows->empty()) {
+        if (ask_yn(ASKBTN_YES, "The last RTTI scan found no classes.\nScan again?") == ASKBTN_YES) {
+            run(0);
+        }
+
+        return;
+    }
+
+    ShowClassList(std::move(*rows));
+}
+
+bool AskOptions(u16& options) {
+    constexpr const char* kForm = "IDA RTTI\n"
+                                  "\n"
+                                  "Recover C++ classes from MSVC and Itanium (GCC, Clang) RTTI.\n"
+                                  "\n"
+                                  "<Apply RTTI structure types:C>\n"
+                                  "<Name RTTI objects and vtables:C>\n"
+                                  "<Comment vtables with their class hierarchy:C>\n"
+                                  "<Create functions for vtable entries:C>\n"
+                                  "<Show the class list:C>\n"
+                                  "<Comment vtable slots with their index and offset:C>>\n";
+
+    return ask_form(kForm, &options) == ASKBTN_YES;
+}
+
+bool WaitForAnalysis(bool interactive) {
+    if (auto_is_ok()) {
+        return true;
+    }
+
+    if (!interactive) {
+        auto_wait();
+        return true;
+    }
+
+    switch (ask_yn(ASKBTN_YES,
+                   "Auto-analysis has not finished yet.\n"
+                   "Wait for it before scanning for RTTI?")) {
+    case ASKBTN_YES:
+        auto_wait();
+        return true;
+    case ASKBTN_NO:
+        return true;
+    default:
+        return false;
+    }
+}
+
+ScanOutcome ScanAndAnnotate(u16 options, ScanResult& result) {
+    replace_wait_box("Reading segments");
+    const Image image = Image::Capture();
+
+    replace_wait_box("Scanning for MSVC RTTI");
+
+    if (msvc::Scan(image, result) == ScanOutcome::Cancelled) {
+        return ScanOutcome::Cancelled;
+    }
+
+    replace_wait_box("Scanning for Itanium RTTI");
+
+    if (itanium::Scan(image, result) == ScanOutcome::Cancelled) {
+        return ScanOutcome::Cancelled;
+    }
+
+    replace_wait_box("Annotating %" FMT_Z " classes and %" FMT_Z " vtables",
+                     result.classes.size(),
+                     result.vtables.size());
+
+    return Annotate(image,
+                    result,
+                    AnnotateOptions{
+                        .applyTypes = (options & kApplyTypes) != 0,
+                        .applyNames = (options & kApplyNames) != 0,
+                        .addComments = (options & kAddComments) != 0,
+                        .numberSlots = (options & kNumberSlots) != 0,
+                        .createFunctions = (options & kCreateFunctions) != 0,
+                    });
+}
+
+void Report(const ScanResult& result) {
+    usize msvc = 0;
+    usize itanium = 0;
+
+    for (const ClassInfo& info : result.classes) {
+        if (info.isExternal) {
+            continue;
+        }
+
+        ++(info.abi == Abi::Msvc ? msvc : itanium);
+    }
+
+    msg("IDA RTTI: %" FMT_Z " MSVC classes, %" FMT_Z " Itanium classes, %" FMT_Z " vtables\n",
+        msvc,
+        itanium,
+        result.vtables.size());
+}
+
+bool idaapi Plugin::run(size_t argument) {
+    const bool interactive = argument == 0 && !batch;
+    u16 options =
+        kApplyTypes | kApplyNames | kAddComments | kCreateFunctions | kShowList | kNumberSlots;
+
+    if (interactive && !AskOptions(options)) {
+        return true;
+    }
+
+    if (!WaitForAnalysis(interactive)) {
+        return true;
+    }
+
+    ScanResult result;
+    show_wait_box("Scanning for RTTI");
+    const ScanOutcome outcome = ScanAndAnnotate(options, result);
+    hide_wait_box();
+
+    if (outcome == ScanOutcome::Cancelled) {
+        msg("IDA RTTI: cancelled\n");
+        return true;
+    }
+
+    Report(result);
+
+    std::vector<ClassRow> rows = BuildClassRows(result);
+    cache::Save(rows);
+
+    if (interactive && (options & kShowList) != 0 && !rows.empty()) {
+        ShowClassList(std::move(rows));
+    }
+
+    return true;
+}
+
+plugmod_t* idaapi Init() {
+    if (PH.id != PLFM_386 || !inf_is_64bit()) {
+        return nullptr;
+    }
+
+    return new Plugin;
+}
+
+}
+}
+
+plugin_t PLUGIN = {
+    IDP_INTERFACE_VERSION,
+    PLUGIN_MULTI,
+    rtti::Init,
+    nullptr,
+    nullptr,
+    "Recovers C++ classes from MSVC and Itanium RTTI",
+    "Scans the database for MSVC and Itanium (GCC, Clang) RTTI, applies structure types,\n"
+    "names type descriptors, locators and vtables, and lists the recovered classes.\n"
+    "Run with argument 1 to scan non-interactively with every option enabled.",
+    "IDA RTTI",
+    nullptr,
+};
+
+```
+
+`IdaRtti/Source/Types.hpp`:
+
+```hpp
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+namespace rtti {
+
+using u8 = std::uint8_t;
+using u16 = std::uint16_t;
+using u32 = std::uint32_t;
+using u64 = std::uint64_t;
+using i8 = std::int8_t;
+using i16 = std::int16_t;
+using i32 = std::int32_t;
+using i64 = std::int64_t;
+using usize = std::size_t;
+using isize = std::ptrdiff_t;
+
+}
+
+```
+
+`IdaRtti/Source/VTables.cpp`:
+
+```cpp
+#include "VTables.hpp"
+
+#include <algorithm>
+
+#include <bytes.hpp>
+
+namespace rtti {
+
+u32 CountMethods(const Image& image, ea_t address) {
+    constexpr u32 kMaxMethods = 4096;
+
+    u32 count = 0;
+
+    while (count < kMaxMethods) {
+        const ea_t slot = address + count * sizeof(u64);
+
+        if (count > 0 && has_xref(get_flags(slot))) {
+            break;
+        }
+
+        const std::optional<u64> target = image.ReadU64(slot);
+
+        if (!target || !image.IsCallable(*target)) {
+            break;
+        }
+
+        ++count;
+    }
+
+    return count;
+}
+
+usize MatchSubobject(const ClassInfo& info, i64 offset, std::vector<usize>& claimedVirtualBases) {
+    if (offset == 0) {
+        return kNoClass;
+    }
+
+    for (const BaseClass& base : info.bases) {
+        if (!base.isVirtual && base.offset == offset) {
+            return base.classIndex;
+        }
+    }
+
+    for (const BaseClass& base : info.bases) {
+        if (base.isVirtual && !std::ranges::contains(claimedVirtualBases, base.classIndex)) {
+            claimedVirtualBases.push_back(base.classIndex);
+            return base.classIndex;
+        }
+    }
+
+    return kNoClass;
+}
+
+}
+
+```
+
+`IdaRtti/Source/VTables.hpp`:
+
+```hpp
+#pragma once
+
+#include <vector>
+
+#include "Image.hpp"
+#include "Model.hpp"
+
+namespace rtti {
+
+u32 CountMethods(const Image& image, ea_t address);
+usize MatchSubobject(const ClassInfo& info, i64 offset, std::vector<usize>& claimedVirtualBases);
+
+}
+
+```
+
+`LICENSE`:
+
+```
+                    GNU GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+                            Preamble
+
+  The GNU General Public License is a free, copyleft license for
+software and other kinds of works.
+
+  The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+the GNU General Public License is intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.  We, the Free Software Foundation, use the
+GNU General Public License for most of our software; it applies also to
+any other work released this way by its authors.  You can apply it to
+your programs, too.
+
+  When we speak of free software, we are referring to freedom, not
+price.  Our General Public Licenses are designed to make sure that you
+have the freedom to distribute copies of free software (and charge for
+them if you wish), that you receive source code or can get it if you
+want it, that you can change the software or use pieces of it in new
+free programs, and that you know you can do these things.
+
+  To protect your rights, we need to prevent others from denying you
+these rights or asking you to surrender the rights.  Therefore, you have
+certain responsibilities if you distribute copies of the software, or if
+you modify it: responsibilities to respect the freedom of others.
+
+  For example, if you distribute copies of such a program, whether
+gratis or for a fee, you must pass on to the recipients the same
+freedoms that you received.  You must make sure that they, too, receive
+or can get the source code.  And you must show them these terms so they
+know their rights.
+
+  Developers that use the GNU GPL protect your rights with two steps:
+(1) assert copyright on the software, and (2) offer you this License
+giving you legal permission to copy, distribute and/or modify it.
+
+  For the developers' and authors' protection, the GPL clearly explains
+that there is no warranty for this free software.  For both users' and
+authors' sake, the GPL requires that modified versions be marked as
+changed, so that their problems will not be attributed erroneously to
+authors of previous versions.
+
+  Some devices are designed to deny users access to install or run
+modified versions of the software inside them, although the manufacturer
+can do so.  This is fundamentally incompatible with the aim of
+protecting users' freedom to change the software.  The systematic
+pattern of such abuse occurs in the area of products for individuals to
+use, which is precisely where it is most unacceptable.  Therefore, we
+have designed this version of the GPL to prohibit the practice for those
+products.  If such problems arise substantially in other domains, we
+stand ready to extend this provision to those domains in future versions
+of the GPL, as needed to protect the freedom of users.
+
+  Finally, every program is threatened constantly by software patents.
+States should not allow patents to restrict development and use of
+software on general-purpose computers, but in those that do, we wish to
+avoid the special danger that patents applied to a free program could
+make it effectively proprietary.  To prevent this, the GPL assures that
+patents cannot be used to render the program non-free.
+
+  The precise terms and conditions for copying, distribution and
+modification follow.
+
+                       TERMS AND CONDITIONS
+
+  0. Definitions.
+
+  "This License" refers to version 3 of the GNU General Public License.
+
+  "Copyright" also means copyright-like laws that apply to other kinds of
+works, such as semiconductor masks.
+
+  "The Program" refers to any copyrightable work licensed under this
+License.  Each licensee is addressed as "you".  "Licensees" and
+"recipients" may be individuals or organizations.
+
+  To "modify" a work means to copy from or adapt all or part of the work
+in a fashion requiring copyright permission, other than the making of an
+exact copy.  The resulting work is called a "modified version" of the
+earlier work or a work "based on" the earlier work.
+
+  A "covered work" means either the unmodified Program or a work based
+on the Program.
+
+  To "propagate" a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy.  Propagation includes copying,
+distribution (with or without modification), making available to the
+public, and in some countries other activities as well.
+
+  To "convey" a work means any kind of propagation that enables other
+parties to make or receive copies.  Mere interaction with a user through
+a computer network, with no transfer of a copy, is not conveying.
+
+  An interactive user interface displays "Appropriate Legal Notices"
+to the extent that it includes a convenient and prominently visible
+feature that (1) displays an appropriate copyright notice, and (2)
+tells the user that there is no warranty for the work (except to the
+extent that warranties are provided), that licensees may convey the
+work under this License, and how to view a copy of this License.  If
+the interface presents a list of user commands or options, such as a
+menu, a prominent item in the list meets this criterion.
+
+  1. Source Code.
+
+  The "source code" for a work means the preferred form of the work
+for making modifications to it.  "Object code" means any non-source
+form of a work.
+
+  A "Standard Interface" means an interface that either is an official
+standard defined by a recognized standards body, or, in the case of
+interfaces specified for a particular programming language, one that
+is widely used among developers working in that language.
+
+  The "System Libraries" of an executable work include anything, other
+than the work as a whole, that (a) is included in the normal form of
+packaging a Major Component, but which is not part of that Major
+Component, and (b) serves only to enable use of the work with that
+Major Component, or to implement a Standard Interface for which an
+implementation is available to the public in source code form.  A
+"Major Component", in this context, means a major essential component
+(kernel, window system, and so on) of the specific operating system
+(if any) on which the executable work runs, or a compiler used to
+produce the work, or an object code interpreter used to run it.
+
+  The "Corresponding Source" for a work in object code form means all
+the source code needed to generate, install, and (for an executable
+work) run the object code and to modify the work, including scripts to
+control those activities.  However, it does not include the work's
+System Libraries, or general-purpose tools or generally available free
+programs which are used unmodified in performing those activities but
+which are not part of the work.  For example, Corresponding Source
+includes interface definition files associated with source files for
+the work, and the source code for shared libraries and dynamically
+linked subprograms that the work is specifically designed to require,
+such as by intimate data communication or control flow between those
+subprograms and other parts of the work.
+
+  The Corresponding Source need not include anything that users
+can regenerate automatically from other parts of the Corresponding
+Source.
+
+  The Corresponding Source for a work in source code form is that
+same work.
+
+  2. Basic Permissions.
+
+  All rights granted under this License are granted for the term of
+copyright on the Program, and are irrevocable provided the stated
+conditions are met.  This License explicitly affirms your unlimited
+permission to run the unmodified Program.  The output from running a
+covered work is covered by this License only if the output, given its
+content, constitutes a covered work.  This License acknowledges your
+rights of fair use or other equivalent, as provided by copyright law.
+
+  You may make, run and propagate covered works that you do not
+convey, without conditions so long as your license otherwise remains
+in force.  You may convey covered works to others for the sole purpose
+of having them make modifications exclusively for you, or provide you
+with facilities for running those works, provided that you comply with
+the terms of this License in conveying all material for which you do
+not control copyright.  Those thus making or running the covered works
+for you must do so exclusively on your behalf, under your direction
+and control, on terms that prohibit them from making any copies of
+your copyrighted material outside their relationship with you.
+
+  Conveying under any other circumstances is permitted solely under
+the conditions stated below.  Sublicensing is not allowed; section 10
+makes it unnecessary.
+
+  3. Protecting Users' Legal Rights From Anti-Circumvention Law.
+
+  No covered work shall be deemed part of an effective technological
+measure under any applicable law fulfilling obligations under article
+11 of the WIPO copyright treaty adopted on 20 December 1996, or
+similar laws prohibiting or restricting circumvention of such
+measures.
+
+  When you convey a covered work, you waive any legal power to forbid
+circumvention of technological measures to the extent such circumvention
+is effected by exercising rights under this License with respect to
+the covered work, and you disclaim any intention to limit operation or
+modification of the work as a means of enforcing, against the work's
+users, your or third parties' legal rights to forbid circumvention of
+technological measures.
+
+  4. Conveying Verbatim Copies.
+
+  You may convey verbatim copies of the Program's source code as you
+receive it, in any medium, provided that you conspicuously and
+appropriately publish on each copy an appropriate copyright notice;
+keep intact all notices stating that this License and any
+non-permissive terms added in accord with section 7 apply to the code;
+keep intact all notices of the absence of any warranty; and give all
+recipients a copy of this License along with the Program.
+
+  You may charge any price or no price for each copy that you convey,
+and you may offer support or warranty protection for a fee.
+
+  5. Conveying Modified Source Versions.
+
+  You may convey a work based on the Program, or the modifications to
+produce it from the Program, in the form of source code under the
+terms of section 4, provided that you also meet all of these conditions:
+
+    a) The work must carry prominent notices stating that you modified
+    it, and giving a relevant date.
+
+    b) The work must carry prominent notices stating that it is
+    released under this License and any conditions added under section
+    7.  This requirement modifies the requirement in section 4 to
+    "keep intact all notices".
+
+    c) You must license the entire work, as a whole, under this
+    License to anyone who comes into possession of a copy.  This
+    License will therefore apply, along with any applicable section 7
+    additional terms, to the whole of the work, and all its parts,
+    regardless of how they are packaged.  This License gives no
+    permission to license the work in any other way, but it does not
+    invalidate such permission if you have separately received it.
+
+    d) If the work has interactive user interfaces, each must display
+    Appropriate Legal Notices; however, if the Program has interactive
+    interfaces that do not display Appropriate Legal Notices, your
+    work need not make them do so.
+
+  A compilation of a covered work with other separate and independent
+works, which are not by their nature extensions of the covered work,
+and which are not combined with it such as to form a larger program,
+in or on a volume of a storage or distribution medium, is called an
+"aggregate" if the compilation and its resulting copyright are not
+used to limit the access or legal rights of the compilation's users
+beyond what the individual works permit.  Inclusion of a covered work
+in an aggregate does not cause this License to apply to the other
+parts of the aggregate.
+
+  6. Conveying Non-Source Forms.
+
+  You may convey a covered work in object code form under the terms
+of sections 4 and 5, provided that you also convey the
+machine-readable Corresponding Source under the terms of this License,
+in one of these ways:
+
+    a) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by the
+    Corresponding Source fixed on a durable physical medium
+    customarily used for software interchange.
+
+    b) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by a
+    written offer, valid for at least three years and valid for as
+    long as you offer spare parts or customer support for that product
+    model, to give anyone who possesses the object code either (1) a
+    copy of the Corresponding Source for all the software in the
+    product that is covered by this License, on a durable physical
+    medium customarily used for software interchange, for a price no
+    more than your reasonable cost of physically performing this
+    conveying of source, or (2) access to copy the
+    Corresponding Source from a network server at no charge.
+
+    c) Convey individual copies of the object code with a copy of the
+    written offer to provide the Corresponding Source.  This
+    alternative is allowed only occasionally and noncommercially, and
+    only if you received the object code with such an offer, in accord
+    with subsection 6b.
+
+    d) Convey the object code by offering access from a designated
+    place (gratis or for a charge), and offer equivalent access to the
+    Corresponding Source in the same way through the same place at no
+    further charge.  You need not require recipients to copy the
+    Corresponding Source along with the object code.  If the place to
+    copy the object code is a network server, the Corresponding Source
+    may be on a different server (operated by you or a third party)
+    that supports equivalent copying facilities, provided you maintain
+    clear directions next to the object code saying where to find the
+    Corresponding Source.  Regardless of what server hosts the
+    Corresponding Source, you remain obligated to ensure that it is
+    available for as long as needed to satisfy these requirements.
+
+    e) Convey the object code using peer-to-peer transmission, provided
+    you inform other peers where the object code and Corresponding
+    Source of the work are being offered to the general public at no
+    charge under subsection 6d.
+
+  A separable portion of the object code, whose source code is excluded
+from the Corresponding Source as a System Library, need not be
+included in conveying the object code work.
+
+  A "User Product" is either (1) a "consumer product", which means any
+tangible personal property which is normally used for personal, family,
+or household purposes, or (2) anything designed or sold for incorporation
+into a dwelling.  In determining whether a product is a consumer product,
+doubtful cases shall be resolved in favor of coverage.  For a particular
+product received by a particular user, "normally used" refers to a
+typical or common use of that class of product, regardless of the status
+of the particular user or of the way in which the particular user
+actually uses, or expects or is expected to use, the product.  A product
+is a consumer product regardless of whether the product has substantial
+commercial, industrial or non-consumer uses, unless such uses represent
+the only significant mode of use of the product.
+
+  "Installation Information" for a User Product means any methods,
+procedures, authorization keys, or other information required to install
+and execute modified versions of a covered work in that User Product from
+a modified version of its Corresponding Source.  The information must
+suffice to ensure that the continued functioning of the modified object
+code is in no case prevented or interfered with solely because
+modification has been made.
+
+  If you convey an object code work under this section in, or with, or
+specifically for use in, a User Product, and the conveying occurs as
+part of a transaction in which the right of possession and use of the
+User Product is transferred to the recipient in perpetuity or for a
+fixed term (regardless of how the transaction is characterized), the
+Corresponding Source conveyed under this section must be accompanied
+by the Installation Information.  But this requirement does not apply
+if neither you nor any third party retains the ability to install
+modified object code on the User Product (for example, the work has
+been installed in ROM).
+
+  The requirement to provide Installation Information does not include a
+requirement to continue to provide support service, warranty, or updates
+for a work that has been modified or installed by the recipient, or for
+the User Product in which it has been modified or installed.  Access to a
+network may be denied when the modification itself materially and
+adversely affects the operation of the network or violates the rules and
+protocols for communication across the network.
+
+  Corresponding Source conveyed, and Installation Information provided,
+in accord with this section must be in a format that is publicly
+documented (and with an implementation available to the public in
+source code form), and must require no special password or key for
+unpacking, reading or copying.
+
+  7. Additional Terms.
+
+  "Additional permissions" are terms that supplement the terms of this
+License by making exceptions from one or more of its conditions.
+Additional permissions that are applicable to the entire Program shall
+be treated as though they were included in this License, to the extent
+that they are valid under applicable law.  If additional permissions
+apply only to part of the Program, that part may be used separately
+under those permissions, but the entire Program remains governed by
+this License without regard to the additional permissions.
+
+  When you convey a copy of a covered work, you may at your option
+remove any additional permissions from that copy, or from any part of
+it.  (Additional permissions may be written to require their own
+removal in certain cases when you modify the work.)  You may place
+additional permissions on material, added by you to a covered work,
+for which you have or can give appropriate copyright permission.
+
+  Notwithstanding any other provision of this License, for material you
+add to a covered work, you may (if authorized by the copyright holders of
+that material) supplement the terms of this License with terms:
+
+    a) Disclaiming warranty or limiting liability differently from the
+    terms of sections 15 and 16 of this License; or
+
+    b) Requiring preservation of specified reasonable legal notices or
+    author attributions in that material or in the Appropriate Legal
+    Notices displayed by works containing it; or
+
+    c) Prohibiting misrepresentation of the origin of that material, or
+    requiring that modified versions of such material be marked in
+    reasonable ways as different from the original version; or
+
+    d) Limiting the use for publicity purposes of names of licensors or
+    authors of the material; or
+
+    e) Declining to grant rights under trademark law for use of some
+    trade names, trademarks, or service marks; or
+
+    f) Requiring indemnification of licensors and authors of that
+    material by anyone who conveys the material (or modified versions of
+    it) with contractual assumptions of liability to the recipient, for
+    any liability that these contractual assumptions directly impose on
+    those licensors and authors.
+
+  All other non-permissive additional terms are considered "further
+restrictions" within the meaning of section 10.  If the Program as you
+received it, or any part of it, contains a notice stating that it is
+governed by this License along with a term that is a further
+restriction, you may remove that term.  If a license document contains
+a further restriction but permits relicensing or conveying under this
+License, you may add to a covered work material governed by the terms
+of that license document, provided that the further restriction does
+not survive such relicensing or conveying.
+
+  If you add terms to a covered work in accord with this section, you
+must place, in the relevant source files, a statement of the
+additional terms that apply to those files, or a notice indicating
+where to find the applicable terms.
+
+  Additional terms, permissive or non-permissive, may be stated in the
+form of a separately written license, or stated as exceptions;
+the above requirements apply either way.
+
+  8. Termination.
+
+  You may not propagate or modify a covered work except as expressly
+provided under this License.  Any attempt otherwise to propagate or
+modify it is void, and will automatically terminate your rights under
+this License (including any patent licenses granted under the third
+paragraph of section 11).
+
+  However, if you cease all violation of this License, then your
+license from a particular copyright holder is reinstated (a)
+provisionally, unless and until the copyright holder explicitly and
+finally terminates your license, and (b) permanently, if the copyright
+holder fails to notify you of the violation by some reasonable means
+prior to 60 days after the cessation.
+
+  Moreover, your license from a particular copyright holder is
+reinstated permanently if the copyright holder notifies you of the
+violation by some reasonable means, this is the first time you have
+received notice of violation of this License (for any work) from that
+copyright holder, and you cure the violation prior to 30 days after
+your receipt of the notice.
+
+  Termination of your rights under this section does not terminate the
+licenses of parties who have received copies or rights from you under
+this License.  If your rights have been terminated and not permanently
+reinstated, you do not qualify to receive new licenses for the same
+material under section 10.
+
+  9. Acceptance Not Required for Having Copies.
+
+  You are not required to accept this License in order to receive or
+run a copy of the Program.  Ancillary propagation of a covered work
+occurring solely as a consequence of using peer-to-peer transmission
+to receive a copy likewise does not require acceptance.  However,
+nothing other than this License grants you permission to propagate or
+modify any covered work.  These actions infringe copyright if you do
+not accept this License.  Therefore, by modifying or propagating a
+covered work, you indicate your acceptance of this License to do so.
+
+  10. Automatic Licensing of Downstream Recipients.
+
+  Each time you convey a covered work, the recipient automatically
+receives a license from the original licensors, to run, modify and
+propagate that work, subject to this License.  You are not responsible
+for enforcing compliance by third parties with this License.
+
+  An "entity transaction" is a transaction transferring control of an
+organization, or substantially all assets of one, or subdividing an
+organization, or merging organizations.  If propagation of a covered
+work results from an entity transaction, each party to that
+transaction who receives a copy of the work also receives whatever
+licenses to the work the party's predecessor in interest had or could
+give under the previous paragraph, plus a right to possession of the
+Corresponding Source of the work from the predecessor in interest, if
+the predecessor has it or can get it with reasonable efforts.
+
+  You may not impose any further restrictions on the exercise of the
+rights granted or affirmed under this License.  For example, you may
+not impose a license fee, royalty, or other charge for exercise of
+rights granted under this License, and you may not initiate litigation
+(including a cross-claim or counterclaim in a lawsuit) alleging that
+any patent claim is infringed by making, using, selling, offering for
+sale, or importing the Program or any portion of it.
+
+  11. Patents.
+
+  A "contributor" is a copyright holder who authorizes use under this
+License of the Program or a work on which the Program is based.  The
+work thus licensed is called the contributor's "contributor version".
+
+  A contributor's "essential patent claims" are all patent claims
+owned or controlled by the contributor, whether already acquired or
+hereafter acquired, that would be infringed by some manner, permitted
+by this License, of making, using, or selling its contributor version,
+but do not include claims that would be infringed only as a
+consequence of further modification of the contributor version.  For
+purposes of this definition, "control" includes the right to grant
+patent sublicenses in a manner consistent with the requirements of
+this License.
+
+  Each contributor grants you a non-exclusive, worldwide, royalty-free
+patent license under the contributor's essential patent claims, to
+make, use, sell, offer for sale, import and otherwise run, modify and
+propagate the contents of its contributor version.
+
+  In the following three paragraphs, a "patent license" is any express
+agreement or commitment, however denominated, not to enforce a patent
+(such as an express permission to practice a patent or covenant not to
+sue for patent infringement).  To "grant" such a patent license to a
+party means to make such an agreement or commitment not to enforce a
+patent against the party.
+
+  If you convey a covered work, knowingly relying on a patent license,
+and the Corresponding Source of the work is not available for anyone
+to copy, free of charge and under the terms of this License, through a
+publicly available network server or other readily accessible means,
+then you must either (1) cause the Corresponding Source to be so
+available, or (2) arrange to deprive yourself of the benefit of the
+patent license for this particular work, or (3) arrange, in a manner
+consistent with the requirements of this License, to extend the patent
+license to downstream recipients.  "Knowingly relying" means you have
+actual knowledge that, but for the patent license, your conveying the
+covered work in a country, or your recipient's use of the covered work
+in a country, would infringe one or more identifiable patents in that
+country that you have reason to believe are valid.
+
+  If, pursuant to or in connection with a single transaction or
+arrangement, you convey, or propagate by procuring conveyance of, a
+covered work, and grant a patent license to some of the parties
+receiving the covered work authorizing them to use, propagate, modify
+or convey a specific copy of the covered work, then the patent license
+you grant is automatically extended to all recipients of the covered
+work and works based on it.
+
+  A patent license is "discriminatory" if it does not include within
+the scope of its coverage, prohibits the exercise of, or is
+conditioned on the non-exercise of one or more of the rights that are
+specifically granted under this License.  You may not convey a covered
+work if you are a party to an arrangement with a third party that is
+in the business of distributing software, under which you make payment
+to the third party based on the extent of your activity of conveying
+the work, and under which the third party grants, to any of the
+parties who would receive the covered work from you, a discriminatory
+patent license (a) in connection with copies of the covered work
+conveyed by you (or copies made from those copies), or (b) primarily
+for and in connection with specific products or compilations that
+contain the covered work, unless you entered into that arrangement,
+or that patent license was granted, prior to 28 March 2007.
+
+  Nothing in this License shall be construed as excluding or limiting
+any implied license or other defenses to infringement that may
+otherwise be available to you under applicable patent law.
+
+  12. No Surrender of Others' Freedom.
+
+  If conditions are imposed on you (whether by court order, agreement or
+otherwise) that contradict the conditions of this License, they do not
+excuse you from the conditions of this License.  If you cannot convey a
+covered work so as to satisfy simultaneously your obligations under this
+License and any other pertinent obligations, then as a consequence you may
+not convey it at all.  For example, if you agree to terms that obligate you
+to collect a royalty for further conveying from those to whom you convey
+the Program, the only way you could satisfy both those terms and this
+License would be to refrain entirely from conveying the Program.
+
+  13. Use with the GNU Affero General Public License.
+
+  Notwithstanding any other provision of this License, you have
+permission to link or combine any covered work with a work licensed
+under version 3 of the GNU Affero General Public License into a single
+combined work, and to convey the resulting work.  The terms of this
+License will continue to apply to the part which is the covered work,
+but the special requirements of the GNU Affero General Public License,
+section 13, concerning interaction through a network will apply to the
+combination as such.
+
+  14. Revised Versions of this License.
+
+  The Free Software Foundation may publish revised and/or new versions of
+the GNU General Public License from time to time.  Such new versions will
+be similar in spirit to the present version, but may differ in detail to
+address new problems or concerns.
+
+  Each version is given a distinguishing version number.  If the
+Program specifies that a certain numbered version of the GNU General
+Public License "or any later version" applies to it, you have the
+option of following the terms and conditions either of that numbered
+version or of any later version published by the Free Software
+Foundation.  If the Program does not specify a version number of the
+GNU General Public License, you may choose any version ever published
+by the Free Software Foundation.
+
+  If the Program specifies that a proxy can decide which future
+versions of the GNU General Public License can be used, that proxy's
+public statement of acceptance of a version permanently authorizes you
+to choose that version for the Program.
+
+  Later license versions may give you additional or different
+permissions.  However, no additional obligations are imposed on any
+author or copyright holder as a result of your choosing to follow a
+later version.
+
+  15. Disclaimer of Warranty.
+
+  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
+OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+  16. Limitation of Liability.
+
+  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+  17. Interpretation of Sections 15 and 16.
+
+  If the disclaimer of warranty and limitation of liability provided
+above cannot be given local legal effect according to their terms,
+reviewing courts shall apply local law that most closely approximates
+an absolute waiver of all civil liability in connection with the
+Program, unless a warranty or assumption of liability accompanies a
+copy of the Program in return for a fee.
+
+                     END OF TERMS AND CONDITIONS
+
+            How to Apply These Terms to Your New Programs
+
+  If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
+
+  To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+state the exclusion of warranty; and each file should have at least
+the "copyright" line and a pointer to where the full notice is found.
+
+    <one line to give the program's name and a brief idea of what it does.>
+    Copyright (C) <year>  <name of author>
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+Also add information on how to contact you by electronic and paper mail.
+
+  If the program does terminal interaction, make it output a short
+notice like this when it starts in an interactive mode:
+
+    <program>  Copyright (C) <year>  <name of author>
+    This program comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
+    This is free software, and you are welcome to redistribute it
+    under certain conditions; type `show c' for details.
+
+The hypothetical commands `show w' and `show c' should show the appropriate
+parts of the General Public License.  Of course, your program's commands
+might be different; for a GUI interface, you would use an "about box".
+
+  You should also get your employer (if you work as a programmer) or school,
+if any, to sign a "copyright disclaimer" for the program, if necessary.
+For more information on this, and how to apply and follow the GNU GPL, see
+<https://www.gnu.org/licenses/>.
+
+  The GNU General Public License does not permit incorporating your program
+into proprietary programs.  If your program is a subroutine library, you
+may consider it more useful to permit linking proprietary applications with
+the library.  If this is what you want to do, use the GNU Lesser General
+Public License instead of this License.  But first, please read
+<https://www.gnu.org/licenses/why-not-lgpl.html>.
+
+
+```
+
+`README.md`:
+
+```md
+# IdaRtti
+
+An IDA Pro 9.5 plugin that recovers C++ classes from run-time type information, in the spirit of
+ClassInformer, for both C++ ABIs:
+
+- **MSVC** (MSVC, clang-cl): type descriptors, complete object locators, class hierarchy
+  descriptors, base class arrays and base class descriptors.
+- **Itanium** (GCC, Clang, MinGW): `__class_type_info`, `__si_class_type_info` and
+  `__vmi_class_type_info` objects, their name strings, and vtable groups. Stripped, statically
+  linked binaries work too: when the `__cxxabiv1` vtables have no names, their roles are inferred
+  from the shape of the type info objects that use them.
+
+It runs on Windows x64 and Linux x64 IDA, and handles any x64 database (PE or ELF) whatever the
+host.
+
+## What it does
+
+Edit > Plugins > IDA RTTI asks which steps to run, then:
+
+1. Scans every initialized data segment for RTTI of both ABIs.
+2. Applies structure types (`RttiCompleteObjectLocator`, `RttiVmiClassTypeInfo`, ...; RVA
+   fields display as offsets).
+3. Names the RTTI objects and vtables with their mangled names, so IDA shows
+   ``const zoo::Puppy::`vftable'{for `zoo::Pet'}`` or ``vtable for'zoo::Dog``. Names that came from
+   symbols are kept; IDA's own deduplicated RTTI names (`??_7Foo@@6B@_0`) are replaced.
+4. Comments every vtable with its class, subobject and direct bases (`[M]` multiple, `[V]`
+   virtual inheritance).
+5. Creates functions for vtable entries that point at undefined code.
+6. Opens the **RTTI classes** list: one row per vtable (and per class without one), with its
+   method count, ABI, subobject and hierarchy. Enter jumps to the row's address.
+
+Each scan's class list is saved inside the database (a `$ ida-rtti` netnode), so it is written to
+disk with the `.i64` and survives closing IDA. The **RTTI classes** toolbar button (also under
+View > Open subviews) opens that saved list instantly, and only scans when the database has never
+been scanned. Run Edit > Plugins > IDA RTTI to scan again.
+
+Running the plugin with argument `1` (`load_and_run_plugin("ida-rtti", 1)`) does every step
+without asking, which suits `idat -A -S...` batch runs.
+
+## Building
+
+Requirements: CMake 4.5+, Ninja, a C++23 compiler, the
+[IDA SDK](https://github.com/HexRaysSA/ida-sdk) 9.5.
+
+Point `IDA_SDK_DIR` (or the `IDASDK` environment variable) at the SDK checkout. Personal paths
+belong in a git-ignored `CMakeUserPresets.json`, for example:
+
+```json
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "dev-linux",
+      "inherits": "linux",
+      "environment": { "IDASDK": "/path/to/ida-sdk" },
+      "cacheVariables": { "CMAKE_INSTALL_PREFIX": "/path/to/ida-pro-9.5" }
+    }
+  ]
+}
+```
+
+| Preset | Host | Output |
+|---|---|---|
+| `linux`, `linux-gcc`, `linux-clang` | Linux | `build/<preset>/IdaRtti/ida-rtti.so` |
+| `windows-cross` | Linux | `build/windows-cross/IdaRtti/ida-rtti.dll` (clang-cl + lld-link) |
+| `windows`, `windows-clang-cl` | Windows | `build/<preset>/IdaRtti/ida-rtti.dll` |
+
+```sh
+cmake --preset linux-clang
+cmake --build --preset linux-clang
+cmake --install build/linux-clang --prefix /path/to/ida-pro-9.5
+```
+
+Every configure also points `build/compile_commands.json` at that preset's compile database, which
+is where clangd (see `.vscode/settings.json`) looks.
+
+`cmake --install` copies the plugin into `<prefix>/plugins`. Copying it into
+`$IDAUSR/plugins` (`~/.idapro/plugins`, `%APPDATA%\Hex-Rays\IDA Pro\plugins`) works as well.
+
+### Cross-compiling for Windows from Linux
+
+The `windows-cross` preset uses `cmake/Toolchains/Windows-ClangCl.cmake`, which needs `clang-cl`,
+`lld-link`, `llvm-lib`, `llvm-rc`, `llvm-mt` and the MSVC CRT plus Windows SDK splatted by
+[xwin](https://github.com/Jake-Shadle/xwin):
+
+```sh
+xwin --accept-license splat --output ~/.xwin
+XWIN_DIR=~/.xwin IDASDK=/path/to/ida-sdk cmake --preset windows-cross
+cmake --build --preset windows-cross
+```
+
+The plugin links the MSVC runtime as `/MD`, the same as IDA. MinGW is not supported for the
+plugin itself: its C++ ABI does not match the MSVC-built `ida.dll`.
+
+### Linux portability
+
+The Linux build links libstdc++ and libgcc statically and exports only `PLUGIN`, so it needs
+nothing beyond glibc and `libida.so`. It does require the glibc version it was built against or
+newer; build in an older distribution (or container) to support older hosts.
+
+See [STYLE.md](STYLE.md) for coding conventions.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
+
+```
+
+`STYLE.md`:
+
+```md
+# IdaRtti programming style
+
+How code in this repository is written. `.clang-format` and `.clang-tidy` enforce most of the
+mechanical rules; the rest are conventions to follow by hand.
+
+## Tooling
+
+Configure, build, then format and lint:
+
+```sh
+cmake --preset linux-clang
+cmake --build --preset linux-clang
+python3 scripts/lint.py --check -p build/linux-clang
+```
+
+`scripts/lint.py` formats with clang-format, then runs clang-tidy. Builds use
+`-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror` (`/W4 /WX` under MSVC and
+clang-cl), so a warning is a failure. Code must build with GCC, Clang and clang-cl/MSVC.
+
+## Formatting
+
+clang-format owns layout; do not hand-format against it.
+
+- 4-space indentation, no tabs, 100-column lines.
+- Attached braces, and every `if`/`for`/`while` body has braces, even a single statement.
+- No single-line `if`s, loops or functions, except empty function bodies (`{}`).
+- `T* pointer` and `T& reference`: the `*` and `&` bind to the type.
+- One argument or parameter per line once a call or declaration wraps.
+- Headers start with `#pragma once`. Namespaces are not indented and their closing brace has no
+  comment.
+- Includes come in groups: standard headers, the IDA headers other SDK headers depend on
+  (`pro.h`, `ida.hpp`, `idp.hpp`, `xref.hpp`), the remaining IDA headers, then project headers.
+
+## Naming
+
+| Kind | Style | Example |
+|---|---|---|
+| Types, aliases, concepts, enums | `PascalCase` | `ClassInfo`, `ScanResult` |
+| Enum values | `PascalCase` | `Abi::Itanium` |
+| Functions and methods | `PascalCase` | `CountMethods`, `ReadCString` |
+| Local variables and parameters | `camelCase` | `classIndex`, `offsetToTop` |
+| Private and protected members | `m_` + `camelCase` | `m_image`, `m_classes` |
+| Public data members | `camelCase` | `typeInfo`, `methodCount` |
+| `constexpr` values | `k` + `PascalCase` | `kMaxBases`, `kNoClass` |
+| Runtime `const` values | `camelCase` | `const usize offset = ...` |
+| Mutable globals | `g_` + `camelCase` | `g_state` |
+| Namespaces | lowercase | `rtti`, `msvc`, `itanium` |
+| Macros | `IDA_RTTI_` + `UPPER_CASE` | `IDA_RTTI_CHECK` |
+
+Exceptions are `begin`/`end` (range-for), the number aliases (`i32`, `usize`) and names the IDA
+SDK dictates: the exported `PLUGIN` object and overrides of SDK virtuals (`run`, `get_row`).
+
+Name things for what they are and drop anything the namespace already says: `msvc::Scan`, not
+`ScanMsvc`.
+
+## Files
+
+A file is ordered as:
+
+1. Constants. A constant used by only one function lives inside that function.
+2. Structs and enums.
+3. Their member function definitions.
+4. Free functions.
+
+Related constants stay together with no blank lines between them. Source-only helpers go in an
+anonymous namespace in the `.cpp`.
+
+## Comments
+
+- Do not write comments. Explain intent with names, types and small functions instead. A name
+  that needs a comment to make sense is the wrong name.
+- Never delete an existing comment just to tidy up. When code changes, update the comment so it
+  is not stale.
+
+## Statement grouping
+
+Blank lines separate kinds of statement so the shape of a function is visible at a glance.
+
+- **After a block.** A closing `}` of an `if`/`for`/`while`/`switch` is followed by a blank line
+  before the next statement, including `return`.
+- **Before a block.** A statement directly followed by an `if`/`for`/`while`/`switch`/`do` gets
+  a blank line between them.
+- **Bindings apart from actions.** A run of declarations is separated from the statements that
+  act on them. Keep the main subject apart from values derived from it.
+- A trailing `return` stays attached to the statements that compute its value.
+- Break any of these when keeping lines together reads better.
+
+## Expressions
+
+- Pass short literals inline instead of binding them to a variable first.
+- Do not bind an alias to a member just to shorten access (`auto& shared = m_shared;`).
+- Use the fixed-width number aliases from `Types.hpp` (`i32`, `u64`, `usize`…), never `int` or
+  `long`. SDK types (`ea_t`, `qstring`, `size_t` in SDK overrides) stay as the SDK spells them.
+
+## Errors
+
+- One typed outcome per failure, carrying its data. Never add a catch-all string variant such as
+  `Other`, `Generic` or `Custom`.
+- Scanners never trust the database: every read goes through `Image` and returns
+  `std::optional`, and malformed RTTI is skipped rather than reported.
+
+## Dependencies
+
+- Talk to IDA through the SDK types (`qstring`, `ea_t`, `tinfo_t`). Use the C++ standard library
+  for everything else.
+- Prefer pure implementations to native or C libraries. Use a native dependency only as a last
+  resort, with its native-backend features off.
+
+## Commits
+
+Write an imperative subject line that says what changed ("Name MSVC secondary vftables"). Add a
+wrapped body when the reason or the scope is not obvious from the subject.
+
+```
+
+`cmake/IdaRttiOptions.cmake`:
+
+```cmake
+set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
+
+add_library(IdaRtti.Options INTERFACE)
+add_library(IdaRtti::Options ALIAS IdaRtti.Options)
+
+target_compile_features(IdaRtti.Options INTERFACE cxx_std_23)
+target_compile_definitions(IdaRtti.Options INTERFACE NO_OBSOLETE_FUNCS)
+
+if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  target_compile_options(IdaRtti.Options INTERFACE
+    /W4
+    /permissive-
+    /Zc:__cplusplus
+  )
+else()
+  target_compile_options(IdaRtti.Options INTERFACE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Wconversion
+    -Wsign-conversion
+    -fno-exceptions
+  )
+endif()
+
+```
+
+`cmake/IdaSdk.cmake`:
+
+```cmake
+set(IDA_SDK_DIR "$ENV{IDASDK}" CACHE PATH "IDA SDK checkout, either its root or its src folder")
+
+foreach(candidate "${IDA_SDK_DIR}/src" "${IDA_SDK_DIR}")
+  if(EXISTS "${candidate}/include/pro.h")
+    set(IDASDK "${candidate}")
+    break()
+  endif()
+endforeach()
+
+if(NOT IDASDK)
+  message(FATAL_ERROR "No IDA SDK at '${IDA_SDK_DIR}'. Pass -DIDA_SDK_DIR=<sdk> or set IDASDK.")
+endif()
+
+set(idasdk_DIR "${IDASDK}/cmake")
+find_package(idasdk CONFIG REQUIRED)
+
+if(IDA_SDK_VERSION_NUM LESS 950)
+  message(FATAL_ERROR "IdaRtti needs the IDA 9.5 SDK or newer, found ${IDA_SDK_VERSION}")
+endif()
+
+if(NOT IDA_X64 OR NOT (IDA_NT OR IDA_LINUX))
+  message(FATAL_ERROR "IdaRtti targets Windows x64 and Linux x64, not ${IDA_LIB_SUFFIX}")
+endif()
+
+set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+
+```
+
+`cmake/Toolchains/Windows-ClangCl.cmake`:
+
+```cmake
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_VERSION 10.0)
+set(CMAKE_SYSTEM_PROCESSOR AMD64)
+
+if(NOT XWIN_DIR)
+  set(XWIN_DIR "$ENV{XWIN_DIR}")
+endif()
+
+if(NOT XWIN_DIR OR NOT EXISTS "${XWIN_DIR}/crt/include/vcruntime.h")
+  message(FATAL_ERROR
+    "No xwin splat at '${XWIN_DIR}'. Run `xwin --accept-license splat --output <dir>` and pass "
+    "-DXWIN_DIR=<dir> or set XWIN_DIR.")
+endif()
+
+set(XWIN_DIR "${XWIN_DIR}" CACHE PATH "MSVC CRT and Windows SDK splatted by xwin")
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES XWIN_DIR)
+
+set(CMAKE_C_COMPILER clang-cl)
+set(CMAKE_CXX_COMPILER clang-cl)
+set(CMAKE_LINKER lld-link)
+set(CMAKE_AR llvm-lib)
+set(CMAKE_RC_COMPILER llvm-rc)
+set(CMAKE_MT llvm-mt)
+
+set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+set(CMAKE_TRY_COMPILE_CONFIGURATION Release)
+
+set(CMAKE_C_COMPILER_TARGET x86_64-pc-windows-msvc)
+set(CMAKE_CXX_COMPILER_TARGET x86_64-pc-windows-msvc)
+
+set(xwinFlags "")
+foreach(include crt/include sdk/include/ucrt sdk/include/um sdk/include/shared)
+  string(APPEND xwinFlags " /imsvc \"${XWIN_DIR}/${include}\"")
+endforeach()
+
+set(xwinLinkFlags "")
+foreach(library crt/lib/x86_64 sdk/lib/um/x86_64 sdk/lib/ucrt/x86_64)
+  string(APPEND xwinLinkFlags " /libpath:\"${XWIN_DIR}/${library}\"")
+endforeach()
+
+set(CMAKE_C_FLAGS_INIT "${xwinFlags}")
+set(CMAKE_CXX_FLAGS_INIT "${xwinFlags}")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${xwinLinkFlags}")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "${xwinLinkFlags}")
+set(CMAKE_MODULE_LINKER_FLAGS_INIT "${xwinLinkFlags}")
+
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE NEVER)
+
+```
+
+`scripts/lint.py`:
+
+```py
+#!/usr/bin/env python3
+"""Run clang-format and clang-tidy over the IdaRtti sources.
+
+lint.py                 format files, then run clang-tidy
+lint.py --check         change nothing, fail if anything is wrong
+lint.py --fix           also apply clang-tidy fixes
+lint.py -p build/linux  pick the folder holding compile_commands.json
+"""
+import argparse
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+SOURCE_EXTS = {".c", ".cc", ".cpp", ".cxx"}
+HEADER_EXTS = {".h", ".hh", ".hpp", ".hxx", ".inl"}
+
+
+def log(message: str) -> None:
+    print(message, file=sys.stderr, flush=True)
+
+
+def find_root() -> Path:
+    for folder in Path(__file__).resolve().parents:
+        if (folder / ".clang-tidy").is_file():
+            return folder
+    sys.exit("No .clang-tidy found above this script")
+
+
+def find_build(root: Path, chosen: str | None) -> Path:
+    if chosen:
+        build = Path(chosen).resolve()
+    else:
+        found = sorted((path
+                        for folder in root.glob("build*")
+                        for path in folder.rglob("compile_commands.json")),
+                       key=lambda p: p.stat().st_mtime)
+        build = found[-1].parent if found else root / "build"
+    if not (build / "compile_commands.json").is_file():
+        sys.exit("No compile_commands.json. Configure CMake with "
+                 "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON first.")
+    return build
+
+
+def without_pch(arguments: list[str]) -> list[str]:
+    kept = []
+    index = 0
+    while index < len(arguments):
+        if arguments[index:index + 2] == ["-Xclang", "-include-pch"]:
+            index += 4
+            continue
+        kept.append(arguments[index])
+        index += 1
+    return kept
+
+
+def write_database(entries: list[dict], folder: Path) -> None:
+    for entry in entries:
+        arguments = entry.pop("arguments", None) or shlex.split(entry.pop("command"))
+        entry["arguments"] = without_pch(arguments)
+    (folder / "compile_commands.json").write_text(json.dumps(entries))
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Run clang-format and clang-tidy")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="change nothing")
+    mode.add_argument("--fix", action="store_true",
+                      help="apply clang-tidy fixes")
+    parser.add_argument("-p", "--build", help="build folder")
+    args = parser.parse_args()
+
+    for tool in ("clang-format", "clang-tidy"):
+        if not shutil.which(tool):
+            sys.exit(f"{tool} is not on PATH")
+
+    started = time.monotonic()
+    mode_name = "check" if args.check else "fix" if args.fix else "format"
+    root = find_root()
+    log(f"lint: mode={mode_name}, root={root}")
+
+    files = sorted(
+        path
+        for path in (root / "IdaRtti").rglob("*")
+        if path.suffix.lower() in SOURCE_EXTS | HEADER_EXTS
+    )
+    if not files:
+        sys.exit("No source files found")
+
+    log(f"found {len(files)} files under IdaRtti")
+
+    build = find_build(root, args.build)
+    log(f"using compile database {build / 'compile_commands.json'}")
+
+    entries = json.loads((build / "compile_commands.json").read_text())
+    compiled = {Path(e["directory"], e["file"]).resolve() for e in entries}
+    sources = [f for f in files if f.suffix.lower() in SOURCE_EXTS]
+    for skipped in (f for f in sources if f not in compiled):
+        log(f"skipping {skipped.relative_to(root)}: not in the build")
+    sources = [f for f in sources if f in compiled]
+
+    database = tempfile.TemporaryDirectory(prefix="ida-rtti-lint-")
+    write_database(entries, Path(database.name))
+    log(f"wrote PCH-free compile database to {database.name}")
+
+    def tidy(path: Path) -> tuple[Path, subprocess.CompletedProcess, float]:
+        tidy_started = time.monotonic()
+        command = ["clang-tidy", "--experimental-custom-checks",
+                   "-p", database.name, "--quiet"]
+        if args.check:
+            command.append("--warnings-as-errors=*")
+        if args.fix:
+            command.append("--fix")
+        command.append(str(path))
+        result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+        return path, result, time.monotonic() - tidy_started
+
+    def run_format() -> int:
+        format_started = time.monotonic()
+        action = "checking" if args.check else "formatting"
+        log(f"clang-format: {action} {len(files)} files")
+
+        before = {f: f.read_bytes() for f in files}
+        command = ["clang-format", "--style=file"]
+        command += ["--dry-run", "--Werror"] if args.check else ["-i"]
+        returncode = subprocess.run(command + [str(f) for f in files],
+                                    cwd=root).returncode
+
+        changed = [f for f in files if f.read_bytes() != before[f]]
+        for path in changed:
+            log(f"clang-format: reformatted {path.relative_to(root)}")
+        status = "ok" if returncode == 0 else f"failed ({returncode})"
+        log(f"clang-format: {status}, {len(changed)} files changed, "
+            f"{time.monotonic() - format_started:.1f}s")
+        return returncode
+
+    failed = False if args.fix else run_format() != 0
+
+    jobs = 1 if args.fix else os.cpu_count() or 1
+    log(f"clang-tidy: {len(sources)} sources on {jobs} jobs")
+
+    tidy_started = time.monotonic()
+    flagged = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        pending = [pool.submit(tidy, source) for source in sources]
+        for done, future in enumerate(as_completed(pending), 1):
+            path, result, seconds = future.result()
+            status = "ok" if result.returncode == 0 else "FAILED"
+            log(f"[{done}/{len(sources)}] {path.relative_to(root)} "
+                f"{status} ({seconds:.1f}s)")
+            print(result.stdout, end="", flush=True)
+            if result.returncode != 0:
+                print(result.stderr, end="", file=sys.stderr, flush=True)
+                flagged.append(path)
+                failed = True
+
+    log(f"clang-tidy: {len(sources) - len(flagged)}/{len(sources)} passed, "
+        f"{time.monotonic() - tidy_started:.1f}s")
+    for path in flagged:
+        log(f"clang-tidy: failed {path.relative_to(root)}")
+
+    if args.fix:
+        failed = run_format() != 0 or failed
+
+    log(f"lint: {'FAILED' if failed else 'passed'} in "
+        f"{time.monotonic() - started:.1f}s")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+`tests/Sample.cpp`:
+
+```cpp
+#include <cstdio>
+#include <memory>
+#include <stdexcept>
+#include <vector>
+
+namespace zoo {
+
+struct Animal {
+    virtual ~Animal() = default;
+    virtual const char* Sound() const = 0;
+    virtual int Legs() const {
+        return 4;
+    }
+};
+
+struct Pet {
+    virtual ~Pet() = default;
+    virtual const char* Owner() const {
+        return "nobody";
+    }
+};
+
+struct Dog : Animal {
+    const char* Sound() const override {
+        return "woof";
+    }
+};
+
+struct Puppy final : Dog, Pet {
+    const char* Sound() const override {
+        return "yip";
+    }
+    const char* Owner() const override {
+        return "kid";
+    }
+};
+
+struct Bird : Animal {
+    const char* Sound() const override {
+        return "tweet";
+    }
+    int Legs() const override {
+        return 2;
+    }
+};
+
+struct Flyer : virtual Animal {
+    virtual int Altitude() const {
+        return 100;
+    }
+};
+
+struct Swimmer : virtual Animal {
+    virtual int Depth() const {
+        return 10;
+    }
+};
+
+struct Duck final : Flyer, Swimmer {
+    const char* Sound() const override {
+        return "quack";
+    }
+};
+
+template <typename T>
+struct Box : Animal {
+    T value{};
+    const char* Sound() const override {
+        return "box";
+    }
+};
+
+}
+
+namespace {
+
+struct Hidden : zoo::Bird {
+    int Legs() const override {
+        return 3;
+    }
+};
+
+struct Failure : std::runtime_error {
+    Failure() : std::runtime_error("failure") {}
+};
+
+}
+
+int main(int argc, char**) {
+    std::vector<std::unique_ptr<zoo::Animal>> animals;
+    animals.push_back(std::make_unique<zoo::Dog>());
+    animals.push_back(std::make_unique<zoo::Puppy>());
+    animals.push_back(std::make_unique<zoo::Bird>());
+    animals.push_back(std::make_unique<zoo::Duck>());
+    animals.push_back(std::make_unique<zoo::Box<int>>());
+    animals.push_back(std::make_unique<zoo::Box<double>>());
+    animals.push_back(std::make_unique<Hidden>());
+
+    for (const auto& animal : animals) {
+        const zoo::Animal& reference = *animal;
+        std::printf("%s %d %s\n", reference.Sound(), reference.Legs(), typeid(reference).name());
+
+        if (auto* pet = dynamic_cast<zoo::Pet*>(animal.get())) {
+            std::printf("owner %s\n", pet->Owner());
+        }
+    }
+
+    try {
+        if (argc > 5) {
+            throw Failure();
+        }
+    } catch (const std::exception& error) {
+        std::printf("%s\n", error.what());
+    }
+
+    return 0;
+}
+
+```
