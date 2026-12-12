@@ -3940,6 +3940,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Ryujin](entities/ryujin.md) — x86 PE bin2bin protector/obfuscator (Bin2Bin transformation research; AC Obfuscation Engine)
 - [Schema](entities/schema.md) — mas-bandwidth Go DDL/compiler; `.schema` files → bit-packed multi-language packet/table serializers (C/C++/C#/Go/Java/JS/Lua/Luau/Python/Rust/…); conformance/fuzz/hostile-wire suites; versioning + wire integrity examples; game/realtime netcode; Game Network / source
 - [Sark](entities/sark.md) — IDAPython Made Easy (IDA plugins / older IDA-6.x branch)
+- [S2Arm](entities/s2arm.md) — open-source compatibility layer and launcher suite to run user-provided Nintendo Switch games natively on iOS, macOS, and Android via ARM64 rewriting (jhaizhou-ops; emulation)
 - [S2Arm Cheat HUD](entities/s2arm-cheat-hud.md) — Lariya-aa; macOS Swift standalone non-activating NSPanel overlay for S2Arm (Switch ARM64→Metal); gamepad/keyboard summon; `enabled.txt`/`status.txt` live toggles; pulse inject + Atmosphere hook-conflict detect; external—no S2Arm injection (cheat / Switch macOS)
 - [s2x](entities/s2x.md) — COD MW2 (2009) client mod framework: Arxan bypass, code healing, integrity neutralization, custom console, server emulation, modding infra (Brentdevent; cheat / game:cod mw2 modding)
 - [s3-mobile](entities/s3-mobile.md) — The Settlers III Android/iOS port: Rust x86 interpreter + ARM64 JIT; Win32/DirectX HLE; user-supplied GOG files; `S3.EXE` RE, guest hooks, touch UI, lockstep relay multiplayer (duruer; mobile / preservation)
