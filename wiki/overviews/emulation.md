@@ -9,7 +9,8 @@ sources:
   - wiki/sources/descriptions/KobraPlayz__BridgeBoost.md
   - wiki/sources/descriptions/wkbin__IpaBox.md
   - wiki/sources/descriptions/iMrBurn__wwe12-pc.md
-updated: 2026-12-11
+  - wiki/sources/descriptions/STS78721__SUNHOUND.md
+updated: 2026-12-12
 confidence: medium
 ---
 
@@ -25,7 +26,7 @@ Emulation involves running software designed for one system on a different syste
     *   **Game Boy:** Emulators and related tools (`xkevio/kevboy`, `vojty/feather-gb`, `lidor30/pokedaisy`, `chrismaltby/gb-studio`, `ryanmsartor/rc2tools`, `kroy-the-rabbit/openfpga-GBC-cheats-ui`).
     *   **GameCube/Wii:** Emulators like Dolphin (`ioncodes/gecko`, `alishobeiri/gamecube-webgpu`, `simplysanatori/gc-wii-game-fixes`).
     *   **Nintendo 3DS:** Emulators and tools for 3DS systems (`Hydr8gon/3Beans`, `samaBR85/CTRComposer`, `samaBR85/OcarinaCTRComposer`, `simplysanatori/3ds-game-fixes`).
-    *   **Nintendo Switch:** Emulators and custom firmwares (`STS78721/SkywardTears`, `yuzu-mirror`, `Logboy2000/yuzu-archive`, `qqq26/nuzu`, `RemiPelloux/OpenSw`, `enjoyerofslop/droidplay-core`, `NspxMiguel/NXbox`, `niakw/ProsperoEden-Encore`, `CTCaer/hekate`, `Atmosphere-NX/Atmosphere`, `tomvita/SE-tools`, `jakcron/nstool`).
+    *   **Nintendo Switch / Switch 2:** Emulators and custom firmwares (`STS78721/SkywardTears`, `yuzu-mirror`, `Logboy2000/yuzu-archive`, `qqq26/nuzu`, `RemiPelloux/OpenSw`, `enjoyerofslop/droidplay-core`, `NspxMiguel/NXbox`, `niakw/ProsperoEden-Encore`, `CTCaer/hekate`, `Atmosphere-NX/Atmosphere`, `tomvita/SE-tools`, `jakcron/nstool`), alongside static recompilation runtimes like [[entities/sunhound | sunhound]] (translating ARM64 executable modules to portable C and NVN 2 shaders to Vulkan SPIR-V) (source: wiki/sources/descriptions/STS78721__SUNHOUND.md).
     *   **[[concepts/xbox | Xbox]]**: Emulators and research for Xbox and Xbox 360 (`xemu-project/xemu`, `xenia-project/xenia`, `wmarti/xenia-mac`, `rexdex/recompiler`, `3bdull4h2008/mcla-pc`, `andeecollard/jsrf-recomp`, `wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp`, `megarohas/nhl-legacy-remaster`, `nefariousjosiah/WWE-SVR2009-RECOMP`, `iMrBurn/wwe12-pc`, `IcyModz420/X360GameHack2025`, `exploits-forsale/collateral-damage`, `Byrom90/XenonDumper`).
     *   **PlayStation:** Research and tools for PS4 and PS5 (`DrYenyen/Drive-Cloning-For-PS4-PS5`, `flatz/620ddda6d64acca6d1c990dc3080ac0e`, `ps5-linux/ps5-linux-loader`, `zorde23/kyty-gpu-hybrid`, `Ston3dd/ReaperPy`, `NetVar1337/SlopStation`, `cragson/a53-code-exec`, `Gezine/BD-UN-JB`, `ntfargo/CSSFontFace-Exploit`, `ArabPixel/PSFree-Enhanced`, `AldySan/Remote-Package-Installer-NG`, `kromossomom-debug/orbis-web-manager`).
 

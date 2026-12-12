@@ -48,7 +48,8 @@ sources:
   - wiki/sources/descriptions/Revivedx__SavageWindRecomp.md
   - wiki/sources/descriptions/orca-zhang__unpack.md
   - wiki/sources/descriptions/marcelkimo778-afk__LodeStar-Recomp.md
-updated: 2026-12-11
+  - wiki/sources/descriptions/STS78721__SUNHOUND.md
+updated: 2026-12-12
 confidence: high
 ---
 
@@ -134,6 +135,8 @@ Switch AArch64 static recompilation to native Windows x64 such as [[smo-recomp]]
 
 [[mkw-thwomp]] (STS78721; *Mario Kart World* Switch 2 **1.8.0**; ARM64 machine code→C via Python codegen and Clang/MSYS2 Windows builds; host runtime HLE for Switch 2 services with **NVN 2→Vulkan** and SDL input/audio/filesystem; **Vulkan 1.3**; WIP—not a shipping port; BYO **exefs/romfs**) extends the Switch 2 static-recomp lane beside [[dkb-pc-recomp]]—label lifted guest code vs reimplemented NVN 2 and OS services before preservation claims. (source: wiki/sources/descriptions/STS78721__MKW-THWOMP.md)
 
+[[sunhound]] (STS78721; *SteelTemple Star Fox* Switch 2; ARM64 modules→C via static binary lifter with NVN 2 Ampere→Vulkan 1.3 SPIR-V shader translation and Vulkan graphics translation; settings launcher, 4K, SMAA, AMD FSR; WIP—not a shipping port; BYO game assets) extends the Switch 2 static-recomp lane beside [[mkw-thwomp]]—label lifted guest code vs NVN 2 and OS HLE before preservation claims. (source: wiki/sources/descriptions/STS78721__SUNHOUND.md)
+
 [[emblem-weave]] (XiONDiGiTaL; *Fire Emblem: Fortune's Weave*; **Rust** Windows launcher; compressed **NSO** decode, AArch64 control-flow recovery→portable **C** for x64; Horizon **SDK** service HLE; **NVN→Vulkan**; layered verification via reference interpreter and independent **CPU models**; save editor, RomFS mods, in-game menus, Atmosphere/Cheat Engine hooks on live memory—BYO dump) extends the Switch 2 static-recomp lane with explicit multi-oracle lift validation—label lifted guest code vs reimplemented services and cheat/mod host paths before preservation claims. (source: wiki/sources/descriptions/XiONDiGiTaL__EmblemWeave.md)
 
 [[spr-recomp-project]] (Elie-0066; *Splatoon Raiders*; Switch 2 **ARM64**→generated C via Python lifters/codegen and dump-specific patch application; TotK/DKB recomp lineage; **C** runtime HLE for Horizon audio/input/graphics; **NVN2/Maxwell→SPIR-V** on **Vulkan**; **Unicorn** lifter differential tests; local installer compile; BYO dumps—no shipped assets) extends the Switch 2 static-recomp lane—label lifted guest code vs reimplemented OS/GPU services before preservation claims. (source: wiki/sources/descriptions/Elie-0066__SPR-Recomp-Project.md)
@@ -164,4 +167,4 @@ Game-server PC checks often combine **offline host artifacts** (Prefetch, Amcach
 
 ## Related
 
-[[binary-evidence]] · [[binary-diffing]] · [[dynamic-binary-instrumentation]] · [[jsrf-recomp]] · [[ngbrecomp]] · [[sf33rdsxbrecompo]] · [[nfsu2recomp]] · [[resettlered4]] · [[mha2-remastered]] · [[sc2-android-recomp]] · [[smo-recomp]] · [[smo-harmony]] · [[letsgo-recomp]] · [[lode-star-recomp]] · [[yw4recomp]] · [[totk-pc-recomp]] · [[savage-wind-recomp]] · [[timelink]] · [[xcx-recomp]] · [[xc2-recomp]] · [[dkb-pc-recomp]] · [[mkw-thwomp]] · [[emblem-weave]] · [[spr-recomp-project]] · [[nakagawa-recomp]] · [[gow-pc-port]] · [[vp2s-recomp]] · [[mksm]] · [[ultimate-mortal-kombat-3-ios-decompiled]] · [[copyapp]] · [[wwe-svr2009-recomp]] · [[wwe12-pc]] · [[nhl-legacy-remaster]] · [[ng2recomp]] · [[cod6-nx]] · [[saturnkit]] · [[motorstorm-mv-recomp]] · [[gt5-recomp]] · [[dead-rising-2-case-zero-xenon-recomp]] · [[mcla-pc]] · [[pipeline-disasm]] · [[frogman]] · [[sre-re]] · [[legacy-recreated]] · [[openmcm2]] · [[ttd-capa-cpp]] · [[custos]] · [[mixed-boolean-arithmetic]] · [[control-flow-flattening]] · [[research-rigor]] · [[overviews/reverse-engineering]] · [[overviews/windows-kernel]] · [[overviews/game-engine]]
+[[binary-evidence]] · [[binary-diffing]] · [[dynamic-binary-instrumentation]] · [[jsrf-recomp]] · [[ngbrecomp]] · [[sf33rdsxbrecompo]] · [[nfsu2recomp]] · [[resettlered4]] · [[mha2-remastered]] · [[sc2-android-recomp]] · [[smo-recomp]] · [[smo-harmony]] · [[letsgo-recomp]] · [[lode-star-recomp]] · [[yw4recomp]] · [[totk-pc-recomp]] · [[savage-wind-recomp]] · [[timelink]] · [[xcx-recomp]] · [[xc2-recomp]] · [[dkb-pc-recomp]] · [[mkw-thwomp]] · [[sunhound]] · [[emblem-weave]] · [[spr-recomp-project]] · [[nakagawa-recomp]] · [[gow-pc-port]] · [[vp2s-recomp]] · [[mksm]] · [[ultimate-mortal-kombat-3-ios-decompiled]] · [[copyapp]] · [[wwe-svr2009-recomp]] · [[wwe12-pc]] · [[nhl-legacy-remaster]] · [[ng2recomp]] · [[cod6-nx]] · [[saturnkit]] · [[motorstorm-mv-recomp]] · [[gt5-recomp]] · [[dead-rising-2-case-zero-xenon-recomp]] · [[mcla-pc]] · [[pipeline-disasm]] · [[frogman]] · [[sre-re]] · [[legacy-recreated]] · [[openmcm2]] · [[ttd-capa-cpp]] · [[custos]] · [[mixed-boolean-arithmetic]] · [[control-flow-flattening]] · [[research-rigor]] · [[overviews/reverse-engineering]] · [[overviews/windows-kernel]] · [[overviews/game-engine]]
