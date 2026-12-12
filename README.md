@@ -681,6 +681,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/shaylanger/Kenshi-Automation-Harness [In-game test automation harness for Kenshi mod development — scriptable spawn, teleport, combat, crafting, and UI checks via an RE_Kenshi plugin and CLI client]
 - https://github.com/CalebFenton/PZ_DevHarness [Headless in-game test harness for Project Zomboid Build 42 mods with Java reflection launchers, fast SP/MP runs, desync checks, and CI-friendly exit codes]
 - https://github.com/grloper/playgoblin [Open-source overnight playtesting bot for Unity/Unreal with deterministic checks, evidence reports, and an MCP server for AI agents]
+- https://github.com/tamler/phontrol [A fast, lightweight Android automation CLI in Rust, featuring a rolling game dashcam (for Unity/Godot), pixel sampling, template matching, and an MCP server for agentic mobile game testing.]
 - https://github.com/DenuvoSoftwareSolutions/Onlooker [Tool to collect and visualize memory usage of a process tree]
 - https://github.com/milostosic/rprof [CPU scope based profiling library]
 - https://github.com/DarknessFX/DFoundryFX [UE Performance]
@@ -1337,6 +1338,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/7777lolonlyyou/VMProtect-LLM-SKILL [LLM-oriented devirtualization workflow skill for VMProtect, Themida, and custom VM protections (Triton, Misasm, LLVM references)]
 - https://github.com/UzawaReisaQwQ/codex-vmprotect-unpack-skill [Codex/Claude agent skill and sample workflow to unpack VMProtect 3.5–3.10.x PEs: strip debugger/VM checks and rebuild IAT for local debugging]
 - https://github.com/ivanpotatoes/VMProtect-Resource-Extractor [Static, Unicorn emulation, and x64dbg plugin workflows to discover and extract VMProtect encrypted PE/DLL resources with manifest output]
+- https://github.com/x86rc/vmp-lazy-unpack [An emulation-based unpacker and import resolver for Windows (x64, x32) VMProtect 3.x binaries, using dynamic emulation to resolve obfuscated imports and reconstruct protected PE files]
 
 > Fix Themida
 - https://github.com/sodareverse/TDE
@@ -2491,6 +2493,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/cheat-engine/ControllerMode [Official CE Lua extension to navigate and operate Cheat Engine with a game controller while attached to a process]
 - https://github.com/goooroooX/CE-Decky [Decky Loader plugin to install Cheat Engine in Proton, search community tables, and expose cheats as SteamOS Quick Access toggles without Desktop Mode]
 - https://github.com/neoru-droid/dirt-town-mod-ru [Dirt Town Foreman's Deck: in-game mod menu via version.dll proxy plus bilingual Cheat Engine tables, save backups, and Steam Deck launch notes]
+- https://github.com/neoru-droid/valheim-mod-ru [Bilingual Cheat Engine tables and in-game mod menu via version.dll proxy for Valheim 1.0 (Deep North), with offline save backups and Steam Deck installation scripts.]
 - https://github.com/cheat-engine/aitools [Official CE extension integrating LLM agents via registerAITool callbacks, bundled RE skills (memory/pointer scan, Unreal, auto-assembler), and Google AI or local model backends]
 - https://github.com/lolidroid86/Cheat-Eninge-Frankenstien-Build [Custom Cheat Engine 7.5 build backporting HOOK/UNHOOK, ifdef/else/endif AA directives, and AOBSCANFUNCTION from newer CE, with patches, Inno Setup installer, and compat Lua layer]
 - https://github.com/CheatEngineNet/CheatEngine.Client [Official C#/.NET fluent client API for Cheat Engine plugin workflows built on CheatEngine.SDK (memory/AOB scanning, NuGet package)]
@@ -3182,6 +3185,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ertunc-ozbay/pointblank-linux [Rust standalone launcher to run Point Blank (Zepetto/TAM) on Linux with unmodified CheatBlocker anti-cheat via Wine-GE/Proton, TLS-aligned runner, and prefix setup]
 - https://github.com/nhaas11/epic-fortnite-opensuse [openSUSE Tumbleweed setup script for official Epic Launcher Fortnite with EAC: Secure Boot, kernel cmdline, SELinux, and Proton/controller fixes (no bypass)]
 - https://github.com/bl4dee/fortnite-linux-fps-guide [NixOS/Linux guide for official Fortnite via EAC Linux v2: trusted-kernel requirements, jaxxen-dev/nixos-eac dual-boot flow, Proton tuning, and NVIDIA Performance-mode fixes]
+- https://github.com/rorupuntou/nixos-epic-eac [Hardware-agnostic NixOS flake and module to run Epic Games Launcher and Fortnite with Easy Anti-Cheat (Linux v2) under Proton/Wine while maintaining secure boot, TPM, and lockdown parameters]
 - https://github.com/BlaMacfly/ArchMod [Native Rust/Tauri cheat panel for Steam games on Proton: launch Windows trainers in the correct prefix, scan memory natively, and share community address profiles]
 - https://github.com/DeckCheatz/DeckCheatz [AGPL Rust trainer launcher for Steam Deck and Linux with Flatpak/Nix packaging and Proton/Wine-friendly trainer UI]
 - https://github.com/Qiming-Liu/Decky-Game-Cheats-Manager [Decky Loader plugin to search, download, and launch Game Cheats Manager trainers on Steam Deck with Proton sidecars and per-game associations]
@@ -3531,6 +3535,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jhon2f/fortnite-ac-reversal [Late-2026 Fortnite/EAC stack reversal: driver IOCTLs, rules.bin, HWID/fingerprint catalog, telemetry, trust-score model, and compilable EAC user-mode stub PoC]
 - https://github.com/e-xcess/RobRun-EAC-Reversal [Reversal notes and reconstructed EAC client artifacts for RobRun's EOSSDK-Win64-Shipping build, including export/detection CSVs and pseudocode]
 - https://github.com/tylerkenyon/eac-eos-fortnite-analysis [Fortnite prod-fn EAC EOS architecture RE: chain-ciphered runtime, EOS SDK ABI, r12-caged kernel driver, callbacks, and DMA/HWID telemetry]
+- https://github.com/MarkWatney04/fortnite-linux-vm-m1 [Research and script stack for running Fortnite under a QEMU Linux VM on Apple Silicon, detailing EAC's virtualization policy, TPM/Secure Boot checks, and FEX-Emu compatibility.]
 - https://github.com/AIN-sch/outlast-trials-cheat [The Outlast Trials UE4.27 SDK dump plus verified Easy Anti-Cheat kernel VM analysis and documented injection workflow notes]
 - https://github.com/19h/eac-analysis [eac.elf VM reconstruction: dlopen/trace harness, dispatch & VMTAIL probes, bytecode recover/IR/CFG, handler ISA, static path replay, MBA reducers; Linux ELF]
 - https://github.com/unicbda-droid/cachyos-eac-secure-boot [CachyOS dual UEFI boot paths: daily Secure Boot GRUB plus CachyOS-signed EAC kernel (lockdown=integrity, module.sig_enforce) for Easy Anti-Cheat Linux v2]
@@ -3733,6 +3738,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/eabusham2/shama-addon [Fabric Meteor Client addon for Minecraft 1.21.11 with base-finding and utility modules, anti-ESP-oriented features, and CI-built releases]
 - https://github.com/bliper2/jsaclient [Multi-version Minecraft Java utility client (Gradle core/fabric/loader) with movement, visuals, and open-LAN modules; integrates with Meteor when installed]
 - https://github.com/xuanfeng0316/MCBotMod [Fabric mod exposing a live Minecraft Java client over TCP/JSON so external tools can drive native client methods for bots and automation]
+- https://github.com/RTSBlood/argus-minecraft-anticheat [A robust Minecraft server anti-cheat and moderation plugin for Folia 26.3, featuring speed, fly, killaura, reach checks, local Ollama AI chat analysis, an MCP server interface, and a companion 'CheatTest' Fabric mod to simulate cheats]
 
 > Game:Sword With Sauce
 - https://github.com/1hAck-0/UE4-Cheat-Source-Code
@@ -5027,6 +5033,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/luyuwang957-stack/guardac-minecraft-anti-enhancement [Server-side integrity enforcement and detection anti-cheat system specifically for Minecraft.]
 - https://github.com/jessesmithkind321-dev/Volcano-AC-Core [An open-source anti-cheat detector for Roblox.]
 - https://github.com/snipecraftads-ship-it/-sus-Minecraft [Minecraft moderation and investigation plugin with anti-cheat integrations.]
+- https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
 - https://github.com/NoMercy-ac [NoMercy]
@@ -5948,7 +5955,6 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 ## Android Emulator
 - https://github.com/DestroyedTeam/NexusDroid [A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.]
-- https://github.com/keowu/HarmonyOS [An independent HarmonyOS NEXT emulator and desktop research environment for guest inspection, syscall tracing, and trace capture, implemented by reverse engineering Huawei's official components and protocols.]
 - https://github.com/Genymobile
 - https://github.com/Genymobile/genymotion-kernel
 - https://github.com/anbox/anbox
