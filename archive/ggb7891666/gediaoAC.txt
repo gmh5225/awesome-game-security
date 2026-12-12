@@ -1,0 +1,2277 @@
+Project Path: arc_ggb7891666_gediaoAC_n6w_9wpi
+
+Source Tree:
+
+```txt
+arc_ggb7891666_gediaoAC_n6w_9wpi
+├── LICENSE
+├── README.md
+├── build.sh
+└── src
+    └── main
+        ├── java
+        │   └── cc
+        │       └── gediaoac
+        │           ├── AlertService.java
+        │           ├── GediaoACPlugin.java
+        │           ├── Settings.java
+        │           ├── check
+        │           │   ├── CheckManager.java
+        │           │   ├── CombatCheck.java
+        │           │   ├── MiscPacketCheck.java
+        │           │   ├── MovementCheck.java
+        │           │   └── VelocityCheck.java
+        │           ├── data
+        │           │   ├── PlayerData.java
+        │           │   ├── PositionHistory.java
+        │           │   └── VelocityState.java
+        │           ├── net
+        │           │   └── PacketInterceptor.java
+        │           └── util
+        │               ├── Geometry.java
+        │               └── Reflect.java
+        └── resources
+            ├── config.yml
+            └── plugin.yml
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 ggb7891666
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# gediaoAC
+
+Minecraft **1.8.8 / Spigot / NMS v1_8_R3** 的轻量 HvH 反作弊插件。
+
+它只做一套很窄的检测，目标是 HvH（作弊者对抗作弊者）场景下的基础秩序，不追求“全量反作弊”。所有阈值都可以在 `config.yml` 中调整。**检测到违规只会拉回或取消本次攻击，不会 ban，也不会踢出。**
+
+## 检测范围
+
+| 类别 | 检测内容 |
+|---|---|
+| 移动 | 速度、飞行/悬空移动、Step。**强制疾跑不判**；**原地悬空静止不判、不拉回**。 |
+| NoFall | 客户端在空中把落地状态伪造成已落地，以规避摔落伤害。 |
+| 反击退 | 被击退后实际位移明显低于正常击退位移，包括削减、延迟或抵消击退。 |
+| 畸形数据包 | 非有限坐标/旋转、非法俯仰角、越界坐标、非法槽位、非法朝向、非法飞行状态、非法事务动作等。 |
+| 变速 | 位置数据包速率异常，包括持续超速和短时间爆发。 |
+| 传送 | 未经服务端授权的单次大位移；客户端自行“瞬移”会被判并丢弃。 |
+| 攻击距离 | 攻击者眼睛到目标碰撞箱的距离超过 **3.10**。 |
+| CPS | 每秒攻击次数超过 **15**。 |
+
+### 豁免名单
+
+```yaml
+exempt:
+  permission: gediaoac.bypass
+  players:
+    - Notch
+  uuids:
+    - 069a79f4-44e9-4726-a5be-fca90e38aaf5
+```
+
+- `players` 不区分大小写。
+- `uuids` 适合玩家改名后继续豁免。
+- 拥有 `gediaoac.bypass` 权限的玩家全部豁免。
+- `/gediaoac reload` 后对在线玩家立即生效。
+
+## 明确不检测
+
+以下项目**不在**本插件范围内：
+
+- Scaffold / 脚手架
+- NoSlow / 使用物品减速
+- Aim / Rotation / 自动瞄准
+- AutoBlock / 自动格挡
+- Regen / 快速回血
+- Phase / 穿墙
+- 墙体和视线遮挡
+- KillAura 的角度、旋转、目标切换等行为特征
+
+需要特别说明：插件没有独立的 KillAura 检测。只有 **Reach** 和 **CPS** 两个战斗限制；因此**在 3.1 格内、CPS 不超过 15 的 KillAura 不会被判定**。这是有意为之的范围取舍，不是遗漏。
+
+## 已知限制
+
+- 低于速度阈值的慢速移动不会判定。
+- 只保留部分击退位移的反击退不会判定；默认要求至少保留 75% 的预期水平位移。
+- 原地悬空静止被允许，可以一直悬停；只有悬空移动/上升才会进入飞行判定。
+- NoFall 只处理“空中声明已落地”的情况；极短或单包级别的伪造可能漏判。
+- 只覆盖 1.8.8 / `v1_8_R3`，不适用于 1.9+ 或其他服务端实现。
+- 没有完整的 Grim 式运动预测引擎，不保证覆盖所有低速、碰撞箱、载具或自定义地形边界情况。
+- 没有 Aim/Rotation 检测，不能识别“合法距离、合法 CPS 的静默瞄准”。
+- 高延迟、丢包、服务器卡顿或极端自定义地形下，任何阈值型检查都可能出现误报或漏报；上线前应在目标地图和真实网络环境下回归。
+- 没有 ban / kick 惩罚；移动类违规只会被拉回，Reach/CPS 只会取消当次攻击。
+
+## 配置
+
+配置文件：`plugins/gediaoAC/config.yml`。
+
+| 配置项 | 默认 |
+|---|---|
+| `checks.movement.max-speed` | `0.36` / tick |
+| `checks.movement.sprint-jump-speed` | `0.52` |
+| `checks.fly.allow-hover` | `true` |
+| `checks.fly.hover-horizontal` / `hover-vertical` | `0.02` / `0.02` |
+| `checks.nofall.enabled` / `tolerance` | `true` / `0.10` |
+| `checks.step.max-step` | `0.65` |
+| `checks.timer.max-position-packets-3s` | `63` |
+| `checks.timer.max-burst-packets` | `6` / `100ms` |
+| `checks.teleport.max-distance` / `max-vertical` | `3.0` / `2.0` |
+| `checks.velocity.min-ratio` | `0.75` |
+| `checks.reach.max-reach` | `3.10` |
+| `checks.cps.max-cps` | `15` |
+| `alerts.player-vl` | `false` |
+| `punish.setback` | `true` |
+| `punish.violation-window-seconds` | `60` |
+
+`alerts.player-vl: true` 时，会向被检测玩家发送英文提示，例如 `[gediaoAC] NoFall Cheat Level: 1`；默认关闭，不会向玩家发送中文提示。
+
+每个检查都可以单独 `enabled: false` 关闭。
+
+## 命令与权限
+
+| 命令 | 说明 |
+|---|---|
+| `/gediaoac reload` | 重载配置 |
+| `/gediaoac alerts` | 开关自己的告警 |
+| `/gediaoac status [player]` | 查看 VL；豁免玩家显示 `[EXEMPT]` |
+| `/gediaoac debug [player]` | 查看玩家状态快照 |
+
+别名：`/hvg`、`/hac`。
+
+权限：
+
+- `gediaoac.admin`：命令
+- `gediaoac.alerts`：接收告警
+- `gediaoac.bypass`：全部检测豁免
+
+## 构建
+
+要求：
+
+- JDK 8
+- Spigot 1.8.8 服务端 jar（`v1_8_R3`）
+- 无第三方运行时依赖
+
+```bash
+bash build.sh
+# 可用环境变量覆盖：
+# JDK8=/path/to/jdk8 SPIGOT_JAR=/path/to/spigot-1.8.8.jar bash build.sh
+```
+
+产物：`dist/gediaoAC.jar`。放入服务端 `plugins/` 后重启。
+
+## 状态
+
+这是面向特定 HvH 1.8.8 服务端的定制插件，不是通用反作弊。检测项、阈值和惩罚策略都应按自己的服务器规则调整；上线前请在测试服验证正常跳跃、楼梯/半砖、冰面、粘液、水面、梯子、载具、重生和传送。
+
+## License
+
+MIT
+
+```
+
+`build.sh`:
+
+```sh
+#!/usr/bin/env bash
+# Build gediaoAC.jar with a JDK 8 and a Spigot 1.8.8 server jar.
+# Override locations:
+#   SPIGOT_JAR=/path/to/spigot-1.8.8.jar JDK8=/path/to/jdk8 ./build.sh
+set -e
+cd "$(dirname "$0")"
+
+JDK8="${JDK8:-${JAVA_HOME:-}}"
+SPIGOT_JAR="${SPIGOT_JAR:-$HOME/.m2/repository/org/spigotmc/spigot/1.8.8-R0.1-SNAPSHOT/spigot-1.8.8-R0.1-SNAPSHOT.jar}"
+
+if [ -z "$JDK8" ] || [ ! -x "$JDK8/bin/javac" ]; then
+  echo "javac not found at $JDK8/bin/javac" >&2
+  exit 1
+fi
+if [ ! -f "$SPIGOT_JAR" ]; then
+  echo "Spigot jar not found at $SPIGOT_JAR" >&2
+  exit 1
+fi
+
+rm -rf build dist
+mkdir -p build/classes dist
+"$JDK8/bin/javac" -source 8 -target 8 -encoding UTF-8 -cp "$SPIGOT_JAR" \
+  -d build/classes $(find src/main/java -name '*.java')
+cp -r src/main/resources/* build/classes/
+"$JDK8/bin/jar" cf dist/gediaoAC.jar -C build/classes .
+echo "built dist/gediaoAC.jar"
+
+```
+
+`src/main/java/cc/gediaoac/AlertService.java`:
+
+```java
+package cc.gediaoac;
+
+import cc.gediaoac.data.PlayerData;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListSet;
+
+public final class AlertService {
+
+    private final GediaoACPlugin plugin;
+    private final Settings settings;
+    private final Map<String, Long> lastAlertMs = new ConcurrentHashMap<String, Long>();
+    private final Set<UUID> muted = new ConcurrentSkipListSet<UUID>();
+
+    public AlertService(GediaoACPlugin plugin, Settings settings) {
+        this.plugin = plugin;
+        this.settings = settings;
+    }
+
+    /** Thread-safe: called from the Netty thread. */
+    public void flag(final PlayerData data, final String check, final String detail) {
+        final int vl = data.flag(check, System.nanoTime(), settings.violationWindowMs);
+        final long now = System.currentTimeMillis();
+        String key = data.uuid + ":" + check;
+        Long last = lastAlertMs.get(key);
+        boolean announce = last == null || now - last >= 750L;
+        if (announce) lastAlertMs.put(key, now);
+
+        if (announce) {
+            final String line = data.name
+                    + " failed " + check + " VL=" + vl
+                    + " (" + detail + ")";
+            plugin.queue(new Runnable() {
+                @Override
+                public void run() {
+                    if (settings.alertConsole) {
+                        Bukkit.getLogger().warning("[gediaoAC] " + line);
+                    }
+                    if (settings.alertStaff) {
+                        String msg = color(settings.prefix) + " &c" + data.name + " &7failed &e" + check
+                                + " &7VL=&c" + vl + " &8(" + detail + ")";
+                        for (Player p : Bukkit.getOnlinePlayers()) {
+                            if (muted.contains(p.getUniqueId())) continue;
+                            if (p.hasPermission("gediaoac.alerts")) {
+                                p.sendMessage(color(msg));
+                            }
+                        }
+                    }
+                    if (settings.playerVlNotify) {
+                        Player p = Bukkit.getPlayer(data.uuid);
+                        if (p != null && p.isOnline()) {
+                            p.sendMessage(color(settings.prefix + " &e" + check
+                                    + " &7Cheat Level: &c" + vl));
+                        }
+                    }
+                }
+            });
+        }
+
+    }
+
+    public boolean toggle(UUID uuid) {
+        if (muted.contains(uuid)) {
+            muted.remove(uuid);
+            return true;
+        }
+        muted.add(uuid);
+        return false;
+    }
+
+    public static String color(String input) {
+        return ChatColor.translateAlternateColorCodes('&', input);
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/GediaoACPlugin.java`:
+
+```java
+package cc.gediaoac;
+
+import cc.gediaoac.check.CheckManager;
+import cc.gediaoac.data.PlayerData;
+import cc.gediaoac.net.PacketInterceptor;
+import net.minecraft.server.v1_8_R3.EntityPlayer;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+
+import io.netty.channel.Channel;
+
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+public final class GediaoACPlugin extends JavaPlugin implements Listener {
+
+    private static final String HANDLER_NAME = "gediaoac";
+
+    private Settings settings;
+    private AlertService alerts;
+    private CheckManager checks;
+    private BukkitTask tickTask;
+
+    private final Map<UUID, PlayerData> players = new ConcurrentHashMap<UUID, PlayerData>();
+    private final Map<Integer, PlayerData> byEntityId = new ConcurrentHashMap<Integer, PlayerData>();
+    private final ConcurrentLinkedQueue<Runnable> mainQueue = new ConcurrentLinkedQueue<Runnable>();
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        loadSettings();
+        Bukkit.getPluginManager().registerEvents(this, this);
+        getCommand("gediaoac").setExecutor(new CommandHandler());
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            handleJoin(p);
+        }
+        tickTask = Bukkit.getScheduler().runTaskTimer(this, new Runnable() {
+            @Override
+            public void run() {
+                tick();
+            }
+        }, 1L, 1L);
+        getLogger().info("gediaoAC enabled: movement/nofall/velocity/badpackets/timer/teleport/reach/cps only");
+    }
+
+    @Override
+    public void onDisable() {
+        if (tickTask != null) tickTask.cancel();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            uninject(p);
+        }
+        players.clear();
+        byEntityId.clear();
+        mainQueue.clear();
+    }
+
+    private void loadSettings() {
+        settings = Settings.load(getConfig());
+        alerts = new AlertService(this, settings);
+        checks = new CheckManager(this, settings);
+    }
+
+    public void reloadSettings() {
+        reloadConfig();
+        loadSettings();
+    }
+
+    public Settings settings() { return settings; }
+    public AlertService alerts() { return alerts; }
+    public CheckManager checks() { return checks; }
+
+    public PlayerData data(Player p) { return players.get(p.getUniqueId()); }
+    public PlayerData dataByEntityId(int id) { return byEntityId.get(id); }
+
+    public void queue(Runnable r) { mainQueue.add(r); }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent e) {
+        handleJoin(e.getPlayer());
+    }
+
+    private void handleJoin(Player p) {
+        PlayerData d = new PlayerData(p);
+        players.put(p.getUniqueId(), d);
+        byEntityId.put(d.entityId, d);
+        snapshot(p, d);
+        inject(p, d);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent e) {
+        Player p = e.getPlayer();
+        uninject(p);
+        PlayerData d = players.remove(p.getUniqueId());
+        if (d != null) byEntityId.remove(d.entityId);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        PlayerData d = players.get(e.getPlayer().getUniqueId());
+        if (d == null) return;
+        Location to = e.getTo();
+        long now = System.nanoTime();
+        d.tpFromX = d.x; d.tpFromY = d.y; d.tpFromZ = d.z;
+        d.tpX = to.getX(); d.tpY = to.getY(); d.tpZ = to.getZ();
+        d.x = to.getX(); d.y = to.getY(); d.z = to.getZ();
+        d.safeX = to.getX(); d.safeY = to.getY(); d.safeZ = to.getZ();
+        d.safeYaw = to.getYaw(); d.safePitch = to.getPitch();
+        d.teleportUntil = now + 300_000_000L;
+        d.clearMovementState();
+        d.lastMoveNanos = now;
+    }
+
+    private void inject(Player p, PlayerData d) {
+        try {
+            EntityPlayer ep = ((CraftPlayer) p).getHandle();
+            Channel channel = ep.playerConnection.networkManager.channel;
+            if (channel == null) return;
+            if (channel.pipeline().get(HANDLER_NAME) != null) {
+                channel.pipeline().remove(HANDLER_NAME);
+            }
+            PacketInterceptor interceptor = new PacketInterceptor(this, d);
+            if (channel.pipeline().get("packet_handler") != null) {
+                channel.pipeline().addBefore("packet_handler", HANDLER_NAME, interceptor);
+            } else {
+                channel.pipeline().addLast(HANDLER_NAME, interceptor);
+            }
+        } catch (Throwable t) {
+            getLogger().warning("Failed to inject " + p.getName() + ": " + t);
+        }
+    }
+
+    private void uninject(Player p) {
+        try {
+            EntityPlayer ep = ((CraftPlayer) p).getHandle();
+            Channel channel = ep.playerConnection.networkManager.channel;
+            if (channel != null && channel.pipeline().get(HANDLER_NAME) != null) {
+                channel.pipeline().remove(HANDLER_NAME);
+            }
+        } catch (Throwable ignored) {
+            // player already disconnected
+        }
+    }
+
+    private void tick() {
+        for (int i = 0; i < 400; i++) {
+            Runnable r = mainQueue.poll();
+            if (r == null) break;
+            try {
+                r.run();
+            } catch (Throwable t) {
+                getLogger().warning("task error: " + t);
+            }
+        }
+
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            PlayerData d = players.get(p.getUniqueId());
+            if (d == null) continue;
+            try {
+                snapshot(p, d);
+                checks.tick(d);
+            } catch (Throwable t) {
+                getLogger().warning("tick error for " + p.getName() + ": " + t);
+            }
+        }
+    }
+
+    private void snapshot(Player p, PlayerData d) {
+        int entityId = p.getEntityId();
+        if (entityId != d.entityId) {
+            byEntityId.remove(d.entityId);
+            d.entityId = entityId;
+            byEntityId.put(entityId, d);
+        }
+        d.dead = p.isDead();
+        d.exempt = p.hasPermission(settings.bypassPermission)
+                || settings.exemptPlayers.contains(p.getName().toLowerCase(Locale.ROOT))
+                || settings.exemptUuids.contains(p.getUniqueId().toString());
+        d.sprinting = p.isSprinting();
+        d.sneaking = p.isSneaking();
+        d.inVehicle = p.isInsideVehicle();
+        d.allowFlight = p.getAllowFlight();
+        d.foodLevel = p.getFoodLevel();
+        d.ping = ((CraftPlayer) p).getHandle().ping;
+
+        int speedAmp = -1;
+        int jumpAmp = -1;
+        for (PotionEffect effect : p.getActivePotionEffects()) {
+            if (PotionEffectType.SPEED.equals(effect.getType())) speedAmp = effect.getAmplifier();
+            else if (PotionEffectType.JUMP.equals(effect.getType())) jumpAmp = effect.getAmplifier();
+        }
+        d.speedAmp = speedAmp;
+        d.jumpAmp = jumpAmp;
+
+        Location loc = p.getLocation();
+        World world = loc.getWorld();
+        d.serverX = loc.getX();
+        d.serverY = loc.getY();
+        d.serverZ = loc.getZ();
+        d.history.record(loc.getX(), loc.getY(), loc.getZ(), System.nanoTime());
+
+        Block feet = loc.getBlock();
+        Material feetType = feet.getType();
+        d.inLiquid = isLiquid(feetType) || isLiquid(world.getBlockAt(loc.getBlockX(), loc.getBlockY() + 1, loc.getBlockZ()).getType());
+        d.onLadder = feetType == Material.LADDER || feetType == Material.VINE
+                || world.getBlockAt(loc.getBlockX(), loc.getBlockY() + 1, loc.getBlockZ()).getType() == Material.LADDER;
+
+        Block below = world.getBlockAt(loc.getBlockX(), loc.getBlockY() - 1, loc.getBlockZ());
+        d.supportY = supportTop(world, loc, feet, below);
+        d.onIce = below.getType() == Material.ICE || below.getType() == Material.PACKED_ICE
+                || feetType == Material.ICE || feetType == Material.PACKED_ICE;
+        d.nearSlime = below.getType() == Material.SLIME_BLOCK || feetType == Material.SLIME_BLOCK;
+        d.headBlocked = world.getBlockAt(loc.getBlockX(), loc.getBlockY() + 2, loc.getBlockZ()).getType().isSolid();
+
+        int mask = 0;
+        if (solidAt(world, loc.getX() + 0.7D, loc.getY() + 0.9D, loc.getZ())) mask |= 1;
+        if (solidAt(world, loc.getX() - 0.7D, loc.getY() + 0.9D, loc.getZ())) mask |= 2;
+        if (solidAt(world, loc.getX(), loc.getY() + 0.9D, loc.getZ() + 0.7D)) mask |= 4;
+        if (solidAt(world, loc.getX(), loc.getY() + 0.9D, loc.getZ() - 0.7D)) mask |= 8;
+        d.wallMask = mask;
+    }
+
+    private static double supportTop(World world, Location loc, Block feet, Block below) {
+        double top = Double.NaN;
+        if (below.getType().isSolid()) top = below.getY() + 1.0D;
+        Material ft = feet.getType();
+        if (ft.isSolid()) {
+            double fTop;
+            if (ft == Material.STEP || ft == Material.WOOD_STEP) {
+                fTop = feet.getY() + ((feet.getData() & 8) != 0 ? 1.0D : 0.5D);
+            } else if (ft.name().contains("STAIRS")) {
+                double upper = feet.getY() + 1.0D;
+                double lower = feet.getY() + 0.5D;
+                fTop = Math.abs(loc.getY() - upper) < Math.abs(loc.getY() - lower) ? upper : lower;
+            } else {
+                fTop = feet.getY() + 1.0D;
+            }
+            if (Double.isNaN(top) || fTop > top) top = fTop;
+        }
+        // Never treat a support above the player's feet as ground.
+        return (!Double.isNaN(top) && top <= loc.getY() + 0.1D) ? top : Double.NaN;
+    }
+
+    private static boolean isLiquid(Material m) {
+        return m == Material.WATER || m == Material.STATIONARY_WATER
+                || m == Material.LAVA || m == Material.STATIONARY_LAVA;
+    }
+
+    private static boolean solidAt(World world, double x, double y, double z) {
+        Block b = world.getBlockAt((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+        return b.getType().isSolid();
+    }
+
+    /** Teleports the player back to the last accepted position. Main thread only. */
+    public void requestSetback(final PlayerData d) {
+        if (!settings.setback) return;
+        long now = System.currentTimeMillis();
+        if (now - d.lastSetbackMs < 400L) return;
+        d.lastSetbackMs = now;
+        final double x = d.safeX, y = d.safeY, z = d.safeZ;
+        final float yaw = d.safeYaw, pitch = d.safePitch;
+        queue(new Runnable() {
+            @Override
+            public void run() {
+                Player p = d.player();
+                if (p == null || !p.isOnline() || p.isInsideVehicle() || p.getAllowFlight()) return;
+                d.x = x; d.y = y; d.z = z;
+                d.clearMovementState();
+                d.lastMoveNanos = System.nanoTime();
+                p.teleport(new Location(p.getWorld(), x, y, z, yaw, pitch));
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ command
+
+    private final class CommandHandler implements org.bukkit.command.CommandExecutor {
+        @Override
+        public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+            if (!sender.hasPermission("gediaoac.admin")) {
+                sender.sendMessage(ChatColor.RED + "No permission.");
+                return true;
+            }
+            if (args.length == 0) {
+                sender.sendMessage(ChatColor.YELLOW + "/gediaoac reload|alerts|status [player]|debug [player]");
+                return true;
+            }
+            String sub = args[0].toLowerCase(Locale.ROOT);
+            if (sub.equals("reload")) {
+                reloadSettings();
+                sender.sendMessage(ChatColor.GREEN + "gediaoAC reloaded.");
+                return true;
+            }
+            if (sub.equals("alerts")) {
+                if (!(sender instanceof Player)) {
+                    sender.sendMessage(ChatColor.RED + "Only players can toggle personal alerts.");
+                    return true;
+                }
+                boolean on = alerts.toggle(((Player) sender).getUniqueId());
+                sender.sendMessage(ChatColor.GREEN + "Alerts " + (on ? "enabled" : "muted") + " for you.");
+                return true;
+            }
+            if (sub.equals("status")) {
+                if (args.length >= 2) {
+                    Player p = Bukkit.getPlayerExact(args[1]);
+                    if (p == null) {
+                        sender.sendMessage(ChatColor.RED + "Player not online.");
+                        return true;
+                    }
+                    sendStatus(sender, p, players.get(p.getUniqueId()));
+                } else {
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        sendStatus(sender, p, players.get(p.getUniqueId()));
+                    }
+                }
+                return true;
+            }
+            if (sub.equals("debug") && args.length >= 2) {
+                Player p = Bukkit.getPlayerExact(args[1]);
+                PlayerData d = p == null ? null : players.get(p.getUniqueId());
+                if (d == null) {
+                    sender.sendMessage(ChatColor.RED + "Player not online.");
+                    return true;
+                }
+                sender.sendMessage(ChatColor.GRAY + d.name + " pos=" + fmt(d.x) + "," + fmt(d.y) + "," + fmt(d.z)
+                        + " air=" + d.airTicks + " ground=" + d.onGround + " liquid=" + d.inLiquid
+                        + " ladder=" + d.onLadder + " vehicle=" + d.inVehicle + " ping=" + d.ping
+                        + " exempt=" + d.exempt + " tp=" + (d.teleportUntil > 0) + " vel=" + d.velocity.pending);
+                return true;
+            }
+            sender.sendMessage(ChatColor.YELLOW + "/gediaoac reload|alerts|status [player]|debug [player]");
+            return true;
+        }
+
+        private void sendStatus(CommandSender sender, Player p, PlayerData d) {
+            if (d == null) return;
+            StringBuilder sb = new StringBuilder();
+            sb.append(ChatColor.GRAY).append(d.name);
+            if (d.exempt) sb.append(" &a[EXEMPT]");
+            sb.append(" &7VL:");
+            boolean any = false;
+            for (Map.Entry<String, PlayerData.Violation> e : d.violations().entrySet()) {
+                int c = e.getValue().count;
+                if (c > 0) {
+                    sb.append(" &e").append(e.getKey()).append("=&c").append(c);
+                    any = true;
+                }
+            }
+            if (!any) sb.append(" &a0");
+            sender.sendMessage(AlertService.color(sb.toString()));
+        }
+
+        private String fmt(double v) {
+            return String.format("%.2f", v);
+        }
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/Settings.java`:
+
+```java
+package cc.gediaoac;
+
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * All tunables. Reloaded with /gediaoac reload.
+ */
+public final class Settings {
+
+    public String prefix = "&8[&cgediaoAC&8]&r";
+
+    public boolean alertConsole = true;
+    public boolean alertStaff = true;
+    public boolean playerVlNotify = false;
+
+    public boolean setback = true;
+    public long violationWindowMs = 60_000L;
+
+    public String bypassPermission = "gediaoac.bypass";
+    public Set<String> exemptPlayers = new HashSet<String>();
+    public Set<String> exemptUuids = new HashSet<String>();
+
+    public boolean movementEnabled = true;
+    public double maxSpeed = 0.36D;
+    public double speedPotion = 0.20D;
+    public double sprintJumpSpeed = 0.52D;
+    public double speedBufferLimit = 0.10D;
+    public int movementSetbackVl = 3;
+
+    public boolean flyEnabled = true;
+    public boolean allowHover = true;
+    public double maxJumpHeight = 1.35D;
+    public int maxAirRiseTicks = 8;
+    public int glideAirTicks = 12;
+    public double hoverHorizontal = 0.02D;
+    public double hoverVertical = 0.02D;
+
+    public boolean nofallEnabled = true;
+    public double nofallTolerance = 0.10D;
+
+    public boolean stepEnabled = true;
+    public double maxStep = 0.65D;
+
+    public boolean timerEnabled = true;
+    public int timerMaxPackets3s = 63;
+    public int timerBurstPackets = 6;
+    public int timerBurstWindowMs = 100;
+
+    public boolean teleportEnabled = true;
+    public double maxTeleportDistance = 3.0D;
+    public double maxTeleportVertical = 2.0D;
+
+    public boolean badPacketsEnabled = true;
+
+    public boolean velocityEnabled = true;
+    public double velocityMinKnockback = 0.10D;
+    public double velocityMinRatio = 0.75D;
+    public long velocityWindowMs = 100L;
+    public long velocityMaxPingCompensationMs = 300L;
+
+    public boolean reachEnabled = true;
+    public double maxReach = 3.10D;
+    public boolean reachBlock = true;
+    public int reachLagCompTicks = 1;
+
+    public boolean cpsEnabled = true;
+    public int maxCps = 15;
+    public boolean cpsBlock = true;
+
+    public static Settings load(FileConfiguration c) {
+        Settings s = new Settings();
+        s.prefix = c.getString("prefix", s.prefix);
+        s.alertConsole = c.getBoolean("alerts.console", s.alertConsole);
+        s.alertStaff = c.getBoolean("alerts.staff", s.alertStaff);
+        s.playerVlNotify = c.getBoolean("alerts.player-vl", s.playerVlNotify);
+
+        s.setback = c.getBoolean("punish.setback", s.setback);
+        s.violationWindowMs = Math.max(1000L, c.getLong("punish.violation-window-seconds", 60L) * 1000L);
+
+        s.bypassPermission = c.getString("exempt.permission", s.bypassPermission);
+        s.exemptPlayers.clear();
+        List<String> names = c.getStringList("exempt.players");
+        if (names != null) {
+            for (String n : names) {
+                if (n != null) s.exemptPlayers.add(n.toLowerCase(Locale.ROOT));
+            }
+        }
+        s.exemptUuids.clear();
+        List<String> uuids = c.getStringList("exempt.uuids");
+        if (uuids != null) {
+            for (String u : uuids) {
+                if (u != null) s.exemptUuids.add(u.toLowerCase(Locale.ROOT));
+            }
+        }
+
+        s.movementEnabled = c.getBoolean("checks.movement.enabled", s.movementEnabled);
+        s.maxSpeed = clamp(c.getDouble("checks.movement.max-speed", s.maxSpeed), 0.1D, 2.0D);
+        s.speedPotion = clamp(c.getDouble("checks.movement.speed-potion", s.speedPotion), 0.0D, 1.0D);
+        s.sprintJumpSpeed = clamp(c.getDouble("checks.movement.sprint-jump-speed", s.sprintJumpSpeed), 0.1D, 2.0D);
+        s.speedBufferLimit = clamp(c.getDouble("checks.movement.buffer", s.speedBufferLimit), 0.01D, 10.0D);
+        s.movementSetbackVl = Math.max(1, c.getInt("checks.movement.setback-vl", s.movementSetbackVl));
+
+        s.flyEnabled = c.getBoolean("checks.fly.enabled", s.flyEnabled);
+        s.allowHover = c.getBoolean("checks.fly.allow-hover", s.allowHover);
+        s.maxJumpHeight = clamp(c.getDouble("checks.fly.max-jump-height", s.maxJumpHeight), 0.5D, 10.0D);
+        s.maxAirRiseTicks = Math.max(1, c.getInt("checks.fly.max-air-rise-ticks", s.maxAirRiseTicks));
+        s.glideAirTicks = Math.max(1, c.getInt("checks.fly.glide-air-ticks", s.glideAirTicks));
+        s.hoverHorizontal = clamp(c.getDouble("checks.fly.hover-horizontal", s.hoverHorizontal), 0.0D, 0.2D);
+        s.hoverVertical = clamp(c.getDouble("checks.fly.hover-vertical", s.hoverVertical), 0.0D, 0.2D);
+
+        s.nofallEnabled = c.getBoolean("checks.nofall.enabled", s.nofallEnabled);
+        s.nofallTolerance = clamp(c.getDouble("checks.nofall.tolerance", s.nofallTolerance), 0.01D, 0.5D);
+
+        s.stepEnabled = c.getBoolean("checks.step.enabled", s.stepEnabled);
+        s.maxStep = clamp(c.getDouble("checks.step.max-step", s.maxStep), 0.55D, 10.0D);
+
+        s.timerEnabled = c.getBoolean("checks.timer.enabled", s.timerEnabled);
+        s.timerMaxPackets3s = Math.max(20, c.getInt("checks.timer.max-position-packets-3s", s.timerMaxPackets3s));
+        s.timerBurstPackets = Math.max(2, c.getInt("checks.timer.max-burst-packets", s.timerBurstPackets));
+        s.timerBurstWindowMs = Math.max(50, c.getInt("checks.timer.burst-window-ms", s.timerBurstWindowMs));
+
+        s.teleportEnabled = c.getBoolean("checks.teleport.enabled", s.teleportEnabled);
+        s.maxTeleportDistance = clamp(c.getDouble("checks.teleport.max-distance", s.maxTeleportDistance), 1.0D, 1000.0D);
+        s.maxTeleportVertical = clamp(c.getDouble("checks.teleport.max-vertical", s.maxTeleportVertical), 0.5D, 1000.0D);
+
+        s.badPacketsEnabled = c.getBoolean("checks.badpackets.enabled", s.badPacketsEnabled);
+
+        s.velocityEnabled = c.getBoolean("checks.velocity.enabled", s.velocityEnabled);
+        s.velocityMinKnockback = clamp(c.getDouble("checks.velocity.min-knockback", s.velocityMinKnockback), 0.01D, 10.0D);
+        s.velocityMinRatio = clamp(c.getDouble("checks.velocity.min-ratio", s.velocityMinRatio), 0.05D, 1.0D);
+        s.velocityWindowMs = Math.max(50L, c.getLong("checks.velocity.window-ms", s.velocityWindowMs));
+        s.velocityMaxPingCompensationMs = Math.max(0L, c.getLong("checks.velocity.max-ping-compensation-ms", s.velocityMaxPingCompensationMs));
+
+        s.reachEnabled = c.getBoolean("checks.reach.enabled", s.reachEnabled);
+        s.maxReach = clamp(c.getDouble("checks.reach.max-reach", s.maxReach), 1.0D, 10.0D);
+        s.reachBlock = c.getBoolean("checks.reach.block", s.reachBlock);
+        s.reachLagCompTicks = Math.max(0, Math.min(4, c.getInt("checks.reach.lag-comp-ticks", s.reachLagCompTicks)));
+
+        s.cpsEnabled = c.getBoolean("checks.cps.enabled", s.cpsEnabled);
+        s.maxCps = Math.max(1, c.getInt("checks.cps.max-cps", s.maxCps));
+        s.cpsBlock = c.getBoolean("checks.cps.block", s.cpsBlock);
+
+        return s;
+    }
+
+    private static double clamp(double v, double min, double max) {
+        if (Double.isNaN(v) || Double.isInfinite(v)) return min;
+        return Math.max(min, Math.min(max, v));
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/check/CheckManager.java`:
+
+```java
+package cc.gediaoac.check;
+
+import cc.gediaoac.GediaoACPlugin;
+import cc.gediaoac.Settings;
+import cc.gediaoac.data.PlayerData;
+import cc.gediaoac.util.Reflect;
+import net.minecraft.server.v1_8_R3.PacketPlayInAbilities;
+import net.minecraft.server.v1_8_R3.PacketPlayInBlockPlace;
+import net.minecraft.server.v1_8_R3.PacketPlayInFlying;
+import net.minecraft.server.v1_8_R3.PacketPlayInHeldItemSlot;
+import net.minecraft.server.v1_8_R3.PacketPlayInSteerVehicle;
+import net.minecraft.server.v1_8_R3.PacketPlayInTransaction;
+import net.minecraft.server.v1_8_R3.PacketPlayInUseEntity;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityVelocity;
+import net.minecraft.server.v1_8_R3.PacketPlayOutPosition;
+
+public final class CheckManager {
+
+    private final GediaoACPlugin plugin;
+    private final Settings st;
+    private final MovementCheck movement;
+    private final VelocityCheck velocity;
+    private final CombatCheck combat;
+    private final MiscPacketCheck misc;
+
+    public CheckManager(GediaoACPlugin plugin, Settings st) {
+        this.plugin = plugin;
+        this.st = st;
+        this.movement = new MovementCheck(plugin, st);
+        this.velocity = new VelocityCheck(plugin, st);
+        this.combat = new CombatCheck(plugin, st);
+        this.misc = new MiscPacketCheck(plugin, st);
+    }
+
+    public boolean onFlying(PlayerData d, PacketPlayInFlying p) {
+        if (d.exempt) return false;
+        try {
+            return movement.handle(d, p);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("movement check error: " + t);
+            return false;
+        }
+    }
+
+    public boolean onUseEntity(PlayerData d, PacketPlayInUseEntity p) {
+        if (d.exempt) return false;
+        if (misc.onUseEntity(d, p)) return true;
+        if (p.a() == PacketPlayInUseEntity.EnumEntityUseAction.ATTACK) {
+            int target = Reflect.useEntityId(p);
+            return combat.handleAttack(d, target);
+        }
+        return false;
+    }
+
+    public boolean onBlockPlace(PlayerData d, PacketPlayInBlockPlace p) {
+        return misc.onBlockPlace(d, p);
+    }
+
+    public boolean onAbilities(PlayerData d, PacketPlayInAbilities p) {
+        return misc.onAbilities(d, p);
+    }
+
+    public boolean onTransaction(PlayerData d, PacketPlayInTransaction p) {
+        return misc.onTransaction(d, p);
+    }
+
+    public boolean onHeldSlot(PlayerData d, PacketPlayInHeldItemSlot p) {
+        return misc.onHeldSlot(d, p);
+    }
+
+    public boolean onSteerVehicle(PlayerData d, PacketPlayInSteerVehicle p) {
+        return misc.onSteerVehicle(d, p);
+    }
+
+    public void onServerVelocity(PlayerData d, PacketPlayOutEntityVelocity p) {
+        velocity.begin(d, p);
+    }
+
+    public void onServerPosition(PlayerData d, PacketPlayOutPosition p) {
+        double[] pos = Reflect.position(p);
+        if (pos == null) return;
+        long now = System.nanoTime();
+        if (Reflect.hasRelativePosition(p)) {
+            pos[0] += d.x;
+            pos[1] += d.y;
+            pos[2] += d.z;
+        }
+        if (d.teleportUntil == 0L) {
+            d.tpFromX = d.x;
+            d.tpFromY = d.y;
+            d.tpFromZ = d.z;
+        }
+        d.tpX = pos[0];
+        d.tpY = pos[1];
+        d.tpZ = pos[2];
+        d.x = pos[0];
+        d.y = pos[1];
+        d.z = pos[2];
+        d.safeX = pos[0];
+        d.safeY = pos[1];
+        d.safeZ = pos[2];
+        d.lastMoveNanos = now;
+        d.teleportUntil = now + (200L + Math.min(Math.max(0, d.ping), 300L)) * 1_000_000L;
+        d.clearMovementState();
+    }
+
+    public void onServerRespawn(PlayerData d) {
+        d.clearMovementState();
+        d.teleportUntil = 0L;
+        d.lastMoveNanos = System.nanoTime();
+    }
+
+    public void tick(PlayerData d) {
+        movement.tick(d);
+        velocity.tick(d);
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/check/CombatCheck.java`:
+
+```java
+package cc.gediaoac.check;
+
+import cc.gediaoac.GediaoACPlugin;
+import cc.gediaoac.Settings;
+import cc.gediaoac.data.PlayerData;
+import cc.gediaoac.util.Geometry;
+
+/**
+ * Reach (3.1 max, eye to expanded 1.8 player box) and CPS (15 max) built from C02 attack
+ * packets. Only attacks, never arm swings, are counted, so cancelling C0A does not help.
+ */
+public final class CombatCheck {
+
+    private final GediaoACPlugin plugin;
+    private final Settings st;
+
+    public CombatCheck(GediaoACPlugin plugin, Settings st) {
+        this.plugin = plugin;
+        this.st = st;
+    }
+
+    /** @return true when the attack packet must be cancelled. */
+    public boolean handleAttack(PlayerData d, int targetEntityId) {
+        if (d.exempt || d.dead) return false;
+        long now = System.nanoTime();
+
+        boolean cancel = false;
+
+        if (st.cpsEnabled && !d.allowFlight && !d.inVehicle) {
+            d.attackTimes.addLast(now);
+            while (true) {
+                Long head = d.attackTimes.peekFirst();
+                if (head == null || now - head < 1_000_000_000L) break;
+                d.attackTimes.pollFirst();
+            }
+            if (d.attackTimes.size() > st.maxCps) {
+                plugin.alerts().flag(d, "CPS", d.attackTimes.size() + " attacks/1s");
+                if (st.cpsBlock) cancel = true;
+            }
+        }
+
+        if (st.reachEnabled && !d.allowFlight && !d.inVehicle) {
+            PlayerData target = plugin.dataByEntityId(targetEntityId);
+            if (target != null && !target.exempt && !target.inVehicle && !target.dead && target.history.size() > 0) {
+                int count = Math.max(1, st.reachLagCompTicks + 1);
+                double[] xs = new double[count];
+                double[] ys = new double[count];
+                double[] zs = new double[count];
+                int n = target.history.copyNewest(count, xs, ys, zs);
+
+                double eye = d.y + (d.sneaking ? Geometry.EYE_HEIGHT_SNEAK : Geometry.EYE_HEIGHT);
+                double min = Double.MAX_VALUE;
+                for (int i = 0; i < n; i++) {
+                    double dist = Geometry.eyeToPlayerBox(d.x, eye, d.z, xs[i], ys[i], zs[i]);
+                    if (dist < min) min = dist;
+                }
+                if (min > st.maxReach + 0.01D) {
+                    plugin.alerts().flag(d, "Reach", String.format("%.3f > %.2f", min, st.maxReach));
+                    if (st.reachBlock) cancel = true;
+                }
+            }
+        }
+        return cancel;
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/check/MiscPacketCheck.java`:
+
+```java
+package cc.gediaoac.check;
+
+import cc.gediaoac.GediaoACPlugin;
+import cc.gediaoac.Settings;
+import cc.gediaoac.data.PlayerData;
+import cc.gediaoac.util.Geometry;
+import cc.gediaoac.util.Reflect;
+import net.minecraft.server.v1_8_R3.BlockPosition;
+import net.minecraft.server.v1_8_R3.PacketPlayInAbilities;
+import net.minecraft.server.v1_8_R3.PacketPlayInBlockPlace;
+import net.minecraft.server.v1_8_R3.PacketPlayInHeldItemSlot;
+import net.minecraft.server.v1_8_R3.PacketPlayInSteerVehicle;
+import net.minecraft.server.v1_8_R3.PacketPlayInTransaction;
+import net.minecraft.server.v1_8_R3.PacketPlayInUseEntity;
+
+/**
+ * Non-movement malformed packets. Deliberately narrow: only values that a vanilla 1.8.8
+ * client can never produce are rejected.
+ */
+public final class MiscPacketCheck {
+
+    private final GediaoACPlugin plugin;
+    private final Settings st;
+
+    public MiscPacketCheck(GediaoACPlugin plugin, Settings st) {
+        this.plugin = plugin;
+        this.st = st;
+    }
+
+    public boolean onUseEntity(PlayerData d, PacketPlayInUseEntity p) {
+        if (!st.badPacketsEnabled || d.exempt) return false;
+        int id = Reflect.useEntityId(p);
+        if (id == Integer.MIN_VALUE || id == d.entityId) {
+            plugin.alerts().flag(d, "BadPackets", id == d.entityId ? "attacked self" : "invalid entity id");
+            return true;
+        }
+        return false;
+    }
+
+    public boolean onBlockPlace(PlayerData d, PacketPlayInBlockPlace p) {
+        if (!st.badPacketsEnabled || d.exempt) return false;
+        BlockPosition pos = Reflect.blockPlacePosition(p);
+        int face = Reflect.blockPlaceFace(p);
+        if (pos == null) {
+            plugin.alerts().flag(d, "BadPackets", "place with null position");
+            return true;
+        }
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+
+        // 1.8 sends one item-use packet with position (-1,-1,-1) and face 255.
+        if (face == 255 && x == -1 && y == -1 && z == -1) return false;
+
+        if (face < 0 || face > 5) {
+            plugin.alerts().flag(d, "BadPackets", "place face=" + face);
+            return true;
+        }
+        if (y < 0 || y > 255 || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000) {
+            plugin.alerts().flag(d, "BadPackets", "place pos=" + x + "," + y + "," + z);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean onAbilities(PlayerData d, PacketPlayInAbilities p) {
+        if (!st.badPacketsEnabled || d.exempt) return false;
+        if (p.isFlying() && !d.allowFlight) {
+            plugin.alerts().flag(d, "BadPackets", "flying without allow-flight");
+            return true;
+        }
+        return false;
+    }
+
+    public boolean onTransaction(PlayerData d, PacketPlayInTransaction p) {
+        if (!st.badPacketsEnabled || d.exempt) return false;
+        short action = p.b();
+        if (action < 0) {
+            plugin.alerts().flag(d, "BadPackets", "transaction action=" + action);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean onHeldSlot(PlayerData d, PacketPlayInHeldItemSlot p) {
+        if (!st.badPacketsEnabled || d.exempt) return false;
+        if (p.a() < 0 || p.a() > 8) {
+            plugin.alerts().flag(d, "BadPackets", "slot=" + p.a());
+            return true;
+        }
+        return false;
+    }
+
+    public boolean onSteerVehicle(PlayerData d, PacketPlayInSteerVehicle p) {
+        if (!st.badPacketsEnabled || d.exempt) return false;
+        float forward = p.a();
+        float strafe = p.b();
+        if (!Geometry.finite(forward, strafe) || Math.abs(forward) > 1.0F || Math.abs(strafe) > 1.0F) {
+            plugin.alerts().flag(d, "BadPackets", "vehicle input=" + forward + "/" + strafe);
+            return true;
+        }
+        return false;
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/check/MovementCheck.java`:
+
+```java
+package cc.gediaoac.check;
+
+import cc.gediaoac.GediaoACPlugin;
+import cc.gediaoac.Settings;
+import cc.gediaoac.data.PlayerData;
+import cc.gediaoac.util.Geometry;
+import net.minecraft.server.v1_8_R3.PacketPlayInFlying;
+
+/**
+ * Movement family: bad movement values, teleport, speed, fly, step, timer.
+ * Forced sprint is never required for the speed budget; hovering without moving is never
+ * flagged and never set back.
+ */
+public final class MovementCheck {
+
+    private final GediaoACPlugin plugin;
+    private final Settings st;
+
+    public MovementCheck(GediaoACPlugin plugin, Settings st) {
+        this.plugin = plugin;
+        this.st = st;
+    }
+
+    /** @return true when the packet must not reach PlayerConnection. */
+    public boolean handle(PlayerData d, PacketPlayInFlying p) {
+        double px = p.a();
+        double py = p.b();
+        double pz = p.c();
+        float yaw = p.d();
+        float pitch = p.e();
+        boolean ground = p.f();
+        boolean hasPos = p.g();
+        boolean hasLook = p.h();
+        long now = System.nanoTime();
+        if (d.dead) return false;
+
+        if (hasLook) {
+            if (!Geometry.finite(yaw, pitch)) {
+                flag(d, "BadPackets", "non-finite rotation");
+                return true;
+            }
+            if (pitch < -90.0001F || pitch > 90.0001F) {
+                flag(d, "BadPackets", "pitch=" + pitch);
+                return true;
+            }
+            if (Math.abs(yaw) > 1000.0F) {
+                flag(d, "BadPackets", "yaw=" + yaw);
+                return true;
+            }
+        }
+
+        if (!hasPos) {
+            // Idle tick. Only ground state can be refreshed; no position math is run.
+            // Never let a spoofed onGround=true reset air time while already airborne.
+            observeNoFall(d, ground, d.y, now);
+            if (ground) {
+                if (d.onGround) {
+                    d.airTicks = 0;
+                    d.groundTicks++;
+                    d.takeoffY = Double.NaN;
+                }
+                d.onGround = true;
+            } else {
+                d.onGround = false;
+            }
+            if (hasLook) {
+                d.yaw = yaw;
+                d.pitch = pitch;
+            }
+            return false;
+        }
+
+        if (!Geometry.finite(px, py, pz)) {
+            flag(d, "BadPackets", "non-finite position");
+            return true;
+        }
+        if (Math.abs(px) > 30_000_000D || Math.abs(pz) > 30_000_000D) {
+            flag(d, "BadPackets", "position out of world x/z");
+            return true;
+        }
+        if (py < -100D || py > 320D) {
+            flag(d, "BadPackets", "position out of world y=" + py);
+            return true;
+        }
+
+        // ---- Server teleport window -------------------------------------------------
+        if (d.teleportUntil > 0L && now < d.teleportUntil) {
+            double toTp = Geometry.horizontal(px - d.tpX, pz - d.tpZ);
+            if (toTp <= 2.0D && Math.abs(py - d.tpY) <= 2.0D) {
+                // Client has applied the server teleport; make this the new baseline.
+                d.x = px; d.y = py; d.z = pz;
+                d.yaw = yaw; d.pitch = pitch;
+                d.onGround = ground;
+                d.lastMoveNanos = now;
+                d.airTicks = 0;
+                d.groundTicks = 1;
+                d.takeoffY = Double.NaN;
+                d.velocity.reset();
+                d.speedBuffer = 0D;
+                updateSafe(d);
+                d.teleportUntil = 0L;
+                return false;
+            }
+            double toFrom = Geometry.horizontal(px - d.tpFromX, pz - d.tpFromZ);
+            if (toFrom <= 2.0D) {
+                // A packet that was already in flight before the teleport: discard it.
+                return true;
+            }
+            flag(d, "Teleport", String.format("jump=%.2f", Geometry.horizontal(px - d.tpX, pz - d.tpZ)));
+            return true;
+        }
+        if (d.teleportUntil > 0L) d.teleportUntil = 0L;
+
+        observeNoFall(d, ground, py, now);
+
+        double dx = px - d.x;
+        double dy = py - d.y;
+        double dz = pz - d.z;
+        double dh = Geometry.horizontal(dx, dz);
+
+        if (st.teleportEnabled && (dh > st.maxTeleportDistance || Math.abs(dy) > st.maxTeleportVertical)) {
+            flag(d, "Teleport", String.format("d=%.2f dy=%.2f", dh, dy));
+            if (d.violationLevel("Teleport") >= 2) plugin.requestSetback(d);
+            return true;
+        }
+
+        boolean skipPhysics = d.inLiquid || d.onLadder || d.inVehicle || d.allowFlight;
+        long dtMs = Math.max(1L, (now - d.lastMoveNanos) / 1_000_000L);
+        double dtTicks = Math.max(1.0D, Math.min(3.0D, Math.round(dtMs / 50.0D)));
+
+        boolean jumpStart = dy > 0.30D && (d.onGround || d.airTicks <= 1);
+        if (jumpStart) d.sprintJumpUntil = now + 150_000_000L;
+
+        boolean hover = st.allowHover && dh <= st.hoverHorizontal && Math.abs(dy) <= st.hoverVertical;
+
+        if (!skipPhysics) {
+            if (st.movementEnabled && !d.onIce && !d.nearSlime) {
+                double pot = 1.0D + st.speedPotion * (d.speedAmp + 1);
+                double base = st.maxSpeed * pot;
+                if (now < d.sprintJumpUntil) {
+                    base = Math.max(base, st.sprintJumpSpeed * pot);
+                } else if (d.airTicks > 0 && d.airTicks <= 4) {
+                    base = Math.max(base, 0.40D * pot);
+                }
+                double allowed = base * dtTicks + 0.03D;
+                if (d.velocity.pending && now - d.velocity.startNanos <= d.velocity.windowNanos) {
+                    double kb = Geometry.horizontal(d.velocity.vx, d.velocity.vz);
+                    allowed += kb * (d.velocity.maxHorizontal <= 0D ? 0.95D : 0.50D);
+                }
+                if (dh > allowed) {
+                    d.speedBuffer += dh - allowed;
+                } else {
+                    d.speedBuffer *= 0.7D;
+                }
+                if (d.speedBuffer > st.speedBufferLimit) {
+                    d.speedBuffer = 0D;
+                    flag(d, "Speed", String.format("%.3f>%.3f", dh, allowed));
+                    if (st.setback && d.violationLevel("Speed") >= st.movementSetbackVl) {
+                        plugin.requestSetback(d);
+                    }
+                    d.x = px; d.y = py; d.z = pz;
+                    d.yaw = yaw; d.pitch = pitch;
+                    d.onGround = ground;
+                    d.lastMoveNanos = now;
+                    d.lastDeltaH = dh; d.lastDeltaY = dy;
+                    return true;
+                }
+            }
+
+            if (st.stepEnabled && dy > st.maxStep + 0.10D * Math.max(0, d.jumpAmp)
+                    && !d.nearSlime && !d.velocity.pending) {
+                flag(d, "Step", String.format("dy=%.3f", dy));
+                if (st.setback) plugin.requestSetback(d);
+                d.x = px; d.y = py; d.z = pz;
+                d.yaw = yaw; d.pitch = pitch;
+                d.onGround = ground;
+                d.lastMoveNanos = now;
+                d.lastDeltaH = dh; d.lastDeltaY = dy;
+                return true;
+            }
+
+            boolean landed = ground && !Double.isNaN(d.supportY) && Math.abs(py - d.supportY) <= 0.1D;
+            boolean airborne = !landed || dy > 0.05D;
+            if (airborne) {
+                if (d.airTicks == 0) d.takeoffY = d.y;
+                d.airTicks++;
+                d.groundTicks = 0;
+            } else {
+                d.airTicks = 0;
+                d.groundTicks++;
+                d.takeoffY = Double.NaN;
+            }
+
+            if (st.flyEnabled && !hover && !d.nearSlime) {
+                double rise = Double.isNaN(d.takeoffY) ? 0D : py - d.takeoffY;
+                double jumpLimit = st.maxJumpHeight + 0.45D * Math.max(0, d.jumpAmp + 1);
+                boolean fly = false;
+                if (d.airTicks > 2 && rise > jumpLimit && !d.nearSlime && !d.velocity.pending) {
+                    fly = true;
+                } else if (d.airTicks > st.maxAirRiseTicks && dy > 0.03D) {
+                    fly = true;
+                } else if (d.airTicks > st.glideAirTicks && dy > -0.25D && dh > 0.12D) {
+                    fly = true;
+                }
+                if (fly) {
+                    flag(d, "Fly", String.format("air=%d rise=%.2f dy=%.2f", d.airTicks, rise, dy));
+                    if (st.setback) plugin.requestSetback(d);
+                    d.x = px; d.y = py; d.z = pz;
+                    d.yaw = yaw; d.pitch = pitch;
+                    d.onGround = ground;
+                    d.lastMoveNanos = now;
+                    d.lastDeltaH = dh; d.lastDeltaY = dy;
+                    return true;
+                }
+            }
+        }
+
+        // Contract violation (knockback) observation.
+        d.velocity.observe(dh, dy, now);
+
+        d.x = px; d.y = py; d.z = pz;
+        d.yaw = yaw; d.pitch = pitch;
+        d.onGround = ground;
+        d.lastMoveNanos = now;
+        d.lastDeltaY = dy;
+        d.lastDeltaH = dh;
+        updateSafe(d);
+
+        if (st.timerEnabled) {
+            d.burstPackets.addLast(now);
+            pruneBurst(d, now);
+            if (d.burstPackets.size() > st.timerBurstPackets) {
+                flag(d, "Timer", "burst " + d.burstPackets.size() + "/" + st.timerBurstWindowMs + "ms");
+                while (d.burstPackets.size() > st.timerBurstPackets) d.burstPackets.pollFirst();
+            }
+
+            d.positionPackets.addLast(now);
+            prunePackets(d, now);
+            while (d.positionPackets.size() > st.timerMaxPackets3s) {
+                d.positionPackets.pollFirst();
+                flag(d, "Timer", "position packets > " + st.timerMaxPackets3s + "/3s");
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Record a ground=true claim that did not match the server-side support snapshot.
+     * It is verified one tick later, after the server has applied the movement packet,
+     * so a normal landing packet is not mistaken for NoFall.
+     */
+    private void observeNoFall(PlayerData d, boolean ground, double y, long now) {
+        if (!st.nofallEnabled || !ground) return;
+        if (d.teleportUntil > 0L && now < d.teleportUntil) return;
+        if (d.inLiquid || d.onLadder || d.inVehicle || d.allowFlight) return;
+        if (!Double.isNaN(d.supportY) && Math.abs(y - d.supportY) <= st.nofallTolerance) {
+            clearNoFall(d);
+            return;
+        }
+        // If the server already believes the player is ground and its support snapshot is
+        // merely incomplete, do not turn that into a false NoFall alert.
+        if (d.onGround && d.groundTicks > 3 && Double.isNaN(d.supportY)) return;
+        d.pendingNoFallY = y;
+        d.pendingNoFallNanos = now;
+    }
+
+    /** Called from the main-thread tick after the server-side support snapshot is refreshed. */
+    public void tick(PlayerData d) {
+        long now = System.nanoTime();
+        if (d.pendingNoFallNanos == 0L) return;
+        if (d.dead || d.exempt || now - d.pendingNoFallNanos > 300_000_000L) {
+            clearNoFall(d);
+            return;
+        }
+        if (d.teleportUntil > 0L && now < d.teleportUntil) {
+            clearNoFall(d);
+            return;
+        }
+        if (d.inLiquid || d.onLadder || d.inVehicle || d.allowFlight) {
+            clearNoFall(d);
+            return;
+        }
+        // The server may not have applied the pending packet yet; don't judge an unapplied
+        // position. Once applied, serverY should be close to the claimed Y.
+        if (Math.abs(d.serverY - d.pendingNoFallY) > 0.75D) {
+            clearNoFall(d);
+            return;
+        }
+        if (!Double.isNaN(d.supportY)
+                && Math.abs(d.pendingNoFallY - d.supportY) <= st.nofallTolerance) {
+            clearNoFall(d);
+            return;
+        }
+        String support = Double.isNaN(d.supportY) ? "none" : String.format("%.3f", d.supportY);
+        flag(d, "NoFall", String.format("ground=true y=%.3f support=%s", d.pendingNoFallY, support));
+        clearNoFall(d);
+    }
+
+    private void clearNoFall(PlayerData d) {
+        d.pendingNoFallY = Double.NaN;
+        d.pendingNoFallNanos = 0L;
+    }
+
+    private void pruneBurst(PlayerData d, long now) {
+        Long head;
+        while ((head = d.burstPackets.peekFirst()) != null
+                && now - head > st.timerBurstWindowMs * 1_000_000L) {
+            d.burstPackets.pollFirst();
+        }
+    }
+
+    private void prunePackets(PlayerData d, long now) {
+        Long head;
+        while ((head = d.positionPackets.peekFirst()) != null
+                && now - head > 3_000_000_000L) {
+            d.positionPackets.pollFirst();
+        }
+    }
+
+    private void updateSafe(PlayerData d) {
+        d.safeX = d.x;
+        d.safeY = d.y;
+        d.safeZ = d.z;
+        d.safeYaw = d.yaw;
+        d.safePitch = d.pitch;
+    }
+
+    private void flag(PlayerData d, String check, String detail) {
+        plugin.alerts().flag(d, check, detail);
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/check/VelocityCheck.java`:
+
+```java
+package cc.gediaoac.check;
+
+import cc.gediaoac.GediaoACPlugin;
+import cc.gediaoac.Settings;
+import cc.gediaoac.data.PlayerData;
+import cc.gediaoac.util.Geometry;
+import cc.gediaoac.util.Reflect;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityVelocity;
+
+/**
+ * Anti-knockback without transactions: compare the server velocity packet with the movement
+ * the player actually reports in the following window. Ping only extends the window, it never
+ * disables the check, so cancelling/backlogging C0F packets does nothing here.
+ */
+public final class VelocityCheck {
+
+    private static final int WALL_POS_X = 1;
+    private static final int WALL_NEG_X = 2;
+    private static final int WALL_POS_Z = 4;
+    private static final int WALL_NEG_Z = 8;
+
+    private final GediaoACPlugin plugin;
+    private final Settings st;
+
+    public VelocityCheck(GediaoACPlugin plugin, Settings st) {
+        this.plugin = plugin;
+        this.st = st;
+    }
+
+    /** Called from the outbound pipeline: this is exactly what the client is told to do. */
+    public void begin(PlayerData d, PacketPlayOutEntityVelocity packet) {
+        if (!st.velocityEnabled || d.exempt) return;
+        int entityId = Reflect.velocityEntityId(packet);
+        if (entityId != d.entityId) return;
+        double[] v = Reflect.velocity(packet);
+        if (v == null) return;
+
+        double h = Geometry.horizontal(v[0], v[2]);
+        if (h < st.velocityMinKnockback && v[1] < 0.12D) return;
+        if (d.inLiquid || d.onLadder || d.inVehicle || d.allowFlight) return;
+
+        boolean wall = false;
+        if (Math.abs(v[0]) >= Math.abs(v[2])) {
+            int bit = v[0] > 0 ? WALL_POS_X : WALL_NEG_X;
+            wall = (d.wallMask & bit) != 0;
+        } else if (Math.abs(v[2]) > 0.0001D) {
+            int bit = v[2] > 0 ? WALL_POS_Z : WALL_NEG_Z;
+            wall = (d.wallMask & bit) != 0;
+        }
+        boolean ceiling = d.headBlocked && v[1] > 0.15D;
+
+        long ping = Math.max(0L, Math.min(d.ping, st.velocityMaxPingCompensationMs));
+        long windowNanos = (st.velocityWindowMs + ping) * 1_000_000L;
+        d.velocity.begin(v[0], v[1], v[2], System.nanoTime(), windowNanos,
+                d.lastDeltaH, wall || ceiling);
+    }
+
+    /** Main-thread tick: evaluate windows that produced no further movement packets. */
+    public void tick(PlayerData d) {
+        if (!st.velocityEnabled || d.exempt) {
+            d.velocity.reset();
+            return;
+        }
+        if (!d.velocity.pending) return;
+        long now = System.nanoTime();
+        if (!d.velocity.expired(now)) return;
+
+        if (d.velocity.exempt || d.inLiquid || d.onLadder || d.inVehicle || d.allowFlight) {
+            d.velocity.reset();
+            return;
+        }
+
+        double h = Geometry.horizontal(d.velocity.vx, d.velocity.vz);
+        if (h >= st.velocityMinKnockback) {
+            double required = d.velocity.preSpeed + h * st.velocityMinRatio;
+            if (d.velocity.maxHorizontal < required) {
+                plugin.alerts().flag(d, "Velocity", String.format("h=%.3f/%.3f", d.velocity.maxHorizontal, required));
+            }
+        }
+        if (d.velocity.vy >= 0.18D && d.velocity.maxRise < 0.06D) {
+            plugin.alerts().flag(d, "Velocity", String.format("vertical vy=%.2f rise=%.2f", d.velocity.vy, d.velocity.maxRise));
+        }
+        d.velocity.reset();
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/data/PlayerData.java`:
+
+```java
+package cc.gediaoac.data;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+
+/**
+ * Per-player state. Packet thread reads volatile snapshots written by the main-thread
+ * tick task; compound collections are synchronized on themselves or the instance.
+ */
+public final class PlayerData {
+
+    public final UUID uuid;
+    public final String name;
+    public volatile int entityId;
+
+    // client-authoritative position, only updated by accepted movement packets
+    public volatile double x, y, z;
+    public volatile float yaw, pitch;
+    public volatile boolean onGround;
+    public volatile long lastMoveNanos;
+
+    // vertical state
+    public volatile int airTicks;
+    public volatile int groundTicks;
+    public volatile double takeoffY = Double.NaN;
+    public volatile long sprintJumpUntil;
+    public volatile double lastDeltaY;
+    public volatile double lastDeltaH;
+
+    // last plausible location used for setbacks
+    public volatile double safeX, safeY, safeZ;
+    public volatile float safeYaw, safePitch;
+
+    // server teleport bookkeeping
+    public volatile long teleportUntil;
+    public volatile double tpX, tpY, tpZ;
+    public volatile double tpFromX, tpFromY, tpFromZ;
+    public volatile long lastSetbackMs;
+
+    // main-thread snapshot of Bukkit state
+    public volatile boolean inLiquid;
+    public volatile boolean onLadder;
+    public volatile boolean inVehicle;
+    public volatile boolean allowFlight;
+    public volatile boolean sprinting;
+    public volatile boolean sneaking;
+    public volatile boolean onIce;
+    public volatile boolean nearSlime;
+    public volatile boolean headBlocked;
+    public volatile int speedAmp = -1;
+    public volatile int jumpAmp = -1;
+    public volatile int foodLevel = 20;
+    public volatile int ping;
+    public volatile int wallMask;
+    public volatile double serverX, serverY, serverZ;
+    /** Y of the highest solid support under/near the player's feet; NaN when airborne. */
+    public volatile double supportY = Double.NaN;
+    /** Pending NoFall observation: client claimed onGround while this Y had no support. */
+    public volatile double pendingNoFallY = Double.NaN;
+    public volatile long pendingNoFallNanos;
+    public volatile boolean exempt;
+    public volatile boolean dead;
+
+    public volatile double speedBuffer;
+
+    public final ConcurrentLinkedDeque<Long> positionPackets = new ConcurrentLinkedDeque<Long>();
+    public final ConcurrentLinkedDeque<Long> burstPackets = new ConcurrentLinkedDeque<Long>();
+    public final ConcurrentLinkedDeque<Long> attackTimes = new ConcurrentLinkedDeque<Long>();
+
+    public final PositionHistory history = new PositionHistory(10);
+    public final VelocityState velocity = new VelocityState();
+
+    private final Map<String, Violation> violations = new ConcurrentHashMap<String, Violation>();
+
+    public PlayerData(Player p) {
+        this.uuid = p.getUniqueId();
+        this.name = p.getName();
+        this.entityId = p.getEntityId();
+        Location loc = p.getLocation();
+        this.x = loc.getX();
+        this.y = loc.getY();
+        this.z = loc.getZ();
+        this.serverX = this.x;
+        this.serverY = this.y;
+        this.serverZ = this.z;
+        this.yaw = loc.getYaw();
+        this.pitch = loc.getPitch();
+        this.onGround = p.isOnGround();
+        this.safeX = this.x;
+        this.safeY = this.y;
+        this.safeZ = this.z;
+        this.safeYaw = this.yaw;
+        this.safePitch = this.pitch;
+        this.lastMoveNanos = System.nanoTime();
+        this.history.record(this.x, this.y, this.z, System.nanoTime());
+    }
+
+    public Player player() {
+        return Bukkit.getPlayer(uuid);
+    }
+
+    /** Returns the new violation level inside the rolling window. */
+    public int flag(String check, long nowNanos, long windowMs) {
+        Violation v = violations.get(check);
+        if (v == null) {
+            v = new Violation();
+            violations.put(check, v);
+        }
+        long nowMs = nowNanos / 1_000_000L;
+        synchronized (v) {
+            if (nowMs - v.windowStartMs > windowMs) {
+                v.count = 0;
+                v.windowStartMs = nowMs;
+            }
+            v.count++;
+            v.lastFlagMs = nowMs;
+            return v.count;
+        }
+    }
+
+    public int violationLevel(String check) {
+        Violation v = violations.get(check);
+        if (v == null) return 0;
+        synchronized (v) { return v.count; }
+    }
+
+    public int totalViolationLevel() {
+        int total = 0;
+        for (Violation v : violations.values()) {
+            synchronized (v) { total += v.count; }
+        }
+        return total;
+    }
+
+    public Map<String, Violation> violations() {
+        return violations;
+    }
+
+    public void clearMovementState() {
+        airTicks = 0;
+        groundTicks = 0;
+        takeoffY = Double.NaN;
+        sprintJumpUntil = 0L;
+        lastDeltaY = 0D;
+        lastDeltaH = 0D;
+        speedBuffer = 0D;
+        pendingNoFallY = Double.NaN;
+        pendingNoFallNanos = 0L;
+        burstPackets.clear();
+        positionPackets.clear();
+        attackTimes.clear();
+        velocity.reset();
+    }
+
+    public static final class Violation {
+        public int count;
+        public long windowStartMs;
+        public long lastFlagMs;
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/data/PositionHistory.java`:
+
+```java
+package cc.gediaoac.data;
+
+/**
+ * Small ring of server-side positions, used only by the reach check. The newest entry is
+ * the tick that just ran, so lag compensation can look at the last N ticks.
+ */
+public final class PositionHistory {
+
+    private final double[] xs;
+    private final double[] ys;
+    private final double[] zs;
+    private final long[] times;
+    private int cursor;
+    private int size;
+
+    public PositionHistory(int capacity) {
+        this.xs = new double[capacity];
+        this.ys = new double[capacity];
+        this.zs = new double[capacity];
+        this.times = new long[capacity];
+    }
+
+    public synchronized void record(double x, double y, double z, long nanos) {
+        xs[cursor] = x;
+        ys[cursor] = y;
+        zs[cursor] = z;
+        times[cursor] = nanos;
+        cursor = (cursor + 1) % xs.length;
+        if (size < xs.length) size++;
+    }
+
+    public synchronized long newestTime() {
+        if (size == 0) return 0L;
+        int idx = (cursor - 1 + xs.length) % xs.length;
+        return times[idx];
+    }
+
+    /**
+     * Copies up to {@code count} newest entries into the provided arrays.
+     * Index 0 is the newest.
+     */
+    public synchronized int copyNewest(int count, double[] outX, double[] outY, double[] outZ) {
+        int n = Math.min(count, size);
+        for (int i = 0; i < n; i++) {
+            int idx = (cursor - 1 - i + xs.length * 2) % xs.length;
+            outX[i] = xs[idx];
+            outY[i] = ys[idx];
+            outZ[i] = zs[idx];
+        }
+        return n;
+    }
+
+    public synchronized int size() {
+        return size;
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/data/VelocityState.java`:
+
+```java
+package cc.gediaoac.data;
+
+/**
+ * The knockback that the server told the client about. We do not depend on transactions or
+ * ping: the window is wall-clock based and only lightly extended by measured ping.
+ */
+public final class VelocityState {
+
+    public volatile boolean pending;
+    public volatile long startNanos;
+    public volatile long windowNanos;
+    public volatile double vx, vy, vz;
+    public volatile double maxHorizontal;
+    public volatile double maxRise;
+    public volatile double preSpeed;
+    public volatile boolean exempt;
+    public volatile double pingCompensationNanos;
+
+    public synchronized void begin(double vx, double vy, double vz, long now, long windowNanos,
+                                   double preSpeed, boolean exempt) {
+        this.vx = vx;
+        this.vy = vy;
+        this.vz = vz;
+        this.startNanos = now;
+        this.windowNanos = windowNanos;
+        this.maxHorizontal = 0D;
+        this.maxRise = 0D;
+        this.preSpeed = preSpeed;
+        this.exempt = exempt;
+        this.pending = true;
+    }
+
+    public synchronized void observe(double horizontal, double deltaY, long now) {
+        if (!pending) return;
+        if (now - startNanos > windowNanos) return;
+        if (horizontal > maxHorizontal) maxHorizontal = horizontal;
+        if (deltaY > maxRise) maxRise = deltaY;
+    }
+
+    public synchronized boolean expired(long now) {
+        return pending && now - startNanos > windowNanos;
+    }
+
+    public synchronized void reset() {
+        pending = false;
+        vx = vy = vz = 0D;
+        maxHorizontal = 0D;
+        maxRise = 0D;
+        exempt = false;
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/net/PacketInterceptor.java`:
+
+```java
+package cc.gediaoac.net;
+
+import cc.gediaoac.GediaoACPlugin;
+import cc.gediaoac.data.PlayerData;
+import io.netty.channel.ChannelDuplexHandler;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.util.ReferenceCountUtil;
+import net.minecraft.server.v1_8_R3.Packet;
+import net.minecraft.server.v1_8_R3.PacketPlayInAbilities;
+import net.minecraft.server.v1_8_R3.PacketPlayInBlockPlace;
+import net.minecraft.server.v1_8_R3.PacketPlayInFlying;
+import net.minecraft.server.v1_8_R3.PacketPlayInHeldItemSlot;
+import net.minecraft.server.v1_8_R3.PacketPlayInSteerVehicle;
+import net.minecraft.server.v1_8_R3.PacketPlayInTransaction;
+import net.minecraft.server.v1_8_R3.PacketPlayInUseEntity;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityVelocity;
+import net.minecraft.server.v1_8_R3.PacketPlayOutPosition;
+import net.minecraft.server.v1_8_R3.PacketPlayOutRespawn;
+
+/**
+ * Pipeline handler installed between the 1.8.8 decoder and "packet_handler".
+ * Inbound: validate/cancel. Outbound: see S12 velocity, S08 position, S07 respawn before
+ * they are encoded to the client.
+ */
+public final class PacketInterceptor extends ChannelDuplexHandler {
+
+    private final GediaoACPlugin plugin;
+    private final PlayerData data;
+    private long lastErrorLog;
+
+    public PacketInterceptor(GediaoACPlugin plugin, PlayerData data) {
+        this.plugin = plugin;
+        this.data = data;
+    }
+
+    @Override
+    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+        if (!(msg instanceof Packet)) {
+            super.channelRead(ctx, msg);
+            return;
+        }
+        boolean drop;
+        try {
+            drop = inbound((Packet<?>) msg);
+        } catch (Throwable t) {
+            long now = System.currentTimeMillis();
+            if (now - lastErrorLog > 5000L) {
+                lastErrorLog = now;
+                plugin.getLogger().warning("packet handler error for " + data.name + ": " + t);
+            }
+            drop = false;
+        }
+        if (drop) {
+            ReferenceCountUtil.release(msg);
+            return;
+        }
+        super.channelRead(ctx, msg);
+    }
+
+    private boolean inbound(Packet<?> packet) {
+        if (packet instanceof PacketPlayInFlying) {
+            return plugin.checks().onFlying(data, (PacketPlayInFlying) packet);
+        }
+        if (packet instanceof PacketPlayInUseEntity) {
+            return plugin.checks().onUseEntity(data, (PacketPlayInUseEntity) packet);
+        }
+        if (packet instanceof PacketPlayInBlockPlace) {
+            return plugin.checks().onBlockPlace(data, (PacketPlayInBlockPlace) packet);
+        }
+        if (packet instanceof PacketPlayInAbilities) {
+            return plugin.checks().onAbilities(data, (PacketPlayInAbilities) packet);
+        }
+        if (packet instanceof PacketPlayInTransaction) {
+            return plugin.checks().onTransaction(data, (PacketPlayInTransaction) packet);
+        }
+        if (packet instanceof PacketPlayInHeldItemSlot) {
+            return plugin.checks().onHeldSlot(data, (PacketPlayInHeldItemSlot) packet);
+        }
+        if (packet instanceof PacketPlayInSteerVehicle) {
+            return plugin.checks().onSteerVehicle(data, (PacketPlayInSteerVehicle) packet);
+        }
+        return false;
+    }
+
+    @Override
+    public void write(ChannelHandlerContext ctx, Object msg, io.netty.channel.ChannelPromise promise) throws Exception {
+        try {
+            if (msg instanceof PacketPlayOutEntityVelocity) {
+                plugin.checks().onServerVelocity(data, (PacketPlayOutEntityVelocity) msg);
+            } else if (msg instanceof PacketPlayOutPosition) {
+                plugin.checks().onServerPosition(data, (PacketPlayOutPosition) msg);
+            } else if (msg instanceof PacketPlayOutRespawn) {
+                plugin.checks().onServerRespawn(data);
+            }
+        } catch (Throwable t) {
+            long now = System.currentTimeMillis();
+            if (now - lastErrorLog > 5000L) {
+                lastErrorLog = now;
+                plugin.getLogger().warning("outbound handler error for " + data.name + ": " + t);
+            }
+        }
+        super.write(ctx, msg, promise);
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/util/Geometry.java`:
+
+```java
+package cc.gediaoac.util;
+
+public final class Geometry {
+
+    public static final double PLAYER_WIDTH = 0.6D;
+    public static final double PLAYER_HEIGHT = 1.8D;
+    /** 1.8 expands entity boxes by 0.1 for picking. */
+    public static final double PICK_EXPAND = 0.1D;
+    public static final double EYE_HEIGHT = 1.62D;
+    public static final double EYE_HEIGHT_SNEAK = 1.54D;
+
+    private Geometry() {
+    }
+
+    /** Distance from a point to an axis-aligned box; 0 when inside. */
+    public static double pointToBox(double px, double py, double pz,
+                                    double minX, double minY, double minZ,
+                                    double maxX, double maxY, double maxZ) {
+        double dx = Math.max(Math.max(minX - px, 0D), px - maxX);
+        double dy = Math.max(Math.max(minY - py, 0D), py - maxY);
+        double dz = Math.max(Math.max(minZ - pz, 0D), pz - maxZ);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Distance from eye to the expanded player box at (x, y, z). */
+    public static double eyeToPlayerBox(double eyeX, double eyeY, double eyeZ,
+                                        double x, double y, double z) {
+        double half = PLAYER_WIDTH / 2D + PICK_EXPAND;
+        return pointToBox(eyeX, eyeY, eyeZ,
+                x - half, y - PICK_EXPAND, z - half,
+                x + half, y + PLAYER_HEIGHT + PICK_EXPAND, z + half);
+    }
+
+    public static double horizontal(double dx, double dz) {
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    public static boolean finite(double... values) {
+        for (double v : values) {
+            if (Double.isNaN(v) || Double.isInfinite(v)) return false;
+        }
+        return true;
+    }
+}
+
+```
+
+`src/main/java/cc/gediaoac/util/Reflect.java`:
+
+```java
+package cc.gediaoac.util;
+
+import net.minecraft.server.v1_8_R3.BlockPosition;
+import net.minecraft.server.v1_8_R3.PacketPlayInBlockPlace;
+import net.minecraft.server.v1_8_R3.PacketPlayInUseEntity;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityVelocity;
+import net.minecraft.server.v1_8_R3.PacketPlayOutPosition;
+
+import java.lang.reflect.Field;
+import java.util.Set;
+
+/**
+ * 1.8.8 packet internals that have no public getters. Fields are resolved once.
+ */
+public final class Reflect {
+
+    private static final Field USE_ENTITY_ID;
+    private static final Field PLACE_POSITION;
+    private static final Field PLACE_FACE;
+    private static final Field VELOCITY_ID;
+    private static final Field VELOCITY_X;
+    private static final Field VELOCITY_Y;
+    private static final Field VELOCITY_Z;
+    private static final Field POS_X;
+    private static final Field POS_Y;
+    private static final Field POS_Z;
+    private static final Field POS_FLAGS;
+
+    static {
+        USE_ENTITY_ID = field(PacketPlayInUseEntity.class, "a");
+        PLACE_POSITION = field(PacketPlayInBlockPlace.class, "b");
+        PLACE_FACE = field(PacketPlayInBlockPlace.class, "c");
+        VELOCITY_ID = field(PacketPlayOutEntityVelocity.class, "a");
+        VELOCITY_X = field(PacketPlayOutEntityVelocity.class, "b");
+        VELOCITY_Y = field(PacketPlayOutEntityVelocity.class, "c");
+        VELOCITY_Z = field(PacketPlayOutEntityVelocity.class, "d");
+        POS_X = field(PacketPlayOutPosition.class, "a");
+        POS_Y = field(PacketPlayOutPosition.class, "b");
+        POS_Z = field(PacketPlayOutPosition.class, "c");
+        POS_FLAGS = field(PacketPlayOutPosition.class, "f");
+    }
+
+    private Reflect() {
+    }
+
+    private static Field field(Class<?> owner, String name) {
+        try {
+            Field f = owner.getDeclaredField(name);
+            f.setAccessible(true);
+            return f;
+        } catch (Throwable t) {
+            throw new ExceptionInInitializerError(t);
+        }
+    }
+
+    public static int useEntityId(PacketPlayInUseEntity packet) {
+        try {
+            return USE_ENTITY_ID.getInt(packet);
+        } catch (Throwable t) {
+            return Integer.MIN_VALUE;
+        }
+    }
+
+    public static BlockPosition blockPlacePosition(PacketPlayInBlockPlace packet) {
+        try {
+            return (BlockPosition) PLACE_POSITION.get(packet);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    public static int blockPlaceFace(PacketPlayInBlockPlace packet) {
+        try {
+            return PLACE_FACE.getInt(packet);
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    public static int velocityEntityId(PacketPlayOutEntityVelocity packet) {
+        try {
+            return VELOCITY_ID.getInt(packet);
+        } catch (Throwable t) {
+            return Integer.MIN_VALUE;
+        }
+    }
+
+    /** @return {vx, vy, vz} in blocks/tick, or null. */
+    public static double[] velocity(PacketPlayOutEntityVelocity packet) {
+        try {
+            return new double[]{
+                    VELOCITY_X.getInt(packet) / 8000.0D,
+                    VELOCITY_Y.getInt(packet) / 8000.0D,
+                    VELOCITY_Z.getInt(packet) / 8000.0D
+            };
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** @return {x, y, z} of a position packet, or null. */
+    public static double[] position(PacketPlayOutPosition packet) {
+        try {
+            return new double[]{
+                    POS_X.getDouble(packet),
+                    POS_Y.getDouble(packet),
+                    POS_Z.getDouble(packet)
+            };
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    public static boolean hasRelativePosition(PacketPlayOutPosition packet) {
+        try {
+            Object flagsObj = POS_FLAGS.get(packet);
+            if (!(flagsObj instanceof Set)) return false;
+            Set<?> flags = (Set<?>) flagsObj;
+            for (Object o : flags) {
+                String n = String.valueOf(o);
+                if ("X".equals(n) || "Y".equals(n) || "Z".equals(n)) return true;
+            }
+            return false;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+}
+
+```
+
+`src/main/resources/config.yml`:
+
+```yml
+# gediaoAC 1.8.8 — 只做这些检测，其余一律不检测
+# movement（含 speed/fly/step，强制疾跑与悬空静止均不判定）
+# nofall 落地伪造 / velocity 反击退 / badpackets 畸形包 / timer 变速 / teleport 传送
+# reach 攻击距离 3.1 / cps 每秒点击 15
+
+prefix: "&8[&cgediaoAC&8]&r"
+
+alerts:
+  console: true
+  staff: true
+  player-vl: false       # send "Cheat Level" to the flagged player (English only)
+
+punish:
+  setback: true          # 移动类违规只拉回，不 ban、不踢出
+  violation-window-seconds: 60   # VL 滚动统计窗口（仅用于拉回判定）
+
+exempt:
+  permission: gediaoac.bypass   # 拥有该权限的玩家全部豁免
+  players: []            # 按玩家名豁免，不区分大小写；例如 ["Notch", "Herobrine"]
+  uuids: []              # 按玩家 UUID 豁免；例如 ["069a79f4-44e9-4726-a5be-fca90e38aaf5"]
+
+checks:
+  movement:
+    enabled: true
+    max-speed: 0.36        # 单 tick 水平上限（含强制疾跑）
+    speed-potion: 0.20     # 每级速度药水加成
+    sprint-jump-speed: 0.52
+    buffer: 0.10
+    setback-vl: 3
+  fly:
+    enabled: true
+    allow-hover: true      # 悬空静止不判定、不拉回
+    max-jump-height: 1.35
+    max-air-rise-ticks: 8
+    glide-air-ticks: 12
+    hover-horizontal: 0.02  # 只有真正悬空静止才豁免（水平位移）
+    hover-vertical: 0.02
+  nofall:
+    enabled: true
+    tolerance: 0.10        # ground=true 与服务器实际支撑面差值超过该值判 NoFall
+  step:
+    enabled: true
+    max-step: 0.65
+  timer:
+    enabled: true
+    max-position-packets-3s: 63   # 原版 60，超过视为变速
+    max-burst-packets: 6          # 100ms 内超过该数量视为延迟爆发/Blink
+    burst-window-ms: 100
+  teleport:
+    enabled: true
+    max-distance: 3.0
+    max-vertical: 2.0
+  badpackets:
+    enabled: true
+  velocity:
+    enabled: true
+    min-knockback: 0.10
+    min-ratio: 0.75        # 实际水平位移低于预期 75% 判反击退
+    window-ms: 100
+    max-ping-compensation-ms: 300
+  reach:
+    enabled: true
+    max-reach: 3.10
+    block: true
+    lag-comp-ticks: 1
+  cps:
+    enabled: true
+    max-cps: 15
+    block: true
+
+```
+
+`src/main/resources/plugin.yml`:
+
+```yml
+name: gediaoAC
+main: cc.gediaoac.GediaoACPlugin
+version: 1.0.0
+author: Gediao
+description: "Minimal 1.8.8 HvH anticheat: movement, nofall, velocity, bad packets, timer, teleport, reach 3.1, CPS 15"
+commands:
+  gediaoac:
+    description: gediaoAC admin command
+    usage: /gediaoac <reload|alerts|status>
+    aliases: [hvg, hac]
+permissions:
+  gediaoac.admin:
+    description: Reload and inspect gediaoAC
+    default: op
+  gediaoac.alerts:
+    description: Receive gediaoAC alerts
+    default: op
+  gediaoac.bypass:
+    description: Exempt a player from all gediaoAC checks
+    default: false
+
+```
