@@ -3617,6 +3617,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [PoseidonVK](entities/poseidonvk.md) — Vulkan modernization fork of Poseidon/CWR-CE (Arma: Cold War Assault; libFuzzer format tooling)
 - [Positron](entities/positron.md) — JS runtime inject via manual-map DLL (QuickJS/Electron; named-pipe IPC; REPL/SDK)
 - [Ponytail Risk](entities/ponytail-risk.md) — OSS behavioral risk control + evidence review for private game servers (Rust agent, C ABI SDK, shadow mode)
+- [praetor-net](entities/praetor-net.md) — LeonidaMP server-authoritative raw UDP game networking stack in Rust (hybrid post-quantum X-Wing handshake, ChaCha20-Poly1305 encryption, stateless cookie flood protection, interest-radius filtering, delta snapshots with RLE; Game Network / source)
 - [PresentHookDetection](entities/present-hook-detection.md) — BE-style IDXGISwapChain::Present hook check (dummy D3D11 + dxgi prologue)
 - [PresentInjector](entities/present-injector.md) — Nou4r kernel-assisted DLL injection via graphics Present pointer swap; PFN/pointer-chain handling; PTE.User; protected-process payload map (cheat / injection:windows)
 - [PresentMon](entities/presentmon.md) — Intel/GameTechDev game performance capture + real-time overlay (C++ data-collection service; trace capture, frame timing, telemetry pipelines; Graphics Performance)
