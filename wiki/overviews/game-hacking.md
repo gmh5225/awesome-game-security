@@ -19,7 +19,8 @@ sources:
   - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
   - wiki/sources/descriptions/Lunat1q__PatNagle.md
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
-updated: 2026-12-12
+  - wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md
+updated: 2026-12-13
 confidence: high
 ---
 
@@ -59,5 +60,6 @@ Understanding game development practices, including engine architecture, scripti
 
 ## Game Tools
 Various tools assist in game hacking, ranging from generic reverse engineering suites (e.g., ida-pro, ghidra, [[x64dbg]]) to game-specific utilities for asset extraction, memory scanning, and process manipulation.
+*   **despair-menu**: A C++ Dear ImGui and DirectX 11 standalone/external menu base and transparent overlay designed for game modification tools and trainers with toggleable click-through behavior. [[despair-menu]] (source: wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md)
 *   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[skywardtears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)
 *   **VALORANT RoomLens:** An external Python/Qt on-screen OCR tool to capture and copy room codes without process memory or anti-cheat interaction. [[valorant-roomlens-contributors]] (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)
