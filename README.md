@@ -707,6 +707,11 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/rpScripts/fivem-backdoor-scanner [Static scanner for FiveM/RedM server resources: flags Lua HTTP code loaders, hidden payloads, obfuscated loaders and secret reads; MIT]
 - https://github.com/grey-hack-bureau-of-investigations/spyder [Greybel multi-purpose in-game toolkit for Grey Hack (shell, kernel, files, sessions, networking, and hacking commands) built for message-hook workflows]
 
+> Game:GTA VI
+- https://github.com/0x000NULL/vicehook [Script hook, .asi plugin loader and trainer (ViceMenu) for GTA VI offline story mode, Xbox Series build 1.0.2.1 under PC compatibility layers; native console, call tracer, hot reload and Lua 5.4 mods; MIT, natives CC BY 4.0]
+- https://github.com/0x000NULL/vicerpf [OpenIV-style tool for GTA VI RPF9 archives (Xbox Series 1.0.2.1): keys read from your own exe; list, extract, search, mount, convert (PSIN, text tables, textures, AWC, models) and repack; Rust CLI, crate, Python module, MCP server; MIT]
+- https://github.com/0x000NULL/gta6-save-editor [In-browser GTA VI save editor for story saves (build 1.0.2.1): white-box AES-256-CTR, LZ4 and JSAV decoded, fields typed from the game's save schema, checksums and tag rebuilt; money, collectibles, unlocks, story skip; MIT]
+
 ## Game Manager
 - https://github.com/JosefNemec/Playnite
 
