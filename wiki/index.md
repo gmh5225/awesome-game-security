@@ -1533,6 +1533,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [elobuddy-addons](entities/elobuddy-addons.md) — EloBuddy LoL addon scripts (champion automation; orbwalker; skill-shot prediction; utility modules; gmh5225; cheat / game:lol)
 - [Embuche](entities/embuche.md) — ELF anti-reversing technique collection (Anti Cheat → Binary Packer `[ELF]`)
 - [emulator](entities/emulator.md) — Unicorn+Capstone debugger-emulator hybrid (PE load; dbghelp imports; API hooking; instruction logging; Windows User Space Emulator)
+- [EmuPC](entities/emupc.md) — advanced x86/x64 Windows game compatibility layer and emulator for iOS/iPadOS; runs DirectX 9–12 PC games via Metal Shader Converter, custom Wine, and JIT translation via FEX-Emu (yabdelsa2862-lab; emulation)
 - [emotet-deobfuscator](entities/emotet-deobfuscator.md) — Emotet CFF deobfuscation (ElvisBlue; Python IDA Hex-Rays plugin; microcode API; dispatcher register/status ID + block transition rewrite; cheat / IDA plugin to deobfuscate emotet CFF)
 - [emblem-weave](entities/emblem-weave.md) — *Fire Emblem: Fortune's Weave* Switch 2 Rust static recomp to native Windows (NSO decode; AArch64 CFG→C; Horizon SDK HLE; NVN→Vulkan; multi-oracle verification; save/RomFS/mod/cheat tooling; BYO dump; XiONDiGiTaL; Cheat / Source)
 - [encrypted_value](entities/encrypted-value.md) — C++ header-only scalar value encrypt (Anti Cheat → Encrypt Variable)
