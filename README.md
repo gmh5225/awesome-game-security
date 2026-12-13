@@ -751,6 +751,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jmpews/Dobby [a lightweight, multi-platform, multi-architecture hook framework]
 - https://github.com/Sh0ckFR/Universal-Dear-ImGui-Hook [An universal Dear ImGui Hook]
 - https://github.com/bruhmoment21/UniversalHookX [DX/OpenGL/Vulkan]
+- https://github.com/0xB7D/BasicGraphicsHook [A Windows C++20 graphics hook template supporting DirectX 9–12, OpenGL, and Vulkan with Dear ImGui and NovaUI integration.]
 
 > Tools
 - https://github.com/visotw/3d9 [Fixing broken stereoscopic effects in DX11 games]
@@ -762,6 +763,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/code-tom-code/Software_D3D9 [DX9]
 - https://github.com/jenissimo/bottleship [Browser HLE that boots x86 Win32 PEs and reimplements Win32/COM plus DirectDraw/Direct3D 3–9 on WebGPU/WebAudio/OPFS for classic Windows games]
 - https://github.com/Lomchat/orthros [Browser runtime that runs unmodified Win32 x86 games via PE loading, Win32/DirectX HLE on web APIs, and optional GoldSrc/re3 WASM ports]
+- https://github.com/fadi-labib/dx8wasm [A reusable DirectX 8 to WebGL2 translation layer for WebAssembly, designed for porting classic Windows games to the browser.]
 - https://github.com/duruer/s3-mobile [Mobile port of The Settlers III using user-supplied game files: x86 CPU emulation, Win32/DirectX high-level emulation, and touch UI for Android and iOS]
 - https://github.com/mweinbach/apple-silicon-port-factory [Experimental Win32/x86-64 PE loader and AArch64 interpreter with Metal 4/MetalFX paths for porting owned Windows games to Apple Silicon without Wine]
 - https://github.com/zertrox123/x64-mac-recomp [AOT x86/x64 PE and ELF lifter to ARM64 macOS with D3D9–12, OpenGL, and Vulkan bridged via DXVK/MoltenVK and Win32/SDL bridges for native Mac gaming]
@@ -5957,6 +5959,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 ## Windows Emulator
 - https://github.com/rennerdo30/glassbone [Run Windows .exe and .sys drivers natively on Linux, a compatibility layer that could be relevant for game security analysis.]
 - https://github.com/brunodev85/winlator [Android application for running Windows applications with Wine and Box86/Box64]
+- https://github.com/yabdelsa2862-lab/EmuPC [A PC emulator and compatibility layer for iOS and iPadOS, allowing DirectX 9–12 Windows games to run via Metal without jailbreak.]
 - https://github.com/x86matthew/WinVisor [A hypervisor-based emulator for Windows x64 user-mode executables using Windows Hypervisor Platform API]
 - https://github.com/momo5502/vmtrace [Windows Hypervisor Platform (WHP) C++ library for trap-driven guest execution: host-backed memory, page-level traps, CPUID/syscall interception]
 - https://github.com/momo5502/sogen [Windows User Space Emulator]
