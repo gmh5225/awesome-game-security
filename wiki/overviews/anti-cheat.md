@@ -22,6 +22,7 @@ sources:
   - wiki/sources/descriptions/amandykovxd__memward.md
   - wiki/sources/descriptions/kdevarasetty7__linga-anticheat-system.md
   - wiki/sources/descriptions/bobrykmv-lgtm__ChaosAntiCheat.md
+  - wiki/sources/descriptions/mokshprogamerz2__simple-anticheat.md
 updated: 2026-12-12
 confidence: high
 ---
@@ -40,7 +41,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Android Root Detection:** Identifying rooted Android devices often used for mobile cheats.
 *   **[[dma | DMA Detection]]:** Detecting direct memory access attacks.
 *   **Engine-Specific Protection Analysis:** For Game Engine Protection: Unreal, Game Engine Protection: Unity, Game Engine Protection: Source.
-*   **Open Source Anti Cheat System:** Development and analysis of open-source anti-cheat solutions, including lightweight, deterministic validation libraries like [[movecheck]] (source: wiki/sources/descriptions/amandykovxd__movecheck.md), server-side Paper Minecraft alert-only plugins like [[linga-anticheat-system]] (source: wiki/sources/descriptions/kdevarasetty7__linga-anticheat-system.md) designed to notify staff rather than ban automatically, and lightweight Spigot/Paper modules like [[chaos-anti-cheat]] (source: wiki/sources/descriptions/bobrykmv-lgtm__ChaosAntiCheat.md) that employ raycast FreeCam detection, mining behavioral analysis, and invisible armor stand bots to combat KillAura.
+*   **Open Source Anti Cheat System:** Development and analysis of open-source anti-cheat solutions, including lightweight, deterministic validation libraries like [[movecheck]] (source: wiki/sources/descriptions/amandykovxd__movecheck.md), server-side Paper Minecraft alert-only plugins like [[linga-anticheat-system]] (source: wiki/sources/descriptions/kdevarasetty7__linga-anticheat-system.md) designed to notify staff rather than ban automatically, lightweight Spigot/Paper modules like [[chaos-anti-cheat]] (source: wiki/sources/descriptions/bobrykmv-lgtm__ChaosAntiCheat.md) that employ raycast FreeCam detection, mining behavioral analysis, and invisible armor stand bots to combat KillAura, and lightweight, server-side starter templates for Roblox in Luau like [[simple-anticheat]] (source: wiki/sources/descriptions/mokshprogamerz2__simple-anticheat.md) that validate movement speed, flying, teleportation, and remote event rates.
 *   **Analysis Framework:** Frameworks for analyzing anti-cheat systems.
 *   **Detection: Wall Hack, Detection: Injection, Detection: Spoof Stack, Detection: ESP, Detection: Obfuscation:** Specific detection methods for these cheat types.
 *   **Detection: Mobile root:** Mobile specific root detection.
