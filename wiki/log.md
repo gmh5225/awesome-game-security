@@ -1,4 +1,5 @@
 
+- 2026-12-13: Ingested description:y637F9QQ2x/flirt-loader, created flirt-loader entity, updated reverse-engineering overview and static-analysis concept
 - 2026-12-13: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3341
 - 2026-12-13: Ingested description:RTSBlood/argus-minecraft-anticheat, created argus-minecraft-anticheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-13: Ingested description:RenderPipelineExt/function-string-associate, created function-string-associate entity, updated reverse-engineering overview and string-obfuscation concept
