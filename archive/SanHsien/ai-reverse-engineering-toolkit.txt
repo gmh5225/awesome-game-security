@@ -1,0 +1,3168 @@
+Project Path: arc_SanHsien_ai-reverse-engineering-toolkit_qbrtidsr
+
+Source Tree:
+
+```txt
+arc_SanHsien_ai-reverse-engineering-toolkit_qbrtidsr
+├── AGENTS.md
+├── CHANGELOG.en.md
+├── CHANGELOG.md
+├── LICENSE
+├── README.en.md
+├── README.md
+├── ROADMAP.md
+├── docs
+│   ├── DECISIONS.md
+│   └── background-notes.md
+├── env_check.py
+├── ledger.py
+├── templates
+│   ├── agent-prompt.md
+│   └── ledger.example.json
+├── tests
+│   ├── test_dependency_freshness.py
+│   ├── test_robustness.py
+│   └── test_toolkit.py
+├── toolkit.json
+└── tools
+    ├── check_dependency_freshness.py
+    ├── check_links.py
+    └── dev_check.ps1
+
+```
+
+`AGENTS.md`:
+
+```md
+# AGENTS.md
+
+給所有 AI agent 的維護規則（單一真相源）。
+
+## 最高硬閘門（Non-negotiable Rules）
+
+- **嚴禁未經開發者同意改寫專案目的**：嚴禁任何 AI Agent 不經開發者（使用者）明確同意，擅自改寫、降級、縮減專案的核心定位與價值主張。
+- **專案用途與範圍**：逆向工程是用於互操作性、資安研究、惡意程式分析、競品架構調研、資料救援與老舊系統現代化的正當工程技術。
+
+## 這個 repo 是什麼
+
+本專案為 **AI Reverse Engineering Toolkit & Workflows**，整合 REA (Reverse Engineer Anything)、開源逆向工具鏈、證據帳本 (Reconstruction Ledger) 與環境診斷的完整 AI 逆向分析解決方案：
+1. **可執行工具鏈**：
+   - `env_check.py`：讀 `toolkit.json`，檢查本機逆向工具（Ghidra、ImHex、ILSpy、mitmproxy 等）與環境依賴版本（Node、JDK、.NET 等），支援用途過濾、`--require` 與 `--json`。
+   - `ledger.py`：證據帳本（Seen／Inferred／Unknown）的結構化檢查與 Markdown 報告渲染，防範 LLM 逆向幻覺。
+   - `templates/`：給 Agent 的分析 Prompt 與帳本 JSON 範本。
+2. **深度技術指引與實戰架構**：
+   - 彙整 REA 架構真相勘誤、跨形態分析能力（Web/Electron IPC、Android ADB/JADX、原生二進位 Call Graph）。
+   - SaaS 護城河探討與資安防守方的零信任 Client 典範轉移。
+   - 落地 7 大實戰方向（證據鏈、純淨室雙 Agent、競品架構調研、Legacy 維護、MCP 封裝、未公開 API 相容層、私有格式救援）。
+
+## 核心原則與要求
+
+- 保持零第三方 Python 依賴（純標準函式庫實現）。
+- 外部工具一律當依賴（使用者自行安裝），不 vendor、不 fork 進來。需要改上游程式碼時才 fork，且只推 `SanHsien/<repo>`。
+
+## 慣例
+
+- 新增或修改工具：改 `toolkit.json`，同步兩份 README 的工具清單（有測試比對 repo 連結），連結先確認存在。
+- 版本需求以工具官方說明為準，寫進 `requires[].min_version`。
+- 改行為要同步 `README.md`、`README.en.md`、`CHANGELOG.md`、`CHANGELOG.en.md`。
+- 新增判斷條件時做突變驗證：故意弄壞條件，確認有測試會紅。
+
+## 回覆
+
+- 回覆用繁體中文，先結論後細節。
+- 宣稱完成前附上驗證指令的實際輸出。
+
+## 驗證
+
+```bash
+python -m unittest discover -s tests -v
+python tools/check_links.py
+```
+
+依賴新鮮度：`python tools/check_dependency_freshness.py`（每月由 workflow 跑；紅燈只有 `# freshness-hold:` 或 `.github/dependency-deferrals.json` 兩個出口，見 `docs/DECISIONS.md`）。
+
+Windows：`pwsh -File tools/dev_check.ps1`。驗證通過才提交（用 `&&` 串接）。直接推 `main`，不開分支、不開 PR。
+
+## 路線圖
+
+- `ROADMAP.md` 是本 repo 後續工作的單一真相源。完成或新增工作時，在同一個 commit 更新它：做完的列刪掉、新工作加進去。不要在其他文件另列待辦。
+
+```
+
+`CHANGELOG.en.md`:
+
+```md
+English | [中文版](CHANGELOG.md)
+
+# Changelog
+
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), newest first.
+
+## 2026-10-28
+
+### Added
+
+- Dependency freshness check: `tools/check_dependency_freshness.py` (the fleet's generic version), a monthly `.github/workflows/dependency-freshness.yml`, `.github/dependency-deferrals.json`, and contract tests in `tests/test_dependency_freshness.py`. The toolkit uses the standard library only, so its declared dependencies are the GitHub Actions pinned in the workflows; on the first run all four are at their latest release. Rationale in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## 2026-10-26
+
+### Fixed
+
+- `env_check.py`: a dependency with `min_version` whose version could not be read (timeout, no digits in output) used to count as satisfied and pass the `--require` gate; it is now `unknown` (not ready, shown as `version unreadable`). `--require` on a hand-check-only tool (`ghidramcp`, etc.) always exited 1 with a misleading message; it now exits 2 with an explanation. Rationale in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+- `ledger.py validate`: a list or object in `evidence[].kind` raised `TypeError` instead of a validation error; it now reports the `evidence[j].kind` error. Tracing to Seen is now an iterative fixpoint: a 3000-link inference chain no longer hits `RecursionError`, and a diamond-shaped ladder no longer blows up exponentially.
+- `ledger.py render`: backticks in an evidence `ref` cut the inline code short (now uses a longer delimiter); newlines in title, claim, reasoning and similar fields could open fake headings or bullets (now folded to one line). An unwritable `-o` target (missing directory, etc.) produced a traceback with exit 1, which collides with "ledger has errors"; it now prints a message and exits 2.
+- `tools/check_links.py`: non-ASCII file names (quoted by `git ls-files` by default) crashed the checker because the path no longer existed, now `-z`; tracked files deleted from the working tree no longer crash it; `<paths with spaces>` and targets with balanced parentheses parse correctly; example links inside code blocks and inline code are no longer reported.
+
+## 2026-10-24
+
+### Fixed
+
+- `tools/dev_check.ps1`: when `-BaseRef` names a commit that no longer exists (e.g. `github.event.before` after a force-push) the check is skipped, but the leftover `$LASTEXITCODE` made the script exit non-zero and turned the CI Windows gate red; it now ends with an explicit `exit 0` once all gates pass.
+
+### Maintenance
+
+- CI actions are pinned to commit SHAs and bumped to `actions/checkout` v7.0.1 and `actions/setup-python` v7.1.0 (v4/v5 run on the deprecated Node 20); checkout sets `persist-credentials: false`.
+- Added `.github/dependabot.yml` (weekly GitHub Actions updates) and a CodeQL workflow (Python, Actions).
+
+## 2026-10-19
+
+### Added
+
+- `ledger.py validate` gains `--json`: structured result (on success `scope`, the `findings` count and per-level counts; on failure an `errors` list), matching `env_check.py --json`; exit code unchanged.
+- Extended legal scopes in `toolkit.json` and `ledger.py`: added `competitive-research` (black-box architecture extraction) and `legacy-modernization` (decompilation and migration of orphaned systems).
+
+### Changed
+
+- Restored core project positioning and technical depth: integrated REA technical architecture, cross-modal analysis (Web/Electron IPC, Android ADB/JADX, native call graphs), SaaS moat breakdown, zero-trust client paradigm shift, and 7 production workflows back into bilingual READMEs.
+- Removed over-restrictive `ComplianceTextTests` and re-aligned `AGENTS.md` with developer goals and uncompromised quality gates.
+
+## 2026-10-16 (tooling)
+
+### Added
+
+- `env_check.py` and `toolkit.json`: install status, versions and dependencies (JDK, Node, .NET) for 10 reverse-engineering tools, with install commands for missing ones; filter by use case, `--require` as a gate, `--json` output.
+- `ledger.py`: evidence ledger validation and Markdown rendering. A legal basis is mandatory; `seen` needs reproducible evidence; `inferred` must trace back to `seen` and never rest on `unknown`; `unknown` needs a next step.
+- `templates/agent-prompt.md`, `templates/ledger.example.json`.
+- Tests (stdlib `unittest`, 20 cases including a compliance-wording check), `tools/dev_check.ps1`, GitHub Actions (Windows + Ubuntu Python 3.10 / 3.13).
+- Bilingual README, MIT license, `.gitattributes`, `.editorconfig`.
+
+### Fixed
+
+- `ledger.py`: a non-string `scope.basis` or `based_on` item is reported as a validation error instead of a TypeError; a non-UTF-8 ledger exits 2.
+
+### Changed
+
+- The original README moved to `docs/background-notes.md`, labelled as reading notes; the tool table moved into the new README and `toolkit.json`.
+- Chapter 4 item 6 ("reverse front-end signatures to build an unofficial SDK") rewritten as "add API docs and a client for systems you own". (Restored to the original text on 2026-10-19; see that day's entry on restoring the technical depth.)
+- Chapter 4 item 3 ("black-box competitor research") rewritten as "architecture research from public material, without taking apart other people's software"; items 4 and 7 now state authorization and data-ownership conditions.
+
+## 2026-10-16 (initial)
+
+- Notes on 10 AI reverse-engineering tools, REA analysis, clean-room workflow and compliance statement.
+
+```
+
+`CHANGELOG.md`:
+
+```md
+[English](CHANGELOG.en.md) | 中文版
+
+# 變更紀錄
+
+格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，新的在上面。
+
+## 2026-10-28
+
+### 新增
+
+- 依賴新鮮度檢查：`tools/check_dependency_freshness.py`（艦隊通用版）＋每月排程的 `.github/workflows/dependency-freshness.yml`＋`.github/dependency-deferrals.json`＋合約測試 `tests/test_dependency_freshness.py`。本工具只用標準庫，宣告的依賴只有 workflow 釘住的 GitHub Actions；四個 Action 首次比對全部是最新版。理由見 [docs/DECISIONS.md](docs/DECISIONS.md)。
+
+## 2026-10-26
+
+### 修正
+
+- `env_check.py`：相依工具有 `min_version` 但讀不出版本（命令逾時、輸出沒數字）時原本判為符合並放行 `--require` 閘門；改為 `unknown`（未就緒，顯示 `version unreadable`）。`--require` 指到只能手動確認的工具（`ghidramcp` 等）原本永遠回 1 且訊息誤導；改為結束碼 2 並說明。決策理由見 [docs/DECISIONS.md](docs/DECISIONS.md)。
+
+- `ledger.py validate`：`evidence[].kind` 是清單或物件時丟出 `TypeError`（不是驗證錯誤）；改成回報 `evidence[j].kind` 錯誤。追溯到 Seen 改用不動點迭代：3000 層推論鏈不再 `RecursionError`，菱形依賴的梯子不再指數級卡住。
+- `ledger.py render`：證據 `ref` 內含反引號會截斷行內程式碼，改用較長的分隔符；標題、主張、推理等欄位內的換行會開出假標題或項目，改折成單行。`-o` 寫不進去（目錄不存在等）原本是 traceback 且結束碼 1（與「有錯」混淆），改為訊息加結束碼 2。
+- `tools/check_links.py`：非 ASCII 檔名（`git ls-files` 預設加引號跳脫）會讓檢查器找不到檔而當掉，改用 `-z`；已追蹤但工作樹已刪的檔不再當掉；`<含空白的路徑>` 與含成對括號的連結目標能正確解析；程式碼區塊與行內程式碼裡的範例連結不再誤報。
+
+## 2026-10-24
+
+### 修正
+
+- `tools/dev_check.ps1`：`-BaseRef` 指向已不存在的 commit（例如 force-push 後的 `github.event.before`）時會略過該檢查，但殘留的 `$LASTEXITCODE` 讓腳本以非零結束、CI Windows gate 變紅；改為全部通過後明確 `exit 0`。
+
+### 維護
+
+- CI 的 Actions 釘選到 commit SHA 並升到 `actions/checkout` v7.0.1、`actions/setup-python` v7.1.0（v4／v5 為已淘汰的 Node 20），checkout 關閉 `persist-credentials`。
+- 新增 `.github/dependabot.yml`（每週更新 GitHub Actions）與 CodeQL 工作流程（Python、Actions）。
+
+## 2026-10-19
+
+### 新增
+
+- `ledger.py validate` 新增 `--json`：把檢查結果輸出成結構化 JSON（通過時含 `scope`、`findings` 數與各層級計數；不通過時含 `errors` 清單），與 `env_check.py --json` 一致，結束碼不變。
+- `toolkit.json` 與 `ledger.py` 擴充合法依據：新增 `competitive-research`（競品黑箱架構調研）與 `legacy-modernization`（無原始碼老舊系統維護與遷移）。
+
+### 變更
+
+- 還原專案核心定位與技術深度：重新將 REA 技術架構、跨形態分析（Web/Electron IPC、Android ADB/JADX、原生二進位 Call Graph）、SaaS 護城河探討、資安防守方零信任 Client 假定與 7 大實戰落地方向整合至中英文 README 主體，破除自我設限。
+- 移除過度審查之 `ComplianceTextTests`，並將 `AGENTS.md` 規則回歸使用者開發意志與不可妥協之硬閘門。
+
+## 2026-10-16（工具化）
+
+### 新增
+
+- `env_check.py` 與 `toolkit.json`：檢查 10 個逆向分析工具的安裝狀態、版本與依賴（JDK、Node、.NET），缺的給安裝指令；可依用途篩選、`--require` 當閘門、`--json` 輸出。
+- `ledger.py`：證據帳本檢查與轉 Markdown。強制宣告合法依據；Seen 需可重現證據；Inferred 需追溯到 Seen 且不得建立在 Unknown 上；Unknown 需寫下一步。
+- `templates/agent-prompt.md`、`templates/ledger.example.json`。
+- 測試（stdlib `unittest`，20 個，含合規字眼檢查）、`tools/dev_check.ps1`、GitHub Actions（Windows＋Ubuntu Python 3.10／3.13）。
+- 雙語 README、MIT 授權、`.gitattributes`、`.editorconfig`。
+
+### 修正
+
+- `ledger.py`：`scope.basis` 或 `based_on` 不是字串時回報驗證錯誤，不再 TypeError；帳本不是 UTF-8 時結束碼 2。
+
+### 變更
+
+- 原 README 搬到 `docs/background-notes.md`，開頭標明是閱讀筆記；工具表移進新 README 與 `toolkit.json`。
+- 第四章第 6 點「反查前端簽章做非官方 SDK」改寫為「為自己擁有的系統補上 API 文件與用戶端」。（2026-10-19 已還原為原文，見該日「還原專案核心定位與技術深度」。）
+- 第四章第 3 點「競品黑箱架構調研」改寫為「用公開資料做架構研究（不拆解他人軟體）」；第 4、7 點補上授權與資料所有權條件。
+
+## 2026-10-16（初版）
+
+- 10 個 AI 逆向分析工具的整理、REA 技術分析、純淨室流程與合規聲明。
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 SanHsien
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.en.md`:
+
+```md
+English | [中文版](README.md)
+
+# AI Reverse Engineering Toolkit & Workflows
+
+> Curated from Threads [@0xalpha.ai](https://www.threads.com/@0xalpha.ai/post/DecdMHQE_sj) ("10 GitHub Repos for AI Agents Analyzing Closed-Source Software"), combined with community technical analysis from [@aistart_up](https://www.threads.com/@aistart_up) on REA (Reverse Engineer Anything), SaaS moat impacts, zero-trust client defense, and engineering workflows.
+> Provides an end-to-end AI reverse engineering solution: local toolchain diagnostic engine (`env_check.py`), structured reconstruction evidence ledger validator (`ledger.py`), agent prompts, and 7 production-grade implementation workflows.
+
+---
+
+## 1. Core Concept & Architecture
+
+Traditional reverse engineering relies heavily on manual GUI inspection, stepping through disassemblers, and symbol hunting. This toolkit enables **AI Agents to autonomously orchestrate decompilation, traffic capture, and dynamic instrumentation via MCP (Model Context Protocol), CLI interfaces, and structured Skill SOPs**, producing formal API specifications, format migration scripts, and interoperability layers.
+
+```
+                     ┌───────────────────────────────┐
+                     │    AI Agent (Brain / Policy)  │
+                     └──────────────┬────────────────┘
+                                    │ (MCP / CLI / Skill)
+         ┌──────────────────────────┼──────────────────────────┐
+         ▼                          ▼                          ▼
+   【Network & Protocols】        【Static Binaries / Code】     【Dynamic Instrumentation】
+    - mitmproxy                 - Ghidra / GhidraMCP        - Frida
+                                - ImHex (Hex + MCP)
+                                - ILSpy (.NET / C#)
+                                - Cpp2IL (Unity IL2CPP)
+                                - Android RE Skill (APK)
+                                - Universal Modder (Game)
+         │                          │                          │
+         └──────────────────────────┴──────────────────────────┘
+                                    │
+                                    ▼
+                     【Orchestrator: REA (morluto/rea)】
+                     Unified MCP gateway connecting multiple engines
+                                    │
+                                    ▼
+                     【Evidence Ledger: Reconstruction Ledger】
+                     Enforcing Seen / Inferred / Unknown tiers against hallucinations
+```
+
+---
+
+## 2. 10 Core Repositories & Tool Matrix
+
+All 10 tools can be diagnosed automatically via `env_check.py`:
+
+| # | Tool | Role & Key Highlights | Applicable Scope | Installation |
+|---|---|---|---|---|
+| 1 | [REA](https://github.com/morluto/rea) | **Unified MCP Orchestrator**: Bridges existing local tools to Claude Code / Codex agents. Innovated the Reconstruction Ledger against LLM hallucinations. | All | `npx rea-agents setup` (Node 22.19+) |
+| 2 | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | **NSA Open Source Native Decompiler**: Full support for x86/ARM/MIPS, high-fidelity decompilation, Headless scriptable analysis. | own-software, interoperability, data-recovery, defense, legacy-modernization | Download GitHub Releases, set `GHIDRA_INSTALL_DIR` (JDK 21+) |
+| 3 | [GhidraMCP](https://github.com/LaurieWired/GhidraMCP) | **MCP Bridge for Ghidra**: Built by security researcher LaurieWired, lets agents query decompiled code and call graphs directly. | own-software, interoperability, defense, legacy-modernization | Ghidra extension |
+| 4 | [ImHex](https://github.com/WerWolv/ImHex) | **Modern Hex Editor**: C-like Pattern Language for binary templates, custom format slicing, MCP integration. | own-software, data-recovery, defense, competitive-research | `winget install WerWolv.ImHex` |
+| 5 | [mitmproxy](https://github.com/mitmproxy/mitmproxy) | **Interactive HTTPS Proxy**: Python-scriptable proxy to inspect, record, replay and map network protocols. | own-software, interoperability, defense, competitive-research | `pipx install mitmproxy` |
+| 6 | [ILSpy](https://github.com/icsharpcode/ILSpy) | **.NET / C# Decompiler**: Cross-platform CLI (`ilspycmd`), high-fidelity CIL reconstruction to readable C#. | All | `dotnet tool install --global ilspycmd` |
+| 7 | [Frida](https://github.com/frida/frida) | **Dynamic Instrumentation Toolkit**: Injects JS hooks into native processes to inspect memory, intercept keys, and verify static inferences. | own-software, defense, competitive-research | `pipx install frida-tools` |
+| 8 | [Android RE Skill](https://github.com/SimoneAvogadro/android-reverse-engineering-skill) | **Android APK RE Workflow Skill**: Standardizes jadx and apktool analysis into executable Agent Skills. | own-software, defense, competitive-research | Per repo instructions (requires jadx, apktool) |
+| 9 | [Universal Modder](https://github.com/rehan-remade/universal-modder) | **Game Modding Workflow Skill**: Agent workflows tailored for binary modding, asset injection, and architecture analysis. | own-software, interoperability | Per repo instructions |
+| 10 | [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL) | **Unity IL2CPP Restoration Bridge**: Restores Unity native C++ binaries back to .NET metadata for ILSpy analysis. | own-software, interoperability, data-recovery, legacy-modernization | Download standalone binary from GitHub Releases |
+
+---
+
+## 3. REA (Reverse Engineer Anything) Technical Truths
+
+Clarifying REA architecture, cross-modal capabilities, and real-world boundaries:
+
+### 1. Architectural Essence
+- **MCP Glue, Not a New Decompiler Engine**: REA does not implement its own decompiler; it packages proven local tools into standard MCP endpoints for agents like Claude Code.
+- **Local Toolchain Dependencies**: Requires local installations of Ghidra, JADX, JDK, or Binwalk.
+- **Real Innovation: The Reconstruction Ledger**:
+  - Unconstrained LLMs frequently hallucinate plausible-looking pseudo-code.
+  - REA enforces a structured output contract: hex offsets, xref call citations, and explicit boundaries between verified facts and inferences.
+
+### 2. Cross-Modal Depth (Beyond C/C++ Binaries)
+- **Web & Electron Applications**:
+  - De-bundles frontend modules (Webpack/Vite chunks), routes, and obfuscation.
+  - Extracts Electron **IPC (Inter-Process Communication)** message handlers and native bridges.
+  - Reconstructs internal API request contracts and schemas.
+- **Android APKs**:
+  - Headless JADX extraction of classes and lifecycle flows.
+  - **ADB** connectivity with real devices/emulators to trigger UI events and map runtime tracepoints.
+- **Native Binaries (.exe / .so / .dylib)**:
+  - Extracts strings, export/import symbols via Ghidra/IDA, and renders function call graphs.
+
+### 3. Clean-Room Design & Legal Boundaries
+- **The ArtCraft Precedent**: Rumors that the open-source Adobe alternative "ArtCraft" was generated with REA were debunked. Creator Brandon Thomas confirmed no decompilers were used; his team adhered to a strict **Clean-Room Design** relying only on open standards and specifications.
+- **Clean-Room Dual-Agent Protocol**: Strict separation between the specification extractor agent and the implementation coding agent protects against copyright infringement.
+
+### 4. SaaS Moats & The Zero-Trust Client Paradigm Shift
+- **Commoditization of Pure Logic**: UI and boilerplate logic cease to be defensible moats against agentic decompilation.
+- **New True Moats**: Proprietary datasets, user workflow lock-in, distribution channels, and operational trust.
+- **Zero-Trust Client Reality**:
+  - Code obfuscation no longer creates meaningful defense against long-context reasoning agents.
+  - All clients (Web, Electron, Mobile, Native) must be assumed transparent; core business algorithms and access controls must reside server-side.
+
+---
+
+## 4. 7 Actionable Implementation Workflows
+
+### 1. Evidence Ledger Driven Reports (Reconstruction Ledger)
+* Require agents to classify all findings into:
+  * `[Seen/Verified]`: Explicit command logs, hex offsets, or exact file lines.
+  * `[Inferred/Guessed]`: Hypotheses deduced from patterns or naming.
+  * `[Unknown/Gap]`: Uncovered areas or limitations.
+* Handled out-of-the-box by `ledger.py` and `templates/ledger.example.json`.
+
+### 2. Clean-Room Dual-Agent Workflow
+* **Phase 1 (Spec Agent)**: Extracts pure interface contracts, state machine specs, and behavioral schemas without proprietary code.
+* **Phase 2 (Implementation Agent)**: Completely isolated from the binary, writing clean code and test suites purely from the Phase 1 specification.
+
+### 3. Competitive Architecture Research
+* Extract architecture specifications, offline synchronization patterns, caching strategies, or algorithmic models from closed-source products to inform internal designs.
+
+### 4. Legacy System Maintenance & Modernization
+* Recover missing business logic and interface contracts from orphaned DLLs and drivers to build modern replacements (e.g., C#, Rust, Go).
+
+### 5. Custom Tool MCP Packaging (The REA Pattern)
+* Wrap internal CLI tools, scrapers, or database utilities into standard MCP servers for instant agent reuse.
+
+### 6. Unpublished API SDK & Compatibility Layers
+1. Capture HTTP/HTTPS network traffic via **mitmproxy**.
+2. Agent parses headers, authorization schemes, and payload structures.
+3. If signatures are present, trace signature generation routines using **ILSpy** or **REA**.
+4. Automatically synthesize Python or TypeScript SDKs and integration tests.
+
+### 7. Proprietary File Format Rescue & Data Migration
+1. Define structural slices with **ImHex** Pattern Language.
+2. Agent reads structure slices and generates schema decoders.
+3. Extract decryption routines via **Ghidra / REA** for bulk JSON/CSV migration.
+
+---
+
+## 5. Executable Toolchain
+
+Two zero-dependency, pure Python standard library tools:
+
+| Tool | Purpose | Features |
+|---|---|---|
+| `env_check.py` | Local Toolchain Diagnostics | Reads `toolkit.json`, checks tool availability and dependency versions (JDK, Node, .NET), supports `--use-case`, `--require`, `--json` |
+| `ledger.py` | Evidence Ledger Validator & Renderer | Machine-checks evidence chains, level constraints, renders to Markdown, supports `--json` |
+
+Includes [agent prompt template](templates/agent-prompt.md) and [example ledger](templates/ledger.example.json).
+
+### Quick Start
+```bash
+# Check all 10 tools
+python env_check.py
+
+# Filter by use case
+python env_check.py --use-case competitive-research
+
+# Enforce required dependencies
+python env_check.py --require ilspy,imhex
+
+# JSON output for CI or Agents
+python env_check.py --json
+
+# Validate evidence ledger
+python ledger.py validate templates/ledger.example.json
+python ledger.py validate templates/ledger.example.json --json
+
+# Render verified ledger to Markdown
+python ledger.py render templates/ledger.example.json -o report.md
+```
+
+`--require` accepts only auto-detectable tools; ones that can only be confirmed by hand (`ghidramcp`, `android-re-skill`, `universal-modder`) exit with code 2. A dependency that has a minimum version but whose version cannot be read counts as not ready, never as passing.
+
+### Ledger Rule Matrix
+
+| Level | Definition | Required Fields |
+|---|---|---|
+| `seen` | Observed with reproducible evidence | `evidence` list with `kind` (`file-offset`, `file-line`, `command`, `capture`, `screenshot`) and `ref` |
+| `inferred` | Deduced from verified facts | `based_on` (must trace to `seen`), `reasoning` |
+| `unknown` | Unverified gaps | `next_step` |
+
+Supported legal scopes (`scope.basis` in [`toolkit.json`](toolkit.json)):
+- `own-software`: Internal software with lost source, debugging, auditing
+- `authorized-test`: Formal written penetration tests
+- `interoperability`: Lawful interoperability and format compatibility
+- `data-recovery`: Rescuing proprietary data assets
+- `defense`: Malware analysis and defensive posture validation
+- `competitive-research`: Black-box competitive architecture extraction
+- `legacy-modernization`: Decompilation and migration of orphaned systems
+
+---
+
+## 6. References & Media
+
+- [YouTube: Why GitHub Went Crazy Over REA](https://www.youtube.com/watch?v=nmzKH9t4Zos)
+- [YouTube: Reverse Engineer Anything Explained in 5 Minutes](https://youtu.be/m4D0wr01DbA)
+
+---
+
+## 7. Development & Verification
+
+```bash
+# Unit tests
+python -m unittest discover -s tests -v
+
+# Relative link integrity
+python tools/check_links.py
+
+# Windows canonical gate
+pwsh -File tools/dev_check.ps1
+```
+
+Further notes in [`docs/background-notes.md`](docs/background-notes.md).
+
+---
+
+## 8. License
+
+[MIT](LICENSE)
+
+```
+
+`README.md`:
+
+```md
+[English](README.en.md) | 中文版
+
+# AI Reverse Engineering Toolkit & Workflows
+
+> 整理自 Threads [@0xalpha.ai](https://www.threads.com/@0xalpha.ai/post/DecdMHQE_sj) 的「10 個讓 AI Agent 分析閉源軟體的 GitHub Repo」，並整合社群 [@aistart_up](https://www.threads.com/@aistart_up) 等對 REA (Reverse Engineer Anything) 的技術真相勘誤、SaaS 護城河探討、資安防守方轉變與工程落地架構。
+> 本專案提供完整 AI 逆向分析解決方案：涵蓋本機工具鏈診斷器 (`env_check.py`)、結構化證據帳本驗證器 (`ledger.py`)、Agent 提示詞範本與 7 大實戰落地工作流。
+
+---
+
+## 一、 核心概念與架構圖
+
+傳統逆向工程高度依賴人工在 GUI 介面中反覆尋找符號、單步除錯。本工具箱的核心精神是：**利用 MCP (Model Context Protocol)、CLI 介面與結構化 Skill SOP，讓 AI Agent 具備自主調用反編譯、流量抓取與動態插樁的能力**，並由 Agent 產出規格文件、資料遷移腳本或相容層。
+
+```
+                     ┌───────────────────────────────┐
+                     │    AI Agent (大腦 / 決策)      │
+                     └──────────────┬────────────────┘
+                                    │ (MCP / CLI / Skill)
+         ┌──────────────────────────┼──────────────────────────┐
+         ▼                          ▼                          ▼
+   【網路與協議分析】            【靜態二進位 / 代碼】         【動態執行期插樁】
+    - mitmproxy                 - Ghidra / GhidraMCP        - Frida
+                                - ImHex (Hex + MCP)
+                                - ILSpy (.NET / C#)
+                                - Cpp2IL (Unity 遊戲)
+                                - Android RE Skill (APK)
+                                - Universal Modder (遊戲)
+         │                          │                          │
+         └──────────────────────────┴──────────────────────────┘
+                                    │
+                                    ▼
+                     【總協調入口：REA (morluto/rea)】
+                     單一 MCP 入口串聯多種分析引擎
+                                    │
+                                    ▼
+                     【證據帳本：Reconstruction Ledger】
+                     強制 Seen / Inferred / Unknown 分層防幻覺
+```
+
+---
+
+## 二、 10 個核心 GitHub Repo 與工具矩陣
+
+本工具箱整合之 10 大關鍵開源逆向專案，可透過 `env_check.py` 一鍵診斷環境依賴：
+
+| # | 工具名稱 | 定位與核心亮點 | 適用情境 | 安裝方式 |
+|---|---|---|---|---|
+| 1 | [REA](https://github.com/morluto/rea) | **總協調入口 (MCP Server)**：整合本機老牌工具，提供給 Claude Code 等 Agent 調用。以「證據帳本」防範 LLM 逆向幻覺。 | 全部 | `npx rea-agents setup` (Node 22.19+) |
+| 2 | [Ghidra](https://github.com/NationalSecurityAgency/ghidra) | **NSA 開源原生二進位反編譯神器**：支援 x86/ARM/MIPS 等全架構，反編譯品質高，具備 Headless 分析腳本。 | own-software, interoperability, data-recovery, defense, legacy-modernization | 下載 GitHub Releases，設 `GHIDRA_INSTALL_DIR` (JDK 21+) |
+| 3 | [GhidraMCP](https://github.com/LaurieWired/GhidraMCP) | **Ghidra 的 MCP Bridge**：知名資安研究員 LaurieWired 製作，讓 Agent 直接向 Ghidra 索取偽代碼與呼叫圖。 | own-software, interoperability, defense, legacy-modernization | 安裝 Ghidra 擴充套件 |
+| 4 | [ImHex](https://github.com/WerWolv/ImHex) | **現代化十六進位編輯器**：支援類 C 語法 Pattern Language，能自定義結構模板切片，並支援 MCP 串接。 | own-software, data-recovery, defense, competitive-research | `winget install WerWolv.ImHex` |
+| 5 | [mitmproxy](https://github.com/mitmproxy/mitmproxy) | **互動式 HTTP/HTTPS 攔截代理**：支援 Python 腳本擴充，快速錄製與重送請求，分析 API 結構。 | own-software, interoperability, defense, competitive-research | `pipx install mitmproxy` |
+| 6 | [ILSpy](https://github.com/icsharpcode/ILSpy) | **.NET / C# 精準反編譯**：跨平台 CLI (`ilspycmd`)，能將 CIL 高保真還原成可讀 C#，分析 C# 桌面端極快。 | 全部 | `dotnet tool install --global ilspycmd` |
+| 7 | [Frida](https://github.com/frida/frida) | **動態 Hook 與記憶體插樁**：注入 JS 腳本動態截取記憶體資料、解密金鑰或函數參數，動態驗證 Agent 的靜態推論。 | own-software, defense, competitive-research | `pipx install frida-tools` |
+| 8 | [Android RE Skill](https://github.com/SimoneAvogadro/android-reverse-engineering-skill) | **行動端 APK 逆向 Skill 規格**：將 jadx、apktool 的標準分析流程封裝成 Agent Skill 指令集。 | own-software, defense, competitive-research | 依該 repo 說明安裝 (需 jadx, apktool) |
+| 9 | [Universal Modder](https://github.com/rehan-remade/universal-modder) | **遊戲模組與資產注入 Skill**：專為 PC 遊戲架構逆向與 Mod 注入設計的 Agent 工作流，封裝特定領域修改邏輯。 | own-software, interoperability | 依該 repo 說明安裝 |
+| 10 | [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL) | **Unity 遊戲專用橋樑**：將 Unity IL2CPP native dll 逆向還原成 .NET 元數據，銜接 ILSpy 反編譯。 | own-software, interoperability, data-recovery, legacy-modernization | 從 GitHub Releases 下載單一執行檔 |
+
+---
+
+## 三、 REA (Reverse Engineer Anything) 深度技術真相與勘誤
+
+隨著社群熱議，需要理性釐清 REA 的架構真相、跨形態能力與法律邊界：
+
+### 1. REA 的架構本質（勘誤）
+- **本身不含反編譯器**：REA 不是自己從頭寫一個神奇的反編譯引擎，它本質是 **MCP Server 工具鏈膠水**，將本地端現有的老牌逆向工具整合包裝，轉譯給 Claude Code、Codex 等 AI Agent 調用。
+- **重度依賴本地工具環境**：
+  - Windows/Linux 原生二進位：本機需預先配置 Ghidra、Hopper 或 IDA Pro。
+  - Android APK：依賴 JADX 及完整 JDK。
+  - 韌體/二進位解包：需 Linux 環境與 Binwalk / Unblob。
+- **真正的創新點在於「證據帳本 (Reconstruction Ledger)」**：
+  - 傳統 LLM 逆向容易產生幻覺（憑空捏造符合語意的偽代碼）。
+  - REA 強制結構化輸出：明確標註「在哪個十六進位偏移量找到」、「關聯的調用引用」、「推論與未驗證邊界」，大幅降低 Agent 瞎猜機率。
+
+### 2. 跨形態的深度分析能力（不限於傳統 C/C++ 二進位）
+- **Web 與 Electron 桌面應用**：
+  - 自動拆解前端打包後的 JS 模組（Webpack/Vite chunks）、前端路由與混淆邏輯。
+  - 萃取 Electron 桌面應用的 **IPC 通道（Inter-Process Communication）通訊邏輯**與本機橋接。
+  - 自動追蹤/重構應用程式與後端之間的 API 呼叫、封包結構與請求合約。
+- **Android APK**：
+  - 整合 Headless JADX 自動萃取 Class 結構與邏輯。
+  - 支援串接 **ADB** 搭配真機或模擬器觸發 UI 事件，動態對應函數調用路徑。
+- **原生二進位 (.exe / .so / .dylib)**：
+  - 透過 Ghidra/IDA/Hopper 萃取字串表、符號表，自動繪製 Function Call Graph（呼叫關係圖）。
+
+### 3. 關鍵案例澄清與法律風險
+- **ArtCraft 案例澄清**：社群曾誤傳「以 Rust 開發的 Adobe 免費開源替代品 ArtCraft」是由 REA 逆向生成。作者 Brandon Thomas 已公開澄清**完全沒有使用 REA**；甚至為避免智慧財產權侵權訴訟，其團隊嚴格禁止使用 Ghidra 等逆向工具，完全遵循只閱讀公開格式標準與規格文件的**純淨室設計（Clean-Room Design）**。
+- **法律邊界（EULA 與乾淨室）**：
+  - 商業軟體多數具有反逆向工程之 EULA 條款。
+  - 將二進位檔直接餵給單一 Agent 重寫，依然存在重現專有邏輯/版權代碼的法律灰區。
+  - 合規的作法必須落實「雙盲純淨室」：規格提取人員與編碼實作人員完全隔離。
+
+### 4. 對 SaaS 護城河與資安防守方的典範轉移
+- **純功能 Commodity 化（商品化）**：
+  - 純業務邏輯與介面實作在 Agent 時代將不再是不可逾越的護城河。
+  - 商業價值將如同昔日 Napster 對音樂產業的衝擊一樣，由「販售軟體二進位」轉移為「販售即時運算體驗、資料黏著度、通路與服務生態」。
+- **未來軟體的真正護城河**：
+  1. **專有資料與上下文積累**（使用者歷程、私有資料資產）。
+  2. **工作流嵌入度 (Workflow Lock-in)** 與跨系統整合度。
+  3. **分發通路與網路效應**。
+  4. **品牌信任度與合規保障**。
+- **資安防守方的全新假定**：
+  - **程式碼混淆（Obfuscation）效益劇降**：過去能拖延人類專家數週的控制流平坦化、符號混淆，在長上下文推理 Agent 面前幾乎失去防護價值。
+  - **零信任 Client 假定（Zero-Trust Client）**：前端、桌面客戶端、二進位預設「無秘密」；商業核心演算法與資安敏感邏輯必須強制收斂至**後端伺服器（Server-side）**，不可再依賴 client 端的混淆保護。
+
+---
+
+## 四、 可以仿照落地的 7 大實戰方向
+
+### 1. 落地「證據鏈驅動」的 Agent 回報規範 (Reconstruction Ledger)
+* **做法**：在團隊的 Agent Prompt 或驗證協定中，強制要求結論分層標記：
+  * `[Seen/Verified]`：有實際執行檢查日誌、確切行號或十六進位偏移量。
+  * `[Inferred/Guessed]`：模型根據命名或模式推導出的假設。
+  * `[Unknown/Gap]`：尚未覆蓋或當前環境無法驗證的邊界。
+* 本 repo 提供開箱即用的 `ledger.py` 與 `templates/ledger.example.json`。
+
+### 2. 打造安全合規的「純淨室重構」雙代理工作流 (Clean-Room Workflow)
+* **做法**：
+  * **Phase 1（規格/分析 Agent）**：分析目標行為，僅產出 API 規格書、狀態機圖表與邊界合約（不含任何專有代碼）。
+  * **Phase 2（實作 Agent）**：完全隔離於原始檔案之外，純粹依據 Phase 1 的合約規範重寫測試案例與實現代碼。
+
+### 3. 競品黑箱架構調研（Competitive Architecture Research）
+* **做法**：分析競品優秀功能（如離線資料庫同步機制、本地快取策略、特殊排版演算法）的底層設計，讓 Agent 提取「架構與行為規格書」供自研產品參考。
+
+### 4. 無原始碼 Legacy 老舊系統維護與現代化遷移
+* **做法**：針對企業內部遺失原始碼的舊 DLL、工具或驅動，讓 Agent 透過反編譯理解業務邏輯與介面合約，產出現代化（如 C# / Rust / Go）的重構替代版本。
+
+### 5. 打造私有工具的 MCP 封裝（仿照 REA 思維）
+* **做法**：不要試圖重造輪子，而是將團隊現有的各類命令列工具、日報收割腳本或資料庫管理指令封裝成標準 MCP Tool，讓 Agent 能即插即用。
+
+### 6. 打造自用「未公開 API SDK」或系統相容層
+* **做法**：
+  1. 使用 **mitmproxy** 錄製通訊封包。
+  2. Agent 解析 Header 認證規則與 Payload 格式。
+  3. 若前端有簽章加密，以 **ILSpy** (.NET) 或 **REA** (Electron) 反查簽章演算法。
+  4. 讓 Agent 自動生成 Python / TypeScript 版的非官方 SDK。
+
+### 7. 專屬私有檔案格式救援與資料移轉 (Data Migration)
+* **做法**：
+  1. 利用 **ImHex** Pattern Language 切出二進位結構區塊。
+  2. Agent 讀取結構切片，產出解析器代碼。
+  3. 若含簡單加密，以 **Ghidra / REA** 提取解密邏輯，批量轉出 JSON/CSV。
+
+---
+
+## 五、 本倉庫提供的可執行工具 (Executable Tools)
+
+本專案提供兩支純標準函式庫實現、零第三方依賴的 Python 核心工具：
+
+| 工具 | 功能定位 | 核心特性 |
+|---|---|---|
+| `env_check.py` | 逆向分析工具鏈環境診斷 | 讀取 `toolkit.json`，檢查本機逆向工具與依賴版本，支援 `--use-case`, `--require`, `--json` |
+| `ledger.py` | 證據帳本格式檢查與報告產出 | 機械驗證 Seen/Inferred/Unknown 結構、追溯鏈與依據，支援 `--json` 與 Markdown 渲染 |
+
+外加 [給 agent 的提示詞範本](templates/agent-prompt.md) 與 [範例帳本](templates/ledger.example.json)。
+
+### 1. 環境診斷 (`env_check.py`)
+```bash
+python env_check.py                                  # 檢查全部 10 個工具
+python env_check.py --use-case competitive-research  # 依特定用途篩選
+python env_check.py --require ilspy,imhex            # 缺少必要工具時結束碼 1
+python env_check.py --json                           # 結構化輸出給 CI 或 Agent
+```
+
+`--require` 只能指定可自動偵測的工具；Ghidra 外掛、Agent Skill 這類只能手動確認的（`ghidramcp`、`android-re-skill`、`universal-modder`）會回結束碼 2。相依工具有版本下限但讀不出版本時視為未就緒，不會放行。
+
+### 2. 證據帳本驗證與渲染 (`ledger.py`)
+```bash
+# 驗證證據帳本合法性
+python ledger.py validate templates/ledger.example.json
+python ledger.py validate templates/ledger.example.json --json
+
+# 驗證通過後自動輸出 Markdown 報告
+python ledger.py render templates/ledger.example.json -o report.md
+```
+
+### 3. 證據帳本分層規則
+
+| 層級 | 定義 | 必填欄位與約束 |
+|---|---|---|
+| `seen` | 親眼看到、已實際執行驗證的事實 | 必須附 `evidence`：`kind` 為 `file-offset`／`file-line`／`command`／`capture`／`screenshot`，`ref` 寫到可重現 |
+| `inferred` | 模型基於已有事實推論的結論 | 必須填寫 `based_on` 與 `reasoning`；不能依賴 `unknown`，且必須最終追溯至至少一條 `seen`（無循環） |
+| `unknown` | 尚未驗證或無法驗證的邊界 | 必須填寫 `next_step`（如何進一步查核） |
+
+支援的合規依據（`scope.basis`，定義於 [`toolkit.json`](toolkit.json)）：
+- `own-software`：分析自己擁有或開發的軟體（遺失原始碼、除錯、稽核）
+- `authorized-test`：取得書面授權的測試
+- `interoperability`：法律允許範圍內的互通性
+- `data-recovery`：救援自己擁有的資料
+- `defense`：資安防禦（可疑樣本、自家產品防護驗證）
+- `competitive-research`：競品黑箱架構調研（提取規格與架構設計）
+- `legacy-modernization`：無原始碼老舊系統維護與現代化遷移
+
+---
+
+## 六、 相關影音深入參考
+
+- [YouTube: 為什麼整個 GitHub 都在瘋傳 REA？](https://www.youtube.com/watch?v=nmzKH9t4Zos)
+- [YouTube: 5 分鐘看懂 Reverse Engineer Anything](https://youtu.be/m4D0wr01DbA)
+
+---
+
+## 七、 開發與驗證
+
+```bash
+# 單元測試
+python -m unittest discover -s tests -v
+
+# 檢查 Markdown 相對連結
+python tools/check_links.py
+
+# Windows 整合閘門檢查
+pwsh -File tools/dev_check.ps1
+```
+
+更多背景技術剖析請參閱 [`docs/background-notes.md`](docs/background-notes.md)。
+
+---
+
+## 八、 授權條款
+
+[MIT](LICENSE)
+
+---
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/SanHsien) [![台灣贊助（綠界 ECPay）](https://img.shields.io/badge/%E5%8F%B0%E7%81%A3%E8%B4%8A%E5%8A%A9-%E7%B6%A0%E7%95%8C%20ECPay-2EA44F?style=for-the-badge)](https://p.ecpay.com.tw/C93537C)
+
+```
+
+`ROADMAP.md`:
+
+```md
+# 路線圖
+
+> 本 repo 後續工作的單一真相源。做完一項，就在同一個 commit 刪掉那一列；新工作只加在這裡。
+> 現況段的數字是 2026-10-29 依 `main` `5768436d4b04` 查的快照，開工前先重查 GitHub。
+
+## 現況
+
+合法逆向分析的工具環境檢查（`env_check.py`、`toolkit.json`）與 Seen／Inferred／Unknown 證據帳本（`ledger.py`），自有 repo（public，非 fork，沒有上游）。健康：`CI`、`CodeQL`、`Dependency freshness` 預設分支最近一次皆 success（2026-10-28）；open issue 0 筆、open PR 0 筆；Dependabot 與 Code scanning 告警 0 筆；無 release。只用 Python 標準庫，沒有依賴宣告，唯一被比對的依賴是 workflow 釘住的 Actions。沒有卡住的事。
+
+## 近期：可以直接動手
+| 項目 | 為什麼 | 驗收方式 | 建議執行者 | 證據 |
+| --- | --- | --- | --- | --- |
+| 無 | 深掃與新鮮度補強都已完成並推送，工作樹乾淨、無告警、無 open PR/issue；剩下的疑點目前沒有觸發使用情境，列在「中期」 | — | — | 2026-10-29 證據快照；接續開發報告（2026-10-25）、深掃報告（2026-10-26）、依賴新鮮度報告（2026-10-28） |
+
+## 中期：等條件成立再做
+| 項目 | 觸發條件 | 驗收方式 | 建議執行者 | 證據 |
+| --- | --- | --- | --- | --- |
+| 擴充 `tools/check_links.py` 的連結語法 | repo 文件開始使用參考式連結（`[x]: path`）、`<a href>`、括號 title `[a](x.md (T))` 或含空白的目標 | 先寫測試（缺檔的該類連結修前不報、修後報；現有文件仍 0 錯誤）；`python tools/check_links.py` 與 `python -m unittest discover -s tests` 綠 | Claude Haiku | `tools/check_links.py`；深掃報告（2026-10-26）審查員列為後續 |
+| 更新 `toolkit.json` 的工具條目 | 條目中的某個工具 repo 改名、下架、最低版本需求改變，或維護者要新增工具 | 條目的 `detect`／`requires`／`install` 與該工具官方文件一致；`python env_check.py --json` exit 0；`python -m unittest discover -s tests` 綠 | Claude Sonnet | `toolkit.json`；`env_check.py` |
+| 處理新鮮度檢查的警示 | `Dependency freshness`（每月 1 日）轉紅，通常因 workflow 釘住的 Action 有新版 | 依 `tools/check_dependency_freshness.py` 的輸出升級釘選 SHA（對應 tag）或寫 deferral（帶 `revisit`）；該 workflow 綠、`ci.yml` 綠 | Codex | `.github/workflows/dependency-freshness.yml:12`；`docs/DECISIONS.md`（2026-10-28 條目）；依賴新鮮度報告（2026-10-28） |
+
+## 刻意不做
+| 不做什麼 | 理由 | 什麼情況下重新考慮 |
+| --- | --- | --- |
+| 把 CI 的 `python-version`（3.10、3.13）納入新鮮度比對 | 那是支援範圍的承諾，不是依賴下限；決定記在 `docs/DECISIONS.md` | 調整支援的 Python 範圍時 |
+| 加入第三方 pip／npm 依賴 | 工具刻意只用標準庫，`tomllib` 僅在讀 TOML 時延遲載入；新增依賴會同時改變新鮮度檢查的 `ECOSYSTEMS` 與 Dependabot 設定 | 標準庫無法達成某項必要功能時，且需同步更新新鮮度檢查與 Dependabot |
+| 讓 `env_check.py --require` 接受手動偵測工具（如 ghidramcp） | 已決定改為用法錯誤（exit 2），因為手動工具無法自動判定就緒 | 該類工具有可程式化的偵測方式時 |
+
+## 維護方式
+
+自有 repo：以 `pwsh -NoProfile -File tools\dev_check.ps1` 與 `python -m unittest discover -s tests` 全綠為閘門；每月 `Dependency freshness`、每週 `CodeQL`、Dependabot 更新 Actions；有使用者可見變更才升版並建立 release。
+
+```
+
+`docs/DECISIONS.md`:
+
+```md
+# 決策紀錄
+
+新的在上面。
+
+## 2026-10-28 依賴新鮮度：只比對 workflow 釘住的 Actions
+
+1. **為什麼要加。** 艦隊稽核的 `fre` 欄是紅的，原因是本 repo 沒有新鮮度檢查，不是某個依賴過期。Dependabot 只會一次開一個升級 PR，回答不了「宣告的版本整體落後多少」。
+2. **比對什麼。** 本工具只用 Python 標準庫（`git grep` 所有 import 都是標準庫），沒有 requirements 檔或 pyproject，所以 `ECOSYSTEMS` 是空的，只比對 `.github/workflows/*.yml` 的 `uses:` 釘版。CI 的 `python-version`（3.10、3.13）不在比對範圍：那是支援範圍的承諾，由矩陣本身測。
+3. **首次結果（2026-10-28）。** `actions/checkout` v7.0.1、`actions/setup-python` v7.1.0、`github/codeql-action/init`／`analyze` v4.39.1，全部是最新版，不需要升級，也沒有 hold 或 deferral。
+4. **紅燈的出口。** 宣告行加 `# freshness-hold: <理由>`（常態政策），或在 `.github/dependency-deferrals.json` 寫 `deferredLatest`＋`reason`（這個月不升，上游超過那版會自動再問）。提高宣告版本只為了讓報告變綠不是出口。
+5. **腳本來源。** 從 `agent-session-restore` 的通用版複製，只改 `USER_AGENT`、`ECOSYSTEMS` 與註解；`ECOSYSTEMS` 改回 `("pypi",)` 時合約測試 `test_every_checked_ecosystem_is_also_watched_by_dependabot` 會失敗（已做突變驗證）。
+
+## 2026-10-26 env_check 的 `--require` 閘門
+
+1. **讀不出版本不放行。** `--require` 是 CI 或 Agent 用來擋「環境不合格」的閘門；有版本下限卻讀不出版本時，無法證明符合，放行就等於閘門失效。改為 `unknown`（未就緒、`--require` 回 1）。代價：命令逾時或輸出格式怪異的環境會被擋，使用者需自行確認版本；沒有版本下限的相依（如 .NET SDK）不受影響。
+2. **手動確認的工具不能被 `--require`。** `detect.manual` 的工具（`ghidramcp`、`android-re-skill`、`universal-modder`）本機偵測不到，原本永遠回 1 且訊息只說「not ready」。改為用法錯誤（結束碼 2）並列出哪些 id 不可用，讓呼叫端立刻知道是參數問題而不是環境問題。
+3. 不採用的做法：把手動工具直接從 `--require` 靜默排除（會讓呼叫端以為已檢查）。
+
+```
+
+`docs/background-notes.md`:
+
+```md
+# AI 輔助逆向分析的工具、架構與技術深度指南
+
+> 整理自 Threads [@0xalpha.ai](https://www.threads.com/@0xalpha.ai/post/DecdMHQE_sj) 的「10 個讓 AI Agent 分析閉源軟體的 GitHub Repo」，並整合社群 [@aistart_up](https://www.threads.com/@aistart_up) 等對 REA (Reverse Engineer Anything) 的技術真相勘誤、SaaS 護城河探討、資安防守方轉變與工程落地架構。
+
+
+---
+
+## 一、 核心概念與架構圖
+
+傳統逆向工程高度依賴人工在 GUI 介面中反覆尋找符號、單步除錯。本工具箱的核心精神是：**利用 MCP (Model Context Protocol)、CLI 介面與結構化 Skill SOP，讓 AI Agent 具備自主調用反編譯、流量抓取與動態插樁的能力**，並由 Agent 產出規格文件、資料遷移腳本或相容層（對象限 README〈使用範圍〉列出的情境）。
+
+```
+                     ┌───────────────────────────────┐
+                     │    AI Agent (大腦 / 決策)      │
+                     └──────────────┬────────────────┘
+                                    │ (MCP / CLI / Skill)
+         ┌──────────────────────────┼──────────────────────────┐
+         ▼                          ▼                          ▼
+   【網路與協議分析】            【靜態二進位 / 代碼】         【動態執行期插樁】
+    - mitmproxy                 - Ghidra / GhidraMCP        - Frida
+                                - ImHex (Hex + MCP)
+                                - ILSpy (.NET / C#)
+                                - Cpp2IL (Unity 遊戲)
+                                - Android RE Skill (APK)
+                                - Universal Modder (遊戲)
+         │                          │                          │
+         └──────────────────────────┴──────────────────────────┘
+                                    │
+                                    ▼
+                     【總協調入口：REA (morluto/rea)】
+                     單一 MCP 入口串聯多種分析引擎
+```
+
+---
+
+## 二、 10 個核心 GitHub Repo
+
+工具清單、安裝方式與適用範圍已整理進 [README](../README.md#工具清單) 與 `toolkit.json`。
+
+---
+
+## 三、 REA (Reverse Engineer Anything) 深度技術真相與勘誤
+
+隨著社群熱議，許多關於 REA 的傳言需要理性釐清其架構真相、跨形態能力與法律邊界：
+
+### 1. REA 的架構本質（勘誤）
+- **本身不含反編譯器**：REA 不是自己從頭寫一個神奇的反編譯引擎，它本質是 **MCP Server 工具鏈膠水**，將本地端現有的老牌逆向工具整合包裝，轉譯給 Claude Code、Codex 等 AI Agent 調用。
+- **重度依賴本地工具環境**：
+  - Windows/Linux 原生二進位：本機需預先配置 Ghidra、Hopper 或 IDA Pro。
+  - Android APK：依賴 JADX 及完整 JDK。
+  - 韌體/二進位解包：需 Linux 環境與 Binwalk / Unblob。
+- **真正的創新點在於「證據帳本 (Reconstruction Ledger)」**：
+  - 傳統 LLM 逆向容易產生幻覺（憑空捏造符合語意的偽代碼）。
+  - REA 強制結構化輸出：明確標註「在哪個十六進位偏移量找到」、「關聯的調用引用」、「推論與未驗證邊界」，大幅降低 Agent 瞎猜機率。
+
+### 2. 跨形態的深度分析能力（不限於傳統 C/C++ 二進位）
+- **Web 與 Electron 桌面應用**：
+  - 自動拆解前端打包後的 JS 模組（Webpack/Vite chunks）、前端路由與混淆邏輯。
+  - 萃取 Electron 桌面應用的 **IPC 通道（Inter-Process Communication）通訊邏輯**與本機橋接。
+  - 自動追蹤/重構應用程式與後端之間的 API 呼叫、封包結構與請求合約。
+- **Android APK**：
+  - 整合 Headless JADX 自動萃取 Class 結構與邏輯。
+  - 支援串接 **ADB** 搭配真機或模擬器觸發 UI 事件，動態對應函數調用路徑。
+- **原生二進位 (.exe / .so / .dylib)**：
+  - 透過 Ghidra/IDA/Hopper 萃取字串表、符號表，自動繪製 Function Call Graph（呼叫關係圖）。
+
+### 3. 關鍵案例澄清與法律風險
+- **ArtCraft 案例澄清**：社群曾誤傳「以 Rust 開發的 Adobe 免費開源替代品 ArtCraft」是由 REA 逆向生成。作者 Brandon Thomas 已公開澄清**完全沒有使用 REA**；甚至為避免智慧財產權侵權訴訟，其團隊嚴格禁止使用 Ghidra 等逆向工具，完全遵循只閱讀公開格式標準與規格文件的**純淨室設計（Clean-Room Design）**。
+- **法律邊界（EULA 與乾淨室）**：
+  - 商業軟體多數具有反逆向工程之 EULA 條款。
+  - 將二進位檔直接餵給單一 Agent 重寫，依然存在重現專有邏輯/版權代碼的法律灰區。
+  - 合規的作法必須落實「雙盲純淨室」：規格提取人員與編碼實作人員完全隔離。
+
+### 4. 對 SaaS 護城河與資安防守方的典範轉移
+- **純功能 Commodity 化（商品化）**：
+  - 純業務邏輯與介面實作在 Agent 時代將不再是不可逾越的護城河。
+  - 商業價值將如同昔日 Napster 對音樂產業的衝擊一樣，由「販售軟體二進位」轉移為「販售即時運算體驗、資料黏著度、通路與服務生態」。
+- **未來軟體的真正護城河**：
+  1. **專有資料與上下文積累**（使用者歷程、私有資料資產）。
+  2. **工作流嵌入度 (Workflow Lock-in)** 與跨系統整合度。
+  3. **分發通路與網路效應**。
+  4. **品牌信任度與合規保障**。
+- **資安防守方的全新假定**：
+  - **程式碼混淆（Obfuscation）效益劇降**：過去能拖延人類專家數週的控制流平坦化、符號混淆，在長上下文推理 Agent 面前幾乎失去防護價值。
+  - **零信任 Client 假定（Zero-Trust Client）**：前端、桌面客戶端、二進位預設「無秘密」；商業核心演算法與資安敏感邏輯必須強制收斂至**後端伺服器（Server-side）**，不可再依賴 client 端的混淆保護。
+
+---
+
+## 四、 可以仿照落地的 7 大實戰方向
+
+### 1. 落地「證據鏈驅動」的 Agent 回報規範 (Reconstruction Ledger)
+* **做法**：在團隊的 Agent Prompt 或驗證協定中，強制要求結論分層標記：
+  * `[Seen/Verified]`：有實際執行檢查日誌、確切行號或十六進位偏移量。
+  * `[Inferred/Guessed]`：模型根據命名或模式推導出的假設。
+  * `[Unknown/Gap]`：尚未覆蓋或當前環境無法驗證的邊界。
+
+### 2. 打造安全合規的「純淨室重構」雙代理工作流 (Clean-Room Workflow)
+* **做法**：
+  * **Phase 1（規格/分析 Agent）**：分析目標行為，僅產出 API 規格書、狀態機圖表與邊界合約（不含任何專有代碼）。
+  * **Phase 2（實作 Agent）**：完全隔離於原始檔案之外，純粹依據 Phase 1 的合約規範重寫測試案例與實現代碼。
+
+### 3. 競品黑箱架構調研（Competitive Architecture Research）
+* **做法**：分析競品優秀功能（如離線資料庫同步機制、本地快取策略、特殊排版演算法）的底層設計，讓 Agent 提取「架構與行為規格書」供自研產品參考。
+
+### 4. 無原始碼 Legacy 老舊系統維護與現代化遷移
+* **做法**：針對企業內部遺失原始碼的舊 DLL、工具或驅動，讓 Agent 透過反編譯理解業務邏輯與介面合約，產出現代化（如 C# / Rust / Go）的重構替代版本。
+
+### 5. 打造私有工具的 MCP 封裝（仿照 REA 思維）
+* **做法**：不要試圖重造輪子，而是將團隊現有的各類命令列工具、日報收割腳本或資料庫管理指令封裝成標準 MCP Tool，讓 Agent 能即插即用。
+
+### 6. 打造自用「未公開 API SDK」或系統相容層
+* **做法**：
+  1. 使用 **mitmproxy** 錄製通訊封包。
+  2. Agent 解析 Header 認證規則與 Payload 格式。
+  3. 若前端有簽章加密，以 **ILSpy** (.NET) 或 **REA** (Electron) 反查簽章演算法。
+  4. 讓 Agent 自動生成 Python / TypeScript 版的非官方 SDK。
+
+### 7. 專屬私有檔案格式救援與資料移轉 (Data Migration)
+* **做法**：
+  1. 利用 **ImHex** Pattern Language 切出二進位結構區塊。
+  2. Agent 讀取結構切片，產出解析器代碼。
+  3. 若含簡單加密，以 **Ghidra / REA** 提取解密邏輯，批量轉出 JSON/CSV。
+
+---
+
+## 五、 相關影音深入參考
+- [YouTube: 為什麼整個 GitHub 都在瘋傳 REA？](https://www.youtube.com/watch?v=nmzKH9t4Zos)
+- [YouTube: 5 分鐘看懂 Reverse Engineer Anything](https://youtu.be/m4D0wr01DbA)
+
+---
+
+## 六、 合規與責任聲明
+> 依據開源社群指引與軟體工程道德標準：本工具箱與逆向分析技術僅限用於**個人擁有之軟體、獲合法授權之測試評估、資安漏洞防禦、系統互操作性 (Interoperability) 與數位資產保存**。商用工具請自行取得合法授權。
+
+```
+
+`env_check.py`:
+
+```py
+#!/usr/bin/env python3
+"""env_check：檢查本機已安裝哪些逆向分析工具、版本是否夠新，缺的給安裝指令。
+
+工具清單在 toolkit.json。只執行各工具的 --version 之類的唯讀指令，不安裝、不連網。
+
+結束碼：0 = 正常（或 --require 的工具都在）；1 = --require 指定的工具缺少、依賴版本不足或讀不出版本；
+2 = 用法錯誤（含 --require 指到只能手動確認的工具）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+CATALOG = Path(__file__).with_name("toolkit.json")
+VERSION_RE = re.compile(r"(\d+(?:\.\d+)+|\b\d{2,}\b)")
+
+
+@dataclass
+class Requirement:
+    label: str
+    status: str  # ok | missing | too-old | unknown | found
+    version: str = ""
+    min_version: str = ""
+
+
+@dataclass
+class Result:
+    id: str
+    name: str
+    status: str  # found | missing | manual
+    version: str = ""
+    location: str = ""
+    detail: str = ""
+    install: str = ""
+    requirements: list[Requirement] = field(default_factory=list)
+
+    @property
+    def ready(self) -> bool:
+        return self.status == "found" and all(r.status in ("ok", "found") for r in self.requirements)
+
+
+# 可替換，讓測試不用真的裝工具
+which = shutil.which
+
+
+def run_version(executable: str, args: list[str]) -> str:
+    try:
+        proc = subprocess.run([executable, *args], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=15)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return (proc.stdout or "") + "\n" + (proc.stderr or "")
+
+
+def extract_version(output: str) -> str:
+    m = VERSION_RE.search(output)
+    return m.group(1) if m else ""
+
+
+def version_tuple(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:4])
+
+
+def at_least(version: str, minimum: str) -> bool:
+    a, b = version_tuple(version), version_tuple(minimum)
+    width = max(len(a), len(b))
+    return a + (0,) * (width - len(a)) >= b + (0,) * (width - len(b))
+
+
+def load_catalog(path: Path = CATALOG) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def install_hint(tool: dict) -> str:
+    hints = tool.get("install", {})
+    key = "windows" if sys.platform == "win32" else ("macos" if sys.platform == "darwin" else "linux")
+    return hints.get(key) or hints.get("any", "")
+
+
+def check_requirement(req: dict) -> Requirement:
+    label = req.get("label", req["command"])
+    exe = which(req["command"])
+    if not exe:
+        return Requirement(label, "missing", min_version=req.get("min_version", ""))
+    version = extract_version(run_version(exe, req.get("version_args", ["--version"])))
+    minimum = req.get("min_version", "")
+    if minimum and version and not at_least(version, minimum):
+        return Requirement(label, "too-old", version, minimum)
+    if minimum and not version:
+        # 有版本下限卻讀不出版本（逾時、輸出沒數字）：不能當作符合
+        return Requirement(label, "unknown", "", minimum)
+    return Requirement(label, "ok" if minimum else "found", version, minimum)
+
+
+def check_tool(tool: dict, env: dict | None = None) -> Result:
+    env = os.environ if env is None else env
+    detect = tool.get("detect", {})
+    res = Result(tool["id"], tool["name"], "missing", install=install_hint(tool))
+    res.requirements = [check_requirement(r) for r in tool.get("requires", [])]
+    if "manual" in detect:
+        res.status, res.detail = "manual", detect["manual"]
+        return res
+    if detect.get("env"):
+        base = env.get(detect["env"], "")
+        if base:
+            for rel in detect.get("env_files", []):
+                if (Path(base) / rel).is_file():
+                    res.status, res.location = "found", str(Path(base) / rel)
+                    res.detail = f"{detect['env']}={base}"
+                    m = re.search(r"(\d+\.\d+(?:\.\d+)?)", Path(base).name)
+                    res.version = m.group(1) if m else ""
+                    return res
+            res.detail = f"{detect['env']}={base} but none of {', '.join(detect.get('env_files', []))} exists"
+    for cmd in detect.get("commands", []):
+        exe = which(cmd)
+        if exe:
+            res.status, res.location = "found", exe
+            if detect.get("version_args"):
+                res.version = extract_version(run_version(exe, detect["version_args"]))
+            return res
+    return res
+
+
+def render_table(results: list[Result]) -> str:
+    lines = []
+    for r in results:
+        mark = {"found": "OK     ", "missing": "MISSING", "manual": "MANUAL "}[r.status]
+        if r.status == "found" and not r.ready:
+            mark = "PARTIAL"
+        head = f"{mark} {r.name}" + (f" {r.version}" if r.version else "")
+        lines.append(head)
+        if r.location:
+            lines.append(f"        at {r.location}")
+        if r.detail and r.status != "found":
+            lines.append(f"        {r.detail}")
+        for q in r.requirements:
+            if q.status == "missing":
+                lines.append(f"        needs {q.label}: not found")
+            elif q.status == "unknown":
+                lines.append(f"        needs {q.label}: found, but version unreadable (need {q.min_version}+)")
+            elif q.status == "too-old":
+                lines.append(f"        needs {q.label}: found {q.version}, too old")
+        if r.status == "missing" and r.install:
+            lines.append(f"        install: {r.install}")
+    found = sum(r.ready for r in results)
+    lines.append(f"\n{found}/{len(results)} ready, "
+                 f"{sum(r.status == 'manual' for r in results)} need a manual check")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    catalog = load_catalog()
+    parser = argparse.ArgumentParser(prog="env_check", description=__doc__.splitlines()[0])
+    parser.add_argument("--use-case", choices=sorted(catalog["use_cases"]),
+                        help="only tools listed for this legitimate use case")
+    parser.add_argument("--require", default="", help="comma-separated tool ids that must be ready (exit 1 otherwise)")
+    parser.add_argument("--json", action="store_true", help="machine-readable output")
+    args = parser.parse_args(argv)
+
+    known = {t["id"] for t in catalog["tools"]}
+    required = [x.strip() for x in args.require.split(",") if x.strip()]
+    manual = sorted(t["id"] for t in catalog["tools"] if "manual" in t.get("detect", {}))
+    manual_required = [x for x in required if x in manual]
+    if manual_required:
+        print(f"ERROR: {', '.join(manual_required)} can only be checked by hand and cannot be required; "
+              f"required ids must be auto-detectable (not: {', '.join(manual)})", file=sys.stderr)
+        return 2
+    unknown = [x for x in required if x not in known]
+    if unknown:
+        print(f"ERROR: unknown tool id(s): {', '.join(unknown)}; known: {', '.join(sorted(known))}", file=sys.stderr)
+        return 2
+
+    tools = [t for t in catalog["tools"] if not args.use_case or args.use_case in t["use_cases"]]
+    results = [check_tool(t) for t in tools]
+    if args.json:
+        print(json.dumps([{**r.__dict__, "ready": r.ready,
+                           "requirements": [q.__dict__ for q in r.requirements]} for r in results],
+                         ensure_ascii=False, indent=2))
+    else:
+        if args.use_case:
+            print(f"use case: {args.use_case} — {catalog['use_cases'][args.use_case]}\n")
+        print(render_table(results))
+
+    by_id = {r.id: r for r in results}
+    missing = [x for x in required if x not in by_id or not by_id[x].ready]
+    if missing:
+        sys.stdout.flush()
+        print(f"REQUIRED NOT READY: {', '.join(missing)}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+`ledger.py`:
+
+```py
+#!/usr/bin/env python3
+"""ledger：證據分層回報（Seen／Inferred／Unknown）的檢查與轉成 Markdown。
+
+讓 AI agent 把逆向分析結論寫成 JSON 帳本，再用本工具機械檢查：
+- 開頭必須宣告分析範圍與合法依據（自己的軟體、互通性、資料救援、資安防禦、經授權測試）
+- Seen（親眼看到）必須附可重現的證據：檔案偏移、檔案行號、指令、封包紀錄、截圖
+- Inferred（推論）必須指出根據哪幾條結論，而且最終要追溯到至少一條 Seen
+- Unknown（未知）必須寫下一步怎麼查
+- 結論不得建立在 Unknown 上
+
+子指令：
+  validate <ledger.json>             檢查，結束碼 0 = 通過、1 = 有錯、2 = 檔案讀不到或不是 JSON
+  render   <ledger.json> [-o out.md] 檢查通過才輸出 Markdown；輸出檔寫不進去時結束碼 2
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import re
+import sys
+from pathlib import Path
+
+BASES = {
+    "own-software": "自己擁有或開發的軟體",
+    "authorized-test": "取得書面授權的測試",
+    "interoperability": "法律允許範圍內的互通性",
+    "data-recovery": "救援自己擁有的資料",
+    "defense": "資安防禦（可疑樣本、自家產品防護驗證）",
+    "competitive-research": "競品黑箱架構調研（提取規格與架構設計）",
+    "legacy-modernization": "無原始碼老舊系統維護與現代化遷移",
+}
+EVIDENCE_KINDS = {"file-offset", "file-line", "command", "capture", "screenshot"}
+LEVELS = ("seen", "inferred", "unknown")
+LABELS = {"seen": "Seen／已驗證", "inferred": "Inferred／推論", "unknown": "Unknown／未知"}
+
+
+def validate(doc: object) -> list[str]:
+    errors: list[str] = []
+    doc = copy.deepcopy(doc)  # 下面會把壞掉的 based_on 清空，不能動到呼叫者的資料
+    if not isinstance(doc, dict):
+        return ["ledger must be a JSON object"]
+    if not str(doc.get("title", "")).strip():
+        errors.append("title is required")
+
+    scope = doc.get("scope")
+    if not isinstance(scope, dict):
+        errors.append("scope is required: {target, basis, authorization}")
+    else:
+        if not str(scope.get("target", "")).strip():
+            errors.append("scope.target is required (what is being analyzed)")
+        if not isinstance(scope.get("basis"), str) or scope["basis"] not in BASES:
+            errors.append(f"scope.basis must be one of: {', '.join(BASES)}")
+        if len(str(scope.get("authorization", "")).strip()) < 10:
+            errors.append("scope.authorization must explain why you may analyze this target (10+ characters)")
+
+    findings = doc.get("findings")
+    if not isinstance(findings, list) or not findings:
+        errors.append("findings must be a non-empty list")
+        return errors
+
+    by_id: dict[str, dict] = {}
+    for i, f in enumerate(findings):
+        where = f"findings[{i}]"
+        if not isinstance(f, dict):
+            errors.append(f"{where} must be an object")
+            continue
+        fid = str(f.get("id", "")).strip()
+        if not fid:
+            errors.append(f"{where}.id is required")
+        elif fid in by_id:
+            errors.append(f"duplicate finding id {fid!r}")
+        else:
+            by_id[fid] = f
+        where = f"finding {fid or i}"
+        level = f.get("level")
+        if level not in LEVELS:
+            errors.append(f"{where}: level must be one of {', '.join(LEVELS)}")
+            continue
+        if not str(f.get("claim", "")).strip():
+            errors.append(f"{where}: claim is required")
+        if level == "seen":
+            ev = f.get("evidence")
+            if not isinstance(ev, list) or not ev:
+                errors.append(f"{where}: seen requires at least one evidence item")
+            else:
+                for j, e in enumerate(ev):
+                    if not isinstance(e, dict) or not isinstance(e.get("kind"), str) or e["kind"] not in EVIDENCE_KINDS:
+                        errors.append(f"{where}: evidence[{j}].kind must be one of {', '.join(sorted(EVIDENCE_KINDS))}")
+                    elif not str(e.get("ref", "")).strip():
+                        errors.append(f"{where}: evidence[{j}].ref is required (offset, path:line, command, ...)")
+        elif level == "inferred":
+            deps = f.get("based_on")
+            if not deps:
+                errors.append(f"{where}: inferred requires based_on (ids of the findings it relies on)")
+            elif not isinstance(deps, list) or not all(isinstance(d, str) for d in deps):
+                errors.append(f"{where}: based_on must be a list of finding ids (strings)")
+                f["based_on"] = []  # 後面的追溯檢查會把它報成沒有根據
+            if not str(f.get("reasoning", "")).strip():
+                errors.append(f"{where}: inferred requires reasoning")
+        elif not str(f.get("next_step", "")).strip():
+            errors.append(f"{where}: unknown requires next_step (how to find out)")
+
+    grounded = _grounded_ids(by_id)
+    for fid, f in by_id.items():
+        if f.get("level") != "inferred":
+            continue
+        for dep in f.get("based_on") or []:
+            if dep not in by_id:
+                errors.append(f"finding {fid}: based_on references missing id {dep!r}")
+            elif by_id[dep].get("level") == "unknown":
+                errors.append(f"finding {fid}: cannot be based on unknown finding {dep!r}")
+        if fid not in grounded:
+            errors.append(f"finding {fid}: does not trace back to any seen finding (or has a cycle)")
+    return errors
+
+
+def _grounded_ids(by_id: dict[str, dict]) -> set[str]:
+    """追溯得到 seen 的結論 id。用不動點迭代，不遞迴：長鏈不會爆堆疊、菱形依賴不會指數膨脹。"""
+    grounded = {fid for fid, f in by_id.items() if f.get("level") == "seen"}
+    pending = {fid for fid, f in by_id.items() if f.get("level") == "inferred"}
+    changed = True
+    while changed:
+        changed = False
+        for fid in list(pending):
+            if any(d in grounded for d in by_id[fid].get("based_on") or []):
+                grounded.add(fid)
+                pending.discard(fid)
+                changed = True
+    return grounded
+
+
+def _line(text: object) -> str:
+    """折成單行，內容裡的換行不能開出新標題或項目。"""
+    return " ".join(str(text).split())
+
+
+def _cell(text: object) -> str:
+    return _line(text).replace("|", "\\|")
+
+
+def _code(text: object) -> str:
+    """行內程式碼：分隔用的反引號比內容裡最長的連續反引號多一個。"""
+    body = _cell(text)
+    longest = max((len(m) for m in re.findall(r"`+", body)), default=0)
+    fence = "`" * (longest + 1)
+    pad = " " if body.startswith("`") or body.endswith("`") else ""
+    return f"{fence}{pad}{body}{pad}{fence}"
+
+
+def render(doc: dict) -> str:
+    scope = doc["scope"]
+    findings = doc["findings"]
+    counts = {lv: sum(f["level"] == lv for f in findings) for lv in LEVELS}
+    lines = [
+        f"# {_line(doc['title'])}",
+        "",
+        f"- 分析對象：{_line(scope['target'])}",
+        f"- 合法依據：{BASES[scope['basis']]}（`{scope['basis']}`）",
+        f"- 授權說明：{_line(scope['authorization'])}",
+    ]
+    if scope.get("date"):
+        lines.append(f"- 日期：{_line(scope['date'])}")
+    lines += ["", f"結論：已驗證 {counts['seen']} 條、推論 {counts['inferred']} 條、未知 {counts['unknown']} 條。", ""]
+
+    for level in LEVELS:
+        items = [f for f in findings if f["level"] == level]
+        if not items:
+            continue
+        lines += [f"## {LABELS[level]}", ""]
+        for f in items:
+            lines.append(f"### [{_line(f['id'])}] {_line(f['claim'])}")
+            lines.append("")
+            if level == "seen":
+                lines += ["| 類型 | 位置／指令 | 說明 |", "|---|---|---|"]
+                for e in f["evidence"]:
+                    lines.append(f"| {e['kind']} | {_code(e['ref'])} | {_cell(e.get('note', ''))} |")
+            elif level == "inferred":
+                lines.append(f"- 根據：{', '.join(_line(d) for d in f['based_on'])}")
+                lines.append(f"- 推理：{_line(f['reasoning'])}")
+                if f.get("confidence"):
+                    lines.append(f"- 信心：{_line(f['confidence'])}")
+            else:
+                lines.append(f"- 下一步：{_line(f['next_step'])}")
+            lines.append("")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(prog="ledger", description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    v = sub.add_parser("validate")
+    v.add_argument("ledger")
+    v.add_argument("--json", action="store_true", help="emit the result as JSON (exit code unchanged)")
+    r = sub.add_parser("render")
+    r.add_argument("ledger")
+    r.add_argument("-o", "--output", help="write Markdown here instead of stdout")
+    args = parser.parse_args(argv)
+    as_json = getattr(args, "json", False)
+
+    try:
+        doc = json.loads(Path(args.ledger).read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        message = f"cannot read {args.ledger}: {exc}"
+        if as_json:
+            print(json.dumps({"ok": False, "errors": [message]}, ensure_ascii=False, indent=2))
+        else:
+            print(f"ERROR: {message}", file=sys.stderr)
+        return 2
+    errors = validate(doc)
+    if errors:
+        if as_json:
+            print(json.dumps({"ok": False, "errors": errors}, ensure_ascii=False, indent=2))
+        else:
+            for e in errors:
+                print(f"ERROR: {e}")
+            print(f"FAILED: {len(errors)} error(s)")
+        return 1
+    if args.command == "validate":
+        if as_json:
+            findings = doc["findings"]
+            print(json.dumps({
+                "ok": True,
+                "scope": doc["scope"],
+                "findings": len(findings),
+                "levels": {lv: sum(f["level"] == lv for f in findings) for lv in LEVELS},
+            }, ensure_ascii=False, indent=2))
+        else:
+            print(f"OK: {len(doc['findings'])} finding(s), scope {doc['scope']['basis']}")
+        return 0
+    text = render(doc)
+    if args.output:
+        try:
+            Path(args.output).write_text(text, encoding="utf-8", newline="\n")
+        except OSError as exc:
+            print(f"ERROR: cannot write {args.output}: {exc}", file=sys.stderr)
+            return 2
+        print(f"wrote {args.output}")
+    else:
+        print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+`templates/agent-prompt.md`:
+
+```md
+# 給 AI agent 的分析回報提示詞
+
+把下面整段放進分析任務的提示詞，要求 agent 以證據帳本回報。產出的 JSON 用
+`python ledger.py validate <檔案>` 檢查，通過後 `python ledger.py render <檔案> -o report.md` 轉成報告。
+
+---
+
+開始之前，先確認分析範圍：
+
+- 對象是什麼、屬於誰
+- 合法依據是以下哪一種：`own-software`（自己擁有或開發的軟體）、`authorized-test`（有書面授權的測試）、
+  `interoperability`（法律允許範圍內的互通性）、`data-recovery`（救援自己擁有的資料）、`defense`（資安防禦）
+- 為什麼可以分析它
+
+以上任何一項說不清楚，就**停下來問我**，不要開始分析。對象屬於第三方且沒有授權時，不分析。
+
+分析時遵守：
+
+1. 不取出、不重製目標的原始碼或受保護內容到回報裡；只描述行為、格式與介面。
+2. 不嘗試破解授權、繞過 DRM、防作弊或存取控制。
+3. 只在本機與自己擁有的環境執行，不對第三方服務送出流量。
+
+回報格式：一個 JSON 檔，結構如下。
+
+```json
+{
+  "title": "一句話標題",
+  "scope": {"target": "…", "basis": "data-recovery", "authorization": "…", "date": "YYYY-MM-DD"},
+  "findings": [
+    {"id": "F1", "level": "seen", "claim": "…", "evidence": [{"kind": "file-offset", "ref": "file@0x10", "note": "…"}]},
+    {"id": "F2", "level": "inferred", "claim": "…", "based_on": ["F1"], "reasoning": "…", "confidence": "高／中／低：理由"},
+    {"id": "F3", "level": "unknown", "claim": "…", "next_step": "…"}
+  ]
+}
+```
+
+分層規則：
+
+- `seen`：你實際執行或看到的。每條都要有證據，`kind` 是 `file-offset`、`file-line`、`command`、`capture`、`screenshot` 之一，
+  `ref` 寫到別人能重現的程度（偏移量、路徑:行號、完整指令）。
+- `inferred`：從 seen 推出來的。寫明 `based_on` 與推理過程；推論不能建立在 unknown 上。
+- `unknown`：還沒驗證或無法驗證的。寫 `next_step`。
+
+寧可多寫 unknown，也不要把猜測寫成 seen。
+
+```
+
+`templates/ledger.example.json`:
+
+```json
+{
+  "title": "舊版記帳軟體 .dat 檔格式救援",
+  "scope": {
+    "target": "自己 2012 年購買、已停止維護的記帳軟體所產生的 ledger.dat（虛構範例）",
+    "basis": "data-recovery",
+    "authorization": "檔案內容是我自己的帳務資料；軟體已停產、無匯出功能，只分析資料檔格式以轉成 CSV，不重製或散布軟體本身。",
+    "date": "2026-10-16"
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "level": "seen",
+      "claim": "檔頭前 4 個位元組是固定的魔術字串 LGR1",
+      "evidence": [
+        {"kind": "file-offset", "ref": "ledger.dat@0x0000-0x0003", "note": "4C 47 52 31"},
+        {"kind": "command", "ref": "python -c \"print(open('ledger.dat','rb').read(4))\"", "note": "輸出 b'LGR1'"}
+      ]
+    },
+    {
+      "id": "F2",
+      "level": "seen",
+      "claim": "從 0x0010 起每 32 位元組重複一次結構，第 0–3 位元組是遞增整數",
+      "evidence": [
+        {"kind": "file-offset", "ref": "ledger.dat@0x0010-0x004F", "note": "ImHex pattern 套用後前兩筆的序號為 1、2"}
+      ]
+    },
+    {
+      "id": "F3",
+      "level": "inferred",
+      "claim": "每筆紀錄 32 位元組，第 4–7 位元組是以「分」為單位的金額（little-endian int32）",
+      "based_on": ["F2"],
+      "reasoning": "把第 4–7 位元組解成 int32 後，前 20 筆除以 100 與我手上的紙本帳一致。",
+      "confidence": "中：只比對了 20 筆"
+    },
+    {
+      "id": "F4",
+      "level": "unknown",
+      "claim": "第 28–31 位元組的用途",
+      "next_step": "在軟體裡建立一筆只改分類的紀錄，比對前後 .dat 檔差異"
+    }
+  ]
+}
+
+```
+
+`tests/test_dependency_freshness.py`:
+
+```py
+"""Contract tests for tools/check_dependency_freshness.py.
+
+Each test names the property it protects. None of them touches the network: the
+registry lookups are injected.
+"""
+
+import importlib.util
+import json
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+_SPEC = importlib.util.spec_from_file_location(
+    "check_dependency_freshness", ROOT / "tools" / "check_dependency_freshness.py"
+)
+assert _SPEC is not None and _SPEC.loader is not None
+freshness = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = freshness
+_SPEC.loader.exec_module(freshness)
+
+DEPENDABOT_NAMES = {"pypi": {"pip", "uv"}, "npm": {"npm"}, "cargo": {"cargo"}, "go": {"gomod"}}
+
+
+def pinned(text: str = "actions/checkout@" + "a" * 40 + " # v7.0.1") -> list[dict[str, str]]:
+    return freshness.parse_workflow_actions(f"    steps:\n      - uses: {text}\n", "ci.yml")
+
+
+class VersionPrecisionTests(unittest.TestCase):
+    def test_floor_is_compared_only_at_the_precision_it_states(self) -> None:
+        # A monthly report that flags 10.4.0 against ">=10" cries wolf until nobody reads it.
+        self.assertFalse(freshness.is_newer_version("10.4.0", "10"))
+        self.assertTrue(freshness.is_newer_version("11.0.0", "10"))
+        self.assertTrue(freshness.is_newer_version("7.0.2", "7.0.1"))
+        self.assertFalse(freshness.is_newer_version("7.0.1", "7.0.1"))
+
+    def test_unparsable_versions_never_read_as_outdated(self) -> None:
+        self.assertFalse(freshness.is_newer_version("codeql-bundle-v2.27.0", "4.37.9"))
+        self.assertFalse(freshness.is_newer_version("5", ""))
+
+    def test_caret_and_tilde_ranges_compare_on_the_series_they_commit_to(self) -> None:
+        floor = freshness.range_floor
+        self.assertEqual(floor("^5.6.1", False), "5")
+        self.assertEqual(floor("^0.3.2", False), "0.3")  # caret on 0.x pins the minor
+        self.assertEqual(floor("~5.8.3", False), "5.8")
+        self.assertEqual(floor(">=1.2.3", False), "1.2.3")
+        self.assertEqual(floor("2.1.0", False), "2.1.0")  # bare npm version is an exact pin
+        self.assertEqual(floor("1.10", True), "1")  # bare Cargo version is a caret range
+        self.assertEqual(floor("0.12", True), "0.12")
+
+    def test_ranges_without_a_version_have_no_floor(self) -> None:
+        for spec in ("", "*", "latest", "workspace:*", "npm:other@1.2.3", "file:../x", "<2"):
+            self.assertEqual(freshness.range_floor(spec, False), "", spec)
+
+
+class DeclarationParsingTests(unittest.TestCase):
+    def test_sha_pinned_action_takes_its_version_from_the_trailing_comment(self) -> None:
+        (package,) = pinned()
+        self.assertEqual(package["name"], "actions/checkout")
+        self.assertEqual(package["minimum"], "7.0.1")
+
+    def test_floating_tag_carries_its_version_in_the_ref(self) -> None:
+        (package,) = pinned("actions/checkout@v4")
+        self.assertEqual(package["minimum"], "4")
+
+    def test_a_comment_on_a_later_line_is_not_read_as_the_pin_version(self) -> None:
+        # `\s*#` crosses newlines: a comment two lines down became the "version" of the pin.
+        text = "      - uses: actions/checkout@v4\n\n      # download every build artifact\n"
+        (package,) = freshness.parse_workflow_actions(text, "release.yml")
+        self.assertEqual((package["minimum"], package["hold"]), ("4", ""))
+        self.assertEqual(package["requirement"], "actions/checkout@v4")
+
+    def test_workspace_siblings_are_not_registry_dependencies(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "package.json").write_text(
+                json.dumps({"dependencies": {"@x/local": "workspace:*", "left-pad": "^1.3.0"}}),
+                encoding="utf-8",
+            )
+            old = freshness.NPM_MANIFESTS
+            freshness.NPM_MANIFESTS = ("package.json",)
+            try:
+                names = [p["name"] for p in freshness.load_npm(root)]
+            finally:
+                freshness.NPM_MANIFESTS = old
+        self.assertEqual(names, ["left-pad"])
+
+    def test_branch_ref_and_local_actions_are_not_compared(self) -> None:
+        (branch,) = pinned("dtolnay/rust-toolchain@stable")
+        self.assertEqual(branch["minimum"], "")
+        self.assertEqual(pinned("./.github/actions/local"), [])
+
+    def test_action_subpath_is_kept_but_resolved_to_its_repository(self) -> None:
+        (package,) = pinned("github/codeql-action/init@" + "b" * 40 + " # v4.37.9")
+        self.assertEqual(package["name"], "github/codeql-action/init")
+        self.assertEqual(freshness.action_repository(package["name"]), "github/codeql-action")
+
+    def test_hold_comment_on_a_pin_is_carried_and_suppresses_the_floor(self) -> None:
+        (package,) = pinned("actions/checkout@v4 # freshness-hold: runner image needs v4")
+        self.assertEqual(package["hold"], "runner image needs v4")
+
+    def test_requirements_line_yields_name_floor_and_hold(self) -> None:
+        text = "pytest>=9.0.0  # freshness-hold: pytest 9 needs Python 3.10\nruff>=0.4.0\n-r x.txt\n"
+        pytest_row, ruff_row = freshness.parse_requirements(text, "requirements.txt")
+        self.assertEqual((pytest_row["name"], pytest_row["minimum"]), ("pytest", "9.0.0"))
+        self.assertEqual(pytest_row["hold"], "pytest 9 needs Python 3.10")
+        self.assertEqual((ruff_row["minimum"], ruff_row["hold"]), ("0.4.0", ""))
+
+    def test_hold_marker_is_read_from_toml_and_go_mod_lines(self) -> None:
+        text = 'tauri = "2" # freshness-hold: v3 breaks the tray API\n'
+        text += '    "rich>=13.0.0", # freshness-hold: rich 14 drops 3.9\n'
+        text += "\tgithub.com/x/y v1.2.3 // freshness-hold: pinned by the vendor\n"
+        holds = freshness.scan_holds(text)
+        self.assertEqual(holds["tauri"], "v3 breaks the tray API")
+        self.assertEqual(holds["rich"], "rich 14 drops 3.9")
+        self.assertEqual(holds["github.com/x/y"], "pinned by the vendor")
+
+    def test_go_module_paths_are_case_escaped_for_the_proxy(self) -> None:
+        self.assertEqual(freshness._go_escape("github.com/BurntSushi/toml"),
+                         "github.com/!burnt!sushi/toml")
+
+    def test_go_mod_indirect_and_pseudo_versions_are_not_compared(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "go.mod").write_text(
+                "module m\n\ngo 1.22\n\nrequire (\n"
+                "\tgithub.com/a/b v1.4.2\n"
+                "\tgithub.com/c/d v0.0.0-20240101120000-abcdef123456\n"
+                "\tgithub.com/e/f v2.0.0 // indirect\n)\n",
+                encoding="utf-8",
+            )
+            old = freshness.GO_MANIFESTS
+            freshness.GO_MANIFESTS = ("go.mod",)
+            try:
+                rows = {p["name"]: p["minimum"] for p in freshness.load_go(root)}
+            finally:
+                freshness.GO_MANIFESTS = old
+        self.assertEqual(rows, {"github.com/a/b": "1.4", "github.com/c/d": ""})
+
+
+class StatusTests(unittest.TestCase):
+    def package(self, minimum: str = "1.0", hold: str = "") -> dict[str, str]:
+        return {
+            "name": "demo", "minimum": minimum, "requirement": f"demo>={minimum}",
+            "source": "x", "hold": hold, "kind": "pypi",
+        }  # fmt: skip
+
+    def test_declaration_without_a_floor_is_neither_failure_nor_lookup(self) -> None:
+        def fetch(_name: str) -> str | None:
+            raise AssertionError("no floor, so nothing to look up")
+
+        (row,) = freshness.collect_status([self.package("")], fetch, {})
+        self.assertFalse(row["check_failed"])
+        self.assertFalse(freshness.needs_review(row))
+
+    def test_unreadable_registry_fails_closed(self) -> None:
+        # "Could not look" and "nothing to review" look identical in a green report.
+        (row,) = freshness.collect_status([self.package()], lambda _n: None, {})
+        self.assertTrue(row["check_failed"])
+
+    def test_aged_floor_needs_review_and_a_current_one_does_not(self) -> None:
+        (aged,) = freshness.collect_status([self.package("1.0")], lambda _n: "2.0", {})
+        (current,) = freshness.collect_status([self.package("2.0")], lambda _n: "2.0", {})
+        self.assertTrue(freshness.needs_review(aged))
+        self.assertFalse(freshness.needs_review(current))
+
+    def test_hold_silences_the_row_but_keeps_it_in_the_report(self) -> None:
+        (row,) = freshness.collect_status([self.package("1.0", "policy")], lambda _n: "2.0", {})
+        self.assertFalse(freshness.needs_review(row))
+        self.assertIn("HELD: policy", freshness.render_markdown({"pypi": [row]}))
+
+    def test_deferral_expires_once_the_registry_moves_past_it(self) -> None:
+        deferrals = {"demo": ("2.0", "not this month")}
+        (covered,) = freshness.collect_status([self.package()], lambda _n: "2.0", deferrals)
+        (expired,) = freshness.collect_status([self.package()], lambda _n: "2.1", deferrals)
+        self.assertFalse(freshness.needs_review(covered))
+        self.assertTrue(freshness.needs_review(expired))
+
+    def test_deferral_without_reason_or_release_is_ignored(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "d.json"
+            path.write_text(
+                json.dumps({"deferrals": {"a": {"reason": "x"}, "b": {"deferredLatest": "1"}}}),
+                encoding="utf-8",
+            )
+            self.assertEqual(freshness.load_deferrals(path), {})
+
+
+class RepositoryContractTests(unittest.TestCase):
+    def test_every_checked_ecosystem_is_also_watched_by_dependabot(self) -> None:
+        # The two lists drift apart silently: Dependabot proposes bumps for one set while
+        # this report measures another.
+        text = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+        watched = set(re.findall(r'package-ecosystem:\s*"?([\w-]+)"?', text))
+        for kind in freshness.ECOSYSTEMS:
+            self.assertTrue(DEPENDABOT_NAMES[kind] & watched, kind)
+
+    def test_workflow_pins_are_read_from_the_real_workflows(self) -> None:
+        self.assertTrue(freshness.load_workflow_actions(ROOT))
+
+    def test_report_includes_every_configured_section(self) -> None:
+        sections = {kind: [] for kind in (*freshness.ECOSYSTEMS, "github-action")}
+        report = freshness.render_markdown(sections)
+        for kind in sections:
+            self.assertIn(freshness.SECTION_TITLES[kind], report)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+```
+
+`tests/test_robustness.py`:
+
+```py
+"""壞輸入不能讓檢查器當掉或輸出走樣：結束碼語意與 Markdown 結構要守住。"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import check_links  # noqa: E402
+import ledger  # noqa: E402
+
+EXAMPLE = json.loads((ROOT / "templates" / "ledger.example.json").read_text(encoding="utf-8"))
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
+
+
+def capture(fn, *args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = fn(list(args))
+    return code, out.getvalue() + err.getvalue()
+
+
+def with_example(mutate):
+    doc = copy.deepcopy(EXAMPLE)
+    mutate(doc)
+    return doc
+
+
+class LedgerValidateRobustness(unittest.TestCase):
+    def test_unhashable_evidence_kind_is_a_validation_error(self):
+        for bad in (["command"], {"a": 1}):
+            with self.subTest(kind=bad):
+                doc = with_example(lambda d: d["findings"][0]["evidence"][0].update(kind=bad))
+                self.assertTrue(any("evidence[0].kind" in e for e in ledger.validate(doc)))
+
+    def test_long_inference_chain_does_not_overflow_the_stack(self):
+        def chain(d):
+            for i in range(3000):
+                prev = "F2" if i == 0 else f"C{i - 1}"
+                d["findings"].append({"id": f"C{i}", "level": "inferred", "claim": "c",
+                                      "based_on": [prev], "reasoning": "r"})
+        self.assertEqual(ledger.validate(with_example(chain)), [])
+
+    def test_ungrounded_diamond_ladder_finishes(self):
+        def ladder(d):
+            d["findings"] = [f for f in d["findings"] if f["level"] != "seen"]
+            d["findings"][0]["based_on"] = ["L0a", "L0b"]  # F3 掛在梯子頂端
+            for i in range(60):
+                below = ["L%da" % (i + 1), "L%db" % (i + 1)] if i < 59 else ["F4"]
+                for side in "ab":
+                    d["findings"].append({"id": f"L{i}{side}", "level": "inferred", "claim": "c",
+                                          "based_on": below, "reasoning": "r"})
+        errors = ledger.validate(with_example(ladder))
+        self.assertTrue(any("does not trace back" in e for e in errors))
+
+
+class LedgerRenderRobustness(unittest.TestCase):
+    def render(self, mutate):
+        return ledger.render(with_example(mutate))
+
+    def test_backticks_in_evidence_ref_keep_the_code_span_intact(self):
+        ref = "echo `id` | grep uid"
+        md = self.render(lambda d: d["findings"][0]["evidence"][0].update(ref=ref))
+        row = next(line for line in md.splitlines() if line.startswith("| file-offset"))
+        cell = row.split(" | ")[1].replace("\|", "|")
+        self.assertEqual(CODE_SPAN.search(cell).group(2).strip(), ref)
+
+    def test_newlines_cannot_start_new_headings_or_bullets(self):
+        def mutate(d):
+            d["title"] = "報告\n# 假標題"
+            d["scope"]["target"] = "目標\n## 假章節"
+            d["findings"][0]["claim"] = "主張\n### 假小節"
+            d["findings"][2]["reasoning"] = "推理\n## 假章節二"
+            d["findings"][3]["next_step"] = "下一步\n# 假標題二"
+        md = self.render(mutate)
+        for line in md.splitlines():
+            self.assertNotRegex(line, r"^#+ 假")
+
+    def test_unwritable_output_exits_2_with_message(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            target = tmp / "missing-dir" / "out.md"
+            code, out = capture(ledger.main, "render", str(ROOT / "templates" / "ledger.example.json"),
+                                "-o", str(target))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertEqual(code, 2)
+        self.assertIn("cannot write", out)
+
+
+class LinkCheckRobustness(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        subprocess.run(["git", "-C", str(self.tmp), "init", "-q"], check=True)
+        self._root = check_links.ROOT
+        check_links.ROOT = self.tmp
+
+    def tearDown(self):
+        check_links.ROOT = self._root
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def write(self, name, text=""):
+        path = self.tmp / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def run_main(self):
+        return capture(lambda _argv: check_links.main())
+
+    def test_non_ascii_file_names_are_listed_and_checked(self):
+        self.write("文件.md", "[ok](other.md)\n")
+        self.write("other.md")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+        self.assertIn("文件.md", out)
+
+    def test_angle_bracket_link_with_spaces(self):
+        self.write("a.md", "[x](<my file.md>)\n")
+        self.write("my file.md")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_parentheses_in_target(self):
+        self.write("a.md", "[x](notes_(v2).md)\n")
+        self.write("notes_(v2).md")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_examples_in_code_are_not_links(self):
+        self.write("a.md", "```md\n[x](nope.md)\n```\n\n行內 `[y](nope2.md)` 範例\n")
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+    def test_info_string_line_inside_fence_does_not_close_it(self):
+        self.write("a.md", "```md\n```py\n```\n\n[real](gone.md)\n")
+        code, out = self.run_main()
+        self.assertEqual(code, 1, out)
+        self.assertIn("gone.md", out)
+
+    def test_real_broken_link_still_fails(self):
+        self.write("a.md", "[x](nope.md)\n\n```\n[y](ignored.md)\n```\n")
+        code, out = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("nope.md", out)
+        self.assertNotIn("ignored.md", out)
+
+    def test_tracked_file_deleted_from_disk_does_not_crash(self):
+        path = self.write("gone.md", "x\n")
+        self.write("keep.md")
+        subprocess.run(["git", "-C", str(self.tmp), "add", "."], check=True)
+        path.unlink()
+        code, out = self.run_main()
+        self.assertEqual(code, 0, out)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+```
+
+`tests/test_toolkit.py`:
+
+```py
+from __future__ import annotations
+
+import contextlib
+import copy
+import io
+import json
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import env_check  # noqa: E402
+import ledger  # noqa: E402
+
+EXAMPLE = json.loads((ROOT / "templates" / "ledger.example.json").read_text(encoding="utf-8"))
+
+
+def capture(fn, *args):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = fn(list(args))
+    return code, out.getvalue() + err.getvalue()
+
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = env_check.load_catalog()
+
+    def test_entries_are_complete(self):
+        ids = [t["id"] for t in self.catalog["tools"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(len(ids), 10)
+        for t in self.catalog["tools"]:
+            with self.subTest(t["id"]):
+                self.assertRegex(t["repo"], r"^https://github\.com/[\w.-]+/[\w.-]+$")
+                self.assertTrue(t["use_cases"])
+                self.assertTrue(set(t["use_cases"]) <= set(self.catalog["use_cases"]))
+                self.assertTrue(env_check.install_hint(t))
+                detect = t["detect"]
+                self.assertTrue("manual" in detect or detect.get("commands") or detect.get("env"))
+
+    def test_readme_tables_list_every_tool(self):
+        for name in ("README.md", "README.en.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            for t in self.catalog["tools"]:
+                with self.subTest(readme=name, tool=t["id"]):
+                    self.assertIn(t["repo"], text)
+
+    def test_use_cases_match_ledger_bases(self):
+        self.assertTrue(set(self.catalog["use_cases"]) <= set(ledger.BASES))
+
+
+class VersionTests(unittest.TestCase):
+    def test_extract(self):
+        self.assertEqual(env_check.extract_version('openjdk version "17.0.20" 2026-07-15'), "17.0.20")
+        self.assertEqual(env_check.extract_version('openjdk version "21" 2023-09-19'), "21")
+        self.assertEqual(env_check.extract_version("v22.19.0"), "22.19.0")
+        self.assertEqual(env_check.extract_version("no digits"), "")
+
+    def test_at_least(self):
+        self.assertTrue(env_check.at_least("22.19.0", "22.19"))
+        self.assertTrue(env_check.at_least("24.1", "22.19"))
+        self.assertFalse(env_check.at_least("22.18.9", "22.19"))
+        self.assertFalse(env_check.at_least("17.0.20.1", "21"))
+        self.assertTrue(env_check.at_least("21", "21"))
+
+
+class FakeEnv:
+    """把 which 與 run_version 換成假的，模擬已安裝的工具。"""
+
+    def __init__(self, installed: dict[str, str]):
+        self.installed = installed
+
+    def __enter__(self):
+        self._which, self._run = env_check.which, env_check.run_version
+        env_check.which = lambda cmd: f"/fake/{cmd}" if cmd in self.installed else None
+        env_check.run_version = lambda exe, args: self.installed.get(Path(exe).name, "")
+        return self
+
+    def __exit__(self, *exc):
+        env_check.which, env_check.run_version = self._which, self._run
+
+
+def tool(tid):
+    return next(t for t in env_check.load_catalog()["tools"] if t["id"] == tid)
+
+
+class DetectTests(unittest.TestCase):
+    def test_found_with_version_and_ok_requirement(self):
+        with FakeEnv({"rea-agents": "6.5.0", "node": "v24.11.0"}):
+            r = env_check.check_tool(tool("rea"), env={})
+        self.assertEqual((r.status, r.version, r.ready), ("found", "6.5.0", True))
+        self.assertEqual(r.requirements[0].status, "ok")
+
+    def test_old_dependency_makes_tool_partial(self):
+        with FakeEnv({"rea": "6.5.0", "node": "v20.0.0"}):
+            r = env_check.check_tool(tool("rea"), env={})
+        self.assertEqual(r.status, "found")
+        self.assertEqual(r.requirements[0].status, "too-old")
+        self.assertFalse(r.ready)
+        self.assertIn("PARTIAL", env_check.render_table([r]))
+
+    def test_missing_shows_install_hint(self):
+        with FakeEnv({}):
+            r = env_check.check_tool(tool("ilspy"), env={})
+        self.assertEqual(r.status, "missing")
+        self.assertIn("dotnet tool install --global ilspycmd", env_check.render_table([r]))
+
+    def test_ghidra_from_env_var(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            base = tmp / "ghidra_12.0_PUBLIC"
+            (base / "support").mkdir(parents=True)
+            (base / "support" / "analyzeHeadless").write_text("", encoding="utf-8")
+            with FakeEnv({"java": 'openjdk version "21.0.4"'}):
+                r = env_check.check_tool(tool("ghidra"), env={"GHIDRA_INSTALL_DIR": str(base)})
+                bad = env_check.check_tool(tool("ghidra"), env={"GHIDRA_INSTALL_DIR": str(tmp / "nope")})
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertEqual((r.status, r.version, r.ready), ("found", "12.0", True))
+        self.assertEqual(bad.status, "missing")
+        self.assertIn("none of", bad.detail)
+
+    def test_manual_tools_still_check_requirements(self):
+        with FakeEnv({"jadx": "1.5.1"}):
+            r = env_check.check_tool(tool("android-re-skill"), env={})
+        self.assertEqual(r.status, "manual")
+        self.assertEqual([q.status for q in r.requirements], ["found", "missing"])
+
+    def test_unreadable_dependency_version_is_not_ready(self):
+        with FakeEnv({"rea-agents": "6.5.0", "node": "no digits here"}):
+            r = env_check.check_tool(tool("rea"), env={})
+        self.assertEqual(r.requirements[0].status, "unknown")
+        self.assertFalse(r.ready)
+        self.assertIn("version unreadable", env_check.render_table([r]))
+        with FakeEnv({"ilspycmd": "9.1.0", "dotnet": "x"}):  # dotnet 沒有版本下限，讀不出來仍算 found
+            self.assertTrue(env_check.check_tool(tool("ilspy"), env={}).ready)
+
+    def test_require_manual_tool_is_usage_error(self):
+        with FakeEnv({}):
+            code, out = capture(env_check.main, "--require", "ghidramcp")
+        self.assertEqual(code, 2)
+        self.assertIn("can only be checked by hand", out)
+
+    def test_cli_require_and_use_case(self):
+        with FakeEnv({"ilspycmd": "9.1.0", "dotnet": "8.0.100"}):
+            code, out = capture(env_check.main, "--use-case", "data-recovery", "--require", "ilspy")
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("Frida", out)  # frida 不在 data-recovery
+            code, out = capture(env_check.main, "--require", "ilspy,frida")
+            self.assertEqual(code, 1)
+            self.assertIn("REQUIRED NOT READY: frida", out)
+            code, out = capture(env_check.main, "--json")
+            self.assertEqual(code, 0)
+            data = json.loads(out)
+            self.assertEqual(next(d for d in data if d["id"] == "ilspy")["ready"], True)
+            code, out = capture(env_check.main, "--require", "nope")
+            self.assertEqual(code, 2)
+
+
+class LedgerValidateTests(unittest.TestCase):
+    def errors(self, mutate):
+        doc = copy.deepcopy(EXAMPLE)
+        mutate(doc)
+        return "\n".join(ledger.validate(doc))
+
+    def test_example_is_valid(self):
+        self.assertEqual(ledger.validate(EXAMPLE), [])
+
+    def test_scope_is_mandatory(self):
+        self.assertIn("scope is required", self.errors(lambda d: d.pop("scope")))
+        self.assertIn("scope.basis must be one of", self.errors(lambda d: d["scope"].update(basis="curiosity")))
+        self.assertIn("scope.authorization", self.errors(lambda d: d["scope"].update(authorization="ok")))
+        self.assertIn("scope.target", self.errors(lambda d: d["scope"].update(target=" ")))
+        self.assertIn("scope.basis must be one of", self.errors(lambda d: d["scope"].update(basis=["defense"])))
+        self.assertIn("based_on must be a list of finding ids",
+                      self.errors(lambda d: d["findings"][2].update(based_on=[["F2"]])))
+        self.assertIn("based_on must be a list of finding ids",
+                      self.errors(lambda d: d["findings"][2].update(based_on="F2")))
+
+    def test_seen_needs_reproducible_evidence(self):
+        self.assertIn("seen requires at least one evidence",
+                      self.errors(lambda d: d["findings"][0].update(evidence=[])))
+        self.assertIn("evidence[0].kind",
+                      self.errors(lambda d: d["findings"][0]["evidence"][0].update(kind="vibes")))
+        self.assertIn("evidence[0].ref is required",
+                      self.errors(lambda d: d["findings"][0]["evidence"][0].update(ref="")))
+
+    def test_inferred_rules(self):
+        self.assertIn("inferred requires based_on", self.errors(lambda d: d["findings"][2].update(based_on=[])))
+        self.assertIn("inferred requires reasoning", self.errors(lambda d: d["findings"][2].update(reasoning="")))
+        self.assertIn("missing id 'F9'", self.errors(lambda d: d["findings"][2].update(based_on=["F9"])))
+        self.assertIn("cannot be based on unknown finding 'F4'",
+                      self.errors(lambda d: d["findings"][2].update(based_on=["F4"])))
+
+    def test_inferred_must_trace_to_seen(self):
+        def cycle(d):
+            d["findings"] = [f for f in d["findings"] if f["level"] != "seen"]
+            d["findings"].append({"id": "F5", "level": "inferred", "claim": "c", "based_on": ["F3"],
+                                  "reasoning": "r"})
+            d["findings"][0]["based_on"] = ["F5"]
+        out = self.errors(cycle)
+        self.assertIn("finding F3: does not trace back to any seen finding", out)
+        self.assertIn("finding F5: does not trace back", out)
+
+    def test_unknown_needs_next_step_and_ids_unique(self):
+        self.assertIn("unknown requires next_step", self.errors(lambda d: d["findings"][3].update(next_step="")))
+        self.assertIn("duplicate finding id 'F1'", self.errors(lambda d: d["findings"][1].update(id="F1")))
+        self.assertIn("level must be one of", self.errors(lambda d: d["findings"][1].update(level="maybe")))
+
+
+class LedgerCliTests(unittest.TestCase):
+    def test_render_example(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            out = tmp / "report.md"
+            code, log = capture(ledger.main, "render", str(ROOT / "templates" / "ledger.example.json"),
+                                "-o", str(out))
+            self.assertEqual(code, 0, log)
+            md = out.read_text(encoding="utf-8")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        self.assertIn("已驗證 2 條、推論 1 條、未知 1 條", md)
+        self.assertIn("## Seen／已驗證", md)
+        self.assertIn("- 根據：F2", md)
+        self.assertIn("- 下一步：", md)
+        self.assertLess(md.index("## Seen"), md.index("## Inferred"))
+        self.assertLess(md.index("## Inferred"), md.index("## Unknown"))
+
+    def test_invalid_ledger_is_not_rendered(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            bad = copy.deepcopy(EXAMPLE)
+            bad["scope"]["basis"] = "competitor"
+            p = tmp / "bad.json"
+            p.write_text(json.dumps(bad), encoding="utf-8")
+            code, out = capture(ledger.main, "render", str(p))
+            self.assertEqual(code, 1)
+            self.assertNotIn("# 舊版記帳軟體", out)
+            p.write_text("{not json", encoding="utf-8")
+            code, _ = capture(ledger.main, "validate", str(p))
+            self.assertEqual(code, 2)
+            p.write_bytes('{"title": "舊"}'.encode("cp950"))  # 不是 UTF-8
+            code, out = capture(ledger.main, "validate", str(p))
+            self.assertEqual(code, 2)
+            self.assertIn("cannot read", out)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class LedgerJsonTests(unittest.TestCase):
+    def test_validate_json_ok(self):
+        code, out = capture(ledger.main, "validate", str(ROOT / "templates" / "ledger.example.json"), "--json")
+        self.assertEqual(code, 0, out)
+        data = json.loads(out)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["findings"], 4)
+        self.assertEqual(data["levels"], {"seen": 2, "inferred": 1, "unknown": 1})
+        self.assertEqual(data["scope"]["basis"], "data-recovery")
+
+    def test_validate_json_errors(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            bad = copy.deepcopy(EXAMPLE)
+            bad["scope"]["basis"] = "competitor"
+            p = tmp / "b.json"
+            p.write_text(json.dumps(bad), encoding="utf-8")
+            code, out = capture(ledger.main, "validate", str(p), "--json")
+            self.assertEqual(code, 1)
+            data = json.loads(out)
+            self.assertFalse(data["ok"])
+            self.assertTrue(any("basis" in e for e in data["errors"]))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+```
+
+`toolkit.json`:
+
+```json
+{
+  "use_cases": {
+    "own-software": "分析自己擁有或自己開發的軟體（遺失原始碼、除錯、稽核）",
+    "interoperability": "在法律允許的範圍內，讓自己的系統與合法取得的軟體或格式互通",
+    "data-recovery": "救援自己擁有的資料，把私有或過時格式轉成開放格式",
+    "defense": "資安防禦：分析可疑樣本、驗證自家產品的防護、經授權的測試",
+    "competitive-research": "競品黑箱架構調研：提取介面規格、離線快取機制與系統架構設計",
+    "legacy-modernization": "無原始碼老舊系統維護：分析遺失原始碼之組件以進行現代化重構與遷移"
+  },
+  "tools": [
+    {
+      "id": "rea",
+      "name": "REA (rea-agents)",
+      "repo": "https://github.com/morluto/rea",
+      "category": "MCP 總入口",
+      "use_cases": ["own-software", "interoperability", "data-recovery", "defense", "competitive-research", "legacy-modernization"],
+      "detect": {"commands": ["rea-agents", "rea"], "version_args": ["--version"]},
+      "requires": [{"command": "node", "version_args": ["--version"], "min_version": "22.19", "label": "Node.js 22.19+"}],
+      "install": {"any": "npx rea-agents setup"},
+      "note": "本身不含反編譯器，是把本機已裝的分析工具包成單一 MCP 服務。"
+    },
+    {
+      "id": "ghidra",
+      "name": "Ghidra",
+      "repo": "https://github.com/NationalSecurityAgency/ghidra",
+      "category": "原生二進位反編譯",
+      "use_cases": ["own-software", "interoperability", "data-recovery", "defense", "legacy-modernization"],
+      "detect": {
+        "env": "GHIDRA_INSTALL_DIR",
+        "env_files": ["support/analyzeHeadless.bat", "support/analyzeHeadless"],
+        "commands": ["analyzeHeadless"]
+      },
+      "requires": [{"command": "java", "version_args": ["-version"], "min_version": "21", "label": "JDK 21+"}],
+      "install": {"any": "從 GitHub Releases 下載解壓，設定環境變數 GHIDRA_INSTALL_DIR 指向解壓目錄"},
+      "note": "JDK 版本需求以該版 Ghidra 的官方安裝說明為準。"
+    },
+    {
+      "id": "ghidramcp",
+      "name": "GhidraMCP",
+      "repo": "https://github.com/LaurieWired/GhidraMCP",
+      "category": "Ghidra 的 MCP 橋接",
+      "use_cases": ["own-software", "interoperability", "defense", "legacy-modernization"],
+      "detect": {"manual": "Ghidra 外掛，需在 Ghidra 的 File → Install Extensions 確認"},
+      "install": {"any": "依該 repo README 安裝 Ghidra 擴充與 MCP bridge"}
+    },
+    {
+      "id": "imhex",
+      "name": "ImHex",
+      "repo": "https://github.com/WerWolv/ImHex",
+      "category": "十六進位編輯與格式解析",
+      "use_cases": ["own-software", "data-recovery", "defense", "competitive-research"],
+      "detect": {"commands": ["imhex"], "version_args": ["--version"]},
+      "install": {"windows": "winget install WerWolv.ImHex", "any": "從 GitHub Releases 下載"}
+    },
+    {
+      "id": "mitmproxy",
+      "name": "mitmproxy",
+      "repo": "https://github.com/mitmproxy/mitmproxy",
+      "category": "HTTP(S) 流量檢視",
+      "use_cases": ["own-software", "interoperability", "defense", "competitive-research"],
+      "detect": {"commands": ["mitmdump", "mitmproxy"], "version_args": ["--version"]},
+      "install": {"any": "pipx install mitmproxy"},
+      "note": "只攔截自己的裝置與自己有權檢視的流量。"
+    },
+    {
+      "id": "ilspy",
+      "name": "ILSpy (ilspycmd)",
+      "repo": "https://github.com/icsharpcode/ILSpy",
+      "category": ".NET 反編譯",
+      "use_cases": ["own-software", "interoperability", "data-recovery", "defense", "competitive-research", "legacy-modernization"],
+      "detect": {"commands": ["ilspycmd"], "version_args": ["--version"]},
+      "requires": [{"command": "dotnet", "version_args": ["--version"], "label": ".NET SDK"}],
+      "install": {"any": "dotnet tool install --global ilspycmd"}
+    },
+    {
+      "id": "frida",
+      "name": "Frida",
+      "repo": "https://github.com/frida/frida",
+      "category": "動態插樁",
+      "use_cases": ["own-software", "defense", "competitive-research"],
+      "detect": {"commands": ["frida"], "version_args": ["--version"]},
+      "install": {"any": "pipx install frida-tools"}
+    },
+    {
+      "id": "android-re-skill",
+      "name": "Android RE Skill",
+      "repo": "https://github.com/SimoneAvogadro/android-reverse-engineering-skill",
+      "category": "Android APK 分析流程（Agent Skill）",
+      "use_cases": ["own-software", "defense", "competitive-research"],
+      "detect": {"manual": "Agent Skill，依你用的 agent 確認是否已安裝"},
+      "requires": [
+        {"command": "jadx", "version_args": ["--version"], "label": "jadx"},
+        {"command": "apktool", "version_args": ["--version"], "label": "apktool"}
+      ],
+      "install": {"any": "依該 repo README 安裝 skill；jadx 與 apktool 從各自的 GitHub Releases 安裝"}
+    },
+    {
+      "id": "universal-modder",
+      "name": "Universal Modder",
+      "repo": "https://github.com/rehan-remade/universal-modder",
+      "category": "遊戲模組流程（Agent Skill）",
+      "use_cases": ["own-software", "interoperability"],
+      "detect": {"manual": "Agent Skill，依你用的 agent 確認是否已安裝"},
+      "install": {"any": "依該 repo README 安裝"},
+      "note": "只用於條款允許模組的遊戲，不用於線上對戰或繞過防作弊。"
+    },
+    {
+      "id": "cpp2il",
+      "name": "Cpp2IL",
+      "repo": "https://github.com/SamboyCoding/Cpp2IL",
+      "category": "Unity IL2CPP 還原",
+      "use_cases": ["own-software", "interoperability", "data-recovery", "legacy-modernization"],
+      "detect": {"commands": ["Cpp2IL", "cpp2il"], "version_args": ["--help"]},
+      "install": {"any": "從 GitHub Releases 下載單一執行檔並加入 PATH"}
+    }
+  ]
+}
+
+```
+
+`tools/check_dependency_freshness.py`:
+
+```py
+"""Compare declared dependency floors against their current upstream releases.
+
+Dependabot follows the *lock*: it proposes the next version one pull request at a time.
+It never answers "how far behind is what we *declare*, across every declaration in the
+repository?". This reads the declarations this repository owns, asks the package registry
+(and, for pinned GitHub Actions, the Releases API) for the current release, and writes a
+Markdown report. Nothing here inspects an installed environment or edits a file: a newer
+release is a prompt to read the changelog and run the gate, not a merge.
+
+Which declarations are read is the ``ECOSYSTEMS`` tuple below (``pypi``, ``npm``,
+``cargo``, ``go``) plus, always, the ``uses:`` pins in ``.github/workflows/*.yml``.
+
+The comparison is made at the precision the declaration commits to:
+
+* ``>=10`` or ``v7.0.1`` compare on exactly the segments written (major, or all three);
+* a caret range (``^5.6.1``, Cargo's bare ``"1.10"``) commits to the compatible series, so
+  it compares on the major segment, or major.minor while the major is ``0``;
+* a tilde range (``~5.8.3``) compares on major.minor;
+* Go requirements compare on major.minor.
+
+A declaration with no numeric floor (``*``, ``latest``, a branch such as ``@stable``, a
+path or workspace reference) has nothing to compare and is listed as ``NO FLOOR``.
+
+Two honest exits for a red line, neither of which is "raise the floor to go green":
+
+* ``# freshness-hold: <reason>`` on the declaring line (Actions, requirements files,
+  TOML manifests, ``go.mod`` with ``//``): a standing policy, never expires.
+* ``.github/dependency-deferrals.json`` with ``deferredLatest`` and ``reason``: reviewed
+  but not this month. It expires by itself once the registry passes that release.
+
+    python tools/check_dependency_freshness.py --output report.md --github-output
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import time
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+USER_AGENT = "ai-reverse-engineering-toolkit-dependency-freshness"
+
+# Declarations read besides the workflow pins. This toolkit runs on the Python standard
+# library only (no requirements file, no pyproject), so the pinned Actions are its only
+# declared dependencies and no registry ecosystem is read. Keep this in step with the
+# ecosystems in `.github/dependabot.yml`, and with the manifests named below.
+ECOSYSTEMS: tuple[str, ...] = ()
+NPM_MANIFESTS: tuple[str, ...] = ()
+CARGO_MANIFESTS: tuple[str, ...] = ()
+GO_MANIFESTS: tuple[str, ...] = ()
+
+HOLD_MARKER = "freshness-hold:"
+DEFERRALS_PATH = REPO_ROOT / ".github" / "dependency-deferrals.json"
+
+_REQUIREMENT_RE = re.compile(r"^([A-Za-z0-9_.-]+)(?:\[[^\]]+\])?\s*(.*)$")
+_MINIMUM_RE = re.compile(r"(>=|>|==|~=)\s*([0-9][0-9A-Za-z.!+_-]*)")
+_RELEASE_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)*")
+_RANGE_RE = re.compile(r"^(\^|~|>=|>|=)?\s*v?([0-9]+(?:\.[0-9]+)*)")
+# `owner/repo`, optionally followed by a sub-path: `github/codeql-action/init` is one
+# action published from a directory of `github/codeql-action`.
+_USES_RE = re.compile(
+    r"^\s*(?:-\s*)?uses:\s*([\w.\-]+/[\w.\-]+(?:/[\w.\-]+)*)@([0-9a-fA-F]{40}|\S+)"
+    r"(?:[ \t]*#[ \t]*(.*))?[ \t]*$",
+    re.MULTILINE,
+)
+_HOLD_NAME_RE = re.compile(r"^\s*(?:require\s+)?[\"']?([A-Za-z0-9_.@/\-]+)")
+LOCAL_SPECS = ("workspace:", "file:", "link:", "portal:")
+_PSEUDO_VERSION_RE = re.compile(r"-\d{14}-")
+
+_CRATES_MIN_INTERVAL = 1.05  # crates.io asks crawlers for at most one request a second
+_last_crates_request = 0.0
+
+
+class DependencyCheckError(RuntimeError):
+    """Raised when a declaration file cannot be read."""
+
+
+# --------------------------------------------------------------------------- versions
+
+
+def release_key(version: str) -> tuple[int, ...] | None:
+    """The numeric release segment of a version, or None when it has none.
+
+    Pre-release and local suffixes are dropped, so 7.0.0rc1 and 7.0.0 rank the same.
+    That is precise enough to answer "has the declared floor aged?".
+    """
+    match = _RELEASE_RE.match(version.strip().lstrip("vV"))
+    if not match:
+        return None
+    return tuple(int(part) for part in match.group(0).split("."))
+
+
+def is_newer_version(latest: str, declared: str) -> bool:
+    """Is `latest` newer than `declared`, at the precision `declared` states?"""
+    latest_key = release_key(latest)
+    declared_key = release_key(declared)
+    if latest_key is None or declared_key is None:
+        return False
+    depth = len(declared_key)
+    padded = latest_key + (0,) * (depth - len(latest_key))
+    return padded[:depth] > declared_key
+
+
+def range_floor(spec: str, bare_is_caret: bool) -> str:
+    """The floor a npm or Cargo version range commits to, truncated to its precision.
+
+    Returns "" when the range names no version to compare (`*`, `latest`, `workspace:*`,
+    a path, a git URL, an alias).
+    """
+    text = spec.strip()
+    if not text or text[0] in "*<" or text.lower() in {"latest", "next", "x"}:
+        return ""
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", text):  # workspace: file: git+ https: npm: ...
+        return ""
+    match = _RANGE_RE.match(text)
+    if not match:
+        return ""
+    op, number = match.group(1), match.group(2)
+    parts = number.split(".")
+    caret = op == "^" or (op is None and bare_is_caret)
+    if caret:
+        depth = 2 if parts[0] == "0" and len(parts) >= 2 else 1
+    elif op == "~":
+        depth = min(2, len(parts))
+    else:
+        depth = len(parts)
+    return ".".join(parts[:depth])
+
+
+# ------------------------------------------------------------------- shared plumbing
+
+
+def scan_holds(text: str) -> dict[str, str]:
+    """`{package name: reason}` for every line carrying a `freshness-hold:` comment."""
+    holds: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        if HOLD_MARKER not in raw_line:
+            continue
+        head, _, reason = raw_line.partition(HOLD_MARKER)
+        head = head.rstrip().rstrip("#").rstrip().removesuffix("//").rstrip()
+        match = _HOLD_NAME_RE.match(head)
+        if match and reason.strip():
+            holds[match.group(1).lower()] = reason.strip()
+    return holds
+
+
+def _package(
+    name: str, minimum: str, requirement: str, source: str, kind: str, hold: str = ""
+) -> dict[str, str]:
+    return {
+        "name": name,
+        "minimum": minimum,
+        "requirement": requirement,
+        "source": source,
+        "hold": hold,
+        "kind": kind,
+    }
+
+
+def _merge(packages: list[dict[str, str]]) -> list[dict[str, str]]:
+    """One row per distinct declaration; the same one in two files lists both sources."""
+    merged: dict[tuple[str, str], dict[str, str]] = {}
+    for package in packages:
+        key = (package["name"].lower(), package["requirement"])
+        existing = merged.get(key)
+        if existing is None:
+            merged[key] = dict(package)
+        elif package["source"] not in existing["source"].split(", "):
+            existing["source"] += f", {package['source']}"
+    return sorted(merged.values(), key=lambda p: (p["name"].lower(), p["requirement"]))
+
+
+def _load_toml(path: Path) -> dict[str, object]:
+    try:
+        import tomllib  # Python 3.11+; the freshness workflow runs on 3.12
+    except ImportError as exc:  # pragma: no cover - only on an old local interpreter
+        raise DependencyCheckError("reading TOML needs Python 3.11 or newer") from exc
+    try:
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise DependencyCheckError(f"cannot read {path.name}: {exc}") from exc
+
+
+def _existing(root: Path, names: tuple[str, ...], what: str) -> list[Path]:
+    found = [root / name for name in names if (root / name).is_file()]
+    if not found:
+        raise DependencyCheckError(f"missing {what} manifest: {', '.join(names)}")
+    return found
+
+
+# ------------------------------------------------------------------------------ pypi
+
+
+def parse_requirement(raw: str, source: str, hold: str = "") -> dict[str, str] | None:
+    """One PEP 508 line -> a package row, or None for a blank/option line."""
+    line = raw.split("#", 1)[0].strip()
+    if not line or line.startswith("-"):
+        return None
+    head = line.split(";", 1)[0].strip()
+    match = _REQUIREMENT_RE.match(head)
+    if not match:
+        return None
+    name, specifiers = match.groups()
+    minimum = _MINIMUM_RE.search(specifiers)
+    return _package(name, minimum.group(2) if minimum else "", line, source, "pypi", hold)
+
+
+def parse_requirements(text: str, source: str) -> list[dict[str, str]]:
+    packages = []
+    for raw_line in text.splitlines():
+        comment = raw_line.split("#", 1)[1].strip() if "#" in raw_line else ""
+        hold = comment[len(HOLD_MARKER) :].strip() if comment.startswith(HOLD_MARKER) else ""
+        package = parse_requirement(raw_line, source, hold)
+        if package:
+            packages.append(package)
+    return packages
+
+
+def load_pypi(root: Path = REPO_ROOT) -> list[dict[str, str]]:
+    packages: list[dict[str, str]] = []
+    files = sorted(root.glob("requirements*.txt"))
+    pyproject = root / "pyproject.toml"
+    if not files and not pyproject.is_file():
+        raise DependencyCheckError("missing Python manifest: requirements*.txt or pyproject.toml")
+    for path in files:
+        packages += parse_requirements(path.read_text(encoding="utf-8"), path.name)
+    if pyproject.is_file():
+        data = _load_toml(pyproject)
+        holds = scan_holds(pyproject.read_text(encoding="utf-8"))
+        project = data.get("project")
+        project = project if isinstance(project, dict) else {}
+        groups: list[object] = [project.get("dependencies", [])]
+        for table in (project.get("optional-dependencies"), data.get("dependency-groups")):
+            if isinstance(table, dict):
+                groups += list(table.values())
+        for group in groups:
+            for entry in group if isinstance(group, list) else []:
+                if not isinstance(entry, str):
+                    continue  # `{include-group = ...}`
+                package = parse_requirement(entry, "pyproject.toml")
+                if package:
+                    package["hold"] = holds.get(package["name"].lower(), "")
+                    packages.append(package)
+    return _merge(packages)
+
+
+def fetch_pypi_version(package_name: str, timeout: float = 10.0) -> str | None:
+    quoted = urllib.parse.quote(package_name, safe="")
+    payload = _get_json(f"https://pypi.org/pypi/{quoted}/json", timeout=timeout)
+    info = payload.get("info") if isinstance(payload, dict) else None
+    version = info.get("version") if isinstance(info, dict) else None
+    return str(version) if version else None
+
+
+# ------------------------------------------------------------------------------- npm
+
+
+def load_npm(root: Path = REPO_ROOT) -> list[dict[str, str]]:
+    packages: list[dict[str, str]] = []
+    for path in _existing(root, NPM_MANIFESTS, "npm"):
+        rel = path.relative_to(root).as_posix()
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise DependencyCheckError(f"cannot read {rel}: {exc}") from exc
+        for section in ("dependencies", "devDependencies", "optionalDependencies"):
+            for name, spec in (data.get(section) or {}).items():
+                spec = str(spec)
+                if spec.startswith(LOCAL_SPECS):
+                    continue  # a sibling in this repository, not a registry dependency
+                floor = range_floor(spec, False)
+                packages.append(_package(name, floor, f"{name}@{spec}", rel, "npm"))
+    return _merge(packages)
+
+
+def fetch_npm_version(package_name: str, timeout: float = 10.0) -> str | None:
+    quoted = urllib.parse.quote(package_name, safe="@")
+    payload = _get_json(f"https://registry.npmjs.org/{quoted}/latest", timeout=timeout)
+    version = payload.get("version") if isinstance(payload, dict) else None
+    return str(version) if version else None
+
+
+# ----------------------------------------------------------------------------- cargo
+
+
+def load_cargo(root: Path = REPO_ROOT) -> list[dict[str, str]]:
+    packages: list[dict[str, str]] = []
+    for path in _existing(root, CARGO_MANIFESTS, "Cargo"):
+        rel = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8")
+        holds = scan_holds(text)
+        data = _load_toml(path)
+        tables: list[object] = [
+            data.get("dependencies"),
+            data.get("dev-dependencies"),
+            data.get("build-dependencies"),
+        ]
+        targets = data.get("target")
+        if isinstance(targets, dict):
+            for target in targets.values():
+                if isinstance(target, dict):
+                    tables += [target.get("dependencies"), target.get("build-dependencies")]
+        for table in tables:
+            if not isinstance(table, dict):
+                continue
+            for name, spec in table.items():
+                if isinstance(spec, dict):
+                    if "path" in spec or ("git" in spec and "version" not in spec):
+                        continue
+                    version = spec.get("version")
+                    package_name = str(spec.get("package", name))
+                else:
+                    version, package_name = spec, name
+                if not isinstance(version, str):
+                    continue
+                packages.append(
+                    _package(
+                        package_name,
+                        range_floor(version, True),
+                        f"{package_name} = {version}",
+                        rel,
+                        "cargo",
+                        holds.get(str(name).lower(), ""),
+                    )
+                )
+    return _merge(packages)
+
+
+def fetch_crate_version(crate_name: str, timeout: float = 10.0) -> str | None:
+    global _last_crates_request
+    wait = _CRATES_MIN_INTERVAL - (time.monotonic() - _last_crates_request)
+    if wait > 0:
+        time.sleep(wait)
+    _last_crates_request = time.monotonic()
+    quoted = urllib.parse.quote(crate_name, safe="")
+    payload = _get_json(f"https://crates.io/api/v1/crates/{quoted}", timeout=timeout)
+    crate = payload.get("crate") if isinstance(payload, dict) else None
+    if not isinstance(crate, dict):
+        return None
+    version = crate.get("max_stable_version") or crate.get("max_version")
+    return str(version) if version else None
+
+
+# ------------------------------------------------------------------------------- go
+
+
+def load_go(root: Path = REPO_ROOT) -> list[dict[str, str]]:
+    packages: list[dict[str, str]] = []
+    for path in _existing(root, GO_MANIFESTS, "go.mod"):
+        rel = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8")
+        holds = scan_holds(text)
+        in_block = False
+        for raw_line in text.splitlines():
+            stripped = raw_line.strip()
+            if stripped.startswith("require ("):
+                in_block = True
+                continue
+            if in_block and stripped.startswith(")"):
+                in_block = False
+                continue
+            if in_block:
+                entry = stripped
+            elif stripped.startswith("require "):
+                entry = stripped[len("require ") :].strip()
+            else:
+                continue
+            if "// indirect" in entry:
+                continue
+            match = re.match(r"^([^\s()]+)\s+(v[0-9][^\s]*)", entry)
+            if not match:
+                continue
+            module, version = match.groups()
+            floor = "" if _PSEUDO_VERSION_RE.search(version) else version
+            key = release_key(floor) if floor else None
+            minimum = ".".join(str(part) for part in key[:2]) if key else ""
+            hold = holds.get(module.lower(), "")
+            packages.append(_package(module, minimum, f"{module} {version}", rel, "go", hold))
+    return _merge(packages)
+
+
+def _go_escape(module: str) -> str:
+    """The module proxy protocol writes each upper-case letter as `!` + lower-case."""
+    return re.sub(r"[A-Z]", lambda m: "!" + m.group(0).lower(), module)
+
+
+def fetch_go_version(module: str, timeout: float = 10.0) -> str | None:
+    quoted = urllib.parse.quote(_go_escape(module), safe="/")
+    payload = _get_json(f"https://proxy.golang.org/{quoted}/@latest", timeout=timeout)
+    version = payload.get("Version") if isinstance(payload, dict) else None
+    return str(version).lstrip("vV") if version else None
+
+
+# ------------------------------------------------------------------- GitHub Actions
+
+
+def parse_workflow_actions(text: str, source: str) -> list[dict[str, str]]:
+    """Every `uses: owner/repo@<ref> # vX.Y.Z` declaration in a workflow file."""
+    packages = []
+    for match in _USES_RE.finditer(text):
+        action, ref, comment = match.group(1), match.group(2), (match.group(3) or "").strip()
+        hold = comment[len(HOLD_MARKER) :].strip() if comment.startswith(HOLD_MARKER) else ""
+        # A pinned SHA carries its declared version in the trailing comment (`# v7.0.1`);
+        # a floating tag (`@v6`) carries it in the ref itself.
+        version_source = comment if comment else ref
+        version_match = _RELEASE_RE.match(version_source.lstrip("vV")) if not hold else None
+        minimum = version_match.group(0) if version_match else ""
+        packages.append(
+            _package(
+                action, minimum, f"{action}@{comment or ref[:12]}", source, "github-action", hold
+            )
+        )
+    return packages
+
+
+def load_workflow_actions(root: Path = REPO_ROOT) -> list[dict[str, str]]:
+    workflows_dir = root / ".github" / "workflows"
+    if not workflows_dir.is_dir():
+        raise DependencyCheckError("missing .github/workflows directory")
+    packages: list[dict[str, str]] = []
+    for path in sorted([*workflows_dir.glob("*.yml"), *workflows_dir.glob("*.yaml")]):
+        packages += parse_workflow_actions(path.read_text(encoding="utf-8"), path.name)
+    return _merge(packages)
+
+
+def action_repository(action_name: str) -> str:
+    """The `owner/repo` that publishes an action, dropping any sub-path."""
+    owner, _, rest = action_name.partition("/")
+    return f"{owner}/{rest.split('/', 1)[0]}" if rest else action_name
+
+
+def fetch_github_release(action_name: str, timeout: float = 10.0) -> str | None:
+    """The latest release tag for an action, or None when it cannot be read.
+
+    The token matters: anonymous api.github.com allows 60 requests an hour per address,
+    shared by hosted runners, and past it every lookup returns 403 -- which reads as
+    "latest unknown" on every row at once. `GITHUB_TOKEN` or `GH_TOKEN` is sent when set.
+    """
+    quoted = urllib.parse.quote(action_repository(action_name), safe="/")
+    headers = {"Accept": "application/vnd.github+json"}
+    token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    payload = _get_json(
+        f"https://api.github.com/repos/{quoted}/releases/latest", headers, timeout
+    )
+    tag = str(payload.get("tag_name") or "") if isinstance(payload, dict) else ""
+    if release_key(tag) is not None:
+        return tag.lstrip("vV")
+    # `github/codeql-action` tags its latest *release* `codeql-bundle-v2.27.0` (the bundle),
+    # while the action moves on `v4.x.y` tags; comparing against the bundle tag reads as a
+    # false green. Fall back to the highest version tag.
+    tags = _get_json(f"https://api.github.com/repos/{quoted}/tags?per_page=100", headers, timeout)
+    if not isinstance(tags, list):
+        return None
+    best: tuple[tuple[int, ...], str] | None = None
+    for entry in tags:
+        name = str(entry.get("name") or "") if isinstance(entry, dict) else ""
+        key = release_key(name)
+        if key is None or not name.lstrip("vV")[:1].isdigit():
+            continue
+        if best is None or key > best[0]:
+            best = (key, name.lstrip("vV"))
+    return best[1] if best else None
+
+
+def _get_json(
+    url: str, headers: dict[str, str] | None = None, timeout: float = 10.0
+) -> dict[str, object] | list[object] | None:
+    request = urllib.request.Request(
+        url,
+        headers={"Accept": "application/json", "User-Agent": USER_AGENT, **(headers or {})},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+            payload = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return None
+    return payload if isinstance(payload, dict | list) else None
+
+
+# ------------------------------------------------------------------- deferrals, rows
+
+
+def load_deferrals(path: Path = DEFERRALS_PATH) -> dict[str, tuple[str, str]]:
+    """Read reviewed-but-not-now decisions: package -> (reviewed release, reason).
+
+    A deferral says "we looked, and not this month", which must not outlive the release
+    it was made against. `deferredLatest` is what makes it expire by itself; an entry
+    without it (or without a reason) is ignored.
+    """
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8")).get("deferrals", {})
+    except (OSError, ValueError):
+        return {}
+    deferrals: dict[str, tuple[str, str]] = {}
+    for name, entry in (entries or {}).items():
+        if not isinstance(entry, dict):
+            continue
+        latest = str(entry.get("deferredLatest", "")).strip()
+        reason = str(entry.get("reason", "")).strip()
+        if latest and reason:
+            deferrals[name.lower()] = (latest, reason)
+    return deferrals
+
+
+def collect_status(
+    packages: list[dict[str, str]],
+    fetch: Callable[[str], str | None],
+    deferrals: dict[str, tuple[str, str]] | None = None,
+) -> list[dict[str, object]]:
+    deferrals = deferrals if deferrals is not None else load_deferrals()
+    rows: list[dict[str, object]] = []
+    for package in packages:
+        minimum = package["minimum"]
+        if not minimum:
+            # Nothing to compare: not a failure, and not worth a registry request.
+            rows.append(
+                {
+                    **package,
+                    "latest": "-",
+                    "outdated": False,
+                    "check_failed": False,
+                    "no_floor": True,
+                    "deferred_reason": "",
+                }
+            )
+            continue
+        latest = fetch(package["name"])
+        reviewed, reason = deferrals.get(package["name"].lower(), ("", ""))
+        deferred = bool(reviewed and latest and not is_newer_version(latest, reviewed))
+        rows.append(
+            {
+                **package,
+                "latest": latest or "unknown",
+                "outdated": bool(latest and is_newer_version(latest, minimum)),
+                "check_failed": latest is None,
+                "no_floor": False,
+                "deferred_reason": reason if deferred else "",
+            }
+        )
+    return rows
+
+
+def needs_review(row: dict[str, object]) -> bool:
+    """An aged floor still counts unless a hold or a live deferral covers it."""
+    return bool(row["outdated"]) and not row.get("hold") and not row.get("deferred_reason")
+
+
+def _render_table(rows: list[dict[str, object]], empty_note: str) -> list[str]:
+    lines = [
+        "| Package | Declared in | Requirement | Latest | Status |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        if row["check_failed"]:
+            status = "CHECK FAILED"
+        elif row.get("no_floor"):
+            status = "NO FLOOR (not compared)"
+        elif row.get("hold") and row["outdated"]:
+            status = f"HELD: {row['hold']}"
+        elif row.get("deferred_reason") and row["outdated"]:
+            status = f"DEFERRED at {row['latest']}: {row['deferred_reason']}"
+        elif row["outdated"]:
+            status = "REVIEW UPDATE"
+        else:
+            status = "OK"
+        lines.append(
+            f"| `{row['name']}` | `{row['source']}` | `{row['requirement']}` | "
+            f"`{row['latest']}` | {status} |"
+        )
+    if not rows:
+        lines.append(f"| - | - | - | - | {empty_note} |")
+    return lines
+
+
+SECTION_TITLES = {
+    "pypi": "Python packages (PyPI)",
+    "npm": "npm packages (registry.npmjs.org)",
+    "cargo": "Rust crates (crates.io)",
+    "go": "Go modules (proxy.golang.org)",
+    "github-action": "GitHub Actions (pinned in .github/workflows/)",
+}
+
+
+def render_markdown(
+    sections: dict[str, list[dict[str, object]]], error: str | None = None
+) -> str:
+    lines = ["# Dependency freshness report", ""]
+    if error:
+        lines.extend(["## Check failed", "", f"```text\n{error}\n```", ""])
+        return "\n".join(lines)
+    for kind, rows in sections.items():
+        lines.extend([f"## {SECTION_TITLES[kind]}", ""])
+        lines.extend(_render_table(rows, "none declared"))
+        lines.append("")
+    lines.extend(
+        [
+            "Declared floors are compared with the current release at the precision each",
+            "declaration states. The installed environment is not inspected and no file is",
+            "edited by this check.",
+            "",
+            "## Review policy",
+            "",
+            "1. Read the release notes, then run the repository gate before raising anything.",
+            "2. Repin a GitHub Action by its new commit SHA with a `# vX.Y.Z` comment; do not",
+            "   switch a pinned SHA back to a floating tag.",
+            "3. Raising a floor only to silence this report is not an exit: a declaration is a",
+            "   compatibility promise. When the floor really must stay, record why:",
+            "   `# freshness-hold: <why>` on the declaring line for a standing policy, or an",
+            "   entry in `.github/dependency-deferrals.json` with `deferredLatest` for",
+            '   "reviewed, not now" (it expires once the registry passes that release).',
+            "",
+        ]
+    )
+    return "\n".join(lines)
+
+
+def write_github_output(sections: dict[str, list[dict[str, object]]], report_path: Path) -> None:
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if not output_path:
+        return
+    rows = [row for section in sections.values() for row in section]
+    outdated = any(needs_review(row) for row in rows)
+    check_failed = not rows or any(bool(row["check_failed"]) for row in rows)
+    with open(output_path, "a", encoding="utf-8") as output:
+        output.write(f"outdated={'true' if outdated else 'false'}\n")
+        output.write(f"check_failed={'true' if check_failed else 'false'}\n")
+        output.write(f"needs_attention={'true' if outdated or check_failed else 'false'}\n")
+        output.write(f"report_path={report_path.as_posix()}\n")
+
+
+Loader = Callable[[Path], list[dict[str, str]]]
+Fetcher = Callable[[str], str | None]
+
+
+def collect_sections(root: Path = REPO_ROOT) -> dict[str, list[dict[str, object]]]:
+    deferrals = load_deferrals()
+    loaders: dict[str, tuple[Loader, Fetcher]] = {
+        "pypi": (load_pypi, fetch_pypi_version),
+        "npm": (load_npm, fetch_npm_version),
+        "cargo": (load_cargo, fetch_crate_version),
+        "go": (load_go, fetch_go_version),
+    }
+    sections: dict[str, list[dict[str, object]]] = {}
+    for kind in ECOSYSTEMS:
+        load, fetch = loaders[kind]
+        sections[kind] = collect_status(load(root), fetch, deferrals)
+    sections["github-action"] = collect_status(
+        load_workflow_actions(root), fetch_github_release, deferrals
+    )
+    return sections
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", default="dependency-freshness-report.md")
+    parser.add_argument(
+        "--github-output", action="store_true", help="Write status fields to GITHUB_OUTPUT"
+    )
+    parser.add_argument(
+        "--strict", action="store_true", help="Return non-zero when a declared floor has aged."
+    )
+    args = parser.parse_args()
+
+    sections: dict[str, list[dict[str, object]]] = {}
+    error: str | None = None
+    try:
+        sections = collect_sections()
+    except DependencyCheckError as exc:
+        error = str(exc)
+
+    report = render_markdown(sections, error)
+    output_path = Path(args.output)
+    output_path.write_text(report, encoding="utf-8")
+    print(report)
+
+    if args.github_output:
+        write_github_output(sections, output_path)
+    if error:
+        return 2
+    rows = [row for section in sections.values() for row in section]
+    if args.strict and (not rows or any(needs_review(r) or bool(r["check_failed"]) for r in rows)):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+```
+
+`tools/check_links.py`:
+
+```py
+#!/usr/bin/env python3
+"""Check every relative link in the repository's Markdown.
+
+This repo is mostly documentation, and it is documentation that points at itself:
+five edition directories, each with its own README, docs, plugin skill and
+reference files, all cross-linking to the root and to each other. Moving or
+renaming a file breaks those links silently -- nothing fails, the link just stops
+resolving, and the next reader finds a 404 instead of the contract they were sent
+to read.
+
+Only relative links are checked. External URLs are left to a human: this must
+stay offline and deterministic so it can sit inside the canonical gate.
+
+    python tools/check_links.py
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import unquote
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Target: <angle form with spaces> or a run that may hold balanced (parentheses); optional title.
+TARGET = r"""(<[^>\n]*>|(?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"]*"|'[^']*'))?"""
+LINK_PATTERN = re.compile(r"(?<!!)\[[^\]]*\]\(\s*" + TARGET + r"\s*\)")
+IMAGE_PATTERN = re.compile(r"!\[[^\]]*\]\(\s*" + TARGET + r"\s*\)")
+FENCE_PATTERN = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+INLINE_CODE_PATTERN = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
+HTML_SRC_PATTERN = re.compile(r"""(?is)<img[^>]+src=["']([^"']+)["']""")
+
+SKIP_PREFIXES = ("http://", "https://", "mailto:", "tel:", "#", "$")
+
+# Generated by the scheduled checks into the workspace, never committed.
+SKIP_NAMES = {
+    "upstream-review-report.md",
+    "dependency-freshness-report.md",
+}
+
+
+def iter_documents() -> list[Path]:
+    """Every tracked or non-ignored new Markdown file.
+
+    `git ls-files` rather than a glob: it inherits `.gitignore`, so a local
+    ignored scratch file stays outside the gate; new source docs are checked.
+    """
+    result = subprocess.run(
+        # -z: otherwise git quotes non-ASCII names ("æ.md") and the path no longer exists.
+        ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.md"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if result.returncode != 0:
+        return sorted(
+            path for path in ROOT.rglob("*.md") if ".git" not in path.parts
+        )
+    return sorted(
+        ROOT / name
+        for name in result.stdout.split("\0")
+        # A tracked file deleted from the working tree is still listed by --cached.
+        if name and Path(name).name not in SKIP_NAMES and (ROOT / name).is_file()
+    )
+
+
+def missing_target(path: Path, target: str) -> str | None:
+    """Return a description of the broken link, or None when it resolves."""
+    target = target.strip()
+    if target.startswith("<") and ">" in target:
+        target = target[1:target.index(">")]  # angle form: spaces belong to the path
+        path_part = target
+    else:
+        # A link may carry a title: [text](./file.md "Title").
+        path_part = target.split()[0] if target.split() else ""
+    if not path_part or path_part.startswith(SKIP_PREFIXES):
+        return None
+    file_part = unquote(path_part.split("#", 1)[0])
+    if not file_part:
+        return None
+    resolved = (path.parent / file_part).resolve()
+    if resolved.exists():
+        return None
+    try:
+        shown = resolved.relative_to(ROOT)
+    except ValueError:
+        shown = resolved
+    return f"{target} -> missing {shown}"
+
+
+def strip_code(text: str) -> str:
+    """Drop fenced blocks and inline code: Markdown shown as an example is not a link."""
+    kept: list[str] = []
+    fence = ""
+    for line in text.splitlines():
+        m = FENCE_PATTERN.match(line)
+        if fence:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line.strip().strip(fence[0]):
+                fence = ""
+        elif m:
+            fence = m.group(1)
+        else:
+            kept.append(INLINE_CODE_PATTERN.sub("", line))
+    return "\n".join(kept)
+
+
+def check_document(path: Path) -> list[str]:
+    problems: list[str] = []
+    text = strip_code(path.read_text(encoding="utf-8"))
+    for pattern in (LINK_PATTERN, IMAGE_PATTERN, HTML_SRC_PATTERN):
+        for match in pattern.finditer(text):
+            problem = missing_target(path, match.group(1))
+            if problem:
+                problems.append(problem)
+    return problems
+
+
+def main() -> int:
+    documents = iter_documents()
+    if not documents:
+        print("FAIL: no Markdown source files were found")
+        return 1
+
+    failures = 0
+    for path in documents:
+        relative = path.relative_to(ROOT)
+        problems = check_document(path)
+        if problems:
+            failures += 1
+            for problem in problems:
+                print(f"FAIL {relative}: {problem}")
+        else:
+            print(f"OK   {relative}")
+
+    print(f"\n{len(documents)} Markdown files checked, {failures} with broken links.")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+```
+
+`tools/dev_check.ps1`:
+
+```ps1
+[CmdletBinding()]
+param(
+    [string]$BaseRef
+)
+
+# Windows canonical gate: unit tests, Markdown relative links, whitespace.
+$ErrorActionPreference = 'Stop'
+$repoRoot = Split-Path -Parent $PSScriptRoot
+
+function Invoke-Gate {
+    param([string]$Name, [scriptblock]$Command)
+    Write-Host "==> $Name"
+    & $Command
+    if ($LASTEXITCODE -ne 0) { throw "$Name failed with exit code $LASTEXITCODE." }
+}
+
+$python = @('python', 'python3') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+if (-not $python) { throw 'python is required on PATH.' }
+
+Invoke-Gate 'Unit tests' { & $python -m unittest discover -s (Join-Path $repoRoot 'tests') -p 'test_*.py' }
+Invoke-Gate 'Markdown relative links' { & $python (Join-Path $repoRoot 'tools/check_links.py') }
+Invoke-Gate 'git diff --check (unstaged)' { git -C $repoRoot diff --check }
+Invoke-Gate 'git diff --cached --check (staged)' { git -C $repoRoot diff --cached --check }
+
+if (-not [string]::IsNullOrWhiteSpace($BaseRef) -and $BaseRef -notmatch '^0+$') {
+    $baseCommit = (& git -C $repoRoot rev-parse --verify "$BaseRef^{commit}" 2>$null | Select-Object -First 1)
+    if ($LASTEXITCODE -eq 0 -and $baseCommit) {
+        Invoke-Gate "git diff --check $baseCommit..HEAD" { git -C $repoRoot diff --check "$baseCommit..HEAD" }
+    }
+}
+Write-Host 'dev_check: all gates passed'
+# A skipped BaseRef (e.g. rev-parse on a SHA gone after a force-push) leaves $LASTEXITCODE non-zero.
+exit 0
+
+```
