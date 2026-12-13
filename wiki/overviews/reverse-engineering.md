@@ -12,6 +12,7 @@ sources:
   - wiki/sources/descriptions/NonMirror__d810.md
   - wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md
   - wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md
+  - wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md
 updated: 2026-12-13
 confidence: medium
 ---
@@ -56,6 +57,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[ret-sync]]: A synchronization toolset connecting live debuggers (WinDbg, GDB, LLDB, x64dbg) with major disassemblers (IDA Pro, Ghidra, Binary Ninja) to enable combined static and dynamic analysis. (source: wiki/sources/descriptions/bootleg__ret-sync.md)
     *   [[d810]]: A Python IDA Pro plugin for decompilation-time microcode deobfuscation, patched specifically for IDA Pro 9.5 compatibility by NonMirror. (source: wiki/sources/descriptions/NonMirror__d810.md)
     *   [[ida-rtti]]: An IDA Pro 9.5 plugin that recovers C++ class hierarchies, RTTI structures, and virtual tables for MSVC and Itanium ABIs, written in C++23. (source: wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md)
+    *   [[function-string-associate]]: A disassembler-agnostic Binary Ninja and IDA Pro plugin in Rust to automate the association of direct and indirect string references with functions via code comments. (source: wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md)
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
     *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
 

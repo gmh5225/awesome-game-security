@@ -4,7 +4,8 @@ kind: concept
 topics: [reverse-engineering, malware-analysis]
 sources:
   - wiki/sources/descriptions/malpedia__malpedia-flossed-plugin.md
-updated: 2026-12-09
+  - wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md
+updated: 2026-12-13
 confidence: medium
 ---
 # String Obfuscation
@@ -19,6 +20,7 @@ String obfuscation is a technique used to hide meaningful strings within executa
 ## Detection and Deobfuscation
 
 *   **Automated Tools:** Tools like MalpediaFLOSSed and its associated plugins (e.g., [[Malpedia Flossed Plugin]]) are designed to identify and deobfuscate strings automatically.
+*   **String-to-Function Association:** Once strings are identified, plugins like [[function-string-associate]] automate the mapping of direct and indirect string references back to calling functions via code comments, simplifying binary purpose discovery. (source: wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md)
 *   **Static Analysis:** Manually analyzing code for obfuscation patterns and writing scripts to deobfuscate them.
 *   **Dynamic Analysis:** Observing runtime memory to capture strings after they have been deobfuscated.
 

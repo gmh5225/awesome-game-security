@@ -1791,6 +1791,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [fortnite-cheato-ud-eac-be](entities/fortnite-cheato-ud-eac-be.md) — Fortnite external cheat prototype (JeanToBinks; C++; process memory R/W + Unreal transform math + DirectX overlay; player structure extraction + entity ESP visualization; cheat dev + EAC evasion research; cheat / game:fortnite [External])
 - [function-collections](entities/function-collections.md) — C PoCs for uncommon Ring3 paths (memory analysis; AC callback lane)
 - [FunctionInliner](entities/function-inliner.md) — IDA Pro plugin: reverse clang function outlining (`--moutline`); inline outlined helpers per caller; restore Hex-Rays on ARM size-optimized binaries (Cellebrite Labs; cheat / IDA Plugins)
+- [function-string-associate](entities/function-string-associate.md) — Rust disassembler-agnostic Binary Ninja and IDA Pro plugin to associate direct and indirect string references with functions via code comments (RenderPipelineExt; Cheat / Binary Ninja and IDA Pro Plugins)
 - [fumo-loader](entities/fumo-loader.md) — PTE.User page-table injection loader (C/C++; kernel driver; anti-cheat research; cheat / injection:windows; dumbasPL)
 - [Fusion AntiCheat](entities/fusion-anti-cheat.md) — FusionGuard server-side LabFusion/BONELAB MelonLoader AC (Harmony network policy; crash-barcode blocklist; avatar allowlist; SteamID lists; Discord webhooks; irembo337)
 - [furikuri](entities/furikuri.md) — C/C++ obfuscation engine (jnastarot; AC Obfuscation Engine)
