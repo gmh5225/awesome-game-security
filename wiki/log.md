@@ -1,4 +1,5 @@
 
+- 2026-12-13: Ingested description:MarkWatney04/fortnite-linux-vm-m1, created fortnite-linux-vm-m1 entity, updated easy-anti-cheat concept and emulation overview
 - 2026-12-13: Ingested description:MmAllocateIndependentPages/despair-menu, created despair-menu entity, updated graphics-api and game-hacking overviews
 - 2026-12-13: Ingested description:Nelaric/UnrealModFramework, created unrealmodframework entity, updated game-engine overview and unreal-object-model concept
 - 2026-12-13: Ingested description:y637F9QQ2x/flirt-loader, created flirt-loader entity, updated reverse-engineering overview and static-analysis concept
