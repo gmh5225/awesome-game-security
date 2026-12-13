@@ -26,6 +26,7 @@ sources:
   - wiki/sources/descriptions/ggb7891666__gediaoAC.md
   - wiki/sources/descriptions/RTSBlood__argus-minecraft-anticheat.md
   - wiki/sources/descriptions/IMJNMHTODRLA__SimpleAntiCheat.md
+  - wiki/sources/descriptions/tankol2015-hue__Delta-Anticheat-CS2.md
 updated: 2026-12-13
 confidence: high
 ---
@@ -39,7 +40,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement). This includes detection of Triggerbot & Aimbot, and SpeedHack. For example, a specific instance of a cheat providing aimbot and ESP functionalities.
 *   **Virtual Environment Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
 *   **HWID Spoofing Detection:** Preventing players from bypassing bans by changing hardware identifiers.
-*   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally. (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md)
+*   **Local Cheat Detection:** Tools like `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` scan for evidence of cheating software on the local machine without modifying system files or transmitting data externally (source: wiki/sources/descriptions/GNAO20__scaner-cs-1.6-CheatSweep-0.0.1.4.md); user-mode (ring 3) loggers like [[delta-anticheat-cs2]] scan processes for unauthorized memory access, manual-mapped PE headers, and thread hijacking during manual competitive tournament PC inspections (source: wiki/sources/descriptions/tankol2015-hue__Delta-Anticheat-CS2.md).
 *   **Screenshare and JVM Forensics:** Offline, read-only scanners designed to inspect active JVM process memory for dynamic agents or inline hooks, audit file system journals for tampering, and verify system integrity during moderated competitive matches (e.g., [[kami-injectionfucker]]). (source: wiki/sources/descriptions/EverVerity__Kami-InjectionFucker.md)
 *   **Android Root Detection:** Identifying rooted Android devices often used for mobile cheats.
 *   **[[dma | DMA Detection]]:** Detecting direct memory access attacks.

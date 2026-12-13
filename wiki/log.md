@@ -1,4 +1,5 @@
 
+- 2026-12-13: Ingested description:tankol2015-hue/Delta-Anticheat-CS2, created delta-anticheat-cs2 entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-13: Ingested readme:categories, updated compiled-wiki, resource-selection, and dma-attack metrics (Cheat to 3344, Anti-Cheat to 1052)
 - 2026-12-13: Ingested description:IMJNMHTODRLA/SimpleAntiCheat, created simple-anti-cheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-13: Ingested description:LeonidaMP/praetor-net, created praetor-net entity, updated game-network overview

@@ -1183,6 +1183,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [demumble](entities/demumble.md) — Itanium/MSVC (+ D/Rust/Swift) demangler; c++filt/undname replacement (RE tools)
 - [Demystifying-PatchGuard](entities/demystifying-patchguard.md) — educational C/C++ walkthrough of PatchGuard
 - [delete-self-poc](entities/delete-self-poc.md) — C PoC; delete locked or running executable from disk via primary-stream rename + SetFileInformationByHandle disposition (LloydLabs; handle sequencing / locked-file removal; anti-forensics / secure cleanup / defensive detection engineering)
+- [delta-anticheat-cs2](entities/delta-anticheat-cs2.md) — custom user-mode (ring 3) anti-cheat logger for Counter-Strike 2; scans processes for handles, manual-mapped PE headers, and thread hijacking for manual PC inspections (tankol2015-hue; anti-cheat / game:cs2)
 - [deltaforce-cleaner](entities/deltaforce-cleaner.md) — Python 3.9+ GUI/CLI clean uninstaller for Delta Force (三角洲行动) + leftover Tencent ACE kernel drivers/services, registry, files, and WeGame traces; dry-run, documented rules, protected paths (Siselea; Anti Cheat / persistent kernel AC purge)
 - [dezlock-dump](entities/dezlock-dump.md) — runtime schema + RTTI extraction for Source 2 (Deadlock, CS2, Dota 2); live-process dump; WebSocket bridge + schema browser; no source2gen required
 - [decryption-dumper](entities/decryption-dumper.md) — Windows C++ runtime encrypted-pointer decrypt routine dumper (Nuxar1; debugger single-step + Zydis; register/stack dependency trace; pattern scan + context restore; cheat / [Dump])
@@ -5011,6 +5012,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Skyward Tears](entities/skyward-tears.md)
 - [Snipecraftads-Ship-It -sus-Minecraft](entities/snipecraftads-ship-it--sus-minecraft.md)
 - [Starocean101 Grand Theft Auto 6 Game Save Editor](entities/starocean101-grand-theft-auto-6-game-save-editor-.md)
+- [tankol2015-hue/Delta-Anticheat-CS2](entities/delta-anticheat-cs2.md)
 - [TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp](entities/thebozos-breath-of-fire-dragon-quarter-recomp.md)
 - [Tokitauhid Tailscale on Rooted Android](entities/tokitauhid-tailscale-on-rooted-android.md)
 - [Vanderhell/storevia](entities/vanderhell-storevia.md)
