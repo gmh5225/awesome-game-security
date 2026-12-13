@@ -796,7 +796,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/dantebuilds/swapchain-bottleneck [Architecture analysis of DXGI swapchain/MPO overlay injection, Present-hook collisions, TDR cascades, and anti-cheat whitelist friction]
 - https://github.com/TheBlackSide243/perfoverlay-supreme [Single-exe Windows 10/11 in-game performance overlay (FPS, frame time, 1% low, CPU/GPU/RAM/VRAM) via ETW Present events—no DLL injection; D3D11 overlay window with RTSS-style layout editor]
 - https://github.com/justsomesnake/ACP-Reloaded [Unofficial Assassin's Creed Origins DirectX 11 in-game overlay (dinput8 proxy) rebuilding the Animus Control Panel with live parameter editing]
-- https://github.com/PEVsufferer/ViceSuite [Unified DirectX 12 modding suite, trainer overlay, freecam, and performance HUD for Grand Theft Auto and other DX12 games using a chained D3D12 hook and WndProc system]
 
 ## OpenGL
 > Guide
@@ -854,6 +853,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/mytechnotalent/hacking-rust [Free step-by-step Rust reverse-engineering course (x64/ARM64/ARM32) with PDF book and per-chapter labs]
 - https://github.com/mytechnotalent/go-hacking [Free step-by-step Golang reverse-engineering course (x64/ARM64/ARM32) with PDF book and per-chapter labs]
 - https://github.com/mytechnotalent/embedded-hacking [Free embedded reverse-engineering course (RP2350/Pico 2) with GDB, Ghidra, OpenOCD, and hands-on firmware hacking labs]
+- https://github.com/mytechnotalent/MAC-Hacking [Free step-by-step macOS ARM64 reverse-engineering course covering C++ fundamentals, ARM64 assembly, LLDB, Ghidra, and game hacking]
 - https://github.com/kotae4/intro-to-gamehacking
 - https://github.com/strimpel1/gh-remake [Structured game-hacking and reverse-engineering curriculum with Hebrew lesson site, English explainer videos, lab captures, and Cheat Engine workflows]
 - https://github.com/ridpath/gamehacking-cheatsheet [Game-hacking cheatsheet covering memory RE, injection, and anti-cheat topics]
@@ -4766,7 +4766,6 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/phra/PEzor
 - https://github.com/iamsopotatoe-coder/TinyLoad [Simple Windows PE packer/crypter: compress and encrypt via custom VM into a self-extracting stub]
 - https://github.com/Ezmatehw/Encryptix-Crypter [Open-source .NET/native PE crypter with AES256, startup/injection options, and AntiVM/AntiCRACK features]
-- https://github.com/shealtieltehumim-prog/guitar-protector [Open-source x86-64 PE binary protector and virtualizer in Rust that virtualizes native machine code into randomized VM bytecode]
 - https://github.com/czs108/PE-Packer [X86]
 - https://github.com/longqun/Packer [X86]
 - https://github.com/ATsahikian/pe-protector [X86]
@@ -4959,6 +4958,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/weak1337/Alcatraz
 - https://github.com/gmh5225/Alcatraz
 - https://github.com/es3n1n/obfuscator
+- https://github.com/SamuelTulach/obfuscator-samples [A collection of Windows x86-64 program samples built cleanly and protected by different obfuscators and packers (CodeVirtualizer, VMProtect, Enigma, OLLVM, Alcatraz, and others) for testing reverse engineering and deobfuscation]
 - https://github.com/ykus4/kagura [LLVM pass plugin for CFG/string obfuscation, anti-tamper, and anti-debug across mobile/desktop/Wasm]
 - https://github.com/fuqiuluo/amice [Rust LLVM pass plugin for compile-time obfuscation and instruction-level VM virtualization on C/C++/Rust (LLVM 11–22; Android NDK supported)]
 - https://github.com/aftermathlabs/llvm-msvc [LLVM-MSVC compiler with MSVC-compatible syntax, Windows/Android kernel driver toolchains, and support for custom obfuscation passes]
