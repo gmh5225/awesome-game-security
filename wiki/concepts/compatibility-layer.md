@@ -8,6 +8,7 @@ sources:
   - wiki/sources/descriptions/KobraPlayz__BridgeBoost.md
   - wiki/sources/descriptions/jhaizhou-ops__S2Arm.md
   - wiki/sources/descriptions/yabdelsa2862-lab__EmuPC.md
+  - wiki/sources/descriptions/fadi-labib__dx8wasm.md
 updated: 2026-12-13
 confidence: medium
 ---
@@ -23,3 +24,5 @@ These layers can introduce unique challenges and opportunities for both game dev
 On macOS, running Windows games on Apple Silicon similarly relies on Wine and Rosetta translation technologies. Tools like [[bridgeboost]] clone and patch Wine compatibility layers to resolve performance bottlenecks and anti-cheat compatibility, applying low-level solutions like Rosetta fast syscall dispatching, virtual memory pointer probing, and thread local storage (TLS) preservation to run modern DirectX 12, Unreal Engine 5, and Denuvo Anti-Cheat titles on Apple Silicon. (source: wiki/sources/descriptions/KobraPlayz__BridgeBoost.md) This approach is complemented by other macOS compatibility tools such as [[gluon]], [[gptk-patcher-tool]], and [[crossover-patcher]].
 
 Beyond desktop operating systems, compatibility layers also bridge mobile ecosystems. For instance, [[s2arm]] serves as a high-performance compatibility layer and launcher suite that rewrites guest Nintendo Switch game binaries into native ARM64 instructions, mapping console graphics calls to native Metal on Apple Silicon and Vulkan on Android devices to eliminate emulator virtualization overhead. (source: wiki/sources/descriptions/jhaizhou-ops__S2Arm.md) Similarly, [[emupc]] provides an advanced x86/x64 Windows game compatibility layer and emulator for iOS and iPadOS devices. It leverages JIT translation via FEX-Emu, a custom Wine-based layer, and Apple's Metal Shader Converter to run DirectX 9–12 Windows games on iOS/iPadOS without a jailbreak. (source: wiki/sources/descriptions/yabdelsa2862-lab__EmuPC.md)
+
+For the web platform, translation layers allow classic desktop binaries to target WebAssembly. For example, [[entities/dx8wasm | dx8wasm]] is a reusable translation SDK that enables classic DirectX 8-era games using the fixed-function pipeline to be ported directly to the browser via WebAssembly and WebGL2, implementing the Direct3D 8 COM API on WebGL2 using dynamically generated GLSL shaders and Win32-to-POSIX compatibility shims alongside an SDL3 platform seam. (source: wiki/sources/descriptions/fadi-labib__dx8wasm.md)

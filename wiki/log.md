@@ -1,4 +1,5 @@
 
+- 2026-12-13: Ingested description:fadi-labib/dx8wasm, created dx8wasm entity, updated compatibility-layer concept and graphics-api overview
 - 2026-12-13: Ingested description:ggb7891666/gediaoAC, created gediaoac entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-13: Ingested description:yabdelsa2862-lab/EmuPC, created emupc entity, updated emulation overview and compatibility-layer concept
 - 2026-12-13: Ingested readme:categories, refreshed README category overviews and updated mobile-security, game-tools, and ai concepts for new additions
