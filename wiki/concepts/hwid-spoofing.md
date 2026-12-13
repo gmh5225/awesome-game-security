@@ -13,7 +13,8 @@ sources:
   - wiki/sources/descriptions/CashierScissors__HWID-Spoofer-robrun-rust-tarkov-fortnite.md
   - wiki/sources/descriptions/rhinkcaff__The-Void.md
   - wiki/sources/descriptions/TyTonTech__TyTonDetector.md
-updated: 2026-12-11
+  - wiki/sources/descriptions/faynekitty__FortniteSpoofer.md
+updated: 2026-12-13
 confidence: medium
 ---
 
@@ -41,7 +42,7 @@ Techniques that **replace or mask hardware identifiers** queried by anti-cheat, 
 - **NIC driver hook** — replace MAC in NDIS miniport responses
 - **Coordinated spoofers** — rotate multiple identifiers together to defeat composite fingerprints
 
-Kernel-mode samples such as [[hwid-kernel-spoofer]] (gmh5225; C/C++; kernel driver development; cheat / HWID), [[cashierscissors-hwid-spoofer-robrun-rust-tarkov-fortnite]] (CashierScissors; kernel-driver; bypasses BattlEye, Xenuine, Easy Anti-Cheat; for Robrun, Tarkov, Fortnite, Rust) and user-mode/registry-oriented tools such as [[negativespoofer]] (SamuelTulach; C++; cheat / HWID) illustrate common implementation lanes. Multi-vector, temporary/permanent hybrid spoofers such as [[the-void]] (rhinkcaff; C#/C++; boot-session and permanent modes; targets SMBIOS, disk volume, NIC MAC, GPU details, and registry with snapshotted pre-apply rollbacks; bypasses Vanguard, EAC, and BattlEye) offer coordinated hardware evasion across multiple layers. UEFI pre-boot SMBIOS spoofing such as [[perfectsmbios]] (Th3Spl; UEFI; cheat / HWID) operates before the OS loads. Mobile post-clear identity rotation such as [[device-reset-spoofer]] (GJR787878; Android; cheat / HWID) sits in a parallel mobile ban-evasion lane. (source: wiki/sources/descriptions/gmh5225__HWID-Kernel-Spoofer.md) (source: wiki/sources/descriptions/SamuelTulach__negativespoofer.md) (source: wiki/sources/descriptions/Th3Spl__PerfectSMBios.md) (source: wiki/sources/descriptions/GJR787878__DeviceResetSpoofer.md) (source: wiki/sources/descriptions/CashierScissors__HWID-Spoofer-robrun-rust-tarkov-fortnite.md) (source: wiki/sources/descriptions/rhinkcaff__The-Void.md)
+Kernel-mode samples such as [[hwid-kernel-spoofer]] (gmh5225; C/C++; kernel driver development; cheat / HWID), [[cashierscissors-hwid-spoofer-robrun-rust-tarkov-fortnite]] (CashierScissors; kernel-driver; bypasses BattlEye, Xenuine, Easy Anti-Cheat; for Robrun, Tarkov, Fortnite, Rust) and user-mode/registry-oriented tools such as [[negativespoofer]] (SamuelTulach; C++; cheat / HWID) illustrate common implementation lanes. Multi-vector, temporary/permanent hybrid spoofers such as [[the-void]] (rhinkcaff; C#/C++; boot-session and permanent modes; targets SMBIOS, disk volume, NIC MAC, GPU details, and registry with snapshotted pre-apply rollbacks; bypasses Vanguard, EAC, and BattlEye) offer coordinated hardware evasion across multiple layers. UEFI pre-boot SMBIOS spoofing such as [[perfectsmbios]] (Th3Spl; UEFI; cheat / HWID) operates before the OS loads. Mobile post-clear identity rotation such as [[device-reset-spoofer]] (GJR787878; Android; cheat / HWID) sits in a parallel mobile ban-evasion lane. Temporary user-mode and registry identity cyclers like [[fortnitespoofer]] (faynekitty; C++/C; rotates MAC, performs storage serialization, registry cleaning, TempFS operations, and timestamp desync via MinHook; targets Fortnite/EAC) study how to temporarily mask hardware profiles while sanitizing forensic and telemetry traces. (source: wiki/sources/descriptions/gmh5225__HWID-Kernel-Spoofer.md) (source: wiki/sources/descriptions/SamuelTulach__negativespoofer.md) (source: wiki/sources/descriptions/Th3Spl__PerfectSMBios.md) (source: wiki/sources/descriptions/GJR787878__DeviceResetSpoofer.md) (source: wiki/sources/descriptions/CashierScissors__HWID-Spoofer-robrun-rust-tarkov-fortnite.md) (source: wiki/sources/descriptions/rhinkcaff__The-Void.md) (source: wiki/sources/descriptions/faynekitty__FortniteSpoofer.md)
 
 ## Defensive inventory
 
@@ -56,4 +57,4 @@ Read-only baseline collectors such as [[odzhan-hwid]] (odzhan; C++20 console; WM
 
 ## Related
 
-[[network-environment-evidence]] · [[the-void]] · [[device-reset-spoofer]] · [[hidemyandroid]] · [[byovd]] · [[tytondetector]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
+[[network-environment-evidence]] · [[the-void]] · [[device-reset-spoofer]] · [[hidemyandroid]] · [[byovd]] · [[tytondetector]] · [[fortnitespoofer]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
