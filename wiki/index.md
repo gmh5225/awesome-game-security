@@ -433,6 +433,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [android-re-mcp](entities/android-re-mcp.md) — PyPI MCP for live Android+APK RE (~89 tools: apktool/jadx/Frida, patch, mitmproxy, RASP/packer workflows)
 - [android-renef-mcp](entities/android-renef-mcp.md) — MCP for Renef (Lua Frida-like hooks on rooted ARM64 Android via ADB; spawn/attach, memory, SSL-pinning KB)
 - [android-root-feed-bridge](entities/android-root-feed-bridge.md) — RootAtlas serverless federated MMRL + KernelSU Next Android root module index (Python merge/validate; daily Actions; upstream download links; cheat / Magisk)
+- [android-root-playbook](entities/android-root-playbook.md) — Comprehensive Android root troubleshooting playbook, guide, and keybox validation utility (`cek-keybox.py`) for KernelSU, Play Integrity 3/3 bypasses, and Tricky Store/Zygisk Next setups (alfaragatak87; mobile-security / Play Integrity)
 - [android-rom-list](entities/android-rom-list.md) — curated Android custom ROM reference list (cheat / Android ROM)
 - [android-security-wizard](entities/android-security-wizard.md) — integrated Android security research corpus (savagedamage; SKILL.md + 20 companions; APK/DEX/native RE, Frida/Objection/Shizuku/Ghidra, DexGuard/Bangcle protector bypass, ARM64 kernel exploit methodology, malware/C2 triage, Android 14–18 deltas; cheat / Guide)
 - [AndroidSuperInject](entities/android-super-inject.md) — Android native `.so` injection (ptrace or Zygote hook; SELinux-protected system services; optional no-root; cheat / injection:android; cs1ime)

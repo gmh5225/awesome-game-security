@@ -1,4 +1,5 @@
 
+- 2026-12-13: Ingested description:alfaragatak87/android-root-playbook, created android-root-playbook entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-13: Ingested description:mathildehighbrow1050/ps-mtp-explorer, created ps-mtp-explorer entity, updated emulation overview
 - 2026-12-12: Ingested description:mokshprogamerz2/simple-anticheat, created simple-anticheat entity, updated anti-cheat and game-engine overviews
 - 2026-12-12: Ingested readme:categories, refreshed README category overviews and updated cheat count metrics to 3338
