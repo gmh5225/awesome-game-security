@@ -6,7 +6,8 @@ sources:
   - wiki/sources/descriptions/cocomelonc__unaot.md
   - wiki/sources/descriptions/bootleg__ret-sync.md
   - wiki/sources/descriptions/Retro-is-here__WABM.md
-updated: 2026-12-12
+  - wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md
+updated: 2026-12-13
 confidence: medium
 ---
 # Static Analysis
@@ -19,3 +20,4 @@ Static analysis is a method of computer program debugging that is done by examin
 - [[ardazgn-netguard]] is a static security scanner for FiveM Lua resources.
 - [[unaot]] is a static parser and symbol recovery tool for WebAssembly Micro Runtime (WAMR) AOT files, enabling static disassembly and mapping without executing the embedded native code. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
 - [[wabm]] is an IDA Pro plugin and static analysis tool that automatically analyzes Windows API usage patterns to detect techniques like process injection, hollowing, and persistence. (source: wiki/sources/descriptions/Retro-is-here__WABM.md)
+- [[ida-rtti]] is an IDA Pro plugin that reconstructs C++ classes from RTTI for MSVC and Itanium ABIs, identifying class hierarchies and virtual tables. (source: wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md)
