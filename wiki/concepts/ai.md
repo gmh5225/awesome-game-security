@@ -7,7 +7,7 @@ sources:
   - wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md
   - wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md
   - wiki/sources/descriptions/bluenight258__game-agent-harness.md
-updated: 2026-12-12
+updated: 2026-12-13
 confidence: medium
 ---
 

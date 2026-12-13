@@ -4,7 +4,7 @@ kind: concept
 topics: [game-development, game-hacking]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-10
+updated: 2026-12-13
 confidence: medium
 ---
 
@@ -17,6 +17,9 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   **Modding and Hacking Utilities:** Tools used to alter game behavior or inject custom content.
 
 ## Relevant Tools
+*   `system-monitor`: Windows hardware monitor with an in-game overlay for displaying system stats.
+*   `HUDmind`: Real-time AI eSports tactical coach with anti-cheat safe features.
+*   `OptiMax-Pro-Tuner`: Windows performance utility for competitive gaming, designed to be zero-injection and anti-cheat compatible, featuring kernel-level optimizations.
 *   `rce-shield`: RCE hardening toolkit for PC gamers.
 *   `scrcpy`: Display and control Android devices.
 *   `Unreal-Binary-Builder`: Build UE Source.

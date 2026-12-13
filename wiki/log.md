@@ -1,4 +1,5 @@
 
+- 2026-12-13: Ingested readme:categories, refreshed README category overviews and updated mobile-security, game-tools, and ai concepts for new additions
 - 2026-12-13: Ingested description:RenderPipelineExt/ida-rtti, created ida-rtti entity, updated reverse-engineering overview and static-analysis concept
 - 2026-12-13: Ingested description:alfaragatak87/android-root-playbook, created android-root-playbook entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-13: Ingested description:mathildehighbrow1050/ps-mtp-explorer, created ps-mtp-explorer entity, updated emulation overview

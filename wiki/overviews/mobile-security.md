@@ -46,6 +46,9 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
 
 *   **Emulators:** While useful for development, emulators can also be used to bypass anti-cheat systems. Mobile-specific emulators include Android Emulator, iOS Emulator, and specialized OS environments like [[harmonyos]] for guest inspection and tracing (source: wiki/sources/descriptions/keowu__HarmonyOS.md), or app containers like [[ipabox]] which run decrypted iOS apps on Android natively (source: wiki/sources/descriptions/wkbin__IpaBox.md).
+    *   **Windows Subsystem for Android (WSA):** A highly customized Android runner on Windows used both for testing and bypass experiments. Modern builds include:
+        *   `wsa-next`: AOSP Android 15 images for WSA 2407 on Windows 11 with a C++23 installer, Google Play, ARM64 ndk_translation, and root authorization via Windows Hello.
+        *   `WSA-AOSP`: Unofficial builds with Android 17 AOSP, Linux 6.18 kernel, Google Play, and optional Magisk/KernelSU root integrations.
     *   A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.
 
 ## Security Challenges
