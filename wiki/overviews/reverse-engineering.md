@@ -14,6 +14,7 @@ sources:
   - wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md
   - wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md
   - wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md
+  - wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md
 updated: 2026-12-13
 confidence: medium
 ---
@@ -62,6 +63,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[flirt-loader]]: A Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
     *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
+    *   [[ai-reverse-engineering-toolkit]]: An AI-assisted reverse engineering toolkit and agent workflow collection that automates binary analysis, format migration, and decompilation while preventing LLM hallucinations via a structured evidence ledger. (source: wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md)
 
 
 ## Related Concepts
