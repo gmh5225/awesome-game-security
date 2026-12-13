@@ -1,4 +1,5 @@
 
+- 2026-12-13: Ingested description:RTSBlood/argus-minecraft-anticheat, created argus-minecraft-anticheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-13: Ingested description:RenderPipelineExt/function-string-associate, created function-string-associate entity, updated reverse-engineering overview and string-obfuscation concept
 - 2026-12-13: Ingested description:fadi-labib/dx8wasm, created dx8wasm entity, updated compatibility-layer concept and graphics-api overview
 - 2026-12-13: Ingested description:ggb7891666/gediaoAC, created gediaoac entity, updated anti-cheat overview and detector-operations concept
