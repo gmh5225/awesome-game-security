@@ -1049,6 +1049,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/hagnesten/plumb [Native all-in-one RE suite: multi-arch disassembler/decompiler, debugger, Gauge memory scanner, Wire network capture, binary diff, game asset viewer, and IDA/Ghidra interoperability]
 - https://github.com/lightsnow-x/cfxf-physx-collision-reader [C++17 library that walks Messiah-engine scene memory on Android ARM64 and exports live PhysX rigid bodies and collision shapes for 超凡先锋 5.5]
 - https://github.com/protonspy/harness-for-rea [Desktop and TUI orchestrator for authorized binary RE: Docker-sandboxed Claude Code specialist with REA and Cheat Engine MCP integrations]
+- https://github.com/SanHsien/ai-reverse-engineering-toolkit [Tool checks and structured evidence ledger (Seen/Inferred/Unknown) for lawful reverse engineering with AI agent workflows]
 - https://github.com/rollingrock/bethesda-modding-starter [Bootstrap for Bethesda script-extender plugin dev plus Ghidra/x64dbg MCP reverse-engineering toolchain]
 - https://github.com/mathewsbinny/bf1943-tool-suite [Open-source Frostbite tooling for Battlefield 1943: level inspection, DBX/FBRB/terrain format read-diff-rebuild, navmesh generation, and bot simulation (Xenia-compatible)]
 - https://github.com/mathewsbinny/bfbc2-tool-suite [Python/Rust BFBC2 modding suite: 3D map inspector, NavKit, DBX/FBRB diff and rebuild, crash reader, and bot/map test harness]
@@ -3357,6 +3358,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/SamuelTulach/mutante
 - https://github.com/Veuqx0/ImGui-Spoofer-Leaked
 - https://github.com/gupr0x4/HWID-Spoofer-for-Fortnite-and-Valorant
+- https://github.com/faynekitty/FortniteSpoofer [A stealth hardware identity cycler (HWID spoofer) for Windows 10/11 designed to temporarily bypass game platform restrictions]
 - https://github.com/gmh5225/Full-Hwid-Spoofer-V6
 - https://github.com/gmh5225/HWID-SteamSpywareTerminator [Steam]
 - https://github.com/SamuelTulach/negativespoofer [EFI]
