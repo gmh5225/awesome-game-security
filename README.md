@@ -824,6 +824,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ales-drnz/vocem-overlay [Linux in-game overlay via Vulkan implicit layer and OpenGL interposer]
 - https://github.com/sorche942/VkHook [Linux Vulkan implicit layer for OpenDLSS-NR (DLSS5) and ReShade chains with depth capture and an in-game ImGui overlay on native Vulkan and Wine/Proton titles]
 - https://github.com/blanec/cyberpunk-better-shaders [Vulkan implicit layer (VkLayer_callisto_spvswap) that hot-swaps Cyberpunk 2077 path-tracer ray-gen SPIR-V at load time via Proton on Linux]
+- https://github.com/labj1987/neural-forge [Neural Forge: A Rust Vulkan layer and settings GUI to run the DLSS 5 Neural Rendering model in Linux and Proton games by hooking the GPU render pipeline.]
 - https://github.com/bruhmoment21/UniversalHookX [X86/64 Windows]
 - https://github.com/gmh5225/Vulkan-Hook [X86/64 Windows]
 - https://github.com/DrNseven/VulkanWallhack [Vulkan hook DLL (MinHook) for model stride bruteforce and in-game wallhack toggles; inject early into Vulkan titles]
@@ -3347,6 +3348,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/Hwid-Spoofer-EAC-BE
 - https://github.com/semihcevik/hwidspoofer
 - https://github.com/RhosunAce/Umbrella-HWID-resp-Tool [HWID spoofer with kernel driver, disk/MAC changes, and SMBIOS-related updates described in repo]
+- https://github.com/cellirays/Umbrella-HWID-Tool [Umbrella Spoofer: A kernel-level HWID changer and spoofer designed to bypass anti-cheat hardware bans with disk serial, MAC, and SMBIOS spoofing.]
 - https://github.com/Theordernarkoz/Hwid--Spoofer
 - https://github.com/Theordernarkoz/Hwid-Spoofer
 - https://github.com/gmh5225/Apex-Spoofer
