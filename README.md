@@ -5009,6 +5009,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/noahware/binprotect [x64 PE bin2bin obfuscator which doesn't add a section to the binary]
 - https://github.com/nodiuus/nocturne [bin2bin x86-64 PE code virtualizer and binary rewriter — SDK markers, 30+ VM handlers, junk obfuscation]
 - https://github.com/vxlang/vxlang-page [Windows x86-64/.NET binary protector with obfuscation, code virtualization, and anti-tamper (PE/DLL/SYS)]
+- https://github.com/shealtieltehumim-prog/guitar-protector [Commercial-grade x86-64 binary code protector lifting native machine code into an obfuscated bytecode VM, with anti-debug, anti-dump, and anti-tamper protections.]
 
 
 > Screenshot
