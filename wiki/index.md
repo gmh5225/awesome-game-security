@@ -4547,6 +4547,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [val-exception-handler](entities/val-exception-handler.md) — Vanguard exception-dispatch PoC (hardware exceptions / VEH; ZwRaiseException dump)
 - [Valheim Mod RU](entities/valheim-mod-ru.md) — bilingual Cheat Engine tables and in-game mod menu (Runic Shield of Valhalla) via version.dll proxy for Valheim; offline save backups and Steam Deck installation scripts (neoru-droid; cheat / Valheim)
 - [valo-driver](entities/valo-driver.md) — Valorant kernel external memory read (phys translate / CR3 / MDL; bypass Vanguard API monitoring; gmh5225)
+- [ViceSuite](entities/vicesuite.md) — open-source modding utility suite for DirectX 12 games on 64-bit Windows; features ASI plugin loader, trainer overlay, freecam, telemetry HUD, car radio dashboard, and GPU crash analyzer (PEVsufferer; graphics-api / game-hacking)
 - [ViGEmBus-Driver-Exploitation](entities/vigembus-driver-exploitation.md) — `ViGEmBus.sys` virtual gamepad driver IOCTL/access-control PoC (insecure IOCTL + ACL flaws; privilege escalation / instability demos; RE artifacts; CyberSecurityUP)
 - [Vigil (Fabric)](entities/vylorq-vigil.md) — vylorq; Java Fabric 1.21.11 server-side Minecraft AC and protection mod; movement upper-bound prediction, lag-compensated reach/aim/autoclick checks, anti-x-ray; Watcher telemetry; admin review cases with evidence clips (no auto-bans); claims/barriers/jails/PvP arenas/Vigil Panel; Geyser/Floodgate crossplay; CI gametest coverage; Anti Cheat / game:minecraft
 - [Vectra AntiCheat](entities/vectra-anticheat.md) — ImNotGemsDc; Java 21 Maven Paper **1.21** server-side MC AC (PacketEvents + Bukkit; movement/combat/interaction/packet checks; ray trace + bounding boxes + ping-aware state; decaying violation levels, staff alerts, auto-kick, bypass perms; Anti Cheat / game:minecraft)
@@ -5003,6 +5004,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [OptiMax Pro-Tuner](entities/optimax-pro-tuner.md)
 - [OS Kernels RTOS Mobile Security Windows Mega Explorer](entities/os-kernels-rtos-mobile-security-windows-mega-explorer.md)
 - [pabeda1337/vmp-unpacker](entities/pabeda1337__vmp-unpacker.md)
+- [PEVsufferer/ViceSuite](entities/vicesuite.md)
 - [PhysX SDK](entities/physx-sdk.md)
 - [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md)
 - [mathildehighbrow1050/ps-mtp-explorer](entities/ps-mtp-explorer.md)

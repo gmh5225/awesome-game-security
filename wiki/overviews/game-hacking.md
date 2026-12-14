@@ -20,7 +20,8 @@ sources:
   - wiki/sources/descriptions/Lunat1q__PatNagle.md
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
   - wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md
-updated: 2026-12-13
+  - wiki/sources/descriptions/PEVsufferer__ViceSuite.md
+updated: 2026-12-14
 confidence: high
 ---
 
@@ -63,3 +64,4 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **despair-menu**: A C++ Dear ImGui and DirectX 11 standalone/external menu base and transparent overlay designed for game modification tools and trainers with toggleable click-through behavior. [[despair-menu]] (source: wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md)
 *   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[skywardtears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)
 *   **VALORANT RoomLens:** An external Python/Qt on-screen OCR tool to capture and copy room codes without process memory or anti-cheat interaction. [[valorant-roomlens-contributors]] (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)
+*   **ViceSuite:** An open-source suite of six lightweight modding utilities (including an ASI plugin loader, trainer overlay, freecam, telemetry HUD, car radio dashboard, and GPU crash analyzer) designed for DirectX 12 games on 64-bit Windows. [[vicesuite]] (source: wiki/sources/descriptions/PEVsufferer__ViceSuite.md)

@@ -1,4 +1,5 @@
 
+- 2026-12-14: Ingested description:PEVsufferer/ViceSuite, created vicesuite entity, updated graphics-api and game-hacking overviews
 - 2026-12-13: Ingested description:shealtieltehumim-prog/guitar-protector, created guitar-protector entity, updated anti-cheat overview and mixed-boolean-arithmetic concept
 - 2026-12-13: Ingested description:tankol2015-hue/Delta-Anticheat-CS2, created delta-anticheat-cs2 entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-13: Ingested readme:categories, updated compiled-wiki, resource-selection, and dma-attack metrics (Cheat to 3344, Anti-Cheat to 1052)
