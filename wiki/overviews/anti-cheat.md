@@ -28,7 +28,7 @@ sources:
   - wiki/sources/descriptions/IMJNMHTODRLA__SimpleAntiCheat.md
   - wiki/sources/descriptions/tankol2015-hue__Delta-Anticheat-CS2.md
   - wiki/sources/descriptions/shealtieltehumim-prog__guitar-protector.md
-updated: 2026-12-13
+updated: 2026-12-14
 confidence: high
 ---
 
