@@ -14,6 +14,7 @@ sources:
   - wiki/sources/descriptions/bluenight258__game-agent-harness.md
   - wiki/sources/descriptions/mokshprogamerz2__simple-anticheat.md
   - wiki/sources/descriptions/Nelaric__UnrealModFramework.md
+  - wiki/sources/descriptions/saschb2b__open-work-work.md
 updated: 2026-12-14
 confidence: high
 ---
@@ -40,6 +41,7 @@ Popular game engines include:
 *   **Unity:** Versatile and widely used for 2D, 3D, mobile, and VR games.
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
 *   **Lumix Engine:** A modern, open-source 3D game engine.
+*   **Open-Source Reimplementations:** Recreations of classic game engines used for interoperability and preservation research, such as [[open-work-work]], an open-source C-based recreation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne) featuring a custom map editor, multithreaded simulation, and LAN/internet multiplayer with a custom rejoin protocol (source: wiki/sources/descriptions/saschb2b__open-work-work.md).
 *   [[nitricaciddev__omega-vi]] is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR.
 
 ## Game Engine Plugins and Subcategories

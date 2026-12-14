@@ -1,4 +1,5 @@
 
+- 2026-12-14: Ingested description:saschb2b/open-work-work, created open-work-work entity, updated game-engine overview and compatibility-layer concept
 - 2026-12-14: Ingested description:yuw868349-commits/intercidona, created intercidona entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-14: Ingested readme:categories, refreshed README category overviews and updated compiled-wiki, resource-selection, game-development, and index metrics (Cheat to 3349, Anti-Cheat to 1055, Game Engine to 163, Android Emulator to 15)
 - 2026-12-14: Ingested description:Abhi-Hackz/SentryProbe, created sentryprobe entity, updated mobile-security overview and zygisk concept
