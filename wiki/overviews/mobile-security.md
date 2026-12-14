@@ -15,7 +15,8 @@ sources:
   - wiki/sources/descriptions/keowu__HarmonyOS.md
   - wiki/sources/descriptions/tamler__phontrol.md
   - wiki/sources/descriptions/alfaragatak87__android-root-playbook.md
-updated: 2026-12-13
+  - wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md
+updated: 2026-12-14
 confidence: high
 ---
 
@@ -41,6 +42,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Mobile Trust Boundaries:** Understanding the security boundaries and attack surface on mobile platforms.
     *   **Mobile Network Trust Evidence:** Verifying the trustworthiness of network connections on mobile devices.
     *   **Android Automation & Game Testing:** Tools like [[phontrol]] (source: wiki/sources/descriptions/tamler__phontrol.md) that offer lightweight, Rust-based ADB TCP protocol control, local OCR, and rolling game dashcam (Unity/Godot) to enable agentic mobile game testing and QA diagnostics via MCP.
+    *   **Security Testing and RASP Probes:** Companion applications such as [[sentryprobe]] leverage custom Zygisk modules to streamline mobile security assessments on rooted Android devices, providing automated toggles for SSL pinning bypass, CA certificate injection, root/hook detection evasion, memory-based DEX dumping, and attack-surface analysis of exported components. (source: wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md)
 
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
