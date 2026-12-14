@@ -21,6 +21,7 @@ sources:
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
   - wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md
   - wiki/sources/descriptions/PEVsufferer__ViceSuite.md
+  - wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md
 updated: 2026-12-14
 confidence: high
 ---
@@ -36,7 +37,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Launcher Abuser:** Exploiting vulnerabilities or features in game launchers to bypass security measures or inject cheats.
 *   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.
 *   **Kernel Explorers:** Utilizing tools like [[windows-kernel]] and [[linux-kernel]] to inspect and interact with the operating system kernel for advanced hacking.
-*   **Mobile Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading) and iOS (e.g., jailbreak).
+*   **Mobile & macOS Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading), iOS (e.g., jailbreak), and macOS Apple Silicon ARM64 (e.g., [[mac-hacking]] covering C++ fundamentals, ARM64 assembly, Ghidra/LLDB dynamic/static patching, and Mach-O code-signing). (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
 *   [[dma-attack]]: Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
 - roblox
 *   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[grand-the-ft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)

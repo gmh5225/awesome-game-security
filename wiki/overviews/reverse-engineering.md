@@ -15,7 +15,8 @@ sources:
   - wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md
   - wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md
   - wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md
-updated: 2026-12-13
+  - wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md
+updated: 2026-12-14
 confidence: medium
 ---
 # Reverse Engineering
@@ -37,6 +38,8 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
 *   **Static Parsers and Binary Analysis:**
     *   [[unaot]]: A static parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers. It recovers symbols, relocations, and function boundaries, and provides a Ghidra loader. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
     *   [[xref]]: An ultra-fast, zero-index binary analysis and reverse engineering tool written in pure Rust, supporting ELF, Mach-O, PE, .NET, and Unity IL2CPP across multiple architectures with parallel query capabilities on multi-core CPUs. (source: wiki/sources/descriptions/alex09x__xref.md)
+*   **macOS / ARM64 Analysis and Reverse Engineering Courses:**
+    *   [[mac-hacking]]: A hands-on guide and interactive course focused on reverse engineering compiled C and C++ programs on macOS Apple Silicon ARM64 architecture, covering ARM64 registers, Mach-O binary formats, Clang, Ghidra, and LLDB dynamic/static patching. (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
 
 
 Many specialized tools and techniques are used in reverse engineering for game security:

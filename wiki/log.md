@@ -1,4 +1,5 @@
 
+- 2026-12-14: Ingested description:mytechnotalent/MAC-Hacking, created mac-hacking entity, updated reverse-engineering and game-hacking overviews, and updated existing mytechnotalent entity pages
 - 2026-12-14: Ingested readme:categories, updated compiled-wiki, overview, cheat, anti-cheat, and index metrics (Cheat to 3346, Anti-Cheat to 1053)
 - 2026-12-14: Ingested description:Helyosfer/fortnite-arch, created fortnite-arch entity, updated easy-anti-cheat and linux-kernel concepts
 - 2026-12-14: Ingested description:PEVsufferer/ViceSuite, created vicesuite entity, updated graphics-api and game-hacking overviews

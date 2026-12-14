@@ -2854,6 +2854,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Lua-Obfuscator-Clyde-Protection](entities/lua-obfuscator-clyde-protection.md) — Luau/Lua VM obfuscator (AST + stack/register VM; Roblox script protection)
 - [m0dern_p4cker](entities/m0dern-p4cker.md) — C/C++ ELF binary packer (`[ELF]`; Anti Cheat → Binary Packer)
 - [mac-game-library-advisor](entities/mac-game-library-advisor.md) — Claude/agent skill; macOS Steam library audit (native/Wine/GPTK, mod frameworks, kernel AC blockers EAC/BE/Vanguard; AppleGamingWiki/PCGamingWiki/ProtonDB lookups; ruodou233; cheat / guide)
+- [MAC-Hacking](entities/mac-hacking.md) — free macOS ARM64 reverse-engineering course (C++ fundamentals, ARM64 assembly, LLDB, Ghidra, and game hacking; mytechnotalent; cheat / guide)
 - [macroquad](entities/macroquad.md) — Rust 2D game lib (shaders / render / audio; Game Engine / source)
 - [MacShade](entities/macshade.md) — macOS ReShade 6.8 port; SwiftUI launcher; dyld interposing; Metal/OpenGL/MoltenVK inject bridges; bundled FX + per-game presets (klotzbrocken; Renderer)
 - [mesia-unified](entities/mesia-unified.md) — Rust Xbox Series DXGI/D3D12 compatibility layer for Windows (native x64 title PE in re-hosted Win32; D3D12X HLE, DXIL shader translation, DirectStorage/XAudio/GameInput; PC D3D12 SM6.6; preservation + Series API binding RE; DirectX / Windows Emulator)
