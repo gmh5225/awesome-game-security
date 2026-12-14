@@ -5,7 +5,8 @@ topics: [game-network]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/LeonidaMP__praetor-net.md
-updated: 2026-12-13
+  - wiki/sources/descriptions/hammackj__eqwire.md
+updated: 2026-12-14
 confidence: medium
 ---
 
@@ -15,6 +16,7 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **Network Protocols:** Games often use custom or adapted network protocols (e.g., UDP for low-latency, TCP for reliable data) for client-server or peer-to-peer communication.
 *   **Secure Networking Stack:** Modern high-performance architectures, such as the Rust-based [[praetor-net]], focus on end-to-end security featuring hybrid post-quantum handshakes (X-Wing), record encryption (ChaCha20-Poly1305), replay rejection, and connection migration over raw UDP. (source: wiki/sources/descriptions/LeonidaMP__praetor-net.md)
 *   **[[packet-sniffing-and-manipulation]]:** Intercepting, analyzing, and altering network packets to gain an advantage or disrupt gameplay. This includes tools for packet capture and parsing.
+*   **Passive Packet Analysis:** Passive capture tools like the Rust-based [[eqwire]] analyze live or offline EverQuest network packets, extracting database assets like items and NPC spawn locations into local SQLite databases without transmitting data back to the server. (source: wiki/sources/descriptions/hammackj__eqwire.md)
 *   **[[jwt-auth-token]]:** The use of JSON Web Tokens or other authentication tokens for player authentication and authorization, which can be targets for bypass or session hijacking.
 *   **[[location-geocoding]]:** Features related to player location and regional servers, which can be abused for geo-spoofing or bypassing region locks.
 *   **[[server-engine]]:** The backend infrastructure that manages game state, player connections, and game logic.

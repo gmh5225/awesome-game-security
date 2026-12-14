@@ -1560,6 +1560,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [EquilibriumEngine](entities/equilibrium-engine.md) — data-oriented C11 ECS game engine (multi-threaded; hot-reload libraries/shaders; clang; Game Engine / source)
 - [equ8_bypass](entities/equ8-bypass.md) — simple EQU8 user-mode bypass (registry driver path + IOCTL handle close; explore anticheat:equ8)
 - [EQU8-PoC](entities/equ8-poc.md) — full C++ EQU8 kernel driver reimplementation (explore anticheat:equ8; driver development)
+- [eqwire](entities/eqwire.md) — hammackj; passive Rust-based EverQuest packet capture and analysis tool (live/offline network packet parsing, SQLite database storage of items/recipes/tasks/spawns; no injection/transmission; cheat / game:everquest)
 - [epic-fortnite-opensuse](entities/epic-fortnite-opensuse.md) — nhaas11 openSUSE Tumbleweed Bash setup for official Epic Launcher Fortnite: EAC Secure Boot/kernel cmdline/SELinux/Proton fixes with per-step verification and undo paths (Guide / compatibility)
 - [epic-r6-v9](entities/epic-r6-v9.md) — R6 internal: DirectX rendering + SDK generation (C++; cheat / game:r6; beans42)
 - [EpicSurvivalGame](entities/epic-survival-game.md) — UE4 FPS course (action system / event-driven C++; Game Develop / Unreal source)
