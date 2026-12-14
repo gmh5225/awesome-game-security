@@ -1,4 +1,5 @@
 
+- 2026-12-14: Ingested readme:categories, refreshed README category overviews and updated compiled-wiki, resource-selection, game-development, and index metrics (Cheat to 3349, Anti-Cheat to 1055, Game Engine to 163, Android Emulator to 15)
 - 2026-12-14: Ingested description:Abhi-Hackz/SentryProbe, created sentryprobe entity, updated mobile-security overview and zygisk concept
 - 2026-12-14: Ingested description:labj1987/neural-forge, created neural-forge entity, updated graphics-api overview and compatibility-layer concept
 - 2026-12-14: Ingested readme:categories, refreshed README category overviews and updated cheat, anti-cheat, and vulkan metrics (Cheat to 3347, Anti-Cheat to 1054, Vulkan to 16)
