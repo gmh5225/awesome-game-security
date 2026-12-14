@@ -1,0 +1,6117 @@
+Project Path: arc_spoon0x_anticheat_driver_1on_9irl
+
+Source Tree:
+
+```txt
+arc_spoon0x_anticheat_driver_1on_9irl
+├── LICENSE
+├── README.md
+├── driver
+│   ├── Driver.c.
+│   ├── Driver.h
+│   ├── anticheat_driver.inf
+│   ├── driverBlocklist.c
+│   ├── driverBlocklist.h
+│   ├── integrity.c
+│   ├── integrity.h
+│   ├── maindefs.c
+│   ├── maindefs.h
+│   ├── mappedDrivers.c
+│   ├── mappedDrivers.h
+│   ├── piddb.c
+│   ├── piddb.h
+│   ├── policy.cpp
+│   ├── policy.h
+│   ├── processAccess.h
+│   ├── processScan.c
+│   ├── processScan.h
+│   ├── rtlDefs.h
+│   ├── stringHelp.h
+│   ├── stripHandles.c
+│   ├── stripHandles.h
+│   ├── systemInteg.c
+│   ├── systemInteg.h
+│   ├── terminate.c
+│   └── terminate.h
+└── game
+    ├── StrEnc.h
+    ├── antiGame.cpp
+    ├── antiGame.h
+    ├── encrypt_vm.py
+    └── vars.h
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 spoon0x
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# Kernel anticheat and usermode game
+
+A windows anticheat driver paired with a usermode game. Kernel driver uses different cheat detection methods and anti dynamic analysis, the game includes a small custom vm and anti static analysis methods. Some detection methods used here are inspired by older versions of battleye and eac.
+
+# Environment
+**OS:** Windows 10 x64 Build 2004
+
+**Device:** VirtualBox
+
+**Config:** VBS disabled, Test-Signing enabled for tests
+
+# VS settings
+**Driver:**
+* Mode: X64 Debug
+* PlatformToolset: Windows Kernel Mode Driver 10.0
+* Linker: /INTEGRITYCHECK
+* AdditionalDependencies: `$(DDK_LIB_PATH)cng.lib;$(DDK_LIB_PATH)fltMgr.lib;`
+* Signing: SHA256
+* Entry: DriverEntry
+
+**Game:**
+* Mode: X64 Release
+* Language: stdcpp20
+* Optimization: both /O2 and /GL should work, disable if it doesn't
+* GenerateDebugInformation: off
+* PostBuildEvent Command: `py "$(ProjectDir)encrypt_vm.py" "$(OutDir)antiGame.exe" "$(OutDir)antiGame_unencrypted.exe"`
+
+
+# Features
+**Driver blocklist**
+Validates driver authenticode and signature against `DriverSiPolicy.p7b` as well as a custom black/whitelist
+
+**Manually mapped driver detection**
+Checks system (PID 4) threads for execution outside of valid driver space with stack walking
+
+**DLL injection prevention**
+Monitors image loading and prevents DLLs from loading using a filter (`Data->IoStatus.Status = 0xC000009A;`) and a physical memory patch as backup (`xor eax, eax; ret;`)
+
+**Handle stripping**
+Intercepts handles opened on the game and removes dangerous privileges
+
+**Direct memory communication**
+Avoids IOCTLs, finds the location of communication payload by searching for magic bytes
+
+**System and game integrity checks**
+Verifies that there are no kernel debuggers active or enabled, that test signing is disabled (inactive for testing) and that standard code integrity is enabled, HVCI is allowed to be off. Hashes and rechecks `.text`, `.dprot`, `.vmexec` and `DriverPayload` of the game using FNV-1a
+
+**Game encryption and VM**
+The main logic in the game runs inside a VM, the encrypted instructions for this vm and the decryption keys are passed by the driver to usermode using `DriverPayload`, instructions are encrypted using a randomly generated session key. This VM secton (`.vmexec`) is encrypted on disk using python after compilation and decrypted then reencrypted inside the game using vm_section_key
+
+
+# Anticheat driver:
+
+## maindefs.h
+Contains all the hardcoded variables (`GOBOOL_START`, `GAME_NAME`, `UM_KEY`), definitions (`ALLOW_TESTSIGN`, `BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS`) and settings (`black/whitelists`, `signatures for scans`, `ops passed to usermode`) are defined here. Most of these should be moved to a server if ever implemented
+
+
+## Initialization and unload (Driver.c):
+Load initializes all security measures, scans for the game and sets up communication with it. Each step rolls back the previous steps if it fails
+**Steps:**
+* 1\. Loads blocklist (`LoadDrvBlocklistPolicy`)
+* 2\. Starts callback for driver and dll image load (`LoadImageNotifyRoutine`)
+* 3\. Registers a filter for blocking dlls (`RegisterDllFilter`/`DllFilterMain`)
+* 4\. Scans already loaded drivers and validates them with the blocklist (`ScanLoadedDrivers`)
+* 5\. Registers handle stripping (`RegisterObCallback`)
+* 6\. Starts system and game integrity monitor thread (`StartIntegrityThread`)
+* 7\. Starts callback which scans for the game, sets up communication with usermode. It refuses to load game if system integrity is not safe (`ProcessNotifyCallback`)
+
+Unload terminates the game, stops integrity monitor and unregisters all callbacks, clears blocklist memory
+
+
+## Driver blocklist (driverBlocklist.c and policy.cpp)
+Blocks normal vulnerable/malicious driver loads. It parses `DriverSiPolicy.p7b` to create a blocklist and whitelist, also supports a blacklist and whitelist set in `maindefs.h` which ignores the policy
+
+`IsDriverDangerous_2` computes the authenticode SHA256 hash and the TBScertificate hash and looks for them in the policy. If SHA256 fails it falls back to SHA1 (used for old drivers).
+
+
+## Manually mapped driver detection (mappedDrivers.c)
+`DetectMMDriverThreads` uses `SystemProcessInformation` to get a list of all PID 4 system threads, enumeration skips threads marked as suspended.
+
+It checks if those threads have a StartAddress belonging to a valid driver, if they do not the driver assumes this is a manually mapped driver.
+
+If StartAddress is valid or NULL an APC is queued to call `RtlCaptureStackBackTrace`, which forces the thread to run, this is done to avoid stale/spoofed info.
+
+The stack is then walked through, each return address (frame) is checked, if it's located outside a valid driver it's treated as a manually mapped driver
+
+
+
+## Handle stripping and blocking DLL loading (stripHandles.c)
+
+### Main DLL filter
+
+`IRP_MJ_ACQUIRE_FOR_SECTION_SYNCHRONIZATION` minifilter intercepts DLL mapping before it happens.
+
+If the request comes from the game, the newly created section will be executable and has a valid DOS header the filter calls `TrustedDllPath`. If the path is trusted it allow the dll to load otherwise it blocks it by setting the status to `Data->IoStatus.Status = STATUS_INSUFFICIENT_RESOURCES;`
+
+This filter requires registry keys to work
+
+```
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\anticheat_driver\Instances" /v "DefaultInstance" /t REG_SZ /d "DefaultInstance" /f
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\anticheat_driver\Instances\DefaultInstance" /v "Altitude" /t REG_SZ /d "370030" /f
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\anticheat_driver\Instances\DefaultInstance" /v "Flags" /t REG_DWORD /d 0 /f
+```
+
+### Handle stripping
+
+Prevents process and thread handles with dangerous priviages from being opened on the game, monitors drivers and dlls as they load with a callback.
+
+Process and thread callbacks allow kernel callers, whitelisted processes signed by windows and cmd.exe if the parent PID belongs to the game.
+
+If the caller is considered dangerous the handle it creates is stripped of:
+* Memory access (`PROCESS_VM_READ`, `PROCESS_VM_WRITE`, `PROCESS_VM_OPERATION`)
+* Thread control (`PROCESS_CREATE_THREAD`, `PROCESS_SUSPEND_RESUME`, `THREAD_SUSPEND_RESUME`, `PROCESS_TERMINATE`, `THREAD_TERMINATE`)
+* Context control (`THREAD_GET_CONTEXT`, `THREAD_SET_CONTEXT`)
+* Handle duplication and impersonation (`PROCESS_DUP_HANDLE`, `THREAD_IMPERSONATE`, `THREAD_DIRECT_IMPERSONATION`)
+* Information access (`PROCESS_SET_INFORMATION`, `THREAD_SET_INFORMATION`)
+
+`LoadImageNotifyRoutine` catches drivers and DLLs before loading. When a driver is being loaded this callback calls `IsDriverDangerous` (from `driverBlocklist.c`), if the driver is considered dangerous `allowGameLoad` is set to FALSE and the game is terminated.
+
+When a DLL is loading into the game its path is checked, if it belongs to a system path the DLL is allowed through, otherwise it's blocked from loading by patching the entry with MDL. This could be improved by verifying signatures or creating a whitelist
+
+MDL patching works by calling `IoAllocateMdl` and `MmProbeAndLockPages` on the entry address and patching the first bytes with `xor eax, eax` and `ret` or `ret 0x0c` on 32 bit DLLs. This could also be improved since this method blocks the DLL from being loaded at all until system reboot/file change due to the system cache. Other methods i've tried fail with page protection/access violation errors.
+
+
+
+
+
+## Finding the game and setting up communication (processScan.c)
+`ProcessNotifyCallback` triggers when a new process is created. When that happens it checks whether the driver already holds a `gamePID` and performs an atomic exchange then checks if `allowGameLoad` is set to true, if it's not it forces `CreateInfo->CreationStatus = STATUS_ACCESS_DENIED`.
+
+If the game is allowed to load, the driver finds the communication payload inside the game by scanning for `PAYLOAD_MAGIC (ANTIGAME)`. It  creates a payload with a randomly generated `session_key`, the static `vm_section_key (UM_KEY 0xDEADBEEFDEADBEEF)`, opcodes used for the usermode VM which are encrypted with the `session_key`, opcode lenght and function pointers which are resolved from usermode provided anchors and then encrypted with `session_key`. This payload is then written to the game, after a `KeMemoryBarrier` call the goBool part of the payload is written to signal the game to start.
+
+Function pointers are resolved by checking `anchor1 location` and `anchor2 location` doubling the difference and adding it to `anchor1`
+
+Order in game disassembly is `anchor1` `anchor2` `realFunction`.
+
+This callback also hashes the encrypted `.vmexec` and `localPayload` (ignoring goBool) state which will be used in `integrity.c` and triggers an immediate integrity check
+
+Note: `goBool is a UINT64`
+
+On exit it clears `gamePID` and `parentPID` if they match the process
+
+
+## System and game integrity validation (integrity.c and systemInteg.c)
+### System
+`integrityMonitorThread` runs immediately on first loop and then every 2 seconds
+
+`SystemEnvTrusted` checks whether the system is safe to run in, it determines this by checking that there is no kernel debugger attached, that kernel debugging is disabled, code integrity signature enforcement is enabled and that testsigning is disabled (testsigning check is disabled for testing). HVCI could also be added.
+
+Checks for manually mapped driver threads (from `mappedDrivers.c`).
+
+Checks for PiDDB tampering and blacklisted unloaded driver timestamps (`piddb.c`).
+
+These checks happen even while the game isn't running
+
+### Game
+Sections of the game and the payload are hashed (`.text`, `.dprot`, `.vmexec`, `DriverPayload`). The game is terminated immediately if any of them do not match the baseline.
+
+`.vmexec` is allowed to have 2 states, encrypted (found during launch) and decrypted (captured when `goBool` is set to 1). the driver uses it to determine which state it should check `goBool == 1` is decrypted, `goBool == GOBOOL_START` is encrypted.
+
+If `goBool` is not either of those `stallTicks` gets incremented. If this mismatch happens again the program is terminated. This could happen accidentally if the driver caught it in a decrypting state 2 times in a row but the chances of that are extremely low
+
+## PiDDBCacheTable and MmUnloadedDrivers enumeration (piddb.c)
+Optional and version specific. Define `BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS` in `maindefs.h` to disable.
+
+`EnumUnloadedDrivers` finds `PiDDBCacheTable`, `MmUnloadedDrivers` and `PiDDBLock` using signature scanning.
+
+It locks `PiDDBCacheTable` and `MmUnloadedDrivers` (`PsLoadedModuleResource` and `PiDDBLock`) then performs these checks:
+
+**First unloaded check**
+* Checks `MmUnloadedDrivers` for StartAddress and EndAddress address mismatches. Creates a `PiDDBCacheTable` snapshot if one doesn't already exist, size limit for it is `NumberGenericTableElements + 128`.
+
+**Inside the AVL loop**
+* Loops over the live cache table using the AVL tree, it validates that these entries are in the snapshot using TimeDateStamp and NameLength and DriverName. This is done to detect table spoofing.
+* If an entry is not found it is added to the snapshot. If the number of found entries is lower than the original snapshot count it is treated as an attempt to spoof the PiDDB table. (`foundInSnapCount < prevSnapCount`)
+* Detects empty names, 0 or `MAXULONG` timestamps and developer defined blacklisted timestamps
+
+**Inside the LIST_ENTRY loop**
+* Manually loops over the list entries and checks for invalid entry addresses or Flinks
+* Validates that the Blink of the next entry leads back to current entry
+* Checks if the number of entries is above `NumberGenericTableElements + 64`
+
+**Final check**
+* Compares all counts `(rtlTableCount != expectedCount || listEntryCount != expectedCount || rtlTableCount != listEntryCount || foundInLoadedCound != loadedTotalCount)` to detect any incomplete cleears of entries
+
+I also added a check for drivers sharing timestamps and a check that compares `MmUnloadedDrivers` with `PiDDBCacheTable` but these were removed because they triggered too many false positives. Same issue with `PsLoadedModuleList`
+You can see other detection ideas in the comment above `EnumUnloadedDrivers`
+
+
+## Game termination (terminate.c)
+When a problem is detected in system or game integrity this function is called
+
+It tries to exit the process with `ZwTerminateProcess`. If that doesn't work it tries to corrupt `.text` and `.vmexec` sections by filling them with 0xFF. A bsod or server report could also be added
+
+
+
+
+## Limitations
+* Some parts of the driver can break with different windows versions
+* Not virtualized or obfuscated at all, hardcoded values
+* No server implementation
+* Unfinished PIDDB and MmUnloadedDrivers detection. Check piddb.c for more info
+* Not protected against syscall or driver hooks, if a dangerous driver is loaded or mapped it can defeat this driver
+* Does not check if patchguard works
+* Marks all threads running outside valid address space as manually mapped
+* Blindly blocks all DLLs not in system paths and blindly allows all DLLs in those directories
+
+
+
+
+
+# Usermode game:
+
+## Game and VM implementation
+Kernel and usermode share a payload inside the game's memory. Kernel finds this payload by scanning for a MAGIC ID, this is done to avoid IOCTLs
+
+All functions called by the VM are done through indirect calls, the game provides 2 anchors per function during initialization, these are then translated by the driver into the actual function address and encrypted before being written to the game. This is explained more in `processScan.c`. Once these functions are called they dynamically resolve their DLL imports
+
+The VM uses custom opcodes, each instruction calls a different function, they are encrypted and provided by the driver. These instructions as well as the functions they call are decrypted using the randomly generated `session_key`
+
+The VM section `.vmexec` is also encrypted after compilation using a python script `encrypt_vm.py`. The script encrypts it using a known key hardcoded in the driver (could be obtained from a server) called `vm_section_key` and randomizes padding bytes. Section encryption uses SplitMix64 to try and prevent known plaintext attacks
+
+`goBool` provided by the driver is used as an initalization signal. It's decremented inside the decryption loop, if `goBool != 1` the game refuses to run, if it is 1 it quickly completes the first run and re-encrypts itself
+
+The main loop for the game is: decrypt VM, run VM with opcode bytes, encrypt VM
+
+Strings are also obfuscated at compile time using a SplitMix64 with `vm_section_key`. This could make the section key weaker in a bruteforce attack where an attacker knows what the string holds
+
+All of these features are used as an attempt to make static analysis harder and confuse disassemblers
+
+You can use `vars.h` for testing and setting the keys/MAGIC
+
+
+## Limitations:
+* Very weak to dynamic analysis on its own, driver attempts to prevent this
+* Once the logic behind indirect calls and anchors is known it becomes easy to reverse
+* `.vmexec` changes require driver updates due to changed section size (since `GOBOOL_START` is hardcoded in driver and there is no external server)
+* Only the main vm logic is encrypted, functions called by opcodes are visible in IDA
+* `vm_section_key stays` visible in memory after initialization
+* No usermode checks checks inside the game, it relies only on the driver
+
+
+
+
+## Overall limitations
+
+In its current form this driver could easily be emulated by a memory editor that knows the keys and goBool like the `TESTRUN` already does or have its .data section, where `allowGameLoad` is patched. If a server was implemented and all sensitive data like keys and variables were fetched from there it would make it more difficult but communications could still be spoofed. Virtualization like the one inside usermode could be used to make this more difficult. A server interface would also add another attack surface and all of these methods could still be bypassed in the end, which is expected when the attacker owns the system
+
+
+
+## Commands
+```
+sc stop anticheat_driver
+sc delete anticheat_driver
+sc create anticheat_driver binPath= "C:\anticheat_driver\anticheat_driver.sys" type= filesys group= "FSFilter Activity Monitor"
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\anticheat_driver\Instances" /v "DefaultInstance" /t REG_SZ /d "DefaultInstance" /f
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\anticheat_driver\Instances\DefaultInstance" /v "Altitude" /t REG_SZ /d "370030" /f
+reg add "HKLM\SYSTEM\CurrentControlSet\Services\anticheat_driver\Instances\DefaultInstance" /v "Flags" /t REG_DWORD /d 0 /f
+sc start anticheat_driver
+
+timeout /t 5 /nobreak >nul
+"C:/anticheat_driver/antiGame.exe"
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+```
+
+`driver/Driver.c.`:
+
+```
+#include "Driver.h"
+#include "processScan.h"
+#include "stripHandles.h"
+#include "integrity.h"
+#include "driverBlocklist.h"
+#include "terminate.h"
+#include "mappedDrivers.h"
+#include "piddb.h"
+#include "maindefs.h"
+#include "policy.h"
+
+#pragma warning (disable : 4702)
+
+VOID DriverUnload(_In_ PDRIVER_OBJECT DriverObject);
+extern volatile LONG64 gamePID;
+
+NTSTATUS DriverEntry(
+    _In_ PDRIVER_OBJECT DriverObject,
+    _In_ PUNICODE_STRING RegistryPath
+) {
+    UNREFERENCED_PARAMETER(RegistryPath);
+
+    KdPrint(("[Anticheat] Anticheat driver loading\n"));
+
+    DriverObject->DriverUnload = DriverUnload;
+
+    
+
+    UNICODE_STRING policyPath;
+    RtlInitUnicodeString(&policyPath, L"\\SystemRoot\\System32\\CodeIntegrity\\driversipolicy.p7b");
+    //loading driver blocklist policy first so callback and startup scan can use it immediately
+    NTSTATUS status = LoadPolicyDB(&policyPath); //LoadDrvBlocklistPolicy();
+    KdPrint(("[Anticheat] LoadPolicyDB status: 0x%08X\n", status));
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] LoadPolicyDB failed: 0x%08X\n", status));
+        return status;
+    }
+
+
+    
+
+    //image load callback catches newly loaded dlls and drivers
+    status = PsSetLoadImageNotifyRoutine(LoadImageNotifyRoutine);
+    KdPrint(("[Anticheat] PsSetLoadImageNotifyRoutine status: 0x%08X\n", status));
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] PsSetLoadImageNotifyRoutine failed: 0x%08X\n", status));
+        FreeDrvBlocklistPolicy();
+        return status;
+    }
+
+
+    
+
+    status = RegisterDllFilter(DriverObject);
+    KdPrint(("[Anticheat] RegisterDllFilter status: 0x%08X\n", status));
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] RegisterDllFilter failed: 0x%08X\n", status));
+        PsRemoveLoadImageNotifyRoutine(LoadImageNotifyRoutine);
+        FreeDrvBlocklistPolicy();
+        return status;
+    }
+
+
+    
+
+
+    //scan already loaded drivers for blacklisted/mapped
+    ScanLoadedDrivers();
+
+    //callback stripping handles from game
+    status = RegisterObCallback();
+    KdPrint(("[Anticheat] RegisterObCallback status: 0x%08X\n", status));
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] RegisterObCallback failed: 0x%08X\n", status));
+        UnregisterDllFilter();
+        PsRemoveLoadImageNotifyRoutine(LoadImageNotifyRoutine);
+        FreeDrvBlocklistPolicy();
+        return status;
+    }
+
+    
+
+
+
+    //moved before ProcessNotifyCallbackEx
+    //scan system and game integrity (system settings, game sections)
+    status = StartIntegrityThread();
+    KdPrint(("[Anticheat] StartIntegrityMonitor status: 0x%08X\n", status));
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] StartIntegrityMonitor failed: 0x%08X\n", status));
+        UnregisterObCallback();
+        UnregisterDllFilter();
+        PsRemoveLoadImageNotifyRoutine(LoadImageNotifyRoutine);
+        FreeDrvBlocklistPolicy();
+        return status;
+    }
+
+
+    
+
+    if (!SystemEnvTrusted()) {
+        allowGameLoad = FALSE;
+    }
+
+
+#ifndef BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS
+    if (DetectMMDriverThreads()) {
+        allowGameLoad = FALSE;
+    }
+#else
+    KdPrint(("[Anticheat] DetectMMDriverThreads disabled by BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS\n"));
+#endif
+
+    
+
+
+    //scan for game, set up comms, refuse load if blocked by allowGameLoad. start last and let previous checks run first
+    status = PsSetCreateProcessNotifyRoutineEx(ProcessNotifyCallback, FALSE);
+    KdPrint(("[Anticheat] PsSetCreateProcessNotifyRoutineEx status: 0x%08X\n", status));
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] PsSetCreateProcessNotifyRoutineEx failed: 0x%08X\n", status));
+        StopIntegrityThread();
+        UnregisterObCallback();
+        UnregisterDllFilter();
+        PsRemoveLoadImageNotifyRoutine(LoadImageNotifyRoutine);
+        FreeDrvBlocklistPolicy();
+        return status;
+    }
+
+
+
+
+    /*
+    {
+        LARGE_INTEGER interval;
+        interval.QuadPart = -5 * 1000 * 1000 * 10; //5 seconds
+        KeDelayExecutionThread(KernelMode, FALSE, &interval);
+
+        KdPrint(("[Anticheat] EARLY EXIT\n"));
+
+        PsSetCreateProcessNotifyRoutineEx(ProcessNotifyCallback, TRUE);
+        StopIntegrityThread();
+        UnregisterObCallback();
+        UnregisterDllFilter();
+        PsRemoveLoadImageNotifyRoutine(LoadImageNotifyRoutine);
+        FreeDrvBlocklistPolicy();
+        return status;
+    }
+    */
+
+
+
+    KdPrint(("[Anticheat] Anticheat driver loaded\n"));
+    return STATUS_SUCCESS;
+}
+
+VOID DriverUnload(_In_ PDRIVER_OBJECT DriverObject) {
+    UNREFERENCED_PARAMETER(DriverObject);
+
+
+    KdPrint(("[Anticheat] Anticheat driver unloading\n"));
+
+    //clearing snapshot from piddb.h
+    if (PiDDBSnap)
+        ExFreePoolWithTag(PiDDBSnap, PIDDB_SNAP_TAG);
+
+
+    //closing the game
+    HANDLE currentGamePid = (HANDLE)InterlockedCompareExchange64(&gamePID, 0, 0);
+    if (currentGamePid != 0)
+    {
+        KdPrintEx((DPFLTR_IHVDRIVER_ID, DPFLTR_INFO_LEVEL, "[Anticheat] Closing game\n"));
+        PEPROCESS gameProcess = NULL;
+        if (NT_SUCCESS(PsLookupProcessByProcessId(currentGamePid, &gameProcess))) {
+            Terminate(gameProcess);
+            ObDereferenceObject(gameProcess);
+        }
+    }
+        
+
+    
+    
+
+    //unregistering in reverse order
+    PsSetCreateProcessNotifyRoutineEx(ProcessNotifyCallback, TRUE);
+    StopIntegrityThread();
+    UnregisterObCallback();
+    UnregisterDllFilter();
+    PsRemoveLoadImageNotifyRoutine(LoadImageNotifyRoutine);
+    //FreeDrvBlocklistPolicy();
+    UnloadPolicyDB();
+
+    KdPrint(("[Anticheat] Anticheat driver unloaded\n"));
+}
+
+
+
+
+```
+
+`driver/Driver.h`:
+
+```h
+#include <ntifs.h>
+#include <wdf.h>
+#include <initguid.h>
+#include <Fltkernel.h>
+
+EXTERN_C_START
+DRIVER_INITIALIZE DriverEntry;
+EXTERN_C_END
+
+
+
+```
+
+`driver/anticheat_driver.inf`:
+
+```inf
+[Version]
+Signature   = "$Windows NT$"
+Class       = "ActivityMonitor"
+ClassGuid   = {b86dff51-a31e-4bac-b3cf-e8cfe75c9fc2}
+Provider    = %ManufacturerName%
+DriverVer   =
+CatalogFile = anticheat_driver.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir          = 12
+MiniFilter.DriverFiles  = 12            ;%windir%\system32\drivers
+
+[DefaultInstall.NT$ARCH$]
+OptionDesc          = %ServiceDescription%
+CopyFiles           = MiniFilter.DriverFiles
+
+[DefaultInstall.NT$ARCH$.Services]
+AddService          = %ServiceName%,,MiniFilter.Service
+
+[DefaultUninstall.NT$ARCH$]
+LegacyUninstall     = 1
+DelFiles            = MiniFilter.DriverFiles
+
+[DefaultUninstall.NT$ARCH$.Services]
+DelService          = %ServiceName%,0x200 ;Ensure service is stopped before deleting
+
+[MiniFilter.Service]
+DisplayName      = %ServiceName%
+Description      = %ServiceDescription%
+ServiceBinary    = %12%\%DriverName%.sys
+Dependencies     = "FltMgr"
+ServiceType      = 2                            ;SERVICE_FILE_SYSTEM_DRIVER
+StartType        = 3                            ;SERVICE_DEMAND_START
+ErrorControl     = 1                            ;SERVICE_ERROR_NORMAL
+LoadOrderGroup   = "FSFilter Activity Monitor"
+AddReg           = MiniFilter.AddRegistry
+
+[MiniFilter.AddRegistry]
+HKR,,"DebugFlags",0x00010001 ,0x0
+HKR,,"SupportedFeatures",0x00010001,0x3
+HKR,"Instances","DefaultInstance",0x00000000,%DefaultInstance%
+HKR,"Instances\"%DefaultInstance%,"Altitude",0x00000000,%Instance1.Altitude%
+HKR,"Instances\"%DefaultInstance%,"Flags",0x00010001,%Instance1.Flags%
+
+[MiniFilter.DriverFiles]
+%DriverName%.sys
+
+[SourceDisksFiles]
+anticheat_driver.sys = 1,,
+
+[SourceDisksNames]
+1 = %DiskId1%,,,
+
+[Strings]
+ManufacturerName        = "YourCompany"
+ServiceDescription      = "anticheat_driver Mini-Filter Driver"
+ServiceName             = "anticheat_driver"
+DriverName              = "anticheat_driver"
+DiskId1                 = "anticheat_driver Device Installation Disk"
+
+;Instances specific information.
+DefaultInstance         = "anticheat_driver Instance"
+Instance1.Altitude      = "370030"
+Instance1.Flags         = 0x0
+
+```
+
+`driver/driverBlocklist.c`:
+
+```c
+#include "driverBlocklist.h"
+#include "maindefs.h"
+#include "policy.h"
+
+
+
+//global var for policy
+static PVOID  policyBuffer = NULL;
+static SIZE_T policySize = 0;
+
+//loads files into global vars
+NTSTATUS LoadDrvBlocklistPolicy(VOID)
+{
+    NTSTATUS status;
+    HANDLE fileHandle = NULL;
+    OBJECT_ATTRIBUTES objAttr;
+    IO_STATUS_BLOCK ioStatusBlock = { 0 };
+    FILE_STANDARD_INFORMATION fileInfo = { 0 };
+    UNICODE_STRING filePath;
+    PVOID buffer = NULL;
+
+    RtlInitUnicodeString(&filePath, L"\\SystemRoot\\System32\\CodeIntegrity\\DriverSiPolicy.p7b");
+
+    InitializeObjectAttributes(
+        &objAttr,
+        &filePath,
+        OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE,
+        NULL,
+        NULL
+    );
+
+    status = ZwCreateFile(
+        &fileHandle,
+        GENERIC_READ | SYNCHRONIZE,
+        &objAttr,
+        &ioStatusBlock,
+        NULL,
+        FILE_ATTRIBUTE_NORMAL,
+        FILE_SHARE_READ,
+        FILE_OPEN,
+        FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE,
+        NULL,
+        0
+    );
+
+    if (!NT_SUCCESS(status)) 
+    {
+        return status;
+    }
+
+    status = ZwQueryInformationFile(
+        fileHandle,
+        &ioStatusBlock,
+        &fileInfo,
+        sizeof(fileInfo),
+        FileStandardInformation
+    );
+
+    if (!NT_SUCCESS(status)) 
+    {
+        ZwClose(fileHandle);
+        return status;
+    }
+
+    if (fileInfo.EndOfFile.QuadPart <= 0 || fileInfo.EndOfFile.QuadPart > MAXULONG) 
+    {
+        ZwClose(fileHandle);
+        return STATUS_INTEGER_OVERFLOW; //file too big
+    }
+
+    SIZE_T fileSize = (SIZE_T)fileInfo.EndOfFile.QuadPart;
+
+    //new ver of ExAllocatePoolWithTag
+    buffer = ExAllocatePool2(POOL_FLAG_PAGED, fileSize, DRIVER_TAG);
+    if (buffer == NULL) 
+    {
+        ZwClose(fileHandle);
+        return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    LARGE_INTEGER byteOffset = { 0 };
+    status = ZwReadFile(
+        fileHandle,
+        NULL,
+        NULL,
+        NULL,
+        &ioStatusBlock,
+        buffer,
+        (ULONG)fileSize,
+        &byteOffset,
+        NULL
+    );
+
+    ZwClose(fileHandle);
+
+    if (!NT_SUCCESS(status)) 
+    {
+        ExFreePoolWithTag(buffer, DRIVER_TAG);
+        return status;
+    }
+
+    policyBuffer = buffer;
+    policySize = fileSize;
+
+    KdPrint(("[Anticheat] Loaded policy file\n"));
+
+    return STATUS_SUCCESS;
+}
+
+
+
+//memory leak prevention for unload
+VOID FreeDrvBlocklistPolicy(VOID)
+{
+    if (policyBuffer != NULL) {
+        ExFreePoolWithTag(policyBuffer, DRIVER_TAG);
+        policyBuffer = NULL;
+        policySize = 0;
+    }
+}
+
+
+//computes sha256 of driver file
+NTSTATUS GetAuthenticodeSha256(_In_ PUCHAR FileBuffer, _In_ SIZE_T FileSize, _Out_ PUCHAR OutHash)
+{
+    if (FileBuffer == NULL || OutHash == NULL || FileSize < sizeof(IMAGE_DOS_HEADER)) {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    PIMAGE_DOS_HEADER dosHeader = (PIMAGE_DOS_HEADER)FileBuffer;
+    if (dosHeader->e_magic != IMAGE_DOS_SIGNATURE || dosHeader->e_lfanew <= 0) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    SIZE_T ntOffset = (SIZE_T)dosHeader->e_lfanew;
+    if (ntOffset + sizeof(ULONG) + sizeof(IMAGE_FILE_HEADER) > FileSize) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    PIMAGE_NT_HEADERS64 ntHeaders64 = (PIMAGE_NT_HEADERS64)(FileBuffer + ntOffset);
+    if (ntHeaders64->Signature != IMAGE_NT_SIGNATURE) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    SIZE_T checksumOffset = 0;
+    SIZE_T secDirOffset = 0;
+    ULONG  sizeOfHeaders = 0;
+    IMAGE_DATA_DIRECTORY securityDir = { 0 };
+
+    if (ntHeaders64->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+        if (ntOffset + sizeof(IMAGE_NT_HEADERS64) > FileSize) {
+            return STATUS_INVALID_IMAGE_FORMAT;
+        }
+        checksumOffset = ntOffset + FIELD_OFFSET(IMAGE_NT_HEADERS64, OptionalHeader.CheckSum);
+        secDirOffset = ntOffset + FIELD_OFFSET(IMAGE_NT_HEADERS64, OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY]);
+        sizeOfHeaders = ntHeaders64->OptionalHeader.SizeOfHeaders;
+        securityDir = ntHeaders64->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY];
+    }
+    else if (ntHeaders64->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR32_MAGIC) {
+        PIMAGE_NT_HEADERS32 ntHeaders32 = (PIMAGE_NT_HEADERS32)(FileBuffer + ntOffset);
+        if (ntOffset + sizeof(IMAGE_NT_HEADERS32) > FileSize) {
+            return STATUS_INVALID_IMAGE_FORMAT;
+        }
+        checksumOffset = ntOffset + FIELD_OFFSET(IMAGE_NT_HEADERS32, OptionalHeader.CheckSum);
+        secDirOffset = ntOffset + FIELD_OFFSET(IMAGE_NT_HEADERS32, OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY]);
+        sizeOfHeaders = ntHeaders32->OptionalHeader.SizeOfHeaders;
+        securityDir = ntHeaders32->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY];
+    }
+    else {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    if (sizeOfHeaders > FileSize || secDirOffset + sizeof(IMAGE_DATA_DIRECTORY) > FileSize) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    BCRYPT_ALG_HANDLE hAlg = NULL;
+    BCRYPT_HASH_HANDLE hHash = NULL;
+    NTSTATUS status = BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, NULL, 0);
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
+    status = BCryptCreateHash(hAlg, &hHash, NULL, 0, NULL, 0, 0);
+    if (!NT_SUCCESS(status)) {
+        BCryptCloseAlgorithmProvider(hAlg, 0);
+        return status;
+    }
+
+    status = BCryptHashData(hHash, FileBuffer, (ULONG)checksumOffset, 0);
+
+    if (NT_SUCCESS(status)) {
+        SIZE_T afterChecksum = checksumOffset + sizeof(ULONG);
+        status = BCryptHashData(hHash, FileBuffer + afterChecksum, (ULONG)(secDirOffset - afterChecksum), 0);
+    }
+
+    if (NT_SUCCESS(status)) {
+        SIZE_T afterSecDir = secDirOffset + sizeof(IMAGE_DATA_DIRECTORY);
+        status = BCryptHashData(hHash, FileBuffer + afterSecDir, (ULONG)(sizeOfHeaders - afterSecDir), 0);
+    }
+
+    if (NT_SUCCESS(status)) {
+        SIZE_T certStart = securityDir.VirtualAddress;
+        SIZE_T certSize = securityDir.Size;
+
+        if (certStart == 0 || certSize == 0) {
+            if (FileSize > sizeOfHeaders) {
+                status = BCryptHashData(hHash, FileBuffer + sizeOfHeaders, (ULONG)(FileSize - sizeOfHeaders), 0);
+            }
+        }
+        else {
+            if (certStart < sizeOfHeaders || certStart > FileSize || certSize > FileSize - certStart) {
+                status = STATUS_INVALID_IMAGE_FORMAT;
+            }
+            else {
+                if (certStart > sizeOfHeaders) {
+                    status = BCryptHashData(hHash, FileBuffer + sizeOfHeaders, (ULONG)(certStart - sizeOfHeaders), 0);
+                }
+                SIZE_T afterCert = certStart + certSize;
+                if (NT_SUCCESS(status) && FileSize > afterCert) {
+                    status = BCryptHashData(hHash, FileBuffer + afterCert, (ULONG)(FileSize - afterCert), 0);
+                }
+            }
+        }
+    }
+
+    if (NT_SUCCESS(status)) {
+        status = BCryptFinishHash(hHash, OutHash, SHA256_LEN, 0);
+    }
+
+    BCryptDestroyHash(hHash);
+    BCryptCloseAlgorithmProvider(hAlg, 0);
+    return status;
+}
+
+
+//checks if TargetHash is in policyBuffer
+BOOLEAN HashInPolicy(_In_ PUCHAR TargetHash)
+{
+    if (policyBuffer == NULL || policySize < SHA256_LEN || TargetHash == NULL) {
+        return FALSE;
+    }
+
+    PUCHAR policyBytes = (PUCHAR)policyBuffer;
+    for (SIZE_T i = 0; i <= policySize - SHA256_LEN; i++) {
+        if (policyBytes[i] == TargetHash[0] && memcmp(&policyBytes[i], TargetHash, SHA256_LEN) == 0) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+
+//asn1 parsing
+static BOOLEAN Asn1ParseElement(
+    _In_ PUCHAR Buf,
+    _In_ SIZE_T BufLen,
+    _Out_ PUCHAR OutTag,
+    _Out_ PUCHAR* OutVal,
+    _Out_ PSIZE_T OutValLen,
+    _Out_ PSIZE_T OutTotalLen
+)
+{
+    if (BufLen < 2) return FALSE;
+    *OutTag = Buf[0];
+
+    SIZE_T idx = 1;
+    SIZE_T len = 0;
+
+    if ((Buf[idx] & 0x80) == 0) {
+        len = Buf[idx++];
+    }
+    else 
+    {
+        SIZE_T numLenBytes = Buf[idx++] & 0x7F;
+        if (numLenBytes == 0 || numLenBytes > sizeof(SIZE_T) || idx + numLenBytes > BufLen) 
+        {
+            return FALSE;
+        }
+        for (SIZE_T i = 0; i < numLenBytes; i++) {
+            len = (len << 8) | Buf[idx++];
+        }
+    }
+
+    if (idx + len > BufLen) return FALSE;
+
+    *OutVal = Buf + idx;
+    *OutValLen = len;
+    *OutTotalLen = idx + len;
+    return TRUE;
+}
+
+
+
+//like HashInPolicy but for sha1
+BOOLEAN Sha1HashInPolicy(_In_ PUCHAR TargetHash)
+{
+    if (policyBuffer == NULL || policySize < SHA1_LEN || TargetHash == NULL) {
+        return FALSE;
+    }
+
+    PUCHAR policyBytes = (PUCHAR)policyBuffer;
+    for (SIZE_T i = 0; i <= policySize - SHA1_LEN; i++) 
+    {
+        if (policyBytes[i] == TargetHash[0] && memcmp(&policyBytes[i], TargetHash, SHA1_LEN) == 0) 
+        {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+
+//calculates signer hash
+NTSTATUS GetTbsSha256(_In_ PUCHAR FileBuffer, _In_ SIZE_T FileSize, _Out_ PUCHAR OutTbsHash)
+{
+    if (FileBuffer == NULL || OutTbsHash == NULL || FileSize < sizeof(IMAGE_DOS_HEADER)) {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    PIMAGE_DOS_HEADER dos = (PIMAGE_DOS_HEADER)FileBuffer;
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    SIZE_T ntOff = (SIZE_T)dos->e_lfanew;
+    if (ntOff + sizeof(IMAGE_NT_HEADERS64) > FileSize) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    PIMAGE_NT_HEADERS64 nt64 = (PIMAGE_NT_HEADERS64)(FileBuffer + ntOff);
+    if (nt64->Signature != IMAGE_NT_SIGNATURE ||
+        nt64->OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    IMAGE_DATA_DIRECTORY secDir = nt64->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_SECURITY];
+    if (secDir.VirtualAddress == 0 || secDir.Size <= 8 ||
+        secDir.VirtualAddress > FileSize || secDir.Size > FileSize - secDir.VirtualAddress) {
+        return STATUS_NOT_FOUND; //unsigned driver
+    }
+
+    PUCHAR pkcs7 = FileBuffer + secDir.VirtualAddress + 8;
+    SIZE_T pkcs7Len = secDir.Size - 8;
+
+    UCHAR tag;
+    PUCHAR contentVal, val;
+    SIZE_T contentValLen, valLen, totalLen;
+
+    if (!Asn1ParseElement(pkcs7, pkcs7Len, &tag, &contentVal, &contentValLen, &totalLen) || tag != 0x30) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    if (!Asn1ParseElement(contentVal, contentValLen, &tag, &val, &valLen, &totalLen)) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    PUCHAR cursor = val + valLen;
+    SIZE_T rem = (contentVal + contentValLen) - cursor;
+
+    if (!Asn1ParseElement(cursor, rem, &tag, &val, &valLen, &totalLen) || tag != 0xA0) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+    if (!Asn1ParseElement(val, valLen, &tag, &val, &valLen, &totalLen) || tag != 0x30) {
+        return STATUS_INVALID_IMAGE_FORMAT;
+    }
+
+    cursor = val;
+    rem = valLen;
+    while (rem > 0) {
+        if (!Asn1ParseElement(cursor, rem, &tag, &val, &valLen, &totalLen)) {
+            break;
+        }
+
+        if (tag == 0xA0) {
+            PUCHAR certCursor = val;
+            SIZE_T certRem = valLen;
+
+            while (certRem > 0) {
+                UCHAR cTag;
+                PUCHAR cVal;
+                SIZE_T cValLen, cTotalLen;
+                if (!Asn1ParseElement(certCursor, certRem, &cTag, &cVal, &cValLen, &cTotalLen) || cTag != 0x30) {
+                    break;
+                }
+
+                UCHAR tbsTag;
+                PUCHAR tbsVal;
+                SIZE_T tbsValLen, tbsTotalLen;
+                if (Asn1ParseElement(cVal, cValLen, &tbsTag, &tbsVal, &tbsValLen, &tbsTotalLen) && tbsTag == 0x30) {
+                    BCRYPT_ALG_HANDLE hAlg = NULL;
+                    BCRYPT_HASH_HANDLE hHash = NULL;
+
+                    UCHAR tbsSha256[SHA256_LEN] = { 0 };
+                    if (NT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, NULL, 0))) {
+                        if (NT_SUCCESS(BCryptCreateHash(hAlg, &hHash, NULL, 0, NULL, 0, 0))) {
+                            BCryptHashData(hHash, cVal, (ULONG)tbsTotalLen, 0);
+                            if (NT_SUCCESS(BCryptFinishHash(hHash, tbsSha256, SHA256_LEN, 0))) {
+                                if (HashInPolicy(tbsSha256)) {
+                                    RtlCopyMemory(OutTbsHash, tbsSha256, SHA256_LEN);
+                                    BCryptDestroyHash(hHash);
+                                    BCryptCloseAlgorithmProvider(hAlg, 0);
+                                    return STATUS_SUCCESS;
+                                }
+                            }
+                            BCryptDestroyHash(hHash);
+                        }
+                        BCryptCloseAlgorithmProvider(hAlg, 0);
+                    }
+
+                    UCHAR tbsSha1[SHA1_LEN] = { 0 };
+                    if (NT_SUCCESS(BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA1_ALGORITHM, NULL, 0))) {
+                        if (NT_SUCCESS(BCryptCreateHash(hAlg, &hHash, NULL, 0, NULL, 0, 0))) {
+                            BCryptHashData(hHash, cVal, (ULONG)tbsTotalLen, 0);
+                            if (NT_SUCCESS(BCryptFinishHash(hHash, tbsSha1, SHA1_LEN, 0))) {
+                                if (Sha1HashInPolicy(tbsSha1)) {
+                                    RtlCopyMemory(OutTbsHash, tbsSha1, SHA1_LEN);
+                                    BCryptDestroyHash(hHash);
+                                    BCryptCloseAlgorithmProvider(hAlg, 0);
+                                    return STATUS_SUCCESS;
+                                }
+                            }
+                            BCryptDestroyHash(hHash);
+                        }
+                        BCryptCloseAlgorithmProvider(hAlg, 0);
+                    }
+                }
+
+                certCursor += cTotalLen;
+                certRem -= cTotalLen;
+            }
+        }
+
+        cursor += totalLen;
+        rem -= totalLen;
+    }
+
+    return STATUS_NOT_FOUND;
+}
+
+
+
+
+
+
+
+//hashes driver and checks if it is blacklisted. returns true if driver is whitelisted
+BOOLEAN IsDrivrDangerous(_In_ PUNICODE_STRING DriverFilePath)
+{
+    NTSTATUS status;
+    HANDLE fileHandle = NULL;
+    OBJECT_ATTRIBUTES objAttr;
+    IO_STATUS_BLOCK ioStatus = { 0 };
+    FILE_STANDARD_INFORMATION fileInfo = { 0 };
+    PUCHAR fileBuffer = NULL;
+    UCHAR authHash[SHA256_LEN] = { 0 };
+    BOOLEAN isBlocked = FALSE;
+    UCHAR tbsHash[SHA256_LEN] = { 0 };
+
+    if (policyBuffer == NULL || DriverFilePath == NULL) {
+        KdPrint(("[Anticheat] [ImageScan] policyBuffer or DriverFilePath == NULL\n"));
+        return FALSE;
+    }
+
+    InitializeObjectAttributes(&objAttr, DriverFilePath, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+
+    status = ZwCreateFile(
+        &fileHandle,
+        GENERIC_READ | SYNCHRONIZE,
+        &objAttr,
+        &ioStatus,
+        NULL,
+        FILE_ATTRIBUTE_NORMAL,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        FILE_OPEN,
+        FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE,
+        NULL,
+        0
+    );
+
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] [ImageScan] ZwCreateFile failed for %wZ. Err: 0x%08X\n", DriverFilePath, status));
+        return FALSE;
+    }
+
+    status = ZwQueryInformationFile(fileHandle, &ioStatus, &fileInfo, sizeof(fileInfo), FileStandardInformation);
+    if (!NT_SUCCESS(status) || fileInfo.EndOfFile.QuadPart <= 0 || fileInfo.EndOfFile.QuadPart > MAXULONG) {
+        KdPrint(("[Anticheat] [ImageScan] ZwQueryInformationFile failed: 0x%08X\n", status));
+        ZwClose(fileHandle);
+        return FALSE;
+    }
+
+    SIZE_T fileSize = (SIZE_T)fileInfo.EndOfFile.QuadPart;
+    fileBuffer = (PUCHAR)ExAllocatePool2(POOL_FLAG_PAGED, fileSize, DRIVER_TAG);
+    if (fileBuffer == NULL) {
+        ZwClose(fileHandle);
+        return FALSE;
+    }
+
+    LARGE_INTEGER offset = { 0 };
+    status = ZwReadFile(fileHandle, NULL, NULL, NULL, &ioStatus, fileBuffer, (ULONG)fileSize, &offset, NULL);
+    ZwClose(fileHandle);
+
+    if (NT_SUCCESS(status)) {
+
+        if (NT_SUCCESS(GetAuthenticodeSha256(fileBuffer, fileSize, authHash))) {
+            isBlocked = HashInPolicy(authHash);
+            if (isBlocked)
+            {
+                CHAR hexHash[65] = { 0 };
+                for (ULONG i = 0; i < 32; i++) {
+                    RtlStringCbPrintfA(&hexHash[i * 2], 3, "%02X", authHash[i]);
+                }
+
+                KdPrint(("[Anticheat] [ImageScan] IsHashInCachedPolicy detected: %s\n", hexHash));
+            }
+        }
+
+        if (!isBlocked) {
+            
+            NTSTATUS tbsStatus = GetTbsSha256(fileBuffer, fileSize, tbsHash);
+
+            if (NT_SUCCESS(tbsStatus)) {
+                if (HashInPolicy(tbsHash)) {
+
+                    CHAR hexHash[65] = { 0 };
+                    for (ULONG i = 0; i < 32; i++) {
+                        RtlStringCbPrintfA(&hexHash[i * 2], 3, "%02X", tbsHash[i]);
+                    }
+
+                    CHAR hexHash2[65] = { 0 };
+                    for (ULONG i = 0; i < 32; i++) {
+                        RtlStringCbPrintfA(&hexHash2[i * 2], 3, "%02X", authHash[i]);
+                    }
+
+
+
+                    KdPrint(("[Anticheat] [ImageScan] blocked TBS hash: %wZ tbsHash: %s authHash: %s\n", DriverFilePath, hexHash, hexHash2));
+                    isBlocked = TRUE;
+                }
+            }
+            else if (tbsStatus != STATUS_NOT_FOUND) {
+
+            }
+        }
+    }
+
+
+    //if authHash is in whitelist isBlocked is set to false
+    if (isBlocked)
+    {
+        for (ULONG i = 0; i < driverWhitelistCount; i++) {
+            if (RtlCompareMemory(authHash, driverWhitelist[i], SHA256_LEN) == SHA256_LEN)
+            {
+                KdPrint(("[Anticheat] [ImageScan] whitelisted driver: %wZ\n", DriverFilePath));
+                isBlocked = FALSE;
+                break;
+            }
+        }
+
+    }
+    else
+    {
+        for (ULONG i = 0; i < driverBlacklistCount; i++) {
+            if (RtlCompareMemory(authHash, driverBlacklist[i], SHA256_LEN) == SHA256_LEN)
+            {
+                KdPrint(("[Anticheat] [ImageScan] blacklisted driver: %wZ\n", DriverFilePath));
+                isBlocked = TRUE;
+                break;
+            }
+        }
+    }
+
+
+    ExFreePoolWithTag(fileBuffer, DRIVER_TAG);
+    return isBlocked;
+}
+
+
+
+BOOLEAN IsDrivrDangerous2(_In_ PUNICODE_STRING DriverFilePath)
+{
+    NTSTATUS status;
+    HANDLE fileHandle = NULL;
+    OBJECT_ATTRIBUTES objAttr;
+    IO_STATUS_BLOCK ioStatus = { 0 };
+    FILE_STANDARD_INFORMATION fileInfo = { 0 };
+    PUCHAR fileBuffer = NULL;
+    UCHAR authHash[SHA256_LEN] = { 0 };
+    BOOLEAN isBlocked = FALSE;
+    UCHAR tbsHash[SHA256_LEN] = { 0 };
+
+    InitializeObjectAttributes(&objAttr, DriverFilePath, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+
+    status = ZwCreateFile(
+        &fileHandle,
+        GENERIC_READ | SYNCHRONIZE,
+        &objAttr,
+        &ioStatus,
+        NULL,
+        FILE_ATTRIBUTE_NORMAL,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+        FILE_OPEN,
+        FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE,
+        NULL,
+        0
+    );
+
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] [ImageScan] ZwCreateFile failed for %wZ. Err: 0x%08X\n", DriverFilePath, status));
+        return FALSE;
+    }
+
+    status = ZwQueryInformationFile(fileHandle, &ioStatus, &fileInfo, sizeof(fileInfo), FileStandardInformation);
+    if (!NT_SUCCESS(status) || fileInfo.EndOfFile.QuadPart <= 0 || fileInfo.EndOfFile.QuadPart > MAXULONG) {
+        KdPrint(("[Anticheat] [ImageScan] ZwQueryInformationFile failed: 0x%08X\n", status));
+        ZwClose(fileHandle);
+        return FALSE;
+    }
+
+    SIZE_T fileSize = (SIZE_T)fileInfo.EndOfFile.QuadPart;
+    fileBuffer = (PUCHAR)ExAllocatePool2(POOL_FLAG_PAGED, fileSize, DRIVER_TAG);
+    if (fileBuffer == NULL) {
+        ZwClose(fileHandle);
+        return FALSE;
+    }
+
+    LARGE_INTEGER offset = { 0 };
+    status = ZwReadFile(fileHandle, NULL, NULL, NULL, &ioStatus, fileBuffer, (ULONG)fileSize, &offset, NULL);
+    ZwClose(fileHandle);
+
+    if (NT_SUCCESS(status)) {
+
+        if (NT_SUCCESS(GetAuthenticodeSha256(fileBuffer, fileSize, authHash))) {
+            isBlocked = DriverPolicyInfo_Sha256(authHash) == HashDenied;
+
+            CHAR hexHash[65] = { 0 };
+            for (ULONG i = 0; i < 32; i++) {
+                RtlStringCbPrintfA(&hexHash[i * 2], 3, "%02X", authHash[i]);
+            }
+
+            if (isBlocked)
+            {
+                KdPrint(("[Anticheat] [ImageScan] Blocked by authenticode hash: %wZ %s\n", DriverFilePath, hexHash));
+            }
+
+        }
+
+        if (!isBlocked) {
+
+            NTSTATUS tbsStatus = GetTbsSha256(fileBuffer, fileSize, tbsHash);
+
+            if (NT_SUCCESS(tbsStatus)) 
+            {
+                SIG_RESULT sigCheck = SignerPolicyInfo_Sha256(tbsHash, sizeof(tbsHash));
+                if (sigCheck == SignerDenied)
+                {
+
+
+                    CHAR hexHash[65] = { 0 };
+                    for (ULONG i = 0; i < 32; i++) {
+                        RtlStringCbPrintfA(&hexHash[i * 2], 3, "%02X", tbsHash[i]);
+                    }
+
+                    CHAR hexHash2[65] = { 0 };
+                    for (ULONG i = 0; i < 32; i++) {
+                        RtlStringCbPrintfA(&hexHash2[i * 2], 3, "%02X", authHash[i]);
+                    }
+
+
+
+                    KdPrint(("[Anticheat] [ImageScan] Blocked by signer TBS hash: %wZ tbsHash: %s authHash: %s\n", DriverFilePath, hexHash, hexHash2));
+                    isBlocked = TRUE;
+                }
+            }
+            else if (tbsStatus != STATUS_NOT_FOUND) {
+
+            }
+        }
+
+
+
+
+    }
+
+
+
+    //if authHash is in whitelist isBlocked is set to false
+    if (isBlocked)
+    {
+        for (ULONG i = 0; i < driverWhitelistCount; i++) {
+            if (RtlCompareMemory(authHash, driverWhitelist[i], SHA256_LEN) == SHA256_LEN)
+            {
+                KdPrint(("[Anticheat] [ImageScan] Whitelisted driver: %wZ\n", DriverFilePath));
+                isBlocked = FALSE;
+                break;
+            }
+        }
+
+    }
+    else
+    {
+        for (ULONG i = 0; i < driverBlacklistCount; i++) {
+            if (RtlCompareMemory(authHash, driverBlacklist[i], SHA256_LEN) == SHA256_LEN)
+            {
+                KdPrint(("[Anticheat] [ImageScan] Blacklisted driver: %wZ\n", DriverFilePath));
+                isBlocked = TRUE;
+                break;
+            }
+        }
+    }
+
+
+    ExFreePoolWithTag(fileBuffer, DRIVER_TAG);
+    return isBlocked;
+}
+
+
+
+```
+
+`driver/driverBlocklist.h`:
+
+```h
+#pragma once
+
+#include <ntddk.h>
+#include <ntimage.h>
+#include <bcrypt.h>
+#include <ntstrsafe.h>
+
+#define DRIVER_TAG 'kclB' //Blck
+#define SHA1_LEN 20
+#define SHA256_LEN 32
+
+NTSTATUS LoadDrvBlocklistPolicy(VOID);
+VOID FreeDrvBlocklistPolicy(VOID);
+//BOOLEAN IsDrivrDangerous(_In_ PUNICODE_STRING DriverFilePath);
+BOOLEAN IsDrivrDangerous2(_In_ PUNICODE_STRING DriverFilePath);
+```
+
+`driver/integrity.c`:
+
+```c
+#include "integrity.h"
+#include "maindefs.h"
+#include "systemInteg.h"
+#include "mappedDrivers.h"
+#include "terminate.h"
+#include "piddb.h"
+
+#pragma warning (disable : 4702)
+
+UINT64 baselineEncPayloadHash = 0;
+UINT64 baselineVmEncHash = 0;
+
+
+KEVENT stopIntegrityThreadEvent;
+KEVENT triggerIntegrityScanEvent;
+PVOID  integrityThreadObj = NULL;
+extern volatile LONG64 gamePID;
+
+//unused int 20 call. can be used to bsod
+/*
+UCHAR triggerPG[3] = { 0xCD, 0x20, 0xC3 };
+typedef PVOID(*pInvokePatchGuardRoutine)(PVOID);
+static const pInvokePatchGuardRoutine InvokePatchGuardVerificationRoutine = (pInvokePatchGuardRoutine)&triggerPG;
+*/
+
+//FNV-1a hash
+UINT64 HashSection(_In_ PUCHAR Buffer, _In_ SIZE_T Length, _In_ UINT64 CurrentHash)
+{
+    for (SIZE_T i = 0; i < Length; i++) {
+        CurrentHash ^= Buffer[i];
+        CurrentHash *= FNV1A_64_PRIME;
+    }
+    return CurrentHash;
+}
+
+//calculate hashes for all monitored sections
+NTSTATUS GetGameHashes(_In_ PEPROCESS Process, _Out_ PUINT64 OutTextHash, _Out_ PUINT64 OutDataProtHash, _Out_ PUINT64 OutVmData, _Out_opt_ PDRIVER_PAYLOAD OutPayload)
+{
+    if (Process == NULL || OutTextHash == NULL || OutDataProtHash == NULL || OutVmData == NULL) {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    PVOID imageBase = PsGetProcessSectionBaseAddress(Process);
+    if (imageBase == NULL) {
+        return STATUS_UNSUCCESSFUL;
+    }
+
+    NTSTATUS status = STATUS_NOT_FOUND;
+    UINT64 textHash = FNV1A_64_OFFSET_BASIS;
+    UINT64 protHash = FNV1A_64_OFFSET_BASIS;
+    UINT64 vmHash = FNV1A_64_OFFSET_BASIS;
+    BOOLEAN foundText = FALSE;
+    BOOLEAN foundProt = FALSE;
+    BOOLEAN foundVm = FALSE;
+
+    KAPC_STATE apcState;
+    KeStackAttachProcess(Process, &apcState);
+
+    __try {
+
+        PIMAGE_DOS_HEADER dosHeader = (PIMAGE_DOS_HEADER)imageBase;
+        if (dosHeader->e_magic != IMAGE_DOS_SIGNATURE) {
+            status = STATUS_INVALID_IMAGE_FORMAT;
+            __leave;
+        }
+
+        PIMAGE_NT_HEADERS64 ntHeaders = (PIMAGE_NT_HEADERS64)((PUCHAR)imageBase + dosHeader->e_lfanew);
+        if (ntHeaders->Signature != IMAGE_NT_SIGNATURE) {
+            status = STATUS_INVALID_IMAGE_FORMAT;
+            __leave;
+        }
+        
+
+        PIMAGE_SECTION_HEADER section = IMAGE_FIRST_SECTION(ntHeaders);
+        for (USHORT i = 0; i < ntHeaders->FileHeader.NumberOfSections; i++, section++) {
+
+            PUCHAR secStart = (PUCHAR)imageBase + section->VirtualAddress;
+            ULONG secSize = min(section->Misc.VirtualSize, section->SizeOfRawData);
+
+           
+
+            if (RtlCompareMemory(section->Name, ".text\0\0\0", 8) == 8) {
+                textHash = HashSection(secStart, secSize, textHash);                
+                foundText = TRUE;
+            }
+
+            else if (RtlCompareMemory(section->Name, ".dprot\0\0", 8) == 8) {
+                protHash = HashSection(secStart, secSize, protHash);
+                foundProt = TRUE;
+            }
+
+            else if (RtlCompareMemory(section->Name, ".vmexec\0", 8) == 8) {
+                vmHash = HashSection(secStart, secSize, vmHash);
+                foundVm = TRUE;
+            }
+
+
+        }
+
+        if (foundText && foundProt && foundVm)
+        {
+            PVOID payloadAddy = GetPayloadAddress(Process, imageBase);
+            if (payloadAddy != NULL) {
+                if (OutPayload != NULL)
+                    memcpy(OutPayload, payloadAddy, sizeof(DRIVER_PAYLOAD));
+                *OutTextHash = textHash;
+                *OutDataProtHash = protHash;
+                *OutVmData = vmHash;
+                status = STATUS_SUCCESS;
+            }
+        }
+
+
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = GetExceptionCode();
+    }
+
+    KeUnstackDetachProcess(&apcState);
+    return status;
+}
+
+//used for tamper scan when .vmexec is decrypted (in case it is still mid encryption and counting down goBool)
+UINT64 HashPayloadNo_goBool(_In_ const DRIVER_PAYLOAD* Payload)
+{
+    DRIVER_PAYLOAD temp = *Payload;
+    temp.goBool = 0;
+    return HashSection((PUCHAR)&temp, sizeof(temp), FNV1A_64_OFFSET_BASIS);
+}
+
+//main thread for checking system and game integrity
+VOID IntegrityMonitorThread(_In_ PVOID Context)
+{
+
+
+
+    UNREFERENCED_PARAMETER(Context);
+
+    HANDLE lastCheckedPid = NULL;
+    UINT64 baselineVmHash = 0;
+    UINT64 baselinePayloadHash = 0;
+    UINT64 baselineTextHash = 0;
+    UINT64 baselineDprotHash = 0;
+
+    BOOLEAN textDprotCaptured = FALSE;
+    BOOLEAN vmBaselineCaptured = FALSE;
+    BOOLEAN vmBaselineEncCaptured = FALSE;
+    ULONG stallTicks = 0;
+
+    LARGE_INTEGER interval;
+    interval.QuadPart = -20000000LL; //thread chechs every 2 seconds
+
+    BOOLEAN firstScan = TRUE;
+
+    PVOID waitObjects[2] = { &stopIntegrityThreadEvent, &triggerIntegrityScanEvent }; //can now be triggered by other functions
+    KWAIT_BLOCK waitBlocks[2];
+
+    //KeWaitForSingleObject(&stopIntegrityThreadEvent, Executive, KernelMode, FALSE, &interval) == STATUS_TIMEOUT))
+    while (KeReadStateEvent(&stopIntegrityThreadEvent) == 0 &&
+        (firstScan || KeWaitForMultipleObjects(2, waitObjects, WaitAny, Executive, KernelMode, FALSE, &interval, waitBlocks) != STATUS_WAIT_0))
+    {
+
+
+
+        firstScan = FALSE;
+
+        UINT64 currText = 0;
+        UINT64 currDprot = 0;
+        UINT64 currVm = 0;
+
+        BOOLEAN closeGame = FALSE;
+
+        if (!SystemEnvTrusted())
+        {
+            KdPrint(("[Anticheat] [Integrity] IsSystemEnvironmentTrusted returned false\n"));
+            allowGameLoad = FALSE;
+            closeGame = TRUE;
+
+        }
+
+#ifndef BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS
+        if (DetectMMDriverThreads())
+        {
+            KdPrint(("[Anticheat] [Integrity] DetectManuallyMappedDriverThreads returned true\n"));
+            allowGameLoad = FALSE;
+            closeGame = TRUE;
+        }
+
+        NTSTATUS enumRet = EnumUnloadedDrivers();
+        if (!NT_SUCCESS(enumRet))
+        {
+            if (enumRet == 0xFFFFFFFF)
+            {
+                KdPrint(("[Anticheat] [Integrity] EnumUnloadedDrivers detected a problem\n"));
+                allowGameLoad = FALSE;
+                closeGame = TRUE;
+            }
+            else
+            {
+                KdPrint(("[Anticheat] [Integrity] EnumUnloadedDrivers returned err: 0x%lx\n", enumRet));
+            }
+        }
+        
+#else
+        //KdPrint(("[Anticheat] DetectMMDriverThreads and EnumUnloadedDrivers disabled by BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS\n"));
+#endif
+        
+
+
+
+
+
+        //read pid
+        HANDLE currentGamePid = (HANDLE)InterlockedCompareExchange64(&gamePID, 0, 0);
+
+        
+
+        
+
+        //baseline reset
+        if (currentGamePid == NULL) {
+            lastCheckedPid = NULL;
+            textDprotCaptured = FALSE;
+            vmBaselineCaptured = FALSE;
+            vmBaselineEncCaptured = FALSE;
+            stallTicks = 0;
+            continue;
+        }
+
+
+        PEPROCESS gameProcess = NULL;
+        if (!NT_SUCCESS(PsLookupProcessByProcessId(currentGamePid, &gameProcess))) {
+            continue;
+        }
+
+        if (closeGame)
+            Terminate(gameProcess);
+
+
+        //handles pid change
+        if (currentGamePid != lastCheckedPid) {
+            lastCheckedPid = currentGamePid;
+            textDprotCaptured = FALSE;
+            vmBaselineCaptured = FALSE;
+            vmBaselineEncCaptured = FALSE;
+            stallTicks = 0;
+        }
+
+        
+
+        DRIVER_PAYLOAD curPayload = { 0 };
+        NTSTATUS status = GetGameHashes(gameProcess, &currText, &currDprot, &currVm, &curPayload);
+
+
+        //check hashes and compare
+
+        if (NT_SUCCESS(status)) 
+        {
+            //if 0 capture them again
+
+            if (!textDprotCaptured)
+            {
+                baselineTextHash = currText;
+                baselineDprotHash = currDprot;
+                textDprotCaptured = TRUE;
+
+                KdPrint(("[Anticheat] [Integrity] Baseline captured. .text: 0x%llX .dprot: 0x%llX\n",
+                    baselineTextHash, baselineDprotHash));
+            }
+            else if (currText != baselineTextHash || currDprot != baselineDprotHash) {
+                KdPrint(("[Anticheat] [Integrity] .text or .dprot TAMPER DETECTED\n"));
+                KdPrint(("[Anticheat] [Integrity] currText %llx currDprot %llx\n", currText, currDprot));
+                Terminate(gameProcess);
+                ObDereferenceObject(gameProcess);
+                continue;
+            }
+
+
+            //if unencrypted baseline is not captured try to capture it
+            if (!vmBaselineCaptured) 
+            {
+
+                //curPayload.goBool being 1 would mean usermode vm is decrypted
+                if (curPayload.goBool != 1) 
+                {
+                    
+                    //curPayload.goBool != 1 means um vm is encrypted or mid decryption and currVm should be baselineVmEncHash
+                    //GOBOOL_START == fully encrypted
+                    if (curPayload.goBool == GOBOOL_START && currVm == baselineVmEncHash)
+                    {
+                        UINT64 curPayloadHashNoB = HashPayloadNo_goBool(&curPayload);
+                        if (curPayloadHashNoB != baselineEncPayloadHash) {
+                            KdPrint(("[Anticheat] [Integrity] Encrypted Payload TAMPER DETECTED!\n"));
+                            Terminate(gameProcess);
+                        }
+                        ObDereferenceObject(gameProcess);
+                        continue; //good
+                    }
+
+                    //only time this should trigger is if game is mid decryption, handled by stallTicks
+                    if (++stallTicks > 1)
+                    {
+                        KdPrint(("[Anticheat] [Integrity] goBool stalled 0x%X\n", curPayload.goBool));
+                        Terminate(gameProcess);
+                    }
+                    ObDereferenceObject(gameProcess);
+                    continue;
+                }
+
+                //game is decrypted, save hash
+                baselineVmHash = currVm;
+                vmBaselineCaptured = TRUE;
+                baselinePayloadHash = HashSection((PUCHAR)&curPayload, sizeof(curPayload), FNV1A_64_OFFSET_BASIS);
+
+                KdPrint(("[Anticheat] [Integrity] .vmexec decrypted baseline: 0x%llX\n", baselineVmHash));
+            }
+            else {
+                //g_Payload, .text, .dprot, .vmexe integrity
+                UINT64 curPayloadHash = HashSection((PUCHAR)&curPayload, sizeof(curPayload), FNV1A_64_OFFSET_BASIS);
+
+                //if currVm is not encrypted vm it must be decrypted and gobool should be 1
+                if (currVm != baselineVmEncHash)
+                {
+                    if (curPayload.goBool != 1 ||
+                        curPayloadHash != baselinePayloadHash ||
+                        currVm != baselineVmHash)
+                    {
+                        KdPrint(("[Anticheat] [Integrity] baselineVmEncHash TAMPER DETECTED!\n"));
+                        Terminate(gameProcess);
+                    }
+                }
+                else
+                {
+                    //currVm is encrypted. ignore goBool, everything else should be the same
+                    UINT64 curPayloadHashNoB = HashPayloadNo_goBool(&curPayload);
+
+
+                    if (curPayloadHashNoB != baselineEncPayloadHash)
+                    {
+                        KdPrint(("[Anticheat] [Integrity] baselineEncPayloadHash TAMPER DETECTED! baselineEncPayloadHash.\n"));
+                        Terminate(gameProcess);
+                    }
+
+                }
+            }
+
+        }
+
+        ObDereferenceObject(gameProcess);
+    }
+
+    PsTerminateSystemThread(STATUS_SUCCESS);
+}
+
+
+
+
+
+
+//validates that there is no kernel debugger attached/enabled, code integrity is enabled, testsigning is disabled
+BOOLEAN SystemEnvTrusted(VOID) {
+    //kernel debugger
+    if (KernelDebuggerAttached())
+        return FALSE;
+
+    //code integrity, testsigning, debugging
+    if (IntegrityCheck())
+        return FALSE;
+
+    return TRUE;
+}
+
+
+
+
+
+
+
+//starts integrity monitor which scans for:
+//whether or not system can be trusted (no kernel debugger attached/enabled, code integrity enabled, testsigning disabled)
+//game code hash change on .text, .dprot, .vmexec (both encrypted and decrypted) and payload used for comms
+NTSTATUS StartIntegrityThread(VOID)
+{
+    KeInitializeEvent(&stopIntegrityThreadEvent, NotificationEvent, FALSE);
+    KeInitializeEvent(&triggerIntegrityScanEvent, SynchronizationEvent, FALSE);
+
+
+    HANDLE threadHandle = NULL;
+    NTSTATUS status = PsCreateSystemThread(
+        &threadHandle,
+        THREAD_ALL_ACCESS,
+        NULL,
+        NULL,
+        NULL,
+        IntegrityMonitorThread,
+        NULL
+    );
+
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
+    status = ObReferenceObjectByHandle(
+        threadHandle,
+        THREAD_ALL_ACCESS,
+        *PsThreadType,
+        KernelMode,
+        &integrityThreadObj,
+        NULL
+    );
+
+    ZwClose(threadHandle);
+
+    return status;
+}
+
+VOID StopIntegrityThread(VOID)
+{
+    if (integrityThreadObj != NULL) {
+        KeSetEvent(&stopIntegrityThreadEvent, IO_NO_INCREMENT, FALSE);
+        KeWaitForSingleObject(integrityThreadObj, Executive, KernelMode, FALSE, NULL);
+
+        ObDereferenceObject(integrityThreadObj);
+        integrityThreadObj = NULL;
+    }
+}
+
+```
+
+`driver/integrity.h`:
+
+```h
+#pragma once
+#include <ntifs.h>
+#include <ntimage.h>
+#include "processScan.h"
+
+#define FNV1A_64_OFFSET_BASIS 14695981039346656037ULL
+#define FNV1A_64_PRIME        1099511628211ULL
+
+extern UINT64 baselineEncPayloadHash;
+extern UINT64 baselineVmEncHash;
+
+extern UINT64 baselineVmEncHash;
+
+
+
+BOOLEAN SystemEnvTrusted(VOID);
+NTSTATUS GetGameHashes(_In_ PEPROCESS Process, _Out_ PUINT64 OutTextHash, _Out_ PUINT64 OutDataProtHash, _Out_ PUINT64 OutVmData, _Out_ PDRIVER_PAYLOAD OutPayload);
+UINT64 HashPayloadNo_goBool(_In_ const DRIVER_PAYLOAD* Payload);
+NTSTATUS StartIntegrityThread(VOID);
+VOID StopIntegrityThread(VOID);
+
+
+
+
+
+extern NTKERNELAPI PVOID NTAPI PsGetProcessSectionBaseAddress(PEPROCESS Process);
+
+NTSYSAPI NTSTATUS NTAPI ZwQuerySystemInformation(
+    ULONG SystemInformationClass,
+    PVOID SystemInformation,
+    ULONG SystemInformationLength,
+    PULONG ReturnLength
+);
+NTSTATUS NTAPI MmCopyVirtualMemory(
+    PEPROCESS       SourceProcess,
+    PVOID           SourceAddress,
+    PEPROCESS       TargetProcess,
+    PVOID           TargetAddress,
+    SIZE_T          BufferSize,
+    KPROCESSOR_MODE PreviousMode,
+    PSIZE_T         ReturnSize
+);
+```
+
+`driver/maindefs.c`:
+
+```c
+#include "maindefs.h"
+
+
+
+//ops that usermode vm will execute
+const UCHAR opsUnenc[] = { OP_PRINT, OP_ADD_XY, OP_HALT };
+
+
+/*
+powershell script for translating hash string into char array
+
+$h = "B438F85426E6FD0C4DA3291B2F3459F2956F8DEECB637B20B80779DB624528E8"
+($h -replace '..', '0x$&, ').TrimEnd(', ')
+*/
+
+//drivers which will be cleared in IsDriverFileBlocked even if blacklisted by DriverSiPolicy.p7b
+const UCHAR driverWhitelist[][SHA256_LEN] = {
+    //VBoxGuest.sys
+    { 
+        0x0F, 0x16, 0xAF, 0x0C, 0xCC, 0x6C, 0x73, 0x46, 0xFB, 0xBA, 0x48, 0x5D, 0x89, 0x32, 0x82, 0x18, 0x33, 0x2A, 0xC7, 0x47, 0xE1, 0xB5, 0xF4, 0x80, 0x86, 0xEA, 0x57, 0x6A, 0xCA, 0xC5, 0xCC, 0xF7 
+    }, 
+
+      //VBoxSF.sys
+    {
+        0x11, 0xFC, 0x65, 0xA8, 0x4B, 0xFE, 0x57, 0x20, 0x59, 0xEA, 0x4B, 0xF4, 0x43, 0x90, 0x5C, 0x3E, 0x93, 0xAA, 0xA5, 0x08, 0x6F, 0xB3, 0x67, 0x68, 0xB0, 0x74, 0x08, 0x2F, 0x7C, 0xBC, 0x8D, 0xED
+    }, 
+
+    //VBoxMouse.sys
+    {
+        0x25, 0xF7, 0x4E, 0xC3, 0xED, 0xB6, 0xD0, 0xD4, 0x70, 0xEA, 0x32, 0x14, 0xFD, 0x11, 0xF3, 0x43, 0xE5, 0x7A, 0xD4, 0x07, 0x0A, 0x31, 0xB0, 0xCB, 0x63, 0x5B, 0x9E, 0x16, 0xF6, 0xA1, 0x47, 0x6D
+    }, 
+
+    //VBoxWddm.sys
+    {
+        0xB4, 0x38, 0xF8, 0x54, 0x26, 0xE6, 0xFD, 0x0C, 0x4D, 0xA3, 0x29, 0x1B, 0x2F, 0x34, 0x59, 0xF2, 0x95, 0x6F, 0x8D, 0xEE, 0xCB, 0x63, 0x7B, 0x20, 0xB8, 0x07, 0x79, 0xDB, 0x62, 0x45, 0x28, 0xE8
+    }
+
+};
+const ULONG driverWhitelistCount = RTL_NUMBER_OF(driverWhitelist);
+
+
+
+const UCHAR driverBlacklist[][SHA256_LEN] = {
+    //iqvw64e.sys 1.3.2.7
+    {
+        0x08, 0x20, 0x9c, 0xd9, 0x27, 0x23, 0x52, 0x6d, 0x56, 0x86, 0x3e, 0x89, 0xf2, 0x83, 0x75, 0x0e, 0x2e, 0xe5, 0x7c, 0x69, 0xdb, 0x37, 0xae, 0x50, 0x1a, 0xa8, 0x89, 0xc0, 0xc6, 0x0b, 0xb5, 0x52
+    }
+};
+const ULONG driverBlacklistCount = RTL_NUMBER_OF(driverBlacklist);
+
+/*
+$bytes = [System.IO.File]::ReadAllBytes("C:\Windows\System32\drivers\iqvw64e.sys")
+$peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+$timestamp = [BitConverter]::ToUInt32($bytes, $peOffset + 8)
+$timestamp
+*/
+const ULONG driverTimestampBlacklist[] = {
+    1472003529
+};
+
+//from battleye
+/*
+.data:0000000140016010 timestampBlacklist dd 4840B58Dh, 48DE171Dh, 48EBBC1Bh, 49353D57h, 49B24662h
+.data:0000000140016010                 dd 49CC0D03h, 4B97C638h, 4BB26E58h, 4BE92A61h, 4BF18484h
+.data:0000000140016010                 dd 4C27868Ah, 4C37052Ah, 4CD94DB0h, 4F3146FBh, 4FBCF9E2h
+.data:0000000140016010                 dd 4F59C5D7h, 4E799F0Dh, 4D37145Eh, 4D18961Ch, 50260E44h
+.data:0000000140016010                 dd 4ED389A7h, 518CEB4Bh, 508C18D9h, 51499807h, 5295CA97h
+.data:0000000140016010                 dd 52C573A1h, 52554890h, 52187543h, 51F27C44h, 52667505h
+.data:0000000140016010                 dd 52554890h, 508E6761h, 51E018F2h, 50701BB9h, 53021B18h
+.data:0000000140016010                 dd 54188638h, 53E8C4C6h, 54EEC582h, 544918A9h, 56275953h
+.data:0000000140016010                 dd 5477081Eh, 544918A9h, 54466F5Ah, 54401E59h, 5614D6F8h
+.data:0000000140016010                 dd 54326E55h, 56A88B57h, 564C4BAAh, 57B0C35Eh, 57F4CD83h
+.data:0000000140016010                 dd 5834463Bh, 58061240h, 45C63998h, 4A4C7A36h, 57206D8Dh
+.data:0000000140016010                 dd 572081C4h, 50DF59B7h, 48D19B63h, 4B7C866Fh, 4BDE3C7Ch
+.data:0000000140016010                 dd 4DC884DCh, 4DAE5E4Dh, 5B7EB3A1h, 5A7EDD6Eh, 5A617684h
+.data:0000000140016010                 dd 5284EAC3h
+*/
+
+
+const ULONG driverTimestampBlacklistCount = RTL_NUMBER_OF(driverTimestampBlacklist);
+
+
+const SIGSCAN_DATA PiDDBCacheTable_sigscan = { (UCHAR*)"\x0F\x11\x44\x24\x00\x48\x8B\xF2\xBB", (UCHAR*)"xxxx?xxxx", (ULONG)9, (-0x1E + 3) };
+const SIGSCAN_DATA MmUnloadedDrivers_sigscan = { (UCHAR*)"\x0F\x84\x00\x00\x00\x00\x8B\x05\x00\x00\x00\x00\x83\xF8\x32" , (UCHAR*)"xx????xx????xxx", 15, -0xA + 3 };
+const SIGSCAN_DATA PiDDBLock_sigscan = { (UCHAR*)"\xE8\x00\x00\x00\x00\x8B\xD8\x3D\x00\x00\x00\x00\x75\x1A\x4C" , (UCHAR*)"x????xxx????xxx", 15, -0x1C + 3 };
+const SIGSCAN_DATA PsLoadedModuleList_sigscan = { (UCHAR*)"\x48\x8B\x51\x30\x48\x3B\xF2" , (UCHAR*)"xxxxxxx", 7, -0xC + 3 };
+
+
+
+```
+
+`driver/maindefs.h`:
+
+```h
+#pragma once
+#include <ntdef.h>
+
+typedef struct _SIGSCAN_DATA {
+    UCHAR* pattern;
+    UCHAR* mask;
+    ULONG size;
+    LONG adjustment;
+} SIGSCAN_DATA, * PSIGSCAN_DATA;
+#define SHA256_LEN 32
+
+
+//MAIN FILE FOR DRIVER UPDATES
+//hardcoded keys, magic, settings, variables...
+
+//remove in release/if you have a real sig cert
+#define ALLOW_TESTSIGN TRUE
+
+//recommended undefined for full security, defined for testing on a different win version
+#define BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS
+
+
+//driver um comms
+#define PAYLOAD_MAGIC 0x414E544947414D45 //ANTIGAME
+#define UM_KEY 0xDEADBEEFDEADBEEF
+#define GOBOOL_START 0x1ED
+#define GAME_NAME L"antiGame.exe"
+#define GAME_NAME_WILDCARD L"*\\ANTIGAME.EXE"
+
+
+
+enum OpCode {
+    OP_PRINT = 0x11,
+    OP_PAUSE = 0x22,
+    OP_ADD_XY = 0x33,
+    OP_HALT = 0xFF
+};
+typedef UCHAR opcode_t;
+
+
+//set in maindefs.c
+extern const UCHAR opsUnenc[256]; //ops that usermode vm will execute
+
+extern const ULONG driverWhitelistCount;
+extern const ULONG driverBlacklistCount;
+extern const ULONG driverTimestampBlacklist[];
+extern const ULONG driverTimestampBlacklistCount;
+
+extern const UCHAR driverWhitelist[][SHA256_LEN];
+extern const UCHAR driverBlacklist[][SHA256_LEN];
+extern const SIGSCAN_DATA PiDDBCacheTable_sigscan;
+extern const SIGSCAN_DATA MmUnloadedDrivers_sigscan;
+extern const SIGSCAN_DATA PiDDBLock_sigscan;
+extern const SIGSCAN_DATA PsLoadedModuleList_sigscan;
+
+
+
+
+
+
+
+
+
+```
+
+`driver/mappedDrivers.c`:
+
+```c
+#include "mappedDrivers.h"
+#include "ntimage.h"
+#include "maindefs.h"
+
+
+extern KEVENT stopIntegrityThreadEvent;
+extern KEVENT triggerIntegrityScanEvent;
+
+VOID ReleaseApcContext(_In_ PSTACK_WALK_APC StackContext)
+{
+    if (InterlockedDecrement(&StackContext->RefCount) == 0) {
+        ExFreePoolWithTag(StackContext, APC_POOL_TAG);
+    }
+}
+
+VOID StackWalkKernelRoutine(
+    _In_ PRKAPC Apc,
+    _Inout_opt_ PKNORMAL_ROUTINE* NormalRoutine,
+    _Inout_opt_ PVOID* NormalContext,
+    _Inout_opt_ PVOID* SystemArgument1,
+    _Inout_opt_ PVOID* SystemArgument2
+)
+{
+    UNREFERENCED_PARAMETER(NormalRoutine);
+    UNREFERENCED_PARAMETER(NormalContext);
+    UNREFERENCED_PARAMETER(SystemArgument1);
+    UNREFERENCED_PARAMETER(SystemArgument2);
+
+    PSTACK_WALK_APC stackContext = CONTAINING_RECORD(Apc, STACK_WALK_APC, Apc);
+
+    //force thread to run
+    stackContext->FrameCount = RtlCaptureStackBackTrace(1, MAX_STACK_FRAMES, stackContext->Frames, NULL);
+    InterlockedExchange(&stackContext->Completed, 1);
+
+    KeSetEvent(&stackContext->Done, IO_NO_INCREMENT, FALSE);
+    ReleaseApcContext(stackContext);
+}
+
+VOID StackWalkRundownRoutine(_In_ PRKAPC Apc)
+{
+    PSTACK_WALK_APC stackContext = CONTAINING_RECORD(Apc, STACK_WALK_APC, Apc);
+    KeSetEvent(&stackContext->Done, IO_NO_INCREMENT, FALSE);
+    ReleaseApcContext(stackContext);
+}
+
+
+
+//check if unbacked StartAddress is owned by a manual mapped driver
+BOOLEAN IsMappedPE(_In_ PVOID Address)
+{
+    ULONG_PTR page = (ULONG_PTR)PAGE_ALIGN(Address);
+
+    //loop through pages
+    for (int i = 0; i < MAX_HEADER_SCAN_PAGES; i++, page -= PAGE_SIZE) {
+        if (!MmIsAddressValid((PVOID)page)) {
+            break;
+        }
+
+        PIMAGE_DOS_HEADER dos = (PIMAGE_DOS_HEADER)page;
+        if (dos->e_magic == IMAGE_DOS_SIGNATURE &&
+            dos->e_lfanew > 0 &&
+            dos->e_lfanew < 0x400)
+        {
+            //if address is valid, has a valid signature and is not inside a valid module (checked by IsAddressInsideLegitimateModule) its most likely a MM driver
+            PVOID ntAddy = (PVOID)(page + dos->e_lfanew);
+            if (MmIsAddressValid(ntAddy) &&
+                ((PIMAGE_NT_HEADERS64)ntAddy)->Signature == IMAGE_NT_SIGNATURE)
+            {
+                return TRUE;
+            }
+        }
+    }
+
+    return FALSE;
+}
+
+
+
+
+
+//check if return addresses of frames lead to unbacked memory that looks like it belongs to a mm driver
+BOOLEAN InspectSystemThreadStack(_In_ HANDLE ThreadId, _In_ PRTL_PROCESS_MODULES Modules)
+{
+    //skip this thread, and threads marked as terminating
+    if (ThreadId == PsGetCurrentThreadId()) {
+        return FALSE;
+    }
+
+    PETHREAD targetThread = NULL;
+    if (!NT_SUCCESS(PsLookupThreadByThreadId(ThreadId, &targetThread))) {
+        return FALSE;
+    }
+    
+    //a driver could use this as a bypass by setting the flag to true. removed. KeInsertQueueApc should check a different flag already anyway
+    //if (PsIsThreadTerminating(targetThread)) {
+        //ObDereferenceObject(targetThread);
+        //return FALSE;
+    //}  
+
+
+
+    PSTACK_WALK_APC stackContext = (PSTACK_WALK_APC)ExAllocatePool2(
+        POOL_FLAG_NON_PAGED,
+        sizeof(STACK_WALK_APC),
+        APC_POOL_TAG
+    );
+
+    if (stackContext == NULL) {
+        ObDereferenceObject(targetThread);
+        return FALSE;
+    }
+
+    RtlZeroMemory(stackContext, sizeof(STACK_WALK_APC));
+    KeInitializeEvent(&stackContext->Done, NotificationEvent, FALSE);
+    stackContext->RefCount = 2; //1 for caller + 1 for APC
+
+    KeInitializeApc(
+        &stackContext->Apc,
+        (PRKTHREAD)targetThread,
+        OriginalApcEnvironment,
+        StackWalkKernelRoutine,
+        StackWalkRundownRoutine,
+        NULL,
+        KernelMode,
+        NULL
+    );
+
+    BOOLEAN detected = FALSE;
+
+    if (KeInsertQueueApc(&stackContext->Apc, NULL, NULL, IO_NO_INCREMENT)) {
+        LARGE_INTEGER timeout;
+        timeout.QuadPart = -100000LL; //10 ms
+
+        KeWaitForSingleObject(&stackContext->Done, Executive, KernelMode, FALSE, &timeout);
+
+        if (InterlockedCompareExchange(&stackContext->Completed, 0, 0) == 1) {
+            for (USHORT i = 0; i < stackContext->FrameCount; i++) {
+                PVOID frameAddy = stackContext->Frames[i];
+
+                
+                if (frameAddy != NULL &&
+                    (ULONG_PTR)frameAddy >= (ULONG_PTR)MmSystemRangeStart &&
+                    !AddressInLegitModule(frameAddy, Modules) 
+                    //&& IsMappedPE(frameAddy) //removed to detect threads with wiped PE headers
+                    )
+                {
+                    KdPrint(("[Anticheat] [StackWalk] Unbacked return address TID %llu (Frame %u): 0x%p\n",
+                        (ULONG64)ThreadId, i, frameAddy));
+                    detected = TRUE;
+                    break;
+                }
+            }
+        }
+
+        ReleaseApcContext(stackContext);
+    }
+    else {
+        ExFreePoolWithTag(stackContext, APC_POOL_TAG);
+    }
+
+    ObDereferenceObject(targetThread);
+    return detected;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//ZwQuerySystemInformation wrapper. need to free pool after
+PVOID QuerySysInfo(_In_ ULONG InfoClass)
+{
+    ULONG bufferSize = 0x10000;
+    PVOID buffer = NULL;
+    NTSTATUS status;
+
+    for (int attempt = 0; attempt < 5; attempt++) {
+        buffer = ExAllocatePool2(POOL_FLAG_PAGED, bufferSize, SCAN_POOL_TAG);
+        if (buffer == NULL) {
+            return NULL;
+        }
+
+        ULONG needed = 0;
+        status = ZwQuerySystemInformation(InfoClass, buffer, bufferSize, &needed);
+        if (NT_SUCCESS(status)) {
+            return buffer;
+        }
+
+        ExFreePoolWithTag(buffer, SCAN_POOL_TAG);
+        buffer = NULL;
+
+        if (status == STATUS_INFO_LENGTH_MISMATCH && needed > bufferSize) {
+            bufferSize = needed + 0x4000;
+        }
+        else {
+            return NULL;
+        }
+    }
+
+    return NULL;
+}
+
+//loops through modules and checks if Address arg is inside any of them
+BOOLEAN AddressInLegitModule(_In_ PVOID Address, _In_ PRTL_PROCESS_MODULES Modules)
+{
+    for (ULONG i = 0; i < Modules->NumberOfModules; i++) {
+        ULONG_PTR base = (ULONG_PTR)Modules->Modules[i].ImageBase;
+        ULONG_PTR end = base + Modules->Modules[i].ImageSize;
+
+        if ((ULONG_PTR)Address >= base && (ULONG_PTR)Address < end) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+
+//scans all system threads for invalid StartAddresses outside known kernel drivers
+BOOLEAN DetectMMDriverThreads(VOID)
+{
+    PRTL_PROCESS_MODULES modules = (PRTL_PROCESS_MODULES)QuerySysInfo(SystemModuleInformation);
+    if (modules == NULL) {
+        return FALSE;
+    }
+
+    PSYSTEM_PROCESS_INFORMATION procInfo = (PSYSTEM_PROCESS_INFORMATION)QuerySysInfo(SystemProcessInformation);
+    if (procInfo == NULL) {
+        ExFreePoolWithTag(modules, SCAN_POOL_TAG);
+        return FALSE;
+    }
+
+    BOOLEAN detected = FALSE;
+    PSYSTEM_PROCESS_INFORMATION cur = procInfo;
+
+    while (TRUE) {
+        if (cur->UniqueProcessId == (HANDLE)4) 
+        {
+            for (ULONG t = 0; t < cur->NumberOfThreads; t++) 
+            {
+                //stop if this driver is unloading
+                if (KeReadStateEvent(&stopIntegrityThreadEvent) != 0) {
+                    break;
+                }
+
+                //skip suspended threads to prevent hangs
+                if (cur->Threads[t].WaitReason == Suspended || cur->Threads[t].WaitReason == WrSuspended) {
+                    continue;
+                }
+
+                PVOID startAddy = cur->Threads[t].StartAddress;
+
+                //check for bad StartAddress
+                if (startAddy != NULL &&
+                    (ULONG_PTR)startAddy >= (ULONG_PTR)MmSystemRangeStart &&
+                    !AddressInLegitModule(startAddy, modules))
+                {
+                    KdPrint(("[Anticheat] [MappedDriver] Bad StartAddress system thread ID %llu StartAddress 0x%p\n",
+                        (ULONG64)cur->Threads[t].ClientId.UniqueThread, startAddy));
+                    detected = TRUE;
+                    continue;
+                }
+
+
+
+                if (InspectSystemThreadStack(cur->Threads[t].ClientId.UniqueThread, modules)) {
+                    detected = TRUE;
+                }
+            }
+            break;
+        }
+
+        if (cur->NextEntryOffset == 0) {
+            break;
+        }
+        cur = (PSYSTEM_PROCESS_INFORMATION)((PUCHAR)cur + cur->NextEntryOffset);
+    }
+
+    ExFreePoolWithTag(procInfo, SCAN_POOL_TAG);
+    ExFreePoolWithTag(modules, SCAN_POOL_TAG);
+    return detected;
+}
+
+
+
+
+
+
+
+```
+
+`driver/mappedDrivers.h`:
+
+```h
+#pragma once
+#include <ntifs.h>
+#include "rtlDefs.h"
+#define SCAN_POOL_TAG            'nacS' //Scan
+#define APC_POOL_TAG     'cpAS' //SApc
+#define SystemProcessInformation 5
+#define SystemModuleInformation  11
+#define MAX_STACK_FRAMES 32
+#define MAX_HEADER_SCAN_PAGES 128
+#define MAX_UNLOADED_DRIVERS 50
+
+
+typedef enum _KAPC_ENVIRONMENT {
+    OriginalApcEnvironment,
+    AttachedApcEnvironment,
+    CurrentApcEnvironment,
+    InsertApcEnvironment
+} KAPC_ENVIRONMENT;
+
+typedef VOID(*PKNORMAL_ROUTINE)(
+    _In_opt_ PVOID NormalContext,
+    _In_opt_ PVOID SystemArgument1,
+    _In_opt_ PVOID SystemArgument2
+    );
+
+typedef VOID(*PKKERNEL_ROUTINE)(
+    _In_ struct _KAPC* Apc,
+    _Inout_opt_ PKNORMAL_ROUTINE* NormalRoutine,
+    _Inout_opt_ PVOID* NormalContext,
+    _Inout_opt_ PVOID* SystemArgument1,
+    _Inout_opt_ PVOID* SystemArgument2
+    );
+
+typedef VOID(NTAPI* PKRUNDOWN_ROUTINE) (_In_ struct _KAPC* Apc);
+
+typedef struct _STACK_WALK_APC {
+    KAPC          Apc;
+    KEVENT        Done;
+    PVOID         Frames[MAX_STACK_FRAMES];
+    USHORT        FrameCount;
+    volatile LONG Completed;
+    volatile LONG RefCount;
+} STACK_WALK_APC, * PSTACK_WALK_APC;
+
+typedef struct _SYSTEM_THREAD_INFORMATION {
+    LARGE_INTEGER KernelTime;
+    LARGE_INTEGER UserTime;
+    LARGE_INTEGER CreateTime;
+    ULONG         WaitTime;
+    PVOID         StartAddress;
+    CLIENT_ID     ClientId;
+    KPRIORITY     Priority;
+    LONG          BasePriority;
+    ULONG         ContextSwitches;
+    ULONG         ThreadState;
+    KWAIT_REASON  WaitReason;
+} SYSTEM_THREAD_INFORMATION, * PSYSTEM_THREAD_INFORMATION;
+
+typedef struct _SYSTEM_PROCESS_INFORMATION {
+    ULONG NextEntryOffset;
+    ULONG NumberOfThreads;
+    LARGE_INTEGER WorkingSetPrivateSize;
+    ULONG HardFaultCount;
+    ULONG NumberOfThreadsHighWatermark;
+    ULONGLONG CycleTime;
+    LARGE_INTEGER CreateTime;
+    LARGE_INTEGER UserTime;
+    LARGE_INTEGER KernelTime;
+    UNICODE_STRING ImageName;
+    KPRIORITY BasePriority;
+    HANDLE UniqueProcessId;
+    HANDLE InheritedFromUniqueProcessId;
+    ULONG HandleCount;
+    ULONG SessionId;
+    ULONG_PTR UniqueProcessKey;
+    SIZE_T PeakVirtualSize;
+    SIZE_T VirtualSize;
+    ULONG PageFaultCount;
+    SIZE_T PeakWorkingSetSize;
+    SIZE_T WorkingSetSize;
+    SIZE_T QuotaPeakPagedPoolUsage;
+    SIZE_T QuotaPagedPoolUsage;
+    SIZE_T QuotaPeakNonPagedPoolUsage;
+    SIZE_T QuotaNonPagedPoolUsage;
+    SIZE_T PagefileUsage;
+    SIZE_T PeakPagefileUsage;
+    SIZE_T PrivatePageCount;
+    LARGE_INTEGER ReadOperationCount;
+    LARGE_INTEGER WriteOperationCount;
+    LARGE_INTEGER OtherOperationCount;
+    LARGE_INTEGER ReadTransferCount;
+    LARGE_INTEGER WriteTransferCount;
+    LARGE_INTEGER OtherTransferCount;
+    SYSTEM_THREAD_INFORMATION Threads[1];
+} SYSTEM_PROCESS_INFORMATION, * PSYSTEM_PROCESS_INFORMATION;
+
+
+
+
+NTKERNELAPI VOID NTAPI KeInitializeApc(
+    _Out_ PRKAPC Apc,
+    _In_ PRKTHREAD Thread,
+    _In_ KAPC_ENVIRONMENT Environment,
+    _In_ PKKERNEL_ROUTINE KernelRoutine,
+    _In_opt_ PKRUNDOWN_ROUTINE RundownRoutine,
+    _In_opt_ PKNORMAL_ROUTINE NormalRoutine,
+    _In_opt_ KPROCESSOR_MODE ProcessorMode,
+    _In_opt_ PVOID NormalContext
+);
+
+NTKERNELAPI BOOLEAN NTAPI KeInsertQueueApc(
+    _Inout_ PRKAPC Apc,
+    _In_opt_ PVOID SystemArgument1,
+    _In_opt_ PVOID SystemArgument2,
+    _In_ KPRIORITY Increment
+);
+
+NTKERNELAPI NTSTATUS NTAPI ZwQuerySystemInformation(
+    _In_ ULONG SystemInformationClass,
+    _Out_writes_bytes_opt_(SystemInformationLength) PVOID SystemInformation,
+    _In_ ULONG SystemInformationLength,
+    _Out_opt_ PULONG ReturnLength
+);
+
+
+BOOLEAN AddressInLegitModule(_In_ PVOID Address, _In_ PRTL_PROCESS_MODULES Modules);
+BOOLEAN DetectMMDriverThreads(VOID);
+PVOID QuerySysInfo(_In_ ULONG InfoClass);
+
+```
+
+`driver/piddb.c`:
+
+```c
+#include "stripHandles.h"
+#include "piddb.h"
+
+#pragma warning (disable : 4189 4702)
+
+
+PRTL_AVL_TABLE PiDDB_table = 0;
+PUNLOADED_DRIVER MmUlDrv = 0;
+PERESOURCE PiDDBLock = 0;
+PLIST_ENTRY PsLoadedModuleList = 0;
+PPIDDB_SNAPSHOT PiDDBSnap = NULL;
+ULONG PiDDBSnapCount = 0;
+ULONG PiDDBSnapMax = 0;
+
+
+//simple signature scan
+UINT64 SigScanDirect(_In_ PVOID StartAddress, _In_ PVOID EndAddress, _In_ const UCHAR Pattern[], _In_ const UCHAR Mask[], _In_ ULONG PatternSize)
+{
+    UCHAR* startAddy = StartAddress;
+    UCHAR* endAddy = EndAddress;
+
+    if (endAddy <= startAddy || (endAddy - startAddy) < PatternSize)
+        return 0;
+
+    for (UINT64 i = 0; i <= (UINT64)(endAddy - startAddy - PatternSize); i++)
+    {
+        if (*(startAddy + i) == Pattern[0])
+        {
+            ULONG foundC = 0;
+            for (ULONG iPat = 0; iPat < PatternSize; iPat++)
+            {
+                if (*(startAddy + i + iPat) == Pattern[iPat] || Mask[iPat] == '?') {
+                    foundC++;
+                }
+            }
+
+            if (foundC == PatternSize)
+                return (UINT64)(startAddy + i);
+        } 
+    }
+
+    return 0;
+}
+
+
+//finds addresses of PiDDBCacheTable, MmUnloadedDrivers and PiDDBLock
+//signatures depend on windows version
+NTSTATUS GetVarsForPiDDBCheck(_Out_ PRTL_AVL_TABLE* PiDDB_ptr_out, _Out_ PUNLOADED_DRIVER* MmUD_ptr_out, _Out_ PERESOURCE* PiDDBLock_ptr_out, _In_ PLIST_ENTRY* PsLoadedModuleList_ptr_out)
+{
+    UINT64 PiDDB_ptr = 0;
+    UINT64 MmUD_ptr = 0;
+    UINT64 PiDDBLock_ptr = 0;
+    UINT64 PsLoadedModuleList_ptr = 0;
+    NTSTATUS status = STATUS_UNSUCCESSFUL;
+
+    if (KeGetCurrentIrql() != PASSIVE_LEVEL) {
+        KdPrint(("[Anticheat] [MappedDriver] GetPiDDB_and_MmUnloadedDrivers IRQL too high\n"));
+        return status;
+    }
+
+
+    PRTL_PROCESS_MODULES sysInfo = (PRTL_PROCESS_MODULES)QuerySysInfo(SystemModuleInformation);
+
+    if (sysInfo == NULL) 
+    {
+        KdPrint(("[Anticheat] [MappedDriver] GetPiDDB_and_MmUnloadedDrivers QuerySystemInfo failed\n"));
+        return status;
+    }
+
+    RTL_PROCESS_MODULE_INFORMATION ntoskrnl = sysInfo->Modules[0];
+    IMAGE_DOS_HEADER dosHeader = { 0 }; 
+    SIZE_T bytesRead = 0;
+    MM_COPY_ADDRESS readAddy = { 0 }; 
+    readAddy.VirtualAddress = ntoskrnl.ImageBase;
+    status = MmCopyMemory(&dosHeader, readAddy, sizeof(IMAGE_DOS_HEADER), MM_COPY_MEMORY_VIRTUAL, &bytesRead);
+
+
+    if (!NT_SUCCESS(status)) 
+    {
+        goto free_and_return;
+    }
+
+
+    if (dosHeader.e_magic != IMAGE_DOS_SIGNATURE) {
+        status = STATUS_UNSUCCESSFUL;
+        goto free_and_return;
+    }
+
+    PIMAGE_NT_HEADERS64 ntHeaders = (PIMAGE_NT_HEADERS64)((UINT64)ntoskrnl.ImageBase + dosHeader.e_lfanew);
+    PIMAGE_SECTION_HEADER secHeader = IMAGE_FIRST_SECTION(ntHeaders);
+
+    for (ULONG i = 0; i < ntHeaders->FileHeader.NumberOfSections; i++, secHeader++)
+    {
+        if (!(secHeader->Characteristics & IMAGE_SCN_MEM_EXECUTE) || (secHeader->Characteristics & IMAGE_SCN_MEM_DISCARDABLE)) 
+            continue;
+
+        UINT64 secStart = (UINT64)ntoskrnl.ImageBase + secHeader->VirtualAddress;
+        ULONG secSize = secHeader->Misc.VirtualSize;
+
+        //PiDDBCacheTable from PAGE
+        if (!PiDDB_ptr)
+        {
+            PiDDB_ptr = SigScanDirect((PVOID)secStart, (PVOID)(secStart + secSize), PiDDBCacheTable_sigscan.pattern, PiDDBCacheTable_sigscan.mask, PiDDBCacheTable_sigscan.size);
+            if (PiDDB_ptr) 
+            {
+                PiDDB_ptr += PiDDBCacheTable_sigscan.adjustment;
+                PiDDB_ptr = *(INT32*)(PiDDB_ptr)+PiDDB_ptr + 4;
+            }
+        }
+
+        //MmUnloadedDrivers from .text
+        if (!MmUD_ptr)
+        {
+            MmUD_ptr = SigScanDirect((PVOID)secStart, (PVOID)(secStart + secSize), MmUnloadedDrivers_sigscan.pattern, MmUnloadedDrivers_sigscan.mask, MmUnloadedDrivers_sigscan.size);
+            if (MmUD_ptr) 
+            {
+                MmUD_ptr += MmUnloadedDrivers_sigscan.adjustment;
+                MmUD_ptr = *(INT32*)(MmUD_ptr)+MmUD_ptr + 4;
+            }
+        }
+
+        
+        if (!PiDDBLock_ptr)
+        {
+            PiDDBLock_ptr = SigScanDirect((PVOID)secStart, (PVOID)(secStart + secSize), PiDDBLock_sigscan.pattern, PiDDBLock_sigscan.mask, PiDDBLock_sigscan.size);
+            if (PiDDBLock_ptr) 
+            {
+                PiDDBLock_ptr += PiDDBLock_sigscan.adjustment;
+                PiDDBLock_ptr = *(INT32*)(PiDDBLock_ptr)+PiDDBLock_ptr + 4;
+            }
+        }
+
+
+        if (!PsLoadedModuleList_ptr)
+        {
+            PsLoadedModuleList_ptr = SigScanDirect((PVOID)secStart, (PVOID)(secStart + secSize), PsLoadedModuleList_sigscan.pattern, PsLoadedModuleList_sigscan.mask, PsLoadedModuleList_sigscan.size);
+            if (PsLoadedModuleList_ptr) 
+            {
+                PsLoadedModuleList_ptr += PsLoadedModuleList_sigscan.adjustment;
+                PsLoadedModuleList_ptr = *(INT32*)(PsLoadedModuleList_ptr)+PsLoadedModuleList_ptr + 4;
+            }
+        }
+
+        if (MmUD_ptr && PiDDB_ptr && PiDDBLock_ptr && PsLoadedModuleList_ptr)
+            break;
+
+    }
+
+    *PiDDB_ptr_out = *(PRTL_AVL_TABLE*)PiDDB_ptr;
+    *MmUD_ptr_out = *(PUNLOADED_DRIVER*)MmUD_ptr;
+    *PiDDBLock_ptr_out = *(PERESOURCE*)PiDDBLock_ptr;
+    *PsLoadedModuleList_ptr_out = *(PLIST_ENTRY*)PsLoadedModuleList_ptr;
+
+    status = STATUS_SUCCESS;
+
+free_and_return:
+
+    ExFreePoolWithTag(sysInfo, SCAN_POOL_TAG);
+
+    return status;
+}
+
+
+
+
+/*
+DONE:
+TimeDateStamp blacklist
+duplicates in piddb list entries and avl
+impossible timestamps
+bad cleared names
+piddb snapshot for detecting changes to the table
+
+FALSE POSITIVES
+reused timestamps
+mmunloaded and piddb comparison. if in mm it must be in piddb
+PsLoadedModuleList and piddb comparison
+
+NOT DONE
+g_KernelHashBucketList and piddb + mmunloaded comparison
+check deletecount and allocateroutine in piddb. TableContext, CompareRoutine, AllocateRoutine, FreeRoutine must point inside ntoskrnl
+*/
+
+//enumerates PiDDBCacheTable and MmUnloadedDrivers for mismatches and signs of tampering
+//GetVarsForPiDDBCheck sigscan signatures are version dependant
+NTSTATUS EnumUnloadedDrivers(VOID)
+{
+
+#ifdef BLOCK_WIN_VERSION_SPECIFIC_FUNCTIONS
+    return STATUS_NOT_IMPLEMENTED;
+#endif
+
+    NTSTATUS status = STATUS_UNSUCCESSFUL;
+
+    
+    ULONG listEntryCount = 0;
+    ULONG rtlTableCount = 0;
+    ULONG* tsArr = 0;
+
+    ULONG foundInLoadedCound = 0;
+    ULONG loadedTotalCount = 0;
+
+
+
+    BOOLEAN validMmSlot[MAX_UNLOADED_DRIVERS] = { FALSE };
+    BOOLEAN foundInPiDDB[MAX_UNLOADED_DRIVERS] = { FALSE };
+
+
+    if (KeGetCurrentIrql() != PASSIVE_LEVEL) {
+        KdPrint(("[Anticheat] [PiDDB] IRQL too high\n"));
+        return status;
+    }
+
+    if (!PiDDB_table || !PiDDBLock || !MmUlDrv) {
+        GetVarsForPiDDBCheck(&PiDDB_table, &MmUlDrv, &PiDDBLock, &PsLoadedModuleList);
+    }
+    if (!PiDDB_table || !PiDDBLock || !MmUlDrv || !PsLoadedModuleList) {
+        KdPrint(("[Anticheat] [PiDDB] EnumUnloadedDrivers initialization failed\n"));
+        return status;
+    }
+
+
+
+    
+    //locking before reading piddb and mmunloaded
+    UNICODE_STRING resName = RTL_CONSTANT_STRING(L"PsLoadedModuleResource");
+    PERESOURCE PsLoadedModuleResource = (PERESOURCE)MmGetSystemRoutineAddress(&resName);
+    if (!PsLoadedModuleResource) {
+        return status;
+    }
+    KeEnterCriticalRegion();
+    ExAcquireResourceSharedLite(PsLoadedModuleResource, TRUE);
+    ExAcquireResourceSharedLite(PiDDBLock, TRUE);
+
+    PVOID restartKey = NULL;
+    PPiDDBCacheEntry firstEntry = (PPiDDBCacheEntry)RtlEnumerateGenericTableWithoutSplayingAvl(
+        PiDDB_table,
+        &restartKey
+    );
+
+    ULONG expectedCount = PiDDB_table->NumberGenericTableElements;
+    if (!expectedCount) {
+        goto release;
+    }
+
+
+    tsArr = ExAllocatePool2(POOL_FLAG_PAGED, expectedCount * sizeof(ULONG), TIMESTAMP_ARRAY_TAG);
+    if (!tsArr) {
+        goto release;
+    }
+
+
+    PPiDDBCacheEntry curEntry = 0;
+    __try {
+
+        status = STATUS_SUCCESS;
+
+        if (MmIsAddressValid(MmUlDrv))
+        {
+            for (ULONG i = 0; i < MAX_UNLOADED_DRIVERS; i++) 
+            {
+                PUNLOADED_DRIVER mmEntry = &MmUlDrv[i];
+
+                //check if element in array is empty
+                if (mmEntry->Name.Buffer == NULL || mmEntry->Name.Length == 0 || mmEntry->Name.Length > mmEntry->Name.MaximumLength) {
+                    continue;
+                }
+
+                //check if StartAddress or EndAddress was spoofed
+                if (mmEntry->StartAddress >= mmEntry->EndAddress) {
+                    KdPrint(("[Anticheat] [PiDDB] %wZ MmUnloadedDrivers StartAddress mismatch\n", &mmEntry->Name));
+                    status = -1;
+                }
+                validMmSlot[i] = TRUE;
+
+            }
+        }
+
+        //create piddb snapshot if not created yet. freed in Driver.c
+        if (!PiDDBSnap) {
+            PiDDBSnapMax = expectedCount + 128;
+            PiDDBSnap = (PPIDDB_SNAPSHOT)ExAllocatePool2(
+                POOL_FLAG_PAGED,
+                PiDDBSnapMax * sizeof(PIDDB_SNAPSHOT),
+                PIDDB_SNAP_TAG
+            );
+            PiDDBSnapCount = 0;
+        }
+
+
+        {
+            PKLDR_DATA_TABLE_ENTRY loadedEntry = (PKLDR_DATA_TABLE_ENTRY)PsLoadedModuleList->Flink;
+            while ((PLIST_ENTRY)loadedEntry != PsLoadedModuleList)
+            {
+                loadedTotalCount++;
+                loadedEntry = (PKLDR_DATA_TABLE_ENTRY)loadedEntry->InLoadOrderLinks.Flink;
+            }
+        }
+
+
+
+        ULONG foundInSnapCount = 0;
+        ULONG prevSnapCount = PiDDBSnapCount;
+
+        if (firstEntry != NULL && firstEntry->DriverName.Buffer != NULL)
+        {
+
+            ULONG tsArrI = 0;
+
+            //looping over piddb table using rtl avl
+            for (curEntry = firstEntry; curEntry != NULL; curEntry = RtlEnumerateGenericTableWithoutSplayingAvl(PiDDB_table, &restartKey), tsArrI++)
+            {
+                ULONG curTs = curEntry->TimeDateStamp;
+
+                if (tsArrI < expectedCount) {
+                    tsArr[tsArrI] = curTs;
+                }
+                else {
+                    KdPrint(("[Anticheat] [PiDDB] expectedCount does not match real entry count. expected: %ul real: %lu\n", expectedCount, tsArrI));
+                    status = -1;
+                }
+
+                if (PiDDBSnap)
+                {
+                    BOOLEAN foundInSnap = FALSE;
+
+                    //loop through piddb snapshot and look for entry matching TimeDateStamp and DriverName
+                    for (ULONG s = 0; s < prevSnapCount; s++) 
+                    {
+                        if (PiDDBSnap[s].TimeDateStamp == curEntry->TimeDateStamp && PiDDBSnap[s].NameLength == curEntry->DriverName.Length)
+                        {
+                            UNICODE_STRING snapStr =
+                            {
+                                PiDDBSnap[s].NameLength,
+                                sizeof(PiDDBSnap[s].DriverName),
+                                PiDDBSnap[s].DriverName
+                            };
+                            if (RtlCompareUnicodeString(&curEntry->DriverName, &snapStr, TRUE) == 0)
+                            {
+                                foundInSnap = TRUE;
+                                foundInSnapCount++;
+                                break;
+                            }
+                        }
+                    }
+
+                    //if entry wasnt found in snapshot add it
+                    if (!foundInSnap && PiDDBSnapCount < PiDDBSnapMax)
+                    {
+                        USHORT nameLen = min(curEntry->DriverName.Length, (USHORT)(sizeof(PiDDBSnap[0].DriverName) - sizeof(WCHAR)));
+                        PiDDBSnap[PiDDBSnapCount].TimeDateStamp = curEntry->TimeDateStamp;
+                        PiDDBSnap[PiDDBSnapCount].NameLength = nameLen;
+                        RtlCopyMemory(PiDDBSnap[PiDDBSnapCount].DriverName, curEntry->DriverName.Buffer, nameLen);
+                        PiDDBSnap[PiDDBSnapCount].DriverName[nameLen / sizeof(WCHAR)] = L'\0'; //null terminator
+                        PiDDBSnapCount++;
+                    }
+
+                }
+
+                //KdPrint(("[Anticheat] [PiDDB] %wZ\n", &curEnty->DriverName));
+
+                //if an entry is in MmUnloadedDrivers it must be in PiDDB too
+                {
+                    if (curEntry->DriverName.Buffer != NULL && curEntry->DriverName.Length > 0)
+                    {
+                        for (ULONG i = 0; i < MAX_UNLOADED_DRIVERS; i++)
+                        {
+                            if (validMmSlot[i] && !foundInPiDDB[i])
+                            {
+                                if (RtlCompareUnicodeString(&curEntry->DriverName, &MmUlDrv[i].Name, TRUE) == 0) {
+                                    foundInPiDDB[i] = TRUE;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (curEntry->DriverName.Buffer == NULL || curEntry->DriverName.Length == 0) {
+                    KdPrint(("[Anticheat] [PiDDB] Empty driver name detected\n"));
+                    status = -1;
+                }
+
+                rtlTableCount++;
+
+                if (curTs == 0 || curTs == MAXULONG)
+                {
+                    KdPrint(("[Anticheat] [PiDDB] Invalid TimeDateStamp detected %ul\n", curTs));
+                    status = -1;
+                }
+
+                for (ULONG i = 0; i < driverTimestampBlacklistCount; i++)
+                {
+                    if (driverTimestampBlacklist[i] == curTs)
+                    {
+                        KdPrint(("[Anticheat] [PiDDB] Blacklisted driver detected by timestamp in PiDDB %lu\n", curTs));
+                        status = -1;
+                        break;
+                    }
+                }
+            }
+
+
+            if (PiDDBSnap && foundInSnapCount < prevSnapCount) {
+                KdPrint(("[Anticheat] [PiDDB] PiDDBSnap entry missing from live data\n"));
+                status = -1;
+            }
+
+            //manual list enum loop
+            if (firstEntry != NULL && MmIsAddressValid(firstEntry))
+            {
+                PLIST_ENTRY startEntry = &firstEntry->List;
+                PLIST_ENTRY currListEntry = startEntry;
+
+                ULONG maxEntries = PiDDB_table->NumberGenericTableElements + 64;
+
+                do
+                {
+                    if (!MmIsAddressValid(currListEntry) || !MmIsAddressValid(currListEntry->Flink))
+                    {
+                        KdPrint(("[Anticheat] [PiDDB] Broken Flink in list\n"));
+                        status = -1;
+                        break;
+                    }
+
+                    //verifying that blink of next entry leads back here
+                    if (currListEntry->Flink->Blink != currListEntry)
+                    {
+                        KdPrint(("[Anticheat] [PiDDB] Broken flink->blink chain found\n"));
+                        status = -1;
+                    }
+
+
+                    listEntryCount++;
+
+                    currListEntry = currListEntry->Flink;
+
+                    if (listEntryCount > maxEntries) {
+                        KdPrint(("[Anticheat] [PiDDB] Too many list entries\n"));
+                        status = -1;
+                        break;
+                    }
+
+
+                } while (currListEntry != startEntry);
+
+                //adjust for first entry
+                listEntryCount -= 1;
+            }
+
+
+            //mmunloaded vs piddb check
+            //false positives on dump_dumpfve.sys, dump_storahci.sys, dump_storport.sys, HIDCLASS.SYS
+            /*
+            if (MmUlDrv != NULL)
+            {
+
+                for (ULONG i = 0; i < MAX_UNLOADED_DRIVERS; i++)
+                {
+                    if (validMmSlot[i] && !foundInPiDDB[i]) {
+                        KdPrint(("[Anticheat] [PiDDB] %wZ not in PiDDB but found in MmUnloadedDrivers\n", &MmUlDrv[i].Name));
+                    }
+                }
+            }*/
+
+
+            //checking if PsLoadedModuleList drivers are in piddb
+            /*
+            PKLDR_DATA_TABLE_ENTRY loadedEntry = (PKLDR_DATA_TABLE_ENTRY)PsLoadedModuleList->Flink;
+            while ((PLIST_ENTRY)loadedEntry != PsLoadedModuleList)
+            {
+                //find a way to skip early boot modules
+                if (firstEntry != NULL && MmIsAddressValid(firstEntry))
+                {
+                    ULONG entryCountL = 0;
+                    PLIST_ENTRY startEntry = &firstEntry->List;
+                    PPiDDBCacheEntry piddb = CONTAINING_RECORD(startEntry, PiDDBCacheEntry, List);
+                    ULONG maxEntries = PiDDB_table->NumberGenericTableElements + 64;
+                    BOOLEAN found = FALSE;
+
+                    //looping over all entries in piddb, checking if loadedEntry is in it
+                    do
+                    {
+                        if (piddb->DriverName.Buffer != NULL &&
+                            MmIsAddressValid(piddb->DriverName.Buffer) &&
+                            piddb->TimeDateStamp == loadedEntry->TimeDateStamp &&
+                            RtlCompareUnicodeString(&loadedEntry->BaseDllName, &piddb->DriverName, TRUE) == 0)
+                        {
+                            found = TRUE;
+                            break;
+                        }
+
+                        piddb = CONTAINING_RECORD(piddb->List.Flink, PiDDBCacheEntry, List);
+                        entryCountL++;
+
+                        if (entryCountL > maxEntries) {
+                            KdPrint(("[Anticheat] [PiDDB] Too many list entries\n"));
+                            status = -1;
+                            break;
+                        }
+
+                    } while (&piddb->List != startEntry);
+
+                    if (!found) {
+                        KdPrint(("[Anticheat] [PiDDB] Loaded driver missing from PiDDB: %wZ\n", &loadedEntry->BaseDllName));
+                        status = -1;
+                    }
+                }
+
+                loadedEntry = (PKLDR_DATA_TABLE_ENTRY)loadedEntry->InLoadOrderLinks.Flink;
+            }
+            */
+
+            //foundInLoadedCound != loadedTotalCount
+
+            if (rtlTableCount != expectedCount || listEntryCount != expectedCount || rtlTableCount != listEntryCount)
+            {
+                KdPrint(("[Anticheat] [PiDDB] Count mismatch\n"));
+                status = -1;
+            }
+                
+
+
+
+        }
+        
+
+
+            
+
+
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+        KdPrint(("[Anticheat] [PiDDB] EnumUnloadedDrivers Err 0x%lx\n", GetExceptionCode()));
+    }
+
+release:
+    ExReleaseResourceLite(PiDDBLock);
+    ExReleaseResourceLite(PsLoadedModuleResource);
+    KeLeaveCriticalRegion();
+
+    //duplicate timestamp check, false positives on virtualbox drivers
+    /*
+    if (tsArr)
+    {
+
+        for (ULONG i = 0; i < expectedCount; i++) {
+            if (tsArr[i] == 0) continue;
+
+            for (ULONG j = i + 1; j < expectedCount; j++) {
+                if (tsArr[i] == tsArr[j]) {
+                    KdPrint(("[Anticheat] [PiDDB] Found duplicate timestamp in PiDDB table ts: %lu\n", tsArr[i]));
+                    break;
+                }
+            }
+        }
+
+        ExFreePoolWithTag(tsArr, TIMESTAMP_ARRAY_TAG);
+    }*/
+
+    if (tsArr) {
+        ExFreePoolWithTag(tsArr, TIMESTAMP_ARRAY_TAG);
+    }
+
+    return status;
+    
+}
+
+
+
+
+```
+
+`driver/piddb.h`:
+
+```h
+#pragma once
+#include <ntifs.h>
+#include "rtlDefs.h"
+#include "mappedDrivers.h"
+
+#pragma warning (disable : 4201)
+
+#define TIMESTAMP_ARRAY_TAG 'btsT' //Tstb
+#define UNLOADED_ARRAY_TAG 'btmM' //Mmtb
+#define PIDDB_SNAP_TAG 'pnsC' //Csnp
+
+typedef struct _UNLOADED_DRIVER {
+    UNICODE_STRING Name;
+    PVOID          StartAddress;
+    PVOID          EndAddress;
+    LARGE_INTEGER  CurrentTime;
+} UNLOADED_DRIVER, * PUNLOADED_DRIVER;
+
+typedef struct _PiDDBCacheEntry {
+    LIST_ENTRY      List;
+    UNICODE_STRING  DriverName;
+    ULONG           TimeDateStamp;
+    NTSTATUS        LoadStatus;
+    char            _0x0028[16];
+} PiDDBCacheEntry, * PPiDDBCacheEntry;
+
+typedef struct _PPIDDB_SNAPSHOT {
+    ULONG TimeDateStamp;
+    USHORT NameLength;
+    WCHAR DriverName[64];
+} PIDDB_SNAPSHOT, * PPIDDB_SNAPSHOT;
+
+
+
+typedef struct _KLDR_DATA_TABLE_ENTRY
+{
+    struct _LIST_ENTRY InLoadOrderLinks;                                    //0x0
+    VOID* ExceptionTable;                                                   //0x10
+    ULONG ExceptionTableSize;                                               //0x18
+    VOID* GpValue;                                                          //0x20
+    struct _NON_PAGED_DEBUG_INFO* NonPagedDebugInfo;                        //0x28
+    VOID* DllBase;                                                          //0x30
+    VOID* EntryPoint;                                                       //0x38
+    ULONG SizeOfImage;                                                      //0x40
+    struct _UNICODE_STRING FullDllName;                                     //0x48
+    struct _UNICODE_STRING BaseDllName;                                     //0x58
+    ULONG Flags;                                                            //0x68
+    USHORT LoadCount;                                                       //0x6c
+    union
+    {
+        USHORT SignatureLevel : 4;                                            //0x6e
+        USHORT SignatureType : 3;                                             //0x6e
+        USHORT Unused : 9;                                                    //0x6e
+        USHORT EntireField;                                                 //0x6e
+    } u1;                                                                   //0x6e
+    VOID* SectionPointer;                                                   //0x70
+    ULONG CheckSum;                                                         //0x78
+    ULONG CoverageSectionSize;                                              //0x7c
+    VOID* CoverageSection;                                                  //0x80
+    VOID* LoadedImports;                                                    //0x88
+    VOID* Spare;                                                            //0x90
+    ULONG SizeOfImageNotRounded;                                            //0x98
+    ULONG TimeDateStamp;                                                    //0x9c
+}  KLDR_DATA_TABLE_ENTRY, * PKLDR_DATA_TABLE_ENTRY;
+
+
+
+extern PPIDDB_SNAPSHOT PiDDBSnap;
+
+NTSTATUS EnumUnloadedDrivers(VOID);
+
+```
+
+`driver/policy.cpp`:
+
+```cpp
+#include "policy.h"
+
+
+const UCHAR driverPolicyGuid[16] = {
+    0x82, 0xA9, 0xBD, 0xD2, 0xF6, 0xCC, 0x44, 0x43,
+    0xAC, 0x5B, 0x0B, 0x44, 0x42, 0x7B, 0x68, 0x16
+};
+POLICY_DB policyDB = {};
+
+
+
+//helper functions
+
+//checks if offset is in bounds
+BOOLEAN IsInRange(_In_ SIZE_T Offset, _In_ SIZE_T Size, _In_ SIZE_T TotalLen)
+{
+    return (Offset <= TotalLen) && (Offset + Size) <= TotalLen;
+}
+
+
+BOOLEAN PolicyReadUlong(_Inout_ POLICY_DATA* PolData, _Out_ ULONG* Out)
+{
+    if (!IsInRange(PolData->offset, sizeof(ULONG), PolData->length))
+        return FALSE;
+
+    *Out = *(UNALIGNED ULONG*)(PolData->data + PolData->offset);
+    PolData->offset += sizeof(ULONG);
+
+    return TRUE;
+}
+
+
+BOOLEAN SkipPolBytes(_Inout_ POLICY_DATA* PolData, SIZE_T Count)
+{
+    if (!IsInRange(PolData->offset, Count, PolData->length)) {
+        return FALSE;
+    }
+        
+    PolData->offset += Count;
+    return TRUE;
+}
+
+
+VOID FreeDB(_Inout_ POLICY_DB* DB)
+{
+    if (DB->allowedList)
+    {
+        ExFreePoolWithTag(DB->allowedList, POLICY_POOL_TAG);
+    }
+        
+
+    if (DB->deniedList) {
+        ExFreePoolWithTag(DB->deniedList, POLICY_POOL_TAG);
+    }
+        
+
+
+
+    if (DB->signers) {
+        ExFreePoolWithTag(DB->signers, POLICY_POOL_TAG);
+    }
+
+    RtlZeroMemory(DB, sizeof(*DB));
+}
+
+//validates that the policy fits the expected structure and version
+BOOLEAN IsHeaderValid(_In_ UCHAR* Policy, _In_ SIZE_T PolLen, _Out_ ULONG* VerOut, _Out_ ULONG* EkuCOut, _Out_ ULONG* RuleCOut)
+{
+    if (PolLen < 68)
+        return FALSE; 
+     
+    ULONG version = (*(UNALIGNED ULONG*)(Policy + 0));
+    ULONG options = (*(UNALIGNED ULONG*)(Policy + 36));
+    ULONG eku = (*(UNALIGNED ULONG*)(Policy + 40));
+    ULONG ruleCount = (*(UNALIGNED ULONG*)(Policy + 44));
+    ULONG headerLen = (*(UNALIGNED ULONG*)(Policy + 64));
+
+    if (version < 1 || version > 8) {
+        return FALSE;
+    }
+
+        
+
+    if (RtlCompareMemory(Policy + 4, driverPolicyGuid, 16) != 16) {
+        return FALSE;
+    }
+
+
+
+
+    if ((options & 0x80000000) == 0 || headerLen != 0x40 || ruleCount > MAX_POLICY_RULES || eku > MAX_POLICY_RULES) {
+        return FALSE;
+    }
+        
+    *VerOut = version;
+    *EkuCOut = eku;
+    *RuleCOut = ruleCount;
+    return TRUE;
+}
+
+
+
+
+
+
+
+//main logic
+
+
+//reads entry with a 4 byte padding
+BOOLEAN ReadWithPadding(_Inout_ POLICY_DATA* PolData, _Out_ const UCHAR** Out, _Out_ ULONG* OutSize, _In_ BOOLEAN CheckTerminator)
+{
+    ULONG size = 0;
+    if (!PolicyReadUlong(PolData, &size))
+        return FALSE;
+
+    if (size > MAX_POLICY_SIZE || !IsInRange(PolData->offset, size, PolData->length)) {
+
+        return FALSE;
+    }
+        
+
+    *Out = PolData->data + PolData->offset;
+    *OutSize = size;
+    PolData->offset += size;
+
+    SIZE_T padding = (4 - (size % 4)) % 4;
+
+    if (!SkipPolBytes(PolData, padding))
+        return FALSE;
+
+    if (CheckTerminator)
+    {
+        ULONG terminator = MAXULONG;
+        if (!PolicyReadUlong(PolData, &terminator) || terminator != 0)
+        {
+            return FALSE;
+        }
+            
+    }
+    return TRUE;
+}
+
+
+//finds tag, value and length inside db
+BOOLEAN ReadTLV(_In_ UCHAR* Data, _In_ SIZE_T Length, _Inout_ SIZE_T* Offset, _Out_ UCHAR* Tag, _Out_ UCHAR** Value, _Out_ SIZE_T* ValueLength)
+{
+    if (!IsInRange(*Offset, 2, Length))
+        return FALSE;
+
+    SIZE_T offsetL = *Offset;
+    *Tag = Data[offsetL++];
+    UCHAR firstB = Data[offsetL++];
+    SIZE_T size = 0;
+
+    if (firstB < 128)
+    {
+        size = firstB;
+    }
+    else 
+    {
+
+        UCHAR count = firstB & 0x7F; //clear top bit
+
+        if (count == 0 || count > sizeof(SIZE_T) || !IsInRange(offsetL, count, Length)) {
+            return FALSE;
+        }
+            
+
+        for (UCHAR i = 0; i < count; ++i) 
+        {
+            if (size > (MAXULONG_PTR >> 8))
+                return FALSE;
+            size = (size << 8) | Data[offsetL++];
+        }
+
+        if (size < 128)
+            return FALSE;
+    }
+
+    if (!IsInRange(offsetL, size, Length))
+        return FALSE;
+
+    *Value = Data + offsetL;
+    *ValueLength = size;
+    *Offset = offsetL + size;
+    return TRUE;
+}
+
+
+
+
+
+//searches for octet string. must begin with a supported version and length
+BOOLEAN FindOctetInPolicy(_In_ UCHAR* Data, _In_ SIZE_T Length, _In_ ULONG Depth, _Out_ UCHAR** Policy, _Out_ SIZE_T* PolicyLength)
+{
+    //assumes not found if deeper than 16
+    if (Depth > 16)
+        return FALSE;
+
+    SIZE_T offset = 0;
+    while (offset < Length) 
+    {
+        SIZE_T offsetOld = offset;
+        UCHAR type = 0;
+        UCHAR* valuePtr = NULL;
+        SIZE_T valueLen = 0;
+
+        if (!ReadTLV(Data, Length, &offset, &type, &valuePtr, &valueLen))
+            return FALSE;
+
+
+
+        //needs the octet type and valid length
+        if (type == 0x04 && valueLen >= 68)
+        {
+            ULONG version = *(UNALIGNED const ULONG*)valuePtr;
+            if (version >= 1 && version <= 8 && RtlCompareMemory(valuePtr + 4, driverPolicyGuid, 16) == 16)
+            {
+                *Policy = valuePtr;
+                *PolicyLength = valueLen;
+                return TRUE;
+            }
+        }
+
+        //search deeper if not found 
+        if ((type & 0x20) != 0) 
+        {
+            if (FindOctetInPolicy(valuePtr, valueLen, Depth + 1, Policy, PolicyLength))
+                return TRUE;
+        }
+
+        if (offset <= offsetOld)
+            return FALSE;
+    }
+    return FALSE;
+}
+
+
+
+
+
+
+
+//reads sig at policy data location. StrOut must hold at least 256
+BOOLEAN ReadSigStr(_Inout_ POLICY_DATA* PolData, _Out_ WCHAR* StrOut)
+{
+    const UCHAR* readData = NULL;
+    ULONG readSize = 0;
+
+
+
+    RtlZeroMemory(StrOut, MAX_STR_SIZE * sizeof(WCHAR));
+
+    if (!ReadWithPadding(PolData, &readData, &readSize, TRUE))
+        return FALSE;
+
+
+
+    //UTF-16LE strings
+    if ((readSize & 1) != 0 || readSize > (MAX_STR_SIZE - 1) * sizeof(WCHAR))
+        return FALSE;
+
+
+
+    if (readSize != 0)
+    {
+        RtlCopyMemory(StrOut, readData, readSize);
+    }
+        
+
+    StrOut[readSize / sizeof(WCHAR)] = L'\0';
+    return TRUE;
+}
+
+
+
+
+
+
+
+
+//search file for tbs cert hashes
+NTSTATUS ParseTbsSigEntries(_Inout_ POLICY_DATA* PolData, _In_ ULONG SigCount, _Inout_ POLICY_DB* DB)
+{
+    if (SigCount > 4096)
+        return STATUS_UNSUCCESSFUL;
+
+    DB->sigCount = SigCount;
+
+    //assumes block list is empty
+    if (SigCount == 0)
+        return STATUS_SUCCESS;
+
+
+
+    //will be accessed by integrity.c
+    SIZE_T poolSize = (SIZE_T)SigCount * sizeof(SIG_INFO);
+
+
+    DB->signers = (SIG_INFO*)ExAllocatePool2(POOL_FLAG_NON_PAGED, poolSize, POLICY_POOL_TAG);
+
+    if (DB->signers == NULL)
+        return STATUS_INSUFFICIENT_RESOURCES;
+
+
+    //loop through every entry in db
+    for (ULONG i = 0; i < SigCount; ++i)
+    {
+        SIG_INFO* sigEntry = &DB->signers[i];
+
+        if (!PolicyReadUlong(PolData, &sigEntry->type))
+            return STATUS_UNSUCCESSFUL;
+
+
+        if (sigEntry->type == 0)
+        {
+            //tbs cert hash
+            const UCHAR* tbsHash = NULL;
+            if (!ReadWithPadding(PolData, &tbsHash, &sigEntry->length, FALSE))
+                return STATUS_UNSUCCESSFUL;
+              
+            if (sigEntry->length == 0 || sigEntry->length > 64)
+                return STATUS_UNSUCCESSFUL;
+
+
+
+            RtlCopyMemory(sigEntry->root, tbsHash, sigEntry->length);
+        }
+        else if (sigEntry->type == 1)
+        {
+            //wellknown
+            sigEntry->length = sizeof(ULONG);
+
+
+
+            if (!IsInRange(PolData->offset, sizeof(ULONG), PolData->length))
+                return STATUS_UNSUCCESSFUL;
+
+
+
+            RtlCopyMemory(sigEntry->root, PolData->data + PolData->offset, sizeof(ULONG));
+            PolData->offset += sizeof(ULONG);
+        }
+        else 
+        {
+            return STATUS_UNSUCCESSFUL;
+        }
+
+
+
+        //skip EKU
+        ULONG ekuCount = 0;
+        if (!PolicyReadUlong(PolData, &ekuCount) || ekuCount > MAX_POLICY_RULES || !SkipPolBytes(PolData, (SIZE_T)ekuCount * sizeof(ULONG)))
+            return STATUS_UNSUCCESSFUL;
+
+
+
+        //sig data read
+        if (!ReadSigStr(PolData, sigEntry->issuer) || !ReadSigStr(PolData, sigEntry->publisher) || !ReadSigStr(PolData, sigEntry->oemID))
+            return STATUS_UNSUCCESSFUL;
+
+
+        
+        //FileAttribRef count
+        ULONG attribCount = 0;
+        if (!PolicyReadUlong(PolData, &attribCount) || attribCount > MAX_POLICY_RULES || !SkipPolBytes(PolData, (SIZE_T)attribCount * sizeof(ULONG)))
+            return STATUS_UNSUCCESSFUL;
+
+
+        if (attribCount == 0)
+        {
+            /*KdPrint(("[Anticheat] sigEntry->issuer %ws sigEntry->publisher %ws\n", sigEntry->issuer, sigEntry->publisher));
+
+            PULONG d = (PULONG)sigEntry->root;
+            DbgPrint("[Anticheat] Root (20): %08X%08X%08X%08X%08X\n",
+                _byteswap_ulong(d[0]), _byteswap_ulong(d[1]),
+                _byteswap_ulong(d[2]), _byteswap_ulong(d[3]), _byteswap_ulong(d[4]));*/
+        }
+            
+
+        sigEntry->attribCount = attribCount;
+    }
+
+    return STATUS_SUCCESS;
+}
+
+
+
+
+
+//extract raw policy data into database
+NTSTATUS ParsePolicy(_In_ UCHAR* Policy, _In_ SIZE_T PolicyLength, _Out_ POLICY_DB* NewDb)
+{
+    
+    ULONG version = 0;
+    ULONG ekuCount = 0;
+    ULONG ruleCount = 0; 
+
+    //header must fit expected structure
+    if (!IsHeaderValid(Policy, PolicyLength, &version, &ekuCount, &ruleCount))
+        return STATUS_UNSUCCESSFUL;
+
+    POLICY_DATA policyData = {};
+    policyData.data = Policy;
+    policyData.length = PolicyLength;
+    policyData.offset = 68; //skips header
+
+
+    ULONG signerCount = 0;
+    RtlCopyMemory(&signerCount, Policy + 0x30, sizeof(signerCount));
+
+
+    //skipping EKU
+    for (ULONG i = 0; i < ekuCount; ++i) 
+    {
+        const UCHAR* ignored = NULL;
+        ULONG ignoredLen = 0;
+        if (!ReadWithPadding(&policyData, &ignored, &ignoredLen, FALSE))
+            return STATUS_UNSUCCESSFUL;
+    }
+
+
+    //alloc db pools
+    SIZE_T maxEntries = ruleCount;
+    if (maxEntries != 0) 
+    {
+
+        if (maxEntries > ((SIZE_T)-1) / SHA256_SIZE)
+            return STATUS_UNSUCCESSFUL;
+
+
+        SIZE_T allocSize = maxEntries * SHA256_SIZE;
+        NewDb->allowedList = (UCHAR*)ExAllocatePool2(POOL_FLAG_NON_PAGED, allocSize, POLICY_POOL_TAG);
+        NewDb->deniedList = (UCHAR*)ExAllocatePool2(POOL_FLAG_NON_PAGED, allocSize, POLICY_POOL_TAG);
+
+
+        if (!NewDb->allowedList || !NewDb->deniedList) {
+            FreeDB(NewDb);
+            return STATUS_UNSUCCESSFUL;
+        }
+    }
+
+
+
+    for (ULONG i = 0; i < ruleCount; ++i)
+    {
+        //getting type of rule (denied/allowed)
+        ULONG ruleType = 0;
+        if (!PolicyReadUlong(&policyData, &ruleType))
+            return STATUS_UNSUCCESSFUL;
+
+
+        //skipping through filename
+        const UCHAR* filename = NULL;
+        ULONG filenameSize = 0;
+        if (!ReadWithPadding(&policyData, &filename, &filenameSize, TRUE))
+            return STATUS_UNSUCCESSFUL;
+
+
+        //skipping MinimumFileVersion
+        if (!SkipPolBytes(&policyData, 8))
+            return STATUS_UNSUCCESSFUL;
+
+
+
+        const UCHAR* hash = NULL;
+        ULONG hashLen = 0;
+
+
+        if (!ReadWithPadding(&policyData, &hash, &hashLen, FALSE))
+            return STATUS_UNSUCCESSFUL;
+        if (hashLen == 0)
+            continue;
+
+
+
+        if (hashLen != SHA256_SIZE) 
+        {
+            //skip if hashLen is too low. could mean a different format
+            ++NewDb->ignoredCount;    
+            continue;
+        }
+
+        if (ruleType == 0) 
+        {
+            RtlCopyMemory(NewDb->deniedList + (SIZE_T)NewDb->deniedCount * SHA256_SIZE, hash, hashLen);
+            ++NewDb->deniedCount;
+        }
+        else if (ruleType == 1) 
+        {
+            RtlCopyMemory(NewDb->allowedList + (SIZE_T)NewDb->allowedCount * SHA256_SIZE, hash, hashLen);
+            ++NewDb->allowedCount;
+        }
+        else if (ruleType != 2) 
+            return STATUS_UNSUCCESSFUL;
+    }
+
+    //parse tbs cert sigs
+    NTSTATUS signerStatus = ParseTbsSigEntries(&policyData, signerCount, NewDb);
+    if (!NT_SUCCESS(signerStatus))
+        return signerStatus;
+
+
+
+    NewDb->dbVer = version;
+    NewDb->ruleCount = ruleCount;
+    return STATUS_SUCCESS;
+}
+
+
+//reads policy data into database
+NTSTATUS LoadPolicyDB(_In_ PCUNICODE_STRING Path)
+{
+    PAGED_CODE();
+
+    if (Path == NULL || Path->Buffer == NULL || Path->Length == 0 || (Path->Length & 1))
+        return STATUS_INVALID_PARAMETER;
+
+    if (InterlockedCompareExchange(&policyDB.loaded, 0, 0) != 0)
+        return STATUS_ALREADY_INITIALIZED;
+
+
+
+
+    OBJECT_ATTRIBUTES objAttr;
+    IO_STATUS_BLOCK ioStatus = {};
+    HANDLE policyFileH = NULL;
+    FILE_STANDARD_INFORMATION zwStandardInfo = {};
+    UCHAR* policyLocal = NULL;
+    SIZE_T policyLength = 0;
+
+
+
+
+    InitializeObjectAttributes(&objAttr, (PUNICODE_STRING)Path, OBJ_KERNEL_HANDLE | OBJ_CASE_INSENSITIVE, NULL, NULL);
+    NTSTATUS status = ZwCreateFile(&policyFileH, GENERIC_READ, &objAttr, &ioStatus, NULL, FILE_ATTRIBUTE_NORMAL,
+        FILE_SHARE_READ | FILE_SHARE_DELETE, FILE_OPEN, FILE_NON_DIRECTORY_FILE | FILE_SYNCHRONOUS_IO_NONALERT, NULL, 0);
+
+
+
+    if (!NT_SUCCESS(status))
+        return status;
+
+
+
+
+    //get file info
+    status = ZwQueryInformationFile(policyFileH, &ioStatus, &zwStandardInfo, sizeof(zwStandardInfo), FileStandardInformation);
+
+    if (!NT_SUCCESS(status) || zwStandardInfo.EndOfFile.QuadPart < 1 || zwStandardInfo.EndOfFile.QuadPart > MAX_POLICY_SIZE) 
+    {
+        ZwClose(policyFileH);
+        return status;
+    }
+
+
+
+
+
+    SIZE_T fileSize = (SIZE_T)zwStandardInfo.EndOfFile.QuadPart;
+    UCHAR* fileData = (UCHAR*)ExAllocatePool2(POOL_FLAG_PAGED, fileSize, POLICY_POOL_TAG);
+    if (!fileData)
+    {
+        ZwClose(policyFileH);
+        return STATUS_UNSUCCESSFUL;
+    }
+
+
+
+    status = ZwReadFile(policyFileH, NULL, NULL, NULL, &ioStatus, fileData, (ULONG)fileSize, NULL, NULL);
+    ZwClose(policyFileH);
+
+    if (!NT_SUCCESS(status))
+    {
+        ExFreePoolWithTag(fileData, POLICY_POOL_TAG);
+        return status;
+    }
+        
+
+
+
+
+    if (ioStatus.Information != fileSize)
+    {
+        ExFreePoolWithTag(fileData, POLICY_POOL_TAG);
+        return STATUS_UNSUCCESSFUL;
+    }
+
+
+
+
+
+
+    //should add PKCS validation
+    //check for ASN.1 start
+    if (fileData[0] == 0x30) 
+    {
+        SIZE_T offset = 0;
+        UCHAR tag = 0;
+        UCHAR* value = NULL;
+        SIZE_T valueLen = 0;
+        if (ReadTLV(fileData, fileSize, &offset, &tag, &value, &valueLen) && tag == 0x30)
+        {
+            FindOctetInPolicy(value, valueLen, 0, &policyLocal, &policyLength);
+        }
+    }
+    else {
+        policyLocal = fileData;
+        policyLength = fileSize;
+    }
+
+    if (!policyLocal) {
+        ExFreePoolWithTag(fileData, POLICY_POOL_TAG);
+        return STATUS_UNSUCCESSFUL;
+    }
+
+
+
+
+
+    POLICY_DB parsedOut = {};
+    status = ParsePolicy(policyLocal, policyLength, &parsedOut);
+    ExFreePoolWithTag(fileData, POLICY_POOL_TAG);
+
+    if (!NT_SUCCESS(status)) 
+    {
+        FreeDB(&parsedOut);
+        return status;
+    }
+
+
+
+
+
+    //write to global db
+    policyDB.sigCount = parsedOut.sigCount;
+    policyDB.signers = parsedOut.signers;
+    policyDB.dbVer = parsedOut.dbVer;
+    policyDB.ruleCount = parsedOut.ruleCount;
+    policyDB.allowedCount = parsedOut.allowedCount;
+    policyDB.deniedCount = parsedOut.deniedCount;
+    policyDB.ignoredCount = parsedOut.ignoredCount;
+    policyDB.allowedList = parsedOut.allowedList;
+    policyDB.deniedList = parsedOut.deniedList;
+    InterlockedExchange(&policyDB.loaded, 1);
+    return STATUS_SUCCESS;
+}
+
+
+//looks for tbs hash inside policy
+SIG_RESULT SignerPolicyInfo_Sha256(_In_ UCHAR* TbsHash, _In_ ULONG TbsHashLength)
+{
+    if (TbsHash == NULL || (TbsHashLength != 20 && TbsHashLength != 32))
+        return SignerNotFound;
+
+    if (InterlockedCompareExchange(&policyDB.loaded, 0, 0) == 0)
+        return SignerNotFound;
+
+
+
+    //tbs search loop
+    for (ULONG i = 0; i < policyDB.sigCount; ++i)
+    {
+        SIG_INFO* signer = &policyDB.signers[i];
+
+        if (signer->type != 0 || signer->length != TbsHashLength)
+            continue;
+
+        if (RtlCompareMemory(signer->root, TbsHash, TbsHashLength) == TbsHashLength)
+        {
+            //FileAttribRef count of 0 means all drivers signed by this are blocked
+            if (signer->attribCount == 0)
+            {
+                return SignerDenied;
+            }
+            else
+                return SignerAllowed; //signer is allowed but certain drivers are blocked
+
+        }
+    }
+
+    return SignerNotFound;
+}
+
+
+
+HASH_RESULT DriverPolicyInfo_Sha256(_In_ UCHAR Hash[32])
+{
+    if (!Hash || InterlockedCompareExchange(&policyDB.loaded, 0, 0) == 0)
+        return HashNotFound;
+
+    for (ULONG i = 0; i < policyDB.deniedCount; ++i) 
+    {
+        if (RtlCompareMemory(policyDB.deniedList + (SIZE_T)i * 32, Hash, 32) == 32)
+            return HashDenied;
+    }
+
+    for (ULONG i = 0; i < policyDB.allowedCount; ++i) 
+    {
+        if (RtlCompareMemory(policyDB.allowedList + (SIZE_T)i * 32, Hash, 32) == 32)
+            return HashAllowed;
+    }
+
+    return HashNotFound;
+}
+
+
+
+VOID UnloadPolicyDB(VOID)
+{
+    PAGED_CODE();
+
+    InterlockedExchange(&policyDB.loaded, 0);
+
+    FreeDB(&policyDB);
+}
+
+```
+
+`driver/policy.h`:
+
+```h
+#pragma once
+#include <ntddk.h>
+
+#define POLICY_POOL_TAG 'PloP' //PolP
+#define SHA256_SIZE 32
+#define MAX_POLICY_SIZE (8 * 1024 * 1024)
+#define MAX_POLICY_RULES 100000
+#define MAX_STR_SIZE     256
+
+typedef enum _HASH_RESULT {
+    HashNotFound,
+    HashAllowed,
+    HashDenied
+}HASH_RESULT;
+
+typedef enum _SIG_RESULT {
+    SignerNotFound,
+    SignerAllowed,
+    SignerDenied
+} SIG_RESULT;
+
+
+
+typedef struct _SIG_INFO {
+    ULONG type;       //0 TBS, 1 wellknown
+    ULONG length;
+    UCHAR root[64];
+
+    WCHAR issuer[MAX_STR_SIZE];
+    WCHAR publisher[MAX_STR_SIZE];
+    WCHAR oemID[MAX_STR_SIZE];
+
+    ULONG attribCount;
+
+} SIG_INFO, * PSIG_INFO;
+
+
+typedef struct _POLICY_DB {
+    volatile LONG loaded;
+    ULONG dbVer;
+    ULONG ruleCount;
+    ULONG allowedCount;
+    ULONG deniedCount;
+    ULONG ignoredCount;
+    UCHAR* allowedList;
+    UCHAR* deniedList;
+    ULONG sigCount;
+    SIG_INFO* signers;
+    ULONG allowedSigCount;
+    ULONG* allowedSigIndexes;
+    ULONG deniedSigCount;
+    ULONG* deniedSigIndexes;
+} POLICY_DB;
+
+typedef struct _POLICY_DATA {
+    const UCHAR* data;
+    SIZE_T length;
+    SIZE_T offset;
+} POLICY_DATA;
+
+
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+    HASH_RESULT DriverPolicyInfo_Sha256(_In_ UCHAR Hash[32]);
+    SIG_RESULT SignerPolicyInfo_Sha256(_In_ UCHAR* TbsHash, _In_ ULONG TbsHashLength);
+
+    NTSTATUS LoadPolicyDB(_In_ PCUNICODE_STRING Path);
+    VOID UnloadPolicyDB(VOID);
+
+#ifdef __cplusplus
+}
+#endif
+
+
+```
+
+`driver/processAccess.h`:
+
+```h
+
+//process access
+#ifndef PROCESS_TERMINATE
+#define PROCESS_TERMINATE                  0x0001
+#endif
+#ifndef PROCESS_CREATE_THREAD
+#define PROCESS_CREATE_THREAD              0x0002
+#endif
+#ifndef PROCESS_SET_SESSIONID
+#define PROCESS_SET_SESSIONID              0x0004
+#endif
+#ifndef PROCESS_VM_OPERATION
+#define PROCESS_VM_OPERATION               0x0008
+#endif
+#ifndef PROCESS_VM_READ
+#define PROCESS_VM_READ                    0x0010
+#endif
+#ifndef PROCESS_VM_WRITE
+#define PROCESS_VM_WRITE                   0x0020
+#endif
+#ifndef PROCESS_DUP_HANDLE
+#define PROCESS_DUP_HANDLE                 0x0040
+#endif
+#ifndef PROCESS_CREATE_PROCESS
+#define PROCESS_CREATE_PROCESS             0x0080
+#endif
+#ifndef PROCESS_SET_QUOTA
+#define PROCESS_SET_QUOTA                  0x0100
+#endif
+#ifndef PROCESS_SET_INFORMATION
+#define PROCESS_SET_INFORMATION            0x0200
+#endif
+#ifndef PROCESS_QUERY_INFORMATION
+#define PROCESS_QUERY_INFORMATION          0x0400
+#endif
+#ifndef PROCESS_SUSPEND_RESUME
+#define PROCESS_SUSPEND_RESUME             0x0800
+#endif
+
+#define STRIPPED_PROCESS_MASK ( \
+    PROCESS_TERMINATE |         \
+    PROCESS_CREATE_THREAD |     \
+    PROCESS_VM_OPERATION |      \
+    PROCESS_VM_READ |           \
+    PROCESS_VM_WRITE |          \
+    PROCESS_DUP_HANDLE |        \
+    PROCESS_SET_INFORMATION |   \
+    PROCESS_SUSPEND_RESUME      \
+)
+
+#define STRIPPED_PROCESS_MASK_INITIAL ( \
+    PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION | PROCESS_VM_WRITE \
+)
+
+
+#define STRIPPED_PROCESS_MASK_AFTER ( \
+    PROCESS_TERMINATE |         \
+    PROCESS_VM_READ |           \
+    PROCESS_DUP_HANDLE |        \
+    PROCESS_SET_INFORMATION |   \
+    PROCESS_SUSPEND_RESUME      \
+)
+
+
+
+//thread access
+#ifndef THREAD_TERMINATE
+#define THREAD_TERMINATE                 0x0001
+#endif
+#ifndef THREAD_SUSPEND_RESUME
+#define THREAD_SUSPEND_RESUME            0x0002
+#endif
+#ifndef THREAD_GET_CONTEXT
+#define THREAD_GET_CONTEXT               0x0008
+#endif
+#ifndef THREAD_SET_CONTEXT
+#define THREAD_SET_CONTEXT               0x0010
+#endif
+#ifndef THREAD_SET_INFORMATION
+#define THREAD_SET_INFORMATION           0x0020
+#endif
+#ifndef THREAD_QUERY_INFORMATION
+#define THREAD_QUERY_INFORMATION         0x0040
+#endif
+#ifndef THREAD_SET_THREAD_TOKEN
+#define THREAD_SET_THREAD_TOKEN          0x0080
+#endif
+#ifndef THREAD_IMPERSONATE
+#define THREAD_IMPERSONATE               0x0100
+#endif
+#ifndef THREAD_DIRECT_IMPERSONATION
+#define THREAD_DIRECT_IMPERSONATION        0x0200
+#endif
+
+#define STRIPPED_THREAD_MASK (  \
+    THREAD_TERMINATE |          \
+    THREAD_SUSPEND_RESUME |     \
+    THREAD_GET_CONTEXT |        \
+    THREAD_SET_CONTEXT |        \
+    THREAD_SET_INFORMATION |    \
+    THREAD_IMPERSONATE |        \
+    THREAD_DIRECT_IMPERSONATION \
+)
+
+```
+
+`driver/processScan.c`:
+
+```c
+#include "processScan.h"
+#include "stringHelp.h"
+#include "stripHandles.h"
+#include "maindefs.h"
+#include "integrity.h"
+
+
+extern KEVENT triggerIntegrityScanEvent;
+
+volatile BOOLEAN allowGameLoad = TRUE;
+LONG64 volatile gamePID = 0;
+LONG64 volatile parentPID = 0;
+
+//encrypts pointer of real indirectly called function. inverse of decryptPtr in usermode
+UINT64 EncryptPtr(_In_ UINT64 fn1, _In_ UINT64 fn2, _In_ UINT64 key)
+{
+    UINT64 size = fn2 - fn1;
+    UINT64 targetF = fn1 + (size * 2);
+    return (targetF ^ (targetF << 1)) ^ key;
+}
+
+
+//find payload with PAYLOAD_MAGIC
+PVOID GetPayloadAddress(_In_ PEPROCESS Process, _In_ PVOID ImageBase)
+{
+    if (Process == NULL || ImageBase == NULL) {
+        return NULL;
+    }
+
+    PVOID foundAddress = NULL;
+    KAPC_STATE apcState;
+
+    KeStackAttachProcess(Process, &apcState);
+
+    __try {
+        PIMAGE_DOS_HEADER dosHeader = (PIMAGE_DOS_HEADER)ImageBase;
+        if (dosHeader->e_magic != IMAGE_DOS_SIGNATURE) {
+            __leave;
+        }
+
+        PIMAGE_NT_HEADERS64 ntHeaders = (PIMAGE_NT_HEADERS64)((PUCHAR)ImageBase + dosHeader->e_lfanew);
+        if (ntHeaders->Signature != IMAGE_NT_SIGNATURE) {
+            __leave;
+        }
+
+        PIMAGE_SECTION_HEADER section = IMAGE_FIRST_SECTION(ntHeaders);
+        for (USHORT i = 0; i < ntHeaders->FileHeader.NumberOfSections; i++, section++) {
+            if ((section->Characteristics & IMAGE_SCN_MEM_WRITE) &&
+                (section->Characteristics & IMAGE_SCN_CNT_INITIALIZED_DATA))
+            {
+                PUCHAR secStart = (PUCHAR)ImageBase + section->VirtualAddress;
+                ULONG  secSize = section->Misc.VirtualSize;
+
+                if (secSize >= sizeof(DRIVER_PAYLOAD)) {
+                    for (ULONG offset = 0; offset <= secSize - sizeof(DRIVER_PAYLOAD); offset += sizeof(UINT64)) {
+                        if (*(PUINT64)(secStart + offset) == PAYLOAD_MAGIC) {
+                            foundAddress = secStart + offset;
+                            __leave;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        foundAddress = NULL;
+    }
+
+    KeUnstackDetachProcess(&apcState);
+    return foundAddress;
+}
+
+
+
+
+//generates random session key for decrypting vm ops and pointers inside usermode
+UINT64 GenRndKey64(VOID)
+{
+    UINT64 randKey = 0;
+    if (!NT_SUCCESS(BCryptGenRandom(NULL, (PUCHAR)&randKey, sizeof(randKey), BCRYPT_USE_SYSTEM_PREFERRED_RNG)) || randKey == 0) {
+        //fallback
+        LARGE_INTEGER perf = KeQueryPerformanceCounter(NULL);
+        ULONG seed = perf.LowPart ^ (ULONG)(ULONG_PTR)PsGetCurrentProcessId();
+        randKey = ((UINT64)RtlRandomEx(&seed) << 32) | RtlRandomEx(&seed);
+    }
+    return randKey;
+}
+
+//encrypts vm ops
+VOID EncOpcodes(_In_ PUCHAR RawOps, _Out_ PCHAR EncOps, _In_ SIZE_T Len, _In_ UINT64 Key)
+{
+    for (SIZE_T i = 0; i < Len; i++) {
+        UCHAR keyByte = (UCHAR)(((Key >> ((i % 8) * 8)) ^ (i * 0x5A)) & 0xFF);
+        EncOps[i] = (CHAR)(RawOps[i] ^ keyByte);
+    }
+}
+
+
+
+//triggered when a process is opened. logs info of process and compares filename to find the game
+VOID ProcessNotifyCallback(
+    _Inout_ PEPROCESS Process,
+    _In_ HANDLE ProcessId,
+    _Inout_opt_ PPS_CREATE_NOTIFY_INFO CreateInfo
+) {
+    UNREFERENCED_PARAMETER(Process);
+
+
+    //CreateInfo is null if program is closing
+    if (CreateInfo != NULL && CreateInfo->ImageFileName != NULL) {
+
+        UNICODE_STRING filename = getFilename(*CreateInfo->ImageFileName);
+
+        if (CreateInfo->CommandLine != NULL) {
+            //KdPrint(("CommandLine: %wZ\n", CreateInfo->CommandLine));
+        }
+
+        UNICODE_STRING targetName = RTL_CONSTANT_STRING(GAME_NAME);
+
+        //if name matches and gamePID is 0 set gamePID to this PID
+        if (RtlEqualUnicodeString(&filename, &targetName, TRUE) && InterlockedCompareExchange64(&gamePID, (LONG64)ProcessId, 0) == 0)
+        {
+
+
+            //cancel launch if game loading is blocked (done from other functions like ScanLoadedDrivers
+            if (allowGameLoad == 0) {
+                KdPrint(("[Anticheat] [ProcessScan] Blocked game launch (allowGameLoad == 0)\n"));
+                CreateInfo->CreationStatus = STATUS_ACCESS_DENIED;
+                InterlockedExchangePointer((PVOID*)&gamePID, NULL);
+                return;
+            }
+
+            
+            UINT64 randomSessionKey = GenRndKey64();
+
+            KdPrint(("[Anticheat] [ProcessScan] Game found\n"));
+            InterlockedExchange64(&parentPID, (LONG64)CreateInfo->ParentProcessId);
+
+            PUCHAR base = (PUCHAR)PsGetProcessSectionBaseAddress(Process);
+            PVOID payloadDest = GetPayloadAddress(Process, base);
+
+            if (base != NULL && payloadDest != NULL) {
+
+                DRIVER_PAYLOAD localPayload = { 0 };
+                SIZE_T bytes = 0;
+
+                //reads current usermode payload. values include MAGIC and anchors
+                if (NT_SUCCESS(MmCopyVirtualMemory(Process, payloadDest, PsGetCurrentProcess(), &localPayload, sizeof(localPayload), KernelMode, &bytes)))
+                {
+                    //setting up payload to be written to usermode
+                    localPayload.vm_section_key = UM_KEY;
+                    localPayload.session_key = randomSessionKey;
+                    localPayload.opsLen = sizeof(opsUnenc);
+
+                    
+                    EncOpcodes((PUCHAR)opsUnenc, localPayload.opcodes, sizeof(opsUnenc), randomSessionKey);
+
+
+
+                    //use um supplied anchors to calculate the actual target function 
+                    //size = (&anchor1 - &anchor2); targetF = &anchor2 + size;
+                    localPayload.printOp_address = EncryptPtr(localPayload.anchor_print_1, localPayload.anchor_print_2, randomSessionKey);
+                    localPayload.systemCall_address = EncryptPtr(localPayload.anchor_pause_1, localPayload.anchor_pause_2, randomSessionKey);
+                    localPayload.addF_address = EncryptPtr(localPayload.anchor_add_1, localPayload.anchor_add_2, randomSessionKey);
+
+                    localPayload.anchor_print_1 = 0;
+                    localPayload.anchor_print_2 = 0;
+                    localPayload.anchor_pause_1 = 0;
+                    localPayload.anchor_pause_2 = 0;
+                    localPayload.anchor_add_1 = 0;
+                    localPayload.anchor_add_2 = 0;
+
+                    //getting encrypted hashes before writing to the game and letting it decrypt itself
+                    baselineEncPayloadHash = HashPayloadNo_goBool(&localPayload);
+                    UINT64 initText = 0, initRdata = 0, initVmEnc = 0;
+                    if (NT_SUCCESS(GetGameHashes(Process, &initText, &initRdata, &initVmEnc, 0))) {
+                        baselineVmEncHash = initVmEnc;
+
+                        KdPrint(("[Anticheat] [ProcessScan] baselineVmEncHash and baselineEncPayloadHash obtained\n"));
+
+
+
+                        KdPrint(("[Anticheat] [ProcessScan] initRdata %llx initText %llx\n", initRdata, initText));
+                    }
+
+
+                    MmCopyVirtualMemory(PsGetCurrentProcess(), &localPayload, Process, payloadDest, FIELD_OFFSET(DRIVER_PAYLOAD, goBool), KernelMode, &bytes);
+
+                    SIZE_T tailOffset = FIELD_OFFSET(DRIVER_PAYLOAD, goBool) + sizeof(localPayload.goBool);
+                    MmCopyVirtualMemory(PsGetCurrentProcess(), (PUCHAR)&localPayload + tailOffset, Process, (PUCHAR)payloadDest + tailOffset, sizeof(DRIVER_PAYLOAD) - tailOffset, KernelMode, &bytes);
+
+
+
+
+                    KeMemoryBarrier();
+                    UINT32 go = GOBOOL_START;
+                    MmCopyVirtualMemory(PsGetCurrentProcess(), &go, Process, (PUCHAR)payloadDest + FIELD_OFFSET(DRIVER_PAYLOAD, goBool), sizeof(go), KernelMode, &bytes);
+
+
+                    KdPrint(("[Anticheat] [ProcessScan] Wrote payload to game\n"));
+                    
+                    KeSetEvent(&triggerIntegrityScanEvent, IO_NO_INCREMENT, FALSE);
+                }
+
+            }
+            
+        }
+
+    }
+    else {
+
+        if (InterlockedCompareExchangePointer((PVOID*)&gamePID, NULL, ProcessId) == ProcessId)
+        {
+            KdPrint(("[Anticheat] [ProcessScan] Game closed, PID cleared. oldPID: %llu\n", (ULONG64)ProcessId));
+            InterlockedExchangePointer((PVOID*)&parentPID, NULL);
+            InterlockedExchangePointer((PVOID*)&gamePID, NULL);
+        }
+
+        
+    }
+}
+```
+
+`driver/processScan.h`:
+
+```h
+#pragma once
+
+#include <ntifs.h>
+#include <ntimage.h>
+#include <bcrypt.h> //needs cng.lib linked
+
+
+extern volatile BOOLEAN allowGameLoad;
+extern volatile LONG64 gamePID;
+
+#pragma pack(push, 1)
+typedef struct _DRIVER_PAYLOAD {
+    UINT64 magic;              //0x414E544947414D45 ("ANTIGAME")
+    UINT64 vm_section_key;     //decrypts .vmexec, must be the same here, in game and, and in the python script. named userKeyCpl in usermode
+    UINT64 session_key;        //decrypts vm opcodes and pointers. random each game launch
+    UINT64 opsLen;
+    CHAR     opcodes[256];
+    volatile UINT32 goBool;
+
+    UINT64 anchor_print_1;
+    UINT64 anchor_print_2;
+    UINT64 anchor_pause_1;
+    UINT64 anchor_pause_2;
+    UINT64 anchor_add_1;
+    UINT64 anchor_add_2;
+
+    UINT64 printOp_address;
+    UINT64 systemCall_address;
+    UINT64 addF_address;
+} DRIVER_PAYLOAD, * PDRIVER_PAYLOAD;
+#pragma pack(pop)
+
+
+
+
+NTSTATUS NTAPI MmCopyVirtualMemory(
+    PEPROCESS       SourceProcess,
+    PVOID           SourceAddress,
+    PEPROCESS       TargetProcess,
+    PVOID           TargetAddress,
+    SIZE_T          BufferSize,
+    KPROCESSOR_MODE PreviousMode,
+    PSIZE_T         ReturnSize
+);
+
+extern NTKERNELAPI PVOID NTAPI PsGetProcessSectionBaseAddress(PEPROCESS Process);
+
+
+VOID ProcessNotifyCallback(
+    _Inout_ PEPROCESS Process,
+    _In_ HANDLE ProcessId,
+    _Inout_opt_ PPS_CREATE_NOTIFY_INFO CreateInfo
+);
+
+
+
+
+
+PVOID GetPayloadAddress(_In_ PEPROCESS Process, _In_ PVOID ImageBase);
+
+```
+
+`driver/rtlDefs.h`:
+
+```h
+#pragma once
+#include <ntifs.h>
+
+typedef struct _RTL_PROCESS_MODULE_INFORMATION {
+    HANDLE Section;
+    PVOID  MappedBase;
+    PVOID  ImageBase;
+    ULONG  ImageSize;
+    ULONG  Flags;
+    USHORT LoadOrderIndex;
+    USHORT InitOrderIndex;
+    USHORT LoadCount;
+    USHORT OffsetToFileName;
+    UCHAR  FullPathName[256];
+} RTL_PROCESS_MODULE_INFORMATION, * PRTL_PROCESS_MODULE_INFORMATION;
+
+typedef struct _RTL_PROCESS_MODULES {
+    ULONG NumberOfModules;
+    RTL_PROCESS_MODULE_INFORMATION Modules[1];
+} RTL_PROCESS_MODULES, * PRTL_PROCESS_MODULES;
+```
+
+`driver/stringHelp.h`:
+
+```h
+#pragma once
+
+static inline UNICODE_STRING getFilename(UNICODE_STRING path)
+{
+
+    UNICODE_STRING filename = { 0 };
+    USHORT lastSlashIndex = 0;
+    USHORT charCount = path.Length / sizeof(WCHAR);
+    BOOLEAN foundSlash = FALSE;
+
+    for (USHORT i = charCount; i > 0; i--) {
+        if (path.Buffer[i - 1] == L'\\') {
+            lastSlashIndex = i;
+            foundSlash = TRUE;
+            break;
+        }
+    }
+
+    if (foundSlash) {
+        filename.Buffer = &path.Buffer[lastSlashIndex];
+        filename.Length = path.Length - (USHORT)(lastSlashIndex * sizeof(WCHAR));
+        filename.MaximumLength = path.MaximumLength - (USHORT)(lastSlashIndex * sizeof(WCHAR));
+    }
+    else {
+        filename = path;
+    }
+
+
+    return filename;
+
+}
+```
+
+`driver/stripHandles.c`:
+
+```c
+#include "stripHandles.h"
+#include "stringHelp.h"
+#include "driverBlocklist.h"
+#include "processScan.h"
+#include "terminate.h"
+
+
+extern volatile LONG64 gamePID;
+extern volatile LONG64 parentPID;
+PVOID ObRegistrationHandle = NULL;
+extern volatile BOOLEAN allowGameLoad;
+PDEVICE_OBJECT sysDevice = 0;
+PFLT_FILTER filterHandle = 0;
+
+
+
+
+BOOLEAN IsSystemPath_Unicode(_In_ PUNICODE_STRING FullPath, _In_ PDEVICE_OBJECT DevPath)
+{
+
+    if (DevPath != sysDevice && sysDevice != 0)
+        return 0;
+
+
+    UNICODE_STRING wow64Pat = RTL_CONSTANT_STRING(L"*\\WINDOWS\\SYSWOW64\\*");
+    UNICODE_STRING sys32Pat = RTL_CONSTANT_STRING(L"*\\WINDOWS\\SYSTEM32\\*");
+    UNICODE_STRING winAppsPat = RTL_CONSTANT_STRING(L"*\\PROGRAM FILES\\WINDOWSAPPS\\*");
+
+    return FsRtlIsNameInExpression(&sys32Pat, FullPath, TRUE, NULL) ||
+        FsRtlIsNameInExpression(&winAppsPat, FullPath, TRUE, NULL) || FsRtlIsNameInExpression(&wow64Pat, FullPath, TRUE, NULL);
+
+
+}
+
+BOOLEAN IsWindowsProtectedSigner(_In_ PEPROCESS Process)
+{
+    PS_PROTECTION prot = PsGetProcessProtection(Process);
+
+    if (prot.Type != PsProtectedTypeNone && (prot.Signer == PsProtectedSignerWindows || prot.Signer == PsProtectedSignerWinTcb || prot.Signer == PsProtectedSignerWinSystem))
+    {
+        return TRUE;
+    }
+
+    return FALSE;
+
+}
+
+
+
+
+//gets the system drive object pointer ("\Device\HarddiskVolume...")
+NTSTATUS getBaseSystemPath(VOID)
+{
+
+
+    UNICODE_STRING krnlPath = RTL_CONSTANT_STRING(L"\\SystemRoot\\System32\\ntoskrnl.exe");
+    OBJECT_ATTRIBUTES objAttr;
+    InitializeObjectAttributes(&objAttr, &krnlPath, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+
+    HANDLE krnlFileHandle = NULL;
+    IO_STATUS_BLOCK ioStatus = { 0 };
+
+    
+    NTSTATUS status = ZwCreateFile(&krnlFileHandle, FILE_READ_ATTRIBUTES | SYNCHRONIZE, &objAttr, &ioStatus,
+        NULL, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, FILE_OPEN, FILE_SYNCHRONOUS_IO_NONALERT | FILE_NON_DIRECTORY_FILE, NULL, 0);
+
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
+    //extract device path form opened file
+    PFILE_OBJECT fileObj = NULL;
+    status = ObReferenceObjectByHandle(krnlFileHandle, FILE_READ_ATTRIBUTES, *IoFileObjectType,KernelMode, (PVOID*)&fileObj ,NULL);
+    ZwClose(krnlFileHandle);
+     
+    PDEVICE_OBJECT devObj = (fileObj->Vpb != NULL && fileObj->Vpb->RealDevice != NULL)
+        ? fileObj->Vpb->RealDevice : fileObj->DeviceObject;
+
+
+
+    if (devObj != NULL)
+    {
+        sysDevice = devObj;
+    }
+    else
+        status = STATUS_UNSUCCESSFUL;
+
+
+    ObDereferenceObject(fileObj);
+     
+    return status;
+
+}
+
+
+
+//compares caller to a hardcoded list of allowed callers, defined in header. special check for cmd. checks for signature
+BOOLEAN TrustedCaller(_In_ PEPROCESS CallerProc, _In_ HANDLE CallerPid)
+{
+
+
+    UNREFERENCED_PARAMETER(CallerProc);
+
+    if (KeGetCurrentIrql() != PASSIVE_LEVEL) {
+        return FALSE;
+    }
+
+    PFILE_OBJECT fileObj = NULL;
+    if (!NT_SUCCESS(PsReferenceProcessFilePointer(CallerProc, &fileObj)) || fileObj == NULL) {
+        return FALSE;
+    }
+    PUNICODE_STRING fullPath = &fileObj->FileName;
+
+    BOOLEAN isTrusted = FALSE;
+    UNICODE_STRING imageName = getFilename(*fullPath);
+
+
+    PDEVICE_OBJECT device = (fileObj->Vpb != NULL && fileObj->Vpb->RealDevice != NULL)
+        ? fileObj->Vpb->RealDevice : fileObj->DeviceObject;
+
+
+    if (!sysDevice)
+        getBaseSystemPath();
+
+    //checks if process is in whitelist
+    for (size_t i = 0; i < PROCESS_WHITELIST_COUNT; i++)
+    {
+        if (RtlEqualUnicodeString(&imageName, &PROCESS_WHITELIST[i], TRUE))
+        {
+
+            if (IsWindowsProtectedSigner(CallerProc))
+            {
+                isTrusted = IsSystemPath_Unicode(fullPath, device);
+            }
+            
+            break;
+        }
+    }
+
+    //special exception for cmd.exe (for printf). only passes if parent PID == expected game parentPID and is located in system path
+    if (!isTrusted)
+    {
+        HANDLE expectedParent = (HANDLE)InterlockedCompareExchange64(&parentPID, 0, 0);
+        UNICODE_STRING cmdName = RTL_CONSTANT_STRING(L"cmd.exe");
+
+        if (expectedParent != NULL && CallerPid == expectedParent && RtlEqualUnicodeString(&imageName, &cmdName, TRUE)) 
+        {
+            isTrusted = IsSystemPath_Unicode(fullPath, device);
+        }
+    }
+
+    return isTrusted;
+}
+
+
+
+
+//checks if caller is kernel, game or in whitelist
+BOOLEAN IsCallerDangerous(_In_ HANDLE TargetPid, _In_ BOOLEAN IsKernelHandle)
+{
+    if (IsKernelHandle)
+        return FALSE;
+
+    HANDLE protectedPid = (HANDLE)InterlockedCompareExchange64(&gamePID, 0, 0);
+    if (protectedPid == NULL || TargetPid != protectedPid) 
+    {
+        return FALSE;
+    }
+
+    HANDLE callerPid = PsGetCurrentProcessId();
+    if (callerPid == protectedPid || TrustedCaller(PsGetCurrentProcess(), callerPid)) {
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+
+
+
+
+//runs before the handle is created. if caller is allowed to open a handle it lets it through. if caller is not allowed it strips the handle of al privs in STRIPPED_PROCESS_MASK
+OB_PREOP_CALLBACK_STATUS ObPreOpCallback_process(_In_ PVOID RegistrationContext,_Inout_ POB_PRE_OPERATION_INFORMATION OperationInformation)
+{
+    UNREFERENCED_PARAMETER(RegistrationContext);
+
+    HANDLE targetPid = PsGetProcessId((PEPROCESS)OperationInformation->Object);
+
+    if (!IsCallerDangerous(targetPid, (BOOLEAN)OperationInformation->KernelHandle)) {
+        return OB_PREOP_SUCCESS;
+
+    }
+
+
+    if (OperationInformation->Operation == OB_OPERATION_HANDLE_CREATE) {
+        OperationInformation->Parameters->CreateHandleInformation.DesiredAccess &= ~STRIPPED_PROCESS_MASK;
+    }
+    else if (OperationInformation->Operation == OB_OPERATION_HANDLE_DUPLICATE) {
+        OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess &= ~STRIPPED_PROCESS_MASK;
+    }
+
+    return OB_PREOP_SUCCESS;
+
+
+}
+
+//same as ObPreOpCallback_process but for threads
+OB_PREOP_CALLBACK_STATUS ObPreOpCallback_thread(_In_ PVOID RegistrationContext, _Inout_ POB_PRE_OPERATION_INFORMATION OperationInformation) 
+{
+
+    UNREFERENCED_PARAMETER(RegistrationContext);
+
+    HANDLE targetPid = PsGetThreadProcessId((PETHREAD)OperationInformation->Object);
+    if (!IsCallerDangerous(targetPid, (BOOLEAN)OperationInformation->KernelHandle)) {
+        return OB_PREOP_SUCCESS;
+    }
+
+    if (OperationInformation->Operation == OB_OPERATION_HANDLE_CREATE) {
+        OperationInformation->Parameters->CreateHandleInformation.DesiredAccess &= ~STRIPPED_THREAD_MASK;
+    }
+    else if (OperationInformation->Operation == OB_OPERATION_HANDLE_DUPLICATE) 
+    {
+        OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess &= ~STRIPPED_THREAD_MASK;
+    }
+
+    return OB_PREOP_SUCCESS;
+}
+
+
+
+
+//registering process/thread callbacks
+NTSTATUS RegisterObCallback(VOID)
+{
+    OB_OPERATION_REGISTRATION opReg[2] = { 0 };
+    OB_CALLBACK_REGISTRATION cbReg = { 0 };
+
+    //strip process
+    opReg[0].ObjectType = PsProcessType;
+    opReg[0].Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
+    opReg[0].PreOperation = ObPreOpCallback_process;  
+    opReg[0].PostOperation = NULL;
+
+    //strip thread
+    opReg[1].ObjectType = PsThreadType;
+    opReg[1].Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;   
+    opReg[1].PreOperation = ObPreOpCallback_thread;
+    opReg[1].PostOperation = NULL;
+
+    cbReg.Version = OB_FLT_REGISTRATION_VERSION;
+    cbReg.OperationRegistrationCount = 2;
+    cbReg.RegistrationContext = NULL;
+    cbReg.OperationRegistration = opReg; 
+    RtlInitUnicodeString(&cbReg.Altitude, L"321000");
+
+    return ObRegisterCallbacks(&cbReg, &ObRegistrationHandle);
+}
+
+
+
+//unregisted all callbacks
+VOID UnregisterObCallback(VOID)
+{
+    if (ObRegistrationHandle != NULL) 
+    {
+        ObUnRegisterCallbacks(ObRegistrationHandle);
+        ObRegistrationHandle = NULL;
+    }
+}
+
+
+
+
+
+
+
+BOOLEAN TrustedDllPath(_In_ PUNICODE_STRING FullName)
+{
+    if (FullName == NULL || FullName->Buffer == NULL || FullName->Length == 0) {
+        return FALSE;
+    }
+
+    UNICODE_STRING sys32Pattern = RTL_CONSTANT_STRING(L"*\\WINDOWS\\SYSTEM32\\*");
+    UNICODE_STRING sysWowPattern = RTL_CONSTANT_STRING(L"*\\WINDOWS\\SYSWOW64\\*");
+    UNICODE_STRING winSxsPattern = RTL_CONSTANT_STRING(L"*\\WINDOWS\\WINSXS\\*");
+
+    return FsRtlIsNameInExpression(&sys32Pattern, FullName, TRUE, NULL) ||
+        FsRtlIsNameInExpression(&sysWowPattern, FullName, TRUE, NULL) ||
+        FsRtlIsNameInExpression(&winSxsPattern, FullName, TRUE, NULL);
+}
+
+BOOLEAN IsMainGameExe(_In_ PUNICODE_STRING FullName)
+{
+    UNICODE_STRING gamePattern = RTL_CONSTANT_STRING(GAME_NAME_WILDCARD);
+    return FsRtlIsNameInExpression(&gamePattern, FullName, TRUE, NULL);
+}
+
+
+//overwrites dll entry to return 0
+NTSTATUS PatchDLLEntry(_In_ PEPROCESS TargetProcess, _In_ PVOID ImageBase)
+{
+    if (TargetProcess == NULL || ImageBase == NULL) {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    NTSTATUS status = STATUS_UNSUCCESSFUL;
+    
+    ULONG entryOffset = 0;
+    BOOLEAN is32Bit = FALSE;
+    PMDL mdl = 0;
+    BOOLEAN mdlLocked = FALSE;
+
+    KAPC_STATE apcState;
+    KeStackAttachProcess(TargetProcess, &apcState);
+
+    
+    __try {
+
+        //finding entry
+        PIMAGE_DOS_HEADER dosHeader = (PIMAGE_DOS_HEADER)ImageBase;
+        if (dosHeader->e_magic == IMAGE_DOS_SIGNATURE) {
+            PIMAGE_NT_HEADERS64 nt = (PIMAGE_NT_HEADERS64)((PUCHAR)ImageBase + dosHeader->e_lfanew);
+            if (nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+                if (nt->Signature == IMAGE_NT_SIGNATURE) {
+                    entryOffset = nt->OptionalHeader.AddressOfEntryPoint;
+                    status = STATUS_SUCCESS;
+                }
+            }
+            else if (nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR32_MAGIC) {
+                PIMAGE_NT_HEADERS32 nt32 = (PIMAGE_NT_HEADERS32)((PUCHAR)ImageBase + dosHeader->e_lfanew);
+                if (nt32->Signature == IMAGE_NT_SIGNATURE) {
+                    entryOffset = nt32->OptionalHeader.AddressOfEntryPoint;
+                    status = STATUS_SUCCESS;
+                    is32Bit = TRUE;
+                }
+            }
+        }
+
+        //overwrite entry
+        if (NT_SUCCESS(status) && entryOffset != 0) {
+
+            status = -0x1234;
+
+            PVOID entryAddy = (PUCHAR)ImageBase + entryOffset;
+            UCHAR patch32[5] = { 0x31, 0xC0, 0xC2, 0x0C, 0x00 };  //xor eax, eax; ret 0x0C;  (cleanup for x32)
+            UCHAR patch64[3] = { 0x31, 0xC0, 0xC3 }; //xor eax, eax; ret;
+            ULONG allocSize = is32Bit == TRUE ? sizeof(patch32) : sizeof(patch64);
+
+
+            mdl = IoAllocateMdl(entryAddy, allocSize, FALSE, FALSE, NULL);
+
+            if (mdl != NULL)
+            {
+                /*
+                IoWriteAccess with ZwProtectVirtualMemory doesnt work. gets error 0xC0000045, reason is probably copy-on-write
+                this method works but since it writes to the pfn it will block this dll from loading in any um process
+                queueing an apc and a handler inside the game might solve this
+                */
+            
+                MmProbeAndLockPages(mdl, UserMode, IoReadAccess);
+                mdlLocked = TRUE;
+                PVOID mappedAddy = MmGetSystemAddressForMdlSafe(mdl, NormalPagePriority | MdlMappingNoExecute);
+
+                if (is32Bit) {
+                    if (mappedAddy != NULL) {
+                        RtlCopyMemory(mappedAddy, patch32, sizeof(patch32));
+                        status = STATUS_SUCCESS;
+                    }
+                }
+                else {
+                    if (mappedAddy != NULL) {
+                        RtlCopyMemory(mappedAddy, patch64, sizeof(patch64));
+                        status = STATUS_SUCCESS;
+                    }
+                }
+
+                
+            }
+        
+            else {
+                status = -0x5555; //mdl == 0
+            }
+        }
+    }
+
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = GetExceptionCode();
+    }
+
+    //have to clean up outside in case __try fails
+    if (mdlLocked) {
+        MmUnlockPages(mdl);
+    }
+    if (mdl != NULL) {
+        IoFreeMdl(mdl);
+    }
+
+
+    KeUnstackDetachProcess(&apcState);
+
+    KdPrint(("[Anticheat] [StripH] Dll EntryPoint patched. status: 0x%08X\n", status));
+    return status;
+}
+
+
+
+
+//catches and blocks DLLs and drivers
+VOID LoadImageNotifyRoutine(_In_opt_ PUNICODE_STRING FullImageName, _In_ HANDLE ProcessId, _In_ PIMAGE_INFO ImageInfo) 
+{
+
+    HANDLE protectedPid = (HANDLE)InterlockedCompareExchange64(&gamePID, 0, 0);
+
+    if (ImageInfo == NULL) {
+        return;
+    }
+
+    
+
+    //SystemModeImage == driver
+    if (ImageInfo->SystemModeImage) 
+    {
+        if (FullImageName != NULL && IsDrivrDangerous2(FullImageName))
+        {
+            KdPrint(("[Anticheat] [StripH] Blacklisted driver detected. Closing and blocking game\n"));
+
+            allowGameLoad = FALSE;
+
+            PEPROCESS targetProc = NULL;
+
+            if (protectedPid != 0)
+            {
+                if (NT_SUCCESS(PsLookupProcessByProcessId(protectedPid, &targetProc)))
+                {
+                    Terminate(targetProc);
+                    ObDereferenceObject(targetProc);
+                    return;
+                }
+            }
+            
+        }
+        else
+        {
+            return;
+        }
+
+    }
+
+
+    if (ProcessId != protectedPid || protectedPid == NULL)
+        return;
+
+
+    
+    if (FullImageName != NULL && (IsMainGameExe(FullImageName) || TrustedDllPath(FullImageName)))
+    {
+        return;
+    }
+    
+
+
+
+
+    
+    
+    
+    //block DLL
+    //backup if filter doesnt work
+    PEPROCESS targetProc = NULL;
+    if (NT_SUCCESS(PsLookupProcessByProcessId(protectedPid, &targetProc))) {
+
+        NTSTATUS patchRet = PatchDLLEntry(targetProc, ImageInfo->ImageBase);
+
+        if (!NT_SUCCESS(patchRet)) {
+            KdPrint(("[Anticheat] [StripH] Failed to block unauthorized dll load. Err: %lx\n", patchRet));
+        }
+        else
+            KdPrint(("[Anticheat] [StripH] Blocked unauthorized dll in PID %llu: %wZ (Base: 0x%p)\n", (ULONG64)ProcessId, FullImageName, ImageInfo->ImageBase));
+        ObDereferenceObject(targetProc);
+    }
+    
+    
+    
+
+}
+
+
+//scans already loaded drivers. called from DriverEntry
+NTSTATUS ScanLoadedDrivers(VOID)
+{
+    ULONG bufferSize = 0;
+    NTSTATUS status = ZwQuerySystemInformation(SystemModuleInformation, NULL, 0, &bufferSize);
+    if (status != STATUS_INFO_LENGTH_MISMATCH || bufferSize == 0)
+    {
+
+        return status;
+    }
+
+    //adding extra padding just in case
+    bufferSize += 4096;
+    PRTL_PROCESS_MODULES modules = (PRTL_PROCESS_MODULES)ExAllocatePool2(POOL_FLAG_NON_PAGED, bufferSize, LOADED_DRIVERS_POOL);
+    if (modules == NULL) 
+    {
+        return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    BOOLEAN foundBlockedDrv = FALSE;
+
+
+
+
+
+
+    //getting list of all loaded drivers
+    status = ZwQuerySystemInformation(SystemModuleInformation, modules, bufferSize, &bufferSize);
+    if (NT_SUCCESS(status)) {
+        for (ULONG i = 0; i < modules->NumberOfModules; i++) {
+            ANSI_STRING ansiPath;
+            UNICODE_STRING unicodePath;
+
+            RtlInitAnsiString(&ansiPath, (PCSZ)modules->Modules[i].FullPathName);
+            if (NT_SUCCESS(RtlAnsiStringToUnicodeString(&unicodePath, &ansiPath, TRUE))) {
+
+                
+
+
+                if (IsDrivrDangerous2(&unicodePath)) {
+                    KdPrint(("[Anticheat] [StripH] ScanLoadedDrivers blacklisted driver: %wZ (Base: 0x%p)\n",
+                        &unicodePath, modules->Modules[i].ImageBase));
+                    allowGameLoad = FALSE;
+                    foundBlockedDrv = TRUE;
+                }
+
+                RtlFreeUnicodeString(&unicodePath);
+
+                if (foundBlockedDrv) {
+                    break;
+                }
+            }
+        }
+    }
+
+    ExFreePoolWithTag(modules, LOADED_DRIVERS_POOL);
+    return status;
+}
+
+
+
+
+
+
+//blocks unauth dlls being loaded into the game
+FLT_PREOP_CALLBACK_STATUS FLTAPI DllFilterMain(
+    _Inout_ PFLT_CALLBACK_DATA Data, _In_ PCFLT_RELATED_OBJECTS FltObjects, _Flt_CompletionContext_Outptr_ PVOID* CompletionContext)
+{
+    UNREFERENCED_PARAMETER(FltObjects);
+    UNREFERENCED_PARAMETER(CompletionContext);
+
+    const FLT_PARAMETERS* params = &Data->Iopb->Parameters;
+
+    HANDLE gamePIDLocal = (HANDLE)ReadPointerAcquire((PVOID volatile*)&gamePID);
+    HANDLE callerPid = PsGetProcessId(FltGetRequestorProcess(Data));
+    if (gamePIDLocal != callerPid)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+
+    if (params->AcquireForSectionSynchronization.SyncType != SyncTypeCreateSection || (params->AcquireForSectionSynchronization.PageProtection & PAGE_EXECUTE) == 0)
+    {
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+    }
+
+
+    USHORT dosMagic = 0;
+    ULONG bytesRead = 0;
+    LARGE_INTEGER offset = { 0 };
+
+    NTSTATUS status = FltReadFile(Data->Iopb->TargetInstance, Data->Iopb->TargetFileObject, &offset, sizeof(dosMagic), &dosMagic,
+        FLTFL_IO_OPERATION_NON_CACHED | FLTFL_IO_OPERATION_DO_NOT_UPDATE_BYTE_OFFSET, &bytesRead, NULL, NULL);
+
+    if (!NT_SUCCESS(status) || bytesRead != sizeof(dosMagic) || dosMagic != 0x5A4D) 
+    {
+        return FLT_PREOP_SUCCESS_NO_CALLBACK; 
+    }
+
+
+    {
+
+
+        PFLT_FILE_NAME_INFORMATION nameInfo = NULL;
+        status = FltGetFileNameInformation(Data, FLT_FILE_NAME_NORMALIZED | FLT_FILE_NAME_QUERY_DEFAULT, &nameInfo);
+
+
+        if (NT_SUCCESS(status))
+        {
+            status = FltParseFileNameInformation(nameInfo);
+
+
+            if (NT_SUCCESS(status))
+            {
+
+                if (!TrustedDllPath(&nameInfo->Name)) 
+                {
+                    KdPrint(("[Anticheat] [StripH] Dll filter blocked unauthorized dll load\n"));
+                    //returns a fail status during dll creation
+                    Data->IoStatus.Status = STATUS_INSUFFICIENT_RESOURCES;
+                    FltReleaseFileNameInformation(nameInfo);
+                    return FLT_PREOP_COMPLETE;
+                }
+
+
+            }
+
+
+            FltReleaseFileNameInformation(nameInfo);
+        }
+    }
+
+    return FLT_PREOP_SUCCESS_NO_CALLBACK;
+
+}
+
+
+NTSTATUS FLTAPI DllFilterUnload(_In_ FLT_FILTER_UNLOAD_FLAGS Flags)
+{
+    UNREFERENCED_PARAMETER(Flags);
+
+    if (filterHandle != NULL)
+    {
+        FltUnregisterFilter(filterHandle);
+        filterHandle = NULL;
+    }
+
+    return STATUS_SUCCESS;
+}
+
+const FLT_OPERATION_REGISTRATION filterCallbacks[] = {
+    { IRP_MJ_ACQUIRE_FOR_SECTION_SYNCHRONIZATION, 0, DllFilterMain, NULL },
+    { IRP_MJ_OPERATION_END }
+};
+
+const FLT_REGISTRATION filterRegistration = {
+    sizeof(FLT_REGISTRATION), FLT_REGISTRATION_VERSION, 0, NULL,
+    filterCallbacks, //main callback functions
+    DllFilterUnload, //triggered on unload
+    NULL, NULL, NULL, NULL, NULL, NULL, NULL
+};
+
+
+
+NTSTATUS RegisterDllFilter(_In_ PDRIVER_OBJECT DriverObject)
+{
+    NTSTATUS status;
+    status = FltRegisterFilter(DriverObject, &filterRegistration, &filterHandle);
+    if (!NT_SUCCESS(status))
+        return status;
+
+    status = FltStartFiltering(filterHandle);
+
+    if (!NT_SUCCESS(status))
+    {
+        FltUnregisterFilter(filterHandle);
+        return status;
+    }
+
+    return status;
+}
+
+VOID UnregisterDllFilter(VOID)
+{
+    if (filterHandle != NULL)
+    {
+        FltUnregisterFilter(filterHandle);
+        filterHandle = NULL;
+    }
+}
+
+
+
+
+```
+
+`driver/stripHandles.h`:
+
+```h
+#pragma once
+#include <ntifs.h>
+#include <bcrypt.h>
+#include <ntimage.h>
+#include <fltKernel.h>
+#include "processAccess.h"
+#include "maindefs.h"
+#include "rtlDefs.h"
+
+#pragma warning(disable : 4201) //nameless struct/union
+
+#define LOADED_DRIVERS_POOL 'vrdL' //Ldrv
+#define SystemModuleInformation 11
+#define PROCESS_WHITELIST_COUNT (sizeof(PROCESS_WHITELIST) / sizeof(PROCESS_WHITELIST[0]))
+
+
+extern PVOID ObRegistrationHandle;
+extern volatile LONG64 gamePID;
+static const UNICODE_STRING PROCESS_WHITELIST[] = {
+    RTL_CONSTANT_STRING(L"conhost.exe"),
+    RTL_CONSTANT_STRING(L"csrss.exe"),
+    RTL_CONSTANT_STRING(L"lsass.exe"),
+    RTL_CONSTANT_STRING(L"svchost.exe"),
+    RTL_CONSTANT_STRING(L"OpenConsole.exe"),
+    RTL_CONSTANT_STRING(L"WindowsTerminal.exe")
+};
+
+
+
+
+typedef struct _PS_PROTECTION
+{
+    union
+    {
+        UCHAR Level;
+        struct
+        {
+            UCHAR Type : 3;
+            UCHAR Audit : 1;
+            UCHAR Signer : 4;
+        };
+    };
+} PS_PROTECTION, * PPS_PROTECTION;
+
+
+
+typedef enum _PS_PROTECTED_TYPE
+{
+    PsProtectedTypeNone,            // No protection.
+    PsProtectedTypeProtectedLight,  // Light protection.
+    PsProtectedTypeProtected,       // Full protection.
+    PsProtectedTypeMax
+} PS_PROTECTED_TYPE, * PPS_PROTECTED_TYPE;
+
+typedef enum _PS_PROTECTED_SIGNER
+{
+    PsProtectedSignerNone,          // No signer.
+    PsProtectedSignerAuthenticode,  // Authenticode signer.
+    PsProtectedSignerCodeGen,       // Code generation signer.
+    PsProtectedSignerAntimalware,   // Antimalware signer.
+    PsProtectedSignerLsa,           // Local Security Authority signer.
+    PsProtectedSignerWindows,       // Windows signer.
+    PsProtectedSignerWinTcb,        // Windows Trusted Computing Base signer.
+    PsProtectedSignerWinSystem,     // Windows system signer.
+    PsProtectedSignerApp,           // Application signer.
+    PsProtectedSignerMax
+} PS_PROTECTED_SIGNER, * PPS_PROTECTED_SIGNER;
+
+
+
+
+
+
+
+
+
+
+
+
+
+NTSYSAPI NTSTATUS NTAPI ZwProtectVirtualMemory(
+    _In_ HANDLE ProcessHandle,
+    _Inout_ PVOID* BaseAddress,
+    _Inout_ PSIZE_T RegionSize,
+    _In_ ULONG NewProtect,
+    _Out_ PULONG OldProtect
+);
+
+NTKERNELAPI NTSTATUS NTAPI ZwQuerySystemInformation(
+    _In_ ULONG SystemInformationClass,
+    _Out_writes_bytes_opt_(SystemInformationLength) PVOID SystemInformation,
+    _In_ ULONG SystemInformationLength,
+    _Out_opt_ PULONG ReturnLength
+);
+
+NTKERNELAPI UCHAR NTAPI PsGetProcessSignatureLevel(
+    _In_ PEPROCESS Process
+);
+
+NTKERNELAPI NTSTATUS NTAPI PsReferenceProcessFilePointer(
+    _In_ PEPROCESS Process,
+    _Out_ PFILE_OBJECT* OutFileObject
+);
+NTKERNELAPI PS_PROTECTION NTAPI PsGetProcessProtection(_In_ PEPROCESS Process);
+
+
+
+
+
+NTSTATUS ScanLoadedDrivers(VOID);
+NTSTATUS RegisterObCallback(VOID);
+VOID UnregisterObCallback(VOID);
+VOID LoadImageNotifyRoutine(
+    _In_opt_ PUNICODE_STRING FullImageName,
+    _In_ HANDLE ProcessId,
+    _In_ PIMAGE_INFO ImageInfo
+);
+NTSTATUS RegisterDllFilter(_In_ PDRIVER_OBJECT DriverObject);
+VOID UnregisterDllFilter(VOID);
+
+
+```
+
+`driver/systemInteg.c`:
+
+```c
+#include "systemInteg.h"
+#include "maindefs.h"
+
+//checks if a kernel debugger is currently attached
+BOOLEAN KernelDebuggerAttached(VOID)
+{
+    //check kernel flags directly
+    if (KdDebuggerEnabled != NULL && *KdDebuggerEnabled == TRUE) {
+        KdPrint(("[Anticheat] [SysInteg] Kernel debugger detected KdDebuggerEnabled\n"));
+        return TRUE;
+    }
+
+    //check KdDebuggerNotPresent as well in case of spoofing
+    if (KdDebuggerNotPresent != NULL && *KdDebuggerNotPresent == FALSE) {
+        KdPrint(("[Anticheat] [SysInteg] Kernel debugger detected KdDebuggerNotPresent\n"));
+        return TRUE;
+    }
+
+
+
+    //also check with ZwQuerySystemInformation SystemKernelDebuggerInformation
+    SYSTEM_KERNEL_DEBUGGER_INFORMATION kdInfo = { 0 };
+
+    NTSTATUS status = ZwQuerySystemInformation(SystemKernelDebuggerInformation, &kdInfo, sizeof(kdInfo), NULL);
+
+    if (NT_SUCCESS(status)) 
+    {
+        if (kdInfo.KernelDebuggerEnabled || !kdInfo.KernelDebuggerNotPresent) 
+        {
+
+            KdPrint(("[Anticheat] [SysInteg] Kernel debugger detected with ZwQuerySystemInformation\n"));
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
+//check if testsigning and debug are disabled and code integrity is enabled 
+BOOLEAN IntegrityCheck(VOID)
+{
+    SYSTEM_CODEINTEGRITY_INFORMATION ciInfo = { 0 };
+    ciInfo.Length = sizeof(ciInfo);
+
+    NTSTATUS status = ZwQuerySystemInformation(
+        SystemCodeIntegrityInformation,
+        &ciInfo,
+        sizeof(ciInfo),
+        NULL
+    );
+
+    if (!NT_SUCCESS(status)) {
+        KdPrint(("[Anticheat] [SysInteg] CodeIntegrityInformation failed 0x%08X\n", status));
+        return TRUE;
+    }
+
+    //CI must be enabled
+    if ((ciInfo.CodeIntegrityOptions & CODEINTEGRITY_OPTION_ENABLED) == 0) {
+        KdPrint(("[Anticheat] [SysInteg] Code Integrity is disabled\n"));
+        return TRUE;
+    }
+
+#if !ALLOW_TESTSIGN
+
+    //testsigning must be disabled
+    if ((ciInfo.CodeIntegrityOptions & CODEINTEGRITY_OPTION_TESTSIGN) != 0) {
+        KdPrint(("[Anticheat] [SysInteg] Test-Signing mode is ENABLED!\n"));
+        return TRUE;
+    }
+
+#endif 
+
+    
+
+    //debug must be disabled
+    if ((ciInfo.CodeIntegrityOptions & CODEINTEGRITY_OPTION_DEBUGMODE_ENABLED) != 0) {
+        KdPrint(("[Anticheat] [SysInteg] Kernel Debug Mode is ENABLED in CI!\n"));
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+
+
+
+```
+
+`driver/systemInteg.h`:
+
+```h
+#pragma once
+
+#include <ntifs.h>
+
+#define SystemKernelDebuggerInformation 35
+#define SystemCodeIntegrityInformation 103
+
+//CodeIntegrityOptions from ntddk.h
+#ifndef CODEINTEGRITY_OPTION_ENABLED
+#define CODEINTEGRITY_OPTION_ENABLED                        0x01
+#define CODEINTEGRITY_OPTION_TESTSIGN                       0x02
+#define CODEINTEGRITY_OPTION_TEST_BUILD                     0x20
+#define CODEINTEGRITY_OPTION_DEBUGMODE_ENABLED              0x80
+#endif
+
+
+
+typedef struct _SYSTEM_KERNEL_DEBUGGER_INFORMATION {
+    BOOLEAN KernelDebuggerEnabled;
+    BOOLEAN KernelDebuggerNotPresent;
+} SYSTEM_KERNEL_DEBUGGER_INFORMATION, * PSYSTEM_KERNEL_DEBUGGER_INFORMATION;
+
+typedef struct _SYSTEM_CODEINTEGRITY_INFORMATION {
+    ULONG Length;
+    ULONG CodeIntegrityOptions;
+} SYSTEM_CODEINTEGRITY_INFORMATION, * PSYSTEM_CODEINTEGRITY_INFORMATION;
+
+
+NTKERNELAPI NTSTATUS NTAPI ZwQuerySystemInformation(
+    _In_ ULONG SystemInformationClass,
+    _Out_writes_bytes_opt_(SystemInformationLength) PVOID SystemInformation,
+    _In_ ULONG SystemInformationLength,
+    _Out_opt_ PULONG ReturnLength
+);
+
+BOOLEAN IntegrityCheck(VOID);
+BOOLEAN KernelDebuggerAttached(VOID);
+
+
+```
+
+`driver/terminate.c`:
+
+```c
+#include "terminate.h"
+
+
+#define PROCESS_VM_OPERATION 0x0008
+#define PROCESS_VM_READ      0x0010
+#define PROCESS_VM_WRITE     0x0020
+
+//overwrites the entire .text and .vmexec section with 0xFF
+NTSTATUS TerminateWithCorruption(PEPROCESS _In_ Game)
+{
+    if (Game == NULL) 
+    {
+        return STATUS_INVALID_PARAMETER;
+    }
+
+    PVOID imageBase = PsGetProcessSectionBaseAddress(Game);
+    if (imageBase == NULL) 
+    {
+        return STATUS_UNSUCCESSFUL;
+    }
+
+    NTSTATUS status = STATUS_NOT_FOUND;
+    BOOLEAN foundText = FALSE;
+    BOOLEAN foundVm = FALSE;
+
+    KAPC_STATE apcState;
+    KeStackAttachProcess(Game, &apcState);
+
+    __try 
+    {
+
+        PIMAGE_DOS_HEADER dosHeader = (PIMAGE_DOS_HEADER)imageBase;
+        if (dosHeader->e_magic != IMAGE_DOS_SIGNATURE) 
+        {
+            status = STATUS_INVALID_IMAGE_FORMAT;
+            __leave;
+        }
+
+        PIMAGE_NT_HEADERS64 ntHeaders = (PIMAGE_NT_HEADERS64)((PUCHAR)imageBase + dosHeader->e_lfanew);
+        if (ntHeaders->Signature != IMAGE_NT_SIGNATURE) {
+            status = STATUS_INVALID_IMAGE_FORMAT;
+            __leave;
+        }
+
+
+        PIMAGE_SECTION_HEADER section = IMAGE_FIRST_SECTION(ntHeaders);
+        for (USHORT i = 0; i < ntHeaders->FileHeader.NumberOfSections; i++, section++) 
+        {
+
+
+            if ((RtlCompareMemory(section->Name, ".text\0\0\0", 8) == 8) || (RtlCompareMemory(section->Name, ".vmexec\0", 8) == 8))
+            {
+                PUCHAR secStart = (PUCHAR)imageBase + section->VirtualAddress;
+                ULONG secSize = section->Misc.VirtualSize;//min(section->Misc.VirtualSize, section->SizeOfRawData);;
+
+
+                HANDLE hProcess = 0;
+
+                status = ObOpenObjectByPointer(
+                    Game,
+                    OBJ_KERNEL_HANDLE,  
+                    NULL,
+                    PROCESS_VM_OPERATION | PROCESS_VM_READ | PROCESS_VM_WRITE, 
+                    *PsProcessType,
+                    KernelMode,
+                    &hProcess
+                );
+
+                ULONG oldProt = 0;
+
+                SIZE_T protectSize = secSize;
+
+                status = ZwProtectVirtualMemory(hProcess, (PVOID)&secStart, &protectSize, PAGE_READWRITE, &oldProt);
+
+                if (NT_SUCCESS(status))
+                {
+                    memset(secStart, 0xff, secSize);
+
+                    if (RtlCompareMemory(section->Name, ".text\0\0\0", 8) == 8) 
+                        foundText = TRUE;
+                    else if (RtlCompareMemory(section->Name, ".vmexec\0", 8) == 8)
+                        foundVm = TRUE;
+                }
+
+            }
+
+            
+        }
+
+        if (foundText && foundVm) {
+            status = STATUS_SUCCESS;
+        }
+
+
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) 
+    {
+        KdPrint(("EXCEPTION_EXECUTE_HANDLER\n"));
+        status = GetExceptionCode();
+    }
+
+    KeUnstackDetachProcess(&apcState);
+    return status;
+}
+
+//2 methods for closing the game
+VOID Terminate(PEPROCESS _In_ Game)
+{
+    HANDLE hProc = NULL;
+    if (NT_SUCCESS(ObOpenObjectByPointer(Game, OBJ_KERNEL_HANDLE, NULL, 0x1, *PsProcessType, KernelMode, &hProc))) {
+        ZwTerminateProcess(hProc, STATUS_ACCESS_VIOLATION);
+        ZwClose(hProc);
+    }
+    else
+    {
+        //this means either a simple error or something actively preventing a process termination
+
+        //try to overwrite .text and .vmexec with 0xFF bytes which will crash the game
+        NTSTATUS status = TerminateWithCorruption(Game);
+        if (!NT_SUCCESS(status))
+        {
+            KdPrint(("[Anticheat] [Terminate] TerminateWithCorruption failed err: %lx\n", status));
+
+            //game cant be closed or written to
+            //bsod system or contact server for a ban
+        }
+    }
+
+
+}
+
+```
+
+`driver/terminate.h`:
+
+```h
+#pragma once
+#include <ntifs.h>
+#include <ntimage.h>
+
+extern NTKERNELAPI PVOID NTAPI PsGetProcessSectionBaseAddress(PEPROCESS Process);
+
+
+NTSYSAPI NTSTATUS NTAPI ZwProtectVirtualMemory(
+    _In_ HANDLE ProcessHandle,
+    _Inout_ PVOID* BaseAddress,
+    _Inout_ PSIZE_T RegionSize,
+    _In_ ULONG NewProtect,
+    _Out_ PULONG OldProtect
+);
+
+VOID Terminate(PEPROCESS _In_ Game);
+
+```
+
+`game/StrEnc.h`:
+
+```h
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+//SplitMix64
+template <std::size_t N, uint64_t CompileKey>
+struct XorString {
+    std::array<char, N> data{};
+
+    constexpr XorString(const char(&str)[N]) {
+
+        //N - 1 avoids null terminator encryption
+        for (std::size_t i = 0; i < N - 1; ++i) {
+
+            uint64_t z = CompileKey + (static_cast<uint64_t>(i) * 0x9E3779B97F4A7C15);
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+            z = z ^ (z >> 31);
+            data[i] = static_cast<char>(str[i] ^ (static_cast<uint8_t>(z) + static_cast<uint8_t>(i)));
+        }       
+    }
+
+    std::string decrypt(uint64_t runtime_key) const {
+        std::string out(N - 1, '\0');
+        for (std::size_t i = 0; i < N - 1; ++i) {
+            uint64_t z = runtime_key + (static_cast<uint64_t>(i) * 0x9E3779B97F4A7C15);
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+            z = z ^ (z >> 31);
+            out[i] = static_cast<char>(data[i] ^ (static_cast<uint8_t>(z) + static_cast<uint8_t>(i)));
+        }
+        return out;
+    }
+};
+
+
+
+
+
+
+#define XOR_STR(s, compile_key, runtime_key) [&]() { \
+    constexpr XorString<sizeof(s), compile_key> encrypted(s); \
+    return encrypted.decrypt(runtime_key); \
+}()
+
+#define XOR_STR_SH(s) XOR_STR( \
+    s, \
+    static_cast<uint64_t>(userKeyCpl), \
+    static_cast<uint64_t>(g_Payload.vm_section_key) \
+)
+
+```
+
+`game/antiGame.cpp`:
+
+```cpp
+#include <array>
+#include <iostream>
+#include <windows.h>
+#include "StrEnc.h"
+#include "vars.h"
+#include "antiGame.h"
+
+
+//fwd dec
+__declspec(noinline) void anchor_printOp();
+__declspec(noinline) void anchor_systemPause();
+__declspec(noinline) void anchor_addF();
+__declspec(noinline) void anchor_printOp_end();
+__declspec(noinline) void anchor_systemPause_end();
+__declspec(noinline) void anchor_addF_end();
+
+
+//global struct in .data (kernel driver writes here)
+DriverPayload g_Payload = {
+    MAGIC,
+    0,
+    0,
+    0,
+    { 0 },
+    false,
+    reinterpret_cast<uint64_t>(&anchor_printOp),
+    reinterpret_cast<uint64_t>(&anchor_printOp_end),
+    reinterpret_cast<uint64_t>(&anchor_systemPause),
+    reinterpret_cast<uint64_t>(&anchor_systemPause_end),
+    reinterpret_cast<uint64_t>(&anchor_addF),
+    reinterpret_cast<uint64_t>(&anchor_addF_end),
+    0,
+    0,
+    0
+};
+
+
+//vm call typedefs
+typedef int(__cdecl* printf_t)(const char* format, ...);
+typedef int(__cdecl* system_t)(const char* command);
+typedef int(__cdecl* addf_t)();
+
+
+
+//global counter. not protected
+int x = 0;
+
+#pragma section(".dprot", read)
+__declspec(allocate(".dprot")) int y = 1;
+
+
+
+//anchors will let driver find the target functions and create the vm indirect calls without the target function being passed anywhere
+__declspec(noinline) void anchor_printOp() {
+    volatile uint64_t id = 0x13341567315437;
+    (void)id;
+}
+__declspec(noinline) void anchor_printOp_end() {
+    volatile uint64_t id = 0x13341567315437 + 1;
+    (void)id;
+}
+
+extern "C" __declspec(noinline) void printOp() {
+    static printf_t pPrintf = nullptr;
+    if (!pPrintf) {
+        HMODULE hCrt = LoadLibraryA(XOR_STR_SH("msvcrt.dll").c_str());
+        pPrintf = reinterpret_cast<printf_t>(GetProcAddress(hCrt, XOR_STR_SH("printf").c_str()));
+    }
+    pPrintf(XOR_STR_SH("x=%d\n").c_str(), x);
+}
+#pragma comment(linker, "/INCLUDE:printOp")
+
+
+
+__declspec(noinline) void anchor_systemPause() {
+    volatile uint64_t id = 0x9876543210FEDC;
+    (void)id;
+}
+
+__declspec(noinline) void anchor_systemPause_end() {
+    volatile uint64_t id = 0x9876543210FEDC + 1;
+    (void)id;
+}
+
+
+extern "C" __declspec(noinline) void systemPause(const char* command) {
+    static system_t pSystem = nullptr;
+    if (!pSystem) {
+        HMODULE hCrt = LoadLibraryA(XOR_STR_SH("msvcrt.dll").c_str());
+        pSystem = reinterpret_cast<system_t>(GetProcAddress(hCrt, XOR_STR_SH("system").c_str()));
+    }
+    pSystem(command);
+}
+
+#pragma comment(linker, "/INCLUDE:systemPause")
+
+
+__declspec(noinline) void anchor_addF() {
+    volatile uint64_t id = 0x2152152151;
+    (void)id;
+}
+
+__declspec(noinline) void anchor_addF_end() {
+    volatile uint64_t id = 0x2152152151 + 1;
+    (void)id;
+}
+
+extern "C" __declspec(noinline) void addF() {
+    x += y;
+}
+#pragma comment(linker, "/INCLUDE:addF")
+
+
+
+
+
+
+
+//translates encoded addresses. inverse of encryptPtr
+__forceinline void* decryptPtr(uint64_t encoded) {
+    uint64_t val = encoded ^ g_Payload.session_key;
+
+    val ^= val << 1;
+    val ^= val << 2;
+    val ^= val << 4;
+    val ^= val << 8;
+    val ^= val << 16;
+    val ^= val << 32;
+
+    return (void*)val;
+}
+
+
+
+
+//simple virtualization. driver writes the ops in a 256 char array. encrypted with a python script post compile, done to avoid leaving the key in binary
+
+#pragma code_seg(push, ".vmexec")
+__declspec(noinline)
+void VMEmu::run(const char* opcodesL, uint32_t key, size_t size) const {
+    size_t ip = 0;
+
+    while (ip < size) {
+        //rotates the encryption byte used from key
+        uint8_t keyByte = static_cast<uint8_t>((key >> ((ip % 8) * 8)) ^ (ip * 0x5A));
+        uint8_t op = static_cast<uint8_t>(opcodesL[ip]) ^ keyByte;
+        ip++;
+
+        //functions decode pointers. encrypted pointers are obtained in driver using anchors, this process inits g_Payload with anchors
+        switch (op) {
+        case OP_PRINT: {
+            auto fn = reinterpret_cast<void(*)()>(decryptPtr(g_Payload.printOp_address));
+            fn();
+            break;
+        }
+        case OP_PAUSE: {
+            auto fn = reinterpret_cast<void(*)(const char*)>(decryptPtr(g_Payload.systemCall_address));
+            fn(XOR_STR_SH("pause").c_str());
+            break;
+        }
+        case OP_ADD_XY: {
+            auto fn = reinterpret_cast<void(*)()>(decryptPtr(g_Payload.addF_address));
+            fn();
+            break;
+        }
+        case OP_HALT:
+            return;
+        default:
+            return;
+        }
+    }
+}
+#pragma code_seg(pop)
+
+//SplitMix64
+//get random key byte from the key and index. should prevent known plaintext attack
+__forceinline uint8_t SplitMix64_byte(uint64_t key, size_t index) {
+    uint64_t z = key + (static_cast<uint64_t>(index) * 0x9E3779B97F4A7C15);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+    z = z ^ (z >> 31);
+    return static_cast<uint8_t>(z & 0xFF);
+}
+
+
+
+//decrypts the vm at runtime. needs a key and a correct goBool. driver sees goBool == 1 as .vmexec section being ready for hashing (integrity checks) 
+void decryptVmExec(uint64_t key) {
+    auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleA(nullptr));
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    auto* sec = IMAGE_FIRST_SECTION(nt);
+
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
+        if (memcmp(sec->Name, ".vmexec\0", 8) == 0) {
+            uint8_t* code = base + sec->VirtualAddress;
+            size_t len = min(sec->Misc.VirtualSize, sec->SizeOfRawData);
+
+            DWORD oldProtect = 0;
+            if (VirtualProtect(code, len, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+                for (size_t j = 0; j < len; ++j) {
+                    code[j] ^= SplitMix64_byte(key, j);
+                    //decrements goBool, driver will expect decrypted code when goBool == 1. if goBool == GOBOOL_START it assumes it's encrypted and expects a valid hash
+                    g_Payload.goBool--;
+                }
+                VirtualProtect(code, len, oldProtect, &oldProtect);
+                FlushInstructionCache(GetCurrentProcess(), code, len);
+            }
+            break;
+        }
+    }
+}
+
+//only called to re-encrypt in main loop. disk enc done by python script. inverse of decryptVmExec
+void encryptVmExec(uint64_t key) {
+    auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleA(nullptr));
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+    auto* sec = IMAGE_FIRST_SECTION(nt);
+
+    for (WORD i = 0; i < nt->FileHeader.NumberOfSections; ++i, ++sec) {
+        if (memcmp(sec->Name, ".vmexec\0", 8) == 0) {
+            uint8_t* code = base + sec->VirtualAddress;
+            size_t len = min(sec->Misc.VirtualSize, sec->SizeOfRawData);
+
+            DWORD oldProtect = 0;
+            if (VirtualProtect(code, len, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+                for (size_t j = 0; j < len; ++j) {
+                    code[j] ^= SplitMix64_byte(key, j);
+                    g_Payload.goBool++;
+                }
+                VirtualProtect(code, len, oldProtect, &oldProtect);
+                FlushInstructionCache(GetCurrentProcess(), code, len);
+            }
+            break;
+        }
+    }
+}
+
+
+
+#ifdef TESTRUN
+__forceinline uint64_t encryptPtr(const void* fn1, const void* fn2) {
+
+    uintptr_t size = (uintptr_t)fn2 - (uintptr_t)fn1;
+    uintptr_t targetF = (uintptr_t)fn1 + size * 2;
+
+    return ((uint64_t)targetF ^ ((uint64_t)targetF * 2)) ^ g_Payload.session_key;
+}
+#endif
+
+
+#ifdef TESTRUN
+
+//done in kernel in release
+
+template <UINT32 N>
+constexpr std::array<uint8_t, N> EncOpcodes(const std::array<uint8_t, N>& rawOps, uint32_t key) {
+
+    std::array<uint8_t, N> data = { 0 };
+    for (size_t i = 0; i < N; ++i) {
+        uint8_t keyByte = static_cast<uint8_t>((key >> ((i % 8) * 8)) ^ (i * 0x5A));
+        data[i] = rawOps[i] ^ keyByte;
+    }
+
+    return data;
+}
+
+#endif 
+
+
+int main() {
+    //allows process to start without driver
+#ifdef TESTRUN
+
+
+    uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
+    std::cout << "PAYLOAD_OFFSET = 0x" << std::hex << (reinterpret_cast<uintptr_t>(&g_Payload) - base) << "\n";
+    std::cout << "&g_Payload = 0x" << std::hex << &g_Payload << "\n";
+
+
+
+    //getting encrypted ops;
+    std::array<uint8_t, 3> raw_ops = { OP_PRINT, OP_ADD_XY, OP_HALT };
+    std::array<uint8_t, 3> enc_ops = EncOpcodes(raw_ops, sessionKeyForTests);
+
+    for (uint8_t op : enc_ops)
+    {
+        printf("0x%x, ", op);
+    }
+    printf("\n");
+
+    g_Payload.vm_section_key = userKeyCpl;
+    g_Payload.session_key = sessionKeyForTests;
+    g_Payload.opsLen = sizeof(enc_ops);
+    std::copy(enc_ops.begin(), enc_ops.end(), g_Payload.opcodes);
+
+
+    g_Payload.goBool = goBoolTest;
+
+    g_Payload.printOp_address = encryptPtr(&anchor_printOp, &anchor_printOp_end);
+    g_Payload.systemCall_address = encryptPtr(reinterpret_cast<const void*>(&anchor_systemPause), reinterpret_cast<const void*>(&anchor_systemPause_end));
+    g_Payload.addF_address = encryptPtr(reinterpret_cast<const void*>(&anchor_addF), reinterpret_cast<const void*>(&anchor_addF_end));
+#endif    
+
+#ifdef TESTDLL_LLA
+    HMODULE llaRet = LoadLibraryA("test.dll");
+    printf("Dll injection test done\n");
+    if (!llaRet)
+        printf("Test failed. Err (0x%lx)\n", GetLastError());
+    else
+        printf("Successfully injected dll\n");
+
+    system("pause");
+#endif
+
+
+    //waits for kernel to write to goBool. kernel sets g_Payload before setting this
+    while (g_Payload.goBool <= 1) {
+#ifdef TESTRUN
+        printf("g_Payload.goBool <= 1\n");
+#endif   
+        Sleep(10);
+    }
+
+
+
+    
+
+    //decrypts the vm logic - this also gives the driver a chance to hash decrypted vm
+    decryptVmExec(g_Payload.vm_section_key);
+
+    //if payload was correct goBool should be 1
+    while (g_Payload.goBool != 1) {
+#ifdef TESTRUN
+        printf("g_Payload.goBool != 1\n");
+#endif   
+        Sleep(10);
+    }
+
+
+
+    bool bFirstRun = true;
+
+    VMEmu vm;
+    while (true) {
+
+        //decrypt, run, encrypt loop
+
+        if (!bFirstRun)
+            decryptVmExec(g_Payload.vm_section_key);
+
+        vm.run(g_Payload.opcodes, g_Payload.session_key, static_cast<size_t>(g_Payload.opsLen));
+        encryptVmExec(g_Payload.vm_section_key);
+
+        //moved here to avoid exposing unencrypted vm in ram
+        system("pause");
+        //Sleep(10);
+
+        bFirstRun = false;
+
+#ifdef TESTSECTIONPROT
+
+        printf("Press enter for .text write (memory protection test)\n");
+
+        system("pause");
+
+
+        DWORD oldProtect = 0;
+        void* target = reinterpret_cast<void*>(&addF);
+        if (VirtualProtect(target, 1, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+            *reinterpret_cast<uint8_t*>(target) = 0xC3;
+            VirtualProtect(target, 1, oldProtect, &oldProtect);
+        }
+
+
+        printf("Write on .text done\n");
+        system("pause");
+#endif
+
+    }
+
+    return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+```
+
+`game/antiGame.h`:
+
+```h
+#pragma once
+
+
+#pragma pack(push, 1)
+struct DriverPayload {
+    uint64_t magic;              //0x414E544947414D45ULL "ANTIGAME"
+    uint64_t vm_section_key;     //must match python script key. decrypts .vmexec
+    uint64_t session_key;        //random from kernel. used for opcodes and pointers
+    uint64_t opsLen;
+    char     opcodes[256];
+    volatile uint32_t goBool;
+
+    //set in this process, cleared by driver
+    uint64_t anchor_print_1;
+    uint64_t anchor_print_2;
+    uint64_t anchor_pause_1;
+    uint64_t anchor_pause_2;
+    uint64_t anchor_add_1;
+    uint64_t anchor_add_2;
+
+    //set by driver after resolving anchors
+    uint64_t printOp_address;
+    uint64_t systemCall_address;
+    uint64_t addF_address;
+};
+#pragma pack(pop)
+
+
+
+//opcodes for VMEmu
+enum OpCode : uint8_t {
+    OP_PRINT = 0x11,
+    OP_PAUSE = 0x22,
+    OP_ADD_XY = 0x33,
+    OP_HALT = 0xFF
+};
+
+
+
+struct VMEmu {
+    void run(const char* opcodesL, uint32_t key, size_t size) const;
+};
+
+
+
+```
+
+`game/encrypt_vm.py`:
+
+```py
+import os
+import struct
+import sys
+
+MASK64 = 0xFFFFFFFFFFFFFFFF
+IMAGE_SECTION_HEADER_SIZE = 0x28
+section_key = 0xDEADBEEFDEADBEEF
+
+#SplitMix64
+#same as in game
+def SplitMix64_byte(key: int, index: int) -> int:
+    #mask prevents expansion, c would overflow python just expands ints
+    z = (key + (index * 0x9E3779B97F4A7C15)) & MASK64
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK64
+    z = (z ^ (z >> 31)) & MASK64
+    return z & 0xFF
+
+def encrypt_vmexec(pePath: str, key: int, backupPath: str) -> None:
+    with open(pePath, "rb") as f:
+        data = bytearray(f.read())
+    with open(backupPath, "wb") as f:
+        f.write(data)
+
+    #check PE and DOS
+    PEHeadStart = struct.unpack_from("<I", data, 0x3C)[0] #e_lfanew (<I = 4 bytes little endian)
+    if data[PEHeadStart:PEHeadStart + 4] != b"PE\x00\x00":
+        raise ValueError("Invalid PE signature")
+
+    #section data
+    sectionNum = struct.unpack_from("<H", data, PEHeadStart + 6)[0] #2 bytes (<H = 2 bytes little endian)
+    optHeadSize = struct.unpack_from("<H", data, PEHeadStart + 0x14)[0]
+    secTableOffset = PEHeadStart + 0x18 + optHeadSize
+
+    found = False
+    for i in range(sectionNum):
+        secOffset = secTableOffset + (i * IMAGE_SECTION_HEADER_SIZE)
+        secName = data[secOffset:secOffset + 8].rstrip(b"\x00")
+
+        if secName == b".vmexec":
+            virtSize, virtAddy, rawSize, rawPtr = struct.unpack_from(
+                "<IIII", data, secOffset + 8
+            ) #16 bytes
+
+            #find the actual code lenght and encrypt it
+            codeLen = min(virtSize, rawSize)
+            for j in range(codeLen):
+                data[rawPtr + j] ^= SplitMix64_byte(key, j)
+
+            #overwrite end of section padding, makes static analysis harder. no predictable bytes
+            padLen = rawSize - codeLen
+            if padLen > 0:
+                data[rawPtr + codeLen : rawPtr + rawSize] = os.urandom(padLen)
+
+            print("\n\n================")
+            print(f"encrypted .vmexec ({codeLen} bytes) and randomized {padLen} padding bytes.")
+            print("")
+            print(f"#define GOBOOL_START 0x{codeLen + 1:X}")
+            print("================\n\n")
+
+            found = True
+            break
+
+    if not found:
+        raise RuntimeError("could not find .vmexec section")
+
+    with open(pePath, "wb") as f:
+        f.write(data)
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        print(f"usage: py {sys.argv[0]} <path_to_exe> <path_for_backup>")
+        sys.exit(1)
+
+    exe_path = sys.argv[1]
+    encrypt_vmexec(exe_path, section_key, sys.argv[2])
+
+```
+
+`game/vars.h`:
+
+```h
+#pragma once
+#include <iostream>
+
+#define MAGIC 0x414E544947414D45
+
+//also needs to be set in python
+constexpr uint64_t userKeyCpl = 0xDEADBEEFDEADBEEF;
+
+
+
+//TEST DEFINITIONS
+//used for testing without driver. testrun emulates driver init
+
+//#define TESTRUN
+//#define TESTSECTIONPROT
+//#define TESTDLL_LLA
+
+constexpr uint64_t sessionKeyForTests = 0x12345678;
+constexpr uint64_t goBoolTest = 0x1ED;
+
+```
