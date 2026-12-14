@@ -5,7 +5,8 @@ topics: [reverse-engineering, anti-cheat, malware-analysis]
 sources:
   - wiki/sources/descriptions/pabeda1337__vmp-unpacker.md
   - wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md
-updated: 2026-12-12
+  - wiki/sources/descriptions/SamuelTulach__obfuscator-samples.md
+updated: 2026-12-14
 confidence: medium
 ---
 
@@ -33,3 +34,4 @@ VMProtect is widely used to protect games, intellectual property, and sensitive 
 *   [[pabeda1337__vmp-unpacker]]
 *   [[vmp-unpacker]]
 *   [[vmp-lazy-unpack]]
+*   [[obfuscator-samples]]
