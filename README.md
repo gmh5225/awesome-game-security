@@ -2027,6 +2027,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/utmapp/UTM [Virtual machines for iOS and macOS]
 - https://github.com/wkbin/ipabox [An iOS app container for Android to run decrypted iOS (.ipa) apps natively with Vulkan GPU acceleration and a debug bridge]
 - https://github.com/keowu/HarmonyOS [Independent HarmonyOS NEXT emulator and research workspace built on QEMU, enabling guest inspection, HDC control, and custom system-call tracing for mobile security analysis.]
+- https://github.com/yuw868349-commits/intercidona [Android virtualization system using KVM microVMs and a real GKI kernel, engineered to be undetectable by root checks, hardware fingerprinting, and trace-less debugging.]
 
 > Decompiler
 - IDA Pro
@@ -2120,6 +2121,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/ida_vmware_windows_gdb [IDA+VMWARE+GDB]
 - https://github.com/gmh5225/ida_bochs_windows [IDA+BOCHS]
 - https://github.com/elgroovy/exodus-idabridge [Exodus emulator extension that bridges Gensida in IDA Pro to debug live Mega Drive games over gRPC]
+- https://github.com/lab313ru/ida_leftovers [IDA Pro 9.5+ plugin to find unreferenced functions, orphaned instructions, and data flow gaps for retro game reverse engineering.]
 - [An integration for IDA and VS Code which connects both to easily execute and debug IDAPython scripts](https://github.com/gmh5225/idacode)
 - https://github.com/gmh5225/efiXplorer [UEFI firmware]
 - https://github.com/Accenture/protobuf-finder [Protobuf]
