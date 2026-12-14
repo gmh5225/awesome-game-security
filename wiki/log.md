@@ -79,3 +79,4 @@
 - 2026-12-10: Ingested description:mrexodia/driver_unpacking
 - 2026-12-10: Ingested description:cocomelonc/unaot
 - 2026-12-14: Ingested description:ByeTheng/ModernWarfare2-Cpp-External, updated modernwarfare2-cpp-external entity and present-hook concept
+- 2026-12-14: Ingested description:cellirays/Umbrella-HWID-Tool, created umbrella-hwid-tool entity, updated hwid-spoofing concept
