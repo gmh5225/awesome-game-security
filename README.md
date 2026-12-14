@@ -239,6 +239,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/BurnerAccount-dec/linnut1.6.2-decomp [Unofficial C++ Angry Birds PC engine rebuilt from Ghidra decompiles; runs original Lua with SDL2, OpenGL, Lua 5.1, and Box2D]
 - https://github.com/OpenKH/OpenKh [Kingdom Hearts reverse-engineering libraries, tools, engine research, and modding documentation]
 - https://github.com/OpenGamePlus/OpenBF1942-Plus [Clean-room C++17 reimplementation of Battlefield 1942's Refractor 1 engine that loads retail game data, with documented format and AI reverse-engineering work]
+- https://github.com/saschb2b/open-work-work [An open-source C-based reimplementation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne), reverse-engineered to run campaigns, skirmishes, and LAN play]
 - https://github.com/koosoli/PoseidonVK [Vulkan modernization fork of the Poseidon/CWR-CE engine (Arma: Cold War Assault)]
 - https://github.com/udinmoInc/WindEffects [C++23 Vulkan game engine with ECS, editor, and asset pipeline]
 - https://github.com/MasterLaplace/LplPlugin [Experimental C++23 engine with Vulkan, ECS, Linux kernel IPC module, and Morton spatial partitioning]
@@ -694,6 +695,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gnkev/system-monitor [Windows hardware monitor with an in-game overlay for displaying system stats.]
 - https://github.com/Vgarzaniti/HUDmind [Real-time AI eSports tactical coach with anti-cheat safe features.]
 - https://github.com/BigBE4TS/OptiMax-Pro-Tuner [Windows performance utility for competitive gaming, designed to be zero-injection and anti-cheat compatible, featuring kernel-level optimizations.]
+- https://github.com/buptanswer/LeftUsbGuard [A lightweight, zero-dependency Windows physical USB port health monitor and anti-cheat-safe mouse polling rate diagnostics utility]
 - [Play your favorite games in a borderless window; no more time consuming alt-tabs](https://github.com/Codeusa/Borderless-Gaming)
 - https://github.com/bad-antics/rce-shield [RCE hardening toolkit for PC gamers]
 - https://github.com/Genymobile/scrcpy [Display and control your Android device]
@@ -5049,6 +5051,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/EverVerity/AtlasAC [Zero-trace desktop anti-cheat scanner.]
 - https://github.com/EverVerity/AtlasAC-Mobile [On-device Android anti-cheat scanner.]
 - https://github.com/hyperastro/osuVendetta [AI anti-cheat for osu!.]
+- https://github.com/Talha-12462/dlan [A distributed, consensus-based anti-cheat and latency monitoring system where edge nodes detect anomalies, peers confirm via consensus, and a coordinator registers results]
 - https://github.com/satyam0N/free-minecraft-anticheat-plugin [Free Minecraft AntiCheat plugin with 27 checks.]
 - https://github.com/ltxac/ltx-fivem-anticheat [Server-side anti-cheat for FiveM (QBCore, Qbox, ESX).]
 - https://github.com/GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4 [CheatSweep: a security analysis utility to detect cheats, injectors, and unauthorized modifications in games like CS1.6, CS2, and Minecraft.]
@@ -5993,6 +5996,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/jwmcglynn/android-emulator
 - https://github.com/NKS1608/kiln-android-emulator [Apple Silicon macOS Android 16 emulator (HVF, GLES/Vulkan) with per-instance IMEI/serial/SIM, adb, and per-game key mapping]
 - https://github.com/AbdurahmanAlmehdi/jidr [Open-source Apple Silicon macOS Android emulator (Rust) with one-click Magisk full root, shell root, CLI/JSON, and MCP for automated device testing]
+- https://github.com/fayzullayev1s/multiplatform [A multi-instance manager for Google's Android emulator on macOS, supporting Android 9–15 with Google Play and Magisk root]
 - https://github.com/google/android-emulator-hypervisor-driver
 - https://github.com/ant4g0nist/rudroid [Rust]
 - https://github.com/qemu-gvm/qemu-gvm [QEMU]
