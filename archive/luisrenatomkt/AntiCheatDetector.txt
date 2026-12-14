@@ -1,0 +1,3036 @@
+Project Path: arc_luisrenatomkt_AntiCheatDetector_7g37dfnw
+
+Source Tree:
+
+```txt
+arc_luisrenatomkt_AntiCheatDetector_7g37dfnw
+├── README.md
+├── build.gradle.kts
+├── gradle.properties
+├── run-core-tests.sh
+├── settings.gradle.kts
+├── src
+│   └── main
+│       ├── java
+│       │   └── com
+│       │       └── anticheatdetector
+│       │           ├── AntiCheatDetectorMod.java
+│       │           ├── analysis
+│       │           │   ├── AnalysisEngine.java
+│       │           │   ├── DetectorType.java
+│       │           │   ├── Evidence.java
+│       │           │   ├── Geometry.java
+│       │           │   ├── Level.java
+│       │           │   ├── PlayerReport.java
+│       │           │   ├── Stats.java
+│       │           │   └── SuspicionEngine.java
+│       │           ├── config
+│       │           │   ├── AcdCommand.java
+│       │           │   ├── Config.java
+│       │           │   └── ConfigManager.java
+│       │           ├── core
+│       │           │   ├── AsyncAnalyzer.java
+│       │           │   ├── ClientController.java
+│       │           │   └── GameCollector.java
+│       │           ├── detectors
+│       │           │   ├── AbstractDetector.java
+│       │           │   ├── DetectionContext.java
+│       │           │   ├── Detector.java
+│       │           │   ├── DetectorManager.java
+│       │           │   ├── building
+│       │           │   │   ├── FastPlaceDetector.java
+│       │           │   │   ├── ScaffoldDetector.java
+│       │           │   │   └── TowerDetector.java
+│       │           │   ├── clicking
+│       │           │   │   └── AutoClickerUnobservable.java
+│       │           │   ├── combat
+│       │           │   │   ├── CriticalsDetector.java
+│       │           │   │   ├── HitboxDetector.java
+│       │           │   │   ├── KillAuraDetector.java
+│       │           │   │   ├── MultiAuraDetector.java
+│       │           │   │   ├── ReachDetector.java
+│       │           │   │   └── VelocityDetector.java
+│       │           │   ├── miscellaneous
+│       │           │   │   └── MiscUnobservable.java
+│       │           │   ├── movement
+│       │           │   │   ├── AirJumpDetector.java
+│       │           │   │   ├── FlyDetector.java
+│       │           │   │   ├── JesusDetector.java
+│       │           │   │   ├── LongJumpDetector.java
+│       │           │   │   ├── NoFallDetector.java
+│       │           │   │   ├── PhaseDetector.java
+│       │           │   │   ├── SpeedDetector.java
+│       │           │   │   ├── SpiderDetector.java
+│       │           │   │   └── StepDetector.java
+│       │           │   ├── network
+│       │           │   │   └── BlinkDetector.java
+│       │           │   ├── rotation
+│       │           │   │   ├── AimAssistDetector.java
+│       │           │   │   ├── InvalidRotationDetector.java
+│       │           │   │   ├── SnapDetector.java
+│       │           │   │   └── SpinDetector.java
+│       │           │   └── visual
+│       │           │       └── VisualUnobservable.java
+│       │           ├── gui
+│       │           │   └── InspectorScreen.java
+│       │           ├── network
+│       │           │   ├── NetworkMonitor.java
+│       │           │   └── PacketListener.java
+│       │           ├── notifications
+│       │           │   └── NotificationManager.java
+│       │           ├── rendering
+│       │           │   ├── HudRenderer.java
+│       │           │   └── IndicatorRenderer.java
+│       │           ├── tracking
+│       │           │   ├── PlayerHistory.java
+│       │           │   ├── PlayerSample.java
+│       │           │   ├── RingBuffer.java
+│       │           │   └── TickFrame.java
+│       │           └── utils
+│       │               └── Targeting.java
+│       └── resources
+│           ├── assets
+│           │   └── anticheatdetector
+│           │       └── lang
+│           │           ├── en_US.lang
+│           │           └── pt_BR.lang
+│           └── mcmod.info
+└── test
+    └── CoreTests.java
+
+```
+
+`README.md`:
+
+```md
+# AntiCheat Detector 1.8.9 Forge
+
+Mod somente cliente que marca comportamentos compatíveis com cheats. **Suspeita não é prova**: não denuncie alguém só com base nele.
+
+## Compilar
+- **GitHub Actions:** envie o conteúdo desta pasta para a raiz de um repositório. O artifact `AntiCheatDetector-1.0` contém o JAR.
+- **Local:** JDK 8 e 17 instalados, Gradle 8.8 rodando com o 17: `gradle build` → `build/libs/AntiCheatDetector-1.0.jar`.
+  Não há Gradle wrapper no repositório (rode `gradle wrapper --gradle-version 8.8` se quiser um).
+- **Testes do núcleo (sem Minecraft):** `sh run-core-tests.sh`.
+
+Copie o JAR para `.minecraft/mods` (Forge 11.15.1.2318).
+
+## Uso
+- Mire em um jogador e pressione **I** (configurável em Controls) para o Player Inspector.
+- Configuração em `config/anticheatdetector.json`, ou pelo comando:
+  - `/acd set hud.x 10`, `/acd set hud.scale 1.2`, `/acd set rendering.maxDistance 24`
+  - `/acd set categories.movement.sensitivity 0.8`, `/acd set notifications.sound false`
+  - `/acd toggle SPEED`, `/acd limits`, `/acd reload`, `/acd reset`
+
+## Arquitetura
+`GameCollector` e `PacketListener` (Forge) → `TickFrame` (cópia independente) → `AnalysisEngine` em thread própria
+(tracking, detectores, `SuspicionEngine`) → `PlayerReport` imutável → indicadores, HUD, inspetor e notificações.
+A análise estatística e temporal fica em `Stats`, nas janelas de `AbstractDetector` e no decaimento do `SuspicionEngine`.
+
+## Pontuação
+Meia-vida de 90 s; o mesmo evento não conta duas vezes; uma evidência isolada fica em no máximo 45,
+um único detector em 65 e VERY HIGH (80+) exige duas categorias diferentes.
+Antes de 10 s de observação, sem pontos suficientes, o estado é INCONCLUSIVE.
+
+## Detectores ativos
+KillAura, Reach, MultiAura, Criticals, AntiKnockback, Hitbox, AimAssist (experimental), snap de mira,
+rotação inválida, rotação repetitiva, Speed, Fly, NoFall, Jesus, Spider, Step, LongJump, AirJump, Phase,
+Scaffold, FastPlace, Tower e Blink (experimental, fraco).
+
+## NOT_OBSERVABLE
+AutoClicker, TriggerBot, BHop (coberto por Speed), Nuker, FastBreak, AutoTool, todos os visuais
+(X-Ray, ESP, ChestESP, Freecam, Tracers, Fullbright), AutoFish, AutoEat, AutoSoup, AutoArmor, InventoryMove,
+FastBow, AutoBow, AutoRespawn, AutoFarm, AntiAFK, Timer e manipulação de pacotes.
+Os motivos aparecem no inspetor e em `/acd limits`.
+
+## Limitações
+- Os limiares são estimativas iniciais, **não calibrados em servidores reais**. Espere falsos positivos e negativos.
+- O cliente não sabe quem causou um dano. O golpe só é atribuído quando há um único candidato próximo que fez swing.
+- Posições chegam a ~10 Hz e rotações com ~1,4° de precisão.
+- Minigames com voo, double jump, launchers ou knockback customizado geram falsos positivos; desative os detectores afetados.
+- Ping vem da tab list e TPS do intervalo de atualização de tempo; ambos são estimativas. O lag individual de um adversário não é conhecido.
+- Jogadores fora da tab list (em geral NPCs), em criativo ou espectador são ignorados ou isentos.
+- Perfis são apagados após 30 s sem observação ou ao trocar de mundo; nada é salvo em disco.
+- Os limiares internos de cada detector são constantes no código; o JSON controla ativação e sensibilidade.
+- Não há menu gráfico de configurações.
+- OptiFine: não há coremod nem mixins, mas a compatibilidade não foi testada.
+
+```
+
+`build.gradle.kts`:
+
+```kts
+plugins {
+    java
+    id("gg.essential.loom") version "0.10.0.+"
+    id("dev.architectury.architectury-pack200") version "0.1.3"
+}
+
+group = "com.anticheatdetector"
+version = "1.0"
+
+java { toolchain.languageVersion.set(JavaLanguageVersion.of(8)) }
+
+loom {
+    runConfigs { remove(getByName("server")) }
+    forge { pack200Provider.set(dev.architectury.pack200.java.Pack200Adapter()) }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft("com.mojang:minecraft:1.8.9")
+    mappings("de.oceanlabs.mcp:mcp_stable:22-1.8.9")
+    forge("net.minecraftforge:forge:1.8.9-11.15.1.2318-1.8.9")
+}
+
+tasks.withType<JavaCompile> { options.encoding = "UTF-8" }
+
+// O jar não remapeado fica em build/dev para não ser confundido com o instalável.
+tasks.jar {
+    archiveClassifier.set("dev")
+    destinationDirectory.set(layout.buildDirectory.dir("dev"))
+}
+
+val remapJar = tasks.named<net.fabricmc.loom.task.RemapJarTask>("remapJar") {
+    dependsOn(tasks.jar)
+    input.set(tasks.jar.get().archiveFile)
+    archiveClassifier.set("")
+}
+
+tasks.assemble { dependsOn(remapJar) }
+
+```
+
+`gradle.properties`:
+
+```properties
+loom.platform=forge
+org.gradle.jvmargs=-Xmx2g
+org.gradle.java.installations.fromEnv=JAVA_HOME_8_X64
+
+```
+
+`run-core-tests.sh`:
+
+```sh
+#!/bin/sh
+# Compila o núcleo (sem Minecraft) para Java 8 e roda os testes.
+set -e
+rm -rf build/coretests && mkdir -p build/coretests
+B=src/main/java/com/anticheatdetector
+FILES=$(find $B/analysis $B/tracking $B/detectors $B/core/AsyncAnalyzer.java $B/config/Config.java $B/network/NetworkMonitor.java test -name '*.java')
+if command -v javac >/dev/null 2>&1; then JC=javac; else JC="java -m jdk.compiler/com.sun.tools.javac.Main"; fi
+$JC --release 8 -nowarn -encoding UTF-8 -d build/coretests $FILES 2>/dev/null || $JC -source 8 -target 8 -encoding UTF-8 -d build/coretests $FILES
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp build/coretests CoreTests
+
+```
+
+`settings.gradle.kts`:
+
+```kts
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+        maven("https://maven.architectury.dev/")
+        maven("https://maven.fabricmc.net")
+        maven("https://maven.minecraftforge.net/")
+        maven("https://repo.essential.gg/repository/maven-releases/")
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "gg.essential.loom") useModule("gg.essential:architectury-loom:${requested.version}")
+        }
+    }
+}
+rootProject.name = "AntiCheatDetector"
+
+```
+
+`src/main/java/com/anticheatdetector/AntiCheatDetectorMod.java`:
+
+```java
+package com.anticheatdetector;
+
+import com.anticheatdetector.config.AcdCommand;
+import com.anticheatdetector.config.ConfigManager;
+import com.anticheatdetector.core.ClientController;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraftforge.client.ClientCommandHandler;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
+import net.minecraftforge.fml.client.registry.ClientRegistry;
+import org.lwjgl.input.Keyboard;
+import java.io.File;
+
+@Mod(modid = "anticheatdetector", name = "AntiCheat Detector", version = "1.0",
+        clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]", acceptableRemoteVersions = "*")
+public class AntiCheatDetectorMod {
+    private File configFile;
+
+    @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) {
+        configFile = new File(event.getModConfigurationDirectory(), "anticheatdetector.json");
+    }
+
+    @Mod.EventHandler
+    public void init(FMLInitializationEvent event) {
+        ConfigManager configs = new ConfigManager(configFile);
+        KeyBinding inspect = new KeyBinding("key.anticheatdetector.inspect", Keyboard.KEY_I, "AntiCheat Detector");
+        ClientRegistry.registerKeyBinding(inspect);
+        ClientController controller = new ClientController(configs, inspect);
+        MinecraftForge.EVENT_BUS.register(controller);
+        ClientCommandHandler.instance.registerCommand(new AcdCommand(configs, controller));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/AnalysisEngine.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+import java.util.*;
+
+/** Tracking, atribuição de eventos, detectores e pontuação. Confinado a uma única thread. */
+public final class AnalysisEngine {
+    private final Map<UUID, PlayerHistory> players = new HashMap<UUID, PlayerHistory>();
+    private final SuspicionEngine suspicion = new SuspicionEngine();
+    private final DetectorManager detectors;
+    private final Map<UUID, PlayerReport> reports = new HashMap<UUID, PlayerReport>();
+
+    public AnalysisEngine(Config config) { detectors = new DetectorManager(config); }
+
+    public static final class Result {
+        public final Map<UUID, PlayerReport> reports;
+        public final List<Evidence> fresh;
+        public Result(Map<UUID, PlayerReport> r, List<Evidence> f) { reports = r; fresh = f; }
+    }
+
+    public Result process(final TickFrame f) {
+        List<Evidence> found = new ArrayList<Evidence>();
+        final DetectionContext ctx = new DetectionContext(f.tick, f.config, f.networkQuality, players, found);
+        final List<PlayerHistory> present = new ArrayList<PlayerHistory>();
+        for (PlayerSample s : f.players) {
+            PlayerHistory h = players.get(s.id);
+            if (h == null) players.put(s.id, h = new PlayerHistory(s.id, f.tick));
+            h.add(s);
+            present.add(h);
+        }
+        for (UUID id : f.swings) {
+            PlayerHistory h = players.get(id);
+            if (h != null) h.swings.add(f.tick);
+        }
+        for (UUID id : f.hurts) {
+            PlayerHistory h = players.get(id);
+            if (h != null) h.lastHurt = f.tick;
+        }
+        // Durante interrupções de rede nada é analisado.
+        if (!f.stalled) {
+            for (final PlayerHistory h : present) {
+                if (h.id.equals(f.localId)) continue;
+                detectors.each(f.config, new DetectorManager.Call() {
+                    public void on(Detector d) { d.onSample(ctx, h); }
+                });
+            }
+            for (UUID id : f.hurts) resolveHit(ctx, f, present, id);
+            for (int[] b : f.placements) resolvePlacement(ctx, f, present, b);
+        } else {
+            for (PlayerHistory h : present) h.lastReset = f.tick;
+        }
+
+        List<Evidence> fresh = new ArrayList<Evidence>();
+        for (Evidence e : found) if (suspicion.add(e)) fresh.add(e);
+
+        for (Iterator<PlayerHistory> it = players.values().iterator(); it.hasNext();) {
+            PlayerHistory h = it.next();
+            if (f.tick - h.lastSeen > 600) {
+                detectors.forget(h.id);
+                suspicion.forget(h.id);
+                reports.remove(h.id);
+                it.remove();
+            }
+        }
+        for (PlayerHistory h : present)
+            if (!h.id.equals(f.localId) && (f.tick % 10 == 0 || !reports.containsKey(h.id)))
+                reports.put(h.id, report(h, f));
+        for (Evidence e : fresh) {
+            PlayerHistory h = players.get(e.player);
+            if (h != null) reports.put(e.player, report(h, f));
+        }
+        return new Result(Collections.unmodifiableMap(new HashMap<UUID, PlayerReport>(reports)), fresh);
+    }
+
+    /** Só atribui o golpe quando há exatamente um candidato plausível. */
+    private void resolveHit(final DetectionContext ctx, TickFrame f, List<PlayerHistory> present, UUID victimId) {
+        final PlayerHistory victim = players.get(victimId);
+        if (victim == null || victim.latest() == null) return;
+        PlayerHistory only = null;
+        for (PlayerHistory h : present) {
+            if (h == victim || !h.swungWithin(f.tick, 2) || Geometry.reach(h.latest(), victim.latest()) > 6) continue;
+            if (only != null) return;
+            only = h;
+        }
+        if (only == null || only.id.equals(f.localId)) return;
+        final PlayerHistory attacker = only;
+        final boolean critical = f.crits.contains(victimId);
+        detectors.each(f.config, new DetectorManager.Call() {
+            public void on(Detector d) { d.onHit(ctx, attacker, victim, critical); }
+        });
+    }
+
+    private void resolvePlacement(final DetectionContext ctx, TickFrame f, List<PlayerHistory> present, final int[] b) {
+        PlayerHistory only = null;
+        boolean under = false;
+        for (PlayerHistory h : present) {
+            PlayerSample s = h.latest();
+            double dx = s.x - (b[0] + 0.5), dz = s.z - (b[2] + 0.5), dy = s.y - (b[1] + 1);
+            if (dx * dx + dy * dy + dz * dz > 25) continue;
+            boolean below = Math.abs(dx) < 1.3 && Math.abs(dz) < 1.3 && dy > -0.3 && dy < 1.4;
+            if (below) {
+                if (under) return;
+                under = true;
+                only = h;
+            }
+        }
+        if (only == null || only.id.equals(f.localId)) return;
+        final PlayerHistory builder = only;
+        detectors.each(f.config, new DetectorManager.Call() {
+            public void on(Detector d) { d.onPlacement(ctx, builder, b); }
+        });
+    }
+
+    private PlayerReport report(PlayerHistory h, TickFrame f) {
+        Config.General g = f.config.general;
+        int score = suspicion.score(h.id, f.tick, g.halfLifeSeconds);
+        int seconds = h.observedTicks / 20;
+        List<Map.Entry<DetectorType, Double>> parts = new ArrayList<Map.Entry<DetectorType, Double>>(
+                suspicion.perDetector(h.id, f.tick, g.halfLifeSeconds).entrySet());
+        Collections.sort(parts, new Comparator<Map.Entry<DetectorType, Double>>() {
+            public int compare(Map.Entry<DetectorType, Double> a, Map.Entry<DetectorType, Double> b) {
+                return Double.compare(b.getValue(), a.getValue());
+            }
+        });
+        Map<DetectorType, Integer> breakdown = new LinkedHashMap<DetectorType, Integer>();
+        for (Map.Entry<DetectorType, Double> e : parts)
+            if (e.getValue() >= 1) breakdown.put(e.getKey(), (int) Math.round(e.getValue()));
+        Level level = score >= g.veryHighScore ? Level.VERY_HIGH : score >= g.highScore ? Level.HIGH
+                : score >= g.suspectScore ? Level.SUSPECT
+                : seconds < g.minObservationSeconds ? Level.INCONCLUSIVE : Level.LEGIT;
+        PlayerSample s = h.latest();
+        double confidence = Math.min(1, seconds / 60.0) * f.networkQuality;
+        return new PlayerReport(h.id, s.name, score, confidence, level,
+                Collections.unmodifiableMap(breakdown),
+                Collections.unmodifiableList(new ArrayList<Evidence>(suspicion.history(h.id))),
+                detectors.inconclusive(f.config, h.id), s.pingEstimate, seconds);
+    }
+
+    public void reset() {
+        players.clear();
+        reports.clear();
+        suspicion.clear();
+        detectors.clear();
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/DetectorType.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+/** Catálogo de todas as categorias, com o que um cliente realmente consegue observar. */
+public enum DetectorType {
+    KILLAURA("KillAura", Category.COMBAT, 1.0, "Golpes atribuídos por heurística (swing + dano)"),
+    REACH("Reach", Category.COMBAT, 1.0, "Distância estimada com tolerância de interpolação"),
+    MULTIAURA("MultiAura", Category.COMBAT, 0.9, "Danos em área ou plugins podem imitar"),
+    CRITICALS("Criticals", Category.COMBAT, 0.8, "Plugins de crítico customizado invalidam"),
+    VELOCITY("AntiKnockback", Category.COMBAT, 0.7, "Plugins podem alterar o knockback"),
+    HITBOX("Hitbox", Category.COMBAT, 0.7, "Rotação de rede tem precisão de ~1,4 grau"),
+    AIMASSIST("AimAssist", Category.ROTATION, 0.6, "Experimental: rotação a ~10 Hz"),
+    ROTATION_SNAP("Snap de mira", Category.ROTATION, 0.9, "Flicks humanos raros podem ocorrer"),
+    INVALID_ROTATION("Rotação inválida", Category.ROTATION, 1.0, "Pitch fora de 90 graus"),
+    SPIN("Rotação repetitiva", Category.ROTATION, 0.6, "Mouse travado ou emotes podem imitar"),
+    FLY("Fly", Category.MOVEMENT, 1.0, "Permissões de voo do servidor não são visíveis"),
+    SPEED("Speed", Category.MOVEMENT, 0.9, "Poções de outros jogadores não têm nível visível"),
+    NOFALL("NoFall", Category.MOVEMENT, 0.8, "Baseado na flag onGround repassada pelo servidor"),
+    JESUS("Jesus", Category.MOVEMENT, 0.8, "Entidades/blocos customizados podem imitar"),
+    SPIDER("Spider", Category.MOVEMENT, 0.8, "Blocos escaláveis customizados"),
+    STEP("Step", Category.MOVEMENT, 0.7, "Lag pode juntar um pulo em uma atualização"),
+    LONGJUMP("LongJump", Category.MOVEMENT, 0.7, "Lançadores do servidor podem imitar"),
+    AIRJUMP("AirJump", Category.MOVEMENT, 0.8, "Itens de double jump do servidor"),
+    PHASE("Phase", Category.MOVEMENT, 0.8, "Blocos fantasmas e ressincronização"),
+    SCAFFOLD("Scaffold", Category.BUILDING, 0.9, "Atribuição do bloco é heurística"),
+    FASTPLACE("FastPlace", Category.BUILDING, 0.6, "Só blocos sob os pés são atribuíveis"),
+    TOWER("Tower", Category.BUILDING, 0.8, "Atribuição do bloco é heurística"),
+    BLINK("Blink", Category.NETWORK, 0.4, "Indistinguível de lag do adversário na maioria dos casos"),
+
+    AUTOCLICKER("AutoClicker", Category.COMBAT, "O servidor limita a animação de swing; o CPS real não chega ao cliente"),
+    TRIGGERBOT("TriggerBot", Category.COMBAT, "Exige tempo de reação por tick e mira exata, não transmitidos"),
+    BHOP("BHop", Category.MOVEMENT, "Indistinguível de sprint-jump; excesso de velocidade é coberto por Speed"),
+    NUKER("Nuker", Category.BUILDING, "Blocos destruídos não informam o autor"),
+    FASTBREAK("FastBreak", Category.BUILDING, "Haste e efeitos de ferramenta de terceiros são desconhecidos"),
+    AUTOTOOL("AutoTool", Category.BUILDING, "Trocar de ferramenta é comportamento legítimo"),
+    XRAY("X-Ray", Category.VISUAL, "Alteração puramente local do adversário"),
+    ESP("ESP", Category.VISUAL, "Alteração puramente local do adversário"),
+    CHESTESP("ChestESP", Category.VISUAL, "Alteração puramente local do adversário"),
+    FREECAM("Freecam", Category.VISUAL, "A câmera não é transmitida"),
+    TRACERS("Tracers", Category.VISUAL, "Alteração puramente local do adversário"),
+    FULLBRIGHT("Fullbright", Category.VISUAL, "Alteração puramente local do adversário"),
+    AUTOFISH("AutoFish", Category.MISC, "Momento da fisgada não é atribuível com segurança"),
+    AUTOEAT("AutoEat", Category.MISC, "Fome de outros jogadores é desconhecida"),
+    AUTOSOUP("AutoSoup", Category.MISC, "Vida e inventário não são confiáveis no cliente"),
+    AUTOARMOR("AutoArmor", Category.MISC, "Inventário é desconhecido"),
+    INVENTORYMOVE("InventoryMove", Category.MISC, "Telas abertas por outros não são transmitidas"),
+    FASTBOW("FastBow", Category.MISC, "Autoria e força da flecha não são confiáveis"),
+    AUTOBOW("AutoBow", Category.MISC, "Autoria e força da flecha não são confiáveis"),
+    AUTORESPAWN("AutoRespawn", Category.MISC, "Tela de morte não é transmitida"),
+    AUTOFARM("AutoFarm", Category.MISC, "Autoria das colheitas é desconhecida"),
+    ANTIAFK("AntiAFK", Category.MISC, "Intenção não é observável"),
+    TIMER("Timer", Category.MISC, "O servidor reagrupa as posições a cada 2 ticks"),
+    PACKETS("Packet manipulation", Category.MISC, "Pacotes de terceiros nunca chegam ao cliente");
+
+    public enum Category { COMBAT, ROTATION, MOVEMENT, BUILDING, NETWORK, VISUAL, MISC }
+
+    public final String display, limitation;
+    public final Category category;
+    public final double weight;
+    public final boolean observable;
+
+    DetectorType(String display, Category category, double weight, String limitation) {
+        this.display = display; this.category = category; this.weight = weight;
+        this.limitation = limitation; this.observable = true;
+    }
+
+    DetectorType(String display, Category category, String limitation) {
+        this.display = display; this.category = category; this.weight = 0;
+        this.limitation = limitation; this.observable = false;
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/Evidence.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+import java.util.UUID;
+
+public final class Evidence {
+    public final UUID player;
+    public final DetectorType type;
+    /** Ambos de 0 a 1. */
+    public final double intensity, confidence;
+    public final long tick, timeMillis;
+    /** Identifica o evento de origem; evidências com a mesma chave não se somam. */
+    public final String eventKey, description, data, context, legitimate;
+
+    public Evidence(UUID player, DetectorType type, double intensity, double confidence, long tick,
+            String eventKey, String description, String data, String context) {
+        this.player = player; this.type = type;
+        this.intensity = clamp(intensity); this.confidence = clamp(confidence);
+        this.tick = tick; this.timeMillis = System.currentTimeMillis();
+        this.eventKey = eventKey; this.description = description; this.data = data;
+        this.context = context; this.legitimate = type.limitation;
+    }
+
+    private static double clamp(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+    public String strength() {
+        double s = intensity * confidence;
+        return s >= 0.5 ? "forte" : s >= 0.25 ? "moderada" : "fraca";
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/Geometry.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+import com.anticheatdetector.tracking.PlayerSample;
+
+/** Cálculos contra a hitbox 0,6 x 1,8 (mais margem). */
+public final class Geometry {
+    private Geometry() {}
+
+    public static float wrap(float deg) {
+        deg %= 360;
+        return deg >= 180 ? deg - 360 : deg < -180 ? deg + 360 : deg;
+    }
+
+    /** Distância do olho do atacante ao ponto mais próximo da hitbox da vítima. */
+    public static double reach(PlayerSample a, PlayerSample v) {
+        double dx = Math.max(0, Math.abs(a.x - v.x) - 0.4);
+        double dz = Math.max(0, Math.abs(a.z - v.z) - 0.4);
+        double dy = Math.max(0, Math.max(v.y - 0.1 - a.eyeY(), a.eyeY() - (v.y + 1.9)));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Diferença horizontal, em graus, entre a mira e o centro do alvo. */
+    public static float yawError(PlayerSample a, PlayerSample v) {
+        float wanted = (float) Math.toDegrees(Math.atan2(-(v.x - a.x), v.z - a.z));
+        return wrap(wanted - a.yaw);
+    }
+
+    public static boolean rayHits(PlayerSample a, PlayerSample v, double margin) {
+        double yaw = Math.toRadians(a.yaw), pitch = Math.toRadians(a.pitch);
+        double[] o = { a.x, a.eyeY(), a.z };
+        double[] d = { -Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch) };
+        double[] min = { v.x - 0.3 - margin, v.y - margin, v.z - 0.3 - margin };
+        double[] max = { v.x + 0.3 + margin, v.y + 1.8 + margin, v.z + 0.3 + margin };
+        double near = 0, far = 8;
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(d[i]) < 1e-6) {
+                if (o[i] < min[i] || o[i] > max[i]) return false;
+                continue;
+            }
+            double t1 = (min[i] - o[i]) / d[i], t2 = (max[i] - o[i]) / d[i];
+            near = Math.max(near, Math.min(t1, t2));
+            far = Math.min(far, Math.max(t1, t2));
+        }
+        return near <= far;
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/Level.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+public enum Level {
+    INCONCLUSIVE("INCONCLUSIVE", 0xAAAAAA), LEGIT("LEGIT", 0x55FF55), SUSPECT("SUSPECT", 0xFFFF55),
+    HIGH("HIGH SUSPECT", 0xFFAA00), VERY_HIGH("VERY HIGH SUSPECT", 0xFF5555);
+
+    public final String label;
+    public final int color;
+
+    Level(String label, int color) { this.label = label; this.color = color; }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/PlayerReport.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Resultado imutável publicado para a thread principal. */
+public final class PlayerReport {
+    public final UUID id;
+    public final String name;
+    public final int score, pingEstimate, observedSeconds;
+    public final double confidence;
+    public final Level level;
+    /** Pontos por detector, do maior para o menor. */
+    public final Map<DetectorType, Integer> breakdown;
+    /** Mais recentes primeiro. */
+    public final List<Evidence> history;
+    public final List<DetectorType> inconclusive;
+
+    public PlayerReport(UUID id, String name, int score, double confidence, Level level,
+            Map<DetectorType, Integer> breakdown, List<Evidence> history,
+            List<DetectorType> inconclusive, int pingEstimate, int observedSeconds) {
+        this.id = id; this.name = name; this.score = score; this.confidence = confidence;
+        this.level = level; this.breakdown = breakdown; this.history = history;
+        this.inconclusive = inconclusive; this.pingEstimate = pingEstimate;
+        this.observedSeconds = observedSeconds;
+    }
+
+    public DetectorType top() {
+        return breakdown.isEmpty() ? null : breakdown.keySet().iterator().next();
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/Stats.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+public final class Stats {
+    private Stats() {}
+
+    public static double mean(double[] v, int n) {
+        double s = 0;
+        for (int i = 0; i < n; i++) s += v[i];
+        return n == 0 ? 0 : s / n;
+    }
+
+    public static double stdDev(double[] v, int n) {
+        double m = mean(v, n), s = 0;
+        for (int i = 0; i < n; i++) s += (v[i] - m) * (v[i] - m);
+        return n == 0 ? 0 : Math.sqrt(s / n);
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/analysis/SuspicionEngine.java`:
+
+```java
+package com.anticheatdetector.analysis;
+
+import java.util.*;
+
+/**
+ * Pontuação 0..100. Regras: evidências do mesmo evento não se acumulam; cada detector satura;
+ * há decaimento exponencial; um único registro nunca passa de 45, um único detector de 65 e
+ * VERY HIGH exige duas categorias independentes.
+ */
+public final class SuspicionEngine {
+    private static final int MAX_HISTORY = 64;
+    private final Map<UUID, LinkedList<Evidence>> store = new HashMap<UUID, LinkedList<Evidence>>();
+
+    /** @return false se a evidência era duplicata mais fraca. */
+    public boolean add(Evidence e) {
+        LinkedList<Evidence> list = store.get(e.player);
+        if (list == null) store.put(e.player, list = new LinkedList<Evidence>());
+        for (Iterator<Evidence> it = list.iterator(); it.hasNext();) {
+            Evidence old = it.next();
+            if (old.eventKey.equals(e.eventKey)) {
+                if (old.intensity * old.confidence * old.type.weight
+                        >= e.intensity * e.confidence * e.type.weight) return false;
+                it.remove();
+            }
+        }
+        list.addFirst(e);
+        if (list.size() > MAX_HISTORY) list.removeLast();
+        return true;
+    }
+
+    private static double decay(Evidence e, long tick, double halfLifeSeconds) {
+        return Math.pow(0.5, Math.max(0, tick - e.tick) / (halfLifeSeconds * 20));
+    }
+
+    public Map<DetectorType, Double> perDetector(UUID id, long tick, double halfLife) {
+        Map<DetectorType, Double> miss = new EnumMap<DetectorType, Double>(DetectorType.class);
+        for (Evidence e : history(id)) {
+            double p = 0.45 * e.intensity * e.confidence * e.type.weight * decay(e, tick, halfLife);
+            Double m = miss.get(e.type);
+            miss.put(e.type, (m == null ? 1 : m) * (1 - p));
+        }
+        for (Map.Entry<DetectorType, Double> en : miss.entrySet())
+            en.setValue(65 * (1 - en.getValue()));
+        return miss;
+    }
+
+    public int score(UUID id, long tick, double halfLife) {
+        Map<DetectorType.Category, Double> groups = new EnumMap<DetectorType.Category, Double>(DetectorType.Category.class);
+        Map<DetectorType, Double> detectors = perDetector(id, tick, halfLife);
+        for (Map.Entry<DetectorType, Double> en : detectors.entrySet()) {
+            Double g = groups.get(en.getKey().category);
+            double prev = g == null ? 0 : g, v = en.getValue();
+            // Detectores da mesma categoria são correlacionados: o segundo vale menos.
+            groups.put(en.getKey().category, Math.max(prev, v) + 0.35 * Math.min(prev, v));
+        }
+        double keep = 1;
+        int significant = 0;
+        for (double g : groups.values()) {
+            keep *= 1 - Math.min(75, g) / 100;
+            if (g >= 20) significant++;
+        }
+        double score = 100 * (1 - keep);
+        if (history(id).size() <= 1) score = Math.min(score, 45);
+        if (detectors.size() <= 1) score = Math.min(score, 65);
+        if (significant < 2) score = Math.min(score, 79);
+        return (int) Math.round(score);
+    }
+
+    public List<Evidence> history(UUID id) {
+        List<Evidence> l = store.get(id);
+        return l == null ? Collections.<Evidence>emptyList() : l;
+    }
+
+    public void forget(UUID id) { store.remove(id); }
+
+    public void clear() { store.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/config/AcdCommand.java`:
+
+```java
+package com.anticheatdetector.config;
+
+import com.anticheatdetector.analysis.DetectorType;
+import com.anticheatdetector.core.ClientController;
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.ICommandSender;
+import net.minecraft.util.ChatComponentText;
+import java.util.Locale;
+
+/** /acd: comando apenas do cliente. */
+public final class AcdCommand extends CommandBase {
+    private final ConfigManager configs;
+    private final ClientController controller;
+
+    public AcdCommand(ConfigManager configs, ClientController controller) {
+        this.configs = configs;
+        this.controller = controller;
+    }
+
+    @Override public String getCommandName() { return "acd"; }
+    @Override public String getCommandUsage(ICommandSender s) {
+        return "/acd set <secao.opcao> <valor> | toggle <detector> | limits | reload | reset";
+    }
+    @Override public int getRequiredPermissionLevel() { return 0; }
+    @Override public boolean canCommandSenderUseCommand(ICommandSender s) { return true; }
+
+    @Override
+    public void processCommand(ICommandSender sender, String[] args) {
+        String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        try {
+            if (action.equals("set") && args.length == 3) {
+                configs.set(args[1], args[2]);
+                say(sender, args[1] + " = " + args[2]);
+            } else if (action.equals("toggle") && args.length == 2) {
+                DetectorType t = DetectorType.valueOf(args[1].toUpperCase(Locale.ROOT));
+                java.util.Set<DetectorType> off = java.util.EnumSet.noneOf(DetectorType.class);
+                off.addAll(configs.get().disabledDetectors);
+                boolean enable = off.remove(t);
+                if (!enable) off.add(t);
+                StringBuilder json = new StringBuilder("[");
+                for (DetectorType d : off) json.append(json.length() > 1 ? "," : "").append('"').append(d.name()).append('"');
+                configs.set("disabledDetectors", json.append(']').toString());
+                say(sender, t.display + (enable ? " ativado" : " desativado"));
+            } else if (action.equals("limits")) {
+                for (DetectorType t : DetectorType.values())
+                    say(sender, t.display + (t.observable ? ": " : " [NOT_OBSERVABLE]: ") + t.limitation);
+            } else if (action.equals("reload")) {
+                configs.load();
+                say(sender, "Configuração recarregada.");
+            } else if (action.equals("reset")) {
+                controller.reset();
+                say(sender, "Histórico apagado.");
+            } else {
+                say(sender, getCommandUsage(sender));
+            }
+        } catch (RuntimeException e) {
+            say(sender, "Erro: " + e.getMessage());
+        }
+    }
+
+    private void say(ICommandSender s, String text) {
+        s.addChatMessage(new ChatComponentText("[ACD] " + text));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/config/Config.java`:
+
+```java
+package com.anticheatdetector.config;
+
+import com.anticheatdetector.analysis.DetectorType;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/** Modelo serializado em config/anticheatdetector.json. */
+public final class Config {
+    public General general = new General();
+    public Map<String, Group> categories = new LinkedHashMap<String, Group>();
+    public Set<DetectorType> disabledDetectors = EnumSet.noneOf(DetectorType.class);
+    public Rendering rendering = new Rendering();
+    public Hud hud = new Hud();
+    public Notifications notifications = new Notifications();
+
+    public static final class General {
+        public boolean enabled = true, inspector = true;
+        public int suspectScore = 20, highScore = 50, veryHighScore = 80;
+        public int observationDistance = 48, analysisIntervalTicks = 1, minObservationSeconds = 10;
+        public double halfLifeSeconds = 90;
+    }
+
+    /** Uma por categoria: combat, movement, rotation, building, network, visual, misc. */
+    public static final class Group {
+        public boolean enabled = true;
+        public double sensitivity = 1.0;
+    }
+
+    public static final class Rendering {
+        public boolean indicators = true, throughWalls = false, showLegit = true;
+        public float scale = 1.0f;
+        public int maxDistance = 32;
+    }
+
+    public static final class Hud {
+        public boolean enabled = true, counts = true, topSuspect = true, status = true;
+        public int x = 4, y = 4;
+        public float scale = 1.0f;
+    }
+
+    public static final class Notifications {
+        public boolean enabled = true, sound = true;
+        public int minScore = 50, cooldownSeconds = 20;
+        public Set<DetectorType.Category> categories = EnumSet.allOf(DetectorType.Category.class);
+    }
+
+    public Group group(DetectorType.Category c) {
+        Group g = categories.get(c.name().toLowerCase(java.util.Locale.ROOT));
+        return g == null ? new Group() : g;
+    }
+
+    public boolean isEnabled(DetectorType t) {
+        return group(t.category).enabled && !disabledDetectors.contains(t);
+    }
+
+    /** Preenche campos ausentes ou inválidos após carregar o JSON. */
+    public Config sanitize() {
+        if (general == null) general = new General();
+        if (categories == null) categories = new LinkedHashMap<String, Group>();
+        if (disabledDetectors == null) disabledDetectors = EnumSet.noneOf(DetectorType.class);
+        if (rendering == null) rendering = new Rendering();
+        if (hud == null) hud = new Hud();
+        if (notifications == null) notifications = new Notifications();
+        if (notifications.categories == null) notifications.categories = EnumSet.allOf(DetectorType.Category.class);
+        disabledDetectors.remove(null);
+        notifications.categories.remove(null);
+        for (DetectorType.Category c : DetectorType.Category.values()) {
+            String k = c.name().toLowerCase(java.util.Locale.ROOT);
+            if (categories.get(k) == null) categories.put(k, new Group());
+            Group g = categories.get(k);
+            g.sensitivity = Math.max(0.25, Math.min(1.5, g.sensitivity));
+        }
+        general.analysisIntervalTicks = Math.max(1, Math.min(4, general.analysisIntervalTicks));
+        general.halfLifeSeconds = Math.max(10, general.halfLifeSeconds);
+        return this;
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/config/ConfigManager.java`:
+
+```java
+package com.anticheatdetector.config;
+
+import com.google.gson.*;
+import java.io.*;
+
+/** Carrega/salva JSON. Cada alteração cria um novo objeto, seguro para a thread de análise. */
+public final class ConfigManager {
+    private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    private final File file;
+    private volatile Config config = new Config().sanitize();
+
+    public ConfigManager(File file) {
+        this.file = file;
+        load();
+    }
+
+    public Config get() { return config; }
+
+    public void load() {
+        if (!file.exists()) {
+            save();
+            return;
+        }
+        try {
+            Reader in = new InputStreamReader(new FileInputStream(file), "UTF-8");
+            try {
+                Config c = gson.fromJson(in, Config.class);
+                if (c != null) config = c.sanitize();
+            } finally {
+                in.close();
+            }
+        } catch (Exception e) {
+            System.err.println("[AntiCheatDetector] configuração inválida, usando a anterior: " + e);
+            file.renameTo(new File(file.getPath() + ".invalid"));
+        }
+    }
+
+    public void save() {
+        try {
+            Writer out = new OutputStreamWriter(new FileOutputStream(file), "UTF-8");
+            try {
+                gson.toJson(config, out);
+            } finally {
+                out.close();
+            }
+        } catch (IOException e) {
+            System.err.println("[AntiCheatDetector] falha ao salvar: " + e);
+        }
+    }
+
+    /** Ex.: set("hud.scale", "1.5"). @throws IllegalArgumentException chave ou valor inválido */
+    public void set(String path, String value) {
+        JsonObject root = gson.toJsonTree(config).getAsJsonObject();
+        JsonObject node = root;
+        String[] keys = path.split("\\.");
+        for (int i = 0; i < keys.length - 1; i++) {
+            JsonElement next = node.get(keys[i]);
+            if (next == null || !next.isJsonObject()) throw new IllegalArgumentException("seção inexistente: " + keys[i]);
+            node = next.getAsJsonObject();
+        }
+        String key = keys[keys.length - 1];
+        if (!node.has(key)) throw new IllegalArgumentException("opção inexistente: " + path);
+        node.add(key, new JsonParser().parse(value));
+        config = gson.fromJson(root, Config.class).sanitize();
+        save();
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/core/AsyncAnalyzer.java`:
+
+```java
+package com.anticheatdetector.core;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.tracking.TickFrame;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Executa o motor em uma thread própria, com fila limitada. */
+public final class AsyncAnalyzer {
+    private final AnalysisEngine engine;
+    private final ThreadPoolExecutor worker;
+    private final ConcurrentLinkedQueue<Evidence> fresh = new ConcurrentLinkedQueue<Evidence>();
+    private volatile Map<UUID, PlayerReport> reports = Collections.emptyMap();
+    private volatile int generation;
+
+    public AsyncAnalyzer(Config config) {
+        engine = new AnalysisEngine(config);
+        worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(40),
+                new ThreadFactory() {
+                    public Thread newThread(Runnable r) {
+                        Thread t = new Thread(r, "ACD-analysis");
+                        t.setDaemon(true);
+                        t.setPriority(Thread.NORM_PRIORITY - 1);
+                        return t;
+                    }
+                }, new ThreadPoolExecutor.DiscardOldestPolicy());
+    }
+
+    public void submit(final TickFrame frame) {
+        final int gen = generation;
+        worker.execute(new Runnable() {
+            public void run() {
+                if (gen != generation) return;
+                try {
+                    AnalysisEngine.Result r = engine.process(frame);
+                    if (gen != generation) return;
+                    reports = r.reports;
+                    fresh.addAll(r.fresh);
+                } catch (RuntimeException e) {
+                    e.printStackTrace();
+                }
+            }
+        });
+    }
+
+    public Map<UUID, PlayerReport> reports() { return reports; }
+
+    public Evidence pollEvidence() { return fresh.poll(); }
+
+    public void reset() {
+        generation++;
+        worker.getQueue().clear();
+        reports = Collections.emptyMap();
+        fresh.clear();
+        worker.execute(new Runnable() {
+            public void run() {
+                engine.reset();
+                reports = Collections.emptyMap();
+                fresh.clear();
+            }
+        });
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/core/ClientController.java`:
+
+```java
+package com.anticheatdetector.core;
+
+import com.anticheatdetector.analysis.Evidence;
+import com.anticheatdetector.analysis.PlayerReport;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.config.ConfigManager;
+import com.anticheatdetector.gui.InspectorScreen;
+import com.anticheatdetector.network.NetworkMonitor;
+import com.anticheatdetector.network.PacketListener;
+import com.anticheatdetector.notifications.NotificationManager;
+import com.anticheatdetector.rendering.HudRenderer;
+import com.anticheatdetector.rendering.IndicatorRenderer;
+import com.anticheatdetector.tracking.TickFrame;
+import com.anticheatdetector.utils.Targeting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.util.ChatComponentText;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.client.event.RenderWorldLastEvent;
+import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.InputEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.common.network.FMLNetworkEvent;
+
+/** Liga os eventos do Forge aos módulos. */
+public final class ClientController {
+    private final Minecraft mc = Minecraft.getMinecraft();
+    private final ConfigManager configs;
+    private final KeyBinding inspectKey;
+    private final AsyncAnalyzer analyzer;
+    private final GameCollector collector = new GameCollector();
+    private final NetworkMonitor network = new NetworkMonitor();
+    private final NotificationManager notifications = new NotificationManager();
+    private final IndicatorRenderer indicators = new IndicatorRenderer();
+    private final HudRenderer hud = new HudRenderer();
+    private volatile PacketListener listener;
+    private volatile boolean resetRequested;
+    private int ticks;
+    private TickFrame pending;
+
+    public ClientController(ConfigManager configs, KeyBinding inspectKey) {
+        this.configs = configs;
+        this.inspectKey = inspectKey;
+        this.analyzer = new AsyncAnalyzer(configs.get());
+    }
+
+    @SubscribeEvent
+    public void onConnect(FMLNetworkEvent.ClientConnectedToServerEvent event) {
+        network.reset();
+        PacketListener l = new PacketListener(network);
+        try {
+            event.manager.channel().pipeline().addBefore("packet_handler", "acd_listener", l);
+            listener = l;
+        } catch (RuntimeException e) {
+            listener = null;
+            System.err.println("[AntiCheatDetector] sem acesso aos pacotes: " + e);
+        }
+        resetRequested = true;
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world.isRemote) resetRequested = true;
+    }
+
+    public void reset() { resetRequested = true; }
+
+    @SubscribeEvent
+    public void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        if (resetRequested) {
+            resetRequested = false;
+            analyzer.reset();
+            collector.reset();
+            notifications.clear();
+            pending = null;
+        }
+        Config c = configs.get();
+        if (mc.theWorld == null || mc.thePlayer == null || mc.getNetHandler() == null || mc.isGamePaused()) return;
+        if (!c.general.enabled) {
+            if (listener != null) listener.queue.clear();
+            return;
+        }
+        try {
+            // Coleta a cada tick (os eventos são instantâneos); a análise recebe todos os quadros.
+            pending = collector.collect(listener, network, c);
+            if (listener == null) pending.stalled = true;
+            if (++ticks % c.general.analysisIntervalTicks == 0 || !pending.hurts.isEmpty()
+                    || !pending.swings.isEmpty() || !pending.placements.isEmpty()) analyzer.submit(pending);
+            Evidence e;
+            while ((e = analyzer.pollEvidence()) != null)
+                notifications.offer(e, analyzer.reports().get(e.player), c);
+        } catch (RuntimeException ex) {
+            System.err.println("[AntiCheatDetector] erro na coleta: " + ex);
+            ex.printStackTrace();
+        }
+    }
+
+    @SubscribeEvent
+    public void onKey(InputEvent.KeyInputEvent event) {
+        if (!inspectKey.isPressed() || !configs.get().general.inspector || mc.thePlayer == null) return;
+        PlayerReport r = Targeting.lookedAt(mc, analyzer.reports(), configs.get().general.observationDistance);
+        if (r == null) mc.thePlayer.addChatMessage(new ChatComponentText("[ACD] Mire em um jogador analisado."));
+        else mc.displayGuiScreen(new InspectorScreen(r.id, analyzer, network));
+    }
+
+    @SubscribeEvent
+    public void onRenderWorld(RenderWorldLastEvent event) {
+        Config c = configs.get();
+        if (c.general.enabled && c.rendering.indicators && mc.theWorld != null && !mc.gameSettings.hideGUI)
+            indicators.render(mc, analyzer.reports(), c.rendering, event.partialTicks);
+    }
+
+    @SubscribeEvent
+    public void onOverlay(RenderGameOverlayEvent.Post event) {
+        if (event.type != RenderGameOverlayEvent.ElementType.TEXT || mc.theWorld == null) return;
+        Config c = configs.get();
+        if (!c.general.enabled) return;
+        if (c.hud.enabled && !mc.gameSettings.showDebugInfo)
+            hud.render(mc, analyzer.reports().values(), c.hud, network, listener != null);
+        notifications.render(mc, event.resolution);
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/core/GameCollector.java`:
+
+```java
+package com.anticheatdetector.core;
+
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.network.NetworkMonitor;
+import com.anticheatdetector.network.PacketListener;
+import com.anticheatdetector.tracking.PlayerSample;
+import com.anticheatdetector.tracking.TickFrame;
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.EnumAction;
+import net.minecraft.item.ItemStack;
+import net.minecraft.network.play.server.*;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.BlockPos;
+import net.minecraft.world.WorldSettings;
+import java.util.HashMap;
+import java.util.Map;
+
+/** Lê o jogo na thread principal e produz um TickFrame independente. */
+public final class GameCollector {
+    private static final class Movement {
+        float yaw, pitch;
+        boolean onGround;
+        long movedTick;
+    }
+
+    private final Map<Integer, Movement> movement = new HashMap<Integer, Movement>();
+    private final Minecraft mc = Minecraft.getMinecraft();
+    private long tick;
+
+    public TickFrame collect(PacketListener packets, NetworkMonitor network, Config config) {
+        TickFrame f = new TickFrame();
+        f.tick = ++tick;
+        f.config = config;
+        f.localId = mc.thePlayer.getUniqueID();
+        long now = System.currentTimeMillis();
+        f.stalled = network.stalled(now);
+        f.networkQuality = network.quality(now);
+        if (packets != null) drain(packets, f);
+        // O servidor não devolve o próprio swing: registrar evita atribuir meus golpes a outro jogador.
+        if (mc.thePlayer.isSwingInProgress) f.swings.add(f.localId);
+
+        double max = config.general.observationDistance;
+        for (EntityPlayer p : mc.theWorld.playerEntities) {
+            boolean local = p == mc.thePlayer;
+            if (p.isDead || p.isSpectator() || (!local && mc.thePlayer.getDistanceSqToEntity(p) > max * max)) continue;
+            NetworkPlayerInfo info = mc.getNetHandler().getPlayerInfo(p.getUniqueID());
+            // NPCs normalmente não aparecem na lista de jogadores.
+            if (info == null) continue;
+            f.players.add(sample(p, info, local));
+        }
+        return f;
+    }
+
+    private void drain(PacketListener packets, TickFrame f) {
+        Object m;
+        while ((m = packets.queue.poll()) != null) {
+            if (m instanceof S14PacketEntity) {
+                S14PacketEntity s = (S14PacketEntity) m;
+                Entity e = s.getEntity(mc.theWorld);
+                if (!(e instanceof EntityPlayer)) continue;
+                Movement mv = movement(e);
+                mv.onGround = s.getOnGround();
+                mv.movedTick = f.tick;
+                if (s.func_149060_h()) {
+                    mv.yaw = s.func_149066_f() * 360f / 256f;
+                    mv.pitch = s.func_149063_g() * 360f / 256f;
+                }
+            } else if (m instanceof S18PacketEntityTeleport) {
+                S18PacketEntityTeleport s = (S18PacketEntityTeleport) m;
+                Entity e = mc.theWorld.getEntityByID(s.getEntityId());
+                if (!(e instanceof EntityPlayer)) continue;
+                Movement mv = movement(e);
+                mv.onGround = s.getOnGround();
+                mv.movedTick = f.tick;
+                mv.yaw = s.getYaw() * 360f / 256f;
+                mv.pitch = s.getPitch() * 360f / 256f;
+            } else if (m instanceof S0BPacketAnimation) {
+                S0BPacketAnimation s = (S0BPacketAnimation) m;
+                Entity e = mc.theWorld.getEntityByID(s.getEntityID());
+                if (!(e instanceof EntityPlayer)) continue;
+                if (s.getAnimationType() == 0) f.swings.add(e.getUniqueID());
+                else if (s.getAnimationType() == 4) f.crits.add(e.getUniqueID());
+            } else if (m instanceof S19PacketEntityStatus) {
+                S19PacketEntityStatus s = (S19PacketEntityStatus) m;
+                Entity e = s.getEntity(mc.theWorld);
+                if (s.getOpCode() == 2 && e instanceof EntityPlayer) f.hurts.add(e.getUniqueID());
+            } else if (m instanceof S23PacketBlockChange) {
+                S23PacketBlockChange s = (S23PacketBlockChange) m;
+                if (s.getBlockState().getBlock().getMaterial().blocksMovement()) {
+                    BlockPos p = s.getBlockPosition();
+                    f.placements.add(new int[] { p.getX(), p.getY(), p.getZ() });
+                }
+            }
+        }
+    }
+
+    private Movement movement(Entity e) {
+        Movement m = movement.get(e.getEntityId());
+        if (m == null) {
+            movement.put(e.getEntityId(), m = new Movement());
+            m.yaw = e.rotationYaw;
+            m.pitch = e.rotationPitch;
+            m.onGround = e.onGround;
+        }
+        return m;
+    }
+
+    private PlayerSample sample(EntityPlayer p, NetworkPlayerInfo info, boolean local) {
+        PlayerSample s = new PlayerSample();
+        s.id = p.getUniqueID();
+        s.name = p.getName();
+        s.entityId = p.getEntityId();
+        s.tick = tick;
+        s.pingEstimate = info.getResponseTime();
+        if (local) {
+            s.x = p.posX; s.y = p.posY; s.z = p.posZ;
+            s.yaw = p.rotationYaw; s.pitch = p.rotationPitch;
+            s.onGround = p.onGround;
+            s.moved = true;
+        } else {
+            Movement m = movement(p);
+            s.x = p.serverPosX / 32.0; s.y = p.serverPosY / 32.0; s.z = p.serverPosZ / 32.0;
+            s.yaw = m.yaw; s.pitch = m.pitch;
+            s.onGround = m.onGround;
+            s.moved = m.movedTick == tick;
+        }
+        s.sneaking = p.isSneaking();
+        s.riding = p.isRiding();
+        WorldSettings.GameType mode = info.getGameType();
+        s.exempt = mode == WorldSettings.GameType.CREATIVE || mode == WorldSettings.GameType.SPECTATOR;
+        // Índice 7 do DataWatcher: cor das partículas de poção (única pista sobre efeitos alheios).
+        s.potion = p.getDataWatcher().getWatchableObjectInt(7) != 0;
+        ItemStack held = p.getHeldItem();
+        if (held != null && p.isEating()) {
+            EnumAction a = held.getItemUseAction();
+            s.usingBowOrFood = a == EnumAction.BOW || a == EnumAction.EAT || a == EnumAction.DRINK;
+        }
+        environment(p, s);
+        return s;
+    }
+
+    private void environment(EntityPlayer p, PlayerSample s) {
+        AxisAlignedBB box = new AxisAlignedBB(s.x - 0.3, s.y, s.z - 0.3, s.x + 0.3, s.y + 1.8, s.z + 0.3);
+        // Chunk não carregado: assume apoio para nunca acusar por falta de dados.
+        if (!mc.theWorld.isBlockLoaded(new BlockPos(s.x, s.y, s.z))) {
+            s.groundBelow = true;
+            s.exempt = true;
+            return;
+        }
+        s.groundBelow = !mc.theWorld.getCollidingBoundingBoxes(p,
+                new AxisAlignedBB(s.x - 0.55, s.y - 0.65, s.z - 0.55, s.x + 0.55, s.y + 0.05, s.z + 0.55)).isEmpty();
+        s.wallAdjacent = !mc.theWorld.getCollidingBoundingBoxes(p,
+                new AxisAlignedBB(box.minX - 0.1, s.y + 0.6, box.minZ - 0.1, box.maxX + 0.1, s.y + 1.7, box.maxZ + 0.1)).isEmpty();
+        for (double dx = -0.3; dx <= 0.31; dx += 0.6) {
+            for (double dz = -0.3; dz <= 0.31; dz += 0.6) {
+                for (double dy = -1.0; dy <= 1.01; dy += 0.5) {
+                    Block b = mc.theWorld.getBlockState(new BlockPos(s.x + dx, s.y + dy, s.z + dz)).getBlock();
+                    Material mat = b.getMaterial();
+                    if (mat.isLiquid()) {
+                        if (dy < 0) s.liquidBelow = true;
+                        else s.inLiquid = true;
+                    }
+                    if (b == Blocks.ladder || b == Blocks.vine) s.onLadder = true;
+                    if (b == Blocks.web) s.inWeb = true;
+                    if (b == Blocks.ice || b == Blocks.packed_ice) s.iceBelow = true;
+                    if (b == Blocks.slime_block) s.bouncyBelow = true;
+                }
+            }
+        }
+        Block body = mc.theWorld.getBlockState(new BlockPos(s.x, s.y + 0.5, s.z)).getBlock();
+        s.insideSolid = body.isFullCube() && body.getMaterial().blocksMovement();
+    }
+
+    public void reset() { movement.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/AbstractDetector.java`:
+
+```java
+package com.anticheatdetector.detectors;
+
+import com.anticheatdetector.analysis.DetectorType;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.tracking.PlayerHistory;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/** Estado por jogador, contagem em janela e intervalo mínimo entre evidências. */
+public abstract class AbstractDetector implements Detector {
+    protected static final class State {
+        public long window, lastReport = PlayerHistory.NEVER, mark = PlayerHistory.NEVER;
+        public int observations, streak;
+        public double value;
+    }
+
+    private final DetectorType type;
+    private final Map<UUID, State> states = new HashMap<UUID, State>();
+
+    protected AbstractDetector(DetectorType type) { this.type = type; }
+
+    public final DetectorType type() { return type; }
+
+    protected State state(UUID id) {
+        State s = states.get(id);
+        if (s == null) states.put(id, s = new State());
+        return s;
+    }
+
+    /**
+     * Registra uma observação numa janela das últimas {@code size} e devolve true quando ao menos
+     * {@code needed} foram positivas. A janela é zerada ao disparar.
+     */
+    protected boolean tally(UUID id, boolean positive, int size, int needed) {
+        State s = state(id);
+        s.observations++;
+        s.window = ((s.window << 1) | (positive ? 1 : 0)) & ((1L << size) - 1);
+        if (positive && Long.bitCount(s.window) >= needed) {
+            s.window = 0;
+            return true;
+        }
+        return false;
+    }
+
+    protected boolean cooldown(UUID id, long tick, int ticks) {
+        State s = state(id);
+        if (tick - s.lastReport < ticks) return false;
+        s.lastReport = tick;
+        return true;
+    }
+
+    public boolean hasEnoughData(UUID id) {
+        State s = states.get(id);
+        return s != null && s.observations >= minObservations();
+    }
+
+    protected int minObservations() { return 40; }
+    public void initialize(Config config) {}
+    public void onSample(DetectionContext ctx, PlayerHistory p) {}
+    public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {}
+    public void onPlacement(DetectionContext ctx, PlayerHistory p, int[] block) {}
+    public void forget(UUID id) { states.remove(id); }
+    public void clear() { states.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/DetectionContext.java`:
+
+```java
+package com.anticheatdetector.detectors;
+
+import com.anticheatdetector.analysis.DetectorType;
+import com.anticheatdetector.analysis.Evidence;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.tracking.PlayerHistory;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class DetectionContext {
+    public final long tick;
+    public final Config config;
+    public final double networkQuality;
+    public final Map<UUID, PlayerHistory> players;
+    private final List<Evidence> sink;
+
+    public DetectionContext(long tick, Config config, double quality,
+            Map<UUID, PlayerHistory> players, List<Evidence> sink) {
+        this.tick = tick; this.config = config; this.networkQuality = quality;
+        this.players = players; this.sink = sink;
+    }
+
+    public void emit(PlayerHistory p, DetectorType type, double intensity, double confidence,
+            String eventKey, String description, String data) {
+        double c = confidence * networkQuality * config.group(type.category).sensitivity;
+        int ping = p.latest() == null ? -1 : p.latest().pingEstimate;
+        if (ping > 250) c *= 0.6;
+        sink.add(new Evidence(p.id, type, intensity, Math.min(0.95, c), tick, eventKey, description, data,
+                "qualidade de rede " + Math.round(networkQuality * 100) + "%, ping estimado " + ping + " ms"));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/Detector.java`:
+
+```java
+package com.anticheatdetector.detectors;
+
+import com.anticheatdetector.analysis.DetectorType;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.tracking.PlayerHistory;
+import com.anticheatdetector.tracking.PlayerSample;
+import java.util.UUID;
+
+/** Contrato comum. Todos os métodos rodam na thread de análise. */
+public interface Detector {
+    DetectorType type();
+    void initialize(Config config);
+    /** Chamado a cada amostra nova. */
+    void onSample(DetectionContext ctx, PlayerHistory player);
+    /** Golpe atribuído a um atacante. */
+    void onHit(DetectionContext ctx, PlayerHistory attacker, PlayerHistory victim, boolean critical);
+    /** Bloco que surgiu sob os pés de um jogador. */
+    void onPlacement(DetectionContext ctx, PlayerHistory player, int[] block);
+    /** false enquanto faltam dados (INCONCLUSIVE). */
+    boolean hasEnoughData(UUID player);
+    void forget(UUID player);
+    void clear();
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/DetectorManager.java`:
+
+```java
+package com.anticheatdetector.detectors;
+
+import com.anticheatdetector.analysis.DetectorType;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.detectors.building.*;
+import com.anticheatdetector.detectors.clicking.AutoClickerUnobservable;
+import com.anticheatdetector.detectors.combat.*;
+import com.anticheatdetector.detectors.miscellaneous.MiscUnobservable;
+import com.anticheatdetector.detectors.movement.*;
+import com.anticheatdetector.detectors.network.BlinkDetector;
+import com.anticheatdetector.detectors.rotation.*;
+import com.anticheatdetector.detectors.visual.VisualUnobservable;
+import java.util.*;
+
+/** Registro central. Uma falha em um detector não derruba os outros. */
+public final class DetectorManager {
+    private final List<Detector> all = new ArrayList<Detector>();
+    private final Set<DetectorType> failed = EnumSet.noneOf(DetectorType.class);
+
+    public DetectorManager(Config config) {
+        Detector[] real = { new ReachDetector(), new KillAuraDetector(), new MultiAuraDetector(),
+                new CriticalsDetector(), new VelocityDetector(), new HitboxDetector(),
+                new AimAssistDetector(), new SnapDetector(), new InvalidRotationDetector(), new SpinDetector(),
+                new SpeedDetector(), new FlyDetector(), new NoFallDetector(), new JesusDetector(),
+                new SpiderDetector(), new StepDetector(), new AirJumpDetector(), new LongJumpDetector(),
+                new PhaseDetector(), new ScaffoldDetector(), new FastPlaceDetector(), new TowerDetector(),
+                new BlinkDetector() };
+        for (Detector d : real) all.add(d);
+        for (DetectorType t : DetectorType.values()) {
+            if (t.observable) continue;
+            if (t == DetectorType.AUTOCLICKER) all.add(new AutoClickerUnobservable(t));
+            else if (t.category == DetectorType.Category.VISUAL) all.add(new VisualUnobservable(t));
+            else all.add(new MiscUnobservable(t));
+        }
+        for (Detector d : all) d.initialize(config);
+    }
+
+    public interface Call { void on(Detector d); }
+
+    public void each(Config config, Call call) {
+        for (Detector d : all) {
+            if (!d.type().observable || !config.isEnabled(d.type()) || failed.contains(d.type())) continue;
+            try {
+                call.on(d);
+            } catch (RuntimeException e) {
+                failed.add(d.type());
+                System.err.println("[AntiCheatDetector] detector desativado: " + d.type() + " " + e);
+                e.printStackTrace();
+            }
+        }
+    }
+
+    public List<DetectorType> inconclusive(Config config, UUID id) {
+        List<DetectorType> out = new ArrayList<DetectorType>();
+        for (Detector d : all)
+            if (d.type().observable && config.isEnabled(d.type()) && !d.hasEnoughData(id)) out.add(d.type());
+        return out;
+    }
+
+    public void forget(UUID id) { for (Detector d : all) d.forget(id); }
+
+    public void clear() { for (Detector d : all) d.clear(); failed.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/building/FastPlaceDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.building;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Taxa de colocação acima do que segurar ou clicar rapidamente produz. */
+public final class FastPlaceDetector extends AbstractDetector {
+    public FastPlaceDetector() { super(DetectorType.FASTPLACE); }
+    @Override protected int minObservations() { return 10; }
+
+    @Override public void onPlacement(DetectionContext ctx, PlayerHistory p, int[] block) {
+        State s = state(p.id);
+        s.observations++;
+        if (ctx.tick - s.mark > 20) { s.mark = ctx.tick; s.streak = 0; }
+        if (++s.streak > 14 && ctx.networkQuality > 0.8 && cooldown(p.id, ctx.tick, 100))
+            ctx.emit(p, type(), 0.7, 0.55, "build:" + p.id + ':' + (ctx.tick / 40),
+                    "Colocação de blocos muito rápida", s.streak + " blocos em até 1 s");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/building/ScaffoldDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.building;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Ponte rápida colocando blocos sob os pés sem olhar para baixo. */
+public final class ScaffoldDetector extends AbstractDetector {
+    public ScaffoldDetector() { super(DetectorType.SCAFFOLD); }
+    @Override protected int minObservations() { return 5; }
+
+    @Override public void onPlacement(DetectionContext ctx, PlayerHistory p, int[] block) {
+        PlayerSample s = p.latest(), old = p.samples.get(10);
+        if (old == null || p.movementExempt(ctx.tick)) return;
+        double speed = Math.hypot(s.x - old.x, s.z - old.z) * 2;
+        if (tally(p.id, speed > 3 && s.pitch < 45 && !s.sneaking, 10, 5))
+            ctx.emit(p, type(), 0.8, 0.65, "build:" + p.id + ':' + (ctx.tick / 40),
+                    "Constrói sob os pés em movimento sem olhar para baixo",
+                    String.format("%.1f b/s, pitch %.0f", speed, s.pitch));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/building/TowerDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.building;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Torre subindo mais rápido que pulo + colocação permitem (~3 b/s). */
+public final class TowerDetector extends AbstractDetector {
+    public TowerDetector() { super(DetectorType.TOWER); }
+    @Override protected int minObservations() { return 5; }
+
+    @Override public void onPlacement(DetectionContext ctx, PlayerHistory p, int[] block) {
+        PlayerSample s = p.latest(), old = p.samples.get(20);
+        if (old == null || p.movementExempt(ctx.tick) || s.potion) return;
+        double rise = s.y - old.y;
+        if (tally(p.id, rise > 5 && Math.hypot(s.x - old.x, s.z - old.z) < 1.5, 8, 4))
+            ctx.emit(p, type(), 0.8, 0.65, "build:" + p.id + ':' + (ctx.tick / 40),
+                    "Torre rápida demais", String.format("%.1f blocos em 1 s", rise));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/clicking/AutoClickerUnobservable.java`:
+
+```java
+package com.anticheatdetector.detectors.clicking;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** NOT_OBSERVABLE: não há dados no cliente; nunca gera evidência. O motivo está em DetectorType. */
+public final class AutoClickerUnobservable extends AbstractDetector {
+    public AutoClickerUnobservable(DetectorType type) { super(type); }
+    @Override public boolean hasEnoughData(java.util.UUID id) { return false; }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/combat/CriticalsDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.combat;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Crítico aplicado por quem permaneceu no chão: fisicamente impossível no vanilla. */
+public final class CriticalsDetector extends AbstractDetector {
+    public CriticalsDetector() { super(DetectorType.CRITICALS); }
+    @Override protected int minObservations() { return 3; }
+
+    @Override public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {
+        if (!critical || a.samples.size() < 8 || a.movementExempt(ctx.tick)) return;
+        double y = a.latest().y;
+        boolean flat = true;
+        for (int i = 0; i < 8; i++) {
+            PlayerSample s = a.samples.get(i);
+            flat &= s.groundBelow && !s.inLiquid && !s.onLadder && Math.abs(s.y - y) < 0.04;
+        }
+        if (tally(a.id, flat, 6, 3))
+            ctx.emit(a, type(), 0.8, 0.7, "crit:" + a.id + ':' + ctx.tick,
+                    "Golpes críticos sem sair do chão", "altura constante por 400 ms");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/combat/HitboxDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.combat;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Golpes em que a linha de visão não toca a hitbox em nenhuma posição recente. */
+public final class HitboxDetector extends AbstractDetector {
+    public HitboxDetector() { super(DetectorType.HITBOX); }
+    @Override protected int minObservations() { return 8; }
+
+    @Override public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {
+        if (Math.abs(Geometry.yawError(a.latest(), v.latest())) > 70) return; // já tratado por KillAura
+        boolean hit = false;
+        for (int i = 0; i < 5 && i < a.samples.size() && !hit; i++)
+            for (int j = 0; j < 8 && j < v.samples.size() && !hit; j++)
+                hit = Geometry.rayHits(a.samples.get(i), v.samples.get(j), 0.25);
+        if (tally(a.id, !hit, 12, 6))
+            ctx.emit(a, type(), 0.6, 0.55, "hit:" + a.id + ':' + ctx.tick,
+                    "Golpes com a mira fora da hitbox", "6 de 12 golpes");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/combat/KillAuraDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.combat;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Ataques fora do campo de visão ou enquanto usa arco/comida. */
+public final class KillAuraDetector extends AbstractDetector {
+    public KillAuraDetector() { super(DetectorType.KILLAURA); }
+    @Override protected int minObservations() { return 5; }
+
+    @Override public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {
+        float best = 180;
+        for (int i = 0; i < 4 && i < a.samples.size(); i++)
+            best = Math.min(best, Math.abs(Geometry.yawError(a.samples.get(i), v.latest())));
+        PlayerSample s = a.latest(), before = a.samples.get(4);
+        boolean close = Math.hypot(s.x - v.latest().x, s.z - v.latest().z) < 1.2;
+        boolean busy = s.usingBowOrFood && before != null && before.usingBowOrFood;
+        boolean odd = busy || (!close && best > 70);
+        if (tally(a.id, odd, 10, 3))
+            ctx.emit(a, type(), busy ? 0.8 : best / 150.0, 0.7, "hit:" + a.id + ':' + ctx.tick,
+                    busy ? "Ataques enquanto usava item" : "Ataques repetidos fora do campo de visão",
+                    "erro de mira " + Math.round(best) + " graus");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/combat/MultiAuraDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.combat;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Mesmo atacante ferindo vítimas diferentes quase no mesmo instante, em direções distintas. */
+public final class MultiAuraDetector extends AbstractDetector {
+    private final java.util.Map<java.util.UUID, PlayerSample> last = new java.util.HashMap<java.util.UUID, PlayerSample>();
+    public MultiAuraDetector() { super(DetectorType.MULTIAURA); }
+    @Override protected int minObservations() { return 5; }
+
+    @Override public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {
+        PlayerSample prev = last.put(a.id, v.latest());
+        boolean multi = prev != null && !prev.id.equals(v.id) && v.latest().tick - prev.tick <= 2
+                && Math.abs(Geometry.wrap(Geometry.yawError(a.latest(), v.latest())
+                        - Geometry.yawError(a.latest(), prev))) > 60;
+        if (tally(a.id, multi, 16, 3))
+            ctx.emit(a, type(), 0.8, 0.65, "multi:" + a.id + ':' + ctx.tick,
+                    "Vários alvos em direções distintas em até 100 ms", "3 ocorrências");
+    }
+
+    @Override public void forget(java.util.UUID id) { super.forget(id); last.remove(id); }
+    @Override public void clear() { super.clear(); last.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/combat/ReachDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.combat;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Alcance estimado: usa a MENOR distância entre posições recentes, para absorver latência. */
+public final class ReachDetector extends AbstractDetector {
+    public ReachDetector() { super(DetectorType.REACH); }
+    @Override protected int minObservations() { return 5; }
+
+    @Override public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < 8 && i < a.samples.size(); i++)
+            for (int j = 0; j < 10 && j < v.samples.size(); j++)
+                best = Math.min(best, Geometry.reach(a.samples.get(i), v.samples.get(j)));
+        if (best == Double.MAX_VALUE || a.latest().exempt) return;
+        if (tally(a.id, best > 3.35, 10, 3))
+            ctx.emit(a, type(), (best - 3.2) / 1.0, 0.75, "reach:" + a.id + ':' + ctx.tick,
+                    "Golpes repetidos além do alcance vanilla", String.format("%.2f blocos", best));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/combat/VelocityDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.combat;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Vítima que praticamente não se desloca depois de receber golpes corpo a corpo. */
+public final class VelocityDetector extends AbstractDetector {
+    private final java.util.Map<java.util.UUID, PlayerSample> pending = new java.util.HashMap<java.util.UUID, PlayerSample>();
+    public VelocityDetector() { super(DetectorType.VELOCITY); }
+    @Override protected int minObservations() { return 5; }
+
+    @Override public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {
+        PlayerSample s = v.latest();
+        if (!s.wallAdjacent && !s.inWeb && !s.inLiquid && !s.sneaking && !s.riding && !s.exempt)
+            pending.put(v.id, s);
+    }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        PlayerSample from = pending.get(p.id), now = p.latest();
+        if (from == null || now.tick - from.tick < 8) return;
+        pending.remove(p.id);
+        if (p.lastReset > from.tick || now.wallAdjacent) return;
+        double moved = Math.hypot(now.x - from.x, now.z - from.z);
+        if (tally(p.id, moved < 0.12 && Math.abs(now.y - from.y) < 0.12, 6, 5))
+            ctx.emit(p, type(), 0.7, 0.55, "kb:" + p.id + ':' + ctx.tick,
+                    "Quase sem knockback em vários golpes", String.format("deslocamento %.2f", moved));
+    }
+
+    @Override public void forget(java.util.UUID id) { super.forget(id); pending.remove(id); }
+    @Override public void clear() { super.clear(); pending.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/miscellaneous/MiscUnobservable.java`:
+
+```java
+package com.anticheatdetector.detectors.miscellaneous;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** NOT_OBSERVABLE: não há dados no cliente; nunca gera evidência. O motivo está em DetectorType. */
+public final class MiscUnobservable extends AbstractDetector {
+    public MiscUnobservable(DetectorType type) { super(type); }
+    @Override public boolean hasEnoughData(java.util.UUID id) { return false; }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/AirJumpDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Inversão de queda para subida sem apoio. */
+public final class AirJumpDetector extends AbstractDetector {
+    public AirJumpDetector() { super(DetectorType.AIRJUMP); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        state(p.id).observations++;
+        PlayerSample a = p.samples.get(8), b = p.samples.get(4), c = p.latest();
+        if (a == null || p.movementExempt(ctx.tick)) return;
+        for (int i = 0; i <= 8; i++) {
+            PlayerSample s = p.samples.get(i);
+            if (s.groundBelow || s.inLiquid || s.liquidBelow || s.onLadder || s.inWeb || s.bouncyBelow) return;
+        }
+        if (a.y - b.y > 0.3 && c.y - b.y > 0.5 && cooldown(p.id, ctx.tick, 20) && tally(p.id, true, 3, 2))
+            ctx.emit(p, type(), 0.8, 0.7, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Novo salto em pleno ar", String.format("subiu %.2f após cair", c.y - b.y));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/FlyDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** No ar, sem apoio, sem cair. */
+public final class FlyDetector extends AbstractDetector {
+    public FlyDetector() { super(DetectorType.FLY); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        State st = state(p.id);
+        st.observations++;
+        PlayerSample s = p.latest(), old = p.samples.get(10);
+        boolean air = !s.groundBelow && !s.inLiquid && !s.liquidBelow && !s.onLadder && !s.inWeb;
+        if (!air || old == null || p.movementExempt(ctx.tick)) { st.streak = 0; return; }
+        st.streak = s.y - old.y > -0.25 ? st.streak + 1 : 0;
+        if (st.streak >= 24 && cooldown(p.id, ctx.tick, 60))
+            ctx.emit(p, type(), 0.85, 0.8, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Permanece no ar sem cair", String.format("variação de altura %.2f em 500 ms", s.y - old.y));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/JesusDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Caminhar sobre a superfície de líquidos. */
+public final class JesusDetector extends AbstractDetector {
+    public JesusDetector() { super(DetectorType.JESUS); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        State st = state(p.id);
+        st.observations++;
+        PlayerSample s = p.latest(), old = p.samples.get(5);
+        boolean on = old != null && s.liquidBelow && !s.groundBelow && !p.movementExempt(ctx.tick)
+                && Math.abs(s.y - old.y) < 0.15 && Math.hypot(s.x - old.x, s.z - old.z) > 0.4;
+        st.streak = on ? st.streak + 1 : 0;
+        if (st.streak >= 25 && cooldown(p.id, ctx.tick, 60))
+            ctx.emit(p, type(), 0.8, 0.75, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Caminha sobre líquido", "mais de 1,2 s na superfície");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/LongJumpDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Distância horizontal entre a decolagem e o pouso na mesma altura. */
+public final class LongJumpDetector extends AbstractDetector {
+    private final java.util.Map<java.util.UUID, PlayerSample> takeoff = new java.util.HashMap<java.util.UUID, PlayerSample>();
+    public LongJumpDetector() { super(DetectorType.LONGJUMP); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        state(p.id).observations++;
+        PlayerSample s = p.latest();
+        if (p.movementExempt(ctx.tick) || s.potion || s.iceBelow || s.bouncyBelow || s.inLiquid) {
+            takeoff.remove(p.id);
+            return;
+        }
+        PlayerSample from = takeoff.get(p.id);
+        if (s.groundBelow) {
+            takeoff.put(p.id, s);
+            if (from == null || s.tick - from.tick < 6) return;
+            double dist = Math.hypot(s.x - from.x, s.z - from.z);
+            if (dist > 6.5 && Math.abs(s.y - from.y) < 0.6 && tally(p.id, true, 3, 2))
+                ctx.emit(p, type(), 0.7, 0.6, "move:" + p.id + ':' + (ctx.tick / 40),
+                        "Saltos longos demais", String.format("%.1f blocos", dist));
+        }
+    }
+
+    @Override public void forget(java.util.UUID id) { super.forget(id); takeoff.remove(id); }
+    @Override public void clear() { super.clear(); takeoff.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/NoFallDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Declara onGround durante uma queda sem nenhum bloco abaixo. */
+public final class NoFallDetector extends AbstractDetector {
+    public NoFallDetector() { super(DetectorType.NOFALL); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        state(p.id).observations++;
+        PlayerSample s = p.latest(), old = p.samples.get(4);
+        if (old == null || !s.moved || p.movementExempt(ctx.tick)) return;
+        boolean falling = old.y - s.y > 1.2 && !s.groundBelow && !old.groundBelow && !s.inLiquid && !s.onLadder;
+        if (falling && tally(p.id, s.onGround, 8, 3))
+            ctx.emit(p, type(), 0.75, 0.7, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Informa estar no chão durante queda", String.format("caiu %.1f em 200 ms", old.y - s.y));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/PhaseDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Movimento por dentro de blocos sólidos. */
+public final class PhaseDetector extends AbstractDetector {
+    public PhaseDetector() { super(DetectorType.PHASE); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        State st = state(p.id);
+        st.observations++;
+        PlayerSample s = p.latest(), old = p.samples.get(10);
+        boolean in = old != null && s.insideSolid && !p.movementExempt(ctx.tick)
+                && Math.hypot(s.x - old.x, s.z - old.z) > 0.5;
+        st.streak = in ? st.streak + 1 : 0;
+        if (st.streak >= 10 && cooldown(p.id, ctx.tick, 80))
+            ctx.emit(p, type(), 0.8, 0.65, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Movimento dentro de bloco sólido", "mais de 500 ms");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/SpeedDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Deslocamento horizontal líquido por segundo, sustentado por várias janelas. */
+public final class SpeedDetector extends AbstractDetector {
+    public SpeedDetector() { super(DetectorType.SPEED); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        State st = state(p.id);
+        st.observations++;
+        PlayerSample now = p.latest(), old = p.samples.get(20);
+        if (old == null || p.movementExempt(ctx.tick)) { st.streak = 0; return; }
+        double bps = Math.hypot(now.x - old.x, now.z - old.z) * 20.0 / (now.tick - old.tick);
+        double limit = 9.0;
+        for (int i = 0; i <= 20; i++) {
+            PlayerSample s = p.samples.get(i);
+            if (s.iceBelow) limit = Math.max(limit, 13);
+            if (s.potion) limit = Math.max(limit, 13);
+        }
+        st.streak = bps > limit ? st.streak + 1 : 0;
+        if (st.streak >= 20 && cooldown(p.id, ctx.tick, 60))
+            ctx.emit(p, type(), (bps - limit) / 5 + 0.4, 0.75, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Velocidade horizontal acima do esperado", String.format("%.1f b/s (limite %.1f)", bps, limit));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/SpiderDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Sobe parede sem escada: ganho de altura maior que um pulo, encostado. */
+public final class SpiderDetector extends AbstractDetector {
+    public SpiderDetector() { super(DetectorType.SPIDER); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        state(p.id).observations++;
+        PlayerSample old = p.samples.get(16);
+        if (old == null || p.movementExempt(ctx.tick)) return;
+        for (int i = 0; i <= 16; i++) {
+            PlayerSample s = p.samples.get(i);
+            if (!s.wallAdjacent || s.onLadder || s.inLiquid || s.inWeb || s.bouncyBelow) return;
+            if (i < 16 && s.y < p.samples.get(i + 1).y - 0.01) return;
+        }
+        double rise = p.latest().y - old.y;
+        if (rise > 1.8 && !p.latest().groundBelow && cooldown(p.id, ctx.tick, 60))
+            ctx.emit(p, type(), 0.8, 0.7, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Escalada de parede sem escada", String.format("subiu %.1f blocos", rise));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/movement/StepDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.movement;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Sobe um bloco inteiro de uma vez, sem arco de pulo. */
+public final class StepDetector extends AbstractDetector {
+    public StepDetector() { super(DetectorType.STEP); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        state(p.id).observations++;
+        PlayerSample s = p.latest(), prev = p.samples.get(1);
+        if (prev == null || !s.moved || p.movementExempt(ctx.tick) || ctx.networkQuality < 0.7) return;
+        double rise = s.y - prev.y;
+        boolean step = rise > 0.9 && rise < 2.1 && s.onGround && prev.onGround && s.groundBelow
+                && prev.groundBelow && !s.onLadder && !s.inLiquid && !s.bouncyBelow;
+        if (step && tally(p.id, true, 4, 3))
+            ctx.emit(p, type(), 0.65, 0.6, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Subidas instantâneas de um bloco", String.format("%.2f em 50 ms", rise));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/network/BlinkDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.network;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Silêncio seguido de salto de posição com a própria conexão saudável. Evidência fraca. */
+public final class BlinkDetector extends AbstractDetector {
+    public BlinkDetector() { super(DetectorType.BLINK); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        State st = state(p.id);
+        st.observations++;
+        PlayerSample s = p.latest(), prev = p.samples.get(1);
+        if (prev == null) return;
+        if (!s.moved) { st.streak++; return; }
+        double jump = Math.hypot(s.x - prev.x, s.z - prev.z);
+        boolean blink = st.streak >= 20 && jump > 3.5 && ctx.networkQuality > 0.85 && !p.movementExempt(ctx.tick);
+        st.streak = 0;
+        if (blink && tally(p.id, true, 4, 2))
+            ctx.emit(p, type(), 0.5, 0.35, "move:" + p.id + ':' + (ctx.tick / 40),
+                    "Pausas seguidas de saltos de posição", String.format("%.1f blocos", jump));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/rotation/AimAssistDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.rotation;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Erro de mira quase constante enquanto o ângulo até o alvo muda bastante. Experimental. */
+public final class AimAssistDetector extends AbstractDetector {
+    private static final int N = 8;
+    private final java.util.Map<java.util.UUID, double[][]> data = new java.util.HashMap<java.util.UUID, double[][]>();
+    public AimAssistDetector() { super(DetectorType.AIMASSIST); }
+    @Override protected int minObservations() { return 8; }
+
+    @Override public void onHit(DetectionContext ctx, PlayerHistory a, PlayerHistory v, boolean critical) {
+        double[][] d = data.get(a.id);
+        if (d == null) data.put(a.id, d = new double[2][N]);
+        State s = state(a.id);
+        float error = Geometry.yawError(a.latest(), v.latest());
+        d[0][s.streak] = error;
+        d[1][s.streak] = Geometry.wrap(error + a.latest().yaw);
+        s.observations++;
+        if (++s.streak < N) return;
+        s.streak = 0;
+        double spread = Stats.stdDev(d[0], N), motion = Stats.stdDev(d[1], N);
+        if (spread < 1.6 && motion > 25)
+            ctx.emit(a, type(), 0.6, 0.5, "aim:" + a.id + ':' + ctx.tick,
+                    "Mira acompanha o alvo com precisão muito regular",
+                    String.format("desvio %.1f para variação de %.0f graus", spread, motion));
+    }
+
+    @Override public void forget(java.util.UUID id) { super.forget(id); data.remove(id); }
+    @Override public void clear() { super.clear(); data.clear(); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/rotation/InvalidRotationDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.rotation;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+public final class InvalidRotationDetector extends AbstractDetector {
+    public InvalidRotationDetector() { super(DetectorType.INVALID_ROTATION); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        State st = state(p.id);
+        st.observations++;
+        float pitch = p.latest().pitch;
+        if (Math.abs(pitch) > 92 && cooldown(p.id, ctx.tick, 100))
+            ctx.emit(p, type(), 1, 0.9, "pitch:" + p.id + ':' + ctx.tick,
+                    "Pitch impossível em um cliente normal", "pitch " + Math.round(pitch));
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/rotation/SnapDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.rotation;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Giro brusco no momento do ataque seguido de retorno à direção original. */
+public final class SnapDetector extends AbstractDetector {
+    public SnapDetector() { super(DetectorType.ROTATION_SNAP); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        state(p.id).observations++;
+        PlayerSample old = p.samples.get(8);
+        if (old == null) return;
+        float peak = 0;
+        boolean swung = false;
+        for (int i = 1; i < 8; i++) {
+            PlayerSample s = p.samples.get(i);
+            float d = Math.abs(Geometry.wrap(s.yaw - old.yaw));
+            if (d > peak) { peak = d; swung = p.swungWithin(s.tick + 1, 2); }
+        }
+        float back = Math.abs(Geometry.wrap(p.latest().yaw - old.yaw));
+        if (swung && peak > 100 && back < 8 && cooldown(p.id, ctx.tick, 9) && tally(p.id, true, 3, 2))
+            ctx.emit(p, type(), peak / 180.0, 0.65, "snap:" + p.id + ':' + ctx.tick,
+                    "Snaps de mira com retorno durante ataques", Math.round(peak) + " graus em menos de 400 ms");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/rotation/SpinDetector.java`:
+
+```java
+package com.anticheatdetector.detectors.rotation;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** Mesmo delta grande de yaw repetido muitas vezes (spinbot). */
+public final class SpinDetector extends AbstractDetector {
+    public SpinDetector() { super(DetectorType.SPIN); }
+
+    @Override public void onSample(DetectionContext ctx, PlayerHistory p) {
+        State s = state(p.id);
+        s.observations++;
+        PlayerSample now = p.latest(), prev = p.samples.get(2);
+        if (prev == null || now.tick % 2 != 0) return;
+        float delta = Geometry.wrap(now.yaw - prev.yaw);
+        s.streak = Math.abs(delta) > 30 && Math.abs(delta - s.value) < 1.5 ? s.streak + 1 : 0;
+        s.value = delta;
+        if (s.streak >= 20 && cooldown(p.id, ctx.tick, 200))
+            ctx.emit(p, type(), 0.7, 0.7, "spin:" + p.id + ':' + ctx.tick,
+                    "Rotação mecânica contínua", Math.round(delta) + " graus a cada 100 ms");
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/detectors/visual/VisualUnobservable.java`:
+
+```java
+package com.anticheatdetector.detectors.visual;
+
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.detectors.*;
+import com.anticheatdetector.tracking.*;
+
+/** NOT_OBSERVABLE: não há dados no cliente; nunca gera evidência. O motivo está em DetectorType. */
+public final class VisualUnobservable extends AbstractDetector {
+    public VisualUnobservable(DetectorType type) { super(type); }
+    @Override public boolean hasEnoughData(java.util.UUID id) { return false; }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/gui/InspectorScreen.java`:
+
+```java
+package com.anticheatdetector.gui;
+
+import com.anticheatdetector.analysis.DetectorType;
+import com.anticheatdetector.analysis.Evidence;
+import com.anticheatdetector.analysis.PlayerReport;
+import com.anticheatdetector.core.AsyncAnalyzer;
+import com.anticheatdetector.network.NetworkMonitor;
+import net.minecraft.client.gui.GuiScreen;
+import org.lwjgl.input.Mouse;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.*;
+
+/** Painel rolável de detalhes. ESC fecha (comportamento padrão de GuiScreen). */
+public final class InspectorScreen extends GuiScreen {
+    private final UUID id;
+    private final AsyncAnalyzer analyzer;
+    private final NetworkMonitor network;
+    private final List<String> lines = new ArrayList<String>();
+    private int scroll;
+    private PlayerReport shown;
+
+    public InspectorScreen(UUID id, AsyncAnalyzer analyzer, NetworkMonitor network) {
+        this.id = id; this.analyzer = analyzer; this.network = network;
+    }
+
+    @Override
+    public void drawScreen(int mouseX, int mouseY, float partialTicks) {
+        drawDefaultBackground();
+        int w = Math.min(360, width - 20), left = (width - w) / 2, top = 15, bottom = height - 15;
+        drawRect(left, top, left + w, bottom, 0xD0101010);
+        PlayerReport r = analyzer.reports().get(id);
+        if (r != null && r != shown) rebuild(shown = r, w - 16);
+        int visible = Math.max(1, (bottom - top - 12) / 10);
+        scroll = Math.max(0, Math.min(scroll, lines.size() - visible));
+        for (int i = 0; i < visible && scroll + i < lines.size(); i++)
+            fontRendererObj.drawStringWithShadow(lines.get(scroll + i), left + 8, top + 6 + i * 10, 0xE0E0E0);
+        super.drawScreen(mouseX, mouseY, partialTicks);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void rebuild(PlayerReport r, int w) {
+        lines.clear();
+        add("§l" + r.name, w);
+        add("UUID: " + r.id, w);
+        add("Pontuação: " + r.score + "/100  -  " + r.level.label, w);
+        add("Confiança da análise: " + Math.round(r.confidence * 100) + "%", w);
+        add("Tempo de observação: " + r.observedSeconds + " s", w);
+        add("Ping estimado: " + r.pingEstimate + " ms | TPS estimado: " + String.format("%.1f", network.tps()), w);
+        add("Suspeita indica padrão anormal, não prova de cheat.", w);
+        add("", w);
+        add("§eDetectores com anomalias", w);
+        for (Map.Entry<DetectorType, Integer> e : r.breakdown.entrySet())
+            add(e.getKey().display + ": " + e.getValue(), w);
+        add("", w);
+        add("§eEvidências recentes", w);
+        SimpleDateFormat time = new SimpleDateFormat("HH:mm:ss");
+        for (Evidence e : r.history) {
+            add("[" + time.format(new Date(e.timeMillis)) + "] " + e.type.display + " (" + e.strength() + ", conf. "
+                    + Math.round(e.confidence * 100) + "%)", w);
+            add("  " + e.description + ": " + e.data, w);
+            add("  §7" + e.context, w);
+            add("  §7Possível explicação: " + e.legitimate, w);
+        }
+        add("", w);
+        add("§eINCONCLUSIVE (poucos dados)", w);
+        StringBuilder sb = new StringBuilder();
+        for (DetectorType t : r.inconclusive) sb.append(t.display).append(", ");
+        add(sb.toString(), w);
+        add("", w);
+        add("§eNOT_OBSERVABLE pelo cliente", w);
+        for (DetectorType t : DetectorType.values())
+            if (!t.observable) add(t.display + ": §7" + t.limitation, w);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void add(String text, int w) {
+        if (text.isEmpty()) lines.add("");
+        else lines.addAll(fontRendererObj.listFormattedStringToWidth(text, w));
+    }
+
+    @Override
+    public void handleMouseInput() throws IOException {
+        super.handleMouseInput();
+        int wheel = Mouse.getEventDWheel();
+        if (wheel != 0) scroll -= Integer.signum(wheel) * 3;
+    }
+
+    @Override
+    public boolean doesGuiPauseGame() { return false; }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/network/NetworkMonitor.java`:
+
+```java
+package com.anticheatdetector.network;
+
+/** Estimativa de qualidade a partir do que o cliente recebe. Escrita pela thread de rede, lida pela principal. */
+public final class NetworkMonitor {
+    private volatile long lastPacket, lastTime, lastCorrection;
+    private volatile double tps = 20, jitter;
+
+    public void onPacket(long now) { lastPacket = now; }
+
+    /** S03TimeUpdate chega a cada 20 ticks do servidor. */
+    public void onTimeUpdate(long now) {
+        if (lastTime > 0) {
+            double interval = Math.max(1, now - lastTime);
+            tps = tps * 0.7 + Math.min(20, 20000 / interval) * 0.3;
+            jitter = jitter * 0.7 + Math.abs(interval - 1000) * 0.3;
+        }
+        lastTime = now;
+    }
+
+    public void onCorrection(long now) { lastCorrection = now; }
+
+    public boolean stalled(long now) { return lastPacket > 0 && now - lastPacket > 500; }
+
+    public double quality(long now) {
+        double q = 1;
+        q *= Math.max(0.3, Math.min(1, (tps - 8) / 11));
+        q *= Math.max(0.4, 1 - Math.max(0, jitter - 60) / 600);
+        if (now - lastCorrection < 3000) q *= 0.6;
+        return stalled(now) ? 0.1 : q;
+    }
+
+    public double tps() { return tps; }
+
+    public void reset() {
+        lastPacket = lastTime = lastCorrection = 0;
+        tps = 20;
+        jitter = 0;
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/network/PacketListener.java`:
+
+```java
+package com.anticheatdetector.network;
+
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelInboundHandlerAdapter;
+import net.minecraft.network.play.server.*;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/** Somente observa: enfileira referências e repassa todos os pacotes sem alteração. */
+public final class PacketListener extends ChannelInboundHandlerAdapter {
+    public final ConcurrentLinkedQueue<Object> queue = new ConcurrentLinkedQueue<Object>();
+    private final NetworkMonitor monitor;
+
+    public PacketListener(NetworkMonitor monitor) { this.monitor = monitor; }
+
+    @Override
+    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+        long now = System.currentTimeMillis();
+        monitor.onPacket(now);
+        if (msg instanceof S03PacketTimeUpdate) monitor.onTimeUpdate(now);
+        else if (msg instanceof S08PacketPlayerPosLook) monitor.onCorrection(now);
+        else if (msg instanceof S14PacketEntity || msg instanceof S18PacketEntityTeleport
+                || msg instanceof S0BPacketAnimation || msg instanceof S19PacketEntityStatus
+                || msg instanceof S23PacketBlockChange) queue.add(msg);
+        super.channelRead(ctx, msg);
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/notifications/NotificationManager.java`:
+
+```java
+package com.anticheatdetector.notifications;
+
+import com.anticheatdetector.analysis.Evidence;
+import com.anticheatdetector.analysis.PlayerReport;
+import com.anticheatdetector.config.Config;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.ScaledResolution;
+import java.util.*;
+
+public final class NotificationManager {
+    private static final class Toast {
+        String title, detail;
+        int color;
+        long expires;
+    }
+
+    private final LinkedList<Toast> toasts = new LinkedList<Toast>();
+    private final Map<UUID, Long> perPlayer = new HashMap<UUID, Long>();
+    private long last;
+
+    public void offer(Evidence e, PlayerReport r, Config c) {
+        Config.Notifications n = c.notifications;
+        long now = System.currentTimeMillis();
+        if (!n.enabled || r == null || r.score < n.minScore || !n.categories.contains(e.type.category)) return;
+        Long previous = perPlayer.get(e.player);
+        if (now - last < 3000 || (previous != null && now - previous < n.cooldownSeconds * 1000L)) return;
+        last = now;
+        perPlayer.put(e.player, now);
+        Toast t = new Toast();
+        t.title = r.name + " - " + e.type.display + " (" + r.score + ", conf. " + Math.round(e.confidence * 100) + "%)";
+        t.detail = e.description;
+        t.color = r.level.color;
+        t.expires = now + 5000;
+        toasts.add(t);
+        if (toasts.size() > 3) toasts.removeFirst();
+        if (n.sound) Minecraft.getMinecraft().thePlayer.playSound("random.orb", 0.4f, 0.8f);
+    }
+
+    public void render(Minecraft mc, ScaledResolution res) {
+        long now = System.currentTimeMillis();
+        int y = 6;
+        for (Iterator<Toast> it = toasts.iterator(); it.hasNext();) {
+            Toast t = it.next();
+            if (t.expires < now) {
+                it.remove();
+                continue;
+            }
+            int w = Math.max(mc.fontRendererObj.getStringWidth(t.title), mc.fontRendererObj.getStringWidth(t.detail)) + 10;
+            int x = res.getScaledWidth() - w - 4;
+            Gui.drawRect(x, y, x + w, y + 24, 0xC0000000);
+            mc.fontRendererObj.drawStringWithShadow(t.title, x + 5, y + 3, t.color);
+            mc.fontRendererObj.drawStringWithShadow(t.detail, x + 5, y + 14, 0xCCCCCC);
+            y += 28;
+        }
+    }
+
+    public void clear() {
+        toasts.clear();
+        perPlayer.clear();
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/rendering/HudRenderer.java`:
+
+```java
+package com.anticheatdetector.rendering;
+
+import com.anticheatdetector.analysis.Level;
+import com.anticheatdetector.analysis.PlayerReport;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.network.NetworkMonitor;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.GlStateManager;
+import java.util.Collection;
+
+public final class HudRenderer {
+    public void render(Minecraft mc, Collection<PlayerReport> reports, Config.Hud cfg,
+            NetworkMonitor network, boolean packets) {
+        int[] count = new int[Level.values().length];
+        PlayerReport top = null;
+        for (PlayerReport r : reports) {
+            count[r.level.ordinal()]++;
+            if (r.score > 0 && (top == null || r.score > top.score)) top = r;
+        }
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(cfg.x, cfg.y, 0);
+        GlStateManager.scale(cfg.scale, cfg.scale, 1);
+        int y = line(mc, "AntiCheat Detector: " + reports.size() + " analisados", 0xFFFFFF, 0);
+        if (cfg.counts)
+            for (Level l : Level.values()) y = line(mc, l.label + ": " + count[l.ordinal()], l.color, y);
+        if (cfg.topSuspect && top != null) {
+            y = line(mc, "Mais suspeito: " + top.name + " (" + top.score + ")", top.level.color, y);
+            if (top.top() != null) y = line(mc, "Categoria: " + top.top().display, top.level.color, y);
+        }
+        if (cfg.status) {
+            String status = !packets ? "sem pacotes (reconecte)" : network.stalled(System.currentTimeMillis())
+                    ? "rede interrompida" : String.format("TPS estimado %.1f", network.tps());
+            line(mc, "Sistema: " + status, 0xAAAAAA, y);
+        }
+        GlStateManager.popMatrix();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    private int line(Minecraft mc, String text, int color, int y) {
+        mc.fontRendererObj.drawStringWithShadow(text, 0, y, color);
+        return y + 10;
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/rendering/IndicatorRenderer.java`:
+
+```java
+package com.anticheatdetector.rendering;
+
+import com.anticheatdetector.analysis.DetectorType;
+import com.anticheatdetector.analysis.Level;
+import com.anticheatdetector.analysis.PlayerReport;
+import com.anticheatdetector.config.Config;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.entity.player.EntityPlayer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Texto em billboard acima da cabeça. */
+public final class IndicatorRenderer {
+    private final List<String> lines = new ArrayList<String>(4);
+
+    public void render(Minecraft mc, Map<UUID, PlayerReport> reports, Config.Rendering cfg, float pt) {
+        RenderManager rm = mc.getRenderManager();
+        double max = cfg.maxDistance;
+        for (EntityPlayer p : mc.theWorld.playerEntities) {
+            PlayerReport r = reports.get(p.getUniqueID());
+            if (r == null || p == mc.thePlayer || p.isDead || p.isInvisible()
+                    || mc.thePlayer.getDistanceSqToEntity(p) > max * max) continue;
+            if (!cfg.showLegit && (r.level == Level.LEGIT || r.level == Level.INCONCLUSIVE)) continue;
+
+            lines.clear();
+            lines.add("[" + r.level.label + "] " + r.name);
+            int n = 0;
+            for (Map.Entry<DetectorType, Integer> e : r.breakdown.entrySet()) {
+                if (n++ == 2) break;
+                String word = e.getValue() >= 40 ? "elevada" : e.getValue() >= 20 ? "moderada" : "baixa";
+                lines.add(e.getKey().display + ": suspeita " + word);
+            }
+            if (r.level != Level.INCONCLUSIVE) lines.add("Score: " + r.score + "/100");
+
+            double x = p.lastTickPosX + (p.posX - p.lastTickPosX) * pt - rm.viewerPosX;
+            double y = p.lastTickPosY + (p.posY - p.lastTickPosY) * pt - rm.viewerPosY + p.height + 0.75;
+            double z = p.lastTickPosZ + (p.posZ - p.lastTickPosZ) * pt - rm.viewerPosZ;
+            draw(mc, rm, x, y, z, cfg, r.level.color);
+        }
+    }
+
+    private void draw(Minecraft mc, RenderManager rm, double x, double y, double z, Config.Rendering cfg, int color) {
+        float scale = 0.025f * cfg.scale;
+        GlStateManager.pushMatrix();
+        GlStateManager.translate((float) x, (float) y, (float) z);
+        GlStateManager.rotate(-rm.playerViewY, 0, 1, 0);
+        GlStateManager.rotate(mc.gameSettings.thirdPersonView == 2 ? -rm.playerViewX : rm.playerViewX, 1, 0, 0);
+        GlStateManager.scale(-scale, -scale, scale);
+        GlStateManager.disableLighting();
+        GlStateManager.depthMask(false);
+        if (cfg.throughWalls) GlStateManager.disableDepth();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(770, 771, 1, 0);
+
+        int line = mc.fontRendererObj.FONT_HEIGHT + 1;
+        int top = -line * lines.size();
+        for (int i = 0; i < lines.size(); i++) {
+            String text = lines.get(i);
+            int half = mc.fontRendererObj.getStringWidth(text) / 2;
+            Gui.drawRect(-half - 2, top + i * line - 1, half + 2, top + (i + 1) * line - 1, 0x60000000);
+            GlStateManager.enableBlend();
+            mc.fontRendererObj.drawString(text, -half, top + i * line, 0xFF000000 | color);
+        }
+
+        if (cfg.throughWalls) GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableLighting();
+        GlStateManager.disableBlend();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        GlStateManager.popMatrix();
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/tracking/PlayerHistory.java`:
+
+```java
+package com.anticheatdetector.tracking;
+
+import java.util.UUID;
+
+/** Perfil de um jogador; pertence exclusivamente à thread de análise. */
+public final class PlayerHistory {
+    public static final long NEVER = -100000;
+    public final UUID id;
+    public final RingBuffer<PlayerSample> samples = new RingBuffer<PlayerSample>(100);
+    public final RingBuffer<Long> swings = new RingBuffer<Long>(16);
+    public long firstSeen, lastSeen, lastHurt = NEVER, lastReset = NEVER;
+    public int observedTicks;
+
+    public PlayerHistory(UUID id, long tick) {
+        this.id = id;
+        firstSeen = lastSeen = tick;
+    }
+
+    public PlayerSample latest() { return samples.get(0); }
+
+    public void add(PlayerSample s) {
+        PlayerSample last = latest();
+        if (last != null) {
+            double dx = s.x - last.x, dy = s.y - last.y, dz = s.z - last.z;
+            // Teleporte, respawn ou lacuna de observação: não comparar posições antigas.
+            if (s.tick - last.tick > 5 || dx * dx + dz * dz > 36 || Math.abs(dy) > 8) {
+                samples.clear();
+                swings.clear();
+                lastReset = s.tick;
+            }
+        }
+        samples.add(s);
+        lastSeen = s.tick;
+        observedTicks++;
+    }
+
+    public boolean swungWithin(long tick, int before) {
+        for (int i = 0; i < swings.size(); i++) {
+            long t = swings.get(i);
+            if (t <= tick && tick - t <= before) return true;
+        }
+        return false;
+    }
+
+    /** Situações em que a física normal não se aplica. */
+    public boolean movementExempt(long tick) {
+        PlayerSample s = latest();
+        return s == null || s.exempt || s.riding || tick - lastHurt < 40 || tick - lastReset < 40;
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/tracking/PlayerSample.java`:
+
+```java
+package com.anticheatdetector.tracking;
+
+import java.util.UUID;
+
+/** Snapshot de um jogador em um tick. Depois de entregue à thread de análise não é mais alterado. */
+public final class PlayerSample {
+    public UUID id;
+    public String name;
+    public int entityId, pingEstimate = -1;
+    public long tick;
+    /** Última posição enviada pelo servidor (pés), não a posição interpolada. */
+    public double x, y, z;
+    public float yaw, pitch;
+    /** Flag onGround declarada nos pacotes de movimento. */
+    public boolean onGround;
+    public boolean groundBelow, liquidBelow, inLiquid, onLadder, inWeb, iceBelow, bouncyBelow,
+            wallAdjacent, insideSolid, potion, sneaking, riding, exempt, usingBowOrFood, moved;
+
+    public double eyeY() { return y + (sneaking ? 1.54 : 1.62); }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/tracking/RingBuffer.java`:
+
+```java
+package com.anticheatdetector.tracking;
+
+/** Buffer circular de tamanho fixo. get(0) é o elemento mais recente. */
+public final class RingBuffer<T> {
+    private final Object[] data;
+    private int head, size;
+
+    public RingBuffer(int capacity) { data = new Object[capacity]; }
+
+    public void add(T value) {
+        data[head] = value;
+        head = (head + 1) % data.length;
+        if (size < data.length) size++;
+    }
+
+    @SuppressWarnings("unchecked")
+    public T get(int age) {
+        if (age < 0 || age >= size) return null;
+        return (T) data[(head - 1 - age + data.length * 2) % data.length];
+    }
+
+    public int size() { return size; }
+
+    public void clear() {
+        java.util.Arrays.fill(data, null);
+        head = size = 0;
+    }
+}
+
+```
+
+`src/main/java/com/anticheatdetector/tracking/TickFrame.java`:
+
+```java
+package com.anticheatdetector.tracking;
+
+import com.anticheatdetector.config.Config;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Tudo o que a thread principal observou em um tick. */
+public final class TickFrame {
+    public long tick;
+    public UUID localId;
+    public Config config;
+    /** 0..1: qualidade estimada da rede. */
+    public double networkQuality = 1;
+    public boolean stalled;
+    public final List<PlayerSample> players = new ArrayList<PlayerSample>();
+    public final List<UUID> swings = new ArrayList<UUID>();
+    public final List<UUID> hurts = new ArrayList<UUID>();
+    /** Vítimas que receberam a animação de golpe crítico. */
+    public final List<UUID> crits = new ArrayList<UUID>();
+    /** Blocos sólidos que surgiram: {x, y, z}. */
+    public final List<int[]> placements = new ArrayList<int[]>();
+}
+
+```
+
+`src/main/java/com/anticheatdetector/utils/Targeting.java`:
+
+```java
+package com.anticheatdetector.utils;
+
+import com.anticheatdetector.analysis.PlayerReport;
+import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.Vec3;
+import java.util.Map;
+import java.util.UUID;
+
+public final class Targeting {
+    private Targeting() {}
+
+    /** Jogador analisado mais próximo sob a mira. */
+    public static PlayerReport lookedAt(Minecraft mc, Map<UUID, PlayerReport> reports, double range) {
+        Vec3 eye = mc.thePlayer.getPositionEyes(1f), look = mc.thePlayer.getLook(1f);
+        Vec3 end = eye.addVector(look.xCoord * range, look.yCoord * range, look.zCoord * range);
+        PlayerReport best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (EntityPlayer p : mc.theWorld.playerEntities) {
+            PlayerReport r = reports.get(p.getUniqueID());
+            if (p == mc.thePlayer || r == null) continue;
+            MovingObjectPosition hit = p.getEntityBoundingBox().expand(0.3, 0.3, 0.3).calculateIntercept(eye, end);
+            if (hit != null && eye.distanceTo(hit.hitVec) < bestDistance) {
+                bestDistance = eye.distanceTo(hit.hitVec);
+                best = r;
+            }
+        }
+        return best;
+    }
+}
+
+```
+
+`src/main/resources/assets/anticheatdetector/lang/en_US.lang`:
+
+```lang
+key.anticheatdetector.inspect=Inspect player
+
+```
+
+`src/main/resources/assets/anticheatdetector/lang/pt_BR.lang`:
+
+```lang
+key.anticheatdetector.inspect=Inspecionar jogador
+
+```
+
+`src/main/resources/mcmod.info`:
+
+```info
+[{
+  "modid": "anticheatdetector",
+  "name": "AntiCheat Detector",
+  "description": "Indica, no cliente, comportamentos compativeis com cheats. Suspeita nao e prova.",
+  "version": "1.0",
+  "mcversion": "1.8.9",
+  "authorList": []
+}]
+
+```
+
+`test/CoreTests.java`:
+
+```java
+import com.anticheatdetector.analysis.*;
+import com.anticheatdetector.config.Config;
+import com.anticheatdetector.tracking.*;
+import java.util.UUID;
+
+/** Testes do núcleo sem Minecraft: java -cp out CoreTests */
+public class CoreTests {
+    static final UUID A = new UUID(0, 1), B = new UUID(0, 2);
+    static int failures;
+
+    static void check(boolean ok, String what) {
+        System.out.println((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) failures++;
+    }
+
+    static PlayerSample sample(UUID id, long t, double x, double y, double z) {
+        PlayerSample s = new PlayerSample();
+        s.id = id; s.name = id.toString(); s.tick = t; s.x = x; s.y = y; s.z = z;
+        s.onGround = s.groundBelow = s.moved = true;
+        return s;
+    }
+
+    interface Scenario { void fill(TickFrame f, int t); }
+
+    static PlayerReport run(Scenario sc, int ticks) {
+        Config c = new Config().sanitize();
+        AnalysisEngine engine = new AnalysisEngine(c);
+        AnalysisEngine.Result r = null;
+        for (int t = 1; t <= ticks; t++) {
+            TickFrame f = new TickFrame();
+            f.tick = t; f.config = c;
+            sc.fill(f, t);
+            r = engine.process(f);
+        }
+        return r.reports.get(A);
+    }
+
+    static Evidence ev(DetectorType type, long tick, String key) {
+        return new Evidence(A, type, 1, 0.95, tick, key, "d", "", "");
+    }
+
+    public static void main(String[] args) {
+        RingBuffer<Integer> rb = new RingBuffer<Integer>(3);
+        for (int i = 1; i <= 5; i++) rb.add(i);
+        check(rb.size() == 3 && rb.get(0) == 5 && rb.get(2) == 3 && rb.get(3) == null, "buffer circular");
+
+        SuspicionEngine s = new SuspicionEngine();
+        s.add(ev(DetectorType.FLY, 0, "a"));
+        int one = s.score(A, 0, 90);
+        check(one > 0 && one < 50, "uma evidência não passa de SUSPECT: " + one);
+        check(!s.add(ev(DetectorType.SPEED, 0, "a")), "mesmo evento não duplica");
+        for (int i = 0; i < 40; i++) s.add(ev(DetectorType.FLY, 0, "f" + i));
+        check(s.score(A, 0, 90) <= 65, "um só detector limitado a 65");
+        for (int i = 0; i < 20; i++) {
+            s.add(ev(DetectorType.REACH, 0, "r" + i));
+            s.add(ev(DetectorType.INVALID_ROTATION, 0, "p" + i));
+        }
+        int many = s.score(A, 0, 90);
+        check(many >= 80 && many <= 100, "categorias independentes chegam a VERY HIGH: " + many);
+        check(s.score(A, 20 * 900, 90) < 20, "decaimento temporal");
+
+        PlayerReport walk = run(new Scenario() {
+            public void fill(TickFrame f, int t) { f.players.add(sample(A, t, t * 0.28, 64, 0)); }
+        }, 400);
+        check(walk.score == 0 && walk.level == Level.LEGIT, "sprint normal é LEGIT");
+
+        PlayerReport young = run(new Scenario() {
+            public void fill(TickFrame f, int t) { f.players.add(sample(A, t, 0, 64, 0)); }
+        }, 40);
+        check(young.level == Level.INCONCLUSIVE, "pouco tempo é INCONCLUSIVE");
+
+        PlayerReport speed = run(new Scenario() {
+            public void fill(TickFrame f, int t) { f.players.add(sample(A, t, t * 0.8, 64, 0)); }
+        }, 200);
+        check(speed.breakdown.containsKey(DetectorType.SPEED), "detecta Speed");
+
+        PlayerReport fly = run(new Scenario() {
+            public void fill(TickFrame f, int t) {
+                PlayerSample p = sample(A, t, t * 0.2, 80, 0);
+                p.onGround = p.groundBelow = false;
+                f.players.add(p);
+            }
+        }, 200);
+        check(fly.breakdown.containsKey(DetectorType.FLY), "detecta Fly");
+
+        Scenario reach = new Scenario() {
+            public void fill(TickFrame f, int t) {
+                PlayerSample a = sample(A, t, 0, 64, 0);
+                f.players.add(a);
+                f.players.add(sample(B, t, 0, 64, 4.8));
+                if (t % 12 == 0) { f.swings.add(A); f.hurts.add(B); }
+            }
+        };
+        check(run(reach, 200).breakdown.containsKey(DetectorType.REACH), "detecta Reach");
+
+        PlayerReport fair = run(new Scenario() {
+            public void fill(TickFrame f, int t) {
+                f.players.add(sample(A, t, 0, 64, 0));
+                f.players.add(sample(B, t, 0, 64, 2.8));
+                if (t % 12 == 0) { f.swings.add(A); f.hurts.add(B); }
+            }
+        }, 400);
+        check(fair.score == 0, "combate legítimo não pontua: " + fair.breakdown);
+
+        PlayerReport lag = run(new Scenario() {
+            public void fill(TickFrame f, int t) {
+                f.stalled = true;
+                f.players.add(sample(A, t, t * 0.8, 64, 0));
+            }
+        }, 200);
+        check(lag.score == 0, "rede interrompida não acusa");
+
+        System.out.println(failures == 0 ? "TODOS PASSARAM" : failures + " FALHA(S)");
+        System.exit(failures == 0 ? 0 : 1);
+    }
+}
+
+```
