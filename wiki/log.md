@@ -1,4 +1,5 @@
 
+- 2026-12-14: Ingested description:labj1987/neural-forge, created neural-forge entity, updated graphics-api overview and compatibility-layer concept
 - 2026-12-14: Ingested readme:categories, refreshed README category overviews and updated cheat, anti-cheat, and vulkan metrics (Cheat to 3347, Anti-Cheat to 1054, Vulkan to 16)
 - 2026-12-14: Ingested description:SamuelTulach/obfuscator-samples, created obfuscator-samples entity, updated vmprotect and control-flow-flattening concepts
 - 2026-12-14: Ingested description:hammackj/eqwire, created eqwire entity, updated game-network and game-hacking overviews
