@@ -8,7 +8,8 @@ sources:
   - wiki/sources/descriptions/Retro-is-here__WABM.md
   - wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md
   - wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md
-updated: 2026-12-13
+  - wiki/sources/descriptions/lab313ru__ida_leftovers.md
+updated: 2026-12-14
 confidence: medium
 ---
 # Static Analysis
@@ -23,3 +24,4 @@ Static analysis is a method of computer program debugging that is done by examin
 - [[wabm]] is an IDA Pro plugin and static analysis tool that automatically analyzes Windows API usage patterns to detect techniques like process injection, hollowing, and persistence. (source: wiki/sources/descriptions/Retro-is-here__WABM.md)
 - [[ida-rtti]] is an IDA Pro plugin that reconstructs C++ classes from RTTI for MSVC and Itanium ABIs, identifying class hierarchies and virtual tables. (source: wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md)
 - [[flirt-loader]] is a Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
+- [[ida-leftovers]] is an IDAPython plugin for IDA Pro 9.5+ that helps reverse engineers and ROM hackers identify unreferenced functions, unreferenced data, loose instructions, and code with no execution path in binary databases. (source: wiki/sources/descriptions/lab313ru__ida_leftovers.md)
