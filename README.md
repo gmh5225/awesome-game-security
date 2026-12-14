@@ -5088,6 +5088,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Fakih-Hamid/anti-cheat-integrity-prototype [Windows usermode integrity monitor: periodic VirtualQueryEx/ReadProcessMemory executable-region scans, Authenticode verification of loaded modules, and heuristic cheat verdicts with a signature database]
 - https://github.com/amandykovxd/anticheat [Hybrid Ring 0/3 Windows process-integrity telemetry: WDM callbacks, user-mode memory scanner, versioned IOCTL ABI, and tamper-evident JSONL]
 - https://github.com/nikitaxyxz/aegis-anti-cheat [Windows kernel-driver anti-cheat (Aegis.sys) with handle ACL filtering, user-mode policy service, and in-game client SDK for integrity and debugger checks]
+- https://github.com/spoon0x/anticheat_driver [A Windows kernel anti-cheat driver paired with a usermode game, implementing detection techniques and VM/obfuscation inspired by BattlEye and EAC.]
 - https://github.com/matinsanei/Chornobyl-Recall [STALKER 2 UE5.5 hardcore BR mod scaffold with Launcher-AntiCheat and Ring-0 ObRegisterCallbacks driver stripping external process/thread access]
 - https://github.com/violetweather/Certael [Server-authoritative open-source anti-cheat framework with Godot/Unity/Unreal adapters]
 - https://github.com/khshaikh123/gtag-anti-enhancement [Server-authoritative Unity VR anti-cheat for gorilla locomotion: ballistic movement checks, config integrity hash, graduated bans, and replay/stale-packet rejection]
