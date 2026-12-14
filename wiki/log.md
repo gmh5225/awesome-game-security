@@ -76,3 +76,4 @@
 - 2026-12-10: Ingested description:rhinkcaff/The-Void
 - 2026-12-10: Ingested description:mrexodia/driver_unpacking
 - 2026-12-10: Ingested description:cocomelonc/unaot
+- 2026-12-14: Ingested description:ByeTheng/ModernWarfare2-Cpp-External, updated modernwarfare2-cpp-external entity and present-hook concept
