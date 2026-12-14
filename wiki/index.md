@@ -134,6 +134,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [BadEye](entities/badeye.md) — BE handle-access assumption bypass (C++ memory analysis; EPROCESS→MmCopyVirtualMemory; gmh5225; cheat / explore anticheat system:be)
 - [bad-io-uring](entities/bad-io-uring.md) — Android io_uring kernel privesc PoC (Markakd; C/NDK; Pixel 6 root; per-device exploit variants; boot-image unpack + kallsyms helper; kernel security research; cheat / Root for Pixel 6)
 - [bad-query](entities/bad-query.md) — iOS 26–27 sandbox-escape PoC (Xcode; app/daemon/App Group/system-container path access; container isolation research; forcequitOS)
+- [BadScoutWatcher](entities/badscoutwatcher.md) — BepInEx client/host-side anti-cheat mod for PEAK (C# / Harmony runtime patching, movement validation, RPC shields, Steam ID scrambling; Amjad611; Open Source Anti Cheat System / Unity)
 - [bagbak](entities/bagbak.md) — iOS Frida app decrypt/dump to IPA CLI; Node.js/TypeScript; extensions and embedded frameworks; USB/remote jailbroken devices; deprecated; bagbak@5 needs Frida 17 (ChiChou; cheat / Frida)
 - [badlion-logger](entities/badlion-logger.md) — KiFilterFiberContext PoC kernel logger for AC driver observation (IAT hooks on image-load callbacks; VMProtect-virtualized target; C++; driver-level monitoring research)
 - [BaiZe](entities/baize.md) — Magisk/KernelSU/APatch graded cache, log, APK-residue, and deep junk cleanup (Kotlin/C; risk tiers, quarantine)
