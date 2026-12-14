@@ -16,6 +16,7 @@ sources:
   - wiki/sources/descriptions/tamler__phontrol.md
   - wiki/sources/descriptions/alfaragatak87__android-root-playbook.md
   - wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md
+  - wiki/sources/descriptions/yuw868349-commits__intercidona.md
 updated: 2026-12-14
 confidence: high
 ---
@@ -47,7 +48,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
 
-*   **Emulators:** While useful for development, emulators can also be used to bypass anti-cheat systems. Mobile-specific emulators include Android Emulator, iOS Emulator, and specialized OS environments like [[harmonyos]] for guest inspection and tracing (source: wiki/sources/descriptions/keowu__HarmonyOS.md), or app containers like [[ipabox]] which run decrypted iOS apps on Android natively (source: wiki/sources/descriptions/wkbin__IpaBox.md).
+*   **Emulators:** While useful for development, emulators can also be used to bypass anti-cheat systems. Mobile-specific emulators include Android Emulator, iOS Emulator, and specialized OS environments like [[harmonyos]] for guest inspection and tracing (source: wiki/sources/descriptions/keowu__HarmonyOS.md), or app containers like [[ipabox]] which run decrypted iOS apps on Android natively (source: wiki/sources/descriptions/wkbin__IpaBox.md). Specifically, high-fidelity virtualization platforms like [[intercidona]] leverage KVM microVMs, a real GKI kernel, and an EL2-level runtime on ARM64 Linux to project undetectable device personas, successfully bypassing anti-virtualization and hardware fingerprinting checks (source: wiki/sources/descriptions/yuw868349-commits__intercidona.md).
     *   **Windows Subsystem for Android (WSA):** A highly customized Android runner on Windows used both for testing and bypass experiments. Modern builds include:
         *   `wsa-next`: AOSP Android 15 images for WSA 2407 on Windows 11 with a C++23 installer, Google Play, ARM64 ndk_translation, and root authorization via Windows Hello.
         *   `WSA-AOSP`: Unofficial builds with Android 17 AOSP, Linux 6.18 kernel, Google Play, and optional Magisk/KernelSU root integrations.
