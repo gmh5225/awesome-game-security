@@ -1982,6 +1982,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [guard-game](entities/guard-game.md) — Node.js zero-deps engine-agnostic server-side AC (world-profile movement/action validation; speed/jump/teleport/fly/hover, packet flood, timestamp/sequence spoofing, item/quest abuse; strike ladder + admin API; TCP JSON + HTTP ingest; optional HMAC; Unity/Godot/Roblox/JS SDKs; Docker; Parko-Developer; Anti Cheat / Open Source Anti Cheat System)
 - [guardian-rs](entities/guardian-rs.md) — Rust x86-64 code/PE virtualizer (three-component VM obfuscation; AC Obfuscation Engine `[VM]`)
 - [Guise](entities/guise.md) — Lecheeel LSPosed/libxposed Android device-profile spoofer (Kotlin/Compose; per-app build fingerprint, identifiers, SIM/cellular, GNSS/Wi‑Fi/BLE replay, virtual camera; Android 10–17; game-security fingerprint research)
+- [Guitar Protector](entities/guitar-protector.md) — commercial-grade code protector and virtualizer for x86-64 PE binaries; iced-x86 IR lifting, randomized VM bytecode, metamorphic mutation, MBA obfuscation, IAT stripping, anti-debugging (shealtieltehumim-prog; reverse-engineering / anti-cheat)
 - [gdb-mcp](entities/gdb-mcp.md) — lightweight GDB MCP (FastMCP + SSE; gdb-command proxy; breakpoints / memory / step)
 - [gdbghidra](entities/gdbghidra.md) — live GDB ↔ Ghidra bridge (Python client + Java extension; cursor/stack sync, register propagation, breakpoints, relocations; Comsecuris; GDB session)
 - [gdbserver9x](entities/gdbserver9x.md) — GDB RSP stub for 32-bit Win98SE/XP (VC6; Binary Ninja adapter)

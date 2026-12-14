@@ -27,6 +27,7 @@ sources:
   - wiki/sources/descriptions/RTSBlood__argus-minecraft-anticheat.md
   - wiki/sources/descriptions/IMJNMHTODRLA__SimpleAntiCheat.md
   - wiki/sources/descriptions/tankol2015-hue__Delta-Anticheat-CS2.md
+  - wiki/sources/descriptions/shealtieltehumim-prog__guitar-protector.md
 updated: 2026-12-13
 confidence: high
 ---
@@ -64,7 +65,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Compile Time Protections:** Implementing security measures during the compilation process, which can include Anti-Cheat Programming techniques.
 *   **Shellcode Engine & Tricks:** Using dynamic shellcode and advanced execution tricks to evade detection.
 *   **Screenshot Anti-Cheat:** Capturing screenshots to verify legitimate gameplay and detect visual cheats.
-*   **Binary Packer, CLR Protection, Anti Disassembly, Sample Unpacker:** Techniques for protecting and analyzing packed/obfuscated binaries.
+*   **Binary Packer, CLR Protection, Anti Disassembly, Sample Unpacker:** Techniques for protecting and analyzing packed/obfuscated binaries. This includes commercial-grade code protectors and virtualizers like [[guitar-protector]] (shealtieltehumim-prog) which lifts native machine code into randomized bytecode executed by custom virtual machines, integrating metamorphic mutation, mixed-boolean-arithmetic (MBA) obfuscation, and heavy anti-debugging to secure compiled PE files (source: wiki/sources/descriptions/shealtieltehumim-prog__guitar-protector.md).
 *   **Encrypt Variable, Lazy Importer:** Methods for protecting game data and code. This includes client-side memory masking toolkits like [[memward]] designed to mask variables in Unity/C# games with per-instance dynamic keys and checksums (source: wiki/sources/descriptions/amandykovxd__memward.md).
 *   **Shellcode Engine & Tricks, Obfuscation Engine:** Advanced techniques for code obfuscation and execution.
 
