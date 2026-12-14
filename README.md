@@ -1028,6 +1028,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Ltz-lab/wow-live [Capture and decrypt WoW world traffic from the stock client; combat/radar JSON feeds, rotation overlay, and MCP—no process injection]
 - https://github.com/JamesLunaa/a2meter [Passive Aion 2 combat meter for Windows: Npcap packet capture, protocol parsing, overlay UI, and documented traffic format]
 - https://github.com/agvmdsa/QuestKeeper [Read-only Windows AdventureQuest Worlds companion that captures local client traffic via Npcap and parses character, faction, and inventory data]
+- https://github.com/hammackj/eqwire [A Rust-based EverQuest packet capture tool that parses live network traffic and stores game data into local SQLite databases.]
 
 > SpeedHack
 - https://github.com/absoIute/Speedhack
@@ -3314,6 +3315,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Zpes/mouse-input-injection [NtUserInjectMouseInput]
 - https://github.com/gmh5225/Overwatch-1-cheat-source [NtUserInjectMouseInput]
 - https://github.com/gmh5225/NtUserInjectMouseInput-syscall [NtUserInjectMouseInput SYSCALL]
+- https://github.com/ByeTheng/ModernWarfare2-Cpp-External [A C++ external hack for Modern Warfare 2 providing aimbot, wallhack, ESP, and radar features using native DirectX rendering.]
 - https://github.com/gmh5225/ClickPic [OpenCV + Triggerbot]
 - https://github.com/gmh5225/OpenCV-SmartAimBot [OpenCV + Triggerbot]
 - https://github.com/Lexikos/AutoHotkey_L
@@ -5056,6 +5058,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/bobrykmv-lgtm/ChaosAntiCheat [An open-source Minecraft server anti-cheat plugin for Spigot/Paper, featuring packet/channel checks, combat reach/angle checks, click speed checks, and illegal block-break validation.]
 - https://github.com/ggb7891666/gediaoAC [Minecraft 1.8.8 Spigot/Paper lightweight HvH server-side anti-cheat plugin written in Java, checking reach, CPS, speed, flight, velocity, and packet anomalies.]
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
+- https://github.com/luisrenatomkt/AntiCheatDetector [A client-side Minecraft Forge 1.8.9 mod that models nearby players and flags combat and movement cheats using motion heuristics and suspicion decay.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
