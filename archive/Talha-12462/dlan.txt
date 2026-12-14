@@ -1,0 +1,496 @@
+Project Path: arc_Talha-12462_dlan_h6gnpjro
+
+Source Tree:
+
+```txt
+arc_Talha-12462_dlan_h6gnpjro
+├── coordinator
+│   └── main.py
+├── edge
+│   ├── cheat_detection.py
+│   ├── config.py
+│   ├── consensus.py
+│   ├── main.py
+│   └── reporter.py
+├── pytest.ini
+├── requirements.txt
+├── shared
+│   └── models.py
+└── tests
+    ├── test_consensus.py
+    └── test_detection.py
+
+```
+
+`coordinator/main.py`:
+
+```py
+import os
+import time
+from collections import Counter
+from typing import List
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
+
+API_KEY = os.getenv("API_KEY", "dev-key")
+HEARTBEAT_TIMEOUT = 10  # seconds before a node counts as down
+
+app = FastAPI(title="DLAN Coordinator")
+reports = []
+heartbeats = {}
+leaderboard = Counter()
+
+
+class CheatReport(BaseModel):
+    node: str
+    player: str
+    rules: List[str]
+    time: float
+
+
+class Heartbeat(BaseModel):
+    node: str
+
+
+def check_key(key: str):
+    if key != API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+
+@app.get("/health")
+def health():
+    return {"service": "coordinator", "status": "ok"}
+
+
+@app.post("/report")
+def report(r: CheatReport, x_api_key: str = Header(default="")):
+    check_key(x_api_key)
+    reports.append(r.model_dump())
+    leaderboard[r.player] += 1
+    return {"status": "logged"}
+
+
+@app.post("/heartbeat")
+def heartbeat(h: Heartbeat, x_api_key: str = Header(default="")):
+    check_key(x_api_key)
+    heartbeats[h.node] = time.time()
+    return {"status": "ok"}
+
+
+@app.get("/nodes")
+def nodes():
+    now = time.time()
+    return [
+        {
+            "node": n,
+            "alive": now - t < HEARTBEAT_TIMEOUT,
+            "seconds_since_heartbeat": round(now - t, 1),
+        }
+        for n, t in heartbeats.items()
+    ]
+
+
+@app.get("/leaderboard")
+def get_leaderboard():
+    return [{"player": p, "cheats": c} for p, c in leaderboard.most_common(10)]
+
+
+@app.get("/reports")
+def get_reports():
+    return reports
+```
+
+`edge/cheat_detection.py`:
+
+```py
+import math
+import statistics
+from collections import deque
+from edge import config
+
+
+class PlayerState:
+    def __init__(self):
+        self.last_seq = -1
+        self.x = self.y = self.ts = None
+        self.health = None
+        self.shots = deque(maxlen=config.AIM_WINDOW)
+        self.clicks = deque(maxlen=config.MACRO_WINDOW)
+
+
+class CheatDetector:
+    def __init__(self):
+        self.players = {}
+
+    def check(self, e):
+        s = self.players.setdefault(e.player_id, PlayerState())
+        found = []
+
+        # Packet replay: old or repeated sequence number
+        if e.seq <= s.last_seq:
+            return ["packet_replay"]
+
+        # Teleport and speed hack
+        if s.x is not None:
+            dist = math.hypot(e.x - s.x, e.y - s.y)
+            dt = e.timestamp - s.ts
+            if dist > config.TELEPORT_DISTANCE:
+                found.append("teleport")
+            elif dt > 0 and dist / dt > config.MAX_SPEED:
+                found.append("speed_hack")
+
+        # Aimbot: inhuman reaction time or hit rate
+        if e.action == "shoot":
+            if e.reaction_ms is not None and e.reaction_ms < config.MIN_REACTION_MS:
+                found.append("aimbot")
+            elif e.hit is not None:
+                s.shots.append(1 if e.hit else 0)
+                if (len(s.shots) == s.shots.maxlen
+                        and sum(s.shots) / len(s.shots) > config.MAX_HIT_RATE):
+                    found.append("aimbot")
+
+        # Macro abuse: robotic click timing
+        if e.action == "click":
+            s.clicks.append(e.timestamp)
+            if len(s.clicks) == s.clicks.maxlen:
+                c = list(s.clicks)
+                gaps = [b - a for a, b in zip(c, c[1:])]
+                if statistics.pstdev(gaps) < config.MACRO_STDEV:
+                    found.append("macro_abuse")
+
+        # God mode: took damage but health did not drop
+        if e.action == "damaged" and e.health is not None:
+            if s.health is not None and e.health >= s.health:
+                found.append("god_mode")
+        if e.health is not None:
+            s.health = e.health
+
+        s.last_seq, s.x, s.y, s.ts = e.seq, e.x, e.y, e.timestamp
+        return found
+
+    
+    
+def verify_event(history, event):
+        """Independent check: replay the player's recent history on a
+        fresh detector, then test the flagged event."""
+        d = CheatDetector()
+        for past in history:
+            d.check(past)
+        return d.check(event)
+```
+
+`edge/config.py`:
+
+```py
+import os
+
+NODE_ID = os.getenv("NODE_ID", "edge-1")
+PEERS = [p for p in os.getenv("PEERS", "").split(",") if p]
+COORDINATOR_URL = os.getenv("COORDINATOR_URL", "http://localhost:9000")
+API_KEY = os.getenv("API_KEY", "dev-key")
+
+MAX_SPEED = 15.0
+TELEPORT_DISTANCE = 50.0
+MIN_REACTION_MS = 100
+MAX_HIT_RATE = 0.95
+AIM_WINDOW = 20
+MACRO_WINDOW = 10
+MACRO_STDEV = 0.005
+```
+
+`edge/consensus.py`:
+
+```py
+import httpx
+from edge import config
+
+
+def ask_peers(history, event, rules):
+    """Returns (votes, total_nodes, confirmed). Our own vote counts."""
+    votes = 1
+    body = {"history": history, "event": event}
+    headers = {"x-api-key": config.API_KEY}
+    for peer in config.PEERS:
+        try:
+            r = httpx.post(f"{peer}/verify", json=body,
+                           headers=headers, timeout=2)
+            if set(r.json().get("rules", [])) & set(rules):
+                votes += 1
+        except Exception:
+            pass  # unreachable peer = no vote
+    total = 1 + len(config.PEERS)
+    return votes, total, votes > total / 2
+```
+
+`edge/main.py`:
+
+```py
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
+
+from edge import config
+from edge.cheat_detection import CheatDetector, verify_event
+from edge.consensus import ask_peers
+from edge.reporter import send_report, start_heartbeat
+from shared.models import PlayerEvent, VerifyRequest
+
+
+@asynccontextmanager
+async def lifespan(app):
+    start_heartbeat()
+    yield
+
+
+app = FastAPI(title=f"DLAN Edge {config.NODE_ID}", lifespan=lifespan)
+detector = CheatDetector()
+alerts = []
+history = defaultdict(lambda: deque(maxlen=30))
+
+
+def check_key(key: str):
+    if key != config.API_KEY:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+
+
+def confirm_and_report(alert, past, event):
+    votes, total, ok = ask_peers(past, event, alert["rules"])
+    alert["votes"] = f"{votes}/{total}"
+    alert["status"] = "confirmed" if ok else "rejected"
+    if ok:
+        send_report({k: alert[k] for k in ("node", "player", "rules", "time")})
+
+
+@app.get("/health")
+def health():
+    return {"node": config.NODE_ID, "status": "ok"}
+
+
+@app.post("/event")
+def event(e: PlayerEvent, background: BackgroundTasks,
+          x_api_key: str = Header(default="")):
+    check_key(x_api_key)
+    past = list(history[e.player_id])
+    found = detector.check(e)
+    if "packet_replay" not in found:
+        history[e.player_id].append(e.model_dump())
+    if found:
+        alert = {
+            "node": config.NODE_ID,
+            "player": e.player_id,
+            "rules": found,
+            "time": time.time(),
+            "status": "pending",
+            "votes": None,
+        }
+        alerts.append(alert)
+        background.add_task(confirm_and_report, alert, past, e.model_dump())
+    return {"node": config.NODE_ID, "player": e.player_id, "flags": found}
+
+
+@app.post("/verify")
+def verify(req: VerifyRequest, x_api_key: str = Header(default="")):
+    check_key(x_api_key)
+    return {"node": config.NODE_ID,
+            "rules": verify_event(req.history, req.event)}
+
+
+@app.get("/alerts")
+def get_alerts(x_api_key: str = Header(default="")):
+    check_key(x_api_key)
+    return alerts
+```
+
+`edge/reporter.py`:
+
+```py
+import threading
+import time
+
+import httpx
+
+from edge import config
+
+HEADERS = {"x-api-key": config.API_KEY}
+
+
+def send_report(alert):
+    try:
+        httpx.post(f"{config.COORDINATOR_URL}/report",
+                   json=alert, headers=HEADERS, timeout=2)
+    except Exception:
+        pass  # coordinator down: the edge keeps working
+
+
+def _heartbeat_loop():
+    while True:
+        try:
+            httpx.post(f"{config.COORDINATOR_URL}/heartbeat",
+                       json={"node": config.NODE_ID},
+                       headers=HEADERS, timeout=2)
+        except Exception:
+            pass
+        time.sleep(3)
+
+
+def start_heartbeat():
+    threading.Thread(target=_heartbeat_loop, daemon=True).start()
+```
+
+`pytest.ini`:
+
+```ini
+[pytest]
+pythonpath = .
+testpaths = tests
+```
+
+`requirements.txt`:
+
+```txt
+fastapi
+uvicorn
+httpx
+pydantic
+prometheus-client
+streamlit
+pytest
+```
+
+`shared/models.py`:
+
+```py
+from typing import Optional
+from pydantic import BaseModel
+
+
+class PlayerEvent(BaseModel):
+    player_id: str
+    seq: int
+    timestamp: float
+    x: float
+    y: float
+    action: str = "move"
+    hit: Optional[bool] = None
+    reaction_ms: Optional[float] = None
+    health: Optional[float] = None
+from typing import List
+
+
+class VerifyRequest(BaseModel):
+    history: List[PlayerEvent]
+    event: PlayerEvent
+```
+
+`tests/test_consensus.py`:
+
+```py
+from edge import config, consensus
+from edge.cheat_detection import verify_event
+from shared.models import PlayerEvent
+
+
+def ev(seq, ts, x=0):
+    return PlayerEvent(player_id="p1", seq=seq, timestamp=ts, x=x, y=0)
+
+
+class FakeResp:
+    def __init__(self, rules):
+        self._rules = rules
+
+    def json(self):
+        return {"rules": self._rules}
+
+
+def test_verify_confirms_real_teleport():
+    assert "teleport" in verify_event([ev(1, 0)], ev(2, 1, x=200))
+
+
+def test_verify_rejects_clean_event():
+    assert verify_event([ev(1, 0)], ev(2, 1, x=5)) == []
+
+
+def test_majority_confirms(monkeypatch):
+    monkeypatch.setattr(config, "PEERS", ["a", "b"])
+    answers = iter([["teleport"], []])
+    monkeypatch.setattr(consensus.httpx, "post",
+                        lambda *a, **k: FakeResp(next(answers)))
+    assert consensus.ask_peers([], {}, ["teleport"]) == (2, 3, True)
+
+
+def test_minority_rejects(monkeypatch):
+    monkeypatch.setattr(config, "PEERS", ["a", "b"])
+    monkeypatch.setattr(consensus.httpx, "post",
+                        lambda *a, **k: FakeResp([]))
+    assert consensus.ask_peers([], {}, ["teleport"]) == (1, 3, False)
+
+
+def test_single_node_confirms_itself(monkeypatch):
+    monkeypatch.setattr(config, "PEERS", [])
+    assert consensus.ask_peers([], {}, ["teleport"]) == (1, 1, True)
+```
+
+`tests/test_detection.py`:
+
+```py
+from shared.models import PlayerEvent
+from edge.cheat_detection import CheatDetector
+
+
+def ev(seq, ts, x=0, y=0, pid="p1", **kw):
+    return PlayerEvent(player_id=pid, seq=seq, timestamp=ts, x=x, y=y, **kw)
+
+
+def test_clean_movement():
+    d = CheatDetector()
+    d.check(ev(1, 0))
+    assert d.check(ev(2, 1, x=5)) == []
+
+
+def test_speed_hack():
+    d = CheatDetector()
+    d.check(ev(1, 0))
+    assert "speed_hack" in d.check(ev(2, 1, x=30))
+
+
+def test_teleport():
+    d = CheatDetector()
+    d.check(ev(1, 0))
+    assert "teleport" in d.check(ev(2, 1, x=200))
+
+
+def test_replay():
+    d = CheatDetector()
+    d.check(ev(1, 0))
+    assert d.check(ev(1, 1)) == ["packet_replay"]
+
+
+def test_aimbot_reaction():
+    d = CheatDetector()
+    assert "aimbot" in d.check(ev(1, 0, action="shoot", reaction_ms=20))
+
+
+def test_aimbot_hit_rate():
+    d = CheatDetector()
+    r = []
+    for i in range(20):
+        r = d.check(ev(i + 1, i, action="shoot", hit=True))
+    assert "aimbot" in r
+
+
+def test_macro():
+    d = CheatDetector()
+    r = []
+    for i in range(10):
+        r = d.check(ev(i + 1, i * 0.1, action="click"))
+    assert "macro_abuse" in r
+
+
+def test_god_mode():
+    d = CheatDetector()
+    d.check(ev(1, 0, health=100))
+    assert "god_mode" in d.check(ev(2, 1, action="damaged", health=100))
+```
