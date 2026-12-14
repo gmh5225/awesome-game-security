@@ -17,6 +17,7 @@ sources:
   - wiki/sources/descriptions/alfaragatak87__android-root-playbook.md
   - wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md
   - wiki/sources/descriptions/yuw868349-commits__intercidona.md
+  - wiki/sources/descriptions/fayzullayev1s__multiplatform.md
 updated: 2026-12-14
 confidence: high
 ---
@@ -52,7 +53,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Windows Subsystem for Android (WSA):** A highly customized Android runner on Windows used both for testing and bypass experiments. Modern builds include:
         *   `wsa-next`: AOSP Android 15 images for WSA 2407 on Windows 11 with a C++23 installer, Google Play, ARM64 ndk_translation, and root authorization via Windows Hello.
         *   `WSA-AOSP`: Unofficial builds with Android 17 AOSP, Linux 6.18 kernel, Google Play, and optional Magisk/KernelSU root integrations.
-    *   A macOS Android emulator workstation with Magisk Root, useful for mobile game security research.
+    *   [[multiplatform]]: A native macOS manager and frontend for the official Google Android emulator that automates SDK tools setup, Magisk rooting via rootAVD, and dynamic logical partition resizing to flash custom GSI ROMs (source: wiki/sources/descriptions/fayzullayev1s__multiplatform.md).
 
 ## Security Challenges
 *   **Root Detection & Jailbreak Detection:** Anti-cheat systems actively detect rooted or jailbroken devices.
