@@ -2823,6 +2823,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/allnighter51/Iris [Rust/Tauri 2 external Win32 layered overlay for transparent HUD compositing without DLL injection or game memory reads, with WDA_EXCLUDEFROMCAPTURE stream exclusion]
 - https://github.com/Deikus-LXXVII/Scorpio-Crosshair [Rust/Tauri 2 external crosshair overlay (click-through window) with CS2 share codes, game-foreground detection, and no memory reads, hooks, or injection]
 - https://github.com/ybreakless/x-hair [Pure Rust crosshair overlay via click-through OS window—no hooks, injection, or game memory reads—with per-game profiles and a community crosshair catalog]
+- https://github.com/roihan123/zerohair [Anti-cheat-safe, zero-idle-CPU precision crosshair overlay and reticle customizer for Windows written in native Rust with no DLL injection or game hooks]
 - https://github.com/miaoyu2233/Foxo [Windows zero-injection external OCR overlay translator for PC games that keeps translation UI outside the game process]
 - https://github.com/notyourcircle/OneScreen [Windows Electron click-through streaming overlays (live chat, donation alerts, mediashare) over borderless games without DLL injection or memory hooks]
 - https://github.com/SusieeTheLinuxUser/glasspane [Rust Wayland layer-shell in-game overlay for Linux (KDE Plasma first): external panels above the game with no injection, aimed at EAC/BattlEye-safe use]
@@ -3763,6 +3764,8 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/bliper2/jsaclient [Multi-version Minecraft Java utility client (Gradle core/fabric/loader) with movement, visuals, and open-LAN modules; integrates with Meteor when installed]
 - https://github.com/xuanfeng0316/MCBotMod [Fabric mod exposing a live Minecraft Java client over TCP/JSON so external tools can drive native client methods for bots and automation]
 - https://github.com/RTSBlood/argus-minecraft-anticheat [A robust Minecraft server anti-cheat and moderation plugin for Folia 26.3, featuring speed, fly, killaura, reach checks, local Ollama AI chat analysis, an MCP server interface, and a companion 'CheatTest' Fabric mod to simulate cheats]
+- https://github.com/vibecodrr/crossguard [Unified anti-cheat system designed to detect combat, movement, duplication, and camera hacks across Minecraft Java and Bedrock crossplay servers]
+- https://github.com/PotFasterFiji/ZyGuard [Windows anti-cheat scanner for Minecraft staff that reviews running Java sessions for cheat client signatures, injected native code, thread evidence, and macro indicators]
 
 > Game:Sword With Sauce
 - https://github.com/1hAck-0/UE4-Cheat-Source-Code
@@ -5088,6 +5091,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Fakih-Hamid/anti-cheat-integrity-prototype [Windows usermode integrity monitor: periodic VirtualQueryEx/ReadProcessMemory executable-region scans, Authenticode verification of loaded modules, and heuristic cheat verdicts with a signature database]
 - https://github.com/amandykovxd/anticheat [Hybrid Ring 0/3 Windows process-integrity telemetry: WDM callbacks, user-mode memory scanner, versioned IOCTL ABI, and tamper-evident JSONL]
 - https://github.com/nikitaxyxz/aegis-anti-cheat [Windows kernel-driver anti-cheat (Aegis.sys) with handle ACL filtering, user-mode policy service, and in-game client SDK for integrity and debugger checks]
+- https://github.com/daheung/Argus [A Windows kernel-based anti-cheat and EDR project featuring real-time system event monitoring, process protection, handle stripping, process isolation, and image load verification]
 - https://github.com/spoon0x/anticheat_driver [A Windows kernel anti-cheat driver paired with a usermode game, implementing detection techniques and VM/obfuscation inspired by BattlEye and EAC.]
 - https://github.com/matinsanei/Chornobyl-Recall [STALKER 2 UE5.5 hardcore BR mod scaffold with Launcher-AntiCheat and Ring-0 ObRegisterCallbacks driver stripping external process/thread access]
 - https://github.com/violetweather/Certael [Server-authoritative open-source anti-cheat framework with Godot/Unity/Unreal adapters]
