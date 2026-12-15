@@ -5589,6 +5589,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/iqrw0/DieDMAProtection [IOMMU]
 - https://github.com/tandasat/HelloIommuPkg [The sample DXE runtime driver demonstrating how to program DMA remapping]
 - https://github.com/grimh3xx/dmaguard [Read-only Rust CLI auditing host DMA exposure via ACPI DMAR/IVRS, Kernel DMA Protection, Thunderbolt policy, and IOMMU posture]
+- https://github.com/expeuser/dma_audit [User-mode C++20 PCIe/DMA firmware anti-cheat verifier that reads live bus telemetry and audits device configurations]
 - https://github.com/TyTonTech/TyTonDetector [A Windows desktop app in Rust that scans the operating system to detect Direct Memory Access (DMA) cheat hardware, unauthorized drivers, and HWID spoofers.]
 - https://github.com/ekknod/drvscan [Scanner]
 - https://github.com/gmh5225/PCIE-Detector [Config Space]
@@ -5658,6 +5659,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/muellerberndt/frida-detection
 - https://github.com/romainthomas/frida-stalker-detection [PoC detecting Frida Gum Stalker via stack red-zone canary checks on Android ARM64 and Linux x86-64]
 - https://github.com/apkunpacker/Anti-Frida [Some Of Anti-Frida Stuff]
+- https://github.com/guvencan/android-tamper-lab [Android lab app for studying hook and tamper detection, featuring Kotlin and native C++ checks for Frida, debuggers, and APK re-signing]
 - https://github.com/vw2x/Mira [Mobile runtime detection workbench for iOS/Android with Frida tasks, relay, MCP, and documented root/emulator/hook side-channel cases]
 
 > Detection:Overlay
@@ -6081,6 +6083,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Byrom90/XenonDumper [Dumps files & data required to use the Xenon Xbox 360 Low Level Emulator]
 - https://github.com/exjam/xbox360-emu [A xbox 360 emulator]
 - https://github.com/NitricAcidDev/Omega-VI [Compatibility layer for running Xbox Series executables on Windows, involving console API translation.]
+- https://github.com/vicecore1/ViceCore [Open-source Windows x64 Xbox Series X|S (Scarlett) GDK and DirectX 12 compatibility runtime and launcher]
 
 ## PlayStation
 - https://github.com/TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp [Native PC port of a PS2 game through static recompilation and reverse engineering.]
