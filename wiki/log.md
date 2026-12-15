@@ -1,4 +1,5 @@
 
+- 2026-12-15: Ingested description:vicecore1/ViceCore, created vicecore entity, updated emulation and graphics-api overviews
 - 2026-12-15: Ingested description:ozandurmus/KMA, created kma entity, updated anti-cheat and game-hacking overviews
 - 2026-12-15: Ingested description:shiyi278314-eng/ACEThrottle, created acethrottle entity, updated task-scheduler concept and anti-cheat overview
 - 2026-12-15: Ingested description:zkonikishi/Minecraft-Server-MCP, created minecraft-server-mcp entity, updated game-development overview and ai concept

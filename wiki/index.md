@@ -4575,6 +4575,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [val-exception-handler](entities/val-exception-handler.md) — Vanguard exception-dispatch PoC (hardware exceptions / VEH; ZwRaiseException dump)
 - [Valheim Mod RU](entities/valheim-mod-ru.md) — bilingual Cheat Engine tables and in-game mod menu (Runic Shield of Valhalla) via version.dll proxy for Valheim; offline save backups and Steam Deck installation scripts (neoru-droid; cheat / Valheim)
 - [valo-driver](entities/valo-driver.md) — Valorant kernel external memory read (phys translate / CR3 / MDL; bypass Vanguard API monitoring; gmh5225)
+- [ViceCore](entities/vicecore.md) — open-source compatibility runtime and launcher designed to run Xbox Series X/S titles natively on Windows x64 PCs running DirectX 12, featuring an RDNA2-to-DXIL shader recompiler (vicecore1; emulation / graphics-api / reverse-engineering)
 - [ViceSuite](entities/vicesuite.md) — open-source modding utility suite for DirectX 12 games on 64-bit Windows; features ASI plugin loader, trainer overlay, freecam, telemetry HUD, car radio dashboard, and GPU crash analyzer (PEVsufferer; graphics-api / game-hacking)
 - [ViGEmBus-Driver-Exploitation](entities/vigembus-driver-exploitation.md) — `ViGEmBus.sys` virtual gamepad driver IOCTL/access-control PoC (insecure IOCTL + ACL flaws; privilege escalation / instability demos; RE artifacts; CyberSecurityUP)
 - [Vigil (Fabric)](entities/vylorq-vigil.md) — vylorq; Java Fabric 1.21.11 server-side Minecraft AC and protection mod; movement upper-bound prediction, lag-compensated reach/aim/autoclick checks, anti-x-ray; Watcher telemetry; admin review cases with evidence clips (no auto-bans); claims/barriers/jails/PvP arenas/Vigil Panel; Geyser/Floodgate crossplay; CI gametest coverage; Anti Cheat / game:minecraft
@@ -5053,6 +5054,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp](entities/thebozos-breath-of-fire-dragon-quarter-recomp.md)
 - [Tokitauhid Tailscale on Rooted Android](entities/tokitauhid-tailscale-on-rooted-android.md)
 - [Vanderhell/storevia](entities/vanderhell-storevia.md)
+- [vicecore1/ViceCore](entities/vicecore.md)
 - [HUDMind (Vgarzaniti/HUDmind)](entities/vgarzaniti-hudmind.md)
 - [x86rc/vmp-lazy-unpack](entities/vmp-lazy-unpack.md)
 - [VolcanoAC Core](entities/volcano-ac-core.md)
