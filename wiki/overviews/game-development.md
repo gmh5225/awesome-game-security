@@ -4,7 +4,8 @@ kind: overview
 topics: [game-development]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-14
+  - wiki/sources/descriptions/zkonikishi__Minecraft-Server-MCP.md
+updated: 2026-12-15
 confidence: medium
 ---
 
@@ -22,7 +23,7 @@ Game development encompasses the entire process of creating video games, from co
 *   **[[wiki/concepts/game-ci | Game CI]]**: Continuous Integration practices for game development, automating builds, tests, and deployments, which require secure pipelines.
 *   **[[concepts/mathematics | Mathematics for Games]]**: Essential mathematical concepts and libraries used in game development for physics, graphics, and AI.
 *   **[[concepts/task-scheduler | Task Scheduler]]**: Integration of task scheduling systems within game or development environments.
-*   **[[entities/awesome-mcp-servers | Model Context Protocol (MCP) Servers & Security]]:** Model Context Protocol integration in editor and reverse-engineering workflows. This includes engine-specific automation plugins like [[unity-mcp]] for Unity, [[unreal-mcp]] or IvanMurzak's [[ivanmurzak-unreal-mcp | Unreal MCP]] for Unreal Engine, and [[godot-mcp]] or IvanMurzak's [[ivanmurzak-godot-mcp | Godot MCP]] for Godot 4. Security-focused tools include [[cheat-mcp]] for memory scanning, [[binary-ninja-mcp]] / [[binary-ninja-headless-mcp]], [[ghidra-mcp]] / [[ghidra-headless-mcp]], [[x64dbg-mcp]] for interactive debugging, and [[mcp-reverse]] as an aggregated RE hub. Crucially, security implications cover secure execution boundaries, sandboxing, prompt injection, and pentest labs like [[vulnerable-mcp-servers-lab]] (vulnerable-mcp-servers-lab).
+*   **[[entities/awesome-mcp-servers | Model Context Protocol (MCP) Servers & Security]]:** Model Context Protocol integration in editor and reverse-engineering workflows. This includes engine-specific automation plugins like [[unity-mcp]] for Unity, [[unreal-mcp]] or IvanMurzak's [[ivanmurzak-unreal-mcp | Unreal MCP]] for Unreal Engine, and [[godot-mcp]] or IvanMurzak's [[ivanmurzak-godot-mcp | Godot MCP]] for Godot 4. Security-focused tools include [[cheat-mcp]] for memory scanning, [[binary-ninja-mcp]] / [[binary-ninja-headless-mcp]], [[ghidra-mcp]] / [[ghidra-headless-mcp]], [[x64dbg-mcp]] for interactive debugging, and [[mcp-reverse]] as an aggregated RE hub. Minecraft client and server-side plugin testing can be automated with [[minecraft-server-mcp]]. Crucially, security implications cover secure execution boundaries, sandboxing, prompt injection, and pentest labs like [[vulnerable-mcp-servers-lab]] (vulnerable-mcp-servers-lab).
 
 ## Security Implications
 *   **Secure Development Lifecycle:** Integrating security best practices throughout the game development process to minimize vulnerabilities.

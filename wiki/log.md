@@ -1,4 +1,5 @@
 
+- 2026-12-15: Ingested description:zkonikishi/Minecraft-Server-MCP, created minecraft-server-mcp entity, updated game-development overview and ai concept
 - 2026-12-15: Ingested readme:categories, updated Cheat metrics to 3357 and Anti-Cheat to 1061 across compiled-wiki, resource-selection, overviews, and index.md
 - 2026-12-15: Ingested description:JPalgo/miniac-anticheat, created miniac-anticheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-15: Ingested description:joranemla/hotd0g-files, created hotd0g-files entity, updated mobile-security overview and mobile-trust-boundaries concept
