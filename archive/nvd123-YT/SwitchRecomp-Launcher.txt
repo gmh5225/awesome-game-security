@@ -1,0 +1,315 @@
+Project Path: arc_nvd123-YT_SwitchRecomp-Launcher_j12sv_9k
+
+Source Tree:
+
+```txt
+arc_nvd123-YT_SwitchRecomp-Launcher_j12sv_9k
+├── NOTICE
+├── README.md
+├── engine
+└── scripts
+    └── package_launcher.py
+
+```
+
+`NOTICE`:
+
+```
+SwitchRecomp-Launcher is built on SwitchRecomp by MZ Labs (engine/, a git submodule of
+nvd123-YT/Switch2RECOMP, branch feat/macos-remeat).
+
+SwitchRecomp is under the GNU AGPL v3 (engine/LICENSE.txt) with additional
+terms in engine/NOTICE.txt: copies, forks and derived works keep the credit
+to "SwitchRecomp by MZ Labs" and the startup screen. Third-party components
+keep their own licenses (see engine/NOTICE.txt).
+
+The games built with this template belong to their respective owners. This is
+an unofficial fan template for owners of the originals; no game data is
+included in this repo or its releases.
+
+```
+
+`README.md`:
+
+```md
+# SwitchRecomp Launcher — general Switch game recompiler & launcher
+
+The general-purpose fork of the SwitchRecomp launcher work: one app that
+**recompiles any Nintendo Switch game you own** into a native macOS, Windows
+or Linux build and launches it, with every runtime setting in its GUI.
+Built on [Switch2RECOMP](https://github.com/nvd123-YT/Switch2RECOMP) (branch
+`feat/macos-remeat` of the MZ Labs SwitchRecomp fork, AGPLv3 — see
+`engine/NOTICE.txt`; credit and startup screen stay). For a ready-made
+single-game release see [ReMeat](https://github.com/nvd123-YT/ReMeat); for the
+per-game packaging template see [SWITCH-RECOMP](https://github.com/nvd123-YT/SWITCH-RECOMP).
+
+**You need your own dump of each game.** No game data, keys or firmware are in
+this repo or its releases.
+
+## Use it
+
+1. Download `SwitchRecomp-launcher-*` for your OS from the
+   [latest release](https://github.com/nvd123-YT/SwitchRecomp-Launcher/releases)
+   and unzip it anywhere (macOS: `SwitchRecomp.app`).
+2. **Recompile a game**: select the `+` tile, press Enter/click, and pick the
+   folder with `exefs/` + `romfs/` inside (extract your NSP with hactool and
+   your `prod.keys` first), or an `.nro`. The launcher runs the bundled engine
+   with your system compiler (clang on macOS; gcc/mingw download helpers are
+   detected on Linux/Windows) and puts the result in `games/`.
+3. **Play**: select the game's tile and press Enter (or click it).
+   Right-click / `+` opens its Options. Mouse, keyboard (arrows/WASD + Enter)
+   and controller all work — no gamepad required.
+4. Drop other finished builds into `games/` anytime; they appear as tiles.
+
+## Per-game settings (Options page, stored in `<game>.ini`)
+
+Console mode (handheld/TV), fullscreen, internal resolution 0.5×–8×, dynamic
+resolution, shadows, frame rate limit, frame generation, VSync, aspect ratio
+(keep/fill/stretch), language, game memory, **keyboard bindings** (press a key
+to bind each button; arrows-as-stick toggle; reset to defaults), mods on/off,
+**emulator mods/saves** (borrow Ryujinx/Eden RomFS mods and account saves),
+rewind snapshots. Save states (F9/F10, Shift+F10 rewind) work in every game.
+
+## What's in the bundle (and in CI)
+
+Every release/CI artifact is self-contained: the tool binary, its SDL2/ttf/image
+libraries (macOS: rewritten to `@rpath` inside the bundle; Windows tool is
+statically linked), `tool/fonts/`, `bin/` runtimes for the platform, the full
+engine sources (`switchrecomp.py` + `runtime/`) the Recompile button needs,
+and an empty `games/` (with `games/Frameworks/` on macOS so dropped-in game
+builds find SDL2). CI builds all three platforms on every push
+(`scripts/package_launcher.py` does the staging).
+
+Build one yourself:
+
+```sh
+git clone --recurse-submodules https://github.com/nvd123-YT/SwitchRecomp-Launcher.git
+cd SwitchRecomp-Launcher
+# tool + runtime for your OS (see engine/tool/build_tool_*.sh), then e.g.:
+python3 scripts/package_launcher.py --platform macos \
+  --tool <built tool> --runtime engine/bin/runtime_macos_sdl2 \
+  --libdir <dir with libSDL2*.dylib> --engine engine \
+  --out dist/SwitchRecomp-launcher-macOS.zip
+```
+
+## License
+
+AGPLv3 with MZ Labs' additional terms (see `engine/LICENSE.txt` /
+`engine/NOTICE.txt`). Games recompiled with this belong to their respective
+owners; unofficial fan tooling for owners of the originals, not affiliated
+with Nintendo, MZ Labs, Ryujinx or Eden.
+
+```
+
+`scripts/package_launcher.py`:
+
+```py
+#!/usr/bin/env python3
+"""Stage a complete SwitchRecomp launcher bundle for one platform and archive it.
+
+The bundle is everything the tool needs to run and to recompile games:
+  <tool>            SwitchRecomp[.exe|.bin] (the GUI tool)
+  lib/              its SDL2/ttf/image libraries (macOS: install names rewritten to @rpath/@loader_path;
+                    Linux: the .so.0 files found through the tool's $ORIGIN/lib rpath;
+                    Windows: the tool is built static, so no DLLs are needed)
+  bin/              the runtime for this platform (what "update runtime" installs)
+  tool/fonts/       GUI fonts (the tool refuses to start without them)
+  switchrecomp.py + runtime/ + *.py   the engine sources the tool's Recompile shells out to
+                    (the 54 MB optional edenvk/ Vulkan layer is left out; GL builds don't need it)
+  games/            where games are made and found (empty here, or seeded with --game-dir)
+
+usage: package_launcher.py --platform macos|linux|win64 --tool BIN --runtime BIN
+                           --libdir DIR --engine DIR --out ARCHIVE [--game-dir DIR] [--tools-dir DIR]
+"""
+import argparse, glob, os, plistlib, shutil, subprocess, sys, tempfile
+
+TOOL_NAME = {"macos": "SwitchRecomp", "linux": "SwitchRecomp.bin", "win64": "SwitchRecomp.exe"}
+RUNTIME_NAME = {"macos": "runtime_macos_sdl2", "linux": "runtime_linux_x11", "win64": "runtime_win64_win32.exe"}
+LIB_GLOBS = {
+    "macos": ["libSDL2-2.0.0.dylib", "libSDL2_ttf-2.0.0.dylib", "libSDL2_image-2.0.0.dylib"],
+    "linux": ["libSDL2-2.0.so.0", "libSDL2_ttf-2.0.so.0", "libSDL2_image-2.0.so.0"],
+    "win64": [],
+}
+
+def copy_engine(src, dst):
+    for f in glob.glob(os.path.join(src, "*.py")):
+        shutil.copy2(f, dst)
+    for f in ("LICENSE.txt", "NOTICE.txt", "CHANGELOG.txt"):
+        p = os.path.join(src, f)
+        if os.path.exists(p):
+            shutil.copy2(p, dst)
+    rt = os.path.join(src, "runtime")
+    shutil.copytree(rt, os.path.join(dst, "runtime"), ignore=shutil.ignore_patterns(
+        "*.o", "edenvk", "__pycache__"))
+    fonts = os.path.join(src, "tool", "fonts")
+    if os.path.isdir(fonts):
+        shutil.copytree(fonts, os.path.join(dst, "tool", "fonts"))
+    for f in ("get_deps.py",):
+        p = os.path.join(src, "tool", f)
+        if os.path.exists(p):
+            os.makedirs(os.path.join(dst, "tool"), exist_ok=True)
+            shutil.copy2(p, os.path.join(dst, "tool", f))
+
+def flat_name(dep):
+    if "SDL2_ttf" in dep: return "libSDL2_ttf-2.0.0.dylib"
+    if "SDL2_image" in dep: return "libSDL2_image-2.0.0.dylib"
+    if "SDL2" in dep: return "libSDL2-2.0.0.dylib"
+    return None
+
+def mac_fix_names(bundle_root, exe_path, lib_paths):
+    """Point every SDL reference at the bundled lib/ (brew absolute paths and framework @rpath
+    names both become plain @rpath/<dylib> in the exe, @loader_path/<dylib> inside the libs)."""
+    def deps_of(p):
+        out = subprocess.run(["otool", "-L", p], capture_output=True, text=True).stdout.splitlines()
+        return [ln.strip().split()[0] for ln in out[1:] if ln.strip()]
+    def change(binary, dep, new):
+        subprocess.run(["install_name_tool", "-change", dep, new, binary],
+                       capture_output=True)
+    for lib in lib_paths:
+        subprocess.run(["install_name_tool", "-id", "@rpath/" + os.path.basename(lib), lib],
+                       capture_output=True)
+        for dep in deps_of(lib):
+            fn = flat_name(dep)
+            if fn and fn != os.path.basename(lib) and os.path.basename(lib) != fn:
+                change(lib, dep, "@loader_path/" + fn)
+            elif fn and "@loader_path/" not in dep and "@rpath/" not in dep:
+                change(lib, dep, "@loader_path/" + fn)
+    for dep in deps_of(exe_path):
+        fn = flat_name(dep)
+        if fn and dep != "@rpath/" + fn:
+            change(exe_path, dep, "@rpath/" + fn)
+    have = subprocess.run(["otool", "-l", exe_path], capture_output=True, text=True).stdout
+    if "@executable_path/lib" not in have:
+        subprocess.run(["install_name_tool", "-add_rpath", "@executable_path/lib", exe_path],
+                       capture_output=True)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--platform", required=True, choices=["macos", "linux", "win64"])
+    ap.add_argument("--tool", required=True)
+    ap.add_argument("--runtime", required=True)
+    ap.add_argument("--libdir", required=True)
+    ap.add_argument("--engine", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--game-dir", help="game folder to seed games/<name> with (exe, code module, _data)")
+    ap.add_argument("--tools-dir", help="dir with hactool[.exe]/zstd[.exe] binaries to bundle in tools/ (for the in-launcher extractor)")
+    a = ap.parse_args()
+
+    stage = tempfile.mkdtemp(prefix="launcher-")
+    try:
+        if a.platform == "macos":
+            # SDL_GetBasePath() inside a .app returns Contents/Resources/, and the tool keeps bin/,
+            # games/, tool/fonts and switchrecomp.py under its base path, so those go in Resources/;
+            # the exe and its lib/ stay in MacOS/ (the tool's @executable_path/lib rpath)
+            contents = os.path.join(stage, "SwitchRecomp.app", "Contents")
+            exedir = os.path.join(contents, "MacOS")
+            root = os.path.join(contents, "Resources")
+            os.makedirs(exedir)
+            os.makedirs(root)
+            with open(os.path.join(stage, "SwitchRecomp.app", "Contents", "Info.plist"), "wb") as f:
+                plistlib.dump({
+                    "CFBundleName": "SwitchRecomp", "CFBundleDisplayName": "SwitchRecomp",
+                    "CFBundleIdentifier": "com.recomp.switchrecomp.tool",
+                    "CFBundleExecutable": "SwitchRecomp", "CFBundlePackageType": "APPL",
+                    "CFBundleShortVersionString": "0.4.1", "NSHighResolutionCapable": True,
+                }, f)
+        else:
+            root = stage
+            exedir = stage
+
+        shutil.copy2(a.tool, os.path.join(exedir, TOOL_NAME[a.platform]))
+        os.makedirs(os.path.join(root, "bin"))
+        shutil.copy2(a.runtime, os.path.join(root, "bin", RUNTIME_NAME[a.platform]))
+        # the extractor (Recompile tile accepts .nsp/.xci/.nup): setup.py + its tools
+        setup_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "setup.py")
+        if os.path.exists(setup_src):
+            os.makedirs(os.path.join(root, "scripts"), exist_ok=True)
+            shutil.copy2(setup_src, os.path.join(root, "scripts", "setup.py"))
+        if a.tools_dir:
+            tdst = os.path.join(root, "tools")
+            os.makedirs(tdst, exist_ok=True)
+            pats = ("hactool.exe", "zstd.exe") if a.platform == "win64" else ("hactool", "zstd")
+            for pat in pats:
+                p = os.path.join(a.tools_dir, pat)
+                if os.path.isfile(p):
+                    shutil.copy2(p, os.path.join(tdst, pat))
+        ver = subprocess.run(["git", "-C", a.engine, "rev-parse", "--short=10", "HEAD"],
+                             capture_output=True, text=True).stdout.strip() or "dev"
+        with open(os.path.join(root, "bin", "runtime_version.txt"), "w") as f:
+            f.write(ver + "\n")   # the tool's per-game "Runtime: update to <this>" line reads it
+        copy_engine(a.engine, root)
+        os.makedirs(os.path.join(root, "games"))
+        open(os.path.join(root, "games", ".keep"), "w").close()
+
+        lib_paths = []
+        if LIB_GLOBS[a.platform]:
+            libdir = os.path.join(exedir, "lib")
+            os.makedirs(libdir)
+            for pat in LIB_GLOBS[a.platform]:
+                hits = glob.glob(os.path.join(a.libdir, pat))
+                if not hits:
+                    raise SystemExit(f"library not found in {a.libdir}: {pat}")
+                dst = os.path.join(libdir, pat)
+                shutil.copy2(os.path.realpath(hits[0]), dst)
+                lib_paths.append(dst)
+
+        if a.platform == "macos" and lib_paths:
+            # games dropped into games/<name>/ carry an @executable_path/../Frameworks rpath
+            # (the ReMeat .app layout): one shared Frameworks folder there serves them all, and
+            # adding an rpath to their exe often fails (no header padding in older builds)
+            fwdir = os.path.join(root, "games", "Frameworks")
+            os.makedirs(fwdir, exist_ok=True)
+            shutil.copy2(lib_paths[0], os.path.join(fwdir, os.path.basename(lib_paths[0])))
+
+        exe = os.path.join(exedir, TOOL_NAME[a.platform])
+        game_exes = []
+        if a.game_dir:
+            name = os.path.basename(os.path.normpath(a.game_dir))
+            gd = os.path.join(root, "games", name)
+            shutil.copytree(a.game_dir, gd, symlinks=True,
+                            ignore=shutil.ignore_patterns("states", "*.log", "*.ppm"))
+            # a symlinked romfs (local test seeding) must not leak game data into the archive:
+            # zip would recurse into it. the real romfs is extracted at install time anyway (tools/setup)
+            for cand in (os.path.join(gd, "SuperMeatBoy_data", "romfs"), os.path.join(gd, "romfs")):
+                if os.path.islink(cand):
+                    os.unlink(cand)
+            if a.platform == "macos":
+                gexe = os.path.join(gd, name)
+                if os.path.exists(gexe):  # exe is in Resources/games/<name>/, libs in MacOS/lib/
+                    subprocess.run(["install_name_tool", "-add_rpath",
+                                    "@executable_path/../../../MacOS/lib", gexe], capture_output=True)
+                    game_exes.append(gexe)
+
+        if a.platform == "macos":
+            mac_fix_names(root, exe, lib_paths)
+            subprocess.run(["codesign", "--force", "--deep", "--sign", "-",
+                            os.path.join(stage, "SwitchRecomp.app")], capture_output=True)
+            # a seeded game exe keeps its old .app signature (bound to that app's Info.plist, invalid
+            # here, and invalidated by the rpath edit): sign it standalone as the last word
+            for gexe in game_exes:
+                subprocess.run(["codesign", "--force", "--sign", "-", gexe], capture_output=True)
+
+        for p in [exe] + lib_paths:
+            os.chmod(p, 0o755)
+        os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+        if os.path.exists(a.out):
+            os.unlink(a.out)   # zip updates in place and would keep entries that are gone now
+        if a.platform == "linux":
+            subprocess.run(["tar", "-czf", os.path.abspath(a.out), "-C", stage, "."], check=True)
+        elif a.platform == "macos":
+            # DMG, not zip: zip extraction (other than Finder's) drops the xattrs that carry
+            # nested code signatures, and Gatekeeper then refuses the app. A DMG is byte-exact.
+            subprocess.run(["hdiutil", "create", "-volname", "SwitchRecomp", "-srcfolder", stage,
+                            "-ov", "-format", "UDZO", os.path.abspath(a.out)], check=True)
+        else:
+            # --symlinks: a seeded game may link its romfs in; store the link, not 200 MB of files
+            subprocess.run(["zip", "-qr", "--symlinks", os.path.abspath(a.out), "."],
+                           cwd=stage, check=True)
+        print("packaged:", a.out)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+if __name__ == "__main__":
+    main()
+
+```

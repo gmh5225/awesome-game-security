@@ -1,0 +1,4512 @@
+Project Path: arc_JPalgo_miniac-anticheat__ihmo6hh
+
+Source Tree:
+
+```txt
+arc_JPalgo_miniac-anticheat__ihmo6hh
+├── LICENSE
+├── README.md
+├── build.gradle.kts
+├── core
+│   ├── build.gradle.kts
+│   └── src
+│       ├── main
+│       │   └── java
+│       │       └── io
+│       │           └── github
+│       │               └── jpalgo
+│       │                   └── miniac
+│       │                       └── core
+│       │                           ├── Aabb.java
+│       │                           ├── ClickKind.java
+│       │                           ├── ClickStats.java
+│       │                           ├── FlagBuffer.java
+│       │                           ├── HoverDetector.java
+│       │                           ├── PacketKind.java
+│       │                           ├── PacketSequenceAnalyzer.java
+│       │                           ├── PlacementRules.java
+│       │                           ├── ReachMath.java
+│       │                           ├── SpeedMonitor.java
+│       │                           ├── SustainedMovement.java
+│       │                           ├── TickPacket.java
+│       │                           ├── VerticalPhysics.java
+│       │                           ├── Violation.java
+│       │                           ├── ViolationLevels.java
+│       │                           ├── WebMovementRules.java
+│       │                           └── package-info.java
+│       └── test
+│           └── java
+│               └── io
+│                   └── github
+│                       └── jpalgo
+│                           └── miniac
+│                               └── core
+│                                   ├── ClickStatsTest.java
+│                                   ├── PacketSequenceAnalyzerTest.java
+│                                   ├── PlacementRulesTest.java
+│                                   ├── ReachMathTest.java
+│                                   ├── SmallHelpersTest.java
+│                                   ├── SpeedMonitorTest.java
+│                                   ├── SustainedMovementTest.java
+│                                   ├── VerticalPhysicsTest.java
+│                                   ├── ViolationLevelsTest.java
+│                                   └── WebMovementRulesTest.java
+├── gradle
+│   └── wrapper
+│       ├── gradle-wrapper.jar
+│       └── gradle-wrapper.properties
+├── gradle.properties
+├── gradlew
+├── gradlew.bat
+├── plugin
+│   ├── build.gradle.kts
+│   └── src
+│       └── main
+│           ├── java
+│           │   └── io
+│           │       └── github
+│           │           └── jpalgo
+│           │               └── miniac
+│           │                   ├── Collisions.java
+│           │                   ├── CombatChecks.java
+│           │                   ├── MiniAC.java
+│           │                   ├── MoveSample.java
+│           │                   ├── MovementChecks.java
+│           │                   ├── PacketGuard.java
+│           │                   ├── PlayerData.java
+│           │                   └── WebChecks.java
+│           └── resources
+│               ├── config.yml
+│               └── plugin.yml
+└── settings.gradle.kts
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Jakub Pawlikowski
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# MiniAC
+
+[![CI](https://github.com/JPalgo/miniac-anticheat/actions/workflows/ci.yml/badge.svg)](https://github.com/JPalgo/miniac-anticheat/actions/workflows/ci.yml)
+
+Small server-side anti-cheat plugin for Paper 1.21.11. I wrote it to learn how movement and combat
+validation works, so treat it as an experiment, not something to protect a real server with. It never
+bans anyone, the worst it does is kick.
+
+The core logic is unit-tested, but the plugin part (Netty handler, Bukkit listeners) has not been
+load-tested in its current refactored form.
+
+## How it works
+
+Two ideas:
+
+1. Predict movement from vanilla rules. In mid-air vertical speed follows `v(t+1) = (v(t) - 0.08) * 0.98`,
+   horizontal speed decays with friction unless keys are held, cobwebs scale movement by fixed factors.
+   Movement that breaks these rules gets flagged.
+2. Judge packets per client tick. A vanilla client sends the packets of one tick in a fixed order (slot
+   change before an attack, swing after an attack, ...). `PacketGuard` is a Netty pipeline handler that holds
+   risky packets (slot change, attack, placement, item use, inventory click) until the client's tick-end packet,
+   runs `PacketSequenceAnalyzer` over the whole tick and drops impossible sequences before the server handles
+   them. Ticks without a risky packet pass straight through. There is a 250 ms safety valve on the hold.
+
+Each check has its own violation level (VL) that decays over time. A flag can teleport the player back to the
+last legit position (setback), and the player is kicked only when the VL reaches the configured threshold.
+
+Clients older than 1.21.2 (via ViaVersion) don't send a tick-end packet, so for them a tick is guessed from
+packet timing, which is less precise.
+
+## Checks
+
+- `fly` - vertical delta vs. the gravity prediction (rising too long, jumping too high, ignoring gravity). Exempt near liquids, ladders, slime/beds, with velocity, levitation or slow falling.
+- `hover` - same height in mid-air for 30 ticks (configurable).
+- `speed` - average horizontal speed over 1 s windows, limit scales with the speed attribute; relaxed after ice, head-bumps and knockback.
+- `groundspoof` - client says `onGround` but a server-side collision query finds no block below (3-hit buffer).
+- `reach` - eye-to-hitbox distance above the interaction range plus a lag tolerance.
+- `hitbox` - the view ray misses the (slightly enlarged) hitbox of the target (3-hit buffer).
+- `autoclicker` - CPS limit per 1 s window, digging swings ignored. There is also an interval deviation rule, off by default.
+- `killaura` - hits through walls (27 visibility rays), hitting while using a shield/bow, several targets in one tick, attack without a swing, attack in the tick the shield was lowered.
+- `shieldbreaker` - axe selected only for one hit (silent switch) or swapped in from the inventory.
+- `autototem` - offhand inventory click while walking or fighting, or several pickup clicks within a few ms.
+- `scaffold` / `autotrap` - placements with the click point off the block, out of reach or outside the crosshair, several blocks in one tick, silent switch to blocks. `autotrap` is the same rules when the blocks go around another player.
+- `inventorymove` - walking, attacking, using items or clicking with an inventory open.
+- `antiweb` - per-tick movement limits inside a cobweb plus a one-second timer (walking on a web also ends up here).
+- `silentswitch` - hotbar slot change after an action in the same tick that no other check claimed.
+
+## Build
+
+Gradle has to run on JDK 21+ (paperweight needs it). The Java 21 toolchain is downloaded automatically if missing.
+
+```bash
+./gradlew :core:test   # unit tests
+./gradlew build        # tests + plugin/build/libs/MiniAC-1.0.0.jar
+```
+
+The first build downloads the Paper dev bundle and sets up the server sources, which takes a while (cached after that).
+I use `paperweight-userdev` instead of plain `paper-api` because reading packets needs `net.minecraft.*` classes.
+Because of that the jar only works on the Paper version it was built against (1.21.11).
+
+## Usage
+
+Drop the jar into `plugins/` of a Paper 1.21.11 server. ViaVersion is an optional soft dependency.
+
+- Commands (`miniac.admin`): `/mac alerts`, `/mac vl [player]`, `/mac reset [player]`, `/mac toggle <check>`, `/mac reload`
+- Permissions: `miniac.alerts` (get alerts), `miniac.bypass` (not checked)
+
+Every check can be turned on/off and has its own kick threshold and tolerances in
+[`config.yml`](plugin/src/main/resources/config.yml). `/mac reload` re-reads the file and restarts the VL decay timer.
+
+## Tests
+
+75 JUnit 5 tests in `core/src/test`. They feed synthetic input into the core logic: a normal jump must never
+flag while constant rise / no gravity / too-high jumps must, click windows with human jitter vs. a perfectly
+even rhythm, ray/box geometry, block placement, cobweb limits, and the packet order rules (silent slot switch,
+missing swing, multi-target attack, click bursts, tick grouping for older clients).
+
+## Structure
+
+- `core/` - all decision logic in plain Java, no Bukkit/Paper/Netty imports, so it can be tested on any JVM
+- `plugin/` - the Paper plugin: listeners (`MovementChecks`, `CombatChecks`, `WebChecks`), `PacketGuard`,
+  world collision queries, commands. It converts real packets into the `TickPacket` model and applies what core decides.
+- `.github/workflows/` - CI (tests + jar artifact) and a release build on `v*` tags
+
+## Limitations
+
+- Not tested against many real cheat clients, and I have no detection-rate or false-positive numbers.
+- Tied to Paper 1.21.11 internals, a new Minecraft version will most likely need code changes.
+- Buffers, tolerances and exemptions reduce false positives but a careful cheater can abuse them. Laggy players or
+  unusual setups can still get false flags.
+- Swing events are seen on the main thread, so click timing is tick-quantized. That's why the rhythm rule is off by default.
+- The Netty/Bukkit glue is only checked by compiling it, there are no tests for it.
+- VLs live in memory and are lost on restart.
+
+## TODO
+
+- replay recorded packet traces from a real client in tests (lag spikes, ViaVersion)
+- tune thresholds from data instead of by hand
+- support more than one Paper version
+
+## License
+
+MIT
+
+```
+
+`build.gradle.kts`:
+
+```kts
+allprojects {
+    group = "io.github.jpalgo"
+    // CI overrides this on release tags: ./gradlew build -PreleaseVersion=1.2.3
+    version = providers.gradleProperty("releaseVersion").getOrElse("1.0.0")
+}
+
+```
+
+`core/build.gradle.kts`:
+
+```kts
+plugins {
+    `java-library`
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation(platform("org.junit:junit-bom:5.11.4"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/Aabb.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/** Axis-aligned bounding box. A tiny stand-in for Bukkit's BoundingBox so the geometry stays testable. */
+public record Aabb(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+
+    public Aabb expand(double amount) {
+        return new Aabb(minX - amount, minY - amount, minZ - amount, maxX + amount, maxY + amount, maxZ + amount);
+    }
+
+    public Aabb expand(double dx, double dy, double dz) {
+        return new Aabb(minX - dx, minY - dy, minZ - dz, maxX + dx, maxY + dy, maxZ + dz);
+    }
+
+    public boolean contains(double x, double y, double z) {
+        return x >= minX && x < maxX && y >= minY && y < maxY && z >= minZ && z < maxZ;
+    }
+
+    public double centerX() {
+        return (minX + maxX) / 2;
+    }
+
+    public double centerY() {
+        return (minY + maxY) / 2;
+    }
+
+    public double centerZ() {
+        return (minZ + maxZ) / 2;
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/ClickKind.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/** Inventory click types the rules distinguish. */
+public enum ClickKind {
+    PICKUP, SWAP, OTHER
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/ClickStats.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Click statistics for the autoclicker check: clicks per second over one-second windows, plus the
+ * spread of the intervals between clicks (humans are irregular, simple macros are not).
+ */
+public final class ClickStats {
+    public static final long WINDOW_MS = 1000;
+
+    /** Statistics of one completed window. */
+    public record Summary(int clicks, double meanIntervalMs, double stdDevMs) {
+        /** More clicks per second than a human can sustain. */
+        public boolean tooFast(int maxCps) {
+            return clicks > maxCps;
+        }
+
+        /**
+         * Suspiciously even rhythm: enough clicks to judge, and an interval deviation below the
+         * threshold. A threshold of 0 (or less) disables the rule.
+         */
+        public boolean tooConsistent(double minStdDevMs, int minClicks) {
+            return minStdDevMs > 0 && clicks >= minClicks && stdDevMs < minStdDevMs;
+        }
+    }
+
+    private final List<Long> times = new ArrayList<>();
+    private long windowStart;
+
+    /** Registers a click; returns the summary of the previous window when this click starts a new one. */
+    public Summary click(long nowMs) {
+        Summary done = null;
+        if (nowMs - windowStart >= WINDOW_MS) {
+            done = summarize();
+            times.clear();
+            windowStart = nowMs;
+        }
+        times.add(nowMs);
+        return done;
+    }
+
+    /** Forgets the current window (used while digging, when the client swings every tick). */
+    public void reset(long nowMs) {
+        times.clear();
+        windowStart = nowMs;
+    }
+
+    private Summary summarize() {
+        int n = times.size();
+        if (n < 2) return new Summary(n, 0, 0);
+        double mean = (double) (times.get(n - 1) - times.get(0)) / (n - 1);
+        double var = 0;
+        for (int i = 1; i < n; i++) {
+            double d = (times.get(i) - times.get(i - 1)) - mean;
+            var += d * d;
+        }
+        return new Summary(n, mean, Math.sqrt(var / (n - 1)));
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/FlagBuffer.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/**
+ * Small hit counter used to absorb single false positives: a check only flags after it has
+ * misfired several times in a row, and every clean observation lowers the counter again.
+ */
+public final class FlagBuffer {
+    private int value;
+
+    /** Registers a suspicious observation; true when the counter reached {@code threshold}. */
+    public boolean hit(int threshold) {
+        return ++value >= threshold;
+    }
+
+    /** Registers a clean observation. */
+    public void ok() {
+        if (value > 0) value--;
+    }
+
+    public void set(int value) {
+        this.value = value;
+    }
+
+    public void reset() {
+        value = 0;
+    }
+
+    public int value() {
+        return value;
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/HoverDetector.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/** Detects a player who stays at the same height in mid-air for too many ticks. */
+public final class HoverDetector {
+    private static final double SAME_HEIGHT_EPSILON = 0.01;
+
+    private boolean hasLast;
+    private double lastY;
+    private int ticks;
+
+    /**
+     * Call once per server tick.
+     *
+     * @param y         current height
+     * @param skip      true when the player is grounded or otherwise exempt (resets the counter)
+     * @param sameWorld false when the player changed world since the last call
+     * @param maxTicks  ticks at a constant height that count as hovering
+     * @return true when the player has hovered for {@code maxTicks} ticks (the counter restarts)
+     */
+    public boolean tick(double y, boolean skip, boolean sameWorld, int maxTicks) {
+        boolean hovering = false;
+        if (skip) {
+            ticks = 0;
+        } else if (hasLast && sameWorld && Math.abs(y - lastY) < SAME_HEIGHT_EPSILON) {
+            if (++ticks >= maxTicks) {
+                ticks = 0;
+                hovering = true;
+            }
+        } else {
+            ticks = 0;
+        }
+        lastY = y;
+        hasLast = true;
+        return hovering;
+    }
+
+    public void reset() {
+        ticks = 0;
+    }
+
+    public int ticks() {
+        return ticks;
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/PacketKind.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/** Coarse classification of the client packets the guard cares about. */
+public enum PacketKind {
+    TICK_END, MOVE, SLOT, ATTACK, INTERACT, INTERACT_AT, USE_ON, USE, SWING_MAIN, SWING_OFF,
+    CLICK, CLOSE, RELEASE, ACTION, INPUT, OTHER
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/PacketSequenceAnalyzer.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+/**
+ * Judges the packets of one client tick as a whole.
+ * <p>
+ * A vanilla client sends the packets of a tick in a fixed order, so some combinations cannot be
+ * produced by an unmodified client no matter how fast the player is:
+ * <ul>
+ *   <li>a hotbar slot change is sent BEFORE an attack or item use, never after it,</li>
+ *   <li>an attack is always followed by a main-hand swing,</li>
+ *   <li>the tick in which a shield or bow is released cannot contain an attack,</li>
+ *   <li>all block placements of one tick target the same block face,</li>
+ *   <li>with an inventory screen open the client can neither attack, use items nor walk.</li>
+ * </ul>
+ * The analyzer returns which packets to drop (so the server never executes them) and the violations
+ * found. It has no dependency on Netty or Bukkit; the plugin converts real packets to {@link TickPacket}.
+ */
+public final class PacketSequenceAnalyzer {
+    /** Packets of one client tick arrive practically at once; separate ticks are ~50 ms apart. */
+    public static final long BURST_NS = 5_000_000L;
+    /** Inventory clicks that belong to one scripted action arrive within this gap. */
+    public static final long CLICK_BURST_NS = 3_000_000L;
+    /** Previous move must be this recent for the tick-before check on Via clients. */
+    public static final long VIA_PREV_TICK_NS = 60_000_000L;
+
+    /**
+     * Server-side state needed to judge a tick.
+     *
+     * @param nativeTicks the client sends a tick-end packet (1.21.2+), so a list is exactly one tick
+     * @param serverSlot  hotbar slot the server currently believes is selected
+     * @param eyeHeight   current eye height of the player
+     * @param inVehicle   riding players are not checked for placement geometry
+     * @param active      which checks are enabled
+     */
+    public record Context(boolean nativeTicks, int serverSlot, double eyeHeight, boolean inVehicle,
+                          Predicate<String> active) {
+    }
+
+    /** {@code drop[i]} = packet i must not reach the server. */
+    public record Result(boolean[] drop, List<Violation> found) {
+    }
+
+    private final List<TickPacket> l;
+    private final Context ctx;
+    private final boolean[] drop;
+    private final List<Violation> found = new ArrayList<>();
+    private final int n;
+
+    private PacketSequenceAnalyzer(List<TickPacket> packets, Context ctx) {
+        this.l = packets;
+        this.ctx = ctx;
+        this.n = packets.size();
+        this.drop = new boolean[n];
+    }
+
+    public static Result analyze(List<TickPacket> packets, Context ctx) {
+        PacketSequenceAnalyzer a = new PacketSequenceAnalyzer(packets, ctx);
+        a.run();
+        return new Result(a.drop, a.found);
+    }
+
+    private boolean active(String check) {
+        return ctx.active().test(check);
+    }
+
+    /** Are packets i and j part of the same client tick? */
+    private boolean sameTick(int i, int j) {
+        if (i > j) {
+            int t = i;
+            i = j;
+            j = t;
+        }
+        if (ctx.nativeTicks()) return true; // the list is exactly one tick (it ends with the tick-end packet)
+        for (int k = i + 1; k <= j; k++) {
+            if (l.get(k).time - l.get(k - 1).time > BURST_NS) return false;
+            PacketKind kk = l.get(k).kind;
+            if (k < j && (kk == PacketKind.MOVE || kk == PacketKind.TICK_END)) return false;
+        }
+        return true;
+    }
+
+    private void run() {
+        if (n == 0) return;
+        if (ctx.nativeTicks() && l.get(n - 1).kind != PacketKind.TICK_END) return;
+
+        silentSlotSwitch();
+        actionAndInventoryClick();
+        multipleTargets();
+        attackWithoutSwing();
+        attackWithShieldRelease();
+        multipleBlocksPerTick();
+        placementGeometry();
+        totemBurst();
+        clickBetweenWalkingTicks();
+        keepServerSlotConsistent();
+    }
+
+    // ---- 1. Silent switch: slot -> attack / place -> slot back (auto weapon, silent block switch)
+    private void silentSlotSwitch() {
+        if (!(active("killaura") || active("shieldbreaker") || active("scaffold")
+                || active("autotrap") || active("silentswitch"))) {
+            return;
+        }
+        for (int j = 0; j < n; j++) {
+            if (l.get(j).kind != PacketKind.SLOT || drop[j]) continue;
+            int t = -1;
+            for (int k = j - 1; k >= 0; k--) {
+                if (l.get(k).isTrigger() && sameTick(k, j)) {
+                    t = k;
+                    break;
+                }
+            }
+            if (t < 0) continue;
+            int s = t;
+            for (int k = t - 1; k >= 0 && sameTick(k, t); k--) {
+                if (l.get(k).kind == PacketKind.SLOT) s = k;
+            }
+            Violation v = new Violation(Violation.Kind.SILENT_SWITCH, "silentswitch",
+                    "slot change after an action in the same tick (silent item swap)");
+            v.switchSlot = l.get(s).kind == PacketKind.SLOT ? l.get(s).slot : -1;
+            for (int k = s; k <= j; k++) {
+                TickPacket x = l.get(k);
+                if (x.kind == PacketKind.SLOT || x.isTrigger()
+                        || x.kind == PacketKind.SWING_MAIN || x.kind == PacketKind.SWING_OFF) {
+                    if (!drop[k] && x.isTrigger()) addReverts(v, x);
+                    drop[k] = true;
+                }
+            }
+            found.add(v);
+        }
+    }
+
+    // ---- 2. Action and inventory click in one tick (auto totem during combat, shield break from the inventory)
+    private void actionAndInventoryClick() {
+        if (!(active("inventorymove") || active("autototem") || active("shieldbreaker"))) return;
+        for (int j = 0; j < n; j++) {
+            if (l.get(j).kind != PacketKind.CLICK) continue;
+            for (int t = j - 1; t >= 0; t--) {
+                if (!l.get(t).isTrigger() || !sameTick(t, j)) continue;
+                Violation v = new Violation(Violation.Kind.ACTION_AND_CLICK, "inventorymove",
+                        "attack/use and inventory click in the same tick");
+                for (int k = 0; k < n; k++) {
+                    TickPacket x = l.get(k);
+                    if (x.kind == PacketKind.CLICK && sameTick(Math.min(k, t), Math.max(k, t))) {
+                        drop[k] = true;
+                        if (x.offhandClick()) v.offhandClick = true;
+                        if (x.clickType == ClickKind.SWAP && x.containerId == 0) v.swapMenuSlot = x.slotNum;
+                    } else if (x.isTrigger() && k <= j && sameTick(k, j)) {
+                        if (!drop[k]) addReverts(v, x);
+                        drop[k] = true;
+                    }
+                }
+                v.resyncInventory = true;
+                found.add(v);
+                return;
+            }
+        }
+    }
+
+    // ---- 3. Attacking several different entities in one tick (multi-target aura)
+    private void multipleTargets() {
+        if (!active("killaura")) return;
+        for (int i = 0; i < n; i++) {
+            if (l.get(i).kind != PacketKind.ATTACK || drop[i]) continue;
+            for (int j = i + 1; j < n; j++) {
+                TickPacket x = l.get(j);
+                if (x.kind == PacketKind.ATTACK && !drop[j] && x.entityId != l.get(i).entityId && sameTick(i, j)) {
+                    drop[j] = true;
+                    found.add(new Violation(Violation.Kind.FIXED, "killaura", "attack on several targets in one tick"));
+                }
+            }
+        }
+    }
+
+    // ---- 4. Attack that is not followed by a main-hand swing
+    private void attackWithoutSwing() {
+        if (!active("killaura")) return;
+        for (int i = 0; i < n; i++) {
+            if (l.get(i).kind != PacketKind.ATTACK || drop[i]) continue;
+            PacketKind next = null;
+            int nk = -1;
+            for (int k = i + 1; k < n; k++) {
+                PacketKind kk = l.get(k).kind;
+                if (kk == PacketKind.SWING_MAIN || kk == PacketKind.SWING_OFF || kk == PacketKind.ATTACK
+                        || kk == PacketKind.INTERACT || kk == PacketKind.USE_ON || kk == PacketKind.USE
+                        || kk == PacketKind.SLOT || kk == PacketKind.CLICK || kk == PacketKind.MOVE
+                        || (ctx.nativeTicks() && kk == PacketKind.TICK_END)) {
+                    next = kk;
+                    nk = k;
+                    break;
+                }
+            }
+            if (next == null || next == PacketKind.SWING_MAIN) continue; // no data, or correct
+            drop[i] = true;
+            if (next == PacketKind.SWING_OFF) drop[nk] = true;
+            found.add(new Violation(Violation.Kind.FIXED, "killaura",
+                    next == PacketKind.SWING_OFF ? "attack with an off-hand swing" : "attack without a swing"));
+        }
+    }
+
+    // ---- 5. Attack in the same tick in which a shield / bow was released
+    private void attackWithShieldRelease() {
+        if (!active("killaura")) return;
+        for (int r = 0; r < n; r++) {
+            if (l.get(r).kind != PacketKind.RELEASE) continue;
+            for (int a = r + 1; a < n; a++) {
+                if (l.get(a).kind == PacketKind.ATTACK && !drop[a] && sameTick(r, a)) {
+                    drop[a] = true;
+                    found.add(new Violation(Violation.Kind.FIXED, "killaura",
+                            "attack in the same tick the shield was lowered"));
+                }
+            }
+        }
+    }
+
+    // ---- 6. Several different blocks placed in one tick
+    private void multipleBlocksPerTick() {
+        if (!(active("scaffold") || active("autotrap"))) return;
+        for (int i = 0; i < n; i++) {
+            TickPacket a = l.get(i);
+            if (a.kind != PacketKind.USE_ON) continue;
+            for (int j = i + 1; j < n; j++) {
+                TickPacket b = l.get(j);
+                if (b.kind != PacketKind.USE_ON || drop[j] || !sameTick(i, j)) continue;
+                if (a.bx != b.bx || a.by != b.by || a.bz != b.bz || a.face != b.face) {
+                    Violation v = new Violation(Violation.Kind.PLACE, "scaffold", "several different blocks in one tick");
+                    addReverts(v, b);
+                    drop[j] = true;
+                    found.add(v);
+                }
+            }
+        }
+    }
+
+    // ---- 7. Clicked block outside the crosshair / fabricated click point
+    private void placementGeometry() {
+        if (!(active("scaffold") || active("autotrap")) || ctx.inVehicle()) return;
+        for (int i = 0; i < n; i++) {
+            TickPacket h = l.get(i);
+            if (h.kind != PacketKind.USE_ON || drop[i] || !h.posKnown || !h.rotKnown) continue;
+            float yaw = h.yaw, pitch = h.pitch;
+            // the rotation sent in the same tick (the move packet after the placement) is what the client aimed with
+            for (int k = i + 1; k < n; k++) {
+                if (!sameTick(i, k)) break;
+                TickPacket x = l.get(k);
+                if (x.kind == PacketKind.MOVE) {
+                    if (x.hasRot) {
+                        yaw = x.moveYaw;
+                        pitch = x.movePitch;
+                    }
+                    break;
+                }
+            }
+            String reason = PlacementRules.check(h, yaw, pitch, ctx.eyeHeight());
+            if (reason == null) continue;
+            Violation v = new Violation(Violation.Kind.PLACE, "scaffold", reason);
+            addReverts(v, h);
+            drop[i] = true;
+            found.add(v);
+        }
+    }
+
+    // ---- 8. Totem moved to the offhand with several clicks inside a fraction of a millisecond
+    private void totemBurst() {
+        if (!active("autototem")) return;
+        for (int i = 0; i < n; i++) {
+            if (l.get(i).kind != PacketKind.CLICK) continue;
+            List<Integer> group = new ArrayList<>();
+            int pickups = 0;
+            boolean offhand = false;
+            int k = i;
+            for (; k < n; k++) {
+                TickPacket x = l.get(k);
+                if (k > i && x.time - l.get(k - 1).time > CLICK_BURST_NS) break;
+                if (x.kind == PacketKind.CLICK) {
+                    group.add(k);
+                    if (x.clickType == ClickKind.PICKUP) pickups++;
+                    if (x.offhandClick()) offhand = true;
+                } else if (x.kind != PacketKind.CLOSE) {
+                    break;
+                }
+            }
+            if (pickups >= 2 && offhand) {
+                Violation v = new Violation(Violation.Kind.FIXED, "autototem",
+                        "totem moved with " + group.size() + " clicks in the same millisecond");
+                v.resyncInventory = true;
+                for (int g : group) drop[g] = true;
+                found.add(v);
+            }
+            i = Math.max(i, k - 1);
+        }
+    }
+
+    // ---- 9. (Via clients) click -> close -> keeps walking, and the previous tick was walking too
+    private void clickBetweenWalkingTicks() {
+        if (ctx.nativeTicks() || !(active("autototem") || active("inventorymove"))) return;
+        for (int c = 0; c < n; c++) {
+            TickPacket click = l.get(c);
+            if (click.kind != PacketKind.CLICK || drop[c]) continue;
+            if (!click.prevMoveSustained || click.prevMoveAge > VIA_PREV_TICK_NS) continue;
+            int m = -1;
+            for (int k = c + 1; k < n; k++) {
+                if (l.get(k).time - l.get(k - 1).time > BURST_NS) break;
+                if (l.get(k).kind == PacketKind.MOVE) {
+                    m = k;
+                    break;
+                }
+            }
+            if (m < 0 || !l.get(m).sustained) continue;
+            Violation v = new Violation(Violation.Kind.FIXED, "inventorymove",
+                    "inventory click between two walking ticks");
+            for (int k = c; k < m; k++) {
+                if (l.get(k).kind == PacketKind.CLICK) {
+                    if (l.get(k).offhandClick()) v.check = "autototem";
+                    drop[k] = true;
+                }
+            }
+            v.resyncInventory = true;
+            found.add(v);
+            return;
+        }
+    }
+
+    // ---- Finally: the slot the server holds must match what the client ends up with
+    private void keepServerSlotConsistent() {
+        int clientFinal = ctx.serverSlot(), serverAfter = ctx.serverSlot(), lastSlotIdx = -1;
+        for (int i = 0; i < n; i++) {
+            if (l.get(i).kind != PacketKind.SLOT) continue;
+            clientFinal = l.get(i).slot;
+            lastSlotIdx = i;
+            if (!drop[i]) serverAfter = l.get(i).slot;
+        }
+        if (lastSlotIdx >= 0 && serverAfter != clientFinal) drop[lastSlotIdx] = false;
+    }
+
+    /** Data needed to undo the effect of a dropped packet on the client. */
+    public static void addReverts(Violation v, TickPacket h) {
+        switch (h.kind) {
+            case ATTACK -> v.attackIds.add(h.entityId);
+            case USE_ON -> {
+                v.blocks.add(new int[]{h.bx, h.by, h.bz, h.face});
+                v.acks.add(h.sequence);
+            }
+            case USE -> {
+                v.acks.add(h.sequence);
+                v.resyncInventory = true;
+            }
+            default -> {
+            }
+        }
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/PlacementRules.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/** Validates a block placement packet against the player's position and view direction. */
+public final class PlacementRules {
+    /** Farthest allowed distance from the eye to the click point (vanilla reach is 4.5, plus latency slack). */
+    public static final double MAX_CLICK_DISTANCE = 6.5;
+    private static final double BLOCK_MARGIN = 0.3;
+
+    private PlacementRules() {
+    }
+
+    /**
+     * Returns a reason when the packet could not have been produced by a vanilla client, else null.
+     * <ol>
+     *   <li>the click point must lie on the clicked block,</li>
+     *   <li>it must be within reach of the eye,</li>
+     *   <li>the view ray (rotation of the same tick) must pass through the clicked block.</li>
+     * </ol>
+     * The eye height depends on the pose (standing 1.62, sneaking 1.27), and the server learns the
+     * pose with a delay, so every plausible height is tried before a packet is rejected.
+     */
+    public static String check(TickPacket h, float yaw, float pitch, double eyeHeight) {
+        if (h.cx < h.bx - 0.01 || h.cx > h.bx + 1.01 || h.cy < h.by - 0.01 || h.cy > h.by + 1.01
+                || h.cz < h.bz - 0.01 || h.cz > h.bz + 1.01) {
+            return "click point outside the clicked block";
+        }
+        double[] heights = {eyeHeight, 1.62, 1.27, eyeHeight * 1.27 / 1.62, eyeHeight * 1.62 / 1.27};
+        double best = Double.MAX_VALUE;
+        for (double eh : heights) {
+            best = Math.min(best, Math.sqrt(sq(h.cx - h.x) + sq(h.cy - (h.y + eh)) + sq(h.cz - h.z)));
+        }
+        if (best > MAX_CLICK_DISTANCE) return String.format("block too far away (%.1f)", best);
+
+        Aabb block = new Aabb(h.bx - BLOCK_MARGIN, h.by - BLOCK_MARGIN, h.bz - BLOCK_MARGIN,
+                h.bx + 1 + BLOCK_MARGIN, h.by + 1 + BLOCK_MARGIN, h.bz + 1 + BLOCK_MARGIN);
+        double[] dir = ReachMath.direction(yaw, pitch);
+        for (double eh : heights) {
+            if (ReachMath.rayHitsBox(h.x, h.y + eh, h.z, dir[0], dir[1], dir[2], block, ReachMath.MAX_RAY)) {
+                return null;
+            }
+        }
+        return String.format("block outside the crosshair (yaw %.0f, pitch %.0f)", yaw, pitch);
+    }
+
+    private static double sq(double v) {
+        return v * v;
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/ReachMath.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/** Geometry for the reach and hitbox checks. */
+public final class ReachMath {
+    /** Longest ray the hitbox check traces. */
+    public static final double MAX_RAY = 8.0;
+
+    private ReachMath() {
+    }
+
+    /** Distance from a point to the nearest point of a box (0 when inside). */
+    public static double distanceToBox(double px, double py, double pz, Aabb b) {
+        double dx = px - clamp(px, b.minX(), b.maxX());
+        double dy = py - clamp(py, b.minY(), b.maxY());
+        double dz = pz - clamp(pz, b.minZ(), b.maxZ());
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Unit look vector for Minecraft yaw / pitch in degrees. */
+    public static double[] direction(float yaw, float pitch) {
+        double yr = Math.toRadians(yaw), pr = Math.toRadians(pitch);
+        return new double[]{-Math.sin(yr) * Math.cos(pr), -Math.sin(pr), Math.cos(yr) * Math.cos(pr)};
+    }
+
+    /** Angle in degrees between a look direction and the vector from the eye to a point. */
+    public static double angleToPoint(double[] look, double ex, double ey, double ez, double tx, double ty, double tz) {
+        double vx = tx - ex, vy = ty - ey, vz = tz - ez;
+        double len = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        double lookLen = Math.sqrt(look[0] * look[0] + look[1] * look[1] + look[2] * look[2]);
+        if (len < 1e-9 || lookLen < 1e-9) return 0;
+        double cos = (look[0] * vx + look[1] * vy + look[2] * vz) / (len * lookLen);
+        return Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cos))));
+    }
+
+    /** Slab test: does a ray from the origin along {@code dir} hit the box within {@code maxDist}? */
+    public static boolean rayHitsBox(double ox, double oy, double oz, double dx, double dy, double dz,
+                                     Aabb box, double maxDist) {
+        double tMin = 0, tMax = maxDist;
+        double[] o = {ox, oy, oz}, d = {dx, dy, dz};
+        double[] mn = {box.minX(), box.minY(), box.minZ()}, mx = {box.maxX(), box.maxY(), box.maxZ()};
+        for (int a = 0; a < 3; a++) {
+            if (Math.abs(d[a]) < 1e-9) {
+                if (o[a] < mn[a] || o[a] > mx[a]) return false;
+                continue;
+            }
+            double t1 = (mn[a] - o[a]) / d[a], t2 = (mx[a] - o[a]) / d[a];
+            if (t1 > t2) {
+                double t = t1;
+                t1 = t2;
+                t2 = t;
+            }
+            tMin = Math.max(tMin, t1);
+            tMax = Math.min(tMax, t2);
+            if (tMin > tMax) return false;
+        }
+        return true;
+    }
+
+    /** Reach: is the target farther away than the allowed range plus lag tolerance? */
+    public static boolean outOfReach(double distance, double interactionRange, double tolerance) {
+        return distance > interactionRange + tolerance;
+    }
+
+    /**
+     * Hitbox: does the player's line of sight pass through the target box enlarged by {@code expand}
+     * (lag allowance)? A player whose eye is inside the box always counts as aiming at it.
+     */
+    public static boolean aimsAt(double ex, double ey, double ez, float yaw, float pitch, Aabb target, double expand) {
+        if (target.contains(ex, ey, ez)) return true;
+        double[] dir = direction(yaw, pitch);
+        return rayHitsBox(ex, ey, ez, dir[0], dir[1], dir[2], target.expand(expand), MAX_RAY);
+    }
+
+    private static double clamp(double v, double min, double max) {
+        return Math.max(min, Math.min(max, v));
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/SpeedMonitor.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import java.util.OptionalDouble;
+
+/**
+ * Horizontal speed averaged over one-second windows. Averaging over a full second absorbs the
+ * short bursts of lag compensation that make per-tick speed checks noisy.
+ */
+public final class SpeedMonitor {
+    public static final long WINDOW_MS = 1000;
+
+    private long windowStart;
+    private double distance;
+
+    /**
+     * Adds one movement. Returns the average blocks per second once the window is complete and
+     * starts the next window.
+     */
+    public OptionalDouble add(double dx, double dz, long nowMs) {
+        if (windowStart == 0) reset(nowMs);
+        distance += Math.hypot(dx, dz);
+        long elapsed = nowMs - windowStart;
+        if (elapsed < WINDOW_MS) return OptionalDouble.empty();
+        double bps = distance * 1000.0 / elapsed;
+        reset(nowMs);
+        return OptionalDouble.of(bps);
+    }
+
+    public void reset(long nowMs) {
+        windowStart = nowMs;
+        distance = 0;
+    }
+
+    /** Effective limit in blocks per second for the current situation. */
+    public static double limit(double maxBps, double attributeMultiplier,
+                               boolean recentIce, boolean recentHeadHit, boolean recentVelocity) {
+        double limit = maxBps * attributeMultiplier;
+        if (recentIce) limit *= 2.6;
+        if (recentHeadHit) limit *= 1.4;
+        if (recentVelocity) limit *= 2.0;
+        return limit;
+    }
+
+    /**
+     * Multiplier for speed effects and attribute modifiers. The base limit already includes
+     * sprinting, so the sprint bonus (x1.3) is divided out of the attribute value first.
+     */
+    public static double attributeMultiplier(double movementSpeedAttribute, boolean sprinting) {
+        double v = sprinting ? movementSpeedAttribute / 1.3 : movementSpeedAttribute;
+        return Math.max(1.0, v / 0.1);
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/SustainedMovement.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/**
+ * Decides from packet timing whether the player is actively steering.
+ * <p>
+ * Without pressed keys the horizontal speed can only shrink (friction: ground x0.55, air and ice x0.91).
+ * Keeping or increasing the speed therefore means movement keys are held. The inventory-move and
+ * auto-totem checks use this to tell "clicking while standing still" from "clicking while walking".
+ */
+public final class SustainedMovement {
+    /** Via-translated clients have no tick-end packet: a previous move older than this is not "last tick". */
+    public static final long VIA_MOVE_GAP_NS = 75_000_000L;
+
+    private SustainedMovement() {
+    }
+
+    /**
+     * Speed of the previous tick, or -1 when it is unknown.
+     *
+     * @param nativeTicks       client sends a tick-end packet (1.21.2+)
+     * @param tickEndsSinceMove tick-end packets since the last move packet
+     * @param lastSpeed         horizontal speed of the last move packet
+     * @param sinceLastMoveNs   nanoseconds since the last move packet
+     */
+    public static double previousSpeed(boolean nativeTicks, int tickEndsSinceMove, double lastSpeed, long sinceLastMoveNs) {
+        if (nativeTicks) {
+            // one tick end since the last move = previous tick; two or more = the player stood still
+            return tickEndsSinceMove == 1 ? lastSpeed : (tickEndsSinceMove >= 2 ? 0 : -1);
+        }
+        return sinceLastMoveNs <= VIA_MOVE_GAP_NS ? lastSpeed : -1;
+    }
+
+    /** True when {@code speed} cannot be explained by friction alone. */
+    public static boolean isSustained(double speed, double previousSpeed) {
+        return previousSpeed >= 0 && speed > 0.1 && speed > previousSpeed * 0.92 + 0.01;
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/TickPacket.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+/**
+ * One buffered client packet plus the player state at the moment it arrived. This is the input of
+ * {@link PacketSequenceAnalyzer}; the plugin fills it from the real network packets.
+ */
+public final class TickPacket {
+    public final PacketKind kind;
+    /** arrival time in nanoseconds ({@code System.nanoTime()}) */
+    public final long time;
+
+    // player state when the packet arrived
+    public double x, y, z;
+    public float yaw, pitch;
+    public boolean posKnown, rotKnown;
+
+    // movement
+    public boolean hasRot, sustained;
+    public float moveYaw, movePitch;
+
+    // actions
+    public int slot = -1, entityId = -1, sequence = -1;
+    public int bx, by, bz, face = -1;
+    public double cx, cy, cz;
+
+    // inventory clicks
+    public int containerId = -1, slotNum = -1, button = -1;
+    public ClickKind clickType = ClickKind.OTHER;
+    public boolean prevMoveSustained;
+    public long prevMoveAge = Long.MAX_VALUE;
+
+    public TickPacket(PacketKind kind, long time) {
+        this.kind = kind;
+        this.time = time;
+    }
+
+    /** Snapshot of the player's state when this packet arrived. */
+    public TickPacket state(double x, double y, double z, float yaw, float pitch, boolean posKnown, boolean rotKnown) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        this.yaw = yaw;
+        this.pitch = pitch;
+        this.posKnown = posKnown;
+        this.rotKnown = rotKnown;
+        return this;
+    }
+
+    /** Packets that do something to the world: attack, interact, place a block, use an item. */
+    public boolean isTrigger() {
+        return kind == PacketKind.ATTACK || kind == PacketKind.INTERACT
+                || kind == PacketKind.USE_ON || kind == PacketKind.USE;
+    }
+
+    /** Inventory click that touches the offhand slot (the way a totem is moved into the offhand). */
+    public boolean offhandClick() {
+        return kind == PacketKind.CLICK && ((containerId == 0 && slotNum == 45)
+                || (clickType == ClickKind.SWAP && button == 40));
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/VerticalPhysics.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import java.util.Optional;
+
+/**
+ * Vanilla vertical movement. Every tick a player in the air keeps the previous vertical velocity,
+ * applies gravity and then drag:
+ * <pre>v(t + 1) = (v(t) - 0.08) * 0.98</pre>
+ * The client reports its position once per tick, so the delta between two position packets is the
+ * velocity of that tick and can be compared with this prediction.
+ */
+public final class VerticalPhysics {
+    public static final double GRAVITY = 0.08;
+    public static final double DRAG = 0.98;
+    /** Initial upward velocity of a normal jump. */
+    public static final double JUMP_VELOCITY = 0.42;
+
+    private VerticalPhysics() {
+    }
+
+    /** Vertical delta the next tick should have, given the last observed one. */
+    public static double predictNextDeltaY(double lastDeltaY) {
+        return (lastDeltaY - GRAVITY) * DRAG;
+    }
+
+    /**
+     * Fly check. Returns a human readable reason when the movement is impossible for a player that
+     * is neither on the ground nor affected by an exemption (velocity, liquid, levitation, ...).
+     *
+     * @param dy        vertical delta of this tick
+     * @param lastDy    vertical delta of the previous tick
+     * @param airTicks  consecutive ticks without ground contact (including this one)
+     * @param jumpBoost jump boost amplifier + 1, or 0 when the effect is absent
+     */
+    public static Optional<String> flyViolation(double dy, double lastDy, int airTicks, int jumpBoost) {
+        double expected = predictNextDeltaY(lastDy);
+        if (dy > 0 && airTicks > 8 + jumpBoost * 2) {
+            return Optional.of("rising in mid-air, tick " + airTicks);
+        }
+        if (dy > 0.5 + jumpBoost * 0.1) {
+            return Optional.of(String.format("jump too high dy=%.3f", dy));
+        }
+        if (airTicks > 2 && dy - expected > 0.05) {
+            return Optional.of(String.format("ignores gravity dy=%.3f expected=%.3f", dy, expected));
+        }
+        return Optional.empty();
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/Violation.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A violation found on the network thread. It is a plain data holder: the alert and the undoing of
+ * its side effects (block resync, inventory resync, setback) happen later on the main server thread.
+ */
+public final class Violation {
+    /**
+     * Some checks can only be named once the world state is known on the main thread
+     * (shield-break vs. killaura, scaffold vs. autotrap).
+     */
+    public enum Kind { FIXED, SILENT_SWITCH, ACTION_AND_CLICK, PLACE }
+
+    public final Kind kind;
+    public String check;
+    public String detail;
+
+    // what has to be undone on the client
+    public boolean resyncInventory;
+    public boolean closeInventory;
+    public double[] setback;
+    /** {x, y, z, face ordinal} of clicked blocks the client must be told about again */
+    public final List<int[]> blocks = new ArrayList<>();
+    /** block action sequence numbers that must still be acknowledged to the client */
+    public final List<Integer> acks = new ArrayList<>();
+
+    // data used to resolve the final check name
+    public final List<Integer> attackIds = new ArrayList<>();
+    /** hotbar slot (0-8) the player switched to silently */
+    public int switchSlot = -1;
+    /** inventory menu slot swapped into the hand (SWAP click) */
+    public int swapMenuSlot = -1;
+    public boolean offhandClick;
+
+    public Violation(Kind kind, String check, String detail) {
+        this.kind = kind;
+        this.check = check;
+        this.detail = detail;
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/ViolationLevels.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.TreeMap;
+
+/**
+ * Per-check violation levels (VL) of one player. Every flag adds 1 to the bucket of its check;
+ * a periodic {@link #decay()} removes 1 from every bucket, so only sustained misbehaviour accumulates.
+ */
+public final class ViolationLevels {
+    private final Map<String, Double> levels = new TreeMap<>();
+
+    /** Adds one violation and returns the new level of that check. */
+    public double add(String check) {
+        return levels.merge(check, 1.0, Double::sum);
+    }
+
+    public double get(String check) {
+        return levels.getOrDefault(check, 0.0);
+    }
+
+    /** Lowers every bucket by one and drops the empty ones. */
+    public void decay() {
+        levels.replaceAll((check, vl) -> Math.max(0, vl - 1));
+        levels.values().removeIf(vl -> vl <= 0);
+    }
+
+    public void clear() {
+        levels.clear();
+    }
+
+    public boolean isEmpty() {
+        return levels.isEmpty();
+    }
+
+    /** Read-only view for display, sorted by check name. */
+    public Map<String, Double> snapshot() {
+        return Collections.unmodifiableMap(new TreeMap<>(levels));
+    }
+
+    /** A threshold of 0 (or less) means "never kick for this check". */
+    public static boolean reachesThreshold(double vl, int kickVl) {
+        return kickVl > 0 && vl >= kickVl;
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/WebMovementRules.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import java.util.ArrayDeque;
+
+/**
+ * Movement limits inside a cobweb.
+ * <p>
+ * Vanilla multiplies the movement of a player inside a web by (0.25, 0.05, 0.25) and zeroes the
+ * velocity. From the second tick in the web a player can therefore move at most ~0.043 blocks per
+ * tick on the ground (sprinting) and ~0.0065 in the air, rise once by 0.021 (jump) and sinks at a
+ * constant ~0.004 per tick. State is kept per player; feed it one movement per tick.
+ */
+public final class WebMovementRules {
+    private static final long SECOND_NS = 1_000_000_000L;
+
+    private int ticksInWeb;
+    private int rise;
+    private int fall;
+    private final ArrayDeque<double[]> window = new ArrayDeque<>();
+
+    /** Max horizontal blocks per tick on the ground for a movement-speed attribute value. */
+    public static double maxGroundStep(double speedAttribute) {
+        // ground acceleration = speed * 0.216 / 0.546^3, times the web factor 0.25; 0.13 = sprint speed
+        return Math.max(speedAttribute, 0.13) * 0.3317;
+    }
+
+    /** Counts a tick inside the web; returns the number of ticks so far (1 = entry tick). */
+    public int enterTick() {
+        return ++ticksInWeb;
+    }
+
+    /**
+     * Evaluates one movement inside the web.
+     *
+     * @return reason when the movement is impossible, else null
+     */
+    public String evaluate(double dx, double dy, double dz, boolean groundFrom, boolean groundTo,
+                           double speedAttribute, int jumpBoost, long timeNs) {
+        double dh = Math.hypot(dx, dz);
+        double maxGround = maxGroundStep(speedAttribute);
+        double maxH = (groundFrom ? maxGround : 0.0065) + 0.03;
+        // stepping up a slab or stair is allowed
+        boolean stepUp = groundFrom && groundTo && dy > 0 && dy <= 0.6001;
+
+        if (dy > 0.0005 && !stepUp) rise++;
+        else rise = 0;
+        if (dy < -0.012) fall++;
+        else fall = 0;
+
+        String reason = null;
+        if (dh > maxH) {
+            reason = String.format("movement in web %.3f > %.3f blocks/tick", dh, maxH);
+        } else if (!stepUp && dy > 0.031 + 0.005 * jumpBoost) {
+            reason = String.format("rising in web dy=%.3f", dy);
+        } else if (rise >= 2) {
+            reason = "flying in web (" + rise + " ticks upward)";
+        } else if (fall >= 3) {
+            reason = String.format("sinking too fast in web dy=%.3f", dy);
+        }
+
+        // Timer: single ticks may be legal, but there are too many of them per second
+        window.addLast(new double[]{timeNs, Math.sqrt(dx * dx + dy * dy + dz * dz)});
+        while (!window.isEmpty() && timeNs - (long) window.peekFirst()[0] > SECOND_NS) {
+            window.pollFirst();
+        }
+        if (reason == null && window.size() > 20) {
+            double sum = 0;
+            for (double[] e : window) sum += e[1];
+            double limit = 20 * maxGround * 2.2 + 0.3;
+            if (sum > limit) reason = String.format("too much movement in web: %.2f blocks/s (timer)", sum);
+        }
+        return reason;
+    }
+
+    /** Leaves the web (or restarts tracking after a violation). */
+    public void reset() {
+        ticksInWeb = 0;
+        rise = 0;
+        fall = 0;
+        window.clear();
+    }
+}
+
+```
+
+`core/src/main/java/io/github/jpalgo/miniac/core/package-info.java`:
+
+```java
+/**
+ * Bukkit-independent detection logic: vanilla movement prediction, violation levels, click statistics,
+ * geometry and the packet sequence rules. Nothing in this package imports Bukkit, Paper or Netty, so
+ * everything here is unit-testable on a plain JVM.
+ */
+package io.github.jpalgo.miniac.core;
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/ClickStatsTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class ClickStatsTest {
+
+    private static ClickStats.Summary feed(ClickStats stats, long start, long... gaps) {
+        stats.click(start); // opens the window
+        long t = start;
+        for (long gap : gaps) {
+            t += gap;
+            assertNull(stats.click(t));
+        }
+        return stats.click(start + 1000); // first click after one second closes the window
+    }
+
+    @Test
+    void countsClicksPerWindow() {
+        ClickStats stats = new ClickStats();
+        long[] gaps = new long[19];
+        java.util.Arrays.fill(gaps, 50); // 20 clicks in 950 ms
+        ClickStats.Summary s = feed(stats, 2_000, gaps);
+        assertNotNull(s);
+        assertEquals(20, s.clicks());
+        assertTrue(s.tooFast(18));
+        assertFalse(s.tooFast(20));
+    }
+
+    @Test
+    void normalClickingIsNotTooFast() {
+        ClickStats.Summary s = feed(new ClickStats(), 2_000, 120, 95, 140, 110, 160, 90, 130);
+        assertNotNull(s);
+        assertEquals(8, s.clicks());
+        assertFalse(s.tooFast(18));
+    }
+
+    @Test
+    void perfectlyEvenRhythmHasZeroDeviation() {
+        long[] gaps = new long[11];
+        java.util.Arrays.fill(gaps, 80);
+        ClickStats.Summary s = feed(new ClickStats(), 2_000, gaps);
+        assertEquals(0, s.stdDevMs(), 1e-9);
+        assertEquals(80, s.meanIntervalMs(), 1e-9);
+        assertTrue(s.tooConsistent(5, 10));
+    }
+
+    @Test
+    void humanJitterIsNotConsistentEnough() {
+        ClickStats.Summary s = feed(new ClickStats(), 2_000, 40, 90, 55, 110, 45, 85, 70, 100, 50, 80, 60);
+        assertTrue(s.stdDevMs() > 20, "stddev " + s.stdDevMs());
+        assertFalse(s.tooConsistent(5, 10));
+    }
+
+    @Test
+    void consistencyRuleIsDisabledByZeroThresholdAndNeedsEnoughClicks() {
+        ClickStats.Summary even = new ClickStats.Summary(12, 80, 0);
+        assertFalse(even.tooConsistent(0, 10));
+        ClickStats.Summary few = new ClickStats.Summary(4, 80, 0);
+        assertFalse(few.tooConsistent(5, 10));
+    }
+
+    @Test
+    void resetForgetsTheCurrentWindow() {
+        ClickStats stats = new ClickStats();
+        stats.click(1_000);
+        stats.click(1_050);
+        stats.reset(1_100);
+        stats.click(1_150);
+        ClickStats.Summary s = stats.click(2_200);
+        assertNotNull(s);
+        assertEquals(1, s.clicks());
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/PacketSequenceAnalyzerTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class PacketSequenceAnalyzerTest {
+    private static final Set<String> ALL = Set.of("killaura", "shieldbreaker", "scaffold", "autotrap",
+            "silentswitch", "inventorymove", "autototem");
+
+    /** Builds the packets of one native (1.21.2+) tick: everything arrives within the same millisecond. */
+    private static final class Tick {
+        final List<TickPacket> packets = new ArrayList<>();
+        long t = 1_000_000_000L;
+
+        Tick add(PacketKind kind) {
+            return add(new TickPacket(kind, t += 20_000));
+        }
+
+        Tick add(TickPacket p) {
+            packets.add(p);
+            return this;
+        }
+
+        Tick slot(int slot) {
+            TickPacket p = new TickPacket(PacketKind.SLOT, t += 20_000);
+            p.slot = slot;
+            return add(p);
+        }
+
+        Tick attack(int entity) {
+            TickPacket p = new TickPacket(PacketKind.ATTACK, t += 20_000);
+            p.entityId = entity;
+            return add(p);
+        }
+
+        Tick place(int x, int y, int z, int face) {
+            TickPacket p = new TickPacket(PacketKind.USE_ON, t += 20_000);
+            p.bx = x;
+            p.by = y;
+            p.bz = z;
+            p.face = face;
+            p.sequence = 7;
+            return add(p);
+        }
+
+        Tick click(int container, int slot, ClickKind type, int button) {
+            TickPacket p = new TickPacket(PacketKind.CLICK, t += 20_000);
+            p.containerId = container;
+            p.slotNum = slot;
+            p.clickType = type;
+            p.button = button;
+            return add(p);
+        }
+
+        Tick end() {
+            return add(PacketKind.TICK_END);
+        }
+    }
+
+    private static PacketSequenceAnalyzer.Result run(Tick tick, int serverSlot) {
+        return PacketSequenceAnalyzer.analyze(tick.packets,
+                new PacketSequenceAnalyzer.Context(true, serverSlot, 1.62, false, ALL::contains));
+    }
+
+    private static List<String> checks(PacketSequenceAnalyzer.Result r) {
+        return r.found().stream().map(v -> v.check).toList();
+    }
+
+    @Test
+    void ordinaryAttackWithSwingIsLeftAlone() {
+        Tick t = new Tick().attack(5).add(PacketKind.SWING_MAIN).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertTrue(r.found().isEmpty());
+        assertArrayEquals(new boolean[3], r.drop());
+    }
+
+    @Test
+    void slotChangeBeforeTheAttackIsLegitimate() {
+        Tick t = new Tick().slot(2).attack(5).add(PacketKind.SWING_MAIN).end();
+        assertTrue(run(t, 0).found().isEmpty());
+    }
+
+    @Test
+    void silentSwitchIsDroppedAndItsAttackReverted() {
+        // attack with another item and switch back inside one tick
+        Tick t = new Tick().slot(3).attack(5).add(PacketKind.SWING_MAIN).slot(0).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertEquals(1, r.found().size());
+        Violation v = r.found().get(0);
+        assertEquals(Violation.Kind.SILENT_SWITCH, v.kind);
+        assertEquals(3, v.switchSlot);
+        assertEquals(List.of(5), v.attackIds);
+        assertTrue(r.drop()[0] && r.drop()[1] && r.drop()[2] && r.drop()[3]);
+        assertFalse(r.drop()[4], "the tick-end packet must still pass");
+    }
+
+    @Test
+    void attackingTwoDifferentTargetsInOneTickDropsTheSecond() {
+        Tick t = new Tick().attack(1).add(PacketKind.SWING_MAIN).attack(2).add(PacketKind.SWING_MAIN).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertEquals(List.of("killaura"), checks(r));
+        assertFalse(r.drop()[0]);
+        assertTrue(r.drop()[2]);
+    }
+
+    @Test
+    void hittingTheSameTargetTwiceIsFine() {
+        Tick t = new Tick().attack(1).add(PacketKind.SWING_MAIN).attack(1).add(PacketKind.SWING_MAIN).end();
+        assertTrue(run(t, 0).found().isEmpty());
+    }
+
+    @Test
+    void attackWithoutAnySwingIsDropped() {
+        Tick t = new Tick().attack(9).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertEquals(List.of("killaura"), checks(r));
+        assertEquals("attack without a swing", r.found().get(0).detail);
+        assertTrue(r.drop()[0]);
+    }
+
+    @Test
+    void attackFollowedByAnOffHandSwingDropsBothPackets() {
+        Tick t = new Tick().attack(9).add(PacketKind.SWING_OFF).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertTrue(r.drop()[0] && r.drop()[1]);
+        assertEquals("attack with an off-hand swing", r.found().get(0).detail);
+    }
+
+    @Test
+    void attackInTheTickTheShieldIsReleasedIsDropped() {
+        Tick t = new Tick().add(PacketKind.RELEASE).attack(4).add(PacketKind.SWING_MAIN).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertEquals(List.of("killaura"), checks(r));
+        assertTrue(r.drop()[1]);
+    }
+
+    @Test
+    void severalDifferentBlocksInOneTickDropsTheExtraPlacement() {
+        Tick t = new Tick().place(0, 63, 0, 1).place(1, 63, 0, 1).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertEquals(List.of("scaffold"), checks(r));
+        assertTrue(r.drop()[1]);
+        Violation v = r.found().get(0);
+        assertEquals(1, v.blocks.size());
+        assertArrayEquals(new int[]{1, 63, 0, 1}, v.blocks.get(0));
+        assertEquals(List.of(7), v.acks);
+    }
+
+    @Test
+    void repeatedPlacementOnTheSameFaceIsLegitimate() {
+        Tick t = new Tick().place(0, 63, 0, 1).place(0, 63, 0, 1).end();
+        assertTrue(run(t, 0).found().isEmpty());
+    }
+
+    @Test
+    void inventoryClickTogetherWithAnAttackIsRejected() {
+        Tick t = new Tick().attack(3).add(PacketKind.SWING_MAIN).click(0, 20, ClickKind.PICKUP, 0).end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertEquals(1, r.found().size());
+        assertEquals(Violation.Kind.ACTION_AND_CLICK, r.found().get(0).kind);
+        assertTrue(r.found().get(0).resyncInventory);
+        assertTrue(r.drop()[0] && r.drop()[2]);
+    }
+
+    @Test
+    void offhandClickInACombatTickIsMarkedForAutoTotem() {
+        Tick t = new Tick().attack(3).add(PacketKind.SWING_MAIN).click(0, 45, ClickKind.PICKUP, 0).end();
+        assertTrue(run(t, 0).found().get(0).offhandClick);
+    }
+
+    @Test
+    void axeSwappedInFromTheInventoryIsReportedWithItsMenuSlot() {
+        Tick t = new Tick().attack(3).add(PacketKind.SWING_MAIN).click(0, 38, ClickKind.SWAP, 1).end();
+        assertEquals(38, run(t, 0).found().get(0).swapMenuSlot);
+    }
+
+    @Test
+    void totemMovedWithAnInstantClickBurstIsDropped() {
+        Tick t = new Tick()
+                .click(0, 20, ClickKind.PICKUP, 0)
+                .click(0, 45, ClickKind.PICKUP, 0)
+                .click(0, 20, ClickKind.PICKUP, 0)
+                .end();
+        PacketSequenceAnalyzer.Result r = run(t, 0);
+        assertEquals(List.of("autototem"), checks(r));
+        assertTrue(r.drop()[0] && r.drop()[1] && r.drop()[2]);
+    }
+
+    @Test
+    void humanTotemSwapWithSlowClicksPasses() {
+        Tick t = new Tick();
+        t.click(0, 20, ClickKind.PICKUP, 0);
+        t.t += 120_000_000L; // 120 ms between clicks
+        t.click(0, 45, ClickKind.PICKUP, 0);
+        t.end();
+        assertTrue(run(t, 0).found().isEmpty());
+    }
+
+    @Test
+    void ignoredWhenTheCheckIsDisabled() {
+        Tick t = new Tick().attack(9).end();
+        PacketSequenceAnalyzer.Result r = PacketSequenceAnalyzer.analyze(t.packets,
+                new PacketSequenceAnalyzer.Context(true, 0, 1.62, false, check -> false));
+        assertTrue(r.found().isEmpty());
+        assertFalse(r.drop()[0]);
+    }
+
+    @Test
+    void incompleteTicksAreNotJudged() {
+        Tick t = new Tick().attack(9); // no tick-end packet yet
+        assertTrue(run(t, 0).found().isEmpty());
+    }
+
+    @Test
+    void droppedSlotChangeIsRestoredWhenItWouldDesyncTheServer() {
+        // slot 3 -> attack -> slot 0 is dropped as a silent switch, but the client ends on slot 0
+        // while the server believes slot 4: the final slot packet must be let through
+        Tick t = new Tick().slot(3).attack(5).add(PacketKind.SWING_MAIN).slot(0).end();
+        PacketSequenceAnalyzer.Result r = run(t, 4);
+        assertFalse(r.drop()[3], "last slot packet kept so the server follows the client");
+        assertTrue(r.drop()[0]);
+    }
+
+    @Test
+    void viaClientsGroupPacketsByTimingInsteadOfTickEndPackets() {
+        // two ticks 50 ms apart, no tick-end packets: the slot change belongs to the second tick
+        List<TickPacket> l = new ArrayList<>();
+        TickPacket attack = new TickPacket(PacketKind.ATTACK, 0);
+        attack.entityId = 8;
+        l.add(attack);
+        l.add(new TickPacket(PacketKind.SWING_MAIN, 20_000));
+        TickPacket slot = new TickPacket(PacketKind.SLOT, 50_000_000L);
+        slot.slot = 2;
+        l.add(slot);
+        PacketSequenceAnalyzer.Result r = PacketSequenceAnalyzer.analyze(l,
+                new PacketSequenceAnalyzer.Context(false, 0, 1.62, false, ALL::contains));
+        assertTrue(r.found().isEmpty(), "different ticks are not a silent switch");
+
+        // the same packets squeezed into one burst are
+        slot = new TickPacket(PacketKind.SLOT, 60_000);
+        slot.slot = 2;
+        l.set(2, slot);
+        r = PacketSequenceAnalyzer.analyze(l, new PacketSequenceAnalyzer.Context(false, 0, 1.62, false, ALL::contains));
+        assertEquals(1, r.found().size());
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/PlacementRulesTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class PlacementRulesTest {
+
+    /** Player at (0, 64, 0) clicks the top face of the block at (0, 63, 2) from a standing pose. */
+    private static TickPacket placement(double cx, double cy, double cz, int bx, int by, int bz) {
+        TickPacket p = new TickPacket(PacketKind.USE_ON, 0).state(0.5, 64, 0.5, 0, 0, true, true);
+        p.bx = bx;
+        p.by = by;
+        p.bz = bz;
+        p.face = 1;
+        p.cx = cx;
+        p.cy = cy;
+        p.cz = cz;
+        return p;
+    }
+
+    @Test
+    void placementOnABlockInFrontOfTheCrosshairIsLegal() {
+        // looking south and slightly down at the front-top edge of the block in front
+        TickPacket p = placement(0.5, 64, 2.2, 0, 63, 2);
+        float pitch = (float) Math.toDegrees(Math.atan2(1.62, 1.7));
+        assertNull(PlacementRules.check(p, 0, pitch, 1.62));
+    }
+
+    @Test
+    void clickPointOutsideTheBlockIsRejected() {
+        TickPacket p = placement(3.5, 64, 2.2, 0, 63, 2);
+        String reason = PlacementRules.check(p, 0, 45, 1.62);
+        assertNotNull(reason);
+        assertTrue(reason.contains("outside the clicked block"));
+    }
+
+    @Test
+    void blockBehindThePlayerIsOutsideTheCrosshair() {
+        TickPacket p = placement(0.5, 64, 2.2, 0, 63, 2);
+        String reason = PlacementRules.check(p, 180, 30, 1.62); // looking north, block is south
+        assertNotNull(reason);
+        assertTrue(reason.contains("crosshair"), reason);
+    }
+
+    @Test
+    void blockBeyondReachIsRejectedBeforeTheRayTest() {
+        TickPacket p = placement(0.5, 64, 9.5, 0, 63, 9);
+        String reason = PlacementRules.check(p, 0, 10, 1.62);
+        assertNotNull(reason);
+        assertTrue(reason.contains("too far"), reason);
+    }
+
+    @Test
+    void sneakingAimIsAccepted() {
+        TickPacket p = placement(0.5, 64, 2.2, 0, 63, 2);
+        float pitch = (float) Math.toDegrees(Math.atan2(1.27, 1.7));
+        assertNull(PlacementRules.check(p, 0, pitch, 1.62));
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/ReachMathTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class ReachMathTest {
+    /** A 0.6 x 1.8 entity standing at the origin. */
+    private static final Aabb TARGET = new Aabb(-0.3, 0, -0.3, 0.3, 1.8, 0.3);
+
+    @Test
+    void distanceToBoxIsZeroInsideAndMeasuresToTheNearestFace() {
+        assertEquals(0, ReachMath.distanceToBox(0, 1, 0, TARGET), 1e-9);
+        assertEquals(2.7, ReachMath.distanceToBox(0, 1, 3.0, TARGET), 1e-9);
+        // diagonal: nearest point is the corner (0.3, 1.8, 0.3)
+        assertEquals(Math.sqrt(0.7 * 0.7 * 3), ReachMath.distanceToBox(1.0, 2.5, 1.0, TARGET), 1e-9);
+    }
+
+    @Test
+    void reachUsesRangePlusTolerance() {
+        assertFalse(ReachMath.outOfReach(3.3, 3.0, 0.35));
+        assertTrue(ReachMath.outOfReach(3.4, 3.0, 0.35));
+    }
+
+    @Test
+    void directionMatchesMinecraftConventions() {
+        double[] south = ReachMath.direction(0, 0);   // yaw 0 faces +Z
+        assertEquals(0, south[0], 1e-9);
+        assertEquals(1, south[2], 1e-9);
+        double[] west = ReachMath.direction(90, 0);   // yaw 90 faces -X
+        assertEquals(-1, west[0], 1e-9);
+        double[] down = ReachMath.direction(0, 90);   // pitch 90 looks straight down
+        assertEquals(-1, down[1], 1e-9);
+    }
+
+    @Test
+    void aimingStraightAtTheTargetHits() {
+        // eye 3 blocks north (-Z) of the target, looking south
+        assertTrue(ReachMath.aimsAt(0, 1.62, -3, 0, 0, TARGET, 0));
+    }
+
+    @Test
+    void aimingAwayMissesEvenWithLagAllowance() {
+        assertFalse(ReachMath.aimsAt(0, 1.62, -3, 90, 0, TARGET, 0.4));
+        assertFalse(ReachMath.aimsAt(0, 1.62, -3, 180, 0, TARGET, 0.4));
+    }
+
+    @Test
+    void expansionForgivesSmallAimErrors() {
+        // ~7 degrees off the center line at 3 blocks: 0.37 blocks sideways
+        float yaw = (float) Math.toDegrees(Math.atan2(0.37, 3.0)) * -1f;
+        assertFalse(ReachMath.aimsAt(0, 1.0, -3, yaw, 0, TARGET, 0));
+        assertTrue(ReachMath.aimsAt(0, 1.0, -3, yaw, 0, TARGET, 0.4));
+    }
+
+    @Test
+    void eyeInsideTheBoxAlwaysCountsAsAiming() {
+        assertTrue(ReachMath.aimsAt(0, 1, 0, 123, 45, TARGET, 0));
+    }
+
+    @Test
+    void rayStopsAtMaxDistance() {
+        assertFalse(ReachMath.rayHitsBox(0, 1, -10, 0, 0, 1, TARGET, ReachMath.MAX_RAY));
+        assertTrue(ReachMath.rayHitsBox(0, 1, -7, 0, 0, 1, TARGET, ReachMath.MAX_RAY));
+    }
+
+    @Test
+    void angleToPointMeasuresDeviationFromTheLookVector() {
+        double[] look = ReachMath.direction(0, 0);
+        assertEquals(0, ReachMath.angleToPoint(look, 0, 0, 0, 0, 0, 5), 1e-6);
+        assertEquals(90, ReachMath.angleToPoint(look, 0, 0, 0, 5, 0, 0), 1e-6);
+        assertEquals(180, ReachMath.angleToPoint(look, 0, 0, 0, 0, 0, -5), 1e-6);
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/SmallHelpersTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class SmallHelpersTest {
+
+    @Test
+    void flagBufferNeedsSeveralHitsAndRecoversOnCleanObservations() {
+        FlagBuffer b = new FlagBuffer();
+        assertFalse(b.hit(3));
+        assertFalse(b.hit(3));
+        b.ok();
+        assertFalse(b.hit(3)); // 2 again
+        assertTrue(b.hit(3));
+        b.reset();
+        assertEquals(0, b.value());
+    }
+
+    @Test
+    void flagBufferNeverGoesNegative() {
+        FlagBuffer b = new FlagBuffer();
+        b.ok();
+        b.ok();
+        assertEquals(0, b.value());
+    }
+
+    @Test
+    void hoverDetectorFlagsAfterTheConfiguredNumberOfTicks() {
+        HoverDetector h = new HoverDetector();
+        h.tick(70.0, false, true, 5); // first sample, nothing to compare with
+        for (int i = 1; i < 5; i++) assertFalse(h.tick(70.0, false, true, 5), "tick " + i);
+        assertTrue(h.tick(70.0, false, true, 5));
+        assertEquals(0, h.ticks(), "counter restarts after a flag");
+    }
+
+    @Test
+    void hoverDetectorIgnoresFallingGroundedAndWorldChanges() {
+        HoverDetector falling = new HoverDetector();
+        for (int i = 0; i < 40; i++) assertFalse(falling.tick(70.0 - i * 0.5, false, true, 5));
+
+        HoverDetector grounded = new HoverDetector();
+        for (int i = 0; i < 40; i++) assertFalse(grounded.tick(70.0, true, true, 5));
+
+        HoverDetector worldHop = new HoverDetector();
+        for (int i = 0; i < 40; i++) assertFalse(worldHop.tick(70.0, false, false, 5));
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/SpeedMonitorTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.OptionalDouble;
+import org.junit.jupiter.api.Test;
+
+class SpeedMonitorTest {
+
+    @Test
+    void reportsAverageOnlyWhenTheWindowCloses() {
+        SpeedMonitor m = new SpeedMonitor();
+        long t = 10_000;
+        OptionalDouble result = OptionalDouble.empty();
+        // 21 moves of 0.3 blocks, 50 ms apart -> 1000 ms window
+        for (int i = 0; i <= 20; i++) {
+            result = m.add(0.3, 0, t + i * 50L);
+            if (i < 20) assertTrue(result.isEmpty(), "window still open at move " + i);
+        }
+        assertTrue(result.isPresent());
+        assertEquals(6.3, result.getAsDouble(), 0.01);
+    }
+
+    @Test
+    void windowRestartsAfterReporting() {
+        SpeedMonitor m = new SpeedMonitor();
+        m.add(1, 0, 5_000);
+        assertTrue(m.add(1, 0, 6_000).isPresent());
+        assertTrue(m.add(1, 0, 6_100).isEmpty());
+    }
+
+    @Test
+    void sprintJumpingStaysUnderTheDefaultLimit() {
+        // vanilla sprint-jumping is about 7.1 blocks/s, default limit 7.8
+        double limit = SpeedMonitor.limit(7.8, SpeedMonitor.attributeMultiplier(0.13, true), false, false, false);
+        assertTrue(7.1 < limit);
+    }
+
+    @Test
+    void limitIsRelaxedForIceHeadHitAndVelocity() {
+        assertEquals(7.8 * 2.6, SpeedMonitor.limit(7.8, 1, true, false, false), 1e-9);
+        assertEquals(7.8 * 1.4, SpeedMonitor.limit(7.8, 1, false, true, false), 1e-9);
+        assertEquals(7.8 * 2.0, SpeedMonitor.limit(7.8, 1, false, false, true), 1e-9);
+    }
+
+    @Test
+    void attributeMultiplierScalesWithSpeedEffectsButNeverBelowOne() {
+        assertEquals(1.0, SpeedMonitor.attributeMultiplier(0.1, false), 1e-9);
+        assertEquals(1.0, SpeedMonitor.attributeMultiplier(0.13, true), 1e-9); // plain sprint
+        assertEquals(1.2, SpeedMonitor.attributeMultiplier(0.12, false), 1e-9); // speed effect, walking
+        assertEquals(1.0, SpeedMonitor.attributeMultiplier(0.05, false), 1e-9); // slowness never lowers the limit
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/SustainedMovementTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class SustainedMovementTest {
+
+    @Test
+    void frictionAloneNeverLooksSustained() {
+        double speed = 0.28;
+        for (int i = 0; i < 10; i++) {
+            double next = speed * 0.91; // slowest friction (air / ice)
+            assertFalse(SustainedMovement.isSustained(next, speed), "tick " + i);
+            speed = next;
+        }
+    }
+
+    @Test
+    void constantOrGrowingSpeedIsSustained() {
+        assertTrue(SustainedMovement.isSustained(0.22, 0.22));
+        assertTrue(SustainedMovement.isSustained(0.25, 0.20));
+    }
+
+    @Test
+    void slowMovementIsNeverJudged() {
+        assertFalse(SustainedMovement.isSustained(0.05, 0.01));
+    }
+
+    @Test
+    void unknownPreviousSpeedIsNotSustained() {
+        assertFalse(SustainedMovement.isSustained(0.3, -1));
+    }
+
+    @Test
+    void nativeClientsUseTickEndCounting() {
+        assertEquals(0.2, SustainedMovement.previousSpeed(true, 1, 0.2, 0));
+        assertEquals(0.0, SustainedMovement.previousSpeed(true, 3, 0.2, 0));
+        assertEquals(-1.0, SustainedMovement.previousSpeed(true, 0, 0.2, 0));
+    }
+
+    @Test
+    void viaClientsUsePacketTiming() {
+        assertEquals(0.2, SustainedMovement.previousSpeed(false, 0, 0.2, 50_000_000L));
+        assertEquals(-1.0, SustainedMovement.previousSpeed(false, 0, 0.2, 90_000_000L));
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/VerticalPhysicsTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class VerticalPhysicsTest {
+
+    @Test
+    void predictsVanillaGravityStep() {
+        // a normal jump: 0.42 -> 0.3332 -> 0.2481 ...
+        assertEquals(0.3332, VerticalPhysics.predictNextDeltaY(0.42), 1e-4);
+        assertEquals(0.2481, VerticalPhysics.predictNextDeltaY(0.3332), 1e-4);
+    }
+
+    @Test
+    void terminalVelocityIsApproached() {
+        double dy = 0;
+        for (int i = 0; i < 2000; i++) dy = VerticalPhysics.predictNextDeltaY(dy);
+        // fixed point of v = (v - 0.08) * 0.98 is -3.92
+        assertEquals(-3.92, dy, 1e-6);
+    }
+
+    @Test
+    void legitimateJumpIsNeverFlagged() {
+        double dy = VerticalPhysics.JUMP_VELOCITY;
+        double last = 0;
+        for (int airTicks = 1; airTicks <= 40; airTicks++) {
+            assertTrue(VerticalPhysics.flyViolation(dy, last, airTicks, 0).isEmpty(),
+                    "tick " + airTicks + " dy=" + dy);
+            last = dy;
+            dy = VerticalPhysics.predictNextDeltaY(dy);
+        }
+    }
+
+    @Test
+    void constantUpwardMotionIsFly() {
+        // keeps rising at 0.1 per tick: gravity is ignored well before the 8-tick limit
+        assertTrue(VerticalPhysics.flyViolation(0.1, 0.1, 4, 0).isPresent());
+        assertTrue(VerticalPhysics.flyViolation(0.1, 0.1, 9, 0).isPresent());
+    }
+
+    @Test
+    void hoveringDoesNotLookLikeGravity() {
+        // after a jump the player freezes (dy = 0) although gravity should pull them down
+        double expected = VerticalPhysics.predictNextDeltaY(-0.1);
+        assertTrue(0 - expected > 0.05);
+        assertTrue(VerticalPhysics.flyViolation(0, -0.1, 5, 0).isPresent());
+    }
+
+    @Test
+    void oversizedJumpIsFlaggedButJumpBoostRaisesTheLimit() {
+        assertTrue(VerticalPhysics.flyViolation(0.6, 0, 1, 0).isPresent());
+        assertFalse(VerticalPhysics.flyViolation(0.6, 0, 1, 2).isPresent());
+    }
+
+    @Test
+    void risingTooLongInTheAirIsFlagged() {
+        // lastDy 0.0898 predicts 0.0096, so gravity is "obeyed" and only the ascent length is at issue
+        assertTrue(VerticalPhysics.flyViolation(0.01, 0.0898, 9, 0).isPresent());
+        // jump boost allows a longer ascent
+        assertFalse(VerticalPhysics.flyViolation(0.01, 0.0898, 9, 1).isPresent());
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/ViolationLevelsTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class ViolationLevelsTest {
+
+    @Test
+    void addAccumulatesPerCheck() {
+        ViolationLevels vl = new ViolationLevels();
+        assertEquals(1, vl.add("fly"));
+        assertEquals(2, vl.add("fly"));
+        assertEquals(1, vl.add("speed"));
+        assertEquals(2, vl.get("fly"));
+        assertEquals(0, vl.get("reach"));
+    }
+
+    @Test
+    void decayLowersEveryBucketAndDropsEmptyOnes() {
+        ViolationLevels vl = new ViolationLevels();
+        vl.add("fly");
+        vl.add("fly");
+        vl.add("speed");
+        vl.decay();
+        assertEquals(1, vl.get("fly"));
+        assertFalse(vl.snapshot().containsKey("speed"));
+        vl.decay();
+        assertTrue(vl.isEmpty());
+    }
+
+    @Test
+    void thresholdZeroNeverKicks() {
+        assertFalse(ViolationLevels.reachesThreshold(1000, 0));
+        assertFalse(ViolationLevels.reachesThreshold(24, 25));
+        assertTrue(ViolationLevels.reachesThreshold(25, 25));
+    }
+
+    @Test
+    void snapshotIsSortedByCheckName() {
+        ViolationLevels vl = new ViolationLevels();
+        vl.add("speed");
+        vl.add("fly");
+        vl.add("reach");
+        assertEquals(java.util.List.of("fly", "reach", "speed"), java.util.List.copyOf(vl.snapshot().keySet()));
+    }
+
+    @Test
+    void clearRemovesEverything() {
+        ViolationLevels vl = new ViolationLevels();
+        vl.add("hitbox");
+        vl.clear();
+        assertTrue(vl.isEmpty());
+    }
+}
+
+```
+
+`core/src/test/java/io/github/jpalgo/miniac/core/WebMovementRulesTest.java`:
+
+```java
+package io.github.jpalgo.miniac.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class WebMovementRulesTest {
+    private static final long TICK_NS = 50_000_000L;
+
+    @Test
+    void groundStepScalesWithSpeedAndSprintIsTheFloor() {
+        assertEquals(0.13 * 0.3317, WebMovementRules.maxGroundStep(0.1), 1e-9);
+        assertEquals(0.13 * 0.3317, WebMovementRules.maxGroundStep(0.13), 1e-9);
+        assertTrue(WebMovementRules.maxGroundStep(0.2) > WebMovementRules.maxGroundStep(0.13));
+    }
+
+    @Test
+    void slowWalkingOnTheGroundIsLegal() {
+        WebMovementRules r = new WebMovementRules();
+        for (int i = 0; i < 40; i++) {
+            assertNull(r.evaluate(0.02, 0, 0, true, true, 0.1, 0, i * TICK_NS), "tick " + i);
+        }
+    }
+
+    @Test
+    void walkingAtNormalSpeedThroughAWebIsFlagged() {
+        WebMovementRules r = new WebMovementRules();
+        String reason = r.evaluate(0.22, 0, 0, true, true, 0.1, 0, 0);
+        assertNotNull(reason);
+        assertTrue(reason.startsWith("movement in web"));
+    }
+
+    @Test
+    void airMovementLimitIsMuchTighterThanGroundMovement() {
+        WebMovementRules r = new WebMovementRules();
+        assertNull(r.evaluate(0.04, 0, 0, true, true, 0.1, 0, 0));
+        assertNotNull(r.evaluate(0.08, 0, 0, false, false, 0.1, 0, TICK_NS));
+    }
+
+    @Test
+    void oneJumpImpulseIsAllowedButRepeatedRisingIsFlying() {
+        WebMovementRules r = new WebMovementRules();
+        assertNull(r.evaluate(0, 0.021, 0, false, false, 0.1, 0, 0));
+        assertNotNull(r.evaluate(0, 0.02, 0, false, false, 0.1, 0, TICK_NS)); // second rising tick in a row
+    }
+
+    @Test
+    void steppingUpASlabIsNotRising() {
+        WebMovementRules r = new WebMovementRules();
+        assertNull(r.evaluate(0.02, 0.5, 0, true, true, 0.1, 0, 0));
+    }
+
+    @Test
+    void fallingFasterThanTheWebAllowsIsFlagged() {
+        WebMovementRules r = new WebMovementRules();
+        assertNull(r.evaluate(0, -0.05, 0, false, false, 0.1, 0, 0));
+        assertNull(r.evaluate(0, -0.05, 0, false, false, 0.1, 0, TICK_NS));
+        assertNotNull(r.evaluate(0, -0.05, 0, false, false, 0.1, 0, 2 * TICK_NS));
+    }
+
+    @Test
+    void timerCatchesTooManyLegalLookingTicksPerSecond() {
+        WebMovementRules r = new WebMovementRules();
+        String reason = null;
+        // 40 movements within one second, each individually under the per-tick limit
+        for (int i = 0; i < 40 && reason == null; i++) {
+            reason = r.evaluate(0.07, 0, 0, true, true, 0.1, 0, i * 25_000_000L);
+        }
+        assertNotNull(reason);
+        assertTrue(reason.contains("timer"), reason);
+    }
+
+    @Test
+    void resetClearsTheTickCounterAndWindow() {
+        WebMovementRules r = new WebMovementRules();
+        assertEquals(1, r.enterTick());
+        assertEquals(2, r.enterTick());
+        r.reset();
+        assertEquals(1, r.enterTick());
+    }
+}
+
+```
+
+`gradle.properties`:
+
+```properties
+org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+org.gradle.parallel=true
+
+```
+
+`gradle/wrapper/gradle-wrapper.properties`:
+
+```properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.1-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+```
+
+`gradlew`:
+
+```
+#!/bin/sh
+
+#
+# Copyright © 2015 the original authors.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+##############################################################################
+#
+#   gradlew start up script for POSIX generated by Gradle.
+#
+#   Important for running:
+#
+#   (1) You need a POSIX-compliant shell to run this script. If your /bin/sh is
+#       noncompliant, but you have some other compliant shell such as ksh or
+#       bash, then to run this script, type that shell name before the whole
+#       command line, like:
+#
+#           ksh gradlew
+#
+#       Busybox and similar reduced shells will NOT work, because this script
+#       requires all of these POSIX shell features:
+#         * functions;
+#         * expansions «$var», «${var}», «${var:-default}», «${var+SET}»,
+#           «${var#prefix}», «${var%suffix}», and «$( cmd )»;
+#         * compound commands having a testable exit status, especially «case»;
+#         * various built-in commands including «command», «set», and «ulimit».
+#
+#   Important for patching:
+#
+#   (2) This script targets any POSIX shell, so it avoids extensions provided
+#       by Bash, Ksh, etc; in particular arrays are avoided.
+#
+#       The "traditional" practice of packing multiple parameters into a
+#       space-separated string is a well documented source of bugs and security
+#       problems, so this is (mostly) avoided, by progressively accumulating
+#       options in "$@", and eventually passing that to Java.
+#
+#       Where the inherited environment variables (DEFAULT_JVM_OPTS, JAVA_OPTS,
+#       and GRADLE_OPTS) rely on word-splitting, this is performed explicitly;
+#       see the in-line comments for details.
+#
+#       There are tweaks for specific operating systems such as AIX, CygWin,
+#       Darwin, MinGW, and NonStop.
+#
+#   (3) This script is generated from the Groovy template
+#       https://github.com/gradle/gradle/blob/3d91ce3b8caaf77ad09f381f43615b715b53f72c/platforms/jvm/plugins-application/src/main/resources/org/gradle/api/internal/plugins/unixStartScript.txt
+#       within the Gradle project.
+#
+#       You can find Gradle at https://github.com/gradle/gradle/.
+#
+##############################################################################
+
+# Attempt to set APP_HOME
+
+# Resolve links: $0 may be a link
+app_path=$0
+
+# Need this for daisy-chained symlinks.
+while
+    APP_HOME=${app_path%"${app_path##*/}"}  # leaves a trailing /; empty if no leading path
+    [ -h "$app_path" ]
+do
+    ls=$( ls -ld "$app_path" )
+    link=${ls#*' -> '}
+    case $link in             #(
+      /*)   app_path=$link ;; #(
+      *)    app_path=$APP_HOME$link ;;
+    esac
+done
+
+# This is normally unused
+# shellcheck disable=SC2034
+APP_BASE_NAME=${0##*/}
+# Discard cd standard output in case $CDPATH is set (https://github.com/gradle/gradle/issues/25036)
+APP_HOME=$( cd -P "${APP_HOME:-./}" > /dev/null && printf '%s\n' "$PWD" ) || exit
+
+# Use the maximum available, or set MAX_FD != -1 to use that value.
+MAX_FD=maximum
+
+warn () {
+    echo "$*"
+} >&2
+
+die () {
+    echo
+    echo "$*"
+    echo
+    exit 1
+} >&2
+
+# OS specific support (must be 'true' or 'false').
+cygwin=false
+msys=false
+darwin=false
+nonstop=false
+case "$( uname )" in                #(
+  CYGWIN* )         cygwin=true  ;; #(
+  Darwin* )         darwin=true  ;; #(
+  MSYS* | MINGW* )  msys=true    ;; #(
+  NONSTOP* )        nonstop=true ;;
+esac
+
+
+
+# Determine the Java command to use to start the JVM.
+if [ -n "$JAVA_HOME" ] ; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
+        # IBM's JDK on AIX uses strange locations for the executables
+        JAVACMD=$JAVA_HOME/jre/sh/java
+    else
+        JAVACMD=$JAVA_HOME/bin/java
+    fi
+    if [ ! -x "$JAVACMD" ] ; then
+        die "ERROR: JAVA_HOME is set to an invalid directory: $JAVA_HOME
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+else
+    JAVACMD=java
+    if ! command -v java >/dev/null 2>&1
+    then
+        die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+fi
+
+# Increase the maximum file descriptors if we can.
+if ! "$cygwin" && ! "$darwin" && ! "$nonstop" ; then
+    case $MAX_FD in #(
+      max*)
+        # In POSIX sh, ulimit -H is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        MAX_FD=$( ulimit -H -n ) ||
+            warn "Could not query maximum file descriptor limit"
+    esac
+    case $MAX_FD in  #(
+      '' | soft) :;; #(
+      *)
+        # In POSIX sh, ulimit -n is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        ulimit -n "$MAX_FD" ||
+            warn "Could not set maximum file descriptor limit to $MAX_FD"
+    esac
+fi
+
+# Collect all arguments for the java command, stacking in reverse order:
+#   * args from the command line
+#   * the main class name
+#   * -classpath
+#   * -D...appname settings
+#   * --module-path (only if needed)
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and GRADLE_OPTS environment variables.
+
+# For Cygwin or MSYS, switch paths to Windows format before running java
+if "$cygwin" || "$msys" ; then
+    APP_HOME=$( cygpath --path --mixed "$APP_HOME" )
+
+    JAVACMD=$( cygpath --unix "$JAVACMD" )
+
+    # Now convert the arguments - kludge to limit ourselves to /bin/sh
+    for arg do
+        if
+            case $arg in                                #(
+              -*)   false ;;                            # don't mess with options #(
+              /?*)  t=${arg#/} t=/${t%%/*}              # looks like a POSIX filepath
+                    [ -e "$t" ] ;;                      #(
+              *)    false ;;
+            esac
+        then
+            arg=$( cygpath --path --ignore --mixed "$arg" )
+        fi
+        # Roll the args list around exactly as many times as the number of
+        # args, so each arg winds up back in the position where it started, but
+        # possibly modified.
+        #
+        # NB: a `for` loop captures its iteration list before it begins, so
+        # changing the positional parameters here affects neither the number of
+        # iterations, nor the values presented in `arg`.
+        shift                   # remove old arg
+        set -- "$@" "$arg"      # push replacement arg
+    done
+fi
+
+
+# Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
+
+# Collect all arguments for the java command:
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and optsEnvironmentVar are not allowed to contain shell fragments,
+#     and any embedded shellness will be escaped.
+#   * For example: A user cannot expect ${Hostname} to be expanded, as it is an environment variable and will be
+#     treated as '${Hostname}' itself on the command line.
+
+set -- \
+        "-Dorg.gradle.appname=$APP_BASE_NAME" \
+        -jar "$APP_HOME/gradle/wrapper/gradle-wrapper.jar" \
+        "$@"
+
+# Stop when "xargs" is not available.
+if ! command -v xargs >/dev/null 2>&1
+then
+    die "xargs is not available"
+fi
+
+# Use "xargs" to parse quoted args.
+#
+# With -n1 it outputs one arg per line, with the quotes and backslashes removed.
+#
+# In Bash we could simply go:
+#
+#   readarray ARGS < <( xargs -n1 <<<"$var" ) &&
+#   set -- "${ARGS[@]}" "$@"
+#
+# but POSIX shell has neither arrays nor command substitution, so instead we
+# post-process each arg (as a line of input to sed) to backslash-escape any
+# character that might be a shell metacharacter, then use eval to reverse
+# that process (while maintaining the separation between arguments), and wrap
+# the whole thing up as a single "set" statement.
+#
+# This will of course break if any of these variables contains a newline or
+# an unmatched quote.
+#
+
+eval "set -- $(
+        printf '%s\n' "$DEFAULT_JVM_OPTS $JAVA_OPTS $GRADLE_OPTS" |
+        xargs -n1 |
+        sed ' s~[^-[:alnum:]+,./:=@_]~\\&~g; ' |
+        tr '\n' ' '
+    )" '"$@"'
+
+exec "$JAVACMD" "$@"
+
+```
+
+`gradlew.bat`:
+
+```bat
+@rem
+@rem Copyright 2015 the original author or authors.
+@rem
+@rem Licensed under the Apache License, Version 2.0 (the "License");
+@rem you may not use this file except in compliance with the License.
+@rem You may obtain a copy of the License at
+@rem
+@rem      https://www.apache.org/licenses/LICENSE-2.0
+@rem
+@rem Unless required by applicable law or agreed to in writing, software
+@rem distributed under the License is distributed on an "AS IS" BASIS,
+@rem WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+@rem See the License for the specific language governing permissions and
+@rem limitations under the License.
+@rem
+@rem SPDX-License-Identifier: Apache-2.0
+@rem
+
+@if "%DEBUG%"=="" @echo off
+@rem ##########################################################################
+@rem
+@rem  gradlew startup script for Windows
+@rem
+@rem ##########################################################################
+
+@rem Set local scope for the variables, and ensure extensions are enabled
+setlocal EnableExtensions
+
+@rem Catch executions from older scripts and ensure they exit cleanly.
+@rem This can be removed once we can be reasonably confident that few people
+@rem will be migrating directly to this new wrapper.
+goto afterSafetyNet
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+goto exitWithErrorLevel
+:afterSafetyNet
+
+set DIRNAME=%~dp0
+if "%DIRNAME%"=="" set DIRNAME=.
+@rem This is normally unused
+set APP_BASE_NAME=%~n0
+set APP_HOME=%DIRNAME%
+
+@rem Resolve any "." and ".." in APP_HOME to make it shorter.
+for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
+
+@rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
+
+@rem Find java.exe
+if defined JAVA_HOME goto findJavaFromJavaHome
+
+set JAVA_EXE=java.exe
+%JAVA_EXE% -version >NUL 2>&1
+if %ERRORLEVEL% equ 0 goto execute
+
+1>&2 echo.
+1>&2 echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+1>&2 echo.
+1>&2 echo Please set the JAVA_HOME variable in your environment to match the
+1>&2 echo location of your Java installation.
+
+"%COMSPEC%" /c exit 1
+goto exitWithErrorLevel
+
+:findJavaFromJavaHome
+set JAVA_HOME=%JAVA_HOME:"=%
+set JAVA_EXE=%JAVA_HOME%/bin/java.exe
+
+if exist "%JAVA_EXE%" goto execute
+
+1>&2 echo.
+1>&2 echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME%
+1>&2 echo.
+1>&2 echo Please set the JAVA_HOME variable in your environment to match the
+1>&2 echo location of your Java installation.
+
+"%COMSPEC%" /c exit 1
+goto exitWithErrorLevel
+
+:execute
+@rem Setup the command line
+
+
+
+@rem Execute gradlew
+@rem endlocal doesn't take effect until after the line is parsed and variables are expanded
+@rem which allows us to clear the local environment before executing the java command
+endlocal & "%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -jar "%APP_HOME%\gradle\wrapper\gradle-wrapper.jar" %* & call :exitWithErrorLevel & goto exitWithErrorLevel
+
+@rem This label must not be changed. We rely on old scripts being able to jump to this point.
+:exitWithErrorLevel
+@rem Use "%COMSPEC%" /c exit to allow operators to work properly in scripts
+"%COMSPEC%" /c exit %ERRORLEVEL%
+
+```
+
+`plugin/build.gradle.kts`:
+
+```kts
+plugins {
+    `java-library`
+    id("io.papermc.paperweight.userdev") version "2.0.0-beta.24"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
+}
+
+dependencies {
+    // Paper API + server internals (Mojang mappings). The packet guard needs net.minecraft.* classes,
+    // so plain paper-api is not enough - the dev bundle provides both for compilation only.
+    paperweight.paperDevBundle("1.21.11-R0.1-SNAPSHOT")
+    implementation(project(":core"))
+}
+
+// The server runs on Mojang mappings, so no reobfuscation is needed; paperweight stamps the jar manifest
+// with "paperweight-mappings-namespace: mojang" so Paper does not try to remap it.
+paperweight.reobfArtifactConfiguration = io.papermc.paperweight.userdev.ReobfArtifactConfiguration.MOJANG_PRODUCTION
+
+tasks {
+    processResources {
+        val version = project.version
+        inputs.property("version", version)
+        filesMatching("plugin.yml") { expand("version" to version) }
+    }
+    jar {
+        archiveBaseName = "MiniAC"
+        // ship the pure core classes inside the plugin jar
+        from(project(":core").sourceSets.main.get().output)
+    }
+    compileJava {
+        options.encoding = "UTF-8"
+        options.release = 21
+    }
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/Collisions.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+import io.github.jpalgo.miniac.core.Aabb;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.Waterlogged;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.util.BoundingBox;
+
+/** World collision queries computed on the server (the client cannot forge them). */
+public final class Collisions {
+    private Collisions() {
+    }
+
+    public static Aabb aabb(BoundingBox b) {
+        return new Aabb(b.getMinX(), b.getMinY(), b.getMinZ(), b.getMaxX(), b.getMaxY(), b.getMaxZ());
+    }
+
+    public static BoundingBox boxAt(Player p, double x, double y, double z) {
+        double half = p.getWidth() / 2.0;
+        return new BoundingBox(x - half, y, z - half, x + half, y + p.getHeight(), z + half);
+    }
+
+    public static BoundingBox boxAt(Player p, Location l) {
+        return boxAt(p, l.getX(), l.getY(), l.getZ());
+    }
+
+    /** Is there anything solid below the feet (up to {@code depth} blocks down)? */
+    public static boolean onGround(Player p, BoundingBox box, double depth) {
+        BoundingBox feet = new BoundingBox(box.getMinX() - 0.001, box.getMinY() - depth, box.getMinZ() - 0.001,
+                box.getMaxX() + 0.001, box.getMinY() + 0.001, box.getMaxZ() + 0.001);
+        if (collides(p.getWorld(), feet)) return true;
+        // standing on a boat / shulker / happy ghast
+        for (Entity en : p.getNearbyEntities(1.5, 2.0, 1.5)) {
+            String t = en.getType().name();
+            if ((t.contains("BOAT") || t.contains("RAFT") || t.contains("SHULKER") || t.contains("HAPPY_GHAST"))
+                    && en.getBoundingBox().expand(0.05, depth, 0.05).overlaps(feet)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean collides(World w, BoundingBox area) {
+        int minX = floor(area.getMinX()), maxX = floor(area.getMaxX());
+        int minY = floor(area.getMinY()) - 1, maxY = floor(area.getMaxY()); // -1: fences are 1.5 blocks tall
+        int minZ = floor(area.getMinZ()), maxZ = floor(area.getMaxZ());
+        for (int x = minX; x <= maxX; x++)
+            for (int y = minY; y <= maxY; y++)
+                for (int z = minZ; z <= maxZ; z++) {
+                    Block b = w.getBlockAt(x, y, z);
+                    if (b.getType().isAir()) continue;
+                    for (BoundingBox bb : b.getCollisionShape().getBoundingBoxes()) {
+                        if (bb.shift(x, y, z).overlaps(area)) return true;
+                    }
+                }
+        return false;
+    }
+
+    /** Does the box overlap a block of the given type (treated as a full cube)? */
+    public static boolean touches(World w, BoundingBox area, Material type) {
+        for (int x = floor(area.getMinX()); x <= floor(area.getMaxX()); x++)
+            for (int y = floor(area.getMinY()); y <= floor(area.getMaxY()); y++)
+                for (int z = floor(area.getMinZ()); z <= floor(area.getMaxZ()); z++) {
+                    if (w.getBlockAt(x, y, z).getType() != type) continue;
+                    if (new BoundingBox(x, y, z, x + 1, y + 1, z + 1).overlaps(area)) return true;
+                }
+        return false;
+    }
+
+    /** Water, lava, ladders, berry bushes, powder snow, ... - blocks that change movement physics. */
+    public static boolean touchesSpecial(World w, BoundingBox area, boolean includeWeb) {
+        for (int x = floor(area.getMinX()); x <= floor(area.getMaxX()); x++)
+            for (int y = floor(area.getMinY()); y <= floor(area.getMaxY()); y++)
+                for (int z = floor(area.getMinZ()); z <= floor(area.getMaxZ()); z++) {
+                    Block b = w.getBlockAt(x, y, z);
+                    Material m = b.getType();
+                    if (m.isAir()) continue;
+                    if (b.isLiquid() || Tag.CLIMBABLE.isTagged(m) || isSpecial(m) || (includeWeb && m == Material.COBWEB)
+                            || (b.getBlockData() instanceof Waterlogged wl && wl.isWaterlogged())) {
+                        return true;
+                    }
+                }
+        return false;
+    }
+
+    public static boolean isSpecial(Material m) {
+        return switch (m) {
+            case POWDER_SNOW, SCAFFOLDING, SWEET_BERRY_BUSH, HONEY_BLOCK, BUBBLE_COLUMN,
+                 KELP, KELP_PLANT, SEAGRASS, TALL_SEAGRASS -> true;
+            default -> false;
+        };
+    }
+
+    public static int floor(double v) {
+        return (int) Math.floor(v);
+    }
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/CombatChecks.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+import io.github.jpalgo.miniac.core.Aabb;
+import io.github.jpalgo.miniac.core.ClickStats;
+import io.github.jpalgo.miniac.core.ReachMath;
+import org.bukkit.FluidCollisionMode;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+/**
+ * Combat checks: reach, hitbox (hitting outside the crosshair), autoclicker and two killaura rules
+ * (hitting through walls, hitting while a shield is raised). The remaining killaura rules (several
+ * targets per tick, missing swing, silent weapon switch) are in {@link PacketGuard}.
+ */
+public class CombatChecks implements Listener {
+    private final MiniAC plugin;
+
+    public CombatChecks(MiniAC plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHit(EntityDamageByEntityEvent e) {
+        if (!(e.getDamager() instanceof Player p)) return;
+        if (e.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK) return;
+        if (p.getGameMode() == GameMode.CREATIVE || p.isInsideVehicle()) return;
+
+        Entity target = e.getEntity();
+        PlayerData d = plugin.data(p);
+        Location eyeLoc = p.getEyeLocation();
+        Vector eye = eyeLoc.toVector();
+        BoundingBox box = target.getBoundingBox();
+        Aabb targetBox = Collisions.aabb(box);
+        boolean cancel = false;
+
+        // ---------- REACH ----------
+        if (plugin.enabled("reach")) {
+            double dist = ReachMath.distanceToBox(eye.getX(), eye.getY(), eye.getZ(), targetBox);
+            double range = interactionRange(p);
+            double tolerance = plugin.getConfig().getDouble("checks.reach.tolerance", 0.35);
+            if (ReachMath.outOfReach(dist, range, tolerance)) {
+                plugin.flag(p, "reach", String.format("%.2f > %.2f", dist, range + tolerance));
+                cancel = true;
+            }
+        }
+
+        // ---------- HITBOX ----------
+        // does the line of sight pass through the (enlarged) hitbox of the target at all?
+        if (plugin.enabled("hitbox") && !box.contains(eye)) {
+            double expand = plugin.getConfig().getDouble("checks.hitbox.expand", 0.4);
+            boolean aims = ReachMath.aimsAt(eye.getX(), eye.getY(), eye.getZ(),
+                    eyeLoc.getYaw(), eyeLoc.getPitch(), targetBox, expand);
+            if (!aims) {
+                int need = plugin.getConfig().getInt("checks.hitbox.buffer", 3);
+                if (d.hitbox.hit(need)) {
+                    double[] look = ReachMath.direction(eyeLoc.getYaw(), eyeLoc.getPitch());
+                    double angle = ReachMath.angleToPoint(look, eye.getX(), eye.getY(), eye.getZ(),
+                            targetBox.centerX(), targetBox.centerY(), targetBox.centerZ());
+                    plugin.flag(p, "hitbox", String.format("hit outside the crosshair, angle %.0f deg", angle));
+                    d.hitbox.set(need - 1); // the next miss flags immediately
+                    cancel = true;
+                }
+            } else {
+                d.hitbox.ok();
+            }
+        }
+
+        // ---------- KILLAURA: attacking while a shield is raised / a bow is drawn ----------
+        // a vanilla client drops attack clicks while an item is in use, so this is impossible
+        if (plugin.enabled("killaura") && p.isHandRaised() && p.getHandRaisedTime() >= 2
+                && isReleaseItem(p.getActiveItem())) {
+            plugin.flag(p, "killaura", "attack while using " + p.getActiveItem().getType().name().toLowerCase());
+            cancel = true;
+        }
+
+        // ---------- KILLAURA: attack through a wall ----------
+        if (plugin.enabled("killaura")) {
+            if (!canSee(p, target)) {
+                if (d.wall.hit(2)) {
+                    plugin.flag(p, "killaura", "attack through a wall");
+                    cancel = true;
+                }
+            } else {
+                d.wall.ok();
+            }
+        }
+
+        if (cancel && plugin.getConfig().getBoolean("cancel-hits", true)) e.setCancelled(true);
+    }
+
+    private boolean isReleaseItem(ItemStack item) {
+        if (item == null) return false;
+        return switch (item.getType()) {
+            case SHIELD, BOW, CROSSBOW, TRIDENT, SPYGLASS -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Can any of 27 sample points of the (slightly enlarged) target hitbox be seen from the eye?
+     * Only blocks with collision count (you can hit through grass or flowers).
+     */
+    private boolean canSee(Player p, Entity target) {
+        Location eye = p.getEyeLocation();
+        World w = p.getWorld();
+        if (!eye.getBlock().isPassable()) return true; // eyes inside a block (e.g. crawling): not judged
+        BoundingBox b = target.getBoundingBox().clone().expand(0.3, 0.1, 0.3);
+        double[] xs = {b.getMinX(), b.getCenterX(), b.getMaxX()};
+        double[] ys = {b.getMinY(), b.getCenterY(), b.getMaxY()};
+        double[] zs = {b.getMinZ(), b.getCenterZ(), b.getMaxZ()};
+        Vector from = eye.toVector();
+        for (double x : xs)
+            for (double y : ys)
+                for (double z : zs) {
+                    Vector dir = new Vector(x, y, z).subtract(from);
+                    double len = dir.length();
+                    if (len < 0.01) return true;
+                    RayTraceResult r = w.rayTraceBlocks(eye, dir.multiply(1 / len), len, FluidCollisionMode.NEVER, true);
+                    if (r == null) return true;
+                }
+        return false;
+    }
+
+    // ---------- AUTOCLICKER ----------
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSwing(PlayerAnimationEvent e) {
+        if (e.getAnimationType() != PlayerAnimationType.ARM_SWING || !plugin.enabled("autoclicker")) return;
+        Player p = e.getPlayer();
+        PlayerData d = plugin.data(p);
+        long now = System.currentTimeMillis();
+
+        // while digging the client swings every tick - those swings are not counted
+        if (now - d.lastDig < 400) {
+            d.clicks.reset(now);
+            return;
+        }
+        ClickStats.Summary window = d.clicks.click(now);
+        if (window == null) return;
+
+        int maxCps = plugin.getConfig().getInt("checks.autoclicker.max-cps", 18);
+        double minStdDev = plugin.getConfig().getDouble("checks.autoclicker.min-interval-stddev-ms", 0);
+        int minClicks = plugin.getConfig().getInt("checks.autoclicker.consistency-min-clicks", 10);
+        if (window.tooFast(maxCps)) {
+            plugin.flag(p, "autoclicker", window.clicks() + " CPS > " + maxCps);
+        } else if (window.tooConsistent(minStdDev, minClicks)) {
+            plugin.flag(p, "autoclicker", String.format("robotic rhythm: %d clicks, interval deviation %.1f ms",
+                    window.clicks(), window.stdDevMs()));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDig(BlockDamageEvent e) {
+        plugin.data(e.getPlayer()).lastDig = System.currentTimeMillis();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onBreak(BlockBreakEvent e) {
+        plugin.data(e.getPlayer()).lastDig = System.currentTimeMillis();
+    }
+
+    // ------------------------------------------------------------------
+
+    private double interactionRange(Player p) {
+        AttributeInstance a = p.getAttribute(Attribute.ENTITY_INTERACTION_RANGE);
+        return a == null ? 3.0 : a.getValue();
+    }
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/MiniAC.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+import io.github.jpalgo.miniac.core.ViolationLevels;
+import io.github.jpalgo.miniac.core.Violation;
+import io.netty.channel.Channel;
+import io.netty.channel.ChannelPipeline;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
+import net.minecraft.server.level.ServerPlayer;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.craftbukkit.CraftWorld;
+import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Vehicle;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.BoundingBox;
+
+/**
+ * MiniAC - an experimental, educational server-side anti-cheat for Paper 1.21.
+ * <p>
+ * This class wires everything together: it registers the Bukkit checks, attaches a {@link PacketGuard}
+ * to every player's connection, collects violations and turns them into alerts and (optionally) kicks.
+ * It never bans anybody.
+ */
+public class MiniAC extends JavaPlugin implements Listener {
+    public static final String PREFIX = "§8[§cMiniAC§8] ";
+    /** First client version (1.21.2) that sends a tick-end packet. */
+    private static final int PROTOCOL_1_21_2 = 768;
+    private static final BlockFace[] FACES = {BlockFace.DOWN, BlockFace.UP, BlockFace.NORTH,
+            BlockFace.SOUTH, BlockFace.WEST, BlockFace.EAST};
+
+    private final Map<UUID, PlayerData> data = new HashMap<>();
+    private final Map<UUID, PacketGuard> guards = new ConcurrentHashMap<>();
+    /** Enabled checks - also read from the network thread. */
+    private volatile Set<String> activeChecks = Set.of();
+    private WebChecks webChecks;
+    private BukkitTask decayTask;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        getConfig().options().copyDefaults(true); // add newly introduced checks to an old config
+        saveConfig();
+        refreshActive();
+
+        Bukkit.getPluginManager().registerEvents(this, this);
+        MovementChecks movement = new MovementChecks(this);
+        Bukkit.getPluginManager().registerEvents(movement, this);
+        Bukkit.getPluginManager().registerEvents(new CombatChecks(this), this);
+        webChecks = new WebChecks(this);
+        Bukkit.getScheduler().runTaskTimer(this, movement::tickHover, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(this, this::tickGuards, 1L, 1L);
+        startDecay();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            data(p);
+            inject(p);
+        }
+        getLogger().info("MiniAC enabled.");
+    }
+
+    @Override
+    public void onDisable() {
+        for (Player p : Bukkit.getOnlinePlayers()) uninject(p);
+        guards.clear();
+    }
+
+    /** (Re)starts the VL decay timer with the period from the config; called on enable and on /mac reload. */
+    private void startDecay() {
+        if (decayTask != null) decayTask.cancel();
+        long period = Math.max(1, getConfig().getInt("vl-decay-seconds", 10)) * 20L;
+        decayTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (PlayerData d : data.values()) d.vl.decay();
+        }, period, period);
+    }
+
+    public PlayerData data(Player p) {
+        return data.computeIfAbsent(p.getUniqueId(), u -> {
+            PlayerData d = new PlayerData();
+            d.lastGood = p.getLocation().clone();
+            d.lastTeleport = System.currentTimeMillis() + 2500; // give chunks time to load after joining
+            d.alerts = getConfig().getBoolean("alerts-on-join", true);
+            return d;
+        });
+    }
+
+    public boolean enabled(String check) {
+        return getConfig().getBoolean("checks." + check + ".enabled", true);
+    }
+
+    /** Like {@link #enabled}, but safe to call from the network thread. */
+    public boolean isActive(String check) {
+        return activeChecks.contains(check);
+    }
+
+    private void refreshActive() {
+        Set<String> set = new HashSet<>();
+        ConfigurationSection cs = getConfig().getConfigurationSection("checks");
+        if (cs != null) {
+            for (String key : cs.getKeys(false)) {
+                if (enabled(key)) set.add(key);
+            }
+        }
+        activeChecks = Set.copyOf(set);
+    }
+
+    /** Records a violation, sends the alert and kicks when the check's threshold is reached. */
+    public void flag(Player p, String check, String detail) {
+        if (p.hasPermission("miniac.bypass")) return;
+        PlayerData d = data(p);
+        double vl = d.vl.add(check);
+
+        String msg = PREFIX + "§f" + p.getName() + " §7failed §c" + check + " §8(§7" + detail + "§8) §cx" + (int) vl;
+        Bukkit.getConsoleSender().sendMessage(msg);
+        for (Player admin : Bukkit.getOnlinePlayers()) {
+            if (admin.hasPermission("miniac.alerts") && data(admin).alerts) admin.sendMessage(msg);
+        }
+
+        int kickVl = getConfig().getInt("checks." + check + ".kick-vl", 0);
+        if (getConfig().getBoolean("kick-enabled", true) && ViolationLevels.reachesThreshold(vl, kickVl)) {
+            d.vl.clear();
+            p.kick(LegacyComponentSerializer.legacyAmpersand()
+                    .deserialize(getConfig().getString("kick-message", "&cMiniAC").replace("%check%", check)));
+            Bukkit.broadcast(PREFIX + "§c" + p.getName() + " §7was kicked for §c" + check, "miniac.alerts");
+        }
+    }
+
+    // =====================================================================
+    //  Packet analysis
+    // =====================================================================
+
+    private void inject(Player p) {
+        try {
+            ServerPlayer sp = ((CraftPlayer) p).getHandle();
+            Channel channel = sp.connection.connection.channel;
+            int protocol = clientProtocol(p);
+            boolean nativeTicks = protocol < 0 || protocol >= PROTOCOL_1_21_2;
+            PacketGuard guard = new PacketGuard(this, p.getUniqueId(), p.getEntityId(), nativeTicks,
+                    p.getInventory().getHeldItemSlot());
+            guards.put(p.getUniqueId(), guard);
+            channel.eventLoop().execute(() -> {
+                ChannelPipeline pipeline = channel.pipeline();
+                if (pipeline.get(PacketGuard.NAME) != null) pipeline.remove(PacketGuard.NAME);
+                if (pipeline.get("packet_handler") != null) pipeline.addBefore("packet_handler", PacketGuard.NAME, guard);
+                else pipeline.addLast(PacketGuard.NAME, guard);
+            });
+            getLogger().info(p.getName() + ": " + (nativeTicks
+                    ? "client 1.21.2+ (exact ticks)"
+                    : "older client via ViaVersion (protocol " + protocol + ", ticks inferred from packet timing)"));
+        } catch (Throwable t) {
+            getLogger().warning("Could not attach packet analysis for " + p.getName() + ": " + t);
+        }
+    }
+
+    private void uninject(Player p) {
+        guards.remove(p.getUniqueId());
+        try {
+            Channel channel = ((CraftPlayer) p).getHandle().connection.connection.channel;
+            channel.eventLoop().execute(() -> {
+                if (channel.pipeline().get(PacketGuard.NAME) != null) channel.pipeline().remove(PacketGuard.NAME);
+            });
+        } catch (Throwable ignored) {
+            // the connection is already gone
+        }
+    }
+
+    /** Client protocol version according to ViaVersion (-1 = no ViaVersion, i.e. the server's own version). */
+    private static int clientProtocol(Player p) {
+        try {
+            Class<?> via = Class.forName("com.viaversion.viaversion.api.Via");
+            Object api = via.getMethod("getAPI").invoke(null);
+            Class<?> apiClass = Class.forName("com.viaversion.viaversion.api.ViaAPI");
+            return (Integer) apiClass.getMethod("getPlayerVersion", UUID.class).invoke(api, p.getUniqueId());
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /** Every tick: hands the network thread the player state it cannot see itself. */
+    private void tickGuards() {
+        long nowNs = System.nanoTime();
+        long nowMs = System.currentTimeMillis();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            PacketGuard g = guards.get(p.getUniqueId());
+            if (g == null) continue;
+            PlayerData d = data(p);
+            GameMode gm = p.getGameMode();
+            g.skipChecks = gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR
+                    || p.hasPermission("miniac.bypass") || p.isDead();
+            g.inVehicle = p.isInsideVehicle();
+            g.eyeHeight = p.getEyeHeight();
+            if (movementExempt(p, d, nowMs)) g.exemptMoveUntil = nowNs + 1_000_000_000L;
+            webChecks.process(p, d, g);
+        }
+    }
+
+    /** Situations in which a player can legitimately accelerate without pressing movement keys. */
+    private boolean movementExempt(Player p, PlayerData d, long now) {
+        if (p.isInsideVehicle() || p.isGliding() || p.isRiptiding() || p.isFlying() || p.getAllowFlight()
+                || p.hasPotionEffect(PotionEffectType.LEVITATION)
+                || now - d.lastVelocity < 1500 || now - d.lastTeleport < 1000) {
+            return true;
+        }
+        BoundingBox box = p.getBoundingBox();
+        if (Collisions.touchesSpecial(p.getWorld(), box.clone().expand(0.3), true)) return true;
+        for (Entity e : p.getNearbyEntities(1.0, 1.0, 1.0)) {
+            if (e instanceof LivingEntity || e instanceof Vehicle) return true; // being pushed
+        }
+        return false;
+    }
+
+    /** Called from the network thread - everything else happens on the main thread. */
+    public void violation(UUID uuid, Violation v) {
+        if (!isEnabled()) return;
+        Bukkit.getScheduler().runTask(this, () -> {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null && p.isOnline()) applyViolation(p, v);
+        });
+    }
+
+    private void applyViolation(Player p, Violation v) {
+        String detail = resolveCheck(p, v);
+        World w = p.getWorld();
+
+        // ---- undo the effects on the client (the server never executed the dropped action) ----
+        for (int[] b : v.blocks) {
+            Block clicked = w.getBlockAt(b[0], b[1], b[2]);
+            p.sendBlockChange(clicked.getLocation(), clicked.getBlockData());
+            if (b[3] >= 0 && b[3] < FACES.length) {
+                Block placed = clicked.getRelative(FACES[b[3]]);
+                p.sendBlockChange(placed.getLocation(), placed.getBlockData());
+            }
+        }
+        if (!v.acks.isEmpty()) {
+            ServerPlayer sp = ((CraftPlayer) p).getHandle();
+            for (int seq : v.acks) sp.connection.send(new ClientboundBlockChangedAckPacket(seq));
+        }
+        if (v.resyncInventory || !v.blocks.isEmpty()) p.updateInventory();
+        if (v.closeInventory) p.closeInventory();
+        if (v.setback != null && getConfig().getBoolean("setback", true)) {
+            Location now = p.getLocation();
+            Location back = new Location(w, v.setback[0], v.setback[1], v.setback[2], now.getYaw(), now.getPitch());
+            if (back.distanceSquared(now) < 100) p.teleport(back);
+        }
+
+        if (enabled(v.check)) flag(p, v.check, detail);
+    }
+
+    /** Names the exact check (shield-break vs. killaura, scaffold vs. autotrap) from the world state. */
+    private String resolveCheck(Player p, Violation v) {
+        String detail = v.detail;
+        switch (v.kind) {
+            case SILENT_SWITCH -> {
+                if (!v.attackIds.isEmpty()) {
+                    ItemStack item = v.switchSlot >= 0 ? p.getInventory().getItem(v.switchSlot) : null;
+                    Entity target = entityById(p.getWorld(), v.attackIds.get(0));
+                    boolean shield = target instanceof HumanEntity h && h.isBlocking();
+                    if (isAxe(item)) {
+                        v.check = "shieldbreaker";
+                        detail += shield ? " - axe against a blocking player" : " - axe";
+                    } else {
+                        v.check = "killaura";
+                        detail += " - automatic weapon switch";
+                    }
+                } else if (!v.blocks.isEmpty()) {
+                    v.check = placeCheck(p, v.blocks);
+                    detail += " - block placement";
+                }
+            }
+            case ACTION_AND_CLICK -> {
+                if (v.offhandClick) {
+                    v.check = "autototem";
+                } else if (v.swapMenuSlot >= 0 && !v.attackIds.isEmpty()
+                        && isAxe(p.getInventory().getItem(menuToInventory(v.swapMenuSlot)))) {
+                    v.check = "shieldbreaker";
+                    detail += " - axe from the inventory";
+                }
+            }
+            case PLACE -> v.check = placeCheck(p, v.blocks);
+            default -> {
+            }
+        }
+        return detail;
+    }
+
+    /** Autotrap places blocks around another player, scaffold places them under oneself. */
+    private String placeCheck(Player p, List<int[]> blocks) {
+        for (int[] b : blocks) {
+            if (b[3] < 0 || b[3] >= FACES.length) continue;
+            Block placed = p.getWorld().getBlockAt(b[0], b[1], b[2]).getRelative(FACES[b[3]]);
+            BoundingBox area = new BoundingBox(placed.getX() - 1.5, placed.getY() - 2, placed.getZ() - 1.5,
+                    placed.getX() + 2.5, placed.getY() + 1, placed.getZ() + 2.5);
+            for (Player other : p.getWorld().getPlayers()) {
+                if (other != p && other.getBoundingBox().overlaps(area)) return "autotrap";
+            }
+        }
+        return "scaffold";
+    }
+
+    private static Entity entityById(World w, int id) {
+        net.minecraft.world.entity.Entity e = ((CraftWorld) w).getHandle().getEntity(id);
+        return e == null ? null : e.getBukkitEntity();
+    }
+
+    private static boolean isAxe(ItemStack item) {
+        return item != null && item.getType().name().endsWith("_AXE");
+    }
+
+    /** Slot number in the player's inventory menu -> index in PlayerInventory. */
+    private static int menuToInventory(int menuSlot) {
+        if (menuSlot >= 36 && menuSlot <= 44) return menuSlot - 36;
+        if (menuSlot == 45) return 40;
+        return menuSlot;
+    }
+
+    // =====================================================================
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent e) {
+        data(e.getPlayer());
+        inject(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        data.remove(e.getPlayer().getUniqueId());
+        guards.remove(e.getPlayer().getUniqueId());
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        String sub = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "help";
+        switch (sub) {
+            case "alerts" -> {
+                if (!(sender instanceof Player p)) return msg(sender, "Players only.");
+                PlayerData d = data(p);
+                d.alerts = !d.alerts;
+                return msg(sender, "Alerts: " + (d.alerts ? "§aon" : "§coff"));
+            }
+            case "vl" -> {
+                Player t = target(sender, args);
+                if (t == null) return msg(sender, "Player not found.");
+                PacketGuard g = guards.get(t.getUniqueId());
+                String client = g == null ? "§cno packet analysis" : g.nativeTicks ? "1.21.2+" : "older (ViaVersion)";
+                msg(sender, t.getName() + " §8- §7client: §f" + client);
+                ViolationLevels levels = data(t).vl;
+                if (levels.isEmpty()) return msg(sender, "§ano violations");
+                StringBuilder sb = new StringBuilder("Violations:");
+                levels.snapshot().forEach((k, v) -> sb.append(" §c").append(k).append("§7=").append(String.format("%.0f", v)));
+                return msg(sender, sb.toString());
+            }
+            case "reset" -> {
+                Player t = target(sender, args);
+                if (t == null) return msg(sender, "Player not found.");
+                data(t).vl.clear();
+                return msg(sender, "Cleared the violation levels of " + t.getName());
+            }
+            case "toggle" -> {
+                if (args.length < 2) return msg(sender, "Usage: /mac toggle <check>");
+                String path = "checks." + args[1].toLowerCase(Locale.ROOT) + ".enabled";
+                if (!getConfig().contains(path)) return msg(sender, "No such check.");
+                boolean now = !getConfig().getBoolean(path);
+                getConfig().set(path, now);
+                saveConfig();
+                refreshActive();
+                return msg(sender, args[1] + ": " + (now ? "§aenabled" : "§cdisabled"));
+            }
+            case "reload" -> {
+                reloadConfig();
+                refreshActive();
+                startDecay(); // pick up a changed vl-decay-seconds
+                return msg(sender, "Config reloaded.");
+            }
+            default -> {
+                msg(sender, "§f/mac alerts §7- toggle your alerts");
+                msg(sender, "§f/mac vl [player] §7- show violations and client version");
+                msg(sender, "§f/mac reset [player] §7- clear violations");
+                msg(sender, "§f/mac toggle <check> §7- enable / disable a check");
+                return msg(sender, "§f/mac reload §7- reload the config");
+            }
+        }
+    }
+
+    private Player target(CommandSender sender, String[] args) {
+        if (args.length > 1) return Bukkit.getPlayerExact(args[1]);
+        return sender instanceof Player p ? p : null;
+    }
+
+    private boolean msg(CommandSender s, String m) {
+        s.sendMessage(PREFIX + "§7" + m);
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (args.length == 1) return filter(List.of("alerts", "vl", "reset", "toggle", "reload"), args[0]);
+        if (args.length == 2 && args[0].equalsIgnoreCase("toggle")) {
+            return filter(new ArrayList<>(getConfig().getConfigurationSection("checks").getKeys(false)), args[1]);
+        }
+        return null;
+    }
+
+    private List<String> filter(List<String> list, String prefix) {
+        return list.stream().filter(s -> s.startsWith(prefix.toLowerCase(Locale.ROOT))).toList();
+    }
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/MoveSample.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+/** Position from one movement packet (= one client tick). */
+public record MoveSample(double x, double y, double z, long time, boolean afterTeleport) {
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/MovementChecks.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+import static io.github.jpalgo.miniac.Collisions.floor;
+
+import io.github.jpalgo.miniac.core.SpeedMonitor;
+import io.github.jpalgo.miniac.core.VerticalPhysics;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.Waterlogged;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerVelocityEvent;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
+
+/**
+ * Movement checks: fly, hover, speed and ground-spoof (no-fall).
+ * "On ground" is computed on the server from block collisions, so the client cannot fake it.
+ * Walking ON a cobweb (a solid-web bypass) is reported here as "antiweb".
+ * <p>
+ * The decisions themselves live in the Bukkit-free {@code core} module; this class gathers the
+ * world state (blocks, effects, exemptions) and applies the setback.
+ */
+public class MovementChecks implements Listener {
+    private final MiniAC plugin;
+
+    public MovementChecks(MiniAC plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent e) {
+        Player p = e.getPlayer();
+        Location from = e.getFrom(), to = e.getTo();
+        if (from.getWorld() != to.getWorld()) return;
+
+        double dx = to.getX() - from.getX();
+        double dy = to.getY() - from.getY();
+        double dz = to.getZ() - from.getZ();
+        if (dx == 0 && dy == 0 && dz == 0) return; // head rotation only
+
+        PlayerData d = plugin.data(p);
+        long now = System.currentTimeMillis();
+        BoundingBox box = Collisions.boxAt(p, to);
+        BoundingBox fromBox = Collisions.boxAt(p, from);
+        updateEnvironment(p, d, box, now);
+
+        if (isExempt(p, d, now)) {
+            reset(d, to, now);
+            d.lastDeltaY = dy;
+            return;
+        }
+
+        boolean ground = Collisions.onGround(p, box, 0.1) || Collisions.onGround(p, fromBox, 0.1);
+        d.airTicks = ground ? 0 : d.airTicks + 1;
+
+        boolean recentSpecial = now - d.lastSpecialBlock < 1000;
+        boolean recentVelocity = now - d.lastVelocity < 1500;
+        int jump = amplifier(p, PotionEffectType.JUMP_BOOST);
+        boolean flagged = false;
+
+        // ---------- FLY ----------
+        if (!ground && !recentSpecial && !recentVelocity
+                && now - d.lastBounce > 2500
+                && !p.hasPotionEffect(PotionEffectType.LEVITATION)
+                && !p.hasPotionEffect(PotionEffectType.SLOW_FALLING)) {
+            Optional<String> reason = VerticalPhysics.flyViolation(dy, d.lastDeltaY, d.airTicks, jump);
+            if (reason.isPresent()) flagged = flagMove(p, box, "fly", reason.get());
+        }
+        d.lastDeltaY = dy;
+
+        // ---------- SPEED ----------
+        if (plugin.enabled("speed")) {
+            OptionalDouble bps = d.speed.add(dx, dz, now);
+            if (bps.isPresent()) {
+                double limit = SpeedMonitor.limit(
+                        plugin.getConfig().getDouble("checks.speed.max-bps", 7.8), speedMultiplier(p),
+                        now - d.lastIce < 2000, now - d.lastHeadHit < 1500, recentVelocity);
+                if (bps.getAsDouble() > limit) {
+                    plugin.flag(p, "speed", String.format("%.2f b/s > %.2f", bps.getAsDouble(), limit));
+                    flagged = true;
+                }
+            }
+        }
+
+        // ---------- GROUND SPOOF / NOFALL ----------
+        // the client says "I am on the ground" but there is no block below (e.g. standing on a cobweb)
+        if (p.isOnGround() && !recentSpecial
+                && !Collisions.onGround(p, box, 0.5) && !Collisions.onGround(p, fromBox, 0.5)) {
+            if (d.groundSpoof.hit(3)) {
+                d.groundSpoof.reset();
+                flagged |= flagMove(p, box, "groundspoof", "onGround=true in mid-air");
+            }
+        } else {
+            d.groundSpoof.ok();
+        }
+
+        if (flagged && plugin.getConfig().getBoolean("setback", true) && d.lastGood != null
+                && d.lastGood.getWorld() == to.getWorld()) {
+            Location back = d.lastGood.clone();
+            back.setYaw(to.getYaw());
+            back.setPitch(to.getPitch());
+            e.setTo(back);
+            d.lastDeltaY = 0;
+            d.speed.reset(now);
+        } else if (!flagged && ground) {
+            d.lastGood = to.clone();
+        }
+    }
+
+    /**
+     * Flags a movement check. A player standing or walking on a cobweb is bypassing the web
+     * physics, so that violation is filed under "antiweb" instead.
+     */
+    private boolean flagMove(Player p, BoundingBox box, String check, String reason) {
+        BoundingBox below = box.clone().shift(0, -0.2, 0);
+        if (Collisions.touches(p.getWorld(), below, Material.COBWEB) && plugin.enabled("antiweb")) {
+            plugin.flag(p, "antiweb", "walking on a cobweb (" + reason + ")");
+            return true;
+        }
+        if (!plugin.enabled(check)) return false;
+        plugin.flag(p, check, reason);
+        return true;
+    }
+
+    /** Called every tick - catches players hanging motionless in mid-air. */
+    public void tickHover() {
+        int maxTicks = plugin.getConfig().getInt("checks.hover.ticks", 30);
+        long now = System.currentTimeMillis();
+        for (Player p : plugin.getServer().getOnlinePlayers()) {
+            PlayerData d = plugin.data(p);
+            Location l = p.getLocation();
+            BoundingBox box = Collisions.boxAt(p, l);
+            boolean skip = isExempt(p, d, now) || now - d.lastSpecialBlock < 1000 || now - d.lastVelocity < 1500
+                    || p.hasPotionEffect(PotionEffectType.LEVITATION)
+                    || p.hasPotionEffect(PotionEffectType.SLOW_FALLING)
+                    || Collisions.onGround(p, box, 0.1);
+            boolean hovering = d.hover.tick(l.getY(), skip, d.hoverWorld == l.getWorld(), maxTicks);
+            d.hoverWorld = l.getWorld();
+            if (hovering
+                    && flagMove(p, box, "hover", "hanging in mid-air for " + maxTicks + " ticks")
+                    && plugin.getConfig().getBoolean("setback", true) && d.lastGood != null
+                    && d.lastGood.getWorld() == l.getWorld()) {
+                Location back = d.lastGood.clone();
+                back.setYaw(l.getYaw());
+                back.setPitch(l.getPitch());
+                p.teleport(back);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        PlayerData d = plugin.data(e.getPlayer());
+        long now = System.currentTimeMillis();
+        d.lastTeleport = now;
+        reset(d, e.getTo(), now);
+        d.lastDeltaY = 0;
+    }
+
+    @EventHandler
+    public void onRespawn(PlayerRespawnEvent e) {
+        PlayerData d = plugin.data(e.getPlayer());
+        long now = System.currentTimeMillis();
+        d.lastTeleport = now + 1000;
+        reset(d, e.getRespawnLocation(), now);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onVelocity(PlayerVelocityEvent e) {
+        plugin.data(e.getPlayer()).lastVelocity = System.currentTimeMillis();
+    }
+
+    // ------------------------------------------------------------------
+
+    static boolean isExempt(Player p, PlayerData d, long now) {
+        GameMode gm = p.getGameMode();
+        return gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR
+                || p.getAllowFlight() || p.isFlying()
+                || p.isInsideVehicle() || p.isGliding() || p.isRiptiding() || p.isDead()
+                || p.hasPermission("miniac.bypass")
+                || now - d.lastTeleport < 500;
+    }
+
+    private void reset(PlayerData d, Location to, long now) {
+        d.airTicks = 0;
+        d.groundSpoof.reset();
+        d.hover.reset();
+        d.lastGood = to.clone();
+        d.speed.reset(now);
+    }
+
+    /** Remembers when the player was in water, on a ladder, in a web, on ice, slime, etc. */
+    private void updateEnvironment(Player p, PlayerData d, BoundingBox box, long now) {
+        World w = p.getWorld();
+        BoundingBox area = box.clone().expand(0.3, 0.6, 0.3);
+        for (int x = floor(area.getMinX()); x <= floor(area.getMaxX()); x++)
+            for (int y = floor(area.getMinY()); y <= floor(area.getMaxY()); y++)
+                for (int z = floor(area.getMinZ()); z <= floor(area.getMaxZ()); z++) {
+                    Block b = w.getBlockAt(x, y, z);
+                    Material m = b.getType();
+                    if (m.isAir()) continue;
+                    if (b.isLiquid() || Tag.CLIMBABLE.isTagged(m) || Collisions.isSpecial(m)
+                            || (b.getBlockData() instanceof Waterlogged wl && wl.isWaterlogged())) {
+                        d.lastSpecialBlock = now;
+                    }
+                    // a cobweb only exempts the player while they are INSIDE it, not while standing on it
+                    if (m == Material.COBWEB && new BoundingBox(x, y, z, x + 1, y + 1, z + 1).overlaps(box)) {
+                        d.lastSpecialBlock = now;
+                    }
+                    if (y < box.getMinY()) {
+                        if (m == Material.SLIME_BLOCK || Tag.BEDS.isTagged(m)) d.lastBounce = now;
+                        if (Tag.ICE.isTagged(m)) d.lastIce = now;
+                    }
+                }
+        BoundingBox head = new BoundingBox(box.getMinX(), box.getMaxY(), box.getMinZ(),
+                box.getMaxX(), box.getMaxY() + 0.3, box.getMaxZ());
+        if (Collisions.collides(w, head)) d.lastHeadHit = now;
+    }
+
+    private double speedMultiplier(Player p) {
+        AttributeInstance a = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        if (a == null) return 1.0;
+        return SpeedMonitor.attributeMultiplier(a.getValue(), p.isSprinting());
+    }
+
+    static int amplifier(Player p, PotionEffectType type) {
+        PotionEffect eff = p.getPotionEffect(type);
+        return eff == null ? 0 : eff.getAmplifier() + 1;
+    }
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/PacketGuard.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+import io.github.jpalgo.miniac.core.ClickKind;
+import io.github.jpalgo.miniac.core.PacketKind;
+import io.github.jpalgo.miniac.core.PacketSequenceAnalyzer;
+import io.github.jpalgo.miniac.core.SustainedMovement;
+import io.github.jpalgo.miniac.core.TickPacket;
+import io.github.jpalgo.miniac.core.Violation;
+import io.netty.channel.ChannelDuplexHandler;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelPromise;
+import io.netty.util.concurrent.ScheduledFuture;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.TimeUnit;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.BundlePacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Network-level packet analysis (Netty pipeline handler placed in front of the server's packet handler).
+ * <p>
+ * Packets that can be part of an "impossible" sequence (slot change, attack, block placement,
+ * inventory click) are held back until the end of the client tick. Only then is the whole tick judged
+ * by the pure {@link PacketSequenceAnalyzer}, and the packets it rejects are DROPPED before the server
+ * executes them - the cheat never takes effect, so there is nothing to roll back on the server.
+ * <p>
+ * Clients 1.21.2+ send a tick-end packet, so a tick is delimited exactly. Older clients connected
+ * through ViaVersion do not, so for them "one tick" is a burst of packets arriving less than 5 ms
+ * apart with no movement packet in between.
+ */
+public class PacketGuard extends ChannelDuplexHandler {
+    public static final String NAME = "miniac_guard";
+
+    private static final long MS = 1_000_000L;
+    private static final long NATIVE_HOLD_NS = 250 * MS;
+    private static final long VELOCITY_EXEMPT_NS = 1500 * MS;
+    private static final long INVENTORY_EXPIRE_NS = 5000 * MS;
+    private static final int MAX_HELD = 256;
+
+    /** A buffered network packet together with its analysis model. */
+    private static final class Held {
+        final Object msg;
+        final TickPacket p;
+
+        Held(Object msg, TickPacket p) {
+            this.msg = msg;
+            this.p = p;
+        }
+    }
+
+    private final MiniAC plugin;
+    final UUID uuid;
+    private final int selfId;
+    /** true = the client sends a real tick-end packet (1.21.2+) */
+    final boolean nativeTicks;
+
+    // ---- written every tick by the main thread ----
+    volatile boolean skipChecks;
+    volatile boolean inVehicle;
+    volatile double eyeHeight = 1.62;
+    volatile long exemptMoveUntil;
+    volatile long lastVelocityOut;
+    /** positions from movement packets - analysed on the main thread (AntiWeb) */
+    final ConcurrentLinkedQueue<MoveSample> samples = new ConcurrentLinkedQueue<>();
+
+    // ---- network thread only ----
+    private final List<Held> held = new ArrayList<>();
+    private ScheduledFuture<?> timeout;
+    private int serverSlot;
+
+    private boolean hasPos, hasRot;
+    private double px, py, pz;
+    private float yaw, pitch;
+    private long lastMoveTime;
+    private int tickEndsSinceMove = 99;
+    private double lastSpeed = -1;
+    private boolean lastSustained;
+    private boolean teleportPending;
+    private boolean resetBaseline = true;
+    private boolean sampleAfterTeleport = true;
+    private boolean lastInputMoving;
+
+    private boolean invOpen;
+    private long lastInvClick;
+    private double clickX, clickY, clickZ;
+    private boolean clickPosKnown;
+    private int invMoveBuffer;
+
+    public PacketGuard(MiniAC plugin, UUID uuid, int selfId, boolean nativeTicks, int heldSlot) {
+        this.plugin = plugin;
+        this.uuid = uuid;
+        this.selfId = selfId;
+        this.nativeTicks = nativeTicks;
+        this.serverSlot = heldSlot;
+    }
+
+    // =====================================================================
+    //  Packets from the client
+    // =====================================================================
+
+    @Override
+    public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+        Held h;
+        try {
+            if (msg instanceof ServerboundConfigurationAcknowledgedPacket) {
+                flush(ctx, false);
+                ctx.fireChannelRead(msg);
+                return;
+            }
+            if (!isGamePacket(msg)) {
+                // keep-alive, pong, ... - irrelevant for gameplay, pass straight through
+                ctx.fireChannelRead(msg);
+                return;
+            }
+            h = inspect(msg);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("Packet analysis failed for " + msg.getClass().getSimpleName() + ": " + t);
+            flush(ctx, false);
+            ctx.fireChannelRead(msg);
+            return;
+        }
+        if (h == null) return; // packet rejected immediately
+
+        if (held.isEmpty() && !startsHold(h.p.kind)) {
+            ctx.fireChannelRead(msg);
+            return;
+        }
+        held.add(h);
+        if (h.p.kind == PacketKind.TICK_END) {
+            flush(ctx, true);
+        } else if (held.size() >= MAX_HELD) {
+            flush(ctx, false);
+        } else {
+            armTimeout(ctx);
+        }
+    }
+
+    private static boolean isGamePacket(Object msg) {
+        return msg instanceof Packet<?> && msg.getClass().getName().startsWith("net.minecraft.network.protocol.game.");
+    }
+
+    private static boolean startsHold(PacketKind k) {
+        return switch (k) {
+            case SLOT, ATTACK, INTERACT, USE_ON, USE, RELEASE, CLICK -> true;
+            default -> false;
+        };
+    }
+
+    private Held held(Object msg, PacketKind kind, long now) {
+        return new Held(msg, new TickPacket(kind, now).state(px, py, pz, yaw, pitch, hasPos, hasRot));
+    }
+
+    /** Classifies a packet, updates the player state and runs the checks that do not need to wait. */
+    private Held inspect(Object msg) {
+        long now = System.nanoTime();
+
+        if (msg instanceof ServerboundClientTickEndPacket) {
+            tickEndsSinceMove++;
+            return held(msg, PacketKind.TICK_END, now);
+        }
+        if (msg instanceof ServerboundMovePlayerPacket m) {
+            Held h = held(msg, PacketKind.MOVE, now);
+            onMove(m, h.p, now);
+            return h;
+        }
+        if (msg instanceof ServerboundAcceptTeleportationPacket) {
+            teleportPending = false;
+            resetBaseline = true;
+            sampleAfterTeleport = true;
+            return held(msg, PacketKind.OTHER, now);
+        }
+        if (msg instanceof ServerboundPlayerInputPacket in) {
+            Input i = in.input();
+            lastInputMoving = i.forward() || i.backward() || i.left() || i.right() || i.jump();
+            // movement keys with an inventory open: vanilla releases every key when a screen opens
+            if (nativeTicks && lastInputMoving && inventoryOpen(now) && !skipChecks && plugin.isActive("inventorymove")) {
+                inventoryMoveViolation("walking with an open inventory (movement keys pressed)");
+            }
+            return held(msg, PacketKind.INPUT, now);
+        }
+        if (msg instanceof ServerboundSetCarriedItemPacket s) {
+            Held h = held(msg, PacketKind.SLOT, now);
+            h.p.slot = s.getSlot();
+            return h;
+        }
+        if (msg instanceof ServerboundInteractPacket ip) {
+            PacketKind[] kind = {PacketKind.INTERACT};
+            ip.dispatch(new ServerboundInteractPacket.Handler() {
+                @Override
+                public void onInteraction(InteractionHand hand) {
+                    kind[0] = PacketKind.INTERACT;
+                }
+
+                @Override
+                public void onInteraction(InteractionHand hand, Vec3 location) {
+                    kind[0] = PacketKind.INTERACT_AT;
+                }
+
+                @Override
+                public void onAttack() {
+                    kind[0] = PacketKind.ATTACK;
+                }
+            });
+            Held h = held(msg, kind[0], now);
+            h.p.entityId = ip.getEntityId();
+            return blockedByOpenInventory(h, now) ? null : h;
+        }
+        if (msg instanceof ServerboundUseItemOnPacket u) {
+            Held h = held(msg, PacketKind.USE_ON, now);
+            BlockHitResult hit = u.getHitResult();
+            BlockPos bp = hit.getBlockPos();
+            h.p.bx = bp.getX();
+            h.p.by = bp.getY();
+            h.p.bz = bp.getZ();
+            h.p.face = hit.getDirection().ordinal();
+            Vec3 loc = hit.getLocation();
+            h.p.cx = loc.x;
+            h.p.cy = loc.y;
+            h.p.cz = loc.z;
+            h.p.sequence = u.getSequence();
+            return blockedByOpenInventory(h, now) ? null : h;
+        }
+        if (msg instanceof ServerboundUseItemPacket u) {
+            Held h = held(msg, PacketKind.USE, now);
+            h.p.sequence = u.getSequence();
+            return blockedByOpenInventory(h, now) ? null : h;
+        }
+        if (msg instanceof ServerboundSwingPacket s) {
+            return held(msg, s.getHand() == InteractionHand.MAIN_HAND ? PacketKind.SWING_MAIN : PacketKind.SWING_OFF, now);
+        }
+        if (msg instanceof ServerboundPlayerActionPacket a) {
+            boolean release = a.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM;
+            return held(msg, release ? PacketKind.RELEASE : PacketKind.ACTION, now);
+        }
+        if (msg instanceof ServerboundContainerClickPacket c) {
+            Held h = held(msg, PacketKind.CLICK, now);
+            h.p.containerId = c.containerId();
+            h.p.slotNum = c.slotNum();
+            h.p.button = c.buttonNum();
+            h.p.clickType = c.clickType() == ClickType.PICKUP ? ClickKind.PICKUP
+                    : c.clickType() == ClickType.SWAP ? ClickKind.SWAP : ClickKind.OTHER;
+            h.p.prevMoveSustained = lastSustained;
+            h.p.prevMoveAge = hasPos ? now - lastMoveTime : Long.MAX_VALUE;
+            boolean drop = clickWhileMoving(h.p, now);
+            // a click proves the client has a screen open (even if we reject this click)
+            if (!inventoryOpen(now) && hasPos) {
+                clickX = px;
+                clickY = py;
+                clickZ = pz;
+                clickPosKnown = true;
+            }
+            invOpen = true;
+            lastInvClick = now;
+            return drop ? null : h;
+        }
+        if (msg instanceof ServerboundContainerClosePacket) {
+            invOpen = false;
+            invMoveBuffer = 0;
+            return held(msg, PacketKind.CLOSE, now);
+        }
+        return held(msg, PacketKind.OTHER, now);
+    }
+
+    // ---------------------------------------------------------------------
+    //  Movement
+    // ---------------------------------------------------------------------
+
+    private void onMove(ServerboundMovePlayerPacket m, TickPacket h, long now) {
+        if (m.hasRotation()) {
+            yaw = m.getYRot(yaw);
+            pitch = m.getXRot(pitch);
+            hasRot = true;
+            h.hasRot = true;
+            h.moveYaw = yaw;
+            h.movePitch = pitch;
+        }
+        if (!m.hasPosition()) return;
+
+        double nx = m.getX(px), ny = m.getY(py), nz = m.getZ(pz);
+        boolean sustained = false;
+        if (hasPos && !resetBaseline) {
+            double speed = Math.hypot(nx - px, nz - pz);
+            double prev = SustainedMovement.previousSpeed(nativeTicks, tickEndsSinceMove, lastSpeed, now - lastMoveTime);
+            sustained = SustainedMovement.isSustained(speed, prev);
+            lastSpeed = speed;
+        } else {
+            lastSpeed = -1;
+        }
+        resetBaseline = false;
+        px = nx;
+        py = ny;
+        pz = nz;
+        hasPos = true;
+        lastMoveTime = now;
+        tickEndsSinceMove = 0;
+        lastSustained = sustained && !moveExempt(now);
+        h.sustained = lastSustained;
+
+        samples.add(new MoveSample(nx, ny, nz, now, sampleAfterTeleport));
+        sampleAfterTeleport = false;
+
+        // InventoryMove: walking "with keys" while an inventory is open
+        if (inventoryOpen(now) && !skipChecks && plugin.isActive("inventorymove")) {
+            if (lastSustained) {
+                if (++invMoveBuffer >= 2) inventoryMoveViolation("walking with an open inventory");
+            } else {
+                invMoveBuffer = 0;
+            }
+        }
+    }
+
+    private boolean moveExempt(long now) {
+        return skipChecks || inVehicle || teleportPending || now < exemptMoveUntil
+                || now - lastVelocityOut < VELOCITY_EXEMPT_NS;
+    }
+
+    // ---------------------------------------------------------------------
+    //  Inventory
+    // ---------------------------------------------------------------------
+
+    private boolean inventoryOpen(long now) {
+        return invOpen && now - lastInvClick < INVENTORY_EXPIRE_NS;
+    }
+
+    /** Inventory click while the player is clearly steering (inventory-move / auto-totem). */
+    private boolean clickWhileMoving(TickPacket click, long now) {
+        String check = click.offhandClick() ? "autototem" : "inventorymove";
+        if (skipChecks || !plugin.isActive(check)) return false;
+        String reason = null;
+        if (nativeTicks && lastInputMoving) {
+            reason = "inventory click with movement keys pressed";
+        } else if (lastSustained && !moveExempt(now)
+                && (nativeTicks ? tickEndsSinceMove <= 1 : now - lastMoveTime <= PacketSequenceAnalyzer.BURST_NS)) {
+            reason = "inventory click while walking";
+        }
+        if (reason == null) return false;
+        Violation v = new Violation(Violation.Kind.FIXED, check, reason);
+        v.resyncInventory = true;
+        emit(v);
+        return true;
+    }
+
+    /** Attack / item use while the client has an inventory open - vanilla cannot do that. */
+    private boolean blockedByOpenInventory(Held h, long now) {
+        if (!inventoryOpen(now) || skipChecks || !plugin.isActive("inventorymove")) return false;
+        Violation v = new Violation(Violation.Kind.FIXED, "inventorymove",
+                (h.p.kind == PacketKind.ATTACK ? "attack" : "item/block use") + " with an open inventory");
+        PacketSequenceAnalyzer.addReverts(v, h.p);
+        emit(v);
+        return true;
+    }
+
+    private void inventoryMoveViolation(String reason) {
+        Violation v = new Violation(Violation.Kind.FIXED, "inventorymove", reason);
+        v.closeInventory = true;
+        if (clickPosKnown) v.setback = new double[]{clickX, clickY, clickZ};
+        emit(v);
+        invOpen = false;
+        invMoveBuffer = 0;
+    }
+
+    // =====================================================================
+    //  Holding packets and judging the whole tick
+    // =====================================================================
+
+    private void armTimeout(ChannelHandlerContext ctx) {
+        if (timeout != null) return;
+        timeout = ctx.executor().schedule(() -> onTimeout(ctx),
+                nativeTicks ? NATIVE_HOLD_NS : PacketSequenceAnalyzer.BURST_NS, TimeUnit.NANOSECONDS);
+    }
+
+    private void onTimeout(ChannelHandlerContext ctx) {
+        timeout = null;
+        if (held.isEmpty()) return;
+        long now = System.nanoTime();
+        if (nativeTicks) {
+            // a 1.21.2+ client always ends its tick with a packet - if it is missing we do not judge (safety valve)
+            long age = now - held.get(0).p.time;
+            if (age >= NATIVE_HOLD_NS) flush(ctx, false);
+            else timeout = ctx.executor().schedule(() -> onTimeout(ctx), NATIVE_HOLD_NS - age, TimeUnit.NANOSECONDS);
+        } else {
+            long idle = now - held.get(held.size() - 1).p.time;
+            if (idle >= PacketSequenceAnalyzer.BURST_NS) flush(ctx, true);
+            else timeout = ctx.executor().schedule(() -> onTimeout(ctx),
+                    PacketSequenceAnalyzer.BURST_NS - idle, TimeUnit.NANOSECONDS);
+        }
+    }
+
+    private void flush(ChannelHandlerContext ctx, boolean analyze) {
+        if (timeout != null) {
+            timeout.cancel(false);
+            timeout = null;
+        }
+        if (held.isEmpty()) return;
+        List<Held> list = new ArrayList<>(held);
+        held.clear();
+        if (!ctx.channel().isActive()) return;
+
+        boolean[] drop = new boolean[list.size()];
+        List<Violation> found = List.of();
+        if (analyze && !skipChecks) {
+            try {
+                List<TickPacket> packets = list.stream().map(h -> h.p).toList();
+                PacketSequenceAnalyzer.Result r = PacketSequenceAnalyzer.analyze(packets,
+                        new PacketSequenceAnalyzer.Context(nativeTicks, serverSlot, eyeHeight, inVehicle, plugin::isActive));
+                drop = r.drop();
+                found = r.found();
+            } catch (Throwable t) {
+                plugin.getLogger().warning("Tick analysis failed: " + t);
+                drop = new boolean[list.size()];
+                found = List.of();
+            }
+        }
+        for (int i = 0; i < list.size(); i++) {
+            if (drop[i]) continue;
+            Held h = list.get(i);
+            if (h.p.kind == PacketKind.SLOT) serverSlot = h.p.slot;
+            ctx.fireChannelRead(h.msg);
+        }
+        for (Violation v : found) emit(v);
+    }
+
+    private void emit(Violation v) {
+        plugin.violation(uuid, v);
+    }
+
+    // =====================================================================
+    //  Packets from the server - observation only
+    // =====================================================================
+
+    @Override
+    public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+        try {
+            if (msg instanceof Packet<?> p) onOutbound(p);
+        } catch (Throwable ignored) {
+            // observation must never break the connection
+        }
+        super.write(ctx, msg, promise);
+    }
+
+    private void onOutbound(Packet<?> p) {
+        if (p instanceof BundlePacket<?> bundle) {
+            for (Object sub : bundle.subPackets()) {
+                if (sub instanceof Packet<?> sp) onOutbound(sp);
+            }
+            return;
+        }
+        long now = System.nanoTime();
+        if (p instanceof ClientboundSetEntityMotionPacket m) {
+            if (m.getId() == selfId) lastVelocityOut = now;
+        } else if (p instanceof ClientboundExplodePacket) {
+            lastVelocityOut = now;
+        } else if (p instanceof ClientboundPlayerPositionPacket) {
+            teleportPending = true;
+        } else if (p instanceof ClientboundSetHeldSlotPacket s) {
+            serverSlot = s.slot();
+        } else if (p instanceof ClientboundGameEventPacket ge) {
+            if (ge.getEvent() == ClientboundGameEventPacket.CHANGE_GAME_MODE
+                    || ge.getEvent() == ClientboundGameEventPacket.WIN_GAME) {
+                closeTracking();
+            }
+        } else if (p instanceof ClientboundContainerClosePacket || p instanceof ClientboundOpenScreenPacket
+                || p instanceof ClientboundRespawnPacket || p instanceof ClientboundPlayerCombatKillPacket
+                || p instanceof ClientboundOpenBookPacket || p instanceof ClientboundOpenSignEditorPacket
+                || p instanceof ClientboundMountScreenOpenPacket || p instanceof ClientboundShowDialogPacket
+                || p instanceof ClientboundStartConfigurationPacket) {
+            // the client screen changes without a close packet - stop assuming an open inventory
+            closeTracking();
+        }
+    }
+
+    private void closeTracking() {
+        invOpen = false;
+        invMoveBuffer = 0;
+    }
+
+    // =====================================================================
+
+    @Override
+    public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
+        flush(ctx, false);
+        super.handlerRemoved(ctx);
+    }
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+        if (timeout != null) timeout.cancel(false);
+        held.clear();
+        super.channelInactive(ctx);
+    }
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/PlayerData.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+import io.github.jpalgo.miniac.core.ClickStats;
+import io.github.jpalgo.miniac.core.FlagBuffer;
+import io.github.jpalgo.miniac.core.HoverDetector;
+import io.github.jpalgo.miniac.core.SpeedMonitor;
+import io.github.jpalgo.miniac.core.ViolationLevels;
+import io.github.jpalgo.miniac.core.WebMovementRules;
+import org.bukkit.Location;
+import org.bukkit.World;
+
+/** Per-player state. Only touched from the main server thread. */
+public class PlayerData {
+    public final ViolationLevels vl = new ViolationLevels();
+    public boolean alerts = true;
+
+    // movement
+    public Location lastGood;
+    public int airTicks;
+    public double lastDeltaY;
+    public long lastVelocity, lastTeleport, lastSpecialBlock, lastBounce, lastIce, lastHeadHit;
+    public final FlagBuffer groundSpoof = new FlagBuffer();
+    public final SpeedMonitor speed = new SpeedMonitor();
+
+    // hover (sampled every tick)
+    public final HoverDetector hover = new HoverDetector();
+    public World hoverWorld;
+
+    // combat
+    public final FlagBuffer hitbox = new FlagBuffer();
+    public final FlagBuffer wall = new FlagBuffer();
+    public final ClickStats clicks = new ClickStats();
+    public long lastDig;
+
+    // cobweb movement (analysed tick by tick from the movement packets)
+    public MoveSample webPrev;
+    public Location webEntry;
+    public final WebMovementRules web = new WebMovementRules();
+}
+
+```
+
+`plugin/src/main/java/io/github/jpalgo/miniac/WebChecks.java`:
+
+```java
+package io.github.jpalgo.miniac;
+
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
+
+/**
+ * AntiWeb - movement inside cobwebs. The limits themselves are in
+ * {@link io.github.jpalgo.miniac.core.WebMovementRules}; this class feeds them one movement packet
+ * at a time (Bukkit's move event skips small movements) and applies the setback.
+ */
+public class WebChecks {
+    private final MiniAC plugin;
+
+    public WebChecks(MiniAC plugin) {
+        this.plugin = plugin;
+    }
+
+    /** Called every tick on the main thread - processes the positions collected from packets. */
+    public void process(Player p, PlayerData d, PacketGuard g) {
+        boolean active = plugin.enabled("antiweb") && !g.skipChecks;
+        MoveSample s;
+        while ((s = g.samples.poll()) != null) {
+            if (active) {
+                check(p, d, g, s);
+            } else {
+                d.webPrev = s;
+                d.web.reset();
+            }
+        }
+    }
+
+    private void check(Player p, PlayerData d, PacketGuard g, MoveSample s) {
+        MoveSample prev = d.webPrev;
+        d.webPrev = s;
+        if (prev == null || s.afterTeleport()) {
+            d.web.reset();
+            return;
+        }
+        World w = p.getWorld();
+        BoundingBox fromBox = Collisions.boxAt(p, prev.x(), prev.y(), prev.z());
+        // a movement is slowed down if the player ended the previous tick inside a web
+        if (!Collisions.touches(w, fromBox.clone().expand(-0.001), Material.COBWEB)) {
+            d.web.reset();
+            return;
+        }
+        if (d.web.enterTick() == 1) {
+            // first tick: the multiplier applies to all the speed built up before - not judged
+            d.webEntry = new Location(w, prev.x(), prev.y(), prev.z());
+            return;
+        }
+
+        long nowMs = System.currentTimeMillis();
+        if (MovementChecks.isExempt(p, d, nowMs) || nowMs - d.lastVelocity < 1500
+                || System.nanoTime() - g.lastVelocityOut < 1500 * 1_000_000L
+                || p.hasPotionEffect(PotionEffectType.LEVITATION)
+                || Collisions.touchesSpecial(w, fromBox, false)) {
+            return;
+        }
+
+        double dx = s.x() - prev.x(), dy = s.y() - prev.y(), dz = s.z() - prev.z();
+        boolean groundFrom = Collisions.onGround(p, fromBox, 0.05);
+        boolean groundTo = Collisions.onGround(p, Collisions.boxAt(p, s.x(), s.y(), s.z()), 0.05);
+        AttributeInstance attr = p.getAttribute(Attribute.MOVEMENT_SPEED);
+        double speed = attr == null ? 0.1 : attr.getValue();
+        int jump = MovementChecks.amplifier(p, PotionEffectType.JUMP_BOOST);
+
+        String reason = d.web.evaluate(dx, dy, dz, groundFrom, groundTo, speed, jump, s.time());
+        if (reason == null) return;
+
+        plugin.flag(p, "antiweb", reason);
+        if (plugin.getConfig().getBoolean("setback", true) && d.webEntry != null && d.webEntry.getWorld() == w) {
+            Location back = d.webEntry.clone();
+            back.setYaw(p.getLocation().getYaw());
+            back.setPitch(p.getLocation().getPitch());
+            p.teleport(back);
+        }
+        d.web.reset();
+    }
+}
+
+```
+
+`plugin/src/main/resources/config.yml`:
+
+```yml
+# MiniAC - experimental anti-cheat built to learn movement & combat validation.
+#
+# kick-vl: violation level at which the player is kicked; 0 = never kick for this check.
+# MiniAC never bans anyone - the worst it does is kick.
+
+# Send alerts to staff (miniac.alerts) by default after they join
+alerts-on-join: true
+# Teleport the player back to the last legitimate position after a movement flag
+setback: true
+# Cancel hits that failed reach / hitbox / killaura checks
+cancel-hits: true
+# Every this many seconds the violation level of every check drops by 1
+vl-decay-seconds: 10
+# Kick when a check reaches its kick-vl
+kick-enabled: true
+kick-message: "&cMiniAC: unfair modification detected (%check%)"
+
+checks:
+  fly:
+    enabled: true
+    kick-vl: 25
+  hover:
+    enabled: true
+    # ticks in mid-air without any vertical movement
+    ticks: 30
+    kick-vl: 15
+  speed:
+    enabled: true
+    # blocks per second (sprint-jumping is ~7.1)
+    max-bps: 7.8
+    kick-vl: 20
+  groundspoof:
+    enabled: true
+    kick-vl: 20
+  reach:
+    enabled: true
+    # slack over the player's interaction range (3.0 blocks by default) to absorb lag
+    tolerance: 0.35
+    kick-vl: 15
+  hitbox:
+    enabled: true
+    # how much the target's hitbox is enlarged (lag)
+    expand: 0.4
+    # consecutive "missed" hits before flagging
+    buffer: 3
+    kick-vl: 15
+  autoclicker:
+    enabled: true
+    max-cps: 18
+    # Experimental: flag a suspiciously even click rhythm (standard deviation of the
+    # intervals in milliseconds over one second). 0 = off. Timing comes from the main
+    # thread, so it is quantized to server ticks - keep this off unless you tune it.
+    min-interval-stddev-ms: 0
+    consistency-min-clicks: 10
+    kick-vl: 10
+
+  # ---- packet-sequence checks (see PacketGuard) ----
+  # killaura: attack through a wall, several targets in one tick, attack without a swing,
+  # attack with a raised shield / in the tick it was lowered, silent weapon switch
+  killaura:
+    enabled: true
+    kick-vl: 15
+  # shieldbreaker: swapping to an axe only for the length of one hit
+  shieldbreaker:
+    enabled: true
+    kick-vl: 10
+  # autototem: totem moved to the offhand while walking / fighting or with several instant clicks
+  autototem:
+    enabled: true
+    kick-vl: 10
+  # scaffold: blocks placed outside the crosshair, several blocks in one tick, silent switch to blocks
+  scaffold:
+    enabled: true
+    kick-vl: 15
+  # autotrap: same as scaffold, but blocks are placed around another player
+  autotrap:
+    enabled: true
+    kick-vl: 10
+  # inventorymove: walking, attacking or clicking with an inventory open
+  inventorymove:
+    enabled: true
+    kick-vl: 15
+  # antiweb: moving too fast / flying inside a cobweb, walking on a cobweb, timer
+  antiweb:
+    enabled: true
+    kick-vl: 20
+  # silentswitch: a slot change that cannot be attributed to a specific module
+  silentswitch:
+    enabled: true
+    kick-vl: 15
+
+```
+
+`plugin/src/main/resources/plugin.yml`:
+
+```yml
+name: MiniAC
+version: '${version}'
+main: io.github.jpalgo.miniac.MiniAC
+api-version: '1.21'
+author: JPalgo
+description: Experimental, educational anti-cheat for Paper 1.21 - movement and combat validation
+softdepend: [ViaVersion, ViaBackwards]
+commands:
+  mac:
+    description: MiniAC commands
+    usage: /mac <alerts|vl|reset|toggle|reload>
+    permission: miniac.admin
+permissions:
+  miniac.admin:
+    default: op
+  miniac.alerts:
+    default: op
+  miniac.bypass:
+    description: Players with this permission are not checked
+    default: false
+
+```
+
+`settings.gradle.kts`:
+
+```kts
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven("https://repo.papermc.io/repository/maven-public/")
+    }
+}
+
+plugins {
+    // Lets Gradle download a matching JDK (21) when none is installed locally.
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+rootProject.name = "miniac-anticheat"
+
+include("core", "plugin")
+
+```
