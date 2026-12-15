@@ -93,4 +93,5 @@
 - 2026-12-15: Ingested description:roihan123/zerohair, created zerohair entity, updated game-tools concept and graphics-api overview
 - 2026-12-15: Ingested description:daheung/Argus, created argus entity, updated anti-cheat overview and kernel-callbacks concept
 - 2026-12-15: Ingested description:buptanswer/LeftUsbGuard, created left-usb-guard entity, updated game-tools and input-provenance concepts
+- 2026-12-15: Ingested readme:categories, updated Anti-Cheat metrics to 1059 across compiled-wiki, resource-selection, and index.md
 
