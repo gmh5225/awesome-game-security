@@ -1,4 +1,5 @@
 
+- 2026-12-15: Ingested readme:categories, updated Cheat metrics to 3355, Anti-Cheat to 1060, Game Develop to 216, Vulkan to 17, and Nintendo Switch to 14 across overviews, concepts, and index.md
 - 2026-12-15: Ingested description:Talha-12462/dlan, created dlan entity, updated anti-cheat and game-network overviews
 - 2026-12-14: Ingested description:spoon0x/anticheat_driver, created anticheat-driver entity, updated anti-cheat overview and kernel-callbacks concept
 - 2026-12-14: Ingested description:vibecodrr/crossguard, created crossguard entity, updated anti-cheat overview and detector-operations concept
