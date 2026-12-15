@@ -106,4 +106,5 @@
 - 2026-12-15: Ingested description:AlbertCodex/kry-identity-shield, created kry-identity-shield entity, updated anti-cheat overview and hwid-spoofing concept
 - 2026-12-15: Ingested description:nvd123-YT/SwitchRecomp-Launcher, created switchrecomp-launcher entity, updated emulation overview and static-runtime-evidence concept
 - 2026-12-15: Ingested description:Mumcord/ingame-overlay, created mumcord-ingame-overlay entity, updated present-hook concept and graphics-api overview
+- 2026-12-15: Ingested description:pon-po/alkad_cheat, created alkad-cheat entity, updated il2cpp and present-hook concepts
 
