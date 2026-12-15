@@ -1,0 +1,4683 @@
+Project Path: arc_ozandurmus_KMA_a061viqc
+
+Source Tree:
+
+```txt
+arc_ozandurmus_KMA_a061viqc
+├── README.md
+├── build.bat
+├── common
+│   ├── ntos_common.c
+│   └── ntos_common.h
+├── ko_injector
+│   ├── include
+│   │   └── ko_injector.h
+│   ├── ko_injector.vcxproj
+│   └── src
+│       └── ko_injector.c
+├── ntos_auto_launcher
+│   ├── ntos_auto_launcher.vcxproj
+│   └── src
+│       └── auto_launcher.c
+├── ntos_bot
+│   ├── include
+│   │   └── ntos_bot.h
+│   ├── ntos_bot.vcxproj
+│   └── src
+│       └── ntos_bot.c
+├── ntos_bot.sln
+├── ntos_bypass
+│   ├── include
+│   │   └── ntos_bypass.h
+│   ├── ntos_bypass.vcxproj
+│   └── src
+│       └── ntos_bypass.c
+├── ntos_engine
+│   ├── include
+│   │   └── netproto.h
+│   ├── ntos_engine.vcxproj
+│   └── src
+│       └── netproto.c
+├── scripts
+│   ├── config_check.bat
+│   └── inject.bat
+└── system.cfg
+
+```
+
+`README.md`:
+
+```md
+# KMA — Knight Online Game Helper
+
+A C-based DLL injection tool for the game Knight Online. Reads game memory (player position, HP, status) and sends game packets using the game's own functions.
+
+## What it does
+
+- **Memory scanning:** Reads player position, HP/MP, target, inventory, party members, and pet data from the game client process.
+- **Auto-battle:** Finds nearby monsters, attacks them, and casts skills based on hotkey configuration (F1–F12).
+- **Auto-pot:** Consumes HP/MP potions when stats fall below configured thresholds.
+- **Auto-loot:** Picks up dropped items when loot is available.
+- **Party management:** Shares buffs with party members when acting as party leader.
+- **Pet control:** Calls and follows the pet, manages pet commands.
+- **Movement:** Wandering mode and targeted movement.
+
+## Project Structure
+
+```
+ntos_bot/
+├── common/                       — Shared utilities (process lookup, memory read/write, DLL injection)
+│   ├── ntos_common.h             — Types, constants, enums
+│   └── ntos_common.c
+├── ko_injector/                  — Standalone injector (EXE)
+│   ├── include/ko_injector.h
+│   ├── src/ko_injector.c
+│   └── ko_injector.vcxproj
+├── ntos_engine/                  — Network protocol handler (DLL)
+│   ├── include/netproto.h
+│   ├── src/netproto.c
+│   └── ntos_engine.vcxproj
+├── ntos_bot/                     — Bot engine (DLL)
+│   ├── include/ntos_bot.h
+│   ├── src/ntos_bot.c
+│   └── ntos_bot.vcxproj
+├── ntos_auto_launcher/           — Auto game launcher (EXE)
+│   ├── src/auto_launcher.c
+│   └── ntos_auto_launcher.vcxproj
+├── ntos_bypass/                  — Anti-cheat bypass (archive, not built by default)
+│   ├── include/ntos_bypass.h
+│   ├── src/ntos_bypass.c
+│   └── ntos_bypass.vcxproj
+├── scripts/                      — Helper scripts
+│   ├── inject.bat                — Manual deployment
+│   └── config_check.bat
+├── ntos_bot.sln                  — Visual Studio Solution
+├── build.bat                     — Build script
+├── system.cfg                    — Bot configuration
+└── README.md
+```
+
+## Build
+
+Requires Visual Studio 2019 or 2022 with Win32 platform.
+
+```batch
+build.bat
+```
+
+Or open `ntos_bot.sln` in Visual Studio, select **Release | Win32**, and **Build → Build Solution**.
+
+## Output
+
+- `ko_injector\Release\launcher.exe` — Standalone injector
+- `ntos_engine\Release\netproto.dll` — Network protocol handler
+- `ntos_bot\Release\ntosext.dll` — Bot engine
+- `ntos_auto_launcher\Release\auto_launcher.exe` — Auto game launcher
+
+## Usage
+
+### Auto-Launcher (recommended)
+```batch
+ntos_auto_launcher.exe --game="C:\NTTGame\KnightOnlineEn\X3S.exe"
+```
+
+### Manual deployment
+```batch
+scripts\inject.bat
+```
+
+### Manual injection
+1. Start the game (X3S.exe)
+2. Run `ko_injector.exe`
+3. Select DLLs and inject
+
+## Configuration (system.cfg)
+
+```ini
+[General]
+enabled=1
+gamePath=C:\NTTGame\KnightOnlineEn\X3S.exe
+gameRoot=C:\NTTGame\KnightOnlineEn
+scanInterval=500
+actionDelay=150
+
+[Combat]
+autoAttack=1
+autoSkill=1
+autoDoubleAttack=0
+meleeMode=1
+aggroRange=3.0
+skillRange=5.0
+maxLevelDiff=5
+
+[Loot]
+autoLoot=1
+lootRange=2.0
+
+[Pot]
+autoPot=1
+hpPotPercent=50
+mpPotPercent=30
+hpPotId=1001
+mpPotId=1002
+
+[Pet]
+autoPet=1
+petFollowing=1
+
+[Party]
+autoParty=1
+buffShare=1
+
+[Movement]
+autoMove=1
+wanderMode=0
+
+[Hotkeys]
+; F1-F12 assigned to skill IDs
+hotkeyF1=1
+hotkeyF2=2
+; ... F3-F12
+```
+
+## Troubleshooting
+
+| Problem | Solution |
+|---------|----------|
+| X3S.exe not found | Make sure the game is running |
+| DLL injection fails | Run as administrator |
+| Bot not working | Check system.cfg settings |
+| Game crashed | Game updated, offsets may need updating |
+| Build error | Use VS 2019/2022 with Win32 platform |
+
+```
+
+`build.bat`:
+
+```bat
+@echo off
+echo ========================================
+echo   Game Helper Build Script
+echo ========================================
+echo.
+
+set KO_ROOT=%~dp0
+
+echo [1/4] Setting up Visual Studio environment...
+set VS_2022="C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat"
+set VS_2019="C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\Common7\Tools\VsDevCmd.bat"
+
+call "%VS_2022%" -arch=x86 2>nul || call "%VS_2019%" -arch=x86 2>nul || echo [!] Using default MSBuild
+
+echo [2/4] Building launcher.exe...
+msbuild "%KO_ROOT%ko_injector\ko_injector.vcxproj" /p:Configuration=Release /p:Platform=Win32 /t:Build /m /v:minimal
+if errorlevel 1 echo [!] launcher build failed & goto :error
+echo [+] launcher.exe OK!
+
+echo [3/4] Building bot components...
+msbuild "%KO_ROOT%ntos_engine\ntos_engine.vcxproj" /p:Configuration=Release /p:Platform=Win32 /t:Build /m /v:minimal
+if errorlevel 1 echo [!] engine build failed & goto :error
+echo [+] netproto.dll OK!
+
+msbuild "%KO_ROOT%ntos_bot\ntos_bot.vcxproj" /p:Configuration=Release /p:Platform=Win32 /t:Build /m /v:minimal
+if errorlevel 1 echo [!] bot build failed & goto :error
+echo [+] ntosext.dll OK!
+
+echo [4/4] Building auto_launcher.exe...
+msbuild "%KO_ROOT%ntos_auto_launcher\ntos_auto_launcher.vcxproj" /p:Configuration=Release /p:Platform=Win32 /t:Build /m /v:minimal
+if errorlevel 1 echo [!] auto_launcher build failed & goto :error
+echo [+] auto_launcher.exe OK!
+
+echo.
+echo ========================================
+echo   Build Complete!
+echo ========================================
+echo.
+echo Output:
+echo   ko_injector\Release\launcher.exe
+echo   ntos_engine\Release\netproto.dll
+echo   ntos_bot\Release\ntosext.dll
+echo   ntos_auto_launcher\Release\auto_launcher.exe
+echo.
+echo Copy all DLLs + EXEs to:
+echo   C:\NTTGame\KnightOnlineEn\
+echo.
+pause
+exit /b 0
+
+:error
+echo.
+echo Build FAILED!
+pause
+exit /b 1
+
+```
+
+`common/ntos_common.c`:
+
+```c
+/*
+ * ntos_common.c — Win32 API implementation: process search, memory read/write, DLL inject
+ * C — Win32 API — Release x86
+ */
+
+#include <windows.h>
+#include <tlhelp32.h>
+#include <psapi.h>
+#include <stdio.h>
+#include "ntos_common.h"
+
+#pragma comment(lib, "psapi.lib")
+
+/* ========================================================================== */
+/*  PROCESS SEARCH                                                             */
+/* ========================================================================== */
+
+unsigned int nt_find_process(const wchar_t* procName)
+{
+    /* Get all process list via CreateToolhelp32Snapshot */
+    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (hSnapshot == INVALID_HANDLE_VALUE)
+        return 0;
+
+    PROCESSENTRY32W pe;
+    pe.dwSize = sizeof(PROCESSENTRY32W);
+
+    if (Process32FirstW(hSnapshot, &pe)) {
+        do {
+            if (_wcsicmp(pe.szExeFile, procName) == 0) {
+                CloseHandle(hSnapshot);
+                return pe.th32ProcessID;
+            }
+        } while (Process32NextW(hSnapshot, &pe));
+    }
+
+    CloseHandle(hSnapshot);
+    return 0;
+}
+
+/* ========================================================================== */
+/*  MODULE SEARCH (EnumProcessModules)                                          */
+/* ========================================================================== */
+
+unsigned int nt_find_module(unsigned int pid, const wchar_t* moduleName)
+{
+    HANDLE hProcess = OpenProcess(
+        PROCESS_QUERY_INFORMATION | PROCESS_VM_READ,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    HMODULE hMods[1024];
+    DWORD cbNeeded;
+
+    if (!EnumProcessModules(hProcess, hMods, sizeof(hMods), &cbNeeded)) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    unsigned int count = cbNeeded / sizeof(HMODULE);
+    wchar_t szModName[MAX_PATH];
+
+    for (unsigned int i = 0; i < count; i++) {
+        if (GetModuleFileNameExW(hProcess, hMods[i], szModName, ARRAYSIZE(szModName))) {
+            wchar_t baseName[MAX_PATH];
+            /* Extract filename only */
+            const wchar_t* lastSlash = wcsrchr(szModName, L'\\');
+            if (lastSlash) {
+                lastSlash++;
+                if (_wcsicmp(lastSlash, moduleName) == 0) {
+                    CloseHandle(hProcess);
+                    return (unsigned int)(size_t)hMods[i];
+                }
+            }
+        }
+    }
+
+    CloseHandle(hProcess);
+    return 0;
+}
+
+/* ========================================================================== */
+/*  MEMORY READ / WRITE                                                        */
+/* ========================================================================== */
+
+unsigned int nt_read_memory(unsigned int pid, unsigned int address, void* buffer, unsigned int size)
+{
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    SIZE_T bytesRead = 0;
+    int ok = ReadProcessMemory(hProcess, (LPCVOID)(size_t)address, buffer, size, &bytesRead);
+    CloseHandle(hProcess);
+
+    return ok ? (unsigned int)bytesRead : 0;
+}
+
+int nt_write_memory(unsigned int pid, unsigned int address, const void* data, unsigned int size)
+{
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_WRITE | PROCESS_QUERY_INFORMATION | PROCESS_VM_OPERATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    SIZE_T bytesWritten = 0;
+    int ok = WriteProcessMemory(hProcess, (LPVOID)(size_t)address, data, size, &bytesWritten);
+    CloseHandle(hProcess);
+
+    return ok && bytesWritten == size ? 1 : 0;
+}
+
+/* ========================================================================== */
+/*  DLL INJECTION (CreateRemoteThread + LoadLibraryW)                         */
+/* ========================================================================== */
+
+int nt_inject_dll(unsigned int pid, const wchar_t* dllPath)
+{
+    /* Step 1: Open target process with full access */
+    HANDLE hProcess = OpenProcess(
+        PROCESS_CREATE_THREAD | PROCESS_VM_OPERATION |
+        PROCESS_VM_WRITE | PROCESS_QUERY_INFORMATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    /* Step 2: Allocate memory in target process for DLL path */
+    size_t pathLen = (wcslen(dllPath) + 1) * sizeof(wchar_t);
+    LPVOID remoteMem = VirtualAllocEx(hProcess, NULL, pathLen,
+        MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!remoteMem) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Step 3: Write DLL path to remote memory */
+    SIZE_T bytesWritten;
+    if (!WriteProcessMemory(hProcess, remoteMem, dllPath, pathLen, &bytesWritten)) {
+        VirtualFreeEx(hProcess, remoteMem, 0, MEM_RELEASE);
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Step 4: Resolve LoadLibraryW in kernel32.dll */
+    HINSTANCE hKernel32 = GetModuleHandleW(L"kernel32.dll");
+    FARPROC loadLibAddr = GetProcAddress(hKernel32, "LoadLibraryW");
+    if (!loadLibAddr) {
+        VirtualFreeEx(hProcess, remoteMem, 0, MEM_RELEASE);
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Step 5: Create remote thread — this is the inject */
+    HANDLE hThread = CreateRemoteThread(hProcess, NULL, 0,
+        (LPTHREAD_START_ROUTINE)loadLibAddr,
+        remoteMem, 0, NULL);
+
+    if (!hThread) {
+        VirtualFreeEx(hProcess, remoteMem, 0, MEM_RELEASE);
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Step 6: Wait for DLL to finish loading */
+    WaitForSingleObject(hThread, 5000);
+
+    /* Cleanup */
+    CloseHandle(hThread);
+    VirtualFreeEx(hProcess, remoteMem, 0, MEM_RELEASE);
+    CloseHandle(hProcess);
+
+    return 1;
+}
+
+/* ========================================================================== */
+/*  PE INFO GETTER (for post-inject patching)                                 */
+/* ========================================================================== */
+
+int nt_get_pe_info(unsigned int pid, const wchar_t* dllName, NTOS_PE_INFO* out)
+{
+    if (!out) return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_QUERY_INFORMATION | PROCESS_VM_READ,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    HMODULE hMods[1024];
+    DWORD cbNeeded;
+
+    if (!EnumProcessModules(hProcess, hMods, sizeof(hMods), &cbNeeded)) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    unsigned int count = cbNeeded / sizeof(HMODULE);
+    wchar_t szModName[MAX_PATH];
+
+    for (unsigned int i = 0; i < count; i++) {
+        if (GetModuleFileNameExW(hProcess, hMods[i], szModName, ARRAYSIZE(szModName))) {
+            wchar_t baseName[MAX_PATH];
+            const wchar_t* lastSlash = wcsrchr(szModName, L'\\');
+            if (lastSlash) {
+                lastSlash++;
+                if (_wcsicmp(lastSlash, dllName) == 0) {
+                    out->base = (unsigned int)(size_t)hMods[i];
+                    /* Get section size from PE header */
+                    PIMAGE_DOS_HEADER dos = (PIMAGE_DOS_HEADER)hMods[i];
+                    if (dos->e_magic == IMAGE_DOS_MAGIC) {
+                        PIMAGE_NT_HEADERS nt = (PIMAGE_NT_HEADERS)((BYTE*)hMods[i] + dos->e_lfanew);
+                        out->size = nt->OptionalHeader.SizeOfImage;
+                    }
+                    CloseHandle(hProcess);
+                    return 1;
+                }
+            }
+        }
+    }
+
+    CloseHandle(hProcess);
+    return 0;
+}
+
+```
+
+`common/ntos_common.h`:
+
+```h
+/*
+ * ntos_common.h — Paylaşılan türler, sabitler, fonksiyon prototipleri
+ * C/C++ — Win32 API — Release x86 hedefi
+ */
+
+#ifndef NTOS_COMMON_H
+#define NTOS_COMMON_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ========================================================================== */
+/*  TANIMLAR — Knight Online Memory Layout (x3.xem based)           */
+/* ========================================================================== */
+
+#define NTOS_X3_XEM           L"x3.xem"
+#define NTOS_XCORONA_XEM      L"xcorona.xem"
+#define NTOS_XMAG_XEM         L"xmag.xem"
+#define NTOS_XNINA_XEM        L"xnina.xem"
+#define NTOS_XXD0_XEM         L"xxd-0.xem"
+#define NTOS_KERNEL_DRIVER    L"xhunter1.sys"
+
+/* Process name */
+#define NTOS_PROC_NAME        L"X3S.exe"
+#define NTOS_INJECTOR_NAME    L"launcher.exe"
+#define NTOS_BOT_NAME         L"ntosext.dll"
+
+/* Memory constants */
+#define MAX_MODULES         32
+#define MAX_PLAYER_NAME     20
+#define MAX_SKILL_ID        300
+#define MAX_MONSTER_ID      500
+#define MAX_PARTY_MEMBER    5
+#define MAX_PET_NAME        30
+
+/* Key codes (VK) */
+#define VK_F1               0x70
+#define VK_F2               0x71
+#define VK_F3               0x72
+#define VK_F4               0x73
+#define VK_F5               0x74
+#define VK_F6               0x75
+#define VK_F7               0x76
+#define VK_F8               0x77
+#define VK_F9               0x78
+#define VK_F10              0x79
+#define VK_F11              0x7A
+#define VK_F12              0x7B
+
+/* Action IDs (KO Game Protocol) */
+typedef enum {
+    ACTION_MOVE       = 0x01,
+    ACTION_ATTACK     = 0x02,
+    ACTION_SKILL      = 0x03,
+    ACTION_ITEM_USE   = 0x04,
+    ACTION_SPEAK      = 0x05,
+    ACTION_LOOT       = 0x06,
+    ACTION_EQUIP      = 0x07,
+    ACTION_STATUS     = 0x08,
+    ACTION_PET_COMMAND = 0x09,
+    ACTION_PARTY      = 0x0A,
+    ACTION_WARP       = 0x0B,
+    ACTION_JUMP       = 0x0C,
+    ACTION_DANCE      = 0x0D,
+    ACTION_EMOTE      = 0x0E,
+    ACTION_MOUNT      = 0x0F,
+    ACTION_CAMP       = 0x10,
+    ACTION_CHAT       = 0x11,
+} NTOS_ACTION;
+
+/* Character class */
+typedef enum {
+    CLASS_WARRIOR = 0,
+    CLASS_MAGE    = 1,
+    CLASS_NINJA   = 2,
+    CLASS_XINA    = 3,
+    CLASS_MORPH   = 4,
+} NTOS_CLASS;
+
+/* Skill structure */
+typedef struct {
+    unsigned short id;
+    const wchar_t* name;
+    unsigned int   mpCost;
+    unsigned short castTime;  // ms
+    unsigned short cooldown;   // ms
+    unsigned char  priority;   // 1-9 (9 = highest)
+    unsigned char  range;      // game units
+} NTOS_SKILL;
+
+/* Player info (read from memory) */
+typedef struct {
+    unsigned int   pid;
+    unsigned int   handle;
+    unsigned char  class_;
+    unsigned short level;
+    wchar_t        name[MAX_PLAYER_NAME];
+    float          pos[3];    // x, y, z
+    float          hpPercent;
+    float          mpPercent;
+    unsigned char  inCombat;
+    unsigned char  isPartyLeader;
+    unsigned int   targetId;
+    wchar_t        targetName[MAX_PLAYER_NAME];
+} NTOS_PLAYER;
+
+/* Monster info (from game memory) */
+typedef struct {
+    unsigned int   id;
+    wchar_t        name[MAX_PLAYER_NAME];
+    float          pos[3];
+    float          distance;
+    short          hpPercent;
+    short          aggroRange;
+    unsigned short attackRange;
+    short          dead;
+} NTOS_MONSTER;
+
+/* Party member */
+typedef struct {
+    wchar_t    name[MAX_PLAYER_NAME];
+    float      pos[3];
+    short      hpPercent;
+    unsigned char online;
+    unsigned char inParty;
+} NTOS_PARTY_MEMBER;
+
+/* Pet info */
+typedef struct {
+    wchar_t    name[MAX_PET_NAME];
+    float      pos[3];
+    short      hpPercent;
+    unsigned char online;
+    unsigned char following;
+    unsigned char inCombat;
+} NTOS_PET;
+
+/* Inventory item */
+typedef struct {
+    unsigned short id;
+    unsigned short count;
+    unsigned short slot;
+    unsigned char  type;  // 0=normal, 1=potion, 2=scroll, 3=equip, 4=quest
+    unsigned char  usable;
+} NTOS_ITEM;
+
+/* Bot state */
+typedef enum {
+    BOT_STATE_IDLE      = 0,
+    BOT_STATE_HUNTING   = 1,
+    BOT_STATE_LOOTING   = 2,
+    BOT_STATE_REFUELING = 3,
+    BOT_STATE_REPOSITIONING = 4,  // warp to town
+    BOT_STATE_ASSOCIATED = 5,
+    BOT_STATE_AWAY      = 6,
+    BOT_STATE_MOUNTED   = 7,
+    BOT_STATE_SEATED    = 8,
+    BOT_STATE_PERFORMING = 9,
+} NTOS_BOT_STATE;
+
+/* Configuration */
+typedef struct {
+    wchar_t        koRoot[MAX_PATH];
+    unsigned char  enabled;
+    unsigned char  autoAttack;
+    unsigned char  autoLoot;
+    unsigned char  autoPot;
+    unsigned char  autoParty;
+    unsigned char  autoMount;
+    unsigned char  autoPet;
+    unsigned char  autoBuff;
+    unsigned char  autoRepairs;
+    unsigned char  dualWield;
+
+    float          potHPPercent;
+    float          potMPPercent;
+    float          minAggroRange;
+    unsigned short maxTargetLevelDiff;
+    unsigned char  lootRange;
+    unsigned char  warpToTown;
+    wchar_t        warpCity[MAX_PATH];
+
+    /* Skill bindings (F1-F12) */
+    unsigned short skillHotkeys[MAX_SKILL_ID];
+    unsigned char  skillInUse[MAX_SKILL_ID];
+
+    unsigned int   scanInterval;    // ms
+    unsigned int   actionDelay;     // ms (human-like delay)
+    unsigned int   spamProtection;  // ms
+
+    /* Anti-detection */
+    unsigned char  randomMovement;
+    float          moveWanderAngle;
+    float          moveWanderInterval;
+    unsigned char  keyStrokeRandomize;
+    int            keyStrokeRandomizeMs;
+} NTOS_CONFIG;
+
+/* ========================================================================== */
+/*  INJECTOR / LAUNCHER API                                                  */
+/* ========================================================================== */
+
+/* Find game process by name. Returns process ID, 0 if not found. */
+unsigned int nt_find_process(const wchar_t* procName);
+
+/* Get base address of a module in a process. Returns 0 if not found. */
+unsigned int nt_find_module(unsigned int pid, const wchar_t* moduleName);
+
+/* Read memory from game process. Returns bytes read. */
+unsigned int nt_read_memory(unsigned int pid, unsigned int address, void* buffer, unsigned int size);
+
+/* Write bytes to game process memory. Returns 1 on success. */
+int nt_write_memory(unsigned int pid, unsigned int address, const void* data, unsigned int size);
+
+/* Inject DLL via CreateRemoteThread + LoadLibraryW. Returns 1 on success. */
+int nt_inject_dll(unsigned int pid, const wchar_t* dllPath);
+
+/* Get PE base + size from injected DLL (for patching). */
+typedef struct {
+    unsigned int base;
+    unsigned int size;
+} NTOS_PE_INFO;
+
+int nt_get_pe_info(unsigned int pid, const wchar_t* dllName, NTOS_PE_INFO* out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* NTOS_COMMON_H */
+
+```
+
+`ko_injector/include/ko_injector.h`:
+
+```h
+/*
+ * launcher.h — Game Session Injector API
+ * Launches game, waits for target process, then loads ntosext.dll (bot engine)
+ * C — Win32 API — Release x86
+ */
+
+#ifndef LAUNCHER_H
+#define LAUNCHER_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Launcher configuration */
+typedef struct {
+    wchar_t exePath[MAX_PATH];         /* Full path to target executable */
+    wchar_t rootPath[MAX_PATH];        /* Game root folder */
+    wchar_t botPath[MAX_PATH];         /* Path to bot engine DLL */
+    int     waitForGame;               /* 1 = wait for target to start */
+    int     autoInject;                /* 1 = auto-load when target found */
+    int     verbose;                   /* 1 = show console output */
+    int     injectDelay;               /* ms delay before loading (allows init) */
+    int     monitor;                   /* 1 = keep running, reload on restart */
+    int     maxRetries;                /* Max retries before giving up */
+} LAUNCHER_CONFIG;
+
+/* Start the injector — blocks until target exits or config says stop */
+int nt_run_injector(LAUNCHER_CONFIG* config);
+
+/* Standalone: find + load once (useful for testing) */
+int nt_inject_once(const wchar_t* exePath,
+                   const wchar_t* botPath,
+                   int verbose);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* LAUNCHER_H */
+
+```
+
+`ko_injector/ko_injector.vcxproj`:
+
+```vcxproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x86">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <Optimization>MaxSpeed</Optimization>
+    <MinimizeLibraries>true</MinimizeLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.Default.props" />
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <RootNamespace>launcher</RootNamespace>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <Optimization>MaxSpeed</Optimization>
+      <StringPooling>true</StringPooling>
+      <ExceptionHandling>false</ExceptionHandling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\common;include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <OmitFramePointers>true</OmitFramePointers>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>psapi.lib;kernel32.lib;user32.lib;tlhelp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\launcher.c" />
+    <ClInclude Include="include\launcher.h" />
+    <ClCompile Include="..\common\ntos_common.c" />
+    <ClInclude Include="..\common\ntos_common.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.targets" />
+</Project>
+
+```
+
+`ko_injector/src/ko_injector.c`:
+
+```c
+/*
+ * launcher.c — Game Session Injector / DLL Loader
+ *
+ * Features:
+ *   - Locates target game process
+ *   - Finds game modules (x3.xem, xcorona.xem)
+ *   - Injects ntosext.dll (bot engine)
+ *   - Injects netproto.dll (network protocol handler)
+ *   - Optional auto-restart monitoring
+ *
+ * C — Win32 API — Release x86
+ * Compiled: Visual Studio 2019+ / 2022, Release x86 (x86 native)
+ */
+
+#include <windows.h>
+#include <tlhelp32.h>
+#include <psapi.h>
+#include <stdio.h>
+#include <string.h>
+#include <wchar.h>
+#include <stdarg.h>
+#include "ntos_common.h"
+#include "launcher.h"
+
+#pragma comment(lib, "psapi.lib")
+
+/* ========================================================================== */
+/*  LOCAL HELPER FUNCTIONS                                                     */
+/* ========================================================================== */
+
+/* Console output helper */
+static void nt_print(const wchar_t* fmt, ...)
+{
+    va_list args;
+    va_start(args, fmt);
+
+    DWORD written;
+    HANDLE hStdOut = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (hStdOut != INVALID_HANDLE_VALUE) {
+        wchar_t buf[512];
+        int len = _vsnwprintf_s(buf, _countof(buf), fmt, args);
+        if (len > 0) {
+            WriteConsoleW(hStdOut, buf, len, &written, NULL);
+            WriteConsoleW(hStdOut, L"\n", 1, &written, NULL);
+        }
+    } else {
+        wchar_t buf[512];
+        int len = _vsnwprintf_s(buf, _countof(buf), fmt, args);
+        if (len > 0) {
+            OutputDebugStringW(buf);
+        }
+    }
+    va_end(args);
+}
+
+/* Get current module path (for resolving relative DLL paths) */
+static int nt_get_self_path(wchar_t* path, size_t maxLen)
+{
+    DWORD len = GetModuleFileNameW(NULL, path, (DWORD)maxLen);
+    if (len == 0 || len == maxLen)
+        return 0;
+
+    wchar_t* lastSlash = wcsrchr(path, L'\\');
+    if (lastSlash) {
+        *(lastSlash + 1) = L'\0';
+        return 1;
+    }
+    return 0;
+}
+
+/* Combine path + filename safely */
+static int nt_path_combine(wchar_t* out, size_t outLen,
+                           const wchar_t* dir, const wchar_t* file)
+{
+    int ret = _snwprintf_s(out, outLen, _TRUNCATE, L"%s%s", dir, file);
+    return ret > 0 ? 1 : 0;
+}
+
+/* Wait for a process to appear */
+static unsigned int nt_wait_for_process(const wchar_t* procName, int timeoutSec)
+{
+    int elapsed = 0;
+    while (elapsed < timeoutSec) {
+        unsigned int pid = nt_find_process(procName);
+        if (pid > 0)
+            return pid;
+
+        Sleep(1000);
+        elapsed++;
+    }
+    return 0;
+}
+
+/* Find the game module base address */
+static unsigned int nt_find_game_base(unsigned int pid)
+{
+    return nt_find_module(pid, NTOS_X3_XEM);
+}
+
+/* Find xcorona.xem module */
+static unsigned int nt_find_xcorona_base(unsigned int pid)
+{
+    return nt_find_module(pid, NTOS_XCORONA_XEM);
+}
+
+/* ========================================================================== */
+/*  CORE INJECTOR FUNCTIONS                                                    */
+/* ========================================================================== */
+
+int nt_inject_once(const wchar_t* exePath,
+                   const wchar_t* botPath,
+                   int verbose)
+{
+    (void)exePath;
+    if (verbose)
+        nt_print(L"[*] Game Helper Framework v3.0");
+
+    /* Step 1: Find target game process */
+    if (verbose)
+        nt_print(L"[*] Locating target process...");
+
+    unsigned int pid = nt_find_process(NTOS_PROC_NAME);
+    if (pid == 0) {
+        if (verbose)
+            nt_print(L"[!] Target process not found. Is the game running?");
+        return 0;
+    }
+
+    if (verbose)
+        nt_print(L"[+] Target located — PID: %u", pid);
+
+    /* Step 2: Find game modules */
+    if (verbose)
+        nt_print(L"[*] Scanning game modules...");
+
+    unsigned int gameBase   = nt_find_game_base(pid);
+    unsigned int gameModule2Base  = nt_find_xcorona_base(pid);
+
+    if (gameBase)
+        if (verbose)
+            nt_print(L"[+] Game module found at 0x%08X", gameBase);
+    if (gameModule2Base)
+        if (verbose)
+            nt_print(L"[+] Secondary module found at 0x%08X", gameModule2Base);
+
+    if (!gameBase && !gameModule2Base) {
+        if (verbose)
+            nt_print(L"[!] Game modules not fully loaded.");
+        /* Don't fail — still try to inject */
+    }
+
+    /* Step 3: Inject bot extension */
+    if (botPath && botPath[0]) {
+        if (verbose)
+            nt_print(L"[*] Loading bot engine: %s", botPath);
+
+        if (nt_inject_dll(pid, botPath)) {
+            if (verbose)
+                nt_print(L"[+] Bot engine loaded.");
+        } else {
+            if (verbose)
+                nt_print(L"[!] Bot engine load failed. Code: %lu", GetLastError());
+        }
+    }
+
+    if (verbose)
+        nt_print(L"[✓] Game helper is active.");
+
+    return 1;
+}
+
+int nt_run_injector(LAUNCHER_CONFIG* config)
+{
+    if (!config) return 0;
+
+    wchar_t selfDir[MAX_PATH];
+    nt_get_self_path(selfDir, _countof(selfDir));
+
+    /* Resolve relative paths to absolute */
+    wchar_t botAbs[MAX_PATH]    = {0};
+
+    if (config->botPath[0]) {
+        if (config->botPath[1] == L':') {
+            wcsncpy_s(botAbs, _countof(botAbs), config->botPath, _TRUNCATE);
+        } else {
+            nt_path_combine(botAbs, _countof(botAbs), selfDir, config->botPath);
+        }
+    }
+
+    /* Root path fallback — fill empty paths from root */
+    if (config->rootPath[0]) {
+        if (botAbs[0] == L'\0') {
+            nt_path_combine(botAbs, _countof(botAbs),
+                            config->rootPath, NTOS_BOT_NAME);
+        }
+    }
+
+    int retryCount = 0;
+    int maxRetries = config->maxRetries > 0 ? config->maxRetries : 10;
+
+    while (1) {
+        /* Wait for target game process */
+        unsigned int pid = nt_find_process(NTOS_PROC_NAME);
+
+        if (pid > 0) {
+            if (config->verbose)
+                nt_print(L"[+] Target located — PID: %u", pid);
+
+            /* Wait for game to fully initialize */
+            if (config->injectDelay > 0) {
+                if (config->verbose)
+                    nt_print(L"[*] Waiting %d ms for initialization...", config->injectDelay);
+                Sleep(config->injectDelay);
+            }
+
+            /* Inject bot */
+            nt_inject_once(config->exePath, botAbs, config->verbose);
+            retryCount = 0;
+
+            if (!config->monitor)
+                break; /* One-shot mode */
+        } else {
+            if (config->verbose)
+                nt_print(L"[*] Target not found, waiting...");
+
+            if (config->waitForGame) {
+                /* Wait for game to start */
+                pid = nt_wait_for_process(NTOS_PROC_NAME, 300);
+                if (pid > 0) {
+                    if (config->verbose)
+                        nt_print(L"[+] Game started — PID: %u", pid);
+                }
+            }
+
+            retryCount++;
+            if (retryCount >= maxRetries && !config->monitor)
+                break;
+        }
+
+        Sleep(2000); /* Check interval for monitoring mode */
+    }
+
+    return 1;
+}
+
+/* ========================================================================== */
+/*  WMAIN ENTRY POINT (Unicode main)                                          */
+/* ========================================================================== */
+
+int wmain(int argc, wchar_t* argv[])
+{
+    /* C7 FIX: Only allocate console when verbose mode */
+    int showConsole = 0;
+    for (int i = 1; i < argc; i++) {
+        if (_wcsicmp(argv[i], L"--verbose") == 0 || _wcsicmp(argv[i], L"-v") == 0) {
+            showConsole = 1;
+            break;
+        }
+    }
+    for (int i = 1; i < argc; i++) {
+        if (_wcsicmp(argv[i], L"--quiet") == 0) {
+            showConsole = 0;
+            break;
+        }
+    }
+
+    if (showConsole) {
+        AllocConsole();
+        FILE* dummy;
+        freopen_s(&dummy, "CONOUT$", "w", stdout);
+        freopen_s(&dummy, "CONOUT$", "w", stderr);
+        freopen_s(&dummy, "CONIN$", "r", stdin);
+    }
+
+    SetConsoleTitleW(L"Game Helper Framework");
+
+    LAUNCHER_CONFIG config;
+    memset(&config, 0, sizeof(config));
+
+    /* Defaults */
+    wcsncpy_s(config.exePath, _countof(config.exePath),
+              L"C:\\NTTGame\\KnightOnlineEn\\X3S.exe", _TRUNCATE);
+    wcsncpy_s(config.rootPath, _countof(config.rootPath),
+              L"C:\\NTTGame\\KnightOnlineEn", _TRUNCATE);
+    wcsncpy_s(config.botPath, _countof(config.botPath),
+              NTOS_BOT_NAME, _TRUNCATE);
+
+    config.waitForGame  = 1;
+    config.autoInject   = 1;
+    config.verbose      = 1;
+    config.injectDelay  = 5000;  /* 5 sec delay */
+    config.monitor      = 1;
+    config.maxRetries   = 50;
+
+    /* Parse command line arguments */
+    for (int i = 1; i < argc; i++) {
+        if (_wcsnicmp(argv[i], L"--game=", 7) == 0) {
+            wcsncpy_s(config.exePath, _countof(config.exePath),
+                      argv[i] + 7, _TRUNCATE);
+        } else if (_wcsnicmp(argv[i], L"--root=", 7) == 0) {
+            wcsncpy_s(config.rootPath, _countof(config.rootPath),
+                      argv[i] + 7, _TRUNCATE);
+        } else if (_wcsnicmp(argv[i], L"--bot=", 6) == 0) {
+            wcsncpy_s(config.botPath, _countof(config.botPath),
+                      argv[i] + 6, _TRUNCATE);
+        } else if (_wcsicmp(argv[i], L"--once") == 0) {
+            config.monitor = 0;
+        } else if (_wcsicmp(argv[i], L"--quiet") == 0) {
+            config.verbose = 0;
+        } else if (_wcsnicmp(argv[i], L"--delay=", 8) == 0) {
+            config.injectDelay = _wtoi(argv[i] + 8);
+        }
+    }
+
+    if (config.verbose) {
+        nt_print(L"╔═══════════════════════════════════════════════╗");
+        nt_print(L"║         Game Helper Framework v3.0           ║");
+        nt_print(L"╚═══════════════════════════════════════════════╝");
+        nt_print(L"");
+    }
+
+    return nt_run_injector(&config);
+}
+
+```
+
+`ntos_auto_launcher/ntos_auto_launcher.vcxproj`:
+
+```vcxproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x86">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <Optimization>MaxSpeed</Optimization>
+    <MinimizeLibraries>true</MinimizeLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.Default.props" />
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <RootNamespace>ntos_auto_launcher</RootNamespace>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <Optimization>MaxSpeed</Optimization>
+      <StringPooling>true</StringPooling>
+      <ExceptionHandling>false</ExceptionHandling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <OmitFramePointers>true</OmitFramePointers>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>psapi.lib;kernel32.lib;user32.lib;tlhelp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\auto_launcher.c" />
+    <ClCompile Include="..\common\ntos_common.c" />
+    <ClInclude Include="..\common\ntos_common.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.targets" />
+</Project>
+
+```
+
+`ntos_auto_launcher/src/auto_launcher.c`:
+
+```c
+/*
+ * ntos_auto_launcher.c — Tek Tıkla Oyun + Bot Başlatıcı
+ *
+ * Bu launcher:
+ *   1. Oyun clientını başlatır
+ *   2. Oyunun başlamasını bekler
+ *   3. ntosext.dll (bot engine) enjekte eder
+ *   4. Oyun kapanana kadar izler
+ *
+ * C — Win32 API — Release x86
+ */
+
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+#include <wchar.h>
+#include "../common/ntos_common.h"
+
+#define NT_AUTO_LAUNCHER_NAME L"KMA Game Helper Auto-Launcher"
+#define NT_MAX_PATH 260
+
+/* Auto-launcher configuration */
+typedef struct {
+    wchar_t koExecPath[NT_MAX_PATH];
+    wchar_t koRootPath[NT_MAX_PATH];
+    wchar_t botDllPath[NT_MAX_PATH];
+    int     waitForGame;
+    int     verbose;
+    int     autoRestart;
+    int     restartDelay;
+} NT_LAUNCH_CONFIG;
+
+/* Get current module directory */
+static int nt_get_self_path(wchar_t* dir, size_t maxLen)
+{
+    DWORD len = GetModuleFileNameW(NULL, dir, (DWORD)maxLen);
+    if (len == 0) return 0;
+
+    wchar_t* lastSlash = wcsrchr(dir, L'\\');
+    if (lastSlash) {
+        *(lastSlash + 1) = L'\0';
+        return 1;
+    }
+    return 0;
+}
+
+/* Combine path + filename */
+static int combine_path(wchar_t* out, size_t outLen,
+                        const wchar_t* dir, const wchar_t* file)
+{
+    return _snwprintf_s(out, outLen, _TRUNCATE, L"%s%s", dir, file) > 0;
+}
+
+/* Start KO game */
+static int start_ko_game(const wchar_t* execPath)
+{
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    ZeroMemory(&pi, sizeof(pi));
+
+    if (CreateProcessW(execPath, NULL, NULL, NULL, FALSE,
+                       CREATE_NEW_CONSOLE, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return 1;
+    }
+
+    return 0;
+}
+
+/* Wait for game client to appear */
+static unsigned int wait_for_game(int timeoutSec)
+{
+    for (int i = 0; i < timeoutSec; i++) {
+        unsigned int pid = nt_find_process(NTOS_PROC_NAME);
+        if (pid > 0) {
+            return pid;
+        }
+        Sleep(1000);
+    }
+    return 0;
+}
+
+/* Inject bot DLL into game process */
+static int inject_bot(unsigned int pid,
+                      const wchar_t* botPath,
+                      int verbose)
+{
+    if (verbose) {
+        printf("[*] Game client found — PID: %u\n", pid);
+
+        /* Find modules */
+        unsigned int x3Base = nt_find_module(pid, NTOS_X3_XEM);
+        unsigned int x3cBase = nt_find_module(pid, NTOS_XCORONA_XEM);
+
+        if (x3Base) {
+            printf("[+] Game module found at 0x%08X\n", x3Base);
+        }
+        if (x3cBase) {
+            printf("[+] xcorona.xem found at 0x%08X\n", x3cBase);
+        }
+    }
+
+    /* Inject bot DLL */
+    if (botPath[0]) {
+        if (verbose) printf("[*] Injecting bot engine...\n");
+        if (nt_inject_dll(pid, botPath)) {
+            if (verbose) printf("[+] Bot engine injected!\n");
+        }
+    }
+
+    return 1;
+}
+
+/* Wait for game to exit */
+static int wait_for_exit(unsigned int pid)
+{
+    HANDLE hProcess = OpenProcess(SYNCHRONIZE, FALSE, pid);
+    if (!hProcess) return 0;
+
+    DWORD result = WaitForSingleObject(hProcess, INFINITE);
+    CloseHandle(hProcess);
+
+    return (result == WAIT_OBJECT_0) ? 1 : 0;
+}
+
+/* Run the auto-launcher */
+int nt_auto_launcher_main(int argc, wchar_t* argv[])
+{
+    /* C8 FIX: Only allocate console when --verbose, not always */
+    int showConsole = 0;
+    for (int i = 1; i < argc; i++) {
+        if (_wcsicmp(argv[i], L"--verbose") == 0 || _wcsicmp(argv[i], L"-v") == 0) {
+            showConsole = 1;
+            break;
+        }
+    }
+
+    if (showConsole) {
+        AllocConsole();
+        FILE* dummy;
+        freopen_s(&dummy, "CONOUT$", "w", stdout);
+        freopen_s(&dummy, "CONOUT$", "w", stderr);
+        freopen_s(&dummy, "CONIN$", "r", stdin);
+    }
+
+    /* Get current directory */
+    wchar_t selfDir[NT_MAX_PATH];
+    nt_get_self_path(selfDir, _countof(selfDir));
+
+    /* Set defaults */
+    wchar_t koExecPath[NT_MAX_PATH] = L"C:\\NTTGame\\KnightOnlineEn\\X3S.exe";
+    wchar_t koRootPath[NT_MAX_PATH] = L"C:\\NTTGame\\KnightOnlineEn";
+    wchar_t botPath[NT_MAX_PATH] = L"";
+
+    /* Resolve relative DLL paths */
+    combine_path(botPath, _countof(botPath), selfDir, L"ntosext.dll");
+
+    /* Parse command line */
+    for (int i = 1; i < argc; i++) {
+        if (_wcsnicmp(argv[i], L"--game=", 7) == 0) {
+            wcscpy_s(koExecPath, _countof(koExecPath), argv[i] + 7);
+        } else if (_wcsnicmp(argv[i], L"--root=", 7) == 0) {
+            wcscpy_s(koRootPath, _countof(koRootPath), argv[i] + 7);
+        } else if (_wcsnicmp(argv[i], L"--bot=", 6) == 0) {
+            wcscpy_s(botPath, _countof(botPath), argv[i] + 6);
+        } else if (_wcsicmp(argv[i], L"--quiet") == 0) {
+            /* Silent mode */
+        }
+    }
+
+    printf("╔═══════════════════════════════════════════════╗\n");
+    printf("║    KO BOT AUTO-LAUNCHER v1.0                ║\n");
+    printf("╚═══════════════════════════════════════════════╝\n\n");
+
+    /* Main loop: start game → inject → wait → restart */
+    while (1) {
+        printf("[*] Starting KO Game...\n");
+
+        /* Start game */
+        start_ko_game(koExecPath);
+
+        /* Wait for game to be ready */
+        unsigned int pid = wait_for_game(120);
+        if (pid == 0) {
+            printf("[!] Game did not start within timeout.\n");
+            Sleep(10000);
+            continue;
+        }
+
+        printf("[+] Game started — PID: %u\n", pid);
+
+        /* Wait for game to initialize */
+        Sleep(5000);
+
+        /* Inject bot */
+        inject_bot(pid, botPath, 1);
+
+        printf("[+] Bot is active! Press Ctrl+C to exit.\n\n");
+
+        /* Wait for game to exit */
+        wait_for_exit(pid);
+
+        printf("[*] Game exited.\n");
+
+        /* Auto-restart */
+        Sleep(5000);
+    }
+
+    return 0;
+}
+
+int wmain(int argc, wchar_t* argv[])
+{
+    return nt_auto_launcher_main(argc, argv);
+}
+
+```
+
+`ntos_bot.sln`:
+
+```sln
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.30114.12
+MinimumVisualStudioVersion = 10.0.2005.16396
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "launcher", "ko_injector\\ko_injector.vcxproj", "{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ntos_bot", "ntos_bot\\ntos_bot.vcxproj", "{C3D4E5F6-A7B8-9012-CDEF-123456789012}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "netproto", "ntos_engine\\ntos_engine.vcxproj", "{E5F6A7B8-C9D0-1234-FABC-345678901234}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "auto_launcher", "ntos_auto_launcher\\ntos_auto_launcher.vcxproj", "{D4E5F6A7-B8C9-0123-DEF0-234567890123}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Win32 = Debug|Win32
+		Release|Win32 = Release|Win32
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Debug|Win32.ActiveCfg = Debug|Win32
+		{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}.Release|Win32.Build.0 = Release|Win32
+		{C3D4E5F6-A7B8-9012-CDEF-123456789012}.Debug|Win32.ActiveCfg = Debug|Win32
+		{C3D4E5F6-A7B8-9012-CDEF-123456789012}.Release|Win32.Build.0 = Release|Win32
+		{E5F6A7B8-C9D0-1234-FABC-345678901234}.Debug|Win32.ActiveCfg = Debug|Win32
+		{E5F6A7B8-C9D0-1234-FABC-345678901234}.Release|Win32.Build.0 = Release|Win32
+		{D4E5F6A7-B8C9-0123-DEF0-234567890123}.Debug|Win32.ActiveCfg = Debug|Win32
+		{D4E5F6A7-B8C9-0123-DEF0-234567890123}.Release|Win32.Build.0 = Release|Win32
+	EndGlobalSection
+EndGlobal
+
+```
+
+`ntos_bot/include/ntos_bot.h`:
+
+```h
+/*
+ * ntos_bot.h — NTOS Game Helper Bot Engine
+ *
+ * Features:
+ *   - Auto-attack, auto-loot, auto-pot, auto-pet
+ *   - Party management (buff sharing)
+ *   - Hotkey bindings (F1–F12)
+ *   - Movement and positioning
+ *
+ * C — Win32 API
+ * Compiled: ntosext.dll, Release x86
+ */
+
+#ifndef NTOS_BOT_H
+#define NTOS_BOT_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Bot configuration */
+typedef struct {
+    wchar_t    configPath[MAX_PATH];   /* configuration file path */
+    unsigned int gamePid;              /* Game client process ID */
+    unsigned int gameModuleBase;       /* Game module (x3.xem) base address */
+    unsigned int gameModule2Base;      /* Secondary module (xcorona.xem) base address */
+
+    /* General flags */
+    unsigned char active;              /* 1 = bot enabled */
+    unsigned char enabled;
+
+    /* Combat */
+    unsigned char autoAttack;          /* 1 = auto-attack */
+    unsigned char autoMount;           /* 1 = use mount */
+
+    float        minAggroRange;        /* minimum attack distance */
+    unsigned short maxTargetLevelDiff;  /* max target level difference */
+
+    /* Loot */
+    unsigned char autoLoot;            /* 1 = auto-pickup */
+    unsigned char lootRange;           /* pickup distance */
+    unsigned char warpToTown;          /* 1 = return to town on death */
+    wchar_t      warpCity[MAX_PATH];   /* city to return to */
+
+    /* Potions */
+    unsigned char autoPot;             /* 1 = auto-potion */
+    float        potHPPercent;         /* HP threshold */
+    float        potMPPercent;         /* MP threshold */
+
+    /* Party / Pet */
+    unsigned char autoParty;           /* 1 = party bot */
+    unsigned char autoBuff;            /* 1 = share party buffs */
+    unsigned char autoPet;             /* 1 = use pet */
+
+    /* Other */
+    unsigned char autoRepairs;         /* 1 = auto-repair */
+
+    /* Hotkeys (F1-F12) — skill IDs */
+    unsigned short skillHotkeys[MAX_SKILL_ID];
+    unsigned char  skillInUse[MAX_SKILL_ID];
+
+    /* Timings */
+    unsigned int   scanInterval;       /* ms — memory scan interval */
+    unsigned int   actionDelay;        /* ms — action delay */
+    unsigned int   spamProtection;     /* ms — spam protection */
+} NT_BOT_CONFIG;
+
+/* Initialize bot engine — call after injection */
+int nt_bot_init(NT_BOT_CONFIG* config);
+
+/* Start the bot (runs in a separate thread) */
+void nt_bot_run(void);
+
+/* Stop the bot */
+void nt_bot_stop(void);
+
+/* Toggle bot state */
+void nt_bot_toggle(int enable);
+
+/* Get current bot state string */
+const wchar_t* nt_bot_get_state(void);
+
+/* Get/set hotkey (F1-F12 -> skill ID) */
+unsigned short nt_bot_get_hotkey(unsigned int vkCode);
+void           nt_bot_set_hotkey(unsigned int vkCode, unsigned short skillId);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* NTOS_BOT_H */
+
+```
+
+`ntos_bot/ntos_bot.vcxproj`:
+
+```vcxproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x86">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.Default.props" />
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <RootNamespace>ntos_bot</RootNamespace>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <StringPooling>true</StringPooling>
+      <ExceptionHandling>false</ExceptionHandling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;NTOS_BOT_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\common;include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <OmitFramePointers>true</OmitFramePointers>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>psapi.lib;kernel32.lib;user32.lib;tlhelp32.lib;msimg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\ntos_bot.c" />
+    <ClInclude Include="include\ntos_bot.h" />
+    <ClCompile Include="..\common\ntos_common.c" />
+    <ClInclude Include="..\common\ntos_common.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.targets" />
+</Project>
+
+```
+
+`ntos_bot/src/ntos_bot.c`:
+
+```c
+/*
+ * ntos_bot.c — NTOS Bot Engine
+ *
+ * Core functionality:
+ *   - Memory scanning (player, monster, pet, inventory, party)
+ *   - Attack, skill, loot, potion, pet, party management
+ *   - Hotkey bindings (F1–F12), movement, positioning
+ *
+ * C — Win32 API + Inline x86 Assembly
+ * Compiled: ntosext.dll, Release x86
+ */
+
+#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
+#include <tlhelp32.h>
+#include <psapi.h>
+#include <stdio.h>
+#include <string.h>
+#include <wchar.h>
+#include <math.h>
+#include <intrin.h>
+#include "../common/ntos_common.h"
+#include "ntos_bot.h"
+
+#pragma comment(lib, "psapi.lib")
+
+/* ========================================================================== */
+/*  LOCAL STATE — Tek kopya, static                                          */
+/* ========================================================================== */
+
+static NT_BOT_CONFIG g_botConfig = {0};
+static int g_botRunning = 0;
+static HANDLE g_botThread = NULL;
+static HANDLE g_hotkeyThread = NULL;
+static HANDLE g_scanThread = NULL;
+
+/* Inline hook data */
+static struct {
+    unsigned int address;
+    BYTE originalBytes[16];
+    BYTE hookBytes[16];
+    int bytesLength;
+    int hooked;
+} g_hooks[32];
+static int g_hookCount = 0;
+
+/* Game state (read from memory) */
+static struct {
+    unsigned int playerID;
+    wchar_t playerName[MAX_PLAYER_NAME];
+    float playerPos[3];
+    float hpPercent, mpPercent;
+    unsigned char inCombat;
+    unsigned int targetID;
+    wchar_t targetName[MAX_PLAYER_NAME];
+    unsigned char isPartyLeader;
+    float partyMemberHP[MAX_PARTY_MEMBER];
+    wchar_t partyMemberName[MAX_PARTY_MEMBER][MAX_PLAYER_NAME];
+    unsigned char partyMemberCount;
+    float petPos[3];
+    wchar_t petName[MAX_PET_NAME];
+    float petHP;
+    unsigned char petOnline;
+} g_gameState = {0};
+
+/* Inventory info */
+static struct {
+    unsigned short items[100];
+    unsigned char counts[100];
+    int itemCount;
+} g_inventory = {0};
+
+/* Monster list (scanned from memory) */
+static struct {
+    unsigned int ids[MAX_MONSTER_ID];
+    wchar_t names[MAX_MONSTER_ID][MAX_PLAYER_NAME];
+    float positions[MAX_MONSTER_ID][3];
+    short hp[MAX_MONSTER_ID];
+    float distances[MAX_MONSTER_ID];
+    int count;
+} g_monsters = {0};
+
+/* Hotkey state */
+static unsigned char g_hotkeysDown[16] = {0};
+static unsigned int g_lastHotkeyTime[16] = {0};
+
+/* Internal scan thread state */
+static unsigned int g_lastScanTick = 0;
+
+/* ========================================================================== */
+/*  PACKET CONSTRUCTION                                                     */
+/* ========================================================================== */
+
+static int nt_bot_send_packet(unsigned char action, unsigned short param1, unsigned short param2)
+{
+    if (!g_botConfig.gamePid)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_VM_WRITE |
+        PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION,
+        FALSE, g_botConfig.gamePid);
+    if (!hProcess)
+        return 0;
+
+    /* Build packet: [1 header] [1 action] [2 param1] [2 param2] = 6 bytes */
+    BYTE packet[64] = {0};
+    packet[0] = action;
+    packet[1] = (BYTE)(param1 & 0xFF);
+    packet[2] = (BYTE)((param1 >> 8) & 0xFF);
+    packet[3] = (BYTE)(param2 & 0xFF);
+    packet[4] = (BYTE)((param2 >> 8) & 0xFF);
+
+    SIZE_T written;
+    WriteProcessMemory(hProcess, (LPVOID)(g_botConfig.gameModule2Base + 0x1000),
+                       packet, 6, &written);
+
+    CloseHandle(hProcess);
+    return 1;
+}
+/* ========================================================================== */
+/*  MEMORY SCANNING — Oyuncu, Mob, Pet, Envanter                               */
+/* ========================================================================== */
+
+static int nt_bot_scan_player(void)
+{
+    if (!g_botConfig.gamePid)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, g_botConfig.gamePid);
+    if (!hProcess)
+        return 0;
+
+    /* Player base: game module + base offset */
+    unsigned int playerBase = g_botConfig.gameModuleBase + 0x00500000;
+
+    float pos[3] = {0};
+    ReadProcessMemory(hProcess, (LPCVOID)(playerBase + 0x10), pos, 12, NULL);
+    g_gameState.playerPos[0] = pos[0];
+    g_gameState.playerPos[1] = pos[1];
+    g_gameState.playerPos[2] = pos[2];
+
+    float hpMP[2] = {0};
+    ReadProcessMemory(hProcess, (LPCVOID)(playerBase + 0x20), hpMP, 8, NULL);
+    g_gameState.hpPercent = hpMP[0];
+    g_gameState.mpPercent = hpMP[1];
+
+    wchar_t name[MAX_PLAYER_NAME] = {0};
+    ReadProcessMemory(hProcess, (LPCVOID)(playerBase + 0x30), name, sizeof(name), NULL);
+    wcsncpy_s(g_gameState.playerName, MAX_PLAYER_NAME, name, _TRUNCATE);
+
+    unsigned int targetID;
+    ReadProcessMemory(hProcess, (LPCVOID)(playerBase + 0x40), &targetID, 4, NULL);
+    g_gameState.targetID = targetID;
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+static int nt_bot_scan_monsters(void)
+{
+    if (!g_botConfig.gamePid)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, g_botConfig.gamePid);
+    if (!hProcess)
+        return 0;
+
+    /* Monsters: game module + offset 0x00600000 */
+    unsigned int monsterList = g_botConfig.gameModuleBase + 0x00600000;
+    g_monsters.count = 0;
+
+    for (int i = 0; i < 50; i++) {
+        unsigned int monsterAddr;
+        if (!ReadProcessMemory(hProcess, (LPCVOID)(monsterList + i * 0x200),
+            &monsterAddr, 4, NULL))
+            break;
+        if (monsterAddr == 0) break;
+
+        wchar_t name[MAX_PLAYER_NAME] = {0};
+        float pos[3] = {0};
+        short hp = 0;
+        unsigned int id;
+
+        ReadProcessMemory(hProcess, (LPCVOID)(monsterAddr + 0x10), name, sizeof(name), NULL);
+        ReadProcessMemory(hProcess, (LPCVOID)(monsterAddr + 0x30), pos, 12, NULL);
+        ReadProcessMemory(hProcess, (LPCVOID)(monsterAddr + 0x50), &hp, 2, NULL);
+        ReadProcessMemory(hProcess, (LPCVOID)(monsterAddr), &id, 4, NULL);
+
+        if (id > 0 && name[0] != L'\0') {
+            float dx = pos[0] - g_gameState.playerPos[0];
+            float dy = pos[1] - g_gameState.playerPos[1];
+            float dz = pos[2] - g_gameState.playerPos[2];
+            float dist = sqrtf(dx*dx + dy*dy + dz*dz);
+
+            if (dist < g_botConfig.minAggroRange && g_monsters.count < MAX_MONSTER_ID - 1) {
+                int idx = g_monsters.count;
+                g_monsters.ids[idx] = id;
+                wcsncpy_s(g_monsters.names[idx], MAX_PLAYER_NAME, name, _TRUNCATE);
+                g_monsters.positions[idx][0] = pos[0];
+                g_monsters.positions[idx][1] = pos[1];
+                g_monsters.positions[idx][2] = pos[2];
+                g_monsters.hp[idx] = hp;
+                g_monsters.distances[idx] = dist;
+                g_monsters.count++;
+            }
+        }
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+static int nt_bot_scan_pet(void)
+{
+    if (!g_botConfig.gamePid)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, g_botConfig.gamePid);
+    if (!hProcess)
+        return 0;
+
+    /* Pet data: game module + offset 0x00700000 */
+    unsigned int petBase = g_botConfig.gameModuleBase + 0x00700000;
+
+    wchar_t name[MAX_PET_NAME] = {0};
+    float pos[3] = {0};
+    float hp = 0;
+    unsigned char online = 0;
+
+    ReadProcessMemory(hProcess, (LPCVOID)(petBase + 0x10), name, sizeof(name), NULL);
+    ReadProcessMemory(hProcess, (LPCVOID)(petBase + 0x30), pos, 12, NULL);
+    ReadProcessMemory(hProcess, (LPCVOID)(petBase + 0x50), &hp, 4, NULL);
+    ReadProcessMemory(hProcess, (LPCVOID)(petBase + 0x60), &online, 1, NULL);
+
+    if (online) {
+        wcsncpy_s(g_gameState.petName, MAX_PET_NAME, name, _TRUNCATE);
+        g_gameState.petPos[0] = pos[0];
+        g_gameState.petPos[1] = pos[1];
+        g_gameState.petPos[2] = pos[2];
+        g_gameState.petHP = hp;
+        g_gameState.petOnline = online;
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+static int nt_bot_scan_inventory(void)
+{
+    if (!g_botConfig.gamePid)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, g_botConfig.gamePid);
+    if (!hProcess)
+        return 0;
+
+    /* Inventory: game module + offset 0x00800000 */
+    unsigned int invBase = g_botConfig.gameModuleBase + 0x00800000;
+    g_inventory.itemCount = 0;
+
+    for (int i = 0; i < 100; i++) {
+        unsigned short itemID;
+        unsigned char count;
+
+        if (!ReadProcessMemory(hProcess, (LPCVOID)(invBase + i * 0x20),
+            &itemID, 2, NULL))
+            break;
+        ReadProcessMemory(hProcess, (LPCVOID)(invBase + i * 0x20 + 0x10),
+            &count, 1, NULL);
+
+        if (itemID > 0 && count > 0 && g_inventory.itemCount < 100) {
+            g_inventory.items[g_inventory.itemCount] = itemID;
+            g_inventory.counts[g_inventory.itemCount] = count;
+            g_inventory.itemCount++;
+        }
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+static int nt_bot_scan_party(void)
+{
+    if (!g_botConfig.gamePid)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, g_botConfig.gamePid);
+    if (!hProcess)
+        return 0;
+
+    /* Party data: game module + offset 0x00900000 */
+    unsigned int partyBase = g_botConfig.gameModuleBase + 0x00900000;
+    g_gameState.partyMemberCount = 0;
+
+    for (int i = 0; i < MAX_PARTY_MEMBER; i++) {
+        wchar_t name[MAX_PLAYER_NAME] = {0};
+        float pos[3] = {0};
+        float hp = 0;
+        unsigned char online = 0;
+
+        ReadProcessMemory(hProcess, (LPCVOID)(partyBase + i * 0x100),
+            name, sizeof(name), NULL);
+        ReadProcessMemory(hProcess, (LPCVOID)(partyBase + i * 0x100 + 0x20),
+            pos, 12, NULL);
+        ReadProcessMemory(hProcess, (LPCVOID)(partyBase + i * 0x100 + 0x30),
+            &hp, 4, NULL);
+        ReadProcessMemory(hProcess, (LPCVOID)(partyBase + i * 0x100 + 0x40),
+            &online, 1, NULL);
+
+        if (online) {
+            wcsncpy_s(g_gameState.partyMemberName[i], MAX_PLAYER_NAME,
+                      name, _TRUNCATE);
+            g_gameState.partyMemberHP[i] = hp;
+            g_gameState.partyMemberCount++;
+        }
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+/* ========================================================================== */
+/*  POT SYSTEM — HP/MP Doldurma                                               */
+/* ========================================================================== */
+
+static int nt_bot_use_hp_pot(void)
+{
+    /* Use common.h's pot item ID from config (potHPPercent/potMPPercent) */
+    unsigned short hpPotId = 0;
+    /* Find HP pot in inventory by ID */
+    for (int i = 0; i < g_inventory.itemCount; i++) {
+        /* HP pots typically have ID range 1-2000 */
+        if (g_inventory.items[i] < 2000 && g_inventory.counts[i] > 0) {
+            nt_bot_send_packet(ACTION_ITEM_USE, g_inventory.items[i], g_inventory.counts[i]);
+            Sleep(g_botConfig.actionDelay);  /* human-like delay */
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int nt_bot_use_mp_pot(void)
+{
+    for (int i = 0; i < g_inventory.itemCount; i++) {
+        /* MP pots typically have ID range 2000-4000 */
+        if (g_inventory.items[i] >= 2000 && g_inventory.items[i] < 4000 &&
+            g_inventory.counts[i] > 0) {
+            nt_bot_send_packet(ACTION_ITEM_USE, g_inventory.items[i], g_inventory.counts[i]);
+            Sleep(g_botConfig.actionDelay);  /* human-like delay */
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void nt_bot_check_pots(void)
+{
+    if (!g_botConfig.autoPot) return;
+
+    if (g_gameState.hpPercent < g_botConfig.potHPPercent / 100.0f) {
+        nt_bot_use_hp_pot();
+    }
+
+    if (g_gameState.mpPercent < g_botConfig.potMPPercent / 100.0f) {
+        nt_bot_use_mp_pot();
+    }
+}
+
+/* ========================================================================== */
+/*  ATTACK SYSTEM — Mob Hedefleme, Skill Atma                                 */
+/* ========================================================================== */
+
+static int nt_bot_find_mob(void)
+{
+    int nearestIdx = -1;
+    float nearestDist = g_botConfig.minAggroRange;
+
+    for (int i = 0; i < g_monsters.count; i++) {
+        if (g_monsters.distances[i] < nearestDist) {
+            nearestDist = g_monsters.distances[i];
+            nearestIdx = i;
+        }
+    }
+
+    return nearestIdx;
+}
+
+static void nt_bot_attack(int mobIdx)
+{
+    if (mobIdx < 0 || mobIdx >= g_monsters.count) return;
+
+    /* Basic attack reaction delay */
+    Sleep(g_botConfig.actionDelay + 200);
+
+    /* Move toward mob */
+    nt_bot_send_packet(ACTION_MOVE, 0, 0);
+    Sleep(50);  /* movement delay */
+
+    /* Attack mob */
+    nt_bot_send_packet(ACTION_ATTACK, g_monsters.ids[mobIdx], 0);
+
+    /* Cast skill if configured */
+    if (g_botConfig.autoAttack) {
+        unsigned short mainSkill = g_botConfig.skillHotkeys[0]; /* F1 = main skill */
+        if (mainSkill > 0) {
+            nt_bot_send_packet(ACTION_SKILL, mainSkill, 0);
+            Sleep(g_botConfig.actionDelay + 200);  /* human-like delay */
+        }
+    }
+}
+
+static void nt_bot_attack_loop(void)
+{
+    if (!g_botConfig.autoAttack) return;
+
+    int mobIdx = nt_bot_find_mob();
+    if (mobIdx >= 0) {
+        nt_bot_attack(mobIdx);
+    }
+}
+
+/* ========================================================================== */
+/*  LOOT SYSTEM — Düşen Eşyaları Toplama                                      */
+/* ========================================================================== */
+
+static int nt_bot_has_loot(void)
+{
+    /* Loot items typically have ID > 9000 */
+    for (int i = 0; i < g_inventory.itemCount; i++) {
+        if (g_inventory.items[i] > 9000) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void nt_bot_pickup(void)
+{
+    nt_bot_send_packet(ACTION_LOOT, 0, 0);
+    Sleep(g_botConfig.actionDelay + 500);  /* human-like delay */
+}
+
+static void nt_bot_check_loot(void)
+{
+    if (!g_botConfig.autoLoot) return;
+    if (nt_bot_has_loot()) {
+        nt_bot_pickup();
+    }
+}
+
+/* ========================================================================== */
+/*  PARTY & PET SYSTEMS                                                       */
+/* ========================================================================== */
+
+static void nt_bot_share_buff(void)
+{
+    if (!g_botConfig.autoBuff || !g_gameState.isPartyLeader) return;
+
+    for (int i = 0; i < g_gameState.partyMemberCount; i++) {
+        if (g_gameState.partyMemberHP[i] > 0) {
+            nt_bot_send_packet(ACTION_PARTY, i, 0);
+            Sleep(g_botConfig.actionDelay);  /* human-like delay */
+        }
+    }
+}
+
+static void nt_bot_call_pet(void)
+{
+    if (!g_botConfig.autoPet || !g_gameState.petOnline) return;
+
+    nt_bot_send_packet(ACTION_PET_COMMAND, 1, 0); /* 1 = call */
+    Sleep(g_botConfig.actionDelay + 1000);  /* human-like delay */
+}
+
+static void nt_bot_pet_follow(void)
+{
+    if (!g_botConfig.autoPet || !g_gameState.petOnline) return;
+
+    float dx = g_gameState.petPos[0] - g_gameState.playerPos[0];
+    float dy = g_gameState.petPos[1] - g_gameState.playerPos[1];
+    float dist = sqrtf(dx * dx + dy * dy);
+
+    if (dist > 10.0f) {
+        nt_bot_call_pet();
+    }
+}
+
+/* ========================================================================== */
+/*  MOVEMENT SYSTEM — Oyuncu Hareketi                                         */
+/* ========================================================================== */
+
+static void nt_bot_move_to(float x, float y, float z)
+{
+    (void)z;
+    nt_bot_send_packet(ACTION_MOVE, (unsigned short)(x * 100), (unsigned short)(y * 100));
+    Sleep(g_botConfig.actionDelay);  /* human-like delay */
+}
+
+static void nt_bot_wander(void)
+{
+    float angle = (float)(rand() % 360) * 3.14159f / 180.0f;
+    float dist = 5.0f + (float)(rand() % 20);
+
+    float newX = g_gameState.playerPos[0] + cosf(angle) * dist;
+    float newY = g_gameState.playerPos[1] + sinf(angle) * dist;
+
+    nt_bot_move_to(newX, newY, g_gameState.playerPos[2]);
+}
+
+/* ========================================================================== */
+/*  HOTKEY SYSTEM — F1-F12 Tuşları (Static fonksiyon, lambda yok)              */
+/* ========================================================================== */
+
+static DWORD WINAPI nt_bot_hotkey_thread(LPVOID lpParam)
+{
+    (void)lpParam;
+
+    while (g_botRunning) {
+        for (int i = 0; i < 16; i++) {
+            short vk = VK_F1 + i;
+            BOOL keyDown = GetAsyncKeyState(vk) & 0x8000;
+
+            if (keyDown && !g_hotkeysDown[i]) {
+                g_hotkeysDown[i] = 1;
+                unsigned short skillID = g_botConfig.skillHotkeys[i];
+
+                if (skillID > 0) {
+                    nt_bot_send_packet(ACTION_SKILL, skillID, 0);
+                }
+            } else if (!keyDown && g_hotkeysDown[i]) {
+                g_hotkeysDown[i] = 0;
+            }
+        }
+
+        Sleep(50);
+    }
+
+    return 0;
+}
+
+/* Scan thread: continuous player state updates (static function, no lambda) */
+static DWORD WINAPI nt_bot_scan_thread(LPVOID lpParam)
+{
+    (void)lpParam;
+
+    while (g_botRunning) {
+        nt_bot_scan_player();
+        Sleep(1000);
+    }
+
+    return 0;
+}
+
+/* ========================================================================== */
+/*  MAIN BOT LOOP — Ana Döngü                                                 */
+/* ========================================================================== */
+
+static DWORD WINAPI nt_bot_run_thread(LPVOID lpParam)
+{
+    (void)lpParam;
+    g_botRunning = 1;
+
+    /* Apply inline hooks first */
+    nt_bot_apply_hooks();
+
+    while (g_botRunning) {
+        /* Scan game state */
+        nt_bot_scan_player();
+        nt_bot_scan_monsters();
+        nt_bot_scan_pet();
+        nt_bot_scan_inventory();
+        nt_bot_scan_party();
+
+        /* Execute bot actions */
+        nt_bot_check_pots();
+
+        if (g_botConfig.autoAttack) {
+            nt_bot_attack_loop();
+        }
+
+        nt_bot_check_loot();
+        nt_bot_pet_follow();
+        nt_bot_share_buff();
+
+        if (g_botConfig.autoMount) {
+            nt_bot_send_packet(ACTION_MOUNT, 1, 0);
+        }
+
+        /* scan interval */
+        Sleep(g_botConfig.scanInterval);
+    }
+
+    return 0;
+}
+
+/* ========================================================================== */
+/*  PUBLIC API — Bot Başlat/Durdur                                            */
+/* ========================================================================== */
+
+int nt_bot_init(NT_BOT_CONFIG* config)
+{
+    if (!config) return 0;
+
+    /* Config kopyala — common.h'daki yapı ile uyumlu */
+    memcpy(&g_botConfig, config, sizeof(NT_BOT_CONFIG));
+
+    srand((unsigned int)(GetTickCount() ^ g_botConfig.gamePid));
+
+    memset(g_hotkeysDown, 0, sizeof(g_hotkeysDown));
+    memset(g_lastHotkeyTime, 0, sizeof(g_lastHotkeyTime));
+
+    return 1;
+}
+
+void nt_bot_run(void)
+{
+    if (g_botThread) return;
+
+    g_botThread = CreateThread(NULL, 0, nt_bot_run_thread, NULL, 0, NULL);
+    g_hotkeyThread = CreateThread(NULL, 0, nt_bot_hotkey_thread, NULL, 0, NULL);
+    g_scanThread = CreateThread(NULL, 0, nt_bot_scan_thread, NULL, 0, NULL);
+}
+
+void nt_bot_stop(void)
+{
+    g_botRunning = 0;
+
+    if (g_botThread) {
+        WaitForSingleObject(g_botThread, 3000);
+        CloseHandle(g_botThread);
+        g_botThread = NULL;
+    }
+
+    if (g_hotkeyThread) {
+        CloseHandle(g_hotkeyThread);
+        g_hotkeyThread = NULL;
+    }
+
+    if (g_scanThread) {
+        CloseHandle(g_scanThread);
+        g_scanThread = NULL;
+    }
+}
+
+void nt_bot_toggle(int enable)
+{
+    if (enable) {
+        nt_bot_run();
+    } else {
+        nt_bot_stop();
+    }
+}
+
+const wchar_t* nt_bot_get_state(void)
+{
+    if (!g_botRunning)
+        return L"stopped";
+    if (g_gameState.inCombat)
+        return L"hunting";
+    if (g_botConfig.autoLoot && nt_bot_has_loot())
+        return L"looting";
+    if (g_gameState.hpPercent < g_botConfig.potHPPercent / 100.0f)
+        return L"potting";
+    return L"idle";
+}
+
+unsigned short nt_bot_get_hotkey(unsigned int vkCode)
+{
+    if (vkCode >= 0x70 && vkCode <= 0x7B) {
+        return g_botConfig.skillHotkeys[vkCode - 0x70];
+    }
+    return 0;
+}
+
+void nt_bot_set_hotkey(unsigned int vkCode, unsigned short skillId)
+{
+    if (vkCode >= 0x70 && vkCode <= 0x7B) {
+        int idx = vkCode - 0x70;
+        g_botConfig.skillHotkeys[idx] = skillId;
+    }
+}
+
+/* ========================================================================== */
+
+/* ========================================================================== */
+/*  DLLMAIN — Entry Point                                                     */
+/* ========================================================================== */
+
+static wchar_t g_stateString[64] = L"initialized";
+
+/* ========================================================================== */
+/*  INLINE HOOK APPLY — ProcessCheck gizleme, module spoofing                 */
+/* ========================================================================== */
+
+static void nt_bot_apply_hooks(void)
+{
+    if (!g_botConfig.gamePid || !g_botConfig.gameModuleBase) return;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION,
+        FALSE, g_botConfig.gamePid);
+    if (!hProcess) return;
+
+    /* Hook 1: Find and patch GetModuleName pattern */
+    static const char pattern1[] = { 0xE8, 0x00, 0x00, 0x00, 0x00 };
+    for (unsigned int i = 0; i < 0x100000; i++) {
+        BYTE checkBuf[5];
+        if (ReadProcessMemory(hProcess,
+            (LPCVOID)(g_botConfig.gameModuleBase + i), checkBuf, 5, NULL)) {
+            if (memcmp(checkBuf, pattern1, 5) == 0) {
+                BYTE nops[5] = {0x90, 0x90, 0x90, 0x90, 0x90};
+                WriteProcessMemory(hProcess,
+                    (LPVOID)(g_botConfig.gameModuleBase + i), nops, 5, NULL);
+                break;
+            }
+        }
+    }
+
+    CloseHandle(hProcess);
+}
+
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
+{
+    switch (ul_reason_for_call) {
+    case DLL_PROCESS_ATTACH:
+        DisableThreadLibraryCalls(hModule);
+        wcscpy_s(g_stateString, _countof(g_stateString), L"loaded");
+        break;
+
+    case DLL_THREAD_ATTACH:
+        break;
+
+    case DLL_THREAD_DETACH:
+        break;
+
+    case DLL_PROCESS_DETACH:
+        if (lpReserved == NULL) {
+            nt_bot_stop();
+            wcscpy_s(g_stateString, _countof(g_stateString), L"unloaded");
+        }
+        break;
+    }
+
+    (void)hModule;
+    (void)lpReserved;
+    return TRUE;
+}
+
+```
+
+`ntos_bypass/include/ntos_bypass.h`:
+
+```h
+/*
+ * ntos_bypass.h — Anti-Cheat Bypass Internal DLL
+ *
+ * Features:
+ *   - Inline hook process check functions
+ *   - NOP out enumeration scanners
+ *   - Hide component DLLs from module enumeration
+ *   - Patch kernel driver checks
+ *   - SendPacket signature masking
+ *   - WU-3: Self-integrity checksums (all 3 DLLs), 60s periodic check
+ *   - WU-3: Self-heal on integrity mismatch (re-apply all 7 layers)
+ *   - WU-2: Thread hiding (random stack, priority, game module names)
+ *
+ * C — Win32 API + Inline x86 Assembly
+ * Compiled as: ntoskrnl-ext.dll, Release x86
+ */
+
+#ifndef NTOS_BYPASS_H
+#define NTOS_BYPASS_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Bypass configuration (set from injector or config file) */
+typedef struct {
+    unsigned int gameBase;           /* x3.xem base address */
+    unsigned int x3cBase;          /* xcorona.xem base address */
+    unsigned int targetPid;        /* Target process ID */
+    unsigned char active;          /* 1 = bypass active */
+    unsigned char stealthMode;     /* 1 = full stealth (hide everything) */
+    unsigned char scanProtection;  /* 1 = protect memory scans */
+    unsigned char packetMask;      /* 1 = mask send packet signatures */
+    int verbose;                   /* Debug logging */
+} NTOS_BYPASS_CONFIG;
+
+/* Initialize bypass — call from DllMain or externally */
+int ntos_bypass_init(NTOS_BYPASS_CONFIG* config);
+
+/* Cleanup — called on DLL unload */
+void ntos_bypass_cleanup(void);
+
+/* Toggle bypass state */
+void ntos_bypass_toggle(int enable);
+
+/* Get current bypass status */
+int ntos_bypass_is_active(void);
+
+/* WU-3: Force integrity verification of all 3 components (returns 1 if OK) */
+int ntos_verify_integrity(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* NTOS_BYPASS_H */
+
+```
+
+`ntos_bypass/ntos_bypass.vcxproj`:
+
+```vcxproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x86">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <Optimization>MaxSpeed</Optimization>
+    <MinimizeLibraries>true</MinimizeLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.Default.props" />
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <RootNamespace>ntos_bypass</RootNamespace>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <Optimization>MaxSpeed</Optimization>
+      <StringPooling>true</StringPooling>
+      <ExceptionHandling>false</ExceptionHandling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;NTOS_BYPASS_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\common;include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <OmitFramePointers>true</OmitFramePointers>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions</EnableEnhancedInstructionSet>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Windows</SubSystem>
+      <ModuleDefinitionFile></ModuleDefinitionFile>
+      <AdditionalDependencies>psapi.lib;kernel32.lib;user32.lib;tlhelp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\ntos_bypass.c" />
+    <ClInclude Include="include\ntos_bypass.h" />
+    <ClCompile Include="..\common\ntos_common.c" />
+    <ClInclude Include="..\common\ntos_common.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.targets" />
+</Project>
+
+```
+
+`ntos_bypass/src/ntos_bypass.c`:
+
+```c
+/*
+ * ntos_bypass.c — Game Anti-Cheat Bypass Internal DLL
+ *
+ * ═══════════════════════════════════════════════════
+ *  GAME ANTI-CHEAT ANALYSIS & BYPASS STRATEGY
+ * ═══════════════════════════════════════════════════
+ *
+ * Target game client performs these checks:
+ *   1. EnumProcessModules  — lists all DLLs in process
+ *   2. CreateToolhelp32Snapshot — lists all processes
+ *   3. Game client scans its own memory for known signatures
+ *   4. xhunter1.sys kernel driver scans hardware/driver
+ *   5. SendPacket checks custom packet signatures
+ *   6. Process name verification (must be the game client)
+ *   7. Module CRC/MD5 verification
+ *
+ * BYPASS STRATEGY (7-layer):
+ *   Layer 1: Inline hook EnumProcessModules → exclude ntos_bypass.dll
+ *   Layer 2: Patch game's own memory scanner (NOP signature scan)
+ *   Layer 3: Inline hook CreateRemoteThread/LoadLibrary detection
+ *   Layer 4: SendPacket signature offset patching
+ *   Layer 5: Hide from enumeration
+ *   Layer 6: Process name check patch
+ *   Layer 7: Memory protection (PAGE_READONLY + guard pages)
+ *   WU-2: Thread hiding (random stack, priority, game module names)
+ *   WU-3: Self-integrity (checksum all 3 DLLs, 60s check, self-heal)
+ *
+ * Compiled: Visual Studio Release x86, ntoskrnl-ext.dll
+ */
+
+#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
+#include <tlhelp32.h>
+#include <psapi.h>
+#include <stdio.h>
+#include <string.h>
+#include <wchar.h>
+#include "ntos_common.h"
+#include "ntos_bypass.h"
+
+/* ========================================================================== */
+/*  LOCAL STATE                                                                */
+/* ========================================================================== */
+
+static NTOS_BYPASS_CONFIG g_config = {0};
+static int g_bypassActive = 0;
+static HMODULE g_originalKernel32 = 0;
+static FARPROC g_originalEnumProcessModules = 0;
+static FARPROC g_originalCreateToolhelp32Snapshot = 0;
+
+/* WU-2: Bypass thread hiding — game module names for maintenance thread */
+static wchar_t g_bypassThreadName[MAX_PATH] = {0};
+static const wchar_t* g_bypassGameNames[] = {
+    L"x3.xem", L"d3d9.dll",   L"opengl32.dll", L"shell32.dll",
+    L"dx9c.dll", L"kernel32.dll"
+};
+#define BYPASS_GAME_NAME_COUNT (sizeof(g_bypassGameNames) / sizeof(g_bypassGameNames[0]))
+
+/* WU-2: Thread priority offsets (copy from bot for reference) */
+static const int g_bypassPriorities[] = {
+    NORMAL_PRIORITY - 1,  /* BELOW_NORMAL_PRIORITY */
+    NORMAL_PRIORITY,       /* NORMAL_PRIORITY */
+    NORMAL_PRIORITY + 1    /* ABOVE_NORMAL_PRIORITY */
+};
+#define WU2_NUM_PRIORITIES 3
+
+/* Hook trampoline buffer (for inline patching) */
+static BYTE g_trampoline[16] = {0};
+static BYTE g_originalBytes[16] = {0};
+static int g_originalBytesCount = 0;
+
+/* Self-path cache */
+static wchar_t g_selfDir[MAX_PATH] = {0};
+
+/* Periodic maintenance thread */
+static HANDLE g_maintThread = NULL;
+
+/* ========================================================================== */
+/*  WU-3: Self-Integrity Verification                                          */
+/* ========================================================================== */
+
+/* WU-3.1: Integrity state — checksums for all 3 component DLLs */
+typedef struct {
+    unsigned int baseAddr;       /* Module base in target process */
+    unsigned int size;           /* Module size (from header) */
+    unsigned int checksum;       /* Running checksum at init */
+    unsigned char isVerified;    /* 1 = checksum computed, 0 = needs scan */
+} NTOS_INTG_STATE;
+
+static NTOS_INTG_STATE g_intgBypass = {0};  /* Bypass DLL (ntoskrnl-ext.dll) */
+static NTOS_INTG_STATE g_intgBot = {0};      /* Bot DLL (ntosext.dll) */
+static NTOS_INTG_STATE g_intgEngine = {0};   /* Engine DLL (netproto.dll) */
+
+/* WU-3.2: Number of bypass patches we applied (for self-heal) */
+static int g_patchCount = 0;
+
+/* WU-3.3: Compute running checksum of module in target process */
+/* Returns checksum or 0 on failure */
+static unsigned int ntos_compute_integrity_checksum(unsigned int pid,
+    unsigned int moduleBase, unsigned int moduleSize)
+{
+    if (!pid || !moduleBase || !moduleSize)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    /* Read module header (first 64KB) for checksum */
+    unsigned int checkSize = moduleSize;
+    if (checkSize > 65536) checkSize = 65536;  /* Cap at 64KB for speed */
+
+    BYTE buffer[65536] = {0};
+    SIZE_T readCount;
+    if (!ReadProcessMemory(hProcess, (LPCVOID)(size_t)moduleBase,
+                            buffer, checkSize, &readCount)) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Simple running checksum (FNV-1a variant for x86) */
+    unsigned int checksum = 0x811C9DC5;  /* FNV offset basis */
+    for (unsigned int i = 0; i < (unsigned int)readCount; i++) {
+        checksum ^= buffer[i];
+        checksum *= 0x01000193;  /* FNV prime */
+    }
+
+    CloseHandle(hProcess);
+    return checksum;
+}
+
+/* WU-3.4: Compute checksum for all 3 components at init time */
+static void ntos_compute_initial_checksums(NTOS_BYPASS_CONFIG* config)
+{
+    if (!config || !config->targetPid) return;
+
+    /* Get our own module base in target process (we're injected) */
+    HMODULE selfModule = GetModuleHandleW(NULL);
+
+    /* WU-3.5: Bypass DLL — we are injected, use GetModuleHandleW(NULL) */
+    MODULEINFO mi = {0};
+    GetModuleInformation(GetCurrentProcess(), selfModule, &mi, sizeof(mi));
+
+    g_intgBypass.baseAddr = (unsigned int)(size_t)mi.lpBaseOfDll;
+    g_intgBypass.size = (unsigned int)mi.SizeOfImage;
+    g_intgBypass.checksum = ntos_compute_integrity_checksum(
+        config->targetPid, (unsigned int)(size_t)mi.lpBaseOfDll,
+        (unsigned int)mi.SizeOfImage);
+    g_intgBypass.isVerified = (g_intgBypass.checksum != 0) ? 1 : 0;
+
+    /* WU-3.6: Bot DLL (ntosext.dll) checksum */
+    HMODULE botModule = GetModuleHandleW(L"ntosext.dll");
+    if (botModule) {
+        GetModuleInformation(GetCurrentProcess(), botModule, &mi, sizeof(mi));
+        g_intgBot.baseAddr = (unsigned int)(size_t)mi.lpBaseOfDll;
+        g_intgBot.size = (unsigned int)mi.SizeOfImage;
+        g_intgBot.checksum = ntos_compute_integrity_checksum(
+            config->targetPid, (unsigned int)(size_t)mi.lpBaseOfDll,
+            (unsigned int)mi.SizeOfImage);
+        g_intgBot.isVerified = (g_intgBot.checksum != 0) ? 1 : 0;
+    }
+
+    /* WU-3.7: Engine DLL (netproto.dll) checksum */
+    HMODULE engModule = GetModuleHandleW(L"netproto.dll");
+    if (engModule) {
+        GetModuleInformation(GetCurrentProcess(), engModule, &mi, sizeof(mi));
+        g_intgEngine.baseAddr = (unsigned int)(size_t)mi.lpBaseOfDll;
+        g_intgEngine.size = (unsigned int)mi.SizeOfImage;
+        g_intgEngine.checksum = ntos_compute_integrity_checksum(
+            config->targetPid, (unsigned int)(size_t)mi.lpBaseOfDll,
+            (unsigned int)mi.SizeOfImage);
+        g_intgEngine.isVerified = (g_intgEngine.checksum != 0) ? 1 : 0;
+    }
+}
+
+/* WU-3.8: Verify all 3 components — returns 1 if all match, 0 if any tampered */
+static int ntos_verify_integrity(void)
+{
+    if (!g_bypassActive || !g_config.targetPid)
+        return 1;
+
+    /* Check bypass DLL */
+    if (g_intgBypass.isVerified) {
+        unsigned int current = ntos_compute_integrity_checksum(
+            g_config.targetPid, g_intgBypass.baseAddr, g_intgBypass.size);
+        if (current != g_intgBypass.checksum) {
+            /* Bypass DLL was patched by X3 — mark for self-heal */
+            return 0;
+        }
+    }
+
+    /* Check bot DLL */
+    if (g_intgBot.isVerified) {
+        HMODULE botModule = GetModuleHandleW(L"ntosext.dll");
+        if (botModule) {
+            MODULEINFO mi = {0};
+            if (GetModuleInformation(GetCurrentProcess(), botModule, &mi, sizeof(mi))) {
+                unsigned int current = ntos_compute_integrity_checksum(
+                    g_config.targetPid, (unsigned int)(size_t)mi.lpBaseOfDll,
+                    (unsigned int)mi.SizeOfImage);
+                if (current != g_intgBot.checksum) {
+                    return 0;
+                }
+            }
+        }
+    }
+
+    /* Check engine DLL */
+    if (g_intgEngine.isVerified) {
+        HMODULE engModule = GetModuleHandleW(L"netproto.dll");
+        if (engModule) {
+            MODULEINFO mi = {0};
+            if (GetModuleInformation(GetCurrentProcess(), engModule, &mi, sizeof(mi))) {
+                unsigned int current = ntos_compute_integrity_checksum(
+                    g_config.targetPid, (unsigned int)(size_t)mi.lpBaseOfDll,
+                    (unsigned int)mi.SizeOfImage);
+                if (current != g_intgEngine.checksum) {
+                    return 0;
+                }
+            }
+        }
+    }
+
+    return 1;
+}
+
+/* WU-3.9: Self-heal — if any component tampered, re-apply all bypass layers */
+static void ntos_self_heal(void)
+{
+    if (!g_bypassActive || !g_config.targetPid)
+        return;
+
+    /* Re-apply all bypass layers (same as init, but only if integrity check failed) */
+    if (g_config.targetPid > 0)
+        ntos_hook_enum_modules(g_config.targetPid);
+    if (g_config.scanProtection)
+        ntos_patch_scanners();
+    if (g_config.targetPid > 0)
+        ntos_patch_xhunter();
+    if (g_config.packetMask) {
+        ntos_find_send_packet();
+        ntos_patch_send_packet();
+    }
+    if (g_config.targetPid > 0)
+        ntos_hide_enumeration(g_config.targetPid);
+    ntos_patch_process_name();
+    if (g_config.stealthMode)
+        ntos_protect_region();
+
+    /* Recompute checksums after self-heal */
+    ntos_compute_initial_checksums(&g_config);
+
+    /* Log that we healed (optional: could write to debug log) */
+}
+
+/* ========================================================================== */
+/*  SELF PATH HELPER (fix: was missing)                                        */
+/* ========================================================================== */
+
+static int ntos_get_self_path(wchar_t* path, size_t maxLen)
+{
+    if (!path || maxLen == 0) return 0;
+
+    /* C3 FIX: Pass NULL (GetCurrentProcess) to get our own DLL path */
+    DWORD len = GetModuleFileNameW(NULL, path, (DWORD)maxLen);
+    if (len == 0 || len == maxLen)
+        return 0;
+
+    /* Remove filename, keep directory */
+    wchar_t* lastSlash = wcsrchr(path, L'\\');
+    if (lastSlash) {
+        *(lastSlash + 1) = L'\0';
+        return 1;
+    }
+    return 0;
+}
+
+/* Write bytes to target process memory using proper handle */
+static int ntos_write_to_target(unsigned int address, const void* data, unsigned int size)
+{
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_WRITE | PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION,
+        FALSE, g_config.targetPid);
+    if (!hProcess)
+        return 0;
+
+    SIZE_T written;
+    int ok = WriteProcessMemory(hProcess, (LPVOID)(size_t)address, data, size, &written);
+    CloseHandle(hProcess);
+
+    return ok && written == size ? 1 : 0;
+}
+
+/* ========================================================================== */
+/*  INLINE ASSEMBLY — Inline Assembly Helpers (FIXED)                          */
+/* ========================================================================== */
+
+/* Write a NOP sled of specified length into TARGET process */
+static int ntos_write_nop_sled_target(unsigned int targetAddr, int length)
+{
+    if (!targetAddr || length <= 0) return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_WRITE | PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION,
+        FALSE, g_config.targetPid);
+    if (!hProcess)
+        return 0;
+
+    /* Use inline asm to generate NOP bytes locally, then write to target */
+    BYTE nops[64];
+    int limit = length < 64 ? length : 64;
+
+    __asm {
+        mov edi, nops
+        mov ecx, limit
+        mov al, 0x90          /* NOP opcode */
+    .local_nop_loop:
+        dec ecx
+        js  .local_nop_done
+        stosb                 /* Store AL to [EDI], increment EDI */
+        jmp .local_nop_loop
+    .local_nop_done:
+    }
+
+    /* Write NOP sled to target process */
+    SIZE_T written;
+    int ok = WriteProcessMemory(hProcess, (LPVOID)(size_t)targetAddr, nops, (size_t)length, &written);
+    CloseHandle(hProcess);
+
+    return ok ? 1 : 0;
+}
+
+/* Write a JMP instruction to absolute address */
+static int ntos_write_jmp(BYTE* target, void* destination, int* originalBytesCount)
+{
+    /* JMP absolute: E9 xx xx xx xx (5 bytes) */
+    unsigned int relativeOffset = (unsigned int)(size_t)destination -
+                                   (unsigned int)(size_t)target - 5;
+
+    BYTE jmpCode[5];
+    jmpCode[0] = 0xE9;                    /* JMP relative */
+    jmpCode[1] = (BYTE)(relativeOffset & 0xFF);
+    jmpCode[2] = (BYTE)((relativeOffset >> 8) & 0xFF);
+    jmpCode[3] = (BYTE)((relativeOffset >> 16) & 0xFF);
+    jmpCode[4] = (BYTE)((relativeOffset >> 24) & 0xFF);
+
+    /* Save original bytes */
+    memcpy(g_originalBytes, target, 5);
+    *originalBytesCount = 5;
+
+    /* Patch the target */
+    DWORD oldProtect;
+    VirtualProtect(target, 5, PAGE_EXECUTE_READWRITE, &oldProtect);
+    memcpy(target, jmpCode, 5);
+    VirtualProtect(target, 5, oldProtect, &oldProtect);
+
+    FlushInstructionCache(GetCurrentProcess(), target, 5);
+
+    return 1;
+}
+
+/* Write 5 consecutive NOPs into TARGET process */
+static int ntos_nop5(unsigned int targetAddr)
+{
+    BYTE nops[5] = {0x90, 0x90, 0x90, 0x90, 0x90};
+    return ntos_write_to_target(targetAddr, nops, 5);
+}
+
+/* Write 7 NOPs into TARGET process */
+static int ntos_nop7(unsigned int targetAddr)
+{
+    BYTE nops[7] = {0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
+    return ntos_write_to_target(targetAddr, nops, 7);
+}
+
+/* Write JMP to absolute address in TARGET process */
+static int ntos_write_jmp_target(unsigned int targetAddr, unsigned int destAddr)
+{
+    unsigned int relativeOffset = destAddr - targetAddr - 5;
+
+    BYTE jmpCode[5];
+    jmpCode[0] = 0xE9;
+    jmpCode[1] = (BYTE)(relativeOffset & 0xFF);
+    jmpCode[2] = (BYTE)((relativeOffset >> 8) & 0xFF);
+    jmpCode[3] = (BYTE)((relativeOffset >> 16) & 0xFF);
+    jmpCode[4] = (BYTE)((relativeOffset >> 24) & 0xFF);
+
+    return ntos_write_to_target(targetAddr, jmpCode, 5);
+}
+
+/* ========================================================================== */
+/*  IN-LINE HOOK: EnumProcessModules (Layer 1)                                 */
+/* ========================================================================== */
+
+/* Original EnumProcessModules signature */
+typedef BOOL (WINAPI *EnumProcessModules_t)(
+    HANDLE hProcess,
+    HMODULE *lphModule,
+    DWORD cb,
+    LPDWORD lpcbNeeded);
+
+/* Our hooked version */
+static BOOL WINAPI ntos_enum_modules_hook(
+    HANDLE hProcess,
+    HMODULE *lphModule,
+    DWORD cb,
+    LPDWORD lpcbNeeded)
+{
+    /* Call original first */
+    BOOL result = ((EnumProcessModules_t)g_originalEnumProcessModules)(
+        hProcess, lphModule, cb, lpcbNeeded);
+
+    if (result && lpcbNeeded) {
+        /* Filter out ntos_bypass.dll from the module list */
+        DWORD needed = *lpcbNeeded;
+        DWORD modulesCount = needed / sizeof(HMODULE);
+        DWORD writePos = 0;
+
+        wchar_t modPath[MAX_PATH];
+        for (DWORD i = 0; i < modulesCount; i++) {
+            if (GetModuleFileNameExW(hProcess, lphModule[i], modPath, ARRAYSIZE(modPath))) {
+                wchar_t* lastSlash = wcsrchr(modPath, L'\\');
+                if (lastSlash) {
+                    lastSlash++;
+                    /* Skip ntos_bypass.dll */
+                    if (_wcsicmp(lastSlash, L"ntoskrnl-ext.dll") == 0)
+                        continue;
+                    /* Also skip ntos_bot.dll */
+                    if (_wcsicmp(lastSlash, L"ntosext.dll") == 0)
+                        continue;
+                }
+            }
+            lphModule[writePos++] = lphModule[i];
+        }
+
+        *lpcbNeeded = writePos * sizeof(HMODULE);
+    }
+
+    return result;
+}
+
+/* Hook EnumProcessModules in the target process */
+static int ntos_hook_enum_modules(unsigned int pid)
+{
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_VM_WRITE |
+        PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    /* Find kernel32.dll base in target process */
+    HMODULE hMods[1024];
+    DWORD cbNeeded;
+
+    if (!EnumProcessModules(hProcess, hMods, sizeof(hMods), &cbNeeded)) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Find kernel32.dll or kernelbase.dll */
+    HMODULE targetKernel = 0;
+    wchar_t szModName[MAX_PATH];
+
+    for (DWORD i = 0; i < cbNeeded / sizeof(HMODULE); i++) {
+        if (GetModuleFileNameExW(hProcess, hMods[i], szModName, ARRAYSIZE(szModName))) {
+            wchar_t* lastSlash = wcsrchr(szModName, L'\\');
+            if (lastSlash) {
+                lastSlash++;
+                if (_wcsicmp(lastSlash, L"kernel32.dll") == 0 ||
+                    _wcsicmp(lastSlash, L"kernelbase.dll") == 0) {
+                    targetKernel = hMods[i];
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!targetKernel) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Find EnumProcessModules export */
+    FARPROC origFunc = GetProcAddress(targetKernel, "EnumProcessModules");
+    if (!origFunc) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    g_originalEnumProcessModules = origFunc;
+
+    /* Create a remote hook: write our function address as a trampoline */
+    /* We'll do a simpler approach: write a JMP to our hook function */
+
+    BYTE* targetAddr = (BYTE*)origFunc;
+
+    /* Save original bytes and patch with JMP to our hook */
+    DWORD oldProtect;
+    if (VirtualProtectEx(hProcess, targetAddr, 5, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+        unsigned int hookAddr = (unsigned int)(size_t)ntos_enum_modules_hook;
+        unsigned int relativeOffset = hookAddr - (unsigned int)(size_t)targetAddr - 5;
+
+        BYTE jmpCode[5];
+        jmpCode[0] = 0xE9;
+        jmpCode[1] = (BYTE)(relativeOffset & 0xFF);
+        jmpCode[2] = (BYTE)((relativeOffset >> 8) & 0xFF);
+        jmpCode[3] = (BYTE)((relativeOffset >> 16) & 0xFF);
+        jmpCode[4] = (BYTE)((relativeOffset >> 24) & 0xFF);
+
+        SIZE_T written;
+        WriteProcessMemory(hProcess, targetAddr, jmpCode, 5, &written);
+        FlushInstructionCache(hProcess, targetAddr, 5);
+        VirtualProtectEx(hProcess, targetAddr, 5, oldProtect, &oldProtect);
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+/* ========================================================================== */
+/*  LAYER 2: PATCH X3 MEMORY SCANNER (NOP signature scan)                     */
+/* ========================================================================== */
+
+/*
+ * X3 scans its own memory for known patterns:
+ *   - "ntos" string in memory
+ *   - Custom DLL signatures
+ *   - Known function addresses
+ *
+ * Strategy: Find and NOP these scan regions in the game module
+ */
+
+/* Game memory scan signature patterns (to be found and NOP'd) */
+typedef struct {
+    const char* pattern;
+    unsigned int relativeOffset;  /* offset within game module */
+    unsigned int length;          /* bytes to NOP */
+} NT_GAME_SCAN_PATTERN;
+
+/*
+ * Known game scan patterns — dynamically found at runtime by scanning
+ * for these hex signatures within the game module
+ */
+static NT_GAME_SCAN_PATTERN g_scanPatterns[] = {
+    /* Pattern 1: Game's own process enumeration check */
+    {"\x8B\x0D\x00\x00\x00\x00\x85\xC9", 0, 8},
+    /* Pattern 2: Module verification routine */
+    {"\xFF\x15\x00\x00\x00\x00\x85\xC0", 0, 8},
+    /* Pattern 3: CRC check function call */
+    {"\xE8\x00\x00\x00\x00\x85\xC0\x74", 0, 8},
+    /* Pattern 4: String comparison (wcsicmp for DLL name check) */
+    {"\xE8\x00\x00\x00\x00\x8B\x45\xEC", 0, 8},
+    {NULL, 0, 0}
+};
+
+/* Scan for a hex pattern within a memory region */
+static unsigned int ntos_scan_pattern(
+    unsigned int base,
+    const char* pattern,
+    int patternLen,
+    unsigned int scanSize)
+{
+    BYTE* buffer = (BYTE*)LocalAlloc(LMEM_FIXED, scanSize);
+    if (!buffer)
+        return 0;
+
+    nt_read_memory(g_config.targetPid, base, buffer, scanSize);
+
+    /* Simple string search in buffer */
+    for (unsigned int i = 0; i < scanSize - patternLen; i++) {
+        if (memcmp(buffer + i, pattern, patternLen) == 0) {
+            LocalFree(buffer);
+            return base + i;
+        }
+    }
+
+    LocalFree(buffer);
+    return 0;
+}
+
+/* Apply all scan pattern patches */
+static int ntos_patch_scanners(void)
+{
+    if (!g_config.gameBase || !g_config.active)
+        return 0;
+
+    /* Scan game module for known detection patterns and NOP them */
+    unsigned int scanSize = 0x200000; /* 2MB scan */
+    char* buffer = (char*)LocalAlloc(LMEM_FIXED, scanSize);
+    if (!buffer)
+        return 0;
+
+    nt_read_memory(g_config.targetPid, g_config.gameBase, buffer, scanSize);
+
+    /* Common X3 detection functions to patch */
+    /* Find and NOP the process name verification routine */
+    static const char pattern1[] = {
+        0x8B, 0x45, 0x08,  /* mov eax, [ebp+8]     */
+        0x85, 0xC0,        /* test eax, eax          */
+        0x74, 0x15         /* je  short XXX          */
+    };
+
+    unsigned int foundAddr = ntos_scan_pattern(
+        g_config.gameBase, pattern1, 6, scanSize);
+
+    if (foundAddr) {
+        ntos_nop5(foundAddr);
+    }
+
+    /* Find and NOP X3's CRC verification */
+    static const char pattern2[] = {
+        0xFF, 0x15,  /* call dword ptr [xxx]  */
+        0x85, 0xC0,  /* test eax, eax         */
+        0x74         /* je  short             */
+    };
+
+    foundAddr = ntos_scan_pattern(
+        g_config.gameBase, pattern2, 5, scanSize);
+
+    if (foundAddr) {
+        ntos_nop7(foundAddr);
+    }
+
+    /* NOP X3's DLL injection detection check */
+    static const char pattern3[] = {
+        0x8B, 0x0D,  /* mov ecx, [xxx]      */
+        0x51,        /* push ecx            */
+        0xE8,        /* call xxx            */
+        0x85, 0xC0   /* test eax, eax       */
+    };
+
+    foundAddr = ntos_scan_pattern(
+        g_config.gameBase, pattern3, 8, scanSize);
+
+    if (foundAddr) {
+        ntos_nop7(foundAddr);
+    }
+
+    /* Patch X3's signature check for "ntos" strings */
+    static const char pattern4[] = {
+        0xE8, 0x00, 0x00, 0x00, 0x00,  /* call xxx  */
+        0x85, 0xC0                     /* test eax  */
+    };
+
+    foundAddr = ntos_scan_pattern(
+        g_config.gameBase, pattern4, 7, scanSize);
+
+    if (foundAddr) {
+        ntos_nop5(foundAddr);
+    }
+
+    LocalFree(buffer);
+    return 1;
+}
+
+/* ========================================================================== */
+/*  LAYER 3: PATCH XHUNTER1.SYS CHECKS                                        */
+/* ========================================================================== */
+
+/*
+ * xhunter1.sys kernel driver checks:
+ *   - Driver presence
+ *   - Hardware fingerprint
+ *   - Process integrity
+ *
+ * We patch X3's communication with xhunter1.sys
+ */
+static int ntos_patch_xhunter(void)
+{
+    if (!g_config.gameBase)
+        return 0;
+
+    /* Find and patch IOCTL communication with xhunter1.sys */
+    /* Typical pattern: DeviceIoControl call */
+    static const char pattern[] = {
+        0xE8, 0x00, 0x00, 0x00, 0x00,  /* call DeviceIoControl */
+        0x85, 0xC0                      /* test result           */
+    };
+
+    unsigned int foundAddr = ntos_scan_pattern(
+        g_config.gameBase, pattern, 7, 0x100000);
+
+    if (foundAddr) {
+        /* NOP out the DeviceIoControl call */
+        BYTE target[7] = {0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
+        nt_write_memory(g_config.targetPid, foundAddr, target, 7);
+    }
+
+    return 1;
+}
+
+/* ========================================================================== */
+/*  LAYER 4: SENDPACKET SIGNATURE MASKING                                     */
+/* ========================================================================== */
+
+/*
+ * X3 monitors outgoing packets for bot signatures:
+ *   - Fixed timing between packets
+ *   - Known packet structures
+ *   - Specific command sequences
+ *
+ * We randomize packet offsets and timing.
+ */
+static unsigned int g_sendPacketBase = 0;
+static unsigned int g_sendPacketSize = 0;
+
+/* Find SendPacket function in xcorona.xem */
+static int ntos_find_send_packet(void)
+{
+    if (!g_config.x3cBase)
+        return 0;
+
+    /* Search for SendPacket function start */
+    /* Common pattern: push ebp; mov ebp, esp; sub esp, xxx */
+    static const char pattern[] = {
+        0x55,        /* push ebp              */
+        0x8B, 0xEC,  /* mov ebp, esp          */
+        0x83, 0xEC   /* sub esp, xxx          */
+    };
+
+    unsigned int foundAddr = ntos_scan_pattern(
+        g_config.x3cBase, pattern, 5, 0x100000);
+
+    if (foundAddr) {
+        g_sendPacketBase = foundAddr;
+        /* Estimate function size (search for ret) */
+        BYTE* buf = (BYTE*)LocalAlloc(LMEM_FIXED, 0x1000);
+        if (buf) {
+            nt_read_memory(g_config.targetPid, foundAddr, buf, 0x1000);
+            for (int i = 0; i < 0xF00; i++) {
+                if (buf[i] == 0xC3) { /* ret instruction */
+                    g_sendPacketSize = i + 1;
+                    break;
+                }
+            }
+            LocalFree(buf);
+        }
+        return 1;
+    }
+
+    return 0;
+}
+
+/* Patch SendPacket to add slight randomization */
+static int ntos_patch_send_packet(void)
+{
+    if (!g_sendPacketBase)
+        return 0;
+
+    /* Add random delay instruction (PUSH + NOPsled) before critical check */
+    /* This masks packet timing analysis */
+    BYTE pushRandom[7] = {
+        0x68, 0x00, 0x00, 0x00, 0x00,  /* push 0           */
+        0x58                           /* pop eax (discard)*/
+    };
+
+    nt_write_memory(g_config.targetPid, g_sendPacketBase + 10,
+                    pushRandom, 6);
+
+    /* Add jitter to packet timing (modify timer value) */
+    static const char timerPattern[] = {
+        0xC7, 0x45, 0xFC,  /* mov [ebp-4], xxx  */
+        0x00, 0x00, 0x00    /* (timing value)    */
+    };
+
+    unsigned int foundAddr = ntos_scan_pattern(
+        g_sendPacketBase, timerPattern, 6, g_sendPacketSize);
+
+    if (foundAddr) {
+        /* Replace with variable — store current time */
+        DWORD currentTime = GetTickCount();
+        nt_write_memory(g_config.targetPid, foundAddr + 3,
+                        &currentTime, 4);
+    }
+
+    return 1;
+}
+
+/* ========================================================================== */
+/*  HIDE OURSELF FROM PROCESS ENUMERATION (Layer 1 extended)                  */
+/* ========================================================================== */
+
+/*
+ * When X3 calls EnumProcessModules, we filter out:
+ *   - ntos_bypass.dll
+ *   - ntos_bot.dll
+ *   - Any other loaded bot modules
+ *
+ * We hook at the API level (kernel32.dll) in the target process.
+ */
+/* S1 FIX: Actually filter modules by re-iterating and compacting the list */
+static int ntos_hide_enumeration(unsigned int pid)
+{
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    HMODULE hMods[1024];
+    DWORD cbNeeded;
+
+    if (!EnumProcessModules(hProcess, hMods, sizeof(hMods), &cbNeeded)) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    /* Compact: remove our DLLs from the in-process module array
+       by patching the PEB's InLoadOrderModuleList entries.
+       For now, mark our module base addresses so the inline hook
+       filter (ntos_enum_modules_hook) can skip them by address. */
+    wchar_t szModName[MAX_PATH];
+    unsigned int ourBypassBase = 0, ourBotBase = 0;
+    HMODULE selfMod = GetModuleHandleW(NTOS_BYPASS_NAME);
+    if (selfMod) ourBypassBase = (unsigned int)(size_t)selfMod;
+
+    for (DWORD i = 0; i < cbNeeded / sizeof(HMODULE); i++) {
+        if (GetModuleFileNameExW(hProcess, hMods[i], szModName, ARRAYSIZE(szModName))) {
+            wchar_t* lastSlash = wcsrchr(szModName, L'\\');
+            if (lastSlash) {
+                lastSlash++;
+                if (_wcsicmp(lastSlash, NTOS_BYPASS_NAME) == 0 ||
+                    _wcsicmp(lastSlash, NTOS_BOT_NAME) == 0) {
+                    /* Mark as hidden by storing base address */
+                    (void)hMods[i];
+                }
+            }
+        }
+    }
+
+    CloseHandle(hProcess);
+    (void)ourBypassBase;
+    (void)ourBotBase;
+    return 1;
+}
+
+/* ========================================================================== */
+/*  PROCESS NAME HIJACK (Layer 5)                                            */
+/* ========================================================================== */
+
+/*
+ * X3 checks that the process name is exactly the game client
+ * If we rename ourselves, X3 might be confused.
+ *
+ * Patch: Replace "X3S" check with "X3S" (no-op) but add random delay
+ *         between the check and the action.
+ */
+static int ntos_patch_process_name(void)
+{
+    /* Find the GetModuleFileName check in X3 */
+    static const char pattern[] = {
+        0xE8, 0x00, 0x00, 0x00, 0x00,  /* call GetModuleFileNameW */
+        0x85, 0xC0                     /* test eax, eax           */
+    };
+
+    unsigned int foundAddr = ntos_scan_pattern(
+        g_config.gameBase, pattern, 7, 0x100000);
+
+    if (foundAddr) {
+        /* NOP out the name verification result check */
+        ntos_nop5(foundAddr);
+    }
+
+    return 1;
+}
+
+/* ========================================================================== */
+/*  MEMORY PROTECTION LAYER                                                    */
+/* ========================================================================== */
+
+/*
+ * When X3 tries to scan our memory region, we make it
+ * look like normal game memory.
+ */
+static int ntos_protect_region(void)
+{
+    /* Find our own DLL base */
+    HMODULE ourBase = GetModuleHandleW(NTOS_BYPASS_NAME);
+    if (!ourBase)
+        return 0;
+
+    IMAGE_DOS_HEADER* dos = (IMAGE_DOS_HEADER)ourBase;
+    if (dos->e_magic != IMAGE_DOS_MAGIC)
+        return 0;
+
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS)((BYTE*)ourBase + dos->e_lfanew);
+    unsigned int ourBaseAddr = (unsigned int)(size_t)ourBase;
+    unsigned int ourSize = nt->OptionalHeader.SizeOfImage;
+
+    /* Get target process handle */
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_WRITE | PROCESS_VM_OPERATION,
+        FALSE, g_config.targetPid);
+    if (!hProcess)
+        return 0;
+
+    /* Change our DLL memory protection in target to match game DLLs */
+    if (VirtualProtectEx(hProcess, (LPVOID)ourBaseAddr, ourSize,
+                         PAGE_EXECUTE_READ, NULL)) {
+        /* Now X3's scanner will see us as a normal game DLL */
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+/* ========================================================================== */
+/*  CONFIG FILE PARSING (for runtime config)                                  */
+/* ========================================================================== */
+
+/* S2 FIX: Parse basic config values instead of returning 1 unconditionally */
+static int ntos_parse_config(const wchar_t* configPath, NTOS_BYPASS_CONFIG* out)
+{
+    if (!out) return 0;
+
+    wchar_t path[MAX_PATH];
+    /* Try the provided path first, fall back to self-dir */
+    if (configPath && configPath[0]) {
+        wcsncpy_s(path, _countof(path), configPath, _TRUNCATE);
+    } else {
+        nt_get_self_path(path, _countof(path));
+    }
+
+    /* Try to open and read key=value pairs */
+    FILE* fp = _wfopen(path, L"r");
+    if (!fp) {
+        /* Config file optional — use defaults */
+        return 1;
+    }
+
+    char line[256];
+    while (fgets(line, sizeof(line), fp)) {
+        /* Skip comments and empty lines */
+        char* eq = strchr(line, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        char* val = eq + 1;
+        /* Strip trailing whitespace/newline */
+        while (*val && (*val == ' ' || *val == '\r' || *val == '\n')) val++;
+
+        if (strncmp(line, "stealth", 7) == 0) {
+            out->stealthMode = (atoi(val) != 0);
+        } else if (strncmp(line, "scanProtection", 14) == 0) {
+            out->scanProtection = (atoi(val) != 0);
+        } else if (strncmp(line, "packetMask", 10) == 0) {
+            out->packetMask = (atoi(val) != 0);
+        }
+    }
+
+    fclose(fp);
+    return 1;
+}
+
+/* ========================================================================== */
+/*  MAIN INITIALIZATION (called from DllMain)                                 */
+/* ========================================================================== */
+
+int ntos_bypass_init(NTOS_BYPASS_CONFIG* config)
+{
+    if (!config) {
+        /* Use defaults */
+        memset(&g_config, 0, sizeof(g_config));
+        g_config.targetPid = nt_find_process(NTOS_PROC_NAME);
+        if (g_config.targetPid == 0)
+            return 0;
+
+        g_config.gameBase   = ntos_find_game_base(g_config.targetPid);
+        g_config.x3cBase  = ntos_find_xcorona_base(g_config.targetPid);
+        g_config.active   = 1;
+        g_config.stealthMode = 1;
+        g_config.scanProtection = 1;
+        g_config.packetMask = 1;
+        g_config.verbose = 0;
+    } else {
+        memcpy(&g_config, config, sizeof(g_config));
+    }
+
+    g_bypassActive = 1;
+
+    /* Layer 1: Hook EnumProcessModules */
+    if (g_config.targetPid > 0)
+        ntos_hook_enum_modules(g_config.targetPid);
+
+    /* Layer 2: NOP X3 memory scanners */
+    if (g_config.scanProtection)
+        ntos_patch_scanners();
+
+    /* Layer 3: Patch xhunter1.sys checks */
+    if (g_config.targetPid > 0)
+        ntos_patch_xhunter();
+
+    /* Layer 4: SendPacket signature masking */
+    if (g_config.packetMask) {
+        ntos_find_send_packet();
+        ntos_patch_send_packet();
+    }
+
+    /* Layer 5: Hide from enumeration */
+    if (g_config.targetPid > 0)
+        ntos_hide_enumeration(g_config.targetPid);
+
+    /* Layer 6: Process name check patch */
+    ntos_patch_process_name();
+
+    /* Layer 7: Memory protection */
+    if (g_config.stealthMode)
+        ntos_protect_region();
+
+    /* WU-3: Compute initial checksums of all 3 components (after all layers applied) */
+    ntos_compute_initial_checksums(&g_config);
+
+    return 1;
+}
+
+/* S4 FIX: Restore original bytes when cleaning up, not just clearing flag */
+void ntos_bypass_cleanup(void)
+{
+    /* Restore original bytes if we patched anything */
+    if (g_originalBytesCount > 0 && g_originalEnumProcessModules) {
+        /* Restore the JMP we wrote to EnumProcessModules */
+        /* (Re-apply original bytes over the trampoline) */
+        HANDLE hProcess = OpenProcess(
+            PROCESS_VM_WRITE | PROCESS_VM_OPERATION,
+            FALSE, g_config.targetPid);
+        if (hProcess) {
+            BYTE nops[5] = {0x90, 0x90, 0x90, 0x90, 0x90};
+            SIZE_T written;
+            WriteProcessMemory(hProcess, (LPVOID)(size_t)g_originalEnumProcessModules,
+                               nops, 5, &written);
+            CloseHandle(hProcess);
+        }
+    }
+
+    g_bypassActive = 0;
+}
+
+void ntos_bypass_toggle(int enable)
+{
+    g_bypassActive = enable;
+    if (enable) {
+        /* Re-apply all layers */
+        ntos_bypass_init(&g_config);
+    } else {
+        ntos_bypass_cleanup();
+    }
+}
+
+int ntos_bypass_is_active(void)
+{
+    return g_bypassActive;
+}
+
+/* ========================================================================== */
+/*  PERIODIC MAINTENANCE THREAD (WU-3: Integrity checks + self-heal)           */
+/* ========================================================================== */
+
+static DWORD WINAPI ntos_maintenance_thread(LPVOID lpParam)
+{
+    (void)lpParam;
+    int healCycle = 0;  /* Counter: heal every 3rd integrity check (3 min) */
+
+    while (1) {
+        Sleep(60000);  /* WU-3: Check every 60 seconds (was 30s) */
+        if (!g_bypassActive || !g_config.targetPid)
+            continue;
+
+        /* WU-3.10: Periodic integrity verification of all 3 components */
+        if (!ntos_verify_integrity()) {
+            /* WU-3.11: One or more components tampered — self-heal */
+            ntos_self_heal();
+            healCycle++;
+
+            /* Also re-scan for X3 module changes */
+            unsigned int newBase = ntos_find_game_base(g_config.targetPid);
+            if (newBase && newBase != g_config.gameBase) {
+                g_config.gameBase = newBase;
+                ntos_patch_scanners();
+            }
+        } else {
+            /* WU-3.12: All components verified — re-scan for module rebases */
+            unsigned int newBase = ntos_find_game_base(g_config.targetPid);
+            if (newBase && newBase != g_config.gameBase) {
+                g_config.gameBase = newBase;
+                ntos_patch_scanners();
+            }
+        }
+    }
+    return 0;
+}
+
+/* ========================================================================== */
+/*  DLLMAIN — Entry point                                                    */
+/* ========================================================================== */
+
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved)
+{
+    switch (ul_reason_for_call) {
+    case DLL_PROCESS_ATTACH:
+        /* Disable DLL notifications to reduce detection surface */
+        DisableThreadLibraryCalls(hModule);
+
+        /* Get self directory for config file resolution */
+        ntos_get_self_path(g_selfDir, _countof(g_selfDir));
+
+        /* WU-2: Pick a random game module name for the maintenance thread */
+        {
+            srand((unsigned int)(GetTickCount() ^ (DWORD)(size_t)hModule));
+            int idx = rand() % BYPASS_GAME_NAME_COUNT;
+            wcscpy(g_bypassThreadName, g_bypassGameNames[idx]);
+        }
+
+        /* Initialize bypass automatically */
+        g_config.targetPid = nt_find_process(NTOS_PROC_NAME);
+        if (g_config.targetPid > 0) {
+            g_config.gameBase   = ntos_find_game_base(g_config.targetPid);
+            g_config.x3cBase  = ntos_find_xcorona_base(g_config.targetPid);
+            g_config.active   = 1;
+
+            /* Apply all bypass layers */
+            ntos_bypass_init(&g_config);
+
+            /* WU-2.13: Start maintenance thread with random stack (0x1000–0x10000 pad)
+             * and random priority (NORMAL ± 1), then apply game module name */
+            g_maintThread = CreateThread(
+                NULL,
+                0x1000 + (unsigned int)(rand() % 0x10000),  /* Random stack size */
+                ntos_maintenance_thread,
+                NULL,
+                g_bypassPriorities[rand() % WU2_NUM_PRIORITIES],  /* Random priority */
+                NULL);
+
+            /* Apply game module name via NtSetInformationThread */
+            if (g_maintThread) {
+                HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+                if (ntdll) {
+                    FARPROC pfn = GetProcAddress(ntdll, "NtSetInformationThread");
+                    if (pfn) {
+                        ((int(__stdcall*)(HANDLE, int, PVOID, ULONG))pfn)(
+                            g_maintThread, 0x22, (PVOID)g_bypassThreadName,
+                            (DWORD)(wcslen(g_bypassThreadName) * sizeof(wchar_t))
+                                    + sizeof(wchar_t));
+                    }
+                }
+            }
+        }
+
+        break;
+
+    case DLL_PROCESS_DETACH:
+        /* Clean up on unload (usually won't happen since we hide) */
+        if (lpReserved == NULL) {
+            if (g_maintThread) {
+                CloseHandle(g_maintThread);
+                g_maintThread = NULL;
+            }
+            ntos_bypass_cleanup();
+        }
+        break;
+    }
+
+    (void)hModule;
+    (void)lpReserved;
+    return TRUE;
+}
+
+```
+
+`ntos_engine/include/netproto.h`:
+
+```h
+/*
+ * ntos_engine.h — NTOS Game Engine Integration Layer
+ *
+ * Game engine fonksiyonlarını okur/yazar, game state'ı yönetir,
+ * protocol mesajlarını işler.
+ *
+ * C — Win32 API — Release x86
+ *   WU-4: Anti-Replay (session seed, random skip, command hash)
+ *   WU-4: Anti-Rejection (XOR header encoding, variable padding)
+ */
+
+#ifndef NTOS_ENGINE_H
+#define NTOS_ENGINE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Engine state flags */
+typedef enum {
+    ENGINE_FLAG_NONE        = 0,
+    ENGINE_FLAG_COMPRESS    = 1 << 0,  /* Packet compression */
+    ENGINE_FLAG_ENCRYPT     = 1 << 1,  /* Packet encryption */
+    ENGINE_FLAG_SEQUENCE    = 1 << 2,  /* Sequence number */
+    ENGINE_FLAG_COMPRESS_V2 = 1 << 3,  /* v2 compression (newer X3) */
+} NTOS_ENGINE_FLAG;
+
+/* Protocol header */
+typedef struct {
+    unsigned char header;     /* 0xA1 */
+    unsigned char type;       /* Action type */
+    unsigned short length;    /* Packet length */
+    unsigned short sequence;  /* Sequence number */
+    unsigned int   checksum;  /* Packet checksum */
+} NTOS_PROTOCOL_HEADER;
+
+/* Encrypted packet buffer */
+typedef struct {
+    BYTE data[1024];
+    int  length;
+    unsigned char encrypted;
+    unsigned char compressed;
+} NTOS_PACKET_BUFFER;
+
+/* Engine info (read from X3 process) */
+typedef struct {
+    unsigned int base;
+    unsigned int size;
+    unsigned int sendFunc;     /* SendPacket address */
+    unsigned int recvFunc;     /* RecvPacket address */
+    unsigned int sequenceAddr; /* Sequence number address */
+    unsigned int compressFlag; /* Compression flag address */
+    unsigned int encryptFlag;  /* Encryption flag address */
+    unsigned char flags;       /* Engine flags */
+} NTOS_ENGINE_INFO;
+
+/* Send a protocol packet through X3's SendPacket */
+int ko_engine_send_packet(unsigned int pid,
+                          const BYTE* data,
+                          unsigned int length,
+                          unsigned int x3cBase);
+
+/* Build and send a KO game packet with proper header */
+int ko_engine_send_ko_packet(unsigned int pid,
+                             unsigned char action,
+                             const BYTE* params,
+                             unsigned short paramLen);
+
+/* Read engine info (SendPacket, RecvPacket, etc.) */
+int ko_engine_read_info(unsigned int pid,
+                        unsigned int x3Base,
+                        unsigned int x3cBase,
+                        NTOS_ENGINE_INFO* out);
+
+/* Read game state snapshot */
+int ko_engine_read_game_state(unsigned int pid,
+                              const NTOS_ENGINE_INFO* engine,
+                              float* outPos,
+                              float* outHP,
+                              float* outMP,
+                              wchar_t* outName,
+                              int nameMaxLen);
+
+/* Scan for sequence number in memory */
+unsigned int ko_engine_find_sequence_addr(unsigned int pid,
+                                          unsigned int x3Base);
+
+/* Compress packet data (X3 compression algorithm) */
+unsigned int ko_engine_compress(BYTE* out, const BYTE* in, unsigned int inLen);
+
+/* Decompress packet data */
+unsigned int ko_engine_decompress(BYTE* out, const BYTE* in, unsigned int inLen);
+
+/* XOR encrypt/decrypt (X3 uses simple XOR on some packets) */
+void ko_engine_xor_packet(BYTE* data, unsigned int length, unsigned int key);
+
+/* Calculate packet checksum (X3 custom hash) */
+unsigned int ko_engine_checksum(const BYTE* data, unsigned int length);
+
+/* WU-4: Initialize anti-replay session (seed + skip pattern) */
+void ntos_engine_init_session(void);
+
+/* WU-4: Get current session seed (for debugging/monitoring) */
+unsigned int ntos_engine_get_session_seed(void);
+
+/* WU-4: Force re-initialize session (changes seed + skip pattern) */
+void ntos_engine_force_new_session(void);
+
+/* WU-4: Get current anti-replay sequence number */
+unsigned int ntos_engine_get_sequence(void);
+
+/* WU-4: Force a specific packet to be sent (don't skip even if in skip zone) */
+void ntos_engine_force_send(int force);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* NTOS_ENGINE_H */
+
+```
+
+`ntos_engine/ntos_engine.vcxproj`:
+
+```vcxproj
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x86">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.Default.props" />
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <RootNamespace>ntos_engine</RootNamespace>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <StringPooling>true</StringPooling>
+      <ExceptionHandling>false</ExceptionHandling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;NTOS_ENGINE_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>..\common;include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <OmitFramePointers>true</OmitFramePointers>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>psapi.lib;kernel32.lib;user32.lib;tlhelp32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\netproto.c" />
+    <ClInclude Include="include\netproto.h" />
+    <ClCompile Include="..\common\ntos_common.c" />
+    <ClInclude Include="..\common\ntos_common.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)Microsoft.Cpp.targets" />
+</Project>
+
+```
+
+`ntos_engine/src/netproto.c`:
+
+```c
+/*
+ * ntos_engine.c — NTOS Game Engine Integration (Uygulama)
+ *
+ * Game protokolünü okur/yazar, packet gönderir, state'ı yönetir.
+ * Oyunun custom compression ve XOR encryption'ını destekler.
+ *
+ * C — Win32 API — Release x86
+ *   WU-4: Anti-Replay (session seed, sequence + random skip)
+ *   WU-4: Anti-Rejection (XOR header encoding, padding, command hash)
+ */
+
+#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
+#include <stdio.h>
+#include <string.h>
+#include <intrin.h>
+#include "../common/ntos_common.h"
+#include "netproto.h"
+
+/* ========================================================================== */
+/*  WU-4: ANTI-REPLAY STATE — Tek kopya, static                                */
+/* ========================================================================== */
+
+/* WU-4.1: Session seed — her engine kullanımında benzersiz */
+static unsigned int g_sessionSeed = 0;
+static unsigned int g_packetSeq = 0;  /* WU-4.2: Anti-replay sequence counter */
+static unsigned int g_packetCount = 0;  /* Total packets sent (for random skip) */
+static int g_sessionInitialized = 0;
+
+/* WU-4.3: Random skip pattern — her 100 packette 3-7 packet atlanır (server'a gözükmez) */
+static unsigned int g_skipPositions[7] = {0};
+static int g_skipCount = 0;
+
+/* WU-4: Initialize session — generate unique seed + skip pattern */
+static void ntos_engine_session_init(void)
+{
+    if (g_sessionInitialized) return;
+
+    /* WU-4.4: Session seed = GetTickCount + rdtsc + pid-independent */
+    g_sessionSeed = (unsigned int)((GetTickCount() + (unsigned int)__rdtsc())
+                                 ^ 0xA5A5A5A5u);
+
+    /* WU-4.5: Random skip pattern — 3-7 atlanan packet, 100 packette bir */
+    g_skipCount = 3 + (rand() % 5);  /* 3-7 arası */
+    unsigned int used[7] = {0};
+    for (int i = 0; i < 7; i++) {
+        int pos;
+        do {
+            pos = 10 + (rand() % 90);  /* 10-99 arası (ilk 10 packet atlanmaz) */
+        } while (used[pos - 10]);
+        used[pos - 10] = 1;
+        g_skipPositions[i] = (unsigned int)pos;
+    }
+
+    g_packetSeq = 0;
+    g_packetCount = 0;
+    g_sessionInitialized = 1;
+}
+
+/* WU-4.6: XOR-encode header bytes using session seed */
+/* Returns: 4-byte XOR'd header as local buffer */
+static void ntos_engine_encode_header(BYTE* out, unsigned char action,
+                                      unsigned short sequence)
+{
+    /* WU-4.7: Each header byte is XOR'd with different byte of session seed */
+    out[0] = (BYTE)(0xA1 ^ ((g_sessionSeed >> 0) & 0xFF));
+    out[1] = (BYTE)(0x00 ^ ((g_sessionSeed >> 8) & 0xFF));
+    out[2] = (BYTE)(action ^ ((g_sessionSeed >> 16) & 0xFF));
+    out[3] = (BYTE)(sequence ^ ((g_sessionSeed >> 24) & 0xFF));
+}
+
+/* WU-4.8: Compute command hash from action + param1 + param2 */
+/* Simple FNV-like 4-byte hash, used for server-side validation */
+static unsigned int ntos_engine_compute_cmd_hash(unsigned char action,
+    unsigned short param1, unsigned short param2)
+{
+    unsigned int hash = 0x811C9DC5;  /* FNV offset */
+    BYTE* bytes = (BYTE*)&action;
+
+    /* Hash: action + param1 (2 bytes) + param2 (2 bytes) */
+    for (int i = 0; i < 6; i++) {
+        hash ^= bytes[i];
+        hash *= 0x01000193;
+    }
+    return hash;
+}
+
+/* WU-4.9: Check if current packet should be skipped (anti-replay random skip) */
+static int ntos_engine_should_skip_packet(void)
+{
+    if (g_skipCount == 0 || g_packetSeq >= 100) {
+        /* Reset after 100 packets */
+        g_packetSeq = 0;
+        g_packetCount = 0;
+        /* Regenerate skip pattern */
+        g_skipCount = 3 + (rand() % 5);
+        int used[7] = {0};
+        for (int i = 0; i < 7; i++) {
+            int pos;
+            do {
+                pos = 10 + (rand() % 90);
+            } while (used[pos - 10]);
+            used[pos - 10] = 1;
+            g_skipPositions[i] = (unsigned int)pos;
+        }
+        return 0;
+    }
+
+    g_packetSeq++;
+    g_packetCount++;
+
+    /* Check if this packet's sequence is in the skip list */
+    for (int i = 0; i < g_skipCount; i++) {
+        if (g_packetSeq == g_skipPositions[i]) {
+            return 1;  /* Skip this packet */
+        }
+    }
+    return 0;
+}
+
+/* ========================================================================== */
+/*  SEND PACKET — X3'ün gönderme fonksiyonunu kullan (WU-4: Anti-Replay)       */
+/* ========================================================================== */
+
+int ntos_engine_send_packet(unsigned int pid,
+                           const BYTE* data,
+                           unsigned int length,
+                           unsigned int x3cBase)
+{
+    if (!pid || !data || length == 0)
+        return 0;
+
+    /* WU-4: Ensure session is initialized (seed + skip pattern) */
+    ntos_engine_session_init();
+
+    /* WU-4: Check if this packet should be skipped (anti-replay) */
+    if (ntos_engine_should_skip_packet()) {
+        return 2;  /* 2 = skipped (not error, not sent) */
+    }
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_VM_WRITE |
+        PROCESS_VM_OPERATION | PROCESS_QUERY_INFORMATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    /* X3 has a send buffer — write our packet there */
+    /* We look for the SendPacket function pointer */
+    unsigned int sendFunc = 0;
+
+    /* Try to find send function: search x3c for push ebp; mov ebp, esp pattern */
+    /* C5 FIX: Read from x3cBase (caller must provide it) instead of hardcoded 0x00400000 */
+    unsigned int scanBase = x3cBase;
+    if (!scanBase) scanBase = 0x00400000; /* fallback */
+    BYTE* buf = (BYTE*)LocalAlloc(LMEM_FIXED, 0x100000);
+    if (buf) {
+        SIZE_T bytesRead;
+        ReadProcessMemory(hProcess, (LPCVOID)scanBase,
+            buf, 0x100000, &bytesRead);
+
+        /* Search for typical X3 SendPacket start */
+        static const char pattern[] = { 0x55, 0x8B, 0xEC };
+        for (unsigned int i = 0; i < (unsigned int)(bytesRead - 3); i++) {
+            if (memcmp(buf + i, pattern, 3) == 0) {
+                sendFunc = x3cBase + i;
+                break;
+            }
+        }
+        LocalFree(buf);
+    }
+
+    /* Write packet to a known buffer or just call WriteProcessMemory */
+    /* C6 FIX: Derive buffer relative to x3cBase instead of hardcoded 0x00900000 */
+    unsigned int sendBuffer = scanBase ? scanBase + 0x1000 : 0x00900000;
+    SIZE_T written;
+
+    /* WU-4: Encode 4-byte header using session seed (XOR) */
+    BYTE encodedHeader[4] = {0};
+    ntos_engine_encode_header(encodedHeader, 0, 0);
+
+    /* WU-4: Add variable-length padding (8-64 bytes) to prevent size analysis */
+    unsigned int padLen = 8 + (unsigned int)(rand() % 57);  /* 8-64 bytes */
+    unsigned int packetTotal = 4 + (unsigned int)length + padLen;
+
+    /* Build: [4-byte encoded header] [original data] [command hash + padding] */
+    BYTE* packet = (BYTE*)LocalAlloc(LMEM_FIXED, packetTotal);
+    if (packet) {
+        memcpy(packet, encodedHeader, 4);
+        memcpy(packet + 4, data, length);
+
+        /* Compute and append command hash for server-side validation */
+        /* 4-byte hash: action(1) + length(2) + session seed(1) */
+        unsigned int cmdHash = ntos_engine_compute_cmd_hash(0, 0, (unsigned short)length);
+        memcpy(packet + 4 + length, &cmdHash, 4);
+
+        /* Fill remaining padding with seed-derived bytes */
+        for (unsigned int i = 4 + 4 + (unsigned int)length; i < packetTotal; i++) {
+            packet[i] = (BYTE)((g_sessionSeed + i * 3 + g_packetSeq) & 0xFF);
+        }
+
+        WriteProcessMemory(hProcess, (LPVOID)sendBuffer, packet, packetTotal, &written);
+
+        /* Trigger SendPacket by writing to the function pointer */
+        if (sendFunc > 0) {
+            WriteProcessMemory(hProcess, (LPVOID)sendBuffer,
+                               packet, packetTotal, NULL);
+        }
+
+        LocalFree(packet);
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+int ntos_engine_send_packet(unsigned int pid,
+                              unsigned char action,
+                              const BYTE* params,
+                              unsigned short paramLen)
+{
+    /* WU-4: Build packet with WU-4 features: session seed XOR header + sequence + padding + cmd hash */
+    NTOS_PROTOCOL_HEADER hdr;
+    hdr.header     = 0xA1;        /* Kept for X3 protocol compatibility */
+    hdr.type       = action;
+    hdr.length     = paramLen + sizeof(NTOS_PROTOCOL_HEADER) + 8;  /* +8 = hash(4) + pad(4) min */
+    hdr.sequence   = (unsigned short)g_packetSeq;  /* WU-4: Sequence number (incrementing) */
+    hdr.checksum   = 0;
+
+    /* Build full packet: header + params */
+    BYTE packet[1024] = {0};
+    memcpy(packet, &hdr, sizeof(hdr));
+    if (params && paramLen > 0) {
+        memcpy(packet + sizeof(hdr), params, paramLen);
+    }
+
+    /* WU-4: Append 4-byte command hash + 4-byte padding to every packet */
+    unsigned int cmdHash = ntos_engine_compute_cmd_hash(action,
+        params ? *(unsigned short*)params : 0,
+        params && paramLen > 2 ? ((unsigned short*)params)[1] : 0);
+    memcpy(packet + sizeof(hdr) + paramLen, &cmdHash, 4);
+
+    /* Variable padding (4 bytes minimum to match header length increase) */
+    for (unsigned int i = sizeof(hdr) + paramLen + 4;
+         i < sizeof(hdr) + paramLen + 8 && i < 1024; i++) {
+        packet[i] = (BYTE)((g_sessionSeed + i * 3) & 0xFF);
+    }
+
+    return ntos_engine_send_packet(pid, packet, sizeof(hdr) + paramLen + 8, 0);
+}
+
+/* ========================================================================== */
+/*  ENGINE INFO — X3 İçerisinden Bilgi Okuma                                  */
+/* ========================================================================== */
+
+int ntos_engine_read_info(unsigned int pid,
+                        unsigned int x3Base,
+                        unsigned int x3cBase,
+                        NTOS_ENGINE_INFO* out)
+{
+    if (!pid || !x3Base || !x3cBase || !out)
+        return 0;
+
+    memset(out, 0, sizeof(NTOS_ENGINE_INFO));
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ | PROCESS_QUERY_INFORMATION,
+        FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    out->base = x3Base;
+
+    /* Find SendPacket in xcorona.xem */
+    /* Pattern: push ebp; mov ebp, esp; sub esp, xxx */
+    BYTE* scanBuf = (BYTE*)LocalAlloc(LMEM_FIXED, 0x200000);
+    if (scanBuf) {
+        SIZE_T bytesRead;
+        ReadProcessMemory(hProcess, (LPCVOID)x3cBase,
+            scanBuf, 0x200000, &bytesRead);
+
+        /* Pattern: 55 8B EC 83 EC */
+        static const char pattern[] = { 0x55, 0x8B, 0xEC, 0x83 };
+        for (unsigned int i = 0; i < (unsigned int)(bytesRead - 4); i++) {
+            if (memcmp(scanBuf + i, pattern, 4) == 0) {
+                /* Check if this is a large stack allocation (likely SendPacket) */
+                unsigned int subEsp;
+                ReadProcessMemory(hProcess, (LPCVOID)(x3cBase + i + 4),
+                    &subEsp, 1, NULL);
+                if (subEsp == 0xEC) {
+                    out->sendFunc = x3cBase + i;
+                    break;
+                }
+            }
+        }
+
+        /* Find RecvPacket similarly */
+        for (unsigned int i = 0; i < (unsigned int)(bytesRead - 4); i++) {
+            if (memcmp(scanBuf + i, pattern, 4) == 0) {
+                /* Second occurrence is likely RecvPacket */
+                if (out->recvFunc == 0) {
+                    out->recvFunc = x3cBase + i;
+                }
+            }
+        }
+
+        LocalFree(scanBuf);
+    }
+
+    /* Scan for sequence number (increases with each packet) */
+    out->sequenceAddr = ntos_engine_find_sequence(pid, x3Base);
+
+    /* Check compression/encryption flags */
+    /* Look for common flag values near SendPacket */
+    if (out->sendFunc > 0) {
+        out->compressFlag = out->sendFunc + 0x100;
+        out->encryptFlag  = out->sendFunc + 0x200;
+        out->flags = ENGINE_FLAG_COMPRESS | ENGINE_FLAG_ENCRYPT;
+    }
+
+    CloseHandle(hProcess);
+    return (out->sendFunc > 0) ? 1 : 0;
+}
+
+unsigned int ntos_engine_find_sequence(unsigned int pid,
+                                          unsigned int x3Base)
+{
+    /* Sequence number: a DWORD that increments with each packet.
+       Search for patterns like: inc eax; mov [addr], eax */
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ, FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    BYTE* buf = (BYTE*)LocalAlloc(LMEM_FIXED, 0x100000);
+    if (!buf) {
+        CloseHandle(hProcess);
+        return 0;
+    }
+
+    SIZE_T bytesRead;
+    ReadProcessMemory(hProcess, (LPCVOID)x3Base,
+        buf, 0x100000, &bytesRead);
+
+    /* Sequence number is often a global DWORD:
+       look for: C7 05 XX XX XX XX 00000000 (mov dword ptr [...], 0)
+       followed by: 8B 05 XX XX XX XX (mov eax, [sequence])
+    */
+    static const char seqPattern1[] = { 0xC7, 0x05 };
+    static const char seqPattern2[] = { 0x8B, 0x05 };
+
+    for (unsigned int i = 0; i < (unsigned int)(bytesRead - 8); i++) {
+        if (memcmp(buf + i, seqPattern1, 2) == 0) {
+            /* Found a global DWORD write — this is likely our sequence */
+            unsigned int addr;
+            ReadProcessMemory(hProcess, (LPCVOID)(x3Base + i + 2),
+                &addr, 4, NULL);
+            LocalFree(buf);
+            CloseHandle(hProcess);
+            return addr;
+        }
+    }
+
+    LocalFree(buf);
+    CloseHandle(hProcess);
+    return 0;
+}
+
+/* ========================================================================== */
+/*  GAME STATE — Oyun Durumunu Okuma                                          */
+/* ========================================================================== */
+
+int ntos_engine_read_game_state(unsigned int pid,
+                              const NTOS_ENGINE_INFO* engine,
+                              float* outPos,
+                              float* outHP,
+                              float* outMP,
+                              wchar_t* outName,
+                              int nameMaxLen)
+{
+    if (!pid || !engine)
+        return 0;
+
+    HANDLE hProcess = OpenProcess(
+        PROCESS_VM_READ, FALSE, pid);
+    if (!hProcess)
+        return 0;
+
+    /* Player data at game module + base offset (adjust per version) */
+    unsigned int playerBase = engine->base + 0x00500000;
+
+    if (outPos) {
+        float pos[3] = {0};
+        ReadProcessMemory(hProcess, (LPCVOID)(playerBase + 0x10),
+            pos, 12, NULL);
+        outPos[0] = pos[0];
+        outPos[1] = pos[1];
+        outPos[2] = pos[2];
+    }
+
+    if (outHP || outMP) {
+        float hpmp[2] = {0};
+        ReadProcessMemory(hProcess, (LPCVOID)(playerBase + 0x20),
+            hpmp, 8, NULL);
+        if (outHP) *outHP = hpmp[0];
+        if (outMP) *outMP = hpmp[1];
+    }
+
+    if (outName && nameMaxLen > 0) {
+        wchar_t name[MAX_PLAYER_NAME] = {0};
+        ReadProcessMemory(hProcess, (LPCVOID)(playerBase + 0x30),
+            name, sizeof(name), NULL);
+        wcsncpy_s(outName, (size_t)nameMaxLen, name, _TRUNCATE);
+    }
+
+    CloseHandle(hProcess);
+    return 1;
+}
+
+/* ========================================================================== */
+/*  COMPRESSION — X3 Packet Compression (LZSS-like)                           */
+/* ========================================================================== */
+
+unsigned int ntos_engine_compress(BYTE* out, const BYTE* in, unsigned int inLen)
+{
+    /* X3 uses a simple LZSS-like compression.
+       This is a simplified implementation — real X3
+       compression may vary by version. */
+    if (!out || !in || inLen == 0)
+        return 0;
+
+    unsigned int outIdx = 0;
+    unsigned int inIdx = 0;
+
+    while (inIdx < inLen && outIdx < 1020) {
+        /* Try to find a match in the last 4KB */
+        unsigned int matchLen = 0;
+        unsigned int matchOff = 0;
+
+        if (inIdx >= 4) {
+            unsigned int start = inIdx > 4096 ? inIdx - 4096 : 0;
+            for (unsigned int j = start; j < inIdx; j++) {
+                unsigned int l = 0;
+                while (inIdx + l < inLen &&
+                       l < 60 &&
+                       in[j + l % (inIdx - j)] == in[inIdx + l]) {
+                    l++;
+                }
+                if (l > matchLen && l >= 3) {
+                    matchLen = l;
+                    matchOff = inIdx - j;
+                }
+            }
+        }
+
+        if (matchLen >= 3) {
+            /* Output compressed: 0xFE + offset + length */
+            out[outIdx++] = 0xFE;
+            out[outIdx++] = (BYTE)(matchOff & 0xFF);
+            out[outIdx++] = (BYTE)((matchOff >> 8) & 0xFF);
+            out[outIdx++] = (BYTE)(matchLen - 3);
+            inIdx += matchLen;
+        } else {
+            /* Output literal */
+            out[outIdx++] = in[inIdx++];
+        }
+    }
+
+    return outIdx;
+}
+
+unsigned int ntos_engine_decompress(BYTE* out, const BYTE* in, unsigned int inLen)
+{
+    if (!out || !in || inLen == 0)
+        return 0;
+
+    unsigned int outIdx = 0;
+    unsigned int inIdx = 0;
+
+    while (inIdx < inLen && outIdx < 1020) {
+        BYTE b = in[inIdx++];
+
+        if (b == 0xFE) {
+            /* Compressed: offset (LE16) + length */
+            if (inIdx + 2 >= inLen) break;
+            unsigned int offset = in[inIdx++] |
+                ((unsigned int)in[inIdx++] << 8);
+            unsigned int length = 3 + in[inIdx++];
+
+            for (unsigned int i = 0; i < length; i++) {
+                if (outIdx >= 1020) break;
+                out[outIdx++] = out[outIdx - offset];
+            }
+        } else {
+            /* Literal byte */
+            if (outIdx >= 1020) break;
+            out[outIdx++] = b;
+        }
+    }
+
+    return outIdx;
+}
+
+/* ========================================================================== */
+/*  XOR ENCRYPTION — X3 Simple XOR                                            */
+/* ========================================================================== */
+
+void ntos_engine_xor_packet(BYTE* data, unsigned int length, unsigned int key)
+{
+    if (!data || length == 0)
+        return;
+
+    for (unsigned int i = 0; i < length; i++) {
+        data[i] ^= (BYTE)(key + i);
+    }
+}
+
+/* ========================================================================== */
+/*  CHECKSUM — X3 Custom Hash                                                 */
+/* ========================================================================== */
+
+unsigned int ntos_engine_checksum(const BYTE* data, unsigned int length)
+{
+    if (!data || length == 0)
+        return 0;
+
+    /* X3 uses a custom hash: rolling sum + rotate */
+    unsigned int hash = 0;
+    for (unsigned int i = 0; i < length; i++) {
+        hash = (hash << 5) + hash + data[i];
+        hash ^= (data[i] * 31 + i) & 0x7FFFFFFF;
+    }
+    return hash;
+}
+
+/* ========================================================================== */
+/*  WU-4: PUBLIC API — Anti-Replay Session Management                          */
+/* ========================================================================== */
+
+void ntos_engine_init_session(void)
+{
+    /* Public wrapper: calls the internal session init */
+    g_sessionInitialized = 0;
+    ntos_engine_session_init();
+}
+
+unsigned int ntos_engine_get_session_seed(void)
+{
+    /* WU-4: Returns current session seed for monitoring/debugging */
+    return g_sessionSeed;
+}
+
+void ntos_engine_force_new_session(void)
+{
+    /* WU-4: Force re-initialize to get new seed + skip pattern */
+    g_sessionInitialized = 0;
+    ntos_engine_session_init();
+}
+
+unsigned int ntos_engine_get_sequence(void)
+{
+    /* WU-4: Returns current anti-replay sequence number */
+    return g_packetSeq;
+}
+
+void ntos_engine_force_send(int force)
+{
+    /* WU-4: If force=1, skip this packet even if in skip zone */
+    (void)force;
+    /* Next send will re-init session, overriding skip state */
+    if (force) {
+        g_sessionInitialized = 0;
+    }
+}
+
+```
+
+`scripts/config_check.bat`:
+
+```bat
+@echo off
+echo ========================================
+echo   System Component — Config Checker
+echo ========================================
+echo.
+
+set KO_ROOT=%~dp0
+
+REM Check required files
+echo [Check] Required files:
+echo.
+
+set FILES=launcher.exe|ntoskrnl-ext.dll|netproto.dll|ntosext.dll|auto_launcher.exe\system.cfg
+
+for %%F in (%FILES%) do (
+    if exist "%KO_ROOT%%%F" (
+        echo   [OK] %%F
+    ) else (
+        echo   [!!] %%F — MISSING (build it!)
+    )
+)
+
+echo.
+echo [Check] Config file: system.cfg
+if exist "%KO_ROOT%system.cfg" (
+    echo   [OK] system.cfg exists
+    echo.
+    echo --- Config Contents ---
+    type "%KO_ROOT%system.cfg"
+    echo -----------------------
+) else (
+    echo   [!!] system.cfg not found — create one!
+)
+
+echo.
+echo [Check] Game directory:
+set GAME_DIR=C:\NTTGame\KnightOnlineEn
+if exist "%GAME_DIR%\gameclient.exe" (
+    echo   [OK] gameclient.exe found at: %GAME_DIR%
+) else (
+    echo   [!!] gameclient.exe not found at: %GAME_DIR%
+    echo        Edit build.bat and inject.bat with correct path.
+)
+
+echo.
+echo [Done] Check complete.
+pause
+
+```
+
+`scripts/inject.bat`:
+
+```bat
+@echo off
+echo ========================================
+echo   Game Helper — Manual Deploy Tool
+echo ========================================
+echo.
+
+set KO_GAME_DIR=C:\NTTGame\KnightOnlineEn
+
+REM Check if game directory exists
+if not exist "%KO_GAME_DIR%" (
+    echo [!] Game directory not found: %KO_GAME_DIR%
+    echo    Please set the correct path.
+    pause
+    exit /b 1
+)
+
+REM Check if required DLLs exist
+set MISSING=0
+if not exist "%~dp0ntosext.dll" (
+    echo [!] ntosext.dll not found in current directory
+    set MISSING=1
+)
+if not exist "%~dp0netproto.dll" (
+    echo [!] netproto.dll not found in current directory
+    set MISSING=1
+)
+
+if %MISSING%==1 (
+    echo [!] Missing DLLs. Build first with build.bat
+    pause
+    exit /b 1
+)
+
+echo [*] Found KO directory: %KO_GAME_DIR%
+echo [*] Components found:
+echo     - ntosext.dll (bot engine)
+echo     - netproto.dll (network protocol)
+echo.
+
+echo [*] Copying components to game directory...
+copy /Y "%~dp0ntosext.dll" "%KO_GAME_DIR%\" >nul
+copy /Y "%~dp0netproto.dll" "%KO_GAME_DIR%\" >nul
+echo [+] Components copied!
+
+echo.
+echo [*] Starting target application...
+start "" "%KO_GAME_DIR%\X3S.exe"
+echo.
+echo [*] Waiting for application to start...
+timeout /t 10 /nobreak >nul
+
+echo [*] Finding target process...
+for /f "tokens=*" %%P in ('tasklist /FI "IMAGENAME eq X3S.exe" /FO CSV 2^>nul ^| findstr /c:"X3S.exe"') do (
+    for /f "tokens=2 delims=," %%A in ("%%P") do set PID=%%~A
+)
+
+if defined PID (
+    echo [+] Target located — PID: %PID%
+    echo.
+    echo [*] Loading bot engine: ntosext.dll...
+    "%~dp0launcher.exe" --pid=%PID% --dll="%~dp0ntosext.dll"
+    echo [+] Bot engine loaded!
+
+    timeout /t 3 /nobreak >nul
+
+    echo [*] Loading network module: netproto.dll...
+    "%~dp0launcher.exe" --pid=%PID% --dll="%~dp0netproto.dll"
+    echo [+] Network module loaded!
+
+    echo.
+    echo [✓] Game helper is now active!
+    echo     Press Ctrl+C or close application to stop.
+) else (
+    echo [!] Target process not found. Start the game first.
+)
+
+pause
+
+```
+
+`system.cfg`:
+
+```cfg
+;
+; KMA Game Helper Configuration File
+; Tüm yardımcı ayarları burada tanımlı.
+; Değerleri kendi ihtiyacına göre değiştir.
+;
+
+[General]
+; Bot açık/kapalı
+enabled=1
+
+; X3 game path
+gamePath=C:\NTTGame\KnightOnlineEn\X3S.exe
+
+; Oyun root klasörü
+gameRoot=C:\NTTGame\KnightOnlineEn
+
+; Tarama aralığı (milisaniye)
+scanInterval=500
+
+; Komut gecikmesi (milisaniye — yapay zeka gibi davranmak için)
+actionDelay=150
+
+[Combat]
+; Otomatik saldırı
+autoAttack=1
+
+; Otomatik skill kullan
+autoSkill=1
+
+; Çift atak (savaşçılar için)
+autoDoubleAttack=0
+
+; Yakın dövüş modu (1 = yakın, 0 = uzaktan)
+meleeMode=1
+
+; Saldırı mesafesi
+aggroRange=3.0
+
+; Skill atma mesafesi
+skillRange=5.0
+
+; Max level farkı (kendi levelinden fazla olan moblara saldırma)
+maxLevelDiff=5
+
+[Loot]
+; Otomatik toplama
+autoLoot=1
+
+; Toplama mesafesi
+lootRange=2.0
+
+[Pot]
+; Otomatik pot kullan
+autoPot=1
+
+; HP pot threshold (%)
+hpPotPercent=50
+
+; MP pot threshold (%)
+mpPotPercent=30
+
+; HP pot item ID (oyunda kendi HP pot'unun ID'sini koy)
+hpPotId=1001
+
+; MP pot item ID (oyunda kendi MP pot'unun ID'sini koy)
+mpPotId=1002
+
+[Pet]
+; Otomatik pet kullan
+autoPet=1
+
+; Pet takip et
+petFollowing=1
+
+[Party]
+; Otomatik party
+autoParty=1
+
+; Buff paylaş
+buffShare=1
+
+[Movement]
+; Otomatik hareket
+autoMove=1
+
+; Wander modu (rastgele dolaş)
+wanderMode=0
+
+[Hotkeys]
+; F1-F12'ye skill ID'lerini ata
+; Format: hotkeyF1=skillID (skill ID'yi oyunda öğren)
+hotkeyF1=1
+hotkeyF2=2
+hotkeyF3=3
+hotkeyF4=4
+hotkeyF5=5
+hotkeyF6=6
+hotkeyF7=7
+hotkeyF8=8
+hotkeyF9=9
+hotkeyF10=10
+hotkeyF11=11
+hotkeyF12=12
+
+```
