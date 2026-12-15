@@ -4418,6 +4418,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/Rust-External-Source [External]
 - https://github.com/gmh5225/immortal-rust
 - https://github.com/IntelSDM/RustDMACheat [DMA]
+- https://github.com/pon-po/alkad_cheat [Internal Rust cheat DLL source for game clients without anti-cheat, written in C++ with game SDK classes, utility modules, and ESP features]
 
 > Game:Arma3
 - https://github.com/Skengdo/arma3-external-variable-manager
@@ -5601,6 +5602,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/cognis-digital/packpeek [Static C CLI packer/loader fingerprinter for UPX, ASPack, Themida, VMProtect, and others; entropy scoring with YARA and SARIF output]
 - https://github.com/cxlines/unicode_based_source_code_obsfucation_study_2026 [Reproducible ICRAS 2026 study comparing static Unicode diagnostics (D1–D3+, Ruff) for detecting Unicode-based Python source obfuscation on controlled and upstream corpora]
 - https://github.com/SerbianCharm/masterthesis_sast [Reproducible thesis artifact evaluating Joern, Cppcheck, and Clang Static Analyzer on NIST Juliet C cases under semantics-preserving obfuscation transforms]
+- https://github.com/emregungorr/android-obfuscation-wild-validation [Reproducible research dataset and validation scripts for method-level Android obfuscation detection evaluating Claude Opus 5.5 and manual labels on malware and benign apps]
 
 > Detection:Android root
 - https://github.com/rushiranpise/detection [Collection of Various Root Detection Apps for Android]
