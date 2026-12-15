@@ -564,6 +564,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jesspig/Game-Develop-Autopilot [An in-editor Model Context Protocol (MCP) server for Godot that enables AI agents to build scenes, playtest games, take screenshots, and read logs to iterate on game development directly]
 - https://github.com/gmh5225/vibe-blocks-mcp [MCP for Roblox Studio]
 - https://github.com/willy92wins/dayz-mcp [DayZ MCP server with 53 tools for mod build/run, server-authoritative world control, telemetry, and automated in-game testing]
+- https://github.com/zkonikishi/Minecraft-Server-MCP [面向 Minecraft Java 26.3/26.4 的 MCP 服务端与游戏运行库，允许 AI 智能体以玩家身份连接服务器、读取状态、交互及验证插件反馈]
 - https://github.com/snackbar92hypernova/quen-mcp [MCP server for agent-driven Witcher 3 mod dev and testing: reproducible sessions, in-game control, frame-time A/Bs, memory reads/patches, staged mods, and a SQLite result ledger]
 - https://github.com/rehan-remade/universal-modder [Agent skills, fal MCP, and um CLI for game recon, RE, mod building, and in-game verification]
 - https://github.com/laaielichter/reverseport [MCP server and CLI for agent-driven game RE: Godot packs, Unity IL2CPP, native/.NET via Ghidra/IDA/Hopper, build diffing, and cross-engine porting with parity checks]
@@ -824,6 +825,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/kirchesz/kiero2 [kiero v2 — locate Vulkan/D3D/OpenGL API method addresses at runtime; BYO hooking; Win/Linux/macOS]
 - https://github.com/klotzbrocken/MacShade [macOS ReShade 6.8 port with dyld interposing, MoltenVK/OpenGL/Metal injection bridges, and a SwiftUI per-game launcher]
 - https://github.com/ales-drnz/vocem-overlay [Linux in-game overlay via Vulkan implicit layer and OpenGL interposer]
+- https://github.com/Mumcord/ingame-overlay [Linux 平台下用 Rust 编写的游戏内覆盖层：包含 Vulkan 隐式层与 OpenGL LD_PRELOAD 钩子，以及一个用于传递图像的本地 IPC 通道]
 - https://github.com/sorche942/VkHook [Linux Vulkan implicit layer for OpenDLSS-NR (DLSS5) and ReShade chains with depth capture and an in-game ImGui overlay on native Vulkan and Wine/Proton titles]
 - https://github.com/blanec/cyberpunk-better-shaders [Vulkan implicit layer (VkLayer_callisto_spvswap) that hot-swaps Cyberpunk 2077 path-tracer ray-gen SPIR-V at load time via Proton on Linux]
 - https://github.com/labj1987/neural-forge [Neural Forge: A Rust Vulkan layer and settings GUI to run the DLSS 5 Neural Rendering model in Linux and Proton games by hooking the GPU render pipeline.]
@@ -932,6 +934,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/vroom-yay/flare-engine [Windows Cheat Engine–style memory scanner/editor with value freezes, Insight behavioral typing (HP, currency, ammo, position), marks/hotkeys, installer, and E2E self-test target]
 - https://github.com/HeathHowren/Pointer-Lab [Windows x64 user-mode memory scanner and debugger with pointer chains, disassembly, patching, and ImGui UI]
 - https://github.com/digital-dev/Apprentice [Open-source Windows game trainer and memory editor (Electron + C++ N-API) with value freezes, code patches, Mono/IL2CPP support, and .CT import/export]
+- https://github.com/Tinkes-Productions/Zazam [基于 Rust/Tauri 和 BepInEx/IL2CPP 的开源 Windows 单机与联机游戏修改器，内置百余款游戏现成功能与自动内存数值查找引擎]
 - https://github.com/JeanExtreme002/PyMemoryEditor [Pure-Python (ctypes) memory scanner/editor for Windows, Linux and macOS with value scans, pointer chains, a Qt UI and an MCP server]
 - https://github.com/highho/zero-scanner [Rust + egui offline Windows memory workbench with value/pointer/AOB scans, disasm, reversible patches, speedhack, Lua, Cheat Engine .CT tables, and a local MCP server for agents]
 - https://github.com/enes59255X/EnesMem [Windows x64 PyQt6 memory scanner and editor (ctypes + Rust-accelerated core) with AOB/UIV scans, pointer chains, watchlist, HWBP, and speedhack; packaged win64 releases]
@@ -3660,6 +3663,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 > Explore AntiCheat System:ACE
 - https://github.com/H3d9/sguard_limit
 - https://github.com/moeskia/fuckAce [Windows utility that throttles Tencent ACE (SGuard) processes via IDLE priority, last-CPU affinity, and EcoQoS to reduce anti-cheat overhead]
+- https://github.com/shiyi278314-eng/ACEThrottle [仅 43 KB 的免驻留开源 Windows 工具，通过 EcoQoS 和 CPU 亲和性一键限制腾讯 ACE 反作弊 (SGuard64) CPU/IO/内存占用以缓解游戏卡顿与掉帧]
 - https://github.com/rogxo/ReadPhys
 - https://github.com/libtersafe/dfm_android_unicorn [Coordinate Decryption (Android ARM64)]
 - https://github.com/wwweeeqqu/honor-of-kings-RE-research [Honor of Kings mobile RE: KernelPatch KPM reads, Tencent ACE analysis, IL2CPP/native notes]
