@@ -2001,6 +2001,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DerekSelander/dynadump [A runtime ObjC class-dump]
 - https://github.com/LaurieWired/Malimite [Malimite is an iOS and macOS decompiler designed to help researchers analyze and decode IPA files and Application Bundles]
 - https://github.com/azw413/Glass [IPA/Mach-O: fat slice selection, Info.plist, Frameworks disassembly, CFG, xref; AArch64 native RE in the same bundle workflow as Android]
+- https://github.com/joranemla/hotd0g-files [An iOS file browser, application data manager, and local web server built on the hotd0g sandbox escape, requiring no jailbreak or kernel exploit.]
 
 > IOS App Packaging
 - https://github.com/AloneMonkey/frida-ios-dump [Frida-based tool to pull decrypted IPAs from jailbroken iOS devices over USB SSH, with parallel module downloads and Frida 17 bridge support]
@@ -5071,6 +5072,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ggb7891666/gediaoAC [Minecraft 1.8.8 Spigot/Paper lightweight HvH server-side anti-cheat plugin written in Java, checking reach, CPS, speed, flight, velocity, and packet anomalies.]
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
 - https://github.com/luisrenatomkt/AntiCheatDetector [A client-side Minecraft Forge 1.8.9 mod that models nearby players and flags combat and movement cheats using motion heuristics and suspicion decay.]
+- https://github.com/JPalgo/miniac-anticheat [Experimental server-side anti-cheat for Paper MC 1.21 with vanilla-physics prediction and a Netty packet guard.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
@@ -6049,6 +6051,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/RemiPelloux/OpenSw [Open-source Android ARM64 Switch emulator (Eden-based) with Vulkan rendering, per-game profiles, and live cheat support]
 - https://github.com/enjoyerofslop/droidplay-core [nxnative-based engine and DroidPlay toolchain to run Switch and Switch 2 games natively on arm64 Android via Vulkan; MIT, BYO dumps and prod.keys]
 - https://github.com/jhaizhou-ops/s2arm [Switch and Switch 2 game emulator and static recompiler for iOS, macOS, and Android using Vulkan and Metal.]
+- https://github.com/nvd123-YT/SwitchRecomp-Launcher [A general Nintendo Switch game launcher and static recompiler wrapper for macOS, Windows, and Linux.]
 - https://github.com/NspxMiguel/NXbox [Experimental UWP port of Eden running Switch emulation on Xbox Series X|S (ARM64 JIT, OpenGL on D3D12 via Mesa)]
 - https://github.com/niakw/ProsperoEden-Encore [Eden-based Switch (NS1/NS2) emulator homebrew for PS5 FW 13.60 with Vulkan/OpenGL, Dynarmic JIT, per-game profiles, and TV-first DualSense launcher]
 - https://github.com/CTCaer/hekate [A GUI based Nintendo Switch Bootloader]
