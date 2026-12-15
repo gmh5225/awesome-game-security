@@ -3659,6 +3659,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/XignCode3-bypass-alternative
 - https://github.com/gmh5225/XignCode3-bypass
 - https://github.com/miyakejima/xigncode3-blackdesert [Full-pipeline static reconstruction and security-property analysis of XIGNCODE3 on Black Desert]
+- https://github.com/ozandurmus/KMA [A Knight Online automation bot and framework with a DLL injector and XIGNCODE3 (xhunter1) anti-cheat bypass components]
 
 > Explore AntiCheat System:ACE
 - https://github.com/H3d9/sguard_limit
