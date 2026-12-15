@@ -96,4 +96,5 @@
 - 2026-12-15: Ingested description:buptanswer/LeftUsbGuard, created left-usb-guard entity, updated game-tools and input-provenance concepts
 - 2026-12-15: Ingested readme:categories, updated Anti-Cheat metrics to 1059 across compiled-wiki, resource-selection, and index.md
 - 2026-12-15: Ingested description:vipclient/SPARTA-SSCheck, created sparta-sscheck entity, updated anti-screenshot-capture concept and anti-cheat overview
+- 2026-12-15: Ingested description:PotFasterFiji/ZyGuard, created zyguard entity, updated detector-operations concept and anti-cheat overview
 

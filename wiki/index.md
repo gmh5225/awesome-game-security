@@ -4969,6 +4969,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk-MyInjector](entities/zygisk-myinjector.md) — Zygisk injector module (C/C++/Java; kernel-level modding / asset pipeline; Cheat Magisk)
 - [ZygiskOnKernelSU](entities/zygisk-on-kernelsu.md) — standalone Zygisk runtime for KernelSU; API-compatible; can replace Magisk built-in Zygisk; KernelSU/Magisk/APatch notes (Dr-TSNG; Run Zygisk on KernelSU)
 - [Zygisk_mod](entities/zygisk-mod.md) — standalone Zygisk runtime interface (Kotlin + native); KernelSU/APatch/Magisk; alternative module-loading path when built-in or closed Zygisk stacks unavailable (Admirepowered; Standalone implementation of Zygisk)
+- [ZyGuard](entities/zyguard.md) — Windows client-side Minecraft JVMTI anti-cheat scanner for memory, thread, constant-pool, class-loader, injected native code, process hooks, and mouse-button macro timing (PotFasterFiji; Anti Cheat / game:minecraft)
 - [ZyvenAntiCheat](entities/zyven-anticheat.md) — Paper/Bukkit 1.21 server-side AC plugin (Java/Maven; movement/combat/mining/vehicle/utility checks; violation levels; line-of-sight hiding, decoy entities, client-only bait blocks vs ESP/freecam; orglatis-a11y; Anti Cheat / game:minecraft)
 
 ## Sources
@@ -5029,6 +5030,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [PEVsufferer/ViceSuite](entities/vicesuite.md)
 - [PhysX SDK](entities/physx-sdk.md)
 - [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md)
+- [PotFasterFiji/ZyGuard](entities/zyguard.md)
 - [mathildehighbrow1050/ps-mtp-explorer](entities/ps-mtp-explorer.md)
 - [QNX](entities/qnx.md)
 - [CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)](entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md)
