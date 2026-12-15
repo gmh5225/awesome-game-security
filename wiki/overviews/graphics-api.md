@@ -11,6 +11,7 @@ sources:
   - wiki/sources/descriptions/PEVsufferer__ViceSuite.md
   - wiki/sources/descriptions/labj1987__neural-forge.md
   - wiki/sources/descriptions/roihan123__zerohair.md
+  - wiki/sources/descriptions/Mumcord__ingame-overlay.md
 updated: 2026-12-15
 confidence: high
 ---
@@ -25,7 +26,7 @@ Graphics APIs provide the interface between software applications and graphics h
 *   **OpenGL:** A cross-platform, cross-language API for rendering 2D and 3D vector graphics. Subcategories include: Guide, Source, and Hook.
     *   **OpenGL Hooks:** Intercepting OpenGL calls for custom rendering or post-processing (e.g., `bruhmoment21/UniversalHookX`, `ASDAlexander77/opengl32_enhancer`).
 *   **Vulkan:** A low-overhead, cross-platform 3D graphics and compute API, offering more direct control over GPU hardware. Subcategories include: Guide, API, and Hook.
-    *   **Vulkan Hooks:** Techniques for hooking Vulkan API calls, often used for overlays, post-processing, or shader modification. Notable implementations include Vulkan layers like [[entities/vkhook | VkHook]] for OpenDLSS-NR post-processing, and [[entities/neural-forge | Neural Forge]], which executes NVIDIA's DLSS 5 neural-rendering network locally via a Rust Vulkan layer, hooking custom Proton copies to process frames before upscaling. (source: wiki/sources/descriptions/labj1987__neural-forge.md) Other examples include `Rebzzel/kiero`, `kirchesz/kiero2`, `ales-drnz/vocem-overlay`, `blanec/cyberpunk-better-shaders`, `bruhmoment21/UniversalHookX`, and `gmh5225/Vulkan-Hook`.
+    *   **Vulkan Hooks:** Techniques for hooking Vulkan API calls, often used for overlays, post-processing, or shader modification. Notable implementations include Vulkan layers like [[entities/vkhook | VkHook]] for OpenDLSS-NR post-processing, and [[entities/neural-forge | Neural Forge]], which executes NVIDIA's DLSS 5 neural-rendering network locally via a Rust Vulkan layer, hooking custom Proton copies to process frames before upscaling. (source: wiki/sources/descriptions/labj1987__neural-forge.md) Other examples include `Rebzzel/kiero`, `kirchesz/kiero2`, `ales-drnz/vocem-overlay`, `blanec/cyberpunk-better-shaders`, `bruhmoment21/UniversalHookX`, `gmh5225/Vulkan-Hook`, and Linux-specific Vulkan layer and OpenGL hooking frameworks such as [[entities/mumcord-ingame-overlay | mumcord-ingame-overlay]] (Mumcord; Rust; Vulkan implicit layer + OpenGL LD_PRELOAD hook; abstract Unix sockets IPC; non-blocking render thread). (source: wiki/sources/descriptions/Mumcord__ingame-overlay.md)
 
 ## Rendering
 The process of generating an image from a model, often involving stages like geometry processing, rasterization, and shading. Security concerns arise when rendering pipelines are manipulated to gain unfair advantages, for example, by modifying shaders or rendering parameters. NitricAcidDev's Omega-VI is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR for graphics enhancement. Sample links include:
