@@ -37,6 +37,7 @@ sources:
   - wiki/sources/descriptions/Talha-12462__dlan.md
   - wiki/sources/descriptions/AlbertCodex__kry-identity-shield.md
   - wiki/sources/descriptions/JPalgo__miniac-anticheat.md
+  - wiki/sources/descriptions/shiyi278314-eng__ACEThrottle.md
 updated: 2026-12-15
 confidence: high
 ---
@@ -80,3 +81,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 
 ## Analysis and Bypass
 Reverse engineering and analysis frameworks are often used by cheat developers to understand anti-cheat mechanisms and develop bypasses. This creates a continuous cat-and-mouse game between anti-cheat developers and cheat creators. Anti-cheat analysis frameworks and open-source anti-cheat systems contribute to this ongoing research, including methods for stress testing anti-cheat systems.
+
+### Resource Throttling and Mitigation
+Intrusive anti-cheat clients running with high system privileges can consume significant CPU, disk I/O, and memory resources, leading to in-game stuttering and performance drops. To mitigate these performance issues, users and researchers employ specialized Windows utilities to restrict the anti-cheat resource footprint:
+*   **EcoQoS and Thread Affinity Throttling:** Windows-based utilities target Tencent's Anti-Cheat Expert (ACE) / SGuard processes to lower scheduling, disk, and memory priorities. For instance, [[fuck-ace]] (moeskia) dynamically applies idle priority, last-logical-CPU affinity, and EcoQoS to SGuard processes (source: wiki/sources/descriptions/moeskia__fuckAce.md). Similarly, [[acethrottle]] (shiyi278314-eng) uses Windows Image File Execution Options (IFEO) and Task Scheduler background daemons to automatically and persistently limit SGuard64 resource footprint and boost game processes (source: wiki/sources/descriptions/shiyi278314-eng__ACEThrottle.md).
