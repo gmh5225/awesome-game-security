@@ -5060,6 +5060,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/satyam0N/free-minecraft-anticheat-plugin [Free Minecraft AntiCheat plugin with 27 checks.]
 - https://github.com/ltxac/ltx-fivem-anticheat [Server-side anti-cheat for FiveM (QBCore, Qbox, ESX).]
 - https://github.com/GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4 [CheatSweep: a security analysis utility to detect cheats, injectors, and unauthorized modifications in games like CS1.6, CS2, and Minecraft.]
+- https://github.com/vipclient/SPARTA-SSCheck [Counter-Strike 1.6 AMX Mod X server-side anti-cheat plugin that detects Anti-Screenshot cheats using automated snapshots and video validation.]
 - https://github.com/tankol2015-hue/Delta-Anticheat-CS2 [A custom ring-3 user-mode anti-cheat and logger for Counter-Strike 2 that scans processes for unauthorized memory access, DLL injection, and manual-mapped cheats.]
 - https://github.com/luyuwang957-stack/guardac-minecraft-anti-enhancement [Server-side integrity enforcement and detection anti-cheat system specifically for Minecraft.]
 - https://github.com/jessesmithkind321-dev/Volcano-AC-Core [An open-source anti-cheat detector for Roblox.]
