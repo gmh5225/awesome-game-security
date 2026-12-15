@@ -92,4 +92,5 @@
 - 2026-12-14: Ingested description:fayzullayev1s/multiplatform, created multiplatform entity, updated mobile-security and emulation overviews
 - 2026-12-15: Ingested description:roihan123/zerohair, created zerohair entity, updated game-tools concept and graphics-api overview
 - 2026-12-15: Ingested description:daheung/Argus, created argus entity, updated anti-cheat overview and kernel-callbacks concept
+- 2026-12-15: Ingested description:buptanswer/LeftUsbGuard, created left-usb-guard entity, updated game-tools and input-provenance concepts
 

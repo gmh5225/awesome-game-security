@@ -5,6 +5,7 @@ topics: [game-development, game-hacking]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/roihan123__zerohair.md
+  - wiki/sources/descriptions/buptanswer__LeftUsbGuard.md
 updated: 2026-12-15
 confidence: medium
 ---
@@ -33,3 +34,4 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   `spyder`: Greybel multi-purpose in-game toolkit for Grey Hack.
 *   [[valorant-roomlens-contributors]]: Local on-screen OCR utility to quickly identify and copy in-game room codes from gameplay or video feeds without anti-cheat interaction. (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)
 *   [[entities/zerohair | ZeroHair]]: Anti-cheat-safe, zero-idle-CPU custom crosshair overlay and reticle customizer for Windows written in native Rust with no DLL injection or game hooks. (source: wiki/sources/descriptions/roihan123__zerohair.md)
+*   [[entities/left-usb-guard | LeftUsbGuard]]: A lightweight, zero-dependency Windows physical USB port health monitor and anti-cheat-safe mouse polling rate diagnostics utility utilizing Win32 APIs and Foreground Raw Input to avoid global hooks. (source: wiki/sources/descriptions/buptanswer__LeftUsbGuard.md)

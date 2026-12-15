@@ -16,7 +16,8 @@ sources:
   - wiki/sources/descriptions/eric-rolph__serverless-time-trial-racing-game.md
   - wiki/sources/descriptions/KoJesko__PlasmaTrack-Dev.md
   - wiki/sources/descriptions/irev1ak1n__mobile-anticheat-research.md
-updated: 2026-12-07
+  - wiki/sources/descriptions/buptanswer__LeftUsbGuard.md
+updated: 2026-12-15
 confidence: high
 ---
 
@@ -100,6 +101,8 @@ VTC haul tracker [[plasmatrack-dev]] treats SCS/TruckersMP telemetry chunks uplo
 
 On Android, accessibility **`dispatchGesture`** injections produce **platform-synthesized** touch streams distinct from physical digitizer samples—record MotionEvent flag fields, virtual device ID, tool type, and **InputManager** cross-checks before treating taps as **client-reported** HID-equivalent evidence. Case study [[mobile-anticheat-research]] pairs an overlay auto-fire PoC with defender-side enumeration, blocking, and injected-vs-real touch benchmarks for validation experiments (no game memory access). (source: wiki/sources/descriptions/irev1ak1n__mobile-anticheat-research.md)
 
+Windows diagnostics utilities such as [[entities/left-usb-guard | LeftUsbGuard]] assess mouse polling rates and sub-tick interval metrics on local devices using standard **Foreground Raw Input** to keep telemetry collection entirely passive and avoid global Win32 hooks that trigger competitive game anti-cheat filters—label these hardware interval reports as **client-reported** diagnostics with high measurement precision but separate from in-game input interpretation. (source: wiki/sources/descriptions/buptanswer__LeftUsbGuard.md)
+
 ## Related
 
-[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[mobile-anticheat-research]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[overviews/mobile-security]]
+[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[mobile-anticheat-research]] · [[entities/left-usb-guard]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[overviews/mobile-security]]
