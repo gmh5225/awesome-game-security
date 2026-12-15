@@ -1075,6 +1075,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/xshxdex98/OpenMCM2 [Native Motocross Madness 2 rebuild: Ghidra export/relink harness, retail section verification, and integrated OpenGL renderer]
 - https://github.com/pablocpas/OpenCMR2 [Native SDL3/Vulkan/Metal port of Colin McRae Rally 2.0 from the CMR2Decomp decompilation; cross-platform replacement of legacy DirectX APIs]
 - https://github.com/PipeKnight/drig-race-driver [Open-source Rust/Bevy/Vulkan reimplementation of Race Driver: GRID (2008) via game decompilation and preservation]
+- https://github.com/AngeloAscheri/mario-tennis-fever-recomp [Static recompilation of Mario Tennis Fever (Nintendo Switch 2) into a native PC program, showcasing advanced binary translation and reverse-engineering techniques]
 - https://github.com/ironsniper1/izzys-quest-decomp [Source-level Win16 decompilation of Izzy's Quest for Olympic Gold into portable C99 with Windows 10/11 port, script toolchain, and regression tests—BYO game assets]
 - https://github.com/imjustadudegamer/Provenance-Elite-Force-II-decomp-Android-linux [Unofficial Android/Linux port of Star Trek: Voyager — Elite Force II (de-MOHAAd id Tech 3, GLES 3.2/Vulkan); no game data]
 - https://github.com/aspctt/scvk [Native Vulkan renderer DLL for SimCity 4 that replaces the legacy DirectX 7 path via the GZCOM plugin driver interface]
@@ -1358,6 +1359,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/sodareverse/TDE
 - https://github.com/ergrelet/themida-unmutate
 - https://github.com/ergrelet/unlicense [Dynamic unpacker and import fixer for Themida/WinLicense 2.x and 3.x]
+- https://github.com/TopSoftdeveloper/UnpackThemida [Dynamic Themida unpacker and import fixer for Themida and WinLicense 2.x and 3.x, supporting automated import resolution and reconstruction]
 - https://github.com/x86rc/unthemidator [Static Themida/Code Virtualizer/WinLicense (v3–v4) unpacker with IAT restoration, VM identification, and full PE rebuild without executing the protected binary]
 - https://github.com/DimaReverse/nuitka-themida-unpacker [Two-stage unpacking pipeline that chains Themida/WinLicense dynamic unpacking (unlicense) with Nuitka onefile KAX/KAY static extraction]
 - https://github.com/Hendi48/Magicmida [Themida auto-unpacker for 32/64-bit apps with dump and section restore helpers]
@@ -3574,6 +3576,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Helyosfer/fortnite-arch [Setup guide and configuration helper to run Fortnite on plain Arch Linux using CachyOS's signed kernel for Easy Anti-Cheat Linux v2 compliance]
 - https://github.com/CrowOfTheNorth/nv-guardian [Fedora KDE tray app that installs and updates Universal Blue–signed NVIDIA drivers so Easy Anti-Cheat titles run with Secure Boot enabled]
 - https://github.com/mattgrass2001-bit/tgos [Linux gaming OS based on Bazzite with measured boot and TPM attestation to meet Easy Anti-Cheat Linux v2 requirements]
+- https://github.com/Crafer32/EasyAntiCheat-nosystemd [Compatibility shims and socket-activation wrappers that emulate Epic's systemd-based Easy Anti-Cheat v2 service on non-systemd Linux distributions like Void Linux, Devuan, and Artix]
 - https://github.com/Sinclairq/hiearchy-eac [Integrity Checks]
 - https://github.com/Rat431/EAC_Emu [Simple EasyAntiCheat x64 emulator]
 - https://github.com/xBrunoMedeiros/eac-overlay [EAC Overlay]
@@ -4609,6 +4612,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ComptrollerFaucets/throw-an-egg-into-space-helper-rbx-2026 [Undetected cheat for Throw An Egg Into Space (Roblox) with automation, ESP, and anti-AFK.]
 - https://github.com/ComptrollerFaucets/dandys-world-helper-2026 [Undetected cheat for Dandy's World (Roblox) with auto-farming, ESP, and anti-AFK.]
 - https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
+- https://github.com/rebroin111/KazyalCheat.roblox.visuals [A Lua cheat script for Block PVP on Roblox, compatible with executors like Delta, featuring AimLock, TriggerBot, ESP, hitboxes, and an in-game radar]
 
 ## Anti Cheat
 > Guide
