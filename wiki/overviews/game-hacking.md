@@ -23,7 +23,8 @@ sources:
   - wiki/sources/descriptions/PEVsufferer__ViceSuite.md
   - wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md
   - wiki/sources/descriptions/hammackj__eqwire.md
-updated: 2026-12-14
+  - wiki/sources/descriptions/ozandurmus__KMA.md
+updated: 2026-12-15
 confidence: high
 ---
 
@@ -54,7 +55,7 @@ Common game cheats include:
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
 *   **Valheim Mod RU**: A bilingual Cheat Engine table collection and graphical in-game cheat mod menu (Runic Shield of Valhalla) loaded via `version.dll` proxy injection for the survival game Valheim. [[valheim-mod-ru]] (source: wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md)
-*   **Game Automation and Pixel Bots:** Automating gameplay loops (such as fishing or routine actions) using computer-vision and pixel-scanning techniques without modifying game memory. For example, [[patnagle]] implements an external, memory-free World of Warcraft fishing bot in C# using Avalonia UI and simulated Win32 inputs. (source: wiki/sources/descriptions/Lunat1q__PatNagle.md)
+*   **Game Automation and Pixel Bots:** Automating gameplay loops (such as fishing or routine actions) using computer-vision and pixel-scanning techniques without modifying game memory. For example, [[patnagle]] implements an external, memory-free World of Warcraft fishing bot in C# using Avalonia UI and simulated Win32 inputs. (source: wiki/sources/descriptions/Lunat1q__PatNagle.md) Alternatively, memory-based automation bots utilize DLL injection and low-level Win32 memory reads/writes to interact directly with the game client; for example, [[kma]] (ozandurmus) is a C-based DLL injection and MMORPG bot framework for *Knight Online* featuring auto-battle, auto-looting, and auto-potion mechanics (source: wiki/sources/descriptions/ozandurmus__KMA.md).
 *   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.
 *   **Custom Launchers / Game Modification Tools:** Tools that allow users to launch modified versions of games or apply custom patches and alterations.
 
