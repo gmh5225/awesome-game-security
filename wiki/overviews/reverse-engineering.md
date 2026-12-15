@@ -17,7 +17,7 @@ sources:
   - wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md
   - wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md
   - wiki/sources/descriptions/lab313ru__ida_leftovers.md
-updated: 2026-12-14
+updated: 2026-12-15
 confidence: medium
 ---
 # Reverse Engineering

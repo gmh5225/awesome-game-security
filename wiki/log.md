@@ -108,4 +108,5 @@
 - 2026-12-15: Ingested description:nvd123-YT/SwitchRecomp-Launcher, created switchrecomp-launcher entity, updated emulation overview and static-runtime-evidence concept
 - 2026-12-15: Ingested description:Mumcord/ingame-overlay, created mumcord-ingame-overlay entity, updated present-hook concept and graphics-api overview
 - 2026-12-15: Ingested description:pon-po/alkad_cheat, created alkad-cheat entity, updated il2cpp and present-hook concepts
+- 2026-12-15: Ingested readme:categories, updated Cheat metrics to 3361, Anti-Cheat to 1063, and Xbox to 15 across compiled-wiki, resource-selection, overviews, and index.md
 

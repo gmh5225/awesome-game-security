@@ -15,7 +15,7 @@ sources:
   - wiki/sources/descriptions/mokshprogamerz2__simple-anticheat.md
   - wiki/sources/descriptions/Nelaric__UnrealModFramework.md
   - wiki/sources/descriptions/saschb2b__open-work-work.md
-updated: 2026-12-14
+updated: 2026-12-15
 confidence: high
 ---
 
