@@ -1,0 +1,3736 @@
+Project Path: arc_shiyi278314-eng_ACEThrottle_36i3dt1g
+
+Source Tree:
+
+```txt
+arc_shiyi278314-eng_ACEThrottle_36i3dt1g
+├── ACEThrottle.cs
+├── Installer.cs
+├── LICENSE
+├── README.md
+├── SHA256SUMS.txt
+├── assets
+├── manifest.xml
+├── 使用教程.html
+└── 使用教程与注意事项.md
+
+```
+
+`ACEThrottle.cs`:
+
+```cs
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32;
+
+[assembly: AssemblyTitle("ACEThrottle")]
+[assembly: AssemblyDescription("ACE anti-cheat resource throttle")]
+[assembly: AssemblyProduct("ACEThrottle")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
+
+namespace ACEThrottle
+{
+    internal static class Program
+    {
+        private const string IfeoBase = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options";
+        private const string UninstallRegPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ACEThrottle";
+        private const string TaskName = "ACEThrottle";
+        private const string TaskXmlName = "ACEThrottle.task.xml";
+        private const string LogName = "watcher.log";
+        private const string DaemonMutexName = @"Global\ACEThrottle_Daemon_Mutex";
+
+        // 保底全量复检间隔（毫秒）：仅在状态漂移或超时后才发起跨进程写调用
+        private const int ReapplyFallbackMs = 30000;
+
+        // ACE 反作弊精确名单（统一小写、不含 .exe）
+        private static readonly string[] AceExactNoExt = new[]
+        {
+            "sguard64",
+            "sguardsvc64",
+            "ace-tray",
+            "ace-service64",
+        };
+
+        // 写入 IFEO 的 ACE 进程（CPU=Idle(1), IO=VeryLow(0)）
+        private static readonly string[] AceExesForIfeo = new[]
+        {
+            "SGuard64.exe",
+            "SGuardSvc64.exe",
+            "ACE-Tray.exe",
+            "ACE-Service64.exe",
+        };
+
+        // 游戏进程（与 FuckACE v1.3.4 名单一致）：写入 CPU=High(3), IO=High(3)
+        private static readonly string[] GameExes = new[]
+        {
+            "DeltaForceClient-Win64-Shipping.exe",
+            "VALORANT-Win64-Shipping.exe",
+            "League of Legends.exe",
+            "ABInfinite-Win64-Shipping.exe",
+            "discovery.exe",
+            "NZFuture-Win64-Shipping.exe",
+            "crossfire.exe",
+            "DNF.exe",
+            "NRC-Win64-Shipping.exe",
+            "Client-Win64-Shipping.exe",
+            "PathOfExile.exe",
+            "PathOfExileSteam.exe",
+            "TheDivision2.exe",
+            "Endfield.exe",
+            "Calabiyau-Win64-Shipping.exe",
+            "NBA2KOL2.exe",
+            "CFHD.exe",
+            "CFHD-The10thZone.exe",
+        };
+
+        // 部署到 Program Files（仅 SYSTEM / Administrators 可写，防止低权限用户替换 exe 提权）
+        private static string DeployDir
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ACEThrottle");
+            }
+        }
+
+        // 旧版 v1.0 部署目录（卸载或升级时顺手清理）
+        private static string LegacyDeployDir
+        {
+            get
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "ACEThrottle");
+            }
+        }
+
+        private static string DeployedExe { get { return Path.Combine(DeployDir, "ACEThrottle.exe"); } }
+        private static string LogPath { get { return Path.Combine(DeployDir, LogName); } }
+
+        private sealed class PidTrack
+        {
+            public long LastApplyTick;
+            public string LastState;
+        }
+
+        private static int Main(string[] args)
+        {
+            try { Console.OutputEncoding = Encoding.UTF8; } catch { }
+
+            string mode = "install";
+            int startIdx = 0;
+            if (args.Length > 0 && !args[0].StartsWith("--cores", StringComparison.OrdinalIgnoreCase) &&
+                !args[0].Equals("--no-game-boost", StringComparison.OrdinalIgnoreCase))
+            {
+                mode = args[0].ToLowerInvariant();
+                startIdx = 1;
+            }
+
+            bool noGameBoost = false;
+            string coresSpec = null;
+
+            for (int i = startIdx; i < args.Length; i++)
+            {
+                string a = args[i];
+                if (a.Equals("--no-game-boost", StringComparison.OrdinalIgnoreCase))
+                {
+                    noGameBoost = true;
+                }
+                else if (a.Equals("--cores", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (i + 1 >= args.Length)
+                    {
+                        Console.WriteLine("参数错误: --cores 缺少核心列表（例如 --cores 14,15 或 --cores last）");
+                        return 1;
+                    }
+                    coresSpec = args[++i];
+                }
+                else if (a.StartsWith("--cores=", StringComparison.OrdinalIgnoreCase))
+                {
+                    coresSpec = a.Substring("--cores=".Length);
+                }
+                else
+                {
+                    Console.WriteLine("未知参数: " + a);
+                    PrintUsage();
+                    return 1;
+                }
+            }
+
+            switch (mode)
+            {
+                case "install":
+                case "--install":
+                case "-i":
+                    return Install(noGameBoost, coresSpec);
+                case "uninstall":
+                case "--uninstall":
+                case "-u":
+                    return Uninstall();
+                case "status":
+                case "--status":
+                case "-s":
+                    return Status();
+                case "daemon":
+                case "--daemon":
+                    return Daemon(coresSpec);
+                case "help":
+                case "--help":
+                case "-h":
+                case "/?":
+                    PrintUsage();
+                    return 0;
+                default:
+                    PrintUsage();
+                    return 1;
+            }
+        }
+
+        private static void PrintUsage()
+        {
+            Console.WriteLine("ACEThrottle v1.1 - 一次性部署的 ACE 反作弊资源限制工具");
+            Console.WriteLine("用法:");
+            Console.WriteLine("  ACEThrottle.exe [install] [--no-game-boost] [--cores 14,15|last]");
+            Console.WriteLine("  ACEThrottle.exe status");
+            Console.WriteLine("  ACEThrottle.exe uninstall");
+            Console.WriteLine();
+            Console.WriteLine("选项:");
+            Console.WriteLine("  --no-game-boost     仅限制 ACE 进程，不修改 18 个游戏的 IFEO 优先级");
+            Console.WriteLine("  --cores <列表>      指定 ACE 绑定的逻辑核心（如 14,15；默认 last 即最后逻辑核心）");
+        }
+
+        // ---------------- 核心掩码解析 ----------------
+
+        private static bool TryResolveAffinityMask(string coresSpec, int totalCores, out UIntPtr mask, out string desc, out string error)
+        {
+            mask = UIntPtr.Zero;
+            desc = "off";
+            error = null;
+
+            if (totalCores <= 1)
+            {
+                desc = "off(single-core)";
+                return true;
+            }
+
+            if (string.IsNullOrEmpty(coresSpec) || coresSpec.Equals("last", StringComparison.OrdinalIgnoreCase))
+            {
+                if (totalCores > 64)
+                {
+                    desc = "off(>64cores)";
+                    return true;
+                }
+                int last = totalCores - 1;
+                mask = new UIntPtr(1UL << last);
+                desc = "core" + last;
+                return true;
+            }
+
+            if (coresSpec.Equals("none", StringComparison.OrdinalIgnoreCase) || coresSpec.Equals("off", StringComparison.OrdinalIgnoreCase))
+            {
+                desc = "off";
+                return true;
+            }
+
+            string[] parts = coresSpec.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+            {
+                error = "核心列表为空";
+                return false;
+            }
+
+            ulong bits = 0;
+            List<int> parsed = new List<int>();
+            foreach (string raw in parts)
+            {
+                int idx;
+                if (!int.TryParse(raw.Trim(), out idx) || idx < 0 || idx >= totalCores || idx >= 64)
+                {
+                    error = string.Format("无效核心编号 '{0}'（当前逻辑核心范围 0-{1}，上限 63）", raw.Trim(), Math.Min(totalCores - 1, 63));
+                    return false;
+                }
+                ulong bit = 1UL << idx;
+                if ((bits & bit) == 0)
+                {
+                    bits |= bit;
+                    parsed.Add(idx);
+                }
+            }
+
+            parsed.Sort();
+            mask = new UIntPtr(bits);
+            StringBuilder sb = new StringBuilder("cores:");
+            for (int i = 0; i < parsed.Count; i++)
+            {
+                if (i > 0) sb.Append(',');
+                sb.Append(parsed[i]);
+            }
+            desc = sb.ToString();
+            return true;
+        }
+
+        // ---------------- 安装 / 卸载 / 状态 ----------------
+
+        private static bool IsAdmin()
+        {
+            try
+            {
+                using (WindowsIdentity id = WindowsIdentity.GetCurrent())
+                {
+                    WindowsPrincipal p = new WindowsPrincipal(id);
+                    return p.IsInRole(WindowsBuiltInRole.Administrator);
+                }
+            }
+            catch { return false; }
+        }
+
+        private static int Install(bool noGameBoost, string coresSpec)
+        {
+            if (!IsAdmin())
+            {
+                Console.WriteLine("需要管理员权限。请右键以管理员身份运行。");
+                return 2;
+            }
+
+            int totalCores = GetCoreCount();
+            UIntPtr testMask;
+            string affDesc, affErr;
+            if (!TryResolveAffinityMask(coresSpec, totalCores, out testMask, out affDesc, out affErr))
+            {
+                Console.WriteLine("参数错误: " + affErr);
+                return 1;
+            }
+
+            Console.WriteLine("== 1/4 写入注册表优先级 (IFEO PerfOptions) ==");
+            foreach (string exe in AceExesForIfeo)
+            {
+                string err = SetPerfOptions(exe, 1, 0);
+                Console.WriteLine("  {0}: CPU=Idle(1), IO=VeryLow(0){1}", exe, err == null ? "" : "  [失败: " + err + "]");
+            }
+            if (!noGameBoost)
+            {
+                foreach (string exe in GameExes)
+                {
+                    string err = SetPerfOptions(exe, 3, 3);
+                    Console.WriteLine("  {0}: CPU=High(3), IO=High(3){1}", exe, err == null ? "" : "  [失败: " + err + "]");
+                }
+            }
+            else
+            {
+                Console.WriteLine("  已跳过游戏进程优先级提升 (--no-game-boost)");
+            }
+
+            Console.WriteLine("== 2/4 部署后台程序 ==");
+            try
+            {
+                Directory.CreateDirectory(DeployDir);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  创建目录失败: " + ex.Message);
+                return 3;
+            }
+
+            try
+            {
+                try { Run("schtasks.exe", "/end /tn \"" + TaskName + "\""); } catch { }
+                KillDaemons();
+                CleanupLegacyDeployDir();
+
+                string self = Process.GetCurrentProcess().MainModule.FileName;
+                string target = Path.GetFullPath(DeployedExe);
+                if (!string.Equals(Path.GetFullPath(self), target, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(target))
+                    {
+                        try { File.Delete(target); } catch { }
+                    }
+                    File.Copy(self, target, true);
+                }
+                Console.WriteLine("  " + target);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  复制程序失败: " + ex.Message);
+                return 4;
+            }
+
+            Console.WriteLine("== 3/4 注册开机任务 (SYSTEM / 开机自动运行) ==");
+            try
+            {
+                string xmlPath = Path.Combine(DeployDir, TaskXmlName);
+                string taskArgs = "--daemon" + (string.IsNullOrEmpty(coresSpec) ? "" : (" --cores " + coresSpec));
+                string xml = BuildTaskXml(taskArgs);
+                File.WriteAllText(xmlPath, xml, new UnicodeEncoding(false, true));
+                Run("schtasks.exe", "/create /tn \"" + TaskName + "\" /xml \"" + xmlPath + "\" /f");
+                RegisterUninstallEntry();
+                Console.WriteLine("  任务已注册: " + TaskName + " (" + affDesc + ")");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  注册任务失败: " + ex.Message);
+                return 5;
+            }
+
+            Console.WriteLine("== 4/4 立即启动 ==");
+            try
+            {
+                Run("schtasks.exe", "/run /tn \"" + TaskName + "\"");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  启动任务失败: " + ex.Message);
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("完成。以后开机自动运行，无需再次打开本程序。");
+            Console.WriteLine("ACE 进程会被自动限制: 亲和性(" + affDesc + ") / Idle 优先级 / 效率模式 / I/O 极低 / 内存极低");
+            Console.WriteLine("查看状态: ACEThrottle.exe status");
+            Console.WriteLine("卸载:     ACEThrottle.exe uninstall");
+            return 0;
+        }
+
+        private static int Uninstall()
+        {
+            if (!IsAdmin())
+            {
+                Console.WriteLine("需要管理员权限。请右键以管理员身份运行。");
+                return 2;
+            }
+
+            Console.WriteLine("== 1/4 移除开机任务 ==");
+            try { Run("schtasks.exe", "/end /tn \"" + TaskName + "\""); } catch { }
+            try
+            {
+                Run("schtasks.exe", "/delete /tn \"" + TaskName + "\" /f");
+                Console.WriteLine("  已删除任务 " + TaskName);
+            }
+            catch (Exception ex) { Console.WriteLine("  " + ex.Message); }
+
+            KillDaemons();
+
+            Console.WriteLine("== 2/4 恢复注册表默认值 ==");
+            foreach (string exe in AceExesForIfeo) RemovePerfOptions(exe);
+            foreach (string exe in GameExes) RemovePerfOptions(exe);
+            try { Registry.LocalMachine.DeleteSubKeyTree(UninstallRegPath, false); } catch { }
+            Console.WriteLine("  PerfOptions 与卸载项已清理");
+
+            Console.WriteLine("== 3/4 恢复当前运行中的 ACE 进程 ==");
+            EnableDebugPrivilege();
+            int restored = RestoreRunningAceProcesses();
+            Console.WriteLine(restored > 0 ? ("  已恢复 " + restored + " 个 ACE 进程调度属性") : "  当前无运行中的 ACE 进程");
+
+            Console.WriteLine("== 4/4 清理部署文件 ==");
+            try
+            {
+                string self = Process.GetCurrentProcess().MainModule.FileName;
+                if (!string.Equals(Path.GetFullPath(self), Path.GetFullPath(DeployedExe), StringComparison.OrdinalIgnoreCase))
+                {
+                    if (File.Exists(DeployedExe)) File.Delete(DeployedExe);
+                    if (Directory.Exists(DeployDir)) Directory.Delete(DeployDir, true);
+                    Console.WriteLine("  已删除部署目录: " + DeployDir);
+                }
+                else
+                {
+                    if (File.Exists(LogPath)) File.Delete(LogPath);
+                    string xmlPath = Path.Combine(DeployDir, TaskXmlName);
+                    if (File.Exists(xmlPath)) File.Delete(xmlPath);
+                    ScheduleSelfDelete(DeployedExe, DeployDir);
+                    Console.WriteLine("  已清理配置与日志，程序退出后将自动删除部署目录");
+                }
+                CleanupLegacyDeployDir();
+            }
+            catch (Exception ex) { Console.WriteLine("  清理文件: " + ex.Message); }
+
+            Console.WriteLine("已卸载。");
+            return 0;
+        }
+
+        private static void ScheduleSelfDelete(string exePath, string dirPath)
+        {
+            try
+            {
+                string cmd = string.Format("/c ping 127.0.0.1 -n 3 >nul & del /f /q \"{0}\" >nul 2>&1 & rmdir /s /q \"{1}\" >nul 2>&1",
+                    exePath, dirPath);
+                ProcessStartInfo psi = new ProcessStartInfo("cmd.exe", cmd);
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                Process.Start(psi);
+            }
+            catch { }
+        }
+
+        private static void RegisterUninstallEntry()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.LocalMachine.CreateSubKey(UninstallRegPath))
+                {
+                    if (key == null) return;
+                    key.SetValue("DisplayName", "ACEThrottle (ACE 反作弊资源限制)", RegistryValueKind.String);
+                    key.SetValue("DisplayVersion", "1.1.0", RegistryValueKind.String);
+                    key.SetValue("Publisher", "ACEThrottle", RegistryValueKind.String);
+                    key.SetValue("InstallLocation", DeployDir, RegistryValueKind.String);
+                    key.SetValue("UninstallString", "\"" + DeployedExe + "\" uninstall", RegistryValueKind.String);
+                    key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                    key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                    key.SetValue("EstimatedSize", 64, RegistryValueKind.DWord);
+                }
+            }
+            catch { }
+        }
+
+        private static void CleanupLegacyDeployDir()
+        {
+            try
+            {
+                if (!Directory.Exists(LegacyDeployDir)) return;
+                string[] knownFiles = new[] { "ACEThrottle.exe", TaskXmlName, LogName };
+                foreach (string f in knownFiles)
+                {
+                    string p = Path.Combine(LegacyDeployDir, f);
+                    if (File.Exists(p))
+                    {
+                        try { File.Delete(p); } catch { }
+                    }
+                }
+                if (Directory.GetFileSystemEntries(LegacyDeployDir).Length == 0)
+                {
+                    Directory.Delete(LegacyDeployDir, false);
+                }
+            }
+            catch { }
+        }
+
+        private static int Status()
+        {
+            Console.WriteLine("== IFEO PerfOptions (ACE) ==");
+            foreach (string exe in AceExesForIfeo)
+            {
+                string cpu, io;
+                ReadPerfOptions(exe, out cpu, out io);
+                Console.WriteLine("  {0}: CpuPriorityClass={1} IoPriority={2}", exe, cpu, io);
+            }
+
+            Console.WriteLine("== 计划任务 ==");
+            try
+            {
+                Console.WriteLine("  " + Run("schtasks.exe", "/query /tn \"" + TaskName + "\" /fo list").Replace("\r\n", " ").Trim());
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("  未注册: " + ex.Message);
+            }
+
+            bool daemonAlive = IsDaemonRunning();
+            Console.WriteLine("== 后台进程: {0} ==", daemonAlive ? "运行中" : "未运行");
+
+            Console.WriteLine("== 当前 ACE 进程 ==");
+            List<KeyValuePair<int, string>> procs = new List<KeyValuePair<int, string>>(256);
+            EnumerateProcesses(procs);
+            bool found = false;
+            for (int i = 0; i < procs.Count; i++)
+            {
+                int pid = procs[i].Key;
+                string name = procs[i].Value;
+                if (!IsAceName(name)) continue;
+                found = true;
+
+                string extra = "";
+                IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+                if (h != IntPtr.Zero)
+                {
+                    try
+                    {
+                        uint pri = GetPriorityClass(h);
+                        UIntPtr procMask, sysMask;
+                        bool affOk = GetProcessAffinityMask(h, out procMask, out sysMask);
+                        extra = string.Format(" 优先级={0} 亲和性={1}",
+                            FormatPriorityClass(pri),
+                            affOk ? ("0x" + procMask.ToUInt64().ToString("X")) : "未知");
+                    }
+                    finally
+                    {
+                        CloseHandle(h);
+                    }
+                }
+                Console.WriteLine("  {0} (PID {1}){2}", name, pid, extra);
+            }
+            if (!found) Console.WriteLine("  (无)");
+            return 0;
+        }
+
+        private static bool IsDaemonRunning()
+        {
+            try
+            {
+                Mutex existing;
+                if (Mutex.TryOpenExisting(DaemonMutexName, out existing))
+                {
+                    existing.Close();
+                    return true;
+                }
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // SYSTEM 创建的全局互斥体对非提权进程返回拒绝访问，说明守护进程正在运行
+                return true;
+            }
+            catch { }
+
+            try
+            {
+                int selfPid = Process.GetCurrentProcess().Id;
+                foreach (Process p in Process.GetProcessesByName("ACEThrottle"))
+                {
+                    using (p)
+                    {
+                        if (p.Id != selfPid) return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static string FormatPriorityClass(uint pri)
+        {
+            switch (pri)
+            {
+                case IDLE_PRIORITY_CLASS: return "Idle";
+                case BELOW_NORMAL_PRIORITY_CLASS: return "BelowNormal";
+                case NORMAL_PRIORITY_CLASS: return "Normal";
+                case ABOVE_NORMAL_PRIORITY_CLASS: return "AboveNormal";
+                case HIGH_PRIORITY_CLASS: return "High";
+                case REALTIME_PRIORITY_CLASS: return "RealTime";
+                default: return pri == 0 ? "未知" : ("0x" + pri.ToString("X"));
+            }
+        }
+
+        private static string BuildTaskXml(string arguments)
+        {
+            string exe = EscapeXml(DeployedExe);
+            string argsXml = EscapeXml(arguments);
+            return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+                   "<Task version=\"1.4\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
+                   "  <RegistrationInfo>\r\n" +
+                   "    <Description>ACE anti-cheat resource throttle</Description>\r\n" +
+                   "  </RegistrationInfo>\r\n" +
+                   "  <Triggers>\r\n" +
+                   "    <BootTrigger>\r\n" +
+                   "      <Enabled>true</Enabled>\r\n" +
+                   "      <Delay>PT5S</Delay>\r\n" +
+                   "    </BootTrigger>\r\n" +
+                   "  </Triggers>\r\n" +
+                   "  <Principals>\r\n" +
+                   "    <Principal id=\"Author\">\r\n" +
+                   "      <UserId>S-1-5-18</UserId>\r\n" +
+                   "      <RunLevel>HighestAvailable</RunLevel>\r\n" +
+                   "    </Principal>\r\n" +
+                   "  </Principals>\r\n" +
+                   "  <Settings>\r\n" +
+                   "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
+                   "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
+                   "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
+                   "    <AllowHardTerminate>true</AllowHardTerminate>\r\n" +
+                   "    <StartWhenAvailable>true</StartWhenAvailable>\r\n" +
+                   "    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>\r\n" +
+                   "    <AllowStartOnDemand>true</AllowStartOnDemand>\r\n" +
+                   "    <Enabled>true</Enabled>\r\n" +
+                   "    <Hidden>true</Hidden>\r\n" +
+                   "    <RunOnlyIfIdle>false</RunOnlyIfIdle>\r\n" +
+                   "    <WakeToRun>false</WakeToRun>\r\n" +
+                   "    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n" +
+                   "    <Priority>7</Priority>\r\n" +
+                   "    <RestartOnFailure>\r\n" +
+                   "      <Interval>PT1M</Interval>\r\n" +
+                   "      <Count>999</Count>\r\n" +
+                   "    </RestartOnFailure>\r\n" +
+                   "  </Settings>\r\n" +
+                   "  <Actions Context=\"Author\">\r\n" +
+                   "    <Exec>\r\n" +
+                   "      <Command>" + exe + "</Command>\r\n" +
+                   "      <Arguments>" + argsXml + "</Arguments>\r\n" +
+                   "    </Exec>\r\n" +
+                   "  </Actions>\r\n" +
+                   "</Task>\r\n";
+        }
+
+        private static string EscapeXml(string s)
+        {
+            return s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+        }
+
+        private static string Run(string file, string args)
+        {
+            ProcessStartInfo psi = new ProcessStartInfo(file, args);
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.Default;
+            psi.StandardErrorEncoding = Encoding.Default;
+            using (Process p = Process.Start(psi))
+            {
+                StringBuilder stderr = new StringBuilder();
+                p.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e)
+                {
+                    if (e.Data != null) stderr.AppendLine(e.Data);
+                };
+                p.BeginErrorReadLine();
+                string stdout = p.StandardOutput.ReadToEnd();
+                p.WaitForExit();
+                if (p.ExitCode != 0)
+                {
+                    throw new Exception(file + " 返回 " + p.ExitCode + ": " + (stderr.ToString() + stdout).Trim());
+                }
+                return stdout;
+            }
+        }
+
+        private static void KillDaemons()
+        {
+            int selfPid = Process.GetCurrentProcess().Id;
+            foreach (Process p in Process.GetProcessesByName("ACEThrottle"))
+            {
+                using (p)
+                {
+                    if (p.Id == selfPid) continue;
+                    try { p.Kill(); p.WaitForExit(2000); } catch { }
+                }
+            }
+        }
+
+        private static string SetPerfOptions(string exeName, int cpu, int io)
+        {
+            try
+            {
+                using (RegistryKey baseKey = Registry.LocalMachine.CreateSubKey(IfeoBase + "\\" + exeName + "\\PerfOptions"))
+                {
+                    baseKey.SetValue("CpuPriorityClass", cpu, RegistryValueKind.DWord);
+                    baseKey.SetValue("IoPriority", io, RegistryValueKind.DWord);
+                }
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        private static void ReadPerfOptions(string exeName, out string cpu, out string io)
+        {
+            cpu = "-";
+            io = "-";
+            try
+            {
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(IfeoBase + "\\" + exeName + "\\PerfOptions"))
+                {
+                    if (key == null) return;
+                    object v = key.GetValue("CpuPriorityClass");
+                    if (v != null) cpu = v.ToString();
+                    v = key.GetValue("IoPriority");
+                    if (v != null) io = v.ToString();
+                }
+            }
+            catch { }
+        }
+
+        private static void RemovePerfOptions(string exeName)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(IfeoBase + "\\" + exeName, true))
+                {
+                    if (key == null) return;
+                    key.DeleteSubKeyTree("PerfOptions", false);
+                }
+            }
+            catch { }
+        }
+
+        // ---------------- 进程名归一化与匹配 ----------------
+
+        private static string NormalizeProcName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            string lower = name.ToLowerInvariant();
+            if (lower.EndsWith(".exe", StringComparison.Ordinal))
+            {
+                lower = lower.Substring(0, lower.Length - 4);
+            }
+            return lower;
+        }
+
+        private static bool IsAceName(string procName)
+        {
+            string norm = NormalizeProcName(procName);
+            if (norm.Length == 0) return false;
+            if (Array.IndexOf(AceExactNoExt, norm) >= 0) return true;
+            // 仅保留极窄的 sguard 前缀以兼容未知子进程，不再使用宽泛的 ace- 前缀避免误伤无关软件
+            if (norm.StartsWith("sguard", StringComparison.Ordinal)) return true;
+            return false;
+        }
+
+        // ---------------- 后台守护 ----------------
+
+        private static int Daemon(string coresSpec)
+        {
+            try { Directory.CreateDirectory(DeployDir); } catch { }
+
+            bool createdNew;
+            using (Mutex singleInstance = new Mutex(true, DaemonMutexName, out createdNew))
+            {
+                if (!createdNew)
+                {
+                    Log("duplicate daemon detected, exiting pid=" + Process.GetCurrentProcess().Id);
+                    return 0;
+                }
+
+                bool debugPriv = EnableDebugPrivilege();
+
+                int cores = GetCoreCount();
+                UIntPtr targetMask;
+                string affDesc, affErr;
+                if (!TryResolveAffinityMask(coresSpec, cores, out targetMask, out affDesc, out affErr))
+                {
+                    Log("invalid --cores '" + coresSpec + "' (" + affErr + "), fallback to last core");
+                    TryResolveAffinityMask("last", cores, out targetMask, out affDesc, out affErr);
+                }
+
+                Log("start v1.1 pid=" + Process.GetCurrentProcess().Id +
+                    " cores=" + cores + " affinity=" + affDesc +
+                    " debugPriv=" + (debugPriv ? "ok" : "fail"));
+
+                Dictionary<int, PidTrack> tracked = new Dictionary<int, PidTrack>();
+                List<KeyValuePair<int, string>> procs = new List<KeyValuePair<int, string>>(256);
+                HashSet<int> alive = new HashSet<int>();
+
+                while (true)
+                {
+                    long now = Environment.TickCount & 0x7FFFFFFF;
+                    alive.Clear();
+                    procs.Clear();
+                    EnumerateProcesses(procs);
+
+                    bool anyNewOrDrifted = false;
+
+                    for (int i = 0; i < procs.Count; i++)
+                    {
+                        int pid = procs[i].Key;
+                        string name = procs[i].Value;
+                        if (!IsAceName(name)) continue;
+
+                        alive.Add(pid);
+
+                        PidTrack info;
+                        bool isNew = !tracked.TryGetValue(pid, out info);
+                        bool needApply = isNew;
+
+                        if (!needApply)
+                        {
+                            long elapsed = (now - info.LastApplyTick) & 0x7FFFFFFF;
+                            if (elapsed >= ReapplyFallbackMs || IsDrifted(pid, targetMask))
+                            {
+                                needApply = true;
+                            }
+                        }
+
+                        if (!needApply) continue;
+
+                        anyNewOrDrifted = true;
+                        string state = ApplyAll(pid, targetMask);
+                        if (isNew)
+                        {
+                            info = new PidTrack();
+                            tracked[pid] = info;
+                        }
+                        info.LastApplyTick = now;
+
+                        if (info.LastState != state)
+                        {
+                            info.LastState = state;
+                            Log("pid=" + pid + " name=" + name + " " + state);
+                        }
+                    }
+
+                    // 清理已退出 PID
+                    if (tracked.Count > 0)
+                    {
+                        List<int> stale = null;
+                        foreach (int pid in tracked.Keys)
+                        {
+                            if (!alive.Contains(pid))
+                            {
+                                if (stale == null) stale = new List<int>();
+                                stale.Add(pid);
+                            }
+                        }
+                        if (stale != null)
+                        {
+                            foreach (int pid in stale) tracked.Remove(pid);
+                        }
+                    }
+
+                    // 刚出现或刚发生漂移时 1s 复检，平稳期与无 ACE 时均保持 2s 低开销轮询
+                    Thread.Sleep(anyNewOrDrifted ? 1000 : 2000);
+                }
+            }
+        }
+
+        // 只读检查进程是否偏离 Idle 优先级或目标核心掩码，未偏离则不发起任何跨进程写调用
+        private static bool IsDrifted(int pid, UIntPtr targetMask)
+        {
+            IntPtr h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return false;
+            try
+            {
+                uint pri = GetPriorityClass(h);
+                if (pri != 0 && pri != IDLE_PRIORITY_CLASS) return true;
+
+                if (targetMask != UIntPtr.Zero)
+                {
+                    UIntPtr procMask, sysMask;
+                    if (GetProcessAffinityMask(h, out procMask, out sysMask))
+                    {
+                        if (procMask != targetMask) return true;
+                    }
+                }
+                return false;
+            }
+            finally
+            {
+                CloseHandle(h);
+            }
+        }
+
+        private static int RestoreRunningAceProcesses()
+        {
+            List<KeyValuePair<int, string>> procs = new List<KeyValuePair<int, string>>(256);
+            EnumerateProcesses(procs);
+            int count = 0;
+            for (int i = 0; i < procs.Count; i++)
+            {
+                int pid = procs[i].Key;
+                string name = procs[i].Value;
+                if (!IsAceName(name)) continue;
+
+                IntPtr h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+                if (h == IntPtr.Zero) continue;
+                try
+                {
+                    SetPriorityClass(h, NORMAL_PRIORITY_CLASS);
+
+                    UIntPtr procMask, sysMask;
+                    if (GetProcessAffinityMask(h, out procMask, out sysMask) && sysMask != UIntPtr.Zero)
+                    {
+                        SetProcessAffinityMask(h, sysMask);
+                    }
+
+                    SetEfficiency(h, false);
+
+                    uint ioNormal = PROCESS_IO_PRIORITY_NORMAL;
+                    NtSetInformationProcess(h, PROCESS_IO_PRIORITY_INFO_CLASS, ref ioNormal, 4);
+
+                    SetMemoryPriority(h, MEMORY_PRIORITY_NORMAL);
+                    count++;
+                }
+                finally
+                {
+                    CloseHandle(h);
+                }
+            }
+            return count;
+        }
+
+        // 用 Toolhelp 快照枚举进程名/PID，单次约 0.2ms
+        private static void EnumerateProcesses(List<KeyValuePair<int, string>> output)
+        {
+            IntPtr snap = CreateToolhelp32Snapshot(0x00000002, 0);
+            if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return;
+            try
+            {
+                PROCESSENTRY32W entry = new PROCESSENTRY32W();
+                entry.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32W));
+                if (Process32FirstW(snap, ref entry))
+                {
+                    do
+                    {
+                        if (!string.IsNullOrEmpty(entry.szExeFile))
+                        {
+                            output.Add(new KeyValuePair<int, string>((int)entry.th32ProcessID, entry.szExeFile));
+                        }
+                    }
+                    while (Process32NextW(snap, ref entry));
+                }
+            }
+            finally
+            {
+                CloseHandle(snap);
+            }
+        }
+
+        private static int GetCoreCount()
+        {
+            try
+            {
+                int n = Environment.ProcessorCount;
+                return n > 0 ? n : 1;
+            }
+            catch { return 1; }
+        }
+
+        private static void Log(string line)
+        {
+            try
+            {
+                string path = LogPath;
+                long len = 0;
+                try { FileInfo fi = new FileInfo(path); if (fi.Exists) len = fi.Length; } catch { }
+                if (len > 512 * 1024)
+                {
+                    try { File.Delete(path); } catch { }
+                }
+                File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " " + line + "\r\n", Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        // ---------------- Win32 ----------------
+
+        private const uint PROCESS_SET_INFORMATION = 0x0200;
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        private const uint NORMAL_PRIORITY_CLASS = 0x00000020;
+        private const uint IDLE_PRIORITY_CLASS = 0x00000040;
+        private const uint HIGH_PRIORITY_CLASS = 0x00000080;
+        private const uint REALTIME_PRIORITY_CLASS = 0x00000100;
+        private const uint BELOW_NORMAL_PRIORITY_CLASS = 0x00004000;
+        private const uint ABOVE_NORMAL_PRIORITY_CLASS = 0x00008000;
+
+        private const int ProcessMemoryPriority = 0;
+        private const int ProcessPowerThrottling = 4;
+        private const uint MEMORY_PRIORITY_VERY_LOW = 1;
+        private const uint MEMORY_PRIORITY_NORMAL = 5;
+        private const uint EXECUTION_SPEED = 0x1;
+        private const uint IGNORE_TIMER_RESOLUTION = 0x4;
+        private const int PROCESS_IO_PRIORITY_INFO_CLASS = 33;
+        private const uint PROCESS_IO_PRIORITY_VERY_LOW = 0;
+        private const uint PROCESS_IO_PRIORITY_NORMAL = 2;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PROCESS_POWER_THROTTLING_STATE
+        {
+            public uint Version;
+            public uint ControlMask;
+            public uint StateMask;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MEMORY_PRIORITY_INFORMATION
+        {
+            public uint MemoryPriority;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LUID { public uint Low; public int High; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct LUID_AND_ATTRIBUTES { public LUID Luid; public uint Attributes; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TOKEN_PRIVILEGES { public uint PrivilegeCount; public LUID_AND_ATTRIBUTES Privilege; }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int pid);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr h);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern uint GetPriorityClass(IntPtr h);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetPriorityClass(IntPtr h, uint priorityClass);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetProcessAffinityMask(IntPtr h, out UIntPtr processAffinityMask, out UIntPtr systemAffinityMask);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetProcessAffinityMask(IntPtr h, UIntPtr mask);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetProcessInformation(IntPtr h, int cls, IntPtr info, uint len);
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtSetInformationProcess(IntPtr h, int cls, ref uint info, int len);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool OpenProcessToken(IntPtr processHandle, uint desiredAccess, out IntPtr token);
+
+        [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool LookupPrivilegeValue(string systemName, string name, out LUID luid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool AdjustTokenPrivileges(IntPtr token, bool disableAll,
+            ref TOKEN_PRIVILEGES newState, uint bufferLength, IntPtr prevState, IntPtr returnLength);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentProcess();
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct PROCESSENTRY32W
+        {
+            public uint dwSize;
+            public uint cntUsage;
+            public uint th32ProcessID;
+            public IntPtr th32DefaultHeapID;
+            public uint th32ModuleID;
+            public uint cntThreads;
+            public uint th32ParentProcessID;
+            public int pcPriClassBase;
+            public uint dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+            public string szExeFile;
+        }
+
+        private static bool EnableDebugPrivilege()
+        {
+            try
+            {
+                IntPtr token;
+                if (!OpenProcessToken(GetCurrentProcess(), 0x0020 | 0x0008, out token)) return false;
+                try
+                {
+                    LUID luid;
+                    if (!LookupPrivilegeValue(null, "SeDebugPrivilege", out luid)) return false;
+                    TOKEN_PRIVILEGES tp = new TOKEN_PRIVILEGES();
+                    tp.PrivilegeCount = 1;
+                    tp.Privilege.Luid = luid;
+                    tp.Privilege.Attributes = 0x2;
+                    if (!AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero)) return false;
+                    return Marshal.GetLastWin32Error() == 0;
+                }
+                finally
+                {
+                    CloseHandle(token);
+                }
+            }
+            catch { return false; }
+        }
+
+        private static string ApplyAll(int pid, UIntPtr targetMask)
+        {
+            IntPtr h = OpenProcess(PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero)
+            {
+                return "open=FAIL(" + Marshal.GetLastWin32Error() + ")";
+            }
+
+            StringBuilder sb = new StringBuilder();
+            try
+            {
+                bool pri = SetPriorityClass(h, IDLE_PRIORITY_CLASS);
+                sb.Append("pri=").Append(pri ? "ok" : ("FAIL(" + Marshal.GetLastWin32Error() + ")"));
+                sb.Append(' ');
+
+                if (targetMask != UIntPtr.Zero)
+                {
+                    bool aff = SetProcessAffinityMask(h, targetMask);
+                    sb.Append("aff=").Append(aff ? "ok" : ("FAIL(" + Marshal.GetLastWin32Error() + ")"));
+                    sb.Append(' ');
+                }
+
+                sb.Append("eff=").Append(SetEfficiency(h, true) ? "ok" : "FAIL");
+                sb.Append(' ');
+
+                uint io = PROCESS_IO_PRIORITY_VERY_LOW;
+                int st = NtSetInformationProcess(h, PROCESS_IO_PRIORITY_INFO_CLASS, ref io, 4);
+                sb.Append("io=").Append(st == 0 ? "ok" : ("FAIL(0x" + st.ToString("X") + ")"));
+                sb.Append(' ');
+
+                sb.Append("mem=").Append(SetMemoryPriority(h, MEMORY_PRIORITY_VERY_LOW) ? "ok" : "FAIL");
+            }
+            finally
+            {
+                CloseHandle(h);
+            }
+            return sb.ToString();
+        }
+
+        private static bool SetEfficiency(IntPtr h, bool enable)
+        {
+            PROCESS_POWER_THROTTLING_STATE full = new PROCESS_POWER_THROTTLING_STATE();
+            full.Version = 1;
+            full.ControlMask = EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION;
+            full.StateMask = enable ? full.ControlMask : 0;
+
+            if (SetProcessInformationStruct(h, ProcessPowerThrottling, full))
+                return true;
+
+            PROCESS_POWER_THROTTLING_STATE speedOnly = new PROCESS_POWER_THROTTLING_STATE();
+            speedOnly.Version = 1;
+            speedOnly.ControlMask = EXECUTION_SPEED;
+            speedOnly.StateMask = enable ? EXECUTION_SPEED : 0;
+            return SetProcessInformationStruct(h, ProcessPowerThrottling, speedOnly);
+        }
+
+        private static bool SetProcessInformationStruct<T>(IntPtr h, int cls, T value) where T : struct
+        {
+            int size = Marshal.SizeOf(typeof(T));
+            IntPtr buf = Marshal.AllocHGlobal(size);
+            try
+            {
+                Marshal.StructureToPtr(value, buf, false);
+                return SetProcessInformation(h, cls, buf, (uint)size);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+            }
+        }
+
+        private static bool SetMemoryPriority(IntPtr h, uint level)
+        {
+            MEMORY_PRIORITY_INFORMATION info = new MEMORY_PRIORITY_INFORMATION();
+            info.MemoryPriority = level;
+            return SetProcessInformationStruct(h, ProcessMemoryPriority, info);
+        }
+    }
+}
+
+```
+
+`Installer.cs`:
+
+```cs
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("ACEThrottle Setup")]
+[assembly: AssemblyDescription("ACEThrottle v1.1 图形化安装包")]
+[assembly: AssemblyProduct("ACEThrottle")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
+
+namespace ACEThrottleSetup
+{
+    internal static class SetupProgram
+    {
+        private const string EmbeddedPayloadName = "ACEThrottle.exe";
+
+        [STAThread]
+        private static void Main()
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.Run(new SetupForm());
+        }
+
+        internal static string ExtractPayloadToTemp()
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            using (Stream s = asm.GetManifestResourceStream(EmbeddedPayloadName))
+            {
+                if (s == null)
+                {
+                    throw new InvalidOperationException("安装包内缺少嵌入的 ACEThrottle.exe 资源。");
+                }
+                string tempDir = Path.Combine(Path.GetTempPath(), "ACEThrottle_Setup_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                Directory.CreateDirectory(tempDir);
+                string exePath = Path.Combine(tempDir, "ACEThrottle.exe");
+                using (FileStream fs = new FileStream(exePath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    byte[] buf = new byte[8192];
+                    int read;
+                    while ((read = s.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        fs.Write(buf, 0, read);
+                    }
+                }
+                return exePath;
+            }
+        }
+
+        internal static void CleanupTempPayload(string exePath)
+        {
+            if (string.IsNullOrEmpty(exePath)) return;
+            try
+            {
+                string dir = Path.GetDirectoryName(exePath);
+                if (File.Exists(exePath)) File.Delete(exePath);
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+            catch { }
+        }
+    }
+
+    internal sealed class SetupForm : Form
+    {
+        private readonly int _totalCores;
+        private readonly Label _lblStatusBadge;
+        private readonly Label _lblSysInfo;
+        private readonly CheckBox _chkGameBoost;
+        private readonly RadioButton _rbLastCore;
+        private readonly RadioButton _rbLastTwo;
+        private readonly RadioButton _rbNoAffinity;
+        private readonly RadioButton _rbCustom;
+        private readonly TextBox _txtCustomCores;
+        private readonly Button _btnInstall;
+        private readonly Button _btnStatus;
+        private readonly Button _btnUninstall;
+        private readonly TextBox _txtLog;
+        private bool _busy;
+
+        public SetupForm()
+        {
+            _totalCores = Environment.ProcessorCount;
+
+            Text = "ACEThrottle v1.1 安装向导";
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            ClientSize = new Size(560, 540);
+            BackColor = Color.FromArgb(245, 247, 250);
+            Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Regular);
+
+            // 顶部横幅
+            Panel header = new Panel();
+            header.Dock = DockStyle.Top;
+            header.Height = 76;
+            header.BackColor = Color.FromArgb(24, 34, 48);
+
+            Label lblTitle = new Label();
+            lblTitle.Text = "ACEThrottle v1.1";
+            lblTitle.ForeColor = Color.White;
+            lblTitle.Font = new Font("Microsoft YaHei UI", 15F, FontStyle.Bold);
+            lblTitle.AutoSize = true;
+            lblTitle.Location = new Point(20, 14);
+
+            Label lblSub = new Label();
+            lblSub.Text = "一次性部署的 ACE 反作弊资源限制工具  ·  免驻留托盘  ·  零联网";
+            lblSub.ForeColor = Color.FromArgb(180, 196, 214);
+            lblSub.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Regular);
+            lblSub.AutoSize = true;
+            lblSub.Location = new Point(22, 46);
+
+            header.Controls.Add(lblTitle);
+            header.Controls.Add(lblSub);
+            Controls.Add(header);
+
+            // 状态条
+            Panel statusBar = new Panel();
+            statusBar.Location = new Point(20, 90);
+            statusBar.Size = new Size(520, 38);
+            statusBar.BackColor = Color.White;
+            statusBar.BorderStyle = BorderStyle.FixedSingle;
+
+            _lblSysInfo = new Label();
+            _lblSysInfo.Text = string.Format("本机 CPU：{0} 逻辑核心  |  安装目录：C:\\Program Files\\ACEThrottle", _totalCores);
+            _lblSysInfo.ForeColor = Color.FromArgb(60, 70, 82);
+            _lblSysInfo.AutoSize = true;
+            _lblSysInfo.Location = new Point(12, 10);
+
+            _lblStatusBadge = new Label();
+            _lblStatusBadge.Text = "检测中...";
+            _lblStatusBadge.Font = new Font("Microsoft YaHei UI", 8.5F, FontStyle.Bold);
+            _lblStatusBadge.ForeColor = Color.FromArgb(100, 110, 120);
+            _lblStatusBadge.TextAlign = ContentAlignment.MiddleRight;
+            _lblStatusBadge.Size = new Size(100, 20);
+            _lblStatusBadge.Location = new Point(408, 8);
+
+            statusBar.Controls.Add(_lblSysInfo);
+            statusBar.Controls.Add(_lblStatusBadge);
+            Controls.Add(statusBar);
+
+            // 选项区
+            GroupBox grpOptions = new GroupBox();
+            grpOptions.Text = "安装选项";
+            grpOptions.Location = new Point(20, 140);
+            grpOptions.Size = new Size(520, 166);
+            grpOptions.BackColor = Color.White;
+
+            _chkGameBoost = new CheckBox();
+            _chkGameBoost.Text = "提升 18 个常见 ACE 游戏进程优先级（CPU=High, I/O=High，同 FuckACE）";
+            _chkGameBoost.Checked = true;
+            _chkGameBoost.AutoSize = true;
+            _chkGameBoost.Location = new Point(16, 26);
+
+            Label lblAff = new Label();
+            lblAff.Text = "ACE 核心亲和性（绑核）策略：";
+            lblAff.ForeColor = Color.FromArgb(70, 80, 92);
+            lblAff.AutoSize = true;
+            lblAff.Location = new Point(16, 56);
+
+            int lastCore = Math.Max(0, _totalCores - 1);
+            _rbLastCore = new RadioButton();
+            _rbLastCore.Text = string.Format("绑定最后一个逻辑核心（核心 {0}，推荐）", lastCore);
+            _rbLastCore.Checked = true;
+            _rbLastCore.AutoSize = true;
+            _rbLastCore.Location = new Point(20, 80);
+
+            _rbLastTwo = new RadioButton();
+            _rbLastTwo.Text = _totalCores >= 4
+                ? string.Format("绑定最后 2 个逻辑核心（核心 {0},{1}，防单核压力过大）", _totalCores - 2, _totalCores - 1)
+                : "绑定最后 2 个逻辑核心（需 ≥4 核）";
+            _rbLastTwo.Enabled = _totalCores >= 4;
+            _rbLastTwo.AutoSize = true;
+            _rbLastTwo.Location = new Point(20, 104);
+
+            _rbNoAffinity = new RadioButton();
+            _rbNoAffinity.Text = "不绑核（仅限制 Idle / 效率模式 / 极低 IO 与内存）";
+            _rbNoAffinity.AutoSize = true;
+            _rbNoAffinity.Location = new Point(20, 128);
+
+            _rbCustom = new RadioButton();
+            _rbCustom.Text = "自定义：";
+            _rbCustom.AutoSize = true;
+            _rbCustom.Location = new Point(352, 80);
+            _rbCustom.CheckedChanged += delegate { _txtCustomCores.Enabled = _rbCustom.Checked; };
+
+            _txtCustomCores = new TextBox();
+            _txtCustomCores.Location = new Point(422, 78);
+            _txtCustomCores.Size = new Size(80, 23);
+            _txtCustomCores.Text = _totalCores >= 4 ? string.Format("{0},{1}", _totalCores - 2, _totalCores - 1) : lastCore.ToString();
+            _txtCustomCores.Enabled = false;
+
+            grpOptions.Controls.Add(_chkGameBoost);
+            grpOptions.Controls.Add(lblAff);
+            grpOptions.Controls.Add(_rbLastCore);
+            grpOptions.Controls.Add(_rbLastTwo);
+            grpOptions.Controls.Add(_rbNoAffinity);
+            grpOptions.Controls.Add(_rbCustom);
+            grpOptions.Controls.Add(_txtCustomCores);
+            Controls.Add(grpOptions);
+
+            // 按钮行
+            _btnInstall = new Button();
+            _btnInstall.Text = "一键安装 / 更新";
+            _btnInstall.Location = new Point(20, 318);
+            _btnInstall.Size = new Size(180, 38);
+            _btnInstall.BackColor = Color.FromArgb(37, 99, 235);
+            _btnInstall.ForeColor = Color.White;
+            _btnInstall.FlatStyle = FlatStyle.Flat;
+            _btnInstall.FlatAppearance.BorderSize = 0;
+            _btnInstall.Font = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold);
+            _btnInstall.Cursor = Cursors.Hand;
+            _btnInstall.Click += OnInstallClick;
+
+            _btnStatus = new Button();
+            _btnStatus.Text = "刷新当前状态";
+            _btnStatus.Location = new Point(214, 318);
+            _btnStatus.Size = new Size(150, 38);
+            _btnStatus.BackColor = Color.White;
+            _btnStatus.ForeColor = Color.FromArgb(40, 50, 62);
+            _btnStatus.FlatStyle = FlatStyle.Flat;
+            _btnStatus.FlatAppearance.BorderColor = Color.FromArgb(200, 210, 222);
+            _btnStatus.Cursor = Cursors.Hand;
+            _btnStatus.Click += delegate { RunPayloadAsync("status", false, false); };
+
+            _btnUninstall = new Button();
+            _btnUninstall.Text = "完全卸载并恢复";
+            _btnUninstall.Location = new Point(378, 318);
+            _btnUninstall.Size = new Size(162, 38);
+            _btnUninstall.BackColor = Color.White;
+            _btnUninstall.ForeColor = Color.FromArgb(185, 28, 28);
+            _btnUninstall.FlatStyle = FlatStyle.Flat;
+            _btnUninstall.FlatAppearance.BorderColor = Color.FromArgb(235, 190, 190);
+            _btnUninstall.Cursor = Cursors.Hand;
+            _btnUninstall.Click += OnUninstallClick;
+
+            Controls.Add(_btnInstall);
+            Controls.Add(_btnStatus);
+            Controls.Add(_btnUninstall);
+
+            // 日志输出区
+            _txtLog = new TextBox();
+            _txtLog.Location = new Point(20, 368);
+            _txtLog.Size = new Size(520, 152);
+            _txtLog.Multiline = true;
+            _txtLog.ReadOnly = true;
+            _txtLog.ScrollBars = ScrollBars.Vertical;
+            _txtLog.BackColor = Color.FromArgb(18, 24, 33);
+            _txtLog.ForeColor = Color.FromArgb(224, 232, 240);
+            _txtLog.Font = new Font("Consolas", 9F, FontStyle.Regular);
+            Controls.Add(_txtLog);
+
+            Shown += delegate { RunPayloadAsync("status", false, false); };
+        }
+
+        private void OnInstallClick(object sender, EventArgs e)
+        {
+            if (_busy) return;
+
+            StringBuilder args = new StringBuilder("install");
+            if (!_chkGameBoost.Checked)
+            {
+                args.Append(" --no-game-boost");
+            }
+
+            if (_rbLastCore.Checked)
+            {
+                args.Append(" --cores last");
+            }
+            else if (_rbLastTwo.Checked && _totalCores >= 4)
+            {
+                args.AppendFormat(" --cores {0},{1}", _totalCores - 2, _totalCores - 1);
+            }
+            else if (_rbNoAffinity.Checked)
+            {
+                args.Append(" --cores off");
+            }
+            else if (_rbCustom.Checked)
+            {
+                string custom = _txtCustomCores.Text.Trim();
+                if (string.IsNullOrEmpty(custom))
+                {
+                    MessageBox.Show(this, "请填写自定义逻辑核心编号（例如 14,15）。", "参数提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                args.Append(" --cores ").Append(custom);
+            }
+
+            RunPayloadAsync(args.ToString(), true, false);
+        }
+
+        private void OnUninstallClick(object sender, EventArgs e)
+        {
+            if (_busy) return;
+            DialogResult dr = MessageBox.Show(
+                this,
+                "确定完全卸载 ACEThrottle 吗？\n\n将会删除计划任务、清理 IFEO 注册表、恢复运行中的 ACE 进程并删除安装目录。",
+                "确认卸载",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (dr != DialogResult.Yes) return;
+
+            RunPayloadAsync("uninstall", false, true);
+        }
+
+        private void SetBusy(bool busy)
+        {
+            _busy = busy;
+            _btnInstall.Enabled = !busy;
+            _btnStatus.Enabled = !busy;
+            _btnUninstall.Enabled = !busy;
+            UseWaitCursor = busy;
+        }
+
+        private void RunPayloadAsync(string arguments, bool isInstall, bool isUninstall)
+        {
+            if (_busy) return;
+            SetBusy(true);
+            _txtLog.Text = "> ACEThrottle.exe " + arguments + "\r\n";
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string tempExe = null;
+                int exitCode = -1;
+                string output = "";
+                try
+                {
+                    tempExe = SetupProgram.ExtractPayloadToTemp();
+                    ProcessStartInfo psi = new ProcessStartInfo(tempExe, arguments);
+                    psi.UseShellExecute = false;
+                    psi.CreateNoWindow = true;
+                    psi.RedirectStandardOutput = true;
+                    psi.RedirectStandardError = true;
+                    psi.StandardOutputEncoding = Encoding.UTF8;
+                    psi.StandardErrorEncoding = Encoding.UTF8;
+
+                    using (Process p = Process.Start(psi))
+                    {
+                        StringBuilder stderr = new StringBuilder();
+                        p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs ev)
+                        {
+                            if (ev.Data != null) stderr.AppendLine(ev.Data);
+                        };
+                        p.BeginErrorReadLine();
+                        string stdout = p.StandardOutput.ReadToEnd();
+                        p.WaitForExit();
+                        exitCode = p.ExitCode;
+                        output = stdout + (stderr.Length > 0 ? ("\r\n" + stderr.ToString()) : "");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    output = "执行异常: " + ex.Message;
+                }
+                finally
+                {
+                    SetupProgram.CleanupTempPayload(tempExe);
+                }
+
+                if (!IsDisposed)
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        _txtLog.AppendText(output.Replace("\r\n", "\n").Replace("\n", "\r\n"));
+                        UpdateBadgeFromOutput(arguments, output, exitCode);
+                        SetBusy(false);
+
+                        if (isInstall && exitCode == 0)
+                        {
+                            MessageBox.Show(
+                                this,
+                                "ACEThrottle v1.1 已安装并启动！\n\n以后开机自动在后台运行，无需再次打开本安装包。\n随时可在 Windows「设置 → 应用」或本安装包中一键卸载。",
+                                "安装完成",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information);
+                        }
+                        else if (isUninstall && exitCode == 0)
+                        {
+                            MessageBox.Show(
+                                this,
+                                "ACEThrottle 已完全卸载，系统注册表与运行中的 ACE 进程已恢复默认。",
+                                "卸载完成",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information);
+                        }
+                    });
+                }
+            });
+        }
+
+        private void UpdateBadgeFromOutput(string arguments, string output, int exitCode)
+        {
+            if (arguments.StartsWith("install") && exitCode == 0)
+            {
+                _lblStatusBadge.Text = "● 运行中";
+                _lblStatusBadge.ForeColor = Color.FromArgb(22, 163, 74);
+            }
+            else if (arguments.StartsWith("uninstall") && exitCode == 0)
+            {
+                _lblStatusBadge.Text = "○ 未安装";
+                _lblStatusBadge.ForeColor = Color.FromArgb(100, 116, 139);
+            }
+            else if (arguments.StartsWith("status"))
+            {
+                if (output.Contains("后台进程: 运行中"))
+                {
+                    _lblStatusBadge.Text = "● 运行中";
+                    _lblStatusBadge.ForeColor = Color.FromArgb(22, 163, 74);
+                }
+                else if (output.Contains("ACEThrottle") && !output.Contains("未注册"))
+                {
+                    _lblStatusBadge.Text = "● 已注册(未运行)";
+                    _lblStatusBadge.ForeColor = Color.FromArgb(217, 119, 6);
+                }
+                else
+                {
+                    _lblStatusBadge.Text = "○ 未安装";
+                    _lblStatusBadge.ForeColor = Color.FromArgb(100, 116, 139);
+                }
+            }
+        }
+    }
+}
+
+```
+
+`LICENSE`:
+
+```
+                    GNU GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+                            Preamble
+
+  The GNU General Public License is a free, copyleft license for
+software and other kinds of works.
+
+  The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+the GNU General Public License is intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.  We, the Free Software Foundation, use the
+GNU General Public License for most of our software; it applies also to
+any other work released this way by its authors.  You can apply it to
+your programs, too.
+
+  When we speak of free software, we are referring to freedom, not
+price.  Our General Public Licenses are designed to make sure that you
+have the freedom to distribute copies of free software (and charge for
+them if you wish), that you receive source code or can get it if you
+want it, that you can change the software or use pieces of it in new
+free programs, and that you know you can do these things.
+
+  To protect your rights, we need to prevent others from denying you
+these rights or asking you to surrender the rights.  Therefore, you have
+certain responsibilities if you distribute copies of the software, or if
+you modify it: responsibilities to respect the freedom of others.
+
+  For example, if you distribute copies of such a program, whether
+gratis or for a fee, you must pass on to the recipients the same
+freedoms that you received.  You must make sure that they, too, receive
+or can get the source code.  And you must show them these terms so they
+know their rights.
+
+  Developers that use the GNU GPL protect your rights with two steps:
+(1) assert copyright on the software, and (2) offer you this License
+giving you legal permission to copy, distribute and/or modify it.
+
+  For the developers' and authors' protection, the GPL clearly explains
+that there is no warranty for this free software.  For both users' and
+authors' sake, the GPL requires that modified versions be marked as
+changed, so that their problems will not be attributed erroneously to
+authors of previous versions.
+
+  Some devices are designed to deny users access to install or run
+modified versions of the software inside them, although the manufacturer
+can do so.  This is fundamentally incompatible with the aim of
+protecting users' freedom to change the software.  The systematic
+pattern of such abuse occurs in the area of products for individuals to
+use, which is precisely where it is most unacceptable.  Therefore, we
+have designed this version of the GPL to prohibit the practice for those
+products.  If such problems arise substantially in other domains, we
+stand ready to extend this provision to those domains in future versions
+of the GPL, as needed to protect the freedom of users.
+
+  Finally, every program is threatened constantly by software patents.
+States should not allow patents to restrict development and use of
+software on general-purpose computers, but in those that do, we wish to
+avoid the special danger that patents applied to a free program could
+make it effectively proprietary.  To prevent this, the GPL assures that
+patents cannot be used to render the program non-free.
+
+  The precise terms and conditions for copying, distribution and
+modification follow.
+
+                       TERMS AND CONDITIONS
+
+  0. Definitions.
+
+  "This License" refers to version 3 of the GNU General Public License.
+
+  "Copyright" also means copyright-like laws that apply to other kinds of
+works, such as semiconductor masks.
+
+  "The Program" refers to any copyrightable work licensed under this
+License.  Each licensee is addressed as "you".  "Licensees" and
+"recipients" may be individuals or organizations.
+
+  To "modify" a work means to copy from or adapt all or part of the work
+in a fashion requiring copyright permission, other than the making of an
+exact copy.  The resulting work is called a "modified version" of the
+earlier work or a work "based on" the earlier work.
+
+  A "covered work" means either the unmodified Program or a work based
+on the Program.
+
+  To "propagate" a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy.  Propagation includes copying,
+distribution (with or without modification), making available to the
+public, and in some countries other activities as well.
+
+  To "convey" a work means any kind of propagation that enables other
+parties to make or receive copies.  Mere interaction with a user through
+a computer network, with no transfer of a copy, is not conveying.
+
+  An interactive user interface displays "Appropriate Legal Notices"
+to the extent that it includes a convenient and prominently visible
+feature that (1) displays an appropriate copyright notice, and (2)
+tells the user that there is no warranty for the work (except to the
+extent that warranties are provided), that licensees may convey the
+work under this License, and how to view a copy of this License.  If
+the interface presents a list of user commands or options, such as a
+menu, a prominent item in the list meets this criterion.
+
+  1. Source Code.
+
+  The "source code" for a work means the preferred form of the work
+for making modifications to it.  "Object code" means any non-source
+form of a work.
+
+  A "Standard Interface" means an interface that either is an official
+standard defined by a recognized standards body, or, in the case of
+interfaces specified for a particular programming language, one that
+is widely used among developers working in that language.
+
+  The "System Libraries" of an executable work include anything, other
+than the work as a whole, that (a) is included in the normal form of
+packaging a Major Component, but which is not part of that Major
+Component, and (b) serves only to enable use of the work with that
+Major Component, or to implement a Standard Interface for which an
+implementation is available to the public in source code form.  A
+"Major Component", in this context, means a major essential component
+(kernel, window system, and so on) of the specific operating system
+(if any) on which the executable work runs, or a compiler used to
+produce the work, or an object code interpreter used to run it.
+
+  The "Corresponding Source" for a work in object code form means all
+the source code needed to generate, install, and (for an executable
+work) run the object code and to modify the work, including scripts to
+control those activities.  However, it does not include the work's
+System Libraries, or general-purpose tools or generally available free
+programs which are used unmodified in performing those activities but
+which are not part of the work.  For example, Corresponding Source
+includes interface definition files associated with source files for
+the work, and the source code for shared libraries and dynamically
+linked subprograms that the work is specifically designed to require,
+such as by intimate data communication or control flow between those
+subprograms and other parts of the work.
+
+  The Corresponding Source need not include anything that users
+can regenerate automatically from other parts of the Corresponding
+Source.
+
+  The Corresponding Source for a work in source code form is that
+same work.
+
+  2. Basic Permissions.
+
+  All rights granted under this License are granted for the term of
+copyright on the Program, and are irrevocable provided the stated
+conditions are met.  This License explicitly affirms your unlimited
+permission to run the unmodified Program.  The output from running a
+covered work is covered by this License only if the output, given its
+content, constitutes a covered work.  This License acknowledges your
+rights of fair use or other equivalent, as provided by copyright law.
+
+  You may make, run and propagate covered works that you do not
+convey, without conditions so long as your license otherwise remains
+in force.  You may convey covered works to others for the sole purpose
+of having them make modifications exclusively for you, or provide you
+with facilities for running those works, provided that you comply with
+the terms of this License in conveying all material for which you do
+not control copyright.  Those thus making or running the covered works
+for you must do so exclusively on your behalf, under your direction
+and control, on terms that prohibit them from making any copies of
+your copyrighted material outside their relationship with you.
+
+  Conveying under any other circumstances is permitted solely under
+the conditions stated below.  Sublicensing is not allowed; section 10
+makes it unnecessary.
+
+  3. Protecting Users' Legal Rights From Anti-Circumvention Law.
+
+  No covered work shall be deemed part of an effective technological
+measure under any applicable law fulfilling obligations under article
+11 of the WIPO copyright treaty adopted on 20 December 1996, or
+similar laws prohibiting or restricting circumvention of such
+measures.
+
+  When you convey a covered work, you waive any legal power to forbid
+circumvention of technological measures to the extent such circumvention
+is effected by exercising rights under this License with respect to
+the covered work, and you disclaim any intention to limit operation or
+modification of the work as a means of enforcing, against the work's
+users, your or third parties' legal rights to forbid circumvention of
+technological measures.
+
+  4. Conveying Verbatim Copies.
+
+  You may convey verbatim copies of the Program's source code as you
+receive it, in any medium, provided that you conspicuously and
+appropriately publish on each copy an appropriate copyright notice;
+keep intact all notices stating that this License and any
+non-permissive terms added in accord with section 7 apply to the code;
+keep intact all notices of the absence of any warranty; and give all
+recipients a copy of this License along with the Program.
+
+  You may charge any price or no price for each copy that you convey,
+and you may offer support or warranty protection for a fee.
+
+  5. Conveying Modified Source Versions.
+
+  You may convey a work based on the Program, or the modifications to
+produce it from the Program, in the form of source code under the
+terms of section 4, provided that you also meet all of these conditions:
+
+    a) The work must carry prominent notices stating that you modified
+    it, and giving a relevant date.
+
+    b) The work must carry prominent notices stating that it is
+    released under this License and any conditions added under section
+    7.  This requirement modifies the requirement in section 4 to
+    "keep intact all notices".
+
+    c) You must license the entire work, as a whole, under this
+    License to anyone who comes into possession of a copy.  This
+    License will therefore apply, along with any applicable section 7
+    additional terms, to the whole of the work, and all its parts,
+    regardless of how they are packaged.  This License gives no
+    permission to license the work in any other way, but it does not
+    invalidate such permission if you have separately received it.
+
+    d) If the work has interactive user interfaces, each must display
+    Appropriate Legal Notices; however, if the Program has interactive
+    interfaces that do not display Appropriate Legal Notices, your
+    work need not make them do so.
+
+  A compilation of a covered work with other separate and independent
+works, which are not by their nature extensions of the covered work,
+and which are not combined with it such as to form a larger program,
+in or on a volume of a storage or distribution medium, is called an
+"aggregate" if the compilation and its resulting copyright are not
+used to limit the access or legal rights of the compilation's users
+beyond what the individual works permit.  Inclusion of a covered work
+in an aggregate does not cause this License to apply to the other
+parts of the aggregate.
+
+  6. Conveying Non-Source Forms.
+
+  You may convey a covered work in object code form under the terms
+of sections 4 and 5, provided that you also convey the
+machine-readable Corresponding Source under the terms of this License,
+in one of these ways:
+
+    a) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by the
+    Corresponding Source fixed on a durable physical medium
+    customarily used for software interchange.
+
+    b) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by a
+    written offer, valid for at least three years and valid for as
+    long as you offer spare parts or customer support for that product
+    model, to give anyone who possesses the object code either (1) a
+    copy of the Corresponding Source for all the software in the
+    product that is covered by this License, on a durable physical
+    medium customarily used for software interchange, for a price no
+    more than your reasonable cost of physically performing this
+    conveying of source, or (2) access to copy the
+    Corresponding Source from a network server at no charge.
+
+    c) Convey individual copies of the object code with a copy of the
+    written offer to provide the Corresponding Source.  This
+    alternative is allowed only occasionally and noncommercially, and
+    only if you received the object code with such an offer, in accord
+    with subsection 6b.
+
+    d) Convey the object code by offering access from a designated
+    place (gratis or for a charge), and offer equivalent access to the
+    Corresponding Source in the same way through the same place at no
+    further charge.  You need not require recipients to copy the
+    Corresponding Source along with the object code.  If the place to
+    copy the object code is a network server, the Corresponding Source
+    may be on a different server (operated by you or a third party)
+    that supports equivalent copying facilities, provided you maintain
+    clear directions next to the object code saying where to find the
+    Corresponding Source.  Regardless of what server hosts the
+    Corresponding Source, you remain obligated to ensure that it is
+    available for as long as needed to satisfy these requirements.
+
+    e) Convey the object code using peer-to-peer transmission, provided
+    you inform other peers where the object code and Corresponding
+    Source of the work are being offered to the general public at no
+    charge under subsection 6d.
+
+  A separable portion of the object code, whose source code is excluded
+from the Corresponding Source as a System Library, need not be
+included in conveying the object code work.
+
+  A "User Product" is either (1) a "consumer product", which means any
+tangible personal property which is normally used for personal, family,
+or household purposes, or (2) anything designed or sold for incorporation
+into a dwelling.  In determining whether a product is a consumer product,
+doubtful cases shall be resolved in favor of coverage.  For a particular
+product received by a particular user, "normally used" refers to a
+typical or common use of that class of product, regardless of the status
+of the particular user or of the way in which the particular user
+actually uses, or expects or is expected to use, the product.  A product
+is a consumer product regardless of whether the product has substantial
+commercial, industrial or non-consumer uses, unless such uses represent
+the only significant mode of use of the product.
+
+  "Installation Information" for a User Product means any methods,
+procedures, authorization keys, or other information required to install
+and execute modified versions of a covered work in that User Product from
+a modified version of its Corresponding Source.  The information must
+suffice to ensure that the continued functioning of the modified object
+code is in no case prevented or interfered with solely because
+modification has been made.
+
+  If you convey an object code work under this section in, or with, or
+specifically for use in, a User Product, and the conveying occurs as
+part of a transaction in which the right of possession and use of the
+User Product is transferred to the recipient in perpetuity or for a
+fixed term (regardless of how the transaction is characterized), the
+Corresponding Source conveyed under this section must be accompanied
+by the Installation Information.  But this requirement does not apply
+if neither you nor any third party retains the ability to install
+modified object code on the User Product (for example, the work has
+been installed in ROM).
+
+  The requirement to provide Installation Information does not include a
+requirement to continue to provide support service, warranty, or updates
+for a work that has been modified or installed by the recipient, or for
+the User Product in which it has been modified or installed.  Access to a
+network may be denied when the modification itself materially and
+adversely affects the operation of the network or violates the rules and
+protocols for communication across the network.
+
+  Corresponding Source conveyed, and Installation Information provided,
+in accord with this section must be in a format that is publicly
+documented (and with an implementation available to the public in
+source code form), and must require no special password or key for
+unpacking, reading or copying.
+
+  7. Additional Terms.
+
+  "Additional permissions" are terms that supplement the terms of this
+License by making exceptions from one or more of its conditions.
+Additional permissions that are applicable to the entire Program shall
+be treated as though they were included in this License, to the extent
+that they are valid under applicable law.  If additional permissions
+apply only to part of the Program, that part may be used separately
+under those permissions, but the entire Program remains governed by
+this License without regard to the additional permissions.
+
+  When you convey a copy of a covered work, you may at your option
+remove any additional permissions from that copy, or from any part of
+it.  (Additional permissions may be written to require their own
+removal in certain cases when you modify the work.)  You may place
+additional permissions on material, added by you to a covered work,
+for which you have or can give appropriate copyright permission.
+
+  Notwithstanding any other provision of this License, for material you
+add to a covered work, you may (if authorized by the copyright holders of
+that material) supplement the terms of this License with terms:
+
+    a) Disclaiming warranty or limiting liability differently from the
+    terms of sections 15 and 16 of this License; or
+
+    b) Requiring preservation of specified reasonable legal notices or
+    author attributions in that material or in the Appropriate Legal
+    Notices displayed by works containing it; or
+
+    c) Prohibiting misrepresentation of the origin of that material, or
+    requiring that modified versions of such material be marked in
+    reasonable ways as different from the original version; or
+
+    d) Limiting the use for publicity purposes of names of licensors or
+    authors of the material; or
+
+    e) Declining to grant rights under trademark law for use of some
+    trade names, trademarks, or service marks; or
+
+    f) Requiring indemnification of licensors and authors of that
+    material by anyone who conveys the material (or modified versions of
+    it) with contractual assumptions of liability to the recipient, for
+    any liability that these contractual assumptions directly impose on
+    those licensors and authors.
+
+  All other non-permissive additional terms are considered "further
+restrictions" within the meaning of section 10.  If the Program as you
+received it, or any part of it, contains a notice stating that it is
+governed by this License along with a term that is a further
+restriction, you may remove that term.  If a license document contains
+a further restriction but permits relicensing or conveying under this
+License, you may add to a covered work material governed by the terms
+of that license document, provided that the further restriction does
+not survive such relicensing or conveying.
+
+  If you add terms to a covered work in accord with this section, you
+must place, in the relevant source files, a statement of the
+additional terms that apply to those files, or a notice indicating
+where to find the applicable terms.
+
+  Additional terms, permissive or non-permissive, may be stated in the
+form of a separately written license, or stated as exceptions;
+the above requirements apply either way.
+
+  8. Termination.
+
+  You may not propagate or modify a covered work except as expressly
+provided under this License.  Any attempt otherwise to propagate or
+modify it is void, and will automatically terminate your rights under
+this License (including any patent licenses granted under the third
+paragraph of section 11).
+
+  However, if you cease all violation of this License, then your
+license from a particular copyright holder is reinstated (a)
+provisionally, unless and until the copyright holder explicitly and
+finally terminates your license, and (b) permanently, if the copyright
+holder fails to notify you of the violation by some reasonable means
+prior to 60 days after the cessation.
+
+  Moreover, your license from a particular copyright holder is
+reinstated permanently if the copyright holder notifies you of the
+violation by some reasonable means, this is the first time you have
+received notice of violation of this License (for any work) from that
+copyright holder, and you cure the violation prior to 30 days after
+your receipt of the notice.
+
+  Termination of your rights under this section does not terminate the
+licenses of parties who have received copies or rights from you under
+this License.  If your rights have been terminated and not permanently
+reinstated, you do not qualify to receive new licenses for the same
+material under section 10.
+
+  9. Acceptance Not Required for Having Copies.
+
+  You are not required to accept this License in order to receive or
+run a copy of the Program.  Ancillary propagation of a covered work
+occurring solely as a consequence of using peer-to-peer transmission
+to receive a copy likewise does not require acceptance.  However,
+nothing other than this License grants you permission to propagate or
+modify any covered work.  These actions infringe copyright if you do
+not accept this License.  Therefore, by modifying or propagating a
+covered work, you indicate your acceptance of this License to do so.
+
+  10. Automatic Licensing of Downstream Recipients.
+
+  Each time you convey a covered work, the recipient automatically
+receives a license from the original licensors, to run, modify and
+propagate that work, subject to this License.  You are not responsible
+for enforcing compliance by third parties with this License.
+
+  An "entity transaction" is a transaction transferring control of an
+organization, or substantially all assets of one, or subdividing an
+organization, or merging organizations.  If propagation of a covered
+work results from an entity transaction, each party to that
+transaction who receives a copy of the work also receives whatever
+licenses to the work the party's predecessor in interest had or could
+give under the previous paragraph, plus a right to possession of the
+Corresponding Source of the work from the predecessor in interest, if
+the predecessor has it or can get it with reasonable efforts.
+
+  You may not impose any further restrictions on the exercise of the
+rights granted or affirmed under this License.  For example, you may
+not impose a license fee, royalty, or other charge for exercise of
+rights granted under this License, and you may not initiate litigation
+(including a cross-claim or counterclaim in a lawsuit) alleging that
+any patent claim is infringed by making, using, selling, offering for
+sale, or importing the Program or any portion of it.
+
+  11. Patents.
+
+  A "contributor" is a copyright holder who authorizes use under this
+License of the Program or a work on which the Program is based.  The
+work thus licensed is called the contributor's "contributor version".
+
+  A contributor's "essential patent claims" are all patent claims
+owned or controlled by the contributor, whether already acquired or
+hereafter acquired, that would be infringed by some manner, permitted
+by this License, of making, using, or selling its contributor version,
+but do not include claims that would be infringed only as a
+consequence of further modification of the contributor version.  For
+purposes of this definition, "control" includes the right to grant
+patent sublicenses in a manner consistent with the requirements of
+this License.
+
+  Each contributor grants you a non-exclusive, worldwide, royalty-free
+patent license under the contributor's essential patent claims, to
+make, use, sell, offer for sale, import and otherwise run, modify and
+propagate the contents of its contributor version.
+
+  In the following three paragraphs, a "patent license" is any express
+agreement or commitment, however denominated, not to enforce a patent
+(such as an express permission to practice a patent or covenant not to
+sue for patent infringement).  To "grant" such a patent license to a
+party means to make such an agreement or commitment not to enforce a
+patent against the party.
+
+  If you convey a covered work, knowingly relying on a patent license,
+and the Corresponding Source of the work is not available for anyone
+to copy, free of charge and under the terms of this License, through a
+publicly available network server or other readily accessible means,
+then you must either (1) cause the Corresponding Source to be so
+available, or (2) arrange to deprive yourself of the benefit of the
+patent license for this particular work, or (3) arrange, in a manner
+consistent with the requirements of this License, to extend the patent
+license to downstream recipients.  "Knowingly relying" means you have
+actual knowledge that, but for the patent license, your conveying the
+covered work in a country, or your recipient's use of the covered work
+in a country, would infringe one or more identifiable patents in that
+country that you have reason to believe are valid.
+
+  If, pursuant to or in connection with a single transaction or
+arrangement, you convey, or propagate by procuring conveyance of, a
+covered work, and grant a patent license to some of the parties
+receiving the covered work authorizing them to use, propagate, modify
+or convey a specific copy of the covered work, then the patent license
+you grant is automatically extended to all recipients of the covered
+work and works based on it.
+
+  A patent license is "discriminatory" if it does not include within
+the scope of its coverage, prohibits the exercise of, or is
+conditioned on the non-exercise of one or more of the rights that are
+specifically granted under this License.  You may not convey a covered
+work if you are a party to an arrangement with a third party that is
+in the business of distributing software, under which you make payment
+to the third party based on the extent of your activity of conveying
+the work, and under which the third party grants, to any of the
+parties who would receive the covered work from you, a discriminatory
+patent license (a) in connection with copies of the covered work
+conveyed by you (or copies made from those copies), or (b) primarily
+for and in connection with specific products or compilations that
+contain the covered work, unless you entered into that arrangement,
+or that patent license was granted, prior to 28 March 2007.
+
+  Nothing in this License shall be construed as excluding or limiting
+any implied license or other defenses to infringement that may
+otherwise be available to you under applicable patent law.
+
+  12. No Surrender of Others' Freedom.
+
+  If conditions are imposed on you (whether by court order, agreement or
+otherwise) that contradict the conditions of this License, they do not
+excuse you from the conditions of this License.  If you cannot convey a
+covered work so as to satisfy simultaneously your obligations under this
+License and any other pertinent obligations, then as a consequence you may
+not convey it at all.  For example, if you agree to terms that obligate you
+to collect a royalty for further conveying from those to whom you convey
+the Program, the only way you could satisfy both those terms and this
+License would be to refrain entirely from conveying the Program.
+
+  13. Use with the GNU Affero General Public License.
+
+  Notwithstanding any other provision of this License, you have
+permission to link or combine any covered work with a work licensed
+under version 3 of the GNU Affero General Public License into a single
+combined work, and to convey the resulting work.  The terms of this
+License will continue to apply to the part which is the covered work,
+but the special requirements of the GNU Affero General Public License,
+section 13, concerning interaction through a network will apply to the
+combination as such.
+
+  14. Revised Versions of this License.
+
+  The Free Software Foundation may publish revised and/or new versions of
+the GNU General Public License from time to time.  Such new versions will
+be similar in spirit to the present version, but may differ in detail to
+address new problems or concerns.
+
+  Each version is given a distinguishing version number.  If the
+Program specifies that a certain numbered version of the GNU General
+Public License "or any later version" applies to it, you have the
+option of following the terms and conditions either of that numbered
+version or of any later version published by the Free Software
+Foundation.  If the Program does not specify a version number of the
+GNU General Public License, you may choose any version ever published
+by the Free Software Foundation.
+
+  If the Program specifies that a proxy can decide which future
+versions of the GNU General Public License can be used, that proxy's
+public statement of acceptance of a version permanently authorizes you
+to choose that version for the Program.
+
+  Later license versions may give you additional or different
+permissions.  However, no additional obligations are imposed on any
+author or copyright holder as a result of your choosing to follow a
+later version.
+
+  15. Disclaimer of Warranty.
+
+  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM "AS IS" WITHOUT WARRANTY
+OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+  16. Limitation of Liability.
+
+  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+  17. Interpretation of Sections 15 and 16.
+
+  If the disclaimer of warranty and limitation of liability provided
+above cannot be given local legal effect according to their terms,
+reviewing courts shall apply local law that most closely approximates
+an absolute waiver of all civil liability in connection with the
+Program, unless a warranty or assumption of liability accompanies a
+copy of the Program in return for a fee.
+
+                     END OF TERMS AND CONDITIONS
+
+            How to Apply These Terms to Your New Programs
+
+  If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
+
+  To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+state the exclusion of warranty; and each file should have at least
+the "copyright" line and a pointer to where the full notice is found.
+
+    <one line to give the program's name and a brief idea of what it does.>
+    Copyright (C) <year>  <name of author>
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+Also add information on how to contact you by electronic and paper mail.
+
+  If the program does terminal interaction, make it output a short
+notice like this when it starts in an interactive mode:
+
+    <program>  Copyright (C) <year>  <name of author>
+    This program comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
+    This is free software, and you are welcome to redistribute it
+    under certain conditions; type `show c' for details.
+
+The hypothetical commands `show w' and `show c' should show the appropriate
+parts of the General Public License.  Of course, your program's commands
+might be different; for a GUI interface, you would use an "about box".
+
+  You should also get your employer (if you work as a programmer) or school,
+if any, to sign a "copyright disclaimer" for the program, if necessary.
+For more information on this, and how to apply and follow the GNU GPL, see
+<https://www.gnu.org/licenses/>.
+
+  The GNU General Public License does not permit incorporating your program
+into proprietary programs.  If your program is a subroutine library, you
+may consider it more useful to permit linking proprietary applications with
+the library.  If this is what you want to do, use the GNU Lesser General
+Public License instead of this License.  But first, please read
+<https://www.gnu.org/licenses/why-not-lgpl.html>.
+
+```
+
+`README.md`:
+
+```md
+<div align="center">
+
+# ACEThrottle
+
+**仅 43 KB 的开源免驻留工具 · 一键限制腾讯 ACE 反作弊（SGuard64）CPU / 硬盘 I/O / 内存占用**
+
+缓解《三角洲行动》《无畏契约》《英雄联盟》《暗区突围：无限》《鸣潮》《DNF》《CFHD》等全部 ACE 游戏的卡顿、掉帧与扫盘问题
+
+[![Release](https://img.shields.io/github/v/release/shiyi278314-eng/ACEThrottle?color=1d4ed8&label=最新版本)](https://github.com/shiyi278314-eng/ACEThrottle/releases/latest)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0f172a.svg)](#快速开始)
+[![Size](https://img.shields.io/badge/安装包体积-43%20KB-15803d.svg)](https://github.com/shiyi278314-eng/ACEThrottle/releases/latest)
+[![Network](https://img.shields.io/badge/网络行为-零联网%20|%20纯本地-15803d.svg)](#安全与开源透明)
+
+**如果对你的游戏帧数有帮助，请顺手点个右上角 ⭐ Star，让更多被 SGuard64 折磨的玩家看到！**
+
+[立即下载安装包](https://github.com/shiyi278314-eng/ACEThrottle/releases/latest) · [网页版使用教程](./使用教程.html) · [反馈问题 / 提建议](https://github.com/shiyi278314-eng/ACEThrottle/issues/new) · [致谢原项目 FuckACE](#二创说明与致谢)
+
+</div>
+
+---
+
+> [!IMPORTANT]
+> ### 二创说明与致谢
+> 本项目是基于开源项目 **[shshouse/FuckACE](https://github.com/shshouse/FuckACE)** 核心资源限制机制精简重构的**轻量二创版本**，同样基于 **GPL-3.0** 协议开源。
+>
+> 非常感谢原作者 **[shshouse](https://github.com/shshouse)** 整理并验证了针对 ACE 反作弊的完整系统调度方案与游戏适配名单！如果你需要实时曲线监控、托盘面板、内存清理等完整图形化功能，强烈推荐使用原版 [FuckACE](https://github.com/shshouse/FuckACE)。
+
+---
+
+## 为什么做这个二创版本？（与原版 FuckACE 对比）
+
+很多玩家只想**“装一次就忘掉它，以后每次开机自动压住 SGuard64，不要常驻托盘、不要吃内存”**。ACEThrottle 去掉了全部 GUI 常驻界面、托盘、监控面板与附加功能，只把「限制 ACE 占用」这一件事做到极致轻量：
+
+| 对比维度 | 原版 FuckACE (v1.3.4) | 本项目 ACEThrottle (v1.1) |
+|---|---|---|
+| **定位** | 功能齐全的桌面监控与优化套件 | **一次安装、开机静默生效的极简工具** |
+| **体积 / 技术栈** | ~12.9 MB（Tauri + Rust + React） | **43 KB 安装包 / 29 KB 核心**（纯 C# .NET 4.0 系统自带） |
+| **日常使用** | 需保持托盘软件运行 | **装完即可关掉**，开机由计划任务以 `SYSTEM` 自动运行 |
+| **跨进程调用频率** | 周期轮询 | **先查后写 + 差异触发**：仅状态漂移或超时 30s 才写入，极大降低调用频次 |
+| **绑核策略** | 默认末核 / 支持自定义 | 图形化向导可选：**末核 / 末 2 核 / 自定义 / 不绑核** |
+| **部署与卸载** | 绿色运行 | 部署至受保护的 `C:\Program Files\ACEThrottle`，支持 **Windows 控制面板标准一键卸载**，卸载自动恢复运行中的 ACE 进程 |
+
+---
+
+## 快速开始（30 秒搞定）
+
+### 1. 下载
+前往 **[Releases 页面](https://github.com/shiyi278314-eng/ACEThrottle/releases/latest)** 下载：
+- **`ACEThrottle_Setup_v1.1.exe`**（单文件图形化安装包，推荐）
+- 或 **`ACEThrottle_Setup_v1.1.zip`**（含安装包 + 离线交互式网页教程 `使用教程.html`）
+
+### 2. 一键安装
+1. 双击运行 **`ACEThrottle_Setup_v1.1.exe`**（如遇 Windows SmartScreen 蓝色提示“未知发布者”，点击 **「更多信息 → 仍要运行」**；UAC 弹窗点 **「是」**）。
+2. 按需选择选项（不懂直接默认即可）：
+   - **提升 18 款常见 ACE 游戏优先级**（默认勾选，CPU/IO High；如同时开直播/语音卡顿可取消勾选）
+   - **绑核策略**：默认绑定最后一个逻辑核心（Intel 12~15 代大小核即小核）；4~6 核 CPU 建议选「绑定最后 2 个逻辑核心」。
+3. 点击 **「一键安装 / 更新」**，看到顶部变绿 **● 运行中** 后直接关闭窗口即可！
+
+### 3. 完整卸载
+- **方式 A**：重新打开安装包，点击 **「完全卸载并恢复」**。
+- **方式 B**：在 Windows **设置 → 应用 → 安装的应用**（或控制面板「卸载程序」）中找到 **ACEThrottle** 直接卸载。
+
+> 卸载会自动移除开机任务、清理全部 IFEO 注册表项、将当前运行中的 ACE 进程恢复为默认优先级/全核，并自动删除安装目录。
+
+---
+
+## 核心机制与适配范围
+
+### 1. 注册表被动限制（IFEO `PerfOptions`，无需进程、出生即生效）
+- **限制 4 个 ACE 核心进程**：`SGuard64.exe`、`SGuardSvc64.exe`、`ACE-Tray.exe`、`ACE-Service64.exe` → 启动瞬间即设为 `CPU=Idle (1)`、`I/O=Very Low (0)`。
+- **提权 18 款常见 ACE 游戏**（可选，沿用 FuckACE 名单）：`CPU=High (3)`、`I/O=High (3)`，涵盖：
+  - 《三角洲行动》（`DeltaForceClient-Win64-Shipping.exe`）
+  - 《无畏契约》（`VALORANT-Win64-Shipping.exe`）
+  - 《英雄联盟》（`League of Legends.exe`）
+  - 《暗区突围：无限》（`ABInfinite-Win64-Shipping.exe`）
+  - 《THE FINALS》（`discovery.exe`）
+  - 《逆战：未来》（`NZFuture-Win64-Shipping.exe`）
+  - 《穿越火线 / CFHD》（`crossfire.exe`、`CFHD.exe`、`CFHD-The10thZone.exe`）
+  - 《地下城与勇士 DNF》（`DNF.exe`）
+  - 《洛克王国：世界》（`NRC-Win64-Shipping.exe`）
+  - 《鸣潮》（`Client-Win64-Shipping.exe`）
+  - 《流放之路 1 / 2》（`PathOfExile.exe`、`PathOfExileSteam.exe`）
+  - 《全境封锁 2》（`TheDivision2.exe`）
+  - 《明日方舟：终末地》（`Endfield.exe`）
+  - 《卡拉彼丘》（`Calabiyau-Win64-Shipping.exe`）
+  - 《NBA2K Online 2》（`NBA2KOL2.exe`）
+
+### 2. 后台主动限制（`SYSTEM` 权限，先查后写）
+开机 5 秒后由 Windows 计划任务启动极简守护进程，通过 `Toolhelp32` 快照发现 ACE 进程，先只读检查是否发生状态漂移，仅在必要时一次性施加 5 项限制：
+1. `SetPriorityClass` → **Idle（低优先级）**
+2. `SetProcessAffinityMask` → **最后一个逻辑核心**（或自定义核心）
+3. `SetProcessInformation(ProcessPowerThrottling)` → **效率模式**（Win11 启用 `0x5`，Win10 自动降级 `0x1`）
+4. `NtSetInformationProcess(33)` → **I/O 优先级 Very Low（极低）**
+5. `SetProcessInformation(ProcessMemoryPriority)` → **内存优先级 Very Low（极低）**
+
+---
+
+## 安全与开源透明
+
+- **全量源码就 2 个 C# 文件**：[`ACEThrottle.cs`](./ACEThrottle.cs)（核心本体）+ [`Installer.cs`](./Installer.cs)（图形化向导），零第三方库、零混淆，几分钟即可逐行审计完。
+- **你可以自己从源码编译**（使用 Windows 系统自带 `csc.exe`，无需装 Visual Studio）：
+  ```powershell
+  # 1. 编译核心本体
+  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /warn:4 /warnaserror+ /optimize+ /target:exe /platform:x64 /codepage:65001 /win32manifest:manifest.xml /out:ACEThrottle.exe ACEThrottle.cs
+
+  # 2. 编译单文件图形化安装包（嵌入 ACEThrottle.exe）
+  C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /warn:4 /warnaserror+ /optimize+ /target:winexe /platform:x64 /codepage:65001 /win32manifest:manifest.xml /resource:ACEThrottle.exe,ACEThrottle.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:ACEThrottle_Setup_v1.1.exe Installer.cs
+  ```
+- **发布包哈希校验**：见 [`SHA256SUMS.txt`](./SHA256SUMS.txt)。
+
+---
+
+## 常见问题（FAQ）
+
+<details>
+<summary><b>1. 会不会封号？</b></summary>
+
+本工具**不是外挂**，不会关闭或绕过 ACE，不读写游戏内存、不修改游戏文件、不注入 DLL，所有操作均基于 Windows 公开调度 API 与注册表 `PerfOptions`（与在任务管理器手动调优先级原理一致）。但反作弊规则由游戏厂商单方面决定，仍无法承诺 100% 零风险，请低调使用并自行评估风险。
+</details>
+
+<details>
+<summary><b>2. 装完后偶发掉线或反作弊超时怎么办？</b></summary>
+
+4~6 核 CPU 锁死单核可能导致部分游戏反作弊心跳超时。重新打开安装包，将绑核策略改为 **「绑定最后 2 个逻辑核心」** 或 **「不绑核」**，再点一次「一键安装 / 更新」覆盖即可。
+</details>
+
+<details>
+<summary><b>3. 开游戏时语音软件（KOOK/YY/Discord）或直播推流变卡？</b></summary>
+
+重新打开安装包，**取消勾选**「提升 18 个常见 ACE 游戏进程优先级」，再点一次「一键安装 / 更新」即可。
+</details>
+
+<details>
+<summary><b>4. 如何确认已经生效？</b></summary>
+
+开游戏后打开安装包点「刷新当前状态」，或在任务管理器「详细信息」里查看 `SGuard64.exe` 是否已处于「低优先级 / 效率模式 / 单核相关性」，也可查看日志 `C:\Program Files\ACEThrottle\watcher.log`。
+</details>
+
+---
+
+## 请作者喝杯咖啡
+
+本工具永久免费开源、无广告、无捆绑。如果它帮你的游戏稳住了帧数、治好了 SGuard64 扫盘卡顿，欢迎随缘扫码请 **十一** 喝杯咖啡，也别忘了去给原项目 [shshouse/FuckACE](https://github.com/shshouse/FuckACE) 点个 Star！
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <img src="./assets/donate-wechat.jpg" width="220" alt="微信打赏码" /><br />
+      <b>微信赞赏</b>
+    </td>
+    <td align="center">
+      <img src="./assets/donate-alipay.jpg" width="220" alt="支付宝打赏码" /><br />
+      <b>支付宝赞赏</b>
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## 免责声明
+
+- 本项目基于 [GPL-3.0](./LICENSE) 协议开源，仅供技术研究与学习交流使用。
+- 使用本软件调整反作弊进程系统资源调度可能违反部分游戏的用户协议（EULA），因使用本软件产生的任何直接或间接后果（包括但不限于账号异常、系统兼容问题等），均由使用者自行承担。
+- 严禁将本软件用于任何违反法律法规或破坏游戏公平性的用途。
+
+```
+
+`SHA256SUMS.txt`:
+
+```txt
+21FBA48EAFAA9A092DF7C333C1831F69128B82695B11A572880D4824485C0BB4  ACEThrottle_Setup_v1.1.exe
+72DA5B975B9F039C9DFE4276EDDDE2909E7B6F68B9A2D50BBB6DEB8DD3F3DA2F  ACEThrottle_Setup_v1.1.zip
+E1D858B0ACCEF3746CD88174EBFD087A372C746D7335580959FA59267629D3FA  ACEThrottle.exe
+6A7C2872B39066D267A87BA30BC35E986E74B66A249CE2B38EF84F87AB3A4954  ACEThrottle.cs
+56F022D67B69E4CEAA05DD99C98E3B6F29B139A5DA38FD74543F9053E5561C10  Installer.cs
+07890A604B63AC3EC884FC09AA36D649C6603C6F56B890738C85E8368506579A  manifest.xml
+CB94E83298D8AD3D543C9E382B0E1EFA371A669C5285701B3D7B3255D871BEB1  README.md
+85ECEF0A8516BA2BA27B467800C057187A9A0AC8E9ED9973E8A63A4D14EA9860  使用教程与注意事项.md
+97F333BC110320898123FB9E604695D10A8D0A2902A7CFA25768042B3D658E1E  使用教程.html
+
+```
+
+`manifest.xml`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity version="1.1.0.0" processorArchitecture="amd64" name="ACEThrottle" type="win32"/>
+  <description>ACE priority throttle</description>
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="requireAdministrator" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+</assembly>
+
+```
+
+`使用教程.html`:
+
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ACEThrottle v1.1 — 使用教程与安全说明</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #dde3ea;
+      --border-strong: #c7d2df;
+      --text: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --brand: #1d4ed8;
+      --brand-hover: #1e40af;
+      --brand-soft: #eff6ff;
+      --ink-dark: #182230;
+      --ink-code: #e2e8f0;
+      --ok: #15803d;
+      --ok-soft: #f0fdf4;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --warn-border: #fcd34d;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --radius-sm: 6px;
+      --radius: 10px;
+      --font-sans: "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", "Consolas", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      color-scheme: light;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--brand);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    /* 顶部栏 */
+    .topbar {
+      background: var(--ink-dark);
+      color: #ffffff;
+      border-bottom: 1px solid #283649;
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 32px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: end;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .version-pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.22);
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      color: #bfdbfe;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .hero-desc {
+      margin: 0;
+      max-width: 62ch;
+      color: #cbd5e1;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .hero-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .spec-chip {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      min-width: 112px;
+    }
+
+    .spec-chip strong {
+      display: block;
+      font-size: 14px;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .spec-chip span {
+      display: block;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    /* 主体两栏布局 */
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 32px;
+      align-items: start;
+    }
+
+    .toc {
+      position: sticky;
+      top: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .toc a:hover {
+      background: var(--surface-muted);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .toc a.active {
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-weight: 600;
+    }
+
+    .content {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      min-width: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px 28px;
+    }
+
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .panel-lead {
+      margin: 0 0 20px;
+      color: var(--text-secondary);
+      max-width: 68ch;
+    }
+
+    /* 对比矩阵与原则 */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 18px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-muted);
+      color: var(--text-secondary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tag-ok {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .tag-blue {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 4px;
+      background: var(--brand-soft);
+      color: var(--brand);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .boundary-box {
+      background: var(--surface-muted);
+      border-left: 3px solid var(--ok);
+      padding: 14px 16px;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    .boundary-box strong {
+      color: var(--text);
+    }
+
+    /* 步骤列表 */
+    .steps {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .step-item {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .step-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--brand);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .step-body h3 {
+      margin: 0 0 4px;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+
+    .step-body p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .callout-warn {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      border-radius: var(--radius-sm);
+      font-size: 13.5px;
+      color: #78350f;
+    }
+
+    /* 交互式 CPU 绑核选择器 */
+    .core-lab {
+      margin-top: 22px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--surface-muted);
+      padding: 18px 20px;
+    }
+
+    .core-lab-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .core-lab-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .core-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: #e5ebf2;
+      padding: 3px;
+      border-radius: var(--radius-sm);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--brand);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+
+    .core-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+      gap: 6px;
+      margin: 14px 0;
+    }
+
+    .core-cell {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      border-radius: 5px;
+      padding: 7px 4px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .core-cell:hover {
+      border-color: var(--brand);
+    }
+
+    .core-cell.selected {
+      background: var(--ink-dark);
+      border-color: var(--ink-dark);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .core-cell small {
+      display: block;
+      font-family: var(--font-sans);
+      font-size: 10px;
+      opacity: 0.78;
+      margin-top: 2px;
+    }
+
+    .core-result {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+
+    .cmd-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--ink-dark);
+      color: var(--ink-code);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .copy-btn {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    /* 终端日志示例 */
+    .terminal {
+      background: var(--ink-dark);
+      color: var(--ink-code);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.65;
+      overflow-x: auto;
+      margin: 12px 0 0;
+    }
+
+    .terminal .ok { color: #4ade80; }
+    .terminal .dim { color: #94a3b8; }
+
+    /* 验证方式三列 */
+    .verify-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .verify-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      background: var(--surface-muted);
+    }
+
+    .verify-box h3 {
+      margin: 0 0 6px;
+      font-size: 14.5px;
+    }
+
+    .verify-box p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* 卸载两列 */
+    .uninstall-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .danger-note {
+      background: var(--danger-soft);
+      border: 1px solid #fecaca;
+      color: var(--danger);
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+      font-size: 13.5px;
+    }
+
+    /* FAQ 原生手风琴 */
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    details {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    details[open] {
+      border-color: var(--border-strong);
+    }
+
+    summary {
+      list-style: none;
+      padding: 14px 16px;
+      font-weight: 600;
+      font-size: 14.5px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      user-select: none;
+    }
+
+    summary::-webkit-details-marker {
+      display: none;
+    }
+
+    summary::after {
+      content: "+";
+      font-family: var(--font-mono);
+      font-size: 18px;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+
+    details[open] summary::after {
+      content: "−";
+      color: var(--brand);
+    }
+
+    .faq-body {
+      padding: 0 16px 15px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      border-top: 1px solid var(--surface-muted);
+    }
+
+    .faq-body p {
+      margin: 8px 0 0;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      background: #eef2f6;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    .hash-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hash-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .hash-row .copy-btn-light {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .hash-row .copy-btn-light:hover {
+      border-color: var(--brand);
+      color: var(--brand);
+    }
+
+    footer {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 24px 36px;
+      color: var(--text-muted);
+      font-size: 13px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    @media (max-width: 860px) {
+      .topbar-inner {
+        grid-template-columns: 1fr;
+      }
+      .hero-specs {
+        justify-content: flex-start;
+      }
+      .shell {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .toc {
+        position: static;
+      }
+      .toc ul {
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+      .verify-grid, .uninstall-grid {
+        grid-template-columns: 1fr;
+      }
+      .panel {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div>
+        <div class="brand-row">
+          <h1 class="brand-title">ACEThrottle</h1>
+          <span class="version-pill">v1.1.0</span>
+        </div>
+        <p class="hero-desc">
+          面向 Windows 10/11 的一次性部署工具：将腾讯 ACE 反作弊进程限制在最低调度优先级与指定核心，缓解游戏卡顿与掉帧。装完一次开机自动生效，无需常驻托盘，无任何联网行为。
+        </p>
+      </div>
+      <div class="hero-specs" aria-label="核心规格">
+        <div class="spec-chip">
+          <strong>43 KB</strong>
+          <span>单文件安装包</span>
+        </div>
+        <div class="spec-chip">
+          <strong>零依赖</strong>
+          <span>Win10/11 x64 原生</span>
+        </div>
+        <div class="spec-chip">
+          <strong>0 联网</strong>
+          <span>开源可审计</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="toc" aria-label="页面目录">
+      <p class="toc-title">目录导航</p>
+      <ul>
+        <li><a href="#principle" class="active">原理与安全边界</a></li>
+        <li><a href="#install">安装步骤</a></li>
+        <li><a href="#core-picker">绑核策略怎么选</a></li>
+        <li><a href="#verify">确认是否生效</a></li>
+        <li><a href="#uninstall">完全卸载</a></li>
+        <li><a href="#faq">注意事项与 FAQ</a></li>
+      </ul>
+    </nav>
+
+    <main class="content">
+      <!-- 1. 原理与安全边界 -->
+      <section class="panel" id="principle">
+        <h2>它到底做了什么？</h2>
+        <p class="panel-lead">
+          对照开源项目 FuckACE 的核心能力精简重写，去掉托盘与附加功能，只做两件系统级调度配置：注册表出生即限速 + 后台低开销差异守护。
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>管控对象</th>
+                <th>进程范围</th>
+                <th>施加的系统属性</th>
+                <th>生效方式</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>ACE 反作弊进程</strong></td>
+                <td><code>SGuard64.exe</code>、<code>SGuardSvc64.exe</code>、<code>ACE-Tray.exe</code>、<code>ACE-Service64.exe</code></td>
+                <td>
+                  <span class="tag-ok">CPU Idle</span>
+                  <span class="tag-ok">效率模式</span>
+                  <span class="tag-ok">I/O 极低</span>
+                  <span class="tag-ok">内存极低</span>
+                  <span class="tag-ok">单核/指定核</span>
+                </td>
+                <td>IFEO 注册表（启动瞬间生效）+ 计划任务 SYSTEM 守护（仅状态漂移时写入）</td>
+              </tr>
+              <tr>
+                <td><strong>18 款常见 ACE 游戏</strong>（可选）</td>
+                <td>三角洲行动、无畏契约、英雄联盟、暗区突围：无限、DNF、鸣潮、CFHD 等</td>
+                <td>
+                  <span class="tag-blue">CPU High</span>
+                  <span class="tag-blue">I/O High</span>
+                </td>
+                <td>IFEO 注册表 <code>PerfOptions</code>（安装时可取消勾选跳过）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="boundary-box">
+          <strong>安全边界声明：</strong>绝不关闭或卸载反作弊，不修改游戏与 ACE 的任何文件，不读写进程内存，不注入 DLL，不加载内核驱动，不发起任何网络连接。程序部署在受系统保护的 <code>C:\Program Files\ACEThrottle\</code> 目录，支持通过控制面板一键彻底卸载。
+        </div>
+      </section>
+
+      <!-- 2. 安装步骤 -->
+      <section class="panel" id="install">
+        <h2>三步完成安装</h2>
+        <p class="panel-lead">
+          直接运行 <code>ACEThrottle_Setup_v1.1.exe</code> 即可，全程约 1 分钟。后续修改选项也无需先卸载，重新点一次安装会自动覆盖。
+        </p>
+
+        <ol class="steps">
+          <li class="step-item">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <h3>双击打开安装包并通过系统提示</h3>
+              <p>双击 <code>ACEThrottle_Setup_v1.1.exe</code>，在管理员权限（UAC）弹窗中点击「是」。</p>
+              <div class="callout-warn">
+                <strong>若遇到 Windows 蓝色拦截弹窗（“已保护你的电脑”）：</strong>本工具未购买商业数字签名，系统会默认提示未知发布者。点击窗口左侧的<strong>「更多信息」</strong>，再点击<strong>「仍要运行」</strong>即可。
+              </div>
+            </div>
+          </li>
+
+          <li class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <h3>按需选择游戏提权与绑核策略</h3>
+              <p>普通用户直接保持默认即可（提升 18 款游戏优先级 + 绑定最后一个逻辑核心）。如果你使用 4~6 核 CPU，或开游戏时同时直播/开语音，请参考下方交互选择器调整。</p>
+            </div>
+          </li>
+
+          <li class="step-item">
+            <div class="step-num">3</div>
+            <div class="step-body">
+              <h3>点击「一键安装 / 更新」，完成后直接关闭窗口</h3>
+              <p>等待 1~2 秒看到绿色状态 <strong>● 运行中</strong> 和安装完成弹窗即可关掉程序。以后每次开机自动在后台静默生效，不需要每次进游戏前手动打开。</p>
+            </div>
+          </li>
+        </ol>
+
+        <!-- 交互式 CPU 绑核选择器 -->
+        <div class="core-lab" id="core-picker">
+          <div class="core-lab-head">
+            <h3>交互式 CPU 绑核参考（点选体验）</h3>
+            <div class="core-controls">
+              <div class="seg-group" role="group" aria-label="选择本机逻辑核心数">
+                <button type="button" class="seg-btn" data-cores="8">8 核</button>
+                <button type="button" class="seg-btn" data-cores="12">12 核</button>
+                <button type="button" class="seg-btn active" data-cores="16">16 核</button>
+                <button type="button" class="seg-btn" data-cores="24">24 核</button>
+              </div>
+              <div class="seg-group" role="group" aria-label="选择绑核策略">
+                <button type="button" class="seg-btn active" data-mode="last">最后 1 核（推荐）</button>
+                <button type="button" class="seg-btn" data-mode="last2">最后 2 核</button>
+                <button type="button" class="seg-btn" data-mode="off">不绑核</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="core-grid" id="coreGrid" aria-label="逻辑核心可视化"></div>
+
+          <div class="core-result">
+            <div id="coreAdvice"></div>
+            <div class="cmd-inline">
+              <span id="coreCmd">ACEThrottle.exe install --cores last</span>
+              <button type="button" class="copy-btn" data-copy-target="coreCmd">复制命令</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 确认是否生效 -->
+      <section class="panel" id="verify">
+        <h2>如何确认已经生效？</h2>
+        <p class="panel-lead">
+          启动任意一款带 ACE 的游戏后，可用以下三种方式任选其一核对效果：
+        </p>
+
+        <div class="verify-grid">
+          <div class="verify-box">
+            <h3>1. 安装包内查看</h3>
+            <p>重新打开安装包，点击<strong>「刷新当前状态」</strong>，底部日志中的“当前 ACE 进程”会列出 <code>SGuard64.exe</code> 并显示 <code>优先级=Idle</code>。</p>
+          </div>
+          <div class="verify-box">
+            <h3>2. 任务管理器核对</h3>
+            <p>切到「详细信息」找到 <code>SGuard64.exe</code>，右键看优先级为<strong>低</strong>、相关性仅勾选最后核心；在「进程」页可看到绿色叶子<strong>效率模式</strong>。</p>
+          </div>
+          <div class="verify-box">
+            <h3>3. 查看运行日志</h3>
+            <p>用记事本打开 <code>C:\Program Files\ACEThrottle\watcher.log</code>，五项全为 <code>ok</code> 即已完整限制。</p>
+          </div>
+        </div>
+
+        <pre class="terminal" aria-label="正常生效日志示例"><span class="dim">2026-12-15 20:10:03</span> start v1.1 pid=4812 cores=16 affinity=core15 debugPriv=<span class="ok">ok</span>
+<span class="dim">2026-12-15 20:12:19</span> pid=19420 name=SGuard64.exe pri=<span class="ok">ok</span> aff=<span class="ok">ok</span> eff=<span class="ok">ok</span> io=<span class="ok">ok</span> mem=<span class="ok">ok</span></pre>
+      </section>
+
+      <!-- 4. 完全卸载 -->
+      <section class="panel" id="uninstall">
+        <h2>如何完全卸载？</h2>
+        <p class="panel-lead">
+          两种方式效果完全一致：自动结束并删除开机计划任务、清理全部注册表项、恢复正在运行的 ACE 进程调度属性，并删除安装目录。
+        </p>
+
+        <div class="uninstall-grid">
+          <div class="verify-box">
+            <h3>方式 A：通过安装包卸载（推荐）</h3>
+            <p>双击 <code>ACEThrottle_Setup_v1.1.exe</code> → 点击红色按钮<strong>「完全卸载并恢复」</strong> → 弹窗点「是」即可。</p>
+          </div>
+          <div class="verify-box">
+            <h3>方式 B：通过 Windows 设置卸载</h3>
+            <p>打开 Windows <strong>设置 → 应用 → 安装的应用</strong>（或控制面板「卸载程序」），找到 <strong>ACEThrottle</strong> 直接点「卸载」。</p>
+          </div>
+        </div>
+
+        <div class="danger-note">
+          <strong>请勿直接手动删除 <code>C:\Program Files\ACEThrottle</code> 文件夹：</strong>直接删文件不会清理开机计划任务和 IFEO 注册表，务必使用上述任意一种正规卸载方式。
+        </div>
+      </section>
+
+      <!-- 5. 注意事项与 FAQ -->
+      <section class="panel" id="faq" aria-labelledby="faq-heading">
+        <h2 id="faq-heading">注意事项与常见问题</h2>
+        <p class="panel-lead">
+          使用前请重点关注以下 5 条说明，遇到异常可按对应方案一键调整。
+        </p>
+
+        <div class="faq-list">
+          <details open>
+            <summary>1. 使用本工具会不会导致游戏封号？</summary>
+            <div class="faq-body">
+              <p>本工具不关闭反作弊、不改游戏文件、不读写进程内存，仅调用 Windows 公开的系统优先级调度 API（与开源项目 FuckACE 相同）。但反作弊判定规则由游戏厂商单方面掌握，任何第三方工具都无法承诺绝对零风险，请自行评估、低调使用。</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>2. 装完后游戏掉线、报错或反作弊初始化超时怎么办？</summary>
+            <div class="faq-body">
+              <p>在 4~6 核 CPU 或少数对反作弊心跳敏感的游戏中，把 ACE 锁死在单个逻辑核心上可能引发扫描超时。重新打开安装包，将绑核策略改为<strong>「绑定最后 2 个逻辑核心」</strong>或<strong>「不绑核」</strong>，再点一次「一键安装 / 更新」覆盖即可。</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>3. 开游戏后语音软件（KOOK / YY / Discord）或直播推流变卡？</summary>
+            <div class="faq-body">
+              <p>默认勾选的“提升 18 个游戏进程优先级（High）”会让游戏优先占用 CPU，在 CPU 满载时可能挤压语音或 OBS 推流。重新打开安装包，<strong>取消勾选</strong>该项，再点一次「一键安装 / 更新」即可只限制 ACE、不动游戏优先级。</p>
+            </div>
+          </details>
+
+          <details>
+            <summary>4. 杀毒软件报毒拦截，如何校验文件未被篡改？</summary>
+            <div class="faq-body">
+              <p>因未购买商业签名且涉及计划任务与注册表写入，部分安全软件可能误报。可对照下方 v1.1 官方 SHA-256 校验值核对，或直接审计同目录源码（<code>ACEThrottle.cs</code> / <code>Installer.cs</code>）后添加信任：</p>
+              <div class="hash-list">
+                <div class="hash-row">
+                  <span>ACEThrottle_Setup_v1.1.exe: <code id="hSetup">21FBA48EAFAA9A092DF7C333C1831F69128B82695B11A572880D4824485C0BB4</code></span>
+                  <button type="button" class="copy-btn-light" data-copy-target="hSetup">复制</button>
+                </div>
+                <div class="hash-row">
+                  <span>ACEThrottle.exe: <code id="hCli">E1D858B0ACCEF3746CD88174EBFD087A372C746D7335580959FA59267629D3FA</code></span>
+                  <button type="button" class="copy-btn-light" data-copy-target="hCli">复制</button>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>5. 日志里出现 <code>open=FAIL(5)</code> 是失败了吗？</summary>
+            <div class="faq-body">
+              <p>错误码 <code>5</code> 表示拒绝访问，说明某款游戏的 ACE 内核驱动拦截了外部进程修改其运行时属性。即使出现此记录，安装时写入的<strong>注册表 IFEO（Idle CPU / VeryLow IO）</strong>依然会在 ACE 进程创建的瞬间生效，不影响正常游玩。</p>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer>
+    <span>ACEThrottle v1.1 · Windows 10/11 x64</span>
+    <span>本地纯静态说明书，无需联网即可阅读</span>
+  </footer>
+
+  <script>
+    (function () {
+      let totalCores = 16;
+      let mode = "last";
+      let selectedSet = new Set([15]);
+
+      const coreGrid = document.getElementById("coreGrid");
+      const coreAdvice = document.getElementById("coreAdvice");
+      const coreCmd = document.getElementById("coreCmd");
+
+      function applyPreset() {
+        selectedSet.clear();
+        if (mode === "last") {
+          selectedSet.add(totalCores - 1);
+        } else if (mode === "last2") {
+          selectedSet.add(totalCores - 2);
+          selectedSet.add(totalCores - 1);
+        }
+      }
+
+      function renderCores() {
+        coreGrid.innerHTML = "";
+        for (let i = 0; i < totalCores; i++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "core-cell" + (selectedSet.has(i) ? " selected" : "");
+          const isAce = selectedSet.has(i);
+          btn.innerHTML = "C" + i + "<small>" + (isAce ? "ACE" : "游戏") + "</small>";
+          btn.addEventListener("click", function () {
+            mode = "custom";
+            document.querySelectorAll("[data-mode]").forEach(function (b) { b.classList.remove("active"); });
+            if (selectedSet.has(i)) {
+              selectedSet.delete(i);
+            } else {
+              selectedSet.add(i);
+            }
+            renderCores();
+          });
+          coreGrid.appendChild(btn);
+        }
+
+        const list = Array.from(selectedSet).sort(function (a, b) { return a - b; });
+        if (list.length === 0) {
+          coreAdvice.innerHTML = "当前策略：<strong>不绑核</strong>（仅降为 Idle 优先级 + 效率模式 + 极低 I/O 与内存）";
+          coreCmd.textContent = "ACEThrottle.exe install --cores off";
+        } else if (mode === "last") {
+          coreAdvice.innerHTML = "当前策略：将 ACE 限制在最后一个逻辑核心 <strong>核心 " + list[0] + "</strong>（其余核心留给游戏）";
+          coreCmd.textContent = "ACEThrottle.exe install --cores last";
+        } else {
+          coreAdvice.innerHTML = "当前策略：将 ACE 限制在 <strong>核心 " + list.join(", ") + "</strong>（在安装包中选「自定义」填入 <code>" + list.join(",") + "</code>）";
+          coreCmd.textContent = "ACEThrottle.exe install --cores " + list.join(",");
+        }
+      }
+
+      document.querySelectorAll("[data-cores]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          totalCores = parseInt(btn.getAttribute("data-cores"), 10);
+          document.querySelectorAll("[data-cores]").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          if (mode === "custom") {
+            mode = "last";
+            document.querySelectorAll("[data-mode]").forEach(function (b) {
+              b.classList.toggle("active", b.getAttribute("data-mode") === "last");
+            });
+          }
+          applyPreset();
+          renderCores();
+        });
+      });
+
+      document.querySelectorAll("[data-mode]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          mode = btn.getAttribute("data-mode");
+          document.querySelectorAll("[data-mode]").forEach(function (b) { b.classList.remove("active"); });
+          btn.classList.add("active");
+          applyPreset();
+          renderCores();
+        });
+      });
+
+      // 复制按钮
+      document.querySelectorAll("[data-copy-target]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const target = document.getElementById(btn.getAttribute("data-copy-target"));
+          if (!target) return;
+          const text = target.textContent.trim();
+          const done = function () {
+            const orig = btn.textContent;
+            btn.textContent = "已复制";
+            setTimeout(function () { btn.textContent = orig; }, 1400);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(function () {
+              fallbackCopy(text);
+              done();
+            });
+          } else {
+            fallbackCopy(text);
+            done();
+          }
+        });
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // 目录滚动高亮
+      const tocLinks = Array.from(document.querySelectorAll(".toc a"));
+      const sections = tocLinks
+        .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+        .filter(Boolean);
+
+      if ("IntersectionObserver" in window) {
+        const io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              tocLinks.forEach(function (a) {
+                a.classList.toggle("active", a.getAttribute("href") === "#" + entry.target.id);
+              });
+            }
+          });
+        }, { rootMargin: "-20% 0px -65% 0px" });
+        sections.forEach(function (sec) { io.observe(sec); });
+      }
+
+      applyPreset();
+      renderCores();
+    })();
+  </script>
+</body>
+</html>
+
+```
+
+`使用教程与注意事项.md`:
+
+```md
+# ACEThrottle v1.1 使用教程与注意事项
+
+> **一句话说明**：这是一个轻量级、一次性部署的 Windows 工具，用来降低腾讯 ACE 反作弊（`SGuard64.exe` 等）对 CPU、硬盘 I/O 和内存的抢占，缓解游戏卡顿掉帧。**安装一次后开机自动生效，平时不用打开软件，桌面和托盘里也没有图标。**
+
+---
+
+## 一、适用环境
+
+- **操作系统**：Windows 10 / Windows 11（64 位）
+- **运行依赖**：无（使用系统自带 .NET Framework 4.0，无需额外装运行库）
+- **权限要求**：安装和卸载时需要管理员权限
+
+---
+
+## 二、安装步骤（1 分钟完成）
+
+1. **双击运行 `ACEThrottle_Setup_v1.1.exe`**。
+2. **如果弹出 Windows 安全拦截（蓝色弹窗）**：
+   - 这是因为个人开源工具未购买商业数字签名，系统默认提示“未知发布者”。
+   - 点击弹窗里的 **「更多信息」** → 再点击 **「仍要运行」**。
+3. **管理员权限确认**：弹出“是否允许此应用对你的设备进行更改”时，点击 **「是」**。
+4. **选择安装选项**（不懂直接保持默认即可）：
+   - **提升 18 个常见 ACE 游戏进程优先级（默认勾选）**：将《三角洲行动》《无畏契约》《英雄联盟》《暗区突围：无限》《DNF》《鸣潮》《CFHD》等 18 款游戏的启动优先级设为高（CPU/IO High）。
+     - *如果你同时开直播推流、录屏或语音软件觉得卡顿，可以取消勾选此项，只限制 ACE。*
+   - **ACE 核心亲和性（绑核）策略**：
+     - **绑定最后一个逻辑核心（默认，推荐）**：适合大多数 8 核及以上 CPU、Intel 12~15 代大小核（最后核心为小核）及 AMD 双 CCD 处理器。
+     - **绑定最后 2 个逻辑核心**：适合 4 核 / 6 核 CPU，或者某款游戏里锁单核出现反作弊超时掉线时选用。
+     - **不绑核**：仅降低优先级与开启效率模式，不限制核心。
+     - **自定义**：手动填写逻辑核心编号（从 `0` 开始，英文逗号分隔，如 `14,15`）。
+5. **点击「一键安装 / 更新」**：
+   - 等待 1~2 秒，弹出“安装完成”提示，顶部状态变为绿色 **「● 运行中」** 即表示成功。
+   - **直接关掉安装窗口即可**，以后开机自动在后台静默运行，**不需要每次开游戏前再打开**。
+
+> **换参数/升级**：随时重新双击 `ACEThrottle_Setup_v1.1.exe`，改完选项再点一次「一键安装 / 更新」就会自动覆盖生效，无需先卸载。
+
+---
+
+## 三、如何确认已经生效？
+
+正常打游戏（ACE 进程启动后），可通过任意一种方式验证：
+
+1. **安装包查看**：双击打开 `ACEThrottle_Setup_v1.1.exe`，点击 **「刷新当前状态」**，底部日志里的 `== 当前 ACE 进程 ==` 会列出 `SGuard64.exe`，显示 `优先级=Idle`。
+2. **任务管理器查看**：
+   - 打开任务管理器 → 切到 **「详细信息」** 标签页 → 找到 `SGuard64.exe`。
+   - 右键 → **设置优先级** 显示为 **低**；右键 → **设置相关性** 仅勾选了你指定的最后一个（或最后两个）核心；在「进程」页可看到它处于 **效率模式**（绿色叶子图标）。
+3. **查看运行日志**：用记事本打开 `C:\Program Files\ACEThrottle\watcher.log`，看到类似下面记录即表示 5 项限制全部成功：
+   ```text
+   pid=12345 name=SGuard64.exe pri=ok aff=ok eff=ok io=ok mem=ok
+   ```
+
+---
+
+## 四、如何完全卸载？
+
+以下两种方式二选一，都会自动删除计划任务、清理全部注册表项、恢复正在运行的 ACE 进程，并删除安装目录：
+
+- **方式一（推荐）**：双击 `ACEThrottle_Setup_v1.1.exe` → 点击 **「完全卸载并恢复」** → 确认即可。
+- **方式二（系统自带）**：打开 Windows **「设置 → 应用 → 安装的应用」**（或控制面板「卸载程序」），找到 **ACEThrottle (ACE 反作弊资源限制)** 点击 **「卸载」**。
+
+> ⚠️ **不要直接手动删除 `C:\Program Files\ACEThrottle` 文件夹**，手动删除会残留系统计划任务和注册表优先级配置。
+
+---
+
+## 五、重要注意事项与常见问题（FAQ）
+
+### 1. 会不会封号？
+- 本工具**不会**关闭、注入、篡改或卸载反作弊，也**不读写**游戏与 ACE 的任何内存和文件，只调用 Windows 官方系统调度接口（与开源工具 FuckACE 机制一致），且无任何联网行为。
+- 尽管如此，反作弊策略由游戏厂商单方面决定，任何第三方系统优化工具都无法做出 100% 零风险承诺，请**自行评估风险、低调使用**。
+
+### 2. 装完后游戏掉线、报错或反作弊初始化超时怎么办？
+- 少数低核数 CPU（4~6 核）或特定游戏在 ACE 被锁死单核时，可能出现反作弊心跳超时。
+- **解决方法**：重新打开安装包，将绑核策略改为 **「绑定最后 2 个逻辑核心」** 或 **「不绑核」**，再点一次「一键安装 / 更新」覆盖即可。
+
+### 3. 开游戏后语音软件（KOOK / YY / Discord）或直播推流变卡？
+- 默认勾选的“提升游戏优先级（High）”会让游戏抢占更多 CPU 时间片，CPU 负载接近 100% 时可能挤占后台语音/推流软件。
+- **解决方法**：重新打开安装包，**取消勾选**“提升 18 个常见 ACE 游戏进程优先级”，再点一次「一键安装 / 更新」。
+
+### 4. 杀毒软件（Defender / 火绒 / 360）报毒拦截？
+- 工具未购买昂贵的商业代码签名，且包含“注册计划任务、修改注册表 IFEO”等系统级管理行为，部分安全软件可能启发式误报。
+- 你可以用 `SHA256SUMS.txt` 核对文件哈希，或直接审查同目录下的开源源码（`ACEThrottle.cs` / `Installer.cs`）后加入信任区。
+
+### 5. 日志里出现 `open=FAIL(5)` 是什么意思？
+- 错误码 `5` 代表“拒绝访问”，说明某款游戏的 ACE 内核驱动拦截了外部进程修改其属性。即使出现该提示，安装时写入的 **注册表 IFEO（Idle CPU / VeryLow IO）** 依然在进程启动瞬间生效，不会影响游戏正常运行，可忽略。
+
+```

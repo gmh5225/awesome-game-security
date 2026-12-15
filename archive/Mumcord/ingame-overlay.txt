@@ -1,0 +1,4749 @@
+Project Path: arc_Mumcord_ingame-overlay_zeii1jj8
+
+Source Tree:
+
+```txt
+arc_Mumcord_ingame-overlay_zeii1jj8
+├── ANTI-CHEAT.md
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── Cargo.toml
+├── LICENSE-APACHE
+├── LICENSE-MIT
+├── ORIGIN.md
+├── README.md
+├── RELEASING.md
+├── SECURITY.md
+├── deny.toml
+├── examples
+│   ├── demo_app.rs
+│   └── demo_layer.rs
+├── rustfmt.toml
+├── shaders
+│   ├── overlay.frag
+│   ├── overlay.frag.spv
+│   ├── overlay.vert
+│   └── overlay.vert.spv
+└── src
+    ├── app.rs
+    ├── client.rs
+    ├── endpoint.rs
+    ├── frame.rs
+    ├── layer
+    │   ├── gl.rs
+    │   ├── log.rs
+    │   ├── mod.rs
+    │   ├── shared.rs
+    │   └── vulkan
+    │       ├── draw.rs
+    │       └── mod.rs
+    ├── lib.rs
+    ├── server.rs
+    └── wire.rs
+
+```
+
+`ANTI-CHEAT.md`:
+
+```md
+# Anti-cheat
+
+An overlay built on this crate runs **inside the game process**: the Vulkan loader loads the layer into every Vulkan program while its manifest is installed, and `LD_PRELOAD` loads the OpenGL hook. This is the same technique as the Steam overlay or MangoHud, and it is visible to anything that inspects the process.
+
+## What the layer does inside the game
+
+- It intercepts only what it needs to draw: Vulkan instance and device creation, device queues, swapchain creation (it adds the colour-attachment usage) and `vkQueuePresentKHR`, where it records one small draw on top of the image. For OpenGL it interposes `glXSwapBuffers` and `eglSwapBuffers` and returns the same hooks from `glXGetProcAddress[ARB]` and `eglGetProcAddress`.
+- It does **not** read or write the game's memory, patch code, inject threads into other processes, read input, or change files in the game's folder. It starts one background thread for the IPC channel.
+- It does not try to hide itself. Anti-cheat software that lists loaded modules or Vulkan layers sees it under the library and layer names you chose.
+
+Whether a given anti-cheat accepts that is its vendor's decision, not something this crate can influence. Nothing here bypasses or evades anti-cheat, and it must not be changed to do so.
+
+## Known to object
+
+The games below are known to block or punish third-party code that loads into the game or draws into it. The list is the one Mumcord ships with its overlay (games stay off by default there and need an explicit, confirmed override). Each entry links the publisher's or vendor's statement, or the best public report available. Most of these games do not run on Linux at all; they are listed because the same rules apply to any hook.
+
+| Game | Anti-cheat | What is known | Source |
+| --- | --- | --- | --- |
+| VALORANT | Riot Vanguard | Kernel-level anti-cheat that blocks software it considers unsafe from loading into the game and reports it. | [Riot support](https://support.riotgames.com/valorant/performance/what-is-vanguard) |
+| League of Legends | Riot Vanguard | Uses Vanguard since 2024, which blocks software it considers unsafe from loading into the game. | [Riot support](https://support-leagueoflegends.riotgames.com/hc/articles/24169857932435) |
+| Call of Duty (Modern Warfare II/III, Warzone, Black Ops 6) | Ricochet | Its kernel-level driver monitors software that interacts with the game; unknown programs drawing into the game risk being flagged. | [PC Gamer](https://www.pcgamer.com/au/call-of-duty-is-getting-kernel-level-anti-cheat/) |
+| Counter-Strike 2, matches on FACEIT | FACEIT Anti-Cheat | Detects overlays and only allows a few known ones (Steam, NVIDIA). Valve's own matchmaking (VAC) does not forbid overlays. | [FACEIT support](https://support.faceit.com/hc/en-us/articles/9394666828188) |
+| PUBG: BATTLEGROUNDS | BattlEye | Blocks third-party programs that hook into the game or change its visuals (for example ReShade). | [Massively Overpowered](https://massivelyop.com/?p=152613) |
+| Apex Legends | Easy Anti-Cheat | Closes the game when it finds files or programs it cannot verify; EA support advises closing overlays when that happens. | [EA forums](https://forums.ea.com/discussions/apex-legends-technical-issues-en/untrusted-file-system/5344185) |
+
+A game that is not listed is **not** known to be safe. Anti-cheat rules change without notice.
+
+## Recommendations for applications
+
+- Keep the overlay **off by default** and explain the risk before the user turns it on.
+- Keep a list like the one above and leave those games off unless the user confirms.
+- Offer a per-game off switch. The manifest's `disable_environment` variable (see the README) lets users opt a single game out from its launch options; removing the manifest switches the layer off for every game.
+- Send only what the overlay shows. The content travels to every game that loaded the layer and asked for it, so decide per game in `Provider::connected`.
+
+Corrections and new entries with a source are welcome as pull requests.
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows [Semantic Versioning](https://semver.org/). Below 1.0, interface changes may happen in any release and are listed here.
+
+## [Unreleased]
+
+### Added
+
+- Vulkan layer (loader interface version 2) and OpenGL `LD_PRELOAD` hook (`glXSwapBuffers`, `eglSwapBuffers`) that draw an application's overlay image inside games, exported from the application's own `cdylib` with `export_layer!` (feature `layer`, Linux).
+- Local IPC channel: abstract Unix socket per user with a peer uid check, `Hello` from the game, opaque `Content` and a heartbeat from the application; `server` with a `Provider` trait for the application and `client` for the game side.
+- `App` names, so several applications can ship overlays built on this crate side by side.
+- Crash-safe fallback: any failure, a closed connection or a missing heartbeat draws nothing while the game keeps running; the renderer runs inside `catch_unwind`.
+- Demo application and layer (`examples/`), README with the Vulkan manifest and `LD_PRELOAD` instructions, and ANTI-CHEAT.md.
+
+```
+
+`CONTRIBUTING.md`:
+
+```md
+# Contributing
+
+Thanks for helping. Reports of games where the overlay does not show, or where an anti-cheat objects to it, are as valuable as code.
+
+## Before you open a pull request
+
+- Open an issue first for anything larger than a small fix, so the direction can be agreed.
+- Run `cargo fmt --all`, `cargo clippy --all-targets --all-features -- -D warnings`, `cargo test --all-features` and `cargo doc --no-deps --all-features`. CI runs the same checks on Linux, Windows and macOS.
+- Try the demo (`examples/demo_app.rs` and `examples/demo_layer.rs`) with a Vulkan and an OpenGL program when you change the layer.
+- Keep changes small and focused, one logical change per commit, with a clear message ([Conventional Commits](https://www.conventionalcommits.org/) style: `feat:`, `fix:`, `docs:`).
+- New logic needs tests. A bug fix starts with a test that reproduces the bug.
+- Add a line under `[Unreleased]` in `CHANGELOG.md` for every user-visible change.
+- Public items need documentation; the documentation build must stay free of warnings.
+
+## Code rules
+
+- The game's render thread never waits: no blocking locks, I/O or allocation per frame on the present or swap path. IPC and rendering belong on the background thread.
+- Any failure draws nothing and lets the game's own call through. Every entry point catches panics.
+- The layer only draws: no input handling, no changes to the game's window, memory or files. Nothing that hides the layer from anti-cheat software.
+- Never log content; diagnostics stay at sizes and counts.
+- No `unwrap` in library code. Comments explain why, not what.
+- Changes to the shaders (`shaders/*.vert`, `shaders/*.frag`) need the compiled `.spv` files updated in the same commit.
+
+## Licence
+
+By submitting a contribution you agree that it is licensed under `MIT OR Apache-2.0`, the same as the crate, without additional terms.
+
+Releases: see [RELEASING.md](RELEASING.md).
+
+```
+
+`Cargo.toml`:
+
+```toml
+[package]
+name = "ingame-overlay"
+description = "In-game overlay for Linux games: a Vulkan layer and an OpenGL LD_PRELOAD hook that draw an application's overlay inside games, and the local IPC channel that feeds them"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Mumcord/ingame-overlay"
+documentation = "https://docs.rs/ingame-overlay"
+readme = "README.md"
+keywords = ["overlay", "vulkan", "opengl", "gaming", "linux"]
+categories = ["game-development", "graphics", "os::linux-apis"]
+include = [
+    "/src",
+    "/shaders",
+    "/examples",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/ORIGIN.md",
+    "/ANTI-CHEAT.md",
+    "/LICENSE-MIT",
+    "/LICENSE-APACHE",
+]
+
+[features]
+# The Vulkan layer and OpenGL hook (Linux). Only the application's layer library needs it.
+layer = ["dep:ash"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ash = { version = "0.38", default-features = false, features = ["std"], optional = true }
+libc = "0.2"
+
+[[example]]
+name = "demo_layer"
+crate-type = ["cdylib"]
+required-features = ["layer"]
+
+[package.metadata.docs.rs]
+all-features = true
+default-target = "x86_64-unknown-linux-gnu"
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_op_in_unsafe_fn = "warn"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+```
+
+`LICENSE-APACHE`:
+
+```
+                              Apache License
+                        Version 2.0, January 2004
+                     http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+   "License" shall mean the terms and conditions for use, reproduction,
+   and distribution as defined by Sections 1 through 9 of this document.
+
+   "Licensor" shall mean the copyright owner or entity authorized by
+   the copyright owner that is granting the License.
+
+   "Legal Entity" shall mean the union of the acting entity and all
+   other entities that control, are controlled by, or are under common
+   control with that entity. For the purposes of this definition,
+   "control" means (i) the power, direct or indirect, to cause the
+   direction or management of such entity, whether by contract or
+   otherwise, or (ii) ownership of fifty percent (50%) or more of the
+   outstanding shares, or (iii) beneficial ownership of such entity.
+
+   "You" (or "Your") shall mean an individual or Legal Entity
+   exercising permissions granted by this License.
+
+   "Source" form shall mean the preferred form for making modifications,
+   including but not limited to software source code, documentation
+   source, and configuration files.
+
+   "Object" form shall mean any form resulting from mechanical
+   transformation or translation of a Source form, including but
+   not limited to compiled object code, generated documentation,
+   and conversions to other media types.
+
+   "Work" shall mean the work of authorship, whether in Source or
+   Object form, made available under the License, as indicated by a
+   copyright notice that is included in or attached to the work
+   (an example is provided in the Appendix below).
+
+   "Derivative Works" shall mean any work, whether in Source or Object
+   form, that is based on (or derived from) the Work and for which the
+   editorial revisions, annotations, elaborations, or other modifications
+   represent, as a whole, an original work of authorship. For the purposes
+   of this License, Derivative Works shall not include works that remain
+   separable from, or merely link (or bind by name) to the interfaces of,
+   the Work and Derivative Works thereof.
+
+   "Contribution" shall mean any work of authorship, including
+   the original version of the Work and any modifications or additions
+   to that Work or Derivative Works thereof, that is intentionally
+   submitted to Licensor for inclusion in the Work by the copyright owner
+   or by an individual or Legal Entity authorized to submit on behalf of
+   the copyright owner. For the purposes of this definition, "submitted"
+   means any form of electronic, verbal, or written communication sent
+   to the Licensor or its representatives, including but not limited to
+   communication on electronic mailing lists, source code control systems,
+   and issue tracking systems that are managed by, or on behalf of, the
+   Licensor for the purpose of discussing and improving the Work, but
+   excluding communication that is conspicuously marked or otherwise
+   designated in writing by the copyright owner as "Not a Contribution."
+
+   "Contributor" shall mean Licensor and any individual or Legal Entity
+   on behalf of whom a Contribution has been received by Licensor and
+   subsequently incorporated within the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   copyright license to reproduce, prepare Derivative Works of,
+   publicly display, publicly perform, sublicense, and distribute the
+   Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of
+   this License, each Contributor hereby grants to You a perpetual,
+   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+   (except as stated in this section) patent license to make, have made,
+   use, offer to sell, sell, import, and otherwise transfer the Work,
+   where such license applies only to those patent claims licensable
+   by such Contributor that are necessarily infringed by their
+   Contribution(s) alone or by combination of their Contribution(s)
+   with the Work to which such Contribution(s) was submitted. If You
+   institute patent litigation against any entity (including a
+   cross-claim or counterclaim in a lawsuit) alleging that the Work
+   or a Contribution incorporated within the Work constitutes direct
+   or contributory patent infringement, then any patent licenses
+   granted to You under this License for that Work shall terminate
+   as of the date such litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the
+   Work or Derivative Works thereof in any medium, with or without
+   modifications, and in Source or Object form, provided that You
+   meet the following conditions:
+
+   (a) You must give any other recipients of the Work or
+       Derivative Works a copy of this License; and
+
+   (b) You must cause any modified files to carry prominent notices
+       stating that You changed the files; and
+
+   (c) You must retain, in the Source form of any Derivative Works
+       that You distribute, all copyright, patent, trademark, and
+       attribution notices from the Source form of the Work,
+       excluding those notices that do not pertain to any part of
+       the Derivative Works; and
+
+   (d) If the Work includes a "NOTICE" text file as part of its
+       distribution, then any Derivative Works that You distribute must
+       include a readable copy of the attribution notices contained
+       within such NOTICE file, excluding those notices that do not
+       pertain to any part of the Derivative Works, in at least one
+       of the following places: within a NOTICE text file distributed
+       as part of the Derivative Works; within the Source form or
+       documentation, if provided along with the Derivative Works; or,
+       within a display generated by the Derivative Works, if and
+       wherever such third-party notices normally appear. The contents
+       of the NOTICE file are for informational purposes only and
+       do not modify the License. You may add Your own attribution
+       notices within Derivative Works that You distribute, alongside
+       or as an addendum to the NOTICE text from the Work, provided
+       that such additional attribution notices cannot be construed
+       as modifying the License.
+
+   You may add Your own copyright statement to Your modifications and
+   may provide additional or different license terms and conditions
+   for use, reproduction, or distribution of Your modifications, or
+   for any such Derivative Works as a whole, provided Your use,
+   reproduction, and distribution of the Work otherwise complies with
+   the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise,
+   any Contribution intentionally submitted for inclusion in the Work
+   by You to the Licensor shall be under the terms and conditions of
+   this License, without any additional terms or conditions.
+   Notwithstanding the above, nothing herein shall supersede or modify
+   the terms of any separate license agreement you may have executed
+   with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade
+   names, trademarks, service marks, or product names of the Licensor,
+   except as required for reasonable and customary use in describing the
+   origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or
+   agreed to in writing, Licensor provides the Work (and each
+   Contributor provides its Contributions) on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+   implied, including, without limitation, any warranties or conditions
+   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+   PARTICULAR PURPOSE. You are solely responsible for determining the
+   appropriateness of using or redistributing the Work and assume any
+   risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory,
+   whether in tort (including negligence), contract, or otherwise,
+   unless required by applicable law (such as deliberate and grossly
+   negligent acts) or agreed to in writing, shall any Contributor be
+   liable to You for damages, including any direct, indirect, special,
+   incidental, or consequential damages of any character arising as a
+   result of this License or out of the use or inability to use the
+   Work (including but not limited to damages for loss of goodwill,
+   work stoppage, computer failure or malfunction, or any and all
+   other commercial damages or losses), even if such Contributor
+   has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing
+   the Work or Derivative Works thereof, You may choose to offer,
+   and charge a fee for, acceptance of support, warranty, indemnity,
+   or other liability obligations and/or rights consistent with this
+   License. However, in accepting such obligations, You may act only
+   on Your own behalf and on Your sole responsibility, not on behalf
+   of any other Contributor, and only if You agree to indemnify,
+   defend, and hold each Contributor harmless for any liability
+   incurred by, or claims asserted against, such Contributor by reason
+   of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+```
+
+`LICENSE-MIT`:
+
+```
+MIT License
+
+Copyright (c) 2026 The ingame-overlay authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`ORIGIN.md`:
+
+```md
+# Origin
+
+The code of this crate was taken from the `crates/overlay-ipc` and `crates/overlay-layer` directories of [Mumcord](https://github.com/Mumcord/mumcord) at commit `ccfe2f659e596ff221b5b2b7c242a53d0007a84d` and continues here under `MIT OR Apache-2.0`. Mumcord itself is licensed under `AGPL-3.0-only`; its authors relicensed these parts for this crate.
+
+The git history of the two directories was kept (`git filter-repo`); the first commits therefore still show the Mumcord layout and names. The commit "refactor: turn the Mumcord overlay crates into ingame-overlay" made the protocol, the layer and the names generic.
+
+What stayed in Mumcord: what the overlay shows (who is talking, the channel name), its panel renderer and font, its settings, the per-game decisions and the anti-cheat list it applies, and the end-to-end checks against its own layer. Mumcord uses this crate for its Linux in-game overlay.
+
+```
+
+`README.md`:
+
+```md
+# ingame-overlay
+
+An in-game overlay for Linux games in Rust: a **Vulkan layer** and an **OpenGL `LD_PRELOAD` hook** that draw your application's overlay inside games, and the **local IPC channel** that feeds them.
+
+- **Vulkan:** an implicit layer, so every Vulkan game loads it, including DXVK and VKD3D games under Wine or Proton. Reaches games inside the Steam Linux Runtime container.
+- **OpenGL:** the same library, loaded with `LD_PRELOAD`, draws in `glXSwapBuffers` / `eglSwapBuffers`.
+- **Your content, your renderer:** the channel carries opaque bytes. Your application decides what they mean; your layer library turns them into an image whenever they change (never per frame). The crate knows nothing about what you show.
+- **Never in the way:** the overlay only draws. It never takes input, and any failure means "draw nothing" while the game keeps running.
+
+Licence: `MIT OR Apache-2.0`. Minimum Rust version: 1.88.
+
+> **Status: 0.1, not published on crates.io yet.** Extracted from [Mumcord](https://github.com/Mumcord/mumcord), where it shows who is talking inside games. Use it as a git dependency for now.
+
+## How it fits together
+
+```text
+ your application                                 the game process
+ ┌──────────────────────┐   abstract Unix socket   ┌───────────────────────────────────┐
+ │ server::start(APP,   │ ◄──── Hello ──────────── │ your layer library (cdylib)       │
+ │   your Provider)     │ ───── Content, ────────► │  background thread: client::run   │
+ │                      │       Heartbeat          │   → your render(content) → Image  │
+ └──────────────────────┘                          │  render thread: draws the image   │
+                                                   │   in vkQueuePresentKHR / SwapBuf  │
+                                                   └───────────────────────────────────┘
+```
+
+1. The game loads your layer library (Vulkan manifest or `LD_PRELOAD`). On its first frame the layer starts a background thread that connects to your application and says which game it is ([`Hello`]: graphics API, pid, Steam app id, executable name).
+2. Your application's [`server::Provider`] decides per game what to show and returns it as bytes. The server sends changes (polled every 100 ms) and a heartbeat every second.
+3. On the game side your `render` function turns those bytes into a premultiplied RGBA [`Image`] plus a corner and a margin. The render thread uploads it once and draws it on top of every presented frame.
+
+## Quick start
+
+```toml
+[dependencies]
+ingame-overlay = { git = "https://github.com/Mumcord/ingame-overlay", tag = "v0.1.0" }
+```
+
+Pick your names once; both sides must use the same values:
+
+```rust
+pub const OVERLAY: ingame_overlay::App = ingame_overlay::App {
+    id: "myapp-overlay",                 // endpoint @myapp-overlay-<uid>, log prefix
+    socket_env: "MYAPP_OVERLAY_SOCKET",  // replaces the endpoint name (tests)
+    debug_env: "MYAPP_OVERLAY_DEBUG",    // 1 = diagnostics on the game's stderr
+    disable_env: "MYAPP_OVERLAY_DISABLE" // 1 = no overlay in this game
+};
+```
+
+**Application side** (Linux):
+
+```rust
+use std::sync::Arc;
+use ingame_overlay::{Hello, server};
+
+struct Show;
+
+impl server::Provider for Show {
+    type Game = String;
+    fn connected(&self, hello: &Hello) -> Option<String> {
+        Some(hello.exe.clone()) // None = this game gets no overlay
+    }
+    fn content(&self, game: &mut String) -> Vec<u8> {
+        format!("hello {game}").into_bytes() // empty = draw nothing
+    }
+}
+
+let _server = server::start(OVERLAY, Arc::new(Show))?;
+```
+
+**Game side:** a separate crate with `crate-type = ["cdylib"]` that depends on `ingame-overlay` with the `layer` feature:
+
+```rust
+use ingame_overlay::layer::LayerConfig;
+use ingame_overlay::{Corner, Frame, Image};
+
+static CONFIG: LayerConfig = LayerConfig { app: OVERLAY, render };
+ingame_overlay::export_layer!(CONFIG);
+
+fn render(content: &[u8], display_scale: f32) -> Option<Frame> {
+    let image: Image = draw_somehow(content, display_scale)?; // premultiplied RGBA
+    Some(Frame { image, corner: Corner::TopRight, margin: 16 })
+}
+```
+
+Never call `export_layer!` in your application binary: it exports `glXSwapBuffers` and friends, which would replace your own GL functions.
+
+A complete, runnable pair is in [`examples/demo_app.rs`](examples/demo_app.rs) and [`examples/demo_layer.rs`](examples/demo_layer.rs): a level meter that rises and falls in the top-right corner.
+
+```sh
+cargo build --features layer --example demo_layer
+cargo run --example demo_app
+LD_PRELOAD=$PWD/target/debug/examples/libdemo_layer.so glxgears   # in another terminal
+```
+
+## Installing the Vulkan layer
+
+The Vulkan loader finds implicit layers through JSON manifests. For a per-user install, write one to `$XDG_DATA_HOME/vulkan/implicit_layer.d/` (default `~/.local/share/vulkan/implicit_layer.d/`); a system package can use `/usr/share/vulkan/implicit_layer.d/`. Every Vulkan program started afterwards loads the layer.
+
+```json
+{
+  "file_format_version": "1.2.0",
+  "layer": {
+    "name": "VK_LAYER_MYAPP_overlay",
+    "type": "GLOBAL",
+    "library_path": "/usr/lib/myapp/libmyapp_overlay_layer.so",
+    "api_version": "1.3.0",
+    "implementation_version": "1",
+    "description": "MyApp in-game overlay",
+    "functions": {
+      "vkNegotiateLoaderLayerInterfaceVersion": "ingame_overlay_vkNegotiateLoaderLayerInterfaceVersion"
+    },
+    "disable_environment": {
+      "MYAPP_OVERLAY_DISABLE": "1"
+    }
+  }
+}
+```
+
+- `name` is yours; it must start with `VK_LAYER_` and be unique on the system.
+- `library_path` must be absolute. Point it at a copy of the library that stays put, for example a per-version folder under `$XDG_DATA_HOME`: running games keep the library mapped, so updating or removing your application (or unmounting its AppImage) must never pull the file away from them. Write a new copy through a temporary file and a rename, never in place.
+- `functions.vkNegotiateLoaderLayerInterfaceVersion` must be exactly `ingame_overlay_vkNegotiateLoaderLayerInterfaceVersion`.
+- `disable_environment` lets a user switch the overlay off for one game (for example as a Steam launch option: `MYAPP_OVERLAY_DISABLE=1 %command%`). The layer checks the same variable itself, so it also covers `LD_PRELOAD`.
+- Remove the manifest when the user turns the overlay off globally. Then no game loads the layer at all.
+- Check that a game picked it up: `VK_LOADER_DEBUG=layer` lists the loaded layers; `MYAPP_OVERLAY_DEBUG=1` prints the layer's own diagnostics to the game's stderr (Proton: `PROTON_LOG=1`, then `steam-<appid>.log`). The diagnostics contain sizes and counts, never your content.
+
+**OpenGL games** do not load Vulkan layers. Start them with the library preloaded, for example as a Steam launch option: `LD_PRELOAD="$LD_PRELOAD:/usr/lib/myapp/libmyapp_overlay_layer.so" %command%`. Programs that look up the swap function with `dlsym` on their own library handle are not reached. Only one library built on this crate can hook OpenGL in a process (the first one preloaded wins); Vulkan layers of several applications coexist.
+
+## Behaviour you can rely on
+
+- **Input passthrough.** The layer only draws. It never reads, grabs, filters or delays keyboard, mouse or controller input and never changes the game's window or cursor. All input goes to the game; the overlay is not interactive.
+- **Crash-safe fallback.** If your application is not running, quits, crashes or hangs, the game side draws nothing: a closed connection ends the session at once, a missing heartbeat after 3 seconds ([`client::STALE_AFTER`]). It retries every 2 seconds. Every entry point catches panics, your renderer runs inside `catch_unwind`, and the game's own present or swap call always goes through, also when drawing fails.
+- **Never blocks the game.** IPC and rendering run on a background thread; the render thread only takes the finished image with `try_lock` and keeps the previous one if it is busy.
+- **Same user only.** The endpoint is an abstract Unix socket (`@<id>-<uid>`), reachable from the Steam Linux Runtime and Flatpak because they share the host's network namespace. Abstract sockets have no file permissions, so both sides check the peer's uid (`SO_PEERCRED`) and refuse other users.
+- **Bounded input.** Every frame is at most 64 KiB; every length is checked and anything malformed closes the connection.
+
+## Anti-cheat
+
+Read [ANTI-CHEAT.md](ANTI-CHEAT.md) before you ship. In short: the layer is code inside the game process, the same technique as the Steam overlay or MangoHud, and some anti-cheat systems refuse or punish that. Keep the overlay off by default for games known to object and tell users plainly.
+
+## Platforms
+
+- **Linux:** everything (server, client, layer).
+- **Windows:** the protocol, the client and the named-pipe endpoint build (for a future graphics hook); there is no server and no layer.
+- **macOS and others:** the protocol builds; the client reports `Unsupported`.
+
+## Support
+
+Bug reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT licence](LICENSE-MIT) at your option. Where the code came from: [ORIGIN.md](ORIGIN.md).
+
+[`Hello`]: src/wire.rs
+[`Image`]: src/frame.rs
+[`server::Provider`]: src/server.rs
+[`client::STALE_AFTER`]: src/client.rs
+
+```
+
+`RELEASING.md`:
+
+```md
+# Releasing
+
+A release publishes the crate `ingame-overlay` to crates.io and creates a GitHub release. The pipeline (`.github/workflows/release.yml`) does the work; the maintainer prepares the version and pushes a tag.
+
+> **Not released yet.** ingame-overlay has never been published. The first release to crates.io needs the maintainer's explicit go-ahead; until then Mumcord uses it as a git dependency pinned to a commit. Nobody pushes a version tag before that.
+
+## Steps for a release
+
+1. **Set the version** in `Cargo.toml` (`version = "X.Y.Z"`).
+2. **Update `CHANGELOG.md`:** rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and put a new, empty `## [Unreleased]` above it. The text of the `[X.Y.Z]` section becomes the notes of the GitHub release.
+3. **Commit** (`chore: release X.Y.Z`), push to `main` and wait for CI to be green.
+4. **Rehearse** (optional, recommended): Actions → Release → Run workflow, leave `dry_run` switched on. This checks and packages everything and publishes nothing.
+5. **Tag and push:** `git tag vX.Y.Z && git push origin vX.Y.Z`. The tag must sit on the release commit on `main`; the pipeline refuses a tag on any other commit. Pushing the tag starts the real release.
+6. **Check the result:** the package on crates.io, the page on docs.rs, and the release on GitHub.
+
+Published versions can never be replaced or removed from crates.io (only "yanked", which hides them from new users). If something is wrong after publishing, fix it and release the next patch version.
+
+## What the pipeline does
+
+1. **Check:** the tag sits on a commit of `main`, it equals the version in `Cargo.toml`, and `CHANGELOG.md` has a section for that version. Otherwise it stops before anything is published.
+2. **Tests:** the complete CI checks on Linux, Windows and macOS (formatting, Clippy with and without the layer, tests, documentation, examples, the layer's exported symbols, minimum Rust version, licence and advisory check, package check).
+3. **Publish to crates.io.** A version that is already on crates.io is skipped, so a release that stopped half-way can simply be run again (Actions → the failed run → Re-run failed jobs).
+4. **GitHub release** for the tag, with the changelog section as notes.
+
+The log of the publish job says in its first lines whether the run is a **dry run** or a **real publish**. A real publish only happens from a version tag: the `release` environment accepts version tags only, and the rehearsal runs in its own job outside that environment, without the permission to ask crates.io for a token.
+
+## One-time setup (maintainer)
+
+### The first release: a crates.io token
+
+crates.io cannot set up Trusted Publishing for a package that does not exist yet (there is no "pending publisher" as on PyPI); its own guidance is to publish the first release by hand or with a token and to register Trusted Publishing afterwards ([crates.io development update, July 2025](https://blog.rust-lang.org/2025/07/11/crates-io-development-update-2025-07)). So the very first publish uses a crates.io API token. Once, before the first tag:
+
+1. Make sure this repository can read the organisation secret `CARGO_REGISTRY_TOKEN` (organisation Settings → Secrets and variables → Actions → the secret → repository access → add `ingame-overlay`). If there is no such secret, create a crates.io API token with the scopes `publish-new` and `publish-update` and store it there (or as a secret of the `release` environment of this repository).
+2. Run the rehearsal (Actions → Release → Run workflow, `dry_run` on) and check that it is green.
+3. Push the tag of the first version. The publish job uses the token because the secret is readable.
+
+### After the first release: Trusted Publishing
+
+With Trusted Publishing, crates.io accepts a publish because it comes from this repository's release workflow; no stored token is needed. Register it once:
+
+1. On crates.io open the package → Settings → Trusted Publishing → Add → GitHub.
+2. Fill in: repository owner `Mumcord`, repository name `ingame-overlay`, workflow filename `release.yml`, environment `release`.
+3. Take this repository off the organisation secret `CARGO_REGISTRY_TOKEN` (organisation Settings → Secrets and variables → Actions → the secret → repository access), or delete the secret and revoke the token on crates.io if nothing else uses it.
+
+From then on the pipeline asks crates.io for a token that is valid for 30 minutes on each release. As long as this repository can read the secret `CARGO_REGISTRY_TOKEN`, the pipeline uses it instead.
+
+It is also worth adding a second owner to the package on crates.io (package → Settings → Owners), so that it does not depend on one account.
+
+```
+
+`SECURITY.md`:
+
+```md
+# Security policy
+
+ingame-overlay is part of the Mumcord project. The [Mumcord security policy](https://github.com/Mumcord/mumcord/blob/main/SECURITY.md) applies to it in full: what to expect after a report, disclosure, and the rules for testing.
+
+## Supported versions
+
+Security fixes are made for the **latest release** and ship as a new patch release. Older releases do not get fixes; please update to the latest release.
+
+## Reporting a vulnerability
+
+**Do not report vulnerabilities in public issues, pull requests or discussions.**
+
+Report privately through GitHub:
+
+**<https://github.com/Mumcord/ingame-overlay/security/advisories/new>**
+
+Only you and the maintainers can read the report. If you cannot use this form, open a normal issue that only says you would like to report a security problem and asks for a private channel. Do not include any details in it.
+
+A good report contains the ingame-overlay version, your distribution and graphics driver, the game, what an attacker can achieve and what they need for it (for example: a local process of another user, or a crafted message), and steps to reproduce.
+
+## What counts as a vulnerability
+
+- A crash, hang, out-of-bounds access or unbounded memory use in a game or in the application, reachable through the IPC channel, for example with a malformed message.
+- A process of another user that can connect to the endpoint, feed content to games or read it.
+- The layer making a game crash or misbehave where it should draw nothing.
+
+```
+
+`deny.toml`:
+
+```toml
+# cargo-deny configuration: advisories, licences, banned and duplicate crates, and sources.
+# Run `cargo deny check`; CI does the same.
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# Only licences compatible with MIT OR Apache-2.0.
+allow = [
+    "MIT",
+    "Apache-2.0",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+```
+
+`examples/demo_app.rs`:
+
+```rs
+//! A tiny application that feeds the demo layer (`examples/demo_layer.rs`): a level meter that
+//! rises and falls, shown in the top-right corner of every game that loaded the layer.
+//!
+//! ```sh
+//! cargo build --features layer --example demo_layer
+//! cargo run --example demo_app
+//! # in another terminal, any OpenGL program (or a Vulkan one with the manifest from the README):
+//! LD_PRELOAD=$PWD/target/debug/examples/libdemo_layer.so glxgears
+//! ```
+//!
+//! The content format (shared with the demo layer): `u8` corner (0–3), `u8` level (0–255),
+//! then the RGBA colour of the bar.
+
+#[cfg(target_os = "linux")]
+fn main() -> std::io::Result<()> {
+    use std::sync::Arc;
+    use std::time::Instant;
+
+    use ingame_overlay::{App, Hello, server};
+
+    /// Must match `examples/demo_layer.rs`.
+    const APP: App = App {
+        id: "ingame-overlay-demo",
+        socket_env: "INGAME_OVERLAY_DEMO_SOCKET",
+        debug_env: "INGAME_OVERLAY_DEMO_DEBUG",
+        disable_env: "INGAME_OVERLAY_DEMO_DISABLE",
+    };
+
+    struct Meter {
+        start: Instant,
+    }
+
+    impl server::Provider for Meter {
+        type Game = ();
+
+        fn connected(&self, hello: &Hello) -> Option<()> {
+            println!(
+                "{} connected ({:?}, pid {})",
+                hello.exe, hello.api, hello.pid
+            );
+            Some(())
+        }
+
+        fn content(&self, _game: &mut ()) -> Vec<u8> {
+            let t = self.start.elapsed().as_secs_f32();
+            // 0–255 by construction.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let level = ((t * 2.0).sin() * 0.5 + 0.5) * 255.0;
+            vec![1, level as u8, 80, 200, 120, 255]
+        }
+
+        fn disconnected(&self, _game: ()) {
+            println!("a game disconnected");
+        }
+    }
+
+    let _server = server::start(
+        APP,
+        Arc::new(Meter {
+            start: Instant::now(),
+        }),
+    )?;
+    println!(
+        "listening on @{}; press Ctrl+C to stop",
+        ingame_overlay::endpoint::name(&APP)
+    );
+    loop {
+        std::thread::park();
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn main() {
+    eprintln!("The demo needs Linux.");
+}
+
+```
+
+`examples/demo_layer.rs`:
+
+```rs
+//! The layer library for `examples/demo_app.rs`: renders the app's level meter. Built as a
+//! `cdylib` (`cargo build --features layer --example demo_layer`), it is what an application
+//! ships next to its binary; see the README for the Vulkan manifest and `LD_PRELOAD`.
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use ingame_overlay::layer::LayerConfig;
+    use ingame_overlay::{App, Corner, Frame, Image};
+
+    /// Must match `examples/demo_app.rs`.
+    static CONFIG: LayerConfig = LayerConfig {
+        app: App {
+            id: "ingame-overlay-demo",
+            socket_env: "INGAME_OVERLAY_DEMO_SOCKET",
+            debug_env: "INGAME_OVERLAY_DEMO_DEBUG",
+            disable_env: "INGAME_OVERLAY_DEMO_DISABLE",
+        },
+        render,
+    };
+
+    ingame_overlay::export_layer!(CONFIG);
+
+    /// Content: `u8` corner, `u8` level, RGBA of the bar. Anything else draws nothing.
+    fn render(content: &[u8], scale: f32) -> Option<Frame> {
+        let [corner, level, r, g, b, a] = *content else {
+            return None;
+        };
+        let corner = match corner {
+            0 => Corner::TopLeft,
+            1 => Corner::TopRight,
+            2 => Corner::BottomLeft,
+            3 => Corner::BottomRight,
+            _ => return None,
+        };
+        // Small positive sizes.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let px = |v: f32| (v * scale).round() as u32;
+        let (width, height) = (px(200.0), px(24.0));
+        let mut image = Image::new(width, height);
+        let filled = width * u32::from(level) / 255;
+        for y in 0..height {
+            for x in 0..width {
+                // Premultiplied: a dark translucent background, the bar on top.
+                let pixel = if x < filled {
+                    premultiply([r, g, b, a])
+                } else {
+                    [0, 0, 0, 140]
+                };
+                let i = ((y * width + x) * 4) as usize;
+                image.pixels[i..i + 4].copy_from_slice(&pixel);
+            }
+        }
+        Some(Frame {
+            image,
+            corner,
+            margin: px(16.0),
+        })
+    }
+
+    fn premultiply([r, g, b, a]: [u8; 4]) -> [u8; 4] {
+        // At most 255 * 255 / 255.
+        #[allow(clippy::cast_possible_truncation)]
+        let m = |c: u8| (u16::from(c) * u16::from(a) / 255) as u8;
+        [m(r), m(g), m(b), a]
+    }
+}
+
+```
+
+`rustfmt.toml`:
+
+```toml
+edition = "2024"
+max_width = 100
+
+```
+
+`shaders/overlay.frag`:
+
+```frag
+#version 450
+// The overlay image is premultiplied RGBA; blending is ONE, ONE_MINUS_SRC_ALPHA.
+layout(constant_id = 0) const bool HDR10 = false;
+layout(set = 0, binding = 0) uniform sampler2D overlay;
+layout(location = 0) in vec2 uv;
+layout(location = 0) out vec4 color;
+
+// HDR10 swapchains hold BT.2020 primaries encoded with the ST 2084 (PQ) curve. The overlay is
+// sRGB, so it is decoded, moved to BT.2020 and placed at the SDR reference white (203 nits)
+// before PQ encoding; otherwise it would show dark, washed out and with shifted hues.
+const float SDR_WHITE_NITS = 203.0;
+
+vec3 srgb_to_linear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), greaterThan(c, vec3(0.04045)));
+}
+
+vec3 pq_encode(vec3 nits) {
+    const float m1 = 2610.0 / 16384.0;
+    const float m2 = 2523.0 / 4096.0 * 128.0;
+    const float c1 = 3424.0 / 4096.0;
+    const float c2 = 2413.0 / 4096.0 * 32.0;
+    const float c3 = 2392.0 / 4096.0 * 32.0;
+    vec3 p = pow(clamp(nits / 10000.0, 0.0, 1.0), vec3(m1));
+    return pow((c1 + c2 * p) / (1.0 + c3 * p), vec3(m2));
+}
+
+void main() {
+    vec4 texel = texture(overlay, uv);
+    if (!HDR10) {
+        color = texel;
+        return;
+    }
+    vec3 straight = texel.a > 0.0 ? texel.rgb / texel.a : vec3(0.0);
+    // BT.709 to BT.2020 primaries (ITU-R BT.2087), column-major.
+    const mat3 to_2020 = mat3(
+        0.6274, 0.0691, 0.0164,
+        0.3293, 0.9195, 0.0880,
+        0.0433, 0.0114, 0.8956);
+    vec3 nits = to_2020 * srgb_to_linear(straight) * SDR_WHITE_NITS;
+    color = vec4(pq_encode(nits) * texel.a, texel.a);
+}
+
+```
+
+`shaders/overlay.vert`:
+
+```vert
+#version 450
+// One triangle covering the viewport, which the layer sets to the overlay's rectangle.
+layout(location = 0) out vec2 uv;
+
+void main() {
+    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
+    uv = p;
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+
+```
+
+`src/app.rs`:
+
+```rs
+//! The names one application uses for its overlay, so that several applications can ship an
+//! overlay built on this crate side by side.
+
+/// Names of one application's overlay. Both sides (the application and its layer library) must
+/// use the same values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct App {
+    /// Base of the endpoint name (`@<id>-<uid>` on Linux, `\\.\pipe\<id>-<user>` on Windows),
+    /// the game-side thread name and the log prefix, e.g. `"mumcord-overlay"`.
+    pub id: &'static str,
+    /// Environment variable that replaces the endpoint name, for isolated test runs.
+    pub socket_env: &'static str,
+    /// Environment variable that turns on diagnostics on the game side (`1`).
+    pub debug_env: &'static str,
+    /// Environment variable that switches the overlay off for one game (`1`). Name it as the
+    /// `disable_environment` of the Vulkan layer manifest too.
+    pub disable_env: &'static str,
+}
+
+impl App {
+    /// Whether `var` is set to something other than empty or `0`.
+    #[cfg(all(feature = "layer", target_os = "linux"))]
+    pub(crate) fn flag(var: &str) -> bool {
+        std::env::var_os(var).is_some_and(|v| !v.is_empty() && v != "0")
+    }
+}
+
+```
+
+`src/client.rs`:
+
+```rs
+//! The game side of the channel. Runs on its own background thread inside the game, never on
+//! the game's render thread: it connects, reads messages with blocking I/O and hands every change
+//! to a callback, which publishes the result for the render thread to pick up without waiting.
+//!
+//! Crash safety: every failure (no application, a closed or broken connection, a malformed
+//! message, a missing heartbeat) only ends the session and reports "draw nothing"; the client
+//! then tries again every [`RETRY_EVERY`]. The game never waits for the application.
+
+use std::io::Write;
+use std::time::Duration;
+
+use crate::App;
+use crate::wire::{self, Hello, Message};
+
+/// The application sends a heartbeat every second; three missed ones make the content stale.
+pub const STALE_AFTER: Duration = Duration::from_secs(3);
+/// Pause between connection attempts while the application is not running.
+pub const RETRY_EVERY: Duration = Duration::from_secs(2);
+
+/// Applies one incoming message to the current content. Returns whether it changed.
+pub fn apply(message: Message, content: &mut Vec<u8>) -> bool {
+    match message {
+        Message::Content(c) => {
+            let changed = *content != c;
+            *content = c;
+            changed
+        }
+        Message::Heartbeat | Message::Hello(_) => false,
+    }
+}
+
+/// Connects to the application forever, calling `on_update` whenever what to draw changes:
+/// `Some(content)` with the application's content, `None` while not connected, stale or when
+/// the content is empty. Never returns.
+pub fn run(app: &App, hello: &Hello, mut on_update: impl FnMut(Option<&[u8]>)) -> ! {
+    loop {
+        if let Ok(stream) = connect(app) {
+            serve(stream, hello, &mut on_update);
+            on_update(None);
+        }
+        std::thread::sleep(RETRY_EVERY);
+    }
+}
+
+fn serve(mut stream: Stream, hello: &Hello, on_update: &mut impl FnMut(Option<&[u8]>)) {
+    let Ok(frame) = Message::Hello(hello.clone()).encode() else {
+        return;
+    };
+    if stream.write_all(&frame).is_err() {
+        return;
+    }
+    let mut content = Vec::new();
+    // A read error is a closed, broken or silent (stale) connection; all end the session.
+    while let Ok(message) = wire::read_message(&mut stream) {
+        if apply(message, &mut content) {
+            on_update((!content.is_empty()).then_some(content.as_slice()));
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+type Stream = std::os::unix::net::UnixStream;
+
+#[cfg(target_os = "linux")]
+fn connect(app: &App) -> std::io::Result<Stream> {
+    let stream = crate::endpoint::connect(app)?;
+    stream.set_read_timeout(Some(STALE_AFTER))?;
+    stream.set_write_timeout(Some(STALE_AFTER))?;
+    Ok(stream)
+}
+
+/// A named pipe opened as a file. There is no read timeout on a synchronous pipe handle; a hung
+/// application would keep the old content, so the application closes the pipe when it quits,
+/// which ends the read.
+#[cfg(windows)]
+type Stream = std::fs::File;
+
+#[cfg(windows)]
+fn connect(app: &App) -> std::io::Result<Stream> {
+    let path = crate::endpoint::path(app)
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+type Stream = std::io::Empty;
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn connect(_app: &App) -> std::io::Result<Stream> {
+    Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_new_content_counts_as_a_change() {
+        let mut content = Vec::new();
+        assert!(apply(Message::Content(vec![1]), &mut content));
+        assert_eq!(content, vec![1]);
+        assert!(!apply(Message::Content(vec![1]), &mut content));
+        assert!(!apply(Message::Heartbeat, &mut content));
+        assert!(apply(Message::Content(Vec::new()), &mut content));
+        assert!(content.is_empty());
+    }
+}
+
+```
+
+`src/endpoint.rs`:
+
+```rs
+//! Where the application listens. Both ends compute the same per-user endpoint.
+
+#[cfg(any(target_os = "linux", windows))]
+use crate::App;
+
+/// Linux: an abstract Unix socket (`@<id>-<uid>`), not a file in `$XDG_RUNTIME_DIR`.
+/// Games in the Steam Linux Runtime (pressure-vessel) or Flatpak get their own runtime directory
+/// that only contains selected forwarded sockets, so a socket file there is invisible to them;
+/// they do share the host's network namespace, which is where abstract sockets live. Abstract
+/// sockets have no file permissions, so both ends check that the other side runs as the same
+/// user ([`same_user`]). [`App::socket_env`] replaces the name (isolated test runs).
+#[cfg(target_os = "linux")]
+pub fn name(app: &App) -> String {
+    std::env::var(app.socket_env)
+        .ok()
+        .filter(|n| !n.is_empty())
+        // Safety: getuid cannot fail and has no preconditions.
+        .unwrap_or_else(|| format!("{}-{}", app.id, unsafe { libc::getuid() }))
+}
+
+#[cfg(target_os = "linux")]
+fn address(app: &App) -> std::io::Result<std::os::unix::net::SocketAddr> {
+    use std::os::linux::net::SocketAddrExt;
+    std::os::unix::net::SocketAddr::from_abstract_name(name(app))
+}
+
+/// Binds the endpoint. Fails with `AddrInUse` while another instance (or anything else) holds it.
+#[cfg(target_os = "linux")]
+pub fn bind(app: &App) -> std::io::Result<std::os::unix::net::UnixListener> {
+    std::os::unix::net::UnixListener::bind_addr(&address(app)?)
+}
+
+/// Connects to the application; refuses a listener that runs as another user (a squatter on
+/// the name).
+#[cfg(target_os = "linux")]
+pub fn connect(app: &App) -> std::io::Result<std::os::unix::net::UnixStream> {
+    let stream = std::os::unix::net::UnixStream::connect_addr(&address(app)?)?;
+    if same_user(&stream) {
+        Ok(stream)
+    } else {
+        Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+    }
+}
+
+/// Whether the process on the other end runs as our user (`SO_PEERCRED`; the kernel maps the
+/// uid across user namespaces, so a game in a container still reports the host uid).
+#[cfg(target_os = "linux")]
+pub fn same_user(stream: &std::os::unix::net::UnixStream) -> bool {
+    use std::os::fd::AsRawFd;
+    let mut cred = libc::ucred {
+        pid: 0,
+        uid: 0,
+        gid: 0,
+    };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    // Safety: `cred` and `len` are valid for writes and `len` holds the buffer size.
+    let ok = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            (&raw mut cred).cast(),
+            &raw mut len,
+        )
+    } == 0;
+    // Safety: getuid cannot fail and has no preconditions.
+    ok && cred.uid == unsafe { libc::getuid() }
+}
+
+/// Named pipe per Windows user name (`\\.\pipe\<id>-<user>`). The application creates it with
+/// the default security descriptor, which only grants the creating user (and SYSTEM /
+/// administrators) access.
+#[cfg(windows)]
+pub fn path(app: &App) -> Option<std::path::PathBuf> {
+    let user = std::env::var("USERNAME").ok()?;
+    let safe: String = user
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { '_' })
+        .collect();
+    Some(std::path::PathBuf::from(format!(
+        r"\\.\pipe\{}-{safe}",
+        app.id
+    )))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    const APP: App = App {
+        id: "ingame-overlay-endpoint-test",
+        socket_env: "INGAME_OVERLAY_ENDPOINT_TEST_SOCKET",
+        debug_env: "INGAME_OVERLAY_ENDPOINT_TEST_DEBUG",
+        disable_env: "INGAME_OVERLAY_ENDPOINT_TEST_DISABLE",
+    };
+
+    #[test]
+    fn connects_to_the_same_user_without_a_file() {
+        let unique = format!("ingame-overlay-test-{}", std::process::id());
+        // Safety: the only test that reads or writes this variable.
+        unsafe { std::env::set_var(APP.socket_env, &unique) };
+        assert_eq!(name(&APP), unique);
+        let listener = bind(&APP).expect("bind");
+        assert_eq!(
+            bind(&APP).expect_err("second bind").kind(),
+            std::io::ErrorKind::AddrInUse
+        );
+        let client = connect(&APP).expect("connect");
+        let (server_side, _) = listener.accept().expect("accept");
+        assert!(same_user(&client));
+        assert!(same_user(&server_side));
+        drop(listener);
+        assert!(connect(&APP).is_err(), "the name is gone with the listener");
+    }
+}
+
+```
+
+`src/frame.rs`:
+
+```rs
+//! What the game side draws: a finished image and where it goes on the screen.
+
+/// Premultiplied RGBA pixels, row by row, `width * height * 4` bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Image {
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// `width * height * 4` bytes, premultiplied alpha.
+    pub pixels: Vec<u8>,
+}
+
+impl Image {
+    /// A fully transparent image.
+    pub fn new(width: u32, height: u32) -> Self {
+        Self {
+            width,
+            height,
+            pixels: vec![0; (width as usize) * (height as usize) * 4],
+        }
+    }
+
+    /// Premultiplied pixel at (x, y). Panics outside the image.
+    pub fn pixel(&self, x: u32, y: u32) -> [u8; 4] {
+        let i = ((y as usize) * (self.width as usize) + x as usize) * 4;
+        [
+            self.pixels[i],
+            self.pixels[i + 1],
+            self.pixels[i + 2],
+            self.pixels[i + 3],
+        ]
+    }
+
+    /// Whether `pixels` has exactly `width * height * 4` bytes and the image is not empty.
+    pub fn is_valid(&self) -> bool {
+        self.width > 0
+            && self.height > 0
+            && (self.width as usize)
+                .checked_mul(self.height as usize)
+                .and_then(|n| n.checked_mul(4))
+                == Some(self.pixels.len())
+    }
+}
+
+/// Screen corner the overlay sits in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Corner {
+    /// Top left.
+    #[default]
+    TopLeft,
+    /// Top right.
+    TopRight,
+    /// Bottom left.
+    BottomLeft,
+    /// Bottom right.
+    BottomRight,
+}
+
+/// An image and its place on the screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    /// The overlay itself.
+    pub image: Image,
+    /// The corner it sits in.
+    pub corner: Corner,
+    /// Distance from the screen edges in pixels.
+    pub margin: u32,
+}
+
+/// Top-left position of a `size` overlay in `corner` of a `screen`, or `None` when it does not
+/// fit (it is then not drawn). Tight screens shrink the margin first.
+pub fn place(
+    corner: Corner,
+    margin: u32,
+    size: (u32, u32),
+    screen: (u32, u32),
+) -> Option<(u32, u32)> {
+    let free_x = screen.0.checked_sub(size.0)?;
+    let free_y = screen.1.checked_sub(size.1)?;
+    let left = margin.min(free_x);
+    let top = margin.min(free_y);
+    let right = free_x.saturating_sub(margin);
+    let bottom = free_y.saturating_sub(margin);
+    Some(match corner {
+        Corner::TopLeft => (left, top),
+        Corner::TopRight => (right, top),
+        Corner::BottomLeft => (left, bottom),
+        Corner::BottomRight => (right, bottom),
+    })
+}
+
+/// Scale for a screen `height` pixels tall: 1 up to 1080p, then growing with the height. The
+/// game side passes it to the renderer so overlays keep their size on large screens.
+pub fn display_scale_for(height: u32) -> f32 {
+    // Screen heights are far below f32 precision limits.
+    #[allow(clippy::cast_precision_loss)]
+    let scale = (height as f32 / 1080.0).max(1.0);
+    scale
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overlays_are_placed_in_corners_with_a_margin() {
+        let screen = (1920, 1080);
+        let size = (200, 100);
+        assert_eq!(place(Corner::TopLeft, 16, size, screen), Some((16, 16)));
+        assert_eq!(place(Corner::TopRight, 16, size, screen), Some((1704, 16)));
+        assert_eq!(place(Corner::BottomLeft, 16, size, screen), Some((16, 964)));
+        assert_eq!(
+            place(Corner::BottomRight, 16, size, screen),
+            Some((1704, 964))
+        );
+        // Tight screens shrink the margin; too small ones skip drawing.
+        assert_eq!(
+            place(Corner::BottomRight, 16, size, (210, 100)),
+            Some((0, 0))
+        );
+        assert_eq!(place(Corner::TopLeft, 16, size, (100, 100)), None);
+    }
+
+    #[test]
+    fn display_scale_grows_above_1080p() {
+        assert!((display_scale_for(720) - 1.0).abs() < f32::EPSILON);
+        assert!((display_scale_for(2160) - 2.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn images_check_their_pixel_buffer() {
+        assert!(Image::new(2, 3).is_valid());
+        assert!(!Image::new(0, 3).is_valid());
+        let mut short = Image::new(2, 2);
+        short.pixels.pop();
+        assert!(!short.is_valid());
+    }
+}
+
+```
+
+`src/layer/gl.rs`:
+
+```rs
+//! OpenGL fallback, loaded with `LD_PRELOAD` (for example as a Steam launch option, see the
+//! README).
+//!
+//! Interposes `glXSwapBuffers` and `eglSwapBuffers` (and returns the same hooks from
+//! `glXGetProcAddress[ARB]` / `eglGetProcAddress`), draws the overlay into the back buffer with a
+//! tiny shader, restores every piece of GL state it touched, then calls the real swap. Programs
+//! that look the swap function up with `dlsym` on their own library handle are not reached.
+//!
+//! As for Vulkan: panics are caught, any failure draws nothing, and the real swap always runs.
+
+// The GL function pointers are transmuted from `dlsym`/`GetProcAddress` results into their typed
+// signatures; the target type is given by the field being assigned, so a turbofish would only
+// repeat it.
+#![allow(clippy::missing_transmute_annotations)]
+
+use std::collections::HashMap;
+use std::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use super::shared;
+use crate::frame::{Frame, place};
+use crate::wire::Api;
+
+type GlEnum = c_uint;
+type GlUint = c_uint;
+type GlInt = c_int;
+
+const GL_VERSION: GlEnum = 0x1F02;
+const GL_MAJOR_VERSION: GlEnum = 0x821B;
+const GL_MINOR_VERSION: GlEnum = 0x821C;
+const GL_CURRENT_PROGRAM: GlEnum = 0x8B8D;
+const GL_VERTEX_ARRAY_BINDING: GlEnum = 0x85B5;
+const GL_ARRAY_BUFFER_BINDING: GlEnum = 0x8894;
+const GL_ARRAY_BUFFER: GlEnum = 0x8892;
+const GL_ACTIVE_TEXTURE: GlEnum = 0x84E0;
+const GL_TEXTURE0: GlEnum = 0x84C0;
+const GL_TEXTURE_2D: GlEnum = 0x0DE1;
+const GL_TEXTURE_BINDING_2D: GlEnum = 0x8069;
+const GL_SAMPLER_BINDING: GlEnum = 0x8919;
+const GL_BLEND: GlEnum = 0x0BE2;
+const GL_BLEND_SRC_RGB: GlEnum = 0x80C9;
+const GL_BLEND_DST_RGB: GlEnum = 0x80C8;
+const GL_BLEND_SRC_ALPHA: GlEnum = 0x80CB;
+const GL_BLEND_DST_ALPHA: GlEnum = 0x80CA;
+const GL_BLEND_EQUATION_RGB: GlEnum = 0x8009;
+const GL_BLEND_EQUATION_ALPHA: GlEnum = 0x883D;
+const GL_DEPTH_TEST: GlEnum = 0x0B71;
+const GL_CULL_FACE: GlEnum = 0x0B44;
+const GL_SCISSOR_TEST: GlEnum = 0x0C11;
+const GL_STENCIL_TEST: GlEnum = 0x0B90;
+const GL_FRAMEBUFFER_SRGB: GlEnum = 0x8DB9;
+const GL_RASTERIZER_DISCARD: GlEnum = 0x8C89;
+const GL_VIEWPORT: GlEnum = 0x0BA2;
+const GL_COLOR_WRITEMASK: GlEnum = 0x0C23;
+const GL_DRAW_FRAMEBUFFER: GlEnum = 0x8CA9;
+const GL_DRAW_FRAMEBUFFER_BINDING: GlEnum = 0x8CA6;
+const GL_UNPACK_ALIGNMENT: GlEnum = 0x0CF5;
+const GL_UNPACK_ROW_LENGTH: GlEnum = 0x0CF2;
+const GL_PIXEL_UNPACK_BUFFER: GlEnum = 0x88EC;
+const GL_PIXEL_UNPACK_BUFFER_BINDING: GlEnum = 0x88EF;
+const GL_RGBA: GlEnum = 0x1908;
+const GL_UNSIGNED_BYTE: GlEnum = 0x1401;
+const GL_TEXTURE_MIN_FILTER: GlEnum = 0x2801;
+const GL_TEXTURE_MAG_FILTER: GlEnum = 0x2800;
+const GL_TEXTURE_WRAP_S: GlEnum = 0x2802;
+const GL_TEXTURE_WRAP_T: GlEnum = 0x2803;
+const GL_NEAREST: GlInt = 0x2600;
+const GL_CLAMP_TO_EDGE: GlInt = 0x812F;
+const GL_ONE: GlEnum = 1;
+const GL_ONE_MINUS_SRC_ALPHA: GlEnum = 0x0303;
+const GL_FUNC_ADD: GlEnum = 0x8006;
+const GL_TRIANGLES: GlEnum = 0x0004;
+const GL_VERTEX_SHADER: GlEnum = 0x8B31;
+const GL_FRAGMENT_SHADER: GlEnum = 0x8B30;
+const GL_COMPILE_STATUS: GlEnum = 0x8B81;
+const GL_LINK_STATUS: GlEnum = 0x8B82;
+const GLX_WIDTH: c_int = 0x801D;
+const GLX_HEIGHT: c_int = 0x801E;
+const EGL_WIDTH: c_int = 0x3057;
+const EGL_HEIGHT: c_int = 0x3056;
+
+/// The GL functions the overlay uses, loaded once from the window system's proc-address
+/// function. Missing optional ones (VAOs, samplers, sRGB framebuffers) are `None`.
+#[allow(clippy::type_complexity)]
+struct Gl {
+    get_string: unsafe extern "C" fn(GlEnum) -> *const u8,
+    get_integerv: unsafe extern "C" fn(GlEnum, *mut GlInt),
+    get_booleanv: unsafe extern "C" fn(GlEnum, *mut u8),
+    is_enabled: unsafe extern "C" fn(GlEnum) -> u8,
+    enable: unsafe extern "C" fn(GlEnum),
+    disable: unsafe extern "C" fn(GlEnum),
+    viewport: unsafe extern "C" fn(GlInt, GlInt, GlInt, GlInt),
+    color_mask: unsafe extern "C" fn(u8, u8, u8, u8),
+    blend_func_separate: unsafe extern "C" fn(GlEnum, GlEnum, GlEnum, GlEnum),
+    blend_equation_separate: unsafe extern "C" fn(GlEnum, GlEnum),
+    active_texture: unsafe extern "C" fn(GlEnum),
+    bind_texture: unsafe extern "C" fn(GlEnum, GlUint),
+    gen_textures: unsafe extern "C" fn(GlInt, *mut GlUint),
+    is_texture: unsafe extern "C" fn(GlUint) -> u8,
+    tex_parameteri: unsafe extern "C" fn(GlEnum, GlEnum, GlInt),
+    tex_image_2d: unsafe extern "C" fn(
+        GlEnum,
+        GlInt,
+        GlInt,
+        GlInt,
+        GlInt,
+        GlInt,
+        GlEnum,
+        GlEnum,
+        *const c_void,
+    ),
+    pixel_storei: unsafe extern "C" fn(GlEnum, GlInt),
+    bind_buffer: unsafe extern "C" fn(GlEnum, GlUint),
+    bind_framebuffer: unsafe extern "C" fn(GlEnum, GlUint),
+    create_shader: unsafe extern "C" fn(GlEnum) -> GlUint,
+    shader_source: unsafe extern "C" fn(GlUint, GlInt, *const *const c_char, *const GlInt),
+    compile_shader: unsafe extern "C" fn(GlUint),
+    get_shaderiv: unsafe extern "C" fn(GlUint, GlEnum, *mut GlInt),
+    delete_shader: unsafe extern "C" fn(GlUint),
+    create_program: unsafe extern "C" fn() -> GlUint,
+    attach_shader: unsafe extern "C" fn(GlUint, GlUint),
+    link_program: unsafe extern "C" fn(GlUint),
+    get_programiv: unsafe extern "C" fn(GlUint, GlEnum, *mut GlInt),
+    is_program: unsafe extern "C" fn(GlUint) -> u8,
+    use_program: unsafe extern "C" fn(GlUint),
+    get_uniform_location: unsafe extern "C" fn(GlUint, *const c_char) -> GlInt,
+    uniform1i: unsafe extern "C" fn(GlInt, GlInt),
+    draw_arrays: unsafe extern "C" fn(GlEnum, GlInt, GlInt),
+    gen_vertex_arrays: Option<unsafe extern "C" fn(GlInt, *mut GlUint)>,
+    bind_vertex_array: Option<unsafe extern "C" fn(GlUint)>,
+    bind_sampler: Option<unsafe extern "C" fn(GlUint, GlUint)>,
+    /// OpenGL ES: no `GL_FRAMEBUFFER_SRGB` switch (touching it would raise a GL error the game
+    /// might see).
+    es: bool,
+}
+
+type ProcAddress = unsafe extern "C" fn(*const c_char) -> *const c_void;
+
+impl Gl {
+    unsafe fn load(get: ProcAddress) -> Option<Gl> {
+        macro_rules! req {
+            ($name:literal) => {{
+                let p = unsafe { get(concat!($name, "\0").as_ptr().cast()) };
+                if p.is_null() {
+                    return None;
+                }
+                // The name and the field type match the GL specification.
+                unsafe { std::mem::transmute::<*const c_void, _>(p) }
+            }};
+        }
+        macro_rules! opt {
+            ($name:literal) => {{
+                let p = unsafe { get(concat!($name, "\0").as_ptr().cast()) };
+                (!p.is_null()).then(|| unsafe { std::mem::transmute::<*const c_void, _>(p) })
+            }};
+        }
+        let get_string: unsafe extern "C" fn(GlEnum) -> *const u8 = req!("glGetString");
+        // Called from a swap, so the context is current; GL returns a static string.
+        let version = unsafe { get_string(GL_VERSION) };
+        let es = !version.is_null()
+            && unsafe { CStr::from_ptr(version.cast()) }
+                .to_bytes()
+                .starts_with(b"OpenGL ES");
+        Some(Gl {
+            es,
+            get_string,
+            get_integerv: req!("glGetIntegerv"),
+            get_booleanv: req!("glGetBooleanv"),
+            is_enabled: req!("glIsEnabled"),
+            enable: req!("glEnable"),
+            disable: req!("glDisable"),
+            viewport: req!("glViewport"),
+            color_mask: req!("glColorMask"),
+            blend_func_separate: req!("glBlendFuncSeparate"),
+            blend_equation_separate: req!("glBlendEquationSeparate"),
+            active_texture: req!("glActiveTexture"),
+            bind_texture: req!("glBindTexture"),
+            gen_textures: req!("glGenTextures"),
+            is_texture: req!("glIsTexture"),
+            tex_parameteri: req!("glTexParameteri"),
+            tex_image_2d: req!("glTexImage2D"),
+            pixel_storei: req!("glPixelStorei"),
+            bind_buffer: req!("glBindBuffer"),
+            bind_framebuffer: req!("glBindFramebuffer"),
+            create_shader: req!("glCreateShader"),
+            shader_source: req!("glShaderSource"),
+            compile_shader: req!("glCompileShader"),
+            get_shaderiv: req!("glGetShaderiv"),
+            delete_shader: req!("glDeleteShader"),
+            create_program: req!("glCreateProgram"),
+            attach_shader: req!("glAttachShader"),
+            link_program: req!("glLinkProgram"),
+            get_programiv: req!("glGetProgramiv"),
+            is_program: req!("glIsProgram"),
+            use_program: req!("glUseProgram"),
+            get_uniform_location: req!("glGetUniformLocation"),
+            uniform1i: req!("glUniform1i"),
+            draw_arrays: req!("glDrawArrays"),
+            gen_vertex_arrays: opt!("glGenVertexArrays"),
+            bind_vertex_array: opt!("glBindVertexArray"),
+            bind_sampler: opt!("glBindSampler"),
+        })
+    }
+}
+
+/// GL objects of one context. Names are re-checked every frame, so a destroyed context whose
+/// address is reused gets fresh objects.
+struct Context {
+    program: GlUint,
+    vao: GlUint,
+    texture: GlUint,
+    seen: u64,
+    frame: Option<Arc<Frame>>,
+    needs_upload: bool,
+    size: (u32, u32),
+}
+
+#[derive(Default)]
+struct Hooks {
+    glx: Option<Gl>,
+    egl: Option<Gl>,
+    contexts: HashMap<usize, Context>,
+}
+
+static HOOKS: Mutex<Option<Hooks>> = Mutex::new(None);
+
+fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(fallback)
+}
+
+/// The next definition of `name` after this library (the real GL / EGL function).
+fn next(name: &CStr) -> *mut c_void {
+    // `RTLD_NEXT` lookups are thread-safe and the name is NUL-terminated.
+    unsafe { libc::dlsym(libc::RTLD_NEXT, name.as_ptr()) }
+}
+
+fn real<T: Copy>(slot: &OnceLock<usize>, name: &CStr) -> Option<T> {
+    let p = *slot.get_or_init(|| next(name) as usize);
+    // The slot holds the address of the function `T` describes, or 0.
+    (p != 0).then(|| unsafe { std::mem::transmute_copy::<usize, T>(&p) })
+}
+
+type GlxSwap = unsafe extern "C" fn(*mut c_void, c_ulong);
+type EglSwap = unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_uint;
+
+static REAL_GLX_SWAP: OnceLock<usize> = OnceLock::new();
+static REAL_EGL_SWAP: OnceLock<usize> = OnceLock::new();
+static REAL_GLX_PROC: OnceLock<usize> = OnceLock::new();
+static REAL_GLX_PROC_ARB: OnceLock<usize> = OnceLock::new();
+static REAL_EGL_PROC: OnceLock<usize> = OnceLock::new();
+static REAL_GLX_CONTEXT: OnceLock<usize> = OnceLock::new();
+static REAL_EGL_CONTEXT: OnceLock<usize> = OnceLock::new();
+static REAL_GLX_QUERY: OnceLock<usize> = OnceLock::new();
+static REAL_EGL_QUERY: OnceLock<usize> = OnceLock::new();
+
+/// # Safety
+/// Same contract as the real `glXSwapBuffers`.
+pub unsafe extern "C" fn glx_swap_buffers(display: *mut c_void, drawable: c_ulong) {
+    guard((), || unsafe { draw_glx(display, drawable) });
+    if let Some(swap) = real::<GlxSwap>(&REAL_GLX_SWAP, c"glXSwapBuffers") {
+        unsafe { swap(display, drawable) };
+    }
+}
+
+/// # Safety
+/// Same contract as the real `eglSwapBuffers`.
+pub unsafe extern "C" fn egl_swap_buffers(display: *mut c_void, surface: *mut c_void) -> c_uint {
+    guard((), || unsafe { draw_egl(display, surface) });
+    match real::<EglSwap>(&REAL_EGL_SWAP, c"eglSwapBuffers") {
+        Some(swap) => unsafe { swap(display, surface) },
+        None => 0,
+    }
+}
+
+fn hook_for(name: *const c_char) -> Option<*const c_void> {
+    if name.is_null() {
+        return None;
+    }
+    // A NUL-terminated name from the caller.
+    match unsafe { CStr::from_ptr(name) }.to_bytes() {
+        b"glXSwapBuffers" => Some(glx_swap_buffers as *const c_void),
+        b"eglSwapBuffers" => Some(egl_swap_buffers as *const c_void),
+        _ => None,
+    }
+}
+
+/// # Safety
+/// Same contract as the real `glXGetProcAddressARB`.
+pub unsafe extern "C" fn glx_get_proc_address_arb(name: *const c_char) -> *const c_void {
+    if let Some(hook) = guard(None, || hook_for(name)) {
+        return hook;
+    }
+    match real::<ProcAddress>(&REAL_GLX_PROC_ARB, c"glXGetProcAddressARB") {
+        Some(get) => unsafe { get(name) },
+        None => std::ptr::null(),
+    }
+}
+
+/// # Safety
+/// Same contract as the real `glXGetProcAddress`.
+pub unsafe extern "C" fn glx_get_proc_address(name: *const c_char) -> *const c_void {
+    if let Some(hook) = guard(None, || hook_for(name)) {
+        return hook;
+    }
+    match real::<ProcAddress>(&REAL_GLX_PROC, c"glXGetProcAddress") {
+        Some(get) => unsafe { get(name) },
+        None => std::ptr::null(),
+    }
+}
+
+/// # Safety
+/// Same contract as the real `eglGetProcAddress`.
+pub unsafe extern "C" fn egl_get_proc_address(name: *const c_char) -> *const c_void {
+    if let Some(hook) = guard(None, || hook_for(name)) {
+        return hook;
+    }
+    match real::<ProcAddress>(&REAL_EGL_PROC, c"eglGetProcAddress") {
+        Some(get) => unsafe { get(name) },
+        None => std::ptr::null(),
+    }
+}
+
+unsafe fn draw_glx(display: *mut c_void, drawable: c_ulong) {
+    if shared::disabled() {
+        return;
+    }
+    let Some(current) =
+        real::<unsafe extern "C" fn() -> *mut c_void>(&REAL_GLX_CONTEXT, c"glXGetCurrentContext")
+    else {
+        return;
+    };
+    let context = unsafe { current() } as usize;
+    let Some(query) = real::<unsafe extern "C" fn(*mut c_void, c_ulong, c_int, *mut c_uint)>(
+        &REAL_GLX_QUERY,
+        c"glXQueryDrawable",
+    ) else {
+        return;
+    };
+    let (mut w, mut h) = (0, 0);
+    unsafe {
+        query(display, drawable, GLX_WIDTH, &mut w);
+        query(display, drawable, GLX_HEIGHT, &mut h);
+    }
+    unsafe { draw(false, context, (w, h)) };
+}
+
+unsafe fn draw_egl(display: *mut c_void, surface: *mut c_void) {
+    if shared::disabled() {
+        return;
+    }
+    let Some(current) =
+        real::<unsafe extern "C" fn() -> *mut c_void>(&REAL_EGL_CONTEXT, c"eglGetCurrentContext")
+    else {
+        return;
+    };
+    let context = unsafe { current() } as usize;
+    let Some(query) = real::<
+        unsafe extern "C" fn(*mut c_void, *mut c_void, c_int, *mut c_int) -> c_uint,
+    >(&REAL_EGL_QUERY, c"eglQuerySurface") else {
+        return;
+    };
+    let (mut w, mut h) = (0, 0);
+    unsafe {
+        query(display, surface, EGL_WIDTH, &mut w);
+        query(display, surface, EGL_HEIGHT, &mut h);
+    }
+    let size = (u32::try_from(w).unwrap_or(0), u32::try_from(h).unwrap_or(0));
+    unsafe { draw(true, context, size) };
+}
+
+unsafe fn draw(egl: bool, context: usize, size: (u32, u32)) {
+    if context == 0 || size.0 == 0 || size.1 == 0 {
+        return;
+    }
+    shared::start(Api::OpenGl);
+    shared::set_display_height(size.1);
+    // Only the thread swapping uses its context; contention here means another context of the
+    // same process is drawing, and that frame simply goes without the overlay.
+    let Ok(mut hooks) = HOOKS.try_lock() else {
+        return;
+    };
+    let hooks = hooks.get_or_insert_with(Hooks::default);
+    let gl = if egl { &mut hooks.egl } else { &mut hooks.glx };
+    if gl.is_none() {
+        let get = if egl {
+            real::<ProcAddress>(&REAL_EGL_PROC, c"eglGetProcAddress")
+        } else {
+            real::<ProcAddress>(&REAL_GLX_PROC_ARB, c"glXGetProcAddressARB")
+        };
+        let Some(get) = get else {
+            return;
+        };
+        *gl = unsafe { Gl::load(get) };
+    }
+    let Some(gl) = gl.as_ref() else {
+        return;
+    };
+    let ctx = hooks.contexts.entry(context).or_insert(Context {
+        program: 0,
+        vao: 0,
+        texture: 0,
+        seen: 0,
+        frame: None,
+        needs_upload: false,
+        size: (0, 0),
+    });
+    let generation = shared::generation();
+    if generation != ctx.seen
+        && let Ok(frame) = shared::try_frame()
+    {
+        ctx.seen = generation;
+        ctx.needs_upload = frame.is_some();
+        ctx.frame = frame;
+    }
+    let Some(frame) = ctx.frame.clone() else {
+        return;
+    };
+    let (w, h) = (frame.image.width, frame.image.height);
+    let Some((x, top)) = place(frame.corner, frame.margin, (w, h), size) else {
+        return;
+    };
+    let saved = unsafe { Saved::take(gl) };
+    unsafe {
+        if prepare(gl, ctx).is_some() {
+            render(gl, ctx, &frame, (x, size.1 - top - h));
+        }
+        saved.restore(gl);
+    }
+}
+
+/// Makes sure the program, VAO and texture exist in the current context.
+unsafe fn prepare(gl: &Gl, ctx: &mut Context) -> Option<()> {
+    unsafe {
+        if ctx.program == 0 || (gl.is_program)(ctx.program) == 0 {
+            ctx.program = program(gl)?;
+            ctx.vao = 0;
+            ctx.texture = 0;
+        }
+        if ctx.vao == 0
+            && let Some(gen_vertex_arrays) = gl.gen_vertex_arrays
+        {
+            gen_vertex_arrays(1, &mut ctx.vao);
+        }
+        if ctx.texture == 0 || (gl.is_texture)(ctx.texture) == 0 {
+            (gl.gen_textures)(1, &mut ctx.texture);
+            ctx.needs_upload = true;
+            ctx.size = (0, 0);
+        }
+    }
+    Some(())
+}
+
+/// Desktop GL 3.3+ (core or compatibility), desktop GL 3.0–3.2, or OpenGL ES 3.
+unsafe fn shader_header(gl: &Gl) -> Option<&'static str> {
+    let version = unsafe { (gl.get_string)(GL_VERSION) };
+    if version.is_null() {
+        return None;
+    }
+    // GL returns a NUL-terminated static string.
+    let version = unsafe { CStr::from_ptr(version.cast()) }.to_string_lossy();
+    if version.starts_with("OpenGL ES") {
+        let major = version
+            .trim_start_matches("OpenGL ES ")
+            .chars()
+            .next()?
+            .to_digit(10)?;
+        return (major >= 3).then_some("#version 300 es\nprecision mediump float;\n");
+    }
+    let (mut major, mut minor) = (0, 0);
+    unsafe {
+        (gl.get_integerv)(GL_MAJOR_VERSION, &mut major);
+        (gl.get_integerv)(GL_MINOR_VERSION, &mut minor);
+    }
+    match (major, minor) {
+        (m, _) if m > 3 => Some("#version 330 core\n"),
+        (3, n) if n >= 3 => Some("#version 330 core\n"),
+        (3, _) => Some("#version 130\n"),
+        _ => None,
+    }
+}
+
+const VERTEX: &str = "out vec2 uv;
+void main() {
+    vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+    uv = vec2(p.x, 1.0 - p.y);
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+";
+
+const FRAGMENT: &str = "in vec2 uv;
+uniform sampler2D overlay;
+out vec4 color;
+void main() {
+    color = texture(overlay, uv);
+}
+";
+
+unsafe fn shader(gl: &Gl, kind: GlEnum, header: &str, body: &str) -> Option<GlUint> {
+    let source = std::ffi::CString::new(format!("{header}{body}")).ok()?;
+    unsafe {
+        let shader = (gl.create_shader)(kind);
+        let ptr = source.as_ptr();
+        (gl.shader_source)(shader, 1, &ptr, std::ptr::null());
+        (gl.compile_shader)(shader);
+        let mut ok = 0;
+        (gl.get_shaderiv)(shader, GL_COMPILE_STATUS, &mut ok);
+        if ok == 0 {
+            (gl.delete_shader)(shader);
+            return None;
+        }
+        Some(shader)
+    }
+}
+
+unsafe fn program(gl: &Gl) -> Option<GlUint> {
+    unsafe {
+        let header = shader_header(gl)?;
+        let vertex = shader(gl, GL_VERTEX_SHADER, header, VERTEX)?;
+        let Some(fragment) = shader(gl, GL_FRAGMENT_SHADER, header, FRAGMENT) else {
+            (gl.delete_shader)(vertex);
+            return None;
+        };
+        let program = (gl.create_program)();
+        (gl.attach_shader)(program, vertex);
+        (gl.attach_shader)(program, fragment);
+        (gl.link_program)(program);
+        (gl.delete_shader)(vertex);
+        (gl.delete_shader)(fragment);
+        let mut ok = 0;
+        (gl.get_programiv)(program, GL_LINK_STATUS, &mut ok);
+        (ok != 0).then_some(program)
+    }
+}
+
+unsafe fn render(gl: &Gl, ctx: &mut Context, frame: &Frame, (x, y): (u32, u32)) {
+    let (w, h) = (frame.image.width, frame.image.height);
+    let as_int = |v: u32| GlInt::try_from(v).unwrap_or(0);
+    unsafe {
+        (gl.bind_framebuffer)(GL_DRAW_FRAMEBUFFER, 0);
+        (gl.use_program)(ctx.program);
+        if let Some(bind) = gl.bind_vertex_array {
+            bind(ctx.vao);
+        }
+        (gl.bind_buffer)(GL_ARRAY_BUFFER, 0);
+        (gl.active_texture)(GL_TEXTURE0);
+        (gl.bind_texture)(GL_TEXTURE_2D, ctx.texture);
+        if let Some(bind) = gl.bind_sampler {
+            bind(0, 0);
+        }
+        if ctx.needs_upload {
+            (gl.bind_buffer)(GL_PIXEL_UNPACK_BUFFER, 0);
+            (gl.pixel_storei)(GL_UNPACK_ALIGNMENT, 4);
+            (gl.pixel_storei)(GL_UNPACK_ROW_LENGTH, 0);
+            (gl.tex_parameteri)(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            (gl.tex_parameteri)(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            (gl.tex_parameteri)(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            (gl.tex_parameteri)(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            // GL_RGBA8 as the internal format.
+            (gl.tex_image_2d)(
+                GL_TEXTURE_2D,
+                0,
+                0x8058,
+                as_int(w),
+                as_int(h),
+                0,
+                GL_RGBA,
+                GL_UNSIGNED_BYTE,
+                frame.image.pixels.as_ptr().cast(),
+            );
+            ctx.needs_upload = false;
+            ctx.size = (w, h);
+        }
+        let location = (gl.get_uniform_location)(ctx.program, c"overlay".as_ptr());
+        (gl.uniform1i)(location, 0);
+        for cap in [
+            GL_DEPTH_TEST,
+            GL_CULL_FACE,
+            GL_SCISSOR_TEST,
+            GL_STENCIL_TEST,
+            GL_FRAMEBUFFER_SRGB,
+            GL_RASTERIZER_DISCARD,
+        ] {
+            if !(gl.es && cap == GL_FRAMEBUFFER_SRGB) {
+                (gl.disable)(cap);
+            }
+        }
+        (gl.enable)(GL_BLEND);
+        (gl.blend_func_separate)(
+            GL_ONE,
+            GL_ONE_MINUS_SRC_ALPHA,
+            GL_ONE,
+            GL_ONE_MINUS_SRC_ALPHA,
+        );
+        (gl.blend_equation_separate)(GL_FUNC_ADD, GL_FUNC_ADD);
+        (gl.color_mask)(1, 1, 1, 1);
+        (gl.viewport)(as_int(x), as_int(y), as_int(ctx.size.0), as_int(ctx.size.1));
+        (gl.draw_arrays)(GL_TRIANGLES, 0, 3);
+    }
+}
+
+/// The GL state the overlay changes, restored right after drawing.
+struct Saved {
+    program: GlInt,
+    vao: GlInt,
+    array_buffer: GlInt,
+    unpack_buffer: GlInt,
+    active_texture: GlInt,
+    texture: GlInt,
+    sampler: GlInt,
+    framebuffer: GlInt,
+    blend_src_rgb: GlInt,
+    blend_dst_rgb: GlInt,
+    blend_src_alpha: GlInt,
+    blend_dst_alpha: GlInt,
+    blend_eq_rgb: GlInt,
+    blend_eq_alpha: GlInt,
+    unpack_alignment: GlInt,
+    unpack_row_length: GlInt,
+    viewport: [GlInt; 4],
+    color_mask: [u8; 4],
+    caps: [(GlEnum, bool); 7],
+}
+
+impl Saved {
+    unsafe fn take(gl: &Gl) -> Saved {
+        let int = |name| {
+            let mut v = 0;
+            unsafe { (gl.get_integerv)(name, &mut v) };
+            v
+        };
+        let mut viewport = [0; 4];
+        let mut color_mask = [1; 4];
+        unsafe {
+            (gl.get_integerv)(GL_VIEWPORT, viewport.as_mut_ptr());
+            (gl.get_booleanv)(GL_COLOR_WRITEMASK, color_mask.as_mut_ptr());
+        }
+        let active_texture = int(GL_ACTIVE_TEXTURE);
+        unsafe { (gl.active_texture)(GL_TEXTURE0) };
+        let texture = int(GL_TEXTURE_BINDING_2D);
+        let sampler = if gl.bind_sampler.is_some() {
+            int(GL_SAMPLER_BINDING)
+        } else {
+            0
+        };
+        let caps = [
+            GL_BLEND,
+            GL_DEPTH_TEST,
+            GL_CULL_FACE,
+            GL_SCISSOR_TEST,
+            GL_STENCIL_TEST,
+            GL_FRAMEBUFFER_SRGB,
+            GL_RASTERIZER_DISCARD,
+        ]
+        .map(|cap| {
+            (
+                cap,
+                !(gl.es && cap == GL_FRAMEBUFFER_SRGB) && unsafe { (gl.is_enabled)(cap) } != 0,
+            )
+        });
+        Saved {
+            program: int(GL_CURRENT_PROGRAM),
+            vao: if gl.bind_vertex_array.is_some() {
+                int(GL_VERTEX_ARRAY_BINDING)
+            } else {
+                0
+            },
+            array_buffer: int(GL_ARRAY_BUFFER_BINDING),
+            unpack_buffer: int(GL_PIXEL_UNPACK_BUFFER_BINDING),
+            active_texture,
+            texture,
+            sampler,
+            framebuffer: int(GL_DRAW_FRAMEBUFFER_BINDING),
+            blend_src_rgb: int(GL_BLEND_SRC_RGB),
+            blend_dst_rgb: int(GL_BLEND_DST_RGB),
+            blend_src_alpha: int(GL_BLEND_SRC_ALPHA),
+            blend_dst_alpha: int(GL_BLEND_DST_ALPHA),
+            blend_eq_rgb: int(GL_BLEND_EQUATION_RGB),
+            blend_eq_alpha: int(GL_BLEND_EQUATION_ALPHA),
+            unpack_alignment: int(GL_UNPACK_ALIGNMENT),
+            unpack_row_length: int(GL_UNPACK_ROW_LENGTH),
+            viewport,
+            color_mask,
+            caps,
+        }
+    }
+
+    unsafe fn restore(&self, gl: &Gl) {
+        // GL reports names and enums as non-negative integers.
+        #[allow(clippy::cast_sign_loss)]
+        let u = |v: GlInt| v as GlUint;
+        unsafe {
+            for (cap, on) in self.caps {
+                if gl.es && cap == GL_FRAMEBUFFER_SRGB {
+                    continue;
+                }
+                if on {
+                    (gl.enable)(cap);
+                } else {
+                    (gl.disable)(cap);
+                }
+            }
+            (gl.blend_func_separate)(
+                u(self.blend_src_rgb),
+                u(self.blend_dst_rgb),
+                u(self.blend_src_alpha),
+                u(self.blend_dst_alpha),
+            );
+            (gl.blend_equation_separate)(u(self.blend_eq_rgb), u(self.blend_eq_alpha));
+            let [r, g, b, a] = self.color_mask;
+            (gl.color_mask)(r, g, b, a);
+            let [x, y, w, h] = self.viewport;
+            (gl.viewport)(x, y, w, h);
+            (gl.pixel_storei)(GL_UNPACK_ALIGNMENT, self.unpack_alignment);
+            (gl.pixel_storei)(GL_UNPACK_ROW_LENGTH, self.unpack_row_length);
+            (gl.active_texture)(GL_TEXTURE0);
+            (gl.bind_texture)(GL_TEXTURE_2D, u(self.texture));
+            if let Some(bind) = gl.bind_sampler {
+                bind(0, u(self.sampler));
+            }
+            (gl.active_texture)(u(self.active_texture));
+            (gl.bind_buffer)(GL_PIXEL_UNPACK_BUFFER, u(self.unpack_buffer));
+            (gl.bind_buffer)(GL_ARRAY_BUFFER, u(self.array_buffer));
+            if let Some(bind) = gl.bind_vertex_array {
+                bind(u(self.vao));
+            }
+            (gl.use_program)(u(self.program));
+            (gl.bind_framebuffer)(GL_DRAW_FRAMEBUFFER, u(self.framebuffer));
+        }
+    }
+}
+
+```
+
+`src/layer/log.rs`:
+
+```rs
+//! Opt-in diagnostics ([`App::debug_env`](crate::App::debug_env) set to `1`), written to stderr so they land in the game's
+//! own log, e.g. Proton's `steam-<appid>.log` with `PROTON_LOG=1`. A file path would not work
+//! inside the Steam Linux Runtime container. Off by default: the layer then stays silent. Never
+//! logs names or anything else the user said or typed.
+//!
+//! The present path only bumps a counter per outcome; one summary line every few seconds says
+//! how many frames got the overlay and why the others did not.
+
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
+
+static ENABLED: OnceLock<bool> = OnceLock::new();
+static START: OnceLock<Instant> = OnceLock::new();
+/// Seconds since [`START`] of the last summary line.
+static LAST_SUMMARY: AtomicU64 = AtomicU64::new(0);
+static COUNTS: [AtomicU64; Outcome::ALL.len()] = [const { AtomicU64::new(0) }; Outcome::ALL.len()];
+
+const SUMMARY_EVERY_SECS: u64 = 5;
+
+pub fn enabled() -> bool {
+    *ENABLED.get_or_init(|| super::config().is_some_and(|c| crate::App::flag(c.app.debug_env)))
+}
+
+/// The application's id, which starts every line.
+pub fn prefix() -> &'static str {
+    super::config().map_or("ingame-overlay", |c| c.app.id)
+}
+
+/// Writes one diagnostic line when debugging is on.
+macro_rules! debug {
+    ($($arg:tt)*) => {
+        if $crate::layer::log::enabled() {
+            eprintln!("[{}] {}", $crate::layer::log::prefix(), format_args!($($arg)*));
+        }
+    };
+}
+pub(crate) use debug;
+
+/// What happened to one present.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Drawn,
+    /// The application sent nothing to show (not connected, overlay off for the game, or the
+    /// renderer drew nothing).
+    NothingToShow,
+    SeveralSwapchains,
+    UnknownQueue,
+    NotGraphicsQueue,
+    /// The swapchain was not created through the layer or its renderer could not be built.
+    NoRenderer,
+    TooManyWaits,
+    /// The previous overlay draw into this swapchain image has not finished yet.
+    ImageBusy,
+    CommandPoolFailed,
+    /// No overlay image has been uploaded yet (the slot for it is still in use).
+    WaitingForUpload,
+    UploadFailed,
+    DoesNotFit,
+    RecordFailed,
+    SubmitFailed,
+}
+
+impl Outcome {
+    const ALL: [Self; 14] = [
+        Self::Drawn,
+        Self::NothingToShow,
+        Self::SeveralSwapchains,
+        Self::UnknownQueue,
+        Self::NotGraphicsQueue,
+        Self::NoRenderer,
+        Self::TooManyWaits,
+        Self::ImageBusy,
+        Self::CommandPoolFailed,
+        Self::WaitingForUpload,
+        Self::UploadFailed,
+        Self::DoesNotFit,
+        Self::RecordFailed,
+        Self::SubmitFailed,
+    ];
+}
+
+/// Counts a present and, at most every few seconds, prints the counts since the last summary.
+/// Allocation-free; a no-op while debugging is off.
+pub fn present(outcome: Outcome) {
+    if !enabled() {
+        return;
+    }
+    COUNTS[outcome as usize].fetch_add(1, Ordering::Relaxed);
+    let now = START.get_or_init(Instant::now).elapsed().as_secs();
+    let last = LAST_SUMMARY.load(Ordering::Relaxed);
+    if now < last + SUMMARY_EVERY_SECS
+        || LAST_SUMMARY
+            .compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed)
+            .is_err()
+    {
+        return;
+    }
+    let mut stderr = std::io::stderr().lock();
+    let _ = std::io::Write::write_fmt(&mut stderr, format_args!("[{}] presents:", prefix()));
+    for outcome in Outcome::ALL {
+        let count = COUNTS[outcome as usize].swap(0, Ordering::Relaxed);
+        if count > 0 {
+            let _ = std::io::Write::write_fmt(&mut stderr, format_args!(" {outcome:?}={count}"));
+        }
+    }
+    let _ = std::io::Write::write_all(&mut stderr, b"\n");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_outcome_has_its_own_counter() {
+        for (i, outcome) in Outcome::ALL.iter().enumerate() {
+            assert_eq!(*outcome as usize, i);
+        }
+    }
+}
+
+```
+
+`src/layer/mod.rs`:
+
+```rs
+//! The Linux game side: a Vulkan layer and an OpenGL `LD_PRELOAD` hook that draw the
+//! application's overlay inside games (feature `layer`, Linux only).
+//!
+//! - **Vulkan:** the application installs an implicit layer manifest that points at its layer
+//!   library, so every Vulkan game (also DXVK and VKD3D under Wine or Proton) loads it. See the
+//!   README for the manifest.
+//! - **OpenGL:** the same library, loaded with `LD_PRELOAD`, interposes `glXSwapBuffers` and
+//!   `eglSwapBuffers` (and returns the same hooks from `glXGetProcAddress[ARB]` and
+//!   `eglGetProcAddress`).
+//!
+//! The library is a small `cdylib` crate of the application that calls [`export_layer!`](crate::export_layer!) with
+//! its [`LayerConfig`]. A background thread inside the game talks to the application (see
+//! [`crate::client`]) and calls the application's renderer whenever the content changes, never
+//! per frame; the render thread only uploads the finished image and draws it.
+//!
+//! **Input passthrough:** the layer only draws. It never reads, grabs, filters or delays
+//! keyboard, mouse or controller input, and it never changes the game's window or cursor; all
+//! input goes to the game unchanged. An overlay built on this crate is not interactive inside
+//! the game.
+//!
+//! **Crash safety:** every entry point catches panics, the renderer is called inside
+//! `catch_unwind`, and any failure (no application, a broken connection, a missing heartbeat, a
+//! malformed message, a renderer that returns nothing, a Vulkan or GL error) means "draw
+//! nothing" while the game's own call always goes through. When the application quits or
+//! crashes, the overlay disappears within [`crate::client::STALE_AFTER`] and the game keeps
+//! running.
+
+use std::sync::OnceLock;
+
+use crate::App;
+use crate::frame::Frame;
+
+mod gl;
+mod log;
+mod shared;
+mod vulkan;
+
+/// What an application's layer library draws and how it finds the application.
+#[derive(Debug, Clone, Copy)]
+pub struct LayerConfig {
+    /// Endpoint and environment names; must match what the application uses.
+    pub app: App,
+    /// Turns the application's content into an image. Runs on the layer's background thread
+    /// whenever the content changes (never per frame), with the display scale of the game's
+    /// screen (1 up to 1080p, 2 at 4K). `None` draws nothing. A panic also draws nothing.
+    pub render: fn(content: &[u8], display_scale: f32) -> Option<Frame>,
+}
+
+static CONFIG: OnceLock<&'static LayerConfig> = OnceLock::new();
+
+/// The configuration the first exported entry point registered.
+fn config() -> Option<&'static LayerConfig> {
+    CONFIG.get().copied()
+}
+
+/// Exports the layer's entry points from the application's `cdylib` crate:
+///
+/// - `ingame_overlay_vkNegotiateLoaderLayerInterfaceVersion`, the function the Vulkan layer
+///   manifest names under `functions.vkNegotiateLoaderLayerInterfaceVersion`;
+/// - `glXSwapBuffers`, `eglSwapBuffers`, `glXGetProcAddress`, `glXGetProcAddressARB` and
+///   `eglGetProcAddress` for the OpenGL hook through `LD_PRELOAD`.
+///
+/// Use it exactly once, in a crate with `crate-type = ["cdylib"]`, never in an application
+/// binary: the OpenGL exports would replace the application's own GL functions.
+///
+/// ```ignore
+/// static CONFIG: ingame_overlay::layer::LayerConfig = ingame_overlay::layer::LayerConfig {
+///     app: my_app::OVERLAY,
+///     render: my_app::render,
+/// };
+/// ingame_overlay::export_layer!(CONFIG);
+/// ```
+#[macro_export]
+macro_rules! export_layer {
+    ($config:path) => {
+        /// Vulkan loader entry point.
+        ///
+        /// # Safety
+        /// Called by the Vulkan loader with a valid pointer.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "system" fn ingame_overlay_vkNegotiateLoaderLayerInterfaceVersion(
+            info: *mut ::core::ffi::c_void,
+        ) -> i32 {
+            unsafe { $crate::layer::__private::vk_negotiate(&$config, info) }
+        }
+
+        /// # Safety
+        /// Same contract as the real `glXSwapBuffers`.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn glXSwapBuffers(
+            display: *mut ::core::ffi::c_void,
+            drawable: ::core::ffi::c_ulong,
+        ) {
+            unsafe { $crate::layer::__private::glx_swap_buffers(&$config, display, drawable) }
+        }
+
+        /// # Safety
+        /// Same contract as the real `eglSwapBuffers`.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn eglSwapBuffers(
+            display: *mut ::core::ffi::c_void,
+            surface: *mut ::core::ffi::c_void,
+        ) -> ::core::ffi::c_uint {
+            unsafe { $crate::layer::__private::egl_swap_buffers(&$config, display, surface) }
+        }
+
+        /// # Safety
+        /// Same contract as the real `glXGetProcAddress`.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn glXGetProcAddress(
+            name: *const ::core::ffi::c_char,
+        ) -> *const ::core::ffi::c_void {
+            unsafe { $crate::layer::__private::glx_get_proc_address(&$config, name) }
+        }
+
+        /// # Safety
+        /// Same contract as the real `glXGetProcAddressARB`.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn glXGetProcAddressARB(
+            name: *const ::core::ffi::c_char,
+        ) -> *const ::core::ffi::c_void {
+            unsafe { $crate::layer::__private::glx_get_proc_address_arb(&$config, name) }
+        }
+
+        /// # Safety
+        /// Same contract as the real `eglGetProcAddress`.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn eglGetProcAddress(
+            name: *const ::core::ffi::c_char,
+        ) -> *const ::core::ffi::c_void {
+            unsafe { $crate::layer::__private::egl_get_proc_address(&$config, name) }
+        }
+    };
+}
+
+/// Used by [`export_layer!`](crate::export_layer!); not a stable interface.
+#[doc(hidden)]
+pub mod __private {
+    use std::ffi::{c_char, c_uint, c_ulong, c_void};
+
+    use super::{CONFIG, LayerConfig, gl, vulkan};
+
+    fn configure(config: &'static LayerConfig) {
+        CONFIG.get_or_init(|| config);
+    }
+
+    /// # Safety
+    /// Called by the Vulkan loader with a valid pointer.
+    pub unsafe fn vk_negotiate(config: &'static LayerConfig, info: *mut c_void) -> i32 {
+        configure(config);
+        unsafe { vulkan::negotiate_loader_layer_interface_version(info.cast()) }.as_raw()
+    }
+
+    /// # Safety
+    /// Same contract as the real `glXSwapBuffers`.
+    pub unsafe fn glx_swap_buffers(
+        config: &'static LayerConfig,
+        display: *mut c_void,
+        drawable: c_ulong,
+    ) {
+        configure(config);
+        unsafe { gl::glx_swap_buffers(display, drawable) }
+    }
+
+    /// # Safety
+    /// Same contract as the real `eglSwapBuffers`.
+    pub unsafe fn egl_swap_buffers(
+        config: &'static LayerConfig,
+        display: *mut c_void,
+        surface: *mut c_void,
+    ) -> c_uint {
+        configure(config);
+        unsafe { gl::egl_swap_buffers(display, surface) }
+    }
+
+    /// # Safety
+    /// Same contract as the real `glXGetProcAddress`.
+    pub unsafe fn glx_get_proc_address(
+        config: &'static LayerConfig,
+        name: *const c_char,
+    ) -> *const c_void {
+        configure(config);
+        unsafe { gl::glx_get_proc_address(name) }
+    }
+
+    /// # Safety
+    /// Same contract as the real `glXGetProcAddressARB`.
+    pub unsafe fn glx_get_proc_address_arb(
+        config: &'static LayerConfig,
+        name: *const c_char,
+    ) -> *const c_void {
+        configure(config);
+        unsafe { gl::glx_get_proc_address_arb(name) }
+    }
+
+    /// # Safety
+    /// Same contract as the real `eglGetProcAddress`.
+    pub unsafe fn egl_get_proc_address(
+        config: &'static LayerConfig,
+        name: *const c_char,
+    ) -> *const c_void {
+        configure(config);
+        unsafe { gl::egl_get_proc_address(name) }
+    }
+}
+
+```
+
+`src/layer/shared.rs`:
+
+```rs
+//! State shared by the Vulkan and OpenGL paths: the background IPC thread and the finished
+//! overlay frame it publishes for the render thread.
+//!
+//! The render thread never waits: it compares [`generation`] with what it last uploaded and only
+//! then tries to take the frame with `try_lock`; if the IPC thread holds the lock that frame
+//! keeps the previous image.
+
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, Once, OnceLock};
+
+use crate::frame::{Frame, display_scale_for};
+use crate::wire::{self, Api, Hello};
+
+static FRAME: Mutex<Option<Arc<Frame>>> = Mutex::new(None);
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+/// Display scale (f32 bits) the IPC thread renders at; set from the swapchain height.
+static DISPLAY_SCALE: AtomicU32 = AtomicU32::new(0x3f80_0000); // 1.0
+static START: Once = Once::new();
+static DISABLED: OnceLock<bool> = OnceLock::new();
+
+/// Bumped every time the frame changes.
+pub fn generation() -> u64 {
+    GENERATION.load(Ordering::Acquire)
+}
+
+/// The current frame, or `Err(())` when the IPC thread is publishing right now (try again next
+/// frame). Never blocks.
+pub fn try_frame() -> Result<Option<Arc<Frame>>, ()> {
+    match FRAME.try_lock() {
+        Ok(slot) => Ok(slot.clone()),
+        Err(std::sync::TryLockError::Poisoned(p)) => Ok(p.into_inner().clone()),
+        Err(std::sync::TryLockError::WouldBlock) => Err(()),
+    }
+}
+
+fn publish(frame: Option<Frame>) {
+    let mut slot = FRAME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    *slot = frame.map(Arc::new);
+    GENERATION.fetch_add(1, Ordering::Release);
+}
+
+pub fn set_display_height(height: u32) {
+    DISPLAY_SCALE.store(display_scale_for(height).to_bits(), Ordering::Relaxed);
+}
+
+/// Starts the IPC thread once per process. Errors only mean no overlay.
+pub fn start(api: Api) {
+    let Some(config) = super::config() else {
+        return;
+    };
+    START.call_once(|| {
+        let hello = hello(api);
+        super::log::debug!(
+            "active: {:?}, exe {:?}, Steam app {:?}",
+            hello.api,
+            hello.exe,
+            hello.steam_app_id
+        );
+        let spawned = std::thread::Builder::new()
+            .name(config.app.id.into())
+            .spawn(move || run(config, &hello));
+        // Without the thread there is simply no overlay; the game is unaffected.
+        drop(spawned);
+    });
+}
+
+fn run(config: &'static super::LayerConfig, hello: &Hello) -> ! {
+    crate::client::run(&config.app, hello, |content| {
+        let frame = content.and_then(|content| {
+            let scale = f32::from_bits(DISPLAY_SCALE.load(Ordering::Relaxed));
+            // A panicking renderer only means no overlay; the game is unaffected.
+            std::panic::catch_unwind(|| (config.render)(content, scale))
+                .ok()
+                .flatten()
+                .filter(|f| f.image.is_valid())
+        });
+        // Only sizes: the content may be personal and stays out of the log.
+        match (content, &frame) {
+            (None, _) => super::log::debug!("not connected or nothing to show"),
+            (Some(c), Some(f)) => super::log::debug!(
+                "content of {} bytes, overlay {}x{}",
+                c.len(),
+                f.image.width,
+                f.image.height
+            ),
+            (Some(c), None) => {
+                super::log::debug!("content of {} bytes, nothing to draw", c.len());
+            }
+        }
+        publish(frame);
+    })
+}
+
+fn hello(api: Api) -> Hello {
+    let steam_app_id = ["SteamAppId", "SteamGameId"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .find_map(|v| v.trim().parse::<u32>().ok().filter(|id| *id > 0));
+    Hello {
+        version: wire::VERSION,
+        api,
+        pid: std::process::id(),
+        steam_app_id,
+        exe: exe_name(),
+    }
+}
+
+/// The game's executable name. Under Wine/Proton `argv[0]` is the Windows path of the game's
+/// `.exe`, which is what applications match against; natively it is the program path.
+fn exe_name() -> String {
+    let argv0 = std::fs::read("/proc/self/cmdline")
+        .ok()
+        .and_then(|raw| {
+            raw.split(|b| *b == 0)
+                .next()
+                .map(|a| String::from_utf8_lossy(a).into_owned())
+        })
+        .unwrap_or_default();
+    base_name(&argv0).to_owned()
+}
+
+fn base_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
+/// Whether the overlay is off for this process: the user set [`crate::App::disable_env`] (the
+/// variable the Vulkan manifest names as its disable switch), or no application configured the
+/// layer. Read once; the render path calls it every frame.
+pub fn disabled() -> bool {
+    *DISABLED.get_or_init(|| super::config().is_none_or(|c| crate::App::flag(c.app.disable_env)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exe_names_come_from_unix_and_windows_paths() {
+        assert_eq!(base_name("/usr/bin/vkcube"), "vkcube");
+        assert_eq!(
+            base_name(r"Z:\games\Foo\Foo-Win64-Shipping.exe"),
+            "Foo-Win64-Shipping.exe"
+        );
+        assert_eq!(base_name("cs2"), "cs2");
+    }
+
+    #[test]
+    fn frames_are_published_with_a_new_generation() {
+        let before = generation();
+        publish(None);
+        assert!(generation() > before);
+        assert!(matches!(try_frame(), Ok(None)));
+    }
+}
+
+```
+
+`src/layer/vulkan/draw.rs`:
+
+```rs
+//! Per-swapchain drawing: a render pass that loads the presented image, one pipeline that
+//! blends the overlay texture into a viewport rectangle, and per-image command buffers, fences
+//! and semaphores.
+//!
+//! Nothing here waits for the GPU on the present path: a command buffer still in flight skips
+//! the overlay for that frame. The overlay image lives in two texture slots: draws show the front
+//! one while a new image goes into the back one as soon as no unfinished draw samples it. A game
+//! always has earlier frames on the GPU when it presents (DXVK, vkd3d-proton and any GPU-bound
+//! game), so waiting for all draws to finish would never upload anything. Allocations happen when
+//! the swapchain is created or the overlay image changes size, never per frame.
+
+use std::sync::Arc;
+
+use ash::vk::{self, Handle};
+
+use super::super::log::{Outcome, debug};
+use super::super::shared;
+use super::DeviceData;
+use crate::frame::{Frame, place};
+
+const VERTEX_SPV: &[u8] = include_bytes!("../../../shaders/overlay.vert.spv");
+const FRAGMENT_SPV: &[u8] = include_bytes!("../../../shaders/overlay.frag.spv");
+
+/// Whether the swapchain carries HDR10 (BT.2020 primaries, ST 2084 curve), where the overlay
+/// needs a colour conversion in the shader.
+fn is_hdr10(color_space: vk::ColorSpaceKHR) -> bool {
+    color_space == vk::ColorSpaceKHR::HDR10_ST2084_EXT
+}
+
+struct PerImage {
+    view: vk::ImageView,
+    framebuffer: vk::Framebuffer,
+    command: vk::CommandBuffer,
+    fence: vk::Fence,
+    semaphore: vk::Semaphore,
+    submitted: bool,
+    /// Texture slot the last submitted draw sampled.
+    slot: usize,
+}
+
+struct Texture {
+    width: u32,
+    height: u32,
+    image: vk::Image,
+    memory: vk::DeviceMemory,
+    view: vk::ImageView,
+    staging: vk::Buffer,
+    staging_memory: vk::DeviceMemory,
+    mapped: *mut u8,
+}
+
+struct Slot {
+    texture: Option<Texture>,
+    set: vk::DescriptorSet,
+}
+
+pub struct Renderer {
+    extent: vk::Extent2D,
+    texture_format: vk::Format,
+    render_pass: vk::RenderPass,
+    set_layout: vk::DescriptorSetLayout,
+    pipeline_layout: vk::PipelineLayout,
+    pipeline: vk::Pipeline,
+    sampler: vk::Sampler,
+    hdr10: bool,
+    descriptor_pool: vk::DescriptorPool,
+    images: Vec<PerImage>,
+    /// Command pool and the queue family it belongs to, made on the first present.
+    pool: Option<(u32, vk::CommandPool)>,
+    slots: [Slot; 2],
+    /// The slot draws show.
+    front: usize,
+    /// Frame generation last taken from the IPC thread.
+    seen: u64,
+    frame: Option<Arc<Frame>>,
+    /// `frame` still has to be copied into the texture.
+    needs_upload: bool,
+}
+
+// The mapped staging pointer is only used by the thread holding the layer's state lock.
+unsafe impl Send for Renderer {}
+
+/// Whether the swapchain stores linear values, so the sRGB-encoded overlay must be sampled
+/// through an sRGB view to look right: the `_SRGB` formats and the float format HDR games and
+/// DXVK/vkd3d-proton use for scRGB output.
+fn is_linear_target(format: vk::Format) -> bool {
+    matches!(
+        format,
+        vk::Format::B8G8R8A8_SRGB
+            | vk::Format::R8G8B8A8_SRGB
+            | vk::Format::A8B8G8R8_SRGB_PACK32
+            | vk::Format::R16G16B16A16_SFLOAT
+    )
+}
+
+/// The texture slot a new overlay image goes into: the one not on screen, once no unfinished
+/// draw (given by the slot it sampled) uses it. Draws of the current image never hold it up.
+fn upload_slot(front: usize, unfinished: impl IntoIterator<Item = usize>) -> Option<usize> {
+    let back = 1 - front;
+    unfinished
+        .into_iter()
+        .all(|slot| slot != back)
+        .then_some(back)
+}
+
+fn memory_type(
+    props: &vk::PhysicalDeviceMemoryProperties,
+    bits: u32,
+    flags: vk::MemoryPropertyFlags,
+) -> Option<u32> {
+    (0..props.memory_type_count).find(|&i| {
+        bits & (1 << i) != 0
+            && props.memory_types[i as usize]
+                .property_flags
+                .contains(flags)
+    })
+}
+
+fn spirv(bytes: &[u8]) -> Vec<u32> {
+    bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| u32::from_le_bytes(*c))
+        .collect()
+}
+
+impl Renderer {
+    /// Builds everything that only depends on the swapchain. `None` (no overlay for this
+    /// swapchain) on any failure; partial objects are released.
+    pub fn new(
+        d: &DeviceData,
+        device: vk::Device,
+        swapchain: vk::SwapchainKHR,
+        info: &vk::SwapchainCreateInfoKHR<'_>,
+    ) -> Option<Self> {
+        if matches!(
+            info.present_mode,
+            vk::PresentModeKHR::SHARED_DEMAND_REFRESH
+                | vk::PresentModeKHR::SHARED_CONTINUOUS_REFRESH
+        ) {
+            return None;
+        }
+        let mut renderer = Self {
+            extent: info.image_extent,
+            texture_format: if is_linear_target(info.image_format) {
+                vk::Format::R8G8B8A8_SRGB
+            } else {
+                vk::Format::R8G8B8A8_UNORM
+            },
+            render_pass: vk::RenderPass::null(),
+            set_layout: vk::DescriptorSetLayout::null(),
+            pipeline_layout: vk::PipelineLayout::null(),
+            pipeline: vk::Pipeline::null(),
+            sampler: vk::Sampler::null(),
+            hdr10: is_hdr10(info.image_color_space),
+            descriptor_pool: vk::DescriptorPool::null(),
+            images: Vec::new(),
+            pool: None,
+            slots: [
+                Slot {
+                    texture: None,
+                    set: vk::DescriptorSet::null(),
+                },
+                Slot {
+                    texture: None,
+                    set: vk::DescriptorSet::null(),
+                },
+            ],
+            front: 0,
+            seen: 0,
+            frame: None,
+            needs_upload: false,
+        };
+        // Safety: all handles come from this device and are destroyed in `destroy`.
+        match unsafe { renderer.build(d, device, swapchain, info.image_format) } {
+            Ok(()) => Some(renderer),
+            Err(e) => {
+                debug!(
+                    "no overlay for this swapchain: setting up drawing failed ({})",
+                    e.as_raw()
+                );
+                renderer.destroy(d);
+                None
+            }
+        }
+    }
+
+    unsafe fn build(
+        &mut self,
+        d: &DeviceData,
+        device: vk::Device,
+        swapchain: vk::SwapchainKHR,
+        format: vk::Format,
+    ) -> Result<(), vk::Result> {
+        let fns = &d.fns;
+        let attachment = [vk::AttachmentDescription::default()
+            .format(format)
+            .samples(vk::SampleCountFlags::TYPE_1)
+            .load_op(vk::AttachmentLoadOp::LOAD)
+            .store_op(vk::AttachmentStoreOp::STORE)
+            .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
+            .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
+            .initial_layout(vk::ImageLayout::PRESENT_SRC_KHR)
+            .final_layout(vk::ImageLayout::PRESENT_SRC_KHR)];
+        let color_ref = [vk::AttachmentReference::default()
+            .attachment(0)
+            .layout(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)];
+        let subpass = [vk::SubpassDescription::default()
+            .pipeline_bind_point(vk::PipelineBindPoint::GRAPHICS)
+            .color_attachments(&color_ref)];
+        let dependency = [vk::SubpassDependency::default()
+            .src_subpass(vk::SUBPASS_EXTERNAL)
+            .dst_subpass(0)
+            .src_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
+            .dst_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT)
+            .dst_access_mask(
+                vk::AccessFlags::COLOR_ATTACHMENT_READ | vk::AccessFlags::COLOR_ATTACHMENT_WRITE,
+            )];
+        let pass_info = vk::RenderPassCreateInfo::default()
+            .attachments(&attachment)
+            .subpasses(&subpass)
+            .dependencies(&dependency);
+        self.render_pass = unsafe { fns.create_render_pass(&pass_info, None)? };
+
+        let binding = [vk::DescriptorSetLayoutBinding::default()
+            .binding(0)
+            .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
+            .descriptor_count(1)
+            .stage_flags(vk::ShaderStageFlags::FRAGMENT)];
+        self.set_layout = unsafe {
+            fns.create_descriptor_set_layout(
+                &vk::DescriptorSetLayoutCreateInfo::default().bindings(&binding),
+                None,
+            )?
+        };
+        let layouts = [self.set_layout];
+        self.pipeline_layout = unsafe {
+            fns.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default().set_layouts(&layouts),
+                None,
+            )?
+        };
+        let pool_sizes = [vk::DescriptorPoolSize::default()
+            .ty(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
+            .descriptor_count(2)];
+        self.descriptor_pool = unsafe {
+            fns.create_descriptor_pool(
+                &vk::DescriptorPoolCreateInfo::default()
+                    .max_sets(2)
+                    .pool_sizes(&pool_sizes),
+                None,
+            )?
+        };
+        let layouts = [self.set_layout; 2];
+        let sets = unsafe {
+            fns.allocate_descriptor_sets(
+                &vk::DescriptorSetAllocateInfo::default()
+                    .descriptor_pool(self.descriptor_pool)
+                    .set_layouts(&layouts),
+            )?
+        };
+        for (slot, set) in self.slots.iter_mut().zip(sets) {
+            slot.set = set;
+        }
+        // Nearest filtering: the overlay is drawn 1:1, pixel for pixel.
+        self.sampler = unsafe {
+            fns.create_sampler(
+                &vk::SamplerCreateInfo::default()
+                    .mag_filter(vk::Filter::NEAREST)
+                    .min_filter(vk::Filter::NEAREST)
+                    .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE),
+                None,
+            )?
+        };
+        self.pipeline = unsafe { self.create_pipeline(d)? };
+
+        let mut count = 0;
+        unsafe {
+            (d.swapchain.get_swapchain_images_khr)(
+                device,
+                swapchain,
+                &mut count,
+                std::ptr::null_mut(),
+            )
+            .result()?;
+        }
+        let mut images = vec![vk::Image::null(); count as usize];
+        unsafe {
+            (d.swapchain.get_swapchain_images_khr)(
+                device,
+                swapchain,
+                &mut count,
+                images.as_mut_ptr(),
+            )
+            .result()?;
+        }
+        images.truncate(count as usize);
+        for image in images {
+            let view = unsafe {
+                fns.create_image_view(
+                    &vk::ImageViewCreateInfo::default()
+                        .image(image)
+                        .view_type(vk::ImageViewType::TYPE_2D)
+                        .format(format)
+                        .subresource_range(color_range()),
+                    None,
+                )?
+            };
+            let mut per = PerImage {
+                view,
+                framebuffer: vk::Framebuffer::null(),
+                command: vk::CommandBuffer::null(),
+                fence: vk::Fence::null(),
+                semaphore: vk::Semaphore::null(),
+                submitted: false,
+                slot: 0,
+            };
+            let attachments = [view];
+            let result = unsafe {
+                fns.create_framebuffer(
+                    &vk::FramebufferCreateInfo::default()
+                        .render_pass(self.render_pass)
+                        .attachments(&attachments)
+                        .width(self.extent.width)
+                        .height(self.extent.height)
+                        .layers(1),
+                    None,
+                )
+                .map(|f| per.framebuffer = f)
+                .and_then(|()| {
+                    fns.create_fence(&vk::FenceCreateInfo::default(), None)
+                        .map(|f| per.fence = f)
+                })
+                .and_then(|()| {
+                    fns.create_semaphore(&vk::SemaphoreCreateInfo::default(), None)
+                        .map(|s| per.semaphore = s)
+                })
+            };
+            self.images.push(per);
+            result?;
+        }
+        Ok(())
+    }
+
+    unsafe fn create_pipeline(&self, d: &DeviceData) -> Result<vk::Pipeline, vk::Result> {
+        let fns = &d.fns;
+        let vertex_code = spirv(VERTEX_SPV);
+        let fragment_code = spirv(FRAGMENT_SPV);
+        let vertex = unsafe {
+            fns.create_shader_module(
+                &vk::ShaderModuleCreateInfo::default().code(&vertex_code),
+                None,
+            )?
+        };
+        let fragment = match unsafe {
+            fns.create_shader_module(
+                &vk::ShaderModuleCreateInfo::default().code(&fragment_code),
+                None,
+            )
+        } {
+            Ok(m) => m,
+            Err(e) => {
+                unsafe { fns.destroy_shader_module(vertex, None) };
+                return Err(e);
+            }
+        };
+        // Selects the HDR10 conversion in the fragment shader (`HDR10`, constant id 0).
+        let hdr10 = u32::from(self.hdr10).to_ne_bytes();
+        let spec_entry = [vk::SpecializationMapEntry::default()
+            .constant_id(0)
+            .offset(0)
+            .size(hdr10.len())];
+        let spec = vk::SpecializationInfo::default()
+            .map_entries(&spec_entry)
+            .data(&hdr10);
+        let stages = [
+            vk::PipelineShaderStageCreateInfo::default()
+                .stage(vk::ShaderStageFlags::VERTEX)
+                .module(vertex)
+                .name(c"main"),
+            vk::PipelineShaderStageCreateInfo::default()
+                .stage(vk::ShaderStageFlags::FRAGMENT)
+                .module(fragment)
+                .name(c"main")
+                .specialization_info(&spec),
+        ];
+        let vertex_input = vk::PipelineVertexInputStateCreateInfo::default();
+        let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
+            .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
+        let viewport = vk::PipelineViewportStateCreateInfo::default()
+            .viewport_count(1)
+            .scissor_count(1);
+        let raster = vk::PipelineRasterizationStateCreateInfo::default()
+            .polygon_mode(vk::PolygonMode::FILL)
+            .cull_mode(vk::CullModeFlags::NONE)
+            .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
+            .line_width(1.0);
+        let multisample = vk::PipelineMultisampleStateCreateInfo::default()
+            .rasterization_samples(vk::SampleCountFlags::TYPE_1);
+        let blend_attachment = [vk::PipelineColorBlendAttachmentState::default()
+            .blend_enable(true)
+            .src_color_blend_factor(vk::BlendFactor::ONE)
+            .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .color_blend_op(vk::BlendOp::ADD)
+            .src_alpha_blend_factor(vk::BlendFactor::ONE)
+            .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .alpha_blend_op(vk::BlendOp::ADD)
+            .color_write_mask(vk::ColorComponentFlags::RGBA)];
+        let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&blend_attachment);
+        let dynamic_states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+        let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&dynamic_states);
+        let info = [vk::GraphicsPipelineCreateInfo::default()
+            .stages(&stages)
+            .vertex_input_state(&vertex_input)
+            .input_assembly_state(&assembly)
+            .viewport_state(&viewport)
+            .rasterization_state(&raster)
+            .multisample_state(&multisample)
+            .color_blend_state(&blend)
+            .dynamic_state(&dynamic)
+            .layout(self.pipeline_layout)
+            .render_pass(self.render_pass)
+            .subpass(0)];
+        let result =
+            unsafe { fns.create_graphics_pipelines(vk::PipelineCache::null(), &info, None) };
+        unsafe {
+            fns.destroy_shader_module(vertex, None);
+            fns.destroy_shader_module(fragment, None);
+        }
+        result.map(|p| p[0]).map_err(|(_, e)| e)
+    }
+
+    /// Releases everything; waits (bounded) for draws still in flight. Called when the
+    /// swapchain is destroyed, not on the present path.
+    pub fn destroy(mut self, d: &DeviceData) {
+        let fns = &d.fns;
+        let fences: Vec<vk::Fence> = self
+            .images
+            .iter()
+            .filter(|p| p.submitted)
+            .map(|p| p.fence)
+            .collect();
+        // Safety: every handle below was created from this device and is no longer used.
+        unsafe {
+            if !fences.is_empty() {
+                // Bounded wait: one second is far beyond any overlay draw.
+                let _ = fns.wait_for_fences(&fences, true, 1_000_000_000);
+            }
+            for slot in 0..self.slots.len() {
+                self.destroy_texture(d, slot);
+            }
+            for per in self.images.drain(..) {
+                fns.destroy_semaphore(per.semaphore, None);
+                fns.destroy_fence(per.fence, None);
+                fns.destroy_framebuffer(per.framebuffer, None);
+                fns.destroy_image_view(per.view, None);
+            }
+            if let Some((_, pool)) = self.pool.take() {
+                fns.destroy_command_pool(pool, None);
+            }
+            fns.destroy_pipeline(self.pipeline, None);
+            fns.destroy_sampler(self.sampler, None);
+            fns.destroy_descriptor_pool(self.descriptor_pool, None);
+            fns.destroy_pipeline_layout(self.pipeline_layout, None);
+            fns.destroy_descriptor_set_layout(self.set_layout, None);
+            fns.destroy_render_pass(self.render_pass, None);
+        }
+    }
+
+    unsafe fn destroy_texture(&mut self, d: &DeviceData, slot: usize) {
+        if let Some(t) = self.slots[slot].texture.take() {
+            let fns = &d.fns;
+            unsafe {
+                fns.unmap_memory(t.staging_memory);
+                fns.destroy_buffer(t.staging, None);
+                fns.free_memory(t.staging_memory, None);
+                fns.destroy_image_view(t.view, None);
+                fns.destroy_image(t.image, None);
+                fns.free_memory(t.memory, None);
+            }
+        }
+    }
+
+    /// Whether every submitted draw has finished (non-blocking).
+    fn all_idle(&self, d: &DeviceData) -> bool {
+        self.images
+            .iter()
+            .filter(|p| p.submitted)
+            .all(|p| unsafe { d.fns.get_fence_status(p.fence) } == Ok(true))
+    }
+
+    /// Takes a newer frame from the IPC thread if there is one (never waits).
+    fn refresh_frame(&mut self) {
+        let generation = shared::generation();
+        if generation == self.seen {
+            return;
+        }
+        if let Ok(frame) = shared::try_frame() {
+            self.seen = generation;
+            self.needs_upload = frame.is_some();
+            self.frame = frame;
+        }
+    }
+
+    unsafe fn ensure_pool(&mut self, d: &DeviceData, family: u32) -> Option<()> {
+        if self.pool.is_some_and(|(f, _)| f == family) {
+            return Some(());
+        }
+        if !self.all_idle(d) {
+            return None;
+        }
+        let fns = &d.fns;
+        if let Some((_, old)) = self.pool.take() {
+            unsafe { fns.destroy_command_pool(old, None) };
+            for per in &mut self.images {
+                per.command = vk::CommandBuffer::null();
+                per.submitted = false;
+            }
+        }
+        let pool = unsafe {
+            fns.create_command_pool(
+                &vk::CommandPoolCreateInfo::default()
+                    .queue_family_index(family)
+                    .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER),
+                None,
+            )
+            .ok()?
+        };
+        self.pool = Some((family, pool));
+        let count = u32::try_from(self.images.len()).ok()?;
+        let commands = unsafe {
+            fns.allocate_command_buffers(
+                &vk::CommandBufferAllocateInfo::default()
+                    .command_pool(pool)
+                    .level(vk::CommandBufferLevel::PRIMARY)
+                    .command_buffer_count(count),
+            )
+            .ok()?
+        };
+        for (per, command) in self.images.iter_mut().zip(commands) {
+            // Command buffers made by a layer need the loader's dispatch pointer.
+            let ok = unsafe {
+                (d.set_loader_data)(fns.handle(), command.as_raw() as *mut std::ffi::c_void)
+            };
+            if ok != vk::Result::SUCCESS {
+                return None;
+            }
+            per.command = command;
+        }
+        Some(())
+    }
+
+    /// Makes the texture in `slot` fit `frame` and copies its pixels into the slot's staging
+    /// buffer. Only called while no draw in flight uses that slot.
+    unsafe fn stage(&mut self, d: &DeviceData, slot: usize, frame: &Frame) -> Option<()> {
+        let (w, h) = (frame.image.width, frame.image.height);
+        if self.slots[slot]
+            .texture
+            .as_ref()
+            .is_none_or(|t| t.width != w || t.height != h)
+        {
+            unsafe {
+                self.destroy_texture(d, slot);
+                self.slots[slot].texture = Some(self.create_texture(d, w, h)?);
+            }
+        }
+        let slot = &self.slots[slot];
+        let texture = slot.texture.as_ref()?;
+        let bytes = &frame.image.pixels;
+        // The staging buffer is exactly width × height × 4 bytes, as is the image.
+        unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), texture.mapped, bytes.len()) };
+        let image_info = [vk::DescriptorImageInfo::default()
+            .sampler(self.sampler)
+            .image_view(texture.view)
+            .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
+        let write = [vk::WriteDescriptorSet::default()
+            .dst_set(slot.set)
+            .dst_binding(0)
+            .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
+            .image_info(&image_info)];
+        unsafe { d.fns.update_descriptor_sets(&write, &[]) };
+        Some(())
+    }
+
+    unsafe fn create_texture(&self, d: &DeviceData, width: u32, height: u32) -> Option<Texture> {
+        let fns = &d.fns;
+        let size = u64::from(width) * u64::from(height) * 4;
+        // Created step by step; on failure the earlier objects are released below.
+        let mut t = Texture {
+            width,
+            height,
+            image: vk::Image::null(),
+            memory: vk::DeviceMemory::null(),
+            view: vk::ImageView::null(),
+            staging: vk::Buffer::null(),
+            staging_memory: vk::DeviceMemory::null(),
+            mapped: std::ptr::null_mut(),
+        };
+        let result = (|| unsafe {
+            t.image = fns
+                .create_image(
+                    &vk::ImageCreateInfo::default()
+                        .image_type(vk::ImageType::TYPE_2D)
+                        .format(self.texture_format)
+                        .extent(vk::Extent3D {
+                            width,
+                            height,
+                            depth: 1,
+                        })
+                        .mip_levels(1)
+                        .array_layers(1)
+                        .samples(vk::SampleCountFlags::TYPE_1)
+                        .tiling(vk::ImageTiling::OPTIMAL)
+                        .usage(vk::ImageUsageFlags::SAMPLED | vk::ImageUsageFlags::TRANSFER_DST)
+                        .initial_layout(vk::ImageLayout::UNDEFINED),
+                    None,
+                )
+                .ok()?;
+            let req = fns.get_image_memory_requirements(t.image);
+            let index = memory_type(
+                &d.memory,
+                req.memory_type_bits,
+                vk::MemoryPropertyFlags::DEVICE_LOCAL,
+            )
+            .or_else(|| {
+                memory_type(
+                    &d.memory,
+                    req.memory_type_bits,
+                    vk::MemoryPropertyFlags::empty(),
+                )
+            })?;
+            t.memory = fns
+                .allocate_memory(
+                    &vk::MemoryAllocateInfo::default()
+                        .allocation_size(req.size)
+                        .memory_type_index(index),
+                    None,
+                )
+                .ok()?;
+            fns.bind_image_memory(t.image, t.memory, 0).ok()?;
+            t.view = fns
+                .create_image_view(
+                    &vk::ImageViewCreateInfo::default()
+                        .image(t.image)
+                        .view_type(vk::ImageViewType::TYPE_2D)
+                        .format(self.texture_format)
+                        .subresource_range(color_range()),
+                    None,
+                )
+                .ok()?;
+            t.staging = fns
+                .create_buffer(
+                    &vk::BufferCreateInfo::default()
+                        .size(size)
+                        .usage(vk::BufferUsageFlags::TRANSFER_SRC)
+                        .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                    None,
+                )
+                .ok()?;
+            let req = fns.get_buffer_memory_requirements(t.staging);
+            let index = memory_type(
+                &d.memory,
+                req.memory_type_bits,
+                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+            )?;
+            t.staging_memory = fns
+                .allocate_memory(
+                    &vk::MemoryAllocateInfo::default()
+                        .allocation_size(req.size)
+                        .memory_type_index(index),
+                    None,
+                )
+                .ok()?;
+            fns.bind_buffer_memory(t.staging, t.staging_memory, 0)
+                .ok()?;
+            t.mapped = fns
+                .map_memory(t.staging_memory, 0, size, vk::MemoryMapFlags::empty())
+                .ok()?
+                .cast();
+            Some(())
+        })();
+        if result.is_some() {
+            return Some(t);
+        }
+        unsafe {
+            if !t.mapped.is_null() {
+                fns.unmap_memory(t.staging_memory);
+            }
+            fns.destroy_buffer(t.staging, None);
+            fns.free_memory(t.staging_memory, None);
+            fns.destroy_image_view(t.view, None);
+            fns.destroy_image(t.image, None);
+            fns.free_memory(t.memory, None);
+        }
+        None
+    }
+
+    /// Records and submits the overlay draw for swapchain image `index`, waiting on the game's
+    /// `waits`. Returns the semaphore the present must wait on, or why nothing was submitted
+    /// (the game's semaphores are then untouched).
+    pub fn draw(
+        &mut self,
+        d: &DeviceData,
+        queue: vk::Queue,
+        family: u32,
+        index: u32,
+        waits: &[vk::Semaphore],
+    ) -> Result<vk::Semaphore, Outcome> {
+        const MAX_WAITS: usize = 16;
+        if waits.len() > MAX_WAITS {
+            return Err(Outcome::TooManyWaits);
+        }
+        self.refresh_frame();
+        let frame = self.frame.clone().ok_or(Outcome::NothingToShow)?;
+        let per_index = index as usize;
+        let per = self.images.get(per_index).ok_or(Outcome::NoRenderer)?;
+        if per.submitted && unsafe { d.fns.get_fence_status(per.fence) } != Ok(true) {
+            return Err(Outcome::ImageBusy);
+        }
+        unsafe { self.ensure_pool(d, family) }.ok_or(Outcome::CommandPoolFailed)?;
+        let mut upload = false;
+        if self.needs_upload {
+            let unfinished = self
+                .images
+                .iter()
+                .filter(|p| p.submitted && unsafe { d.fns.get_fence_status(p.fence) } != Ok(true))
+                .map(|p| p.slot);
+            if let Some(slot) = upload_slot(self.front, unfinished) {
+                unsafe { self.stage(d, slot, &frame) }.ok_or(Outcome::UploadFailed)?;
+                self.front = slot;
+                self.needs_upload = false;
+                upload = true;
+            }
+        }
+        let slot = &self.slots[self.front];
+        let texture = slot.texture.as_ref().ok_or(Outcome::WaitingForUpload)?;
+        let (w, h) = (texture.width, texture.height);
+        // While a newer image waits for upload, the texture still shows the previous frame.
+        let (x, y) = place(
+            frame.corner,
+            frame.margin,
+            (w, h),
+            (self.extent.width, self.extent.height),
+        )
+        .ok_or(Outcome::DoesNotFit)?;
+        let x_offset = i32::try_from(x).map_err(|_| Outcome::DoesNotFit)?;
+        let y_offset = i32::try_from(y).map_err(|_| Outcome::DoesNotFit)?;
+        let per = &mut self.images[per_index];
+        let fns = &d.fns;
+        // Safety: the command buffer and fence are idle (checked above) and belong to `d`.
+        unsafe {
+            if per.submitted {
+                fns.reset_fences(&[per.fence])
+                    .map_err(|_| Outcome::RecordFailed)?;
+                per.submitted = false;
+            }
+            fns.reset_command_buffer(per.command, vk::CommandBufferResetFlags::empty())
+                .map_err(|_| Outcome::RecordFailed)?;
+            fns.begin_command_buffer(
+                per.command,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )
+            .map_err(|_| Outcome::RecordFailed)?;
+            if upload {
+                record_upload(fns, per.command, texture);
+            }
+            let clear = [];
+            fns.cmd_begin_render_pass(
+                per.command,
+                &vk::RenderPassBeginInfo::default()
+                    .render_pass(self.render_pass)
+                    .framebuffer(per.framebuffer)
+                    .render_area(vk::Rect2D {
+                        offset: vk::Offset2D { x: 0, y: 0 },
+                        extent: self.extent,
+                    })
+                    .clear_values(&clear),
+                vk::SubpassContents::INLINE,
+            );
+            fns.cmd_bind_pipeline(per.command, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
+            fns.cmd_bind_descriptor_sets(
+                per.command,
+                vk::PipelineBindPoint::GRAPHICS,
+                self.pipeline_layout,
+                0,
+                &[slot.set],
+                &[],
+            );
+            // Screen coordinates are far below f32 precision limits.
+            #[allow(clippy::cast_precision_loss)]
+            let viewport = [vk::Viewport {
+                x: x as f32,
+                y: y as f32,
+                width: w as f32,
+                height: h as f32,
+                min_depth: 0.0,
+                max_depth: 1.0,
+            }];
+            fns.cmd_set_viewport(per.command, 0, &viewport);
+            let scissor = [vk::Rect2D {
+                offset: vk::Offset2D {
+                    x: x_offset,
+                    y: y_offset,
+                },
+                extent: vk::Extent2D {
+                    width: w,
+                    height: h,
+                },
+            }];
+            fns.cmd_set_scissor(per.command, 0, &scissor);
+            fns.cmd_draw(per.command, 3, 1, 0, 0);
+            fns.cmd_end_render_pass(per.command);
+            fns.end_command_buffer(per.command)
+                .map_err(|_| Outcome::RecordFailed)?;
+
+            let stages = [vk::PipelineStageFlags::ALL_COMMANDS; MAX_WAITS];
+            let commands = [per.command];
+            let signals = [per.semaphore];
+            let submit = [vk::SubmitInfo::default()
+                .wait_semaphores(waits)
+                .wait_dst_stage_mask(&stages[..waits.len()])
+                .command_buffers(&commands)
+                .signal_semaphores(&signals)];
+            fns.queue_submit(queue, &submit, per.fence)
+                .map_err(|_| Outcome::SubmitFailed)?;
+            per.submitted = true;
+            per.slot = self.front;
+        }
+        Ok(per.semaphore)
+    }
+}
+
+fn color_range() -> vk::ImageSubresourceRange {
+    vk::ImageSubresourceRange {
+        aspect_mask: vk::ImageAspectFlags::COLOR,
+        base_mip_level: 0,
+        level_count: 1,
+        base_array_layer: 0,
+        layer_count: 1,
+    }
+}
+
+unsafe fn record_upload(fns: &ash::Device, command: vk::CommandBuffer, texture: &Texture) {
+    let to_transfer = [vk::ImageMemoryBarrier::default()
+        .src_access_mask(vk::AccessFlags::empty())
+        .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+        .old_layout(vk::ImageLayout::UNDEFINED)
+        .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .image(texture.image)
+        .subresource_range(color_range())];
+    let region = [vk::BufferImageCopy::default()
+        .image_subresource(vk::ImageSubresourceLayers {
+            aspect_mask: vk::ImageAspectFlags::COLOR,
+            mip_level: 0,
+            base_array_layer: 0,
+            layer_count: 1,
+        })
+        .image_extent(vk::Extent3D {
+            width: texture.width,
+            height: texture.height,
+            depth: 1,
+        })];
+    let to_shader = [vk::ImageMemoryBarrier::default()
+        .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
+        .dst_access_mask(vk::AccessFlags::SHADER_READ)
+        .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
+        .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
+        .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+        .image(texture.image)
+        .subresource_range(color_range())];
+    // Safety: the caller records into a command buffer in the recording state.
+    unsafe {
+        fns.cmd_pipeline_barrier(
+            command,
+            vk::PipelineStageFlags::TOP_OF_PIPE,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &to_transfer,
+        );
+        fns.cmd_copy_buffer_to_image(
+            command,
+            texture.staging,
+            texture.image,
+            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+            &region,
+        );
+        fns.cmd_pipeline_barrier(
+            command,
+            vk::PipelineStageFlags::TRANSFER,
+            vk::PipelineStageFlags::FRAGMENT_SHADER,
+            vk::DependencyFlags::empty(),
+            &[],
+            &[],
+            &to_shader,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_images_go_to_the_back_slot_while_the_front_one_is_on_the_gpu() {
+        // A game always has earlier frames in flight; those show the front slot.
+        assert_eq!(upload_slot(0, [0, 0, 0]), Some(1));
+        assert_eq!(upload_slot(1, [1]), Some(0));
+        assert_eq!(upload_slot(0, []), Some(1));
+        // The back slot is only reused once nothing on the GPU samples it any more.
+        assert_eq!(upload_slot(0, [0, 1]), None);
+    }
+
+    #[test]
+    fn only_the_st2084_colour_space_is_hdr10() {
+        assert!(is_hdr10(vk::ColorSpaceKHR::HDR10_ST2084_EXT));
+        assert!(!is_hdr10(vk::ColorSpaceKHR::SRGB_NONLINEAR));
+        assert!(!is_hdr10(vk::ColorSpaceKHR::EXTENDED_SRGB_LINEAR_EXT));
+        assert!(!is_hdr10(vk::ColorSpaceKHR::HDR10_HLG_EXT));
+    }
+
+    #[test]
+    fn linear_swapchains_sample_the_overlay_as_srgb() {
+        assert!(is_linear_target(vk::Format::B8G8R8A8_SRGB));
+        assert!(is_linear_target(vk::Format::R16G16B16A16_SFLOAT));
+        assert!(!is_linear_target(vk::Format::B8G8R8A8_UNORM));
+        assert!(!is_linear_target(vk::Format::A2B10G10R10_UNORM_PACK32));
+    }
+}
+
+```
+
+`src/layer/vulkan/mod.rs`:
+
+```rs
+//! The Vulkan layer (loader interface version 2). Its name comes from the manifest the
+//! application installs; the layer itself does not need to know it.
+//!
+//! It intercepts only what it needs: instance and device creation (to find the next layer's
+//! functions), device queues (to know a queue's family), swapchain creation (to add the
+//! colour-attachment usage and build the per-swapchain renderer) and `vkQueuePresentKHR`, where
+//! it records one small draw on top of the image before handing it on. Everything else goes
+//! straight to the next layer.
+//!
+//! Safety rules: every entry point catches panics; any failure means "draw nothing" and the
+//! call still goes through, so the game never notices the layer.
+
+mod draw;
+
+use std::collections::HashMap;
+use std::ffi::{CStr, c_char, c_void};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use ash::vk::{self, Handle};
+
+use super::log::{self, Outcome, debug};
+use super::shared;
+use draw::Renderer;
+
+const LOADER_INSTANCE_CREATE_INFO: i32 = 47;
+const LOADER_DEVICE_CREATE_INFO: i32 = 48;
+const LAYER_LINK_INFO: i32 = 0;
+const LOADER_DATA_CALLBACK: i32 = 1;
+const LAYER_NEGOTIATE_INTERFACE_STRUCT: i32 = 1;
+
+#[repr(C)]
+struct LayerInstanceLink {
+    next: *mut LayerInstanceLink,
+    next_get_instance_proc_addr: vk::PFN_vkGetInstanceProcAddr,
+    next_get_physical_device_proc_addr: *const c_void,
+}
+
+/// `VkLayerInstanceCreateInfo`; only the first union member is ever read.
+#[repr(C)]
+struct LayerInstanceCreateInfo {
+    s_type: i32,
+    p_next: *const c_void,
+    function: i32,
+    u: *mut c_void,
+}
+
+#[repr(C)]
+struct LayerDeviceLink {
+    next: *mut LayerDeviceLink,
+    next_get_instance_proc_addr: vk::PFN_vkGetInstanceProcAddr,
+    next_get_device_proc_addr: vk::PFN_vkGetDeviceProcAddr,
+}
+
+#[repr(C)]
+struct LayerDeviceCreateInfo {
+    s_type: i32,
+    p_next: *const c_void,
+    function: i32,
+    u: *mut c_void,
+}
+
+pub type SetDeviceLoaderData = unsafe extern "system" fn(vk::Device, *mut c_void) -> vk::Result;
+
+#[repr(C)]
+pub struct NegotiateLayerInterface {
+    s_type: i32,
+    p_next: *mut c_void,
+    loader_layer_interface_version: u32,
+    pfn_get_instance_proc_addr: Option<vk::PFN_vkGetInstanceProcAddr>,
+    pfn_get_device_proc_addr: Option<vk::PFN_vkGetDeviceProcAddr>,
+    pfn_get_physical_device_proc_addr: *const c_void,
+}
+
+struct InstanceData {
+    handle: vk::Instance,
+    gipa: vk::PFN_vkGetInstanceProcAddr,
+    fns: ash::InstanceFnV1_0,
+}
+
+pub struct DeviceData {
+    pub fns: ash::Device,
+    pub swapchain: ash::khr::swapchain::DeviceFn,
+    pub set_loader_data: SetDeviceLoaderData,
+    pub memory: vk::PhysicalDeviceMemoryProperties,
+    families: Vec<vk::QueueFamilyProperties>,
+    gdpa: vk::PFN_vkGetDeviceProcAddr,
+    /// Queue handle → queue family index.
+    queues: HashMap<u64, u32>,
+}
+
+#[derive(Default)]
+struct State {
+    instances: HashMap<usize, Arc<InstanceData>>,
+    devices: HashMap<usize, Arc<Mutex<DeviceData>>>,
+    /// Swapchain handle → renderer (`None`: drawing unsupported for it).
+    swapchains: HashMap<u64, Option<Renderer>>,
+}
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+fn state() -> MutexGuard<'static, Option<State>> {
+    STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn with_state<T>(f: impl FnOnce(&mut State) -> T) -> T {
+    let mut guard = state();
+    f(guard.get_or_insert_with(State::default))
+}
+
+/// Runs `f`, turning a panic into `fallback`.
+fn guard<T>(fallback: T, f: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or(fallback)
+}
+
+/// The loader's dispatch table pointer at the start of every dispatchable handle; equal for an
+/// instance and its physical devices, and for a device and its queues and command buffers.
+unsafe fn key<H: Handle>(handle: H) -> usize {
+    // Every dispatchable Vulkan handle points at its dispatch table pointer.
+    unsafe { *(handle.as_raw() as *const usize) }
+}
+
+fn device_of(dispatch_key: usize) -> Option<Arc<Mutex<DeviceData>>> {
+    with_state(|s| s.devices.get(&dispatch_key).cloned())
+}
+
+/// Loader entry point (manifest `functions.vkNegotiateLoaderLayerInterfaceVersion`).
+///
+/// # Safety
+/// Called by the Vulkan loader with a valid pointer.
+pub unsafe extern "system" fn negotiate_loader_layer_interface_version(
+    info: *mut NegotiateLayerInterface,
+) -> vk::Result {
+    guard(vk::Result::ERROR_INITIALIZATION_FAILED, || {
+        // The loader passes a valid struct.
+        let Some(info) = (unsafe { info.as_mut() }) else {
+            return vk::Result::ERROR_INITIALIZATION_FAILED;
+        };
+        if info.s_type != LAYER_NEGOTIATE_INTERFACE_STRUCT
+            || info.loader_layer_interface_version < 2
+        {
+            return vk::Result::ERROR_INITIALIZATION_FAILED;
+        }
+        info.loader_layer_interface_version = 2;
+        info.pfn_get_instance_proc_addr = Some(get_instance_proc_addr);
+        info.pfn_get_device_proc_addr = Some(get_device_proc_addr);
+        info.pfn_get_physical_device_proc_addr = std::ptr::null();
+        vk::Result::SUCCESS
+    })
+}
+
+/// Our implementation of a device-level function, if we intercept it.
+fn device_hook(name: &CStr) -> vk::PFN_vkVoidFunction {
+    // Each cast turns a typed function pointer into the generic PFN the loader expects.
+    unsafe {
+        Some(match name.to_bytes() {
+            b"vkGetDeviceProcAddr" => std::mem::transmute::<
+                vk::PFN_vkGetDeviceProcAddr,
+                unsafe extern "system" fn(),
+            >(get_device_proc_addr),
+            b"vkDestroyDevice" => std::mem::transmute::<
+                vk::PFN_vkDestroyDevice,
+                unsafe extern "system" fn(),
+            >(destroy_device),
+            b"vkGetDeviceQueue" => std::mem::transmute::<
+                vk::PFN_vkGetDeviceQueue,
+                unsafe extern "system" fn(),
+            >(get_device_queue),
+            b"vkGetDeviceQueue2" => std::mem::transmute::<
+                vk::PFN_vkGetDeviceQueue2,
+                unsafe extern "system" fn(),
+            >(get_device_queue2),
+            b"vkCreateSwapchainKHR" => std::mem::transmute::<
+                vk::PFN_vkCreateSwapchainKHR,
+                unsafe extern "system" fn(),
+            >(create_swapchain),
+            b"vkDestroySwapchainKHR" => std::mem::transmute::<
+                vk::PFN_vkDestroySwapchainKHR,
+                unsafe extern "system" fn(),
+            >(destroy_swapchain),
+            b"vkQueuePresentKHR" => std::mem::transmute::<
+                vk::PFN_vkQueuePresentKHR,
+                unsafe extern "system" fn(),
+            >(queue_present),
+            _ => return None,
+        })
+    }
+}
+
+unsafe extern "system" fn get_instance_proc_addr(
+    instance: vk::Instance,
+    name: *const c_char,
+) -> vk::PFN_vkVoidFunction {
+    guard(None, || {
+        // The loader and apps pass a valid, NUL-terminated name.
+        let name = unsafe { CStr::from_ptr(name) };
+        let own = unsafe {
+            match name.to_bytes() {
+                b"vkGetInstanceProcAddr" => Some(std::mem::transmute::<
+                    vk::PFN_vkGetInstanceProcAddr,
+                    unsafe extern "system" fn(),
+                >(get_instance_proc_addr)),
+                b"vkCreateInstance" => Some(std::mem::transmute::<
+                    vk::PFN_vkCreateInstance,
+                    unsafe extern "system" fn(),
+                >(create_instance)),
+                b"vkDestroyInstance" => Some(std::mem::transmute::<
+                    vk::PFN_vkDestroyInstance,
+                    unsafe extern "system" fn(),
+                >(destroy_instance)),
+                b"vkCreateDevice" => Some(std::mem::transmute::<
+                    vk::PFN_vkCreateDevice,
+                    unsafe extern "system" fn(),
+                >(create_device)),
+                _ => None,
+            }
+        };
+        if own.is_some() {
+            return own;
+        }
+        if let Some(hook) = device_hook(name) {
+            return Some(hook);
+        }
+        if instance == vk::Instance::null() {
+            return None;
+        }
+        let data = with_state(|s| s.instances.get(&unsafe { key(instance) }).cloned())?;
+        unsafe { (data.gipa)(instance, name.as_ptr()) }
+    })
+}
+
+unsafe extern "system" fn get_device_proc_addr(
+    device: vk::Device,
+    name: *const c_char,
+) -> vk::PFN_vkVoidFunction {
+    guard(None, || {
+        let name = unsafe { CStr::from_ptr(name) };
+        if let Some(hook) = device_hook(name) {
+            return Some(hook);
+        }
+        let data = device_of(unsafe { key(device) })?;
+        let gdpa = data.lock().ok()?.gdpa;
+        unsafe { gdpa(device, name.as_ptr()) }
+    })
+}
+
+/// The loader's link entry in a create-info chain.
+unsafe fn find_chain<T>(mut next: *const c_void, s_type: i32, function: i32) -> Option<*mut T> {
+    while !next.is_null() {
+        // Every chained struct starts with `sType` and `pNext`; the loader structs follow it.
+        let info = next.cast::<LayerInstanceCreateInfo>().cast_mut();
+        unsafe {
+            if (*info).s_type == s_type && (*info).function == function {
+                return Some(info.cast());
+            }
+            next = (*info).p_next;
+        }
+    }
+    None
+}
+
+unsafe extern "system" fn create_instance(
+    create_info: *const vk::InstanceCreateInfo<'_>,
+    allocator: *const vk::AllocationCallbacks<'_>,
+    out: *mut vk::Instance,
+) -> vk::Result {
+    guard(vk::Result::ERROR_INITIALIZATION_FAILED, || unsafe {
+        let Some(chain) = find_chain::<LayerInstanceCreateInfo>(
+            (*create_info).p_next,
+            LOADER_INSTANCE_CREATE_INFO,
+            LAYER_LINK_INFO,
+        ) else {
+            return vk::Result::ERROR_INITIALIZATION_FAILED;
+        };
+        let link = (*chain).u.cast::<LayerInstanceLink>();
+        let gipa = (*link).next_get_instance_proc_addr;
+        // The next layer reads its own link entry.
+        (*chain).u = (*link).next.cast();
+        let Some(next_create) = gipa(vk::Instance::null(), c"vkCreateInstance".as_ptr()) else {
+            return vk::Result::ERROR_INITIALIZATION_FAILED;
+        };
+        let next_create: vk::PFN_vkCreateInstance = std::mem::transmute(next_create);
+        let result = next_create(create_info, allocator, out);
+        if result != vk::Result::SUCCESS {
+            return result;
+        }
+        let instance = *out;
+        let fns = ash::InstanceFnV1_0::load(|n| std::mem::transmute(gipa(instance, n.as_ptr())));
+        with_state(|s| {
+            s.instances.insert(
+                key(instance),
+                Arc::new(InstanceData {
+                    handle: instance,
+                    gipa,
+                    fns,
+                }),
+            );
+        });
+        vk::Result::SUCCESS
+    })
+}
+
+unsafe extern "system" fn destroy_instance(
+    instance: vk::Instance,
+    allocator: *const vk::AllocationCallbacks<'_>,
+) {
+    if instance == vk::Instance::null() {
+        return;
+    }
+    let data = guard(None, || {
+        with_state(|s| s.instances.remove(&unsafe { key(instance) }))
+    });
+    if let Some(data) = data {
+        unsafe { (data.fns.destroy_instance)(instance, allocator) };
+    }
+}
+
+unsafe extern "system" fn create_device(
+    physical: vk::PhysicalDevice,
+    create_info: *const vk::DeviceCreateInfo<'_>,
+    allocator: *const vk::AllocationCallbacks<'_>,
+    out: *mut vk::Device,
+) -> vk::Result {
+    guard(vk::Result::ERROR_INITIALIZATION_FAILED, || unsafe {
+        let Some(instance) = with_state(|s| s.instances.get(&key(physical)).cloned()) else {
+            return vk::Result::ERROR_INITIALIZATION_FAILED;
+        };
+        let p_next = (*create_info).p_next;
+        let Some(chain) =
+            find_chain::<LayerDeviceCreateInfo>(p_next, LOADER_DEVICE_CREATE_INFO, LAYER_LINK_INFO)
+        else {
+            return vk::Result::ERROR_INITIALIZATION_FAILED;
+        };
+        let loader_data = find_chain::<LayerDeviceCreateInfo>(
+            p_next,
+            LOADER_DEVICE_CREATE_INFO,
+            LOADER_DATA_CALLBACK,
+        );
+        let link = (*chain).u.cast::<LayerDeviceLink>();
+        let gipa = (*link).next_get_instance_proc_addr;
+        let gdpa = (*link).next_get_device_proc_addr;
+        (*chain).u = (*link).next.cast();
+        let Some(next_create) = gipa(instance.handle, c"vkCreateDevice".as_ptr()) else {
+            return vk::Result::ERROR_INITIALIZATION_FAILED;
+        };
+        let next_create: vk::PFN_vkCreateDevice = std::mem::transmute(next_create);
+        let result = next_create(physical, create_info, allocator, out);
+        if result != vk::Result::SUCCESS {
+            return result;
+        }
+        let device = *out;
+        // Without the loader callback the layer cannot create command buffers; it then stays
+        // out of the way for this device.
+        let Some(loader_data) = loader_data else {
+            debug!("no overlay for a device: the loader passed no dispatch callback");
+            return vk::Result::SUCCESS;
+        };
+        let set_loader_data: SetDeviceLoaderData = std::mem::transmute((*loader_data).u);
+        let load = |n: &CStr| std::mem::transmute(gdpa(device, n.as_ptr()));
+        let fns = ash::Device::load_with(load, device);
+        let swapchain = ash::khr::swapchain::DeviceFn::load(load);
+        let mut count = 0;
+        (instance.fns.get_physical_device_queue_family_properties)(
+            physical,
+            &mut count,
+            std::ptr::null_mut(),
+        );
+        let mut families = vec![vk::QueueFamilyProperties::default(); count as usize];
+        (instance.fns.get_physical_device_queue_family_properties)(
+            physical,
+            &mut count,
+            families.as_mut_ptr(),
+        );
+        families.truncate(count as usize);
+        let mut memory = vk::PhysicalDeviceMemoryProperties::default();
+        (instance.fns.get_physical_device_memory_properties)(physical, &mut memory);
+        let data = DeviceData {
+            fns,
+            swapchain,
+            set_loader_data,
+            memory,
+            families,
+            gdpa,
+            queues: HashMap::new(),
+        };
+        with_state(|s| {
+            s.devices.insert(key(device), Arc::new(Mutex::new(data)));
+        });
+        vk::Result::SUCCESS
+    })
+}
+
+unsafe extern "system" fn destroy_device(
+    device: vk::Device,
+    allocator: *const vk::AllocationCallbacks<'_>,
+) {
+    if device == vk::Device::null() {
+        return;
+    }
+    let data = guard(None, || {
+        with_state(|s| s.devices.remove(&unsafe { key(device) }))
+    });
+    let Some(data) = data else {
+        return;
+    };
+    let destroy = data.lock().map(|d| d.fns.fp_v1_0().destroy_device).ok();
+    if let Some(destroy) = destroy {
+        unsafe { destroy(device, allocator) };
+    }
+}
+
+fn remember_queue(device: vk::Device, family: u32, queue: vk::Queue) {
+    if queue == vk::Queue::null() {
+        return;
+    }
+    if let Some(data) = device_of(unsafe { key(device) })
+        && let Ok(mut d) = data.lock()
+    {
+        d.queues.insert(queue.as_raw(), family);
+    }
+}
+
+unsafe extern "system" fn get_device_queue(
+    device: vk::Device,
+    family: u32,
+    index: u32,
+    out: *mut vk::Queue,
+) {
+    let Some(data) = guard(None, || device_of(unsafe { key(device) })) else {
+        return;
+    };
+    let Ok(next) = data.lock().map(|d| d.fns.fp_v1_0().get_device_queue) else {
+        return;
+    };
+    unsafe { next(device, family, index, out) };
+    guard((), || remember_queue(device, family, unsafe { *out }));
+}
+
+unsafe extern "system" fn get_device_queue2(
+    device: vk::Device,
+    info: *const vk::DeviceQueueInfo2<'_>,
+    out: *mut vk::Queue,
+) {
+    let Some(data) = guard(None, || device_of(unsafe { key(device) })) else {
+        return;
+    };
+    let Ok(next) = data.lock().map(|d| d.fns.fp_v1_1().get_device_queue2) else {
+        return;
+    };
+    unsafe { next(device, info, out) };
+    guard((), || {
+        remember_queue(device, unsafe { (*info).queue_family_index }, unsafe {
+            *out
+        })
+    });
+}
+
+unsafe extern "system" fn create_swapchain(
+    device: vk::Device,
+    create_info: *const vk::SwapchainCreateInfoKHR<'_>,
+    allocator: *const vk::AllocationCallbacks<'_>,
+    out: *mut vk::SwapchainKHR,
+) -> vk::Result {
+    let Some(data) = guard(None, || device_of(unsafe { key(device) })) else {
+        return vk::Result::ERROR_INITIALIZATION_FAILED;
+    };
+    let Ok(next) = data.lock().map(|d| d.swapchain.create_swapchain_khr) else {
+        return vk::Result::ERROR_INITIALIZATION_FAILED;
+    };
+    let active = guard(false, || !shared::disabled());
+    // The overlay is drawn as a colour attachment; every surface supports that usage.
+    let mut info = unsafe { *create_info };
+    if active {
+        info.image_usage |= vk::ImageUsageFlags::COLOR_ATTACHMENT;
+    }
+    let result = unsafe { next(device, &info, allocator, out) };
+    if result != vk::Result::SUCCESS || !active {
+        if active {
+            debug!("the game's swapchain creation failed ({})", result.as_raw());
+        }
+        return result;
+    }
+    guard((), || {
+        let swapchain = unsafe { *out };
+        debug!(
+            "swapchain {:#x}: {}x{}, format {}, colour space {}, usage {:#x}, flags {:#x}, \
+             present mode {}, at least {} images",
+            swapchain.as_raw(),
+            info.image_extent.width,
+            info.image_extent.height,
+            info.image_format.as_raw(),
+            info.image_color_space.as_raw(),
+            info.image_usage.as_raw(),
+            info.flags.as_raw(),
+            info.present_mode.as_raw(),
+            info.min_image_count,
+        );
+        shared::set_display_height(info.image_extent.height);
+        shared::start(crate::wire::Api::Vulkan);
+        let renderer = data
+            .lock()
+            .ok()
+            .and_then(|d| Renderer::new(&d, device, swapchain, &info));
+        with_state(|s| {
+            s.swapchains.insert(swapchain.as_raw(), renderer);
+        });
+    });
+    result
+}
+
+unsafe extern "system" fn destroy_swapchain(
+    device: vk::Device,
+    swapchain: vk::SwapchainKHR,
+    allocator: *const vk::AllocationCallbacks<'_>,
+) {
+    let Some(data) = guard(None, || device_of(unsafe { key(device) })) else {
+        return;
+    };
+    guard((), || {
+        let renderer = with_state(|s| s.swapchains.remove(&swapchain.as_raw())).flatten();
+        if let Some(renderer) = renderer
+            && let Ok(d) = data.lock()
+        {
+            renderer.destroy(&d);
+        }
+    });
+    if let Ok(next) = data.lock().map(|d| d.swapchain.destroy_swapchain_khr) {
+        unsafe { next(device, swapchain, allocator) };
+    }
+}
+
+unsafe extern "system" fn queue_present(
+    queue: vk::Queue,
+    present: *const vk::PresentInfoKHR<'_>,
+) -> vk::Result {
+    let Some(data) = guard(None, || device_of(unsafe { key(queue) })) else {
+        return vk::Result::ERROR_DEVICE_LOST;
+    };
+    let Ok(next) = data.lock().map(|d| d.swapchain.queue_present_khr) else {
+        return vk::Result::ERROR_DEVICE_LOST;
+    };
+    let drawn = guard(Err(Outcome::NoRenderer), || unsafe {
+        draw_before_present(&data, queue, &*present)
+    });
+    guard((), || {
+        log::present(match drawn {
+            Ok(_) => Outcome::Drawn,
+            Err(outcome) => outcome,
+        });
+    });
+    match drawn.ok() {
+        Some(semaphore) => {
+            let mut info = unsafe { *present };
+            let waits = [semaphore];
+            info.wait_semaphore_count = 1;
+            info.p_wait_semaphores = waits.as_ptr();
+            unsafe { next(queue, &info) }
+        }
+        None => unsafe { next(queue, present) },
+    }
+}
+
+/// Draws the overlay into the image being presented. Returns the semaphore the present must
+/// wait on instead of the game's, or why nothing was drawn (the present goes through
+/// unchanged).
+unsafe fn draw_before_present(
+    data: &Mutex<DeviceData>,
+    queue: vk::Queue,
+    present: &vk::PresentInfoKHR<'_>,
+) -> Result<vk::Semaphore, Outcome> {
+    // Several swapchains in one present are rare (multi-window); they are left alone.
+    if present.swapchain_count != 1 {
+        return Err(Outcome::SeveralSwapchains);
+    }
+    let (swapchain, index) = unsafe { (*present.p_swapchains, *present.p_image_indices) };
+    let waits = if present.wait_semaphore_count == 0 {
+        &[][..]
+    } else {
+        unsafe {
+            std::slice::from_raw_parts(
+                present.p_wait_semaphores,
+                present.wait_semaphore_count as usize,
+            )
+        }
+    };
+    let device = data.lock().map_err(|_| Outcome::NoRenderer)?;
+    let family = *device
+        .queues
+        .get(&queue.as_raw())
+        .ok_or(Outcome::UnknownQueue)?;
+    let graphics = device
+        .families
+        .get(family as usize)
+        .is_some_and(|f| f.queue_flags.contains(vk::QueueFlags::GRAPHICS));
+    if !graphics {
+        return Err(Outcome::NotGraphicsQueue);
+    }
+    let mut state = state();
+    let renderer = state
+        .as_mut()
+        .and_then(|s| s.swapchains.get_mut(&swapchain.as_raw()))
+        .and_then(Option::as_mut)
+        .ok_or(Outcome::NoRenderer)?;
+    renderer.draw(&device, queue, family, index, waits)
+}
+
+```
+
+`src/lib.rs`:
+
+```rs
+//! An in-game overlay for Linux games: a Vulkan layer and an OpenGL `LD_PRELOAD` hook that draw
+//! an application's overlay inside games, and the local channel between the application and
+//! the game.
+//!
+//! - `server` (Linux): the application listens on a per-user endpoint ([`endpoint`]), learns
+//!   which game connected ([`wire::Hello`]) and streams its content and a heartbeat.
+//! - [`client`]: the game side of the channel, on a background thread inside the game.
+//! - `layer` (feature `layer`, Linux): the Vulkan layer and OpenGL hook. The application's
+//!   renderer turns the content into a [`frame::Frame`], which the layer draws on top of every
+//!   presented image.
+//!
+//! The content is opaque to this crate, so what the overlay shows (and its settings) stays in
+//! the application. The overlay never takes input: everything goes to the game. Any failure on
+//! either side means "draw nothing"; the game keeps running.
+//!
+//! Everything except the layer is std-only (plus `libc` on Linux for the peer check).
+
+mod app;
+pub mod client;
+pub mod endpoint;
+pub mod frame;
+#[cfg(all(feature = "layer", target_os = "linux"))]
+pub mod layer;
+#[cfg(target_os = "linux")]
+pub mod server;
+pub mod wire;
+
+pub use app::App;
+pub use frame::{Corner, Frame, Image};
+pub use wire::{Api, Hello, Message};
+
+```
+
+`src/server.rs`:
+
+```rs
+//! The application side of the channel (Linux). One accept loop; each connected game gets a
+//! thread that reads its [`Hello`], then streams the content and a heartbeat. Writes use a short
+//! timeout so a stuck game only drops its own connection. The socket is abstract (see
+//! [`crate::endpoint`]) so games inside the Steam Linux Runtime container reach it; connections
+//! from other users are refused.
+
+use std::io::Write;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use crate::App;
+use crate::wire::{self, Hello, Message};
+
+/// How often a heartbeat goes to every game.
+pub const HEARTBEAT: Duration = Duration::from_secs(1);
+const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
+/// How often each game's thread asks the [`Provider`] for new content.
+pub const POLL: Duration = Duration::from_millis(100);
+
+/// What the application shows in each game.
+pub trait Provider: Send + Sync + 'static {
+    /// Per-game state, e.g. which game it is.
+    type Game: Send + 'static;
+
+    /// A game connected and introduced itself. `None` refuses it: it is told to draw nothing
+    /// and the connection is closed.
+    fn connected(&self, hello: &Hello) -> Option<Self::Game>;
+
+    /// The current content for `game`; empty = draw nothing. Called every [`POLL`]; only changes
+    /// are sent. Must not block for long.
+    fn content(&self, game: &mut Self::Game) -> Vec<u8>;
+
+    /// A game went away (closed, crashed or stopped reading).
+    fn disconnected(&self, game: Self::Game) {
+        drop(game);
+    }
+}
+
+/// Owns the listener thread; dropping it stops accepting. The abstract name is released when
+/// the listener closes, so there is no socket file to clean up.
+#[derive(Debug)]
+pub struct Server {
+    app: App,
+    running: Arc<AtomicBool>,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.running.store(false, Ordering::Relaxed);
+        // Unblock the accept by connecting once.
+        let _ = crate::endpoint::connect(&self.app);
+    }
+}
+
+/// Starts serving `app`'s endpoint. Fails with `AddrInUse` while another instance already
+/// serves this user.
+pub fn start<P: Provider>(app: App, provider: Arc<P>) -> std::io::Result<Server> {
+    let listener = crate::endpoint::bind(&app)?;
+    let running = Arc::new(AtomicBool::new(true));
+    let server = Server {
+        app,
+        running: running.clone(),
+    };
+    std::thread::Builder::new()
+        .name(format!("{}-ipc", app.id))
+        .spawn(move || accept_loop(&app, &listener, &provider, &running))?;
+    Ok(server)
+}
+
+fn accept_loop<P: Provider>(
+    app: &App,
+    listener: &UnixListener,
+    provider: &Arc<P>,
+    running: &AtomicBool,
+) {
+    for stream in listener.incoming() {
+        if !running.load(Ordering::Relaxed) {
+            return;
+        }
+        let Ok(stream) = stream else { continue };
+        if !crate::endpoint::same_user(&stream) {
+            continue;
+        }
+        let provider = provider.clone();
+        // One thread per game; it ends when the game disconnects. Without a thread that game
+        // simply gets no overlay.
+        let _ = std::thread::Builder::new()
+            .name(format!("{}-game", app.id))
+            .spawn(move || serve_game(stream, provider.as_ref()));
+    }
+}
+
+fn send(stream: &mut UnixStream, message: &Message) -> bool {
+    message
+        .encode()
+        .is_ok_and(|frame| stream.write_all(&frame).is_ok())
+}
+
+fn serve_game<P: Provider>(mut stream: UnixStream, provider: &P) {
+    if stream.set_write_timeout(Some(WRITE_TIMEOUT)).is_err()
+        || stream.set_read_timeout(Some(WRITE_TIMEOUT)).is_err()
+    {
+        return;
+    }
+    let hello = match wire::read_message(&mut stream) {
+        Ok(Message::Hello(h)) if h.version == wire::VERSION => h,
+        // Unknown version or wrong first message: draw nothing and close.
+        Ok(_) | Err(_) => {
+            send(&mut stream, &Message::Content(Vec::new()));
+            return;
+        }
+    };
+    let Some(mut game) = provider.connected(&hello) else {
+        send(&mut stream, &Message::Content(Vec::new()));
+        return;
+    };
+    stream_content(&mut stream, provider, &mut game);
+    provider.disconnected(game);
+}
+
+fn stream_content<P: Provider>(stream: &mut UnixStream, provider: &P, game: &mut P::Game) {
+    let mut last = provider.content(game);
+    if !send(stream, &Message::Content(last.clone())) {
+        return;
+    }
+    let mut last_beat = Instant::now();
+    loop {
+        std::thread::sleep(POLL);
+        let content = provider.content(game);
+        if content != last {
+            if !send(stream, &Message::Content(content.clone())) {
+                return;
+            }
+            last = content;
+        }
+        if last_beat.elapsed() >= HEARTBEAT {
+            last_beat = Instant::now();
+            if !send(stream, &Message::Heartbeat) {
+                return;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    struct Fixed(Mutex<Vec<u8>>);
+
+    impl Provider for Fixed {
+        type Game = String;
+
+        fn connected(&self, hello: &Hello) -> Option<String> {
+            (hello.exe != "refused").then(|| hello.exe.clone())
+        }
+
+        fn content(&self, _game: &mut String) -> Vec<u8> {
+            self.0.lock().map(|c| c.clone()).unwrap_or_default()
+        }
+    }
+
+    fn app(id: &'static str) -> App {
+        App {
+            id,
+            socket_env: "INGAME_OVERLAY_SERVER_TEST_UNUSED",
+            debug_env: "INGAME_OVERLAY_SERVER_TEST_UNUSED",
+            disable_env: "INGAME_OVERLAY_SERVER_TEST_UNUSED",
+        }
+    }
+
+    fn hello(exe: &str) -> Message {
+        Message::Hello(Hello {
+            version: wire::VERSION,
+            api: wire::Api::Vulkan,
+            pid: std::process::id(),
+            steam_app_id: None,
+            exe: exe.into(),
+        })
+    }
+
+    #[test]
+    fn games_get_the_content_and_its_changes() {
+        let app = app("ingame-overlay-server-test-content");
+        let provider = Arc::new(Fixed(Mutex::new(b"one".to_vec())));
+        let _server = start(app, provider.clone()).expect("start");
+        let mut game = crate::endpoint::connect(&app).expect("connect");
+        game.set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("timeout");
+        assert!(send(&mut game, &hello("game")));
+        assert_eq!(
+            wire::read_message(&mut game).expect("first"),
+            Message::Content(b"one".to_vec())
+        );
+        *provider.0.lock().expect("lock") = b"two".to_vec();
+        let next = loop {
+            match wire::read_message(&mut game).expect("next") {
+                Message::Heartbeat => {}
+                other => break other,
+            }
+        };
+        assert_eq!(next, Message::Content(b"two".to_vec()));
+    }
+
+    #[test]
+    fn refused_games_are_told_to_draw_nothing() {
+        let app = app("ingame-overlay-server-test-refused");
+        let _server = start(app, Arc::new(Fixed(Mutex::new(b"x".to_vec())))).expect("start");
+        let mut game = crate::endpoint::connect(&app).expect("connect");
+        assert!(send(&mut game, &hello("refused")));
+        assert_eq!(
+            wire::read_message(&mut game).expect("answer"),
+            Message::Content(Vec::new())
+        );
+        assert!(wire::read_message(&mut game).is_err(), "closed");
+    }
+}
+
+```
+
+`src/wire.rs`:
+
+```rs
+//! The binary protocol (version [`VERSION`]).
+//!
+//! Every message is a frame: a little-endian `u16` payload length (at most [`MAX_PAYLOAD`])
+//! followed by the payload, whose first byte is the message type. Strings are UTF-8 with a `u8`
+//! byte length (longer ones are cut at a character boundary when encoding). Decoding checks every
+//! length and rejects anything malformed or unknown, so either side can drop a bad peer.
+//!
+//! | Type | Message     | Direction    | Payload after the type byte |
+//! | ---- | ----------- | ------------ | --------------------------- |
+//! | 1    | `Hello`     | game → app   | magic `IGOV`, `u16` version, `u8` api, `u32` pid, `u32` Steam app id (0 = none), str executable |
+//! | 2    | `Content`   | app → game   | the application's own bytes; empty = draw nothing |
+//! | 3    | `Heartbeat` | app → game   | – |
+//!
+//! The content is opaque to this crate: the application decides what it means and the game side
+//! turns it into an image with the application's renderer (see `LayerConfig` in the `layer`
+//! module). [`Reader`] and [`put_str`] help to build such payloads with the same conventions.
+
+/// Protocol version; a game and an application only talk when both use the same one.
+pub const VERSION: u16 = 1;
+/// Largest payload of one frame in bytes, including the type byte.
+pub const MAX_PAYLOAD: usize = u16::MAX as usize;
+/// Largest content in bytes ([`MAX_PAYLOAD`] minus the type byte).
+pub const MAX_CONTENT: usize = MAX_PAYLOAD - 1;
+
+const MAGIC: &[u8; 4] = b"IGOV";
+const TYPE_HELLO: u8 = 1;
+const TYPE_CONTENT: u8 = 2;
+const TYPE_HEARTBEAT: u8 = 3;
+
+/// The graphics API the game draws with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Api {
+    /// Vulkan, including DXVK and VKD3D under Wine or Proton.
+    Vulkan,
+    /// OpenGL through GLX or EGL.
+    OpenGl,
+    /// Direct3D 11 (reserved for a Windows hook).
+    D3d11,
+    /// Direct3D 12 (reserved for a Windows hook).
+    D3d12,
+}
+
+impl Api {
+    fn code(self) -> u8 {
+        match self {
+            Api::Vulkan => 1,
+            Api::OpenGl => 2,
+            Api::D3d11 => 3,
+            Api::D3d12 => 4,
+        }
+    }
+
+    fn from_code(code: u8) -> Option<Self> {
+        Some(match code {
+            1 => Api::Vulkan,
+            2 => Api::OpenGl,
+            3 => Api::D3d11,
+            4 => Api::D3d12,
+            _ => return None,
+        })
+    }
+}
+
+/// A game that loaded the overlay introduces itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hello {
+    /// The game side's [`VERSION`].
+    pub version: u16,
+    /// The graphics API the overlay is drawn with.
+    pub api: Api,
+    /// The game's process id.
+    pub pid: u32,
+    /// From Steam's `SteamAppId` / `SteamGameId` environment, `None` outside Steam.
+    pub steam_app_id: Option<u32>,
+    /// Executable file name, e.g. `cs2` or `Game-Win64-Shipping.exe` (Proton).
+    pub exe: String,
+}
+
+/// One message of the protocol.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Message {
+    /// The game introduces itself; always the first message on a connection.
+    Hello(Hello),
+    /// What to draw, in the application's own format; empty = draw nothing.
+    Content(Vec<u8>),
+    /// The application is still there. Sent every second; see [`crate::client::STALE_AFTER`].
+    Heartbeat,
+}
+
+/// Why a frame or payload was rejected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DecodeError {
+    /// The payload ended early or has bytes left over.
+    Length,
+    /// Unknown message type, bad magic, unknown enum value or invalid UTF-8.
+    Invalid,
+    /// A frame header announced more than [`MAX_PAYLOAD`] bytes, or the content is too large.
+    TooLarge,
+}
+
+impl std::fmt::Display for DecodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            DecodeError::Length => "wrong message length",
+            DecodeError::Invalid => "invalid message",
+            DecodeError::TooLarge => "message too large",
+        })
+    }
+}
+
+impl std::error::Error for DecodeError {}
+
+impl Message {
+    /// The complete frame (length header and payload). Fails with [`DecodeError::TooLarge`] for
+    /// content over [`MAX_CONTENT`] bytes.
+    pub fn encode(&self) -> Result<Vec<u8>, DecodeError> {
+        let mut out = vec![0, 0];
+        match self {
+            Message::Hello(h) => {
+                out.push(TYPE_HELLO);
+                out.extend_from_slice(MAGIC);
+                out.extend_from_slice(&h.version.to_le_bytes());
+                out.push(h.api.code());
+                out.extend_from_slice(&h.pid.to_le_bytes());
+                out.extend_from_slice(&h.steam_app_id.unwrap_or(0).to_le_bytes());
+                put_str(&mut out, &h.exe);
+            }
+            Message::Content(content) => {
+                if content.len() > MAX_CONTENT {
+                    return Err(DecodeError::TooLarge);
+                }
+                out.push(TYPE_CONTENT);
+                out.extend_from_slice(content);
+            }
+            Message::Heartbeat => out.push(TYPE_HEARTBEAT),
+        }
+        let len = u16::try_from(out.len() - 2).map_err(|_| DecodeError::TooLarge)?;
+        out[..2].copy_from_slice(&len.to_le_bytes());
+        Ok(out)
+    }
+
+    /// Decodes one payload (the bytes after the frame header).
+    pub fn decode(payload: &[u8]) -> Result<Message, DecodeError> {
+        let mut r = Reader::new(payload);
+        let message = match r.u8()? {
+            TYPE_HELLO => {
+                if r.take(4)? != MAGIC {
+                    return Err(DecodeError::Invalid);
+                }
+                let version = r.u16()?;
+                let api = Api::from_code(r.u8()?).ok_or(DecodeError::Invalid)?;
+                let pid = r.u32()?;
+                let steam = r.u32()?;
+                let exe = r.str()?;
+                Message::Hello(Hello {
+                    version,
+                    api,
+                    pid,
+                    steam_app_id: (steam != 0).then_some(steam),
+                    exe,
+                })
+            }
+            TYPE_CONTENT => Message::Content(r.rest().to_vec()),
+            TYPE_HEARTBEAT => Message::Heartbeat,
+            _ => return Err(DecodeError::Invalid),
+        };
+        r.finish()?;
+        Ok(message)
+    }
+}
+
+/// Payload length from a frame header.
+pub fn frame_len(header: [u8; 2]) -> Result<usize, DecodeError> {
+    let len = usize::from(u16::from_le_bytes(header));
+    if len == 0 {
+        Err(DecodeError::Length)
+    } else if len > MAX_PAYLOAD {
+        Err(DecodeError::TooLarge)
+    } else {
+        Ok(len)
+    }
+}
+
+/// Reads one frame from a blocking reader.
+pub fn read_message(reader: &mut impl std::io::Read) -> std::io::Result<Message> {
+    let mut header = [0u8; 2];
+    reader.read_exact(&mut header)?;
+    let len = frame_len(header).map_err(std::io::Error::other)?;
+    let mut payload = vec![0u8; len];
+    reader.read_exact(&mut payload)?;
+    Message::decode(&payload).map_err(std::io::Error::other)
+}
+
+/// Appends `s` as a `u8` byte length and its UTF-8 bytes, cut at a character boundary after
+/// 255 bytes.
+pub fn put_str(out: &mut Vec<u8>, s: &str) {
+    let mut end = s.len().min(usize::from(u8::MAX));
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    // `end` ≤ 255.
+    out.push(u8::try_from(end).unwrap_or(0));
+    out.extend_from_slice(&s.as_bytes()[..end]);
+}
+
+/// Reads little-endian numbers and [`put_str`] strings from a payload, checking every length.
+#[derive(Debug)]
+pub struct Reader<'a>(&'a [u8]);
+
+impl<'a> Reader<'a> {
+    /// Starts at the beginning of `bytes`.
+    pub fn new(bytes: &'a [u8]) -> Self {
+        Self(bytes)
+    }
+
+    /// The next `n` bytes.
+    pub fn take(&mut self, n: usize) -> Result<&'a [u8], DecodeError> {
+        if self.0.len() < n {
+            return Err(DecodeError::Length);
+        }
+        let (head, rest) = self.0.split_at(n);
+        self.0 = rest;
+        Ok(head)
+    }
+
+    /// Everything that is left.
+    pub fn rest(&mut self) -> &'a [u8] {
+        std::mem::take(&mut self.0)
+    }
+
+    /// One byte.
+    pub fn u8(&mut self) -> Result<u8, DecodeError> {
+        Ok(self.take(1)?[0])
+    }
+
+    /// A little-endian `u16`.
+    pub fn u16(&mut self) -> Result<u16, DecodeError> {
+        let b = self.take(2)?;
+        Ok(u16::from_le_bytes([b[0], b[1]]))
+    }
+
+    /// A little-endian `u32`.
+    pub fn u32(&mut self) -> Result<u32, DecodeError> {
+        let b = self.take(4)?;
+        Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+    }
+
+    /// A string written by [`put_str`].
+    pub fn str(&mut self) -> Result<String, DecodeError> {
+        let len = usize::from(self.u8()?);
+        let bytes = self.take(len)?;
+        std::str::from_utf8(bytes)
+            .map(str::to_owned)
+            .map_err(|_| DecodeError::Invalid)
+    }
+
+    /// Fails with [`DecodeError::Length`] when bytes are left over.
+    pub fn finish(self) -> Result<(), DecodeError> {
+        if self.0.is_empty() {
+            Ok(())
+        } else {
+            Err(DecodeError::Length)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn round_trip(message: &Message) -> Message {
+        let frame = message.encode().expect("encode");
+        let len = frame_len([frame[0], frame[1]]).expect("length");
+        assert_eq!(len, frame.len() - 2);
+        Message::decode(&frame[2..]).expect("decode")
+    }
+
+    fn hello() -> Hello {
+        Hello {
+            version: VERSION,
+            api: Api::Vulkan,
+            pid: 4242,
+            steam_app_id: Some(730),
+            exe: "cs2".into(),
+        }
+    }
+
+    #[test]
+    fn every_message_round_trips() {
+        for message in [
+            Message::Hello(hello()),
+            Message::Hello(Hello {
+                api: Api::OpenGl,
+                steam_app_id: None,
+                ..hello()
+            }),
+            Message::Content(Vec::new()),
+            Message::Content(vec![1, 2, 3]),
+            Message::Content(vec![7; MAX_CONTENT]),
+            Message::Heartbeat,
+        ] {
+            assert_eq!(round_trip(&message), message);
+        }
+    }
+
+    #[test]
+    fn oversized_content_is_refused() {
+        assert_eq!(
+            Message::Content(vec![0; MAX_CONTENT + 1]).encode(),
+            Err(DecodeError::TooLarge)
+        );
+    }
+
+    #[test]
+    fn long_strings_are_cut_at_a_character_boundary() {
+        let mut out = Vec::new();
+        put_str(&mut out, &"ä".repeat(200));
+        assert_eq!(out[0], 254);
+        let mut r = Reader::new(&out);
+        assert_eq!(r.str().expect("str"), "ä".repeat(127));
+        r.finish().expect("nothing left");
+    }
+
+    #[test]
+    fn malformed_payloads_are_rejected() {
+        let frame = Message::Hello(hello()).encode().expect("encode");
+        let payload = &frame[2..];
+        assert_eq!(Message::decode(&[]), Err(DecodeError::Length));
+        assert_eq!(Message::decode(&[99]), Err(DecodeError::Invalid));
+        assert_eq!(
+            Message::decode(&payload[..payload.len() - 1]),
+            Err(DecodeError::Length)
+        );
+        let mut extra = payload.to_vec();
+        extra.push(0);
+        assert_eq!(Message::decode(&extra), Err(DecodeError::Length));
+        let mut magic = payload.to_vec();
+        magic[1] = b'X';
+        assert_eq!(Message::decode(&magic), Err(DecodeError::Invalid));
+        assert_eq!(
+            Message::decode(&[TYPE_HEARTBEAT, 0]),
+            Err(DecodeError::Length)
+        );
+        assert_eq!(frame_len([0, 0]), Err(DecodeError::Length));
+    }
+
+    #[test]
+    fn frames_are_read_from_a_stream() {
+        let mut bytes = Message::Content(b"abc".to_vec()).encode().expect("encode");
+        bytes.extend(Message::Heartbeat.encode().expect("encode"));
+        let mut stream = bytes.as_slice();
+        assert_eq!(
+            read_message(&mut stream).expect("first"),
+            Message::Content(b"abc".to_vec())
+        );
+        assert_eq!(
+            read_message(&mut stream).expect("second"),
+            Message::Heartbeat
+        );
+        assert!(read_message(&mut stream).is_err());
+    }
+}
+
+```
