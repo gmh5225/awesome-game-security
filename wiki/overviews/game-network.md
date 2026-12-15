@@ -6,7 +6,8 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/LeonidaMP__praetor-net.md
   - wiki/sources/descriptions/hammackj__eqwire.md
-updated: 2026-12-14
+  - wiki/sources/descriptions/Talha-12462__dlan.md
+updated: 2026-12-15
 confidence: medium
 ---
 
@@ -27,7 +28,7 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **PhysX SDK:** Physics simulation libraries like the PhysX SDK (e.g., NVIDIA PhysX, Bullet3) are often integrated with game networking for synchronized physics (`NVIDIAGameWorks/PhysX`, `NVIDIAGameWorks/PhysX-3.4`, `bulletphysics/bullet3`).
 
 ## Security Considerations
-*   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats.
+*   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats. For example, the decentralized framework [[dlan]] (Talha-12462) implements peer-to-peer consensus to detect and verify common network-related and gameplay exploits (e.g. teleportation, packet replay, speed hacks) across distributed edge nodes (source: wiki/sources/descriptions/Talha-12462__dlan.md).
 *   **Data Integrity:** Ensuring that data transmitted over the network is not tampered with.
 *   **Authentication and Authorization:** Robust mechanisms to prevent unauthorized access or impersonation.
 *   **DDoS Protection:** Measures to protect game servers from denial-of-service attacks.

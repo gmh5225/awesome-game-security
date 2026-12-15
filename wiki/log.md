@@ -1,4 +1,5 @@
 
+- 2026-12-15: Ingested description:Talha-12462/dlan, created dlan entity, updated anti-cheat and game-network overviews
 - 2026-12-14: Ingested description:spoon0x/anticheat_driver, created anticheat-driver entity, updated anti-cheat overview and kernel-callbacks concept
 - 2026-12-14: Ingested description:vibecodrr/crossguard, created crossguard entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-14: Ingested readme:categories, updated Cheat metrics to 3352 and Anti-Cheat metrics to 1057 across overviews, concepts, and index.md
