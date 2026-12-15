@@ -1,4 +1,5 @@
 
+- 2026-12-15: Ingested description:JPalgo/miniac-anticheat, created miniac-anticheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-15: Ingested description:joranemla/hotd0g-files, created hotd0g-files entity, updated mobile-security overview and mobile-trust-boundaries concept
 - 2026-12-15: Ingested readme:categories, updated Cheat metrics to 3355, Anti-Cheat to 1060, Game Develop to 216, Vulkan to 17, and Nintendo Switch to 14 across overviews, concepts, and index.md
 - 2026-12-15: Ingested description:Talha-12462/dlan, created dlan entity, updated anti-cheat and game-network overviews

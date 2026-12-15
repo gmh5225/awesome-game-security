@@ -3057,6 +3057,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [mhxy-kernel](entities/mhxy-kernel.md) — MHXY (Fantasy Westward Journey) kernel modding scaffold (C/C++; cheat / game:mhxy; gmh5225)
 - [minidump](entities/minidump.md) — Python minidump (.dmp) parser (full/mini; LSASS; cross-platform)
 - [Mini Anti-Cheat V2](entities/mini-anti-cheat-v2.md) — educational Windows kernel anti-cheat PoC (Abdelnour2; user-mode game + driver; process-creation notify blacklist + ObRegisterCallbacks memory shield; IOCTL game-PID/shield control; Anti Cheat)
+- [MiniAC](entities/miniac-anticheat.md) — experimental, server-side Minecraft Paper anti-cheat with vanilla-physics prediction and Netty packet sequence timing guard (JPalgo; Anti Cheat / game:minecraft)
 - [MiniDumpWriteDumpPoC](entities/minidumpwritedumppoc.md) — C++ MiniDumpWriteDump hook PoC; intercept dump buffers in-memory; optional encrypt + socket exfil; Python decrypt receiver; credential-dump tradecraft / detection research (Adepts-Of-0xCC; Dump Memory)
 - [Mira](entities/mira.md) — mobile runtime detection workbench (iOS/Android host apps + iSH layer; sandboxed shell/PTY/screen capture; Frida tasks; Python relay + Next.js console; MCP; reusable workflows for root/emulator/projection/Magisk/LSPosed/jailbreak side channels; vw2x; Anti Cheat / Detection:Frida)
 - [miniDumpReader](entities/minidumpreader.md) — Python minidump / memory analysis (AC / Windows kernel dump)
