@@ -90,4 +90,5 @@
 - 2026-12-14: Ingested description:Amjad611/BadScoutWatcher, created badscoutwatcher entity, updated bepinex entity, anti-cheat and game-engine overviews
 - 2026-12-14: Ingested description:lab313ru/ida_leftovers, created ida-leftovers entity, updated static-analysis concept and reverse-engineering overview
 - 2026-12-14: Ingested description:fayzullayev1s/multiplatform, created multiplatform entity, updated mobile-security and emulation overviews
+- 2026-12-15: Ingested description:roihan123/zerohair, created zerohair entity, updated game-tools concept and graphics-api overview
 

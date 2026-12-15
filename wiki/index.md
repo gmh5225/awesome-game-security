@@ -4938,6 +4938,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [zam64-zemina](entities/zam64-zemina.md) — BYOVD via Zemana zam64.sys (IOCTL process kill + memory access)
 - [ZAMR](entities/zamr.md) — curated MMRL module repository for Magisk/KernelSU/APatch (Play Integrity Fix, Zygisk, root-hide, TEESimulator; hourly JSON catalog; zelect0r; cheat / Magisk)
 - [ZAMR App](entities/zamr-app.md) — companion Android module manager for Magisk/KernelSU/APatch (Kotlin/Compose, cryptographic feed signature verification, certificate pinning, safe mode bootloop protection; zelect0r; cheat / Magisk)
+- [ZeroHair](entities/zerohair.md) — anti-cheat-safe, zero-idle-CPU custom crosshair overlay and reticle customizer for Windows written in native Rust with no DLL injection or game hooks (roihan123; graphics-api / game-hacking)
 - [ZeroHVCI](entities/zero-hvci.md) — HVCI bypass PoC for unsigned kernel code (gmh5225; policy edge cases / vulnerable signed drivers; VBS research)
 - [ZeroImport](entities/zeroimport.md) — C++ kernel driver runtime import resolver; hashed ntoskrnl export walk, no cleartext API strings, optional cache; import-table stealth (1hAck-0; Anti Cheat / Lazy Importer)
 - [Zero Scanner](entities/zero-scanner.md) — highho; Rust/egui offline Windows x64 CE-style memory workbench (value/pointer/AOB scans, disasm, reversible patches, speedhack, Lua, `.CT` tables, explainable triage, localhost MCP HTTP; no cloud/telemetry; cheat / memory scanner)
