@@ -99,4 +99,5 @@
 - 2026-12-15: Ingested description:vipclient/SPARTA-SSCheck, created sparta-sscheck entity, updated anti-screenshot-capture concept and anti-cheat overview
 - 2026-12-15: Ingested description:PotFasterFiji/ZyGuard, created zyguard entity, updated detector-operations concept and anti-cheat overview
 - 2026-12-15: Ingested description:AlbertCodex/kry-identity-shield, created kry-identity-shield entity, updated anti-cheat overview and hwid-spoofing concept
+- 2026-12-15: Ingested description:nvd123-YT/SwitchRecomp-Launcher, created switchrecomp-launcher entity, updated emulation overview and static-runtime-evidence concept
 
