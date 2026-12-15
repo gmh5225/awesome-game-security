@@ -1,0 +1,444 @@
+Project Path: arc_emregungorr_android-obfuscation-wild-validation_is7652zb
+
+Source Tree:
+
+```txt
+arc_emregungorr_android-obfuscation-wild-validation_is7652zb
+├── LICENSE
+├── LICENSE-DATA
+├── README.md
+├── code
+│   ├── se_rule.py
+│   └── validate.py
+├── data
+│   └── thresholds.json
+├── guideline
+│   └── labeling_guideline.md
+└── requirements.txt
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Emre Güngör, Sevil Şen
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`LICENSE-DATA`:
+
+```
+The files in data/ and guideline/ are licensed under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0).
+
+Copyright (c) 2026 Emre Güngör, Sevil Şen
+
+You are free to share and adapt the material for any purpose, provided that you
+give appropriate credit, provide a link to the license and indicate if changes
+were made. Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+```
+
+`README.md`:
+
+```md
+# Real-world threshold selection and validation for method-level Android obfuscation localization
+
+This repository contains the labels, thresholds and code behind the real-world
+(wild) analysis of the paper *Method-Level Android Obfuscation Detection using Graph and
+Bytecode Representations* (under review). The ensemble is applied to KronoDroid malware and
+APKPure benign applications; its decision thresholds are chosen on methods
+labeled by a large language model (LLM) and checked against manually labeled
+methods.
+
+## Contents
+
+| Path | Content |
+|---|---|
+| `guideline/labeling_guideline.md` | The instructions (prompt) given to the LLM |
+| `data/llm_labels.csv` | Threshold-selection sample: 14,999 methods labeled by the LLM |
+| `data/manual_labels.csv` | Validation sample: 600 methods with reference labels and LLM labels |
+| `data/thresholds.json` | Thresholds used in the paper |
+| `code/validate.py` | Reproduces the threshold selection, cross-validation and manual validation |
+| `code/se_rule.py` | Decoding-pattern rule applied to string-encryption detections |
+
+Method bytecode is not redistributed; methods are identified by application,
+class and method name.
+
+## Labeling
+
+* **LLM:** Claude Opus 5.5, high reasoning effort. Each prompt shows the bytecode
+  of one method (converted from dex; constant-pool indices replaced by `#`,
+  branch targets relative) and asks about one technique. Answers are `yes`,
+  `no` or `unsure` with evidence codes from the guideline; `unsure` counts as
+  `no`. Methods were labeled in batches of twenty, each batch in a separate
+  session that saw only its own methods.
+* **Reference labels (validation sample):** one of the authors also labeled
+  these methods, without access to the ensemble scores; where the author's
+  label and the LLM's label differed, the author re-examined the bytecode and
+  set the final label (`manual_label`). `manual_note` gives the author's
+  comment for these methods.
+
+## Samples
+
+* **Threshold selection:** for each technique, 5,000 methods drawn from the
+  analyzed methods, 1,250 from each combination of corpus (malware, benign)
+  and ensemble decision at the controlled-corpus validation threshold
+  (`stratum_detected`), at random within each stratum. One string-encryption
+  method received no LLM answer and is excluded (4,999 methods).
+* **Manual validation:** a separately drawn sample of 600 methods, 200 per
+  technique and 50 per stratum. It is not used for threshold selection.
+
+## Thresholds
+
+For each technique, the threshold is
+
+    t* = argmax_t F1(t),  t in {0.01, 0.02, ..., 0.99}
+
+where a method is detected if its ensemble score is at least t and F1 is
+computed against the LLM labels. The choice is checked with five-fold
+cross-validation grouped by application. For string encryption a detection
+additionally requires a decoding pattern (`code/se_rule.py`).
+
+| Technique | Threshold |
+|---|---|
+| Renaming | 0.39 |
+| Control-flow obfuscation | 0.65 |
+| String encryption | 0.77 + decoding pattern |
+
+## Columns
+
+`llm_labels.csv`
+
+| Column | Meaning |
+|---|---|
+| `method_id` | Identifier of the labeled method |
+| `technique` | `renaming`, `control_flow` or `string_encryption` |
+| `corpus` | `malware` (KronoDroid) or `benign` (APKPure) |
+| `app` | Application: `mw_krono_real_<SHA-256>` or `bw_apkpure_<name>` |
+| `class`, `method` | Class and method name |
+| `ensemble_score` | Soft-voting ensemble score |
+| `stratum_detected` | Ensemble decision at the controlled-corpus validation threshold (sampling stratum) |
+| `se_decoding_pattern` | String encryption only: decoding pattern found by `se_rule.py`, empty if none |
+| `llm_answer` | `yes`, `no` or `unsure` |
+| `llm_evidence` | Evidence codes of a `yes` answer (guideline), `;`-separated |
+| `llm_reason` | One-sentence rationale given by the LLM |
+
+`manual_labels.csv` has the same identifying columns, `manual_label` (reference
+label, 1 = technique present), `llm_label` (1 = LLM answered `yes`) and
+`manual_note`.
+
+## Reproducing the numbers
+
+    python -m pip install -r requirements.txt
+    python code/validate.py            # B = 2000 bootstrap resamples, about a minute
+
+The script prints, per technique, the selected threshold, F1 at the threshold,
+cross-validated F1 and fold thresholds, agreement and Cohen's kappa with the
+LLM; and, on the manual sample, LLM-manual, ensemble-manual and ensemble-LLM
+agreement, and precision, recall and F1 of the ensemble with 95% bootstrap
+confidence intervals over applications (resampled within each corpus).
+
+## License
+
+Code: MIT (`LICENSE`). Data and guideline: CC BY 4.0 (`LICENSE-DATA`).
+The analyzed applications are publicly available from KronoDroid and APKPure.
+
+```
+
+`code/se_rule.py`:
+
+```py
+"""Decoding-pattern rule for string encryption (no tuned parameters).
+
+A string-encryption detection of the ensemble is kept only if the method's
+bytecode (javap-style text, one instruction per line) contains at least one of:
+
+  decoder_call          a string constant (ldc) followed within four
+                        instructions by an invokestatic that takes a String
+                        and returns a String
+  numeric_decoder_call  an invokestatic with only numeric arguments that
+                        returns a String
+  string_table_read     a read from a static String[] field (getstatic
+                        followed by aaload)
+  xor_array_string      a String built from an array with xor
+
+Calls into the Java and Android framework (java/, javax/, dalvik/, android/
+except android/support/) and Kotlin's intrinsic and text helpers
+(kotlin/jvm/internal/Intrinsics, kotlin/text/) do not count.
+
+Usage:  from se_rule import decoding_pattern; decoding_pattern(text) -> "" or pattern name
+"""
+from __future__ import annotations
+
+import re
+
+__version__ = "1.0.0"
+
+_OWN = r"(?!(java|javax|dalvik)/|android/(?!support/)|kotlin/(jvm/internal/Intrinsics|text/))"
+_DECODER = re.compile(r"invokestatic # // Method " + _OWN + r"[^\n]*:\([^)]*Ljava/lang/String;[^)]*\)Ljava/lang/String;")
+_NUMERIC = re.compile(r"invokestatic # // Method " + _OWN + r"[^\n]*:\([IJSBC]+\)Ljava/lang/String;")
+_TABLE = re.compile(r"getstatic # // Field [^\n]*:\[Ljava/lang/String;\s*\n(?:[^\n]*\n){0,3}?\s*aaload", re.S)
+_LDC = re.compile(r"\s*ldc(?:_w)? # // String ")
+_HEADER = ("-----", "===", "Class:", "public", "private", "protected", "static", "Code:", "Exception", "from")
+_STRING_FROM_ARRAY = ("class java/lang/String\n", "String.valueOf:([C)", 'String."<init>":([C', 'String."<init>":([B')
+
+
+def _xor_array_string(text: str) -> bool:
+    return ("ixor" in text and any(x in text for x in ("i2c", "castore", "bastore"))
+            and any(x in text for x in _STRING_FROM_ARRAY))
+
+
+def decoding_pattern(text: str, window: int = 4) -> str:
+    lines = [x for x in text.splitlines() if x.strip() and not x.startswith(_HEADER)]
+    for i, line in enumerate(lines):
+        if _LDC.match(line) and any(_DECODER.search(y) for y in lines[i + 1:i + 1 + window]):
+            return "decoder_call"
+    if _NUMERIC.search(text):
+        return "numeric_decoder_call"
+    if _TABLE.search(text):
+        return "string_table_read"
+    if _xor_array_string(text):
+        return "xor_array_string"
+    return ""
+
+```
+
+`code/validate.py`:
+
+```py
+"""Reproduce the real-world threshold selection and manual validation.
+
+Reads only the files in ../data:
+  llm_labels.csv     LLM-labeled tuning sample (threshold selection)
+  manual_labels.csv  manually labeled validation sample (600 methods)
+  thresholds.json    thresholds used in the paper
+
+Usage:  python validate.py [--data DIR] [--boot 2000]
+
+The ensemble decision for a method is  score >= t ; for string encryption the
+method must, in addition, contain a decoding pattern (column se_decoding_pattern,
+produced by se_rule.py on the method's bytecode).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+__version__ = "1.0.0"
+GRID = np.round(np.arange(0.01, 1.0, 0.01), 2)
+CV_SEED = 20261215
+BOOT_SEED = 20261120
+TECHNIQUES = ("renaming", "control_flow", "string_encryption")
+
+
+def f1(y: np.ndarray, p: np.ndarray) -> float:
+    tp = int((y & p).sum()); fp = int((~y & p).sum()); fn = int((y & ~p).sum())
+    return 200 * tp / (2 * tp + fp + fn) if tp else 0.0
+
+
+def prf(y: np.ndarray, p: np.ndarray) -> tuple[float, float, float]:
+    tp = int((y & p).sum()); fp = int((~y & p).sum()); fn = int((y & ~p).sum())
+    pr = 100 * tp / (tp + fp) if tp + fp else np.nan
+    rc = 100 * tp / (tp + fn) if tp + fn else np.nan
+    return pr, rc, f1(y, p)
+
+
+def kappa(a: np.ndarray, b: np.ndarray) -> float:
+    a = np.asarray(a, float); b = np.asarray(b, float)
+    po = (a == b).mean(); pe = a.mean() * b.mean() + (1 - a.mean()) * (1 - b.mean())
+    return (po - pe) / (1 - pe) if pe < 1 else np.nan
+
+
+def decide(d: pd.DataFrame, t: float) -> np.ndarray:
+    p = d.ensemble_score.values >= t
+    if (d.technique == "string_encryption").all():
+        p &= d.se_decoding_pattern.fillna("").astype(str).ne("").values
+    return p
+
+
+def select(d: pd.DataFrame) -> tuple[float, float]:
+    y = d.y.values.astype(bool)
+    f = np.array([f1(y, decide(d, t)) for t in GRID])
+    return float(GRID[int(np.argmax(f))]), float(f.max())
+
+
+def cross_validate(d: pd.DataFrame) -> tuple[float, list[float]]:
+    """Five folds grouped by application; the threshold is selected on four folds."""
+    apps = np.array(sorted(d.app.unique()), dtype=object)
+    np.random.default_rng(CV_SEED).shuffle(apps)
+    fold = d.app.map({a: i % 5 for i, a in enumerate(apps)}).values
+    p = np.zeros(len(d), bool); ts = []
+    for i in range(5):
+        t, _ = select(d[fold != i]); ts.append(t)
+        p[fold == i] = decide(d[fold == i], t)
+    return f1(d.y.values.astype(bool), p), ts
+
+
+def bootstrap(d: pd.DataFrame, fn, b: int) -> np.ndarray:
+    """Percentile bootstrap over applications, resampled within each corpus."""
+    rng = np.random.default_rng(BOOT_SEED); out = []
+    groups = [{a: x.index.values for a, x in g.groupby("app")} for _, g in d.groupby("corpus")]
+    for _ in range(b):
+        ix = np.concatenate([np.concatenate([g[a] for a in rng.choice(list(g), len(g))]) for g in groups])
+        out.append(fn(d.loc[ix]))
+    return np.nanpercentile(np.array(out, float), [2.5, 97.5], axis=0)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--data", default=str(Path(__file__).resolve().parents[1] / "data"))
+    ap.add_argument("--boot", type=int, default=2000)
+    a = ap.parse_args()
+    data = Path(a.data)
+
+    print("Threshold selection (LLM labels; 'unsure' counts as 'no')")
+    print(f"{'technique':18} {'n':>5} {'apps':>4} {'thr':>5} {'F1':>5} {'CV F1':>6}  fold thresholds            agreement  kappa")
+    lab = pd.read_csv(data / "llm_labels.csv")
+    lab["y"] = (lab.llm_answer == "yes").astype(int)
+    selected = {}
+    for tech in TECHNIQUES:
+        d = lab[lab.technique == tech].reset_index(drop=True)
+        t, fb = select(d); cvf, ts = cross_validate(d); selected[tech] = t
+        p = decide(d, t)
+        print(f"{tech:18} {len(d):5d} {d.app.nunique():4d} {t:5.2f} {fb:5.1f} {cvf:6.1f}  "
+              f"{', '.join(f'{x:.2f}' for x in ts):26} {100 * (d.y.values == p).mean():8.1f}  {kappa(d.y.values, p):5.2f}")
+
+    paper = json.loads((data / "thresholds.json").read_text(encoding="utf-8"))
+    for tech in TECHNIQUES:
+        assert abs(paper[tech] - selected[tech]) < 1e-9, (tech, paper[tech], selected[tech])
+    print("Selected thresholds equal thresholds.json.\n")
+
+    print(f"Manual validation (B = {a.boot} bootstrap resamples over applications)")
+    man = pd.read_csv(data / "manual_labels.csv")
+    for tech in TECHNIQUES:
+        d = man[man.technique == tech].reset_index(drop=True)
+        h = d.manual_label.values.astype(int); l = d.llm_label.values.astype(int)
+        m = decide(d, paper[tech]).astype(int)
+        pr, rc, ff = prf(h.astype(bool), m.astype(bool))
+
+        def stat(x: pd.DataFrame) -> np.ndarray:
+            mm = decide(x, paper[tech])
+            return np.array(list(prf(x.manual_label.values.astype(bool), mm)) + [kappa(x.manual_label.values, mm)])
+        ci = bootstrap(d, stat, a.boot)
+        print(f"{tech}: n={len(d)}, apps={d.app.nunique()}, manual positive={h.sum()}")
+        print(f"  LLM-manual agreement      {100 * (h == l).mean():.1f}%  kappa {kappa(h, l):.2f}")
+        print(f"  ensemble-manual agreement {100 * (h == m).mean():.1f}%  kappa {kappa(h, m):.2f}  95% CI [{ci[0, 3]:.2f}, {ci[1, 3]:.2f}]")
+        print(f"  ensemble-LLM agreement    {100 * (l == m).mean():.1f}%  kappa {kappa(l, m):.2f}")
+        print(f"  ensemble P / R / F1       {pr:.1f} / {rc:.1f} / {ff:.1f}   F1 95% CI [{ci[0, 2]:.1f}, {ci[1, 2]:.1f}]")
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+`data/thresholds.json`:
+
+```json
+{
+ "renaming": 0.39,
+ "control_flow": 0.65,
+ "string_encryption": 0.77,
+ "string_encryption_requires_decoding_pattern": true
+}
+
+```
+
+`guideline/labeling_guideline.md`:
+
+```md
+You are an expert Android reverse engineer acting as an independent annotator. Each card shows one Java method in
+bytecode form (converted from Android dex; constant-pool indices are replaced by "#", branch targets are relative
+offsets such as "->+12"). Each card asks about exactly ONE obfuscation technique. Judge ONLY that technique. A method
+can carry several techniques at once; the presence or absence of the other techniques must not change your answer.
+
+Answer for each card: "yes" (the technique is present and you can point to concrete evidence in the shown code),
+"no" (the technique is absent), or "unsure" (the evidence is ambiguous or the code shown is not enough).
+Do not guess. If you answer "yes", give one or more evidence codes from the list of that technique.
+
+## RE - identifier renaming
+Question: were identifiers defined by the application renamed to meaningless names?
+Look at: the method name, its class and package names, and the application-defined fields, methods and classes it
+references (framework and well-known library names such as android/*, java/*, androidx/* are never renamed).
+Evidence codes:
+- RN-SHORT: one- or two-letter names or sequences like a, b, aa, a.b.c, C0123 for app-defined classes/methods/fields.
+- RN-RAND: random-looking names (long hex/hash strings, look-alike characters such as IiIlI1, non-ASCII gibberish).
+- RN-MIX: meaningful framework callbacks (onCreate, run, toString) kept, but the class or the app-defined members
+  they use are renamed as above.
+Not evidence: short but meaningful names (id, x, i, url), names of framework/library members, generated names of
+lambdas or inner classes ($1, lambda$0) on their own.
+
+## SE - string encryption
+Question: are string constants that the method uses stored in an encrypted or encoded form and decoded at run time?
+Evidence codes:
+- SE-DEC: a string constant that is not readable text (random characters, Base64-like, escaped bytes) is loaded and
+  immediately passed to a static method that returns a String (a decoder), and the result is used where the string is
+  needed.
+- SE-ARR: a string is built at run time from a byte/char/int array with arithmetic (xor, shift, add) on its elements.
+- SE-CALL: a call to a decoder method with only numeric arguments (index/key) that returns a String used as a
+  constant would be.
+- SE-TAB: strings are read from a static String array/table (getstatic of a String[] then aaload by a constant index)
+  that a decoder fills, instead of being loaded as constants.
+Not evidence: readable strings; ordinary String.format / StringBuilder concatenation of readable parts; Base64 or
+cryptography of application DATA (e.g., encrypting a user message, hashing a password) as opposed to the program's
+own string constants. If the method uses no string constant and reads no such string table, answer "no".
+
+## CFO - control-flow obfuscation
+Question: was the method's control flow transformed with fake or redundant structure that the original program logic
+does not need?
+Evidence codes:
+- OP: opaque predicate - a branch whose condition is computed only from constants, or from a static field that is
+  never written in a way that changes the outcome, so that one side can never execute.
+- AR: arithmetic predicate - a branch on an expression that always has the same result (e.g., x*(x+1) % 2 == 0,
+  (x*x) >= 0) used to guard real code.
+- DG: dispatcher / flattening - a state variable, a switch (tableswitch/lookupswitch) on it, and gotos that return to
+  the switch, so the real blocks execute in an order chosen by the state variable.
+- GT: redundant jumps - a goto to the very next instruction, a goto at the method start that jumps to the end and back,
+  or basic blocks laid out out of order and chained by unconditional gotos without any condition in between.
+- DC: dead or unreachable code inserted in the method (blocks that no path can reach, junk computations whose result
+  is never used).
+- TC: try/catch or stack manipulation that serves no purpose in the program logic (handlers that only rethrow or
+  jump back, dup/pop/swap sequences whose effect cancels out).
+Not evidence on its own: high complexity, many branches, loops, large switches on real input or on enum ordinals,
+null checks, Kotlin/compiler-generated checks (Intrinsics.checkNotNull...), synchronized blocks, and the routine
+load/store shuffling that the dex-to-Java conversion produces (e.g., repeated iload/istore of the same register pair).
+
+## Output
+Return ONLY one JSON object per card, one per line, in card order, nothing else:
+{"card": "<id>", "answer": "yes|no|unsure", "evidence": ["<codes>"], "reason": "<at most 25 words, point to the instructions>"}
+"evidence" is an empty list when the answer is "no".
+
+```
+
+`requirements.txt`:
+
+```txt
+numpy>=1.24
+pandas>=2.0
+
+```
