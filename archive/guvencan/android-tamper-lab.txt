@@ -1,0 +1,1179 @@
+Project Path: arc_guvencan_android-tamper-lab_saasy79r
+
+Source Tree:
+
+```txt
+arc_guvencan_android-tamper-lab_saasy79r
+├── LICENSE
+├── README.md
+├── app
+│   ├── build.gradle.kts
+│   └── src
+│       └── main
+│           ├── AndroidManifest.xml
+│           ├── cpp
+│           │   ├── CMakeLists.txt
+│           │   └── native-lib.cpp
+│           └── java
+│               └── io
+│                   └── github
+│                       └── guvencan
+│                           └── tamperlab
+│                               ├── IntegrityChecks.kt
+│                               └── MainActivity.kt
+├── build.gradle.kts
+├── gradle
+│   └── wrapper
+│       ├── gradle-wrapper.jar
+│       └── gradle-wrapper.properties
+├── gradle.properties
+├── gradlew
+├── gradlew.bat
+└── settings.gradle.kts
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 guvencan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# android-tamper-lab
+
+[![Build](https://github.com/guvencan/android-tamper-lab/actions/workflows/build.yml/badge.svg)](https://github.com/guvencan/android-tamper-lab/actions/workflows/build.yml)
+
+A small Android app for studying **hook and tamper detection** on your own
+code. It runs a set of common client-side checks (Kotlin + native C++) and
+shows which ones notice when you attach Frida, a debugger, or re-sign the APK.
+
+This is a lab, not a product. Every check here can be bypassed by someone who
+knows it is there. The goal is to understand what each technique actually
+looks at, what it costs an attacker to defeat it, and why client-side checks
+must be paired with server-side signals (Play Integrity, key attestation).
+
+## Checks
+
+| Check | Layer | What it looks at | How it is bypassed |
+|-------|-------|------------------|--------------------|
+| Signing certificate | Kotlin | APK signer SHA-256 vs. value pinned at build time | Hook `PackageManager`; real apps move this to native and parse the signing block |
+| Memory map scan | Native | `/proc/self/maps` for `frida`, `gadget`, `gum-js`, `linjector` | Renamed or memfd-loaded agents |
+| Thread name scan | Native | `/proc/self/task/*/comm` for `gum-js-loop`, `pool-frida`, `gmain`, `gdbus` | Renaming threads in a patched agent |
+| Tracer check | Native | `TracerPid` in `/proc/self/status` | Hiding the field via a kernel module or a hooked read |
+| frida-server port | Native | Loopback `127.0.0.1:27042` | Run frida-server on another port |
+| Inline hook scan (arm64) | Native | First instructions of `open`, `openat`, `read`, `fopen`, `connect`, `strstr`, `ptrace` and this library's JNI entry: `B`, `BR`, `LDR+BR` trampolines and `BRK` | Hooking deeper than the first instructions |
+| `.text` integrity | Native | This library's `.text` in memory vs. the same bytes on disk | Patching the file on disk too, or hooking the reads |
+
+Each check returns `PASS`, `FAIL` or `SKIP` (could not run here) with a short
+detail line. Results are shown on screen and logged under the `TamperLab` tag.
+
+### About the raw syscalls
+
+`/proc` files and the library file are read through `syscall(__NR_openat /
+__NR_read)` instead of libc `open()/read()`, so a hook on those libc wrappers
+cannot filter what the checks see. Limits of this, on purpose, for the lab:
+
+- `syscall()` itself is a libc function; production code would use inline
+  `svc #0` assembly.
+- The thread scan lists `/proc/self/task` with `opendir/readdir`, and the
+  port check uses libc `connect()`. Both are still hookable.
+
+## Requirements
+
+- Android Studio Ladybug or newer, or JDK 17 + Android SDK
+- Android SDK Platform 35, NDK and CMake 3.22.1
+- A device or emulator, `arm64-v8a` or `x86_64` (the inline hook scan runs on
+  arm64 only)
+
+## Build and run
+
+```bash
+git clone https://github.com/guvencan/android-tamper-lab.git
+cd android-tamper-lab
+./gradlew installDebug
+adb shell am start -n io.github.guvencan.tamperlab/.MainActivity
+adb logcat -s TamperLab
+```
+
+Or open the project in Android Studio and run the `app` configuration.
+
+The signature check stays `SKIP` until you pin a certificate. Read the
+SHA-256 from the app's *Signing certificate* row, then:
+
+```bash
+./gradlew installRelease -PexpectedCertSha256=<hex>
+```
+
+The release build is signed with the debug key so the lab works out of the
+box. Do not reuse this setup for a real app.
+
+## Baseline result
+
+Clean arm64 emulator, Android 14:
+
+```
+PASS|Memory map scan|no Frida-related mappings
+PASS|Thread name scan|no Frida/GLib threads
+PASS|Tracer check|TracerPid = 0
+PASS|frida-server port|27042 closed
+PASS|Inline hook scan|8 function prologues look clean
+PASS|.text integrity|221992 bytes match the file on disk
+```
+
+## Experiments
+
+Expected results when you tamper with the app:
+
+1. **Baseline:** clean device. Everything `PASS`, except the signature check,
+   which stays `SKIP` until a certificate is pinned.
+2. **frida-server + attach:** `frida -U -n TamperLab`, then tap *Run checks*.
+   Watch the map, thread and port checks.
+3. **Frida gadget:** repackage the APK with frida-gadget. The signature check
+   fails, the map scan catches the gadget library, and the port check stays
+   silent (no server).
+4. **Inline hook:** `Interceptor.attach(Module.getExportByName('libc.so', 'open'), {})`
+   and run again. The prologue scan flags `open`.
+5. **Patch this library in memory:** `Memory.patchCode` on any address inside
+   `libintegrity.so`. The `.text` integrity check reports the differing bytes.
+6. **Debugger:** attach LLDB from Android Studio. `TracerPid` becomes non-zero.
+
+Each step also has a bypass: rename, move ports, hook below the checked
+instructions. That is the lesson: layer the checks, move them to native code,
+and treat the client as an untrusted signal source.
+
+## Project layout
+
+```
+app/src/main/
+├── java/io/github/guvencan/tamperlab/
+│   ├── MainActivity.kt      # single screen, no AndroidX
+│   └── IntegrityChecks.kt   # signing check + JNI bridge, parses native results
+└── cpp/
+    ├── native-lib.cpp       # native checks, one "STATUS|name|detail" line each
+    └── CMakeLists.txt       # builds libintegrity.so
+```
+
+## Notes
+
+- `useLegacyPackaging = true` keeps the `.so` extracted on disk so the `.text`
+  integrity check can read it. With the default packaging the library is
+  mapped from inside the APK and that check reports `SKIP`.
+- Inline hook patterns are implemented for arm64 only. A few legitimate
+  functions begin with a branch, so a hit is a reason to look, not proof.
+- The `INTERNET` permission is used only for the loopback port check.
+- Only test apps and devices you own or are authorized to test.
+
+## License
+
+[MIT](LICENSE)
+
+```
+
+`app/build.gradle.kts`:
+
+```kts
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// Pin the expected signing certificate: ./gradlew assembleRelease -PexpectedCertSha256=<hex>
+val expectedCertSha256: String = (findProperty("expectedCertSha256") as String?)?.lowercase() ?: ""
+
+android {
+    namespace = "io.github.guvencan.tamperlab"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "io.github.guvencan.tamperlab"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        buildConfigField("String", "EXPECTED_CERT_SHA256", "\"$expectedCertSha256\"")
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    buildFeatures { buildConfig = true }
+
+    externalNativeBuild {
+        cmake { path = file("src/main/cpp/CMakeLists.txt") }
+    }
+
+    // Keep the .so extracted on disk so the .text integrity check can read it.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug") // demo only
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+```
+
+`app/src/main/AndroidManifest.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Only used for the loopback frida-server port check. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:label="TamperLab"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+
+```
+
+`app/src/main/cpp/CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.22.1)
+project(integrity CXX)
+
+add_library(integrity SHARED native-lib.cpp)
+set_target_properties(integrity PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_compile_options(integrity PRIVATE -Wall -Wextra -O2 -fvisibility=hidden)
+
+find_library(log-lib log)
+target_link_libraries(integrity ${log-lib} dl)
+
+```
+
+`app/src/main/cpp/native-lib.cpp`:
+
+```cpp
+// TamperLab native checks.
+//
+// Each check returns one line: "<PASS|FAIL|SKIP>|<name>|<detail>".
+// These are teaching-grade heuristics, not a production RASP. Every check here
+// can be bypassed by a determined attacker; the point is to show *what* each
+// technique looks at and how cheap it is to defeat each one in isolation.
+
+#include <jni.h>
+#include <android/log.h>
+
+#include <arpa/inet.h>
+#include <dirent.h>
+#include <dlfcn.h>
+#include <elf.h>
+#include <fcntl.h>
+#include <link.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <cstdint>
+#include <cstring>
+#include <set>
+#include <string>
+#include <vector>
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_guvencan_tamperlab_IntegrityChecks_nativeRunChecks(JNIEnv* env, jclass);
+
+#define LOG_TAG "TamperLab"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+
+namespace {
+
+// ---------------------------------------------------------------------------
+// I/O through syscall() instead of open()/read(), so a hook on the libc
+// wrappers cannot filter what we read. Note: syscall() itself is a libc
+// function; production code would use inline `svc #0` assembly instead.
+// ---------------------------------------------------------------------------
+int rawOpen(const char* path) {
+    return static_cast<int>(syscall(__NR_openat, AT_FDCWD, path, O_RDONLY | O_CLOEXEC, 0));
+}
+
+ssize_t rawRead(int fd, void* buf, size_t n) {
+    return static_cast<ssize_t>(syscall(__NR_read, fd, buf, n));
+}
+
+void rawClose(int fd) { syscall(__NR_close, fd); }
+
+bool readFile(const char* path, std::string& out, size_t limit = 16 * 1024 * 1024) {
+    int fd = rawOpen(path);
+    if (fd < 0) return false;
+    out.clear();
+    char buf[8192];
+    ssize_t n;
+    while ((n = rawRead(fd, buf, sizeof(buf))) > 0) {
+        out.append(buf, static_cast<size_t>(n));
+        if (out.size() > limit) break;
+    }
+    rawClose(fd);
+    return n >= 0;
+}
+
+std::string line(const char* status, const char* name, const std::string& detail) {
+    return std::string(status) + "|" + name + "|" + detail;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Frida artifacts in our own memory map (injected agent / gadget).
+// ---------------------------------------------------------------------------
+std::string checkMaps() {
+    std::string maps;
+    if (!readFile("/proc/self/maps", maps)) return line("SKIP", "Memory map scan", "cannot read /proc/self/maps");
+
+    static const char* kNeedles[] = {"frida", "gadget", "gum-js", "linjector"};
+    std::set<std::string> hits;
+    size_t start = 0;
+    while (start < maps.size()) {
+        size_t end = maps.find('\n', start);
+        if (end == std::string::npos) end = maps.size();
+        std::string ln = maps.substr(start, end - start);
+        for (const char* needle : kNeedles) {
+            if (ln.find(needle) != std::string::npos) {
+                size_t slash = ln.find('/');
+                hits.insert(slash == std::string::npos ? ln : ln.substr(slash));
+            }
+        }
+        start = end + 1;
+    }
+    if (hits.empty()) return line("PASS", "Memory map scan", "no Frida-related mappings");
+    std::string detail;
+    for (const auto& h : hits) detail += (detail.empty() ? "" : ", ") + h;
+    return line("FAIL", "Memory map scan", detail);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Thread names created by the Frida agent inside our process.
+//    "gmain"/"gdbus" come from GLib and are rare in normal Android apps,
+//    but treat them as a weaker signal than "gum-js-loop".
+// ---------------------------------------------------------------------------
+std::string checkThreads() {
+    DIR* dir = opendir("/proc/self/task");
+    if (!dir) return line("SKIP", "Thread name scan", "cannot open /proc/self/task");
+
+    static const char* kNames[] = {"gum-js-loop", "pool-frida", "gmain", "gdbus"};
+    std::set<std::string> hits;
+    while (dirent* ent = readdir(dir)) {
+        if (ent->d_name[0] == '.') continue;
+        std::string path = std::string("/proc/self/task/") + ent->d_name + "/comm";
+        std::string comm;
+        if (!readFile(path.c_str(), comm, 64)) continue;
+        while (!comm.empty() && (comm.back() == '\n' || comm.back() == '\0')) comm.pop_back();
+        for (const char* name : kNames) {
+            if (comm == name) hits.insert(comm);
+        }
+    }
+    closedir(dir);
+    if (hits.empty()) return line("PASS", "Thread name scan", "no Frida/GLib threads");
+    std::string detail;
+    for (const auto& h : hits) detail += (detail.empty() ? "" : ", ") + h;
+    return line("FAIL", "Thread name scan", detail);
+}
+
+// ---------------------------------------------------------------------------
+// 3. ptrace-based debugger / tracer attached (TracerPid != 0).
+// ---------------------------------------------------------------------------
+std::string checkTracer() {
+    std::string status;
+    if (!readFile("/proc/self/status", status)) return line("SKIP", "Tracer check", "cannot read /proc/self/status");
+    size_t pos = status.find("TracerPid:");
+    if (pos == std::string::npos) return line("SKIP", "Tracer check", "TracerPid field missing");
+    long pid = strtol(status.c_str() + pos + 10, nullptr, 10);
+    if (pid == 0) return line("PASS", "Tracer check", "TracerPid = 0");
+    return line("FAIL", "Tracer check", "traced by pid " + std::to_string(pid));
+}
+
+// ---------------------------------------------------------------------------
+// 4. frida-server listening on its default port. Trivially bypassed by
+//    running it on another port; included because it is the most common
+//    check in the wild and shows why port checks alone are weak.
+// ---------------------------------------------------------------------------
+std::string checkFridaPort() {
+    int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd < 0) return line("SKIP", "frida-server port", "socket() failed");
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(27042);
+    inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+    int rc = connect(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+    int err = errno;
+    close(fd);
+    if (rc == 0) return line("FAIL", "frida-server port", "127.0.0.1:27042 accepts connections");
+    if (err == EACCES || err == EPERM) return line("SKIP", "frida-server port", "network permission denied");
+    return line("PASS", "frida-server port", "27042 closed");
+}
+
+// ---------------------------------------------------------------------------
+// 5. Inline hook / breakpoint at function entry (ARM64 only).
+//    Frida-style inline hooks overwrite the first instructions with a
+//    trampoline: B imm26, or LDR Xn, #lit + BR Xn, or BR Xn directly.
+//    BRK is a software breakpoint planted by a debugger.
+//    A few legitimate functions start with a branch (tail calls), so a hit
+//    is a signal to investigate, not proof.
+// ---------------------------------------------------------------------------
+#if defined(__aarch64__)
+const char* classifyPrologue(const void* fn) {
+    const auto* insn = static_cast<const uint32_t*>(fn);
+    uint32_t i0 = insn[0];
+    uint32_t i1 = insn[1];
+    if ((i0 & 0xFC000000u) == 0x14000000u) return "B imm26 trampoline";
+    if ((i0 & 0xFFFFFC1Fu) == 0xD61F0000u) return "BR Xn at entry";
+    if ((i0 & 0xFFE0001Fu) == 0xD4200000u) return "BRK breakpoint";
+    if ((i0 & 0xFF000000u) == 0x58000000u) {  // LDR Xn, #literal
+        uint32_t rt = i0 & 0x1Fu;
+        if ((i1 & 0xFFFFFC1Fu) == 0xD61F0000u && ((i1 >> 5) & 0x1Fu) == rt) return "LDR+BR trampoline";
+    }
+    return nullptr;
+}
+#endif
+
+std::string checkInlineHooks() {
+#if defined(__aarch64__)
+    struct Target { const char* lib; const char* sym; };
+    static const Target kTargets[] = {
+        {"libc.so", "open"},  {"libc.so", "openat"},  {"libc.so", "read"},
+        {"libc.so", "fopen"}, {"libc.so", "connect"}, {"libc.so", "strstr"},
+        {"libc.so", "ptrace"},
+    };
+    std::string hits;
+    int checked = 0;
+    for (const auto& t : kTargets) {
+        void* handle = dlopen(t.lib, RTLD_NOW | RTLD_NOLOAD);
+        if (!handle) continue;
+        void* fn = dlsym(handle, t.sym);
+        dlclose(handle);
+        if (!fn) continue;
+        ++checked;
+        if (const char* kind = classifyPrologue(fn)) {
+            hits += (hits.empty() ? "" : ", ") + std::string(t.sym) + " (" + kind + ")";
+        }
+    }
+    // Our own JNI entry point is a natural hook target too.
+    ++checked;
+    if (const char* kind = classifyPrologue(
+            reinterpret_cast<const void*>(&Java_io_github_guvencan_tamperlab_IntegrityChecks_nativeRunChecks))) {
+        hits += (hits.empty() ? "" : ", ") + std::string("nativeRunChecks (") + kind + ")";
+    }
+    if (!hits.empty()) return line("FAIL", "Inline hook scan", hits);
+    return line("PASS", "Inline hook scan", std::to_string(checked) + " function prologues look clean");
+#else
+    return line("SKIP", "Inline hook scan", "prologue patterns implemented for arm64 only");
+#endif
+}
+
+// ---------------------------------------------------------------------------
+// 6. Our own .text section in memory vs. the same bytes on disk.
+//    Catches in-memory patching of this library (including inline hooks
+//    anywhere in .text, not just at function entry). Requires the .so to be
+//    extracted on disk (useLegacyPackaging = true in build.gradle.kts).
+// ---------------------------------------------------------------------------
+struct LoadInfo { const char* name; uintptr_t bias; bool found; };
+
+int findBias(dl_phdr_info* info, size_t, void* data) {
+    auto* li = static_cast<LoadInfo*>(data);
+    if (info->dlpi_name && strcmp(info->dlpi_name, li->name) == 0) {
+        li->bias = info->dlpi_addr;
+        li->found = true;
+        return 1;
+    }
+    return 0;
+}
+
+std::string checkTextIntegrity() {
+    Dl_info dl{};
+    if (!dladdr(reinterpret_cast<void*>(&checkTextIntegrity), &dl) || !dl.dli_fname) {
+        return line("SKIP", ".text integrity", "dladdr failed");
+    }
+    std::string path = dl.dli_fname;
+    if (path.find("!/") != std::string::npos) {
+        return line("SKIP", ".text integrity", "library is mapped from inside the APK (enable useLegacyPackaging)");
+    }
+
+    LoadInfo li{dl.dli_fname, 0, false};
+    dl_iterate_phdr(findBias, &li);
+    if (!li.found) return line("SKIP", ".text integrity", "load bias not found");
+
+    std::string file;
+    if (!readFile(path.c_str(), file)) return line("SKIP", ".text integrity", "cannot read " + path);
+    if (file.size() < sizeof(ElfW(Ehdr))) return line("SKIP", ".text integrity", "file too small");
+
+    const auto* eh = reinterpret_cast<const ElfW(Ehdr)*>(file.data());
+    if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0) return line("SKIP", ".text integrity", "not an ELF file");
+    size_t shEnd = eh->e_shoff + static_cast<size_t>(eh->e_shnum) * sizeof(ElfW(Shdr));
+    if (eh->e_shoff == 0 || shEnd > file.size() || eh->e_shstrndx >= eh->e_shnum) {
+        return line("SKIP", ".text integrity", "section headers unavailable");
+    }
+    const auto* sh = reinterpret_cast<const ElfW(Shdr)*>(file.data() + eh->e_shoff);
+    const ElfW(Shdr)& strtab = sh[eh->e_shstrndx];
+    if (strtab.sh_offset + strtab.sh_size > file.size()) return line("SKIP", ".text integrity", "bad shstrtab");
+    const char* names = file.data() + strtab.sh_offset;
+
+    for (int i = 0; i < eh->e_shnum; ++i) {
+        if (sh[i].sh_name >= strtab.sh_size || strcmp(names + sh[i].sh_name, ".text") != 0) continue;
+        if (sh[i].sh_offset + sh[i].sh_size > file.size()) return line("SKIP", ".text integrity", "bad .text bounds");
+
+        const auto* disk = reinterpret_cast<const uint8_t*>(file.data() + sh[i].sh_offset);
+        const auto* mem = reinterpret_cast<const uint8_t*>(li.bias + sh[i].sh_addr);
+        size_t diffs = 0;
+        size_t first = 0;
+        for (size_t off = 0; off < sh[i].sh_size; ++off) {
+            if (disk[off] != mem[off]) {
+                if (diffs++ == 0) first = off;
+            }
+        }
+        if (diffs == 0) {
+            return line("PASS", ".text integrity", std::to_string(sh[i].sh_size) + " bytes match the file on disk");
+        }
+        char buf[96];
+        snprintf(buf, sizeof(buf), "%zu bytes differ, first at .text+0x%zx", diffs, first);
+        return line("FAIL", ".text integrity", buf);
+    }
+    return line("SKIP", ".text integrity", ".text section not found");
+}
+
+}  // namespace
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_guvencan_tamperlab_IntegrityChecks_nativeRunChecks(JNIEnv* env, jclass) {
+    std::vector<std::string> results = {
+        checkMaps(), checkThreads(), checkTracer(),
+        checkFridaPort(), checkInlineHooks(), checkTextIntegrity(),
+    };
+    std::string out;
+    for (const auto& r : results) {
+        LOGI("%s", r.c_str());
+        out += r + "\n";
+    }
+    return env->NewStringUTF(out.c_str());
+}
+
+```
+
+`app/src/main/java/io/github/guvencan/tamperlab/IntegrityChecks.kt`:
+
+```kt
+package io.github.guvencan.tamperlab
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import java.security.MessageDigest
+
+object IntegrityChecks {
+
+    enum class Status { PASS, FAIL, SKIP }
+
+    data class Result(val status: Status, val name: String, val detail: String)
+
+    init {
+        System.loadLibrary("integrity")
+    }
+
+    @JvmStatic
+    private external fun nativeRunChecks(): String
+
+    /** Runs every check. Call off the main thread. */
+    fun runAll(context: Context): List<Result> =
+        listOf(signingCertificate(context)) + parseNative(nativeRunChecks())
+
+    /**
+     * Compares the APK signing certificate with the value pinned at build time.
+     * Done in Kotlin for readability: PackageManager can be hooked to return a
+     * fake signature, which is exactly why real apps move this to native code
+     * and parse the APK signing block themselves.
+     */
+    private fun signingCertificate(context: Context): Result {
+        val name = "Signing certificate"
+        val actual = currentCertSha256(context)
+            ?: return Result(Status.SKIP, name, "could not read signing certificate")
+        val expected = BuildConfig.EXPECTED_CERT_SHA256
+        return when {
+            expected.isEmpty() -> Result(Status.SKIP, name, "not pinned; current SHA-256 = $actual")
+            expected == actual -> Result(Status.PASS, name, "matches pinned certificate")
+            else -> Result(Status.FAIL, name, "re-signed APK? got $actual")
+        }
+    }
+
+    @SuppressLint("PackageManagerGetSignatures")
+    @Suppress("DEPRECATION")
+    private fun currentCertSha256(context: Context): String? {
+        val pm = context.packageManager
+        val certBytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo?.apkContentsSigners?.firstOrNull()?.toByteArray()
+        } else {
+            pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+                .signatures?.firstOrNull()?.toByteArray()
+        }
+        return certBytes?.let { bytes ->
+            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        }
+    }
+
+    private fun parseNative(raw: String): List<Result> =
+        raw.lineSequence()
+            .filter { it.isNotBlank() }
+            .mapNotNull { line ->
+                val parts = line.split('|', limit = 3)
+                if (parts.size != 3) return@mapNotNull null
+                val status = runCatching { Status.valueOf(parts[0]) }.getOrDefault(Status.SKIP)
+                Result(status, parts[1], parts[2])
+            }
+            .toList()
+}
+
+```
+
+`app/src/main/java/io/github/guvencan/tamperlab/MainActivity.kt`:
+
+```kt
+package io.github.guvencan.tamperlab
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/** Single screen, no AndroidX: fewer dependencies means less noise in the demo. */
+class MainActivity : Activity() {
+
+    private lateinit var results: LinearLayout
+    private lateinit var runButton: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val pad = dp(16)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad * 2, pad, pad)
+        }
+        root.addView(TextView(this).apply {
+            text = "TamperLab"
+            textSize = 24f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        root.addView(TextView(this).apply {
+            text = "Hook and tamper detection checks. Attach Frida, a debugger or " +
+                "re-sign the APK and run again to see which checks notice."
+            setPadding(0, dp(4), 0, dp(12))
+        })
+        runButton = Button(this).apply {
+            text = "Run checks"
+            setOnClickListener { runChecks() }
+        }
+        root.addView(runButton)
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(results)
+
+        setContentView(ScrollView(this).apply { addView(root) })
+        runChecks()
+    }
+
+    private fun runChecks() {
+        runButton.isEnabled = false
+        Thread {
+            val list = IntegrityChecks.runAll(applicationContext)
+            runOnUiThread {
+                render(list)
+                runButton.isEnabled = true
+            }
+        }.start()
+    }
+
+    private fun render(list: List<IntegrityChecks.Result>) {
+        results.removeAllViews()
+        for (r in list) {
+            val color = when (r.status) {
+                IntegrityChecks.Status.PASS -> Color.rgb(46, 125, 50)
+                IntegrityChecks.Status.FAIL -> Color.rgb(198, 40, 40)
+                IntegrityChecks.Status.SKIP -> Color.rgb(117, 117, 117)
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(10), 0, 0)
+            }
+            row.addView(TextView(this).apply {
+                text = r.status.name
+                setTextColor(color)
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.START
+                minWidth = dp(56)
+            })
+            row.addView(TextView(this).apply {
+                text = "${r.name}\n${r.detail}"
+                setPadding(dp(8), 0, 0, 0)
+            })
+            results.addView(row)
+        }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+}
+
+```
+
+`build.gradle.kts`:
+
+```kts
+plugins {
+    id("com.android.application") version "8.7.3" apply false
+    id("org.jetbrains.kotlin.android") version "2.1.0" apply false
+}
+
+```
+
+`gradle.properties`:
+
+```properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+
+```
+
+`gradle/wrapper/gradle-wrapper.properties`:
+
+```properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.13-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+```
+
+`gradlew`:
+
+```
+#!/bin/sh
+
+#
+# Copyright © 2015-2021 the original authors.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+##############################################################################
+#
+#   Gradle start up script for POSIX generated by Gradle.
+#
+#   Important for running:
+#
+#   (1) You need a POSIX-compliant shell to run this script. If your /bin/sh is
+#       noncompliant, but you have some other compliant shell such as ksh or
+#       bash, then to run this script, type that shell name before the whole
+#       command line, like:
+#
+#           ksh Gradle
+#
+#       Busybox and similar reduced shells will NOT work, because this script
+#       requires all of these POSIX shell features:
+#         * functions;
+#         * expansions «$var», «${var}», «${var:-default}», «${var+SET}»,
+#           «${var#prefix}», «${var%suffix}», and «$( cmd )»;
+#         * compound commands having a testable exit status, especially «case»;
+#         * various built-in commands including «command», «set», and «ulimit».
+#
+#   Important for patching:
+#
+#   (2) This script targets any POSIX shell, so it avoids extensions provided
+#       by Bash, Ksh, etc; in particular arrays are avoided.
+#
+#       The "traditional" practice of packing multiple parameters into a
+#       space-separated string is a well documented source of bugs and security
+#       problems, so this is (mostly) avoided, by progressively accumulating
+#       options in "$@", and eventually passing that to Java.
+#
+#       Where the inherited environment variables (DEFAULT_JVM_OPTS, JAVA_OPTS,
+#       and GRADLE_OPTS) rely on word-splitting, this is performed explicitly;
+#       see the in-line comments for details.
+#
+#       There are tweaks for specific operating systems such as AIX, CygWin,
+#       Darwin, MinGW, and NonStop.
+#
+#   (3) This script is generated from the Groovy template
+#       https://github.com/gradle/gradle/blob/HEAD/platforms/jvm/plugins-application/src/main/resources/org/gradle/api/internal/plugins/unixStartScript.txt
+#       within the Gradle project.
+#
+#       You can find Gradle at https://github.com/gradle/gradle/.
+#
+##############################################################################
+
+# Attempt to set APP_HOME
+
+# Resolve links: $0 may be a link
+app_path=$0
+
+# Need this for daisy-chained symlinks.
+while
+    APP_HOME=${app_path%"${app_path##*/}"}  # leaves a trailing /; empty if no leading path
+    [ -h "$app_path" ]
+do
+    ls=$( ls -ld "$app_path" )
+    link=${ls#*' -> '}
+    case $link in             #(
+      /*)   app_path=$link ;; #(
+      *)    app_path=$APP_HOME$link ;;
+    esac
+done
+
+# This is normally unused
+# shellcheck disable=SC2034
+APP_BASE_NAME=${0##*/}
+# Discard cd standard output in case $CDPATH is set (https://github.com/gradle/gradle/issues/25036)
+APP_HOME=$( cd -P "${APP_HOME:-./}" > /dev/null && printf '%s\n' "$PWD" ) || exit
+
+# Use the maximum available, or set MAX_FD != -1 to use that value.
+MAX_FD=maximum
+
+warn () {
+    echo "$*"
+} >&2
+
+die () {
+    echo
+    echo "$*"
+    echo
+    exit 1
+} >&2
+
+# OS specific support (must be 'true' or 'false').
+cygwin=false
+msys=false
+darwin=false
+nonstop=false
+case "$( uname )" in                #(
+  CYGWIN* )         cygwin=true  ;; #(
+  Darwin* )         darwin=true  ;; #(
+  MSYS* | MINGW* )  msys=true    ;; #(
+  NONSTOP* )        nonstop=true ;;
+esac
+
+CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
+
+
+# Determine the Java command to use to start the JVM.
+if [ -n "$JAVA_HOME" ] ; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
+        # IBM's JDK on AIX uses strange locations for the executables
+        JAVACMD=$JAVA_HOME/jre/sh/java
+    else
+        JAVACMD=$JAVA_HOME/bin/java
+    fi
+    if [ ! -x "$JAVACMD" ] ; then
+        die "ERROR: JAVA_HOME is set to an invalid directory: $JAVA_HOME
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+else
+    JAVACMD=java
+    if ! command -v java >/dev/null 2>&1
+    then
+        die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+fi
+
+# Increase the maximum file descriptors if we can.
+if ! "$cygwin" && ! "$darwin" && ! "$nonstop" ; then
+    case $MAX_FD in #(
+      max*)
+        # In POSIX sh, ulimit -H is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        MAX_FD=$( ulimit -H -n ) ||
+            warn "Could not query maximum file descriptor limit"
+    esac
+    case $MAX_FD in  #(
+      '' | soft) :;; #(
+      *)
+        # In POSIX sh, ulimit -n is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        ulimit -n "$MAX_FD" ||
+            warn "Could not set maximum file descriptor limit to $MAX_FD"
+    esac
+fi
+
+# Collect all arguments for the java command, stacking in reverse order:
+#   * args from the command line
+#   * the main class name
+#   * -classpath
+#   * -D...appname settings
+#   * --module-path (only if needed)
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and GRADLE_OPTS environment variables.
+
+# For Cygwin or MSYS, switch paths to Windows format before running java
+if "$cygwin" || "$msys" ; then
+    APP_HOME=$( cygpath --path --mixed "$APP_HOME" )
+    CLASSPATH=$( cygpath --path --mixed "$CLASSPATH" )
+
+    JAVACMD=$( cygpath --unix "$JAVACMD" )
+
+    # Now convert the arguments - kludge to limit ourselves to /bin/sh
+    for arg do
+        if
+            case $arg in                                #(
+              -*)   false ;;                            # don't mess with options #(
+              /?*)  t=${arg#/} t=/${t%%/*}              # looks like a POSIX filepath
+                    [ -e "$t" ] ;;                      #(
+              *)    false ;;
+            esac
+        then
+            arg=$( cygpath --path --ignore --mixed "$arg" )
+        fi
+        # Roll the args list around exactly as many times as the number of
+        # args, so each arg winds up back in the position where it started, but
+        # possibly modified.
+        #
+        # NB: a `for` loop captures its iteration list before it begins, so
+        # changing the positional parameters here affects neither the number of
+        # iterations, nor the values presented in `arg`.
+        shift                   # remove old arg
+        set -- "$@" "$arg"      # push replacement arg
+    done
+fi
+
+
+# Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
+
+# Collect all arguments for the java command:
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and optsEnvironmentVar are not allowed to contain shell fragments,
+#     and any embedded shellness will be escaped.
+#   * For example: A user cannot expect ${Hostname} to be expanded, as it is an environment variable and will be
+#     treated as '${Hostname}' itself on the command line.
+
+set -- \
+        "-Dorg.gradle.appname=$APP_BASE_NAME" \
+        -classpath "$CLASSPATH" \
+        org.gradle.wrapper.GradleWrapperMain \
+        "$@"
+
+# Stop when "xargs" is not available.
+if ! command -v xargs >/dev/null 2>&1
+then
+    die "xargs is not available"
+fi
+
+# Use "xargs" to parse quoted args.
+#
+# With -n1 it outputs one arg per line, with the quotes and backslashes removed.
+#
+# In Bash we could simply go:
+#
+#   readarray ARGS < <( xargs -n1 <<<"$var" ) &&
+#   set -- "${ARGS[@]}" "$@"
+#
+# but POSIX shell has neither arrays nor command substitution, so instead we
+# post-process each arg (as a line of input to sed) to backslash-escape any
+# character that might be a shell metacharacter, then use eval to reverse
+# that process (while maintaining the separation between arguments), and wrap
+# the whole thing up as a single "set" statement.
+#
+# This will of course break if any of these variables contains a newline or
+# an unmatched quote.
+#
+
+eval "set -- $(
+        printf '%s\n' "$DEFAULT_JVM_OPTS $JAVA_OPTS $GRADLE_OPTS" |
+        xargs -n1 |
+        sed ' s~[^-[:alnum:]+,./:=@_]~\\&~g; ' |
+        tr '\n' ' '
+    )" '"$@"'
+
+exec "$JAVACMD" "$@"
+
+```
+
+`gradlew.bat`:
+
+```bat
+@rem
+@rem Copyright 2015 the original author or authors.
+@rem
+@rem Licensed under the Apache License, Version 2.0 (the "License");
+@rem you may not use this file except in compliance with the License.
+@rem You may obtain a copy of the License at
+@rem
+@rem      https://www.apache.org/licenses/LICENSE-2.0
+@rem
+@rem Unless required by applicable law or agreed to in writing, software
+@rem distributed under the License is distributed on an "AS IS" BASIS,
+@rem WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+@rem See the License for the specific language governing permissions and
+@rem limitations under the License.
+@rem
+@rem SPDX-License-Identifier: Apache-2.0
+@rem
+
+@if "%DEBUG%"=="" @echo off
+@rem ##########################################################################
+@rem
+@rem  Gradle startup script for Windows
+@rem
+@rem ##########################################################################
+
+@rem Set local scope for the variables with windows NT shell
+if "%OS%"=="Windows_NT" setlocal
+
+set DIRNAME=%~dp0
+if "%DIRNAME%"=="" set DIRNAME=.
+@rem This is normally unused
+set APP_BASE_NAME=%~n0
+set APP_HOME=%DIRNAME%
+
+@rem Resolve any "." and ".." in APP_HOME to make it shorter.
+for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
+
+@rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
+
+@rem Find java.exe
+if defined JAVA_HOME goto findJavaFromJavaHome
+
+set JAVA_EXE=java.exe
+%JAVA_EXE% -version >NUL 2>&1
+if %ERRORLEVEL% equ 0 goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH. 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+goto fail
+
+:findJavaFromJavaHome
+set JAVA_HOME=%JAVA_HOME:"=%
+set JAVA_EXE=%JAVA_HOME%/bin/java.exe
+
+if exist "%JAVA_EXE%" goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME% 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+goto fail
+
+:execute
+@rem Setup the command line
+
+set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
+
+
+@rem Execute Gradle
+"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
+
+:end
+@rem End local scope for the variables with windows NT shell
+if %ERRORLEVEL% equ 0 goto mainEnd
+
+:fail
+rem Set variable GRADLE_EXIT_CONSOLE if you need the _script_ return code instead of
+rem the _cmd.exe /c_ return code!
+set EXIT_CODE=%ERRORLEVEL%
+if %EXIT_CODE% equ 0 set EXIT_CODE=1
+if not ""=="%GRADLE_EXIT_CONSOLE%" exit %EXIT_CODE%
+exit /b %EXIT_CODE%
+
+:mainEnd
+if "%OS%"=="Windows_NT" endlocal
+
+:omega
+
+```
+
+`settings.gradle.kts`:
+
+```kts
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "android-tamper-lab"
+include(":app")
+
+```
