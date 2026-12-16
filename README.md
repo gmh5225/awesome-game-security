@@ -1087,6 +1087,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/AngeloAscheri/mario-tennis-fever-recomp [Static recompilation of Mario Tennis Fever (Nintendo Switch 2) into a native PC program, showcasing advanced binary translation and reverse-engineering techniques]
 - https://github.com/ironsniper1/izzys-quest-decomp [Source-level Win16 decompilation of Izzy's Quest for Olympic Gold into portable C99 with Windows 10/11 port, script toolchain, and regression tests—BYO game assets]
 - https://github.com/imjustadudegamer/Provenance-Elite-Force-II-decomp-Android-linux [Unofficial Android/Linux port of Star Trek: Voyager — Elite Force II (de-MOHAAd id Tech 3, GLES 3.2/Vulkan); no game data]
+- https://github.com/idontwannabe520/X-B-HD-android-port [An unofficial static recompilation port of X-Blades HD to 64-bit Android with x86-to-ARM lifting tools, regcache optimizations, and dxvk-native Vulkan patches.]
 - https://github.com/aspctt/scvk [Native Vulkan renderer DLL for SimCity 4 that replaces the legacy DirectX 7 path via the GZCOM plugin driver interface]
 - https://github.com/ling71671/open-reverselab [Agent-native RE lab with knowledge base, 100+ MCP tools, and APK/PE/game-cheating analysis workflows]
 - https://github.com/isneoz1/revelix [MCP, CLI, and web RE platform with bundled Ghidra decompiler (WASM), 135 tools, and multi-format binary analysis for agent-driven reversing]
@@ -5076,6 +5077,8 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [Source Engine serverside anti-cheat plugin. (CS:S, CS:GO, CS:P, TF2)](https://github.com/kanekikun420/NoCheatZ-3)
 
 > Open Source Anti Cheat System
+- https://github.com/adelasia/obscura [An open-source DayZ anti-cheat mod that counters texture LOD-bias abuse by keeping an invisible fullscreen overlay that turns solid white if coarse mipmaps are selected.]
+- https://github.com/lostluben/mb_anticheat [An open-source Garry's Mod server-side anti-cheat with client-side evidence tools, screenshot capturing, file extraction, and server-side aim analysis.]
 - https://github.com/ardazgn/netguard [Static security scanner for FiveM Lua resources.]
 - https://github.com/EverVerity/AtlasAC [Zero-trace desktop anti-cheat scanner.]
 - https://github.com/EverVerity/AtlasAC-Mobile [On-device Android anti-cheat scanner.]
