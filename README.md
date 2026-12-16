@@ -1894,6 +1894,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/rathorekrishna401-NeuroVoid/ApexSU [Hardened KernelSU fork with Rust userspace, stealth hardening, and reduced attack surface for Android 12+]
 - https://github.com/gmh5225/KernelSU-4.4 [Adapted for Linux Kernel 4.4 + Google GCC 4.9]
 - https://github.com/BuSung-dev/Root-My-Galaxy [One-click KernelSU installer for supported Samsung Galaxy firmware via CVE-2026-43499]
+- https://github.com/HazY-Codes/UmamiRoot [In-memory temporary root orchestrator for Samsung devices built on UniRoot and KernelSU/KernelSU-Next to manage runtime LKM loading while keeping Knox intact]
 - https://github.com/tbc0309/KPA-Root [Bootloader unlock, Magisk root, and restore toolkit for the KONKR Pocket Advance gaming handheld with integrity-module support]
 - https://github.com/yingyangdao/honor-v10-lab [Documented Honor V10 (EMUI 9) root lab: SWTP bootloader unlock, Magisk 20.1, EdXposed, Frida Gadget workaround for Huawei SELinux limits, tcpdump, and reusable scripts]
 - https://github.com/YuanZ1949/oppo-r9sk-root [Documented OPPO R9sk (Android 6.0.1) root path: 9008 EDL, BL unlock, Magisk 23.0, MagiskHide, and ColorOS install-gate bypass with evidence chain]
