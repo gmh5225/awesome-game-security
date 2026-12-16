@@ -1,0 +1,1047 @@
+Project Path: arc_albertbogusz_eac-flake_8bpvodws
+
+Source Tree:
+
+```txt
+arc_albertbogusz_eac-flake_8bpvodws
+├── LICENSE
+├── README.md
+├── flake.lock
+├── flake.nix
+├── modules
+│   ├── boot.nix
+│   ├── default.nix
+│   └── easyanticheat-eos.nix
+├── packages
+│   ├── cachyos-eac-signing-key.nix
+│   ├── default.nix
+│   ├── easyanticheat-eos.nix
+│   ├── linux-cachyos-eac-bin.nix
+│   └── systemd-boot-cachyos-eac-bin.nix
+├── sources.json
+└── update.sh
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Albert Bogusz
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# EAC Flake
+
+Provides [NixOS](https://nixos.org) options to play [Easy Anti-Cheat Linux v2](https://onlineservices.epicgames.com/news/introducing-easy-anti-cheat-linux-v2) games using [CachyOS](https://cachyos.org)'s signed kernel and bootloader.
+
+## Usage
+
+> [!WARNING]
+> The official Nix package doesn't support Git's SHA-256 object format yet ([#9980](https://github.com/NixOS/nix/issues/9980)), which this repo uses. For now, it is easiest to switch to [Lix 2.97-pre](https://search.nixos.org/packages#show=lixPackageSets.git.lix) (where this is fixed) by setting `nix.package = pkgs.lixPackageSets.git.lix;` and rebuilding before continuing.
+
+1. Add this flake to your `inputs`:
+
+   ```nix
+   eac-flake = {
+     url = "git+https://codeberg.org/bogusz/eac-flake?shallow=1";
+     inputs.nixpkgs.follows = "nixpkgs";
+   };
+   ```
+
+2. Import the module, allow the unfree `easyanticheat-eos` package, and enable the boot entry creation:
+
+   ```nix
+   {
+     imports = [ inputs.eac-flake.nixosModules.default ];
+
+     # or use `nixpkgs.config.allowUnfree`
+     nixpkgs.config.allowUnfreePredicate = pkg: lib.getName pkg == "easyanticheat-eos";
+
+     boot.eac.enable = true;
+   }
+   ```
+
+   If you're handling the required boot setup yourself and only want the EAC service, use `services.easyanticheat-eos.enable` instead of `boot.eac.enable` and skip the following steps.
+
+   Boot entry generation requires the [Limine](https://github.com/Limine-Bootloader/Limine) bootloader with `boot.loader.limine.secureBoot.enable` set to `true` and no out-of-tree kernel modules while gaming. Any listed in `boot.extraModulePackages` are left out of the EAC entry as they're not CachyOS-signed. This includes NVIDIA's proprietary or open kernel modules, so NVIDIA GPUs won't work.
+
+3. Set up Secure Boot. EAC v2 requires a key Epic trusts (this flake uses CachyOS's) to be enrolled in your firmware. You also need your own `sbctl` keys: Limine's files are signed with them, and they're what allows CachyOS's key to be added. If you don't have any, the module creates them on the first rebuild (it turns on `boot.loader.limine.secureBoot.autoGenerateKeys` for you). Both need to be enrolled:
+
+   - **No `sbctl` keys yet** (`/var/lib/sbctl/keys` doesn't exist): To enroll during the first rebuild, set `boot.loader.limine.secureBoot.autoEnrollKeys.enable = true` and put your firmware into **Setup Mode** before rebuilding. Your keys are enrolled alongside Microsoft's, your hardware maker's, and CachyOS's. This is only tried once and a failure doesn't stop the rebuild, so watch the rebuild output for `sbctl` errors. Then reboot and check that `sbctl status` shows "Setup Mode" as "Disabled". If it didn't work, use the option below.
+
+   - **Otherwise** (you skipped auto-enroll, it failed, or you already have keys): After rebuilding, run `sudo eac-enroll-keys` ([installed by this flake](modules/boot.nix#L117)). If your keys are already enrolled in the firmware, it only adds CachyOS's key. If the first rebuild created your keys and they weren't auto-enrolled, put your firmware into **Setup Mode** before running it.
+
+   Then turn Secure Boot **on** in your firmware settings if it isn't already.
+
+4. Either reboot and pick the "NixOS (EAC)" entry in the boot menu, or run `sudo eac-reboot` ([installed by this flake](modules/boot.nix#L149)) to restart straight into it. This is your same system, but booted with the signed kernel (with the required security settings) and the EAC service enabled.
+
+5. Once in the entry, protected games should launch with a compatible launcher (e.g. using [Heroic Games Launcher](https://search.nixos.org/packages#show=heroic) or [Epic Games Launcher](https://search.nixos.org/packages#show=epic-games-launcher) from Nixpkgs).
+
+> [!NOTE]
+>
+> - You can't rebuild and switch while booted into the EAC entry. Either boot in your normal entry and rebuild or use `nixos-rebuild boot` within the EAC entry and reboot.
+> - The EAC service (`easyanticheat_eos.socket` and `easyanticheat_eos.service`) only runs in the EAC boot entry and not in your regular boot. The service only starts when a game connects. Before starting, it records the uid of users who can run protected games in `/var/lib/easyanticheat_eos/authorizedusers/`.
+
+### How It Boots
+
+EAC v2 checks the entire boot chain, not just the kernel, so the bootloader has to be CachyOS-signed too. CachyOS doesn't sign Limine, but does sign systemd-boot. Chainloading it from Limine doesn't work, since Limine would still be part of the chain. So the EAC boot entry instead restarts your computer straight into systemd-boot (through its own firmware boot entry), which then starts the EAC kernel.
+
+## Options
+
+Under `boot.eac`:
+
+| Option   | What it does                                        | Default  |
+| -------- | --------------------------------------------------- | -------- |
+| `enable` | Add the EAC boot entry                              | `false`  |
+| `kernel` | `x86_64`, `x86_64-v3`, `x86_64-v4` or `znver4`      | `x86_64` |
+| `config` | Extra NixOS options that apply only to the EAC boot | `{ }`    |
+
+Under `services.easyanticheat-eos`:
+
+| Option            | What it does                                | Default          |
+| ----------------- | ------------------------------------------- | ---------------- |
+| `enable`          | Enable the EAC service                      | `false`          |
+| `package`         | The `easyanticheat-eos` package to run      | this flake's     |
+| `authorizedUsers` | Users allowed to launch EAC-protected games | all normal users |
+
+## Packages
+
+This flake also provides an overlay. If you want the [packaged binaries](packages/default.nix) in your `pkgs` (e.g. `linuxPackages_cachyos-eac` or `linuxPackages_cachyos-eac-x86_64-v3`), add it to your NixOS configuration:
+
+```nix
+{
+  nixpkgs.overlays = [ inputs.eac-flake.overlays.default ];
+}
+```
+
+The overlay is optional and not needed for the module options to work.
+
+## Uninstalling
+
+1. Remove the module import and its options (`boot.eac`, `services.easyanticheat-eos`), plus the `allowUnfreePredicate` and overlay if you added them only for this flake.
+2. Rebuild and switch from your normal entry. If you're in the EAC entry, use `nixos-rebuild boot` and reboot into your normal entry instead.
+3. Clean up by hand what the module left behind:
+   - Remove `/var/lib/easyanticheat_eos/`.
+   - Delete the `NixOS (EAC)` firmware boot entry: find its number with `efibootmgr`, then run `sudo efibootmgr -b XXXX -B` (e.g. `-b 0005`). Or use your firmware settings.
+   - Remove `EFI/nixos-eac/` and `loader/entries/eac.conf` from your EFI partition, and `loader/loader.conf` unless you also use systemd-boot.
+   - If you enrolled keys, remove `/var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der` so later `sbctl enroll-keys --custom` runs don't enroll it again. This doesn't remove the certificate from your firmware; do that through your firmware's key management if you want. Don't delete your own sbctl keys or clear all Secure Boot keys.
+
+## Updating
+
+All downloads are locked to exact versions and hashes in [`sources.json`](sources.json), and a [daily workflow](.forgejo/workflows/update.yaml#L5) updates them automatically by running [`update.sh`](update.sh). Older CachyOS packages are fetched from [archive.cachyos.org](https://archive.cachyos.org) if they've been removed from the main mirrors. Epic doesn't offer versioned downloads or an archive, so the EAC binary is pinned by hash only: if Epic replaces it and this repo isn't updated yet, builds that need to download it again fail with a hash mismatch until the next update. If a game asks for to set up the service (cancel the prompt) or your rebuild hits that error for `easyanticheat_eos_setup`, update to this flake's latest commit and rebuild. To update by hand:
+
+```sh
+nix run .#update
+```
+
+## License
+
+Released under the [MIT License](LICENSE).
+
+```
+
+`flake.lock`:
+
+```lock
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1797024251,
+        "narHash": "sha256-xAEEzGwcA8fmOi+Ru9FYV3NxOk5dY4TaR9F99weRPB4=",
+        "rev": "5845f98838c97f955775009bea141c8e442b692c",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1140914.5845f98838c9/nixexprs.tar.zst?lastModified=1797024251&rev=5845f98838c97f955775009bea141c8e442b692c"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
+
+```
+
+`flake.nix`:
+
+```nix
+{
+  description = "Play Easy Anti-Cheat Linux v2 games on NixOS";
+
+  inputs.nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
+
+  outputs =
+    {
+      nixpkgs,
+      ...
+    }:
+    let
+      system = "x86_64-linux";
+      inherit (nixpkgs) lib;
+      pkgs = nixpkgs.legacyPackages.${system};
+    in
+    {
+      nixosModules.default = ./modules;
+      overlays.default = final: _: import ./packages final;
+      formatter.${system} = pkgs.nixfmt-tree;
+
+      apps.${system}.update = {
+        type = "app";
+        meta.description = "Repins sources.json to what Epic and CachyOS currently serve";
+
+        program = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "update";
+            runtimeInputs = with pkgs; [
+              binutils
+              coreutils
+              curl
+              gawk
+              gnused
+              gnutar
+              jq
+              zstd
+            ];
+            text = builtins.readFile ./update.sh;
+          }
+        );
+      };
+    };
+}
+
+```
+
+`modules/boot.nix`:
+
+```nix
+{
+  config,
+  extendModules,
+  lib,
+  eacPackages,
+  options,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.boot.eac;
+
+  eacSystem = extendModules {
+    modules = [
+      {
+        services.easyanticheat-eos.enable = lib.mkDefault true;
+        security.lsm = [ "lockdown" ];
+
+        boot = {
+          eac.isEacSystem = true;
+
+          kernelPackages = lib.mkForce (
+            with eacPackages;
+            {
+              x86_64 = linuxPackages_cachyos-eac;
+              x86_64-v3 = linuxPackages_cachyos-eac-x86_64-v3;
+              x86_64-v4 = linuxPackages_cachyos-eac-x86_64-v4;
+              znver4 = linuxPackages_cachyos-eac-znver4;
+            }
+            .${cfg.kernel}
+          );
+
+          # checked on game startup
+          kernelParams = [
+            "lockdown=integrity"
+            "intel_iommu=on" # harmless on AMD
+            "iommu.passthrough=0"
+            "sysctl.kernel.kexec_load_disabled=1"
+          ];
+
+          # unsigned, so lockdown refuses to load them
+          extraModulePackages = lib.mkForce [ ];
+        };
+      }
+      cfg.config
+    ];
+  };
+
+  label = "NixOS (EAC)";
+
+  bootNum = ''
+    boot_num() {
+      efibootmgr | sed -n 's/^Boot\(....\)\*\? ${label}\t.*/\1/p'
+    }
+  '';
+
+  installCA = ''
+    install -Dm644 ${eacPackages.cachyos-eac-signing-key}/cachyos-eac-ca.der /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+
+    # kernel marks these immutable on every boot and sbctl refuses to enroll until they aren't
+    # some may not exist (e.g. no PK in Setup Mode), sbctl's own check catches any real failure
+    chattr -i /sys/firmware/efi/efivars/{PK,KEK,db}-* 2>/dev/null || true
+  '';
+in
+{
+  options.boot.eac = {
+    enable = lib.mkEnableOption "a separate boot entry for Easy Anti-Cheat Linux v2: this system on CachyOS's signed EAC kernel, booted through CachyOS's signed systemd-boot, with the service and Epic's kernel parameters";
+
+    kernel = lib.mkOption {
+      type = lib.types.enum [
+        "x86_64"
+        "x86_64-v3"
+        "x86_64-v4"
+        "znver4"
+      ];
+      default = "x86_64";
+      description = "Which build of CachyOS's EAC kernel to boot. Non-`x86_64` needs a supporting CPU.";
+    };
+
+    config = lib.mkOption {
+      type = lib.types.deferredModule;
+      default = { };
+      example = lib.literalExpression ''
+        { services.easyanticheat-eos.authorizedUsers = [ "albert" ]; }
+      '';
+      description = "Extra configuration for the EAC boot entry.";
+    };
+
+    isEacSystem = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      internal = true;
+      description = "Whether this is the EAC boot's own evaluation.";
+    };
+  };
+
+  config = lib.mkMerge [
+    (lib.mkIf cfg.enable {
+      system.switch.inhibitors.easyanticheat-eos = lib.boolToString cfg.isEacSystem;
+    })
+
+    (lib.mkIf (cfg.enable && !cfg.isEacSystem) {
+      assertions = [
+        {
+          assertion = config.boot.loader.limine.enable;
+          message = "boot.eac: only Limine is supported, but boot.loader.limine.enable is false.";
+        }
+        {
+          assertion = config.boot.loader.limine.secureBoot.enable;
+          message = "boot.eac: EAC requires Secure Boot, so `boot.loader.limine.secureBoot.enable` must be on for Limine to boot with it.";
+        }
+        {
+          assertion = lib.elem "bpf" eacSystem.config.security.lsm;
+          message = "boot.eac: EAC requires the BPF LSM, but `security.lsm` doesn't include bpf.";
+        }
+        {
+          assertion = eacSystem.config.boot.initrd.secrets == { };
+          # indented so lines up with "- " bullets and closing `''` on same line to avoid a trailing newline in error msg
+          message = ''
+            boot.eac: the EAC entry can't include `boot.initrd.secrets`, since its initrd is copied from the store as is.
+              If it can boot without them, set `boot.eac.config = { boot.initrd.secrets = lib.mkForce { }; };`.'';
+        }
+      ];
+
+      environment.systemPackages = [
+        (pkgs.writeShellApplication {
+          name = "eac-enroll-keys";
+
+          runtimeInputs = with pkgs; [
+            coreutils
+            e2fsprogs
+            jq
+            sbctl
+          ];
+
+          text = ''
+            setup_mode=false
+            sbctl status --json | jq -e .setup_mode > /dev/null && setup_mode=true
+
+            if ! $setup_mode && [[ $(sbctl list-enrolled-keys) == *'CachyOS EAC CA'* ]]; then
+              echo "CachyOS's key is already enrolled"
+              exit 0
+            fi
+
+            if [ ! -d /var/lib/sbctl/keys ]; then
+              if $setup_mode; then
+                sbctl create-keys
+              else
+                # outside Setup Mode, the firmware only takes a db update signed by an enrolled KEK, so sbctl's keys must be already present
+                echo "Secure Boot isn't in Setup Mode and there are no sbctl keys; put it into Setup Mode and run this again" >&2
+                exit 1
+              fi
+            fi
+
+            ${installCA}
+
+            if $setup_mode; then
+              sbctl enroll-keys --microsoft --firmware-builtin --custom "$@"
+            else
+              sbctl enroll-keys --append --partial db --custom "$@"
+            fi
+          '';
+        })
+        (pkgs.writeShellApplication {
+          name = "eac-reboot";
+
+          runtimeInputs = with pkgs; [
+            efibootmgr
+            gnused
+            systemd
+          ];
+
+          text = ''
+            ${bootNum}
+            num=$(boot_num)
+            [ -n "$num" ] || { echo "no '${label}' firmware entry" >&2; exit 1; }
+            efibootmgr --quiet --bootnext "$num"
+            systemctl reboot
+          '';
+        })
+      ];
+
+      boot.loader.limine = {
+        secureBoot = {
+          # bootloader installer fails without keys
+          autoGenerateKeys = lib.mkDefault true;
+
+          # Limine only auto-enrolls when it generates the keys, so put the CA in place first
+          sbctl = pkgs.writeShellApplication {
+            name = "sbctl";
+
+            runtimeInputs = with pkgs; [
+              coreutils
+              e2fsprogs
+              sbctl
+            ];
+
+            text = ''
+              if [ "''${1:-}" = enroll-keys ]; then
+                ${installCA}
+              fi
+              exec sbctl "$@"
+            '';
+          };
+
+          autoEnrollKeys.extraArgs =
+            options.boot.loader.limine.secureBoot.autoEnrollKeys.extraArgs.default
+            ++ [ "--custom" ];
+
+          # already signed by CachyOS, and EAC rejects a second signature
+          signAdditionalFiles.skip = [
+            "EFI/nixos-eac/systemd-bootx64.efi"
+            "EFI/nixos-eac/bzImage.efi"
+          ];
+        };
+
+        additionalFiles =
+          let
+            toplevel = eacSystem.config.system.build.toplevel;
+            entry = "eac.conf";
+          in
+          {
+            "EFI/nixos-eac/bzImage.efi" = "${toplevel}/kernel";
+            "EFI/nixos-eac/initrd.efi" = "${toplevel}/initrd";
+            "EFI/nixos-eac/systemd-bootx64.efi" =
+              "${eacPackages.systemd-boot-cachyos-eac-bin}/systemd-bootx64.efi";
+
+            "loader/entries/${entry}" = pkgs.writeText entry ''
+              title ${label}
+              linux /EFI/nixos-eac/bzImage.efi
+              initrd /EFI/nixos-eac/initrd.efi
+              options init=${toplevel}/init ${toString eacSystem.config.boot.kernelParams}
+            '';
+
+            "loader/loader.conf" = pkgs.writeText "loader.conf" ''
+              default ${entry}
+              timeout 0
+              editor no
+            '';
+          };
+
+        # mirrors the comment Limine's installer writes (minus the generation and build time)
+        extraEntries =
+          let
+            inherit (eacSystem.config.system) nixos;
+          in
+          ''
+            /${label}
+              protocol: efi_boot_entry
+              entry: ${label}
+              comment: ${nixos.distroName} ${nixos.codeName} ${nixos.label} (Linux ${eacSystem.config.boot.kernelPackages.kernel.modDirVersion})
+          '';
+
+        extraInstallCommands = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "install-eac-boot";
+
+            runtimeInputs = with pkgs; [
+              efibootmgr
+              gnused
+              util-linux
+            ];
+
+            text = ''
+              # no efivars, e.g. nixos-install in a chroot
+              [ -d /sys/firmware/efi/efivars ] || exit 0
+
+              ${bootNum}
+
+              if [ -z "$(boot_num)" ]; then
+                part=$(findmnt -no SOURCE ${config.boot.loader.efi.efiSysMountPoint})
+                efibootmgr --quiet --create-only \
+                  --disk "/dev/$(lsblk -no PKNAME "$part")" \
+                  --part "$(lsblk -no PARTN "$part")" \
+                  --label '${label}' --loader '\EFI\nixos-eac\systemd-bootx64.efi'
+              fi
+
+              # Limine's efi_boot_entry only looks in BootOrder; go last so Limine stays first
+              num=$(boot_num)
+              order=$(efibootmgr | sed -n 's/^BootOrder: //p')
+              if [[ ",$order," != *",$num,"* ]]; then
+                efibootmgr --quiet --bootorder "$order,$num"
+              fi
+            '';
+          }
+        );
+      };
+    })
+  ];
+}
+
+```
+
+`modules/default.nix`:
+
+```nix
+{
+  pkgs,
+  ...
+}:
+{
+  _module.args.eacPackages = import ../packages pkgs;
+
+  imports = [
+    ./boot.nix
+    ./easyanticheat-eos.nix
+  ];
+}
+
+```
+
+`modules/easyanticheat-eos.nix`:
+
+```nix
+{
+  config,
+  lib,
+  eacPackages,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.services.easyanticheat-eos;
+in
+{
+  options.services.easyanticheat-eos = {
+    enable = lib.mkEnableOption "the Easy Anti-Cheat (Epic Online Services) service";
+
+    package = lib.mkPackageOption eacPackages "easyanticheat-eos" { };
+
+    authorizedUsers = lib.mkOption {
+      type = with lib.types; listOf str;
+      default = lib.attrNames (lib.filterAttrs (_: user: user.isNormalUser) config.users.users);
+      defaultText = lib.literalMD "all normal users";
+      description = "Users allowed to launch protected games.";
+    };
+  };
+
+  config = lib.mkIf cfg.enable {
+    # derived from units embedded in binary from `strings`
+    systemd.sockets.easyanticheat_eos = {
+      description = "Easy Anti-Cheat (Epic Online Services) - starts the anti-cheat service when a protected game launches";
+      documentation = [ "https://easy.ac" ];
+      upheldBy = [ "sockets.target" ];
+
+      socketConfig.ListenSequentialPacket = "@easyanticheat_eos";
+    };
+
+    systemd.services.easyanticheat_eos = {
+      description = "Easy Anti-Cheat (Epic Online Services)";
+      documentation = [ "https://easy.ac" ];
+      requires = [ "easyanticheat_eos.socket" ];
+
+      startLimitIntervalSec = 10;
+      startLimitBurst = 20;
+
+      environment = {
+        EAC_MODE_SERVICE = "1"; # run setup program as the service instead of the installer
+
+        # binary is unpatched
+        LD_LIBRARY_PATH =
+          with pkgs;
+          lib.makeLibraryPath [
+            systemd
+            libgcc
+          ];
+      };
+
+      # service rejects users without a file named after their uid
+      # looked up at runtime since `users.users.<name>.uid` is null unless set explicitly
+      preStart =
+        let
+          dataDir = "/var/lib/easyanticheat_eos"; # hardcoded by binary
+        in
+        ''
+          rm -f ${dataDir}/authorizedusers/*
+          mkdir -p ${dataDir}/authorizedusers
+          for user in ${lib.escapeShellArgs cfg.authorizedUsers}; do
+            if uid=$(id -u "$user"); then
+              touch ${dataDir}/authorizedusers/"$uid"
+            fi
+          done
+        '';
+
+      serviceConfig = {
+        ExecStart = lib.getExe cfg.package;
+        BindReadOnlyPaths = [ "${pkgs.stdenv.cc.bintools.dynamicLinker}:/lib64/ld-linux-x86-64.so.2" ]; # interpreter of unpatched binary
+        Type = "notify";
+        NotifyAccess = "main";
+        NonBlocking = true;
+        TimeoutStartSec = 10;
+      };
+    };
+  };
+}
+
+```
+
+`packages/cachyos-eac-signing-key.nix`:
+
+```nix
+{
+  stdenvNoCC,
+  version,
+  src,
+  zstd,
+}:
+stdenvNoCC.mkDerivation {
+  pname = "cachyos-eac-signing-key";
+  inherit version src;
+
+  nativeBuildInputs = [ zstd ];
+
+  buildCommand = ''
+    mkdir -p $out
+    tar --zstd -xf $src -C $out --strip-components=3 usr/share/cachyos-eac/cachyos-eac-ca.der usr/share/cachyos-eac/cachyos-eac-ca.crt
+  '';
+
+  meta.description = "CachyOS EAC CA certificate";
+}
+
+```
+
+`packages/default.nix`:
+
+```nix
+pkgs:
+let
+  inherit (pkgs)
+    lib
+    fetchurl
+    callPackage
+    linuxPackagesFor
+    ;
+
+  sources = lib.importJSON ../sources.json;
+
+  fetch = name: fetchurl { inherit (sources.${name}) urls sha256; };
+
+  build =
+    file: name: args:
+    callPackage file (
+      {
+        inherit (sources.${name}) version;
+        src = fetch name;
+      }
+      // args
+    );
+
+  package = name: build ./${name}.nix name { };
+  kernel = name: build ./linux-cachyos-eac-bin.nix name { headers = fetch "${name}-headers"; };
+in
+rec {
+  easyanticheat-eos = package "easyanticheat-eos";
+  cachyos-eac-signing-key = package "cachyos-eac-signing-key";
+  systemd-boot-cachyos-eac-bin = package "systemd-boot-cachyos-eac-bin";
+
+  linux-cachyos-eac-bin = kernel "linux-cachyos-eac-bin";
+  linuxPackages_cachyos-eac = linuxPackagesFor linux-cachyos-eac-bin;
+
+  linux-cachyos-eac-x86_64-v3-bin = kernel "linux-cachyos-eac-x86_64-v3-bin";
+  linuxPackages_cachyos-eac-x86_64-v3 = linuxPackagesFor linux-cachyos-eac-x86_64-v3-bin;
+
+  linux-cachyos-eac-x86_64-v4-bin = kernel "linux-cachyos-eac-x86_64-v4-bin";
+  linuxPackages_cachyos-eac-x86_64-v4 = linuxPackagesFor linux-cachyos-eac-x86_64-v4-bin;
+
+  linux-cachyos-eac-znver4-bin = kernel "linux-cachyos-eac-znver4-bin";
+  linuxPackages_cachyos-eac-znver4 = linuxPackagesFor linux-cachyos-eac-znver4-bin;
+}
+
+```
+
+`packages/easyanticheat-eos.nix`:
+
+```nix
+{
+  stdenvNoCC,
+  version,
+  src,
+  lib,
+}:
+stdenvNoCC.mkDerivation {
+  pname = "easyanticheat-eos";
+  inherit version src;
+
+  # not patched in case EAC starts to do integrity checks
+  buildCommand = ''
+    install -Dm755 $src $out/bin/easyanticheat_eos
+  '';
+
+  meta = {
+    description = "Easy Anti-Cheat (Epic Online Services) service";
+    homepage = "https://easy.ac";
+    license = lib.licenses.unfree;
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "easyanticheat_eos";
+  };
+}
+
+```
+
+`packages/linux-cachyos-eac-bin.nix`:
+
+```nix
+{
+  version,
+  lib,
+  stdenvNoCC,
+  src,
+  kmod,
+  zstd,
+  headers,
+  stdenv,
+  linux,
+  # NixOS passes features, kernelPatches and randstructSeed, which a prebuilt kernel ignores
+  ...
+}:
+let
+  modDirVersion = "${version}-cachyos-eac";
+in
+stdenvNoCC.mkDerivation (finalAttrs: {
+  pname = "linux-cachyos-eac-bin";
+  inherit version src;
+
+  outputs = [
+    "out"
+    "dev"
+    "modules"
+  ];
+
+  nativeBuildInputs = [
+    kmod
+    zstd
+  ];
+
+  buildCommand = ''
+    mods=$modules/lib/modules/${modDirVersion}
+
+    mkdir -p $out $modules/lib $dev/lib
+    tar --zstd -xf $src -C $modules/lib --strip-components=2 usr/lib/modules
+    tar --zstd -xf ${headers} -C $dev/lib --strip-components=2 usr/lib/modules
+
+    mv $mods/vmlinuz $out/bzImage
+    ln -s $dev/lib/modules/${modDirVersion}/build/vmlinux $dev/vmlinux
+
+    rm -f $mods/pkgbase
+    # needed when merging extra module packages, empty since modules already CachyOS-signed
+    touch $mods/modules.cer
+    depmod -b $modules ${modDirVersion}
+  '';
+
+  passthru =
+    let
+      baseVersion = lib.head (lib.splitString "-" version);
+    in
+    {
+      inherit modDirVersion stdenv;
+      inherit (linux) config features;
+
+      configfile = "${finalAttrs.finalPackage.dev}/lib/modules/${modDirVersion}/build/.config";
+      target = "bzImage";
+      buildDTBs = false;
+      kernelOlder = lib.versionOlder baseVersion;
+      kernelAtLeast = lib.versionAtLeast baseVersion;
+    };
+
+  meta = {
+    description = "CachyOS kernel signed with CachyOS EAC key";
+    homepage = "https://wiki.cachyos.org/configuration/easy_anti_cheat";
+    license = lib.licenses.gpl2Only;
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    platforms = [ "x86_64-linux" ];
+  };
+})
+
+```
+
+`packages/systemd-boot-cachyos-eac-bin.nix`:
+
+```nix
+{
+  stdenvNoCC,
+  version,
+  src,
+  zstd,
+  lib,
+}:
+stdenvNoCC.mkDerivation {
+  pname = "systemd-boot-cachyos-eac-bin";
+  inherit version src;
+
+  nativeBuildInputs = [ zstd ];
+
+  buildCommand = ''
+    mkdir -p $out
+    tar --zstd -xOf $src usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed > $out/systemd-bootx64.efi
+  '';
+
+  meta = {
+    description = "systemd-boot signed with CachyOS EAC key";
+    homepage = "https://wiki.cachyos.org/configuration/easy_anti_cheat";
+    license = lib.licenses.lgpl21Plus;
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    platforms = [ "x86_64-linux" ];
+  };
+}
+
+```
+
+`sources.json`:
+
+```json
+{
+  "cachyos-eac-signing-key": {
+    "sha256": "aa7af8efed0ac20818a0fc423221507242376abab3249bac41524ddf3b4bc48d",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/cachyos-eac-signing-key-1-2-any.pkg.tar.zst"
+    ],
+    "version": "1-2"
+  },
+  "easyanticheat-eos": {
+    "sha256": "f7ca164b189b88197ed8a7041bae54310f51d859ed26853c83703e1be8d4580c",
+    "urls": [
+      "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup"
+    ],
+    "version": "0.1.7"
+  },
+  "linux-cachyos-eac-bin": {
+    "sha256": "1f016955f3064d6d2e8bc29260feb6a6cee15c05cea8656a935b7590d34d4cc3",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-7.3.7-3-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-7.3.7-3-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/linux-cachyos-eac-7.3.7-3-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.7-3"
+  },
+  "linux-cachyos-eac-bin-headers": {
+    "sha256": "b62e3b3bd60d5dc276368f59e8507a18a9c74589b721df877fc88f1fe9dbc85f",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-headers-7.3.7-3-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/linux-cachyos-eac-headers-7.3.7-3-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/linux-cachyos-eac-headers-7.3.7-3-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.7-3"
+  },
+  "linux-cachyos-eac-x86_64-v3-bin": {
+    "sha256": "f343e40de67f1f01df0cf0b6966980abaff3bb9db46adac9332f5203b279557f",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos-v3/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.8-1"
+  },
+  "linux-cachyos-eac-x86_64-v3-bin-headers": {
+    "sha256": "6e5b6d9557696b0265adb85d952d5f40bbd257aeaf3d7f96da9cb169b938801c",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v3/cachyos-v3/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos-v3/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.8-1"
+  },
+  "linux-cachyos-eac-x86_64-v4-bin": {
+    "sha256": "f343e40de67f1f01df0cf0b6966980abaff3bb9db46adac9332f5203b279557f",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v4/cachyos-v4/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v4/cachyos-v4/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos-v4/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.8-1"
+  },
+  "linux-cachyos-eac-x86_64-v4-bin-headers": {
+    "sha256": "6e5b6d9557696b0265adb85d952d5f40bbd257aeaf3d7f96da9cb169b938801c",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v4/cachyos-v4/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v4/cachyos-v4/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos-v4/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.8-1"
+  },
+  "linux-cachyos-eac-znver4-bin": {
+    "sha256": "a43171781803bd6509de573f74816ad925d3d8469fb8a5438fe3a45b15445cd3",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v4/cachyos-znver4/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v4/cachyos-znver4/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos-znver4/linux-cachyos-eac-7.3.8-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.8-1"
+  },
+  "linux-cachyos-eac-znver4-bin-headers": {
+    "sha256": "b8c905ad0d43f306a07de6e192c4a4a23f5a477bd01c2a7d228101d1e52f0b66",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64_v4/cachyos-znver4/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64_v4/cachyos-znver4/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos-znver4/linux-cachyos-eac-headers-7.3.8-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "7.3.8-1"
+  },
+  "systemd-boot-cachyos-eac-bin": {
+    "sha256": "5553a8bf9a99c9d92414414e9914fb035608aebf009c379af0d367257aadfca6",
+    "urls": [
+      "https://cdn77.cachyos.org/repo/x86_64/cachyos/systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst",
+      "https://mirror.cachyos.org/repo/x86_64/cachyos/systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst",
+      "https://archive.cachyos.org/archive/cachyos/systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst"
+    ],
+    "version": "262.2_1-1"
+  }
+}
+
+```
+
+`update.sh`:
+
+```sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo=https://cdn77.cachyos.org/repo
+mirror=https://mirror.cachyos.org/repo
+archive=https://archive.cachyos.org/archive
+epic=https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+die() { echo "$*" >&2; exit 1; }
+
+# entry <name> <version> <hex sha256> <url1> <url2> ...
+entry() {
+    [[ -n $2 && $3 =~ ^[0-9a-f]{64}$ ]] || die "$1: unexpected version '$2' or sha256 '$3'"
+
+    jq -n --arg name "$1" --arg version "$2" --arg sha256 "$3" \
+        '{ ($name): { $version, $sha256, urls: $ARGS.positional } }' --args "${@:4}"
+}
+
+# cachyos <repo dir> <package> [name in sources.json]
+cachyos() {
+    local dir=$1 pkg=$2 name=${3:-$2}
+    local reponame=${dir##*/}
+    local db=$tmp/$reponame.db
+
+    [[ -f $db ]] || curl -fsSL --retry 3 -o "$db" "$repo/$dir/$reponame.db"
+
+    local desc filename version sha256
+    # digit keeps linux-cachyos-eac from matching linux-cachyos-eac-headers
+    desc=$(
+        tar -xOf "$db" --wildcards "$pkg-[0-9]*/desc" |
+        awk '/^%FILENAME%$/ { getline f }
+             /^%VERSION%$/ { getline v }
+             /^%SHA256SUM%$/ { getline s }
+             END { if (f == "" || v == "" || s == "") exit 1; print f, v, s }'
+    ) || die "$name: not found in the $reponame repo database"
+    read -r filename version sha256 <<<"$desc"
+
+    entry "$name" "$version" "$sha256" "$repo/$dir/$filename" "$mirror/$dir/$filename" "$archive/$reponame/$filename"
+}
+
+easyanticheat() {
+    local bin=$tmp/easyanticheat_eos_setup
+    curl -fsSL --retry 3 -o "$bin" "$epic"
+
+    # version is the dotted string in .note.eac.version, a non-ELF error page gives none
+    local version
+    version=$(readelf -p .note.eac.version "$bin" | grep -aoE '[0-9]+(\.[0-9]+)+') || true
+
+    [[ $version =~ ^[0-9]+(\.[0-9]+)*$ ]] || die "easyanticheat-eos: unexpected version '$version'"
+
+    local sha256
+    read -r sha256 _ < <(sha256sum "$bin")
+    entry easyanticheat-eos "$version" "$sha256" "$epic"
+}
+
+old=$(jq -c . sources.json 2>/dev/null || echo '{}')
+
+# pipefail stops the script before mv if any entry fails
+{
+    easyanticheat
+    cachyos x86_64/cachyos linux-cachyos-eac linux-cachyos-eac-bin
+    cachyos x86_64/cachyos linux-cachyos-eac-headers linux-cachyos-eac-bin-headers
+    cachyos x86_64_v3/cachyos-v3 linux-cachyos-eac linux-cachyos-eac-x86_64-v3-bin
+    cachyos x86_64_v3/cachyos-v3 linux-cachyos-eac-headers linux-cachyos-eac-x86_64-v3-bin-headers
+    cachyos x86_64_v4/cachyos-v4 linux-cachyos-eac linux-cachyos-eac-x86_64-v4-bin
+    cachyos x86_64_v4/cachyos-v4 linux-cachyos-eac-headers linux-cachyos-eac-x86_64-v4-bin-headers
+    cachyos x86_64_v4/cachyos-znver4 linux-cachyos-eac linux-cachyos-eac-znver4-bin
+    cachyos x86_64_v4/cachyos-znver4 linux-cachyos-eac-headers linux-cachyos-eac-znver4-bin-headers
+    cachyos x86_64/cachyos cachyos-eac-signing-key
+    cachyos x86_64/cachyos systemd-boot-cachyos-signed systemd-boot-cachyos-eac-bin
+} | jq -s -S add >"$tmp/sources.json"
+
+mv "$tmp/sources.json" sources.json
+
+# prints what changed, which the workflow uses as the commit message
+jq -r --argjson old "$old" '
+    to_entries[]
+    | select($old[.key] != .value)
+    | "\(.key): \($old[.key].version // "new") -> \(.value.version)"
+' sources.json
+
+```
