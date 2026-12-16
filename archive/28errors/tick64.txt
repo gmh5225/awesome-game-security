@@ -1,0 +1,1902 @@
+Project Path: arc_28errors_tick64_uz85tq94
+
+Source Tree:
+
+```txt
+arc_28errors_tick64_uz85tq94
+├── README.md
+├── code
+│   ├── check_results.py
+│   ├── test_vischeck.py
+│   └── vischeck.py
+├── docs
+│   ├── img
+│   ├── index.html
+│   ├── play
+│   │   ├── app.js
+│   │   ├── cs_models.js
+│   │   ├── data
+│   │   │   └── players.json
+│   │   ├── index.html
+│   │   ├── player.js
+│   │   ├── style.css
+│   │   └── view3d.js
+│   └── report
+│       ├── data
+│       │   └── report.json
+│       ├── index.html
+│       ├── report.css
+│       └── report.js
+└── results.md
+
+```
+
+`README.md`:
+
+```md
+# tick64
+
+an AI anticheat built on 735 million moments for CS2. (working on universal model) it reads every player's yaw, pitch and shots, where every enemy is, and whether they're actually visible (vischeck), 64 times a second. then it tells you who looks like they're cheating and shows you the kills that gave them away.
+
+**model was built on 735 million moments. 795 real matches. 1,309 known cheaters. 290,943 times an enemy came into view.** that's what it's built on. (a moment is one player at one tick, 3,190 hours of them.)
+
+## help me check it
+
+i ran it on 4,629 unlabeled players from 463 cs2 matches, and it flagged 36. I need feedback on if those 36 really cheat, so i made a page where you watch their clips in 3D and vote. (it's pretty fun i wont lie)
+
+it's at **[28errors.github.io/tick64](https://28errors.github.io/tick64/)**. you get 9 randomized players at a time and can stop whenever.
+
+![voting on a player](docs/img/vote.gif)
+
+nothing runs on anyone's pc, it only uses what the server already knows. it looks at two things: does the aim move like a human's, and does the player know where enemies are when they shouldn't.
+
+## how good is it
+
+i tested it on 795 real matchmaking matches with 1,309 known cheaters in them. every match was scored by models that never trained on it.
+
+| | |
+|---|---|
+| cheaters caught | **948 of 1,309 (72%)** |
+| clean players wrongly flagged | **15 of 1,861 (0.8%)** |
+
+317 of the matches were checked by hand for cheaters. nobody checked the other 478, so i use those to see what normal players look like, and the line is set so 5% of them get flagged. some of those are probably cheaters too.
+
+## against xguardian
+
+[XGuardian](https://arxiv.org/abs/2601.18068) is an anticheat paper from USENIX Security 2026. it looks at yaw and pitch around each kill. they published their model's answer for every player, so I trained and ran my model on their test set: 9,842 CS:GO players, 555 of them cheaters.
+
+| | cheaters caught | normal players flagged |
+|---|---|---|
+| XGuardian | 448 of 555 (81%) | 1,458 (15.7%) |
+| **mine, flagging the same number** | **509 of 555 (92%)** | 1,458 (15.7%) |
+| **mine, catching the same number** | 448 of 555 (81%) | **562 (6.1%)** |
+
+so 61 more cheaters at the same false flags, or 61% fewer false flags for the same cheaters. this is only my aim model on yaw and pitch, with no vischeck and no enemy positions, because their data doesn't have them.
+
+## where it falls short
+
+- it shouldn't ban anyone. it's for picking which players a person should look at.
+- if i make it stricter, so only 1% of those normal players get flagged, it catches 24% of cheaters instead of 72%.
+- the full detector is only tested on this one set of matches. the aim part alone got clearly worse on CS:GO, and it failed the test i set for a game it had never seen.
+- some labels in the data are probably wrong, in both directions.
+
+more numbers, and what didn't work, are in [results.md](results.md).
+
+## what a scan looks like
+
+every player gets a suspicion score from 0 to 100, with the kills behind it to watch. 50 and up gets flagged.
+
+![a scanned match](docs/img/scan.gif)
+
+you can click through this one at [28errors.github.io/tick64/report](https://28errors.github.io/tick64/report/).
+
+## how it works
+
+64 times a second it has every player's yaw and pitch, shots, position and movement, plus where all 10 players are. from that it works out:
+
+- **aim error**: how many degrees of yaw and pitch the crosshair is off the enemy's head.
+- **vischeck**: a ray from the player's eye to the enemy's head and chest against the map's real collision mesh. that gives the exact tick an enemy becomes visible, and whether they were visible at all when they died.
+- **what the team could know**: the last place anyone on the team saw or heard each enemy, and how old that info is.
+
+then four models score the player:
+
+1. **aim**: a small conv net over 96 ticks (1.5 seconds) of yaw and pitch change, aim error, shots and vischeck, for every fight. it's averaged with boosted trees on reaction time: ticks from visible to first shot, and from visible to kill.
+2. **wallhack**: only looks at moments where the enemy is hidden and the team's info is old. is the crosshair on where the enemy really is, or on where they were last seen?
+3. **behaviour**: a temporal conv net with attention over the whole match. movement, stops, crouching, turning, shooting, reloads, and where the hidden enemies were.
+4. **stats**: accuracy, kills and timing over the match.
+
+each score gets turned into how rare it is among normal players, and the final score is the plain average of the four. no tuned weights.
+
+the typical cheater in my data gets a kill 0.20 seconds after the enemy becomes visible. a clean player takes 0.53.
+
+the wallhack part was the hardest to trust. good players aim where enemies usually are, so being on someone behind a wall proves nothing by itself. so i run it twice, once with where the enemy really was, and once with where that same enemy was at that time in a different round. if both worked equally well, it would only be measuring map knowledge. the real positions do a lot better (0.78 against 0.62, where 0.5 is guessing).
+
+## the code
+
+the detector and the trained models are private, but you can check my numbers. in [code](code):
+
+- **scores.csv**: the score it gave all 7,949 test players, and whether they were labeled as cheating.
+- **check_results.py**: works out the 72% and the 0.8% from that file.
+- **vischeck.py**: can this player see that enemy, or is there a wall in the way.
+
+```
+pip install numpy
+python code/check_results.py
+```
+
+open an issue or message me on LinkedIn if you have any questions!
+
+match data by Loo and Lužkov, CC BY 4.0. players are anonymous. not affiliated with Valve.
+
+© 2026 28errors. all rights reserved, except the match data.
+
+```
+
+`code/check_results.py`:
+
+```py
+"""Works out the main results from scores.csv, so you don't have to trust me.
+
+    pip install numpy
+    python code/check_results.py
+
+scores.csv has one row per player: the score the detector gave them, and their
+label. No model that scored a match had trained on it.
+
+    cheater      labeled as cheating
+    clean        from a match that was checked by hand, not labeled as cheating
+    unchecked    from a match nobody checked, used as "normal players"
+"""
+import csv
+from pathlib import Path
+
+import numpy as np
+
+rows = list(csv.DictReader(open(Path(__file__).with_name("scores.csv"), encoding="utf-8")))
+score = np.array([float(r["score"]) for r in rows])
+label = np.array([r["label"] for r in rows])
+match = np.array([r["match"] for r in rows])
+office = np.array([r["map"] == "cs_office" for r in rows])
+cheater, clean, unchecked = (label == k for k in ("cheater", "clean", "unchecked"))
+
+
+def ranks_higher(c, n):
+    """How often a cheater scores above a clean player. 0.5 is guessing."""
+    d = c[:, None] - n[None]
+    return ((d > 0) + .5 * (d == 0)).mean()
+
+
+print(f"{len(rows):,} players, {len(set(match))} matches, {cheater.sum():,} cheaters\n")
+for share in (.05, .01):
+    line = np.quantile(score[unchecked], 1 - share)      # the line only uses players nobody checked
+    over = score > line
+    print(f"line set so {share:.0%} of unchecked players go over it")
+    print(f"  cheaters caught        {(over & cheater).sum():>4} of {cheater.sum():,} ({over[cheater].mean():.0%})")
+    print(f"  clean players flagged  {(over & clean).sum():>4} of {clean.sum():,} ({over[clean].mean():.1%})")
+    print(f"  flagged on office      {over[unchecked & office].mean():.0%} of unchecked players\n")
+
+same = [ranks_higher(score[m & cheater], score[m & clean]) for m in (match == k for k in np.unique(match[cheater]))
+        if (m & clean).any()]
+print(f"a cheater outranks a clean player from the same match {np.mean(same):.1%} of the time")
+
+```
+
+`code/test_vischeck.py`:
+
+```py
+import numpy as np
+from vischeck import load_map, visible
+
+# a wall at x = 0, 100 wide and 100 high, made of two triangles
+WALL = np.array([[[0, 0, 0], [0, 100, 0], [0, 100, 100]], [[0, 0, 0], [0, 100, 100], [0, 0, 100]]], float)
+
+
+def test_a_wall_blocks():
+    assert not visible([-50, 50, 60], [50, 50, 60], WALL)
+
+
+def test_past_the_side_and_short_of_it():
+    assert visible([-50, 150, 60], [50, 150, 60], WALL)
+    assert visible([-50, 50, 60], [-10, 50, 60], WALL)
+
+
+def test_a_head_over_the_wall_is_enough():
+    assert visible([-50, 50, 110], [50, 50, 110], WALL)      # the chest is behind it
+
+
+def test_on_a_real_map():
+    mirage = load_map("de_mirage")
+    assert visible([1187, -1189, -185], [1158, -764, -180], mirage)
+    assert not visible([-993, 330, 371], [-1562, 610, 216], mirage)
+
+```
+
+`code/vischeck.py`:
+
+```py
+"""Vischeck: can a player see an enemy, or is there a wall in between?
+
+Draws a line from the player's eye to the enemy's head and chest, and checks
+it against every triangle of the map. One clear line is enough to be visible.
+
+    python code/vischeck.py de_mirage "1187,-1189,-185" "1158,-764,-180"
+
+The points are x,y,z of the player's eye and the enemy's head, in game units.
+
+The detector does this check with awpy's version, which is much faster. This
+one is written out in numpy so you can read it. On 900 random lines over three
+maps the two agreed on 898. Doors that move, glass
+that breaks and smoke are not in the map, so they don't count here.
+"""
+import gzip
+import sys
+from pathlib import Path
+
+import numpy as np
+
+MAPS = Path(__file__).resolve().parents[1] / "docs/play/data"
+CHEST = 20.0      # units below the head
+
+
+def load_map(name):
+    """Every triangle of a map, as (n, 3 corners, xyz)."""
+    b = gzip.decompress((MAPS / f"{name}.bin").read_bytes())
+    nv, nt = (int(n) for n in np.frombuffer(b, "<u4", 2))
+    corners = np.frombuffer(b, "<i2", nv * 3, 8).reshape(3, nv).T / 2                 # stored in half units
+    steps = np.frombuffer(b, np.uint8, nt * 12, 8 + nv * 6).reshape(4, -1).T.copy().view("<i4")
+    return corners[np.cumsum(steps).reshape(-1, 3)]                                   # each index is stored as a step from the last
+
+
+def blocked(a, b, tri):
+    """True if any triangle is in the way between a and b (Möller-Trumbore)."""
+    lo, hi = np.minimum(a, b), np.maximum(a, b)
+    near = (tri.max(1) >= lo).all(1) & (tri.min(1) <= hi).all(1)      # the rest can't touch the line
+    p, q, r = tri[near].transpose(1, 0, 2)
+    d, e1, e2 = b - a, q - p, r - p
+    h = np.cross(d, e2)
+    det = (e1 * h).sum(1)
+    ok = np.abs(det) > 1e-9                                           # 0 means the line runs along the triangle
+    f = 1 / np.where(ok, det, 1)
+    s = a - p
+    u = f * (s * h).sum(1)                                            # where on the triangle it hits
+    k = np.cross(s, e1)
+    v = f * (k @ d)
+    t = f * (e2 * k).sum(1)                                           # where on the line it hits
+    return bool((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-6) & (t < 1 - 1e-6)).any())
+
+
+def visible(eye, head, tri):
+    eye, head = np.asarray(eye, float), np.asarray(head, float)
+    return not all(blocked(eye, head - [0, 0, z], tri) for z in (0, CHEST))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    eye, head = ([float(v) for v in s.split(",")] for s in sys.argv[2:])
+    print("visible" if visible(eye, head, load_map(sys.argv[1])) else "behind a wall")
+
+```
+
+`docs/index.html`:
+
+```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>tick64: AI anticheat for CS2</title>
+<meta name="description" content="Our AI anticheat flagged 36 CS2 players. Watch their matches rebuilt in 3D and vote: cheating or clean?">
+<meta property="og:title" content="tick64: AI anticheat for CS2">
+<meta property="og:description" content="Our AI anticheat flagged 36 CS2 players. Watch their matches rebuilt in 3D and vote: cheating or clean?">
+<meta property="og:image" content="https://28errors.github.io/tick64/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta http-equiv="refresh" content="0; url=play/">
+<a href="play/">tick64: vote on players</a>
+</html>
+
+```
+
+`docs/play/app.js`:
+
+```js
+import { $, icon, on, clips, cur, CALM, points, init, open, clear, show, play, stop, getMap, readClips, keys } from "./player.js";
+
+// Where votes are saved (server/worker.js). Empty means nowhere: people can copy their votes instead.
+const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+const VOTES = LOCAL ? "http://localhost:8787" : "https://tick64-votes.tick64-votes.workers.dev";
+const REVIEW = "review" in document.body.dataset;      // docs/review_rest: free order, labels after each answer, an export
+const STORE = REVIEW ? "aimbench-rest-v1" : "aimbench-play-v2";
+
+const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } })();
+const S = { votes: saved.votes || {}, order: saved.order || [], parts: saved.parts || [], at: saved.at || 0, notes: saved.notes || {}, seen: saved.seen || {},
+  me: saved.me || crypto.randomUUID?.() || String(Math.random()).slice(2), sent: saved.sent || {}, crowd: saved.crowd || {}, name: saved.name };      // name: undefined until they were asked
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch { /* private window: answers last until it closes */ } };
+
+let run = "", players = [], token = 0;
+
+const files = {}, mapOf = id => getMap(`data/${info(id).map}.bin`);
+const getClips = id => files[id] ||= readClips(`data/${id}.bin`).catch(e => { delete files[id]; throw e; });
+
+// ---------- players
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const info = id => players.find(p => p.id === id);
+const inBatch = b => players.filter(p => p.batch === b).map(p => p.id), batch = () => info(S.order[S.at])?.batch;
+const isExtra = id => info(id).truth !== "unknown";      // the labeled players, a batch of their own after the others
+const votedIn = b => inBatch(b).filter(i => S.votes[i]).length;
+const skip = () => { while (S.votes[S.order[S.at]]) S.at++; };         // to the next player without a vote
+// Random for everyone, but with the groups spread out evenly, so even a few votes cover all of them.
+function mixed(ids) {
+  const g = {}, at = {};
+  for (const i of shuffle(ids)) (g[info(i).truth] ||= []).push(i);
+  for (const a of Object.values(g)) a.forEach((i, k) => { at[i] = (k + Math.random()) / a.length; });
+  return ids.sort((a, b) => at[a] - at[b]);
+}
+
+async function start() {
+  init();
+  try { ({ run, players } = await (await fetch("data/players.json")).json()); }
+  catch { return fail("The players didn't load. Check your connection and reload the page."); }
+  const ids = new Set(players.map(p => p.id));
+  const all = [...new Set(players.map(p => p.batch))], extra = players.find(p => p.truth !== "unknown")?.batch;
+  if (S.order.length !== players.length || !S.order.every(i => ids.has(i)) || (!REVIEW && S.parts.length !== all.length)) {
+    // everyone starts with a random batch and gets their own order in it, so every player ends up with votes
+    S.parts = REVIEW ? [] : shuffle(all).sort((a, b) => (a === extra) - (b === extra));
+    S.order = REVIEW ? [...ids] : S.parts.flatMap(b => mixed(inBatch(b)));
+    S.at = 0;
+    save();
+  }
+  if (REVIEW) return reviewStart();
+  const home = location.hash === "#home";
+  if (home || !Object.keys(S.votes).length) welcome(); else here(false), askName();
+  skip();
+  if (S.at >= S.order.length || (!home && count() && !votedIn(batch()))) finish(); else load();      // between two batches: ask first
+  send();
+}
+function fail(text) { $("wait").textContent = text; $("wait").hidden = false; }
+
+const SUB = $("sub").textContent;
+async function load(go = false, again = false) { // go: start playing right away, again: the last try failed
+  const id = S.order[S.at], mine = ++token;
+  clear();
+  page("game");
+  if (!again) $("wait").textContent = "Loading the match";
+  $("wait").hidden = false; $("bigplay").hidden = true; $("see").hidden = true; $("count").hidden = true;
+  $("after").hidden = true; $("clips").innerHTML = ""; $("caption").textContent = "\u00a0";
+  bar(); $("name").textContent = REVIEW ? "" : info(id).name;
+  if (!REVIEW) $("sub").textContent = isExtra(id) ? "These players already have a label. Some are cheaters, some are clean. You'll see which after you vote." : SUB;
+  try {
+    const [c, m] = await Promise.all([getClips(id), mapOf(id)]);
+    if (mine !== token) return;
+    open(c, m); $("wait").hidden = true; $("see").hidden = REVIEW || isExtra(id);      // would give the answer away
+    tabs();
+    show(0, go || (document.body.classList.contains("intro") && !CALM));
+    if (REVIEW) reviewed(); else if (S.votes[id]) thanks();
+  } catch (e) {
+    console.error(e);
+    if (mine !== token) return;
+    fail("This match didn't load. Your answers are saved. Trying again.");
+    setTimeout(() => { if (mine === token) load(go, true); }, 3000);
+    return;
+  }
+  const after = S.order.slice(S.at + 1).find(i => !S.votes[i]);
+  if (after && info(after).batch === batch()) { getClips(after).catch(() => {}); mapOf(after).catch(() => {}); }
+}
+function bar() {
+  const n = REVIEW ? players.length : inBatch(batch()).length, done = REVIEW ? count() : votedIn(batch());
+  $("progress").innerHTML = `<i><b style="width:${Math.max(2, done / n * 100)}%"></b></i><span>${done} of ${n}</span>`;
+  $("progress").setAttribute("aria-label", `${done} of ${n} players in this batch judged`);
+  $("stop").hidden = REVIEW || !count();
+}
+on.show = i => {
+  [...$("clips").children].forEach((b, k) => b.setAttribute("aria-current", String(k === i)));
+  $("caption").textContent = caption(cur);
+};
+on.watched = i => tick(i);
+function caption(c) {
+  if (c.kind === "wall") return `Aimed at a hidden enemy ${c.dist} m away for ${c.secs} seconds. Last seen by their team ${c.age < 1.5 ? "a second" : Math.round(c.age) + " seconds"} earlier.`;
+  const through = [c.thru && "a wall", c.smoke && "smoke"].filter(Boolean).join(" and ");
+  return `${c.head ? "Headshot" : "Kill"} with the ${c.gun.startsWith("knife") ? "knife" : c.gun} from ${c.dist} m${through ? " through " + through : ""}. `
+    + (c.seen <= 0 ? "The enemy was still behind cover." : `The enemy had been visible for ${c.all ? "over " : ""}${c.seen.toFixed(2)} seconds.`);
+}
+
+// ---------- the clips of this player
+function tabs() {
+  $("clips").innerHTML = clips.map((c, k) => `<button data-k="${k}"><i>${k + 1}</i><span>Clip ${k + 1}<small>${c.kind === "wall" ? "Wall aim" : c.thru ? "Wallbang" : c.smoke ? "Through smoke" : (c.gun.startsWith("knife") ? "Knife" : c.gun) + " kill"}</small></span></button>`).join("");
+  [...$("clips").children].forEach((b, k) => { b.onclick = () => show(k, true); });
+  clips.forEach((c, k) => { if (c.watched) tick(k); });
+}
+function tick(k) { const b = $("clips").children[k]; b.className = "seen"; b.querySelector("i").innerHTML = '<svg><use href="#i-arrow"/></svg>'; b.setAttribute("aria-label", `Clip ${k + 1}, watched`); }
+// ---------- which page is showing
+function page(name) { for (const p of ["game", "end"]) $(p).hidden = p !== name; if (name !== "game") window.scrollTo(0, 0); }
+function welcome() { document.body.classList.add("intro"); $("intro").hidden = false; here(true); }
+function here(home) { for (const [id, on] of [["n_home", home], ["n_vote", !home]]) on ? $(id).setAttribute("aria-current", "page") : $(id).removeAttribute("aria-current"); }
+// Once per browser. The server cleans the name again, this is only so people see what gets saved.
+const tidy = s => s.normalize("NFKC").replace(/[^\p{L}\p{N} _.-]/gu, "").replace(/\s+/g, " ").replace(/^[ .-]+/, "").slice(0, 24).trim();
+function askName(then = () => {}) {
+  if (REVIEW || S.name !== undefined) return then();
+  $("who").onclose = () => { S.name = tidy($("w_name").value); save(); then(); };
+  $("who").showModal(); $("w_name").focus();
+}
+
+// ---------- answers
+const YOU = { x: "You voted <b>cheating</b> on", c: "You voted <b>clean</b> on", u: "You <b>couldn't tell</b> with" }, WORD = { x: "Cheating", c: "Clean", u: "Couldn't tell" };
+// what we know about the player, in the popup after a vote
+const KNOWN = {
+  unknown: "",
+  cheater: "This player is a <b class=\"r\">labeled cheater</b>.",
+  clean: "This player is <b class=\"g\">labeled clean</b>, so either our detector or the label is wrong.",
+  control: "This player is <b class=\"g\">labeled clean</b>.",
+};
+const SIGN = ["aim", "aiming at hidden enemies", "movement and reactions", "accuracy and timing"];
+const sure = id => ["cheater", "control"].includes(info(id).truth);      // a clean label on someone we flagged may be wrong
+const isRight = id => S.votes[id] === (info(id).truth === "cheater" ? "x" : "c");
+const strongest = id => { const o = info(id).odds; return o.indexOf(Math.max(...o.map(v => v || 0))); };
+const count = () => S.order.filter(i => S.votes[i]).length;
+
+function vote(v) {
+  const id = S.order[S.at];
+  if (!cur || (S.votes[id] && !REVIEW)) return;
+  S.votes[id] = v; S.seen[id] = clips.filter(c => c.watched).length; save();
+  if (REVIEW) return reviewed();
+  bar(); thanks(); send();
+}
+// Saves every vote that isn't saved yet. Only the server's answer says how others voted, so nobody sees it before voting.
+let busy = null;
+const unsent = () => S.order.filter(i => S.votes[i] && S.sent[i] !== S.votes[i]);
+function send() {
+  if (!VOTES || REVIEW) return Promise.resolve(false);
+  return busy ||= (async () => {
+    try {
+      for (let todo; (todo = unsent()).length;) for (const id of todo) {
+        const v = S.votes[id], r = await fetch(VOTES + "/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter: S.me, name: S.name || "", game: info(id).name, vote: v, clips: S.seen[id] || 0 }), signal: AbortSignal.timeout(8000) });
+        if (!r.ok) throw new Error(`votes ${r.status}`);
+        S.crowd[id] = await r.json(); S.sent[id] = v; save();
+        if (!$("pop").hidden && S.order[S.at] === id) crowd(id);
+      }
+      return true;
+    } catch (e) { console.warn("Votes not saved yet, trying again later.", e.message); return false; }
+  })().finally(() => { busy = null; });
+}
+const share = n => Math.round(n.x / (n.x + n.c + n.u) * 100);
+function crowd(id) {
+  const n = S.crowd[id], el = $("t_crowd");
+  el.hidden = !n;
+  if (!n) return;
+  const pct = share(n);
+  el.innerHTML = `<span><b>${pct}%</b> of people voted cheating</span><i><b style="width:${pct}%"></b></i>`;
+}
+let popTimer = 0;
+function countdown(ms) { const b = $("go"); b.style.setProperty("--ms", ms + "ms"); b.classList.remove("run"); void b.offsetWidth; b.classList.add("run"); clearTimeout(popTimer); popTimer = setTimeout(next, ms); }
+function thanks() {
+  stop();
+  const id = S.order[S.at], v = S.votes[id], t = info(id).truth, n = points(100 / Math.max(info(id).top, .01));
+  $("t_stamp").className = "stamp " + v; icon($("t_stamp"), { x: "aim", c: "check", u: "ask" }[v]);
+  $("t_you").innerHTML = `${YOU[v]} ${info(id).name}`;
+  $("t_model").innerHTML = t === "control" ? "Our detector didn't flag them." : `${t === "unknown" ? "Status <b>unknown</b>, but our" : "Our"} detector flagged them as <b class="a">suspicious</b>.`;
+  $("t_known").innerHTML = KNOWN[t];
+  $("t_odds").innerHTML = `<span>AI suspicion score <b>${n}</b>/100</span><i><b style="width:${n}%"></b></i><small>${t === "control" ? "" : `Strongest sign: ${SIGN[strongest(id)]}. `}Most normal players score under 25.</small>`;
+  crowd(id);
+  $("go_text").textContent = votedIn(batch()) >= inBatch(batch()).length ? "Finish this batch" : "Next player";
+  $("pop").hidden = false; $("go").focus({ preventScroll: true });
+  countdown(6000);
+}
+function next() { clearTimeout(popTimer); $("pop").hidden = true; const b = batch(); skip(); save(); if (batch() !== b) finish(); else load(true); }
+function done() { clearTimeout(popTimer); $("pop").hidden = true; skip(); save(); finish(); }
+
+function finish() {
+  stop(); token++;
+  const ids = S.order.filter(i => S.votes[i]), n = ids.length, x = ids.filter(i => S.votes[i] === "x").length, known = ids.filter(i => sure(i) && S.votes[i] !== "u"), left = players.length - n;
+  page("end"); $("progress").innerHTML = "";
+  const b = batch(), fresh = left && !votedIn(b), todo = left && inBatch(b).length - votedIn(b);      // fresh: a batch they haven't started
+  const other = S.order.filter(i => !S.votes[i] && left && isExtra(i) !== isExtra(S.order[S.at]));        // the kind of players they aren't on now
+  const main = players.filter(p => p.truth === "unknown").length, toExtra = fresh && isExtra(S.order[S.at]);
+  $("e_head").textContent = !left ? `You judged all ${n}. Thank you!` : toExtra && n === main ? `You judged all ${n}. Thank you!` : fresh ? "Batch done. Thank you!" : `You judged ${n === 1 ? "1 player" : n + " players"}. Thank you!`;
+  $("e_text").textContent = `You called ${x} of ${n} cheating.${known.length ? ` You were right on ${known.filter(isRight).length} of the ${known.length} we're sure about.` : ""}`;
+  const list = () => { $("e_list").innerHTML = ids.map(i => {
+    const v = S.votes[i], n = S.crowd[i];
+    return `<li><svg class="${v}" aria-hidden="true"><use href="#i-${{ x: "aim", c: "check", u: "ask" }[v]}"/></svg><b>${info(i).name}</b><span>${WORD[v]}</span><span>${n ? `${share(n)}% of people voted cheating` : ""}</span></li>`;
+  }).join(""); };
+  const state = () => {
+    const wait = !VOTES || unsent().length;
+    $("send").hidden = !wait; $("send").textContent = VOTES ? "Try again" : "Copy my votes";
+    $("e_note").textContent = !VOTES ? "Copy your votes and paste them to whoever sent you here, so they count." : wait ? "Some votes couldn't be saved yet. They're safe on this device." : S.name ? `Your votes are saved as ${S.name}.` : "Your votes are saved without a name.";
+  };
+  list(); $("send").hidden = true; $("e_note").textContent = VOTES ? "Saving your votes" : "";
+  if (VOTES) send().then(() => { list(); state(); }); else state();
+  $("more").hidden = !left; $("more").textContent = left && isExtra(S.order[S.at]) ? `Do ${todo} more who already have a label` : fresh ? `Do another batch (${todo} players)` : `Keep voting (${todo} left in this batch)`;
+  $("other").hidden = !other.length; $("other").textContent = other.length && (isExtra(other[0]) ? `Do ${other.length} players who already have a label` : `Back to the unlabeled players (${other.length} left)`);
+  $("other").onclick = () => { S.order = [...ids, ...other, ...S.order.filter(i => !S.votes[i] && !other.includes(i))]; S.at = ids.length; save(); load(true); };
+}
+
+// ---------- the private page
+const LABEL = { cheater: "Labelled a cheater. We flagged them.", clean: "Labelled clean. We flagged them, so it's a false flag if the label is right.", control: "Labelled clean. We didn't flag them." };
+const FULL = { x: "cheat", c: "clean", u: "unsure" };
+function reviewStart() {
+  document.title = "The other players | tick64"; $("cases").hidden = false; $("review").hidden = false; $("progress").style.visibility = "hidden";
+  document.querySelector(".pitch h1").textContent = "Are the labels right?";
+  // bring over anything already answered on review page 4
+  try { const old = JSON.parse(localStorage.getItem("mistakes4-aimbench-review-v1")) || {}; for (const p of players) if (!S.votes[p.id] && old[p.id]) S.votes[p.id] = { cheat: "x", clean: "c", unsure: "u" }[old[p.id]]; } catch { /* nothing to bring over */ }
+  $("cases").innerHTML = S.order.map((_, k) => `<button aria-label="Player ${k + 1}">${k + 1}</button>`).join("");
+  [...$("cases").children].forEach((b, k) => { b.onclick = () => { S.at = k; save(); load(); }; });
+  const open = S.order.findIndex(i => !S.votes[i]); S.at = Math.max(0, open); save(); load();
+}
+function reviewed() {
+  const id = S.order[S.at], v = S.votes[id];
+  $("sub").textContent = `Player ${S.at + 1} of ${players.length}. ${count()} answered. The label shows after you answer.`;
+  [...$("cases").children].forEach((b, k) => { b.className = S.votes[S.order[k]] || ""; b.setAttribute("aria-current", String(k === S.at)); });
+  document.querySelectorAll(".vote button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+  $("r_truth").textContent = v ? LABEL[info(id).truth] : ""; $("note").value = S.notes[id] || "";
+}
+$("note").oninput = e => { S.notes[S.order[S.at]] = e.target.value; save(); };
+$("r_next").onclick = () => { const n = S.order.length, k = Array.from({ length: n }, (_, d) => (S.at + 1 + d) % n).find(k => !S.votes[S.order[k]]); S.at = k ?? (S.at + 1) % n; save(); load(); };
+$("export").onclick = () => {
+  const ids = S.order.filter(i => S.votes[i] || S.notes[i]), a = document.createElement("a");
+  const out = { run, verdicts: Object.fromEntries(ids.filter(i => S.votes[i]).map(i => [i, FULL[S.votes[i]]])), players: ids.map(i => ({ id: i, label: info(i).truth, verdict: FULL[S.votes[i]] || "", note: S.notes[i] || "", rarity: Object.fromEntries(["aim", "wallhack", "behaviour", "stats"].map((n, k) => [n, info(i).odds[k]])) })) };
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" })); a.download = "review4_verdicts.json"; a.click();
+};
+$("send").onclick = async () => {
+  if (VOTES) return finish();
+  const text = "tick64-answers " + S.order.filter(i => S.votes[i]).map(i => i + S.votes[i] + (S.seen[i] ?? "")).join(" ");      // f004x3: cheating, after 3 clips
+  try { await navigator.clipboard.writeText(text); $("e_note").textContent = "Copied. Paste it to whoever sent you here."; }
+  catch { $("e_note").textContent = "Copy this line: " + text; }
+};
+$("more").onclick = () => load(true);
+$("stop").onclick = done; $("go_stop").onclick = done;
+
+// ---------- buttons and keys
+document.querySelectorAll(".vote button").forEach(b => { b.onclick = () => vote(b.dataset.v); });
+$("go").onclick = next;
+$("pop").onmouseenter = () => { clearTimeout(popTimer); $("go").classList.remove("run"); };
+$("pop").onmouseleave = () => { if (!$("pop").hidden) countdown(2500); };
+$("begin").onclick = () => askName(() => {
+  document.body.classList.remove("intro"); $("intro").hidden = true; here(false); history.replaceState(null, "", location.pathname);
+  if (cur && !$("game").hidden) show(0, true);
+});
+$("home").onclick = $("n_home").onclick = e => {
+  if (REVIEW) return;
+  e.preventDefault(); $("pop").hidden = true; clearTimeout(popTimer);
+  if ($("game").hidden) { location.hash = "home"; return location.reload(); }
+  if (S.votes[S.order[S.at]]) { skip(); if (S.at < S.order.length) load(); }      // they left from the popup after a vote
+  welcome(); if (cur && !CALM) show(0, true);
+};
+$("n_vote").onclick = e => { if (!$("intro").hidden) { e.preventDefault(); $("begin").click(); } };
+document.addEventListener("keydown", e => {
+  if ($("game").hidden || $("who").open || !$("intro").hidden || !$("pop").hidden || e.target === $("note") || keys(e)) return;
+  const k = e.key.toLowerCase();
+  const v = { x: "x", c: "c", v: "u" }[k];
+  if (v && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) vote(v);
+});
+start();
+
+```
+
+`docs/play/cs_models.js`:
+
+```js
+// Low-poly guns and soldiers, drawn by hand for this project. No game files.
+// Gun space: x toward the muzzle, z up, the trigger hand at 0,0,0. Inches.
+const CSModels=(()=>{
+const M=[.27,.28,.30],D=[.13,.13,.14],S=[.52,.54,.57],W=[.56,.31,.14],T=[.66,.56,.38],G=[.37,.43,.26],O=[.34,.36,.29],Y=[.80,.66,.25];
+class Mesh{constructor(){this.v=[];}
+ tri(a,b,c,k){this.v.push(...a,...k,...b,...k,...c,...k);}
+ quad(a,b,c,d,k){this.tri(a,b,c,k);this.tri(a,c,d,k);}
+ // a convex side profile [[x,z],...] given a thickness
+ P(p,h,k,y=0){const n=p.length;for(let i=1;i<n-1;i++){for(const s of [-h,h])this.tri([p[0][0],y+s,p[0][1]],[p[i][0],y+s,p[i][1]],[p[i+1][0],y+s,p[i+1][1]],k);}
+  for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n];this.quad([a[0],y-h,a[1]],[b[0],y-h,b[1]],[b[0],y+h,b[1]],[a[0],y+h,a[1]],k);}return this;}
+ B(x0,x1,z0,z1,h,k,y=0){return this.P([[x0,z0],[x1,z0],[x1,z1],[x0,z1]],h,k,y);}
+ C(x0,x1,z,r,k,y=0,r1=r){const n=10,q=(x,i,r)=>[x,y+r*Math.cos(i*2*Math.PI/n),z+r*Math.sin(i*2*Math.PI/n)];for(let i=0;i<n;i++){this.quad(q(x0,i,r),q(x1,i,r1),q(x1,i+1,r1),q(x0,i+1,r),k);this.tri([x0,y,z],q(x0,i,r),q(x0,i+1,r),k);this.tri([x1,y,z],q(x1,i,r1),q(x1,i+1,r1),k);}return this;}
+ up(){for(let i=0;i<this.v.length;i+=6){const x=this.v[i];this.v[i]=-this.v[i+2];this.v[i+2]=x;}return this;}   // stands what was lying along x upright
+ get(){return new Float32Array(this.v);}}
+const grip=(m,k=D)=>m.P([[-1.6,.4],[1.1,.4],[-.2,-4],[-2.8,-4]],.6,k).B(.9,3.2,-1,-.7,.2,M).B(3,3.3,-1,.3,.2,M);
+const scope=(m,x0,x1,z,r=.85)=>m.C(x0,x1,z,r*.62,D).C(x1-2.4,x1,z,r*.7,D,0,r).C(x0,x0+2,z,r*.95,D).B(x0+3,x0+3.7,z-1.6,z,.4,D).B(x1-4.2,x1-3.5,z-1.6,z,.4,D);
+const sniper=k=>{const m=grip(new Mesh(),k);m.P([[-3,2.4],[-3,.2],[-15,-2.8],[-15,2.2],[-8,2.2]],.9,k).P([[-3,.2],[-3,2.4],[13,2.2],[13,.6]],.95,k).B(-3,9,2,3.2,.7,M);return m;};
+const pistol=(len,k,slide,h=1.6)=>new Mesh().P([[-1.9,.8],[1,.8],[.1,-3.8],[-2.6,-3.8]],.6,k).B(-2.4,len,.6,.6+h,.55,slide).B(-.2,len-.6,-.1,.7,.45,k).B(1,3,-1.3,-1,.18,k).B(2.8,3.1,-1.3,.2,.18,k).B(len-.6,len-.2,.6+h,.95+h,.12,D).B(-2.2,-1.7,.6+h,.95+h,.3,D).C(len,len+.25,.6+h*.6,.3,D);
+const m4=()=>grip(new Mesh()).B(-4,7.5,.3,2.6,.75,M).B(-4,7.5,2.6,3,.45,D).C(-13,-4,1.7,.6,D).P([[-14,2.6],[-9,2.6],[-9,.9],[-13,-2],[-14,-2]],.7,D).P([[3.6,.4],[6.2,.4],[6.9,-5.6],[4.3,-6]],.5,M);
+const smg=()=>grip(new Mesh());
+const L={
+"AK-47":[()=>grip(new Mesh(),W).C(8,23,1.9,.42,M).C(9,15.5,2.9,.5,M).B(7.5,13.5,.8,2.5,.95,W).B(8.5,13,2.5,3.3,.7,W).B(-5,8,.2,3,.8,M).P([[-4.8,3],[6.5,3],[6,3.6],[-4.2,3.6]],.65,M).P([[3,.4],[6.3,.4],[7.3,-3.4],[4,-3.9]],.5,M).P([[4,-3.9],[7.3,-3.4],[9.2,-6.6],[6.3,-7.9]],.5,M).P([[-5,2.7],[-5,.7],[-14.5,-2.4],[-14.5,1.8]],.75,W).P([[19.4,2],[20.8,2],[20.4,4.2],[20,4.2]],.2,M).B(6.6,7.6,3.4,4.1,.3,M).C(22.5,24,1.9,.6,D),24,1.9,11],
+"M4A4":[()=>m4().B(7.5,15.5,.7,2.8,1,D).C(15.5,21,1.8,.4,M).C(21,23,1.8,.55,D).P([[15.6,2],[17,2],[16.6,4.4],[16.1,4.4]],.2,D).B(-2,4.5,3,4.6,.35,D),23,1.8,11],
+"M4A1-S":[()=>m4().B(7.5,14.5,.7,2.8,.95,D).C(14.5,17,1.8,.4,M).C(17,26,1.8,.85,D).P([[14.6,2],[16,2],[15.6,4.4],[15.1,4.4]],.2,D).B(-2,4.5,3,4.6,.35,D),26,1.8,11],
+"AWP":[()=>scope(sniper(G).C(9,28,2.4,.6,M).C(28,31,2.4,.9,D).B(3.5,7,-2.4,.6,.6,M).P([[6,3],[7,3],[7,.8],[6.4,.8]],.25,S,-1.3),-3,8.5,5.2,1.2),31,2.4,10],
+"SSG 08":[()=>scope(sniper(O).C(9,27,2.4,.5,M).C(27,29,2.4,.7,D).B(4,6.6,-1.9,.6,.5,M).P([[4.5,3],[5.5,3],[5.5,1],[5,1]],.2,S,-1.2),-3,7.5,4.9,1.05),29,2.4,9],
+"SCAR-20":[()=>scope(grip(new Mesh()).B(-5,14,.4,3.4,.85,T).C(14,27,2.1,.45,M).C(27,29,2.1,.7,D).P([[3.6,.4],[6.6,.4],[7,-4.6],[4,-5]],.6,D).P([[-14,3.2],[-5,3.2],[-5,.8],[-13,-2.4],[-14,-2.4]],.8,T).B(-4,13,3.4,3.8,.4,D),-3,7.5,5.6,1),29,2.1,11],
+"G3SG1":[()=>scope(grip(new Mesh()).B(-5,8,.4,3,.85,M).B(8,17,.7,2.8,.9,D).C(17,27,2,.45,M).P([[3.6,.4],[6.6,.4],[7.6,-4.6],[4.6,-5]],.5,M).P([[-15,2.8],[-5,2.8],[-5,.7],[-14,-2.6],[-15,-2.6]],.85,D),-3,7.5,5,1),27,2,12],
+"AUG":[()=>grip(new Mesh(),O).P([[-14,3],[6,3],[6,.4],[-5,.2],[-13,-1.8],[-14,-1.8]],.9,O).C(6,18,2,.4,M).C(18,20,2,.6,D).P([[-8,.2],[-5,.2],[-4.4,-5.6],[-7.2,-6]],.5,[.45,.47,.42]).B(7.5,8.8,-3.6,1.6,.5,O).C(-1,5,4.6,.8,D).B(0,4,3,4,.4,O),20,2,8],
+"Galil AR":[()=>grip(new Mesh()).B(-5,8,.2,3.2,.8,M).B(8,14.5,.6,2.9,1,D).C(14.5,22,1.8,.42,M).P([[3,.4],[6.3,.4],[7.8,-5.4],[4.6,-6.2]],.5,M).C(-13,-5,2.4,.35,M).P([[-13.6,2.8],[-12.6,2.8],[-12.6,-2.6],[-13.6,-2.6]],.5,M).C(-12.8,-5,.8,.3,M),22,1.8,11],
+"MP9":[()=>smg().B(-4,8,.3,3.4,.8,D).C(8,10.5,2.1,.4,M).B(-.9,.9,-7,-3.8,.45,M).B(6,7.2,-2.6,.4,.5,D).C(-11,-4,2.8,.3,M).B(-11.6,-11,-.8,3,.4,M),10.5,2.1,6.6],
+"MAC-10":[()=>smg().B(-4,5.5,.3,3.4,.9,M).C(5.5,8,2.2,.5,D).B(-1.1,.8,-7.6,-3.8,.5,M).C(-10,-4,1.2,.25,M).B(-.5,.5,3.4,4,.3,D),8,2.2,4],
+"MP7":[()=>smg().B(-5,8,.3,3.4,.8,D).C(8,11,2.1,.4,M).B(-1,.9,-6,-3.8,.45,M).B(5.4,6.6,-2.8,.4,.5,D).C(-11,-5,2.4,.3,M).B(-.5,3,3.4,5,.4,D),11,2.1,6],
+"PP-Bizon":[()=>smg().B(-5,7,.3,3,.8,M).C(2.5,14,-.5,1.25,D).C(7,16,1.9,.4,M).C(-12,-5,2,.3,M).B(-12.6,-12,-2,2.4,.5,M),16,1.9,9],
+"P90":[()=>new Mesh().P([[-11,3],[7,3],[7,.6],[3,-2.8],[-2,-3.4],[-10.5,-2.6],[-11,-2]],1,D).B(-9,6,3,4,.9,[.45,.40,.30]).C(7,11,1.8,.45,M).B(-1,3,4,5.6,.4,D),11,1.8,4],
+"Nova":[()=>grip(new Mesh()).B(-4,7,.3,2.8,.8,D).C(7,24,2.2,.5,M).C(7,20,1,.5,M).C(10,16,1,.95,D).P([[-14.5,2.4],[-4,2.4],[-4,.6],[-14.5,-2.8]],.8,D),24,2.2,13],
+"Sawed-Off":[()=>grip(new Mesh(),W).B(-4,6,.3,2.8,.8,M).C(6,15,2.2,.55,M).C(6,14,1,.5,M).C(8,13,1,.95,W),15,2.2,10],
+"Negev":[()=>grip(new Mesh()).B(-5,10,.2,3.6,1,M).B(10,15,.8,3,1.1,D).C(15,26,2.2,.5,M).B(3,8,-5.6,.3,1.8,G).P([[-14,3],[-5,3],[-5,.6],[-14,-2.6]],.7,D),26,2.2,11],
+"Desert Eagle":[()=>pistol(8.4,M,S,2.1),8.6,1.9,0],"Glock-18":[()=>pistol(6,D,D),6.2,1.6,0],"USP-S":[()=>pistol(5.8,D,M).C(5.8,12.6,1.6,.62,D),12.6,1.6,0],"P2000":[()=>pistol(5.6,D,M),5.8,1.6,0],
+"Five-SeveN":[()=>pistol(6.4,D,D),6.6,1.6,0],"P250":[()=>pistol(5.6,D,M),5.8,1.6,0],"CZ75-Auto":[()=>pistol(6.2,D,S).B(3.2,4.4,-3.6,.2,.4,M),6.4,1.6,0],"Dual Berettas":[()=>pistol(6.6,S,S),6.8,1.6,0],
+"Tec-9":[()=>pistol(4,D,D).C(3,9.5,1.6,.65,D).B(3.2,4.4,-5,.4,.45,D),9.5,1.6,0],
+"R8 Revolver":[()=>new Mesh().P([[-1.9,.8],[.8,.8],[-.4,-3.8],[-3,-3.6]],.6,W).B(-2,3.2,.2,2.6,.55,S).C(.4,3,1.4,1.05,S).C(3,9,2,.45,S).B(3,9,1,1.6,.3,S).B(8.4,8.8,2.4,3,.12,D),9,2,0],
+"Zeus x27":[()=>pistol(4.4,Y,Y,1.8),4.6,1.6,0]};
+const blade=()=>new Mesh().B(-2.5,1.8,-.5,.5,.35,D).B(1.8,2.2,-.9,.9,.35,M).P([[2.2,-.55],[7.4,-.55],[9.4,.5],[2.2,.6]],.12,S);
+const lever=m=>m.C(1.7,2.5,0,.55,S).B(.2,2.5,-1.25,-.95,.28,S);
+const nade=()=>lever(new Mesh().C(-1.5,-.6,0,.8,O,0,1.3).C(-.6,.8,0,1.3,O).C(.8,1.7,0,1.3,O,0,.6)).up();
+const can=k=>lever(new Mesh().C(-2.2,1.7,0,1.05,[.42,.44,.45]).C(-.6,.4,0,1.1,k)).up();
+const bottle=()=>new Mesh().C(-2.6,.8,0,1.15,[.62,.34,.12]).C(.8,1.8,0,1.15,[.62,.34,.12],0,.45).C(1.8,3.2,0,.45,[.62,.34,.12]).C(3.1,4.4,0,.5,[.88,.84,.74],0,.75).up();
+L.knife=[blade,0,0,-1];L.grenade=[nade,0,0,-1];L.smoke=[()=>can([.50,.66,.50]),0,0,-1];L.flash=[()=>can([.40,.58,.80]),0,0,-1];L.fire=[bottle,0,0,-1];L.firecan=[()=>can([.85,.40,.16]),0,0,-1];
+L.bomb=[()=>new Mesh().B(-3.5,3.5,-3,3,1.3,[.55,.50,.34]).B(-2,2,-1,2,1.5,D),0,0,-1];
+const PISTOLS=new Set(["Desert Eagle","Glock-18","USP-S","P2000","Five-SeveN","P250","CZ75-Auto","Dual Berettas","Tec-9","R8 Revolver","Zeus x27"]);
+const SAME={"M249":"Negev","SG 553":"Galil AR","FAMAS":"AUG","MP5-SD":"MP7","UMP-45":"MP7","XM1014":"Nova","MAG-7":"Sawed-Off","Molotov":"fire","Incendiary Grenade":"firecan","Smoke Grenade":"smoke","High Explosive Grenade":"grenade","Flashbang":"flash","Decoy Grenade":"grenade","C4 Explosive":"bomb"};
+const of=n=>L[n]?n:SAME[n]||(n?"knife":"knife");
+const gun=n=>{const k=of(n),g=L[k];return {key:k,make:g[0],muzzle:[g[1],0,g[2]],fore:g[3],kind:k==="knife"?"knife":k==="bomb"?"bomb":g[3]<0?"nade":PISTOLS.has(k)?"pistol":"rifle"};};
+// horizontal field of view at 4:3, per zoom step
+const ZOOM={"AWP":[40,10],"SSG 08":[40,15],"SCAR-20":[40,15],"G3SG1":[40,15],"AUG":[45,45],"SG 553":[45,45]};
+const SCOPED=new Set(["AWP","SSG 08","SCAR-20","G3SG1"]);
+// unit shapes for the body, white so they can be coloured
+const w=[1,1,1];
+const limb=()=>{const m=new Mesh(),n=8,R=[[0,0],[0,.75],[.06,1],[.94,.82],[1,.6],[1,0]],q=(i,j)=>[R[i][1]*Math.cos(j*2*Math.PI/n),R[i][1]*Math.sin(j*2*Math.PI/n),R[i][0]];for(let i=0;i<R.length-1;i++)for(let j=0;j<n;j++)m.quad(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j+1),w);return m.get();};
+const ball=(a=0,b=1)=>{const m=new Mesh(),P=(i,j)=>{const t=(a+(b-a)*i/8)*Math.PI,f=j*Math.PI/6;return [Math.sin(t)*Math.cos(f),Math.sin(t)*Math.sin(f),Math.cos(t)];};for(let i=0;i<8;i++)for(let j=0;j<12;j++)m.quad(P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1),w);return m.get();};
+const box=(t=1,s=1)=>{const m=new Mesh(),a=[[-1,-1],[1,-1],[1,1],[-1,1]],lo=a.map(([x,y])=>[x,y,-1]),hi=a.map(([x,y])=>[x*s,y*t,1]);for(let i=0;i<4;i++)m.quad(lo[i],lo[(i+1)%4],hi[(i+1)%4],hi[i],w);m.quad(...lo,w);m.quad(...hi,w);return m.get();};
+const star=()=>{const m=new Mesh(),k=[1,.85,.45];for(let i=0;i<7;i++){const a=i*2*Math.PI/7,c=a+.3,d=a-.3;m.tri([0,Math.cos(d)*.3,Math.sin(d)*.3],[0,Math.cos(c)*.3,Math.sin(c)*.3],[.2,Math.cos(a),Math.sin(a)],k);m.tri([0,Math.cos(d)*.25,Math.sin(d)*.25],[0,Math.cos(c)*.25,Math.sin(c)*.25],[2.2,0,0],[1,.95,.7]);}return m.get();};
+const SHAPES={limb:limb(),ball:ball(),dome:ball(0,.56),box:box(),chest:box(1.18,.95),taper:box(.8,.8),star:star()};
+const LOOK={ct:{cloth:[.22,.29,.40],vest:[.13,.16,.22],pants:[.24,.28,.35],head:[.15,.19,.27],skin:[.82,.62,.48],boot:[.10,.10,.11],glove:[.12,.13,.15],band:[.30,.52,.78]},
+ t:{cloth:[.60,.48,.30],vest:[.36,.31,.20],pants:[.42,.38,.30],head:[.20,.19,.18],skin:[.78,.58,.43],boot:[.26,.18,.11],glove:[.30,.22,.14],band:[.80,.50,.16]}};
+return {gun,ZOOM,SCOPED,SHAPES,LOOK};})();
+
+```
+
+`docs/play/data/players.json`:
+
+```json
+{"run": "20261215-160705_final_detector", "players": [{"id": "f000", "name": "Dust 2 1", "map": "de_dust2", "truth": "clean", "clips": 3, "top": 4.23, "odds": [11, 37, 16, 21], "batch": 4}, {"id": "f001", "name": "Inferno 1", "map": "de_inferno", "truth": "cheater", "clips": 5, "top": 4.21, "odds": [21, 19, 15, 29], "batch": 4}, {"id": "f002", "name": "Office 1", "map": "cs_office", "truth": "cheater", "clips": 4, "top": 1.09, "odds": [28, 143, 204, 12], "batch": 4}, {"id": "f003", "name": "Train 1", "map": "de_train", "truth": "clean", "clips": 2, "top": 2.09, "odds": [20, 96, 63, 24], "batch": 4}, {"id": "f004", "name": "Train 2", "map": "de_train", "truth": "unknown", "clips": 4, "top": 0.29, "odds": [49, 82, 38, 314], "batch": 1}, {"id": "f005", "name": "Inferno 2", "map": "de_inferno", "truth": "cheater", "clips": 5, "top": 0.61, "odds": [44, 142, 113, 38], "batch": 4}, {"id": "f006", "name": "Inferno 3", "map": "de_inferno", "truth": "clean", "clips": 4, "top": 4.79, "odds": [14, 23, 27, 9], "batch": 4}, {"id": "f007", "name": "Vertigo 1", "map": "de_vertigo", "truth": "unknown", "clips": 4, "top": 0.63, "odds": [42, 51, 72, 167], "batch": 3}, {"id": "f008", "name": "Vertigo 2", "map": "de_vertigo", "truth": "clean", "clips": 5, "top": 0.15, "odds": [158, 147, 54, 73], "batch": 4}, {"id": "f009", "name": "Nuke 1", "map": "de_nuke", "truth": "control", "clips": 4, "top": 72.44, "odds": [2, 3, 2, 1], "batch": 4}, {"id": "f010", "name": "Nuke 2", "map": "de_nuke", "truth": "clean", "clips": 2, "top": 3.54, "odds": [20, 43, 34, 16], "batch": 4}, {"id": "f011", "name": "Train 3", "map": "de_train", "truth": "unknown", "clips": 1, "top": 1.0, "odds": [323, 10, 82, 47], "batch": 2}, {"id": "f012", "name": "Dust 2 2", "map": "de_dust2", "truth": "cheater", "clips": 3, "top": 2.8, "odds": [17, 97, 21, 31], "batch": 4}, {"id": "f013", "name": "Mirage 1", "map": "de_mirage", "truth": "unknown", "clips": 5, "top": 0.46, "odds": [79, 112, 70, 56], "batch": 1}, {"id": "f014", "name": "Nuke 3", "map": "de_nuke", "truth": "control", "clips": 5, "top": 32.2, "odds": [2, 2, 2, 6], "batch": 4}, {"id": "f015", "name": "Mirage 2", "map": "de_mirage", "truth": "clean", "clips": 4, "top": 3.49, "odds": [21, 16, 18, 83], "batch": 4}, {"id": "f016", "name": "Office 2", "map": "cs_office", "truth": "unknown", "clips": 5, "top": 0.84, "odds": [38, 157, 31, 86], "batch": 1}, {"id": "f017", "name": "Mirage 3", "map": "de_mirage", "truth": "clean", "clips": 3, "top": 4.81, "odds": [13, 22, 19, 14], "batch": 4}, {"id": "f018", "name": "Nuke 4", "map": "de_nuke", "truth": "clean", "clips": 5, "top": 3.77, "odds": [14, 201, 20, 6], "batch": 4}, {"id": "f019", "name": "Office 3", "map": "cs_office", "truth": "clean", "clips": 5, "top": 0.0, "odds": [115, 981, 196, 70], "batch": 4}, {"id": "f020", "name": "Mirage 4", "map": "de_mirage", "truth": "cheater", "clips": 3, "top": 2.8, "odds": [31, 6, 94, 59], "batch": 4}, {"id": "f021", "name": "Mirage 5", "map": "de_mirage", "truth": "cheater", "clips": 4, "top": 2.76, "odds": [28, 21, 11, 168], "batch": 4}, {"id": "f022", "name": "Mirage 6", "map": "de_mirage", "truth": "control", "clips": 5, "top": 20.61, "odds": [4, 5, 6, 2], "batch": 4}, {"id": "f024", "name": "Dust 2 3", "map": "de_dust2", "truth": "cheater", "clips": 3, "top": 4.14, "odds": [14, 38, 23, 16], "batch": 4}, {"id": "f025", "name": "Train 4", "map": "de_train", "truth": "unknown", "clips": 5, "top": 0.17, "odds": [23, 252, 118, 134], "batch": 1}, {"id": "f026", "name": "Mirage 7", "map": "de_mirage", "truth": "control", "clips": 4, "top": 74.93, "odds": [2, 2, 2, 1], "batch": 4}, {"id": "f027", "name": "Train 5", "map": "de_train", "truth": "unknown", "clips": 5, "top": 0.02, "odds": [68, 87, 470, 188], "batch": 1}, {"id": "f028", "name": "Office 4", "map": "cs_office", "truth": "clean", "clips": 4, "top": 4.52, "odds": [13, 20, 19, 19], "batch": 4}, {"id": "f029", "name": "Office 5", "map": "cs_office", "truth": "unknown", "clips": 3, "top": 0.73, "odds": [62, 188, 52, 31], "batch": 1}, {"id": "f030", "name": "Dust 2 4", "map": "de_dust2", "truth": "clean", "clips": 3, "top": 3.87, "odds": [19, 27, 22, 25], "batch": 4}, {"id": "f031", "name": "Nuke 5", "map": "de_nuke", "truth": "clean", "clips": 3, "top": 3.45, "odds": [8, 142, 73, 6], "batch": 4}, {"id": "f032", "name": "Anubis 1", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.67, "odds": [174, 8, 56, 334], "batch": 2}, {"id": "f033", "name": "Dust 2 5", "map": "de_dust2", "truth": "control", "clips": 5, "top": 61.69, "odds": [3, 1, 2, 2], "batch": 4}, {"id": "f034", "name": "Dust 2 6", "map": "de_dust2", "truth": "cheater", "clips": 5, "top": 4.5, "odds": [14, 20, 14, 24], "batch": 4}, {"id": "f035", "name": "Overpass 1", "map": "de_overpass", "truth": "unknown", "clips": 5, "top": 0.69, "odds": [56, 340, 19, 64], "batch": 3}, {"id": "f036", "name": "Nuke 6", "map": "de_nuke", "truth": "cheater", "clips": 5, "top": 0.0, "odds": [101, 448, 500, 143], "batch": 4}, {"id": "f037", "name": "Mirage 8", "map": "de_mirage", "truth": "unknown", "clips": 1, "top": 0.06, "odds": [485, 71, 140, 39], "batch": 3}, {"id": "f038", "name": "Office 6", "map": "cs_office", "truth": "unknown", "clips": 5, "top": 0.8, "odds": [41, 334, 48, 26], "batch": 2}, {"id": "f039", "name": "Anubis 2", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.08, "odds": [62, 95, 500, 59], "batch": 0}, {"id": "f040", "name": "Train 6", "map": "de_train", "truth": "unknown", "clips": 5, "top": 0.36, "odds": [28, 86, 314, 55], "batch": 3}, {"id": "f041", "name": "Dust 2 7", "map": "de_dust2", "truth": "control", "clips": 4, "top": 25.59, "odds": [3, 13, 1, 2], "batch": 4}, {"id": "f042", "name": "Mirage 9", "map": "de_mirage", "truth": "cheater", "clips": 4, "top": 0.02, "odds": [232, 40, 314, 94], "batch": 4}, {"id": "f043", "name": "Anubis 3", "map": "de_anubis", "truth": "unknown", "clips": 4, "top": 0.77, "odds": [56, 14, 64, 340], "batch": 1}, {"id": "f044", "name": "Train 7", "map": "de_train", "truth": "unknown", "clips": 5, "top": 0.52, "odds": [42, 32, 105, 235], "batch": 2}, {"id": "f045", "name": "Anubis 4", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.94, "odds": [106, 20, 167, 42], "batch": 1}, {"id": "f046", "name": "Overpass 2", "map": "de_overpass", "truth": "unknown", "clips": 5, "top": 0.23, "odds": [49, 88, 60, 255], "batch": 0}, {"id": "f047", "name": "Anubis 5", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.61, "odds": [79, 93, 146, 26], "batch": 3}, {"id": "f048", "name": "Inferno 4", "map": "de_inferno", "truth": "unknown", "clips": 3, "top": 0.75, "odds": [216, 22, 255, 14], "batch": 0}, {"id": "f049", "name": "Anubis 6", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.86, "odds": [77, 45, 93, 49], "batch": 2}, {"id": "f050", "name": "Train 8", "map": "de_train", "truth": "unknown", "clips": 3, "top": 0.44, "odds": [27, 34, 83, 500], "batch": 3}, {"id": "f051", "name": "Office 7", "map": "cs_office", "truth": "unknown", "clips": 4, "top": 0.04, "odds": [48, 131, 327, 98], "batch": 2}, {"id": "f052", "name": "Office 8", "map": "cs_office", "truth": "unknown", "clips": 5, "top": 0.48, "odds": [119, 142, 40, 50], "batch": 3}, {"id": "f053", "name": "Inferno 5", "map": "de_inferno", "truth": "cheater", "clips": 5, "top": 4.44, "odds": [20, 4, 18, 72], "batch": 4}, {"id": "f054", "name": "Train 9", "map": "de_train", "truth": "unknown", "clips": 4, "top": 0.65, "odds": [81, 45, 72, 94], "batch": 2}, {"id": "f055", "name": "Mirage 10", "map": "de_mirage", "truth": "control", "clips": 4, "top": 30.22, "odds": [3, 2, 11, 2], "batch": 4}, {"id": "f056", "name": "Train 10", "map": "de_train", "truth": "unknown", "clips": 4, "top": 0.25, "odds": [70, 151, 200, 28], "batch": 0}, {"id": "f057", "name": "Anubis 7", "map": "de_anubis", "truth": "unknown", "clips": 4, "top": 0.27, "odds": [35, 39, 85, 510], "batch": 2}, {"id": "f058", "name": "Train 11", "map": "de_train", "truth": "cheater", "clips": 5, "top": 0.23, "odds": [206, 63, 98, 49], "batch": 4}, {"id": "f059", "name": "Overpass 3", "map": "de_overpass", "truth": "unknown", "clips": 5, "top": 0.92, "odds": [82, 72, 20, 128], "batch": 2}, {"id": "f060", "name": "Office 9", "map": "cs_office", "truth": "unknown", "clips": 5, "top": 0.4, "odds": [42, 77, 111, 111], "batch": 0}, {"id": "f061", "name": "Dust 2 8", "map": "de_dust2", "truth": "cheater", "clips": 5, "top": 0.02, "odds": [128, 64, 76, 490], "batch": 4}, {"id": "f062", "name": "Ancient 1", "map": "de_ancient", "truth": "control", "clips": 5, "top": 61.46, "odds": [1, 3, 1, 2], "batch": 4}, {"id": "f063", "name": "Anubis 8", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.31, "odds": [66, 30, 91, 250], "batch": 0}, {"id": "f064", "name": "Vertigo 3", "map": "de_vertigo", "truth": "control", "clips": 5, "top": 50.55, "odds": [1, 2, 5, 2], "batch": 4}, {"id": "f065", "name": "Office 10", "map": "cs_office", "truth": "unknown", "clips": 5, "top": 0.54, "odds": [91, 44, 334, 23], "batch": 0}, {"id": "f066", "name": "Dust 2 9", "map": "de_dust2", "truth": "cheater", "clips": 5, "top": 0.46, "odds": [123, 18, 510, 30], "batch": 4}, {"id": "f067", "name": "Anubis 9", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.82, "odds": [49, 70, 28, 170], "batch": 0}, {"id": "f068", "name": "Office 11", "map": "cs_office", "truth": "unknown", "clips": 4, "top": 0.71, "odds": [44, 41, 245, 49], "batch": 1}, {"id": "f069", "name": "Mirage 11", "map": "de_mirage", "truth": "unknown", "clips": 3, "top": 0.15, "odds": [111, 23, 490, 82], "batch": 0}, {"id": "f070", "name": "Mirage 12", "map": "de_mirage", "truth": "unknown", "clips": 3, "top": 0.88, "odds": [122, 6, 510, 38], "batch": 3}, {"id": "f071", "name": "Anubis 10", "map": "de_anubis", "truth": "unknown", "clips": 5, "top": 0.21, "odds": [68, 177, 63, 91], "batch": 3}]}
+```
+
+`docs/play/index.html`:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cheating or clean? AI Anticheat for CS2 | tick64</title>
+<meta name="description" content="Our AI anticheat flagged 36 CS2 players using machine learning. Watch their real matches rebuilt in 3D and vote: cheating or clean?">
+<meta property="og:title" content="Cheating or clean? AI Anticheat for CS2 | tick64">
+<meta property="og:description" content="Our AI anticheat flagged 36 CS2 players using machine learning. Watch their real matches rebuilt in 3D and vote: cheating or clean?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://28errors.github.io/tick64/play/">
+<meta property="og:image" content="https://28errors.github.io/tick64/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c0c0c">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32'/><text x='16' y='23' text-anchor='middle' font-family='Arial,sans-serif' font-weight='700' font-size='20' fill='%23fff'>64</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-aim" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></symbol>
+<symbol id="i-ask" viewBox="0 0 24 24"><path d="M8 9a4 4 0 1 1 5.6 3.7c-1.1.5-1.6 1.2-1.6 2.3M12 19.5v.1"/></symbol>
+</defs></svg>
+
+<header>
+  <a class="brand" id="home" href="../play/#home">tick64</a>
+  <p class="news">Working on a universal model</p>
+  <nav aria-label="Pages"><a href="../play/#home" id="n_home">Home</a><a href="../play/" id="n_vote" aria-current="page">Vote on players</a><a href="../report/">See a scan</a></nav>
+</header>
+
+<main id="intro" hidden>
+  <div>
+    <h1>Are these players cheating?</h1>
+    <p>We ran our AI anticheat on <b>4,629 unlabeled players</b>. The model determined these <b>36</b> to be the most suspicious. Now we need people to tell us if it's right. The clips are real CS2 matches, rebuilt in 3D.</p>
+    <button class="go" id="begin">Start voting</button>
+    <p class="small">You get a batch of 9 players. Stop whenever you want, every vote is saved. No account needed.<br>The matches come from <a href="https://huggingface.co/datasets/CS2CD/CS2CD.Counter-Strike_2_Cheat_Detection">CS2CD</a>, a public set of real CS2 match recordings made for cheat detection research. Player names are removed.</p>
+    <p class="small">Want to see a whole match? <a href="../report/">Look at a scan</a></p>
+  </div>
+</main>
+
+<main id="game">
+  <div class="pitch">
+    <h1>Is this player cheating?</h1>
+    <div class="progress" id="progress" role="img" aria-label="Progress"></div>
+    <p id="name"></p>
+    <p id="sub">Our AI anticheat scanned 463 CS2 games (4,629 players) and flagged 36 of them as suspicious.</p>
+    <button class="plain" id="stop" hidden>I'm done voting</button>
+  </div>
+
+  <div class="screen">
+  <div class="stage">
+    <canvas id="eyes" width="1280" height="720" aria-label="The fight through the player's eyes"></canvas>
+    <canvas id="over" width="1280" height="720" aria-label="The fight, drawn over the view"></canvas>
+    <div class="chip hid" id="see" hidden>Model flagged player as suspicious</div>
+    <div class="chip count" id="count" hidden></div>
+    <div class="real badge">Real CS2 match, rebuilt in 3D</div>
+    <button class="bigplay" id="bigplay" aria-label="Play the clip" hidden><svg><use href="#i-play"/></svg></button>
+    <div class="after" id="after" hidden>
+      <button class="quiet" id="again"><svg><use href="#i-again"/></svg>Watch again</button>
+      <button class="go" id="onward"><i></i><span id="onward_text"></span><svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="wait" id="wait">Loading the match</div>
+  </div>
+  <aside class="guide" aria-label="Colors and keys">
+    <p><i class="foe"></i>Enemy not visible</p>
+    <p><i class="open"></i>Enemy visible</p>
+    <dl>
+      <div><dt><kbd>Space</kbd></dt><dd>Play</dd></div>
+      <div><dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>Clips</dd></div>
+      <div><dt><kbd>X</kbd></dt><dd>Cheating</dd></div>
+      <div><dt><kbd>C</kbd></dt><dd>Clean</dd></div>
+      <div><dt><kbd>V</kbd></dt><dd>Can't tell</dd></div>
+    </dl>
+  </aside>
+  </div>
+
+  <div class="controls">
+    <button class="ico" id="prev" aria-label="Previous clip"><svg><use href="#i-prev"/></svg></button>
+    <button class="ico main" id="play" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+    <button class="ico" id="next" aria-label="Next clip"><svg><use href="#i-next"/></svg></button>
+    <div class="scrub"><div class="mark" id="mark"></div><input id="time" type="range" min="0" max="1" step="any" value="0" aria-label="Time in the clip"></div>
+    <button class="txt" id="speed" aria-label="Playback speed">1x</button>
+    <div class="switch" role="group" aria-label="View"><button id="v3" aria-pressed="true">3D</button><button id="v2" aria-pressed="false">2D</button></div>
+  </div>
+  <div class="clips" id="clips" role="group" aria-label="Clips of this player"></div>
+  <p class="caption" id="caption">&nbsp;</p>
+
+  <div class="vote" id="vote">
+    <button class="cheat" data-v="x"><svg><use href="#i-aim"/></svg><span>Cheating</span></button>
+    <button class="clean" data-v="c"><svg><use href="#i-check"/></svg><span>Clean</span></button>
+    <button class="unsure" data-v="u"><svg><use href="#i-ask"/></svg><span>Can't tell</span></button>
+  </div>
+  <div class="review" id="review" hidden>
+    <p id="r_truth"></p>
+    <input id="note" type="text" maxlength="300" placeholder="Add a note (optional)" aria-label="Note about this player">
+    <button class="quiet" id="r_next">Next player<svg><use href="#i-next"/></svg></button>
+    <button class="go" id="export">Export my answers</button>
+  </div>
+  <nav id="cases" hidden aria-label="Players"></nav>
+
+  <section class="flat" id="flat" hidden>
+    <div class="legend">
+      <span><i class="me"></i>The player and where they aim</span><span><i class="foe"></i>Enemy behind cover</span><span><i class="open"></i>Enemy in the open</span>
+      <span><i class="mate"></i>Teammates</span><span><i class="other"></i>Other enemies</span><span><i class="ring"></i>Where their team last saw the enemy</span>
+    </div>
+    <canvas id="aim" width="1280" height="200" aria-label="Where the player aims and where the enemy is, over time"></canvas>
+    <p>Blue is where they aim. Red is where the enemy really is. If blue keeps lining up with red, the player may be following the enemy through the wall.</p>
+  </section>
+</main>
+
+<div class="pop" id="pop" role="dialog" aria-labelledby="t_thanks" hidden>
+  <div class="you"><div class="stamp" id="t_stamp"><svg aria-hidden="true"><use href="#i-aim"/></svg></div><div><h2 id="t_thanks">Thanks!</h2><p id="t_you"></p></div></div>
+  <p id="t_model"></p>
+  <div class="crowd odds" id="t_odds"></div>
+  <p id="t_known"></p>
+  <div class="crowd" id="t_crowd" aria-live="polite" hidden></div>
+  <button class="go" id="go"><i></i><span id="go_text">Next player</span><svg><use href="#i-next"/></svg></button>
+  <button class="plain" id="go_stop">I'm done voting</button>
+</div>
+
+<dialog id="who" aria-labelledby="w_head">
+  <form method="dialog">
+    <h2 id="w_head">What's your name?</h2>
+    <input id="w_name" maxlength="24" placeholder="Any name" aria-labelledby="w_head" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="go">Go</button>
+  </form>
+  <p>Saved with your votes. Leave it empty to stay anonymous.</p>
+</dialog>
+
+<main id="end" hidden>
+  <h1 id="e_head"></h1>
+  <p id="e_text"></p>
+  <div class="send">
+    <button class="go" id="send"></button>
+    <button class="quiet" id="more"></button>
+    <button class="quiet" id="other" hidden></button>
+  </div>
+  <p class="small" id="e_note" aria-live="polite"></p>
+  <p class="small"><a href="../report/">See a whole match scanned</a></p>
+  <ol id="e_list"></ol>
+</main>
+
+<footer><a href="../report/">See a scan</a><br>Match data from <a href="https://huggingface.co/datasets/CS2CD/CS2CD.Counter-Strike_2_Cheat_Detection">CS2CD</a> by Loo and Lu&#382;kov, CC BY 4.0. Players are anonymous. Not affiliated with Valve.</footer>
+
+<script src="cs_models.js"></script>
+<script src="view3d.js"></script>
+<script src="app.js" type="module"></script>
+</body>
+</html>
+
+```
+
+`docs/play/player.js`:
+
+```js
+// The clip viewer both pages use: loading, playing, the 3D view and the 2D map.
+// The page sets `on` to hear about things, and calls open() with a player's clips.
+export const STEP = 2, TICK = 64, R = Math.PI / 180;
+export const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const $ = id => document.getElementById(id);
+// Suspicion score from how rare something is among normal players: 1 in 20, where we flag, is 50 and 1 in 400 would be 100.
+// It stops at 99, because no score is proof.
+export const points = n => Math.max(0, Math.min(99, Math.round(100 * Math.log(n) / Math.log(400))));
+export const icon = (b, n) => b.querySelector("use").setAttribute("href", "#i-" + n);
+export const on = { show() {}, watched() {}, skip: false };      // skip: go straight to the next clip, without the card in between
+export let clips = [], cur = null, has3d = false;
+let mesh = null, time = 0, playing = false, speed = 1, flat = false;
+
+// ---------- loading
+export async function unzip(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url);
+  return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+const maps = {};
+export function getMap(url) {
+  return maps[url] ||= unzip(url).then(b => {
+    const [nv, nt] = new Uint32Array(b, 0, 2), n = nt * 3;
+    const q = new Int16Array(b, 8, nv * 3), o = new Uint8Array(b, 8 + nv * 6), v = new Float32Array(nv * 3), t = new Uint32Array(n);
+    for (let i = 0; i < nv; i++) for (let a = 0; a < 3; a++) v[i * 3 + a] = q[a * nv + i] / 2;
+    for (let i = 0, s = 0; i < n; i++) t[i] = s = (s + (o[i] | o[n + i] << 8 | o[2 * n + i] << 16 | o[3 * n + i] << 24)) | 0;
+    return { v, t, gpu: has3d ? View3D.upload(v, t) : null };
+  }).catch(e => { delete maps[url]; throw e; });
+}
+
+export const readClips = url => unzip(url).then(b => JSON.parse(new TextDecoder().decode(b)));
+export function init() {
+  has3d = !!window.WebGLRenderingContext && View3D.init($("eyes"));
+  if (!has3d) { $("v3").disabled = true; setView(true); }
+  // the graphics driver can drop a page's 3D view. What people answered is saved, so a fresh page picks up where they were
+  $("eyes").addEventListener("webglcontextlost", e => { e.preventDefault(); stop(); $("wait").textContent = "The 3D view stopped. Starting it again."; $("wait").hidden = false; });
+  $("eyes").addEventListener("webglcontextrestored", () => location.reload());
+}
+export function open(c, m) { clips = c; mesh = m; }
+export function clear() { stop(); cur = null; mesh = null; clips = []; }
+
+// ---------- one clip
+export function show(i, go) {
+  cur = clips[i];
+  cur.i = i; cur.end = cur.frames.length - 1; time = 0;
+  cur.walk ||= walks(cur); cur.fell ||= falls(cur);
+  cur.last = Math.min(cur.mark[1], cur.frames[cur.end][0]);
+  $("after").hidden = true;
+  $("prev").disabled = i === 0; $("next").disabled = i === clips.length - 1;
+  const total = cur.frames[cur.end][0], a = Math.max(0, cur.mark[0] / total), b = Math.min(1, cur.mark[1] / total);
+  $("mark").style.left = a * 100 + "%"; $("mark").style.width = (b - a) * 100 + "%";
+  $("time").max = cur.end;
+  $("count").hidden = false; $("count").textContent = `Clip ${i + 1} of ${clips.length}`;
+  on.show(i);
+  if (go) play(); else { stop(); $("bigplay").hidden = false; }
+  draw();
+}
+let auto = 0;
+function over() { // a clip has ended: go on to the next one unless they step in
+  if (document.body.classList.contains("intro")) return void setTimeout(() => { if (document.body.classList.contains("intro")) show((cur.i + 1) % clips.length, true); }, 700);
+  const more = cur.i + 1 < clips.length;
+  if (more && on.skip) return void (auto = setTimeout(() => step(1), 600));
+  auto = setTimeout(() => {
+    $("after").hidden = false; $("onward").hidden = !more;
+    if (!more) return;
+    $("onward_text").textContent = `Clip ${cur.i + 2} of ${clips.length}`;
+    $("onward").classList.add("run"); auto = setTimeout(() => step(1), 2200);
+  }, 700);
+}
+const hold = () => { clearTimeout(auto); $("onward").classList.remove("run"); $("after").hidden = true; };
+
+// ---------- playing
+export function play() {
+  if (!cur) return;
+  if (time >= cur.end) time = 0;
+  hold();
+  playing = true;
+  $("bigplay").hidden = true; icon($("play"), "pause"); $("play").setAttribute("aria-label", "Pause");
+  const my = cur, run = ++play.run;
+  let last = performance.now();
+  const tick = now => {
+    if (!playing || cur !== my || run !== play.run) return;
+    time = Math.min(cur.end, time + Math.min(.1, Math.max(0, now - last) / 1000) * speed * TICK / STEP);
+    last = now;
+    draw();
+    if (time < cur.end) return requestAnimationFrame(tick);
+    stop(); icon($("play"), "again"); $("play").setAttribute("aria-label", "Play again"); over();
+  };
+  requestAnimationFrame(tick);
+}
+play.run = 0;
+export function stop() { hold(); playing = false; icon($("play"), "play"); $("play").setAttribute("aria-label", "Play"); }
+export const toggle = () => playing ? stop() : play();
+export const step = d => { const i = cur ? cur.i + d : -1; if (i >= 0 && i < clips.length) show(i, true); };
+function setView(to2d) {
+  flat = to2d;
+  $("v2").setAttribute("aria-pressed", String(flat)); $("v3").setAttribute("aria-pressed", String(!flat));
+  $("flat").hidden = !flat; $("eyes").style.visibility = flat ? "hidden" : "visible";
+  if (cur) draw();
+}
+
+// ---------- one moment, smoothed between two ticks of the recording
+const mix = (a, b, k) => a + (b - a) * k, wrap = a => ((a + 180) % 360 + 360) % 360 - 180;
+function walks(c) { // which way everyone is moving, and where they are in their step
+  const F = c.frames;
+  return c.side.map((_, k) => {
+    let d = 0;
+    return F.map((f, i) => {
+      const A = F[Math.max(0, i - 2)], B = F[Math.min(F.length - 1, i + 2)], p = A[1][k], q = B[1][k], o = F[Math.max(0, i - 1)][1][k], s = (B[0] - A[0]) / TICK || 1;
+      if (o && f[1][k]) d += Math.min(20, Math.hypot(f[1][k][0] - o[0], f[1][k][1] - o[1]));
+      return [p && q ? (q[0] - p[0]) / s / 230 : 0, p && q ? (q[1] - p[1]) / s / 230 : 0, d / 75 * 2 * Math.PI];
+    });
+  });
+}
+// the last frame each player is alive in, for those who die in the clip and stay dead
+function falls(c) {
+  const F = c.frames, n = F.length - 1;
+  return c.side.map((_, k) => { let i = n; while (i >= 0 && !F[i][1][k]) i--; return i < n ? i : -1; });
+}
+function bodies(i) {
+  return cur.fell.flatMap((f, k) => {
+    if (f < 0 || i <= f) return [];
+    const p = cur.frames[f][1][k], by = k === cur.foe && cur.frames[f][1][cur.me];
+    return { k, x: p[0], y: p[1], z: p[2], yaw: p[3], pitch: 0, duck: p[5], gun: cur.guns[p[6]] || "", ct: cur.side[k] === 1, move: [0, 0], step: 0, shot: -1, enemy: k === cur.foe,
+      fall: (time - f) * STEP / TICK, away: by ? Math.atan2(p[1] - by[1], p[0] - by[0]) : (p[3] + 180) * R };
+  });
+}
+// a frame: [tick, players, eye height, share of the enemy in the clear, degrees off, smoke, last seen at, how long ago, scoped]
+// a player: [x, y, z, yaw, pitch, crouch, gun]
+function moment() {
+  const i = Math.min(cur.end, Math.floor(time)), j = Math.min(cur.end, i + 1), k = time - i, f = cur.frames[i], g = cur.frames[j], t = mix(f[0], g[0], k);
+  const who = f[1].map((p, n) => {
+    if (!p) return null;
+    const q = g[1][n] || p, far = Math.hypot(q[0] - p[0], q[1] - p[1]) > 60 ? 0 : k, w = cur.walk[n][i];
+    let shot = -1;
+    for (const [a, b] of cur.shots) if (b === n && a <= t) shot = t - a;
+    return {
+      x: mix(p[0], q[0], far), y: mix(p[1], q[1], far), z: mix(p[2], q[2], far), yaw: p[3] + wrap(q[3] - p[3]) * k, pitch: mix(p[4], q[4], k), duck: mix(p[5], q[5], k),
+      gun: cur.guns[p[6]] || "", ct: cur.side[n] === 1, move: [w[0], w[1]], step: mix(w[2], cur.walk[n][j][2], k), shot, enemy: n === cur.foe,
+    };
+  });
+  return { i, t, who, down: bodies(i), me: who[cur.me], foe: who[cur.foe], eye: f[2] == null ? null : mix(f[2], g[2] ?? f[2], k), open: f[3], off: f[4], smoke: f[5], known: f[6], zoom: f[8], sees: f[3] > 0 && !f[5] && f[4] < 50 };
+}
+function draw() {
+  if (!cur || !mesh) return;
+  const m = moment();
+  $("time").value = time; $("time").style.setProperty("--at", time / cur.end * 100 + "%");
+  if (!cur.watched && m.t >= cur.last && !document.body.classList.contains("intro")) { cur.watched = true; on.watched(cur.i); }
+  if (flat) { above(m); chart(); } else eyes(m);
+}
+// the canvas is always 1280 wide, so letters grow when it is shown small
+const big = () => Math.min(2, Math.max(1, 760 / ($("over").clientWidth || 1280))), font = () => `700 ${Math.round(24 * big())}px 'Atkinson Hyperlegible Next',system-ui,sans-serif`;
+const label = (g, s, x, y, col) => { g.lineWidth = 6; g.strokeStyle = "rgba(0,0,0,.85)"; g.lineJoin = "round"; g.strokeText(s, x, y); g.fillStyle = col; g.fillText(s, x, y); };
+
+// ---------- 3D
+function eyes(m) {
+  const g = $("over").getContext("2d");
+  g.clearRect(0, 0, 1280, 720);
+  if (m.me && m.eye != null) cur.cam = [[m.me.x, m.me.y, m.eye], m.me.yaw, m.me.pitch];      // stays put when the player dies
+  if (!cur.cam) return;
+  const [eye, yaw, pitch] = cur.cam, steps = m.me && m.zoom && CSModels.ZOOM[m.me.gun];
+  const fov = steps ? 2 * Math.atan(Math.tan(steps[Math.min(m.zoom, 2) - 1] * R / 2) * .75) / R : 73.74, scoped = !!steps && CSModels.SCOPED.has(m.me.gun);
+  View3D.draw({
+    eye, yaw, pitch, fov, mesh: mesh.gpu, people: [...m.who.filter((p, k) => p && k !== cur.me), ...m.down.filter(b => b.k !== cur.me)],
+    smokes: cur.smokes.filter(s => s[2] <= m.t && m.t <= s[3]).map(s => [s[0], s[1], eye[2] - 64]),
+    view: m.me && !scoped ? { gun: m.me.gun, shot: m.me.shot, ct: m.me.ct, go: Math.min(1, Math.hypot(...m.me.move)), step: m.me.step } : null,
+  });
+  if (!m.me) return;
+  if (scoped) {
+    g.fillStyle = "#000"; g.beginPath(); g.rect(0, 0, 1280, 720); g.moveTo(985, 360); g.arc(640, 360, 345, 0, 2 * Math.PI); g.fill("evenodd");
+    g.strokeStyle = "#000"; g.lineWidth = 2; g.beginPath(); g.moveTo(295, 360); g.lineTo(985, 360); g.moveTo(640, 15); g.lineTo(640, 705); g.stroke();
+  } else for (const [w, s] of [[7, "rgba(0,0,0,.8)"], [3, "#fff"]]) {
+    g.strokeStyle = s; g.lineWidth = w; g.beginPath();
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(640 + a * 6, 360 + b * 6); g.lineTo(640 + a * 18, 360 + b * 18); }
+    g.stroke();
+  }
+  if (!m.foe) return;
+  // a marker over the enemy, or an arrow at the edge when they're off screen
+  const e = m.foe, dx = e.x - eye[0], dy = e.y - eye[1], d = Math.hypot(dx, dy), P = -Math.atan2(e.z + 84 - 18 * e.duck - eye[2], d), Q = pitch * R;
+  const A = wrap(Math.atan2(dy, dx) / R - yaw) * R, K = 360 / Math.tan(fov * R / 2), z = Math.cos(P) * Math.cos(A) * Math.cos(Q) + Math.sin(P) * Math.sin(Q);
+  const x = 640 - K * Math.cos(P) * Math.sin(A) / z, y = 360 - K * (-Math.sin(P) * Math.cos(Q) + Math.cos(P) * Math.cos(A) * Math.sin(Q)) / z;
+  const col = m.open > 0 && !m.smoke ? "#5df0a2" : "#ff7d96", s = `${(d / 39.37).toFixed(0)} m`;
+  const arrow = (x, y, a) => {
+    g.save(); g.translate(x, y); g.rotate(a); g.scale(big(), big()); g.beginPath(); g.moveTo(-13, -9); g.lineTo(13, -9); g.lineTo(0, 9); g.closePath();
+    g.lineWidth = 6; g.lineJoin = "round"; g.strokeStyle = "rgba(0,0,0,.85)"; g.stroke(); g.fillStyle = col; g.fill(); g.restore();
+  };
+  g.font = font(); g.textAlign = "center";
+  if (z > .05 && x > 30 && x < 1250 && y > 70 && y < 700 && !(scoped && Math.hypot(x - 640, y - 360) > 330)) { arrow(x, y - 12, 0); label(g, s, x, y - 14 - 18 * big(), col); }
+  else { const left = A > 0; arrow(left ? 16 + 18 * big() : 1264 - 18 * big(), 360, left ? Math.PI / 2 : -Math.PI / 2); g.textAlign = left ? "left" : "right"; label(g, s, left ? 20 + 38 * big() : 1260 - 38 * big(), 360 + 8 * big(), col); }
+  g.textAlign = "start";
+}
+
+// ---------- 2D: the map cut open at the player's eye height
+function cut(z, box, below) {
+  const { v, t } = mesh, out = [];
+  for (let i = 0; i < t.length; i += 3) {
+    const a = t[i] * 3, b = t[i + 1] * 3, c = t[i + 2] * 3, za = v[a + 2], zb = v[b + 2], zc = v[c + 2], top = Math.max(za, zb, zc);
+    if (top <= z || Math.min(za, zb, zc) >= z || (below && top > below)) continue;
+    const p = [];
+    for (const [i, j] of [[a, b], [b, c], [c, a]]) {
+      const zi = v[i + 2], zj = v[j + 2];
+      if ((zi > z) !== (zj > z)) { const k = (z - zi) / (zj - zi); p.push(v[i] + k * (v[j] - v[i]), v[i + 1] + k * (v[j + 1] - v[i + 1])); }
+    }
+    if (p.length === 4 && Math.max(p[0], p[2]) > box[0] && Math.min(p[0], p[2]) < box[2] && Math.max(p[1], p[3]) > box[1] && Math.min(p[1], p[3]) < box[3]) out.push(p);
+  }
+  return out;
+}
+function plan() {
+  if (cur.plan) return cur.plan;
+  const pts = cur.frames.flatMap(f => [f[1][cur.me], f[1][cur.foe]].filter(Boolean)), X = pts.map(p => p[0]), Y = pts.map(p => p[1]);
+  const zs = cur.frames.map(f => f[1][cur.me]).filter(Boolean).map(p => p[2]).sort((a, b) => a - b), z = zs[zs.length >> 1] || 0;
+  const lo = a => Math.min(...a), hi = a => Math.max(...a), cx = (lo(X) + hi(X)) / 2, cy = (lo(Y) + hi(Y)) / 2;
+  const h = Math.max(hi(Y) - lo(Y) + 500, (hi(X) - lo(X) + 500) * 9 / 16, 900), s = 720 / h, box = [cx - 640 / s, cy - 360 / s, cx + 640 / s, cy + 360 / s];
+  const at = (x, y) => [640 + (x - cx) * s, 360 - (y - cy) * s], c = document.createElement("canvas");
+  c.width = 1280; c.height = 720;
+  const g = c.getContext("2d");
+  const lines = (L, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); for (const p of L) { g.moveTo(...at(p[0], p[1])); g.lineTo(...at(p[2], p[3])); } g.stroke(); };
+  g.fillStyle = "#141414"; g.fillRect(0, 0, 1280, 720);
+  lines(cut(z + 40, box, z + 64), "#5a5a5a", 1.5, [3, 5]);
+  lines(cut(z + 64, box), "#d8d8d8", 2, []);
+  return cur.plan = { at, s, c };
+}
+function above(m) {
+  const g = $("over").getContext("2d"), { at, s, c } = plan();
+  g.drawImage(c, 0, 0); g.font = font(); g.setLineDash([]); g.textAlign = "start";
+  for (const q of cur.smokes) if (q[2] <= m.t && m.t <= q[3]) { g.fillStyle = "rgba(190,190,190,.35)"; g.beginPath(); g.arc(...at(q[0], q[1]), 140 * s, 0, 7); g.fill(); }
+  if (m.known && m.foe) { g.strokeStyle = "#a3a3a3"; g.lineWidth = 3; g.setLineDash([6, 6]); g.beginPath(); g.arc(...at(...m.known), 17, 0, 7); g.stroke(); g.setLineDash([]); }
+  const col = m.sees ? "#4ade93" : "#ff4d5e";
+  for (const [k, c2] of [[cur.foe, col], [cur.me, "#7fb0ff"]]) { // where they walked over the last 2 seconds
+    let on = false;
+    g.strokeStyle = c2; g.globalAlpha = .45; g.lineWidth = 4; g.beginPath();
+    for (let i = Math.max(0, m.i - 64); i <= m.i; i++) { const p = cur.frames[i][1][k]; if (p) { if (on) g.lineTo(...at(p[0], p[1])); else g.moveTo(...at(p[0], p[1])); on = true; } }
+    g.stroke(); g.globalAlpha = 1;
+  }
+  const dot = (p, r, c2, look, sq) => {
+    const [x, y] = at(p.x, p.y), a = -p.yaw * R;
+    g.strokeStyle = c2; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * look, y + Math.sin(a) * look); g.stroke();
+    g.fillStyle = c2; g.beginPath(); if (sq) g.rect(x - r, y - r, 2 * r, 2 * r); else g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = "#141414"; g.lineWidth = 3; g.stroke();
+    return [x, y];
+  };
+  m.who.forEach((p, k) => { if (p && k !== cur.me && k !== cur.foe) dot(p, 8, cur.side[k] === cur.side[cur.me] ? "#58749c" : "#8c8f9c", 20); });
+  for (const b of m.down) { // a cross where someone died
+    const [x, y] = at(b.x, b.y);
+    g.strokeStyle = b.k === cur.foe ? "#ff4d5e" : b.k === cur.me ? "#7fb0ff" : "#8c8f9c"; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 10, y - 10); g.lineTo(x + 10, y + 10); g.moveTo(x + 10, y - 10); g.lineTo(x - 10, y + 10); g.stroke();
+  }
+  if (m.foe) { const [x, y] = dot(m.foe, 11, col, 34, true); label(g, "Enemy", x + 18, y + 8, col); }
+  if (m.me) { const far = m.foe ? Math.hypot(m.foe.x - m.me.x, m.foe.y - m.me.y) * 1.2 * s : 400, [x, y] = dot(m.me, 12, "#7fb0ff", Math.max(60, far)); label(g, "Player", x + 18, y + 28, "#a9c9ff"); }
+}
+function chart() {
+  const g = $("aim").getContext("2d"), W = 1280, H = 200;
+  g.clearRect(0, 0, W, H);
+  if (!cur.lines) {
+    let a0 = null;
+    cur.lines = cur.frames.map(f => {
+      const q = f[1][cur.me], e = f[1][cur.foe];
+      if (!q) return null;
+      a0 = a0 == null ? q[3] : a0 + wrap(q[3] - a0);
+      return { a: a0, e: e ? a0 + wrap(Math.atan2(e[1] - q[1], e[0] - q[0]) / R - a0) : null, open: f[3] > 0 && !f[5] && f[4] < 50 };
+    });
+  }
+  const L = cur.lines, F = cur.frames, inside = L.filter((x, i) => x && x.e != null && F[i][0] >= cur.mark[0] && F[i][0] <= cur.mark[1]).flatMap(x => [x.a, x.e]);
+  if (!inside.length) return;
+  let lo = Math.min(...inside), hi = Math.max(...inside);
+  const pad = Math.max((30 - hi + lo) / 2, (hi - lo) * .25, 4);
+  lo -= pad; hi += pad;
+  const X = i => i / cur.end * W, Y = a => H - 12 - (a - lo) / (hi - lo) * (H - 24), i0 = F.findIndex(f => f[0] >= cur.mark[0]);
+  let i1 = i0;
+  while (i1 + 1 < F.length && F[i1 + 1][0] <= cur.mark[1]) i1++;
+  g.fillStyle = "rgba(255,255,255,.1)"; g.fillRect(X(i0), 0, X(i1) - X(i0), H);
+  for (const k of ["e", "a"]) for (let i = 1; i < L.length; i++) {
+    const p = L[i - 1], q = L[i];
+    if (!p || !q || p[k] == null || q[k] == null || Math.abs(q[k] - p[k]) > 60) continue;
+    g.strokeStyle = k === "a" ? "#7fb0ff" : q.open ? "#4ade93" : "#ff4d5e"; g.lineWidth = 4.5;
+    g.beginPath(); g.moveTo(X(i - 1), Y(p[k])); g.lineTo(X(i), Y(q[k])); g.stroke();
+  }
+  g.fillStyle = "#ffffff"; g.fillRect(X(time) - 1.5, 0, 3, H);
+}
+
+// ---------- its buttons
+$("again").onclick = play; $("onward").onclick = () => step(1);
+$("play").onclick = toggle; $("bigplay").onclick = play; $("over").onclick = toggle;
+$("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
+$("time").oninput = e => { if (!cur) return; stop(); $("bigplay").hidden = true; time = +e.target.value; draw(); };
+$("speed").onclick = () => { speed = speed === 1 ? .5 : speed === .5 ? .25 : 1; $("speed").textContent = { 1: "1x", .5: "½x", .25: "¼x" }[speed]; };
+$("v3").onclick = () => setView(false); $("v2").onclick = () => setView(true);
+export function keys(e) { // true if the viewer took the key
+  if (e.ctrlKey || e.metaKey || e.altKey) return true;
+  const k = e.key.toLowerCase(), slider = e.target === $("time");
+  if (k === " " && !["BUTTON", "A", "INPUT", "SUMMARY"].includes(e.target.tagName)) e.preventDefault(), toggle();
+  else if (k === "arrowleft" && !slider) step(-1);
+  else if (k === "arrowright" && !slider) step(1);
+  else return false;
+  return true;
+}
+
+```
+
+`docs/play/style.css`:
+
+```css
+:root{--bg:#0c0c0c;--panel:#222;--line:#4a4a4a;--ink:#f5f5f5;--mute:#cacaca;--red:#c9302c;--red2:#ff8078;--green:#25864a;--green2:#4ade93;--blue:#8fbaff;--amber:#f0cf5e;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible Next",system-ui,sans-serif;min-height:100dvh;display:flex;flex-direction:column;overflow-x:clip}
+h1,h2,.brand{font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif;line-height:1.14;margin:0}
+p{margin:0}
+a{color:inherit}
+svg{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;width:24px;height:24px;flex:none}
+button{font:700 16px "Atkinson Hyperlegible Next",system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:2px;cursor:pointer;min-height:44px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:10px;touch-action:manipulation}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:disabled{opacity:.35;cursor:default}
+
+/* everything lines up with the video, and the video leaves room for the buttons below it */
+:root{--v:max(min(1180px,100vw - 32px,(100dvh - 384px)*16/9),min(480px,100vw - 32px));--w:max(var(--v),min(700px,100vw - 32px))}
+main,footer{width:var(--w);margin:0 auto}
+/* the same on every page */
+:root{--h:68px}
+header{width:min(1240px,100vw - 40px);height:var(--h);margin:0 auto;display:flex;align-items:center;gap:28px;flex:none}
+header nav{display:flex;gap:24px;margin-left:auto}
+header nav a{text-decoration:none;font-weight:500;font-size:17px;color:var(--mute);min-height:44px;display:flex;align-items:center;white-space:nowrap}
+header nav a:hover{color:var(--ink)}
+header nav [aria-current]{color:var(--ink);box-shadow:inset 0 -2px var(--ink)}
+.brand{text-decoration:none;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:21px}
+.progress{flex:1;min-width:110px;align-self:center;display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;color:var(--mute);white-space:nowrap}
+.progress i{flex:1;height:2px;background:var(--line);overflow:hidden}
+.progress b{display:block;height:100%;background:var(--ink)}
+.plain{font-weight:500;font-size:16px;color:var(--mute);text-decoration:underline;text-underline-offset:3px;padding:0 8px}
+.plain:hover{color:var(--ink)}
+#stop{align-self:flex-end;padding:0;min-height:0}
+.pop .plain{margin:-2px auto -10px}
+.quiet{color:var(--ink);background:var(--panel);font-size:16px}
+.quiet:hover{background:var(--line)}
+.pitch{padding:0 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px}
+.pitch h1{font-size:clamp(24px,2.4vw,34px);font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.pitch #name{font-size:20px;font-weight:600;color:var(--ink)}
+.pitch #sub{flex:1 1 70%}
+#name:empty{display:none}
+.pitch p{color:var(--mute);font-size:16px}
+
+.stage{position:relative;width:var(--v);margin:0 auto;aspect-ratio:16/9;border-radius:2px;overflow:hidden;background:#181818}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.chip{position:absolute;top:12px;border-radius:2px;padding:6px 12px;font-weight:700;font-size:16px;line-height:1.3;background:rgba(0,0,0,.84)}
+.chip{left:12px;display:flex;align-items:center;gap:8px}
+.chip:not(.count){top:52px}
+.chip.hid{background:var(--red)}
+.chip.count{left:auto;right:12px}
+.chip.vis{background:#0c6b3a}
+.bigplay{position:absolute;inset:0;margin:auto;width:88px;height:88px;border-radius:50%;background:#fff;color:#000;padding:0}
+.bigplay svg{width:52px;height:52px}
+.bigplay:hover{background:#ddd}
+.wait{position:absolute;inset:0;display:grid;place-items:center;background:#181818;color:var(--mute);font-weight:700;text-align:center;padding:20px}
+
+/* colors and keys: next to the video when there's room, else in a row under it */
+.screen{position:relative;width:var(--v);margin:0 auto}
+.guide{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding-top:8px;font-size:16px;color:var(--mute)}
+.guide p{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:700}
+.guide i{width:14px;height:14px;border-radius:2px;flex:none}
+.guide .foe{background:#ff4d5e}
+.guide .open{background:var(--green2)}
+.guide dl{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0}
+.guide dl div{display:flex;align-items:center;gap:8px}
+.guide dd{margin:0}
+@media(min-width:701px) and (max-width:1099px){:root{--v:max(min(100vw - 32px,(100dvh - 420px)*16/9),min(480px,100vw - 32px))}}
+@media(min-width:1100px){
+ :root{--v:max(min(1180px,100vw - 430px,(100dvh - 384px)*16/9),480px)}
+ .guide{position:absolute;left:calc(100% + 24px);top:0;width:170px;padding:0;display:grid;gap:10px}
+ .guide dl{display:grid;gap:10px;margin-top:10px;padding-top:18px;border-top:1px solid var(--line)}
+ .guide dl div{display:grid;grid-template-columns:66px 1fr}
+}
+
+.controls{display:flex;align-items:center;gap:8px;padding:10px 0 2px}
+.ico{width:46px;height:46px;padding:0;background:var(--panel)}
+.ico:hover:not(:disabled),.txt:hover{background:var(--line)}
+.ico.main{width:60px;background:var(--ink);color:var(--bg)}
+.ico.main:hover{background:#fff}
+.txt{background:var(--panel);width:58px;padding:0;font-variant-numeric:tabular-nums}
+.scrub{flex:1;position:relative;display:flex;align-items:center;height:46px;margin:0 6px}
+.scrub input{width:100%;margin:0;height:46px;background:none;-webkit-appearance:none;appearance:none;position:relative;cursor:pointer}
+.scrub input::-webkit-slider-runnable-track{height:8px;border-radius:2px;background:linear-gradient(90deg,var(--ink) var(--at,0%),var(--line) 0)}
+.scrub input::-moz-range-track{height:8px;border-radius:2px;background:var(--line)}
+.scrub input::-moz-range-progress{height:8px;border-radius:2px;background:var(--ink)}
+.scrub input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);margin-top:-6px}
+.scrub input::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:var(--ink)}
+.mark{position:absolute;bottom:8px;height:3px;border-radius:2px;background:var(--amber)}
+.switch{display:flex;background:var(--panel);border-radius:2px;padding:3px}
+.switch button{min-height:40px;width:48px;padding:0;border-radius:2px;color:var(--mute)}
+.switch [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.caption{font-size:16px;min-height:1.5em;padding:2px 0 10px}
+
+.vote{display:grid;grid-template-columns:1fr 1fr auto;gap:12px}
+.vote button{min-height:64px;font-size:20px;border-radius:2px}
+.vote button svg{width:30px;height:30px;stroke-width:3}
+.cheat{background:var(--red);color:#fff}
+.cheat:hover{background:#de3d38}
+.clean{background:var(--green);color:#fff}
+.clean:hover{background:#2c9b56}
+.vote .unsure{background:var(--panel);font-size:16px;padding:0 24px}
+.vote .unsure svg{width:24px;height:24px}
+.vote .unsure:hover{background:var(--line)}
+.go{background:#fff;color:#000;padding:0 20px;min-height:50px;white-space:nowrap}
+.go:hover{background:#ddd}
+.go svg{width:20px;height:20px}
+
+.flat{padding-top:16px}
+.flat canvas{width:100%;display:block;background:var(--panel);border-radius:2px;margin:10px 0 8px}
+.flat p{color:var(--mute);font-size:16px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:16px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:13px;height:13px;border-radius:50%;flex:none}
+.legend .me{background:var(--blue)}
+.legend .foe{background:#ff4d5e;border-radius:2px}
+.legend .open{background:var(--green2);border-radius:2px}
+.legend .mate{background:#58749c}
+.legend .other{background:#8c8c8c}
+.legend .ring{border:2px dashed var(--mute)}
+
+#end{padding:28px 0 40px}
+#end>*{max-width:760px}
+#end h1{font-size:clamp(28px,4vw,42px);font-weight:700}
+#end>p{margin-top:10px;color:var(--mute);font-size:17px}
+#end ol{list-style:none;margin:22px 0;padding:0;border-top:1px solid var(--line)}
+#end li{display:grid;grid-template-columns:28px 1fr 1fr 1.6fr;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+#end li svg{width:20px;height:20px}
+#end li .x{color:var(--red2)}
+#end li .c{color:var(--green2)}
+#end li span:last-child{color:var(--mute)}
+#end .send{margin-top:20px}
+.send{display:flex;flex-wrap:wrap;gap:12px}
+.send .quiet{min-height:50px}
+#end .small{font-size:16px;overflow-wrap:anywhere}
+footer{margin-top:auto;padding:22px 0 16px;font-size:15px;color:var(--mute)}
+
+dialog{background:#181818;color:var(--ink);border:1px solid var(--line);border-radius:2px;padding:26px;max-width:min(580px,100vw - 24px);max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgba(0,0,0,.8)}
+dialog h2{font-size:22px;font-weight:700}
+dialog h2:not(:first-child){margin-top:20px}
+dialog li{margin:7px 0}
+dialog p{margin:8px 0;color:var(--mute)}
+dialog .go{margin-top:10px}
+#who{margin:auto;width:min(420px,100vw - 24px)}
+#who form{display:grid;grid-template-columns:1fr auto;gap:10px}
+#who h2{grid-column:1/-1;font-size:26px}
+#who input{font:18px "Atkinson Hyperlegible Next",system-ui,sans-serif;color:var(--ink);background:#0c0c0c;border:1px solid #8a8a8a;border-radius:2px;padding:0 14px;min-height:50px;min-width:0}
+#who input::placeholder{color:var(--mute)}
+#who .go{margin:0}
+#who p{margin:12px 0 0;font-size:16px}
+.intro #end{display:none}
+kbd{font:700 14px ui-monospace,monospace;background:var(--line);color:var(--ink);border-radius:2px;padding:3px 7px}
+
+.real{display:flex;align-items:center;gap:9px;font-weight:700}
+.badge{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.84);border-radius:2px;padding:6px 12px;font-size:16px;line-height:1.3}
+.after{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-content:center;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.6)}
+.after .quiet{min-height:50px}
+.after .go,.pop .go{position:relative;overflow:hidden}
+.after .go>*,.pop .go>*{position:relative}
+.after .go i,.pop .go i{position:absolute;inset:0;background:#bdbdbd;transform-origin:left;transform:scaleX(0)}
+.go.run i{animation:fill var(--ms,2.2s) linear forwards}
+@keyframes fill{to{transform:scaleX(1)}}
+
+.clips{display:flex;gap:8px;padding:8px 0 4px}
+.clips button{flex:1;min-height:48px;padding:5px 10px;gap:10px;justify-content:flex-start;background:var(--panel);text-align:left;line-height:1.2;font-size:16px;border:2px solid transparent}
+.clips button:hover{background:var(--line)}
+.clips button[aria-current=true]{border-color:var(--ink)}
+.clips i{width:24px;height:24px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-style:normal;font-size:14px;flex:none}
+.clips .seen i{background:none;color:var(--green2)}
+.clips i svg{width:24px;height:24px;stroke-width:3.4}
+.clips span{overflow:hidden}
+.clips small{display:block;font-weight:400;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vote [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+
+/* the announcement: a thin box with brackets on its corners */
+.news{position:relative;padding:5px 13px;border:1px solid var(--line);font-size:16px;font-weight:600;line-height:1.3;white-space:nowrap}
+.news::before{content:"";position:absolute;inset:-5px;pointer-events:none;--b:linear-gradient(#f5f5f5,#f5f5f5);background:var(--b) 0 0/12px 2px,var(--b) 0 0/2px 12px,var(--b) 100% 0/12px 2px,var(--b) 100% 0/2px 12px,var(--b) 0 100%/12px 2px,var(--b) 0 100%/2px 12px,var(--b) 100% 100%/12px 2px,var(--b) 100% 100%/2px 12px;background-repeat:no-repeat}
+
+#intro{position:fixed;inset:var(--h) 0 0;width:auto;z-index:6;right:54vw;padding:28px 40px 40px max(20px,50vw - 620px);display:flex;flex-direction:column;overflow:auto;background:var(--bg)}
+#intro>div{margin:auto 0;max-width:600px;display:grid;gap:18px;justify-items:start}
+#intro h1{font-size:clamp(34px,4vw,58px);font-weight:600;letter-spacing:-.015em;line-height:1.06;text-wrap:balance}
+#intro p{font-size:19px;line-height:1.5;max-width:32em}
+#intro .go{font-size:19px;min-height:54px;padding:0 28px}
+#intro .small{font-size:16px;color:var(--mute)}
+.intro .stage{position:fixed;inset:var(--h) 0 0 46vw;width:54vw;height:calc(100dvh - var(--h));aspect-ratio:auto;border-radius:0;z-index:5}
+.intro .stage canvas{object-fit:cover}
+.intro .stage>:not(#eyes){display:none}
+.intro{overflow:hidden}
+.intro .guide{display:none}
+
+.pop{position:fixed;left:50%;top:50%;width:min(470px,100vw - 24px);transform:translate(-50%,-50%);z-index:8;background:#181818;border:1px solid var(--line);border-radius:2px;padding:22px;display:grid;gap:8px;font-size:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.72)}
+.pop h2{font-size:28px;font-weight:700}
+.pop .r{color:var(--red2)}
+.pop .g{color:var(--green2)}
+.pop .a{color:var(--red2)}
+.pop p:empty{display:none}
+.pop .go{margin-top:10px;width:100%}
+.you{display:flex;align-items:center;gap:16px;margin-bottom:6px}
+.stamp{width:44px;height:44px;border-radius:2px;flex:none;display:grid;place-items:center}
+.stamp svg{width:28px;height:28px}
+.stamp.x{background:var(--red);color:#fff}
+.stamp.c{background:var(--green);color:#fff}
+.stamp.u{background:var(--line)}
+.crowd{border-top:1px solid var(--line);padding:12px 0 2px;margin-top:4px;display:grid;gap:8px}
+.crowd i{height:8px;border-radius:2px;background:var(--line);overflow:hidden}
+.crowd i b{display:block;height:100%;background:var(--red2)}
+.crowd.odds i b{background:var(--red2)}
+.crowd.odds span b{font-size:24px;font-weight:700}
+.crowd small{font-size:16px;line-height:1.4;color:var(--mute)}
+#cases{margin-top:14px;display:flex;flex-wrap:wrap;gap:5px}
+#cases button{min-height:34px;width:38px;padding:0;font-size:15px;border-radius:2px;background:var(--panel)}
+#cases .x{background:var(--red)}
+#cases .c{background:var(--green);color:#fff}
+#cases .u{background:#555}
+#cases [aria-current=true]{outline:3px solid var(--ink);outline-offset:1px}
+.review{display:grid;grid-template-columns:1fr auto auto;gap:10px;margin-top:12px}
+.review p{grid-column:1/-1;min-height:1.5em}
+.review input{font:16px "Atkinson Hyperlegible Next",system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:0 14px;min-height:50px}
+.review input::placeholder{color:var(--mute)}
+
+@media(max-width:700px){
+ :root{--v:calc(100vw - 24px);--w:var(--v)}
+ :root{--h:112px}
+ header{width:calc(100vw - 24px);flex-wrap:wrap;align-content:center;gap:12px 16px}
+ header nav{gap:16px}
+ header nav a{font-size:16px;min-height:40px}
+ .news{order:1;font-size:15px;padding:4px 11px;margin-left:5px}
+ .progress{order:-1;flex:1 0 50%;padding-bottom:4px}
+ #stop{order:-1;align-self:center}
+ .pitch #sub{flex-basis:100%}
+ .pitch #name{margin-left:auto}
+ .quiet{font-size:15px;padding:0 10px}
+ .pitch h1{font-size:22px}
+ .pitch p{font-size:16px}
+ .chip{font-size:14px;padding:4px 9px;top:8px;left:8px}
+ .chip:not(.count){top:38px}
+ .chip.count{left:auto;right:8px}
+ .badge{font-size:14px;padding:4px 9px;top:8px;left:8px}
+ .bigplay{width:64px;height:64px}
+ .bigplay svg{width:38px;height:38px}
+ .controls{flex-wrap:wrap}
+ .scrub{order:-1;flex:0 0 calc(100% - 12px);height:34px}
+ .scrub input{height:34px}
+ .mark{bottom:0}
+ .switch{margin-left:auto}
+ .vote{grid-template-columns:1fr 1fr}
+ .vote .unsure{grid-column:1/-1;min-height:44px}
+ .vote button{min-height:58px}
+ .clips button{flex-direction:column;gap:3px;padding:7px 2px;text-align:center}
+ .clips small{display:none}
+ .send button{width:100%}
+ .review{grid-template-columns:1fr 1fr}
+ .review p,.review input{grid-column:1/-1}
+ #intro{inset:calc(var(--h) + 26dvh) 0 0;padding:16px 20px 24px}
+ .intro .stage{inset:var(--h) 0 auto;width:100vw;height:26dvh}
+  #intro>div{margin:0}
+ .guide dl{display:none}
+ #end li{grid-template-columns:24px 1fr 1fr;gap:2px 10px}
+ #end li span:last-child{grid-column:2/-1}
+ #end li span:last-child:empty{display:none}
+}
+@media(prefers-reduced-motion:reduce){.go i{display:none}*{transition:none!important;animation-duration:.01s!important;animation-delay:0s!important}}
+@media(max-height:760px) and (min-width:761px){#intro{padding-top:20px;padding-bottom:20px}#intro>div{gap:13px;padding-top:14px}#intro h1{font-size:clamp(34px,3.6vw,50px)}}
+
+```
+
+`docs/play/view3d.js`:
+
+```js
+// The replay through the player's eyes. The map is the game's own collision mesh, people and guns are
+// from cs_models.js. The enemy is drawn twice: as they are where nothing is in the way (tinted green),
+// and as a flat red ghost where something is.
+const View3D=(()=>{
+const VS=`attribute vec3 p;attribute vec3 k;uniform mat4 m,o;varying vec3 w,q;void main(){vec4 a=o*vec4(p,1.);w=a.xyz;q=k;gl_Position=m*a;}`;
+const FS=`#extension GL_OES_standard_derivatives:enable
+precision highp float;uniform vec4 c,tint;uniform vec3 eye;uniform float map;varying vec3 w,q;
+void main(){vec3 n=normalize(cross(dFdx(w),dFdy(w)));float d=distance(w,eye);
+if(map>.5){float l=.62+.38*abs(n.z)+.20*abs(n.x);
+ vec3 g=abs(n.z)>.6?vec3(w.xy,0.):abs(n.x)>abs(n.y)?vec3(w.yz,0.):vec3(w.xz,0.);vec2 u=abs(fract(g.xy/64.)-.5);
+ float e=smoothstep(.47,.5,max(u.x,u.y))*clamp(1.-d/1400.,0.,1.);l-=.12*e;
+ vec3 b=mix(vec3(.80,.76,.68),vec3(.62,.70,.80),abs(n.x));if(abs(n.z)>.6)b=vec3(.60,.60,.57);
+ gl_FragColor=vec4(mix(b*l,vec3(.62,.74,.88),clamp(d/6500.,0.,.6)),1.);}
+else{if(dot(n,eye-w)<0.)n=-n;float l=map<-.5?1.:.62+.42*max(n.z,0.)+.20*abs(dot(n,normalize(vec3(.5,.7,.3))));
+ gl_FragColor=vec4(mix(c.rgb*q*l,tint.rgb*(.75+.35*l),tint.a),c.a);}}`;
+const {SHAPES,LOOK,gun}=CSModels,R=Math.PI/180;
+let gl,c,U={},B={},maps={},now=null;
+const buf=a=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);return {b,n:a.length/6};};
+function init(canvas){c=canvas;gl=c.getContext("webgl",{antialias:true,stencil:true,preserveDrawingBuffer:true});if(!gl)return false;
+ gl.getExtension("OES_standard_derivatives");gl.getExtension("OES_element_index_uint");
+ const pr=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(h);gl.attachShader(pr,h);}
+ gl.bindAttribLocation(pr,0,"p");gl.bindAttribLocation(pr,1,"k");gl.linkProgram(pr);gl.useProgram(pr);for(const n of ["m","o","c","tint","eye","map"])U[n]=gl.getUniformLocation(pr,n);
+ gl.enableVertexAttribArray(0);for(const k in SHAPES)B[k]=buf(SHAPES[k]);return true;}
+function upload(v,t){const b=gl.createBuffer(),i=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,t,gl.STATIC_DRAW);now=null;return {v:b,i,n:t.length};}
+async function load(url){if(maps[url])return maps[url];const b=await (await fetch(url)).arrayBuffer(),[nv,nt]=new Uint32Array(b,0,2);
+ const v=gl.createBuffer(),i=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(b,8,nv*3),gl.STATIC_DRAW);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,i);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(b,8+nv*12,nt*3),gl.STATIC_DRAW);return maps[url]={v,i,n:nt*3};}
+// ---- matrices: columns x, y, z, origin
+const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s;}return o;};
+const mat=(x,y,z,o)=>new Float32Array([...x,0,...y,0,...z,0,...o,1]);
+const I=mat([1,0,0],[0,1,0],[0,0,1],[0,0,0]);
+const at=(o,s=[1,1,1])=>mat([s[0],0,0],[0,s[1],0],[0,0,s[2]],o);
+const turn=a=>{const C=Math.cos(a),S=Math.sin(a);return mat([C,S,0],[-S,C,0],[0,0,1],[0,0,0]);};
+const tip=a=>{const C=Math.cos(a),S=Math.sin(a);return mat([C,0,-S],[0,1,0],[S,0,C],[0,0,0]);};      // nose down for a > 0
+const roll=a=>{const C=Math.cos(a),S=Math.sin(a);return mat([1,0,0],[0,C,S],[0,-S,C],[0,0,0]);};
+const ap=(m,p)=>[0,1,2].map(i=>m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i]);
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),add=(a,b,k=1)=>a.map((v,i)=>v+k*b[i]),len=a=>Math.hypot(...a),unit=a=>{const l=len(a)||1;return a.map(v=>v/l);};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function axes(yaw,pitch){const y=yaw*R,p=pitch*R,f=[Math.cos(y)*Math.cos(p),Math.sin(y)*Math.cos(p),-Math.sin(p)],r=[Math.sin(y),-Math.cos(y),0];return {f,r,u:cross(r,f)};}
+function camera(eye,yaw,pitch,fov,asp,N=3,F=16000){const {f,r,u}=axes(yaw,pitch),t=1/Math.tan(fov*R/2),d=a=>-dot(a,eye);
+ const X=[...r,d(r)].map(v=>v*t/asp),Y=[...u,d(u)].map(v=>v*t),W=[...f,d(f)],Z=W.map((v,k)=>v*(F+N)/(F-N)-(k===3?2*F*N/(F-N):0));
+ const m=new Float32Array(16);for(let k=0;k<4;k++){m[k*4]=X[k];m[k*4+1]=Y[k];m[k*4+2]=Z[k];m[k*4+3]=W[k];}return m;}
+// ---- drawing one part
+let tint=[0,0,0,0],alpha=1;
+function part(b,m,col=[1,1,1]){if(now!==b){gl.bindBuffer(gl.ARRAY_BUFFER,b.b);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);now=b;}
+ gl.uniformMatrix4fv(U.o,false,m);gl.uniform4f(U.c,...col,alpha);gl.uniform4fv(U.tint,tint);gl.drawArrays(gl.TRIANGLES,0,b.n);}
+function bone(m,a,b,r,col){const z=sub(b,a),n=unit(z),x=unit(cross(Math.abs(n[2])>.9?[1,0,0]:[0,0,1],n)),y=cross(n,x);part(B.limb,mul(m,mat(x.map(v=>v*r),y.map(v=>v*r),z,a)),col);}
+// the middle joint of two bones of length p and q, bent toward `to`
+function joint(a,b,p,q,to){const d=sub(b,a),l=Math.min(len(d),p+q-.01),n=unit(d),k=(l*l+p*p-q*q)/(2*l),h=Math.sqrt(Math.max(p*p-k*k,0)),t=unit(sub(to,n.map(v=>v*dot(to,n))));return add(add(a,n,k),t,h);}
+const gunBuf=g=>B[g.key]||(B[g.key]=buf(g.make().get()));
+function flash(m,g,size){const k=tint,a=gl.isEnabled(gl.DEPTH_TEST);tint=[0,0,0,0];gl.uniform1f(U.map,-1);part(B.star,mul(m,at(g.muzzle,[size,size,size])),[1,1,1]);gl.uniform1f(U.map,0);tint=k;}
+// P: x y z yaw pitch duck ct gun move:[dx,dy] (share of running speed, world) step (walk phase) shot (ticks since)
+// P.fall: seconds since they died, P.away: the way they go down. Knees first, then over, and they stay there
+const lay=a=>mul(turn(Math.PI/2),mul(tip(a),turn(-Math.PI/2)));
+function person(P,ghost){const dead=P.fall>=0,q=dead?Math.min(1,P.fall/.95):0,over=q*q*(3-2*q),sink=Math.sin(Math.PI*Math.min(1,q*1.1))*.75;
+ const L=P.ct?LOOK.ct:LOOK.t,d=dead?Math.max((P.duck||0)*(1-over),sink):P.duck||0,feet=at([P.x,P.y,P.z+5*over]),m=dead?mul(feet,mul(turn(P.away),mul(tip(over*1.5),turn(P.yaw*R-P.away)))):mul(feet,turn(P.yaw*R)),g=gun(P.gun),pit=Math.max(-60,Math.min(60,P.pitch||0))*R;
+ const hip=37-17*d,C=Math.cos(P.yaw*R),S=Math.sin(P.yaw*R),mv=P.move||[0,0],fx=mv[0]*C+mv[1]*S,fy=-mv[0]*S+mv[1]*C,go=Math.min(1,Math.hypot(fx,fy));
+ // legs: a step along the way they're moving, knees forward
+ for(const s of [1,-1]){const ph=(P.step||0)+(s>0?0:Math.PI),k=Math.sin(ph)*15*go,up=Math.max(0,Math.cos(ph))*7*go,u=go>.05?[fx/go,fy/go]:[0,0];
+  const foot=[(s>0?4:-4)*(1-go)+d*(s>0?7:-9)*(1-go*.6)+k*u[0],s*(5.5+2*d)+k*u[1],3.5+up],h=[0,s*4.2,hip],knee=joint(h,foot,18.5-d*1.5,18-d*1.5,[1,s*.18,0]);
+  bone(m,h,knee,4.6,L.pants);bone(m,knee,foot,3.5,L.pants);part(B.ball,mul(m,at(knee,[3.6,3.4,3.6])),L.vest);part(B.taper,mul(m,at([foot[0]+1.8,foot[1],foot[2]-1.6],[5.2,2.3,2.3])),L.boot);}
+ const lean=mul(m,mul(at([0,0,hip]),tip((.10+.16*d)+pit*.18)));                       // the upper body, from the hips up
+ part(B.taper,mul(lean,at([0,0,1],[4.9,7.2,4.2])),L.pants);part(B.box,mul(lean,at([.2,0,5],[5.2,7.5,1.1])),L.boot);
+ part(B.chest,mul(lean,at([0,0,12],[4.6,7.3,8])),L.cloth);part(B.chest,mul(lean,at([.3,0,13],[5.7,7.1,6.2])),L.vest);
+ for(const y of [-4,0,4])part(B.box,mul(lean,at([6.2,y,8.6],[1.1,1.6,2.1])),L.vest.map(v=>v*1.35));part(B.box,mul(lean,at([-6.2,0,13.5],[1.8,5,5])),L.vest.map(v=>v*1.2));
+ bone(lean,[0,0,19],[1,0,24],2.7,L.skin);
+ const hd=mul(lean,mul(at([1.6,0,27]),tip(pit*.75-.10-.16*d)));
+ part(B.ball,mul(hd,at([0,0,0],[4.5,3.9,5.1])),P.ct?L.skin:L.head);
+ if(P.ct){part(B.dome,mul(hd,at([-.3,0,.8],[5.4,4.9,5.6])),L.head);part(B.box,mul(hd,at([4.2,0,1.2],[.7,3.1,1])),[.08,.09,.10]);part(B.box,mul(hd,at([-.4,0,-.2],[2,4.7,2.4])),L.head);}
+ else{part(B.box,mul(hd,at([3.7,0,.9],[.8,2.7,.9])),L.skin);part(B.dome,mul(hd,at([-.2,0,1],[4.9,4.3,4.8])),L.head);part(B.box,mul(hd,at([0,0,2.4],[4.7,4.3,.7])),L.band);}
+ // the gun hangs from the shoulders and points where they look
+ const kick=P.shot>=0&&P.shot<10?(10-P.shot)/10:0,piv=ap(lean,[0,0,18.5]),A=mul(mul(at(piv),turn(P.yaw*R)),tip(pit-kick*.06)),spot=g.kind==="rifle"?[13-kick,-3.4,1.5]:g.kind==="pistol"?[19-kick,-1,2]:null;
+ // a knife is held low with the blade up, a grenade upright by the chest, the bomb in both hands
+ const held={knife:[[11,-8,9],[.95,-.75,.5]],nade:[[9.5,-7.5,14.5],[-.12,0,.2]],bomb:[[10.5,0,8],[0,0,0]]}[g.kind];
+ const gm=held?mul(lean,mul(at(held[0]),mul(turn(held[1][2]),tip(-Math.max(0,held[1][0]))))):mul(A,at(spot)),inv=p=>{const q=sub(p,[lean[12],lean[13],lean[14]]);return [0,1,2].map(i=>dot(q,[lean[i*4],lean[i*4+1],lean[i*4+2]]));};
+ if(dead){const k=Math.min(1,P.fall/.5);part(gunBuf(g),mul(at([P.x+Math.cos(P.yaw*R)*(14+8*k),P.y+Math.sin(P.yaw*R)*(14+8*k),P.z+1.5+48*(1-k*k)]),mul(turn(P.yaw*R+k*.7),lay(k*1.5))));}else part(gunBuf(g),gm);
+ const gunlike=g.kind==="rifle"||g.kind==="pistol",rh=dead?[7-9*over,-13-5*over,4+10*over]:gunlike?inv(ap(gm,[-.8,0,-1.8])):g.kind==="bomb"?add(held[0],[0,-3.6,0]):add(held[0],g.kind==="nade"?[-.6,0,-.6]:[0,0,0]),
+  lh=dead?[8-8*over,12+6*over,3+15*over]:g.kind==="rifle"?inv(ap(gm,[g.fore,0,.4])):g.kind==="pistol"?inv(ap(gm,[-.4,1,-2.2])):g.kind==="bomb"?add(held[0],[0,3.6,0]):[8,8,6];
+ for(const [s,h] of [[-1,rh],[1,lh]]){const a=[.4,s*8.6,18],e=joint(a,h,12,11.5,[-.3,s*.6,-1]);part(B.ball,mul(lean,at(a,[3.5,3.5,3.4])),L.cloth);bone(lean,a,e,3,L.cloth);bone(lean,e,h,2.5,L.cloth);part(B.ball,mul(lean,at(h,[1.9,1.7,1.9])),L.glove);
+  if(s>0)part(B.ball,mul(lean,at(add(a,sub(e,a),.5),[3.4,3.4,1.5])),L.band);}
+ if(!ghost&&P.shot>=0&&P.shot<=3&&(g.kind==="rifle"||g.kind==="pistol"))flash(gm,g,5);}
+function myGun(S){ // the gun in the player's own hands
+ const V=S.view,g=gun(V.gun),{f,r,u}=axes(S.yaw,S.pitch),kick=V.shot>=0&&V.shot<12?1-V.shot/12:0,bob=V.go?Math.sin(V.step||0)*.25*V.go:0,l=r.map(v=>-v);
+ const base=mat(f,l,u,S.eye),o=g.kind==="rifle"?[15-kick*2.2,-5.6+bob,-6.2+kick*.3-Math.abs(bob)]:g.kind==="pistol"?[19-kick*2,-4.6+bob,-5.4+kick*.6-Math.abs(bob)]:g.kind==="bomb"?[17,0,-8.5+bob]:[17,-7+bob,-6.6-Math.abs(bob)];
+ const m=mul(base,mul(at(o),g.kind==="knife"?mul(turn(.75),tip(-.8)):g.kind==="nade"?mul(turn(.3),tip(-.1)):g.kind==="bomb"?tip(.5):mul(turn(.045),tip(-kick*(g.kind==="pistol"?.16:.05))))),L=V.ct?LOOK.ct:LOOK.t;
+ gl.clear(gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(U.m,false,camera(S.eye,S.yaw,S.pitch,54,S.asp,.5,400));
+ part(gunBuf(g),m);const hand=(h,from)=>{bone(m,from,h,2.3,L.cloth);part(B.ball,mul(m,at(h,[2,1.5,1.7])),L.glove);};
+ const own=(h,from)=>{const p=sub(add(add(S.eye,f,from[0]),add(l.map(v=>v*from[1]),u,from[2])),[m[12],m[13],m[14]]);hand(h,[0,1,2].map(i=>dot(p,[m[i*4],m[i*4+1],m[i*4+2]])));};
+ if(g.kind==="knife"||g.kind==="nade")own(g.kind==="nade"?[-.5,-.2,-.6]:[-.6,0,0],[4,-10,-15]);else if(g.kind==="bomb"){own([0,-3.6,0],[4,-12,-15]);own([0,3.6,0],[4,12,-15]);}else hand([-.9,0,-1.9],[-15,-5,-10]);if(g.kind==="rifle")hand([g.fore,.4,-.2],[-6,11,-13]);else if(g.kind==="pistol")hand([-.4,1.1,-2.4],[-14,10,-11]);
+ if(V.shot>=0&&V.shot<=3&&(g.kind==="rifle"||g.kind==="pistol"))flash(m,g,3.4);}
+// S: {eye,yaw,pitch,fov,mesh,people,smokes,view}
+function draw(S){const [vx,vy,vw,vh]=S.box||[0,0,c.width,c.height];S.asp=vw/vh;now=null;tint=[0,0,0,0];alpha=1;gl.viewport(vx,vy,vw,vh);gl.enable(gl.SCISSOR_TEST);gl.scissor(vx,vy,vw,vh);gl.clearColor(.62,.74,.88,1);gl.clearStencil(0);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);gl.uniformMatrix4fv(U.m,false,camera(S.eye,S.yaw,S.pitch,S.fov,S.asp));gl.uniform3fv(U.eye,S.eye);
+ if(S.mesh){gl.bindBuffer(gl.ARRAY_BUFFER,S.mesh.v);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.disableVertexAttribArray(1);gl.vertexAttrib3f(1,1,1,1);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,S.mesh.i);gl.uniformMatrix4fv(U.o,false,I);gl.uniform1f(U.map,1);gl.drawElements(gl.TRIANGLES,S.mesh.n,gl.UNSIGNED_INT,0);}
+ gl.uniform1f(U.map,0);
+ // the ghost, against the walls only, every pixel once
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,255);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false);gl.depthFunc(gl.GREATER);
+ tint=[.95,.05,.18,1];alpha=.72;for(const P of S.people)if(P.enemy)person(P,true);
+ gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);alpha=1;
+ for(const P of S.people){tint=P.enemy?[.10,.85,.35,.42]:[0,0,0,0];person(P);}tint=[0,0,0,0];
+ gl.enable(gl.BLEND);gl.depthMask(false);alpha=.6;for(const s of S.smokes||[])part(B.ball,at([s[0],s[1],s[2]+50],[140,140,90]),[.86,.87,.88]);alpha=1;gl.depthMask(true);gl.disable(gl.BLEND);
+ if(S.view)myGun(S);}
+return {init,load,upload,draw};})();
+
+```
+
+`docs/report/data/report.json`:
+
+```json
+{"map": "de_dust2", "mesh": true, "rounds": 23, "players": [{"id": "p8", "name": "Player 8", "side": 1, "kills": 33, "heads": 33, "thru": 11, "deaths": 13, "level": 2, "below": 99.3, "final": 4.217, "votes": [68.1, 57.2, 43.5, 125.1], "snaps": 0, "moments": [{"round": 1, "foe": "Player 5", "gun": "deagle", "head": true, "rare": 26, "odd": true, "why": ["Enemy dead 0.09 s after coming into view", "Already aiming at the head before the enemy showed up"], "clip": 24}, {"round": 1, "foe": "Player 1", "gun": "deagle", "head": true, "rare": 109, "odd": true, "why": ["Enemy dead 0.06 s after coming into view", "Already aiming at the head before the enemy showed up"], "clip": 8}, {"round": 3, "foe": "Player 1", "gun": "ssg08", "head": true, "rare": 25, "odd": true, "why": ["Shot through a wall", "Shot through smoke", "Already aiming at the head before the enemy showed up"], "clip": 25}, {"round": 3, "foe": "Player 5", "gun": "ssg08", "head": true, "rare": 294, "odd": true, "why": ["Already aiming at the head before the enemy showed up"], "clip": 2}, {"round": 4, "foe": "Player 5", "gun": "ssg08", "head": true, "rare": 17, "odd": false, "why": [], "clip": null}, {"round": 4, "foe": "Player 1", "gun": "ssg08", "head": true, "rare": 32, "odd": true, "why": ["Shot through a wall", "Already aiming at the head before the enemy showed up"], "clip": 21}, {"round": 4, "foe": "Player 2", "gun": "ssg08", "head": true, "rare": 128, "odd": true, "why": [], "clip": 7}, {"round": 5, "foe": "Player 2", "gun": "ssg08", "head": true, "rare": 24, "odd": true, "why": ["Already aiming at the head before the enemy showed up"], "clip": 26}, {"round": 5, "foe": "Player 3", "gun": "ssg08", "head": true, "rare": 37, "odd": true, "why": [], "clip": 17}, {"round": 6, "foe": "Player 5", "gun": "ssg08", "head": true, "rare": 357, "odd": true, "why": ["Shot through a wall", "Enemy dead 0.12 s after coming into view", "Already aiming at the head before the enemy showed up"], "clip": 0}, {"round": 6, "foe": "Player 2", "gun": "ssg08", "head": true, "rare": 185, "odd": true, "why": [], "clip": 5}, {"round": 6, "foe": "Player 4", "gun": "ssg08", "head": true, "rare": 23, "odd": true, "why": ["Already aiming at the head before the enemy showed up"], "clip": 27}, {"round": 7, "foe": "Player 1", "gun": "ssg08", "head": true, "rare": 56, "odd": true, "why": ["Shot through smoke"], "clip": 14}, {"round": 8, "foe": "Player 2", "gun": "awp", "head": true, "rare": 17, "odd": false, "why": [], "clip": null}, {"round": 8, "foe": "Player 1", "gun": "awp", "head": true, "rare": 76, "odd": true, "why": ["Shot through a wall", "Already aiming at the head before the enemy showed up"], "clip": 13}, {"round": 11, "foe": "Player 2", "gun": "awp", "head": true, "rare": 32, "odd": true, "why": [], "clip": 19}, {"round": 11, "foe": "Player 5", "gun": "awp", "head": true, "rare": 29, "odd": true, "why": ["Shot through a wall", "Already aiming at the head before the enemy showed up"], "clip": 23}, {"round": 11, "foe": "Player 4", "gun": "awp", "head": true, "rare": 357, "odd": true, "why": [], "clip": 1}, {"round": 12, "foe": "Player 5", "gun": "awp", "head": true, "rare": 32, "odd": true, "why": ["Shot through smoke"], "clip": 20}, {"round": 12, "foe": "Player 2", "gun": "awp", "head": true, "rare": 104, "odd": true, "why": ["Shot through a wall", "Shot through smoke", "Already aiming at the head before the enemy showed up"], "clip": 9}, {"round": 12, "foe": "Player 4", "gun": "awp", "head": true, "rare": 98, "odd": true, "why": [], "clip": 10}, {"round": 13, "foe": "Player 1", "gun": "deagle", "head": true, "rare": 77, "odd": true, "why": [], "clip": 12}, {"round": 13, "foe": "Player 4", "gun": "deagle", "head": true, "rare": 30, "odd": true, "why": ["Shot through a wall", "Already aiming at the head before the enemy showed up"], "clip": 22}, {"round": 13, "foe": "Player 3", "gun": "deagle", "head": true, "rare": 33, "odd": true, "why": ["Shot through a wall", "Already aiming at the head before the enemy showed up"], "clip": 18}, {"round": 15, "foe": "Player 3", "gun": "ssg08", "head": true, "rare": 79, "odd": true, "why": ["Shot through a wall", "Already aiming at the head before the enemy showed up"], "clip": 11}, {"round": 17, "foe": "Player 4", "gun": "ssg08", "head": true, "rare": 14, "odd": false, "why": ["Shot through a wall", "Shot through smoke"], "clip": null}, {"round": 17, "foe": "Player 5", "gun": "ssg08", "head": true, "rare": 227, "odd": true, "why": [], "clip": 3}, {"round": 17, "foe": "Player 3", "gun": "usp silencer", "head": true, "rare": 56, "odd": true, "why": [], "clip": 15}, {"round": 17, "foe": "Player 1", "gun": "ssg08", "head": true, "rare": 200, "odd": true, "why": [], "clip": 4}, {"round": 18, "foe": "Player 4", "gun": "ssg08", "head": true, "rare": 167, "odd": true, "why": ["Shot through smoke"], "clip": 6}, {"round": 18, "foe": "Player 2", "gun": "ssg08", "head": true, "rare": 55, "odd": true, "why": [], "clip": 16}], "walls": [], "clips": 28, "known": true}, {"id": "p2", "name": "Player 2", "side": 0, "kills": 22, "heads": 16, "thru": 3, "deaths": 17, "level": 0, "below": 91.0, "final": 1.987, "votes": [2.7, 10.0, 12.1, 8.8], "snaps": 0, "moments": [{"round": 1, "foe": "Player 6", "gun": "usp silencer", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 2, "foe": "Player 7", "gun": "deagle", "head": true, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 3, "foe": "Player 8", "gun": "deagle", "head": true, "rare": 6, "odd": false, "why": [], "clip": 2}, {"round": 6, "foe": "Player 7", "gun": "deagle", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 7, "foe": "Player 9", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 7, "foe": "Player 7", "gun": "m4a1 silencer", "head": false, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 9, "foe": "Player 7", "gun": "deagle", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 11, "foe": "Player 7", "gun": "m4a1 silencer", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 12, "foe": "Player 10", "gun": "m4a1 silencer", "head": true, "rare": 2, "odd": false, "why": ["Shot through a wall"], "clip": null}, {"round": 15, "foe": "Player 10", "gun": "ak47", "head": false, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 15, "foe": "Player 7", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 15, "foe": "Player 6", "gun": "glock", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 17, "foe": "Player 9", "gun": "awp", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 17, "foe": "Player 6", "gun": "awp", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 18, "foe": "Player 10", "gun": "awp", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 21, "foe": "Player 8", "gun": "ak47", "head": true, "rare": 4, "odd": false, "why": [], "clip": null}, {"round": 22, "foe": "Player 9", "gun": "glock", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 22, "foe": "Player 6", "gun": "awp", "head": false, "rare": 2, "odd": false, "why": ["Aim jumped 6 degrees onto the head in an eighth of a second"], "clip": null}, {"round": 22, "foe": "Player 7", "gun": "awp", "head": true, "rare": 8, "odd": false, "why": [], "clip": 1}, {"round": 23, "foe": "Player 6", "gun": "awp", "head": false, "rare": 10, "odd": false, "why": [], "clip": 0}], "walls": [{"round": 17, "foe": "Player 6", "secs": 5.5, "clip": 3}], "clips": 4}, {"id": "p7", "name": "Player 7", "side": 1, "kills": 7, "heads": 7, "thru": 0, "deaths": 19, "level": 0, "below": 89.0, "final": 1.767, "votes": [2.5, 7.5, 13.9, 4.6], "snaps": 0, "moments": [{"round": 1, "foe": "Player 2", "gun": "glock", "head": true, "rare": 2, "odd": false, "why": [], "clip": 2}, {"round": 1, "foe": "Player 4", "gun": "glock", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 3, "foe": "Player 4", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 5, "foe": "Player 5", "gun": "deagle", "head": true, "rare": 2, "odd": false, "why": [], "clip": 1}, {"round": 7, "foe": "Player 4", "gun": "deagle", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 16, "foe": "Player 1", "gun": "deagle", "head": true, "rare": 3, "odd": false, "why": [], "clip": 0}, {"round": 18, "foe": "Player 3", "gun": "deagle", "head": true, "rare": 1, "odd": false, "why": ["Aim jumped 5 degrees onto the head in an eighth of a second"], "clip": null}], "walls": [{"round": 2, "foe": "Player 2", "secs": 2.2, "clip": 3}], "clips": 4}, {"id": "p9", "name": "Player 9", "side": 1, "kills": 16, "heads": 5, "thru": 0, "deaths": 18, "level": 0, "below": 88.6, "final": 1.744, "votes": [2.4, 15.6, 5.0, 5.9], "snaps": 0, "moments": [{"round": 2, "foe": "Player 4", "gun": "mac10", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 2, "foe": "Player 3", "gun": "mac10", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 2, "foe": "Player 5", "gun": "mac10", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 4, "foe": "Player 3", "gun": "galilar", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 4, "foe": "Player 4", "gun": "deagle", "head": false, "rare": 2, "odd": false, "why": ["Shot through smoke"], "clip": null}, {"round": 9, "foe": "Player 5", "gun": "ak47", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 9, "foe": "Player 2", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 9, "foe": "Player 1", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 10, "foe": "Player 3", "gun": "ak47", "head": false, "rare": 3, "odd": false, "why": [], "clip": 2}, {"round": 14, "foe": "Player 2", "gun": "mp9", "head": false, "rare": 7, "odd": false, "why": [], "clip": 0}, {"round": 15, "foe": "Player 2", "gun": "famas", "head": false, "rare": 3, "odd": false, "why": ["Shot through smoke"], "clip": null}, {"round": 15, "foe": "Player 5", "gun": "famas", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 16, "foe": "Player 4", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 18, "foe": "Player 1", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 19, "foe": "Player 5", "gun": "m4a1 silencer", "head": false, "rare": 6, "odd": false, "why": [], "clip": 1}, {"round": 20, "foe": "Player 5", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": ["Shot through smoke"], "clip": null}], "walls": [{"round": 23, "foe": "Player 1", "secs": 3.3, "clip": 3}], "clips": 4}, {"id": "p1", "name": "Player 10", "side": 1, "kills": 9, "heads": 6, "thru": 0, "deaths": 16, "level": 0, "below": 79.8, "final": 1.34, "votes": [1.7, 12.1, 3.8, 2.7], "snaps": 0, "moments": [{"round": 1, "foe": "Player 3", "gun": "glock", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 3, "foe": "Player 2", "gun": "ssg08", "head": true, "rare": 4, "odd": false, "why": [], "clip": 0}, {"round": 5, "foe": "Player 1", "gun": "ak47", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 6, "foe": "Player 1", "gun": "ak47", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 6, "foe": "Player 3", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 7, "foe": "Player 2", "gun": "ak47", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 8, "foe": "Player 5", "gun": "ak47", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 12, "foe": "Player 3", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": 2}, {"round": 22, "foe": "Player 3", "gun": "ssg08", "head": false, "rare": 4, "odd": false, "why": [], "clip": 1}], "walls": [{"round": 2, "foe": "Player 5", "secs": 1.2, "clip": 3}], "clips": 4}, {"id": "p3", "name": "Player 3", "side": 0, "kills": 10, "heads": 3, "thru": 0, "deaths": 16, "level": 0, "below": 79.5, "final": 1.328, "votes": [3.1, 3.1, 6.6, 3.2], "snaps": 0, "moments": [{"round": 3, "foe": "Player 9", "gun": "m4a1 silencer", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 3, "foe": "Player 6", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 3, "foe": "Player 7", "gun": "m4a1 silencer", "head": false, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 3, "foe": "Player 10", "gun": "ak47", "head": false, "rare": 17, "odd": false, "why": [], "clip": 1}, {"round": 7, "foe": "Player 8", "gun": "awp", "head": false, "rare": 23, "odd": true, "why": ["Shot through smoke"], "clip": 0}, {"round": 7, "foe": "Player 6", "gun": "awp", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 7, "foe": "Player 10", "gun": "awp", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 8, "foe": "Player 9", "gun": "awp", "head": false, "rare": 12, "odd": false, "why": [], "clip": 2}, {"round": 11, "foe": "Player 9", "gun": "m4a1 silencer", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 13, "foe": "Player 6", "gun": "glock", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}], "walls": [{"round": 12, "foe": "Player 8", "secs": 1.8, "clip": 3}], "clips": 4}, {"id": "p6", "name": "Player 6", "side": 1, "kills": 17, "heads": 11, "thru": 1, "deaths": 15, "level": 0, "below": 76.4, "final": 1.231, "votes": [1.7, 13.4, 3.2, 1.9], "snaps": 0, "moments": [{"round": 7, "foe": "Player 5", "gun": "ak47", "head": true, "rare": 5, "odd": false, "why": [], "clip": 1}, {"round": 8, "foe": "Player 3", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 9, "foe": "Player 4", "gun": "ak47", "head": false, "rare": 1, "odd": false, "why": ["Shot through a wall"], "clip": null}, {"round": 9, "foe": "Player 3", "gun": "ak47", "head": true, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 10, "foe": "Player 2", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 11, "foe": "Player 3", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 11, "foe": "Player 1", "gun": "ak47", "head": true, "rare": 5, "odd": false, "why": ["Already aiming at the head before the enemy showed up"], "clip": 2}, {"round": 13, "foe": "Player 2", "gun": "usp silencer", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 16, "foe": "Player 3", "gun": "m4a1 silencer", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 16, "foe": "Player 5", "gun": "m4a1 silencer", "head": true, "rare": 11, "odd": false, "why": [], "clip": 0}, {"round": 18, "foe": "Player 5", "gun": "deagle", "head": true, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 19, "foe": "Player 4", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 20, "foe": "Player 1", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 21, "foe": "Player 5", "gun": "m4a1 silencer", "head": false, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 22, "foe": "Player 1", "gun": "m4a1 silencer", "head": true, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 22, "foe": "Player 5", "gun": "m4a1 silencer", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 23, "foe": "Player 4", "gun": "m4a1", "head": false, "rare": 5, "odd": false, "why": [], "clip": null}], "walls": [{"round": 18, "foe": "Player 2", "secs": 2.9, "clip": 3}], "clips": 4}, {"id": "p0", "name": "Player 1", "side": 0, "kills": 13, "heads": 8, "thru": 0, "deaths": 16, "level": 0, "below": 69.6, "final": 1.065, "votes": [2.2, 2.0, 4.4, 3.6], "snaps": 0, "moments": [{"round": 1, "foe": "Player 7", "gun": "usp silencer", "head": true, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 8, "foe": "Player 7", "gun": "m4a1 silencer", "head": true, "rare": 9, "odd": false, "why": [], "clip": 1}, {"round": 8, "foe": "Player 10", "gun": "m4a1 silencer", "head": true, "rare": 9, "odd": false, "why": [], "clip": 0}, {"round": 9, "foe": "Player 6", "gun": "mp9", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 9, "foe": "Player 10", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 10, "foe": "Player 7", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 10, "foe": "Player 9", "gun": "m4a1 silencer", "head": false, "rare": 6, "odd": false, "why": [], "clip": 2}, {"round": 12, "foe": "Player 8", "gun": "m4a1 silencer", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 12, "foe": "Player 7", "gun": "m4a1 silencer", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 19, "foe": "Player 6", "gun": "tec9", "head": true, "rare": 2, "odd": false, "why": ["Shot through smoke"], "clip": null}, {"round": 19, "foe": "Player 9", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 21, "foe": "Player 10", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 23, "foe": "Player 9", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}], "walls": [{"round": 7, "foe": "Player 8", "secs": 1.9, "clip": 3}], "clips": 4}, {"id": "p4", "name": "Player 4", "side": 0, "kills": 17, "heads": 8, "thru": 3, "deaths": 17, "level": 0, "below": 57.7, "final": 0.859, "votes": [2.2, 2.6, 1.8, 3.0], "snaps": 0, "moments": [{"round": 6, "foe": "Player 9", "gun": "m4a1 silencer", "head": false, "rare": 5, "odd": false, "why": [], "clip": 2}, {"round": 10, "foe": "Player 6", "gun": "m4a1 silencer", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 12, "foe": "Player 9", "gun": "m4a1 silencer", "head": true, "rare": 9, "odd": false, "why": ["Shot through smoke", "Already aiming at the head before the enemy showed up"], "clip": 0}, {"round": 12, "foe": "Player 6", "gun": "m4a1 silencer", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 14, "foe": "Player 6", "gun": "mac10", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 15, "foe": "Player 9", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 16, "foe": "Player 6", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 17, "foe": "Player 10", "gun": "ak47", "head": false, "rare": 1, "odd": false, "why": ["Shot through a wall"], "clip": null}, {"round": 20, "foe": "Player 6", "gun": "glock", "head": true, "rare": 7, "odd": false, "why": [], "clip": 1}, {"round": 20, "foe": "Player 10", "gun": "ak47", "head": true, "rare": 5, "odd": false, "why": [], "clip": null}, {"round": 20, "foe": "Player 8", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": ["Shot through a wall"], "clip": null}, {"round": 20, "foe": "Player 7", "gun": "ak47", "head": false, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 20, "foe": "Player 9", "gun": "ak47", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 21, "foe": "Player 9", "gun": "ak47", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 23, "foe": "Player 8", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": ["Shot through a wall"], "clip": null}, {"round": 23, "foe": "Player 7", "gun": "ak47", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 23, "foe": "Player 10", "gun": "ak47", "head": true, "rare": 3, "odd": false, "why": [], "clip": null}], "walls": [{"round": 9, "foe": "Player 9", "secs": 0.8, "clip": 3}], "clips": 4}, {"id": "p5", "name": "Player 5", "side": 0, "kills": 15, "heads": 10, "thru": 0, "deaths": 20, "level": 0, "below": 13.1, "final": 0.374, "votes": [1.5, 2.0, 1.0, 1.5], "snaps": 0, "moments": [{"round": 2, "foe": "Player 8", "gun": "deagle", "head": true, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 10, "foe": "Player 10", "gun": "ssg08", "head": false, "rare": 3, "odd": false, "why": [], "clip": null}, {"round": 13, "foe": "Player 7", "gun": "glock", "head": false, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 13, "foe": "Player 9", "gun": "glock", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 13, "foe": "Player 10", "gun": "glock", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 13, "foe": "Player 8", "gun": "glock", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 14, "foe": "Player 9", "gun": "ak47", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 16, "foe": "Player 10", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 17, "foe": "Player 7", "gun": "m4a1", "head": true, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 18, "foe": "Player 9", "gun": "ak47", "head": true, "rare": 4, "odd": false, "why": [], "clip": 2}, {"round": 18, "foe": "Player 7", "gun": "ak47", "head": true, "rare": 4, "odd": false, "why": ["Shot through smoke"], "clip": 1}, {"round": 19, "foe": "Player 10", "gun": "mac10", "head": false, "rare": 1, "odd": false, "why": [], "clip": null}, {"round": 19, "foe": "Player 7", "gun": "mac10", "head": false, "rare": 8, "odd": false, "why": [], "clip": 0}, {"round": 19, "foe": "Player 8", "gun": "mac10", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}, {"round": 22, "foe": "Player 10", "gun": "ak47", "head": true, "rare": 2, "odd": false, "why": [], "clip": null}], "walls": [{"round": 20, "foe": "Player 9", "secs": 1.2, "clip": 3}], "clips": 4}], "heard": true}
+```
+
+`docs/report/index.html`:
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Anticheat for CS2: a scanned match | tick64</title>
+<meta name="description" content="One real match, scanned for cheaters. An AI anticheat that spots aimbots and wallhacks with machine learning, and shows you the kills that gave them away.">
+<meta property="og:title" content="AI Anticheat for CS2: a scanned match | tick64">
+<meta property="og:description" content="One real match, scanned for cheaters. An AI anticheat that spots aimbots and wallhacks with machine learning, and shows you the kills that gave them away.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://28errors.github.io/tick64/report/">
+<meta property="og:image" content="https://28errors.github.io/tick64/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0c0c0c">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32'/><text x='16' y='23' text-anchor='middle' font-family='Arial,sans-serif' font-weight='700' font-size='20' fill='%23fff'>64</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../play/style.css">
+<link rel="stylesheet" href="report.css">
+</head>
+<body class="report">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5.5 5.5L20 6.5"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></symbol>
+<symbol id="i-again" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></symbol>
+<symbol id="i-ask" viewBox="0 0 24 24"><path d="M8 9a4 4 0 1 1 5.6 3.7c-1.1.5-1.6 1.2-1.6 2.3M12 19.5v.1"/></symbol>
+</defs></svg>
+
+<header>
+  <a class="brand" id="home" href="../play/#home">tick64</a>
+  <p class="news">Working on a universal model</p>
+  <nav aria-label="Pages"><a href="../play/#home">Home</a><a href="../play/">Vote on players</a><a href="../report/" aria-current="page">See a scan</a></nav>
+</header>
+
+<main>
+  <section class="hero solo" id="hero">
+    <div>
+      <h1>AI anticheat for CS2</h1>
+      <p id="what">This is one real match it scanned. Every player gets a suspicion score, and you can watch the kills that look wrong.</p>
+      <p class="data">Built on 735 million moments from 795 real matches and 1,309 labeled cheaters.</p>
+    </div>
+    <label class="drop" id="drop" hidden>
+      <input type="file" id="file" accept=".dem,.gz,.bz2,.zst">
+      <span id="d_idle"><b>Drop a match recording here</b><span class="go">Choose a file</span><small id="d_note">.dem, also packed as .gz, .bz2 or .zst. Takes about 2 minutes.</small></span>
+      <span id="d_busy" hidden><b id="d_step" aria-live="polite"></b><i class="bar"><i id="d_bar"></i></i><small id="d_name"></small></span>
+    </label>
+    <p class="sorry" id="sorry" role="alert" hidden></p>
+  </section>
+
+  <section id="result" hidden>
+    <div class="head">
+      <p class="tag" id="r_tag"></p>
+      <h2 id="r_head"></h2>
+      <p id="r_text"></p>
+    </div>
+    <div class="watch">
+      <div class="who">
+        <h3>AI suspicion score</h3>
+        <div class="players" id="players" role="group" aria-label="Players, most suspicious first"></div>
+        <div class="why" id="why"></div>
+      </div>
+      <div class="view">
+  <div class="stage">
+    <canvas id="eyes" width="1280" height="720" aria-label="The fight through the player's eyes"></canvas>
+    <canvas id="over" width="1280" height="720" aria-label="The fight, drawn over the view"></canvas>
+    <div class="chip hid" id="see" hidden></div>
+    <div class="chip count" id="count" hidden></div>
+    <div class="real badge">Real CS2 match, rebuilt in 3D</div>
+    <button class="bigplay" id="bigplay" aria-label="Play the clip" hidden><svg><use href="#i-play"/></svg></button>
+    <div class="after" id="after" hidden>
+      <button class="quiet" id="again"><svg><use href="#i-again"/></svg>Watch again</button>
+      <button class="go" id="onward"><i></i><span id="onward_text"></span><svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="wait" id="wait">Loading the match</div>
+  </div>
+
+  <div class="controls">
+    <button class="ico" id="prev" aria-label="Previous clip"><svg><use href="#i-prev"/></svg></button>
+    <button class="ico main" id="play" aria-label="Play"><svg><use href="#i-play"/></svg></button>
+    <button class="ico" id="next" aria-label="Next clip"><svg><use href="#i-next"/></svg></button>
+    <div class="scrub"><div class="mark" id="mark"></div><input id="time" type="range" min="0" max="1" step="any" value="0" aria-label="Time in the clip"></div>
+    <button class="txt" id="speed" aria-label="Playback speed">1x</button>
+    <div class="switch" role="group" aria-label="View"><button id="v3" aria-pressed="true">3D</button><button id="v2" aria-pressed="false">2D</button></div>
+  </div>
+        <p class="caption" id="caption" aria-live="polite">&nbsp;</p>
+      </div>
+      <div class="side">
+        <h3 id="k_head"></h3>
+        <div class="rounds" id="rounds" aria-hidden="true"></div>
+        <div class="kills" id="kills"></div>
+      </div>
+    </div>
+  <section class="flat" id="flat" hidden>
+    <div class="legend">
+      <span><i class="me"></i>The player and where they aim</span><span><i class="foe"></i>Enemy behind cover</span><span><i class="open"></i>Enemy in the open</span>
+      <span><i class="mate"></i>Teammates</span><span><i class="other"></i>Other enemies</span><span><i class="ring"></i>Where their team last saw the enemy</span>
+    </div>
+    <canvas id="aim" width="1280" height="200" aria-label="Where the player aims and where the enemy is, over time"></canvas>
+    <p>Blue is where they aim. Red is where the enemy really is. If blue keeps lining up with red, the player may be following the enemy through the wall.</p>
+  </section>
+    <p class="fine" id="fine"></p>
+  </section>
+</main>
+
+<footer>Example match from <a href="https://huggingface.co/datasets/CS2CD/CS2CD.Counter-Strike_2_Cheat_Detection">CS2CD</a> by Loo and Lu&#382;kov, CC BY 4.0. Players are anonymous. Not affiliated with Valve.</footer>
+
+<script src="../play/cs_models.js"></script>
+<script src="../play/view3d.js"></script>
+<script src="report.js" type="module"></script>
+</body>
+</html>
+
+```
+
+`docs/report/report.css`:
+
+```css
+/* the report page, on top of ../play/style.css */
+.report{--w:min(1240px,100vw - 40px)}
+
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:20px 48px;align-items:center;padding:44px 0 52px}
+.hero h1{font-size:clamp(34px,4vw,56px);font-weight:600;letter-spacing:-.015em;line-height:1.04;text-wrap:balance}
+.hero p{font-size:20px;line-height:1.45;margin-top:16px;max-width:30em}
+.hero .data{font-size:16px;color:var(--mute);margin-top:12px}
+.drop{position:relative;display:grid;place-items:center;min-height:230px;padding:22px;border:1px solid #8a8a8a;border-radius:2px;background:none;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop[hidden]{display:none}
+.hero.solo{grid-template-columns:minmax(0,1fr);padding:36px 0 34px}
+.drop:hover,.over .drop{border-color:#fff;background:var(--panel)}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.drop:has(input:focus-visible){outline:2px solid #fff;outline-offset:3px}
+.drop>span{display:grid;justify-items:center;gap:12px;width:100%}
+.drop b{font-weight:600;font-size:20px;line-height:1.3}
+.drop .go{display:inline-flex;align-items:center;border-radius:2px;font-weight:700}
+.drop small{font-size:16px;color:var(--mute);overflow-wrap:anywhere}
+.drop.busy{cursor:default}
+.drop.busy input{display:none}
+.bar{display:block;width:min(360px,100%);height:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff;transition:width .4s}
+.hero .sorry{grid-column:1/-1;margin:0;max-width:none;border-left:3px solid var(--red2);padding:4px 0 4px 14px;font-size:16px}
+
+#result{border-top:1px solid var(--line);padding:30px 0 10px;scroll-margin-top:8px}
+.head h2{font-size:clamp(26px,2.8vw,38px);font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.head h2 b{font-weight:600}
+.head p{font-size:18px;margin-top:8px;max-width:62em}
+.head .tag{display:inline-block;margin:0 0 6px;font-size:16px;color:var(--mute)}
+
+.watch{display:grid;grid-template-columns:180px minmax(0,1fr) 270px;gap:20px;align-items:start;margin-top:22px}
+.who h3,.side h3{margin:0;font:600 17px/1.25 "Atkinson Hyperlegible Next",system-ui,sans-serif;overflow-wrap:anywhere}
+.players{display:grid;margin:8px 0 18px}
+.players button{display:flex;justify-content:space-between;gap:10px;background:none;font-weight:500;min-height:30px;padding:0 8px}
+.players button:hover{background:var(--panel)}
+.players [aria-pressed=true]{background:#303030}
+.players span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.players b,.why b{font-variant-numeric:tabular-nums}
+.players .l0{color:var(--mute);font-weight:500}
+.players .l1,.players .l2,.why .bad b{color:var(--red2)}
+.why{padding:0 8px}
+.why h3{margin:0 0 6px}
+.why p{display:flex;justify-content:space-between;gap:10px;font-size:16px;line-height:1.65}
+.why span{color:var(--mute)}
+.why small{display:block;margin-top:8px;font-size:15px;line-height:1.35;color:var(--mute)}
+.who>h3{padding:0 8px}
+
+.report .stage{width:100%}
+.side{display:flex;flex-direction:column;min-height:0;position:relative}
+.rounds{display:flex;gap:3px;margin:12px 0}
+.rounds span{flex:1;height:34px;border-radius:2px;background:var(--panel);display:flex;flex-direction:column-reverse;gap:2px;padding:3px 2px}
+.rounds i{height:4px;border-radius:2px;background:#9a9a9a}
+.rounds i.odd{background:var(--red2)}
+.kills{display:grid;overflow-y:auto;border-top:1px solid var(--line);max-height:min(460px,60vh);padding-right:4px;scrollbar-color:var(--line) transparent}
+.kills>*{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;justify-content:stretch;align-items:center;text-align:left;font-weight:500;font-size:16px;line-height:1.35;padding:10px;border-radius:0;border:0;border-bottom:1px solid var(--line);background:none}
+.kills>div{color:var(--mute)}
+.kills button:hover{background:var(--panel)}
+.kills button[aria-current=true]{background:#303030}
+.kills em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.kills .odd em{color:var(--red2)}
+.kills small{grid-column:1/-1;font-size:15px;color:var(--mute)}
+.report .caption{font-size:17px;padding:8px 0 0}
+.chip.plainc{background:rgba(0,0,0,.84)}
+.fine{color:var(--mute);font-size:16px;margin:24px 0 0;max-width:60em}
+dialog ol{padding-left:22px;margin:12px 0}
+code{font:700 15px ui-monospace,monospace;background:var(--line);border-radius:2px;padding:3px 7px;overflow-wrap:anywhere}
+
+@media(min-width:941px) and (max-width:1180px){
+ .watch{grid-template-columns:190px minmax(0,1fr)}
+ .side{grid-column:1/-1}
+}
+@media(max-width:940px){
+ .hero,.watch{grid-template-columns:minmax(0,1fr)}
+ .hero{padding:20px 0 30px}
+ .players{grid-template-columns:1fr 1fr;gap:0 12px}
+ .players button{min-height:40px}
+ .kills{max-height:none}
+}
+@media(max-width:700px){
+ .report{--w:calc(100vw - 24px)}
+ .drop{min-height:190px}
+ .rounds{gap:2px}
+}
+
+```
+
+`docs/report/report.js`:
+
+```js
+import { $, on, points, clips, cur, init, open, clear, show, stop, getMap, readClips, keys } from "../play/player.js";
+
+const MAPS = { de_dust2: "Dust 2", cs_office: "Office", cs_italy: "Italy" }, mapName = m => MAPS[m] || m.replace(/^\w+?_/, "").replace(/^./, c => c.toUpperCase());
+const GUNS = { ak47: "AK-47", m4a1: "M4A4", "m4a1 silencer": "M4A1-S", awp: "AWP", ssg08: "SSG 08", deagle: "Desert Eagle", revolver: "R8 Revolver", "usp silencer": "USP-S", hkp2000: "P2000", glock: "Glock-18", p250: "P250", tec9: "Tec-9",
+  fiveseven: "Five-SeveN", elite: "Dual Berettas", cz75a: "CZ75-Auto", famas: "FAMAS", galilar: "Galil AR", aug: "AUG", sg556: "SG 553", g3sg1: "G3SG1", scar20: "SCAR-20", mp9: "MP9", mac10: "MAC-10", mp7: "MP7", mp5sd: "MP5-SD", ump45: "UMP-45", p90: "P90", bizon: "PP-Bizon" };
+const LEVEL = ["Looks normal", "Flagged as suspicious", "Flagged as suspicious"];
+const CHECKS = [["Aim", "How the mouse moves in fights"], ["Hidden enemies", "Aiming at enemies behind walls"], ["Movement", "How they move and react all match"], ["Accuracy and timing", "How fast and how clean every fight is"]];
+// names come out of the recording, so they can hold anything
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const many = (n, one, more = one + "s") => `${n} ${n === 1 ? one : more}`;
+
+// 50 is where we flag, so rounding never puts anyone on the wrong side of it
+const total = p => { const n = points(100 / Math.max(100 - p.below, .01)); return p.level ? Math.max(50, n) : Math.min(49, n); };
+let base = "data/", rep = null, who = null, items = [], token = 0;
+
+// ---------- showing a report
+async function load(folder, scroll) {
+  const mine = ++token, r = await fetch(folder + "report.json");
+  if (!r.ok) throw new Error("no report");
+  const x = await r.json();
+  if (mine !== token) return;
+  base = folder; rep = x;
+  const bad = rep.players.filter(p => p.level), known = rep.players.find(p => p.known);
+  $("r_tag").textContent = `${known ? "Example: " : ""}${mapName(rep.map)}, ${many(rep.rounds, "round")}, ${many(rep.players.length, "player")} checked`;
+  $("r_head").innerHTML = !bad.length ? "Nobody stands out" : bad.length === 1 ? `<b>${esc(bad[0].name)}</b> was flagged as suspicious` : `${many(bad.length, "player")} were flagged as suspicious`;
+  $("r_text").textContent = known ? "" : bad.length ? "Watch their moments below before you decide. A flag isn't proof." : "Everyone's aim, movement and stats are in the range of normal players. You can still watch their strangest moments.";
+  $("r_text").hidden = !!known;
+  $("players").innerHTML = rep.players.map(p => `<button aria-pressed="false"><span>${esc(p.name)}</span><b class="l${p.level}">${total(p)}</b></button>`).join("");
+  [...$("players").children].forEach((b, k) => { b.setAttribute("aria-label", `${rep.players[k].name}, suspicion score ${total(rep.players[k])} out of 100, ${LEVEL[rep.players[k].level]}`); b.onclick = () => player(k, true); });
+  $("fine").textContent = (known ? "" : "The models learned from Valve matchmaking, so treat FACEIT and pro matches with more care.") + (rep.heard ? "" : " This recording has no sounds in it, so two of the four checks were skipped.");
+  $("result").hidden = false;
+  await player(0);
+  if (scroll) $("result").scrollIntoView({ behavior: "smooth" });
+}
+
+async function player(k, go) {
+  const p = who = rep.players[k], mine = ++token;
+  [...$("players").children].forEach((b, q) => b.setAttribute("aria-pressed", String(q === k)));
+  $("why").innerHTML = `<h3>Why ${esc(p.name)} ${p.level ? "got flagged" : "looks normal"}</h3>`
+    + CHECKS.map(([n, what], i) => { const v = p.votes[i]; return `<p class="${v >= 20 ? "bad" : ""}" title="${what}"><span>${n}</span><b>${v == null ? "Skipped" : points(v)}</b></p>`; }).join("") + "<small>Scores go to 100. We flag from 50.</small>";
+  // clips first, rarest at the top, then the kills with nothing to watch
+  items = [...p.moments.map(m => ({ ...m, kill: true })), ...p.walls].sort((a, b) => (a.clip ?? 1e3) - (b.clip ?? 1e3) || a.round - b.round);
+  const odd = p.moments.filter(m => m.odd).length;
+  $("k_head").textContent = p.level && odd ? many(odd, "suspicious kill") : p.clips ? "Their strangest moments" : "Their kills";
+  $("rounds").innerHTML = Array.from({ length: rep.rounds }, (_, r) => `<span>${p.moments.filter(m => m.round === r + 1).map(m => `<i class="${m.odd ? "odd" : ""}"></i>`).join("")}</span>`).join("");
+  $("kills").innerHTML = items.map(m => {
+    const t = m.clip == null ? "div" : "button";
+    const text = m.kill ? `${m.round ? `Round ${m.round}: ` : ""}${esc(m.foe)}, ${GUNS[m.gun] || esc(m.gun)}${m.head ? ", headshot" : ""}` : `Round ${m.round}: aimed at ${esc(m.foe)} through cover`;
+    const why = m.kill ? m.why.join(". ") || (m.odd ? "Their mouse doesn't move like a normal player's" : "") : `Crosshair on them for ${m.secs} seconds`;
+    return `<${t} class="${m.odd ? "odd" : ""}"><span>${text}</span>${m.kill ? `<em>${points(m.rare)}</em>` : ""}${why ? `<small>${why}</small>` : ""}</${t}>`;
+  }).join("");
+  [...$("kills").children].forEach((b, i) => { if (items[i].clip != null) b.onclick = () => show(items[i].clip, true); });
+  clear();
+  const wait = t => { $("wait").textContent = t; $("wait").hidden = !t; };
+  $("bigplay").hidden = $("see").hidden = $("count").hidden = true; $("caption").textContent = " ";
+  if (!p.clips) return wait(rep.mesh ? "There's nothing to watch for this player" : "We don't have a 3D model of this map, so there are no clips");
+  wait("Loading the moments");
+  try {
+    const [c, m] = await Promise.all([readClips(`${base}${p.id}.bin`), getMap(`${base}${rep.map}.bin`)]);
+    if (mine !== token) return;
+    open(c, m); wait(""); show(0, go);
+  } catch (e) { console.error(e); if (mine === token) wait("The clips didn't load. Reload the page to try again."); }
+}
+
+on.skip = true;
+on.show = i => {
+  const k = items.findIndex(m => m.clip === i), m = items[k], b = $("kills").children[k];
+  [...$("kills").children].forEach((x, q) => x.setAttribute("aria-current", String(q === k)));
+  const box = $("kills"), top = b.offsetTop - box.offsetTop;
+  if (top < box.scrollTop || top + b.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - 8;
+  $("see").hidden = false; $("see").className = "chip " + (m.odd || !m.kill ? "hid" : "plainc");
+  $("see").textContent = `Round ${m.round ?? "?"}${m.odd ? `, suspicion ${points(m.rare)}/100` : m.kill ? "" : ", aiming through cover"}`;
+  const t = cur.seen;
+  $("caption").textContent = !m.kill ? `Aimed at a hidden enemy ${cur.dist} m away for ${m.secs} seconds.`
+    : `${m.head ? "Headshot" : "Kill"} on ${m.foe} with the ${GUNS[m.gun] || m.gun} from ${cur.dist} m. ${t <= 0 ? "The enemy was still behind cover." : `The enemy had been visible for ${cur.all ? "over " : ""}${t.toFixed(2)} seconds.`}`;
+};
+
+// ---------- scanning a match
+let ready = false, busy = false;
+const part = { "Waiting for the scan before this one": 22, Starting: 24, "Reading the recording": 26, "Checking what each team could know": 34, "Finding every fight": 42, "Watching how everyone moves": 54, "Rebuilding the moments in 3D": 88, Done: 100 };
+const progress = s => part[s] ?? 60 + 5 * (+(s.match(/(\d) of/)?.[1] || 1) - 1);
+function state(text, pct, name) {
+  busy = !!text;
+  $("drop").classList.toggle("busy", busy); $("d_idle").hidden = busy; $("d_busy").hidden = !busy;
+  if (busy) { $("d_step").textContent = text; $("d_bar").style.width = pct + "%"; if (name) $("d_name").textContent = name; }
+}
+function sorry(text) { state(""); $("sorry").textContent = text; $("sorry").hidden = !text; }
+async function scan(file) {
+  if (!file || busy || !ready) return;
+  if (!/\.dem(\.(gz|bz2|zst))?$/i.test(file.name)) return sorry("That isn't a match recording. It should end in .dem, .dem.gz, .dem.bz2 or .dem.zst.");
+  sorry(""); state("Copying the file", 2, file.name);
+  try {
+    const id = await new Promise((yes, no) => { // fetch can't report how far an upload is
+      const x = new XMLHttpRequest();
+      x.open("POST", "/api/scan"); x.responseType = "json"; x.setRequestHeader("X-Aimbench-File", encodeURIComponent(file.name));
+      x.upload.onprogress = e => state("Copying the file", 2 + e.loaded / e.total * 20);
+      x.onload = () => x.status === 200 ? yes(x.response.id) : no(new Error(x.response?.error || "The scanner didn't take the file."));
+      x.onerror = () => no(new Error("The scanner stopped answering. Is it still running?"));
+      x.send(file);
+    });
+    await follow(id, file.name);
+  } catch (e) { sorry(e.message); }
+}
+async function follow(id, name) {
+  for (let lost = 0; ;) {
+    let j = null;
+    try { j = await (await fetch(`/api/scan/${id}`)).json(); lost = 0; } catch { if (++lost > 5) throw new Error("The scanner stopped answering. Is it still running?"); }
+    if (j?.state === "done") break;
+    if (j?.error) throw new Error(j.error);
+    if (j) state(j.step, progress(j.step), name);
+    await new Promise(r => setTimeout(r, 800));
+  }
+  await load(`/scans/${id}/`, true);
+  state(""); history.replaceState(null, "", "#" + id);
+}
+$("file").onchange = e => { scan(e.target.files[0]); e.target.value = ""; };
+let depth = 0;
+addEventListener("dragenter", e => { e.preventDefault(); depth++; if (ready) document.body.classList.add("over"); });
+addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; document.body.classList.remove("over"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); depth = 0; document.body.classList.remove("over"); scan(e.dataTransfer.files[0]); });
+document.addEventListener("keydown", e => { if (clips.length) keys(e); });
+
+init();
+(async () => {
+  const old = /^#[0-9a-f]{16}$/.test(location.hash) && location.hash.slice(1);
+  fetch("/api/ready").then(r => r.ok ? r.json() : null).then(r => {      // only the scanner on our own computer answers this
+    if (!(ready = !!r?.ready)) return;
+    $("drop").hidden = false; $("hero").classList.remove("solo");
+    $("what").textContent = "Scan a match recording. Every player gets a suspicion score, and you can watch the kills that look wrong.";
+  }).catch(() => {});
+  if (old) try { return await load(`/scans/${old}/`); } catch { history.replaceState(null, "", location.pathname); }
+  load("data/").catch(e => { console.error(e); sorry("The example didn't load. Check your connection and reload the page."); });
+})();
+
+```
+
+`results.md`:
+
+```md
+# results
+
+the short version. the [readme](README.md) has the main numbers, and [check_results.py](code/check_results.py) works them out from every player's score.
+
+## the main test
+
+795 real matchmaking matches, 7,949 players, 1,309 known cheaters. every match was scored by models that never trained on it.
+
+| | cheaters caught | clean players flagged |
+|---|---|---|
+| normal setting (5% of unchecked players flagged) | **948 of 1,309 (72%)** | **15 of 1,861 (0.8%)** |
+| strict setting (1%) | 320 (24%) | 2 (0.1%) |
+
+## is it just flagging good players?
+
+cheaters usually top the scoreboard, so a detector can look great by flagging whoever has the most kills. so i also compare each cheater with normal players who get just as many kills. 0.5 is guessing, 1 is perfect.
+
+| | score |
+|---|---|
+| kills per round, nothing else | 0.51 |
+| **tick64** | **0.93** |
+
+it isn't perfect. at the strict setting it still flags 5.2% of the normal players with the most kills.
+
+## is it really seeing wallhacks?
+
+i run the wallhack part twice: once with where the hidden enemy really was, once with a fake position. if both did equally well, it would only be measuring map knowledge.
+
+| | score |
+|---|---|
+| real positions | **0.78** |
+| fake positions | 0.62 |
+
+## against other detectors
+
+- **[XGuardian](https://arxiv.org/abs/2601.18068)**: on their own CS:GO test, my aim model caught 509 of 555 cheaters and theirs caught 448, with the same number of normal players flagged. that test only covers aim, not the full detector.
+- **[HAWK](https://arxiv.org/abs/2409.14830)**: this is my own rebuild from the paper, not their code. on cheaters caught it's basically a tie (948 against 933). mine is better at ranking cheaters above clean players in the same match (0.96 against 0.93). one of my four scores uses HAWK's match stats.
+
+## what didn't work
+
+- **strict settings.** it misses about 3 in 4 cheaters there.
+- **other games.** on farlight 84, a shooter it had never seen, it failed the test i set. it's no use there yet.
+- **CS:GO without training on it.** an aim model trained only on CS2 also missed the mark i set (0.75, i wanted 0.80).
+- **office.** it flags 24% of normal players on that map, way too many.
+- **simulated cheats.** models trained on fake aimbots did much worse on real cheaters.
+
+## keep in mind
+
+- the full detector has only been tested on this one set of matches, and i built it while looking at results on them.
+- nobody checked the normal matches for cheaters, so some of those players probably do cheat.
+- players are anonymous, so the same person could be in two matches without me knowing.
+- the labels aren't perfect, in both directions.
+- it's for picking who a person should look at, not for banning anyone.
+
+```
