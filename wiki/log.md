@@ -1,4 +1,5 @@
 
+- 2026-12-16: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3367, Anti-Cheat to 1067, Game Develop to 217, and DirectX to 69 across compiled-wiki, resource-selection, overviews, and index.md
 - 2026-12-16: Ingested description:Tinkes-Productions/Zazam, created zazam entity, updated game-tools concept and game-hacking overview
 - 2026-12-16: Ingested description:TopSoftdeveloper/UnpackThemida, created unpackthemida entity, updated cheat and game-hacking overviews
 - 2026-12-16: Ingested description:albertbogusz/eac-flake, created eac-flake entity, updated easy-anti-cheat concept and anti-cheat overview
