@@ -19,6 +19,7 @@ sources:
   - wiki/sources/descriptions/yuw868349-commits__intercidona.md
   - wiki/sources/descriptions/fayzullayev1s__multiplatform.md
   - wiki/sources/descriptions/joranemla__hotd0g-files.md
+  - wiki/sources/descriptions/guvencan__android-tamper-lab.md
 updated: 2026-12-15
 confidence: high
 ---
@@ -46,6 +47,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Mobile Network Trust Evidence:** Verifying the trustworthiness of network connections on mobile devices.
     *   **Android Automation & Game Testing:** Tools like [[phontrol]] (source: wiki/sources/descriptions/tamler__phontrol.md) that offer lightweight, Rust-based ADB TCP protocol control, local OCR, and rolling game dashcam (Unity/Godot) to enable agentic mobile game testing and QA diagnostics via MCP.
     *   **Security Testing and RASP Probes:** Companion applications such as [[sentryprobe]] leverage custom Zygisk modules to streamline mobile security assessments on rooted Android devices, providing automated toggles for SSL pinning bypass, CA certificate injection, root/hook detection evasion, memory-based DEX dumping, and attack-surface analysis of exported components. (source: wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md)
+    *   **Hook & Tamper Detection Sandboxes:** Hands-on laboratories such as [[android-tamper-lab]] implemented in Kotlin and native C++ demonstrate low-level client-side checks, including scanning `/proc/self/maps` and thread names for Frida, ptrace-based debugger detection, arm64 function prologue inline hook validation, native library integrity checksums, and the use of direct raw syscalls to evade standard `libc` hooks. (source: wiki/sources/descriptions/guvencan__android-tamper-lab.md)
 
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
