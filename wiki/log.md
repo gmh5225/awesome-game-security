@@ -1,4 +1,5 @@
 
+- 2026-12-16: Ingested description:Tinkes-Productions/Zazam, created zazam entity, updated game-tools concept and game-hacking overview
 - 2026-12-16: Ingested description:TopSoftdeveloper/UnpackThemida, created unpackthemida entity, updated cheat and game-hacking overviews
 - 2026-12-16: Ingested description:albertbogusz/eac-flake, created eac-flake entity, updated easy-anti-cheat concept and anti-cheat overview
 - 2026-12-16: Ingested description:autobotcoop/tsw-client-analysis, created tsw-client-analysis entity, updated game-network and reverse-engineering overviews
