@@ -6,7 +6,9 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/roihan123__zerohair.md
   - wiki/sources/descriptions/buptanswer__LeftUsbGuard.md
-updated: 2026-12-15
+  - wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md
+  - wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md
+updated: 2026-12-16
 confidence: medium
 ---
 
@@ -17,6 +19,7 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   **Debugging and Profiling:** Tools to identify and resolve issues in game code and performance.
 *   **Reverse Engineering Tools:** Applications for analyzing compiled game binaries, memory, and network traffic.
 *   **Modding and Hacking Utilities:** Tools used to alter game behavior or inject custom content.
+*   **Game-Specific Tools (Game:GTA VI):** Patches, save editors, and specialized utilities designed for targeted franchise releases such as Grand Theft Auto VI (e.g., XML patch configurations, save file editors).
 
 ## Relevant Tools
 *   `system-monitor`: Windows hardware monitor with an in-game overlay for displaying system stats.
@@ -35,3 +38,5 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   [[valorant-roomlens-contributors]]: Local on-screen OCR utility to quickly identify and copy in-game room codes from gameplay or video feeds without anti-cheat interaction. (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)
 *   [[entities/zerohair | ZeroHair]]: Anti-cheat-safe, zero-idle-CPU custom crosshair overlay and reticle customizer for Windows written in native Rust with no DLL injection or game hooks. (source: wiki/sources/descriptions/roihan123__zerohair.md)
 *   [[entities/left-usb-guard | LeftUsbGuard]]: A lightweight, zero-dependency Windows physical USB port health monitor and anti-cheat-safe mouse polling rate diagnostics utility utilizing Win32 APIs and Foreground Raw Input to avoid global hooks. (source: wiki/sources/descriptions/buptanswer__LeftUsbGuard.md)
+*   [[entities/gta-vi-ps5-patches | GTA VI PS5 Patches]]: Curated library of PS Patch System XML definitions for GTA VI (PPSA38500) on PS5, enabling byte-level edits and inline x86-64 opcode payloads (e.g., FPS unlock, cheat-session fixes). (source: wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md)
+*   [[entities/starocean101-grand-theft-auto-6-game-save-editor- | GTA 6 Save Editor]]: A web-based save editor utilizing HTML, JavaScript, and Python to modify various in-game data (cars, cheats, items, and weapons) for Grand Theft Auto VI (PS5) saves. (source: wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md)

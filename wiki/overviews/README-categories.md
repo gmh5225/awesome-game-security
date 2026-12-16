@@ -27,7 +27,7 @@ This page lists the top-level categories extracted from the `README.md` file, wh
 *   **Game Assets** — [[concepts/game-assets]]
 *   **Game Hot Patch** — [[concepts/game-hot-patch]]
 *   **Game Testing** — [[concepts/game-testing]]
-*   **Game Tools** — [[concepts/game-tools]]
+*   **Game Tools**: Game:GTA VI — [[concepts/game-tools]]
 *   **Game Manager** — [[concepts/game-manager]]
 *   **Game CI** — [[concepts/game-ci]]
 *   **DirectX**: Guide; Hook; Tools; Emulation; Compatibility; Overlay — [[overviews/graphics-api]]

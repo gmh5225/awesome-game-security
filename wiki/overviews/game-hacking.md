@@ -25,6 +25,7 @@ sources:
   - wiki/sources/descriptions/hammackj__eqwire.md
   - wiki/sources/descriptions/ozandurmus__KMA.md
   - wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md
+  - wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md
 updated: 2026-12-16
 confidence: high
 ---
@@ -43,7 +44,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Mobile & macOS Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading), iOS (e.g., jailbreak), and macOS Apple Silicon ARM64 (e.g., [[mac-hacking]] covering C++ fundamentals, ARM64 assembly, Ghidra/LLDB dynamic/static patching, and Mach-O code-signing). (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
 *   [[dma-attack]]: Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
 *   **Roblox Scripting and Exploits:** Utilizing client-side Lua script executors (like Delta) to run combat, movement, and visual enhancement scripts (such as [[kazyalcheat-roblox-visuals]]) within Roblox environments. (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md)
-*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[grand-the-ft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
+*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
 ## Types of Cheats
 Common game cheats include:
@@ -69,3 +70,4 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **Skyward Tears:** A collection of tools for game modification, custom launchers, and recompilation of game assets, potentially targeting Nintendo Switch titles. [[skywardtears]] (source: wiki/sources/descriptions/STS78721__SkywardTears.md)
 *   **VALORANT RoomLens:** An external Python/Qt on-screen OCR tool to capture and copy room codes without process memory or anti-cheat interaction. [[valorant-roomlens-contributors]] (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)
 *   **ViceSuite:** An open-source suite of six lightweight modding utilities (including an ASI plugin loader, trainer overlay, freecam, telemetry HUD, car radio dashboard, and GPU crash analyzer) designed for DirectX 12 games on 64-bit Windows. [[vicesuite]] (source: wiki/sources/descriptions/PEVsufferer__ViceSuite.md)
+*   **GTA VI PS5 Patches**: Curated library of PS Patch System XML definitions for GTA VI (PPSA38500) on PS5, enabling byte-level edits and inline x86-64 opcode payloads (e.g., FPS unlock, cheat-session fixes). [[entities/gta-vi-ps5-patches]] (source: wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md)
