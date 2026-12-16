@@ -27,6 +27,7 @@ sources:
   - wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md
   - wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md
   - wiki/sources/descriptions/Tinkes-Productions__Zazam.md
+  - wiki/sources/descriptions/JustinAngara__Internal-DLL-Game-Hacking.md
 updated: 2026-12-16
 confidence: high
 ---
@@ -37,7 +38,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Memory Editing:** Modifying values in a game's runtime memory (e.g., health, ammo, coordinates).
 *   **Reverse Engineering (RE Tools):** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves specialized RE tools like disassemblers, debuggers, and decompilers. Techniques include handling [[mixed-boolean-arithmetic]], fixing protections like VMP, Themida (using dynamic unpackers like [[unpackthemida]] and [[unlicense]]), and OLLVM.
 *   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state. This includes tools for packet capture and parsing. Passive parsers like [[eqwire]] capture game network traffic live or offline to extract game data (items, recipes, tasks, spawn locations) into local SQLite databases. (source: wiki/sources/descriptions/hammackj__eqwire.md)
-*   **Code Injection:** Injecting custom code into a running game process to modify its behavior.
+*   **Code Injection:** Injecting custom code into a running game process to modify its behavior. For example, [[internal-dll-game-hacking]] (JustinAngara) provides an educational C++ suite featuring a DirectX 11 internal cheat (Neoptolemus) and a manual map loader (Hermes) alongside user-mode anti-cheat (Argus) and a kernel-mode driver to demonstrate both offensive internal injection techniques and defensive mitigations. (source: wiki/sources/descriptions/JustinAngara__Internal-DLL-Game-Hacking.md)
 *   **Debugging and [[dynamic-binary-instrumentation]] (DBI):** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
 *   **Launcher Abuser:** Exploiting vulnerabilities or features in game launchers to bypass security measures or inject cheats.
 *   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.
