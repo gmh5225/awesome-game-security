@@ -614,6 +614,9 @@ def build_follow_screen_prompt(candidate_count: int) -> str:
     return f"""\
 You are PASS 1 of 2 for curating awesome-game-security (FOLLOW-FEED source).
 
+{dr.README_NEVER_DELETE_RULE}
+This pass must not change README.md at all. Not one line.
+
 Goal: shortlist candidates that are TRULY on-topic for this README taxonomy.
 Candidates come from repos owned by users in gmh5225's GitHub following list
 plus github-follow-feed/custom_users.txt. Do NOT edit README.md in this pass.
@@ -674,6 +677,7 @@ create the file.
 Every candidate must appear in shortlisted or rejected.
 
 Hard constraints:
+- NEVER delete, rewrite, reorder, or move any existing README line. Do not edit README.md in this pass.
 - ONLY create/update `.github/discover-follow/screen.json`
 - Do NOT modify README.md or any other path
 - Do NOT git commit/push or open PRs
@@ -685,6 +689,11 @@ Hard constraints:
 def build_follow_confirm_prompt(shortlist_count: int) -> str:
     return f"""\
 You are PASS 2 of 2 for curating awesome-game-security (FOLLOW-FEED source).
+
+{dr.README_NEVER_DELETE_RULE}
+The ONLY README change allowed is inserting brand-new
+`- https://github.com/owner/repo [description]` lines. If you are unsure,
+insert nothing.
 
 Goal: INDEPENDENTLY re-confirm Pass 1 shortlist using the local clones, then
 edit README ONLY for repos that still pass — and ONLY when a suitable existing
@@ -711,8 +720,8 @@ If you confirm one or more repos:
    If the category has subcategories, do not place the line under the bare `##` heading
    and do not place it above the first `>`. `Guide` is only for guides and write-ups.
 3. Description must be short and accurate; do not invent features
-4. Do not reorder unrelated entries; insert near related items when obvious
-5. Do not delete, rewrite, or move existing resource lines; only insert new lines
+4. Insert near related items when that spot is obvious. Do not reorder anything else
+5. Leave every existing line byte-for-byte unchanged. Do not delete, rewrite, or move it
 6. Do not touch Contents/TOC
 7. Do not create new `##` or `>` headings
 
@@ -747,8 +756,8 @@ Every Pass-1 shortlisted repo must appear in approved or rejected.
 Do not approve any repo that was not shortlisted in screen.json.
 
 Hard constraints:
+- NEVER delete, rewrite, reorder, or move any existing README line. Insert new lines only. A deletion fails the run.
 - ONLY modify/create: `README.md` and `.github/discover-follow/decision.json`
-- Do NOT delete, rewrite, or move existing README resource lines
 - Do NOT git commit/push or open PRs
 - Do NOT touch other paths (including clone directories)
 - Do NOT include {dr.SELF_REPO}

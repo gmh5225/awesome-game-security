@@ -863,10 +863,29 @@ def section_exists_in_readme(
 # Cursor SDK two-pass review
 # ---------------------------------------------------------------------------
 
+# Shown to the Cursor agent on every discover pass. Keep this blunt: the
+# model has deleted merged README entries while adding new ones.
+README_NEVER_DELETE_RULE = """\
+ABSOLUTE RULE — THIS OUTRANKS EVERY OTHER INSTRUCTION:
+NEVER delete, remove, rewrite, reword, reorder, or move anything already in
+README.md. That includes resource bullets, the bracket descriptions, `##`
+headings, `>` subcategories, blank lines, and the Contents list.
+Do NOT "clean up" duplicates, off-topic rows, dead links, short text, or
+entries you think are low quality. Do NOT drop a line because the repo is
+already listed, because you are adding that repo, or because a subsection
+looks wrong. Editing or deleting an existing line is a failed run, even if
+the new additions are correct.
+Previous runs wrongly removed merged entries (alex09x/xref, the Game:GTA VI
+block, and YANW-RGB/game-server-ram-benchmarks). Do not do that again.
+"""
+
 
 def build_screen_prompt(candidate_count: int) -> str:
     return f"""\
 You are PASS 1 of 2 for curating awesome-game-security.
+
+{README_NEVER_DELETE_RULE}
+This pass must not change README.md at all. Not one line.
 
 Goal: shortlist candidates that are TRULY on-topic for this README taxonomy.
 Do NOT edit README.md in this pass.
@@ -926,6 +945,7 @@ create the file.
 Every candidate must appear in shortlisted or rejected.
 
 Hard constraints:
+- NEVER delete, rewrite, reorder, or move any existing README line. Do not edit README.md in this pass.
 - ONLY create/update `.github/discover/screen.json`
 - Do NOT modify README.md or any other path
 - Do NOT git commit/push or open PRs
@@ -937,6 +957,11 @@ Hard constraints:
 def build_confirm_prompt(shortlist_count: int) -> str:
     return f"""\
 You are PASS 2 of 2 for curating awesome-game-security.
+
+{README_NEVER_DELETE_RULE}
+The ONLY README change allowed is inserting brand-new
+`- https://github.com/owner/repo [description]` lines. If you are unsure,
+insert nothing.
 
 Goal: INDEPENDENTLY re-confirm Pass 1 shortlist, then edit README ONLY for
 repos that still pass — and ONLY when a suitable existing section is clear.
@@ -962,8 +987,8 @@ If you confirm one or more repos:
    If the category has subcategories, do not place the line under the bare `##` heading
    and do not place it above the first `>`. `Guide` is only for guides and write-ups.
 3. Description must be short and accurate; do not invent features
-4. Do not reorder unrelated entries; insert near related items when obvious
-5. Do not delete, rewrite, or move existing resource lines; only insert new lines
+4. Insert near related items when that spot is obvious. Do not reorder anything else
+5. Leave every existing line byte-for-byte unchanged. Do not delete, rewrite, or move it
 6. Do not touch Contents/TOC
 7. Do not create new `##` or `>` headings
 
@@ -998,8 +1023,8 @@ Every Pass-1 shortlisted repo must appear in approved or rejected.
 Do not approve any repo that was not shortlisted in screen.json.
 
 Hard constraints:
+- NEVER delete, rewrite, reorder, or move any existing README line. Insert new lines only. A deletion fails the run.
 - ONLY modify/create: `README.md` and `.github/discover/decision.json`
-- Do NOT delete, rewrite, or move existing README resource lines
 - Do NOT git commit/push or open PRs
 - Do NOT touch other paths
 - Do NOT include {SELF_REPO}
