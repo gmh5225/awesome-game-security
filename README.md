@@ -1565,6 +1565,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/sad0p/venom [Linux Kernel Rookit Hooking Mechanism]
 
 > Magisk
+- https://github.com/AHMED2111X/falcon_integrity_fix [A Play Integrity bypass fix for Magisk, KernelSU, KernelSU Next, and APatch, utilizing the FALCON TRICKY TEE engine and WebUI for Android 10-17.]
 - https://github.com/Hafiezanarman/MLBB_GAME_TWEAK [A Magisk module for Mobile Legends, offering root-based tweaks and performance tuning relevant for mobile game security analysis.]
 - https://github.com/tokitauhid/tailscale-on-rooted-android [Utilizes Magisk on rooted Android devices to create a persistent Tailscale gateway, relevant to mobile game security due to Magisk usage.]
 - https://github.com/PShocker/Zygisk-MagiskHide
@@ -3362,6 +3363,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DrNseven/D3D11-Wallhack
 
 > HWID
+- https://github.com/Umbrella-Spoofer/UmbrellaSpoofer [A system hardware inventory and pre/post snapshot comparison tool in Go to audit and diff SMBIOS boards, disk serials, volume GUIDs, and MAC addresses to verify HWID spoofing.]
 - https://github.com/CashierScissors/HWID-Spoofer-robrun-rust-tarkov-fortnite [A kernel-driver HWID spoofer that bypasses BattlEye, Xenuine, and Easy Anti-Cheat for various games.]
 - https://github.com/dword64/Ow-Anti-Flag
 - https://github.com/btbd/hwid
@@ -3995,6 +3997,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Blaumaus/le_chiffre [External]
 
 > Game:CS2
+- https://github.com/Coslly/Rensen-Public [An external cheat menu for Counter-Strike 2 (CS2) built with EasyGUI, featuring ESP and aimbot.]
 - https://github.com/StitchCarpenterDone/counter-strike-2-software-2026 [Counter-Strike 2 software with Radar, No Recoil, Speedhack.]
 - https://github.com/rajsharmafullstackdev-ops/cs2-cheat-esp-aimbot [CS2 cheat with ESP and aimbot functionalities.]
 - https://github.com/danielkrupinski/Osiris
