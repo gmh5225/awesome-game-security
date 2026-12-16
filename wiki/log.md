@@ -1,4 +1,5 @@
 
+- 2026-12-16: Ingested description:albertbogusz/eac-flake, created eac-flake entity, updated easy-anti-cheat concept and anti-cheat overview
 - 2026-12-16: Ingested description:autobotcoop/tsw-client-analysis, created tsw-client-analysis entity, updated game-network and reverse-engineering overviews
 - 2026-12-16: Ingested description:expend20/shifting-codes-python-port, created shifting-codes-python-port entity, updated control-flow-flattening and mixed-boolean-arithmetic concepts
 - 2026-12-16: Ingested description:rebroin111/KazyalCheat.roblox.visuals, created kazyalcheat-roblox-visuals entity, updated roblox entity and game-hacking overview

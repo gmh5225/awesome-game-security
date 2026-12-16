@@ -39,6 +39,7 @@ sources:
   - wiki/sources/descriptions/JPalgo__miniac-anticheat.md
   - wiki/sources/descriptions/shiyi278314-eng__ACEThrottle.md
   - wiki/sources/descriptions/ozandurmus__KMA.md
+  - wiki/sources/descriptions/albertbogusz__eac-flake.md
 updated: 2026-12-16
 confidence: high
 ---
@@ -47,7 +48,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 
 ## Detection Mechanisms
 *   **Memory Integrity Checks:** Scanning game memory for unauthorized modifications or known cheat signatures. This includes detection of shellcode, memory integrity violations, attempts to hide, and analysis of Sample Unpackers.
-*   **Driver-Based Anti-Cheat:** Operating at the kernel level to gain a deeper view of system activity and protect game processes from manipulation. Examples include BattlEye and Easy Anti-Cheat. Detection capabilities extend to Vulnerable Drivers, Hacked Hypervisors, and Virtual Environments. This also includes the use of Driver Unit Test Frameworks for robust testing.
+*   **Driver-Based Anti-Cheat:** Operating at the kernel level to gain a deeper view of system activity and protect game processes from manipulation. Examples include BattlEye and Easy Anti-Cheat. Detection capabilities extend to Vulnerable Drivers, Hacked Hypervisors, and Virtual Environments. This also includes the use of Driver Unit Test Frameworks for robust testing. On Linux/Proton systems, verifying Easy Anti-Cheat Linux v2 integrity requires cooperative operating system environments with UEFI Secure Boot keys, signed kernel and systemd architectures, which NixOS configurations like [[eac-flake]] help establish declarative trust chains for (source: wiki/sources/descriptions/albertbogusz__eac-flake.md).
 *   **API Hook Detection:** Identifying attempts to intercept or modify game or system API calls.
 *   **Behavioral Analysis:** Monitoring player actions for statistically improbable or impossible feats (e.g., perfect aim, impossible movement). This includes detection of Triggerbot & Aimbot, and SpeedHack. For example, a specific instance of a cheat providing aimbot and ESP functionalities.
 *   **Virtual Environment Detection:** Identifying if the game is running within a virtual machine or emulated environment used to bypass anti-cheat measures.
