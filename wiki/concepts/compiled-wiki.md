@@ -6,7 +6,7 @@ sources:
   - wiki/sources/skills/overview.md
   - wiki/sources/README-categories.md
   - wiki/AGENTS.md
-updated: 2026-12-15
+updated: 2026-12-16
 confidence: high
 ---
 
@@ -14,7 +14,7 @@ confidence: high
 
 Karpathy-style **compiled knowledge wiki** under `wiki/`, maintained by `scripts/update-wiki-cli.py` (Cursor CLI in CI). It sits between immutable upstream sources (README, `.claude/skills/`, `description/**`) and raw archives, offering citation-aware synthesis for agents and humans. Generated wiki pages are discovery aids—follow their original citations before adopting technical claims. (source: wiki/sources/skills/overview.md) (source: wiki/AGENTS.md)
 
-The orchestrator also projects a **README category map** into `wiki/sources/README-categories.md` (link counts + section names regenerated each scan; sub-buckets such as `Detection:DMA` live under `Anti Cheat`, not as separate top-level README sections). The scan header’s **41** top-level README `##` headings include meta sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`) plus resource categories; the projection body lists **37** resource headings (incl. empty `NeverC & NeverD`). Representative graphics/platform sizes in the projection: `Game Engine` **163**, `Game Develop` **216**, `DirectX` **68**, `Vulkan` **17**, `OpenGL` **4**, `Renderer` **18**; console lanes `Nintendo Switch` **14** / `Nintendo 3DS` **4** / `PlayStation` **20** / `Xbox` **15**; platform/emulator lanes `WSA` **11** / `Android Emulator` **15**; security-dense `Cheat` **3361** and `Anti Cheat` **1063** remain the largest buckets; `Game Boy` **6** / `GameCube/Wii` **3**. Use it with [[repository-navigation]] when you need counts or headings without opening the full README. (source: wiki/sources/README-categories.md)
+The orchestrator also projects a **README category map** into `wiki/sources/README-categories.md` (link counts + section names regenerated each scan; sub-buckets such as `Detection:DMA` live under `Anti Cheat`, not as separate top-level README sections). The scan header’s **41** top-level README `##` headings include meta sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`) plus resource categories; the projection body lists **37** resource headings (incl. empty `NeverC & NeverD`). Representative graphics/platform sizes in the projection: `Game Engine` **163**, `Game Develop` **216**, `DirectX` **68**, `Vulkan` **17**, `OpenGL` **4**, `Renderer` **18**; console lanes `Nintendo Switch` **14** / `Nintendo 3DS` **4** / `PlayStation` **20** / `Xbox` **16**; platform/emulator lanes `WSA` **11** / `Android Emulator` **15**; security-dense `Cheat` **3363** and `Anti Cheat` **1064** remain the largest buckets; `Game Boy` **6** / `GameCube/Wii` **3**. Use it with [[repository-navigation]] when you need counts or headings without opening the full README. (source: wiki/sources/README-categories.md)
 
 For deterministic section/repo lookup without loading the full README, use `.claude/skills/overview/scripts/repository_index.py`—see [[repository-navigation]]. (source: wiki/sources/skills/overview.md)
 

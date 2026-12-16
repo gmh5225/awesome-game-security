@@ -39,7 +39,7 @@ sources:
   - wiki/sources/descriptions/JPalgo__miniac-anticheat.md
   - wiki/sources/descriptions/shiyi278314-eng__ACEThrottle.md
   - wiki/sources/descriptions/ozandurmus__KMA.md
-updated: 2026-12-15
+updated: 2026-12-16
 confidence: high
 ---
 

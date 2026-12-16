@@ -19,7 +19,7 @@ sources:
   - wiki/sources/descriptions/fayzullayev1s__multiplatform.md
   - wiki/sources/descriptions/nvd123-YT__SwitchRecomp-Launcher.md
   - wiki/sources/descriptions/vicecore1__ViceCore.md
-updated: 2026-12-15
+updated: 2026-12-16
 confidence: medium
 ---
 

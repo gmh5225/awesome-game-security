@@ -5,11 +5,11 @@ topics: [cheat, game-hacking]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
-updated: 2026-12-15
+updated: 2026-12-16
 confidence: high
 ---
 
-Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3361 links, indicating a broad and active area of research and development for both offensive and defensive security.
+Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3363 links, indicating a broad and active area of research and development for both offensive and defensive security.
 
 ## Major Cheating Categories
 
