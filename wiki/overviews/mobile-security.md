@@ -21,6 +21,7 @@ sources:
   - wiki/sources/descriptions/joranemla__hotd0g-files.md
   - wiki/sources/descriptions/guvencan__android-tamper-lab.md
   - wiki/sources/descriptions/emregungorr__android-obfuscation-wild-validation.md
+  - wiki/sources/descriptions/HazY-Codes__UmamiRoot.md
 updated: 2026-12-16
 confidence: high
 ---
@@ -41,6 +42,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **IoT / Smart devices:** Security considerations for games interacting with or running on IoT devices.
     *   **Android ROM & Device Trees:** Custom Android ROMs and device configurations for specific hardware.
     *   **Android Kernel Source & Driver Development:** Analyzing and developing drivers for the Android kernel.
+    *   **Samsung-Specific Kernel Orchestration:** In-memory late-load kernel root orchestrators like [[umamiroot]] bypass Samsung-specific mitigations (DEFEX, RKP, and Kernel Data Protection) on GKI 2.0 devices running Linux 5.10 to 6.18. It leverages unprivileged kernel vulnerabilities like [[dirty-frag]] (CVE-2026-43284) alongside custom on-device raw-DEFLATE scanning and in-place module injection to load KernelSU LKMs while leaving the Knox counter untouched. (source: wiki/sources/descriptions/HazY-Codes__UmamiRoot.md)
     *   **Android Network Explorer & Cellular / SIM:** Tools and techniques for analyzing network traffic and cellular communication on Android devices.
     *   **Android memory loading:** Techniques for injecting code or data directly into an application's memory.
     *   **Mobile Anti Cheat:** Specific anti-cheat solutions designed for mobile games.

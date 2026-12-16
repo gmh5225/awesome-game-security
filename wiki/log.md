@@ -127,5 +127,6 @@
 - 2026-12-16: Ingested description:YANW-RGB/game-server-ram-benchmarks, created game-server-ram-benchmarks entity, updated game-network and game-development overviews
 - 2026-12-16: Ingested description:LordeTyrael/PokeXGamesAntiCheatAnalysis, created pokexgames-anticheat-analysis entity, updated frida and static-analysis concepts
 - 2026-12-16: Ingested description:JustinAngara/Internal-DLL-Game-Hacking, created internal-dll-game-hacking entity, updated game-hacking and anti-cheat overviews
+- 2026-12-16: Ingested description:HazY-Codes/UmamiRoot, created umamiroot entity, updated mobile-security overview and mobile-anti-cheat concept
 
 
