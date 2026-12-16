@@ -4528,6 +4528,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [unlicense](entities/unlicense.md) — Python 3 Frida dynamic unpacker for Themida/WinLicense 2.x/3.x (OEP + IAT rebuild; native PE + .NET; Fix Themida)
 - [unmida](entities/unmida.md) — Go CLI Themida unpacker for PE32/PE32+ (debugger-driven in-memory dump, OEP/IAT reconstruction, ScyllaHide; shrink/section modes + PID attach; pkochubey; Fix Themida)
 - [unpack](entities/unpack.md) — orca-zhang Rust PE packer inspector/unpacker (CLI, library, Go SDK; 22+ packers; layered static decode + PE repair; no sample execution; Fix VMP / Unpacker)
+- [unpackthemida](entities/unpackthemida.md) — Python 3 Frida-based dynamic Themida/WinLicense 2.x/3.x unpacker and import fixer (OEP + IAT rebuild; dynamic link libraries + .NET; Fix Themida; TopSoftdeveloper)
 - [unthemidator](entities/unthemidator.md) — C++20 static Themida/Code Virtualizer/WinLicense v3–v4 unpacker (Unicorn/Zydis emulation; IAT + VM rebuild; no host execution; x86/x64 EXE/DLL/drivers; Fix Themida; x86rc)
 - [unicode-based-source-code-obsfucation-study-2026](entities/unicode-based-source-code-obsfucation-study-2026.md) — cxlines ICRAS 2026 reproducible Python Unicode-obfuscation static-detector benchmark (D1–D3+, Ruff; controlled + upstream corpora; Detection:Obfuscation; supply-chain/code-review read-only analysis)
 - [Unpacker](entities/unpacker.md) — modular Python PE/ELF packer detection + unpack pipeline (UPX, ASPack, Themida, VMProtect; Unicorn/Qiling emulation; Fix VMP / Unpacker)

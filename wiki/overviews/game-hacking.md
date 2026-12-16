@@ -34,7 +34,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 
 ## Core Hacking Techniques
 *   **Memory Editing:** Modifying values in a game's runtime memory (e.g., health, ammo, coordinates).
-*   **Reverse Engineering (RE Tools):** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves specialized RE tools like disassemblers, debuggers, and decompilers. Techniques include handling [[mixed-boolean-arithmetic]], fixing protections like VMP, Themida, and OLLVM.
+*   **Reverse Engineering (RE Tools):** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves specialized RE tools like disassemblers, debuggers, and decompilers. Techniques include handling [[mixed-boolean-arithmetic]], fixing protections like VMP, Themida (using dynamic unpackers like [[unpackthemida]] and [[unlicense]]), and OLLVM.
 *   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state. This includes tools for packet capture and parsing. Passive parsers like [[eqwire]] capture game network traffic live or offline to extract game data (items, recipes, tasks, spawn locations) into local SQLite databases. (source: wiki/sources/descriptions/hammackj__eqwire.md)
 *   **Code Injection:** Injecting custom code into a running game process to modify its behavior.
 *   **Debugging and [[dynamic-binary-instrumentation]] (DBI):** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
