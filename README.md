@@ -564,6 +564,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jesspig/Game-Develop-Autopilot [An in-editor Model Context Protocol (MCP) server for Godot that enables AI agents to build scenes, playtest games, take screenshots, and read logs to iterate on game development directly]
 - https://github.com/gmh5225/vibe-blocks-mcp [MCP for Roblox Studio]
 - https://github.com/willy92wins/dayz-mcp [DayZ MCP server with 53 tools for mod build/run, server-authoritative world control, telemetry, and automated in-game testing]
+- https://github.com/YANW-RGB/game-server-ram-benchmarks [Public read-only MCP server & CC-BY 4.0 dataset for 72 multiplayer game servers: Docker RAM sizing formulas, verified TCP/UDP firewall ports, UFW rules, and 11 config generators]
 - https://github.com/zkonikishi/Minecraft-Server-MCP [面向 Minecraft Java 26.3/26.4 的 MCP 服务端与游戏运行库，允许 AI 智能体以玩家身份连接服务器、读取状态、交互及验证插件反馈]
 - https://github.com/snackbar92hypernova/quen-mcp [MCP server for agent-driven Witcher 3 mod dev and testing: reproducible sessions, in-game control, frame-time A/Bs, memory reads/patches, staged mods, and a SQLite result ledger]
 - https://github.com/rehan-remade/universal-modder [Agent skills, fal MCP, and um CLI for game recon, RE, mod building, and in-game verification]
@@ -709,6 +710,11 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/PixiEditor/PixiEditor [PixiEditor is a Universal Editor for all your 2D needs]
 - https://github.com/rpScripts/fivem-backdoor-scanner [Static scanner for FiveM/RedM server resources: flags Lua HTTP code loaders, hidden payloads, obfuscated loaders and secret reads; MIT]
 - https://github.com/grey-hack-bureau-of-investigations/spyder [Greybel multi-purpose in-game toolkit for Grey Hack (shell, kernel, files, sessions, networking, and hacking commands) built for message-hook workflows]
+
+> Game:GTA VI
+- https://github.com/0x000NULL/vicehook [Script hook, .asi plugin loader and trainer (ViceMenu) for GTA VI offline story mode, Xbox Series build 1.0.2.1 under PC compatibility layers; native console, call tracer, hot reload and Lua 5.4 mods; MIT, natives CC BY 4.0]
+- https://github.com/0x000NULL/vicerpf [OpenIV-style tool for GTA VI RPF9 archives (Xbox Series 1.0.2.1): keys read from your own exe; list, extract, search, mount, convert (PSIN, text tables, textures, AWC, models) and repack; Rust CLI, crate, Python module, MCP server; MIT]
+- https://github.com/0x000NULL/gta6-save-editor [In-browser GTA VI save editor for story saves (build 1.0.2.1): white-box AES-256-CTR, LZ4 and JSAV decoded, fields typed from the game's save schema, checksums and tag rebuilt; money, collectibles, unlocks, story skip; MIT]
 
 ## Game Manager
 - https://github.com/JosefNemec/Playnite
