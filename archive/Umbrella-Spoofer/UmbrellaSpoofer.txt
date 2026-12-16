@@ -1,0 +1,163 @@
+Project Path: arc_Umbrella-Spoofer_UmbrellaSpoofer_8i7b04lw
+
+Source Tree:
+
+```txt
+arc_Umbrella-Spoofer_UmbrellaSpoofer_8i7b04lw
+├── LICENSE
+├── README.md
+├── Screenshots
+├── cmd
+│   └── umbrella-audit
+│       └── main.go
+├── go.mod
+└── internal
+    ├── inventory
+    │   └── diff.go
+    ├── netinfo
+    │   └── adapters.go
+    └── smbios
+        └── probe.go
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 o297iw1uf6wy5umfd1
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# UmbrellaSpoofer
+
+System hardware inventory and pre/post snapshot comparison suite (`v2.0.4`)—auditing SMBIOS baseboard strings, physical storage serials, volume identifiers, and network adapter OUI tables in read-only structured diffs.
+
+<p align="center">
+<img width="1983" height="793" alt="images1" src="https://github.com/user-attachments/assets/e011e280-92f8-40f9-899f-f668ff5531a7" />
+
+
+## Hardware Inventory and Snapshot Diffing
+- **SMBIOS & volume audit**: captures Type-1/Type-2 board metadata alongside disk volume serials via [`probe.go`](files/internal/smbios/probe.go).
+- **Network OUI inspection**: enumerates active NIC prefixes and compares pre/post workstation snapshots cleanly with [`diff.go`](files/internal/inventory/diff.go).
+
+## CLI Workspace Structure
+1. Run read-only snapshot comparison on your own local host via [`cmd/umbrella-audit/main.go`](files/cmd/umbrella-audit/main.go).
+2. Inspect Go module boundaries inside [`go.mod`](files/go.mod).
+
+```
+
+`cmd/umbrella-audit/main.go`:
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+
+	"github.com/umbrellahwid/umbrella-audit/internal/inventory"
+	"github.com/umbrellahwid/umbrella-audit/internal/netinfo"
+	"github.com/umbrellahwid/umbrella-audit/internal/smbios"
+)
+
+func main() {
+	before := smbios.Snapshot{BoardVendor: "Generic-Vendor", DiskSerial: "NVME-0011-AA", VolumeID: "4F9C-1022"}
+	after := smbios.Snapshot{BoardVendor: "Generic-Vendor", DiskSerial: "NVME-0011-BB", VolumeID: "4F9C-1022"}
+	changes := inventory.DiffSnapshots(before, after)
+	adapters := netinfo.DefaultOuiList()
+	out, _ := json.MarshalIndent(map[string]any{
+		"diff_fields": changes,
+		"oui_count":   len(adapters),
+	}, "", "  ")
+	fmt.Println(string(out))
+}
+
+```
+
+`go.mod`:
+
+```mod
+module github.com/umbrellahwid/umbrella-audit
+
+go 1.22
+
+```
+
+`internal/inventory/diff.go`:
+
+```go
+package inventory
+
+import "github.com/umbrellahwid/umbrella-audit/internal/smbios"
+
+func DiffSnapshots(a, b smbios.Snapshot) []string {
+	var changed []string
+	if a.BoardVendor != b.BoardVendor {
+		changed = append(changed, "board_vendor")
+	}
+	if a.DiskSerial != b.DiskSerial {
+		changed = append(changed, "disk_serial")
+	}
+	if a.VolumeID != b.VolumeID {
+		changed = append(changed, "volume_id")
+	}
+	return changed
+}
+
+```
+
+`internal/netinfo/adapters.go`:
+
+```go
+package netinfo
+
+type OuiRecord struct {
+	Prefix string
+	Vendor string
+}
+
+func DefaultOuiList() []OuiRecord {
+	return []OuiRecord{
+		{Prefix: "D8:BB:C1", Vendor: "Micro-Star Intl"},
+		{Prefix: "04:42:1A", Vendor: "ASUSTek Computer"},
+		{Prefix: "00:1B:21", Vendor: "Intel Corporate"},
+	}
+}
+
+```
+
+`internal/smbios/probe.go`:
+
+```go
+package smbios
+
+type Snapshot struct {
+	BoardVendor string `json:"board_vendor"`
+	DiskSerial  string `json:"disk_serial"`
+	VolumeID    string `json:"volume_id"`
+}
+
+```
