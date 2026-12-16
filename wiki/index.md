@@ -2583,6 +2583,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [karta-x-configs](entities/karta-x-configs.md) — Karta-x IDA plugin release config packs (GCC/clang/MSVC build fingerprints; Lua/SQLite/zlib/MinHook/LZ4; manifest + verified fetch; embedded OSS function naming in stripped game/native binaries; AlonSoko; cheat / RE Tools)
 - [kavanoz](entities/kavanoz.md) — Python automated Android DEX/resource unpacker (Bangcle/Ijiami/Qihoo 360+ packer ID + decrypt; banker malware; static APK analysis; eybisi)
 - [kazmath](entities/kazmath.md) — lightweight portable C 3D math library (vectors/matrices/transforms; CMake; examples/tests; Mathematics)
+- [rebroin111 / KazyalCheat.roblox.visuals](entities/kazyalcheat-roblox-visuals.md) — Roblox Lua PvP exploit script compatible with executors like Delta; customizable Aimlock, triggerbots, hitbox expansion, speed hacks, and ESP / 2D radar; anti-AFK; rebroin111; Cheat / game:roblox
 - [kbotext](entities/kbotext.md) — LoL LCU bot extension framework (automated scripting and client control; README `[LCU]`; gmh5225; cheat / game:lol)
 - [kdmapper](entities/kdmapper.md) — C++ kernel driver mapper via Intel `iqvw64e.sys` BYOVD (manual PE map; trace cleanup; PDB helpers; TheCruZ)
 - [kdmapper-1909](entities/kdmapper-1909.md) — Build-pinned kdmapper fork for Win10 1809/1903/1909; Intel `iqvw64e.sys` BYOVD manual map (Brattlof; C++; kernel research / AC bypass study)

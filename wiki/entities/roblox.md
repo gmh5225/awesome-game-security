@@ -9,8 +9,11 @@ sources:
   - wiki/sources/descriptions/ComptrollerFaucets__dandys-world-helper-2026.md
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
   - wiki/sources/descriptions/ChampionWarblere__build-your-world-helper-rbx.md
-updated: 2026-12-09
+  - wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md
+updated: 2026-12-16
 confidence: medium
 ---
 
 Roblox is an online game platform and game creation system developed by Roblox Corporation. It allows users to program games and play games created by other users. Due to its popularity, it is a frequent target for game hacking and cheating.
+
+In addition to automation helpers and game-specific scripts, general-purpose PvP cheats like [[kazyalcheat-roblox-visuals]] implement client-side ESP, aimlock, and triggerbots compatible with mobile/PC executors like Delta (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md).

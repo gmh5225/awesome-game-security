@@ -1,4 +1,5 @@
 
+- 2026-12-16: Ingested description:rebroin111/KazyalCheat.roblox.visuals, created kazyalcheat-roblox-visuals entity, updated roblox entity and game-hacking overview
 - 2026-12-16: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3363, Anti-Cheat to 1064, and Xbox to 16 across compiled-wiki, resource-selection, overviews, and index.md
 - 2026-12-16: Ingested description:expeuser/dma_audit, created dma-audit entity, updated dma-attack overview and dma concept
 - 2026-12-15: Ingested description:guvencan/android-tamper-lab, created android-tamper-lab entity, updated mobile-security overview and mobile-anti-cheat concept
