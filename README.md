@@ -805,6 +805,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/dantebuilds/swapchain-bottleneck [Architecture analysis of DXGI swapchain/MPO overlay injection, Present-hook collisions, TDR cascades, and anti-cheat whitelist friction]
 - https://github.com/TheBlackSide243/perfoverlay-supreme [Single-exe Windows 10/11 in-game performance overlay (FPS, frame time, 1% low, CPU/GPU/RAM/VRAM) via ETW Present events—no DLL injection; D3D11 overlay window with RTSS-style layout editor]
 - https://github.com/justsomesnake/ACP-Reloaded [Unofficial Assassin's Creed Origins DirectX 11 in-game overlay (dinput8 proxy) rebuilding the Animus Control Panel with live parameter editing]
+- https://github.com/PEVsufferer/ViceSuite [Unified DirectX 12 modding suite, trainer overlay, freecam, and performance HUD for Grand Theft Auto and other DX12 games using a chained D3D12 hook and WndProc system]
 
 ## OpenGL
 > Guide

@@ -312,8 +312,14 @@ def discard_non_translations(keep: list[Path]) -> None:
             continue
         if TRANSLATION_KEEP_RE.match(rel):
             # Revert other repos' translation edits; keep only this commit batch.
-            if rel not in keep_set:
-                _discard_path(rel)
+            # A kept path must still be a non-empty file. If the agent deleted
+            # one, put the HEAD blob back instead of committing the deletion.
+            if rel not in keep_set or _missing_or_empty(rel):
+                if rel in keep_set and _head_blob_exists(rel):
+                    print(f"  [GIT] restore deleted translation {rel}")
+                    _git("checkout", "HEAD", "--", rel, check=False)
+                else:
+                    _discard_path(rel)
             continue
         _discard_path(rel)
 
@@ -326,7 +332,29 @@ def _origin_file_nonempty(branch: str, rel: str) -> bool:
     return bool(shown.stdout.strip())
 
 
+def _head_blob_exists(rel: str) -> bool:
+    return _git("cat-file", "-e", f"HEAD:{rel}", check=False).returncode == 0
+
+
+def _missing_or_empty(rel: str) -> bool:
+    path = ROOT_DIR / rel
+    return not path.is_file() or path.stat().st_size == 0
+
+
+def _rels_without_deletions(rels: list[str]) -> list[str]:
+    """Never stage a deletion or an emptied file over an existing blob."""
+    safe: list[str] = []
+    for rel in rels:
+        if _head_blob_exists(rel) and _missing_or_empty(rel):
+            print(f"  [GIT] refuse delete {rel} — restoring HEAD copy")
+            _git("checkout", "HEAD", "--", rel, check=False)
+            continue
+        safe.append(rel)
+    return safe
+
+
 def _commit_translation_rels(rels: list[str]) -> bool:
+    rels = _rels_without_deletions(rels)
     if not rels:
         return True
     try:
