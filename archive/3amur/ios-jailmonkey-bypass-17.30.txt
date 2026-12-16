@@ -1,0 +1,247 @@
+Project Path: arc_3amur_ios-jailmonkey-bypass-17.30_h6j8bds8
+
+Source Tree:
+
+```txt
+arc_3amur_ios-jailmonkey-bypass-17.30_h6j8bds8
+├── JailMonkey-Bypass-17.30.js
+└── README.md
+
+```
+
+`JailMonkey-Bypass-17.30.js`:
+
+```js
+// Jailbreak-Bypass-17.30-FINAL.js — Frida 17.30 safe
+// Covers: Dopamine rootless paths, libc file APIs, JailMonkey native methods,
+// canOpenURL, fork, dyld image scan.
+//
+// Run:  frida -U -f <bundle.id> -l Jailbreak-Bypass-17.30-FINAL.js --pause
+//       then %resume
+
+'use strict';
+
+var JB_PATHS = [
+    "/var/jb",
+    "/var/mobile/.eksafemode",
+    "dopamine-",
+    "/var/jb/usr/lib/TweakLoader.dylib",
+    "/var/jb/usr/lib/ellekit",
+    "/Applications/Cydia.app",
+    "/Applications/Sileo.app",
+    "/usr/sbin/sshd",
+    "/bin/bash",
+    "/etc/apt",
+    "/private/var/lib/apt",
+    "/Library/MobileSubstrate/MobileSubstrate.dylib",
+    "/Library/MobileSubstrate/CydiaSubstrate.dylib",
+    "/usr/lib/libjailbreak.dylib",
+    "/usr/lib/TweakInject",
+    "/usr/lib/substrate"
+];
+
+function isJbPath(p) {
+    if (!p) return false;
+    for (var i = 0; i < JB_PATHS.length; i++) {
+        if (p.indexOf(JB_PATHS[i]) !== -1) return true;
+    }
+    return false;
+}
+
+function log(tag, msg) { console.log('[' + tag + '] ' + msg); }
+
+// 1. libc: access / stat / lstat -> attach + onLeave override
+["access", "stat", "lstat"].forEach(function (name) {
+    var addr = Module.findGlobalExportByName(name);
+    if (addr === null) { log('!', 'not found: ' + name); return; }
+
+    Interceptor.attach(addr, {
+        onEnter: function (args) {
+            try { this.path = args[0].readUtf8String(); } catch (e) { this.path = ''; }
+            this.block = isJbPath(this.path);
+        },
+        onLeave: function (retval) {
+            if (this.block) {
+                log('JB', name + ' blocked: ' + this.path);
+                try { retval.replace(ptr(-1)); } catch (e) {}
+            }
+        }
+    });
+    log('+', 'hooked ' + name);
+});
+
+// 2. NSFileManager fileExistsAtPath:
+try {
+    var fm = ObjC.classes.NSFileManager;
+    if (fm && fm['- fileExistsAtPath:']) {
+        Interceptor.attach(fm['- fileExistsAtPath:'].implementation, {
+            onEnter: function (args) {
+                try { this.path = ObjC.Object(args[2]).toString(); } catch (e) { this.path = ''; }
+                this.block = isJbPath(this.path);
+            },
+            onLeave: function (retval) {
+                if (this.block) {
+                    retval.replace(ptr(0));
+                    log('JB', 'fileExistsAtPath blocked: ' + this.path);
+                }
+            }
+        });
+        log('+', 'hooked NSFileManager');
+    }
+} catch (e) { log('!', 'NSFileManager failed: ' + e); }
+
+// 3. UIApplication canOpenURL:
+try {
+    var app = ObjC.classes.UIApplication;
+    if (app && app['- canOpenURL:']) {
+        Interceptor.attach(app['- canOpenURL:'].implementation, {
+            onEnter: function (args) {
+                try { this.url = ObjC.Object(args[2]).toString(); } catch (e) { this.url = ''; }
+            },
+            onLeave: function (retval) {
+                if (this.url.indexOf('cydia://') !== -1 || this.url.indexOf('sileo://') !== -1) {
+                    retval.replace(ptr(0));
+                    log('JB', 'canOpenURL blocked: ' + this.url);
+                }
+            }
+        });
+        log('+', 'hooked canOpenURL');
+    }
+} catch (e) { log('!', 'canOpenURL failed: ' + e); }
+
+// 4. fork()
+try {
+    var forkAddr = Module.findGlobalExportByName('fork');
+    if (forkAddr !== null) {
+        Interceptor.attach(forkAddr, {
+            onLeave: function (retval) {
+                log('JB', 'fork blocked');
+                try { retval.replace(ptr(-1)); } catch (e) {}
+            }
+        });
+        log('+', 'hooked fork');
+    }
+} catch (e) { log('!', 'fork failed: ' + e); }
+
+// 5. JailMonkey native methods
+try {
+    var JM = ObjC.classes.JailMonkey;
+    if (!JM) {
+        log('i', 'JailMonkey class not found (yet)');
+    } else {
+        if (JM['- isJailBroken']) {
+            Interceptor.attach(JM['- isJailBroken'].implementation, {
+                onLeave: function (retval) {
+                    log('+', '-isJailBroken -> NO');
+                    retval.replace(ptr(0));
+                }
+            });
+            log('+', 'hooked -isJailBroken');
+        } else log('i', '-isJailBroken not present');
+
+        if (JM['+ isJailBroken']) {
+            Interceptor.attach(JM['+ isJailBroken'].implementation, {
+                onLeave: function (retval) {
+                    log('+', '+isJailBroken -> NO');
+                    retval.replace(ptr(0));
+                }
+            });
+            log('+', 'hooked +isJailBroken');
+        } else log('i', '+isJailBroken not present');
+
+        if (JM['- jailBrokenMessage']) {
+            Interceptor.attach(JM['- jailBrokenMessage'].implementation, {
+                onLeave: function (retval) {
+                    log('+', 'jailBrokenMessage -> empty');
+                    retval.replace(ObjC.classes.NSString.alloc().init());
+                }
+            });
+            log('+', 'hooked -jailBrokenMessage');
+        } else log('i', '-jailBrokenMessage not present');
+    }
+} catch (e) { log('!', 'JailMonkey failed: ' + e); }
+
+// 6. dyld image scan
+try {
+    var dyldGetImageName = Module.findGlobalExportByName('_dyld_get_image_name');
+    if (dyldGetImageName !== null) {
+        Interceptor.attach(dyldGetImageName, {
+            onEnter: function (args) {
+                this.idx = args[0].toInt32();
+            },
+            onLeave: function (retval) {
+                if (retval.isNull()) return;
+                var name = '';
+                try { name = retval.readUtf8String(); } catch (e) { return; }
+                if (!name) return;
+                if (name.indexOf('ellekit') !== -1 ||
+                    name.indexOf('frida') !== -1 ||
+                    name.indexOf('Substrate') !== -1 ||
+                    name.indexOf('TweakInject') !== -1) {
+                    log('JB', 'dyld image hidden: ' + name);
+                    try { retval.replace(ptr(0)); } catch (e) {}
+                }
+            }
+        });
+        log('+', 'hooked _dyld_get_image_name');
+    }
+} catch (e) { log('!', 'dyld failed: ' + e); }
+
+log('+', 'Jailbreak bypass installed (Frida 17.30 safe)');
+
+```
+
+`README.md`:
+
+```md
+# iOS Jailbreak + SSL Pinning Bypass (Frida 17)
+
+Frida scripts for iOS dynamic analysis: bypass jailbreak detection (JailMonkey +
+Dopamine rootless artifacts) and SSL certificate pinning (TrustKit + classic APIs)
+
+Tested on: iOS 16.7.x, rootless jailbreak (Dopamine), Frida 17.30.2
+
+<img width="1600" height="1323" alt="T-JailMonkey-Bypass-17 30" src="https://github.com/user-attachments/assets/50958255-1dbe-49f0-aa3c-53e183f722f0" />
+
+## Contents
+
+| File | Purpose |
+|---|---|
+| `jailbreak-bypass.js` | Jailbreak detection bypass only |
+| `ssl-pinning-bypass.js` | SSL pinning bypass only (TrustKit + Security.framework + BoringSSL) |
+| `combined-bypass.js` | Both, loaded in one script |
+
+## Jailbreak bypass — what it covers
+
+| Detection vector | Method |
+|---|---|
+| Dopamine rootless paths (`/var/jb`, `dopamine-`, `.eksafemode`, `TweakLoader.dylib`, `libinjector.dylib`) | `access` / `stat` / `lstat` onLeave → `-1` |
+| `NSFileManager fileExistsAtPath:` on Cydia/Sileo/apt paths | onLeave → `NO` |
+| `UIApplication canOpenURL:` for `cydia://` / `sileo://` | onLeave → `NO` |
+| `fork()` | onLeave → `-1` |
+| `-[JailMonkey isJailBroken]` | onLeave → `NO` |
+| `-[JailMonkey jailBrokenMessage]` | onLeave → empty `NSString` |
+| `+[JailMonkey isJailBroken]` (if present) | onLeave → `NO` |
+| `_dyld_get_image_name` for ElleKit / Frida / Substrate | onLeave → null |
+
+## SSL pinning bypass — what it covers
+
+| Pinning layer | Method |
+|---|---|
+| `SecTrustEvaluate` (Security.framework) | onLeave → `kSecTrustResultProceed` (1) |
+| `SecTrustEvaluateWithError` (iOS 12+) | onLeave → `true` |
+| `SecPolicyCreateSSL` / `SecPolicyCreateBasicX509` | onLeave → valid policy |
+| `SSL_CTX_set_verify` (BoringSSL) | onEnter → mode `SSL_VERIFY_NONE` |
+| `SSL_get_verify_result` (BoringSSL) | onLeave → `X509_V_OK` (0) |
+| `TSKPinningValidator -evaluateTrust:forHostname:` (TrustKit) | onLeave → success |
+| `TSKPinningValidator +evaluateTrust:forHostname:` (TrustKit) | onLeave → success |
+| `NSURLSession -URLSession:didReceiveChallenge:completionHandler:` | onEnter → call handler with default credential |
+
+## Usage
+
+### Jailbreak bypass only
+
+```bash
+frida -U -f <bundle.id> -l JailMonkey-Bypass-17.30.js
+
+```
