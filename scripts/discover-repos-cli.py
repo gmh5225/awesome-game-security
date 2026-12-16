@@ -963,8 +963,9 @@ If you confirm one or more repos:
    and do not place it above the first `>`. `Guide` is only for guides and write-ups.
 3. Description must be short and accurate; do not invent features
 4. Do not reorder unrelated entries; insert near related items when obvious
-5. Do not touch Contents/TOC
-6. Do not create new `##` or `>` headings
+5. Do not delete, rewrite, or move existing resource lines; only insert new lines
+6. Do not touch Contents/TOC
+7. Do not create new `##` or `>` headings
 
 If NONE are confirmed: do not change README.md.
 
@@ -998,6 +999,7 @@ Do not approve any repo that was not shortlisted in screen.json.
 
 Hard constraints:
 - ONLY modify/create: `README.md` and `.github/discover/decision.json`
+- Do NOT delete, rewrite, or move existing README resource lines
 - Do NOT git commit/push or open PRs
 - Do NOT touch other paths
 - Do NOT include {SELF_REPO}
@@ -1265,12 +1267,136 @@ def readme_contains_url(url: str, readme_text: str | None = None) -> bool:
     return False
 
 
-def remove_urls_from_readme(urls: list[str]) -> int:
+_LIST_HTTP_URL_RE = re.compile(r"https?://[^\s)>\]]+", re.IGNORECASE)
+
+
+def list_line_resource_id(line: str) -> str | None:
+    """Identity of a README resource bullet, or None for other lines.
+
+    GitHub bullets use the owner/repo slug. Other http(s) bullets use the URL.
+    """
+    if not line.lstrip().startswith("-"):
+        return None
+    m = GITHUB_URL_RE.search(line)
+    if m:
+        return "gh:" + normalize_slug(m.group(1), m.group(2)).lower()
+    m = _LIST_HTTP_URL_RE.search(line)
+    if m:
+        return "url:" + m.group(0).rstrip(".,;")
+    return None
+
+
+def readme_list_slug_counts(text: str) -> dict[str, int]:
+    """How many resource bullets name each GitHub slug."""
+    counts: dict[str, int] = {}
+    for line in text.splitlines():
+        ident = list_line_resource_id(line)
+        if ident and ident.startswith("gh:"):
+            slug = ident[3:]
+            counts[slug] = counts.get(slug, 0) + 1
+    return counts
+
+
+def restore_deleted_readme_text(head_text: str, current_text: str) -> tuple[str, int]:
+    """Put back resource bullets that existed at HEAD and are now missing.
+
+    Pass 2 may only insert lines. A deleted or over-stripped bullet is placed
+    after the nearest preceding HEAD resource that is still present.
+    """
+    head_lines = head_text.splitlines(keepends=True)
+    current_lines = current_text.splitlines(keepends=True)
+
+    head_counts: dict[str, int] = {}
+    head_lines_by_id: dict[str, list[str]] = {}
+    for line in head_lines:
+        ident = list_line_resource_id(line)
+        if not ident:
+            continue
+        head_counts[ident] = head_counts.get(ident, 0) + 1
+        head_lines_by_id.setdefault(ident, []).append(
+            line if line.endswith("\n") else line + "\n"
+        )
+
+    current_counts: dict[str, int] = {}
+    current_last_index: dict[str, int] = {}
+    for idx, line in enumerate(current_lines):
+        ident = list_line_resource_id(line)
+        if not ident:
+            continue
+        current_counts[ident] = current_counts.get(ident, 0) + 1
+        current_last_index[ident] = idx
+
+    current_exact = {line.strip() for line in current_lines}
+    pending_after: dict[int, list[str]] = {}
+    last_surviving_index = -1
+    handled: set[str] = set()
+
+    for line in head_lines:
+        ident = list_line_resource_id(line)
+        if not ident:
+            continue
+        have = current_counts.get(ident, 0)
+        need = head_counts.get(ident, 0)
+        if have >= need:
+            last_surviving_index = current_last_index.get(ident, last_surviving_index)
+            continue
+        if ident in handled:
+            continue
+        deficit = need - have
+        restore_lines: list[str] = []
+        for hline in head_lines_by_id[ident]:
+            if len(restore_lines) >= deficit:
+                break
+            if hline.strip() not in current_exact:
+                restore_lines.append(hline)
+        for hline in head_lines_by_id[ident]:
+            if len(restore_lines) >= deficit:
+                break
+            if hline not in restore_lines:
+                restore_lines.append(hline)
+        if restore_lines:
+            pending_after.setdefault(last_surviving_index, []).extend(restore_lines)
+        handled.add(ident)
+
+    if not pending_after:
+        return current_text, 0
+
+    restored = 0
+    for anchor in sorted(pending_after, reverse=True):
+        block = pending_after[anchor]
+        at = 0 if anchor < 0 else anchor + 1
+        for offset, restored_line in enumerate(block):
+            current_lines.insert(at + offset, restored_line)
+            restored += 1
+    return "".join(current_lines), restored
+
+
+def restore_deleted_readme_entries() -> int:
+    """Rewrite README so Pass 2 cannot drop resource bullets that were on HEAD."""
+    head = readme_text_at_head()
+    if head is None:
+        return 0
+    current = README_PATH.read_text(encoding="utf-8", errors="replace")
+    new_text, restored = restore_deleted_readme_text(head, current)
+    if restored:
+        README_PATH.write_text(new_text, encoding="utf-8")
+        print(f"  [confirm] restored {restored} pre-existing README line(s)")
+    return restored
+
+
+def remove_urls_from_readme(
+    urls: list[str],
+    *,
+    keep_counts: dict[str, int] | None = None,
+) -> int:
     """
     Remove list-entry lines that mention the given GitHub URLs.
     Used when Pass 2 inserted a row that later failed script validation.
     Matches by exact owner/repo slug (case-insensitive), not substring — so
     demoting owner/repo never deletes owner/repo-extra.
+
+    keep_counts is how many bullets for each slug must survive (HEAD counts).
+    Copies beyond that count are the ones Pass 2 added. Missing keys keep 0.
     """
     slugs = {s for u in urls if (s := github_slug_from_url(u))}
     if not slugs:
@@ -1279,13 +1405,19 @@ def remove_urls_from_readme(urls: list[str]) -> int:
     lines = text.splitlines(keepends=True)
     kept_lines: list[str] = []
     removed = 0
+    seen: dict[str, int] = {}
     for line in lines:
         stripped = line.lstrip()
         if stripped.startswith("-"):
             m = GITHUB_URL_RE.search(line)
-            if m and normalize_slug(m.group(1), m.group(2)).lower() in slugs:
-                removed += 1
-                continue
+            if m:
+                slug = normalize_slug(m.group(1), m.group(2)).lower()
+                if slug in slugs:
+                    seen[slug] = seen.get(slug, 0) + 1
+                    keep = 0 if keep_counts is None else keep_counts.get(slug, 0)
+                    if seen[slug] > keep:
+                        removed += 1
+                        continue
         kept_lines.append(line)
     if removed:
         README_PATH.write_text("".join(kept_lines), encoding="utf-8")
@@ -1353,6 +1485,7 @@ def validate_decision(
     heading_index = readme_heading_index()
     # IMPORTANT: duplicate check must use HEAD, not the post-edit working tree.
     known_before = existing_readme_slugs_at_head()
+    head_counts = readme_list_slug_counts(readme_text_at_head() or "")
     readme_text = README_PATH.read_text(encoding="utf-8", errors="replace")
 
     kept: list[dict[str, Any]] = []
@@ -1388,7 +1521,8 @@ def validate_decision(
                     "reason": f"script validation: {reason}",
                 }
             )
-            # If Pass 2 inserted a row that we are rejecting, strip it.
+            # Strip a row Pass 2 inserted, but never the copy that was already
+            # on HEAD. Demoting "already in README" used to delete that copy.
             if url and reason != "URL not found in README.md after confirm pass":
                 demoted_urls.append(url)
             continue
@@ -1399,10 +1533,10 @@ def validate_decision(
         kept.append(item)
 
     if demoted_urls:
-        remove_urls_from_readme(demoted_urls)
+        remove_urls_from_readme(demoted_urls, keep_counts=head_counts)
 
     # Drop accidental Pass-2 insertions that are not in the validated approved set.
-    # Compare against HEAD so pre-existing README entries are never removed.
+    # keep_counts preserves every bullet that was already on HEAD.
     approved_slugs = {
         s for s in (normalize_item_slug(x) for x in kept) if s
     }
@@ -1411,7 +1545,10 @@ def validate_decision(
         print(
             f"  [confirm] stripping {len(extra_urls)} unapproved README addition(s)"
         )
-        remove_urls_from_readme(extra_urls)
+        remove_urls_from_readme(extra_urls, keep_counts=head_counts)
+
+    # Pass 2 sometimes deletes an existing bullet while inserting others.
+    restore_deleted_readme_entries()
 
     # Re-verify kept URLs survived cleanup; dedupe by slug.
     readme_text = README_PATH.read_text(encoding="utf-8", errors="replace")

@@ -712,8 +712,9 @@ If you confirm one or more repos:
    and do not place it above the first `>`. `Guide` is only for guides and write-ups.
 3. Description must be short and accurate; do not invent features
 4. Do not reorder unrelated entries; insert near related items when obvious
-5. Do not touch Contents/TOC
-6. Do not create new `##` or `>` headings
+5. Do not delete, rewrite, or move existing resource lines; only insert new lines
+6. Do not touch Contents/TOC
+7. Do not create new `##` or `>` headings
 
 If NONE are confirmed: do not change README.md.
 
@@ -747,6 +748,7 @@ Do not approve any repo that was not shortlisted in screen.json.
 
 Hard constraints:
 - ONLY modify/create: `README.md` and `.github/discover-follow/decision.json`
+- Do NOT delete, rewrite, or move existing README resource lines
 - Do NOT git commit/push or open PRs
 - Do NOT touch other paths (including clone directories)
 - Do NOT include {dr.SELF_REPO}
