@@ -1,0 +1,215 @@
+Project Path: arc_LordeTyrael_PokeXGamesAntiCheatAnalysis_t11pzwgw
+
+Source Tree:
+
+```txt
+arc_LordeTyrael_PokeXGamesAntiCheatAnalysis_t11pzwgw
+├── README.md
+├── achook.js
+└── runhook.py
+
+```
+
+`README.md`:
+
+```md
+# PokeXGames: Anti-Cheat / Anti-Analysis Audit
+
+`pxgme.exe` is the PokeXGames client (OTClient-based PokeTibia). Binary: x86-64 PE, ~20 MB, MinGW-w64 GCC 14 posix threads, SDL2 + OpenGL/D3D, statically linked OpenAL Soft, embedded Lua, ~44,700 functions.
+
+Static and dynamic analysis of 15/12/2026 build found no anti-debugging, no anti-hooking, no code-integrity checks, and no kernel driver.
+
+## 1. Verdict
+
+| Category | Finding |
+|----------|---------|
+| `IsDebuggerPresent` / `DebugBreak` | Present, flag-guarded debug helpers |
+| PEB checks (`BeingDebugged`, `NtGlobalFlag`) | None |
+| NTDLL anti-debug (`NtQueryInformationProcess`, `NtSetInformationThread`) | Not imported |
+| Timing traps (`QPC`, `GetTickCount`, `RDTSC` deltas) | None, SDL/engine timers only |
+| `.text` CRC/checksum loops | None |
+| `INT3` (0xCC) scanning | None |
+| IAT/inline hook detection | None |
+| Startup "integrity check" file | Singleton lock and repair marker, no code check |
+| Process enumeration / termination helpers | Lua `g_platform` API and SDL controller check |
+
+## 2. IsDebuggerPresent Call Sites (6)
+
+The import is called from six functions.
+
+Sites 1-4 are OpenAL Soft error paths. `DebugBreak` only runs when a global flag is set; both flags are 0 in release:
+
+```c
+if ((debug_flag != '\0') && IsDebuggerPresent()) { DebugBreak(); }   // sites 1-2 share a flag, sites 3-4 share another
+```
+
+Sites 5-6 are thread-naming helpers (SDL2 and MinGW): they raise the standard `0x406D1388` thread-name exception behind `IsDebuggerPresent()`, so it only runs when a debugger is attached. The MinGW helper takes 3 arguments and checks an extra flag.
+
+## 3. Timing APIs
+
+- `QueryPerformanceCounter`/`QueryPerformanceFrequency`: SDL timer init, SDL elapsed-time, SDL performance counter, a ms timer with `GetTickCount` fallback, a crash-report breadcrumb, and CRT `timespec_get`.
+- `RDTSC` (`0F 31`): 158 hits in `.text`, 173 in the mapped image, in rendering, asset decompression and physics code.
+- No store-compare-branch delta trap.
+
+## 4. Searched and Not Found
+
+| Technique | Search | Result |
+|-----------|--------|--------|
+| `CheckRemoteDebuggerPresent` | Imports + strings | Absent |
+| `NtQueryInformationProcess` / `NtSetInformationThread` | Imports + strings | Not imported |
+| PEB `BeingDebugged` / `NtGlobalFlag` | Byte pattern `65 48 8b 04 25 60 00 00 00` (`gs:[0x60]`) | Zero hits; only TEB access is `gs:[0x30]` in CRT startup |
+| `Heap.Flags` / `Heap.ForceFlags` | Structure field scan | Absent |
+| `RDTSC` delta trap | Review of RDTSC sites | None |
+| `INT3` scan over `.text` | Byte pattern | Absent |
+| CRC32/MD5/SHA1 over `.text` | Names + accumulation loops | Absent |
+| IAT/inline hook detection | Module enumeration scan | Absent |
+| TLS callback anti-debug | TLS directory | 3 callbacks, CRT/library init and thread cleanup |
+| `OutputDebugStringA/W` probe | Xrefs | SDL logging and error paths |
+| `GetThreadContext` / `SetThreadContext` / `SuspendThread` | Xrefs | One internal thread helper, no callers |
+| Process enumeration (Toolhelp32) | Xrefs | One SDL controller check for `DS4Windows.exe` / `InputMapper.exe` |
+
+Re-verified on this build: imports (659), strings, byte patterns, TLS directory, the six sites and the main initializer. The `RDTSC`, `INT3`, CRC and hook-detection rows are carried over from the June 2026 audit; addresses shifted, structure unchanged.
+
+Dynamic run (`achook.js` + `runhook.py`): full init under Frida. Site hits had both flags at 0, `IsDebuggerPresent` was never called from `pxgme.exe` (one hit from `uxtheme.dll`, returning 0), no `DebugBreak`, both singleton checks returned not found, `/integrity_file.tmp` was created empty and removed at `Running...`, and the kill/swap helpers never ran.
+
+## 5. "Integrity" Mechanism
+
+At startup, unless `-no-singleton` is passed, the client checks for another instance with `FindWindowA("SDL_app", "PokeXGames")` and `FindWindowA("pxgclient", NULL)` and logs `The client is already running.` if found. It then creates an empty `/integrity_file.tmp` (`Unable to create integrity check file.` on failure) and removes it when initialization finishes (`Unable to remove integrity check file.`), right after `Running...` and before the main loop. A second marker, `/just_repaired.tmp`, is deleted at the same point (`Unable to remove just repaired file.`).
+
+The file write is bound to Lua as `g_app:scheduleRepair`, which also schedules `g_app:onScheduleRepair`. `-force-repair` switches the asset search path to `../luna`, loads `init-repair`, and sets the window title to `PokeXGames - Repair Mode`. No hashing of `.text`, breakpoint detection or patch detection.
+
+Two RSA public keys are embedded: a 2048-bit PEM loaded by the main initializer, and a 1024-bit PEM loaded by the network/thread subsystem initializer (which also handles `-no-network` and `-no-thread`). Neither validates the running image.
+
+The Lua `g_platform` module exposes window and process helpers: `isProcessRunning` (`FindWindowA`), `getWindowName`, `swapProcess`. A kill-by-window-class helper (`FindWindowA` + `OpenProcess` + `TerminateProcess`) has no callers. None look for debuggers or analysis tools.
+
+## 6. Conclusion
+
+`pxgme.exe` has no client-side anti-cheat: no anti-debugging, no anti-hooking, no integrity checks, no driver, no watchdog. Any enforcement is server-side and outside this binary.
+
+```
+
+`achook.js`:
+
+```js
+const px = Process.getModuleByName('pxgme.exe');
+const base = px.base;
+const RVA = {
+  flag: [0xf33ca0, 0x13f0f3c], sites: [0x4d5a40, 0x4d5e00, 0x503100, 0x508390, 0x6b2a50, 0xad0000],
+  tls: [0xad1810, 0xad17e0, 0xace290],
+  repair: 0x482ba0, rmLock: 0x480e60, rmJust: 0x4810a0,
+  procRun: 0x441340, winName: 0x441370, killWin: 0x441500, swap: 0x440ba0
+};
+const rva = p => p.sub(base).toString();
+const where = p => { const m = Process.findModuleByAddress(p); return m ? { mod: m.name, off: p.sub(m.base).toString() } : { mod: null, off: rva(p) }; };
+const cstr = p => { try { return p.readCString(); } catch (e) { return ''; } };
+const sstr = p => {
+  try {
+    const n = p.add(8).readU64().toNumber();
+    return n <= 4096 ? p.readPointer().readUtf8String(n) : '';
+  } catch (e) { return ''; }
+};
+const flags = () => ({ f1: base.add(RVA.flag[0]).readU8(), f2: base.add(RVA.flag[1]).readU8() });
+const exp = (m, n) => Process.getModuleByName(m).getExportByName(n);
+const hook = (addr, h) => { try { Interceptor.attach(addr, h); } catch (e) { send({ tag: 'hook-fail', addr: addr.toString(), err: String(e) }); } };
+
+hook(exp('kernel32.dll', 'IsDebuggerPresent'), {
+  onEnter() { this.ret = this.returnAddress; },
+  onLeave(rv) { send({ tag: 'idp', ...where(this.ret), rv: rv.toInt32(), ...flags() }); }
+});
+const seen = {};
+RVA.sites.forEach((r, i) => hook(base.add(r), { onEnter() { if (!seen[r]) { seen[r] = 1; send({ tag: 'site', i, rva: r.toString(16), ...flags() }); } } }));
+RVA.tls.forEach((r, i) => hook(base.add(r), { onEnter(a) { if (!seen[r]) { seen[r] = 1; send({ tag: 'tls', i, reason: a[1].toInt32() }); } } }));
+hook(exp('user32.dll', 'FindWindowA'), {
+  onEnter(a) { this.cls = cstr(a[0]); this.title = cstr(a[1]); this.ret = this.returnAddress; },
+  onLeave(rv) { send({ tag: 'findwindow', cls: this.cls, title: this.title, found: !rv.isNull(), ...where(this.ret) }); }
+});
+hook(base.add(RVA.repair), { onEnter(a) { send({ tag: 'repair', data: sstr(a[1]), arg: a[2].toInt32() & 0xff }); } });
+[['rmLock', RVA.rmLock], ['rmJust', RVA.rmJust]].forEach(([tag, r]) => hook(base.add(r), { onEnter() { send({ tag }); } }));
+[['procRun', RVA.procRun], ['winName', RVA.winName], ['killWin', RVA.killWin], ['swap', RVA.swap]].forEach(([tag, r]) =>
+  hook(base.add(r), { onEnter(a) { send({ tag, a1: sstr(a[1]), a2: sstr(a[2]), a3: sstr(a[3]) }); } }));
+
+```
+
+`runhook.py`:
+
+```py
+import argparse
+import json
+import os
+import sys
+import time
+
+import frida
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXE = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "PokeXGames", "pxgme.exe")
+
+
+def clientlog(d):
+    p = os.path.join(d, "mydata", "logs")
+    try:
+        f = max((os.path.join(p, x) for x in os.listdir(p) if x.endswith(".log")), key=os.path.getmtime)
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except (OSError, ValueError):
+        return ""
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exe", default=EXE)
+    ap.add_argument("--timeout", type=float, default=40)
+    ap.add_argument("--keep", action="store_true")
+    a = ap.parse_args()
+
+    exe = os.path.abspath(a.exe)
+    d = os.path.dirname(exe)
+    log = open(os.path.join(HERE, "acheck_out.jsonl"), "w", encoding="utf-8")
+    ev = []
+
+    dev = frida.get_local_device()
+    pid = dev.spawn([exe], cwd=d)
+    ses = dev.attach(pid)
+    with open(os.path.join(HERE, "achook.js"), encoding="utf-8") as fh:
+        sc = ses.create_script(fh.read())
+
+    def on_msg(m, _):
+        if m["type"] == "send":
+            p = m["payload"]
+            ev.append(p)
+            log.write(json.dumps(p, ensure_ascii=False) + "\n")
+            log.flush()
+            print(p)
+        else:
+            print(m, file=sys.stderr)
+
+    sc.on("message", on_msg)
+    sc.load()
+    dev.resume(pid)
+    t0 = time.time()
+    running = None
+    try:
+        while time.time() - t0 < a.timeout:
+            time.sleep(0.5)
+            if not any(e.get("tag") in ("repair", "procRun") for e in ev):
+                continue
+            if running is None:
+                if "Running..." in clientlog(d):
+                    running = time.time()
+            elif time.time() - running >= 2:
+                break
+    finally:
+        if a.keep:
+            ses.detach()
+        else:
+            try:
+                dev.kill(pid)
+            except frida.InvalidOperationError:
+                pass
+        log.close()
+
+
+if __name__ == "__main__":
+    main()
+
+```
