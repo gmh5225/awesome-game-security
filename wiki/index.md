@@ -435,6 +435,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [AndroidCheatTemplate](entities/android-cheat-template.md) — Android cheat template (Unity/OpenGL/hooking + kernel/memory-analysis forks; sanqiuu + gmh5225)
 - [android-il2cpp-modspeed](entities/android-il2cpp-modspeed.md) — Android IL2CPP Unity Time speed hack (deltaTime/timeScale; C++)
 - [android-modding](entities/android-modding.md) — curated Android game modding repo collection (IL2CPP YuanShen dump fork; cheat/guide RE)
+- [android-obfuscation-wild-validation](entities/android-obfuscation-wild-validation.md) — research dataset and validation scripts for method-level Android obfuscation detection (renaming, control-flow, and string encryption) evaluating Claude Opus 5.5 and manual labels (emregungorr)
 - [android-proxy-mcp](entities/android-proxy-mcp.md) — Android HTTP/HTTPS capture MCP (mitmdump + SQLite + NL query)
 - [android-re-mcp](entities/android-re-mcp.md) — PyPI MCP for live Android+APK RE (~89 tools: apktool/jadx/Frida, patch, mitmproxy, RASP/packer workflows)
 - [android-renef-mcp](entities/android-renef-mcp.md) — MCP for Renef (Lua Frida-like hooks on rooted ARM64 Android via ADB; spawn/attach, memory, SSL-pinning KB)

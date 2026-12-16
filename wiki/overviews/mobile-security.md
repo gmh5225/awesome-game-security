@@ -20,7 +20,8 @@ sources:
   - wiki/sources/descriptions/fayzullayev1s__multiplatform.md
   - wiki/sources/descriptions/joranemla__hotd0g-files.md
   - wiki/sources/descriptions/guvencan__android-tamper-lab.md
-updated: 2026-12-15
+  - wiki/sources/descriptions/emregungorr__android-obfuscation-wild-validation.md
+updated: 2026-12-16
 confidence: high
 ---
 
@@ -61,7 +62,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 
 ## Security Challenges
 *   **Root Detection & Jailbreak Detection:** Anti-cheat systems actively detect rooted or jailbroken devices.
-*   **Obfuscation:** Mobile game developers often use code obfuscation to hinder reverse engineering efforts.
+*   **Obfuscation:** Mobile game developers often use code obfuscation to hinder reverse engineering efforts. Research frameworks like [[android-obfuscation-wild-validation]] analyze decision thresholds and method-level obfuscation detection (renaming, control-flow, and string encryption) evaluating LLM annotations versus manual human labels on benign and malicious Android apps. (source: wiki/sources/descriptions/emregungorr__android-obfuscation-wild-validation.md)
 *   **Runtime Manipulation:** Techniques like Frida allow for powerful runtime modification, which anti-cheats must counter.
 *   **Hardware and Software Diversity:** The wide variety of mobile devices and OS versions creates a complex security landscape.
 *   **Network Environment Evidence:** Collecting and analyzing evidence from the mobile network environment to detect anomalies.
