@@ -16,7 +16,8 @@ sources:
   - wiki/sources/descriptions/faynekitty__FortniteSpoofer.md
   - wiki/sources/descriptions/cellirays__Umbrella-HWID-Tool.md
   - wiki/sources/descriptions/AlbertCodex__kry-identity-shield.md
-updated: 2026-12-15
+  - wiki/sources/descriptions/Umbrella-Spoofer__UmbrellaSpoofer.md
+updated: 2026-12-16
 confidence: medium
 ---
 
@@ -48,7 +49,7 @@ Kernel-mode samples such as [[hwid-kernel-spoofer]] (gmh5225; C/C++; kernel driv
 
 ## Defensive inventory
 
-Read-only baseline collectors such as [[odzhan-hwid]] (odzhan; C++20 console; WMI/SetupAPI/IP Helper/TBS/CNG/NVML; per-field provenance, confidence, mutability, availability, and JSON output; no composite fingerprint) help AC analysts map which identifiers Windows exposes and how reliably each can be queried before designing spoof detection. (source: wiki/sources/descriptions/odzhan__hwid.md) Compute-side research such as [[gpu-instance-fingerprint]] (divagr18; CuPy atomic-contention probe + passive PyTorch `index_add` channel; separates physically identical NVIDIA GPUs from CUDA numeric results; bundled forgery/reboot/defense experiments) shows identity signals that bypass registry serial reads—relevant to cloud GPU tenancy and shared-fleet side-channel study. (source: wiki/sources/descriptions/divagr18__gpu-instance-fingerprint.md) Integrative host diagnostic scanners like [[tytondetector]] (Rust/egui) perform cross-layer analysis on PCIe devices, USB connections, system configurations, and driver signatures to spot mismatched hardware identifiers, identify setup history for unplugged hardware, and flag HWID spoofers. (source: wiki/sources/descriptions/TyTonTech__TyTonDetector.md) User-mode identity and anti-spoofing SDKs like [[kry-identity-shield]] (AlbertCodex; C++; physical unclonable function timing, clock drift, firmware integrity, and OS timeline correlation with an eight-model neural network ensemble) uniquely identify machines and detect hardware spoofers, virtual machines, or cloud environments without requiring kernel-mode drivers or administrator privileges. (source: wiki/sources/descriptions/AlbertCodex__kry-identity-shield.md)
+Read-only baseline collectors such as [[odzhan-hwid]] (odzhan; C++20 console; WMI/SetupAPI/IP Helper/TBS/CNG/NVML; per-field provenance, confidence, mutability, availability, and JSON output; no composite fingerprint) help AC analysts map which identifiers Windows exposes and how reliably each can be queried before designing spoof detection. (source: wiki/sources/descriptions/odzhan__hwid.md) Hardware verification and auditing suites like [[umbrellaspoofer]] (Umbrella-Spoofer; Go) capture and compare pre- and post-workstation snapshots of SMBIOS details, disk serials, volume GUIDs, and MAC addresses to audit and diff hardware modifications side-by-side. (source: wiki/sources/descriptions/Umbrella-Spoofer__UmbrellaSpoofer.md) Compute-side research such as [[gpu-instance-fingerprint]] (divagr18; CuPy atomic-contention probe + passive PyTorch `index_add` channel; separates physically identical NVIDIA GPUs from CUDA numeric results; bundled forgery/reboot/defense experiments) shows identity signals that bypass registry serial reads—relevant to cloud GPU tenancy and shared-fleet side-channel study. (source: wiki/sources/descriptions/divagr18__gpu-instance-fingerprint.md) Integrative host diagnostic scanners like [[tytondetector]] (Rust/egui) perform cross-layer analysis on PCIe devices, USB connections, system configurations, and driver signatures to spot mismatched hardware identifiers, identify setup history for unplugged hardware, and flag HWID spoofers. (source: wiki/sources/descriptions/TyTonTech__TyTonDetector.md) User-mode identity and anti-spoofing SDKs like [[kry-identity-shield]] (AlbertCodex; C++; physical unclonable function timing, clock drift, firmware integrity, and OS timeline correlation with an eight-model neural network ensemble) uniquely identify machines and detect hardware spoofers, virtual machines, or cloud environments without requiring kernel-mode drivers or administrator privileges. (source: wiki/sources/descriptions/AlbertCodex__kry-identity-shield.md)
 
 ## Defensive limits
 
@@ -59,4 +60,4 @@ Read-only baseline collectors such as [[odzhan-hwid]] (odzhan; C++20 console; WM
 
 ## Related
 
-[[network-environment-evidence]] · [[the-void]] · [[device-reset-spoofer]] · [[hidemyandroid]] · [[byovd]] · [[tytondetector]] · [[fortnitespoofer]] · [[umbrella-hwid-tool]] · [[umbrella-hwid-resp-tool]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
+[[network-environment-evidence]] · [[the-void]] · [[device-reset-spoofer]] · [[hidemyandroid]] · [[byovd]] · [[tytondetector]] · [[fortnitespoofer]] · [[umbrella-hwid-tool]] · [[umbrella-hwid-resp-tool]] · [[umbrellaspoofer]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]

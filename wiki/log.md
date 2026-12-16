@@ -130,5 +130,6 @@
 - 2026-12-16: Ingested description:JustinAngara/Internal-DLL-Game-Hacking, created internal-dll-game-hacking entity, updated game-hacking and anti-cheat overviews
 - 2026-12-16: Ingested description:HazY-Codes/UmamiRoot, created umamiroot entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-16: Ingested readme:categories, refreshed Emulation and Anti-Cheat overviews, and updated Xbox concept with Any360, TDURewrite, mb_anticheat, EasyAntiCheat-nosystemd, and UmbrellaSpoofer sources
+- 2026-12-16: Ingested description:Umbrella-Spoofer/UmbrellaSpoofer, created umbrellaspoofer entity, updated hwid-spoofing concept and index
 
 
