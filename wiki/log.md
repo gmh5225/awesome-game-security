@@ -1,4 +1,5 @@
 
+- 2026-12-16: Ingested description:expeuser/dma_audit, created dma-audit entity, updated dma-attack overview and dma concept
 - 2026-12-15: Ingested description:guvencan/android-tamper-lab, created android-tamper-lab entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-15: Ingested description:vicecore1/ViceCore, created vicecore entity, updated emulation and graphics-api overviews
 - 2026-12-15: Ingested description:ozandurmus/KMA, created kma entity, updated anti-cheat and game-hacking overviews
