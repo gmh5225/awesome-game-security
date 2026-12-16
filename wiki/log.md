@@ -119,4 +119,5 @@
 - 2026-12-15: Ingested readme:categories, updated Cheat metrics to 3361, Anti-Cheat to 1063, and Xbox to 15 across compiled-wiki, resource-selection, overviews, and index.md
 - 2026-12-16: Ingested description:emregungorr/android-obfuscation-wild-validation, created android-obfuscation-wild-validation entity, updated string-obfuscation concept and mobile-security overview
 - 2026-12-16: Ingested readme:categories, updated Game Tools with Game:GTA VI subcategory, refreshed README-categories overview, and updated game-tools concept and game-hacking/overview pages
+- 2026-12-16: Ingested description:YANW-RGB/game-server-ram-benchmarks, created game-server-ram-benchmarks entity, updated game-network and game-development overviews
 

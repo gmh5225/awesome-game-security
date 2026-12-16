@@ -8,6 +8,7 @@ sources:
   - wiki/sources/descriptions/hammackj__eqwire.md
   - wiki/sources/descriptions/Talha-12462__dlan.md
   - wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md
+  - wiki/sources/descriptions/YANW-RGB__game-server-ram-benchmarks.md
 updated: 2026-12-16
 confidence: medium
 ---
@@ -23,6 +24,7 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **[[jwt-auth-token]]:** The use of JSON Web Tokens or other authentication tokens for player authentication and authorization, which can be targets for bypass or session hijacking.
 *   **[[location-geocoding]]:** Features related to player location and regional servers, which can be abused for geo-spoofing or bypassing region locks.
 *   **[[server-engine]]:** The backend infrastructure that manages game state, player connections, and game logic.
+*   **[[entities/game-server-ram-benchmarks | Dedicated Server Sizing and Network Hardening]]:** Game-server hosting environments require strict resource boundaries and minimal port exposure to mitigate denial-of-service and resource-exhaustion vectors. The toolkit [[entities/game-server-ram-benchmarks]] provides Docker RAM sizing formulas, verified TCP/UDP firewall port mappings, and UFW rules for 72 multiplayer games. (source: wiki/sources/descriptions/YANW-RGB__game-server-ram-benchmarks.md)
 *   **[[packet-sniffer-filter]]:** Tools for intercepting and manipulating game network traffic, including deep packet inspection for game-specific protocols.
 *   **Guide & Source:** Resources for understanding and implementing game networking.
 *   **JWT / Auth Token:** Specific methods related to JSON Web Tokens and authentication in game networks.
