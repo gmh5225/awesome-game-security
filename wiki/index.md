@@ -17,7 +17,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Windows Kernel](overviews/windows-kernel.md) — topic-routing table + skill preamble (build/symbol match; documented/observed/inferred separation); [[driver-trust-boundaries]] IOCTL/provenance threat model + [[kernel-evidence-baseline]]; VBS/HVCI capability vs running state; hypervisor/WHP + pool forensics limits; callbacks, CET/TPM attestation (~11; [[investigacion-kerne]] Spanish kernel AC/endpoint architecture notebook + [[kac-inspector]] read-only kernel AC driver census + [[securebootcheck]] read-only Secure Boot/TPM diagnostic + [[kevar-integrity-checker]] tournament platform posture verifier + [[ab1bas-gamecheck]] crash/multi-vendor AC compatibility snapshots + [[ig-windows-tuner]]/[[anticheat-manager]] AC-ready Win11 tuning & reversible AC/VBS preset switching + [[sewindows]] PCR + [[windows-runtime-attestation-report]]), [[umbrella-hwid-resp-tool]] HWID ban-evasion docs vs driver PoCs, BYOVD, Segment Heap + [[kernel-pool-scanning]] / [[poolmonxv3]] pool-tag GUI + [[infstudio]] driver INF editor / [[etw-threat-intelligence]]; symbol walking; Some Tricks Ring0 (~120) + [[allocating-individual-pages]]/[[discord-dpi-bridge]]/[[omarchy-boot-manager]] Ring3/Linux Secure Boot dual-boot; Windows Emulator (~9; [[kernemul]]) + WSL (~4)
 - [README Categories Overview](overviews/README-categories.md) — top-level categories derived from README.md, updated for latest AI-driven 3D generation, hardware indicators, WSA integration, and Game:GTA VI subcategory
 - [Cheat](overviews/cheat.md)
-- [Emulation](overviews/emulation.md)
+- [Emulation](overviews/emulation.md) — OS compatibility (Wine, WHP, Android/iOS) + console emulators (Game Boy, Switch, Xbox, PlayStation) + Switch and Xbox 360 static recompilation SDKs ([[any360]], [[tdurewrite]])
 - [Game Development](overviews/game-development.md)
 - [Game Network](overviews/game-network.md)
 
@@ -95,7 +95,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Task Scheduler](concepts/task-scheduler.md)
 - [VMProtect](concepts/vmprotect.md)
 - [Wavefront Obj](concepts/wavefront-obj.md)
-- [Xbox](concepts/xbox.md)
+- [Xbox](concepts/xbox.md) — OS, security architecture, and static recompilation SDKs ([[any360]], [[tdurewrite]]) for game preservation and reverse engineering
 
 ## Entities
 
