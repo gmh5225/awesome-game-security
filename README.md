@@ -564,7 +564,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jesspig/Game-Develop-Autopilot [An in-editor Model Context Protocol (MCP) server for Godot that enables AI agents to build scenes, playtest games, take screenshots, and read logs to iterate on game development directly]
 - https://github.com/gmh5225/vibe-blocks-mcp [MCP for Roblox Studio]
 - https://github.com/willy92wins/dayz-mcp [DayZ MCP server with 53 tools for mod build/run, server-authoritative world control, telemetry, and automated in-game testing]
-- https://github.com/YANW-RGB/game-server-ram-benchmarks [Public read-only MCP server & CC-BY 4.0 dataset for 72 multiplayer game servers: Docker RAM sizing formulas, verified TCP/UDP firewall ports, UFW rules, and 11 config generators]
 - https://github.com/zkonikishi/Minecraft-Server-MCP [面向 Minecraft Java 26.3/26.4 的 MCP 服务端与游戏运行库，允许 AI 智能体以玩家身份连接服务器、读取状态、交互及验证插件反馈]
 - https://github.com/snackbar92hypernova/quen-mcp [MCP server for agent-driven Witcher 3 mod dev and testing: reproducible sessions, in-game control, frame-time A/Bs, memory reads/patches, staged mods, and a SQLite result ledger]
 - https://github.com/rehan-remade/universal-modder [Agent skills, fal MCP, and um CLI for game recon, RE, mod building, and in-game verification]
@@ -710,11 +709,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/PixiEditor/PixiEditor [PixiEditor is a Universal Editor for all your 2D needs]
 - https://github.com/rpScripts/fivem-backdoor-scanner [Static scanner for FiveM/RedM server resources: flags Lua HTTP code loaders, hidden payloads, obfuscated loaders and secret reads; MIT]
 - https://github.com/grey-hack-bureau-of-investigations/spyder [Greybel multi-purpose in-game toolkit for Grey Hack (shell, kernel, files, sessions, networking, and hacking commands) built for message-hook workflows]
-
-> Game:GTA VI
-- https://github.com/0x000NULL/vicehook [Script hook, .asi plugin loader and trainer (ViceMenu) for GTA VI offline story mode, Xbox Series build 1.0.2.1 under PC compatibility layers; native console, call tracer, hot reload and Lua 5.4 mods; MIT, natives CC BY 4.0]
-- https://github.com/0x000NULL/vicerpf [OpenIV-style tool for GTA VI RPF9 archives (Xbox Series 1.0.2.1): keys read from your own exe; list, extract, search, mount, convert (PSIN, text tables, textures, AWC, models) and repack; Rust CLI, crate, Python module, MCP server; MIT]
-- https://github.com/0x000NULL/gta6-save-editor [In-browser GTA VI save editor for story saves (build 1.0.2.1): white-box AES-256-CTR, LZ4 and JSAV decoded, fields typed from the game's save schema, checksums and tag rebuilt; money, collectibles, unlocks, story skip; MIT]
 
 ## Game Manager
 - https://github.com/JosefNemec/Playnite
@@ -870,6 +864,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ridpath/gamehacking-cheatsheet [Game-hacking cheatsheet covering memory RE, injection, and anti-cheat topics]
 - https://github.com/mrphrazer/binary-cartography [Binary Cartography webinar series with slides, samples, and Docker RE labs on agentic reverse engineering, malware analysis, code identification, and deobfuscation workflows]
 - https://github.com/LordeTyrael/PokeAllianceAntiCheatAnalysis [Static audit of PokeAlliance client telemetry: server-triggered process/DLL/window enumeration, login hardware fingerprinting, and supporting Frida/tracer scripts]
+- https://github.com/LordeTyrael/PokeXGamesAntiCheatAnalysis [Static and dynamic analysis of PokeXGames client-side security, singleton checks, and anti-debugging mechanisms, with Frida tracing scripts.]
 - https://blog.can.ac/author/can1357
 - https://github.com/SinaKarvandi/Hypervisor-From-Scratch [Hypervisor]
 - https://secret.club
@@ -5113,6 +5108,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Fakih-Hamid/anti-cheat-integrity-prototype [Windows usermode integrity monitor: periodic VirtualQueryEx/ReadProcessMemory executable-region scans, Authenticode verification of loaded modules, and heuristic cheat verdicts with a signature database]
 - https://github.com/amandykovxd/anticheat [Hybrid Ring 0/3 Windows process-integrity telemetry: WDM callbacks, user-mode memory scanner, versioned IOCTL ABI, and tamper-evident JSONL]
 - https://github.com/nikitaxyxz/aegis-anti-cheat [Windows kernel-driver anti-cheat (Aegis.sys) with handle ACL filtering, user-mode policy service, and in-game client SDK for integrity and debugger checks]
+- https://github.com/JustinAngara/Internal-DLL-Game-Hacking [An educational C++ game security suite featuring Neoptolemus (DirectX 11 internal cheat), Hermes (manual map loader), and Argus (user-mode anti-cheat detecting manual mapping and debuggers).]
 - https://github.com/daheung/Argus [A Windows kernel-based anti-cheat and EDR project featuring real-time system event monitoring, process protection, handle stripping, process isolation, and image load verification]
 - https://github.com/spoon0x/anticheat_driver [A Windows kernel anti-cheat driver paired with a usermode game, implementing detection techniques and VM/obfuscation inspired by BattlEye and EAC.]
 - https://github.com/matinsanei/Chornobyl-Recall [STALKER 2 UE5.5 hardcore BR mod scaffold with Launcher-AntiCheat and Ring-0 ObRegisterCallbacks driver stripping external process/thread access]
