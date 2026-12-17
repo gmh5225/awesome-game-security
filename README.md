@@ -869,6 +869,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/mytechnotalent/MAC-Hacking [Free step-by-step macOS ARM64 reverse-engineering course covering C++ fundamentals, ARM64 assembly, LLDB, Ghidra, and game hacking]
 - https://github.com/kotae4/intro-to-gamehacking
 - https://github.com/strimpel1/gh-remake [Structured game-hacking and reverse-engineering curriculum with Hebrew lesson site, English explainer videos, lab captures, and Cheat Engine workflows]
+- https://github.com/strimpel1/x64-game-hacking-guide [A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows]
 - https://github.com/ridpath/gamehacking-cheatsheet [Game-hacking cheatsheet covering memory RE, injection, and anti-cheat topics]
 - https://github.com/mrphrazer/binary-cartography [Binary Cartography webinar series with slides, samples, and Docker RE labs on agentic reverse engineering, malware analysis, code identification, and deobfuscation workflows]
 - https://github.com/LordeTyrael/PokeAllianceAntiCheatAnalysis [Static audit of PokeAlliance client telemetry: server-triggered process/DLL/window enumeration, login hardware fingerprinting, and supporting Frida/tracer scripts]
