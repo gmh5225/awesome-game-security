@@ -2471,6 +2471,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [iHide](entities/ihide.md) — iOS per-app jailbreak-hiding tweak (MobileSubstrate/ObjC hooks; Settings-panel toggle; common jailbreak-detection bypass; Kc57)
 - [ImGui-Spoofer-Leaked](entities/imgui-spoofer-leaked.md) — leaked Windows HWID spoofer with ImGui GUI; C++ loader/mapper kernel components + WinAPI routines; debugger/process anti-analysis (Veuqx0; cheat / HWID)
 - [iOS Jailbreak — Fugu15](entities/ios-jailbreak-fugu15.md) — iOS 15 untethered jailbreak (Fugu15 kernel exploit chain; root, codesign bypass, full-privilege code execution; gmh5225)
+- [iOS JailMonkey Bypass 17.30](entities/ios-jailmonkey-bypass-17.30.md) — Frida 17 scripts designed to bypass iOS jailbreak detection (specifically targeting JailMonkey, Dopamine rootless paths, and dyld image scans) and SSL certificate pinning during dynamic analysis (3amur; mobile-security / reverse-engineering)
 - [iOS Mod Menu Template for Theos](entities/ios-mod-menu-template-for-theos.md) — Theos tweak mod-menu template (Logos; 50×50 icons; cheat / IOS mod menu)
 - [iOS Packager](entities/ios-packager.md) — Python CLI for repackaging/signing iOS app bundles (Info.plist/entitlements, provisioning profiles, codesign; mobile game security testing)
 - [iOS UE4Dumper](entities/ios-ue4dumper.md) — iOS Unreal Engine dumper MobileSubstrate tweak (C++/ObjC++; arm64/arm64e; pattern-based structure discovery; offsets/classes/structs/enums/functions + symbol JSON for IDA/Ghidra; MJx0; cheat / [SDK Dump For IOS])
@@ -5092,3 +5093,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [x86rc/vmp-lazy-unpack](entities/vmp-lazy-unpack.md)
 - [VolcanoAC Core](entities/volcano-ac-core.md)
 - [KernelBrowser](entities/zodiacon-kernelbrowser.md)
+- [3amur/ios-jailmonkey-bypass-17.30](entities/ios-jailmonkey-bypass-17.30.md)

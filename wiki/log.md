@@ -147,5 +147,6 @@
 - 2026-12-17: Ingested description:AIR-pixel/Locationmask, created locationmask entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-17: Ingested description:namazso/linux_injector, created linux-injector entity, updated game-hacking overview and linux-kernel concept
 - 2026-12-17: Ingested description:strimpel1/x64-game-hacking-guide, created x64-game-hacking-guide entity, updated game-hacking and reverse-engineering overviews
+- 2026-12-17: Ingested description:3amur/ios-jailmonkey-bypass-17.30, created ios-jailmonkey-bypass-17.30 entity, updated mobile-security overview and frida concept
 
 
