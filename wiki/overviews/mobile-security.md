@@ -23,6 +23,7 @@ sources:
   - wiki/sources/descriptions/emregungorr__android-obfuscation-wild-validation.md
   - wiki/sources/descriptions/HazY-Codes__UmamiRoot.md
   - wiki/sources/descriptions/AIR-pixel__Locationmask.md
+  - wiki/sources/descriptions/AHMED2111X__falcon_integrity_fix.md
 updated: 2026-12-17
 confidence: high
 ---
@@ -40,7 +41,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Android Terminal Emulator, File Explorer, Memory Explorer:** Tools for direct interaction with the Android environment.
     *   **Android Application CVE & Kernel CVE:** Exploiting known vulnerabilities in Android applications or the Android kernel.
     *   **Android Bootloader Bypass:** Circumventing the bootloader's security measures to flash custom firmware.
-    *   **Android Key Attestation:** Verifying the integrity and authenticity of cryptographic keys on Android devices. Troubleshooting playbooks such as [[android-root-playbook]] guide researchers in migrating from Magisk to KernelSU, handling module conflicts, and passing Google Play Integrity (3/3 checks) via Tricky Store, Zygisk Next, and Duck ToolBox alongside Keybox validation scripts. (source: wiki/sources/descriptions/alfaragatak87__android-root-playbook.md)
+    *   **Android Key Attestation:** Verifying the integrity and authenticity of cryptographic keys on Android devices. Troubleshooting playbooks such as [[android-root-playbook]] guide researchers in migrating from Magisk to KernelSU, handling module conflicts, and passing Google Play Integrity (3/3 checks) via Tricky Store, Zygisk Next, and Duck ToolBox. (source: wiki/sources/descriptions/alfaragatak87__android-root-playbook.md) For systemless root environments, tools like [[falcon-integrity-fix]] bypass Google Play Integrity on Magisk, KernelSU, KernelSU Next, and APatch by combining device fingerprint spoofing with a Trusted Execution Environment (TEE) hardware simulation engine (FALCON TRICKY TEE). (source: wiki/sources/descriptions/AHMED2111X__falcon_integrity_fix.md)
     *   **IoT / Smart devices:** Security considerations for games interacting with or running on IoT devices.
     *   **Android ROM & Device Trees:** Custom Android ROMs and device configurations for specific hardware.
     *   **Android Kernel Source & Driver Development:** Analyzing and developing drivers for the Android kernel.
