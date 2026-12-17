@@ -22,7 +22,8 @@ sources:
   - wiki/sources/descriptions/guvencan__android-tamper-lab.md
   - wiki/sources/descriptions/emregungorr__android-obfuscation-wild-validation.md
   - wiki/sources/descriptions/HazY-Codes__UmamiRoot.md
-updated: 2026-12-16
+  - wiki/sources/descriptions/AIR-pixel__Locationmask.md
+updated: 2026-12-17
 confidence: high
 ---
 
@@ -31,6 +32,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 ## Key Aspects of Mobile Game Security
 *   **Android Hacking:** Techniques and tools specific to the Android operating system, such as:
     *   **Magisk & Xposed:** Frameworks for modifying Android system behavior without altering the official system partition.
+    *   **Mock Location & Environment Spoofing:** In-process LSPosed/Xposed modules such as [[locationmask]] spoof GPS coordinates, custom route emulations, Wi-Fi/cell details, step counters, and barometric pressure directly within target application processes to bypass local anti-cheat/RASP location and sensor checks. (source: wiki/sources/descriptions/AIR-pixel__Locationmask.md)
     *   **Root Module Managers:** Companion applications such as [[fox-magisk-module-manager]] and [[zamr-app]] that discover, download, and install systemless modules across Magisk, KernelSU, and APatch environments.
     *   **Root Module Baselines & Templates:** Skeletons and frameworks such as [[root-module-baseline]] (for Magisk, KernelSU, APatch, and LSPosed) and [[lsposed-universal-template]] that provide structured baselines, consistency checks, and automation tools for custom hooks and system-level modifications. (source: wiki/sources/descriptions/dioedh__root-module-baseline.md)
     *   **Frida:** A dynamic instrumentation toolkit used for hooking functions in Android applications.

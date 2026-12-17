@@ -137,5 +137,6 @@
 - 2026-12-16: Ingested description:Umbrella-Spoofer/UmbrellaSpoofer, created umbrellaspoofer entity, updated hwid-spoofing concept and index
 - 2026-12-16: Ingested description:GaetanVigner/TDURewrite, created tdurewrite entity, updated xbox concept and emulation overview
 - 2026-12-17: Ingested description:AngeloAscheri/mario-tennis-fever-recomp, created mario-tennis-fever-recomp entity, updated emulation overview and static-runtime-evidence concept
+- 2026-12-17: Ingested description:AIR-pixel/Locationmask, created locationmask entity, updated mobile-security overview and mobile-anti-cheat concept
 
 

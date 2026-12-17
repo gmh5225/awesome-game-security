@@ -2786,6 +2786,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Lenrete Mod](entities/lenrete-mod.md) — Fabric Minecraft 26.2 utility/cheat client (Java 25; 43 modules—KillAura/ESP/Reach/Flight/Blinker; Mixins + JSON config; lolizei; cheat / game:minecraft)
 - [EarlyBuffer (earlybuffering-gd)](entities/earlybuffering-gd.md) — Geode GD 2.2081 MIT mod; shadow-physics early-jump buffer, planner/trigger-world baking, optional per-level learning; client-side timing-assist + hooking study (ToldByNun; Cheat / game:geometry dash)
 - [Level Hash](entities/level-hash.md) — Geode Geometry Dash mod; SHA-256 digest of serialized level string on level info UI; player/reviewer tampering compare; Level Edit / undeclared-nerf integrity; C++23/Geode SDK; urcool626; Anti Cheat / Open Source Anti Cheat System)
+- [Locationmask](entities/locationmask.md) — Android Xposed/LSPosed module to mock GPS locations, route replays, and sensor outputs inside target processes (AIR-pixel; Cheat / Xposed)
 - [lolollbot](entities/lolollbot.md) — Geode Geometry Dash C++/CMake mod; xDBot-style frame-accurate click macro record/replay; PlayLayer hooks; per-level persistence + practice rewind; overlay noclip/speedhack/FPS-TPS cheats; spike-death validation study (Sasha-cyn; Cheat / game:geometry dash)
 - [lenovo-exec](entities/lenovo-exec.md) — LenovoDiagnosticsDriver.sys BYOVD PoC (insecure IOCTL → arbitrary kernel code execution; gmh5225)
 - [lenovo-mapper](entities/lenovo-mapper.md) — BYOVD driver mapper via LenovoDiagnosticsDriver.sys (memory-access IOCTLs; manual unsigned map; gmh5225)
