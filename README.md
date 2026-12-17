@@ -562,6 +562,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/zeegzoog/godot-mcp [Rust MCP server with a Godot 4 editor WebSocket bridge for live scene inspection and undoable edits, plus headless Godot CLI fallback]
 - https://github.com/tugcantopaloglu/godot-mcp [Comprehensive Model Context Protocol (MCP) server that grants AI assistants full control over the Godot 4.x game engine, featuring over 170 engine control and scripting tools]
 - https://github.com/jesspig/Game-Develop-Autopilot [An in-editor Model Context Protocol (MCP) server for Godot that enables AI agents to build scenes, playtest games, take screenshots, and read logs to iterate on game development directly]
+- https://github.com/youichi-uda/godot-mcp-pro [Godot 4 editor integration with 207 MCP tools for AI-driven scene building, scripting, playtesting, and debugging.]
 - https://github.com/gmh5225/vibe-blocks-mcp [MCP for Roblox Studio]
 - https://github.com/willy92wins/dayz-mcp [DayZ MCP server with 53 tools for mod build/run, server-authoritative world control, telemetry, and automated in-game testing]
 - https://github.com/YANW-RGB/game-server-ram-benchmarks [Public read-only MCP server & CC-BY 4.0 dataset for 72 multiplayer game servers: Docker RAM sizing formulas, verified TCP/UDP firewall ports, UFW rules, and 11 config generators]
@@ -5105,6 +5106,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
 - https://github.com/luisrenatomkt/AntiCheatDetector [A client-side Minecraft Forge 1.8.9 mod that models nearby players and flags combat and movement cheats using motion heuristics and suspicion decay.]
 - https://github.com/JPalgo/miniac-anticheat [Experimental server-side anti-cheat for Paper MC 1.21 with vanilla-physics prediction and a Netty packet guard.]
+- https://github.com/xCh4rL0ttEx/Sentinel-Anticheat [An open-source anti-cheat system for Minecraft Bedrock using the Bedrock scripting API to detect hacked clients and cheating behavior.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
