@@ -5085,6 +5085,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [Source Engine serverside anti-cheat plugin. (CS:S, CS:GO, CS:P, TF2)](https://github.com/kanekikun420/NoCheatZ-3)
 
 > Open Source Anti Cheat System
+- https://github.com/djjrip/anti-cheat-sdk [Lightweight, user-space process scanning and active-window focus tracking SDK for Windows and macOS to verify game playtime and detect AFK fraud]
 - https://github.com/adelasia/obscura [An open-source DayZ anti-cheat mod that counters texture LOD-bias abuse by keeping an invisible fullscreen overlay that turns solid white if coarse mipmaps are selected.]
 - https://github.com/lostluben/mb_anticheat [An open-source Garry's Mod server-side anti-cheat with client-side evidence tools, screenshot capturing, file extraction, and server-side aim analysis.]
 - https://github.com/ardazgn/netguard [Static security scanner for FiveM Lua resources.]
