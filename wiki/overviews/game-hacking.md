@@ -30,6 +30,7 @@ sources:
   - wiki/sources/descriptions/JustinAngara__Internal-DLL-Game-Hacking.md
   - wiki/sources/descriptions/Coslly__Rensen-Public.md
   - wiki/sources/descriptions/namazso__linux_injector.md
+  - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
 updated: 2026-12-17
 confidence: high
 ---
@@ -76,3 +77,7 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **ViceSuite:** An open-source suite of six lightweight modding utilities (including an ASI plugin loader, trainer overlay, freecam, telemetry HUD, car radio dashboard, and GPU crash analyzer) designed for DirectX 12 games on 64-bit Windows. [[vicesuite]] (source: wiki/sources/descriptions/PEVsufferer__ViceSuite.md)
 *   **GTA VI PS5 Patches**: Curated library of PS Patch System XML definitions for GTA VI (PPSA38500) on PS5, enabling byte-level edits and inline x86-64 opcode payloads (e.g., FPS unlock, cheat-session fixes). [[entities/gta-vi-ps5-patches]] (source: wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md)
 *   **Zazam**: An open-source, one-click game trainer and memory modification tool written in Rust/Tauri that automatically detects installed games, injects BepInEx plugins for Unity titles, and supports real-time memory scanning. [[entities/zazam]] (source: wiki/sources/descriptions/Tinkes-Productions__Zazam.md)
+
+## Educational Resources and Guides
+Comprehensive tutorials, structured curricula, and guides that teach game-hacking theory, assembly language, debugging, and cheat development from the ground up:
+*   **x64 Game Hacking Field Guide**: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. [[entities/x64-game-hacking-guide]] (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)

@@ -4892,6 +4892,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [x260-lenovo-opencore](entities/x260-lenovo-opencore.md) — ThinkPad X260 Hackintosh OpenCore EFI (macOS research host)
 - [x64-mac-recomp](entities/x64-mac-recomp.md) — Zertrox123; AOT static recompiler PE/ELF/legacy Mach-O x86/x86-64→Apple Silicon ARM64 macOS; Python lifter + C/ObjC Win32/SDL runtime; D3D9–12/OpenGL/Vulkan→Metal/MoltenVK + DXBC/DXIL→MSL; signed .app/.dmg; Windows Emulator / native Mac porting RE
 - [x64-EXE-Packer](entities/x64-exe-packer.md) — PE X64 binary packer (Anti Cheat → Binary Packer)
+- [x64 Game Hacking Field Guide](entities/x64-game-hacking-guide.md) — structured 106-lesson 64-bit game hacking, reverse engineering, x64dbg, and Cheat Engine tutorial series (strimpel1; cheat / guide)
 - [x64-virtualizer-rs](entities/x64-virtualizer-rs.md) — Rust toy x86-64 stack-VM obfuscator (iced-x86 lift; JIT vmenter/vmexit; VM internals study; AC Obfuscation Engine `[VM]`; cursey)
 - [x64dbg](entities/x64dbg.md) — Windows x86/x64 debugger (plugins; Cheat Debugging)
 - [x64dbg Call Finder](entities/x64dbg-call-finder.md) — x64dbg plugin: runtime call-frequency profiling (conditional breakpoints + counters; filter by call count; UI/gameplay handler discovery; C++; Kwansy98; Cheat x64dbg Plugins / Call Finder)

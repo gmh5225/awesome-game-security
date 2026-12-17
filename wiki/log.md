@@ -146,5 +146,6 @@
 - 2026-12-17: Ingested description:AngeloAscheri/mario-tennis-fever-recomp, created mario-tennis-fever-recomp entity, updated emulation overview and static-runtime-evidence concept
 - 2026-12-17: Ingested description:AIR-pixel/Locationmask, created locationmask entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-17: Ingested description:namazso/linux_injector, created linux-injector entity, updated game-hacking overview and linux-kernel concept
+- 2026-12-17: Ingested description:strimpel1/x64-game-hacking-guide, created x64-game-hacking-guide entity, updated game-hacking and reverse-engineering overviews
 
 

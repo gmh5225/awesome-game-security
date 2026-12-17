@@ -19,6 +19,7 @@ sources:
   - wiki/sources/descriptions/lab313ru__ida_leftovers.md
   - wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md
   - wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md
+  - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
 updated: 2026-12-17
 confidence: medium
 ---
@@ -43,6 +44,8 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[xref]]: An ultra-fast, zero-index binary analysis and reverse engineering tool written in pure Rust, supporting ELF, Mach-O, PE, .NET, and Unity IL2CPP across multiple architectures with parallel query capabilities on multi-core CPUs. (source: wiki/sources/descriptions/alex09x__xref.md)
     *   [[entities/tsw-client-analysis | tsw-client-analysis]]: A static reverse engineering and protocol analysis project for *The Secret World*'s DX11 game client, utilizing custom Python and Ghidra scripts for third-party library footprint reconstruction, database decryption, and function decompilation automation. (source: wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md)
     *   [[entities/x-b-hd-android-port | x-b-hd-android-port]]: An unofficial static recompilation port of the PC (x86) version of *X-Blades HD* to 64-bit Android (ARM64), demonstrating x86-to-ARM lifting with custom Python disasm/lifting tools, regcache optimizations, a custom C/C++ runtime replacing Windows subsystems, and D3D9-to-Vulkan translation. (source: wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md)
+*   **Educational Guides and Curricula:**
+    *   [[entities/x64-game-hacking-guide]]: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
 *   **macOS / ARM64 Analysis and Reverse Engineering Courses:**
     *   [[mac-hacking]]: A hands-on guide and interactive course focused on reverse engineering compiled C and C++ programs on macOS Apple Silicon ARM64 architecture, covering ARM64 registers, Mach-O binary formats, Clang, Ghidra, and LLDB dynamic/static patching. (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
 
