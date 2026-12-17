@@ -29,6 +29,7 @@ sources:
   - wiki/sources/descriptions/Tinkes-Productions__Zazam.md
   - wiki/sources/descriptions/JustinAngara__Internal-DLL-Game-Hacking.md
   - wiki/sources/descriptions/Coslly__Rensen-Public.md
+  - wiki/sources/descriptions/namazso__linux_injector.md
 updated: 2026-12-17
 confidence: high
 ---
@@ -39,7 +40,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Memory Editing:** Modifying values in a game's runtime memory (e.g., health, ammo, coordinates).
 *   **Reverse Engineering (RE Tools):** Analyzing compiled game binaries to understand their logic and identify vulnerabilities. This often involves specialized RE tools like disassemblers, debuggers, and decompilers. Techniques include handling [[mixed-boolean-arithmetic]], fixing protections like VMP, Themida (using dynamic unpackers like [[unpackthemida]] and [[unlicense]]), and OLLVM.
 *   **Packet Sniffing & Manipulation:** Intercepting and altering network traffic between the game client and server to exploit network protocols or desynchronize game state. This includes tools for packet capture and parsing. Passive parsers like [[eqwire]] capture game network traffic live or offline to extract game data (items, recipes, tasks, spawn locations) into local SQLite databases. (source: wiki/sources/descriptions/hammackj__eqwire.md)
-*   **Code Injection:** Injecting custom code into a running game process to modify its behavior. For example, [[internal-dll-game-hacking]] (JustinAngara) provides an educational C++ suite featuring a DirectX 11 internal cheat (Neoptolemus) and a manual map loader (Hermes) alongside user-mode anti-cheat (Argus) and a kernel-mode driver to demonstrate both offensive internal injection techniques and defensive mitigations. (source: wiki/sources/descriptions/JustinAngara__Internal-DLL-Game-Hacking.md)
+*   **Code Injection:** Injecting custom code into a running game process to modify its behavior. For example, [[internal-dll-game-hacking]] (JustinAngara) provides an educational C++ suite featuring a DirectX 11 internal cheat (Neoptolemus) and a manual map loader (Hermes) alongside user-mode anti-cheat (Argus) and a kernel-mode driver to demonstrate both offensive internal injection techniques and defensive mitigations. (source: wiki/sources/descriptions/JustinAngara__Internal-DLL-Game-Hacking.md) On Linux systems, tools like [[linux-injector]] (namazso) bypass standard `ptrace` attachment detectors and restrictions by using `/proc/<pid>/mem` virtual memory writes to hijack active `libc` function execution and load shared libraries directly through `memfd` streams. (source: wiki/sources/descriptions/namazso__linux_injector.md)
 *   **Debugging and [[dynamic-binary-instrumentation]] (DBI):** Using debuggers and instrumentation frameworks (e.g., Frida) to analyze and manipulate game execution at runtime.
 *   **Launcher Abuser:** Exploiting vulnerabilities or features in game launchers to bypass security measures or inject cheats.
 *   **Driver Signature Enforcement Bypass:** Techniques to load unsigned drivers into the kernel, often used by kernel-mode cheats.

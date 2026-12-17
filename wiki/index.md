@@ -85,7 +85,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Game Testing](concepts/game-testing.md)
 - [Game Tools](concepts/game-tools.md) — hardware telemetry overlays, AI tactical coaching, zero-injection performance tuners, and resource scanning toolkits; [[left-usb-guard]] Raw Input mouse polling
 - [Image Codec](concepts/image-codec.md)
-- [Linux Kernel](concepts/linux-kernel.md) — core operating system components, kernel-level hardening (lockdown, LSM BPF, IOMMU translation), and platform trust verification such as [[tgos]] (measured boot and remote attestation), or [[fortnite-arch]] (automated Secure Boot, TPM 2.0, and Btrfs snapshots for Arch Linux gaming)
+- [Linux Kernel](concepts/linux-kernel.md) — core operating system components, kernel-level hardening (lockdown, LSM BPF, IOMMU translation), and platform trust verification such as [[tgos]] (measured boot and remote attestation), or [[fortnite-arch]] (automated Secure Boot, TPM 2.0, and Btrfs snapshots for Arch Linux gaming), or [[linux-injector]] (ptrace-less user-space mem injection via procfs)
 - [Malware Analysis](concepts/malware-analysis.md)
 - [Mathematics](concepts/mathematics.md)
 - [NeverC & NeverD](concepts/neverc-neverd.md)
@@ -2807,6 +2807,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [lm32dec](entities/lm32dec.md) — ProximaV Python LM32 (LatticeMico32) decompiler/lifter; IDA Pro 8.x/9.x Hex-Rays-style plugin + standalone headless C emit; LM32 EABI/CSR/switch recovery; FPGA/QEMU/Vita security-coprocessor firmware (cheat / IDA Plugins)
 - [linga-anticheat-system](entities/linga-anticheat-system.md) — Paper Minecraft alert-only server-side AC plugin (Java; movement, combat, interaction, packet checks; staff-only alerts, raid protection module with automated join burst lockdown; kdevarasetty7; Anti Cheat / game:minecraft)
 - [linjector-rs](entities/linjector-rs.md) — Rust Android code injection without ptrace (modding; cheat / injection:android; erfur)
+- [linux_injector](entities/linux-injector.md) — ptrace-less shared library injector for Linux supporting x86_64/aarch64 via procfs mem manipulation (stealthy dlopen, memfd, libc hijacking; namazso)
 - [linux-anticheat](entities/linux-anticheat.md) — WIP four-layer Linux console AC (mikio815; Rust daemon + LSM eBPF ptrace/W^X/bpf() + C kernel module eBPF-integrity guard + planned BitVisor VMX/EPT; Aya; Linux 5.17+ BTF/BPF LSM; Steam Deck / Secure Boot / lockdown / TPM; Open Source Anti Cheat System); cross-linked [[ac-compat-research]] vendor-agnostic kernel AC hosting feasibility study
 - [lisa-py](entities/lisa-py.md) — LLDB MCP server (Python plugin + MCP bridge; breakpoints, backtraces, disasm, memory reads; ant4g0nist; MCP for LLDB)
 - [LitePCIe](entities/litepcie.md) — Python/Migen PCIe endpoint core (DMA engines, LTSSM trace, user-space drivers; KC705/KCU105/XCU1525/Acorn; enjoy-digital; DMA / FPGA research)
