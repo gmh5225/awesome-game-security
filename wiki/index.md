@@ -18,8 +18,8 @@ Compiled knowledge catalog for awesome-game-security.
 - [README Categories Overview](overviews/README-categories.md) — top-level categories derived from README.md, updated for latest AI-driven 3D generation, hardware indicators, WSA integration, and Game:GTA VI subcategory
 - [Cheat](overviews/cheat.md)
 - [Emulation](overviews/emulation.md) — OS compatibility (Wine, WHP, Android/iOS) + console emulators (Game Boy, Switch, Xbox, PlayStation) + Switch and Xbox 360 static recompilation SDKs ([[entities/any360 | Any360]], [[tdurewrite]])
-- [Game Development](overviews/game-development.md)
-- [Game Network](overviews/game-network.md)
+- [Game Development](overviews/game-development.md) — secure development lifecycle + third-party supply-chain trust + [[concepts/neverc-neverd]] AI compilers; MCP-driven automation + game testing and tools; game assets, CI, and hot patching
+- [Game Network](overviews/game-network.md) — secure networking stacks + packet analysis/manipulation; JWT and auth tokens; localized geocoding and server hardening; PhysX integration
 
 ## Concepts
 

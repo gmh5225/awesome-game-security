@@ -13,7 +13,7 @@ sources:
   - wiki/sources/descriptions/roihan123__zerohair.md
   - wiki/sources/descriptions/Mumcord__ingame-overlay.md
   - wiki/sources/descriptions/vicecore1__ViceCore.md
-updated: 2026-12-16
+updated: 2026-12-17
 confidence: high
 ---
 

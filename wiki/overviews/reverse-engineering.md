@@ -19,7 +19,7 @@ sources:
   - wiki/sources/descriptions/lab313ru__ida_leftovers.md
   - wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md
   - wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md
-updated: 2026-12-16
+updated: 2026-12-17
 confidence: medium
 ---
 # Reverse Engineering
