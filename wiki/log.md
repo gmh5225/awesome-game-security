@@ -1,4 +1,5 @@
 
+- 2026-12-17: Ingested description:GaetanVigner/Any360, created any360 entity, updated tdurewrite entity, xbox concept, and emulation overview
 - 2026-12-16: Ingested description:lostluben/mb_anticheat, created mb-anticheat entity, updated detector-operations and anti-screenshot-capture concepts
 - 2026-12-16: Ingested description:adelasia/obscura, created obscura-dayz entity, updated battleye concept and anti-cheat overview
 - 2026-12-16: Ingested description:idontwannabe520/X-B-HD-android-port, created x-b-hd-android-port entity, updated static-runtime-evidence concept and reverse-engineering overview

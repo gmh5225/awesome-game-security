@@ -5,7 +5,7 @@ topics: [reverse-engineering, graphics-api, game-hacking]
 sources:
   - wiki/sources/descriptions/GaetanVigner__TDURewrite.md
   - wiki/sources/README-categories.md
-updated: 2026-12-16
+updated: 2026-12-17
 confidence: medium
 ---
 
@@ -19,7 +19,7 @@ The project leverages the **ReXGlue** SDK to perform ahead-of-time (AOT) recompi
 
 ## Integration with Any360
 
-TDURewrite integrates tightly with **[[any360]]**, a runtime framework that acts as the compatibility layer for Xbox 360 recompilation projects. It features:
+TDURewrite integrates tightly with **[[entities/any360 | Any360]]**, a runtime framework that acts as the compatibility layer for Xbox 360 recompilation projects. It features:
 - A high-performance **Vulkan** renderer.
 - Native implementations of console system calls.
 - Host-native versions of Xbox Developer Kit (XDK) library functions.
@@ -36,4 +36,4 @@ Sits in the README **Xbox** static-recomp cluster beside other ReXGlue-based rec
 
 ## Related
 
-[[any360]] · [[ng2recomp]] · [[wwe12-pc]] · [[wwe-svr2009-recomp]] · [[nhl-legacy-remaster]] · [[futari-recomp]] · [[xenia]] · [[concepts/xbox]] · [[overviews/emulation]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[overviews/graphics-api]]
+[[entities/any360 | Any360]] · [[ng2recomp]] · [[wwe12-pc]] · [[wwe-svr2009-recomp]] · [[nhl-legacy-remaster]] · [[futari-recomp]] · [[xenia]] · [[concepts/xbox]] · [[overviews/emulation]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[overviews/graphics-api]]
