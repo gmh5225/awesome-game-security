@@ -1,0 +1,3727 @@
+Project Path: arc_jamilahmed2_ida-agent_n82pxuq6
+
+Source Tree:
+
+```txt
+arc_jamilahmed2_ida-agent_n82pxuq6
+├── AGENTS.md
+├── IDA_AGENT
+│   ├── __init__.py
+│   ├── agent.py
+│   ├── config.py
+│   ├── theme.py
+│   ├── tools.py
+│   └── ui.py
+├── LICENSE
+├── README.md
+├── ida-plugin.json
+├── install.ps1
+├── install.sh
+├── main.py
+├── requirements.txt
+└── verify_probe.py
+
+```
+
+`AGENTS.md`:
+
+```md
+# AGENTS.md — IDA AGENT plugin
+
+Instructions for an AI agent working on this repository. Read this fully
+before changing anything.
+
+## What this is
+
+A fork of [`ylca0/IDA_AGENT`](https://github.com/ylca0/IDA_AGENT) — a
+dockable chat window inside **IDA Pro 9.x** that lets a Pydantic AI agent
+inspect and modify the IDA database through 30 tools (pseudocode,
+disassembly, xrefs, strings, renaming, structs, comments, `run_idapython`).
+
+The upstream project is OpenAI-compatible and works with OpenAI, DeepSeek,
+Qwen, Ollama, vLLM. **This fork adds two fixes** that were required to make
+it work against `agentrouter.org` and reasoning models like
+`deepseek-v4.1-flash`:
+
+1. **Gateway client-identity headers** — `_gateway_headers()` and the
+   `gateway_headers` setting.
+2. **Output retry budget** — `retries={"output": output_retries}` and the
+   `output_retries` setting.
+
+Both are in `IDA_AGENT/agent.py` and `IDA_AGENT/config.py`. Do not
+revert them: without them the plugin fails on that endpoint.
+
+## File map
+
+```
+main.py                        IDA plugin entry: hotkey Ctrl+Shift+C, menu item, dock
+ida-plugin.json                IDA 9.x directory-plugin manifest (name + entryPoint)
+requirements.txt               pip deps (PyQt5 is provided by IDA, NOT installed)
+IDA_AGENT/
+├── config.py                  Settings dataclass + JSON persistence
+├── agent.py                   build_agent(), build_model_settings(), AgentRunner
+├── tools.py                   the 30 IDA tools exposed to the model
+└── ui.py                      Qt chat window (QWebEngine-free: QLabel + markdown-it)
+```
+
+`install.ps1` / `install.sh` copy this repo into the IDA plugins directory
+and install Python deps into the right interpreter. See "Install" below.
+
+## THE INTERPRETER TRAP — read before debugging any import
+
+**IDA does not use `<IDA>/python/`.** That directory holds only IDA's module
+stubs (`ida_*.py`) plus a bundled PyQt5; it is not an interpreter. IDA loads
+an *external* CPython DLL, resolved in this order:
+
+1. **`python.exe` found on `PATH`** — silently wins over everything else
+2. Registry `HKCU\Software\Hex-Rays\IDA\Python3TargetDLL`
+3. Whatever `idapyswitch` last selected
+
+A venv active on `PATH` (Hermes' own, a project `.venv`, conda) therefore
+hijacks IDA and produces `ModuleNotFoundError` for packages you are certain
+you installed. This cost real time in the original session — IDA loaded
+`C:\Users\User\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe`
+and failed with `No module named 'pydantic_ai'` even though the package was
+installed.
+
+**Always confirm which interpreter actually loaded** before debugging a
+missing import:
+
+```bash
+reg query "HKCU\Software\Hex-Rays\IDA" /v Python3TargetDLL
+```
+
+Install deps into *that* DLL's matching Python install. Match **version and
+architecture**, not the path — IDA 9.1 here was paired with Python 3.11.9
+(`...\Programs\Python\Python311`). Then verify with a probe run *through
+IDA itself*, never a bare `python -c`.
+
+When launching IDA from a shell, strip any venv from `PATH` first:
+
+```bash
+CLEAN_PATH=$(echo "$PATH" | tr ':' '\n' | grep -v 'venv/Scripts' | paste -sd: -)
+cd "<IDA>" && PATH="$CLEAN_PATH" ./idat.exe -A -c -S"<abs>/probe.py" "<abs>/tiny.exe"
+```
+
+## Install / reinstall on a fresh machine
+
+1. **Find the interpreter IDA will use** (see trap above).
+2. **Install deps into it**, excluding PyQt5 (IDA bundles its own; a pip
+   PyQt5 in the same interpreter can shadow or conflict with it):
+
+   ```bash
+   "<PY>" -m pip install "pydantic-ai[openai]>=2.20" "httpx>=0.28" \
+         "logfire>=2.0" "markdown-it-py>=3.0"
+   ```
+
+   IDA's PyQt5 is selected per Python minor version at runtime
+   (`<IDA>/python/PyQt5/python_3.11/`), so an external interpreter whose
+   minor differs breaks Qt imports.
+
+   **The interpreter is shared.** On this machine Python311 has other
+   packages (`fuzzyai`, `invoice-automation`, …) and an unqualified
+   `pip install --upgrade` will bump `httpx`/`openai` and break them. Install
+   from `requirements.txt` **without `--upgrade`**, and if pip reports
+   conflicts check whether they matter for IDA (they usually do not — only
+   the plugin's own imports must resolve) before forcing anything.
+
+3. **Copy the plugin** to the user plugins dir:
+   - Windows: `%APPDATA%\Hex-Rays\IDA Pro\plugins\IDA_AGENT`
+   - POSIX: `~/.idapro/plugins/IDA_AGENT`
+
+   Copy — do not symlink — and keep the folder name `IDA_AGENT` (it is the
+   import name; `main.py` does `from IDA_AGENT.ui import …`).
+
+4. **Restart IDA.** Open `Edit > Plugins > IDA AGENT` or press
+   `Ctrl+Shift+C`.
+5. **Configure** in the ⚙ Setting dialog: Endpoint, API Key, Model.
+
+## Verifying a change (do not skip)
+
+Importing the modules in a plain Python process proves nothing — PyQt5's
+`.pyd` needs IDA's Qt DLLs and `ida_*` modules only exist in the host. Run
+the probe **inside a real IDA process**: `idat.exe -A -c -S <script> <file>`,
+where the script writes findings to a log file. Batch IDA regularly hangs on
+exit — `timeout` kill is expected; read the log, not the console.
+
+A probe must confirm, from a log written by the IDA-hosted process:
+
+1. `sys.prefix` / `sys.executable` is the intended interpreter,
+2. every third-party import the plugin needs resolves,
+3. `PyQt5.QtCore.QT_VERSION_STR` reads back,
+4. the plugin's own modules import, and
+5. `build_agent(settings)` returns a real `Agent`.
+
+From outside IDA you can test the client / agent construction without the
+IDA tools, but `Agent.run` will fail with
+`RuntimeError: IDA modules are not available in this Python` — the 30 tools
+import `ida_*` modules. Prompt-level tests must run inside the IDA probe.
+
+## The two fixes, and why they exist
+
+### 1. Gateway 401 — `unauthorized client detected`
+
+Symptom: `ModelAuthenticationError: status_code: 401 … unauthorized client
+detected`.
+
+**Do not recreate the API key first** — that is the most disruptive action
+and the least likely fix. Diagnose whether the key is even evaluated:
+query `/v1/models` with (a) no auth, (b) a bogus key, (c) the real key. If
+all three return the same body, it is a **client gate** and the key is never
+checked.
+
+`agentrouter.org` admits only requests whose header fingerprint matches a
+whitelisted app (Roo Code / Cline). The required headers (all of them):
+
+```
+User-Agent: RooCode/3.53.0
+X-Title: Roo Code
+HTTP-Referer: https://github.com/RooVetGit/Roo-Cline
+X-Stainless-OS: Linux
+X-Stainless-Arch: x64
+X-Stainless-Lang: js
+X-Stainless-Runtime: node
+X-Stainless-Runtime-Version: v22.22.1
+```
+
+And a second trap: `pydantic-ai` **overwrites `User-Agent`** with
+`pydantic-ai/<ver>` on every request, re-triggering the 401. It only injects
+its default when no `user-agent` is present, so passing one through
+`model_settings["extra_headers"]` wins. `build_model_settings()` puts
+`_gateway_headers(settings)` there for exactly this reason.
+
+Implementation lives in `agent.py`:
+
+- `_gateway_headers(settings)` — builds the dict. Auto-applied **only** when
+  the endpoint contains `agentrouter.org`, so OpenAI / DeepSeek / Ollama are
+  unaffected (assert the dict is empty for `api.openai.com`).
+- `_make_http_client(settings)` — `httpx2.AsyncClient(headers=…)` carrying
+  them at the transport layer. Note: `httpx2` is pydantic-ai's fork, not
+  plain `httpx`.
+- `build_agent()` — builds `openai.AsyncOpenAI(default_headers=…)` itself
+  and passes it via `OpenAIProvider(openai_client=client)`, because
+  `OpenAIProvider` has no `default_headers=` parameter of its own.
+- `gateway_headers` setting — comma-separated `Key: Value` override, so a
+  future fingerprint change is a config edit, not a code change.
+
+**This is an undocumented client gate and can change without notice.**
+Update `gateway_headers` in the settings dialog rather than editing code.
+
+### 2. `OutputRetriesExceeded: Exceeded maximum output retries (1)`
+
+Symptom: `ToolRetryError: Please return text or call a tool.` wrapped in
+`OutputRetriesExceeded`.
+
+Cause is not auth and not tool config. With `thinking` enabled, a reasoning
+model (e.g. `deepseek-*-flash`) sometimes returns a response containing
+**only a reasoning block** — no text part, no tool call. pydantic-ai cannot
+accept that as output, retries with feedback, and the default budget is
+**1**, so the retry exhausts it and the whole turn fails.
+
+Fix — `build_agent()` passes:
+
+```python
+Agent(model, ..., retries={"output": max(int(getattr(settings, "output_retries", 4) or 4), 1)})
+```
+
+- `retries` takes an `int` (sets both `tools` and `output`) or a dict
+  `{'tools': n, 'output': n}`. Use the **dict form** — a bare `int` would
+  also raise *tool* retries, letting a broken tool loop run four times.
+- Confirm: `agent._max_output_retries == 4` and `agent._max_tool_retries == 1`.
+- Verify by forcing the condition: patch `OpenAIChatModel.request` so the
+  first response's `text`/`tool-call` parts are stripped, then assert the
+  run recovers on the next model call instead of raising. A passing normal
+  prompt proves nothing about this path.
+- Do **not** silence it by disabling `thinking` unless the user asks.
+
+## Configuration
+
+Config file: `%APPDATA%\Hex-Rays\IDA Pro\IDA_AGENT.json`
+(POSIX: `~/.idapro/IDA_AGENT.json`). Created on first Save. Fields:
+
+| Field | Meaning |
+|---|---|
+| `endpoint` | OpenAI-compatible base URL |
+| `api_key` | secret (stored locally, plaintext) |
+| `model` | e.g. `deepseek-v4.1-flash`, `gpt-4o` |
+| `max_context_length`, `max_output_length` | token caps |
+| `request_timeout`, `tool_timeout` | seconds |
+| `thinking` | reasoning output where supported |
+| `output_retries` | **added by this fork** — default 4 |
+| `gateway_headers` | **added by this fork** — `Key: Value, Key2: Value2` |
+| `system_prompt` | optional |
+
+Env vars are defaults: `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`.
+
+## Hard rules
+
+- **Never commit API keys.** The config lives outside this repo; do not copy
+  it in, do not echo a key into a log or a command line.
+- **Never install deps into `<IDA>/python/`** — it is rebuilt on upgrade and
+  changes are lost.
+- **Do not symlink** the plugin; copy the files.
+- **Do not revert the two fork fixes** (see above) — the plugin fails
+  against agentrouter.org and reasoning models without them.
+- **Do not disable `thinking` to dodge the retry error** unless asked.
+- **Failing to reproduce outside IDA is expected** — run the probe in IDA.
+
+## Known error → fix table
+
+| Error | Cause | Fix |
+|---|---|---|
+| `ModuleNotFoundError: pydantic_ai` (inside IDA) | venv on `PATH` hijacked IDA's interpreter | strip venv from `PATH` or uninstall the shadowing Python; verify with the probe |
+| `DLL load failed while importing QtCore` | PyQt5 `.pyd` can't find IDA's Qt DLLs | run inside IDA; outside IDA call `os.add_dll_directory(<IDA>)` |
+| 401 `unauthorized client detected` | client-identity gate; key never checked | `_gateway_headers` / `gateway_headers` setting; ensure `User-Agent` survives `extra_headers` |
+| `OutputRetriesExceeded: … (1)` | reasoning model returned only a thinking block | raise `output_retries` (default 4); verify by forcing the condition |
+| `RuntimeError: IDA modules are not available` | agent run outside IDA | run the probe inside `idat.exe` |
+| Plugin missing from `Edit > Plugins` | wrong folder name, or files not copied | folder must be `IDA_AGENT` with `ida-plugin.json` + `main.py` |
+| Hotkey does nothing | `Ctrl+Shift+C` collision | trigger from the Plugins menu first to separate load failure from hotkey clash |
+
+```
+
+`IDA_AGENT/__init__.py`:
+
+```py
+"""IDA AGENT - AI assistant plugin for IDA Pro 9.x.
+
+A chat window inside IDA, powered by a Pydantic AI agent that can call
+IDA APIs directly. See README.md for the design and usage.
+"""
+
+__version__ = "0.1.0"
+
+```
+
+`IDA_AGENT/agent.py`:
+
+```py
+"""Pydantic AI agent factory and streaming runner.
+
+The agent runs in a dedicated worker thread with its own ``asyncio`` event
+loop, so IDA's UI thread is never blocked. Streaming events (text deltas,
+thinking deltas, tool calls/results) are pushed to the UI through a callback
+interface defined by the UI layer.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import traceback
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Any, Awaitable, Callable, Optional
+
+from pydantic_ai import Agent, CancellationToken
+from pydantic_ai.messages import (
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
+    ModelMessage,
+    PartDeltaEvent,
+    PartEndEvent,
+    PartStartEvent,
+    TextPartDelta,
+    ThinkingPartDelta,
+    ToolCallPartDelta,
+)
+from pydantic_ai.models.openai import OpenAIChatModel
+from pydantic_ai.providers.openai import OpenAIProvider
+
+from .config import Settings
+from .tools import IDA_TOOLS
+
+
+@dataclass
+class StreamEvents:
+    """Callback sink that the worker uses to talk to the UI thread.
+
+    Every content callback carries ``part_id`` — a monotonically increasing
+    id assigned to each model output part as it starts. The UI uses it to
+    render parts (text / thinking / tool-call) in arrival order, so they can
+    interleave naturally instead of being grouped by type.
+    """
+
+    on_part_start: Optional[Callable[[int, str], Awaitable[None]]] = None  # (part_id, kind)
+    on_text_delta: Optional[Callable[[int, str], Awaitable[None]]] = None  # (part_id, chunk)
+    on_thinking_delta: Optional[Callable[[int, str], Awaitable[None]]] = None  # (part_id, chunk)
+    on_tool_call_start: Optional[Callable[[int, str, str], Awaitable[None]]] = None  # (part_id, tool_name, args)
+    on_tool_call_delta: Optional[Callable[[int, str, str], Awaitable[None]]] = None  # (part_id, tool_name, args)
+    on_tool_result: Optional[Callable[[int, str, str], Awaitable[None]]] = None  # (part_id, tool_name, result)
+    on_turn_start: Optional[Callable[[], Awaitable[None]]] = None
+    on_turn_end: Optional[Callable[[list[ModelMessage]], Awaitable[None]]] = None
+    on_error: Optional[Callable[[str], Awaitable[None]]] = None
+
+
+class AgentError(Exception):
+    """Raised when the agent cannot be built or run."""
+
+
+def estimate_tokens(text: str) -> int:
+    """Rough token estimate for a string (chars / 4, the common heuristic).
+
+    Deliberately cheap and dependency-free: exact tokenisation would need the
+    provider's tokenizer, and this is only used to decide how much history to
+    drop before a request.
+    """
+    if not text:
+        return 0
+    return max(1, len(text) // 4)
+
+
+def _part_text(part: Any) -> str:
+    """Return a string approximation of a message part's payload."""
+    kind = getattr(part, "part_kind", "")
+    if kind == "tool-call":
+        return str(getattr(part, "tool_name", "")) + " " + str(getattr(part, "args", ""))
+    content = getattr(part, "content", None)
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    try:
+        import json
+
+        return json.dumps(content, ensure_ascii=False, default=str)
+    except Exception:
+        return str(content)
+
+
+def estimate_message_tokens(message: Any) -> int:
+    """Estimate the token cost of a single ModelMessage (all parts summed)."""
+    total = 0
+    for part in getattr(message, "parts", []) or []:
+        total += estimate_tokens(_part_text(part))
+    return total + 4  # per-message framing overhead
+
+
+def trim_history(
+    history: list[Any], max_context: int, reserve: int = 0
+) -> list[Any]:
+    """Drop the oldest messages until ``history`` fits inside ``max_context``.
+
+    ``reserve`` is the token budget to leave for the response and the system
+    prompt. Trimming always drops whole *turns* from the front: a
+    ``ModelResponse`` carrying a tool call and the ``ModelRequest`` carrying
+    its result must stay together or the provider rejects the sequence.
+    """
+    if not history or max_context <= 0:
+        return list(history)
+
+    budget = max(max_context - max(reserve, 0), 1)
+    sizes = [estimate_message_tokens(m) for m in history]
+
+    def _is_tool_call(msg: Any) -> bool:
+        return any(getattr(p, "part_kind", "") == "tool-call" for p in (getattr(msg, "parts", []) or []))
+
+    def _is_tool_return(msg: Any) -> bool:
+        return any(getattr(p, "part_kind", "") == "tool-return" for p in (getattr(msg, "parts", []) or []))
+
+    while history and sum(sizes) > budget:
+        # Drop from the front, but never leave an orphaned tool result: if the
+        # first message is a tool-call response, remove the following
+        # tool-return request(s) with it; if it is a tool-return request, drop
+        # the tool-call response that precedes it and continue from there.
+        history.pop(0)
+        sizes.pop(0)
+        while history and (_is_tool_return(history[0]) or _is_tool_call(history[0])):
+            # Remove the partner of the message we just dropped.
+            if _is_tool_return(history[0]):
+                history.pop(0)
+                sizes.pop(0)
+            else:
+                break
+    return list(history)
+
+
+_CUSTOM_HEADER_KEYS = frozenset(
+    {
+        "x-stainless-os",
+        "x-stainless-arch",
+        "x-stainless-lang",
+        "x-stainless-runtime",
+        "x-stainless-runtime-version",
+        "http-referer",
+        "x-title",
+        "user-agent",
+    }
+)
+
+
+def _gateway_headers(settings: Settings) -> dict[str, str]:
+    """Return the extra HTTP headers to send to a gateway.
+
+    Some OpenAI-compatible gateways (notably agentrouter.org) reject requests
+    whose client fingerprint they don't recognise, returning HTTP 401
+    "unauthorized client detected" *regardless of the API key*. Sending the
+    headers of a known-good client (Roo Code / Cline) makes them go through.
+    """
+    headers: dict[str, str] = {}
+    gw = (getattr(settings, "gateway_headers", "") or "").strip()
+    if gw:
+        # Comma-separated "Key: Value" pairs, e.g. "User-Agent: RooCode/3.53.0, X-Title: Roo Code"
+        for part in gw.split(","):
+            if ":" in part:
+                k, v = part.split(":", 1)
+                headers[k.strip()] = v.strip()
+
+    # Auto-enable the agentrouter fingerprint for that host unless overridden.
+    if "agentrouter.org" in (settings.endpoint or "").lower():
+        defaults = {
+            "User-Agent": "RooCode/3.53.0",
+            "X-Stainless-OS": "Linux",
+            "X-Stainless-Arch": "x64",
+            "X-Stainless-Lang": "js",
+            "X-Stainless-Runtime": "node",
+            "X-Stainless-Runtime-Version": "v22.22.1",
+            "HTTP-Referer": "https://github.com/RooVetGit/Roo-Cline",
+            "X-Title": "Roo Code",
+        }
+        for k, v in defaults.items():
+            headers.setdefault(k, v)
+    return headers
+
+
+def _make_http_client(settings: Settings):
+    """Build an httpx2 client carrying the gateway headers on every request."""
+    import httpx2 as httpx
+
+    headers = _gateway_headers(settings)
+    if not headers:
+        return None
+
+    try:
+        return httpx.AsyncClient(headers=headers, timeout=float(settings.request_timeout or 60))
+    except Exception:
+        return None
+
+
+class _EmptyStreamRetryModel(OpenAIChatModel):
+    """OpenAIChatModel that tolerates gateways returning an empty stream.
+
+    agentrouter.org intermittently answers a streaming request with HTTP 200,
+    ``Content-Type: text/event-stream`` and only chunks whose ``choices`` is
+    an empty list (``"choices":[]``) followed by ``data: [DONE]`` — no
+    content, no tool call.
+
+    pydantic-ai silently skips ``choices: []`` chunks, so the stream completes
+    "successfully" with no parts at all. The agent loop then treats that as
+    rejected output ("Please return text or call a tool") and retries; the
+    retry gets the same empty stream, so the turn ends in
+    ``OutputRetriesExceeded``. (An even emptier stream — no chunks at all —
+    raises ``ModelEmptyResponseError``; both cases are handled here.)
+
+    The non-streaming endpoint does not have this problem. So when a stream
+    turns out to carry no events, this re-issues the same request with
+    ``stream=False`` and yields the complete response instead.
+    """
+
+    @asynccontextmanager
+    async def request_stream(self, messages, model_settings=None, model_request_parameters=None, run_context=None):
+        from pydantic_ai.exceptions import ModelEmptyResponseError
+        from pydantic_ai.models.openai._model_response_streaming import (
+            ModelResponseStreamedResponse,
+        )
+
+        async def _fallback():
+            # request() takes no run_context (unlike request_stream).
+            resp = await super(_EmptyStreamRetryModel, self).request(
+                messages, model_settings, model_request_parameters
+            )
+            return ModelResponseStreamedResponse(
+                model_request_parameters=model_request_parameters,
+                _model_response=resp,
+            )
+
+        try:
+            async with super().request_stream(
+                messages, model_settings, model_request_parameters, run_context=run_context
+            ) as streamed:
+                yield _EmptyStreamFallback(streamed, _fallback)
+            return
+        except ModelEmptyResponseError:
+            pass
+
+        # No chunks at all (first-chunk empty) — fall back to one non-streaming request.
+        yield await _fallback()
+
+
+class _EmptyStreamFallback:
+    """Proxy around a StreamedResponse that swaps in a fallback if it is empty.
+
+    The consumer iterates the stream with ``async for event in stream``. This
+    proxy peeks the first event: if the underlying stream yields none (the
+    gateway sent only ``choices: []`` chunks), it calls ``fallback()`` and
+    iterates *that* instead, raising nothing. Every other attribute is
+    delegated to the underlying streamed response.
+    """
+
+    def __init__(self, inner, fallback):
+        self._inner = inner
+        self._fallback = fallback
+        self._replacement = None
+        self.triggered = False
+
+    def __getattr__(self, name):
+        if name == "triggered":
+            return False
+        return getattr(self._inner, name)
+
+    def __aiter__(self):
+        return self._iterate()
+
+    async def _iterate(self):
+        inner_iter = self._inner.__aiter__()
+        first = None
+        try:
+            first = await inner_iter.__anext__()
+        except StopAsyncIteration:
+            first = None
+
+        if first is None:
+            self.triggered = True
+            replacement = await self._fallback()
+            self._replacement = replacement
+            async for event in replacement:
+                yield event
+            return
+
+        yield first
+        async for event in inner_iter:
+            yield event
+
+    # After a fallback runs, the consumer may call get()/usage/etc. on the
+    # outer object; forward those to the replacement when it exists.
+    def get(self):
+        if self._replacement is not None:
+            return self._replacement.get()
+        return self._inner.get()
+
+
+def build_agent(settings: Settings) -> Agent:
+    """Construct a Pydantic AI agent from the current settings.
+
+    Raises :class:`AgentError` if the configuration is incomplete.
+    """
+    endpoint = (settings.endpoint or "").strip().rstrip("/")
+    api_key = (settings.api_key or "").strip()
+    model_name = (settings.model or "").strip()
+
+    if not endpoint or not model_name:
+        raise AgentError(
+            "Endpoint and model are required. Open the Setting dialog and configure them."
+        )
+
+    http_client = _make_http_client(settings)
+    if http_client is not None:
+        from openai import AsyncOpenAI
+
+        gw_headers = dict(http_client.headers)
+        # Drop httpx transport headers; these are per-request defaults.
+        for k in ("accept", "accept-encoding", "connection"):
+            gw_headers.pop(k, None)
+        gw_headers = {k: v for k, v in gw_headers.items() if k in _CUSTOM_HEADER_KEYS}
+        client = AsyncOpenAI(
+            base_url=endpoint,
+            api_key=api_key or "api-key-not-set",
+            http_client=http_client,
+            default_headers=gw_headers,
+        )
+        # The OpenAI SDK rewrites User-Agent; force ours on the transport too.
+        provider = OpenAIProvider(openai_client=client)
+    else:
+        provider = OpenAIProvider(base_url=endpoint, api_key=api_key or None)
+    model = _EmptyStreamRetryModel(model_name, provider=provider)
+
+    # Apply the configured tool timeout to tools that use a default.
+    try:
+        from . import tools as _tools
+
+        _tools.DEFAULT_TOOL_TIMEOUT = max(float(settings.tool_timeout), 1.0)
+    except Exception:
+        pass
+
+    agent = Agent(
+        model,
+        deps_type=dict,
+        system_prompt=settings.system_prompt or "You are an expert reverse-engineering assistant embedded in IDA Pro.",
+        tools=IDA_TOOLS,
+        # Reasoning models sometimes emit a thinking block with no text and no
+        # tool call. pydantic-ai treats that as a rejected output and retries
+        # with feedback; the default budget of 1 then fails the whole turn
+        # with "Exceeded maximum output retries". Give it a few more chances.
+        retries={"output": max(int(getattr(settings, "output_retries", 4) or 4), 1)},
+    )
+    return agent
+
+
+def build_model_settings(settings: Settings) -> dict[str, Any]:
+    """Return per-run ``model_settings`` derived from user config."""
+    # Cap max_tokens: a million-token output budget makes the provider try to
+    # generate far more than any model actually produces and shows up as
+    # "output exceeding" / truncated reasoning. 32768 is plenty for a chat turn.
+    out = max(int(settings.max_output_length), 1)
+    s: dict[str, Any] = {"max_tokens": min(out, 32768)}
+    if settings.thinking:
+        s["thinking"] = True
+    if settings.request_timeout and settings.request_timeout > 0:
+        s["timeout"] = max(int(settings.request_timeout), 1)
+
+    # pydantic-ai injects its own "pydantic-ai/<ver>" User-Agent unless
+    # extra_headers already carries one. Gateways such as agentrouter.org
+    # reject unknown clients, so pin the fingerprint we know they accept.
+    extra = _gateway_headers(settings)
+    if extra:
+        s["extra_headers"] = extra
+    return s
+
+
+# ---------------------------------------------------------------------------
+# Worker
+# ---------------------------------------------------------------------------
+
+
+class AgentRunner:
+    """Runs agent turns on a background thread with a dedicated event loop."""
+
+    def __init__(self, settings: Settings, events: StreamEvents) -> None:
+        self.settings = settings
+        self.events = events
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._task: Optional[Any] = None
+        self._thread: Optional[Any] = None
+        self._cancel_token = CancellationToken()
+        self._history: list[ModelMessage] = []
+        self._agent: Optional[Agent] = None
+        self._stop_requested = False
+        self._loop_ready: Any = None
+
+    # -- lifecycle ---------------------------------------------------------
+
+    def start(self) -> None:
+        """Start the worker thread (idempotent) and block until its event loop is ready."""
+        if self._thread is not None and self._thread.is_alive():
+            return
+        import threading
+
+        self._stop_requested = False
+        self._loop_ready = threading.Event()
+        self._thread = threading.Thread(target=self._thread_main, name="ida-copilot-agent", daemon=True)
+        self._thread.start()
+        # Wait (briefly) for the event loop to be created so submit() works immediately.
+        self._loop_ready.wait(timeout=5)
+
+    def _thread_main(self) -> None:
+        self._loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self._loop)
+        if self._loop_ready is not None:
+            self._loop_ready.set()
+        try:
+            self._loop.run_forever()
+        finally:
+            # cancel any pending task on shutdown
+            try:
+                self._loop.run_until_complete(self._cancel_pending())
+            except Exception:
+                pass
+            self._loop.close()
+
+    async def _cancel_pending(self) -> None:
+        if self._task and not self._task.done():
+            self._task.cancel()
+            try:
+                await self._task
+            except Exception:
+                pass
+
+    def stop(self) -> None:
+        """Cancel any in-flight generation and stop the loop."""
+        self._stop_requested = True
+        if self._loop is not None and self._loop.is_running():
+            try:
+                self._cancel_token.cancel()
+            except Exception:
+                pass
+            # also hard-cancel the asyncio task so the loop frees up promptly
+            try:
+                self._loop.call_soon_threadsafe(self._schedule_task_cancel)
+            except Exception:
+                pass
+
+    def _schedule_task_cancel(self) -> None:
+        if self._task is not None and not self._task.done():
+            self._task.cancel()
+
+    def shutdown(self) -> None:
+        """Stop the worker thread for good."""
+        self.stop()
+        if self._loop is not None:
+            try:
+                self._loop.call_soon_threadsafe(self._loop.stop)
+            except Exception:
+                pass
+        if self._thread is not None:
+            self._thread.join(timeout=3)
+
+    # -- conversation ------------------------------------------------------
+
+    def reset_conversation(self) -> None:
+        """Drop in-memory history (used by 'New Chat')."""
+        self._history = []
+
+    def set_settings(self, settings: Settings) -> None:
+        self.settings = settings
+        self._agent = None  # force rebuild on next run
+
+    @property
+    def running(self) -> bool:
+        return self._task is not None and not self._task.done()
+
+    # -- run ---------------------------------------------------------------
+
+    def submit(self, user_text: str) -> None:
+        """Queue a new user message for generation."""
+        if not self._loop or not self._loop.is_running():
+            return
+        if self.running:
+            return
+        self._task = asyncio.run_coroutine_threadsafe(self._run_turn(user_text), self._loop)
+
+    async def _run_turn(self, user_text: str) -> None:
+        self._cancel_token = CancellationToken()
+        try:
+            self._agent = build_agent(self.settings)
+        except AgentError as e:
+            await self._emit_error(str(e))
+            return
+
+        settings = build_model_settings(self.settings)
+
+        # Enforce the configured context budget by dropping the oldest turns.
+        # The system prompt + the pending user message count against it, and
+        # max_tokens is reserved for the reply, so the conversation can never
+        # push the request past the provider's limit.
+        try:
+            system_tokens = estimate_tokens(self.settings.system_prompt or "")
+            pending_tokens = estimate_tokens(user_text)
+            reserve = system_tokens + pending_tokens + int(
+                settings.get("max_tokens", 0)
+            )
+            history = trim_history(
+                list(self._history),
+                int(getattr(self.settings, "max_context_length", 0) or 0),
+                reserve=reserve,
+            )
+            if len(history) < len(self._history):
+                self._history = history
+        except Exception:
+            history = list(self._history)
+
+        if self.events.on_turn_start:
+            await self.events.on_turn_start()
+
+        try:
+            async with self._agent.run_stream_events(
+                user_text,
+                message_history=history,
+                deps={"mode": "ida"},
+                model_settings=settings,
+                cancellation_token=self._cancel_token,
+            ) as events:
+                # part_state maps per-response part index -> globally unique part id.
+                # Part indexes restart from 0 on each new model response (e.g. after
+                # a tool-call loop), so we assign our own monotonic ids to preserve
+                # the true arrival/rendering order.
+                part_state: dict[int, int] = {}
+                part_kinds: dict[int, str] = {}
+                # tool_call_pids maps a unique tool_call_id -> part id.
+                # FunctionToolCallEvent/FunctionToolResultEvent carry no part index,
+                # so we correlate them to their tool-call part via the per-call id.
+                # Using tool_call_id (not tool_name) keeps parallel invocations of
+                # the same tool on distinct parts.
+                tool_call_pids: dict[str, int] = {}
+                part_seq = 0
+
+                async for event in events:
+                    if isinstance(event, PartStartEvent):
+                        kind = event.part.part_kind
+                        part_seq += 1
+                        pid = part_seq
+                        part_state[event.index] = pid
+                        part_kinds[pid] = kind
+                        if self.events.on_part_start:
+                            await self.events.on_part_start(pid, kind)
+                        if kind == "text":
+                            content = getattr(event.part, "content", None) or ""
+                            if content and self.events.on_text_delta:
+                                await self.events.on_text_delta(pid, content)
+                        elif kind == "thinking":
+                            content = getattr(event.part, "content", None) or ""
+                            if content and self.events.on_thinking_delta:
+                                await self.events.on_thinking_delta(pid, content)
+                        elif kind == "tool-call":
+                            # PartStartEvent already carries the tool name, args
+                            # and the unique tool_call_id, and it always arrives
+                            # before FunctionToolCallEvent, so use it as the
+                            # primary source (avoiding "Tool: ?").
+                            tool_name = getattr(event.part, "tool_name", "") or ""
+                            call_id = getattr(event.part, "tool_call_id", "") or ""
+                            args = getattr(event.part, "args", "") or ""
+                            if isinstance(args, (dict, list)):
+                                import json
+
+                                args = json.dumps(args)
+                            if call_id:
+                                tool_call_pids[call_id] = pid
+                            if self.events.on_tool_call_start:
+                                await self.events.on_tool_call_start(pid, tool_name, str(args))
+
+                    elif isinstance(event, PartDeltaEvent):
+                        pid = part_state.get(event.index)
+                        delta = event.delta
+                        if pid is None:
+                            continue
+                        if isinstance(delta, TextPartDelta):
+                            chunk = delta.content_delta or ""
+                            if chunk and self.events.on_text_delta:
+                                await self.events.on_text_delta(pid, chunk)
+                        elif isinstance(delta, ThinkingPartDelta):
+                            chunk = delta.content_delta or ""
+                            if chunk and self.events.on_thinking_delta:
+                                await self.events.on_thinking_delta(pid, chunk)
+                        elif isinstance(delta, ToolCallPartDelta):
+                            if self.events.on_tool_call_delta:
+                                await self.events.on_tool_call_delta(
+                                    pid,
+                                    delta.tool_name_delta or "",
+                                    (delta.args_delta if isinstance(delta.args_delta, str) else "") or "",
+                                )
+
+                    elif isinstance(event, PartEndEvent):
+                        # Nothing to do: tool results are correlated by tool name.
+                        pass
+
+                    elif isinstance(event, FunctionToolCallEvent):
+                        # The tool name/args were already emitted from the
+                        # PartStartEvent for this tool-call part; skip the
+                        # duplicate (FunctionToolCallEvent carries no part index).
+                        pass
+
+                    elif isinstance(event, FunctionToolResultEvent):
+                        part = event.part
+                        tool_name = getattr(part, "tool_name", "?")
+                        call_id = getattr(part, "tool_call_id", "") or ""
+                        pid = tool_call_pids.get(call_id)
+                        if pid is None:
+                            continue
+                        # The tool return value lives on the ToolReturnPart;
+                        # event.content is typically None.
+                        content = getattr(part, "content", None)
+                        if content is None:
+                            content = event.content
+                        if isinstance(content, (list, tuple)):
+                            content = "\n".join(str(c) for c in content)
+                        elif isinstance(content, dict):
+                            import json
+
+                            content = json.dumps(content, ensure_ascii=False)
+                        if self.events.on_tool_result:
+                            await self.events.on_tool_result(pid, tool_name, str(content))
+
+                self._history = list(events.all_messages())
+                if self.events.on_turn_end:
+                    await self.events.on_turn_end(self._history)
+        except asyncio.CancelledError:
+            if self.events.on_turn_end:
+                await self.events.on_turn_end([])
+            return
+        except Exception as e:
+            await self._emit_error(f"{type(e).__name__}: {e}\n{traceback.format_exc(limit=4)}")
+
+    async def _emit_error(self, msg: str) -> None:
+        if self.events.on_error:
+            await self.events.on_error(msg)
+
+```
+
+`IDA_AGENT/config.py`:
+
+```py
+"""Configuration model and JSON persistence for IDA AGENT.
+
+Settings are stored as JSON in IDA's user config directory so they survive
+restarts. The API key is stored locally (never logged) in plaintext; users who
+want stronger protection can use environment variables / their OS keychain.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+CONFIG_FILE_NAME = "IDA_AGENT.json"
+
+
+def get_user_config_dir() -> Path:
+    """Return the directory used to store IDA AGENT settings."""
+    if os.name == "nt":
+        base = os.getenv("APPDATA") or str(Path.home())
+        d = Path(base) / "Hex-Rays" / "IDA Pro"
+    elif os.name == "posix":
+        home = Path.home()
+        d = home / ".idapro"
+    else:  # pragma: no cover - only win/posix are realistically used
+        d = Path.home() / ".idapro"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _env_default(key: str, default: str) -> str:
+    return os.environ.get(key, default)
+
+
+@dataclass
+class Settings:
+    """All user-configurable options for the plugin."""
+
+    endpoint: str = field(default_factory=lambda: _env_default("OPENAI_BASE_URL", "https://api.openai.com/v1"))
+    api_key: str = field(default_factory=lambda: _env_default("OPENAI_API_KEY", ""))
+    model: str = field(default_factory=lambda: _env_default("OPENAI_MODEL", "gpt-4o-mini"))
+    max_context_length: int = 32000
+    max_output_length: int = 4096
+    request_timeout: int = 60  # seconds, for model API requests
+    tool_timeout: int = 15  # seconds, for tool execution
+    thinking: bool = True
+    output_retries: int = 4  # retries when a reasoning model returns no text/tool call
+    theme: str = "auto"  # "auto" | "light" | "dark"
+    gateway_headers: str = ""  # extra HTTP headers, "Key: Value" comma-separated
+    system_prompt: str = "You are an expert reverse-engineering assistant embedded in IDA Pro. You can inspect the database and modify it with the provided tools. Prefer concise, actionable answers. Quote addresses as hex. When the user asks for a change, perform it with a tool call and confirm what you changed."
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @staticmethod
+    def from_dict(d: dict[str, Any]) -> "Settings":
+        known = {f for f in Settings.__dataclass_fields__}
+        filtered = {k: v for k, v in d.items() if k in known}
+        return Settings(**filtered)
+
+
+class ConfigStore:
+    """Loads and saves :class:`Settings` to disk."""
+
+    # Older name of the config file (before the plugin was renamed to
+    # IDA_AGENT). Read as a fallback so an existing API key is not lost.
+    LEGACY_FILE_NAMES = ("ida_copilot.json",)
+
+    def __init__(self, path: Path | None = None) -> None:
+        self.path = path or (get_user_config_dir() / CONFIG_FILE_NAME)
+
+    def _legacy_paths(self) -> list[Path]:
+        return [self.path.parent / name for name in self.LEGACY_FILE_NAMES]
+
+    def load(self) -> Settings:
+        for candidate in [self.path, *self._legacy_paths()]:
+            if not candidate.exists():
+                continue
+            try:
+                data = json.loads(candidate.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return Settings.from_dict(data)
+            except (OSError, ValueError, TypeError):
+                # Corrupt config: fall back to defaults rather than crash.
+                pass
+        return Settings()
+
+    def save(self, settings: Settings) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+        tmp.write_text(json.dumps(settings.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def delete(self) -> None:
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+```
+
+`IDA_AGENT/theme.py`:
+
+```py
+"""Theme detection and colour palette for the IDA AGENT chat UI.
+
+IDA 9.x ships light (`default`) and dark (`dark`, `darcula`) themes. The
+plugin's widgets are styled with QSS, which does *not* inherit IDA's theme
+automatically, so we detect the active theme and pick colours that match it.
+
+Detection order:
+1. an explicit override from settings ("light" / "dark")
+2. the Qt application palette (IDA applies its theme to the QApplication)
+3. the IDA installation's ``themes/`` dir, if Qt gave us nothing
+4. light — the safe default
+
+Everything here is deliberately defensive: any probe can fail (headless
+``idat.exe`` has no QApplication), and a failure must never stop the chat
+window from opening.
+"""
+
+from __future__ import annotations
+
+from typing import NamedTuple
+
+
+class Theme(NamedTuple):
+    """A full set of colours for the chat UI."""
+
+    dark: bool
+    bg: str          # window / scroll area background
+    surface: str     # bubbles, collapsible cards
+    surface_alt: str  # user bubble
+    border: str
+    border_strong: str
+    text: str
+    text_muted: str
+    accent: str      # headings, links
+    accent_user: str
+    accent_model: str
+    accent_thinking: str
+    accent_tool: str
+    error_bg: str
+    error_border: str
+    error_text: str
+    code_bg: str
+    button_bg: str
+    button_hover: str
+    button_text: str
+    table_head: str
+    table_border: str
+    selection: str
+
+
+LIGHT = Theme(
+    dark=False,
+    bg="#ffffff",
+    surface="#f5f5f5",
+    surface_alt="#dcebf7",
+    border="#c8c8c8",
+    border_strong="#b0b0b0",
+    text="#1a1a1a",
+    text_muted="#8a8a8a",
+    accent="#1565c0",
+    accent_user="#1565c0",
+    accent_model="#2e7d32",
+    accent_thinking="#8a6d1a",
+    accent_tool="#00796b",
+    error_bg="#fbe4e4",
+    error_border="#e8a0a0",
+    error_text="#1a1a1a",
+    code_bg="#ffffff",
+    button_bg="#f0f0f0",
+    button_hover="#e4e4e4",
+    button_text="#1a1a1a",
+    table_head="#eef1f5",
+    table_border="#c0c0c0",
+    selection="#1565c0",
+)
+
+# Based on IDA's own `dark` theme: bg #363636, text #ddd, border #474747.
+DARK = Theme(
+    dark=True,
+    bg="#2b2b2b",
+    surface="#333333",
+    surface_alt="#2f4055",
+    border="#4a4a4a",
+    border_strong="#5a5a5a",
+    text="#e0e0e0",
+    text_muted="#9a9a9a",
+    accent="#7fb3ff",
+    accent_user="#7fb3ff",
+    accent_model="#8bc34a",
+    accent_thinking="#e0b95a",
+    accent_tool="#4db6ac",
+    error_bg="#4a2a2a",
+    error_border="#8a4a4a",
+    error_text="#f0c0c0",
+    code_bg="#262626",
+    button_bg="#3c3c3c",
+    button_hover="#4a4a4a",
+    button_text="#e0e0e0",
+    table_head="#3a3a3a",
+    table_border="#555555",
+    selection="#1565c0",
+)
+
+
+def _ida_theme_name() -> str | None:
+    """Read IDA's active theme name from the registry (Windows only).
+
+    IDA stores it as ``ThemeName`` under ``HKCU\\Software\\Hex-Rays\\IDA``
+    (e.g. ``default``, ``dark``, ``darcula``). This is authoritative — the Qt
+    palette does not reflect IDA's CSS theme, because IDA styles widgets with
+    a global stylesheet rather than setting a QPalette.
+    """
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Hex-Rays\IDA") as k:
+            value, _ = winreg.QueryValueEx(k, "ThemeName")
+            return str(value).strip().lower() or None
+    except Exception:
+        return None
+
+
+def _is_dark_palette() -> bool | None:
+    """Inspect the Qt application palette. None when unavailable/undecidable."""
+    try:
+        from PyQt5 import QtGui, QtWidgets
+
+        app = QtWidgets.QApplication.instance()
+        if app is None:
+            return None
+        window = app.palette().color(QtGui.QPalette.Window)
+        # Luminance: < 128 is dark. IDA's dark theme gives #363636 (~54).
+        lum = 0.299 * window.red() + 0.587 * window.green() + 0.114 * window.blue()
+        return lum < 128
+    except Exception:
+        return None
+
+
+def _is_dark() -> bool | None:
+    """Best-effort answer to 'is IDA using a dark theme?'.
+
+    Order: IDA's own ThemeName (authoritative) -> Qt palette -> None.
+    """
+    name = _ida_theme_name()
+    if name:
+        if name in ("dark", "darcula", "midnight", "black", "dark_blue", "solarized_dark"):
+            return True
+        if name == "default":
+            return False
+    return _is_dark_palette()
+
+
+def detect_theme(override: str = "") -> Theme:
+    """Pick the palette to use.
+
+    ``override`` is the raw user setting: "dark", "light", or "" / "auto"
+    to detect automatically.
+    """
+    want = (override or "").strip().lower()
+    if want == "dark":
+        return DARK
+    if want == "light":
+        return LIGHT
+    detected = _is_dark()
+    if detected is None:
+        return LIGHT
+    return DARK if detected else LIGHT
+
+
+def current_theme(settings: object = None) -> Theme:
+    """Theme for the given Settings object (or auto-detect)."""
+    override = ""
+    try:
+        override = str(getattr(settings, "theme", "") or "")
+    except Exception:
+        override = ""
+    return detect_theme(override)
+
+```
+
+`IDA_AGENT/tools.py`:
+
+```py
+"""IDA tools exposed to the Pydantic AI agent.
+
+Every function in :data:`IDA_TOOLS` is an ``async`` function whose first
+parameter is ``ctx: RunContext`` (the agent passes its deps through it). Each
+returns JSON-serializable data so the model can reason over the results.
+
+IDA APIs may only be called from IDA's main thread. Since the agent runs on a
+background worker thread, every tool is decorated with :func:`ida_tool`, which
+re-dispatches the whole body to the main thread via ``execute_sync``.
+"""
+
+from __future__ import annotations
+
+import functools
+import re
+import sys
+from typing import Any, Awaitable, Callable
+
+from pydantic_ai import RunContext
+
+_DEPS_KEY = "ida"
+
+# ---------------------------------------------------------------------------
+# Lazy IDA helpers
+# ---------------------------------------------------------------------------
+
+_IDA_IMPORTS: dict[str, Any] = {}
+
+
+def _ida() -> dict[str, Any]:
+    """Import the IDA modules once and return the mapping used by the tools."""
+    if _IDA_IMPORTS:
+        return _IDA_IMPORTS
+    try:
+        import ida_auto
+        import ida_bytes
+        import ida_funcs
+        import ida_hexrays
+        import ida_idaapi
+        import ida_kernwin
+        import ida_lines
+        import ida_nalt
+        import ida_name
+        import ida_segment
+        import ida_typeinf
+        import ida_ua
+        import ida_xref
+        import idautils
+    except ImportError as e:  # outside IDA (e.g. tests)
+        raise RuntimeError(f"IDA modules are not available in this Python: {e}") from e
+    _IDA_IMPORTS.update(
+        auto=ida_auto,
+        bytes=ida_bytes,
+        funcs=ida_funcs,
+        hexrays=ida_hexrays,
+        idaapi=ida_idaapi,
+        kernwin=ida_kernwin,
+        lines=ida_lines,
+        nalt=ida_nalt,
+        name=ida_name,
+        segment=ida_segment,
+        typeinf=ida_typeinf,
+        ua=ida_ua,
+        xref=ida_xref,
+        autils=idautils,
+    )
+    return _IDA_IMPORTS
+
+
+def _run_on_main(sync_fn: Callable[[], Any], write: bool = False) -> Any:
+    """Run ``sync_fn`` on IDA's main thread and return its result.
+
+    Uses ``execute_sync`` which, when called from a background thread, queues
+    the callable on the main thread and blocks until it finishes. When already
+    on the main thread it runs inline. If IDA is unavailable (e.g. running
+    outside IDA for tests) the callable runs directly.
+    """
+    try:
+        import ida_kernwin
+    except ImportError:
+        return sync_fn()
+
+    box: dict[str, Any] = {}
+
+    def runner() -> int:
+        try:
+            box["value"] = sync_fn()
+        except BaseException as e:  # noqa: BLE001 - propagate any error
+            box["error"] = e
+        return 0
+
+    ida_kernwin.execute_sync(
+        runner,
+        ida_kernwin.MFF_WRITE if write else ida_kernwin.MFF_READ,
+    )
+    if "error" in box:
+        raise box["error"]
+    return box.get("value")
+
+
+def ida_tool(write: bool = False):
+    """Decorator: re-dispatch an async tool body to IDA's main thread.
+
+    The tool functions in this module never ``await`` anything; they only make
+    synchronous IDA calls. We therefore drive the coroutine to completion inside
+    ``execute_sync`` on the main thread.
+    """
+
+    def deco(fn: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[Any]]:
+        @functools.wraps(fn)
+        async def wrapper(ctx: RunContext, *args: Any, **kwargs: Any) -> Any:
+            coro = fn(ctx, *args, **kwargs)
+
+            def body() -> Any:
+                try:
+                    coro.send(None)
+                    # If the function ever awaits (it shouldn't), keep pumping:
+                    while True:
+                        try:
+                            coro.send(None)
+                        except StopIteration as stop:
+                            return stop.value
+                except StopIteration as stop:
+                    return stop.value
+
+            result = _run_on_main(body, write=write)
+            # Strip IDA colour/control tags from any text returned to the model,
+            # so control bytes never render as garbage glyphs in the UI.
+            if isinstance(result, str):
+                return _strip_control_chars(result)
+            return result
+
+        return wrapper
+
+    return deco
+
+
+def _ea_of(name_or_ea: str) -> int:
+    """Resolve a hex string, decimal string, or symbol name to an ea_t."""
+    s = str(name_or_ea).strip()
+    if not s:
+        return 0
+    try:
+        return int(s, 16) if s.lower().startswith(("0x", "0x")) else int(s)
+    except ValueError:
+        pass
+    ida = _ida()
+    bad = ida["idaapi"].BADADDR
+    return ida["name"].get_name_ea(bad, s)
+
+
+def _fmt_ea(ea: int) -> str:
+    return "0x%X" % ea
+
+
+# IDA colour-tag control characters. Lines coming from disassembly/pseudocode
+# are wrapped in these tags (e.g. \x01 ... \x02); without stripping them the
+# raw control bytes render as garbage glyphs ("" etc.) in HTML.
+# Keep \t, \r, \n (whitespace) intact.
+_COLOR_TAG_CHARS = frozenset(range(0x01, 0x20)) - {ord("\t"), ord("\r"), ord("\n")}
+
+
+def _strip_control_chars(text: str) -> str:
+    """Remove control characters that are not tabs/newlines."""
+    return "".join(ch for ch in text if ord(ch) not in _COLOR_TAG_CHARS)
+
+
+
+def _disasm_range(start: int, end: int, max_lines: int = 400) -> list[str]:
+    """Disassemble [start, end) into a list of textual lines."""
+    ida = _ida()
+    lines: list[str] = []
+    ea = start
+    while ea < end and len(lines) < max_lines:
+        try:
+            line = ida["lines"].generate_disasm_line(ea, 0)
+        except Exception:
+            break
+        if not line:
+            break
+        try:
+            text = ida["lines"].tag_remove(line)
+        except Exception:
+            text = str(line)
+        lines.append("%s  %s" % (_fmt_ea(ea), text))
+        try:
+            insn = ida["ua"].insn_t()
+            size = ida["ua"].decode_insn(insn, ea)
+        except Exception:
+            size = 0
+        ea += size if size > 0 else 1
+    return lines
+
+
+def _disasm_func(func_ea: int, max_lines: int = 800) -> list[str]:
+    ida = _ida()
+    f = ida["funcs"].get_func(func_ea)
+    if not f:
+        return []
+    return _disasm_range(f.start_ea, f.end_ea, max_lines)
+
+
+def _cfunc(func_ea: int, max_lines: int = 2000) -> str:
+    """Decompile func_ea to C text via Hex-Rays."""
+    ida = _ida()
+    try:
+        f = ida["funcs"].get_func(func_ea)
+        if not f:
+            return ""
+        cf = ida["hexrays"].decompile(f)
+    except Exception as e:
+        return f"<hexrays unavailable: {e}>"
+    if cf is None:
+        return "<hexrays failed to decompile this function>"
+    try:
+        body = cf.get_pseudocode() if hasattr(cf, "get_pseudocode") else []
+        parts = []
+        for l in body:
+            line = getattr(l, "line", None)
+            if line is None:
+                line = str(l)
+            line = str(line)
+            # Strip IDA colour tags / control chars that would otherwise render
+            # as garbage glyphs in the chat view.
+            try:
+                line = ida["lines"].tag_remove(line)
+            except Exception:
+                line = _strip_control_chars(line)
+            parts.append(line.rstrip())
+        return "\n".join(parts[:max_lines])
+    except Exception as e:
+        return f"<error reading pseudocode: {e}>"
+
+
+
+# ---------------------------------------------------------------------------
+# Reading tools
+# ---------------------------------------------------------------------------
+
+
+@ida_tool()
+async def get_ea_by_name(ctx: RunContext, name: str) -> str:
+    """Resolve a symbol name to its address (hex). Returns 'not found' if absent."""
+    ida = _ida()
+    bad = ida["idaapi"].BADADDR
+    ea = ida["name"].get_name_ea(bad, name)
+    return _fmt_ea(ea) if ea != bad else f"not found: {name}"
+
+
+@ida_tool()
+async def get_name_at_ea(ctx: RunContext, ea: str) -> str:
+    """Get the symbol name (if any) at an address."""
+    ida = _ida()
+    a = _ea_of(ea)
+    n = ida["name"].get_name(a) or ""
+    return n if n else "(no name)"
+
+
+@ida_tool()
+async def get_current_ea(ctx: RunContext) -> str:
+    """Return the current cursor address in IDA (hex)."""
+    ida = _ida()
+    ea = ida["kernwin"].get_screen_ea()
+    return _fmt_ea(ea)
+
+
+@ida_tool()
+async def get_function_list(ctx: RunContext, name_filter: str = "") -> str:
+    """List all functions, optionally filtered by substring in the name."""
+    ida = _ida()
+    out = []
+    for idx in range(ida["funcs"].get_func_qty()):
+        f = ida["funcs"].getn_func(idx)
+        if not f:
+            continue
+        n = ida["funcs"].get_func_name(f.start_ea) or ""
+        if name_filter and name_filter.lower() not in n.lower():
+            continue
+        out.append("%s %s" % (_fmt_ea(f.start_ea), n))
+    return "\n".join(out[:2000]) if out else "(no functions)"
+
+
+@ida_tool()
+async def get_segments(ctx: RunContext) -> str:
+    """List memory segments with name, start, end, and permissions."""
+    ida = _ida()
+    out = []
+    seg = ida["segment"].get_first_seg()
+    while seg:
+        perms = []
+        if seg.perm & ida["segment"].SEGPERM_READ:
+            perms.append("R")
+        if seg.perm & ida["segment"].SEGPERM_WRITE:
+            perms.append("W")
+        if seg.perm & ida["segment"].SEGPERM_EXEC:
+            perms.append("X")
+        out.append("%s %s-%s %s" % (ida["segment"].get_segm_name(seg) or "(no name)", _fmt_ea(seg.start_ea), _fmt_ea(seg.end_ea), "".join(perms)))
+        seg = ida["segment"].get_next_seg(seg.start_ea)
+    return "\n".join(out) if out else "(no segments)"
+
+
+@ida_tool()
+async def get_strings(ctx: RunContext, substring: str = "") -> str:
+    """List strings in the binary, optionally filtered by substring."""
+    ida = _ida()
+    out = []
+    try:
+        for s in ida["autils"].Strings():
+            text = "%s len=%d %s" % (hex(s.ea), s.length, repr(str(s)[:120]))
+            if substring and substring.lower() not in text.lower():
+                continue
+            out.append(text)
+    except Exception as e:
+        return "(string listing failed: %s)" % e
+    return "\n".join(out[:2000]) if out else "(no strings)"
+
+
+@ida_tool()
+async def get_xrefs_to(ctx: RunContext, name_or_ea: str) -> str:
+    """List code/data references TO the given address or symbol."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    if not a:
+        return "cannot resolve target"
+    out = []
+    xb = ida["xref"].xrefblk_t()
+    ok = xb.first_to(a, 0)
+    while ok:
+        out.append("%s -> %s  (code=%s)" % (_fmt_ea(xb.frm), _fmt_ea(xb.to), xb.iscode))
+        ok = xb.next_to()
+    return "\n".join(out[:1000]) if out else "(no xrefs to this address)"
+
+
+@ida_tool()
+async def get_xrefs_from(ctx: RunContext, name_or_ea: str) -> str:
+    """List references FROM the given address or symbol."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    if not a:
+        return "cannot resolve source"
+    out = []
+    xb = ida["xref"].xrefblk_t()
+    ok = xb.first_from(a, 0)
+    while ok:
+        out.append("%s -> %s  (code=%s)" % (_fmt_ea(xb.frm), _fmt_ea(xb.to), xb.iscode))
+        ok = xb.next_from()
+    return "\n".join(out[:1000]) if out else "(no xrefs from this address)"
+
+
+@ida_tool()
+async def get_function_info(ctx: RunContext, name_or_ea: str) -> str:
+    """Get details about a function: address range, prototype, and comment."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    f = ida["funcs"].get_func(a)
+    if not f:
+        return "no function at this address"
+    n = ida["funcs"].get_func_name(f.start_ea) or "(unnamed)"
+    proto = ida["typeinf"].print_type(f.start_ea, ida["typeinf"].PRTYPE_1LINE | ida["typeinf"].PRTYPE_SEMI) or "(unknown prototype)"
+    cmt = ida["funcs"].get_func_cmt(f, True) or ida["funcs"].get_func_cmt(f, False) or ""
+    return "%s @ %s\nrange: %s-%s\nprototype: %s\ncomment: %s" % (n, _fmt_ea(f.start_ea), _fmt_ea(f.start_ea), _fmt_ea(f.end_ea), proto, cmt)
+
+
+@ida_tool()
+async def get_disassembly(ctx: RunContext, name_or_ea: str, count: int = 40) -> str:
+    """Disassemble instructions starting at the given address (or symbol), 'count' lines total."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    f = ida["funcs"].get_func(a)
+    if f:
+        start, end = a, f.end_ea
+    else:
+        start, end = a, a + count * 8
+    lines = _disasm_range(start, end, count)
+    return "\n".join(lines) if lines else "(no instructions here)"
+
+
+@ida_tool()
+async def get_function_disassembly(ctx: RunContext, name_or_ea: str) -> str:
+    """Disassemble an entire function at the given address or symbol."""
+    a = _ea_of(name_or_ea)
+    lines = _disasm_func(a)
+    return "\n".join(lines) if lines else "no function at this address"
+
+
+@ida_tool()
+async def get_pseudocode(ctx: RunContext, name_or_ea: str) -> str:
+    """Decompile the function containing the given address/symbol to pseudocode (C)."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    text = _cfunc(a)
+    if not text:
+        f = ida["funcs"].get_func(a)
+        if f:
+            text = _cfunc(f.start_ea)
+    return text or "(no function at this address or decompiler unavailable)"
+
+
+@ida_tool()
+async def get_data_info(ctx: RunContext, name_or_ea: str, length: int = 32) -> str:
+    """Inspect data at an address: bytes, size, type, and printable string form."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    length = min(max(int(length), 1), 256)
+    n = ida["name"].get_name(a) or ""
+    tstr = ""
+    tif = ida["typeinf"].tinfo_t()
+    if ida["typeinf"].guess_tinfo(tif, a) == ida["typeinf"].GUESS_FUNC_OK:
+        try:
+            tstr = ida["typeinf"].print_tinfo("", 0, 0, ida["typeinf"].PRTYPE_1LINE | ida["typeinf"].PRTYPE_SEMI, tif, n, "") or tif.dstr()
+        except Exception:
+            tstr = ""
+    try:
+        blob = ida["bytes"].get_bytes(a, length)
+        if blob:
+            hexs = " ".join("%02X" % b for b in blob)
+            asc = "".join(chr(b) if 32 <= b < 127 else "." for b in blob)
+        else:
+            hexs, asc = "(unreadable)", ""
+    except Exception:
+        hexs, asc = "(unreadable)", ""
+    return "%s\nname: %s\ntype: %s\nbytes(%d): %s\nascii: %s" % (_fmt_ea(a), n, tstr or "(unknown)", length, hexs, asc)
+
+
+@ida_tool()
+async def get_type_info(ctx: RunContext, type_name: str) -> str:
+    """Print a named type (struct/union/enum/typedef) from the local type library."""
+    ida = _ida()
+    til = ida["typeinf"].get_idati()
+    tif = til.get_named_type(type_name)
+    if not tif:
+        return "no such named type: %s" % type_name
+    name = tif.get_type_name() or type_name
+    try:
+        return ida["typeinf"].print_tinfo("", 0, 0, ida["typeinf"].PRTYPE_1LINE | ida["typeinf"].PRTYPE_DEF | ida["typeinf"].PRTYPE_SEMI, tif, name, "")
+    except Exception:
+        return tif.dstr() if hasattr(tif, "dstr") else str(tif)
+
+
+@ida_tool()
+async def get_comments(ctx: RunContext, name_or_ea: str) -> str:
+    """Get the regular and repeatable comments at an address."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    reg = ida["bytes"].get_cmt(a, False) or ""
+    rep = ida["bytes"].get_cmt(a, True) or ""
+    return "regular: %s\nrepeatable: %s" % (reg, rep)
+
+
+# ---------------------------------------------------------------------------
+# Editing tools
+# ---------------------------------------------------------------------------
+
+
+def _refresh_ui() -> None:
+    try:
+        import ida_kernwin
+
+        ida_kernwin.refresh_idaview_anyway()
+    except Exception:
+        pass
+
+
+@ida_tool(write=True)
+async def set_name(ctx: RunContext, name_or_ea: str, new_name: str, force: bool = False) -> str:
+    """Rename the symbol at an address (or named symbol)."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    flags = ida["name"].SN_FORCE if force else 0
+    ok = ida["name"].set_name(a, new_name, flags)
+    _refresh_ui()
+    return "renamed %s to %s" % (_fmt_ea(a), new_name) if ok else "failed to rename %s" % _fmt_ea(a)
+
+
+@ida_tool(write=True)
+async def set_comment(ctx: RunContext, name_or_ea: str, comment: str, repeatable: bool = False) -> str:
+    """Set a comment at an address. Set repeatable=True for a repeatable comment."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    ok = ida["bytes"].set_cmt(a, comment, bool(repeatable))
+    _refresh_ui()
+    return "comment set at %s" % _fmt_ea(a) if ok else "failed to set comment at %s" % _fmt_ea(a)
+
+
+@ida_tool(write=True)
+async def set_function_comment(ctx: RunContext, name_or_ea: str, comment: str) -> str:
+    """Set the comment of the function containing the given address/symbol."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    f = ida["funcs"].get_func(a)
+    if not f:
+        return "no function at this address"
+    ok = ida["funcs"].set_func_cmt(f, comment, True)
+    _refresh_ui()
+    return "function comment set at %s" % _fmt_ea(f.start_ea) if ok else "failed to set function comment"
+
+
+@ida_tool(write=True)
+async def set_function_prototype(ctx: RunContext, name_or_ea: str, prototype: str) -> str:
+    """Apply a C prototype to the function at the given address/symbol, e.g. 'int __cdecl foo(int a, char *b);'."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    f = ida["funcs"].get_func(a)
+    if not f:
+        return "no function at this address"
+    ok = ida["typeinf"].apply_cdecl(ida["typeinf"].get_idati(), f.start_ea, prototype)
+    _refresh_ui()
+    return "prototype applied" if ok else "failed to apply prototype"
+
+
+@ida_tool(write=True)
+async def set_type_at_ea(ctx: RunContext, name_or_ea: str, declaration: str) -> str:
+    """Apply a C type declaration to the data/object at an address, e.g. 'int[4]' or 'struct foo *'."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    ok = ida["typeinf"].apply_cdecl(ida["typeinf"].get_idati(), a, declaration)
+    _refresh_ui()
+    return "type applied at %s" % _fmt_ea(a) if ok else "failed to apply type at %s" % _fmt_ea(a)
+
+
+@ida_tool(write=True)
+async def set_variable_name(ctx: RunContext, function: str, old_name: str, new_name: str) -> str:
+    """Rename a Hex-Rays local variable inside a function. 'function' is the function address or symbol."""
+    ida = _ida()
+    f = ida["funcs"].get_func(_ea_of(function))
+    if not f:
+        return "no function at %s" % function
+    try:
+        ok = ida["hexrays"].rename_lvar(f.start_ea, old_name, new_name)
+    except Exception as e:
+        return "hexrays rename failed: %s" % e
+    _refresh_ui()
+    return "renamed variable %s -> %s" % (old_name, new_name) if ok else "failed to rename variable %s" % old_name
+
+
+@ida_tool(write=True)
+async def set_variable_type(ctx: RunContext, function: str, variable: str, new_type: str) -> str:
+    """Change the type of a Hex-Rays local variable in a function. new_type is a C type, e.g. 'int *'."""
+    ida = _ida()
+    f = ida["funcs"].get_func(_ea_of(function))
+    if not f:
+        return "no function at %s" % function
+    try:
+        loc = ida["hexrays"].lvar_locator_t()
+        if not ida["hexrays"].locate_lvar(loc, f.start_ea, variable):
+            return "could not locate variable %s in %s" % (variable, function)
+
+        tif = ida["typeinf"].tinfo_t()
+        if not tif.parse(new_type, ida["typeinf"].get_idati(), ida["typeinf"].PT_SIL):
+            return "cannot parse type: %s" % new_type
+
+        class _Mod(ida["hexrays"].user_lvar_modifier_t):
+            def modify_lvars(self, lvinf):
+                info = lvinf.find_info(loc)
+                if not info:
+                    return False
+                info.type = tif
+                info.size = tif.get_size()
+                return True
+
+        ok = ida["hexrays"].modify_user_lvars(f.start_ea, _Mod())
+    except Exception as e:
+        return "failed to change variable type: %s" % e
+    _refresh_ui()
+    return "changed type of %s to %s" % (variable, new_type) if ok else "failed to change variable type"
+
+
+@ida_tool(write=True)
+async def create_struct(ctx: RunContext, name: str, members: str) -> str:
+    """Create a struct type. 'members' is a C-like member list, one per line: '<type> <name>'. E.g.: 'int x', 'char *y'."""
+    ida = _ida()
+    til = ida["typeinf"].get_idati()
+    lines = []
+    for raw in members.splitlines():
+        raw = raw.strip()
+        if not raw:
+            continue
+        m = re.match(r"^(.*)([*\s]+)([A-Za-z_]\w*)\s*$", raw)
+        if not m:
+            return "invalid member line: %r (expected '<type> <name>')" % raw
+        # Keep any '*' separators as part of the type (e.g. 'char *y' -> 'char *').
+        type_part = (m.group(1) + m.group(2).replace(" ", "")).strip()
+        lines.append("    %s %s;" % (type_part, m.group(3).strip()))
+    if not lines:
+        return "no members given"
+    decl = "struct %s {\n%s\n};" % (name, "\n".join(lines))
+    # printer may be None (a.k.a. nullptr) - parse errors are reported via the
+    # returned count rather than a callback.
+    errs = ida["typeinf"].parse_decls(til, decl, None, ida["typeinf"].HTI_DCL | ida["typeinf"].HTI_NER)
+    _refresh_ui()
+    return "struct %s created (parse_errors=%d)" % (name, errs) if errs == 0 else "failed to create struct %s (%d errors)" % (name, errs)
+
+
+@ida_tool(write=True)
+async def create_enum(ctx: RunContext, name: str, entries: str) -> str:
+    """Create a named enum type. 'entries' is 'name=value' one per line."""
+    ida = _ida()
+    til = ida["typeinf"].get_idati()
+    lines = []
+    for raw in entries.splitlines():
+        raw = raw.strip()
+        if not raw:
+            continue
+        if "=" not in raw:
+            return "invalid enum entry (expected name=value): %r" % raw
+        en, ev = raw.split("=", 1)
+        lines.append("    %s = %s," % (en.strip(), ev.strip()))
+    if not lines:
+        return "no entries given"
+    decl = "enum %s { %s };" % (name, "\n".join(lines))
+    errs = ida["typeinf"].parse_decls(til, decl, None, ida["typeinf"].HTI_DCL | ida["typeinf"].HTI_NER)
+    _refresh_ui()
+    return "enum %s created (parse_errors=%d)" % (name, errs) if errs == 0 else "failed to create enum %s (%d errors)" % (name, errs)
+
+
+def _udt_for(ida: dict[str, Any], type_name: str):
+    """Look up a named struct/union and return its editable tinfo_t."""
+    til = ida["typeinf"].get_idati()
+    tif = til.get_named_type(type_name)
+    if not tif:
+        raise ValueError("no such named type: %s" % type_name)
+    if not (tif.is_struct() or tif.is_union()):
+        raise ValueError("%s is not a struct/union" % type_name)
+    tif.detach()  # make a private copy so edits are not half-applied on error
+    return til, tif
+
+
+@ida_tool(write=True)
+async def add_struct_member(ctx: RunContext, struct_name: str, field_type: str, field_name: str) -> str:
+    """Add a member to an existing struct/union type."""
+    ida = _ida()
+    try:
+        til, tif = _udt_for(ida, struct_name)
+        mtype = ida["typeinf"].tinfo_t()
+        if not mtype.parse(field_type, til, ida["typeinf"].PT_SIL):
+            return "cannot parse field type: %s" % field_type
+        tif.add_udm(field_name, mtype)
+    except Exception as e:
+        return "failed to add member: %s" % e
+    _refresh_ui()
+    return "added member %s : %s to %s" % (field_name, field_type, struct_name)
+
+
+@ida_tool(write=True)
+async def rename_struct_member(ctx: RunContext, struct_name: str, old_name: str, new_name: str) -> str:
+    """Rename a member of an existing struct/union type."""
+    ida = _ida()
+    try:
+        til, tif = _udt_for(ida, struct_name)
+        udt = ida["typeinf"].udt_type_data_t()
+        if not tif.get_udt_details(udt):
+            return "could not read members of %s" % struct_name
+        idx = udt.find_member(old_name)
+        if idx < 0:
+            return "member %s not found in %s" % (old_name, struct_name)
+        tif.rename_udm(idx, new_name)
+    except Exception as e:
+        return "failed to rename member: %s" % e
+    _refresh_ui()
+    return "renamed %s.%s to %s" % (struct_name, old_name, new_name)
+
+
+@ida_tool(write=True)
+async def del_struct_member(ctx: RunContext, struct_name: str, member_name: str) -> str:
+    """Delete a member from an existing struct/union type."""
+    ida = _ida()
+    try:
+        til, tif = _udt_for(ida, struct_name)
+        udt = ida["typeinf"].udt_type_data_t()
+        if not tif.get_udt_details(udt):
+            return "could not read members of %s" % struct_name
+        idx = udt.find_member(member_name)
+        if idx < 0:
+            return "member %s not found in %s" % (member_name, struct_name)
+        tif.del_udm(idx)
+    except Exception as e:
+        return "failed to delete member: %s" % e
+    _refresh_ui()
+    return "deleted member %s.%s" % (struct_name, member_name)
+
+
+@ida_tool(write=True)
+async def apply_struct_type(ctx: RunContext, name_or_ea: str, struct_name: str) -> str:
+    """Apply a named struct/union type to the object at an address."""
+    ida = _ida()
+    a = _ea_of(name_or_ea)
+    til = ida["typeinf"].get_idati()
+    tif = til.get_named_type(struct_name)
+    if not tif:
+        return "no such named type: %s" % struct_name
+    ok = ida["typeinf"].apply_tinfo(a, tif, ida["typeinf"].TINFO_DEFINITE)
+    _refresh_ui()
+    return "applied %s at %s" % (struct_name, _fmt_ea(a)) if ok else "failed to apply %s at %s" % (struct_name, _fmt_ea(a))
+
+
+@ida_tool()
+async def list_local_types(ctx: RunContext) -> str:
+    """List all named types (structs, enums, typedefs) in the local type library."""
+    ida = _ida()
+    til = ida["typeinf"].get_idati()
+    names = sorted(til.type_names) if hasattr(til, "type_names") else []
+    return "\n".join(names) if names else "(no local types)"
+
+
+# ---------------------------------------------------------------------------
+# IDAPython execution tool
+# ---------------------------------------------------------------------------
+
+# Default tool execution timeout (seconds); updated by the agent from settings.
+DEFAULT_TOOL_TIMEOUT = 15.0
+
+# Standard-library modules that may NOT be imported because they reach the host
+# OS / filesystem / network / subprocesses.
+_IDAPYTHON_BLOCKED_STDLIB = {
+    "os", "os.path", "sys", "subprocess", "socket", "shutil", "pathlib",
+    "ctypes", "pickle", "marshal", "importlib", "importlib.util",
+    "pdb", "trace", "faulthandler", "signal", "multiprocessing", "threading",
+    "concurrent", "webbrowser", "pty", "tty", "fcntl", "resource", "mmap",
+    "winreg", "msvcrt", "curses", "readline", "turtle", "tkinter",
+    "glob", "fnmatch", "tempfile", "zipfile", "tarfile", "gzip", "bz2",
+    "lzma", "zlib", "shlex", "getpass", "platform", "sysconfig",
+}
+# Common third-party / privileged modules that are always blocked.
+_IDAPYTHON_BLOCKED_EXTERNAL = {
+    "requests", "urllib", "urllib.request", "httpx", "aiohttp", "socketio",
+    "psutil", "pywin32", "win32api", "win32con", "win32process", "pynput",
+    "paramiko", "scp", "ftplib", "smtplib", "http", "http.server", "xmlrpc",
+}
+
+
+def _ida_python_import(name: str, globals=None, locals=None, fromlist=(), level=0):
+    """Restricted __import__ for the IDAPython sandbox.
+
+    IDA modules (ida_*, idc, idautils, idaapi) and Python standard-library
+    modules are importable, except a block-list of host-OS/network/subprocess
+    modules (os, sys, subprocess, socket, pathlib, shutil, ctypes, requests,
+    urllib, ...). This lets the model use math/json/re/struct/... for
+    computation without being able to escape to the host OS.
+    """
+    if level != 0:
+        raise ImportError("relative imports are not allowed")
+    base = name.split(".")[0]
+
+    # IDA modules always allowed.
+    if base.startswith("ida_") or base in ("idc", "idautils", "idaapi"):
+        return _orig_import(name, globals, locals, fromlist, level)
+
+    # Block dangerous host/OS/network modules outright.
+    if base in _IDAPYTHON_BLOCKED_EXTERNAL or name in _IDAPYTHON_BLOCKED_EXTERNAL:
+        raise ImportError("import not allowed: %r" % name)
+    if base in _IDAPYTHON_BLOCKED_STDLIB or name in _IDAPYTHON_BLOCKED_STDLIB:
+        raise ImportError("import not allowed: %r" % name)
+
+    # Standard-library modules are allowed (math, json, re, struct, ...).
+    stdlib = getattr(sys, "stdlib_module_names", ())
+    if base in stdlib:
+        return _orig_import(name, globals, locals, fromlist, level)
+
+    raise ImportError("import not allowed: %r (IDA or Python stdlib only)" % name)
+
+
+_orig_import = __import__
+
+
+async def run_idapython(ctx: RunContext, code: str, timeout: float = None) -> str:
+    """Execute IDAPython code against the current database.
+
+    Runs on IDA's main thread, so it can use any IDA API (ida_funcs,
+    ida_bytes, ida_name, idc, idautils, ...) and freely read/modify the
+    database. The modules ``idaapi``, ``idc`` and ``idautils`` are
+    pre-imported. Only IDA modules may be imported - host modules (os, sys,
+    subprocess, socket, requests, ...) are blocked. Output printed via
+    ``print()`` is returned.
+
+    If execution exceeds ``timeout`` seconds a KeyboardInterrupt is raised on
+    IDA's main thread (like a Ctrl+C), which aborts the running snippet.
+    """
+    import builtins
+    import contextlib
+    import io
+    import threading
+
+    if timeout is None:
+        timeout = DEFAULT_TOOL_TIMEOUT
+    timeout = max(float(timeout), 1.0)
+
+    def _run() -> str:
+        buf = io.StringIO()
+        orig_import = builtins.__import__
+        try:
+            namespace = {
+                "__builtins__": builtins,
+                "__name__": "__IDA_AGENT__",
+            }
+            # Pre-import the IDA modules the model is most likely to need.
+            for mod in ("idaapi", "idc", "idautils", "ida_funcs", "ida_bytes",
+                        "ida_name", "ida_nalt", "ida_xref", "ida_kernwin"):
+                try:
+                    namespace[mod] = __import__(mod)
+                except Exception:
+                    namespace[mod] = None
+            builtins.__import__ = _ida_python_import
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                exec(compile(code, "<IDA_AGENT>", "exec"), namespace, namespace)  # noqa: S102
+            return buf.getvalue().rstrip() or "(no output)"
+        except KeyboardInterrupt:
+            return "(timed out after %.0fs - interrupted)" % timeout
+        except BaseException as e:  # noqa: BLE001
+            return f"error: {type(e).__name__}: {e}"
+        finally:
+            builtins.__import__ = orig_import
+
+    def _kill() -> None:
+        """After the timeout, raise KeyboardInterrupt on IDA's main thread."""
+        try:
+            import ctypes
+
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                ctypes.c_long(threading.main_thread().ident),
+                ctypes.py_object(KeyboardInterrupt),
+            )
+        except Exception:
+            pass
+
+    timer = threading.Timer(timeout, _kill)
+    timer.daemon = True
+    timer.start()
+    try:
+        result = _run_on_main(_run, write=True)
+    finally:
+        timer.cancel()
+
+    return _strip_control_chars(result)
+
+
+# ---------------------------------------------------------------------------
+# Registry
+# ---------------------------------------------------------------------------
+
+IDA_TOOLS = [
+    get_ea_by_name,
+    get_name_at_ea,
+    get_current_ea,
+    get_function_list,
+    get_segments,
+    get_strings,
+    get_xrefs_to,
+    get_xrefs_from,
+    get_function_info,
+    get_disassembly,
+    get_function_disassembly,
+    get_pseudocode,
+    get_data_info,
+    get_type_info,
+    get_comments,
+    set_name,
+    set_comment,
+    set_function_comment,
+    set_function_prototype,
+    set_type_at_ea,
+    set_variable_name,
+    set_variable_type,
+    create_struct,
+    create_enum,
+    add_struct_member,
+    rename_struct_member,
+    del_struct_member,
+    apply_struct_type,
+    list_local_types,
+    run_idapython,
+]
+
+```
+
+`IDA_AGENT/ui.py`:
+
+```py
+"""Qt chat window for IDA AGENT.
+
+Implements the dockable widget described in the README:
+
+* Top bar: ``Setting`` and ``New Chat`` buttons.
+* Middle: message list rendering user / model / system / tool / thinking items.
+* Bottom: multi-line input + ``Send``/``Stop`` button.
+
+All interaction with the agent worker is marshalled through a ``QObject``
+signal bridge so IDA's UI thread is never blocked by network I/O.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Optional
+
+from PyQt5 import QtCore, QtGui, QtWidgets
+
+from .agent import AgentRunner, StreamEvents
+from .config import ConfigStore, Settings
+from .theme import DARK, LIGHT, Theme, current_theme
+
+WINDOW_TITLE = "IDA AGENT"
+_ACTION_NAME = "IDA_AGENT:open_window"
+
+
+# ---------------------------------------------------------------------------
+# Signal bridge: worker thread -> UI thread
+# ---------------------------------------------------------------------------
+
+
+class _BridgeSignals(QtCore.QObject):
+    part_start = QtCore.pyqtSignal(int, str)
+    text_delta = QtCore.pyqtSignal(int, str)
+    thinking_delta = QtCore.pyqtSignal(int, str)
+    tool_start = QtCore.pyqtSignal(int, str, str)
+    tool_delta = QtCore.pyqtSignal(int, str, str)
+    tool_result = QtCore.pyqtSignal(int, str, str)
+    turn_start = QtCore.pyqtSignal()
+    turn_end = QtCore.pyqtSignal()
+    error = QtCore.pyqtSignal(str)
+
+
+# ---------------------------------------------------------------------------
+# Simple markdown renderer (no external dependency)
+# ---------------------------------------------------------------------------
+
+
+_ESCAPE_RE = re.compile(r"[&<>]")
+_CODELINE_RE = re.compile(r"^```([\w+#.-]*)\s*$")
+
+
+def _escape_html(text: str) -> str:
+    return _ESCAPE_RE.sub(lambda m: {"&": "&amp;", "<": "&lt;", ">": "&gt;"}[m.group(0)], text)
+
+
+def _inline(text: str, newlines_to_br: bool = False) -> str:
+    """Apply inline markdown (bold, italic, code, links) to escaped text.
+
+    If ``newlines_to_br`` is true, any remaining newlines (outside code spans)
+    are converted to ``<br>`` after escaping, which is needed for QLabel rich
+    text where plain newlines do not wrap.
+    """
+    # escape first
+    text = _escape_html(text)
+    # inline code - protect code spans so their newlines are not turned into <br>
+    spans: list[str] = []
+
+    def _keep_code(m):
+        spans.append("<code>%s</code>" % m.group(1))
+        return "\x00%d\x00" % (len(spans) - 1)
+
+    text = re.sub(r"`([^`\n]+)`", _keep_code, text)
+    if newlines_to_br:
+        text = text.replace("\n", "<br>")
+
+    def _restore(m):
+        return spans[int(m.group(1))]
+
+    text = re.sub(r"\x00(\d+)\x00", _restore, text)
+    # bold
+    text = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", text)
+    # italic
+    text = re.sub(r"(?<!\*)\*([^*\n]+)\*(?!\*)", r"<i>\1</i>", text)
+    # links
+    text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2">\1</a>', text)
+    return text
+
+
+def markdown_to_html(md: str, theme: Theme = LIGHT) -> str:
+    """Convert markdown to HTML using markdown-it-py (CommonMark + GFM tables).
+
+    Falls back to the built-in simple renderer if markdown-it-py is missing.
+    """
+    md = md or ""
+    try:
+        html = _markdown_it().render(md).rstrip()
+    except Exception:
+        html = _markdown_to_html_fallback(md)
+    return _style_tables(html, theme)
+
+
+def _style_tables(html: str, theme: "Theme" = LIGHT) -> str:
+    """Add inline border styles to <table> so QLabel rich text shows them cleanly."""
+    html = html.replace(
+        "<table>",
+        '<table cellspacing="0" style="border-collapse:collapse; margin:4px 0;">',
+    )
+    html = re.sub(
+        r"<th([ >])",
+        r'<th style="border:1px solid %s; padding:2px 6px; background:%s;"\1'
+        % (theme.table_border, theme.table_head),
+        html,
+    )
+    html = re.sub(
+        r"<td([ >])",
+        r'<td style="border:1px solid %s; padding:2px 6px;"\1' % theme.table_border,
+        html,
+    )
+    return html
+
+
+_markdown_it_instance: Optional[Any] = None
+
+
+def _markdown_it():
+    """Return a cached markdown-it-py renderer (js-default preset)."""
+    global _markdown_it_instance
+    if _markdown_it_instance is None:
+        from markdown_it import MarkdownIt
+
+        _markdown_it_instance = MarkdownIt("js-default")
+    return _markdown_it_instance
+
+
+def _markdown_to_html_fallback(md: str) -> str:
+    """Minimal markdown renderer used only when markdown-it-py is unavailable."""
+    lines = md.split("\n")
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    out: list[str] = []
+    in_code = False
+    code_buf: list[str] = []
+    in_ul = False
+
+    def flush_ul() -> None:
+        nonlocal in_ul
+        if in_ul:
+            out.append("</ul>")
+            in_ul = False
+
+    def flush_code() -> None:
+        nonlocal in_code
+        if in_code:
+            out.append('<pre class="code"><code>' + _escape_html("\n".join(code_buf)) + "</code></pre>")
+            in_code = False
+            code_buf.clear()
+
+    for line in lines:
+        m = _CODELINE_RE.match(line.strip())
+        if m:
+            if in_code:
+                flush_code()
+            else:
+                flush_ul()
+                in_code = True
+            continue
+        if in_code:
+            code_buf.append(line)
+            continue
+        if not line.strip():
+            flush_ul()
+            continue
+        if re.match(r"^\s*[-*+]\s+", line):
+            if not in_ul:
+                out.append("<ul>")
+                in_ul = True
+            item = re.sub(r"^\s*[-*+]\s+", "", line)
+            out.append("<li>%s</li>" % _inline(item))
+            continue
+        flush_ul()
+        if line.startswith("#"):
+            level = min(len(line) - len(line.lstrip("#")), 6)
+            body = line.lstrip("#").strip()
+            out.append("<h%d>%s</h%d>" % (level, _inline(body), level))
+        else:
+            out.append("<p>%s</p>" % _inline(line))
+
+    flush_ul()
+    flush_code()
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------
+# Chat items
+# ---------------------------------------------------------------------------
+
+
+class _CollapsibleBlock(QtWidgets.QFrame):
+    """A titled block that can be collapsed/expanded (thinking, tool calls)."""
+
+    def __init__(self, title: str, collapsed: bool = True, accent: str = "#616161", parent: Optional[QtWidgets.QWidget] = None) -> None:
+        super().__init__(parent)
+        self._expanded = not collapsed
+        self.setObjectName("collapsible")
+        lay = QtWidgets.QVBoxLayout(self)
+        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setSpacing(4)
+
+        self._btn = QtWidgets.QToolButton()
+        self._btn.setObjectName("collapseBtn")
+        self._btn.setCheckable(True)
+        self._btn.setChecked(self._expanded)
+        self._btn.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
+        self._btn.setText(title)
+        self._btn.setStyleSheet("QToolButton { border: none; color: %s; font-weight: bold; }" % accent)
+        self._btn.clicked.connect(self._toggle)
+        lay.addWidget(self._btn)
+
+        self._body = QtWidgets.QWidget()
+        self._body_lay = QtWidgets.QVBoxLayout(self._body)
+        self._body_lay.setContentsMargins(4, 2, 4, 2)
+        self._body_lay.setSpacing(2)
+        lay.addWidget(self._body)
+
+        self._update_arrow()
+        self._body.setVisible(self._expanded)
+
+    def _toggle(self) -> None:
+        self._expanded = self._btn.isChecked()
+        self._body.setVisible(self._expanded)
+        self._update_arrow()
+
+    def _update_arrow(self) -> None:
+        self._btn.setArrowType(QtCore.Qt.DownArrow if self._expanded else QtCore.Qt.RightArrow)
+
+    def setCollapsed(self, collapsed: bool) -> None:
+        self._expanded = not collapsed
+        self._btn.setChecked(self._expanded)
+        self._body.setVisible(self._expanded)
+        self._update_arrow()
+
+    def isExpanded(self) -> bool:
+        return self._expanded
+
+    def body(self) -> QtWidgets.QLayout:
+        return self._body_lay
+
+
+_code_font_cache: Optional["QtGui.QFont"] = None
+
+
+def _ida_code_font() -> "QtGui.QFont":
+    """Return the fixed monospace font used for code content (Consolas)."""
+    from PyQt5 import QtGui
+
+    global _code_font_cache
+    if _code_font_cache is None:
+        _code_font_cache = QtGui.QFont("Consolas", 9)
+    return _code_font_cache
+
+
+@dataclass
+class _ChatItem:
+    role: str  # user | model | system | error
+    text: str = ""
+    widget: Optional[QtWidgets.QWidget] = None
+    body_lay: Optional[QtWidgets.QLayout] = None
+    parts: dict[int, dict[str, Any]] = field(default_factory=dict)  # part_id -> part state
+    part_order: list[int] = field(default_factory=list)  # part ids in arrival order
+    busy: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Chat widget
+# ---------------------------------------------------------------------------
+
+
+class ChatWidget(QtWidgets.QWidget):
+    """The main plugin window content."""
+
+    # Signals forwarded to whoever owns us (the plugin form)
+    settingsRequested = QtCore.pyqtSignal()
+
+    def __init__(self, parent: Optional[QtWidgets.QWidget] = None) -> None:
+        super().__init__(parent)
+        self.store = ConfigStore()
+        self.settings = self.store.load()
+        self._items: list[_ChatItem] = []
+        self._current: Optional[_ChatItem] = None
+        self._code_font = _ida_code_font()
+        self._stick_to_bottom = True
+        self._theme: Theme = current_theme(self.settings)
+
+        # worker
+        self._bridge = _BridgeSignals()
+        self._bridge.part_start.connect(self._on_part_start)
+        self._bridge.text_delta.connect(self._on_text_delta)
+        self._bridge.thinking_delta.connect(self._on_thinking_delta)
+        self._bridge.tool_start.connect(self._on_tool_start)
+        self._bridge.tool_delta.connect(self._on_tool_delta)
+        self._bridge.tool_result.connect(self._on_tool_result)
+        self._bridge.turn_start.connect(self._on_turn_start)
+        self._bridge.turn_end.connect(self._on_turn_end)
+        self._bridge.error.connect(self._on_error)
+
+        self._build_ui()
+
+        self._ensure_agent()
+
+    # -- UI construction ---------------------------------------------------
+
+    def _build_ui(self) -> None:
+        root = QtWidgets.QVBoxLayout(self)
+        root.setContentsMargins(6, 6, 6, 6)
+        root.setSpacing(6)
+
+        # top bar
+        top = QtWidgets.QHBoxLayout()
+        top.setSpacing(6)
+        self._btn_setting = QtWidgets.QPushButton("\u2699 Setting")
+        self._btn_setting.setFixedHeight(28)
+        self._btn_setting.clicked.connect(self.settingsRequested)
+        self._btn_new = QtWidgets.QPushButton("\uff0b New Chat")
+        self._btn_new.setFixedHeight(28)
+        self._btn_new.clicked.connect(self._on_new_chat)
+        top.addWidget(self._btn_setting)
+        top.addWidget(self._btn_new)
+        top.addStretch(1)
+        root.addLayout(top)
+
+        # message list
+        self._scroll = QtWidgets.QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self._scroll.verticalScrollBar().valueChanged.connect(self._on_scroll_changed)
+        self._msg_container = QtWidgets.QWidget()
+        self._msg_lay = QtWidgets.QVBoxLayout(self._msg_container)
+        self._msg_lay.setContentsMargins(2, 2, 2, 2)
+        self._msg_lay.setSpacing(8)
+        self._msg_lay.addStretch(1)
+        self._scroll.setWidget(self._msg_container)
+        root.addWidget(self._scroll, 1)
+
+        # input bar
+        input_row = QtWidgets.QHBoxLayout()
+        input_row.setSpacing(6)
+        self._input = QtWidgets.QPlainTextEdit()
+        self._input.setPlaceholderText("Ask about the current IDB\u2026 (Enter to send, Shift+Enter for newline)")
+        self._input.setFixedHeight(64)
+        self._input.installEventFilter(self)
+        self._btn_send = QtWidgets.QPushButton("Send")
+        # Match the input box height so the Send/Stop button lines up cleanly.
+        self._btn_send.setFixedHeight(64)
+        self._btn_send.setMinimumWidth(72)
+        self._btn_send.clicked.connect(self._on_send_clicked)
+        input_row.addWidget(self._input, 1)
+        input_row.addWidget(self._btn_send)
+        root.addLayout(input_row)
+
+        self._apply_styles()
+
+    def _apply_styles(self) -> None:
+        t = self._theme
+        self.setStyleSheet(
+            """
+            QScrollArea {{ border: 1px solid {border}; border-radius: 4px; background: {bg}; }}
+            QScrollArea > QWidget > QWidget {{ background: {bg}; }}
+            QPlainTextEdit {{ border: 1px solid {border}; border-radius: 4px; background: {code_bg}; color: {text}; font-family: Consolas, monospace; font-size: 12px; }}
+            QPushButton {{ background: {button_bg}; color: {button_text}; border: 1px solid {border_strong}; border-radius: 4px; padding: 4px 10px; }}
+            QPushButton:hover {{ background: {button_hover}; }}
+            QPushButton:disabled {{ color: {text_muted}; }}
+            QFrame#collapsible {{ background: {surface}; border: 1px solid {border_strong}; border-radius: 4px; }}
+            QLabel[role="user"] {{ background: {surface_alt}; border: 1px solid {border}; border-radius: 4px; padding: 6px; color: {text}; }}
+            QLabel[role="error"] {{ background: {error_bg}; border: 1px solid {error_border}; border-radius: 4px; padding: 6px; color: {error_text}; }}
+            QLabel[role="bubble"] {{ background: {surface}; border: 1px solid {border}; border-radius: 4px; padding: 6px; color: {text}; }}
+            QLabel[role="code"] {{ font-family: Consolas, monospace; color: {text}; background: {code_bg}; }}
+            QLabel {{ color: {text}; }}
+            """.format(**t._asdict())
+        )
+
+    # -- agent -------------------------------------------------------------
+
+    def _ensure_agent(self) -> None:
+        events = StreamEvents(
+            on_part_start=self._emitter("partstart"),
+            on_text_delta=self._emitter("text"),
+            on_thinking_delta=self._emitter("thinking"),
+            on_tool_call_start=self._emitter("toolstart"),
+            on_tool_call_delta=self._emitter("tooldelta"),
+            on_tool_result=self._emitter("toolresult"),
+            on_turn_start=self._emitter("turnstart"),
+            on_turn_end=self._emitter("turnend"),
+            on_error=self._emitter("error"),
+        )
+        self._runner = AgentRunner(self.settings, events)
+        self._runner.start()
+
+    def _emitter(self, kind: str):
+        """Return an async callback that forwards a worker event to a Qt signal."""
+
+        async def _emit(*args: Any) -> None:
+            if kind == "partstart":
+                self._bridge.part_start.emit(args[0], args[1])
+            elif kind == "text":
+                self._bridge.text_delta.emit(args[0], args[1])
+            elif kind == "thinking":
+                self._bridge.thinking_delta.emit(args[0], args[1])
+            elif kind == "toolstart":
+                self._bridge.tool_start.emit(args[0], args[1], args[2])
+            elif kind == "tooldelta":
+                self._bridge.tool_delta.emit(args[0], args[1], args[2])
+            elif kind == "toolresult":
+                self._bridge.tool_result.emit(args[0], args[1], args[2])
+            elif kind == "turnstart":
+                self._bridge.turn_start.emit()
+            elif kind == "turnend":
+                self._bridge.turn_end.emit()
+            elif kind == "error":
+                self._bridge.error.emit(args[0])
+
+        return _emit
+
+    # -- message rendering -------------------------------------------------
+
+    def _add_item(self, item: _ChatItem) -> _ChatItem:
+        self._items.append(item)
+        # insert before the stretch
+        self._msg_lay.insertWidget(self._msg_lay.count() - 1, item.widget)
+        self._scroll_to_bottom()
+        return item
+
+    def _at_bottom(self, threshold: int = 40) -> bool:
+        """True if the scroll bar is at (or within ``threshold`` px of) the bottom."""
+        bar = self._scroll.verticalScrollBar()
+        return bar.maximum() - bar.value() <= threshold
+
+    def _on_scroll_changed(self, value: int) -> None:
+        bar = self._scroll.verticalScrollBar()
+        # When the user drags up away from the bottom we stop auto-following;
+        # dragging back to (near) the bottom re-enables it.
+        self._stick_to_bottom = (bar.maximum() - value) <= 40
+
+    def _follow_if_bottom(self) -> None:
+        """Immediately scroll to the bottom if the user is following.
+
+        ``_stick_to_bottom`` is maintained by :meth:`_on_scroll_changed`: it is
+        only cleared when the user drags away from the bottom. While it stays
+        true we keep pinning to the latest content, even if ``maximum`` grew
+        past the current ``value`` during a fast stream.
+        """
+        if not self._stick_to_bottom:
+            return
+        bar = self._scroll.verticalScrollBar()
+        bar.setValue(bar.maximum())
+
+    def _scroll_to_bottom(self) -> None:
+        """Scroll to the bottom (async, after layout settles) if user is at bottom."""
+        if not self._stick_to_bottom:
+            return
+        QtCore.QTimer.singleShot(
+            0, lambda: self._scroll.verticalScrollBar().setValue(self._scroll.verticalScrollBar().maximum())
+        )
+
+    def add_user_message(self, text: str) -> _ChatItem:
+        label = QtWidgets.QLabel()
+        label.setTextFormat(QtCore.Qt.RichText)
+        label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse | QtCore.Qt.LinksAccessibleByMouse)
+        label.setWordWrap(True)
+        label.setOpenExternalLinks(True)
+        label.setFont(self._code_font)
+        label.setProperty("role", "user")
+        label.setProperty("role", "bubble")
+        label.setText('<span style="color:%s"><b>Prompt</b></span>' % self._theme.accent_user + markdown_to_html(text, self._theme))
+
+        box = QtWidgets.QVBoxLayout()
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(2)
+        title = QtWidgets.QLabel('<span style="color:%s"><b>You</b></span>' % self._theme.accent_user)
+        title.setTextFormat(QtCore.Qt.RichText)
+        box.addWidget(title)
+        box.addWidget(label)
+
+        holder = QtWidgets.QWidget()
+        holder.setLayout(box)
+        item = _ChatItem(role="user", text=text, widget=holder)
+        return self._add_item(item)
+
+    def begin_model_message(self) -> _ChatItem:
+        box = QtWidgets.QVBoxLayout()
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(4)
+        title = QtWidgets.QLabel('<span style="color:%s"><b>Assistant</b></span>' % self._theme.accent_model)
+        title.setTextFormat(QtCore.Qt.RichText)
+        box.addWidget(title)
+
+        holder = QtWidgets.QWidget()
+        holder.setLayout(box)
+        item = _ChatItem(role="model", widget=holder, body_lay=box, busy=True)
+        self._current = item
+        return self._add_item(item)
+
+    def _ensure_part(self, pid: int, kind: str) -> dict[str, Any]:
+        """Return the state dict for ``pid``, creating its widget if needed.
+
+        New parts are appended to the message layout in arrival order, so text /
+        thinking / tool-call blocks interleave exactly as the model produced them.
+        """
+        cur = self._current
+        if cur is None:
+            raise RuntimeError("no active model message")
+        part = cur.parts.get(pid)
+        if part is not None:
+            return part
+        part = {"kind": kind, "text": "", "tool_name": "", "args": "", "result": "", "widget": None, "label": None}
+        cur.parts[pid] = part
+        cur.part_order.append(pid)
+
+        if kind == "text":
+            label = QtWidgets.QLabel()
+            label.setTextFormat(QtCore.Qt.RichText)
+            label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+            label.setWordWrap(True)
+            label.setFont(self._code_font)
+            label.setProperty("role", "bubble")
+            part["label"] = label
+            part["widget"] = label
+            cur.body_lay.addWidget(label)
+        elif kind == "thinking":
+            block = _CollapsibleBlock("Thinking", collapsed=True, accent=self._theme.accent_thinking, parent=cur.widget)
+            label = QtWidgets.QLabel()
+            label.setTextFormat(QtCore.Qt.RichText)
+            label.setWordWrap(True)
+            label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+            label.setFont(self._code_font)
+            label.setProperty("role", "code")
+            block.body().addWidget(label)
+            part["label"] = label
+            part["widget"] = block
+            cur.body_lay.addWidget(block)
+        elif kind == "tool-call":
+            block = _CollapsibleBlock("Tool call", collapsed=True, accent=self._theme.accent_tool, parent=cur.widget)
+            label = QtWidgets.QLabel()
+            label.setTextFormat(QtCore.Qt.RichText)
+            label.setWordWrap(True)
+            label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+            label.setFont(self._code_font)
+            label.setProperty("role", "code")
+            block.body().addWidget(label)
+            part["label"] = label
+            part["widget"] = block
+            cur.body_lay.addWidget(block)
+        return part
+
+    def _on_part_start(self, pid: int, kind: str) -> None:
+        if not self._current:
+            return
+        self._ensure_part(pid, kind)
+        self._scroll_to_bottom()
+
+    def _on_turn_start(self) -> None:
+        self._current = self.begin_model_message()
+        self._set_send_state(True)
+
+    def _on_turn_end(self) -> None:
+        if self._current:
+            self._current.busy = False
+            self._finalize_current()
+        self._set_send_state(False)
+
+    def _finalize_current(self) -> None:
+        """Apply final rendered text after streaming completes."""
+        cur = self._current
+        if not cur:
+            return
+        for pid in cur.part_order:
+            part = cur.parts[pid]
+            if part["kind"] == "text" and part["label"] is not None:
+                body = part["text"]
+                if body:
+                    part["label"].setText(markdown_to_html(body, self._theme))
+                else:
+                    part["label"].setText('<i style="color:%s">(no text output)</i>' % self._theme.text_muted)
+        self._current = None
+        self._scroll_to_bottom()
+
+    def _on_text_delta(self, pid: int, chunk: str) -> None:
+        if not self._current:
+            return
+        try:
+            part = self._ensure_part(pid, "text")
+        except RuntimeError:
+            return
+        part["text"] += chunk
+        if part["label"] is not None:
+            # Re-render the full markdown on every delta so headers, lists and
+            # code blocks appear progressively while streaming.
+            part["label"].setText(markdown_to_html(part["text"]))
+        self._follow_if_bottom()
+
+    def _on_thinking_delta(self, pid: int, chunk: str) -> None:
+        if not self._current:
+            return
+        try:
+            part = self._ensure_part(pid, "thinking")
+        except RuntimeError:
+            return
+        part["text"] += chunk
+        if part["label"] is not None:
+            part["label"].setText(_escape_html(part["text"]).replace("\n", "<br>"))
+        self._follow_if_bottom()
+
+    def _on_tool_start(self, pid: int, tool_name: str, args: str) -> None:
+        if not self._current:
+            return
+        try:
+            part = self._ensure_part(pid, "tool-call")
+        except RuntimeError:
+            return
+        if tool_name:
+            part["tool_name"] = tool_name
+        if args:
+            part["args"] = args
+        self._update_part_tool(part)
+
+    def _on_tool_delta(self, pid: int, tool_name: str, args: str) -> None:
+        if not self._current:
+            return
+        part = self._current.parts.get(pid)
+        if part is None:
+            return
+        if tool_name:
+            part["tool_name"] = tool_name
+        part["args"] = (part.get("args") or "") + (args or "")
+        self._update_part_tool(part)
+
+    def _on_tool_result(self, pid: int, tool_name: str, result: str) -> None:
+        if not self._current:
+            return
+        part = self._current.parts.get(pid)
+        if part is None:
+            return
+        part["result"] = result
+        self._update_part_tool(part)
+
+    def _update_part_tool(self, part: dict[str, Any]) -> None:
+        label = part.get("label")
+        if label is None:
+            return
+        name = part.get("tool_name") or "Tool call"
+        block = part.get("widget")
+        if block is not None and hasattr(block, "_btn"):
+            block._btn.setText("Tool: %s" % name)
+        args = part.get("args") or ""
+        result = part.get("result") or ""
+        html = []
+        if args:
+            html.append("<b>args:</b><br>%s" % _escape_html(args).replace("\n", "<br>"))
+        if result:
+            displayed = result[:4000]
+            html.append("<b>result:</b><br>%s" % _escape_html(displayed).replace("\n", "<br>"))
+            if len(result) > len(displayed):
+                html.append('<i style="color:%s">... (result truncated, showing first 4000 chars)</i>' % self._theme.text_muted)
+        label.setText("<br>".join(html))
+        self._follow_if_bottom()
+
+    def _on_error(self, msg: str) -> None:
+        self._current = None
+        label = QtWidgets.QLabel()
+        label.setTextFormat(QtCore.Qt.RichText)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+        label.setProperty("role", "error")
+        label.setText('<span style="color:%s"><b>Error</b></span><br>%s' % (self._theme.error_text, _escape_html(msg).replace("\n", "<br>")))
+        holder = QtWidgets.QWidget()
+        box = QtWidgets.QVBoxLayout(holder)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(label)
+        self._add_item(_ChatItem(role="error", text=msg, widget=holder))
+        self._set_send_state(False)
+
+    # -- send / stop -------------------------------------------------------
+
+    def _set_send_state(self, running: bool) -> None:
+        self._btn_send.setText("Stop" if running else "Send")
+        self._btn_send.setEnabled(True)
+        if running:
+            self._btn_send.setStyleSheet("QPushButton { background:#c62828; color:#fff; border:1px solid #e57373; }")
+        else:
+            self._btn_send.setStyleSheet("")
+
+    def _on_send_clicked(self) -> None:
+        if self._runner and self._runner.running:
+            self._runner.stop()
+            return
+        text = self._input.toPlainText().strip()
+        if not text:
+            return
+        self._input.clear()
+        self.add_user_message(text)
+        if self._runner:
+            self._runner.submit(text)
+        else:
+            self._on_error("Agent runner is not available.")
+
+    def _on_new_chat(self) -> None:
+        if self._runner and self._runner.running:
+            self._runner.stop()
+        # remove all message widgets
+        for item in list(self._items):
+            item.widget.setParent(None)
+            item.widget.deleteLater()
+        self._items.clear()
+        self._current = None
+        if self._runner:
+            self._runner.reset_conversation()
+        self._set_send_state(False)
+
+    def apply_settings(self, settings: Settings) -> None:
+        self.settings = settings
+        self.store.save(settings)
+        # Re-evaluate the theme: the user may have switched it, or (on first
+        # launch) the Qt palette may only have been readable now.
+        self._theme = current_theme(settings)
+        self._apply_styles()
+        if self._runner:
+            self._runner.set_settings(settings)
+
+    # -- event handling ----------------------------------------------------
+
+    def eventFilter(self, obj: QtCore.QObject, event: QtCore.QEvent) -> bool:
+        if obj is self._input and event.type() == QtCore.QEvent.KeyPress:
+            key = event.key()
+            mods = event.modifiers()
+            if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter) and not (mods & QtCore.Qt.ShiftModifier):
+                self._on_send_clicked()
+                return True
+        return super().eventFilter(obj, event)
+
+    def focus_input(self) -> None:
+        self._input.setFocus()
+
+    def shutdown(self) -> None:
+        if self._runner:
+            self._runner.shutdown()
+
+    def closeEvent(self, event: QtGui.QCloseEvent) -> None:
+        self.shutdown()
+        super().closeEvent(event)
+
+
+# ---------------------------------------------------------------------------
+# Settings dialog
+# ---------------------------------------------------------------------------
+
+
+class SettingsDialog(QtWidgets.QDialog):
+    """Modal dialog to edit :class:`Settings`."""
+
+    def __init__(self, settings: Settings, parent: Optional[QtWidgets.QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("IDA AGENT - Settings")
+        self.setModal(True)
+        self.resize(480, 560)
+        self._result: Optional[Settings] = None
+        self._theme: Theme = current_theme(settings)
+        self._orig_output_retries = getattr(settings, "output_retries", 4)
+        self._orig_gateway_headers = getattr(settings, "gateway_headers", "")
+        self.setStyleSheet(
+            """
+            QDialog {{ background: {bg}; }}
+            QLabel {{ color: {text}; }}
+            QLineEdit, QSpinBox, QPlainTextEdit, QComboBox {{ background: {code_bg}; color: {text}; border: 1px solid {border}; border-radius: 3px; padding: 3px; selection-background-color: {selection}; }}
+            QCheckBox {{ color: {text}; }}
+            QPushButton {{ background: {button_bg}; color: {button_text}; border: 1px solid {border_strong}; border-radius: 4px; padding: 4px 10px; }}
+            QPushButton:hover {{ background: {button_hover}; }}
+            """.format(**self._theme._asdict())
+        )
+
+        form = QtWidgets.QFormLayout()
+        form.setSpacing(8)
+        self._endpoint = QtWidgets.QLineEdit(settings.endpoint)
+        self._endpoint.setPlaceholderText("https://api.openai.com/v1")
+        self._api_key = QtWidgets.QLineEdit(settings.api_key)
+        self._api_key.setEchoMode(QtWidgets.QLineEdit.Password)
+        self._model = QtWidgets.QLineEdit(settings.model)
+        self._max_ctx = QtWidgets.QSpinBox()
+        self._max_ctx.setRange(1024, 2_000_000)
+        self._max_ctx.setSingleStep(1024)
+        self._max_ctx.setValue(max(int(settings.max_context_length), 1024))
+        self._max_out = QtWidgets.QSpinBox()
+        # No hard 1M ceiling: the value is clamped to a sane max_tokens in
+        # agent.build_model_settings() anyway, so let the field go higher.
+        self._max_out.setRange(1, 100_000_000)
+        self._max_out.setSingleStep(1024)
+        self._max_out.setValue(max(int(settings.max_output_length), 1))
+        # Give the numeric fields enough room to show large token counts.
+        self._max_ctx.setMinimumWidth(120)
+        self._max_out.setMinimumWidth(120)
+        self._req_to = QtWidgets.QSpinBox()
+        self._req_to.setRange(5, 600)
+        self._req_to.setSuffix(" s")
+        self._req_to.setValue(max(int(settings.request_timeout), 5))
+        self._tool_to = QtWidgets.QSpinBox()
+        self._tool_to.setRange(1, 120)
+        self._tool_to.setSuffix(" s")
+        self._tool_to.setValue(max(int(settings.tool_timeout), 1))
+        self._thinking = QtWidgets.QCheckBox("Enable thinking / reasoning output")
+        self._thinking.setChecked(bool(settings.thinking))
+        self._theme_box = QtWidgets.QComboBox()
+        self._theme_box.addItems(["auto", "light", "dark"])
+        _cur_theme = (getattr(settings, "theme", "") or "auto").strip().lower() or "auto"
+        _idx = self._theme_box.findText(_cur_theme)
+        self._theme_box.setCurrentIndex(_idx if _idx >= 0 else 0)
+        self._system_prompt = QtWidgets.QPlainTextEdit(settings.system_prompt)
+        self._system_prompt.setFixedHeight(120)
+
+        form.addRow("Endpoint", self._endpoint)
+        form.addRow("API Key", self._api_key)
+        form.addRow("Model", self._model)
+        form.addRow("Max Context (tokens)", self._max_ctx)
+        form.addRow("Max Output (tokens)", self._max_out)
+        form.addRow("Request Timeout", self._req_to)
+        form.addRow("Tool Timeout", self._tool_to)
+        form.addRow("Theme", self._theme_box)
+        form.addRow("", self._thinking)
+        form.addRow("System Prompt", self._system_prompt)
+
+        btns = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Save | QtWidgets.QDialogButtonBox.Cancel)
+        btns.accepted.connect(self._on_save)
+        btns.rejected.connect(self.reject)
+
+        root = QtWidgets.QVBoxLayout(self)
+        root.addLayout(form)
+        root.addWidget(btns)
+
+    def _on_save(self) -> None:
+        # Preserve fields that have no widget (gateway_headers, output_retries)
+        # instead of rebuilding Settings() and silently dropping them.
+        self._result = Settings(
+            endpoint=self._endpoint.text().strip(),
+            api_key=self._api_key.text().strip(),
+            model=self._model.text().strip(),
+            max_context_length=self._max_ctx.value(),
+            max_output_length=self._max_out.value(),
+            request_timeout=self._req_to.value(),
+            tool_timeout=self._tool_to.value(),
+            thinking=self._thinking.isChecked(),
+            theme=self._theme_box.currentText(),
+            output_retries=self._orig_output_retries,
+            gateway_headers=self._orig_gateway_headers,
+            system_prompt=self._system_prompt.toPlainText(),
+        )
+        self.accept()
+
+    def result_settings(self) -> Optional[Settings]:
+        return self._result
+
+```
+
+`LICENSE`:
+
+```
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+```
+
+`README.md`:
+
+```md
+# 🤖 IDA AGENT
+
+Chat with an LLM inside IDA Pro 9.x. It can inspect, decompile, rename, retype and comment your binaries.
+
+> **AI agents / maintainers:** read [AGENTS.md](AGENTS.md) first. It covers the interpreter trap, the two fork-specific fixes (gateway client-identity headers, output retry budget), fresh-machine install, and how to verify changes in a real IDA process.
+
+## Features
+
+- Dockable chat window (`Ctrl+Shift+C` or `Edit > Plugins > IDA AGENT`)
+- Pydantic AI agent loop with streaming, tool calling and thinking
+- 30+ IDA tools for reading and modifying the database
+- Markdown-rendered streaming output; collapsible thinking and tool-call cards
+- `run_idapython`: sandboxed IDAPython against the live database (IDA modules + stdlib only)
+- Works with any OpenAI-compatible endpoint (OpenAI, DeepSeek, Qwen, Ollama, vLLM…)
+- Configurable request and tool timeouts
+- Runs on a background thread, so the UI never freezes
+
+## Requirements
+
+- IDA Pro 9.x (GUI, 64-bit)
+- Python 3.12 embedded in IDA (or 3.10+ via `idapyswitch`)
+- Packages in [requirements.txt](requirements.txt)
+
+## Install
+
+```bash
+# 1) Install dependencies into IDA's interpreter
+python -m pip install -r requirements.txt
+
+# 2) Copy or symlink this folder to your plugins directory
+#    Windows:     %APPDATA%\Hex-Rays\IDA Pro\plugins\IDA_AGENT
+#    macOS/Linux: ~/.idapro/plugins/IDA_AGENT
+#    (or <ida>/plugins/)
+
+# 3) Restart IDA
+```
+
+## Usage
+
+1. Press `Ctrl+Shift+C` (or `Edit > Plugins > IDA AGENT`).
+2. Click **⚙ Setting**, enter Endpoint, API Key and Model, then Save.
+3. Ask, e.g. *"What does `sub_401000` do? Rename its locals and comment each call site."*
+
+## Configuration
+
+Saved as JSON:
+
+- Windows: `%APPDATA%\Hex-Rays\IDA Pro\IDA_AGENT.json`
+- macOS/Linux: `~/.idapro/IDA_AGENT.json`
+
+| Field | Description |
+|-------|-------------|
+| Endpoint | OpenAI-compatible base URL, e.g. `https://api.openai.com/v1` |
+| API Key | Stored locally in plaintext; sent only to your endpoint |
+| Model | e.g. `gpt-4o`, `deepseek-chat`, `qwen-plus` |
+| Max Context | Soft cap on input tokens |
+| Max Output | `max_tokens` per completion |
+| Request Timeout | Model API timeout (s) |
+| Tool Timeout | Tool execution timeout (s) |
+| Thinking | Enable reasoning output where supported |
+| System Prompt | Optional custom prompt |
+
+Defaults come from `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`.
+
+## Tools
+
+**Read:** `get_ea_by_name` `get_name_at_ea` `get_current_ea` `get_function_list` `get_segments` `get_strings` `get_xrefs_to` `get_xrefs_from` `get_function_info` `get_disassembly` `get_function_disassembly` `get_pseudocode` `get_data_info` `get_type_info` `get_comments` `list_local_types`
+
+**Write:** `set_name` `set_comment` `set_function_comment` `set_function_prototype` `set_type_at_ea` `set_variable_name` `set_variable_type` `create_struct` `create_enum` `add_struct_member` `rename_struct_member` `del_struct_member` `apply_struct_type`
+
+**Execute:** `run_idapython`
+
+## Safety
+
+- `run_idapython` blocks host modules (`os`, `sys`, `subprocess`, `socket`, `pathlib`, `ctypes`, `requests`…).
+- Timeouts guard against runaway requests and tool calls.
+- The API key is plaintext in the config file; treat it as a local secret.
+
+## FAQ
+
+- **Which models work?** Any OpenAI-compatible chat model (OpenAI, DeepSeek, Qwen, Ollama, vLLM, Groq, Mistral…). Point Endpoint at its `/v1` URL.
+- **Need the decompiler?** No. Pseudocode tools report when it's unavailable; everything else works.
+
+## Layout
+
+```
+IDA_AGENT/
+├── ida-plugin.json   # IDA 9.x plugin manifest
+├── requirements.txt
+├── main.py           # entry point (hotkey, menu, docking)
+└── IDA_AGENT/
+    ├── config.py     # settings + JSON persistence
+    ├── tools.py      # IDA tools
+    ├── agent.py      # agent + streaming worker
+    └── ui.py         # Qt chat window + settings
+```
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+## License
+
+[Apache License 2.0](LICENSE)
+```
+
+`ida-plugin.json`:
+
+```json
+{
+  "IDAMetadataDescriptorVersion": 1,
+  "plugin": {
+    "name": "IDA AGENT",
+    "entryPoint": "main.py"
+  }
+}
+
+```
+
+`install.ps1`:
+
+```ps1
+# Installs the IDA AGENT plugin into IDA Pro 9.x.
+#
+#   .\install.ps1                         # auto-detect everything
+#   .\install.ps1 -IdaPath "F:\...\IDA Prof 9.1"
+#   .\install.ps1 -PythonExe "C:\...\Python311\python.exe"
+#
+# Steps: find the interpreter IDA uses -> pip install deps -> copy plugin.
+# PyQt5 is NOT installed: IDA ships its own and a pip copy can conflict.
+
+param(
+    [string]$IdaPath,
+    [string]$PythonExe,
+    [switch]$SkipDeps
+)
+
+$ErrorActionPreference = "Stop"
+
+function Find-Ida {
+    param([string]$Hint)
+    if ($Hint -and (Test-Path $Hint)) { return (Resolve-Path $Hint).Path }
+    $reg = "HKCU:\Software\Hex-Rays\IDA"
+    if (Test-Path $reg) {
+        try {
+            $p = (Get-ItemProperty -Path $reg -ErrorAction Stop).InputDirectory
+            if ($p -and (Test-Path $p)) { return (Resolve-Path $p).Path }
+        } catch { }
+    }
+    $guesses = @(
+        "C:\Program Files\IDA Professional 9.1",
+        "C:\Program Files\IDA Pro 9.1",
+        "F:\cyber security\reverse\IDA_Pro_9.1.250226\IDA Professional 9.1"
+    )
+    foreach ($g in $guesses) { if (Test-Path $g) { return $g } }
+    throw "Could not find IDA. Pass -IdaPath `"<dir containing ida.exe>`"."
+}
+
+function Find-Python {
+    param([string]$Hint, [string]$Ida)
+    # The registry key is authoritative for IDA, and it names the DLL of the
+    # interpreter IDA actually loads.
+    $reg = "HKCU:\Software\Hex-Rays\IDA"
+    if (-not $Hint -and (Test-Path $reg)) {
+        try {
+            $dll = (Get-ItemProperty -Path $reg -ErrorAction Stop).Python3TargetDLL
+            if ($dll -and (Test-Path $dll)) {
+                $dir = Split-Path $dll -Parent
+                $exe = Join-Path $dir "python.exe"
+                if (Test-Path $exe) { return $exe }
+            }
+        } catch { }
+    }
+    if ($Hint -and (Test-Path $Hint)) { return (Resolve-Path $Hint).Path }
+    $guesses = @(
+        "$env:LOCALAPPDATA\Programs\Python\Python311\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
+        "$env:LOCALAPPDATA\Programs\Python\Python310\python.exe"
+    )
+    foreach ($g in $guesses) { if (Test-Path $g) { return $g } }
+    throw "Could not find Python for IDA. Pass -PythonExe `"<python.exe>`"."
+}
+
+$ida = Find-Ida -Hint $IdaPath
+$py  = if ($SkipDeps) { $null } else { Find-Python -Hint $PythonExe -Ida $ida }
+
+$plugins = Join-Path $env:APPDATA "Hex-Rays\IDA Pro\plugins"
+$dest    = Join-Path $plugins "IDA_AGENT"
+$here    = $PSScriptRoot
+
+Write-Host "IDA        : $ida"
+if ($py) { Write-Host "Python     : $py" }
+Write-Host "Install to : $dest"
+
+if ($py) {
+    $req = Join-Path $here "requirements.txt"
+    Write-Host "`nInstalling dependencies into $py (PyQt5 intentionally skipped)..."
+    # No --upgrade: satisfy the requirements without bumping packages other
+    # tools in this interpreter depend on.
+    & $py -m pip install -r $req
+    if ($LASTEXITCODE -ne 0) { throw "pip install failed." }
+} else {
+    Write-Host "`nSkipping dependencies (-SkipDeps)."
+    Write-Host "Remember to install: pydantic-ai[openai] httpx logfire markdown-it-py"
+}
+
+Write-Host "`nCopying plugin..."
+New-Item -ItemType Directory -Path $dest -Force | Out-Null
+foreach ($item in @("main.py", "ida-plugin.json", "requirements.txt", "README.md", "LICENSE", "image.png")) {
+    $src = Join-Path $here $item
+    if (Test-Path $src) { Copy-Item $src $dest -Force }
+}
+Copy-Item (Join-Path $here "IDA_AGENT") $dest -Recurse -Force
+Get-ChildItem $dest -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue |
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+Write-Host "`nDone. Restart IDA, then press Ctrl+Shift+C (or Edit > Plugins > IDA AGENT)."
+Write-Host "Open Settings, set Endpoint / API Key / Model and Save."
+
+```
+
+`install.sh`:
+
+```sh
+#!/usr/bin/env bash
+# Installs the IDA AGENT plugin into IDA Pro 9.x (git-bash / WSL / POSIX).
+#
+#   ./install.sh
+#   IDA_PATH="/f/.../IDA Professional 9.1" PYTHON_EXE="/c/.../python.exe" ./install.sh
+#
+# PyQt5 is NOT installed on purpose: IDA ships its own and a pip copy can
+# conflict with the bundled one.
+
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+find_ida() {
+    if [ -n "${IDA_PATH:-}" ] && [ -d "${IDA_PATH}" ]; then echo "${IDA_PATH}"; return; fi
+    for g in "/f/cyber security/reverse/IDA_Pro_9.1.250226/IDA Professional 9.1" \
+             "/c/Program Files/IDA Professional 9.1" \
+             "/c/Program Files/IDA Pro 9.1"; do
+        [ -d "$g" ] && { echo "$g"; return; }
+    done
+    echo "Could not find IDA. Set IDA_PATH to the directory containing ida.exe." >&2
+    exit 1
+}
+
+find_python() {
+    if [ -n "${PYTHON_EXE:-}" ] && [ -f "${PYTHON_EXE}" ]; then echo "${PYTHON_EXE}"; return; fi
+    # Registry value names the DLL of the interpreter IDA actually loads.
+    local dll
+    dll=$(reg query "HKCU\\Software\\Hex-Rays\\IDA" /v Python3TargetDLL 2>/dev/null \
+          | grep -i Python3TargetDLL | sed 's/.*REG_SZ[[:space:]]*//' | tr -d '\r' || true)
+    if [ -n "$dll" ]; then
+        local win_path; win_path=$(cygpath -u "$dll" 2>/dev/null || echo "")
+        if [ -n "$win_path" ] && [ -f "$win_path" ]; then
+            local exe="$(dirname "$win_path")/python.exe"
+            [ -f "$exe" ] && { echo "$exe"; return; }
+        fi
+    fi
+    for g in "$LOCALAPPDATA/Programs/Python/Python311/python.exe" \
+             "$LOCALAPPDATA/Programs/Python/Python312/python.exe" \
+             "$LOCALAPPDATA/Programs/Python/Python310/python.exe"; do
+        [ -f "$g" ] && { echo "$g"; return; }
+    done
+    echo "Could not find Python for IDA. Set PYTHON_EXE." >&2
+    exit 1
+}
+
+IDA="$(find_ida)"
+PY="$(find_python)"
+PLUGINS="$APPDATA/Hex-Rays/IDA Pro/plugins"
+DEST="$PLUGINS/IDA_AGENT"
+
+echo "IDA        : $IDA"
+echo "Python     : $PY"
+echo "Install to : $DEST"
+
+echo
+echo "Installing dependencies (PyQt5 intentionally skipped)..."
+# No --upgrade: satisfy the requirements without bumping packages other
+# tools in this interpreter depend on.
+# Native Windows Python cannot read an MSYS /c/... path — convert it first.
+REQ="$HERE/requirements.txt"
+if command -v cygpath >/dev/null 2>&1; then
+    REQ="$(cygpath -w "$REQ")"
+fi
+"$PY" -m pip install -r "$REQ"
+
+echo
+echo "Copying plugin..."
+mkdir -p "$DEST"
+for f in main.py ida-plugin.json requirements.txt README.md LICENSE image.png; do
+    [ -f "$HERE/$f" ] && cp "$HERE/$f" "$DEST/"
+done
+cp -r "$HERE/IDA_AGENT" "$DEST/"
+find "$DEST" -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+
+echo
+echo "Done. Restart IDA, press Ctrl+Shift+C (or Edit > Plugins > IDA AGENT),"
+echo "then open Settings and set Endpoint / API Key / Model."
+
+```
+
+`main.py`:
+
+```py
+"""IDA AGENT - IDA Pro 9.x plugin entry point.
+
+Registers a plugin that appears in IDA's ``Edit > Plugins`` menu with the
+``Ctrl+Shift+C`` hotkey. The chat window docks to the right half of the
+workspace.
+"""
+
+from __future__ import annotations
+
+import ida_idaapi
+
+from IDA_AGENT.ui import ChatWidget, SettingsDialog, WINDOW_TITLE
+
+
+class CopilotPlugin(ida_idaapi.plugin_t):
+    flags = ida_idaapi.PLUGIN_FIX
+    comment = "IDA AGENT - AI assistant with Pydantic AI"
+    help = "Open the chat window (Ctrl+Shift+C), configure an OpenAI-compatible endpoint, and let the agent drive IDA."
+    wanted_name = "IDA AGENT"
+    wanted_hotkey = "Ctrl-Shift-C"
+
+    def init(self):
+        self.form = None
+        self.widget = None
+        return ida_idaapi.PLUGIN_KEEP
+
+    def run(self, arg):
+        # Hotkey / Plugins menu both funnel here.
+        self.open_window()
+
+    def open_window(self):
+        if self.form is not None and self.widget is not None:
+            # Already open - bring to front.
+            try:
+                import ida_kernwin
+
+                ida_kernwin.activate_widget(self.form.GetWidget(), True)
+            except Exception:
+                pass
+            return
+
+        from PyQt5 import QtWidgets
+        import ida_kernwin
+
+        class ChatForm(ida_kernwin.PluginForm):
+            def __init__(self):
+                super().__init__()
+                self.chat: ChatWidget = None
+
+            def OnCreate(self, form):
+                parent = self.FormToPyQtWidget(form)
+                self.chat = ChatWidget(parent)
+                layout = QtWidgets.QVBoxLayout(parent)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(0)
+                layout.addWidget(self.chat)
+                self.chat.settingsRequested.connect(lambda: _open_settings(self.chat))
+
+            def OnClose(self, form):
+                if self.chat is not None:
+                    self.chat.shutdown()
+
+        self.form = ChatForm()
+        # Dock to the right half of the workspace by default.
+        self.form.Show(
+            WINDOW_TITLE,
+            options=ida_kernwin.PluginForm.WOPN_DP_RIGHT | ida_kernwin.PluginForm.WOPN_RESTORE,
+        )
+        self.widget = self.form.GetWidget()
+
+    def term(self):
+        if self.form is not None:
+            try:
+                self.form.OnClose(self.form.GetWidget())
+            except Exception:
+                pass
+            try:
+                self.form.Close(0)
+            except Exception:
+                pass
+            self.form = None
+        self.widget = None
+
+
+def _open_settings(chat: ChatWidget):
+    dlg = SettingsDialog(chat.settings)
+    if dlg.exec_():
+        new = dlg.result_settings()
+        if new is not None:
+            chat.apply_settings(new)
+
+
+def PLUGIN_ENTRY():
+    return CopilotPlugin()
+
+```
+
+`requirements.txt`:
+
+```txt
+# IDA AGENT dependencies.
+#
+# PyQt5 is deliberately NOT listed: IDA Pro ships its own Qt/PyQt5 bindings
+# (<IDA>/python/PyQt5, picked per Python minor version). Installing a pip
+# copy into the same interpreter can shadow or conflict with the bundled one.
+#
+# Versions below are the ones verified working in an IDA 9.1 process with
+# Python 3.11.9 (see AGENTS.md). The minimums published by upstream are
+# looser; these are known-good pins.
+pydantic-ai[openai]>=2.20
+httpx>=0.28
+logfire>=2.0
+markdown-it-py>=3.0
+
+```
+
+`verify_probe.py`:
+
+```py
+"""Headless verification probe for the IDA AGENT plugin.
+
+Run inside a real IDA process — importing the modules in a plain Python
+process proves nothing (PyQt5 needs IDA's Qt DLLs, ida_* modules only exist
+in the host):
+
+    CLEAN_PATH=$(echo "$PATH" | tr ':' '\\n' | grep -v 'venv/Scripts' | paste -sd: -)
+    cd "<IDA>" && PATH="$CLEAN_PATH" ./idat.exe -A -c -S"<abs>/verify_probe.py" "<abs>/tiny.exe"
+
+Then read the log at the path printed below. Batch IDA usually hangs on
+exit, so a timeout is expected; the log is the result.
+"""
+
+import os
+import sys
+import traceback
+
+LOG = os.path.join(os.environ.get("TEMP", "."), "IDA_AGENT_verify.log")
+
+_node = open(LOG, "w", encoding="utf-8")
+
+
+def log(msg):
+    _node.write(str(msg) + "\n")
+    _node.flush()
+
+
+try:
+    import ida_idaapi  # noqa: F401
+    log("IDA loaded")
+
+    log("sys.executable = %r" % sys.executable)
+    log("sys.prefix     = %r" % sys.prefix)
+
+    for mod in ("pydantic_ai", "openai", "httpx", "httpx2", "markdown_it"):
+        try:
+            m = __import__(mod)
+            log("import %-12s OK  %s" % (mod, getattr(m, "__version__", "")))
+        except Exception as e:
+            log("import %-12s FAIL  %r" % (mod, e))
+
+    try:
+        from PyQt5 import QtCore
+        log("PyQt5 OK  Qt=%s" % QtCore.QT_VERSION_STR)
+    except Exception as e:
+        log("PyQt5 FAIL  %r" % (e,))
+
+    # The plugin's own modules
+    try:
+        import IDA_AGENT.ui as ui
+        log("IDA_AGENT.ui OK  title=%r" % ui.WINDOW_TITLE)
+    except Exception:
+        log("IDA_AGENT.ui FAIL\n" + traceback.format_exc())
+
+    try:
+        from IDA_AGENT.config import ConfigStore, Settings
+        from IDA_AGENT.agent import build_agent, build_model_settings, _gateway_headers
+
+        s = ConfigStore().load()
+        log("config: endpoint=%r model=%r thinking=%r output_retries=%r"
+            % (s.endpoint, s.model, s.thinking, getattr(s, "output_retries", None)))
+        log("gateway_headers -> %r" % sorted(_gateway_headers(s)))
+
+        a = build_agent(s)
+        log("build_agent OK  type=%s" % type(a).__name__)
+        log("  model class        = %s" % type(a.model).__name__)
+        log("  _max_output_retries = %r (expect >= 4)" % a._max_output_retries)
+        log("  _max_tool_retries   = %r (expect 1)" % a._max_tool_retries)
+        log("  empty-stream fallback present = %r"
+            % hasattr(type(a.model), "request_stream")
+            and type(a.model).__name__ == "_EmptyStreamRetryModel")
+
+        ms = build_model_settings(s)
+        log("model_settings keys=%r" % sorted(ms))
+        log("  max_tokens=%r (expect <= 32768)" % ms.get("max_tokens"))
+        extra = ms.get("extra_headers") or {}
+        if extra:
+            log("  extra_headers User-Agent=%r" % extra.get("User-Agent"))
+
+        # Theme + context trimming are fork additions; make sure they work.
+        try:
+            from IDA_AGENT.theme import detect_theme, current_theme
+            t = current_theme(s)
+            log("theme: dark=%r bg=%r text=%r (override=%r)"
+                % (t.dark, t.bg, t.text, getattr(s, "theme", "?")))
+        except Exception:
+            log("theme FAIL\n" + traceback.format_exc())
+        try:
+            from IDA_AGENT.agent import trim_history, estimate_message_tokens
+            from pydantic_ai.messages import (ModelRequest, ModelResponse, TextPart,
+                                              UserPromptPart, ToolCallPart, ToolReturnPart)
+            tc = ToolCallPart(tool_name="f", args={}, tool_call_id="c1")
+            tr = ToolReturnPart(tool_name="f", content="X" * 4000, tool_call_id="c1")
+            hist = [
+                ModelRequest(parts=[UserPromptPart(content="hi")]),
+                ModelResponse(parts=[tc]),
+                ModelRequest(parts=[tr]),
+                ModelResponse(parts=[TextPart(content="done")]),
+            ]
+            out = trim_history(list(hist), 600, reserve=0)
+            log("trim_history: %d -> %d messages" % (len(hist), len(out)))
+            log("  fits 600? %r" % (sum(estimate_message_tokens(m) for m in out) <= 600))
+        except Exception:
+            log("trim_history FAIL\n" + traceback.format_exc())
+    except Exception:
+        log("agent build FAIL\n" + traceback.format_exc())
+
+except Exception:
+    log("PROBE ABORTED\n" + traceback.format_exc())
+finally:
+    log("--- log at %s ---" % LOG)
+    _node.close()
+
+```
