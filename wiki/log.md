@@ -1,4 +1,5 @@
 
+- 2026-12-17: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3375 and Anti-Cheat to 1070 across compiled-wiki, resource-selection, and index.md
 - 2026-12-17: Ingested description:28errors/tick64, created tick64 entity, updated anti-cheat overview and ai-aimbot-detection concept
 - 2026-12-17: Ingested description:xiaosan133/sanbuff, created sanbuff entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-17: Ingested readme:categories, refreshed overviews mapping to major README sections and added light section notes for Game Development and Game Network under index.md
