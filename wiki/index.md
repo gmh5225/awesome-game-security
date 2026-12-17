@@ -3863,6 +3863,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [reliquary-archiver](entities/reliquary-archiver.md) — Rust Honkai: Star Rail live/offline PCAP relic exporter (reliquary protobuf decode; HSR-Scanner JSON; WebSocket optimizer feed; IceDynamix; Cheat / networking)
 - [Renamaida](entities/renamaida.md) — IDA Pro plugin: Jaro-Winkler instruction-signature rename for firmware/static libs (JSON sig DB; cheat / IDA Plugins)
 - [RenHook](entities/renhook.md) — Windows x86/x86-64 inline hooking library (modern C++; Zydis disassembly; safe APIs + trampolines; RE/instrumentation; WopsS)
+- [Rensen Public](entities/rensen-public.md) — open-source, multi-functional external game utility for Counter-Strike 2 featuring EasyGUI, ESP, and simulated mouse aim assist (Coslly; Cheat / game:cs2)
 - [RPGMakerDecrypter](entities/rpgmakerdecrypter.md) — RPG Maker XP/VX/VX Ace encrypted-archive extractor (CLI; RE tools)
 - [ReDojo](entities/re-dojo.md) — deavers offline gamified RE/game-hacking academy; 18× C++20 labs/crackmes; CE/trainer/DLL templates, Z3/AOB Python utils, artifact grader (hook/indirection/protection), web RPG; local educational targets; Cheat / Guide
 - [Reverse THIS!](entities/reverse-this.md) — SenjuWoo one-click Windows RE/modkit workbench; PowerShell installer; version-pinned Ghidra/x64dbg/Frida/Rizin/ImHex/YARA + ILSpy/dnSpy/Il2CppDumper/AssetRipper/BepInEx/MelonLoader; sandbox `bin` shims; PE graphics/AC fingerprint + wildcard AOB helpers; offline encyclopedia (engine routes, IPC, AC risk tiers); optional Ghidra MCP; CI; Cheat / RE Tools
@@ -5065,6 +5066,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [mathildehighbrow1050/ps-mtp-explorer](entities/ps-mtp-explorer.md)
 - [QNX](entities/qnx.md)
 - [CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)](entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md)
+- [Coslly/Rensen-Public](entities/rensen-public.md)
 - [Roblox](entities/roblox.md)
 - [shywolf91/aos-demo-toolkit](entities/shywolf91-aos-demo-toolkit.md)
 - [Skyward Tears](entities/skyward-tears.md)

@@ -1,4 +1,5 @@
 
+- 2026-12-17: Ingested description:Coslly/Rensen-Public, created rensen-public entity, updated world-to-screen concept and game-hacking overview
 - 2026-12-17: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3371, Anti-Cheat to 1069, and Xbox to 17 across compiled-wiki, resource-selection, overviews, and index.md
 - 2026-12-17: Ingested description:Crafer32/EasyAntiCheat-nosystemd, created easyanticheat-nosystemd entity, updated easy-anti-cheat concept, easyanticheat-voidlinux entity, and eacv2-artix-linux entity
 - 2026-12-17: Ingested description:GaetanVigner/Any360, created any360 entity, updated tdurewrite entity, xbox concept, and emulation overview
