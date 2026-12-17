@@ -5104,6 +5104,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
 - https://github.com/luisrenatomkt/AntiCheatDetector [A client-side Minecraft Forge 1.8.9 mod that models nearby players and flags combat and movement cheats using motion heuristics and suspicion decay.]
 - https://github.com/JPalgo/miniac-anticheat [Experimental server-side anti-cheat for Paper MC 1.21 with vanilla-physics prediction and a Netty packet guard.]
+- https://github.com/xCh4rL0ttEx/Sentinel-Anticheat [An anti-cheat system for Minecraft Bedrock servers that detects hacked clients (reach, fast break, chat spam) and integrates with Sentinel-Database for player behavioral tracking.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
