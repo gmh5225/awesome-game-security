@@ -1360,6 +1360,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/milk-analyzer/vmpunpack [Generic x64 VMProtect/packer unpacker that drives samples through patched sogen emulation to OEP, dumps memory, and rebuilds PEs for IDA/Ghidra]
 - https://github.com/plisskien/VMProtect-3.x-Emulator-Memory-Dumper [Qiling/Unicorn sandbox that emulates VMProtect 3.x x64 PEs with kernel and environment bypasses, checkpointed runs, and PE memory extraction for IDA/Ghidra]
 - https://github.com/Lucyferek-nunu/vmp-unpacker [C++ dynamic VMProtect unpacker with anti-debug bypass, OEP discovery, and IAT repair]
+- https://github.com/MmAllocateIndependentPages/vmp-unpacker [A comprehensive VMProtect 3.x unpacker featuring static LZMA decompression, process dumping, IAT reconstruction, and bytecode devirtualization lifting.]
 - https://github.com/datcathuh/vmprotect-unpacker [WIP dynamic VMProtect 3.8.x unpacker with OEP discovery, memory dump, and IAT rebuild for protected PE binaries]
 - https://github.com/whoamicrash/VMProtectDumper [Windows C tool to unpack VMProtect-protected PEs from memory with OEP/IAT recovery, dynamic exec-region harvesting, and pe-sieve orchestration]
 - https://github.com/tomhamidi97-arch/vmp-devirtualization-lab [Educational guide and lab notes on Android native-library VMProtect internals, dispatcher/handler recovery, and devirtualization workflows]
@@ -2348,6 +2349,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/milankovo/ida-search [An IDA Pro 9.x plugin that brings 010 Editor-style type-aware binary search to IDA]
 - https://github.com/CSIT-SG/AETHER [An AI-powered reverse-engineering copilot for assisting tedious malware analysis in IDA Pro]
 - https://github.com/thatskriptkid/re-harness [OpenCode agent harness for Qwen 27B/35B with read-only IDA 9.3/IDASQL PE static-analysis tools; NeverD/LLVM lift→O3→redecompile fallback for oversized functions; malware analysis; macOS/Linux]
+- https://github.com/jamilahmed2/ida-agent [An IDA Pro plugin integrating an interactive AI agent directly into the disassembly interface to assist with reverse engineering workflows]
 
 > IDA Signature Database
 - https://github.com/push0ebp/sig-database
