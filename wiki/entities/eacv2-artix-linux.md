@@ -30,4 +30,4 @@ Parallels other **unsupported-distro** EAC Linux v2 integration maps ([[gentoo-e
 
 ## Related
 
-[[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[easyanticheat-voidlinux]] · [[gentoo-eac-v2-fortnite]] · [[eac-nix]] · [[tuxgate]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
+[[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[easyanticheat-voidlinux]] · [[gentoo-eac-v2-fortnite]] · [[eac-nix]] · [[tuxgate]] · [[easy-anti-cheat]] · [[easyanticheat-nosystemd]] · [[overviews/anti-cheat]]

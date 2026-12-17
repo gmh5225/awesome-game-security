@@ -1,4 +1,5 @@
 
+- 2026-12-17: Ingested description:Crafer32/EasyAntiCheat-nosystemd, created easyanticheat-nosystemd entity, updated easy-anti-cheat concept, easyanticheat-voidlinux entity, and eacv2-artix-linux entity
 - 2026-12-17: Ingested description:GaetanVigner/Any360, created any360 entity, updated tdurewrite entity, xbox concept, and emulation overview
 - 2026-12-16: Ingested description:lostluben/mb_anticheat, created mb-anticheat entity, updated detector-operations and anti-screenshot-capture concepts
 - 2026-12-16: Ingested description:adelasia/obscura, created obscura-dayz entity, updated battleye concept and anti-cheat overview

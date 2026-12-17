@@ -34,4 +34,4 @@ Epic may treat the setup as **unsupported**; account sanctions are possible. Com
 
 ## Related
 
-[[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[tuxgate]] · [[are-we-anti-cheat-yet]] · [[ac-compat-research]] · [[easy-anti-cheat]] · [[overviews/anti-cheat]]
+[[cachyos-eac-secure-boot]] · [[eac-compliance]] · [[tuxgate]] · [[are-we-anti-cheat-yet]] · [[ac-compat-research]] · [[easy-anti-cheat]] · [[easyanticheat-nosystemd]] · [[overviews/anti-cheat]]
