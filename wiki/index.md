@@ -4353,6 +4353,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [thread-namecalling](entities/thread-namecalling.md) — SetThreadDescription + remote GetThreadDescription via APC (working-set probe; cheat / injection:windows)
 - [ThreadStackSpoofer](entities/thread-stack-spoofer.md) — PoC thread call-stack spoof for in-process shellcode hiding (mgeeky; Cheat Spoof Stack)
 - [ThrottleStop-PoC](entities/throttlestop-poc.md) — CVE-2025-7771 PoC for **`ThrottleStop.sys`**; IOCTL physmem + I/O port R/W from user mode; VA translation + EPROCESS checks (U65535F; Cheat Vulnerable Driver)
+- [tick64](entities/tick64.md) — server-side AI anti-cheat system for Counter-Strike 2 (processes 64-tick gameplay recordings, CNNs and boosted trees to identify aim/wallhack patterns, WebGL 3D visualizer, ray-casting visibility checker; 28errors; Anti Cheat / Machine Learning)
 - [TiEtwAgent](entities/tietwagent.md) — ETW Threat-Intelligence injection-detection agent (krabsetw / Yara / PPL)
 - [TIGR](entities/tigr.md) — cross-platform framebuffer graphics library (Windows/macOS/Linux/iOS/Android; Image Codec)
 - [TinyInst](entities/tinyinst.md) — Google Project Zero lightweight DBI (C/C++; module-selective hooking / debugging; Cheat / DBI)
