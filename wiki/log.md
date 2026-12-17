@@ -1,4 +1,5 @@
 
+- 2026-12-17: Ingested description:5evenTeam/phalanx, created phalanx entity, updated anti-cheat and windows-kernel overviews
 - 2026-12-17: Ingested description:xCh4rL0ttEx/Sentinel-Anticheat, created sentinel-anticheat entity, updated anti-cheat overview
 - 2026-12-17: Ingested description:youichi-uda/godot-mcp-pro, created godot-mcp-pro entity, updated game-engine overview and ai concept
 - 2026-12-17: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3373, Game Develop to 218, and Xbox to 17 across compiled-wiki, resource-selection, overviews, and index.md

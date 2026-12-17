@@ -10,7 +10,8 @@ sources:
   - wiki/sources/descriptions/BigBE4TS__OptiMax-Pro-Tuner.md
   - wiki/sources/descriptions/rennerdo30__glassbone.md
   - wiki/sources/descriptions/mrexodia__driver_unpacking.md
-updated: 2026-12-15
+  - wiki/sources/descriptions/5evenTeam__phalanx.md
+updated: 2026-12-17
 confidence: high
 ---
 
@@ -18,7 +19,7 @@ The Windows Kernel is the core component of the Windows operating system, respon
 
 ## Kernel Drivers
 Kernel-mode drivers run with the highest privilege level (Ring 0) and can access any part of the system. They are often used by:
-*   **Anti-Cheat Systems:** To monitor and protect game processes, inspect system state, and detect other kernel-mode cheats.
+*   **Anti-Cheat Systems:** To monitor and protect game processes, inspect system state, and detect other kernel-mode cheats. For example, [[phalanx]] (5evenTeam) combines a user-mode agent with an optional read-only WDM kernel driver to actively monitor a protected game process. (source: wiki/sources/descriptions/5evenTeam__phalanx.md)
 *   **Advanced Cheats:** To implement undetectable hacks, bypass user-mode anti-cheats, or perform direct memory access (DMA) attacks.
 *   **Driver Analysis and Emulation:** Analyzing kernel-mode binaries normally requires a VM or active kernel debugger. User-mode driver emulation frameworks like [[driver-unpacking]] fake kernel APIs and modify driver headers to allow unpacking and debugging driver binaries directly inside standard user-mode debuggers like x64dbg. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
 
