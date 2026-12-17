@@ -867,6 +867,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/mytechnotalent/go-hacking [Free step-by-step Golang reverse-engineering course (x64/ARM64/ARM32) with PDF book and per-chapter labs]
 - https://github.com/mytechnotalent/embedded-hacking [Free embedded reverse-engineering course (RP2350/Pico 2) with GDB, Ghidra, OpenOCD, and hands-on firmware hacking labs]
 - https://github.com/mytechnotalent/MAC-Hacking [Free step-by-step macOS ARM64 reverse-engineering course covering C++ fundamentals, ARM64 assembly, LLDB, Ghidra, and game hacking]
+- https://github.com/mytechnotalent/Atari-Hacking [Free step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and byte patching]
 - https://github.com/kotae4/intro-to-gamehacking
 - https://github.com/strimpel1/gh-remake [Structured game-hacking and reverse-engineering curriculum with Hebrew lesson site, English explainer videos, lab captures, and Cheat Engine workflows]
 - https://github.com/strimpel1/x64-game-hacking-guide [A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows]
@@ -1247,7 +1248,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/valentderah/totk-pc-recomp [Static recompilation of The Legend of Zelda: Tears of the Kingdom to native Windows x86-64 with a Vulkan renderer (BYO game assets)]
 - https://github.com/HanYolo1/timeLink [Active Longshot fork: Switch static recompilation to native Windows/Linux with Vulkan, documented status tables and BYO-assets build flow]
 - https://github.com/Lucas-blip-png/dkb-pc-recomp [Static recompilation of Donkey Kong Bananza (Switch 2) to native Windows with a Vulkan renderer; BYO assets, documented NVN/SPIR-V RE pipeline (early, tutorial-level progress)]
-- https://github.com/Lucas-blip-png/smg2-pc-recomp [Static recompilation of Super Mario Galaxy 2 (Switch) to a native PC executable with a Vulkan renderer; playable into the first galaxy, BYO game assets.]
 - https://github.com/iCosiSenpai/age-of-decomp [Static recompilation of Hyrule Warriors: Age of Imprisonment (Switch 2) to native Windows and Linux with guided launcher, Vulkan settings, and RecompLauncher integration; BYO .nup only]
 - https://github.com/Elie-0066/SPR-Recomp-Project [Static recompilation of Splatoon Raiders (Switch 2) to native Windows x86-64 with a Vulkan renderer; BYO dump, no game assets]
 - https://github.com/STS78721/MKW-THWOMP [Static recompilation of Mario Kart World (Switch 2, 1.8.0) to native Windows with NVN-on-Vulkan runtime, codegen, and build tooling; BYO dump]
