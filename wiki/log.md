@@ -1,4 +1,5 @@
 
+- 2026-12-17: Ingested description:xiaosan133/sanbuff, created sanbuff entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-17: Ingested readme:categories, refreshed overviews mapping to major README sections and added light section notes for Game Development and Game Network under index.md
 - 2026-12-17: Ingested description:5evenTeam/phalanx, created phalanx entity, updated anti-cheat and windows-kernel overviews
 - 2026-12-17: Ingested description:xCh4rL0ttEx/Sentinel-Anticheat, created sentinel-anticheat entity, updated anti-cheat overview

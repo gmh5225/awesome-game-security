@@ -24,6 +24,7 @@ sources:
   - wiki/sources/descriptions/HazY-Codes__UmamiRoot.md
   - wiki/sources/descriptions/AIR-pixel__Locationmask.md
   - wiki/sources/descriptions/AHMED2111X__falcon_integrity_fix.md
+  - wiki/sources/descriptions/xiaosan133__sanbuff.md
 updated: 2026-12-17
 confidence: high
 ---
@@ -54,6 +55,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Android Automation & Game Testing:** Tools like [[phontrol]] (source: wiki/sources/descriptions/tamler__phontrol.md) that offer lightweight, Rust-based ADB TCP protocol control, local OCR, and rolling game dashcam (Unity/Godot) to enable agentic mobile game testing and QA diagnostics via MCP.
     *   **Security Testing and RASP Probes:** Companion applications such as [[sentryprobe]] leverage custom Zygisk modules to streamline mobile security assessments on rooted Android devices, providing automated toggles for SSL pinning bypass, CA certificate injection, root/hook detection evasion, memory-based DEX dumping, and attack-surface analysis of exported components. (source: wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md)
     *   **Hook & Tamper Detection Sandboxes:** Hands-on laboratories such as [[android-tamper-lab]] implemented in Kotlin and native C++ demonstrate low-level client-side checks, including scanning `/proc/self/maps` and thread names for Frida, ptrace-based debugger detection, arm64 function prologue inline hook validation, native library integrity checksums, and the use of direct raw syscalls to evade standard `libc` hooks. (source: wiki/sources/descriptions/guvencan__android-tamper-lab.md)
+    *   **Application Virtualization and Sandboxing:** SDKs like [[sanbuff]] provide a rootless multi-account virtualization container for Android. They incorporate robust anti-detection mechanisms, comprehensive device and WebView fingerprint spoofing, virtual location, and per-device IP proxying, alongside built-in HTTPS traffic capture (with SSL pinning bypass), robotic process automation (RPA), and support for Frida hook debugging on non-rooted devices. (source: wiki/sources/descriptions/xiaosan133__sanbuff.md)
 
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
