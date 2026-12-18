@@ -1,4 +1,5 @@
 
+- 2026-12-18: Ingested description:0x10e/DropZero, created dropzero entity, updated anti-screenshot-capture concept and graphics-api overview
 - 2026-12-18: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3378 across compiled-wiki, resource-selection, overviews, and index.md
 - 2026-12-17: Ingested description:19h/ida-codedump, created ida-codedump entity, updated reverse-engineering overview and binary-diffing concept
 - 2026-12-17: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3375 and Anti-Cheat to 1070 across compiled-wiki, resource-selection, and index.md
