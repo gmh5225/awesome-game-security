@@ -1,4 +1,5 @@
 
+- 2026-12-18: Ingested description:NaCoLiu/DMASpeedTest, created nacoliu-dmaspeedtest entity, updated dma-attack overview and dma concept
 - 2026-12-18: Ingested description:pcostabuxeda-crypto/trainer-lab, created trainer-lab entity, updated game-tools concept and game-hacking overview
 - 2026-12-18: Ingested description:Angle-Brackets/UprisingRecompiled, created uprisingrecompiled entity, updated emulation and reverse-engineering overviews
 - 2026-12-18: Ingested readme:categories, refreshed README-categories overview, and updated Cheat, Anti-Cheat, and Nintendo 3DS metrics to 3381, 1073, and 5 across overviews, concepts, and index.md
