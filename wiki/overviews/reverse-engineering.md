@@ -16,12 +16,13 @@ sources:
   - wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md
   - wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md
   - wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md
+  - wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md
   - wiki/sources/descriptions/lab313ru__ida_leftovers.md
   - wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md
   - wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md
   - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
   - wiki/sources/descriptions/19h__ida-codedump.md
-updated: 2026-12-17
+updated: 2026-12-18
 confidence: medium
 ---
 # Reverse Engineering
@@ -47,6 +48,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/x-b-hd-android-port | x-b-hd-android-port]]: An unofficial static recompilation port of the PC (x86) version of *X-Blades HD* to 64-bit Android (ARM64), demonstrating x86-to-ARM lifting with custom Python disasm/lifting tools, regcache optimizations, a custom C/C++ runtime replacing Windows subsystems, and D3D9-to-Vulkan translation. (source: wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md)
 *   **Educational Guides and Curricula:**
     *   [[entities/x64-game-hacking-guide]]: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
+    *   [[entities/atari-hacking | Atari Hacking]]: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
 *   **macOS / ARM64 Analysis and Reverse Engineering Courses:**
     *   [[mac-hacking]]: A hands-on guide and interactive course focused on reverse engineering compiled C and C++ programs on macOS Apple Silicon ARM64 architecture, covering ARM64 registers, Mach-O binary formats, Clang, Ghidra, and LLDB dynamic/static patching. (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
 

@@ -22,6 +22,7 @@ sources:
   - wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md
   - wiki/sources/descriptions/PEVsufferer__ViceSuite.md
   - wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md
+  - wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md
   - wiki/sources/descriptions/hammackj__eqwire.md
   - wiki/sources/descriptions/ozandurmus__KMA.md
   - wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md
@@ -31,7 +32,7 @@ sources:
   - wiki/sources/descriptions/Coslly__Rensen-Public.md
   - wiki/sources/descriptions/namazso__linux_injector.md
   - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
-updated: 2026-12-17
+updated: 2026-12-18
 confidence: high
 ---
 
@@ -81,3 +82,4 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 ## Educational Resources and Guides
 Comprehensive tutorials, structured curricula, and guides that teach game-hacking theory, assembly language, debugging, and cheat development from the ground up:
 *   **x64 Game Hacking Field Guide**: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. [[entities/x64-game-hacking-guide]] (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
+*   **Atari Hacking**: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. [[entities/atari-hacking]] (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)

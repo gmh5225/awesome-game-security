@@ -613,6 +613,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [asset-tutorial-plugin](entities/asset-tutorial-plugin.md) — UE C++ plugin tutorial: custom NormalDistribution asset type + dedicated editor; runtime/editor modules; reflection-enabled UObject classes (JanKXSKI; Game Engine / Unreal plugin development)
 - [AsusDrv](entities/asusdrv.md) — ASUS `AsusBiosIoDrv64.sys` physmem IOCTL wrapper (hardware-monitoring BYOVD; kernel exploitation research; gmh5225)
 - [ATDCM64a-LPE](entities/atdcm64a-lpe.md) — AMD `atdcm64a.sys` arbitrary-pointer-dereference LPE PoC (C++ VS + deploy scripts; lab kernel exploit template; MrAle98; [atdcm64a.sys])
+- [Atari Hacking](entities/atari-hacking.md) — free step-by-step Atari 2600 assembly language and game hacking course (Ghidra binary analysis, Stella debugger workflows, 6502 byte patching; mytechnotalent; cheat / guide)
 - [ATPMiniDump](entities/atpminidump.md) — C/C++ aTPMiniDump callback (Ring3 minidump instrumentation; memory analysis; AC / Windows callback lane; b4rtik)
 - [autismware](entities/autismware.md) — CS:GO internal cheat (C++; interface capture + VMT hooks; ESP/aimbot/backtrack/skin changer + ImGui menu; gmh5225 [HvH])
 - [augur](entities/augur.md) — headless IDA Pro string→pseudocode extractor (Rust/idalib; Hex-Rays; per-string decompiled xref dirs; static triage pipelines; 0xdea; cheat / IDA Plugins)
