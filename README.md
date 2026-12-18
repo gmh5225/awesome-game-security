@@ -789,6 +789,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/monte-alt/vesper [Rust clean-room Windows x64 DirectX 12 compatibility and renderer-porting runtime for Xbox Series executables (BYO lawful dumps)]
 - https://github.com/ajendras/velox [Rust native compatibility layer that loads unaltered Xbox Series PE binaries on Windows with pluggable GPU/audio/input backends, default sandboxing, and HTTP monitoring]
 - https://github.com/fxceless/victory-fork [GPL fork of Marvisak VIctory for Xbox Series titles on Windows—D3D12 backend, shader recompiler fixes, and perf tuning; BYO game files]
+- https://github.com/zinpod/Fireball [Standalone Xbox Series compatibility layer and runtime for Windows that loads unaltered Scarlett PE binaries, featuring Direct3D 12X HLE, shader translation, and upscaler integration]
 - https://github.com/BUNNY-19C/DLSSG-30s-manager [WPF manager for per-game dlssg_for_sm86 deployment on RTX 30 (SM86), with backups, restore, and automatic kernel anti-cheat detection that blocks unsafe installs]
 - https://github.com/REDPOWAR/D2GI [DirectDraw7/D3D7 to D3D9 wrapper for Hard Truck 2 (King of the Road) — modern resolutions, MSAA, anisotropic filtering, graphics fixes, widescreen hooks]
 - https://github.com/aleko2144/KoTR_Modern_Patch [King of the Road / Hard Truck 2 ASI patch — collision, camera, physics, AI traffic, trailer and UI fixes; complements D2GI; ModUtils + Ultimate ASI Loader]
