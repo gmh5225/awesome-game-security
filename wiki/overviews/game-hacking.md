@@ -32,6 +32,7 @@ sources:
   - wiki/sources/descriptions/Coslly__Rensen-Public.md
   - wiki/sources/descriptions/namazso__linux_injector.md
   - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
+  - wiki/sources/descriptions/SynapticASYNC__Patchdonis.md
 updated: 2026-12-18
 confidence: high
 ---
@@ -49,7 +50,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Kernel Explorers:** Utilizing tools like [[windows-kernel]] and [[linux-kernel]] to inspect and interact with the operating system kernel for advanced hacking.
 *   **Mobile & macOS Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading), iOS (e.g., jailbreak), and macOS Apple Silicon ARM64 (e.g., [[mac-hacking]] covering C++ fundamentals, ARM64 assembly, Ghidra/LLDB dynamic/static patching, and Mach-O code-signing). (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
 *   [[dma-attack]]: Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
-*   **Roblox Scripting and Exploits:** Utilizing client-side Lua script executors (like Delta) to run combat, movement, and visual enhancement scripts (such as [[kazyalcheat-roblox-visuals]]) within Roblox environments. (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md)
+*   **Roblox Scripting and Exploits:** Utilizing client-side Lua script executors (like Delta) to run combat, movement, and visual enhancement scripts (such as [[kazyalcheat-roblox-visuals]]) within Roblox environments (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md). Script bypasses like [[patchdonis]] target client-side Roblox anti-cheat frameworks (such as Adonis) by scanning the execution registry to terminate active threads and using garbage collection filters to locate and hook internal function tables (source: wiki/sources/descriptions/SynapticASYNC__Patchdonis.md).
 *   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
 
 ## Types of Cheats

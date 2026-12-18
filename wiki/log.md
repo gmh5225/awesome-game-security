@@ -1,4 +1,5 @@
 
+- 2026-12-18: Ingested description:SynapticASYNC/Patchdonis, created patchdonis entity, updated roblox entity, game-hacking and anti-cheat overviews
 - 2026-12-18: Ingested description:mooser1337/PCILeech-Free-DMA-Firmware, created pcileech-free-dma-firmware entity, updated dma-attack overview and dma concept
 - 2026-12-18: Ingested readme:categories, refreshed README category overviews and updated Cheat metrics to 3379, Anti-Cheat to 1071, and DirectX to 70 across compiled-wiki, resource-selection, overviews, and index.md
 - 2026-12-18: Ingested description:0x10e/DropZero, created dropzero entity, updated anti-screenshot-capture concept and graphics-api overview

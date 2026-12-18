@@ -10,10 +10,11 @@ sources:
   - wiki/sources/descriptions/ChampionWarblere__Violence-District-Helper-RBX.md
   - wiki/sources/descriptions/ChampionWarblere__build-your-world-helper-rbx.md
   - wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md
-updated: 2026-12-16
+  - wiki/sources/descriptions/SynapticASYNC__Patchdonis.md
+updated: 2026-12-18
 confidence: medium
 ---
 
 Roblox is an online game platform and game creation system developed by Roblox Corporation. It allows users to program games and play games created by other users. Due to its popularity, it is a frequent target for game hacking and cheating.
 
-In addition to automation helpers and game-specific scripts, general-purpose PvP cheats like [[kazyalcheat-roblox-visuals]] implement client-side ESP, aimlock, and triggerbots compatible with mobile/PC executors like Delta (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md).
+In addition to automation helpers and game-specific scripts, general-purpose PvP cheats like [[kazyalcheat-roblox-visuals]] implement client-side ESP, aimlock, and triggerbots compatible with mobile/PC executors like Delta (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md). Furthermore, script-based anti-cheat bypasses like [[patchdonis]] target Roblox anti-cheat frameworks (such as Adonis) from within Luau execution contexts (source: wiki/sources/descriptions/SynapticASYNC__Patchdonis.md).
