@@ -23,6 +23,7 @@ sources:
   - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
   - wiki/sources/descriptions/19h__ida-codedump.md
   - wiki/sources/descriptions/jamilahmed2__ida-agent.md
+  - wiki/sources/descriptions/MmAllocateIndependentPages__vmp-unpacker.md
 updated: 2026-12-18
 confidence: medium
 ---
@@ -40,6 +41,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
 
 *   **Unpackers and Emulators:**
     *   [[pabeda1337__vmp-unpacker]]: A static unpacker for VMProtect-protected executables.
+    *   [[mmallocateindependentpages__vmp-unpacker]]: A VMProtect 3.x unpacker and analysis tool featuring static LZMA decompression, active process attachment, process dumping, IAT reconstruction, and bytecode devirtualization lifting. (source: wiki/sources/descriptions/MmAllocateIndependentPages__vmp-unpacker.md)
     *   [[vmp-lazy-unpack]]: An emulation-based unpacker and import resolver designed for Windows executables protected by VMProtect 3.x, simulating the unpacking process and Windows environment in Rust. (source: wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md)
     *   [[driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
 *   **Static Parsers and Binary Analysis:**

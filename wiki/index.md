@@ -3042,6 +3042,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [MMInject](entities/mminject.md) — kernel DLL injector via NX-bit swap + VAD hide (writable alloc; page-table execute; dynamic kernel data / I/O / loader; SDXT)
 - [MMOD](entities/mmod.md) — Wverit; C++20/Qt6 Windows offline memory workbench (CE-style scan/freeze, pointer chains, Ghidra decompiler, Auto Assembler, Lua; UE4/5 + Unity Mono/IL2CPP + Godot 4 introspection; trainer export, speed control, MCP CLI; anti-cheat attach refusal; cheat / memory scanner)
 - [map-page](entities/map-page.md) — post-kdmapper mapped-driver memory trace reduction PoC; MmFreePagesFromMdl + pool cleanup; NtUserGetObjectInformation data-pointer comm (EBalloon; C++; driver-mapping stealth / AC bypass research; cheat / NtUserGetObjectInformation)
+- [MmAllocateIndependentPages/vmp-unpacker](entities/mmallocateindependentpages__vmp-unpacker.md) — VMProtect 3.x unpacker and analysis tool featuring static LZMA decompression, active process attachment, process dumping, IAT reconstruction, and bytecode devirtualization lifting (C++ / Unicorn / Zydis)
 - [MmCopyMemory](entities/mm-copy-memory.md) — targeted MmCopyMemory scan-path bypass PoC; kernel AC memory-scan behavior; minimal C++ check-path patch; bypass + defensive inspection study (EBalloon; cheat / Bypass MmCopyMemory)
 - [memcs](entities/memcs.md) — external CS:GO; modding / SDK generation (Rust; cheat / game:csgo; gmh5225)
 - [memflow-kvm](entities/memflow-kvm.md) — memflow KVM connector (Linux kernel module; guest physmem → userspace; Rust bindings)
