@@ -167,5 +167,6 @@
 - 2026-12-18: Ingested description:0x000NULL/vicerpf, created vicerpf entity, updated xbox concept and reverse-engineering overview
 - 2026-12-18: Ingested description:zinpod/Fireball, created fireball entity, updated xbox concept and emulation overview
 - 2026-12-18: Ingested description:HoneyWhiteCloud/DirtyWrap-Android, created dirtywrap-android entity, updated mobile-security overview and mobile-anti-cheat concept
+- 2026-12-18: Ingested description:DEV-AdriBOT/VectorGuard, created vectorguard entity, updated detector-operations concept and anti-cheat overview
 
 
