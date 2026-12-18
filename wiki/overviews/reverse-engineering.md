@@ -24,6 +24,7 @@ sources:
   - wiki/sources/descriptions/19h__ida-codedump.md
   - wiki/sources/descriptions/jamilahmed2__ida-agent.md
   - wiki/sources/descriptions/MmAllocateIndependentPages__vmp-unpacker.md
+  - wiki/sources/descriptions/0x000NULL__vicerpf.md
 updated: 2026-12-18
 confidence: medium
 ---
@@ -49,6 +50,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[xref]]: An ultra-fast, zero-index binary analysis and reverse engineering tool written in pure Rust, supporting ELF, Mach-O, PE, .NET, and Unity IL2CPP across multiple architectures with parallel query capabilities on multi-core CPUs. (source: wiki/sources/descriptions/alex09x__xref.md)
     *   [[entities/tsw-client-analysis | tsw-client-analysis]]: A static reverse engineering and protocol analysis project for *The Secret World*'s DX11 game client, utilizing custom Python and Ghidra scripts for third-party library footprint reconstruction, database decryption, and function decompilation automation. (source: wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md)
     *   [[entities/x-b-hd-android-port | x-b-hd-android-port]]: An unofficial static recompilation port of the PC (x86) version of *X-Blades HD* to 64-bit Android (ARM64), demonstrating x86-to-ARM lifting with custom Python disasm/lifting tools, regcache optimizations, a custom C/C++ runtime replacing Windows subsystems, and D3D9-to-Vulkan translation. (source: wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md)
+    *   [[entities/vicerpf | vicerpf]]: An OpenIV-style tool designed for extracting, searching, mounting, converting, and repacking GTA VI RPF9 archives, featuring archive table decryption/decompression, runtime executable key retrieval, and a C++ Xbox compatibility layer helper. (source: wiki/sources/descriptions/0x000NULL__vicerpf.md)
 *   **Educational Guides and Curricula:**
     *   [[entities/x64-game-hacking-guide]]: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
     *   [[entities/atari-hacking | Atari Hacking]]: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
