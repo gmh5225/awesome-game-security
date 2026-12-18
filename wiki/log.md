@@ -153,5 +153,6 @@
 - 2026-12-17: Ingested description:3amur/ios-jailmonkey-bypass-17.30, created ios-jailmonkey-bypass-17.30 entity, updated mobile-security overview and frida concept
 - 2026-12-17: Ingested description:djjrip/anti-cheat-sdk, created anti-cheat-sdk entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-17: Ingested description:Lucas-blip-png/smg2-pc-recomp, created smg2-pc-recomp entity, updated emulation overview and static-runtime-evidence concept
+- 2026-12-18: Ingested description:0xB7D/BasicGraphicsHook, created basic-graphics-hook entity, updated present-hook concept and graphics-api overview
 
 

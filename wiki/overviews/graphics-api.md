@@ -13,7 +13,8 @@ sources:
   - wiki/sources/descriptions/roihan123__zerohair.md
   - wiki/sources/descriptions/Mumcord__ingame-overlay.md
   - wiki/sources/descriptions/vicecore1__ViceCore.md
-updated: 2026-12-17
+  - wiki/sources/descriptions/0xB7D__BasicGraphicsHook.md
+updated: 2026-12-18
 confidence: high
 ---
 
@@ -57,6 +58,6 @@ Techniques and algorithms for creating and manipulating three-dimensional images
 
 ## API Hooks and Overlays
 Graphics APIs are frequently hooked to inject custom code, allowing for:
-*   **Overlays:** Displaying information (e.g., player positions, item locations) on top of the game's rendered output. Standalone external overlays like [[entities/despair-menu | despair-menu]] draw on separate transparent Win32 windows with per-pixel alpha and toggleable click-through support to avoid in-process hooking. (source: wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md) Coordinated overlays and modding utilities can also be integrated via direct rendering APIs, such as [[entities/vicesuite | ViceSuite]], which hooks DirectX 12 on 64-bit Windows to provide synchronized overlays, a cinematic freecam, and telemetry HUDs. (source: wiki/sources/descriptions/PEVsufferer__ViceSuite.md) Highly optimized and anti-cheat safe precision overlays like [[entities/zerohair | ZeroHair]] decouple runtime execution into a lightweight, resident Win32 daemon and an on-demand software-rendered interface communicating via named pipes, avoiding graphics API hooks or DLL injection entirely. (source: wiki/sources/descriptions/roihan123__zerohair.md)
+*   **Overlays:** Displaying information (e.g., player positions, item locations) on top of the game's rendered output. Standalone external overlays like [[entities/despair-menu | despair-menu]] draw on separate transparent Win32 windows with per-pixel alpha and toggleable click-through support to avoid in-process hooking. (source: wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md) Coordinated overlays and modding utilities can also be integrated via direct rendering APIs, such as [[entities/vicesuite | ViceSuite]], which hooks DirectX 12 on 64-bit Windows to provide synchronized overlays, a cinematic freecam, and telemetry HUDs. (source: wiki/sources/descriptions/PEVsufferer__ViceSuite.md) Highly optimized and anti-cheat safe precision overlays like [[entities/zerohair | ZeroHair]] decouple runtime execution into a lightweight, resident Win32 daemon and an on-demand software-rendered interface communicating via named pipes, avoiding graphics API hooks or DLL injection entirely. (source: wiki/sources/descriptions/roihan123__zerohair.md) Unified multi-backend templates like [[entities/basic-graphics-hook | BasicGraphicsHook]] leverage MinHook to hook DirectX 9–12, OpenGL, and Vulkan, rendering customizable, hardware-accelerated user interfaces inside target applications using Dear ImGui and NovaUI. (source: wiki/sources/descriptions/0xB7D__BasicGraphicsHook.md)
 *   **Graphical Modifications:** Altering how the game is rendered (e.g., removing fog, increasing brightness, rendering through walls).
 Anti-cheat systems actively monitor for API hooking and unexpected rendering behavior.
