@@ -165,5 +165,6 @@
 - 2026-12-18: Ingested description:MmAllocateIndependentPages/vmp-unpacker, created mmallocateindependentpages__vmp-unpacker entity, updated reverse-engineering overview and vmprotect concept
 - 2026-12-18: Ingested description:pharos-off/EpicGames-API, created epicgames-api entity, updated anti-cheat and game-network overviews
 - 2026-12-18: Ingested description:0x000NULL/vicerpf, created vicerpf entity, updated xbox concept and reverse-engineering overview
+- 2026-12-18: Ingested description:zinpod/Fireball, created fireball entity, updated xbox concept and emulation overview
 
 
