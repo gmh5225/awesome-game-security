@@ -1,0 +1,1479 @@
+Project Path: arc_account-IlIl_BLINK-Companion_8oanl_il
+
+Source Tree:
+
+```txt
+arc_account-IlIl_BLINK-Companion_8oanl_il
+├── LICENSE
+├── README.md
+├── config.lua
+├── fxmanifest.lua
+├── server
+│   ├── framework.lua
+│   └── main.lua
+└── tests
+    └── mock_runtime.py
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 ox0n
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# BLINK-Companion by ox0n
+
+**Server-side companion resource for [Blink](https://github.com/account-IlIl/BLINK) PC-checks.**
+Honeypot events, resource-stop alerts, and session logging for FiveM
+anti-cheat correlation.
+
+Blink (the client-side detector) can't see a Lua executor calling server
+events, a menu firing admin events, or someone stopping your anti-cheat
+resource mid-session — but the server can. Blink Companion is the other half:
+a standalone, event-driven FiveM resource that logs exactly those moments so
+staff can correlate them with a Blink client-side scan timeline.
+
+> **Work in progress.** BLINK-Companion is under active development.
+> Detection results and functionality are **not guaranteed** — treat every
+> incident as a lead for staff review to corroborate, never as automatic
+> proof, and never as an auto-ban.
+
+**Log-only by default.** It records incidents for staff review and never
+kicks or bans anybody unless you explicitly turn it on in the config.
+
+## Features
+
+- **Honeypot events** — registers plausible admin/action event names
+  (boring gameplay-sounding names like `economy:adjustBalance:<hash>`,
+  `garage:spawnVehicle:<hash>`, … — each with its own hashed suffix) that
+  no legitimate client ever fires. Menus/executors that blindly call server
+  events trip them; the incident records the player, framework job/group,
+  configured identifiers, the (truncated) arguments, and the **invoking
+  resource** (`GetInvokingResource()`), so you can see which script pulled
+  the trigger. Repeat hits are throttled, and **burst hits** (5 in 60s)
+  escalate to a critical incident.
+- **Economy anomalies** — large single money deltas and windowed positive
+  money sums via the QBCore/Qbox money-change hook (inert on ESX/standalone,
+  which have no equivalent core event). Spoof-guarded: a client firing the
+  money event naming *another* player is ignored.
+- **Vehicle-creation bursts** — player-created vehicles counted via
+  `entityCreating`; spawn-menu shape logs at threshold (ambient/server
+  vehicles ignored).
+- **Resource lifecycle alerts** — watched resources (put your anti-cheat
+  here; stopping it before a screenshare is a classic tell) log stop/start,
+  rapid stops, and stop/restart loops. Resources matching watch-name
+  patterns (`anticheat`, …) also log at info so you catch ones you forgot
+  to list. Note: a resource cannot reliably report its *own* stop, and
+  planned restarts look the same as malicious ones — check context.
+- **Session intelligence** — join/drop with duration, **duplicate-license
+  sessions** (same license on two player ids at once), **reconnect loops**,
+  and license renames — with the identifiers you configure (default:
+  `license` + `discord`). Timestamps line up with Blink's client-side
+  timeline (Prefetch/BAM/crash-dump times) when staff rebuild an incident.
+- **Trusted-staff downgrading** — incidents from trusted framework groups,
+  trusted identifiers, or trusted invoking resources are downgraded a
+  severity notch (still logged), so staff testing doesn't bury real hits.
+- **Framework-agnostic, core-aware** — works standalone with zero
+  dependencies; detects ESX / QBCore / Qbox at runtime (any load order) and
+  enriches incidents with job/group. Qbox wins over QBCore when both are
+  present.
+- **Optional Discord webhook** — off by default. When enabled, incidents
+  post as severity-coloured embeds (critical can @mention a role).
+- **Zero tick loops** — purely event-driven, server-only code, everything
+  fails soft per handler.
+
+## Framework support
+
+| Setup | Detection | Enrichment | Economy hook |
+|---|---|---|---|
+| Standalone (no core) | — | identifiers only | inert |
+| ESX (`es_extended`) | resource state | job + group | none (no core money event) |
+| QBCore (`qb-core`) | resource state | job + permission (god/admin) | `QBCore:Server:OnMoneyChange` |
+| Qbox (`qbx_core`) | resource state | job + permission | `qbx_core:server:onMoneyChange` |
+
+Detection re-runs whenever a framework resource starts, so `ensure` order
+in `server.cfg` doesn't matter. All adapter calls are `pcall`-wrapped — an
+absent, loading, or differently-shaped framework degrades to "unknown",
+never an error.
+
+## Install
+
+1. Copy the folder into your server's `resources/` **under a neutral name**
+   — e.g. rename `blink-companion` to `session-core` or `core-session`
+   (the release zip already uses `session-core`). Clients can enumerate
+   resource names, so an obvious name like `blink-companion` under an
+   `[ox0n]` folder is a billboard telling a cheater exactly what to look
+   for. The code uses `GetCurrentResourceName()` throughout and works
+   under any folder name; `ensure` lines must use the folder name you pick.
+2. Add to `server.cfg` (with your chosen folder name):
+   ```
+   ensure session-core
+   ```
+3. Open `config.lua` and either **set your own `Config.EventSuffix`**
+   (8–16 chars) or leave the default — with `Config.AutoRandomizeSuffix`
+   on, a fresh master suffix is generated every start, so event names
+   dumped from a previous session never match the current run. Sanity
+   check after starting: the console prints one line confirming the
+   auto-randomized/pinned choice.
+4. Add your anti-cheat (and any other critical resource) to
+   `Config.WatchedResources`.
+5. (Optional, for the `/sessionstatus` command in-game) grant the ACE:
+   ```
+   add_ace group.admin command.sessionstatus allow
+   add_ace group.admin command.sessionrecent allow
+   ```
+6. Restart the resource. Incidents are written to the server console and
+   appended to daily `incidents-YYYY-MM-DD.jsonl` files in the resource
+   folder.
+
+## Incidents & logging
+
+Every incident is one JSON line (schema v2) in a **daily** file —
+`incidents-YYYY-MM-DD.jsonl` (UTC) inside the resource folder — also
+printed to console, optionally posted to the webhook, retained in a
+last-100 in-memory ring for `/sessionrecent`, and re-emitted as the server
+event `core:securityIncident` for other resources to consume. Appends
+to a day's file stop once it exceeds `Config.MaxIncidentFileBytes`
+(default 1 MiB) so it can't grow forever — incidents still hit the
+console/webhook/ring. Example:
+
+```json
+{"schema":2,"seq":41,"ts":1734528000,"tsIso":"2026-12-18T19:00:00Z","server":"FiveM server","type":"honeypot","severity":"high","source":7,"playerName":"TestPlayer","framework":"qbcore","job":"mechanic","identifiers":{"license":"abc123","discord":"999"},"event":"economy:adjustBalance:a3f9c1","invokingResource":"some-menu-resource","argsPreview":"120000, someone","message":"Honeypot event fired by client (no legitimate resource fires this).","resource":"blink-companion"}
+```
+
+Incident types: `honeypot`, `honeypot_burst`, `money_anomaly`,
+`vehicle_burst`, `resource_stop`, `resource_start`, `resource_stop_loop`,
+`duplicate_session`, `reconnect_loop`, `session_rename`, `session_join`,
+`session_drop`.
+
+Staff commands (ACE-restricted, in-game or server console):
+
+- `/sessionstatus` — framework, uptime, incident counts, active sessions
+- `/sessionrecent [n]` — last *n* incidents (default 5, max 20) from the ring
+
+## Config keys
+
+| Key | Default | What it does |
+|---|---|---|
+| `Config.EventSuffix` | `change-me-7f3a` | Per-server suffix for honeypot event names. **Change it.** |
+| `Config.HoneypotAction` | `'log'` | `'log'` \| `'kick'` \| `'ban'` (ban needs a `Config.BanPlayer(src, reason)` hook in your ban system, otherwise degrades to kick) |
+| `Config.ActionReason` | — | Reason shown on kick/ban |
+| `Config.HoneypotThrottleSeconds` | `10` | Min seconds between logged repeats of the same event per player |
+| `Config.WatchedResources` | `{}` | Resources whose stop/start alerts you |
+| `Config.LogIdentifierTypes` | `{license, discord}` | Identifier types written to incidents. Keep minimal. |
+| `Config.LogSessions` | `true` | Join/drop session records |
+| `Config.WebhookUrl` | `''` | Discord webhook, empty = off |
+| `Config.WebhookMentionRoleId` | `''` | Role @mentioned on critical incidents |
+| `Config.MaxIncidentFileBytes` | `1048576` | Stop appending to a day's file past this size |
+| `Config.ServerName` | `'FiveM server'` | Label written into every incident |
+| `Config.LogHoneypotArgs` | `true` | Log truncated honeypot arguments |
+| `Config.HoneypotBurstCount` / `WindowSeconds` | `5` / `60` | Burst escalation threshold |
+| `Config.VehicleBurstThreshold` / `WindowSeconds` | `10` / `60` | Player-created vehicle burst |
+| `Config.LargeMoneyDelta` | `250000` | Single positive money delta that logs (0 = off) |
+| `Config.MoneyWindowThreshold` / `WindowSeconds` | `1000000` / `60` | Positive money window sum that logs (0 = off) |
+| `Config.DuplicateSessionCheck` | `true` | Same license on two player ids at once |
+| `Config.ReconnectLoopCount` / `WindowSeconds` | `5` / `300` | Join-loop detection per license |
+| `Config.TrustedResources` | `{}` | Invoking resources downgraded to trusted |
+| `Config.TrustedGroups` | `{god, admin, superadmin}` | Framework groups downgraded to trusted |
+| `Config.TrustedIdentifiers` | `{}` | `kind:value` identifiers downgraded to trusted |
+| `Config.WatchNamePatterns` | `{anticheat, anti-cheat, ac-resource}` | Name substrings watched at info level |
+| `Config.EmitIncidentEvent` | `true` | Re-emit incidents as `core:securityIncident` |
+| `Config.IncidentEventName` | `'core:securityIncident'` | Name of that integration event |
+| `Config.AutoRandomizeSuffix` | `true` | Generate a fresh master suffix when `EventSuffix` is left at its default |
+
+## Honest limitations
+
+- **It cannot see pure client-side cheating** (memory aimbots, ESP,
+  externals) until the player *acts* through the server. That's what
+  [Blink](https://github.com/account-IlIl/BLINK) is for — the two are
+  complements, not substitutes.
+- **Client-visible resources can be fingerprinted.** Honeypots catch
+  generic menus and executors that fire events blindly or probe dumped
+  event lists; a targeted bypass that reads your config/suffix can avoid
+  them. Per-server suffixes raise the cost. Stealth is mitigation, not
+  invisibility: resource *names* are always enumerable by clients, which
+  is why the install guidance renames the folder, `fxmanifest.lua` carries
+  neutral metadata, honeypot names are hashed per-event, and staff
+  commands/events use generic names. If the resource is stopped anyway,
+  the next start logs a `companion_restart_gap` incident.
+- **Log-only is a deliberate default.** A honeypot hit is strong evidence,
+  but staff should still corroborate (Blink scan, context, invoking
+  resource) before enforcing. Blink Companion evidence is for review,
+  never automatic bans.
+- **Privacy:** only the identifiers you configure are logged. This resource
+  never reads chat, messages, or anything beyond session identifiers and
+  the events above.
+
+## Pairing with Blink
+
+During a screenshare check: run the player through
+[Blink](https://github.com/account-IlIl/BLINK) (its built-in **Staff Guide**
+page has the player-facing instructions), then cross-check the
+daily `incidents-*.jsonl` timestamps/identifiers from Blink Companion against the
+Blink report timeline. A resource-stop or honeypot hit inside the same
+window as a Blink detection is corroboration from two independent sides.
+Other server resources can also subscribe to every incident via the
+`core:securityIncident` server event (rename with
+`Config.IncidentEventName`, disable with `Config.EmitIncidentEvent = false`).
+
+## Support
+
+Support Discord: https://ox0n.cloud
+
+© 2026 ox0n. MIT licensed — see [LICENSE](LICENSE).
+Not affiliated with Cfx.re, FiveM, or Rockstar Games.
+
+```
+
+`config.lua`:
+
+```lua
+Config = {}
+
+-- Blink Companion by ox0n — configuration.
+-- WORK IN PROGRESS: results and functionality are not guaranteed. Treat
+-- incidents as leads to corroborate, never proof on their own.
+-- This resource is LOG-ONLY by default: it records incidents for staff
+-- review and never kicks or bans anybody on its own. Actions below are
+-- opt-in and off unless you explicitly enable them.
+
+-- Master suffix honeypot event names are derived from (per-event hashes, so
+-- no two honeypots share a visible suffix). CHANGE THIS per server, or leave
+-- the default and let AutoRandomizeSuffix generate a fresh one on every
+-- start. 8-16 chars, [a-z0-9].
+Config.EventSuffix = 'change-me-7f3a'
+Config.AutoRandomizeSuffix = true
+
+-- Name of the internal server event incidents are re-emitted on for other
+-- resources. Deliberately generic: this name is documented for integrators,
+-- keep it unbranded.
+Config.IncidentEventName = 'core:securityIncident'
+
+-- Log a honeypot hit at most once per player+event per this many seconds
+-- (menus often fire the same event in a loop). Incident is still counted.
+Config.HoneypotThrottleSeconds = 10
+
+-- Action taken on a honeypot trigger: 'log' (default), 'kick', or 'ban'.
+-- 'ban' only works if your ban system exposes a server function called
+-- Config.BanPlayer(source, reason) — see server/main.lua. Without it, 'ban'
+-- degrades to 'kick'.
+Config.HoneypotAction = 'log'
+
+-- Optional kick/ban reason shown to the player.
+Config.ActionReason = 'Blink Companion: suspicious event flagged for staff review.'
+
+-- Resources whose stop/start should be alerted on (anti-cheat resources are
+-- the classic target: cheaters stop them before screenshares). Add your
+-- anti-cheat and any critical protection resources here.
+Config.WatchedResources = {
+    -- 'your-anticheat-resource',
+    -- 'screenshot-basic',
+}
+
+-- Identifiers written to incidents.jsonl / webhook on session events.
+-- Keep this minimal: 'license' + 'discord' is enough to correlate with a
+-- Blink client-side scan. Remove entries you don't need.
+Config.LogIdentifierTypes = { 'license', 'discord' }
+
+-- Also write session join/drop records (not just honeypots)?
+Config.LogSessions = true
+
+-- Discord webhook URL for incident alerts. Empty = off (recommended default;
+-- incidents are always logged to the server console and incidents.jsonl).
+-- Role to @mention on critical incidents (role id, empty = nobody).
+Config.WebhookMentionRoleId = ''
+Config.WebhookUrl = ''
+
+-- Cap for incidents.jsonl appends: once the file passes this size (bytes),
+-- new incidents still go to console/webhook but stop appending to the file
+-- so a spammy problem can't grow it forever. Rotate/delete manually.
+Config.MaxIncidentFileBytes = 1048576
+
+-- ---------------------------------------------------------------------------
+-- v1.1.0 detection tuning (all detections are log-only incidents unless
+-- Config.HoneypotAction above says otherwise; trusted staff are downgraded).
+
+-- Server label written into every incident (helps when correlating logs
+-- from multiple servers). Free text.
+Config.ServerName = 'FiveM server'
+
+-- Log the (truncated) arguments a honeypot was fired with. Menus often pass
+-- the target/amount, which is useful evidence. Keep on; values are capped.
+Config.LogHoneypotArgs = true
+
+-- Burst escalation: this many honeypot hits from one player inside the
+-- window escalates the incident to critical severity.
+Config.HoneypotBurstCount = 5
+Config.HoneypotBurstWindowSeconds = 60
+
+-- Vehicle-creation burst (entityCreating, vehicles only, player-created):
+-- >= VehicleBurstThreshold creations inside the window logs an incident
+-- (spawn-menu shape). Ambient/server-created vehicles are ignored.
+Config.VehicleBurstThreshold = 10
+Config.VehicleBurstWindowSeconds = 60
+
+-- Money anomalies (QBCore/Qbox 'OnMoneyChange' hook; ESX has no equivalent
+-- core event, so this is inert there). A single positive delta at/above
+-- LargeMoneyDelta, or a positive window sum at/above MoneyWindowThreshold,
+-- logs an incident. Set either to 0 to disable that check.
+Config.LargeMoneyDelta = 250000
+Config.MoneyWindowThreshold = 1000000
+Config.MoneyWindowSeconds = 60
+
+-- Session anomalies:
+--  * same primary identifier connected from two player ids at once, and
+--  * >= ReconnectLoopCount joins for one identifier inside the window.
+Config.DuplicateSessionCheck = true
+Config.ReconnectLoopCount = 5
+Config.ReconnectLoopWindowSeconds = 300
+
+-- Resources/functions trusted to fire events without suspicion. If the
+-- invoking resource is listed here, honeypot severity drops to info.
+-- Also: players whose framework group appears in TrustedGroups (or whose
+-- configured identifiers match TrustedIdentifiers) are downgraded the same
+-- way for honeypot/money incidents. Staff accounts still get logged at info.
+Config.TrustedResources = {}
+Config.TrustedGroups = { 'god', 'admin', 'superadmin' }
+Config.TrustedIdentifiers = {
+    -- 'license:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+}
+
+-- Watch stops of resources whose name matches these plain substrings, even
+-- if not listed in WatchedResources (logged at info). Catches anti-cheat
+-- resources you forgot to list. Set to {} to disable.
+Config.WatchNamePatterns = { 'anticheat', 'anti-cheat', 'ac-resource' }
+
+-- Also emit every incident as a server event other resources can consume:
+--   RegisterNetEvent/AddEventHandler('blink-companion:incident', function(payload) ... end)
+Config.EmitIncidentEvent = true
+
+Config.Debug = false
+
+```
+
+`fxmanifest.lua`:
+
+```lua
+fx_version 'cerulean'
+game 'gta5'
+
+-- Deliberately neutral metadata: clients can query resource metadata, so
+-- nothing here should advertise what this resource does. Branding lives in
+-- the repo/README, not in fxmanifest.
+description 'Core session utilities.'
+version '1.2.2'
+
+server_scripts {
+    'config.lua',
+    'server/framework.lua',
+    'server/main.lua',
+}
+
+```
+
+`server/framework.lua`:
+
+```lua
+-- Blink Companion by ox0n — framework adapter layer.
+-- WORK IN PROGRESS: results and functionality are not guaranteed.
+--
+-- Goal: the resource works with NO framework (standalone) and enriches its
+-- incidents when one is present — ESX (es_extended), QBCore (qb-core), or
+-- Qbox (qbx_core). Detection is by resource state, re-checked whenever a
+-- framework resource (re)starts, so load order never matters. Every adapter
+-- call is pcall-wrapped: a framework that is absent, still loading, or has a
+-- different export shape degrades to "unknown" instead of erroring.
+--
+-- Adapter contract used by main.lua:
+--   BlinkFramework.name          -> 'standalone' | 'esx' | 'qbcore' | 'qbox'
+--   BlinkFramework.getInfo(src)  -> { framework, job, group } (any may be nil)
+--   BlinkFramework.detect()      -> re-run detection (prints on change)
+
+BlinkFramework = BlinkFramework or { name = 'standalone' }
+local F = BlinkFramework
+local coreObj = nil -- cached QBCore / ESX shared object
+
+local function started(name)
+    local ok, state = pcall(GetResourceState, name)
+    return ok and state == 'started'
+end
+
+local unpackFn = table.unpack or unpack
+
+local function safeCall(fn, ...)
+    local args = { ... }
+    local ok, a, b = pcall(function() return fn(unpackFn(args)) end)
+    if ok then return a, b end
+    return nil
+end
+
+local function esxInfo(src)
+    local obj = coreObj
+    if not obj then
+        obj = safeCall(function() return exports['es_extended']:getSharedObject() end)
+        if obj then coreObj = obj end
+    end
+    local xPlayer = obj and safeCall(obj.GetPlayerFromId, src) or nil
+    if not xPlayer then return { framework = 'esx' } end
+    local job = nil
+    if type(xPlayer.job) == 'table' then job = xPlayer.job.name end
+    return { framework = 'esx', job = job, group = xPlayer.group }
+end
+
+local function qbInfo(src)
+    local qb = coreObj
+    if not qb then
+        qb = safeCall(function() return exports['qb-core']:GetCoreObject() end)
+        if qb then coreObj = qb end
+    end
+    local info = { framework = 'qbcore' }
+    if not qb or not qb.Functions then return info end
+    local player = safeCall(qb.Functions.GetPlayer, src)
+    if player and type(player.PlayerData) == 'table' then
+        if type(player.PlayerData.job) == 'table' then info.job = player.PlayerData.job.name end
+        if type(player.PlayerData.permission) == 'string' then info.group = player.PlayerData.permission end
+    end
+    if not info.group then
+        for _, perm in ipairs({ 'god', 'admin' }) do
+            if safeCall(qb.Functions.HasPermission, src, perm) then
+                info.group = perm
+                break
+            end
+        end
+    end
+    return info
+end
+
+local function qboxInfo(src)
+    local info = { framework = 'qbox' }
+    local player = safeCall(function() return exports.qbx_core:GetPlayer(src) end)
+    if player and type(player.PlayerData) == 'table' then
+        if type(player.PlayerData.job) == 'table' then info.job = player.PlayerData.job.name end
+        if type(player.PlayerData.permission) == 'string' then info.group = player.PlayerData.permission end
+    end
+    if not info.group then
+        local perm = safeCall(function() return exports.qbx_core:GetPermission(src) end)
+        if type(perm) == 'string' then info.group = perm end
+    end
+    return info
+end
+
+function F.detect()
+    local newName = 'standalone'
+    if started('qbx_core') then
+        newName = 'qbox'
+    elseif started('qb-core') then
+        newName = 'qbcore'
+    elseif started('es_extended') then
+        newName = 'esx'
+    end
+    if newName ~= F.name then
+        F.name = newName
+        coreObj = nil
+        print(('[blink-companion] framework detected: %s'):format(newName))
+    end
+    return F.name
+end
+
+function F.getInfo(src)
+    local ok, info = pcall(function()
+        if F.name == 'esx' then return esxInfo(src) end
+        if F.name == 'qbcore' then return qbInfo(src) end
+        if F.name == 'qbox' then return qboxInfo(src) end
+        return { framework = 'standalone' }
+    end)
+    if ok and type(info) == 'table' then return info end
+    return { framework = F.name }
+end
+
+-- Re-detect whenever a framework resource starts (load-order proof), and once
+-- at load for anything already running.
+AddEventHandler('onResourceStart', function(resourceName)
+    if resourceName == 'es_extended' or resourceName == 'qb-core' or resourceName == 'qbx_core' then
+        F.detect()
+    end
+end)
+
+AddEventHandler('onResourceStop', function(resourceName)
+    if resourceName == 'es_extended' or resourceName == 'qb-core' or resourceName == 'qbx_core' then
+        F.detect()
+    end
+end)
+
+F.detect()
+
+```
+
+`server/main.lua`:
+
+```lua
+-- Blink Companion by ox0n — server-side companion for Blink PC-checks.
+-- WORK IN PROGRESS: results and functionality are not guaranteed.
+--
+-- Server-side ground truth Blink cannot see from the client:
+--   * Honeypot events: plausible admin/action event names no legitimate
+--     client fires (per-server suffix). Hits record player, framework info,
+--     identifiers, arguments and the invoking resource. Burst hits escalate.
+--   * Economy anomalies: large/windowed positive money deltas via the
+--     QBCore/Qbox money-change hook (inert without those frameworks).
+--   * Vehicle-creation bursts: spawn-menu shape via entityCreating.
+--   * Resource lifecycle: watched-resource (anti-cheat) stop/start/loop
+--     alerts, plus name-pattern watches for resources you forgot to list.
+--   * Session intelligence: join/drop, duplicate-identifier sessions,
+--     reconnect loops, identifier renames — timestamps correlate with
+--     Blink's client-side timeline.
+--
+-- Everything is log-only by default (Config.HoneypotAction = 'log'),
+-- event-driven with lazy window pruning (no tick loops), framework-optional
+-- (standalone works), and fail-soft per handler.
+
+local RESOURCE_STARTED_AT = os.time()
+local SUFFIX = Config.EventSuffix or 'changeme'
+local suffixAutoRandomized = false
+if SUFFIX == 'change-me-7f3a' and Config.AutoRandomizeSuffix ~= false then
+    -- Fresh master suffix every start: dumped event names from a previous
+    -- session (or another server) never match this run.
+    local seed = ((os.time() % 1000003) * 7919 + math.floor((os.clock() % 1) * 100000)) % 2147483647
+    math.randomseed(seed)
+    local hex = '0123456789abcdef'
+    local gen = ''
+    for _ = 1, 12 do
+        local idx = math.random(1, 16)
+        gen = gen .. hex:sub(idx, idx)
+    end
+    SUFFIX = gen
+    suffixAutoRandomized = true
+end
+
+-- Per-event hash suffix (djb2 over base+master): every honeypot name looks
+-- like an unrelated gameplay event, none share a fingerprintable suffix.
+local function eventHash(base)
+    local h = 5381
+    local s = base .. ':' .. SUFFIX
+    for i = 1, #s do h = ((h * 33) + string.byte(s, i)) % 16777216 end
+    return ('%06x'):format(h)
+end
+
+local sessions = {}          -- [tostring(source)] = { joinedAt, name, license }
+local lastHoneypot = {}      -- ["<source>|<event>"] = os.time()
+local honeypotHits = {}      -- [tostring(source)] = {{t=,},...}
+local burstLoggedAt = {}     -- [tostring(source)] = os.time()
+local moneyWindows = {}      -- [tostring(source)] = {{t=, v=amount},...}
+local moneyLoggedAt = {}     -- [tostring(source).."|single"|"window"] = os.time()
+local vehicleWindows = {}    -- [tostring(source)] = {{t=,},...}
+local vehicleLoggedAt = {}   -- [tostring(source)] = os.time()
+local licenseToSource = {}   -- license value -> tostring(source)
+local lastNameByLicense = {} -- license value -> player name
+local joinTimes = {}         -- license value -> {{t=,},...}
+local reconnectLoggedAt = {} -- license value -> os.time()
+local licenseMetaCount = 0   -- bounded-history guard (see playerConnecting)
+local watchedStartedAt = {}  -- resource name -> os.time()
+local watchedStopTimes = {}  -- resource name -> {{t=,},...}
+local stoppedResources = {}  -- resource name -> true
+
+local seq = 0
+local ring = {} -- last 100 incident payloads for /blinkrecent
+local counts = { total = 0 }
+
+-- --------------------------------------------------------------------- util
+local function truncate(s, maxLen)
+    s = tostring(s)
+    if #s <= maxLen then return s end
+    return s:sub(1, maxLen - 3) .. '...'
+end
+
+local function incidentFileName()
+    return ('incidents-%s.jsonl'):format(os.date('!%Y-%m-%d'))
+end
+
+-- typesOverride: internal tracking (duplicate-session detection) uses the
+-- license identifier regardless of what is written to logs, so owners who
+-- exclude 'license' from Config.LogIdentifierTypes keep the detection
+-- without logging the value.
+local function collectIdentifiers(src, typesOverride)
+    local out = {}
+    local ok, ids = pcall(GetPlayerIdentifiers, src)
+    if not ok or type(ids) ~= 'table' then return out end
+    local wanted = {}
+    for _, t in ipairs(typesOverride or Config.LogIdentifierTypes or {}) do wanted[t] = true end
+    for _, id in ipairs(ids) do
+        local kind, value = tostring(id):match('^([^:]+):(.+)$')
+        if kind and wanted[kind] then out[kind] = value end
+    end
+    return out
+end
+
+local function isTrusted(payload)
+    if payload.invokingResource then
+        for _, name in ipairs(Config.TrustedResources or {}) do
+            if name == payload.invokingResource then return true end
+        end
+    end
+    if payload.frameworkGroup then
+        for _, g in ipairs(Config.TrustedGroups or {}) do
+            if g == payload.frameworkGroup then return true end
+        end
+    end
+    if type(payload.identifiers) == 'table' then
+        for kind, value in pairs(payload.identifiers) do
+            for _, trusted in ipairs(Config.TrustedIdentifiers or {}) do
+                if trusted == (kind .. ':' .. value) then return true end
+            end
+        end
+    end
+    return false
+end
+
+local DOWNGRADE = { critical = 'medium', high = 'info', medium = 'info' }
+
+-- Append {t=now, v=value} to a per-key time queue, prune outside the window,
+-- return the queue. Lazy pruning only runs when the key is touched. The hard
+-- cap keeps a client spamming an event from growing the queue without bound
+-- inside the window.
+local function pushWindow(map, key, value, now, windowSeconds)
+    local q = map[key]
+    if not q then q = {} map[key] = q end
+    q[#q + 1] = { t = now, v = value }
+    while q[1] and (now - q[1].t) > windowSeconds do table.remove(q, 1) end
+    while #q > 500 do table.remove(q, 1) end
+    return q
+end
+
+-- Strip control bytes (newlines etc.) from anything player-controlled going
+-- to the console, so a crafted player name cannot forge log lines.
+local function cleanText(s)
+    return (tostring(s):gsub('[%z\1-\31\127]', '?'))
+end
+
+local function windowSum(q)
+    local sum = 0
+    for _, e in ipairs(q) do sum = sum + (e.v or 0) end
+    return sum
+end
+
+local function serializeArgs(args)
+    local parts = {}
+    for i = 1, math.min(#args, 4) do
+        local v = args[i]
+        local tv = type(v)
+        if tv == 'table' then
+            parts[#parts + 1] = '<table>'
+        elseif tv == 'string' then
+            parts[#parts + 1] = truncate(v, 60)
+        else
+            parts[#parts + 1] = tostring(v)
+        end
+    end
+    return truncate(table.concat(parts, ', '), 220)
+end
+
+-- ------------------------------------------------------------------- output
+local WEBHOOK_COLORS = { info = 5793266, medium = 16098851, high = 15158332, critical = 10038562 }
+
+local function sendWebhook(payload)
+    if not Config.WebhookUrl or Config.WebhookUrl == '' then return end
+    local idLines = {}
+    if type(payload.identifiers) == 'table' then
+        for kind, value in pairs(payload.identifiers) do
+            idLines[#idLines + 1] = kind .. ':' .. value
+        end
+    end
+    local fields = {
+        { name = 'Player', value = truncate(tostring(payload.playerName or '?') .. ' (id ' .. tostring(payload.source) .. ')', 200), inline = true },
+        { name = 'Framework', value = truncate(tostring(payload.framework or '-') .. (payload.job and (' / ' .. payload.job) or '') .. (payload.frameworkGroup and (' / ' .. payload.frameworkGroup) or ''), 200), inline = true },
+        { name = 'Invoking resource', value = truncate(payload.invokingResource or payload.resourceName or '-', 200), inline = true },
+        { name = 'Event', value = truncate(payload.event or '-', 200), inline = true },
+        { name = 'Identifiers', value = truncate(#idLines > 0 and table.concat(idLines, '\n') or '-', 400), inline = false },
+    }
+    if payload.argsPreview and payload.argsPreview ~= '' then
+        fields[#fields + 1] = { name = 'Arguments', value = truncate(payload.argsPreview, 400), inline = false }
+    end
+    local content = nil
+    if payload.severity == 'critical' and Config.WebhookMentionRoleId and Config.WebhookMentionRoleId ~= '' then
+        content = ('<@&%s>'):format(Config.WebhookMentionRoleId)
+    end
+    local body = {
+        username = 'Blink Companion',
+        embeds = {
+            {
+                title = truncate((payload.type or 'incident') .. ' — ' .. (payload.severity or 'info'), 120),
+                description = truncate(payload.message or '', 900),
+                color = WEBHOOK_COLORS[payload.severity] or WEBHOOK_COLORS.info,
+                fields = fields,
+                footer = { text = 'Blink Companion by ox0n (WIP — results not guaranteed) — evidence for staff review, never an auto-ban' },
+            },
+        },
+    }
+    if content then body.content = content end
+    -- Encode INSIDE the pcall: pcall evaluates its arguments first, so an
+    -- encoding failure there would otherwise escape.
+    pcall(function()
+        PerformHttpRequest(Config.WebhookUrl, function() end, 'POST',
+            json.encode(body), { ['Content-Type'] = 'application/json' })
+    end)
+end
+
+local function appendIncident(payload, opts)
+    opts = opts or {}
+    seq = seq + 1
+    payload.schema = 2
+    payload.seq = seq
+    payload.ts = os.time()
+    payload.tsIso = os.date('!%Y-%m-%dT%H:%M:%SZ', payload.ts)
+    payload.server = Config.ServerName
+    payload.resource = GetCurrentResourceName()
+
+    if payload.source ~= nil and BlinkFramework then
+        local fw = BlinkFramework.getInfo(payload.source)
+        payload.framework = fw.framework or BlinkFramework.name
+        payload.job = fw.job
+        payload.frameworkGroup = fw.group
+    end
+
+    if opts.downgradeIfTrusted ~= false and isTrusted(payload) and DOWNGRADE[payload.severity] then
+        payload.severity = DOWNGRADE[payload.severity]
+        payload.trusted = true
+    end
+
+    counts.total = counts.total + 1
+    counts[payload.type] = (counts[payload.type] or 0) + 1
+
+    ring[#ring + 1] = payload
+    if #ring > 100 then table.remove(ring, 1) end
+
+    local fwText = payload.framework and (' framework=' .. cleanText(payload.framework) .. (payload.job and ('/' .. cleanText(payload.job)) or '')) or ''
+    print(('[blink-companion][%s] %s%s | player=%s (id %s) resource=%s event=%s'):format(
+        string.upper(payload.severity or 'info'), payload.type, fwText, cleanText(payload.playerName or '?'),
+        tostring(payload.source), cleanText(payload.invokingResource or payload.resourceName or payload.resource or '-'),
+        cleanText(payload.event or '-')))
+
+    local okLine, line = pcall(json.encode, payload)
+    if not okLine then
+        -- Never let an exotic payload (inf/NaN numbers, cycles via a future
+        -- field) kill the handler: fall back to a minimal safe record.
+        local okFallback, fallback = pcall(json.encode, {
+            schema = 2, seq = seq, ts = payload.ts, tsIso = payload.tsIso,
+            type = payload.type, severity = payload.severity,
+            message = 'incident payload failed JSON encoding; see console line above',
+        })
+        line = okFallback and fallback or nil
+    end
+    pcall(function()
+        if not line then return end
+        local fname = incidentFileName()
+        local existing = LoadResourceFile(GetCurrentResourceName(), fname) or ''
+        if #existing <= (Config.MaxIncidentFileBytes or 1048576) then
+            SaveResourceFile(GetCurrentResourceName(), fname, existing .. line .. '\n')
+        end
+    end)
+
+    sendWebhook(payload)
+
+    if Config.EmitIncidentEvent then
+        local evName = Config.IncidentEventName or 'core:securityIncident'
+        pcall(function() TriggerEvent(evName, payload) end)
+    end
+    return payload
+end
+
+local function playerNameOf(src)
+    local ok, name = pcall(GetPlayerName, src)
+    if ok then return name end
+    return nil
+end
+
+local function takeAction(src)
+    local action = Config.HoneypotAction or 'log'
+    if action == 'log' then return end
+    if action == 'ban' and type(Config.BanPlayer) == 'function' then
+        local ok = pcall(Config.BanPlayer, src, Config.ActionReason)
+        if ok then return end
+        action = 'kick'
+    end
+    if action == 'kick' then
+        pcall(DropPlayer, src, Config.ActionReason)
+    end
+end
+
+-- ---------------------------------------------------------------- honeypots
+-- Deliberately boring names: plausible gameplay/economy events with a
+-- hashed suffix. No product branding, no "admin/sysop" giveaways, and no
+-- shared suffix pattern for a cheat dumping the resource to recognize.
+local HONEYPOT_BASES = {
+    'economy:adjustBalance', 'economy:transferFunds',
+    'inventory:grantItem', 'inventory:removeItem',
+    'jobs:setGrade', 'jobs:setJob',
+    'garage:spawnVehicle', 'garage:deleteVehicle',
+    'medical:treatPlayer', 'medical:revivePlayer',
+    'player:setGroup', 'player:healPlayer',
+    'player:teleportTo', 'player:freezePlayer',
+    'world:spawnPed', 'world:removeEntity',
+    'interaction:giveItem', 'interaction:giveCash',
+}
+
+for _, base in ipairs(HONEYPOT_BASES) do
+    local eventName = base .. ':' .. eventHash(base)
+    RegisterNetEvent(eventName)
+    AddEventHandler(eventName, function(...)
+        local src = source
+        local now = os.time()
+        local key = tostring(src) .. '|' .. eventName
+        counts.honeypots = (counts.honeypots or 0) + 1
+        local throttled = (lastHoneypot[key] and (now - lastHoneypot[key]) < (Config.HoneypotThrottleSeconds or 10)) or false
+        lastHoneypot[key] = now
+
+        -- Burst tracking runs even when the single-hit log is throttled.
+        local hits = pushWindow(honeypotHits, tostring(src), 1, now, Config.HoneypotBurstWindowSeconds or 60)
+        if #hits >= (Config.HoneypotBurstCount or 5) and not (burstLoggedAt[tostring(src)] and (now - burstLoggedAt[tostring(src)]) < 300) then
+            burstLoggedAt[tostring(src)] = now
+            appendIncident({
+                type = 'honeypot_burst',
+                severity = 'critical',
+                source = src,
+                playerName = playerNameOf(src),
+                identifiers = collectIdentifiers(src),
+                event = eventName,
+                hitsInWindow = #hits,
+                message = ('%d honeypot hits in %ds — systematic event probing/firing.'):format(#hits, Config.HoneypotBurstWindowSeconds or 60),
+            })
+        end
+        if throttled then return end
+
+        local invoking = nil
+        local okInv, res = pcall(GetInvokingResource)
+        if okInv then invoking = res end
+
+        appendIncident({
+            type = 'honeypot',
+            severity = 'high',
+            source = src,
+            playerName = playerNameOf(src),
+            identifiers = collectIdentifiers(src),
+            event = eventName,
+            invokingResource = invoking,
+            argsPreview = Config.LogHoneypotArgs and serializeArgs({ ... }) or nil,
+            message = 'Honeypot event fired by client (no legitimate resource fires this).',
+        })
+        takeAction(src)
+    end)
+end
+
+-- ------------------------------------------------------------ money anomalies
+-- QBCore/Qbox fire these server-internally with the player id as first arg.
+-- Registered unconditionally: never firing is harmless without the framework.
+local function onMoneyChange(srcArg, moneyType, amount, reason)
+    -- Spoof guard: QBCore/Qbox fire this server-internally with the player id
+    -- as first arg, but a client can also trigger the net event directly and
+    -- name a VICTIM. When the event originates from a client, FiveM sets the
+    -- global `source` to that client — only trust the call if it names
+    -- itself. Server-internal calls have no client source and fall back to
+    -- the explicit arg.
+    local globalSrc = tonumber(source)
+    local argSrc = tonumber(srcArg)
+    if globalSrc and globalSrc > 0 and argSrc ~= globalSrc then return end
+    local src = (globalSrc and globalSrc > 0) and globalSrc or argSrc
+    if not src or not playerNameOf(src) then return end
+    local value = tonumber(amount) or 0
+    -- Reject NaN (comparisons are all false, would poison window sums and
+    -- JSON) and infinities a client can smuggle in a msgpack double.
+    if value ~= value or value == math.huge or value == -math.huge then return end
+    if value <= 0 then return end
+    local now = os.time()
+    local srcKey = tostring(src)
+    local window = pushWindow(moneyWindows, srcKey, value, now, Config.MoneyWindowSeconds or 60)
+
+    local function maybeLog(kind, severity, message, extra)
+        local mkey = srcKey .. '|' .. kind
+        if moneyLoggedAt[mkey] and (now - moneyLoggedAt[mkey]) < 60 then return end
+        moneyLoggedAt[mkey] = now
+        local invoking = nil
+        if globalSrc and globalSrc > 0 then
+            local okInv, res = pcall(GetInvokingResource)
+            if okInv then invoking = res end
+        end
+        local payload = {
+            type = 'money_anomaly',
+            severity = severity,
+            source = src,
+            playerName = playerNameOf(src),
+            invokingResource = invoking,
+            identifiers = collectIdentifiers(src),
+            moneyType = tostring(moneyType),
+            amount = value,
+            reason = reason and truncate(tostring(reason), 120) or nil,
+            windowSum = windowSum(window),
+            message = message,
+        }
+        for k, v in pairs(extra or {}) do payload[k] = v end
+        appendIncident(payload)
+    end
+
+    local large = Config.LargeMoneyDelta or 0
+    local windowThreshold = Config.MoneyWindowThreshold or 0
+    if large > 0 and value >= large then
+        maybeLog('single', 'medium', ('Single positive money delta +%s (%s).'):format(tostring(value), tostring(moneyType)))
+    elseif windowThreshold > 0 and windowSum(window) >= windowThreshold then
+        maybeLog('window', 'medium', ('Positive money window sum +%s in %ds (%s).'):format(
+            tostring(windowSum(window)), Config.MoneyWindowSeconds or 60, tostring(moneyType)))
+    end
+end
+
+RegisterNetEvent('QBCore:Server:OnMoneyChange')
+AddEventHandler('QBCore:Server:OnMoneyChange', onMoneyChange)
+RegisterNetEvent('qbx_core:server:onMoneyChange')
+AddEventHandler('qbx_core:server:onMoneyChange', onMoneyChange)
+
+-- ------------------------------------------------------------ vehicle bursts
+AddEventHandler('entityCreating', function(entity)
+    local src = tonumber(source)
+    if not src or src <= 0 then return end
+    local ok, etype = pcall(GetEntityType, entity)
+    if not ok or etype ~= 2 then return end -- vehicles only
+    local now = os.time()
+    local srcKey = tostring(src)
+    local q = pushWindow(vehicleWindows, srcKey, 1, now, Config.VehicleBurstWindowSeconds or 60)
+    local threshold = Config.VehicleBurstThreshold or 10
+    if #q < threshold then return end
+    if vehicleLoggedAt[srcKey] and (now - vehicleLoggedAt[srcKey]) < 120 then return end
+    vehicleLoggedAt[srcKey] = now
+    appendIncident({
+        type = 'vehicle_burst',
+        severity = 'medium',
+        source = src,
+        playerName = playerNameOf(src),
+        identifiers = collectIdentifiers(src),
+        creationsInWindow = #q,
+        message = ('%d player-created vehicles in %ds — spawn-menu shape (ambient/server vehicles ignored).'):format(
+            #q, Config.VehicleBurstWindowSeconds or 60),
+    })
+end)
+
+-- ------------------------------------------------------------ resource watch
+local function isWatchedExact(resourceName)
+    for _, name in ipairs(Config.WatchedResources or {}) do
+        if name == resourceName then return true end
+    end
+    return false
+end
+
+local function matchesWatchPattern(resourceName)
+    local low = string.lower(resourceName)
+    for _, pat in ipairs(Config.WatchNamePatterns or {}) do
+        if string.find(low, string.lower(pat), 1, true) then return true end
+    end
+    return false
+end
+
+-- ------------------------------------------------------- self restart-gap
+-- A tiny state file lets the NEXT start tell "clean restart" apart from
+-- "this resource was stopped/crashed without stopping cleanly" (e.g. by an
+-- exploit in another resource). Best-effort: a hard crash looks identical,
+-- hence the wording below.
+local STATE_FILE = 'state.json'
+
+local function readState()
+    local raw = nil
+    local okRaw, loaded = pcall(LoadResourceFile, GetCurrentResourceName(), STATE_FILE)
+    if okRaw then raw = loaded end
+    if not raw then return nil end
+    local ok, decoded = pcall(json.decode, raw)
+    if ok and type(decoded) == 'table' then return decoded end
+    return nil
+end
+
+local function writeState(state)
+    pcall(function()
+        SaveResourceFile(GetCurrentResourceName(), STATE_FILE, json.encode(state))
+    end)
+end
+
+AddEventHandler('onResourceStop', function(resourceName)
+    local now = os.time()
+    if resourceName == GetCurrentResourceName() then
+        local prev = readState()
+        writeState({
+            startedAt = prev and prev.startedAt or now,
+            stoppedAt = now,
+            cleanShutdown = true,
+            version = '1.2.0',
+        })
+        return
+    end
+    stoppedResources[resourceName] = true
+    if isWatchedExact(resourceName) then
+        local startedAt = watchedStartedAt[resourceName]
+        local rapid = startedAt and (now - startedAt) < 120
+        appendIncident({
+            type = 'resource_stop',
+            severity = 'high',
+            resourceName = resourceName,
+            uptimeSeconds = startedAt and (now - startedAt) or nil,
+            message = 'Watched resource stopped' .. (rapid and ' shortly after starting' or '') ..
+                '. If this was not a planned restart, investigate immediately (cheaters stop anti-cheat resources).',
+        })
+        local stops = pushWindow(watchedStopTimes, resourceName, 1, now, 600)
+        if #stops >= 3 then
+            appendIncident({
+                type = 'resource_stop_loop',
+                severity = 'high',
+                resourceName = resourceName,
+                stopsInWindow = #stops,
+                message = ('Watched resource stopped %d times in 10 minutes — stop/restart loop.'):format(#stops),
+            })
+        end
+    elseif matchesWatchPattern(resourceName) then
+        appendIncident({
+            type = 'resource_stop',
+            severity = 'info',
+            resourceName = resourceName,
+            patternMatch = true,
+            message = 'Resource matching a watch pattern stopped (not in WatchedResources — consider adding it).',
+        })
+    end
+end)
+
+AddEventHandler('onResourceStart', function(resourceName)
+    local now = os.time()
+    if resourceName == GetCurrentResourceName() then
+        watchedStartedAt[resourceName] = now
+        local prevState = readState()
+        writeState({ startedAt = now, cleanShutdown = false, version = '1.2.0' })
+        print(('[blink-companion] started v1.2.0 (framework=%s, action=%s, watched=%d). Incidents -> %s + console.'):format(
+            BlinkFramework and BlinkFramework.name or 'standalone',
+            Config.HoneypotAction or 'log', #(Config.WatchedResources or {}), incidentFileName()))
+        if suffixAutoRandomized then
+            print('[blink-companion] EventSuffix left at default: auto-randomized for this run. Set Config.EventSuffix to pin stable names.')
+        end
+        local prevStartedAt = prevState and tonumber(prevState.startedAt) or nil
+        if prevState and not prevState.cleanShutdown and prevStartedAt and (now - prevStartedAt) > 120 then
+            appendIncident({
+                type = 'companion_restart_gap',
+                severity = 'medium',
+                previousStartedAt = prevStartedAt,
+                gapSeconds = now - prevStartedAt,
+                message = 'Companion restarted without a clean-stop record — it may have been stopped externally or the server crashed. Check what changed around that window.',
+            }, { downgradeIfTrusted = false })
+        end
+        return
+    end
+    if isWatchedExact(resourceName) then
+        watchedStartedAt[resourceName] = now
+        local wasStopped = stoppedResources[resourceName]
+        stoppedResources[resourceName] = nil
+        appendIncident({
+            type = 'resource_start',
+            severity = 'info',
+            resourceName = resourceName,
+            afterStop = wasStopped or nil,
+            message = 'Watched resource started' .. (wasStopped and ' (after a stop — restart?)' or '') .. '.',
+        })
+    elseif matchesWatchPattern(resourceName) and stoppedResources[resourceName] then
+        stoppedResources[resourceName] = nil
+        appendIncident({
+            type = 'resource_start',
+            severity = 'info',
+            resourceName = resourceName,
+            patternMatch = true,
+            afterStop = true,
+            message = 'Pattern-matched resource restarted after a stop.',
+        })
+    end
+end)
+
+-- ------------------------------------------------------------------- sessions
+AddEventHandler('playerConnecting', function(playerName)
+    local src = source
+    local srcKey = tostring(src)
+    local now = os.time()
+    local identifiers = collectIdentifiers(src)
+    local license = collectIdentifiers(src, { 'license' }).license
+    sessions[srcKey] = { joinedAt = now, name = playerName, license = license }
+
+    if license then
+        -- Bound the forever-growing per-license history maps: on a public
+        -- server every unique license would otherwise accumulate forever.
+        -- Past 10k known licenses, forget rename/reconnect history (live
+        -- duplicate-session tracking in licenseToSource is unaffected).
+        if not lastNameByLicense[license] then
+            licenseMetaCount = licenseMetaCount + 1
+            if licenseMetaCount > 10000 then
+                lastNameByLicense = {}
+                joinTimes = {}
+                reconnectLoggedAt = {}
+                licenseMetaCount = 1
+            end
+        end
+        -- Duplicate live session on the same primary identifier.
+        if Config.DuplicateSessionCheck and licenseToSource[license] and licenseToSource[license] ~= srcKey then
+            appendIncident({
+                type = 'duplicate_session',
+                severity = 'medium',
+                source = src,
+                playerName = playerName,
+                identifiers = identifiers,
+                otherSource = tonumber(licenseToSource[license]),
+                message = 'Same license identifier connected from two player ids at once.',
+            })
+        end
+        licenseToSource[license] = srcKey
+
+        -- Rename tracking (same license, new name).
+        local prevName = lastNameByLicense[license]
+        if prevName and prevName ~= playerName then
+            appendIncident({
+                type = 'session_rename',
+                severity = 'info',
+                source = src,
+                playerName = playerName,
+                identifiers = identifiers,
+                previousName = prevName,
+                message = 'Player name changed for this license since a previous session.',
+            })
+        end
+        lastNameByLicense[license] = playerName
+
+        -- Reconnect loop.
+        local joins = pushWindow(joinTimes, license, 1, now, Config.ReconnectLoopWindowSeconds or 300)
+        if #joins >= (Config.ReconnectLoopCount or 5)
+            and not (reconnectLoggedAt[license] and (now - reconnectLoggedAt[license]) < 300) then
+            reconnectLoggedAt[license] = now
+            appendIncident({
+                type = 'reconnect_loop',
+                severity = 'medium',
+                source = src,
+                playerName = playerName,
+                identifiers = identifiers,
+                joinsInWindow = #joins,
+                message = ('%d joins for one license in %ds — reconnect loop shape.'):format(
+                    #joins, Config.ReconnectLoopWindowSeconds or 300),
+            })
+        end
+    end
+
+    if Config.LogSessions then
+        appendIncident({
+            type = 'session_join',
+            severity = 'info',
+            source = src,
+            playerName = playerName,
+            identifiers = identifiers,
+            message = 'Player connecting.',
+        }, { downgradeIfTrusted = false })
+    end
+end)
+
+-- Per-source state cleanup so long-running servers don't accumulate stale
+-- entries for every player id that ever connected.
+local function cleanupSourceState(srcKey)
+    honeypotHits[srcKey] = nil
+    burstLoggedAt[srcKey] = nil
+    moneyWindows[srcKey] = nil
+    vehicleWindows[srcKey] = nil
+    vehicleLoggedAt[srcKey] = nil
+    for _, base in ipairs(HONEYPOT_BASES) do
+        lastHoneypot[srcKey .. '|' .. base .. ':' .. eventHash(base)] = nil
+    end
+    for k in pairs(moneyLoggedAt) do
+        if k:sub(1, #srcKey + 1) == srcKey .. '|' then moneyLoggedAt[k] = nil end
+    end
+end
+
+AddEventHandler('playerDropped', function(reason)
+    local src = source
+    local srcKey = tostring(src)
+    local session = sessions[srcKey]
+    sessions[srcKey] = nil
+    cleanupSourceState(srcKey)
+    if session and session.license and licenseToSource[session.license] == srcKey then
+        licenseToSource[session.license] = nil
+    end
+    if Config.LogSessions then
+        local identifiers = collectIdentifiers(src)
+        local logsLicense = false
+        for _, t in ipairs(Config.LogIdentifierTypes or {}) do
+            if t == 'license' then logsLicense = true end
+        end
+        if logsLicense and session and session.license and not identifiers.license then
+            identifiers.license = session.license
+        end
+        appendIncident({
+            type = 'session_drop',
+            severity = 'info',
+            source = src,
+            playerName = session and session.name or playerNameOf(src),
+            identifiers = identifiers,
+            durationSeconds = session and (os.time() - session.joinedAt) or nil,
+            message = 'Player dropped: ' .. tostring(reason),
+        }, { downgradeIfTrusted = false })
+    end
+end)
+
+-- -------------------------------------------------------------------- status
+local function chatOrPrint(src, text)
+    print(text)
+    if src and src > 0 then
+        pcall(TriggerClientEvent, 'chat:addMessage', src, { args = { '[blink-companion]', text } })
+    end
+end
+
+RegisterCommand('sessionstatus', function(src)
+    local active = 0
+    for _ in pairs(sessions) do active = active + 1 end
+    chatOrPrint(src, ('[blink-companion] framework=%s uptime=%ds incidents=%d (honeypots=%d) activeSessions=%d watched=%d file=%s'):format(
+        BlinkFramework and BlinkFramework.name or 'standalone', os.time() - RESOURCE_STARTED_AT,
+        counts.total, counts.honeypots or 0, active, #(Config.WatchedResources or {}), incidentFileName()))
+end, true)
+
+RegisterCommand('sessionrecent', function(src, args)
+    local n = tonumber(args and args[1]) or 5
+    if n < 1 then n = 1 elseif n > 20 then n = 20 end
+    local startIdx = math.max(1, #ring - n + 1)
+    if #ring == 0 then
+        chatOrPrint(src, '[blink-companion] no incidents yet this resource uptime.')
+        return
+    end
+    for i = startIdx, #ring do
+        local p = ring[i]
+        chatOrPrint(src, ('#%d [%s] %s player=%s (id %s) %s'):format(
+            p.seq or i, string.upper(p.severity or 'info'), p.type or '?',
+            p.playerName or p.resourceName or '?', tostring(p.source), truncate(p.message or '', 140)))
+    end
+end, true)
+
+```
+
+`tests/mock_runtime.py`:
+
+```py
+"""Mock FiveM runtime tests for Blink Companion (python/lupa).
+Loads the real config/framework/main Lua with stubbed FiveM natives and
+exercises handlers. Run: pip install lupa && python tests/mock_runtime.py
+"""
+import os
+import sys
+
+from lupa import LuaRuntime
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+lua = LuaRuntime(unpack_returned_tuples=True)
+
+events, handlers, files, printed, commands = {}, {}, {}, [], {}
+
+
+def add_handler(name, fn):
+    handlers.setdefault(name, []).append(fn)
+
+
+lua.globals().RegisterNetEvent = lambda name: events.update({name: True})
+lua.globals().AddEventHandler = add_handler
+lua.globals().SaveResourceFile = lambda res, fname, content: files.update({fname: content}) or True
+lua.globals().LoadResourceFile = lambda res, fname: files.get(fname)
+lua.globals().GetCurrentResourceName = lambda: "blink-companion"
+lua.globals().GetPlayerName = lambda src: "TestPlayer" if src else None
+lua.globals().GetPlayerIdentifiers = lambda src: lua.table_from(
+    ["license:abc123", "discord:999", "steam:1100001", "ip:1.2.3.4"])
+lua.globals().GetInvokingResource = lambda: "some-menu-resource"
+lua.globals().GetResourceState = lambda name: "stopped"
+lua.globals().GetEntityType = lambda entity: 2
+lua.globals().DropPlayer = lambda src, reason: printed.append(f"KICK {src} {reason}")
+lua.globals().RegisterCommand = lambda name, fn, restricted: commands.update({name: fn})
+lua.globals().TriggerClientEvent = lambda *a: None
+lua.globals().PerformHttpRequest = lambda *a: None
+lua.globals().TriggerEvent = lambda *a: printed.append("EVENT " + str(a[0]))
+
+
+def _json_encode(table):
+    import json as _json
+
+    def conv(v):
+        if hasattr(v, "items"):
+            return {str(k): conv(val) for k, val in v.items()}
+        if isinstance(v, (list, tuple)):
+            return [conv(x) for x in v]
+        return v
+
+    return _json.dumps(conv(table), default=str)
+
+
+def _json_decode(raw):
+    import json as _j
+
+    def conv(v):
+        if isinstance(v, dict):
+            return lua.table_from({k: conv(x) for k, x in v.items()})
+        if isinstance(v, list):
+            return lua.table_from([conv(x) for x in v])
+        return v
+
+    return conv(_j.loads(raw))
+
+
+lua.globals()._enc = _json_encode
+lua.globals()._dec = _json_decode
+lua.execute("json = { encode = _enc, decode = _dec }")
+lua.execute("""
+_printed = {}
+function print(...)
+  local parts = {}
+  for i = 1, select('#', ...) do parts[#parts+1] = tostring(select(i, ...)) end
+  _printed[#_printed+1] = table.concat(parts, ' ')
+end
+function _printed_text() return table.concat(_printed, '\\n') end
+""")
+
+for f in ("config.lua", "server/framework.lua", "server/main.lua"):
+    with open(os.path.join(ROOT, *f.split("/")), encoding="utf-8") as fh:
+        lua.execute(fh.read())
+
+fails = []
+
+
+def check(cond, label):
+    print(("PASS " if cond else "FAIL ") + label)
+    if not cond:
+        fails.append(label)
+
+
+def content():
+    return "\n".join(v for k, v in files.items() if k.startswith("incidents"))
+
+
+C = lua.globals().Config
+
+
+def ev(prefix):
+    hits = [k for k in events if k.startswith(prefix + ":")]
+    assert hits, f"no event for {prefix}"
+    return hits[0]
+
+
+check(lua.globals().BlinkFramework.name == "standalone", "standalone framework detected (no cores present)")
+check(ev("economy:adjustBalance") != ev("garage:spawnVehicle"), "per-event hashed suffixes differ")
+check(all("blink" not in k.lower() and "sysop" not in k.lower() for k in events), "no branded/obvious event names")
+
+# honeypot (+args capture, invoking resource, identifier filtering)
+lua.globals().source = 7
+handlers[ev("medical:treatPlayer")][0](42, "someone")
+c = content()
+check('"type": "honeypot"' in c, "honeypot incident")
+check("some-menu-resource" in c, "invoking resource recorded")
+check("42" in c and "someone" in c, "args preview logged")
+check("1100001" not in c and "1.2.3.4" not in c, "steam/ip filtered")
+check('"schema": 2' in c, "schema v2")
+
+# burst (separate player, throttle off, count=3)
+C.HoneypotThrottleSeconds = 0
+C.HoneypotBurstCount = 3
+lua.globals().source = 9
+for evname in ("economy:adjustBalance", "garage:spawnVehicle", "jobs:setGrade"):
+    handlers[ev(evname)][0]()
+check('"type": "honeypot_burst"' in content(), "burst escalates to critical incident")
+
+# money anomaly via QB hook name
+lua.globals().source = 7
+handlers["QBCore:Server:OnMoneyChange"][0](7, "cash", 300000, "test-reason")
+check('"type": "money_anomaly"' in content(), "large money delta logged")
+handlers["QBCore:Server:OnMoneyChange"][0](7, "cash", 10, "tip")
+check(content().count("money_anomaly") == 1, "small money delta not logged")
+
+# vehicle burst (10 creations)
+lua.globals().source = 11
+for _ in range(10):
+    handlers["entityCreating"][0](1234)
+check('"type": "vehicle_burst"' in content(), "vehicle burst logged at threshold")
+
+# sessions: join, duplicate license, rename, drop
+lua.globals().source = 21
+handlers["playerConnecting"][0]("Alice")
+lua.globals().source = 22
+handlers["playerConnecting"][0]("Alice")
+check('"type": "duplicate_session"' in content(), "duplicate license session flagged")
+handlers["playerConnecting"][0]("Alice2")
+check('"type": "session_rename"' in content(), "rename flagged")
+lua.globals().source = 22
+handlers["playerDropped"][0]("left")
+check('"type": "session_drop"' in content(), "drop logged")
+
+# resource watch loop
+C.WatchedResources = lua.table_from({"screenshot-basic"})
+lua.globals().Config.WatchedResources = C.WatchedResources
+for _ in range(3):
+    # Fire ALL handlers like FiveM does (framework.lua registers its own too).
+    for _fn in handlers["onResourceStop"]:
+        _fn("screenshot-basic")
+    for _fn in handlers["onResourceStart"]:
+        _fn("screenshot-basic")
+check('"type": "resource_stop_loop"' in content(), "stop loop flagged")
+
+# sessionstatus / sessionrecent (generic command names)
+check("blinkstatus" not in commands and "blinkrecent" not in commands, "no branded command names")
+commands["sessionstatus"](0)
+check("framework=standalone" in lua.globals()._printed_text(), "sessionstatus reports framework")
+commands["sessionrecent"](0, lua.table_from(["3"]))
+check("#" in lua.globals()._printed_text(), "blinkrecent prints incidents")
+
+# trusted downgrade: honeypot from trusted license becomes info severity
+C.TrustedIdentifiers = lua.table_from(["license:abc123"])
+lua.globals().source = 31
+handlers[ev("interaction:giveCash")][0]()
+check('"severity": "info"' in content() and content().count('"type": "honeypot"') >= 2, "trusted incident downgraded")
+
+# integration event emitted (generic name)
+check(any(p.startswith("EVENT core:securityIncident") for p in printed), "incident event emitted")
+
+# restart-gap self detection: unclean old state -> incident; clean -> none
+import json as _json
+import time as _time
+
+files["state.json"] = _json.dumps({"startedAt": int(_time.time()) - 3600, "cleanShutdown": True})
+for fn in handlers.get("onResourceStart", []):
+    try:
+        fn("blink-companion")
+    except Exception:
+        pass
+check('"type": "companion_restart_gap"' not in content(), "clean restart does not flag gap")
+
+files["state.json"] = _json.dumps({"startedAt": int(_time.time()) - 3600, "cleanShutdown": False})
+for fn in handlers.get("onResourceStart", []):
+    try:
+        fn("blink-companion")
+    except Exception:
+        pass
+check('"type": "companion_restart_gap"' in content(), "unclean restart gap flagged")
+
+# money spoof guard: client (source=99) naming victim 7 must be ignored
+lua.globals().source = 99
+before = content().count("money_anomaly")
+handlers["QBCore:Server:OnMoneyChange"][0](7, "cash", 999999, "spoofed")
+check(content().count("money_anomaly") == before, "spoofed money target ignored")
+
+print("incident lines:", content().count("\n"))
+print("\nRESULT:", "ALL PASS" if not fails else f"{len(fails)} FAILURES: {fails}")
+sys.exit(1 if fails else 0)
+
+```
