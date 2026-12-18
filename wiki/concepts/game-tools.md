@@ -9,7 +9,8 @@ sources:
   - wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md
   - wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md
   - wiki/sources/descriptions/Tinkes-Productions__Zazam.md
-updated: 2026-12-16
+  - wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md
+updated: 2026-12-18
 confidence: medium
 ---
 
@@ -42,3 +43,4 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   [[entities/gta-vi-ps5-patches | GTA VI PS5 Patches]]: Curated library of PS Patch System XML definitions for GTA VI (PPSA38500) on PS5, enabling byte-level edits and inline x86-64 opcode payloads (e.g., FPS unlock, cheat-session fixes). (source: wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md)
 *   [[entities/starocean101-grand-theft-auto-6-game-save-editor- | GTA 6 Save Editor]]: A web-based save editor utilizing HTML, JavaScript, and Python to modify various in-game data (cars, cheats, items, and weapons) for Grand Theft Auto VI (PS5) saves. (source: wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md)
 *   [[entities/zazam | Zazam]]: An open-source, one-click game trainer and memory modification tool written in Rust/Tauri that injects BepInEx plugins for Unity titles and performs external memory editing for other engines. (source: wiki/sources/descriptions/Tinkes-Productions__Zazam.md)
+*   [[entities/trainer-lab | Trainer Lab]]: An open-source Windows game trainer and memory editor built with Rust, Tauri, TypeScript, and React that performs external memory operations (scans, pointer chains, AOB scans, freezing) without administrator privileges, integrating platform checks (Steam, Epic, GOG) to avoid anti-cheat attach. (source: wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md)

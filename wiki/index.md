@@ -4390,6 +4390,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [traccar-geocoder](entities/traccar-geocoder.md) — self-hosted OSM reverse geocoder (Rust + C++ PBF; Game Network / Location)
 - [Traktor](entities/traktor.md) — modular C++ Vulkan/DX11/Metal engine + editor; Lua/Bullet/Jolt; P2P replication; Avalanche asset server; editor MCP; full-source engine internals for security researchers; shipped commercial titles (apistol78; Game Engine / source)
 - [tracee](entities/tracee.md) — Linux/Android runtime security + forensics via eBPF (Go; kernel telemetry + behavioral detections; K8s/container paths; Aqua Security)
+- [Trainer Lab](entities/trainer-lab.md) — Rust/Tauri Windows game trainer and memory editor; performs external memory operations (scans, pointer chains, AOB scans, freezing) without admin privileges; Steam/Epic/GOG integration to avoid anti-cheat attach; single-player focus (pcostabuxeda-crypto; cheat / trainer)
 - [TrickyStore](entities/trickystore.md) — Android key-attestation cert-chain module (per-app config, SPL spoof; 5ec1cff + beakthoven rewrite; cheat / HWID research)
 - [Triton](entities/triton.md) — dynamic binary analysis library (symbolic exec, taint analysis, SMT simplification; x86/x64/ARM/AArch64/RISC-V; LLVM/Z3 lift; Z3/Bitwuzla; C++/Python; JonathanSalwan; DBA RE automation)
 - [triton-bn](entities/triton-bn.md) — Binary Ninja Triton DBA plugin scaffold (symbolic exec / lifting base; ergrelet; Cheat Binary Ninja Plugins)
