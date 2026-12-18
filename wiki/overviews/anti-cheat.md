@@ -49,7 +49,8 @@ sources:
   - wiki/sources/descriptions/5evenTeam__phalanx.md
   - wiki/sources/descriptions/28errors__tick64.md
   - wiki/sources/descriptions/djjrip__anti-cheat-sdk.md
-updated: 2026-12-17
+  - wiki/sources/descriptions/pharos-off__EpicGames-API.md
+updated: 2026-12-18
 confidence: high
 ---
 
@@ -77,6 +78,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Battlefield 6 Cheat**: This cheat is designed for Battlefield 6 and requires a loaded driver for proper functionality, indicating potential anti-cheat bypass mechanisms. [[megaphistrainer-battlefield-6-cheat-download]] (source: wiki/sources/descriptions/Megaphistrainer__battlefield-6-cheat-download.md)
 *   **AI Anti-cheat for Osu!:** AI models that detect cheaters in rhythm games like osu! by analyzing replay files, utilizing Bi-LSTM models for high accuracy. (source: [[hyperastro-osuvendetta]])
 *   **Server-Side AI Anti-Cheat:** Running machine learning models (e.g., CNNs, boosted trees) on the server to analyze player trajectories, coordinates, and view angles from demo files or tick-by-tick network streams without a client-side agent. For example, [[tick64]] processes 64-tick CS2 gameplay recordings and performs ray-casting visibility checks to identify aimbots and wallhacks (source: wiki/sources/descriptions/28errors__tick64.md).
+*   **Server-Side Heuristics and Telemetry Auditing:** Auditing game state and match statistics on the server side using custom metrics and rule-based evaluation. For example, [[epicgames-api]] is a provider-neutral Node.js reference mock API and interactive dashboard featuring customizable heuristic scoring algorithms that evaluate player match statistics—including action rates, hit ratios, and headshot accuracy—to compute suspicious activity scores and flag anomalous telemetry behaviors for manual review (source: wiki/sources/descriptions/pharos-off__EpicGames-API.md).
 
 ## Protection Techniques
 *   **Anti-Cheat Safe AI Tools**: Tools like HUDmind are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe.
