@@ -2751,6 +2751,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/JPShag/DMA-FW-Guide-2.0 [Guide]
 - https://github.com/Silverr12/DMA-CFW-Guide [Guide to building custom/modified DMA attack firmware based on pcileech-fpga]
 - https://github.com/SettlementBison/EAC-Individual-DMA-Firmware-2026 [Private DMA firmware for Easy Anti-Cheat (EAC) firmware]
+- https://github.com/mooser1337/PCILeech-Free-DMA-Firmware [Free custom DMA firmware for Intel X710 10GBASE-T Ethernet controllers, designed to bypass Easy Anti-Cheat and BattlEye with full PCIe emulation]
 
 - https://github.com/16SalomonArs/Pcileech-DMA-Firmware-Guide [Windows-first guide to building custom PCILeech FPGA DMA firmware (donor analysis, BAR/TLP, Vivado)]
 - https://github.com/Rakeshmonkee/DMA [Guide]
