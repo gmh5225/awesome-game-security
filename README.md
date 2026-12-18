@@ -4638,6 +4638,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ComptrollerFaucets/dandys-world-helper-2026 [Undetected cheat for Dandy's World (Roblox) with auto-farming, ESP, and anti-AFK.]
 - https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
 - https://github.com/rebroin111/KazyalCheat.roblox.visuals [A Lua cheat script for Block PVP on Roblox, compatible with executors like Delta, featuring AimLock, TriggerBot, ESP, hitboxes, and an in-game radar]
+- https://github.com/SynapticASYNC/Patchdonis [A Luau script proof-of-concept that disables the Adonis anti-cheat and its punishment capabilities in Roblox games.]
 
 ## Anti Cheat
 > Guide
@@ -5460,6 +5461,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/eysang-blip/pubg-match-pipeline [Python pipeline ingesting PUBG official match API data into SQLite, running nine automated quality checks, and SQL-driven extraction of cheat-review candidates]
 - https://github.com/Remus3/Lanternlight [Anti-cheat-safe Mistfall Hunter companion that derives game state only from logs, saves, and passive screen capture—no process memory, injection, or hooks]
 - https://github.com/Mlovo/HuntOpenHighlights [AC-safe Hunt: Showdown highlight recorder using NVIDIA MessageBus IPC and GPU encoders—no injection, hooks, or input emulation]
+- https://github.com/pharos-off/EpicGames-API [A provider-neutral Node.js mock API server featuring a dashboard, gameplay telemetry simulation, and customizable anti-cheat heuristic scoring algorithms.]
 
 > Detection:Hook
 - https://github.com/hasherezade/pe-sieve
