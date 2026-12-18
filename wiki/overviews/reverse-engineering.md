@@ -22,6 +22,7 @@ sources:
   - wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md
   - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
   - wiki/sources/descriptions/19h__ida-codedump.md
+  - wiki/sources/descriptions/jamilahmed2__ida-agent.md
 updated: 2026-12-18
 confidence: medium
 ---
@@ -77,6 +78,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[flirt-loader]]: A Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
     *   [[ida-leftovers]]: An IDAPython plugin for IDA Pro 9.5+ designed to identify unreferenced functions, unreferenced data, loose instructions, and code with no execution path in binary databases for retro game reverse engineering. (source: wiki/sources/descriptions/lab313ru__ida_leftovers.md)
     *   [[ida-codedump]]: An IDA Pro and Hex-Rays plugin and headless CLI tool to export decompiled functions, types, call graphs, and argument provenance tracking, enabling analysis porting across database builds. (source: wiki/sources/descriptions/19h__ida-codedump.md)
+    *   [[ida-agent]]: A dockable chat window plugin for the IDA Pro disassembler that integrates an interactive AI agent powered by Pydantic AI with database control tools for automated binary analysis. (source: wiki/sources/descriptions/jamilahmed2__ida-agent.md)
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
     *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
     *   [[ai-reverse-engineering-toolkit]]: An AI-assisted reverse engineering toolkit and agent workflow collection that automates binary analysis, format migration, and decompilation while preventing LLM hallucinations via a structured evidence ledger. (source: wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md)
