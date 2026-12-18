@@ -1,0 +1,4696 @@
+Project Path: arc_848488489-ff_Nopp-AntiCheat_bdy06529
+
+Source Tree:
+
+```txt
+arc_848488489-ff_Nopp-AntiCheat_bdy06529
+├── LICENSE
+├── README.md
+├── README.zh-CN.md
+├── build.gradle
+├── settings.gradle
+└── src
+    └── main
+        ├── java
+        │   └── net
+        │       └── nopp
+        │           └── ac
+        │               ├── Nopp.java
+        │               ├── NoppPlugin.java
+        │               ├── check
+        │               │   ├── Check.java
+        │               │   ├── CheckRegistry.java
+        │               │   ├── CheckType.java
+        │               │   └── impl
+        │               │       ├── combat
+        │               │       │   ├── Aim.java
+        │               │       │   ├── AutoClicker.java
+        │               │       │   ├── KillAura.java
+        │               │       │   └── Reach.java
+        │               │       ├── exploit
+        │               │       │   ├── Crash.java
+        │               │       │   └── Flood.java
+        │               │       ├── movement
+        │               │       │   ├── AirSpeed.java
+        │               │       │   ├── Bhop.java
+        │               │       │   ├── Fly.java
+        │               │       │   ├── GroundSpoof.java
+        │               │       │   ├── Jesus.java
+        │               │       │   ├── NoFall.java
+        │               │       │   ├── Scaffold.java
+        │               │       │   ├── SpeedA.java
+        │               │       │   ├── SpeedB.java
+        │               │       │   ├── Step.java
+        │               │       │   ├── Strafe.java
+        │               │       │   ├── VClip.java
+        │               │       │   ├── Velocity.java
+        │               │       │   └── VerticalMotion.java
+        │               │       └── player
+        │               │           ├── BadPackets.java
+        │               │           ├── FastBreak.java
+        │               │           ├── FastPlace.java
+        │               │           └── Timer.java
+        │               ├── command
+        │               │   └── NoppCommand.java
+        │               ├── config
+        │               │   ├── CheckConfig.java
+        │               │   └── ConfigManager.java
+        │               ├── data
+        │               │   └── PlayerData.java
+        │               ├── listener
+        │               │   ├── NoppBukkitListener.java
+        │               │   └── NoppPacketListener.java
+        │               ├── manager
+        │               │   ├── AlertManager.java
+        │               │   ├── DataManager.java
+        │               │   ├── ExemptManager.java
+        │               │   ├── ExemptType.java
+        │               │   └── PunishManager.java
+        │               ├── processor
+        │               │   ├── ActionProcessor.java
+        │               │   ├── CombatProcessor.java
+        │               │   ├── ConnectionProcessor.java
+        │               │   ├── MovementProcessor.java
+        │               │   └── RotationProcessor.java
+        │               └── util
+        │                   ├── Mat.java
+        │                   ├── Mth.java
+        │                   ├── Physics.java
+        │                   ├── Potions.java
+        │                   ├── ServerLag.java
+        │                   └── Version.java
+        └── resources
+            ├── config.yml
+            └── plugin.yml
+
+```
+
+`LICENSE`:
+
+```
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <https://unlicense.org>
+
+```
+
+`README.md`:
+
+```md
+# Nopp
+
+**[简体中文](README.zh-CN.md) | English**
+
+**Nopp** is an original, multi-version Minecraft anticheat for Paper/Spigot servers. It is written from scratch (no Grim / NoCheatPlus / Vulcan code) and designed to detect modern cheats behind a protocol translator such as **ViaVersion**: the plugin itself runs on a 1.8.8 server and keeps detecting clients from 1.8 all the way up to 26.x.
+
+- **Movement simulation** - a pure vanilla-physics predictor (jump 0.42, gravity 0.08, air drag 0.98, friction 0.91/0.6) instead of a naive per-packet speed limit.
+- **Anti-spoof ground truth** - a client that keeps rising while claiming to stand (`onGround=true`) is treated as airborne, so a vanilla-fly cannot reset the gravity simulation.
+- **Latency-robust detection** - net-displacement windows replace per-packet delta comparisons, so packet reordering behind a 2-second RTT (ViaVersion) no longer produces false positives.
+- **Server-crash protection** - impossible coordinates (NaN / Infinity / out-of-bounds) and packet floods are punished immediately (kick, optional IP ban).
+- **Setback** - confirmed violations pull the player back to the last valid position instead of only alerting.
+
+## Supported versions
+
+- **Server**: Paper/Spigot **1.8.8** (compile target; loads on 1.8 and up because only 1.8-era API symbols are referenced and newer APIs are reached by reflection).
+- **Clients**: **1.8 - 26.x** through ViaVersion (or a similar translator). The core movement constants are stable across every supported client, so the same detection applies to all of them.
+
+## Checks (24)
+
+Movement: `speed-a`, `speed-b`, `fly`, `nofall`, `velocity`, `step`, `scaffold`, `vclip`, `jesus`, `strafe`, `groundspoof`, `airspeed`, `verticalmotion`, `bhop`.
+Combat: `reach`, `killaura`, `aim`, `autoclicker`.
+Player: `badpackets`, `timer`, `fastbreak`, `fastplace`.
+Exploit: `crash`, `flood`.
+
+## Requires a main anticheat
+
+> **Nopp is an add-on / supplementary layer, not a standalone anticheat.** It is designed to be used **together with a main anticheat** (for example Grim, NoCheatPlus, or your own primary anticheat). Nopp layers movement simulation, anti-ground-spoof ground truth, latency-robust net-displacement detection, setbacks and immediate crash protection **on top of** the main anticheat's broader coverage. Do not run it as a replacement for a full anticheat.
+
+## Requirements
+
+- Java **21** to build (the jar targets Java 8).
+- **PacketEvents** plugin (external runtime dependency, version 2.15.x) on the server.
+
+## Build
+
+```bash
+gradle jar
+# output: build/libs/Nopp.jar
+```
+
+- Gradle **9.9.3**, JDK **21**, `--release 8`.
+- `compileOnly`: `spigot-api 1.8.8-R0.1-SNAPSHOT`, `packetevents-api 2.15.1`, `gson 2.10.1`.
+- PacketEvents is **not shaded**; the server must provide it (`depend: [packetevents]`).
+
+## Install
+
+1. Put `packetevents` and `Nopp.jar` into the server `plugins/` folder.
+2. Start the server. `config.yml` is created in `plugins/Nopp/`.
+3. Verify with `/nopp checks <player>`.
+
+## Commands
+
+```
+/nopp alerts              toggle alert output (permission nopp.alerts)
+/nopp info                plugin and server information
+/nopp checks [player]     list checks and cumulative violation counts
+/nopp reset [player]      reset violation levels
+/nopp reload              reload config.yml and re-register the checks
+/nopp setback <player>    pull the player back to the last valid position
+/nopp punish <player>     manually punish a player
+/nopp debug <player>      live exemption / movement diagnostics
+```
+
+## Configuration highlights (`config.yml`)
+
+- `checks.*.enabled` - enable/disable each of the 24 checks.
+- `setback` / `min-vl-to-setback` - pull-back behaviour on confirmed violations.
+- `immediate-punish` - when `true`, the crash/flood classes also run the `immediate-punish-commands` (kick + IP ban) instead of a plain kick.
+- `flood-max-packets` / `flood-seconds` - packet-flood detection thresholds.
+- `exempt.velocity-ticks` - how long a server-applied knockback keeps the velocity exemption.
+- `movement-tolerance` / `ping-tolerance` - base and latency allowance (ping part is capped).
+
+## Design notes
+
+- `net.nopp.ac.util.Physics` centralises the vanilla constants and gives the version checkpoints (swimming 1.13+, elytra 1.9+, climbing 1.14+) so no check hard-codes a version-specific value.
+- `net.nopp.ac.util.Mat` / `Potions` resolve post-1.8 materials and potion effects **by name**, so the jar compiles against the 1.8 API yet understands newer ones at runtime.
+- The movement core (`MovementProcessor`) computes a robust `realGround` flag (onGround + floor below + not a sustained rise) and a pure physics vertical prediction, then feeds the checks.
+- Speed/AirSpeed/Fly use **net displacement over a window**; under high latency a reordered packet cancels out while a sustained cheat direction accumulates.
+
+## License
+
+This project is released into the **public domain** under [The Unlicense](https://unlicense.org) (unlike Grim / NoCheatPlus which use GPL-3.0). You may copy, modify, publish, use, sell or distribute it for any purpose, commercial or not, without restriction.
+
+```
+
+`README.zh-CN.md`:
+
+```md
+# Nopp
+
+**[English](README.md) | 简体中文**
+
+**Nopp** 是一个原创的多版本 Minecraft 反作弊插件，适用于 Paper/Spigot 服务器。代码完全原创（不含 Grim / NoCheatPlus / Vulcan 代码），专为检测**经由协议转换器（如 ViaVersion）**连接的现代作弊而设计：插件本身运行在 1.8.8 服务器上，却能持续检测 1.8 一直到 26.x 的客户端。
+
+- **移动模拟**——纯原版物理预测器（跳跃 0.42、重力 0.08、空气阻力 0.98、摩擦 0.91/0.6），而非朴素的每包速度上限。
+- **抗地面谎报**——客户端一面声称 `onGround=true` 一面持续上升时，判定为滞空，使 vanilla-fly 无法重置重力模拟。
+- **高延迟鲁棒**——用**净位移窗口**替代逐包差值比较，使 ViaVersion 背后 2 秒 RTT 的包乱序不再产生误判。
+- **防崩服**——非法坐标（NaN / Infinity / 越界）与包洪水**立即惩罚**（踢出，可选封 IP）。
+- **Setback**——确认违规时将玩家拉回最后一个合法位置，而非仅告警。
+
+## 支持版本
+
+- **服务器**：Paper/Spigot **1.8.8**（编译目标；因只引用 1.8 时代的 API 符号、新 API 通过反射访问，可在 1.8 及以上版本加载）。
+- **客户端**：**1.8 - 26.x**（经 ViaVersion 或类似转换器）。核心移动常量在所有受支持客户端间稳定，因此同一套检测适用于全部版本。
+
+## 检查集（24 项）
+
+移动：`speed-a`、`speed-b`、`fly`、`nofall`、`velocity`、`step`、`scaffold`、`vclip`、`jesus`、`strafe`、`groundspoof`、`airspeed`、`verticalmotion`、`bhop`。
+战斗：`reach`、`killaura`、`aim`、`autoclicker`。
+玩家：`badpackets`、`timer`、`fastbreak`、`fastplace`。
+利用：`crash`、`flood`。
+
+## 需要搭配主反作弊使用
+
+> **Nopp 是附加/补充层，而非独立反作弊。** 它设计为**配合主反作弊**（例如 Grim、NoCheatPlus，或你自己的主反作弊）**一起使用**。Nopp 在主反作弊更广的覆盖之上，叠加移动模拟、抗地面谎报、高延迟鲁棒的净位移检测、setback 与立即崩服防护。请勿将其当作完整反作弊的替代品。
+
+## 环境要求
+
+- 构建需要 **Java 21**（产物目标为 Java 8）。
+- 服务器需安装 **PacketEvents** 插件（外部运行时依赖，2.15.x）。
+
+## 构建
+
+```bash
+gradle jar
+# 产物：build/libs/Nopp.jar
+```
+
+- Gradle **9.9.3**、JDK **21**、`--release 8`。
+- `compileOnly`：`spigot-api 1.8.8-R0.1-SNAPSHOT`、`packetevents-api 2.15.1`、`gson 2.10.1`。
+- PacketEvents **不打入** jar；由服务器提供（`depend: [packetevents]`）。
+
+## 安装
+
+1. 将 `packetevents` 与 `Nopp.jar` 放入服务器 `plugins/` 目录。
+2. 启动服务器。`config.yml` 会生成于 `plugins/Nopp/`。
+3. 用 `/nopp checks <玩家>` 验证。
+
+## 命令
+
+```
+/nopp alerts              切换告警输出（权限 nopp.alerts）
+/nopp info                插件与服务器信息
+/nopp checks [玩家]       列出检查与累计违规次数
+/nopp reset [玩家]        重置违规等级
+/nopp reload              重载 config.yml 并重新注册检查
+/nopp setback <玩家>      将玩家拉回最后一个合法位置
+/nopp punish <玩家>       手动惩罚玩家
+/nopp debug <玩家>        实时豁免 / 移动诊断
+```
+
+## 配置要点（`config.yml`）
+
+- `checks.*.enabled`——开关 24 项检查中的任意一项。
+- `setback` / `min-vl-to-setback`——确认违规后的拉回行为。
+- `immediate-punish`——为 `true` 时，crash/flood 类除踢出外还会执行 `immediate-punish-commands`（踢出 + 封 IP）。
+- `flood-max-packets` / `flood-seconds`——包洪水检测阈值。
+- `exempt.velocity-ticks`——服务器击退保持豁免的时长。
+- `movement-tolerance` / `ping-tolerance`——基础与延迟容差（ping 部分已封顶）。
+
+## 设计说明
+
+- `net.nopp.ac.util.Physics` 集中管理原版常量，并提供版本分界点（游泳 1.13+、鞘翅 1.9+、攀爬 1.14+），避免任何检查硬编码版本特定值。
+- `net.nopp.ac.util.Mat` / `Potions` **按名称**解析 1.8 之后的方块与药水效果，使 jar 能以 1.8 API 编译、又在运行时理解新内容。
+- 移动核心（`MovementProcessor`）计算可靠的 `realGround` 标志（onGround + 脚下有方块 + 非持续上升）与纯物理竖直预测，再喂给各检查。
+- Speed/AirSpeed/Fly 采用**窗口净位移**；高延迟下乱序包会相互抵消，而持续的作弊方向会不断累积。
+
+## 许可
+
+本项目以 [The Unlicense](https://unlicense.org) 释入**公有领域**（不同于 Grim / NoCheatPlus 的 GPL-3.0）。你可以无限制地复制、修改、发布、使用、出售或分发，无论商业与否。
+
+```
+
+`build.gradle`:
+
+```gradle
+plugins {
+    id 'java'
+}
+
+group = 'net.nopp'
+version = '1.0.0'
+
+repositories {
+    maven { url = 'https://repo.codemc.io/repository/maven-public/' }
+    maven { url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/' }
+    mavenCentral()
+}
+
+dependencies {
+    // Bukkit API 1.8.8: the widest common denominator. Only 1.8.8-era methods are used so the
+    // jar loads on every server from 1.8 up. Newer APIs are reached through reflection guards.
+    compileOnly 'org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT'
+    // PacketEvents protocol API (pure Java 8). The packetevents plugin jar is a runtime dependency.
+    compileOnly 'com.github.retrooper:packetevents-api:2.15.1'
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:-options', '-Xlint:deprecation']
+}
+
+jar {
+    archiveFileName = 'Nopp.jar'
+}
+
+```
+
+`settings.gradle`:
+
+```gradle
+rootProject.name = 'nopp-anticheat'
+
+```
+
+`src/main/java/net/nopp/ac/Nopp.java`:
+
+```java
+package net.nopp.ac;
+
+import net.nopp.ac.config.ConfigManager;
+import net.nopp.ac.manager.AlertManager;
+import net.nopp.ac.manager.DataManager;
+import net.nopp.ac.manager.ExemptManager;
+import net.nopp.ac.manager.PunishManager;
+import net.nopp.ac.processor.ActionProcessor;
+import net.nopp.ac.processor.CombatProcessor;
+import net.nopp.ac.processor.ConnectionProcessor;
+import net.nopp.ac.processor.MovementProcessor;
+import net.nopp.ac.processor.RotationProcessor;
+
+/**
+ * Static service context. Mirrors the plugin instance so checks and
+ * processors can reach the managers without passing them around.
+ */
+public final class Nopp {
+
+    private static Nopp instance;
+
+    private final NoppPlugin plugin;
+    private final ConfigManager config;
+    private final DataManager data = new DataManager();
+    private final AlertManager alert;
+    private final PunishManager punish;
+    private final ExemptManager exempt;
+    private final MovementProcessor movement;
+    private final RotationProcessor rotation = new RotationProcessor();
+    private final CombatProcessor combat = new CombatProcessor();
+    private final ActionProcessor action = new ActionProcessor();
+    private final ConnectionProcessor connection = new ConnectionProcessor();
+
+    public Nopp(NoppPlugin plugin) {
+        this.plugin = plugin;
+        this.config = new ConfigManager(plugin);
+        this.alert = new AlertManager(config);
+        this.punish = new PunishManager(config);
+        this.exempt = new ExemptManager(config);
+        this.movement = new MovementProcessor(this);
+        instance = this;
+    }
+
+    public NoppPlugin plugin() {
+        return plugin;
+    }
+
+    public ConfigManager config() {
+        return config;
+    }
+
+    public DataManager data() {
+        return data;
+    }
+
+    public AlertManager alert() {
+        return alert;
+    }
+
+    public PunishManager punish() {
+        return punish;
+    }
+
+    public ExemptManager exempt() {
+        return exempt;
+    }
+
+    public MovementProcessor movement() {
+        return movement;
+    }
+
+    public RotationProcessor rotation() {
+        return rotation;
+    }
+
+    public CombatProcessor combat() {
+        return combat;
+    }
+
+    public ActionProcessor action() {
+        return action;
+    }
+
+    public ConnectionProcessor connection() {
+        return connection;
+    }
+
+    public static Nopp get() {
+        return instance;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/NoppPlugin.java`:
+
+```java
+package net.nopp.ac;
+
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.event.PacketListenerCommon;
+import com.github.retrooper.packetevents.event.PacketListenerPriority;
+import net.nopp.ac.check.CheckRegistry;
+import net.nopp.ac.listener.NoppBukkitListener;
+import net.nopp.ac.listener.NoppPacketListener;
+import net.nopp.ac.util.ServerLag;
+import net.nopp.ac.util.Version;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitRunnable;
+
+/**
+ * Nopp anticheat plugin entry point.
+ */
+public final class NoppPlugin extends JavaPlugin {
+
+    private PacketListenerCommon packetListener;
+    private Nopp nopp;
+
+    @Override
+    public void onEnable() {
+        nopp = new Nopp(this);
+        nopp.config().load();
+        Version.init();
+        ServerLag.get().start(this);
+
+        getServer().getPluginManager().registerEvents(new NoppBukkitListener(), this);
+
+        packetListener = PacketEvents.getAPI().getEventManager()
+                .registerListener(new NoppPacketListener());
+
+        getCommand("nopp").setExecutor(new net.nopp.ac.command.NoppCommand());
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                NoppBukkitListener.tick();
+            }
+        }.runTaskTimer(this, 1L, 1L);
+
+        getLogger().info("Nopp " + getDescription().getVersion()
+                + " enabled on server version " + Version.releaseName()
+                + " (checks: " + CheckRegistry.create().size() + ")");
+    }
+
+    @Override
+    public void onDisable() {
+        if (packetListener != null) {
+            try {
+                PacketEvents.getAPI().getEventManager().unregisterListener(packetListener);
+            } catch (Throwable ignored) {
+            }
+            packetListener = null;
+        }
+        getLogger().info("Nopp disabled.");
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/Check.java`:
+
+```java
+package net.nopp.ac.check;
+
+import com.github.retrooper.packetevents.event.PacketEvent;
+import net.nopp.ac.Nopp;
+import net.nopp.ac.config.CheckConfig;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+import org.bukkit.event.Event;
+
+/**
+ * Base class for every check. A check observes packets and/or Bukkit events
+ * for one player and calls flag() when it detects cheating.
+ */
+public abstract class Check {
+
+    private final String key;
+    private final char type;
+    private final CheckType category;
+    private final CheckConfig cfg;
+    private double vl;
+    private double buffer;
+    /** Cumulative violation count (never decays) - what /nopp checks reports. */
+    private long totalFlags;
+
+    protected Check(String key, char type, CheckType category) {
+        this.key = key;
+        this.type = type;
+        this.category = category;
+        this.cfg = Nopp.get().config().checkConfig(key);
+    }
+
+    public String key() {
+        return key;
+    }
+
+    public String name() {
+        return key;
+    }
+
+    public char type() {
+        return type;
+    }
+
+    public CheckType category() {
+        return category;
+    }
+
+    public double maxVl() {
+        return cfg.maxVl;
+    }
+
+    public double decayPerSecond() {
+        return cfg.decay;
+    }
+
+    public double vl() {
+        return vl;
+    }
+
+    public long totalFlags() {
+        return totalFlags;
+    }
+
+    public boolean setbackEnabled() {
+        return cfg.setback;
+    }
+
+    public boolean punishEnabled() {
+        return cfg.punish;
+    }
+
+    /** Called for every PacketEvents packet of this player. */
+    public void handlePacket(PlayerData data, PacketEvent event) {
+    }
+
+    /** Called after the movement processor updated the deltas for a movement packet. */
+    public void handleMove(PlayerData data) {
+    }
+
+    /** Called for Bukkit events (join/quit/teleport/etc.). */
+    public void handleBukkit(PlayerData data, Event event) {
+    }
+
+    /** Called once per server tick for clean-violation decay. */
+    public void handleTick(PlayerData data) {
+    }
+
+    /** Record a violation. Adds to the buffer first; a filled buffer raises vl. */
+    public void flag(PlayerData data, String detail) {
+        if (!data.online()) return;
+        buffer += 1.0D;
+        if (buffer <= cfg.buffer) return;
+        buffer = 0.0D;
+        vl += 1.0D;
+        totalFlags++;
+        data.move().flagged = true;
+        data.move().lastFlagTick = data.ticks();
+        Nopp n = Nopp.get();
+        int interval = n.config().alertInterval;
+        if (interval <= 0 || ((int) vl) % (interval + 1) == 0) {
+            n.alert().alert(data, this, vl, detail);
+        }
+        if (n.config().setback && cfg.setback && vl >= n.config().minVlToSetback) {
+            n.movement().setback(data, this);
+        }
+        if (cfg.punish && vl >= cfg.maxVl) {
+            n.punish().punish(data, this);
+        }
+    }
+
+    /** Decay the violation level while the player is clean. */
+    public void decay(double amount) {
+        if (amount <= 0) return;
+        vl = Math.max(0.0D, vl - amount);
+        if (vl == 0) buffer = 0.0D;
+    }
+
+    /** Whether this check is enabled in the configuration. */
+    public boolean isEnabled() {
+        return cfg.enabled;
+    }
+
+    /**
+     * Record a violation that must be punished immediately. Used by the
+     * server-crash class checks (impossible coordinates, packet flood): the
+     * player is kicked right away, and when the immediate-punish config
+     * switch is on the configured commands (usually an IP ban) are also run.
+     * This bypasses the normal buffer / vl accumulation on purpose.
+     */
+    public void flagImmediate(PlayerData data, String detail) {
+        if (!data.online()) return;
+        if (!cfg.enabled) return;
+        vl += 1.0D;
+        totalFlags++;
+        data.move().flagged = true;
+        data.move().lastFlagTick = data.ticks();
+        Nopp n = Nopp.get();
+        int interval = n.config().alertInterval;
+        if (interval <= 0 || ((int) vl) % (interval + 1) == 0) {
+            n.alert().alert(data, this, vl, detail);
+        }
+        n.punish().punishImmediate(data, this);
+    }
+
+    public void reset() {
+        vl = 0.0D;
+        buffer = 0.0D;
+    }
+
+    /** True when any of the given exemption reasons applies to the player. */
+    protected final boolean ex(PlayerData data, ExemptType... types) {
+        return Nopp.get().exempt().isExempt(data, types);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/CheckRegistry.java`:
+
+```java
+package net.nopp.ac.check;
+
+import net.nopp.ac.Nopp;
+import net.nopp.ac.check.impl.combat.Aim;
+import net.nopp.ac.check.impl.combat.AutoClicker;
+import net.nopp.ac.check.impl.combat.KillAura;
+import net.nopp.ac.check.impl.combat.Reach;
+import net.nopp.ac.check.impl.exploit.Crash;
+import net.nopp.ac.check.impl.exploit.Flood;
+import net.nopp.ac.check.impl.movement.AirSpeed;
+import net.nopp.ac.check.impl.movement.Bhop;
+import net.nopp.ac.check.impl.movement.Fly;
+import net.nopp.ac.check.impl.movement.VerticalMotion;
+import net.nopp.ac.check.impl.movement.GroundSpoof;
+import net.nopp.ac.check.impl.movement.Jesus;
+import net.nopp.ac.check.impl.movement.NoFall;
+import net.nopp.ac.check.impl.movement.Scaffold;
+import net.nopp.ac.check.impl.movement.SpeedA;
+import net.nopp.ac.check.impl.movement.SpeedB;
+import net.nopp.ac.check.impl.movement.Step;
+import net.nopp.ac.check.impl.movement.Strafe;
+import net.nopp.ac.check.impl.movement.VClip;
+import net.nopp.ac.check.impl.movement.Velocity;
+import net.nopp.ac.check.impl.player.BadPackets;
+import net.nopp.ac.check.impl.player.FastBreak;
+import net.nopp.ac.check.impl.player.FastPlace;
+import net.nopp.ac.check.impl.player.Timer;
+import net.nopp.ac.data.PlayerData;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Instantiates every check for a player. Each check instance holds that
+ * player's violation level, so one is created per player.
+ */
+public final class CheckRegistry {
+
+    private CheckRegistry() {
+    }
+
+    public static List<Check> create() {
+        List<Check> out = new ArrayList<Check>();
+        out.add(new SpeedA());
+        out.add(new SpeedB());
+        out.add(new Fly());
+        out.add(new NoFall());
+        out.add(new Velocity());
+        out.add(new Step());
+        out.add(new Scaffold());
+        out.add(new VClip());
+        out.add(new Jesus());
+        out.add(new Strafe());
+        out.add(new GroundSpoof());
+        out.add(new Reach());
+        out.add(new Aim());
+        out.add(new KillAura());
+        out.add(new AutoClicker());
+        out.add(new BadPackets());
+        out.add(new Timer());
+        out.add(new FastBreak());
+        out.add(new FastPlace());
+        out.add(new AirSpeed());
+        out.add(new VerticalMotion());
+        out.add(new Bhop());
+        out.add(new Crash());
+        out.add(new Flood());
+        return out;
+    }
+
+    /** Convenience for tests/commands: find one check type on a player. */
+    public static <T extends Check> T find(PlayerData data, Class<T> type) {
+        for (Check c : data.checks().values()) {
+            if (type.isInstance(c)) return type.cast(c);
+        }
+        return null;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/CheckType.java`:
+
+```java
+package net.nopp.ac.check;
+
+/**
+ * Check categories.
+ */
+public enum CheckType {
+    MOVEMENT("movement"),
+    COMBAT("combat"),
+    PLAYER("player"),
+    EXPLOIT("exploit");
+
+    private final String id;
+
+    CheckType(String id) {
+        this.id = id;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String display() {
+        return Character.toUpperCase(id.charAt(0)) + id.substring(1);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/combat/Aim.java`:
+
+```java
+package net.nopp.ac.check.impl.combat;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Aim check. A human mouse produces rotation deltas with a small greatest
+ * common divisor (the mouse increments are fine-grained). An aimbot snaps in
+ * fixed increments, so the gcd of the deltas is much larger. Flagged only
+ * while the player is attacking, to avoid false positives on normal turning.
+ */
+public final class Aim extends Check {
+
+    public Aim() {
+        super("aim", 'B', CheckType.COMBAT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.RotationData r = data.rotation();
+        if (r.samples < 12) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.PING, ExemptType.SERVER_LAG,
+                ExemptType.SPECTATOR)) {
+            return;
+        }
+        PlayerData.CombatData c = data.combat();
+        boolean attacking = data.move().moveTick - c.lastAttackTick < 25;
+        if (!attacking) return;
+
+        if (r.gcdYaw > 1.2D && r.gcdPitch > 1.2D) {
+            flag(data, "G " + String.format("%.2f", r.gcdYaw));
+        }
+        // Instant 90+ degree snaps while attacking.
+        if (Math.abs(r.deltaYaw) > 90.0D) {
+            flag(data, "S " + String.format("%.1f", r.deltaYaw));
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/combat/AutoClicker.java`:
+
+```java
+package net.nopp.ac.check.impl.combat;
+
+import com.github.retrooper.packetevents.event.PacketEvent;
+import com.github.retrooper.packetevents.event.simple.PacketPlayReceiveEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Client;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * AutoClicker check. A human clicks around 9-11 times per second at most; an
+ * autoclicker runs at 14+ CPS with very low variance. Flagged on sustained
+ * high CPS.
+ */
+public final class AutoClicker extends Check {
+
+    public AutoClicker() {
+        super("autoclicker", 'D', CheckType.COMBAT);
+    }
+
+    @Override
+    public void handlePacket(PlayerData data, PacketEvent event) {
+        if (!(event instanceof PacketPlayReceiveEvent)) return;
+        PacketPlayReceiveEvent e = (PacketPlayReceiveEvent) event;
+        if (e.getPacketType() != Client.ANIMATION) return;
+        if (ex(data, ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.TELEPORT,
+                ExemptType.PING, ExemptType.SERVER_LAG)) {
+            return;
+        }
+        PlayerData.CombatData c = data.combat();
+        if (c.cps >= 15.0D) {
+            flag(data, "C " + (int) c.cps);
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/combat/KillAura.java`:
+
+```java
+package net.nopp.ac.check.impl.combat;
+
+import com.github.retrooper.packetevents.event.PacketEvent;
+import com.github.retrooper.packetevents.event.simple.PacketPlayReceiveEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Client;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * KillAura check. A kill aura hits several different entities in a short
+ * window (2 seconds). Counting distinct targets catches multi-aura and the
+ * "attack everything nearby" variants.
+ */
+public final class KillAura extends Check {
+
+    public KillAura() {
+        super("killaura", 'C', CheckType.COMBAT);
+    }
+
+    @Override
+    public void handlePacket(PlayerData data, PacketEvent event) {
+        if (!(event instanceof PacketPlayReceiveEvent)) return;
+        PacketPlayReceiveEvent e = (PacketPlayReceiveEvent) event;
+        if (e.getPacketType() != Client.INTERACT_ENTITY) return;
+        if (ex(data, ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.TELEPORT,
+                ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.RIDING)) {
+            return;
+        }
+        PlayerData.CombatData c = data.combat();
+        int tick = data.move().moveTick;
+        // Reset the window when it has been stale.
+        if (tick - c.lastTargetSwitchTick > 40) {
+            c.targetCount = 0;
+        }
+        if (c.targetCount >= 4 && tick - c.lastTargetSwitchTick <= 40) {
+            flag(data, "M " + c.targetCount);
+            c.targetCount = 0;
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/combat/Reach.java`:
+
+```java
+package net.nopp.ac.check.impl.combat;
+
+import com.github.retrooper.packetevents.event.PacketEvent;
+import com.github.retrooper.packetevents.event.simple.PacketPlayReceiveEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Client;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity.InteractAction;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+import net.nopp.ac.Nopp;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.Location;
+
+/**
+ * Reach check. Measures the distance from the attacker to the attacked player
+ * on every attack packet. Vanilla 1.8 reach is 3.0 blocks (to the hitbox),
+ * which is ~3.3 center-to-center; anything clearly above that is a reach hack.
+ */
+public final class Reach extends Check {
+
+    public Reach() {
+        super("reach", 'A', CheckType.COMBAT);
+    }
+
+    @Override
+    public void handlePacket(PlayerData data, PacketEvent event) {
+        if (!(event instanceof PacketPlayReceiveEvent)) return;
+        PacketPlayReceiveEvent e = (PacketPlayReceiveEvent) event;
+        if (e.getPacketType() != Client.INTERACT_ENTITY) return;
+        try {
+            WrapperPlayClientInteractEntity w = new WrapperPlayClientInteractEntity(e);
+            if (w.getAction() != InteractAction.ATTACK) return;
+            Player attacker = data.player();
+            if (attacker == null) return;
+            if (ex(data, ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.TELEPORT,
+                    ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.RIDING)) {
+                return;
+            }
+            Player target = playerByEntity(w.getEntityId());
+            if (target == null || target == attacker || !target.isOnline()) return;
+            // Use the client-declared positions where available: behind Via the
+            // server position lags by the whole RTT and would skew the reach.
+            double dist = distance(data, target);
+            // Vanilla 1.8 reach is 3.0 blocks to the hitbox (~3.3 centre to
+            // centre). The ping allowance is capped so a 2s RTT cannot give an
+            // unlimited pass.
+            double max = 3.3D + Math.min(data.connection().ping / 1000.0D, 0.7D);
+            if (dist > max) {
+                flag(data, "R " + String.format("%.2f", dist));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static double distance(PlayerData attacker, Player target) {
+        PlayerData.MoveData m = attacker.move();
+        PlayerData td = Nopp.get().data().get(target);
+        if (td != null) {
+            PlayerData.MoveData tm = td.move();
+            return Math.sqrt(sq(tm.x - m.x) + sq(tm.y - m.y) + sq(tm.z - m.z));
+        }
+        Location l = target.getLocation();
+        return Math.sqrt(sq(l.getX() - m.x) + sq(l.getY() - m.y) + sq(l.getZ() - m.z));
+    }
+
+    private static double sq(double d) {
+        return d * d;
+    }
+
+    private static Player playerByEntity(int entityId) {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getEntityId() == entityId) return p;
+        }
+        return null;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/exploit/Crash.java`:
+
+```java
+package net.nopp.ac.check.impl.exploit;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+
+/**
+ * Server-crash check for impossible coordinates.
+ *
+ * LiquidBounce's ServerCrasher &gt; "InvalidPosition" mode sends position
+ * packets whose coordinates are NaN, +/-Infinity, Double.MAX_VALUE or
+ * Double.MIN_VALUE. On older servers those values crash the position /
+ * entity pipeline. The movement processor detects the bad coordinates before
+ * any position math and this check punishes immediately (kick, plus an IP
+ * ban when the immediate-punish switch is on).
+ */
+public final class Crash extends Check {
+
+    /** Vanilla world border for the horizontal axes (x/z). */
+    private static final double WORLD_LIMIT = 3.0E7D;
+    /** The vertical axis is capped far lower than the horizontal border. */
+    private static final double VERTICAL_LIMIT = 1.0E5D;
+
+    public Crash() {
+        super("crash", 'C', CheckType.EXPLOIT);
+    }
+
+    /**
+     * True when a coordinate triple cannot be a legal player position:
+     * not-a-number, infinite, or outside the world border. This covers every
+     * InvalidPosition mode of the LiquidBounce server crasher.
+     */
+    public static boolean isInvalid(double x, double y, double z) {
+        return !isFinite(x) || !isFinite(y) || !isFinite(z)
+                || Math.abs(x) > WORLD_LIMIT || Math.abs(y) > VERTICAL_LIMIT
+                || Math.abs(z) > WORLD_LIMIT;
+    }
+
+    private static boolean isFinite(double v) {
+        return !Double.isNaN(v) && !Double.isInfinite(v);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        // Detection happens in the movement processor (before any position
+        // math) through Crash.isInvalid + flagImmediate. This hook is empty
+        // so the check shows up in /nopp checks and follows its config.
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/exploit/Flood.java`:
+
+```java
+package net.nopp.ac.check.impl.exploit;
+
+import com.github.retrooper.packetevents.event.PacketEvent;
+import net.nopp.ac.Nopp;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+
+/**
+ * Packet-flood check.
+ *
+ * A crash attempt often pushes an enormous number of packets in a short
+ * window to overload the main thread. This check counts every incoming
+ * packet and punishes immediately when the rate stays above the configured
+ * threshold for the configured number of seconds.
+ */
+public final class Flood extends Check {
+
+    private int packetsThisSecond;
+    private int secondStartTick;
+    private int highSeconds;
+
+    public Flood() {
+        super("flood", 'F', CheckType.EXPLOIT);
+    }
+
+    @Override
+    public void handlePacket(PlayerData data, PacketEvent event) {
+        int tick = data.ticks();
+        int second = tick / 20;
+        if (second != secondStartTick) {
+            secondStartTick = second;
+            packetsThisSecond = 0;
+        }
+        packetsThisSecond++;
+        int max = Nopp.get().config().floodMaxPackets;
+        if (packetsThisSecond > max) {
+            highSeconds++;
+            if (highSeconds >= Nopp.get().config().floodSeconds) {
+                flagImmediate(data, "P " + packetsThisSecond + "/s");
+                highSeconds = 0;
+            }
+        } else {
+            highSeconds = 0;
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/AirSpeed.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Air-speed check. While the player is genuinely airborne (a real floor
+ * below is missing) for a sustained window, the average horizontal speed
+ * must stay under the air friction limit. Catches Bhop and velocity-keeping
+ * fly modes (LiquidBounce hypixel / vulcan / spartan style) that hold speed
+ * in the air.
+ */
+public final class AirSpeed extends Check {
+
+    public AirSpeed() {
+        super("airspeed", 'A', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            m.airSpeedTicks = 0;
+            m.airSpeedDist = 0;
+            return;
+        }
+        // Real air: onGround spoofed or no floor below. Skip the launch ramp.
+        boolean air = !m.realGround;
+        if (!air || m.simAirTicks < 10) {
+            m.airSpeedTicks = 0;
+            m.airSpeedDist = 0;
+            return;
+        }
+        // NET horizontal displacement over the window (not the accumulated path
+        // length): reordering cancels out, a sustained speed accumulates. The
+        // average is the net distance / ticks, robust under high latency.
+        if (m.airSpeedTicks == 0) {
+            m.airSpeedStartX = m.x;
+            m.airSpeedStartZ = m.z;
+        }
+        m.airSpeedTicks++;
+        m.airSpeedDist = Math.hypot(m.x - m.airSpeedStartX, m.z - m.airSpeedStartZ);
+        if (m.airSpeedTicks >= 15) {
+            double avg = m.airSpeedDist / m.airSpeedTicks;
+            boolean sprint = data.action().sprinting || data.player().isSprinting();
+            double max = (sprint ? 0.34D : 0.31D) + m.velocityLen
+                    + Math.min(data.connection().ping / 1000.0D, 0.3D) * 0.5D;
+            if (avg > max * 1.08D) {
+                flag(data, "AS " + fmt(avg) + "/" + fmt(max));
+            }
+            m.airSpeedTicks = 0;
+            m.airSpeedDist = 0;
+        }
+    }
+
+    private static String fmt(double d) {
+        return String.format("%.3f", d);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/Bhop.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Bhop check. A legitimate hop loses speed to air friction; a bhop keeps (or
+ * gains) speed on every jump. This check counts consecutive hops whose
+ * launch speed exceeds the walk limit and flags after a few of them.
+ */
+public final class Bhop extends Check {
+
+    public Bhop() {
+        super("bhop", 'B', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            m.bhopCount = 0;
+            return;
+        }
+        boolean air = !m.realGround;
+        if (air) {
+            // Just left the ground: the launch speed of this hop.
+            if (m.simAirTicks <= 3 && m.horizDelta > 0.30D) {
+                m.bhopCount++;
+                if (m.bhopCount >= 5) {
+                    flag(data, "Bhop x" + m.bhopCount + " " + fmt(m.horizDelta));
+                    m.bhopCount = 0;
+                }
+            }
+        } else {
+            m.bhopCount = 0;
+        }
+    }
+
+    private static String fmt(double d) {
+        return String.format("%.3f", d);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/Fly.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+import net.nopp.ac.util.Potions;
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffectType;
+
+/**
+ * Flight check. Simulates the vanilla gravity curve and compares every air
+ * tick against the prediction:
+ *  - a jump higher than physics allows,
+ *  - an upward acceleration while in the air (a "fly" that adds height),
+ *  - hovering in place without falling (levitation-less hover).
+ * On a confirmed violation the movement processor pulls the player back.
+ */
+public final class Fly extends Check {
+
+    public Fly() {
+        super("fly", 'A', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            return;
+        }
+
+        Player p = data.player();
+        // Levitation and slow falling legitimately change the vertical curve.
+        int lev = Potions.amplifierByName(p, "LEVITATION");
+        int slowFall = Potions.amplifierByName(p, "SLOW_FALLING");
+        if (lev >= 0 || slowFall >= 0) return;
+
+        // Ping tolerance is capped: a high ping must never give an unlimited
+        // pass (a steady climb of 0.5 would be swallowed by a 2s "tolerance").
+        // The vertical knockback the server applied is tolerated (a legit hit
+        // flings the player up); the horizontal velocityLen is NOT added here
+        // so a knockback boost that rides the hit keeps its vertical speed.
+        double tol = 0.04D + Math.min(data.connection().ping / 1000.0D, 0.3D) + Math.abs(m.kbY);
+
+        if (m.realGround) {
+            m.hoverTicks = 0;
+            m.airNetVert = 0;
+            return;
+        }
+
+        if (m.lastRealGround) {
+            // First air tick: a jump or a walk-off. Allow the jump height plus boost.
+            m.airNetVert = 0;
+            double jumpAmp = Potions.amplifier(p, PotionEffectType.JUMP);
+            double maxRise = 0.42D + (jumpAmp >= 0 ? 0.15D * (jumpAmp + 1) : 0) + tol + m.kbY;
+            if (m.vertDelta > maxRise) {
+                flag(data, "J " + String.format("%.3f", m.vertDelta));
+            }
+            return;
+        }
+
+        // In air: accumulate the NET vertical displacement. Reordering cancels
+        // out (a jittered packet does not actually change where the player is),
+        // while a sustained climb accumulates far beyond the ~1.3 block a jump
+        // can ever rise. A jump never fires this; a fly does.
+        m.airNetVert += m.vertDelta;
+        if (m.simAirTicks > 12 && m.airNetVert > 1.5D + Math.abs(m.kbY)) {
+            flag(data, "NV " + String.format("%.3f", m.airNetVert));
+            m.airNetVert = 0;
+        }
+
+        // Per-packet prediction compare. Only sane-sized deltas (<= 1 block):
+        // a reordered high-ping packet can produce a huge delta that has
+        // nothing to do with the real move (handled by the net displacement).
+        if (Math.abs(m.vertDelta) <= 1.0D && m.vertDelta > m.predictedVert + tol) {
+            flag(data, "V " + String.format("%.3f", m.vertDelta) + "/" + String.format("%.3f", m.predictedVert));
+        }
+
+        // Hover: no vertical movement while in the air for a long time.
+        if (Math.abs(m.vertDelta) < 0.005D) {
+            m.hoverTicks++;
+            if (m.hoverTicks > 30 && m.simAirTicks > 30) {
+                flag(data, "H");
+            }
+        } else {
+            m.hoverTicks = 0;
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/GroundSpoof.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+import net.nopp.ac.util.Mat;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+/**
+ * GroundSpoof check. The client reports onGround=true for many ticks while
+ * there is no floor under the feet (the player is actually floating).
+ */
+public final class GroundSpoof extends Check {
+
+    public GroundSpoof() {
+        super("groundspoof", 'G', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.PING,
+                ExemptType.SERVER_LAG)) {
+            return;
+        }
+        if (!m.onGround) {
+            m.strafeTicks = 0;
+            return;
+        }
+        // onGround=true but no real floor below: the client is spoofing ground
+        // while actually airborne (vanilla fly). Count it.
+        if (m.hasFloorBelow) {
+            m.strafeTicks = 0;
+            return;
+        }
+        m.strafeTicks++;
+        if (m.strafeTicks > 8) {
+            flag(data, "G");
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/Jesus.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+import net.nopp.ac.util.Mat;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+/**
+ * Jesus check. The player reports onGround while standing on the surface of
+ * water (air above, water below, more water under that) - walking on water.
+ */
+public final class Jesus extends Check {
+
+    public Jesus() {
+        super("jesus", 'D', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (!m.onGround || m.lastOnGround) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.LAVA, ExemptType.WEB,
+                ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING, ExemptType.CREATIVE,
+                ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING, ExemptType.ELYTRA,
+                ExemptType.PING, ExemptType.SERVER_LAG)) {
+            return;
+        }
+        Player p = data.player();
+        Block feet = p.getLocation().getBlock();
+        Material feetType = feet.getType();
+        Block below = feet.getRelative(0, -1, 0);
+        Block below2 = below.getRelative(0, -1, 0);
+        boolean airAtFeet = Mat.isAir(feetType) || Mat.isStepable(feetType);
+        if (airAtFeet && Mat.isWater(below.getType()) && Mat.isWater(below2.getType())) {
+            flag(data, "W");
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/NoFall.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+import net.nopp.ac.util.Mat;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+/**
+ * NoFall / landing spoof check. The client reports onGround=true while the
+ * player is still high in the air (no solid floor under the feet), which is
+ * how NoFall is used to negate fall damage.
+ */
+public final class NoFall extends Check {
+
+    public NoFall() {
+        super("nofall", 'B', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            return;
+        }
+        if (!m.onGround) return;
+
+        // Claiming ground while moving up is always impossible without a jump boost.
+        if (m.vertDelta > 0.5D && !m.lastOnGround) {
+            flag(data, "L " + String.format("%.3f", m.vertDelta));
+            return;
+        }
+
+        // Landing: onGround=true while the block under the feet is not a floor.
+        if (!m.lastOnGround && m.airTicks > 2) {
+            Player p = data.player();
+            Block below = p.getLocation().getBlock().getRelative(0, -1, 0);
+            Material type = below.getType();
+            boolean floor = Mat.isStandable(below) || Mat.isStepable(type) || Mat.isLiquid(type);
+            if (!floor && !Mat.isWeb(type)) {
+                flag(data, "A");
+            }
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/Scaffold.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+import net.nopp.ac.util.Mat;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+/**
+ * Scaffold check. The classic scaffold cheat places blocks below the feet
+ * while moving, so the player walks over air on a trail of blocks it just
+ * placed. Detected by: placing recently + moving horizontally + not on the
+ * ground + no solid block under the feet.
+ */
+public final class Scaffold extends Check {
+
+    public Scaffold() {
+        super("scaffold", 'E', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.PING,
+                ExemptType.SERVER_LAG)) {
+            return;
+        }
+        Player p = data.player();
+        int sincePlace = m.moveTick - data.action().lastPlaceTick;
+        if (sincePlace > 4) return;
+
+        Block feet = p.getLocation().getBlock();
+        Material feetType = feet.getType();
+        Block below = feet.getRelative(0, -1, 0);
+        boolean floor = Mat.isStandable(below) || Mat.isStepable(below.getType())
+                || Mat.isLiquid(below.getType()) || Mat.isWeb(below.getType());
+
+        boolean moving = m.horizDelta > 0.05D;
+        boolean inAir = !m.onGround || (m.onGround && !floor);
+
+        if (moving && inAir && (Mat.isAir(feetType) || Mat.isStepable(feetType))) {
+            flag(data, "S " + String.format("%.3f", m.horizDelta));
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/SpeedA.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Horizontal speed check (加速). Compares the NET horizontal displacement over
+ * a short window against the legal maximum for that window (ticks * max speed
+ * per tick). A net displacement is robust against packet reordering: a high
+ * latency jitter cancels out (the player does not actually leave the window),
+ * while a sustained cheat direction accumulates and is caught. This replaces a
+ * per-packet delta comparison, which mis-flags when reordered packets produce
+ * a huge single-packet delta.
+ */
+public final class SpeedA extends Check {
+
+    private static final int WINDOW = 20;
+
+    public SpeedA() {
+        super("speed-a", 'A', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            m.winTicks = 0;
+            return;
+        }
+
+        // Start a fresh window.
+        if (m.winTicks <= 0) {
+            m.winX = m.x;
+            m.winZ = m.z;
+            m.winTicks = 1;
+            return;
+        }
+        m.winTicks++;
+
+        double netDist = Math.hypot(m.x - m.winX, m.z - m.winZ);
+        // Legal window displacement = ticks * legal speed per tick + slack.
+        double maxDist = m.winTicks * m.predictedHoriz + 0.35D;
+        if (netDist > maxDist) {
+            flag(data, "H " + fmt(netDist) + "/" + fmt(maxDist) + " w" + m.winTicks);
+            m.winX = m.x;
+            m.winZ = m.z;
+            m.winTicks = 1;
+            return;
+        }
+        // Roll the window so the start point never goes stale.
+        if (m.winTicks >= WINDOW) {
+            m.winX = m.x;
+            m.winZ = m.z;
+            m.winTicks = 1;
+        }
+    }
+
+    private static String fmt(double d) {
+        return String.format("%.3f", d);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/SpeedB.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Sustained speed check: averages the horizontal movement over a 20-tick
+ * window and compares it to the state's theoretical maximum. Catches speed
+ * hacks that stay just under the per-tick check.
+ */
+public final class SpeedB extends Check {
+
+    public SpeedB() {
+        super("speed-b", 'B', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            m.windowDist = 0;
+            m.windowTicks = 0;
+            return;
+        }
+        m.windowDist += m.horizDelta;
+        m.windowTicks++;
+        if (m.windowTicks >= 20) {
+            double avg = m.windowDist / m.windowTicks;
+            double expected = (data.action().sprinting || data.player().isSprinting() ? 0.2863D : 0.2158D)
+                    + m.velocityLen
+                    + NoppTolerance.get();
+            if (avg > expected * 1.12D) {
+                flag(data, "S " + String.format("%.3f", avg) + "/" + String.format("%.3f", expected));
+            }
+            m.windowDist = 0;
+            m.windowTicks = 0;
+        }
+    }
+
+    private static final class NoppTolerance {
+        static double get() {
+            return net.nopp.ac.Nopp.get().config().movementTolerance
+                    + net.nopp.ac.Nopp.get().config().pingTolerance * 0.3D;
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/Step.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Step check. Vanilla step height is 0.5 (0.6 for stairs/slabs). Climbing
+ * more than that while grounded, without jumping, is a step cheat.
+ */
+public final class Step extends Check {
+
+    public Step() {
+        super("step", 'C', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (!m.onGround || m.lastOnGround) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.PING,
+                ExemptType.SERVER_LAG)) {
+            return;
+        }
+        // A grounded rise above the step height is only possible with stairs/slabs
+        // or a jump boost; anything above is a step cheat. Allow a small buffer.
+        if (m.vertDelta > 0.65D && m.horizDelta < 0.5D) {
+            flag(data, "S " + String.format("%.3f", m.vertDelta));
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/Strafe.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Strafe check. In the air, a player can move at most ~0.33 blocks/tick (a
+ * sprint jump). Sustained air speed above that, with no vertical assist, is
+ * the strafe/speed hack.
+ */
+public final class Strafe extends Check {
+
+    public Strafe() {
+        super("strafe", 'F', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (m.onGround) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG)) {
+            return;
+        }
+        if (m.simAirTicks < 4 || m.simAirTicks > 30) return;
+        m.windowDist += m.horizDelta;
+        m.windowTicks++;
+        if (m.windowTicks >= 10) {
+            double avg = m.windowDist / m.windowTicks;
+            if (avg > 0.33D + 0.05D) {
+                flag(data, "A " + String.format("%.3f", avg));
+            }
+            m.windowDist = 0;
+            m.windowTicks = 0;
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/VClip.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * VClip check. A vertical teleport of several blocks in a single tick with
+ * almost no horizontal movement (the "vclip" cheat). Teleports of 3+ blocks
+ * are handled as real teleports by the movement processor; this check catches
+ * the 2-3 block instant vertical moves.
+ */
+public final class VClip extends Check {
+
+    public VClip() {
+        super("vclip", 'F', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.CLIMBABLE, ExemptType.FLYING, ExemptType.CREATIVE, ExemptType.SPECTATOR,
+                ExemptType.RIDING, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.SWIMMING)) {
+            return;
+        }
+        double abs = Math.abs(m.vertDelta);
+        if (abs > 2.0D && abs < 3.0D && m.horizDelta < 0.5D) {
+            flag(data, "V " + String.format("%.2f", m.vertDelta));
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/Velocity.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Velocity check. While a server-applied velocity (knockback) is active, the
+ * player's horizontal movement is allowed to exceed the normal maximum by the
+ * knockback contribution. If they move faster than knockback + normal speed
+ * allows, they are adding their own movement on top (velocity + speed hack).
+ */
+public final class Velocity extends Check {
+
+    public Velocity() {
+        super("velocity", 'C', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (m.velocityTicks <= 0) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.WATER, ExemptType.LAVA, ExemptType.WEB,
+                ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING, ExemptType.CREATIVE,
+                ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.PING, ExemptType.SERVER_LAG)) {
+            return;
+        }
+        boolean sprint = data.action().sprinting || data.player().isSprinting();
+        double normal = sprint ? 0.2863D : 0.2158D;
+        double allowed = normal + m.velocityLen + noppTol(data);
+        // Cap the delta: a reordered high-ping packet can exceed this and has
+        // nothing to do with the knockback; the net-displacement SpeedA window
+        // handles sustained overspeed. A knockback boost (hurt boost) rides
+        // within this band and is caught.
+        if (m.horizDelta > allowed && m.horizDelta < 4.0D) {
+            flag(data, "V " + String.format("%.3f", m.horizDelta) + "/" + String.format("%.3f", allowed));
+        }
+    }
+
+    private static double noppTol(PlayerData data) {
+        return net.nopp.ac.Nopp.get().config().movementTolerance
+                + net.nopp.ac.Nopp.get().config().pingTolerance * (data.connection().ping / 100.0D);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/movement/VerticalMotion.java`:
+
+```java
+package net.nopp.ac.check.impl.movement;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Vertical-motion check. A legitimate jump decays quickly; a fly that climbs
+ * or holds height produces a long upward run or a big accumulated rise. This
+ * check flags sustained upward motion that vanilla physics cannot produce.
+ */
+public final class VerticalMotion extends Check {
+
+    public VerticalMotion() {
+        super("verticalmotion", 'V', CheckType.MOVEMENT);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.WEB, ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING,
+                ExemptType.ELYTRA, ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            m.riseTicks = 0;
+            m.riseHeight = 0;
+            return;
+        }
+        boolean air = !m.realGround;
+        if (!air) {
+            m.riseTicks = 0;
+            m.riseHeight = 0;
+            return;
+        }
+        if (m.simAirTicks <= 2) return; // the launch ticks of a normal jump
+        // A sustained upward run is impossible: a jump decays to a fall within
+        // ~6 ticks. Lower thresholds catch a slow steady climb (a "smooth fly"
+        // that only gains ~0.02-0.08 per tick). A reordered high-ping packet can
+        // produce a single huge delta (a fall, not a rise): cap the per-tick
+        // rise so one jittered packet is never read as a climb, and keep the
+        // accumulated-height threshold above the ~1.3 a jump can ever reach.
+        if (m.vertDelta > 0.02D && m.vertDelta <= 1.0D) {
+            m.riseTicks++;
+            m.riseHeight += m.vertDelta;
+            if (m.riseTicks >= 6 || m.riseHeight > 1.6D) {
+                flag(data, "VM t=" + m.riseTicks + " h=" + fmt(m.riseHeight));
+                m.riseTicks = 0;
+                m.riseHeight = 0;
+            }
+        } else {
+            m.riseTicks = 0;
+            m.riseHeight = 0;
+        }
+    }
+
+    private static String fmt(double d) {
+        return String.format("%.3f", d);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/player/BadPackets.java`:
+
+```java
+package net.nopp.ac.check.impl.player;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * BadPackets check. Validates the movement packet stream itself: impossible
+ * coordinates, non-finite deltas, vertical jumps above the physical maximum
+ * and onGround claims that contradict the movement. The movement processor
+ * already resets on giant jumps; this check flags the borderline ones.
+ */
+public final class BadPackets extends Check {
+
+    public BadPackets() {
+        super("badpackets", 'A', CheckType.PLAYER);
+    }
+
+    @Override
+    public void handleMove(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        if (!m.positionChanged) return;
+        if (ex(data, ExemptType.TELEPORT, ExemptType.VELOCITY, ExemptType.WATER, ExemptType.LAVA,
+                ExemptType.CLIMBABLE, ExemptType.SLIME, ExemptType.FLYING, ExemptType.CREATIVE,
+                ExemptType.SPECTATOR, ExemptType.RIDING, ExemptType.SWIMMING, ExemptType.ELYTRA,
+                ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            return;
+        }
+
+        // Non-finite coordinates (already resets in the processor, but flag anyway).
+        if (!Double.isFinite(m.x) || !Double.isFinite(m.y) || !Double.isFinite(m.z)) {
+            flag(data, "NAN");
+            return;
+        }
+
+        // NOTE: no per-packet vertical threshold here. Under high latency the
+        // packet stream reorders and a single-packet delta can be several
+        // blocks with no cheating involved; that belongs to the net-displacement
+        // logic in the Fly check. Only a clearly impossible onGround claim is
+        // caught (capped so a reordered packet is not misread as a spoof).
+
+        // onGround while moving up fast (ground spoof), capped for reordering.
+        if (m.onGround && m.vertDelta > 0.5D && m.vertDelta <= 2.0D) {
+            flag(data, "G " + String.format("%.3f", m.vertDelta));
+        }
+
+        // Many packets in one tick (position split into rotation-only packets).
+        if (m.packetsThisMoveTick > 4) {
+            flag(data, "P " + m.packetsThisMoveTick);
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/player/FastBreak.java`:
+
+```java
+package net.nopp.ac.check.impl.player;
+
+import com.github.retrooper.packetevents.event.PacketEvent;
+import com.github.retrooper.packetevents.event.simple.PacketPlayReceiveEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Client;
+import com.github.retrooper.packetevents.protocol.player.DiggingAction;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * FastBreak check. Digging a block requires at least a few ticks of breaking
+ * progress. Completing a dig almost instantly after starting one (within the
+ * same tick or the next) is impossible without a fast-break hack. Also flags
+ * a very high finished-dig rate.
+ */
+public final class FastBreak extends Check {
+
+    public FastBreak() {
+        super("fastbreak", 'C', CheckType.PLAYER);
+    }
+
+    @Override
+    public void handlePacket(PlayerData data, PacketEvent event) {
+        if (!(event instanceof PacketPlayReceiveEvent)) return;
+        PacketPlayReceiveEvent e = (PacketPlayReceiveEvent) event;
+        if (e.getPacketType() != Client.PLAYER_DIGGING) return;
+        if (ex(data, ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.TELEPORT,
+                ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.USING_ITEM)) {
+            return;
+        }
+        try {
+            WrapperPlayClientPlayerDigging w = new WrapperPlayClientPlayerDigging(e);
+            DiggingAction action = w.getAction();
+            PlayerData.ActionData a = data.action();
+            int tick = data.move().moveTick;
+            if (action == DiggingAction.FINISHED_DIGGING) {
+                int sinceStart = tick - a.lastDigStartTick;
+                // Instant break: finished in the same or the next tick as start.
+                if (sinceStart <= 1 && a.lastDigStartTick > 0) {
+                    flag(data, "I " + sinceStart);
+                }
+                int sinceLast = tick - a.lastBreakTick;
+                if (sinceLast <= 1 && a.lastBreakTick > 0) {
+                    flag(data, "R");
+                }
+                a.lastBreakTick = tick;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/player/FastPlace.java`:
+
+```java
+package net.nopp.ac.check.impl.player;
+
+import com.github.retrooper.packetevents.event.PacketEvent;
+import com.github.retrooper.packetevents.event.simple.PacketPlayReceiveEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Client;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * FastPlace check. In vanilla a placement is at most once every few ticks.
+ * Placing a block every tick or faster, sustained, is a fast-place hack.
+ */
+public final class FastPlace extends Check {
+
+    public FastPlace() {
+        super("fastplace", 'D', CheckType.PLAYER);
+    }
+
+    @Override
+    public void handlePacket(PlayerData data, PacketEvent event) {
+        if (!(event instanceof PacketPlayReceiveEvent)) return;
+        PacketPlayReceiveEvent e = (PacketPlayReceiveEvent) event;
+        if (e.getPacketType() != Client.PLAYER_BLOCK_PLACEMENT) return;
+        if (ex(data, ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.TELEPORT,
+                ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.RIDING)) {
+            return;
+        }
+        PlayerData.ActionData a = data.action();
+        int tick = data.move().moveTick;
+        int since = tick - a.lastPlaceTick;
+        if (since <= 1 && a.lastPlaceTick > 0) {
+            flag(data, "P");
+        }
+        a.lastPlaceTick = tick;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/check/impl/player/Timer.java`:
+
+```java
+package net.nopp.ac.check.impl.player;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckType;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.manager.ExemptType;
+
+/**
+ * Timer check. A vanilla client sends one movement packet per tick (sometimes
+ * two when position and rotation are split). A timer hack sends many more
+ * movement packets per second. This check watches the packet rate over each
+ * second and flags a sustained rate far above the normal maximum.
+ */
+public final class Timer extends Check {
+
+    public Timer() {
+        super("timer", 'B', CheckType.PLAYER);
+    }
+
+    @Override
+    public void handleTick(PlayerData data) {
+        if (ex(data, ExemptType.TELEPORT, ExemptType.FLYING,
+                ExemptType.CREATIVE, ExemptType.SPECTATOR, ExemptType.RIDING,
+                ExemptType.PING, ExemptType.SERVER_LAG, ExemptType.JOIN)) {
+            return;
+        }
+        PlayerData.ConnectionData c = data.connection();
+        // Normal movement tops out near 40 packets/s (20 position + 20 rotation).
+        // A timer hack commonly pushes this to 80-120.
+        if (c.packetsThisSecond > 55) {
+            flag(data, "T " + c.packetsThisSecond + "/s");
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/command/NoppCommand.java`:
+
+```java
+package net.nopp.ac.command;
+
+import net.nopp.ac.Nopp;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckRegistry;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.util.ServerLag;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * /nopp admin command.
+ */
+public final class NoppCommand implements TabExecutor {
+
+    private static final String P = ChatColor.DARK_GRAY + "[" + ChatColor.RED + "Nopp" + ChatColor.DARK_GRAY + "] ";
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            help(sender);
+            return true;
+        }
+        if (!sender.hasPermission("nopp.admin")) {
+            sender.sendMessage(P + ChatColor.RED + "You do not have permission to manage the anticheat.");
+            return true;
+        }
+        switch (args[0].toLowerCase()) {
+            case "alerts": {
+                Nopp.get().config().alerts = !Nopp.get().config().alerts;
+                sender.sendMessage(P + "Alerts " + (Nopp.get().config().alerts ? ChatColor.GREEN + "on" : ChatColor.RED + "off") + ChatColor.GRAY + ".");
+                return true;
+            }
+            case "info": {
+                sender.sendMessage(P + ChatColor.GRAY + "Server " + net.nopp.ac.util.Version.releaseName()
+                        + " | TPS " + String.format("%.1f", ServerLag.get().tps())
+                        + " | tracked " + Nopp.get().data().size());
+                return true;
+            }
+            case "checks": {
+                Player target = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : null;
+                PlayerData data = target != null ? Nopp.get().data().get(target) : null;
+                sender.sendMessage(P + ChatColor.GOLD + "Checks" + (data == null ? "" : " (" + target.getName() + ")") + ":");
+                for (Check c : (data != null ? data.checks().values() : (List<Check>) (List<?>) java.util.Collections.emptyList())) {
+                    sender.sendMessage(ChatColor.GRAY + "  " + c.name() + " (" + c.type() + ") x" + c.totalFlags() + " (vl " + (int) c.vl() + ")");
+                }
+                if (data == null) {
+                    for (Check c : CheckRegistry.create()) {
+                        sender.sendMessage(ChatColor.GRAY + "  " + c.name() + " (" + c.type() + ")");
+                    }
+                }
+                return true;
+            }
+            case "reset": {
+                if (args.length < 2) {
+                    sender.sendMessage(P + "Usage: /nopp reset <player>");
+                    return true;
+                }
+                Player target = Bukkit.getPlayerExact(args[1]);
+                if (target == null) {
+                    sender.sendMessage(P + ChatColor.RED + "Player not found.");
+                    return true;
+                }
+                PlayerData data = Nopp.get().data().get(target);
+                if (data != null) {
+                    for (Check c : data.checks().values()) c.reset();
+                }
+                sender.sendMessage(P + "Reset " + target.getName() + ChatColor.GRAY + ".");
+                return true;
+            }
+            case "reload": {
+                Nopp.get().config().load();
+                for (PlayerData data : Nopp.get().data().all()) {
+                    data.checks().clear();
+                    for (Check c : CheckRegistry.create()) data.checks().put(c.key(), c);
+                }
+                sender.sendMessage(P + ChatColor.GREEN + "Configuration reloaded.");
+                return true;
+            }
+            case "setback": {
+                if (args.length < 2) {
+                    sender.sendMessage(P + "Usage: /nopp setback <player>");
+                    return true;
+                }
+                Player target = Bukkit.getPlayerExact(args[1]);
+                PlayerData data = target != null ? Nopp.get().data().get(target) : null;
+                if (data == null) {
+                    sender.sendMessage(P + ChatColor.RED + "Player not found.");
+                    return true;
+                }
+                Nopp.get().movement().setback(data, null);
+                sender.sendMessage(P + "Setback " + target.getName() + ChatColor.GRAY + ".");
+                return true;
+            }
+            case "debug": {
+                Player target = args.length > 1 ? Bukkit.getPlayerExact(args[1])
+                        : (sender instanceof Player ? (Player) sender : null);
+                if (target == null) {
+                    sender.sendMessage(P + ChatColor.RED + "Usage: /nopp debug <player>");
+                    return true;
+                }
+                PlayerData d = Nopp.get().data().get(target);
+                if (d == null) {
+                    sender.sendMessage(P + ChatColor.RED + "No data for " + target.getName() + ".");
+                    return true;
+                }
+                PlayerData.MoveData m = d.move();
+                net.nopp.ac.util.ServerLag lag = net.nopp.ac.util.ServerLag.get();
+                boolean flying;
+                try {
+                    flying = target.isFlying();
+                } catch (Throwable t) {
+                    flying = false;
+                }
+                sender.sendMessage(P + ChatColor.GOLD + "Debug " + target.getName());
+                sender.sendMessage(ChatColor.GRAY + "  ticks=" + d.ticks() + " moveTick=" + m.moveTick
+                        + " checks=" + d.checks().size()
+                        + " TPS=" + String.format("%.1f", lag.tps())
+                        + " ping=" + String.format("%.0f", d.connection().ping) + "ms");
+                sender.sendMessage(ChatColor.GRAY + "  gm=" + target.getGameMode()
+                        + " allowFlight=" + target.getAllowFlight()
+                        + " flying=" + flying
+                        + " vehicle=" + target.isInsideVehicle());
+                sender.sendMessage(ChatColor.GRAY + "  ground=" + m.onGround + "/" + m.lastOnGround
+                        + " air=" + m.airTicks + " simAir=" + m.simAirTicks
+                        + " horiz=" + String.format("%.3f", m.horizDelta)
+                        + " vert=" + String.format("%.3f", m.vertDelta)
+                        + " simY=" + String.format("%.3f", m.simMotionY));
+                sender.sendMessage(ChatColor.GRAY + "  tel=" + m.teleportTicks + " vel=" + m.velocityTicks
+                        + " water=" + m.waterTicks + " web=" + m.webTicks + " slime=" + m.slimeTicks
+                        + " pos=" + target.getLocation().getBlockX() + ","
+                        + target.getLocation().getBlockY() + ","
+                        + target.getLocation().getBlockZ());
+                return true;
+            }
+            default:
+                help(sender);
+                return true;
+        }
+    }
+
+    private void help(CommandSender sender) {
+        sender.sendMessage(P + ChatColor.GOLD + "Nopp anticheat");
+        sender.sendMessage(ChatColor.GRAY + "  /nopp alerts - toggle alerts");
+        sender.sendMessage(ChatColor.GRAY + "  /nopp info - server version, TPS, tracked players");
+        sender.sendMessage(ChatColor.GRAY + "  /nopp checks [player] - list checks");
+        sender.sendMessage(ChatColor.GRAY + "  /nopp reset <player> - reset a player's violations");
+        sender.sendMessage(ChatColor.GRAY + "  /nopp setback <player> - pull a player back");
+        sender.sendMessage(ChatColor.GRAY + "  /nopp debug <player> - show live exemption/state diagnostics");
+        sender.sendMessage(ChatColor.GRAY + "  /nopp reload - reload config.yml");
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> out = new ArrayList<String>();
+        if (args.length == 1) {
+            for (String s : new String[]{"alerts", "info", "checks", "reset", "setback", "debug", "reload"}) {
+                if (s.startsWith(args[0].toLowerCase())) out.add(s);
+            }
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("reset") || args[0].equalsIgnoreCase("setback") || args[0].equalsIgnoreCase("debug"))) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (p.getName().toLowerCase().startsWith(args[1].toLowerCase())) out.add(p.getName());
+            }
+        }
+        return out;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/config/CheckConfig.java`:
+
+```java
+package net.nopp.ac.config;
+
+/**
+ * Per-check configuration values.
+ */
+public final class CheckConfig {
+
+    public final boolean enabled;
+    public final double maxVl;
+    public final double buffer;
+    public final boolean setback;
+    public final boolean punish;
+    public final double decay;
+
+    public CheckConfig(boolean enabled, double maxVl, double buffer, boolean setback, boolean punish, double decay) {
+        this.enabled = enabled;
+        this.maxVl = maxVl;
+        this.buffer = buffer;
+        this.setback = setback;
+        this.punish = punish;
+        this.decay = decay;
+    }
+
+    public static CheckConfig defaults() {
+        return new CheckConfig(true, 20, 5, true, true, 4);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/config/ConfigManager.java`:
+
+```java
+package net.nopp.ac.config;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Loads and reloads the plugin configuration (config.yml). Values are read
+ * with defaults so a missing key never breaks a check.
+ */
+public final class ConfigManager {
+
+    private final JavaPlugin plugin;
+    private FileConfiguration config;
+
+    // settings
+    public boolean alerts = true;
+    public boolean punish = true;
+    public boolean setback = true;
+    public double minVlToSetback = 5;
+    public double minVlToPunish = 25;
+    public int alertInterval = 0;
+    public List<String> punishCommands = new ArrayList<String>();
+    public int maxPunishmentsPerMinute = 1;
+    public int decayTicks = 600;
+    public int decayTaskTicks = 1;
+    // Immediate punishment for the server-crash class checks (invalid
+    // coordinates, packet flood). Off by default: the player is still kicked,
+    // but the (ban) commands below only run when this is enabled.
+    public boolean immediatePunish = false;
+    public List<String> immediatePunishCommands = new ArrayList<String>();
+    // Packet-flood detection: more packets per second than this, sustained for
+    // floodSeconds seconds, is treated as a crash attempt.
+    public int floodMaxPackets = 1000;
+    public int floodSeconds = 2;
+
+    // exempt
+    public double maxPing = 350;
+    public double minTps = 15.0;
+    public int teleportTicks = 10;
+    public int respawnTicks = 20;
+    public int joinTicks = 40;
+    public int velocityTicks = 8;
+    public int slimeTicks = 10;
+    public int webTicks = 15;
+    public int soulSandTicks = 5;
+    public int waterTicks = 15;
+    public int lavaTicks = 15;
+    public boolean creative = true;
+    public boolean flying = true;
+    public boolean spectator = true;
+    public boolean riding = true;
+    public boolean elytra = true;
+    public boolean swimming = true;
+    public boolean bypassPermission = true;
+    public double movementTolerance = 0.05;
+    public double pingTolerance = 0.06;
+
+    public ConfigManager(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    public void load() {
+        plugin.reloadConfig();
+        config = plugin.getConfig();
+        alerts = config.getBoolean("settings.alerts", alerts);
+        punish = config.getBoolean("settings.punish", punish);
+        setback = config.getBoolean("settings.setback", setback);
+        minVlToSetback = config.getDouble("settings.min-vl-to-setback", minVlToSetback);
+        minVlToPunish = config.getDouble("settings.min-vl-to-punish", minVlToPunish);
+        alertInterval = config.getInt("settings.alert-interval", alertInterval);
+        punishCommands = config.getStringList("settings.punish-commands");
+        if (punishCommands.isEmpty()) punishCommands.add("kick {player} &c[Nopp] Cheating detected.");
+        maxPunishmentsPerMinute = config.getInt("settings.max-punishments-per-minute", maxPunishmentsPerMinute);
+        decayTicks = config.getInt("settings.decay-ticks", decayTicks);
+        decayTaskTicks = config.getInt("settings.decay-task-ticks", decayTaskTicks);
+        immediatePunish = config.getBoolean("settings.immediate-punish", immediatePunish);
+        immediatePunishCommands = config.getStringList("settings.immediate-punish-commands");
+        if (immediatePunishCommands.isEmpty()) {
+            immediatePunishCommands.add("kick {player} &c[Nopp] Server-crash attempt blocked.");
+            immediatePunishCommands.add("ban-ip {player} &c[Nopp] Server-crash attempt blocked.");
+        }
+        floodMaxPackets = config.getInt("settings.flood-max-packets", floodMaxPackets);
+        floodSeconds = config.getInt("settings.flood-seconds", floodSeconds);
+
+        maxPing = config.getDouble("exempt.max-ping", maxPing);
+        minTps = config.getDouble("exempt.min-tps", minTps);
+        teleportTicks = config.getInt("exempt.teleport-ticks", teleportTicks);
+        respawnTicks = config.getInt("exempt.respawn-ticks", respawnTicks);
+        joinTicks = config.getInt("exempt.join-ticks", joinTicks);
+        velocityTicks = config.getInt("exempt.velocity-ticks", velocityTicks);
+        slimeTicks = config.getInt("exempt.slime-ticks", slimeTicks);
+        webTicks = config.getInt("exempt.web-ticks", webTicks);
+        soulSandTicks = config.getInt("exempt.soul-sand-ticks", soulSandTicks);
+        waterTicks = config.getInt("exempt.water-ticks", waterTicks);
+        lavaTicks = config.getInt("exempt.lava-ticks", lavaTicks);
+        creative = config.getBoolean("exempt.creative", creative);
+        flying = config.getBoolean("exempt.flying", flying);
+        spectator = config.getBoolean("exempt.spectator", spectator);
+        riding = config.getBoolean("exempt.riding", riding);
+        elytra = config.getBoolean("exempt.elytra", elytra);
+        swimming = config.getBoolean("exempt.swimming", swimming);
+        bypassPermission = config.getBoolean("exempt.bypass-permission", bypassPermission);
+        movementTolerance = config.getDouble("exempt.movement-tolerance", movementTolerance);
+        pingTolerance = config.getDouble("exempt.ping-tolerance", pingTolerance);
+    }
+
+    public CheckConfig checkConfig(String key) {
+        ConfigurationSection sec = config.getConfigurationSection("checks." + key);
+        if (sec == null) return CheckConfig.defaults();
+        return new CheckConfig(
+                sec.getBoolean("enabled", true),
+                sec.getDouble("max-vl", 20),
+                sec.getDouble("buffer", 5),
+                sec.getBoolean("setback", true),
+                sec.getBoolean("punish", true),
+                sec.getDouble("decay", 4));
+    }
+
+    public double pingTolerance() {
+        return movementTolerance + pingTolerance * 0.2;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/data/PlayerData.java`:
+
+```java
+package net.nopp.ac.data;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.CheckRegistry;
+import com.github.retrooper.packetevents.protocol.player.ClientVersion;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Per-player state: the processors' data plus the live check instances.
+ */
+public final class PlayerData {
+
+    private final UUID uuid;
+    private Player player;
+    private final MoveData move = new MoveData();
+    private final RotationData rotation = new RotationData();
+    private final CombatData combat = new CombatData();
+    private final ActionData action = new ActionData();
+    private final ConnectionData connection = new ConnectionData();
+    private final Map<String, Check> checks = new HashMap<String, Check>();
+
+    private int ticks;
+    private long joinMillis;
+    /** Client protocol version (from PacketEvents; behind Via this may report the server version). */
+    private ClientVersion clientVersion;
+
+    public PlayerData(Player player) {
+        this.uuid = player.getUniqueId();
+        this.player = player;
+        this.joinMillis = System.currentTimeMillis();
+        Location loc = player.getLocation();
+        move.lastX = loc.getX();
+        move.lastY = loc.getY();
+        move.lastZ = loc.getZ();
+        move.lastValid = loc.clone();
+        move.onGround = player.isOnGround();
+        move.lastOnGround = move.onGround;
+        move.lastGroundY = loc.getY();
+        rotation.lastYaw = loc.getYaw();
+        rotation.lastPitch = loc.getPitch();
+        rotation.yaw = loc.getYaw();
+        rotation.pitch = loc.getPitch();
+        // Every PlayerData carries its own live check instances from the moment
+        // it is created (join or first packet), so the checks never depend on
+        // the PlayerJoinEvent timing.
+        for (Check check : CheckRegistry.create()) checks.put(check.key(), check);
+    }
+
+    public void tick() {
+        ticks++;
+    }
+
+    public int ticks() {
+        return ticks;
+    }
+
+    public UUID uuid() {
+        return uuid;
+    }
+
+    public Player player() {
+        Player p = player;
+        if (p == null) p = Bukkit.getPlayer(uuid);
+        return p;
+    }
+
+    public void setPlayer(Player player) {
+        this.player = player;
+    }
+
+    public boolean online() {
+        return player() != null;
+    }
+
+    public long joinMillis() {
+        return joinMillis;
+    }
+
+    public ClientVersion clientVersion() {
+        return clientVersion;
+    }
+
+    public void setClientVersion(ClientVersion clientVersion) {
+        this.clientVersion = clientVersion;
+    }
+
+    public MoveData move() {
+        return move;
+    }
+
+    public RotationData rotation() {
+        return rotation;
+    }
+
+    public CombatData combat() {
+        return combat;
+    }
+
+    public ActionData action() {
+        return action;
+    }
+
+    public ConnectionData connection() {
+        return connection;
+    }
+
+    public Map<String, Check> checks() {
+        return checks;
+    }
+
+    public Check check(String key) {
+        return checks.get(key);
+    }
+
+    /** Movement data: last position, deltas, ground state, simulation and setback tracking. */
+    public static final class MoveData {
+        public double lastX, lastY, lastZ;
+        public double x, y, z;
+        public double dx, dy, dz;
+        public double horizDelta, vertDelta;
+        public double lastHorizDelta;
+        public boolean onGround, lastOnGround;
+        public boolean positionChanged, rotationChanged;
+        public int groundTicks, airTicks;
+        public int moveTick;
+        public int packetsThisMoveTick;
+        public double lastGroundY;
+        public Location lastValid;
+        public double lastValidYaw, lastValidPitch;
+        public boolean teleporting;
+        public int teleportTicks;
+        public boolean flagged;
+        public boolean wasFlagged;
+        public int lastFlagTick;
+        // server-applied knockback / velocity
+        public double kbX, kbZ, kbY;
+        public int velocityTicks;
+        public double velocityLen;
+        // vertical simulation
+        public double simMotionY;
+        public double predictedVert;
+        public int simAirTicks;
+        public double maxRiseThisJump;
+        public double maxFallThisAir;
+        // horizontal prediction
+        public double predictedHoriz;
+        public int hoverTicks;
+        public int strafeTicks;
+        public double windowDist;
+        public int windowTicks;
+        public double lastSpeed;
+        // net-displacement window (start point + tick count). A net displacement
+        // is robust against packet reordering (jitter cancels out) while a
+        // sustained cheat direction accumulates, so checks use this instead of
+        // per-packet deltas under high latency.
+        public double winX, winY, winZ;
+        public int winTicks;
+        public double airNetVert;
+        // environment counters (updated by the movement processor each move)
+        public int waterTicks, lavaTicks, webTicks, climbTicks, slimeTicks, iceTicks, soulTicks;
+        // whether there is a real floor directly below the feet (false when the
+        // client spoofs onGround while actually airborne - vanilla fly)
+        public boolean hasFloorBelow;
+        public boolean lastHasFloorBelow;
+        // Robust "really on the ground" flag. Vanilla fly spoofs onGround=true
+        // while airborne; a client that keeps rising while claiming to stand is
+        // not on the ground. risingGroundTicks counts those contradictions so
+        // the gravity simulation keeps running against the spoof.
+        public boolean realGround;
+        public boolean lastRealGround;
+        public int risingGroundTicks;
+        // flight-extra state (AirSpeed / VerticalMotion / Bhop)
+        public int airSpeedTicks;
+        public double airSpeedDist;
+        public double airSpeedStartX, airSpeedStartZ;
+        public int riseTicks;
+        public double riseHeight;
+        public int bhopCount;
+    }
+
+    /** Rotation data: deltas and aim statistics. */
+    public static final class RotationData {
+        public double yaw, pitch;
+        public double lastYaw, lastPitch;
+        public double deltaYaw, deltaPitch;
+        public double lastDeltaYaw, lastDeltaPitch;
+        public double gcdYaw, gcdPitch;
+        public int rotationTicks;
+        public double totalYaw, totalPitch;
+        public int samples;
+    }
+
+    /** Combat data: attacks, swings and target tracking. */
+    public static final class CombatData {
+        public int lastAttackTick;
+        public int attackTicks;
+        public int hitTicks;
+        public int targetEntityId = -1;
+        public double targetX, targetY, targetZ;
+        public double lastTargetX, lastTargetY, lastTargetZ;
+        public int attacksThisSecond;
+        public int secondStartTick;
+        public int targetCount;
+        public int lastTargetSwitchTick;
+        public double cps;
+        public final long[] swings = new long[64];
+        public int swingIndex;
+        public int swingsThisSecond;
+        public int secondSwingStartTick;
+    }
+
+    /** Action data: entity actions, interactions and block actions. */
+    public static final class ActionData {
+        public boolean sprinting, sneaking;
+        public boolean usingItem;
+        public boolean inventoryOpen;
+        public boolean riding;
+        public int lastPlaceTick;
+        public int lastBreakTick;
+        public int lastDigStartTick;
+        public int lastInteractTick;
+        public int lastAnimationTick;
+        public int placeCount;
+        public int placeWindowStartTick;
+        public double lastPlaceX, lastPlaceY, lastPlaceZ;
+    }
+
+    /** Connection data: ping estimate, packet timing. */
+    public static final class ConnectionData {
+        public long lastKeepAliveNanos;
+        public int keepAliveTicks;
+        public double ping;
+        public int packetsThisSecond;
+        public int secondStartTick;
+        public int maxPacketsThisSecond;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/listener/NoppBukkitListener.java`:
+
+```java
+package net.nopp.ac.listener;
+
+import net.nopp.ac.Nopp;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.data.PlayerData;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+
+/**
+ * Bukkit-side lifecycle: data creation/removal and teleport handling.
+ */
+public final class NoppBukkitListener implements Listener {
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent e) {
+        // PlayerData now initialises its own check instances; just tick it.
+        Nopp.get().data().get(e.getPlayer()).tick();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent e) {
+        Nopp.get().data().remove(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent e) {
+        PlayerData data = Nopp.get().data().get(e.getPlayer());
+        if (data != null) Nopp.get().movement().onServerTeleport(data);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onRespawn(PlayerRespawnEvent e) {
+        PlayerData data = Nopp.get().data().get(e.getPlayer());
+        if (data != null) Nopp.get().movement().onServerTeleport(data);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldChange(PlayerChangedWorldEvent e) {
+        PlayerData data = Nopp.get().data().get(e.getPlayer());
+        if (data != null) Nopp.get().movement().onServerTeleport(data);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onGameModeChange(PlayerGameModeChangeEvent e) {
+        PlayerData data = Nopp.get().data().get(e.getPlayer());
+        if (data != null) {
+            Nopp.get().movement().onServerTeleport(data);
+            Nopp.get().rotation().reset(data);
+        }
+    }
+
+    /** Called once per server tick: decay timers and clean check levels. */
+    public static void tick() {
+        Nopp n = Nopp.get();
+        for (PlayerData data : n.data().all()) {
+            if (!data.online()) continue;
+            data.tick();
+            n.movement().handleTick(data);
+            if (data.ticks() % 20 == 0) {
+                boolean clean = data.ticks() - data.move().lastFlagTick > 20;
+                if (clean) {
+                    for (Check check : data.checks().values()) check.decay(check.decayPerSecond());
+                }
+            }
+            for (Check check : data.checks().values()) check.handleTick(data);
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/listener/NoppPacketListener.java`:
+
+```java
+package net.nopp.ac.listener;
+
+import com.github.retrooper.packetevents.event.SimplePacketListenerAbstract;
+import com.github.retrooper.packetevents.event.simple.PacketPlayReceiveEvent;
+import com.github.retrooper.packetevents.event.simple.PacketPlaySendEvent;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Client;
+import com.github.retrooper.packetevents.protocol.packettype.PacketType.Play.Server;
+import com.github.retrooper.packetevents.protocol.player.DiggingAction;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientEntityAction;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientInteractEntity.InteractAction;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerBlockPlacement;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerDigging;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerFlying;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPosition;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerPositionAndRotation;
+import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientPlayerRotation;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityVelocity;
+import net.nopp.ac.Nopp;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.data.PlayerData;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+import java.util.UUID;
+
+/**
+ * Routes PacketEvents packets into the processors and checks.
+ */
+public final class NoppPacketListener extends SimplePacketListenerAbstract {
+
+    public NoppPacketListener() {
+    }
+
+    @Override
+    public void onPacketPlayReceive(PacketPlayReceiveEvent event) {
+        PlayerData data = dataOf(event.getUser().getUUID());
+        if (data == null) return;
+        if (data.clientVersion() == null) {
+            try {
+                data.setClientVersion(event.getUser().getClientVersion());
+            } catch (Throwable ignored) {
+            }
+        }
+
+        Client type = event.getPacketType();
+        try {
+            if (type == Client.PLAYER_POSITION_AND_ROTATION) {
+                WrapperPlayClientPlayerPositionAndRotation w = new WrapperPlayClientPlayerPositionAndRotation(event);
+                handleMove(data, w.getPosition().getX(), w.getPosition().getY(), w.getPosition().getZ(),
+                        w.getYaw(), w.getPitch(), w.isOnGround(), true, true);
+            } else if (type == Client.PLAYER_POSITION) {
+                WrapperPlayClientPlayerPosition w = new WrapperPlayClientPlayerPosition(event);
+                handleMove(data, w.getPosition().getX(), w.getPosition().getY(), w.getPosition().getZ(),
+                        0, 0, w.isOnGround(), true, false);
+            } else if (type == Client.PLAYER_ROTATION) {
+                WrapperPlayClientPlayerRotation w = new WrapperPlayClientPlayerRotation(event);
+                handleMove(data, 0, 0, 0, w.getYaw(), w.getPitch(), w.isOnGround(), false, true);
+            } else if (type == Client.PLAYER_FLYING) {
+                WrapperPlayClientPlayerFlying w = new WrapperPlayClientPlayerFlying(event);
+                handleMove(data, 0, 0, 0, 0, 0, w.isOnGround(), false, false);
+            } else if (type == Client.INTERACT_ENTITY) {
+                WrapperPlayClientInteractEntity w = new WrapperPlayClientInteractEntity(event);
+                if (w.getAction() == InteractAction.ATTACK) {
+                    Nopp.get().combat().onAttack(data, w.getEntityId());
+                } else {
+                    Nopp.get().action().onInteract(data);
+                }
+            } else if (type == Client.ANIMATION) {
+                Nopp.get().combat().onSwing(data);
+                Nopp.get().action().onAnimation(data);
+            } else if (type == Client.ENTITY_ACTION) {
+                WrapperPlayClientEntityAction w = new WrapperPlayClientEntityAction(event);
+                handleEntityAction(data, w);
+            } else if (type == Client.PLAYER_BLOCK_PLACEMENT) {
+                WrapperPlayClientPlayerBlockPlacement w = new WrapperPlayClientPlayerBlockPlacement(event);
+                PlayerData.ActionData a = data.action();
+                a.lastPlaceX = w.getBlockPosition().getX();
+                a.lastPlaceY = w.getBlockPosition().getY();
+                a.lastPlaceZ = w.getBlockPosition().getZ();
+                Nopp.get().action().onPlace(data);
+            } else if (type == Client.PLAYER_DIGGING) {
+                WrapperPlayClientPlayerDigging w = new WrapperPlayClientPlayerDigging(event);
+                DiggingAction a = w.getAction();
+                if (a == DiggingAction.START_DIGGING) Nopp.get().action().onDigStart(data);
+                else if (a == DiggingAction.FINISHED_DIGGING) Nopp.get().action().onDig(data);
+                else if (a == DiggingAction.RELEASE_USE_ITEM || a == DiggingAction.CANCEL_USE_ITEM) {
+                    Nopp.get().action().setUsingItem(data, false);
+                }
+            } else if (type == Client.USE_ITEM) {
+                Nopp.get().action().setUsingItem(data, true);
+            } else if (type == Client.CLICK_WINDOW) {
+                Nopp.get().action().setInventoryOpen(data, true);
+            } else if (type == Client.CLOSE_WINDOW) {
+                Nopp.get().action().setInventoryOpen(data, false);
+            } else if (type == Client.KEEP_ALIVE) {
+                Nopp.get().connection().onKeepAlive(data, System.nanoTime());
+            }
+        } catch (Throwable ignored) {
+        }
+
+        for (Check check : data.checks().values()) {
+            try {
+                check.handlePacket(data, event);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    @Override
+    public void onPacketPlaySend(PacketPlaySendEvent event) {
+        PlayerData data = dataOf(event.getUser().getUUID());
+        if (data == null) return;
+        Server type = event.getPacketType();
+        try {
+            if (type == Server.PLAYER_POSITION_AND_LOOK) {
+                Nopp.get().movement().onServerTeleport(data);
+            } else if (type == Server.ENTITY_VELOCITY) {
+                WrapperPlayServerEntityVelocity w = new WrapperPlayServerEntityVelocity(event);
+                Player p = data.player();
+                if (p != null && w.getEntityId() == p.getEntityId()) {
+                    Nopp.get().movement().applyVelocity(data,
+                            w.getVelocity().getX(), w.getVelocity().getY(), w.getVelocity().getZ());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        for (Check check : data.checks().values()) {
+            try {
+                check.handlePacket(data, event);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private void handleMove(PlayerData data, double x, double y, double z,
+                            float yaw, float pitch, boolean ground, boolean hasPos, boolean hasRot) {
+        PlayerData.MoveData m = data.move();
+        if (hasRot) {
+            // Only update the position when the packet actually moved, otherwise keep the last.
+            double cx = hasPos ? x : m.x;
+            double cy = hasPos ? y : m.y;
+            double cz = hasPos ? z : m.z;
+            Nopp.get().rotation().handleRotation(data, yaw, pitch);
+            Nopp.get().movement().handleMove(data, cx, cy, cz, hasPos, hasRot, ground);
+        } else {
+            Nopp.get().movement().handleMove(data, x, y, z, hasPos, hasRot, ground);
+        }
+    }
+
+    private void handleEntityAction(PlayerData data, WrapperPlayClientEntityAction w) {
+        switch (w.getAction()) {
+            case START_SPRINTING:
+                Nopp.get().action().setSprinting(data, true);
+                break;
+            case STOP_SPRINTING:
+                Nopp.get().action().setSprinting(data, false);
+                break;
+            case START_SNEAKING:
+                Nopp.get().action().setSneaking(data, true);
+                break;
+            case STOP_SNEAKING:
+                Nopp.get().action().setSneaking(data, false);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private PlayerData dataOf(UUID uuid) {
+        if (uuid == null) return null;
+        Player p = Bukkit.getPlayer(uuid);
+        if (p == null || !p.isOnline()) return null;
+        return Nopp.get().data().get(p);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/manager/AlertManager.java`:
+
+```java
+package net.nopp.ac.manager;
+
+import net.nopp.ac.check.Check;
+import net.nopp.ac.config.ConfigManager;
+import net.nopp.ac.data.PlayerData;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+
+/**
+ * Formats and broadcasts anticheat alerts to players with nopp.alerts.
+ */
+public final class AlertManager {
+
+    private final ConfigManager config;
+
+    public AlertManager(ConfigManager config) {
+        this.config = config;
+    }
+
+    public void alert(PlayerData data, Check check, double vl, String detail) {
+        if (!config.alerts) return;
+        Player p = data.player();
+        String prefix = ChatColor.DARK_GRAY + "[" + ChatColor.RED + "Nopp" + ChatColor.DARK_GRAY + "] ";
+        String text = prefix
+                + ChatColor.RED + check.name() + ChatColor.GRAY + " (" + check.type() + ") "
+                + ChatColor.GOLD + (p != null ? p.getName() : "?")
+                + ChatColor.DARK_GRAY + " x" + (int) vl
+                + ChatColor.GRAY + " - " + detail;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.hasPermission("nopp.alerts")) online.sendMessage(text);
+        }
+        Bukkit.getConsoleSender().sendMessage(text);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/manager/DataManager.java`:
+
+```java
+package net.nopp.ac.manager;
+
+import net.nopp.ac.data.PlayerData;
+import org.bukkit.entity.Player;
+
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Maps players to their PlayerData.
+ */
+public final class DataManager {
+
+    private final Map<UUID, PlayerData> data = new HashMap<UUID, PlayerData>();
+
+    public PlayerData get(Player player) {
+        if (player == null) return null;
+        PlayerData d = data.get(player.getUniqueId());
+        if (d == null) {
+            d = new PlayerData(player);
+            data.put(player.getUniqueId(), d);
+        }
+        return d;
+    }
+
+    public PlayerData get(UUID uuid) {
+        return uuid == null ? null : data.get(uuid);
+    }
+
+    public void remove(Player player) {
+        if (player != null) data.remove(player.getUniqueId());
+    }
+
+    public Collection<PlayerData> all() {
+        return data.values();
+    }
+
+    public int size() {
+        return data.size();
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/manager/ExemptManager.java`:
+
+```java
+package net.nopp.ac.manager;
+
+import net.nopp.ac.config.ConfigManager;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.util.Mat;
+import net.nopp.ac.util.ServerLag;
+import net.nopp.ac.util.Version;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+/**
+ * Decides whether a check may flag for a player. All exemption rules live
+ * here so the checks stay small and the tuning stays in one place.
+ */
+public final class ExemptManager {
+
+    private final ConfigManager config;
+
+    public ExemptManager(ConfigManager config) {
+        this.config = config;
+    }
+
+    public boolean isExempt(PlayerData data, ExemptType... types) {
+        for (ExemptType t : types) {
+            if (exempt(data, t)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Like isExempt, but returns the first matching exemption reason (for diagnostics). */
+    public ExemptType firstExempt(PlayerData data, ExemptType... types) {        for (ExemptType t : types) {
+            if (exempt(data, t)) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    private boolean exempt(PlayerData data, ExemptType type) {
+        Player p = data.player();
+        if (p == null) return true;
+        PlayerData.MoveData m = data.move();
+        switch (type) {
+            case BYPASS:
+                return config.bypassPermission && p.hasPermission("nopp.bypass");
+            case SERVER_LAG:
+                // TPS exemptions are disabled: a lag spike must never pause
+                // the checks, that would be a free bypass.
+                return false;
+            case PING:
+                // Ping exemptions are disabled: the keep-alive RTT estimate is
+                // unreliable behind Via / proxies (it read ~2000 ms here) and
+                // a high ping would disable every timing-sensitive check.
+                return false;
+            case JOIN:
+                return data.ticks() < config.joinTicks;
+            case TELEPORT:
+                // Only a real teleport / setback (teleporting flag) exempts.
+                // The teleportTicks counter alone is a latency correction and
+                // must not keep the checks off for high-ping clients.
+                return m.teleporting;
+            case RESPAWN:
+                return m.teleportTicks > 0;
+            case VELOCITY:
+                // Exempt only while the observed move matches the velocity the
+                // server actually applied (knockback). A knockback boost adds
+                // its own speed on top (e.g. a hurt boost with withStrafe 3.5):
+                // the move then far exceeds velocityLen and must NOT be exempt.
+                return m.velocityTicks > 0
+                        && m.horizDelta <= m.velocityLen + 0.35D
+                        && Math.abs(m.vertDelta) <= Math.abs(m.kbY) + 0.45D;
+            case WATER:
+                return envExempt(data, m.waterTicks);
+            case LAVA:
+                return envExempt(data, m.lavaTicks);
+            case WEB:
+                return envExempt(data, m.webTicks);
+            case CLIMBABLE:
+                return envExempt(data, m.climbTicks);
+            case SLIME:
+                return envExempt(data, m.slimeTicks);
+            case SOUL_SAND:
+                return envExempt(data, m.soulTicks);
+            case ICE:
+                return envExempt(data, m.iceTicks);
+            case SNOW:
+                return m.iceTicks > 0;
+            case RIDING:
+                return p.isInsideVehicle();
+            case FLYING:
+                return config.flying && p.getAllowFlight() && p.isFlying();
+            case CREATIVE:
+                return config.creative && p.getGameMode() == GameMode.CREATIVE;
+            case SPECTATOR:
+                return config.spectator && p.getGameMode() == GameMode.SPECTATOR;
+            case ELYTRA:
+                return config.elytra && isGliding(p);
+            case SWIMMING:
+                return config.swimming && (isSwimming(p) || m.waterTicks > 0);
+            case USING_ITEM:
+                return data.action().usingItem;
+            case INVENTORY:
+                return data.action().inventoryOpen;
+            case BLOCKING:
+                return isBlocking(p);
+            default:
+                return false;
+        }
+    }
+
+    /**
+     * Environment exemptions (water / lava / web / vines / slime / ice /
+     * soul sand) are meant for slow movement inside those blocks. A fast air
+     * move (a fly or speed hack) must not be exempt just because the
+     * client-declared position happens to be near water or vines: if the
+     * player is genuinely airborne (robust ground flag) for a while and moves
+     * quickly (upward or horizontal), the exemption is dropped.
+     */
+    private static boolean envExempt(PlayerData data, int ticks) {
+        if (ticks <= 0) return false;
+        PlayerData.MoveData m = data.move();
+        boolean fastAir = !m.realGround && m.airTicks > 6
+                && (Math.abs(m.vertDelta) > 0.25D || m.horizDelta > 0.6D);
+        return !fastAir;
+    }
+
+    private static boolean isGliding(Player p) {
+        // Player#isGliding was added in 1.9; it does not exist on the 1.8 compile classpath.
+        return Version.atLeast1_9() && reflectBoolean(p, "isGliding");
+    }
+
+    private static boolean isSwimming(Player p) {
+        // Player#isSwimming was added in 1.13; it does not exist on the 1.8 compile classpath.
+        return Version.atLeast1_13() && reflectBoolean(p, "isSwimming");
+    }
+
+    /** Invoke a boolean getter by name via reflection (works on newer server versions). */
+    private static boolean reflectBoolean(Player p, String method) {
+        try {
+            return Boolean.TRUE.equals(Player.class.getMethod(method).invoke(p));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean isBlocking(Player p) {
+        try {
+            return p.isBlocking();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** True when the player is standing on or inside a non-exempt solid block (for ground checks). */
+    public static boolean solidBelow(Player p) {
+        Block b = p.getLocation().getBlock().getRelative(0, -1, 0);
+        Material m = b.getType();
+        return m != null && m.isSolid() && !Mat.isLiquid(m);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/manager/ExemptType.java`:
+
+```java
+package net.nopp.ac.manager;
+
+/**
+ * Reasons a check is not allowed to flag. Checked live by ExemptManager.
+ */
+public enum ExemptType {
+    BYPASS,          // nopp.bypass permission
+    SERVER_LAG,      // server running below the TPS threshold
+    PING,            // player ping above the threshold
+    JOIN,            // recently joined
+    TELEPORT,        // server teleport / respawn
+    RESPAWN,
+    VELOCITY,        // server-applied velocity (knockback) recently
+    WATER,
+    LAVA,
+    WEB,
+    CLIMBABLE,
+    SLIME,
+    SOUL_SAND,
+    ICE,
+    SNOW,
+    RIDING,
+    FLYING,          // creative flight
+    CREATIVE,
+    SPECTATOR,
+    ELYTRA,
+    SWIMMING,
+    USING_ITEM,
+    INVENTORY,
+    BLOCKING
+}
+
+```
+
+`src/main/java/net/nopp/ac/manager/PunishManager.java`:
+
+```java
+package net.nopp.ac.manager;
+
+import net.nopp.ac.Nopp;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.config.ConfigManager;
+import net.nopp.ac.data.PlayerData;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Runs the configured punishment commands, throttled per player per minute.
+ */
+public final class PunishManager {
+
+    private final ConfigManager config;
+    private final Map<UUID, Long> lastPunish = new HashMap<UUID, Long>();
+
+    public PunishManager(ConfigManager config) {
+        this.config = config;
+    }
+
+    public void punish(PlayerData data, Check check) {
+        if (!config.punish) return;
+        Player p = data.player();
+        if (p == null) return;
+        long now = System.currentTimeMillis();
+        Long last = lastPunish.get(data.uuid());
+        if (last != null && now - last < 60_000L / Math.max(1, config.maxPunishmentsPerMinute)) {
+            return;
+        }
+        lastPunish.put(data.uuid(), now);
+        Location loc = p.getLocation();
+        String base = String.valueOf((int) check.vl());
+        for (String raw : config.punishCommands) {
+            String cmd = raw
+                    .replace("{player}", p.getName())
+                    .replace("{world}", loc.getWorld() != null ? loc.getWorld().getName() : "world")
+                    .replace("{x}", String.valueOf(loc.getBlockX()))
+                    .replace("{y}", String.valueOf(loc.getBlockY()))
+                    .replace("{z}", String.valueOf(loc.getBlockZ()))
+                    .replace("{check}", check.key())
+                    .replace("{vl}", base);
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+        }
+    }
+
+    /**
+     * Immediate punishment for server-crash attempts (invalid coordinates,
+     * packet flood). The player is always kicked right away; when the
+     * immediate-punish switch is on the configured commands (usually an IP
+     * ban) are run as well. This is not throttled: a crash attempt must be
+     * cut off the moment it is detected.
+     */
+    public void punishImmediate(PlayerData data, Check check) {
+        final Player p = data.player();
+        if (p == null) return;
+        final String name = p.getName();
+        final String key = check.key();
+        final int vl = (int) check.vl();
+        final boolean ban = config.immediatePunish;
+        final List<String> cmds = config.immediatePunishCommands;
+        // Bukkit API (kick / dispatch commands) must run on the main thread,
+        // but the checks fire from the packet (Netty) thread.
+        Bukkit.getScheduler().runTask(Nopp.get().plugin(), new Runnable() {
+            @Override
+            public void run() {
+                Player target = Bukkit.getPlayerExact(name);
+                if (target == null) return;
+                if (ban) {
+                    for (String raw : cmds) {
+                        String cmd = raw
+                                .replace("{player}", name)
+                                .replace("{check}", key)
+                                .replace("{vl}", String.valueOf(vl));
+                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+                    }
+                } else {
+                    target.kickPlayer("§c[Nopp] " + key + " - server-crash attempt blocked.");
+                }
+            }
+        });
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/processor/ActionProcessor.java`:
+
+```java
+package net.nopp.ac.processor;
+
+import net.nopp.ac.data.PlayerData;
+
+/**
+ * Tracks entity actions, item usage, block actions and riding state.
+ */
+public final class ActionProcessor {
+
+    public void setSprinting(PlayerData data, boolean sprinting) {
+        data.action().sprinting = sprinting;
+    }
+
+    public void setSneaking(PlayerData data, boolean sneaking) {
+        data.action().sneaking = sneaking;
+    }
+
+    public void setUsingItem(PlayerData data, boolean using) {
+        data.action().usingItem = using;
+    }
+
+    public void setInventoryOpen(PlayerData data, boolean open) {
+        data.action().inventoryOpen = open;
+    }
+
+    public void onPlace(PlayerData data) {
+        data.action().lastPlaceTick = data.move().moveTick;
+        data.action().placeCount++;
+    }
+
+    public void onDigStart(PlayerData data) {
+        data.action().lastDigStartTick = data.move().moveTick;
+    }
+
+    public void onDig(PlayerData data) {
+        data.action().lastBreakTick = data.move().moveTick;
+    }
+
+    public void onInteract(PlayerData data) {
+        data.action().lastInteractTick = data.move().moveTick;
+    }
+
+    public void onAnimation(PlayerData data) {
+        data.action().lastAnimationTick = data.move().moveTick;
+    }
+
+    public void onRiding(PlayerData data, boolean riding) {
+        data.action().riding = riding;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/processor/CombatProcessor.java`:
+
+```java
+package net.nopp.ac.processor;
+
+import net.nopp.ac.data.PlayerData;
+
+/**
+ * Tracks attacks, swings and target switches for the combat checks.
+ */
+public final class CombatProcessor {
+
+    public void onAttack(PlayerData data, int entityId) {
+        PlayerData.CombatData c = data.combat();
+        PlayerData.MoveData m = data.move();
+        c.lastTargetX = c.targetX;
+        c.lastTargetY = c.targetY;
+        c.lastTargetZ = c.targetZ;
+        // A target switch is a NEW entity id. Only then bump the distinct-target
+        // counter and the switch tick; otherwise the same target being hit
+        // repeatedly must not look like a multi-target aura.
+        if (entityId != c.targetEntityId) {
+            c.targetEntityId = entityId;
+            c.lastTargetSwitchTick = m.moveTick;
+            c.targetCount++;
+        }
+        c.lastAttackTick = m.moveTick;
+        c.attackTicks = 0;
+        c.hitTicks = 0;
+        int second = m.moveTick / 20;
+        if (second != c.secondStartTick) {
+            c.secondStartTick = second;
+            c.attacksThisSecond = 0;
+        }
+        c.attacksThisSecond++;
+    }
+
+    public void onSwing(PlayerData data) {
+        PlayerData.CombatData c = data.combat();
+        PlayerData.MoveData m = data.move();
+        c.swings[c.swingIndex & 63] = System.currentTimeMillis();
+        c.swingIndex++;
+        int second = m.moveTick / 20;
+        if (second != c.secondSwingStartTick) {
+            c.secondSwingStartTick = second;
+            c.swingsThisSecond = 0;
+        }
+        c.swingsThisSecond++;
+        if (c.swingIndex >= 20) {
+            // CPS over the last second.
+            long now = System.currentTimeMillis();
+            int count = 0;
+            for (int i = 0; i < 64; i++) {
+                long t = c.swings[i];
+                if (t != 0 && now - t <= 1000L) count++;
+            }
+            c.cps = count;
+        }
+    }
+
+    /** Whether the player is attacking right now (recent attack packets). */
+    public boolean attacking(PlayerData data, int windowTicks) {
+        PlayerData.CombatData c = data.combat();
+        PlayerData.MoveData m = data.move();
+        return m.moveTick - c.lastAttackTick < windowTicks;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/processor/ConnectionProcessor.java`:
+
+```java
+package net.nopp.ac.processor;
+
+import net.nopp.ac.data.PlayerData;
+
+/**
+ * Tracks ping (via keep-alive RTT) and packet rate for the timer check.
+ */
+public final class ConnectionProcessor {
+
+    public void onKeepAlive(PlayerData data, long nowNanos) {
+        PlayerData.ConnectionData c = data.connection();
+        if (c.lastKeepAliveNanos != 0) {
+            long rtt = nowNanos - c.lastKeepAliveNanos;
+            double ms = rtt / 1_000_000.0D;
+            if (ms > 0 && ms < 10_000) {
+                // smoothed ping
+                c.ping = c.ping == 0 ? ms : c.ping * 0.8D + ms * 0.2D;
+            }
+        }
+        c.lastKeepAliveNanos = nowNanos;
+        c.keepAliveTicks++;
+    }
+
+    public void onPacket(PlayerData data, int tick) {
+        PlayerData.ConnectionData c = data.connection();
+        int second = tick / 20;
+        if (second != c.secondStartTick) {
+            c.secondStartTick = second;
+            c.maxPacketsThisSecond = c.packetsThisSecond;
+            c.packetsThisSecond = 0;
+        }
+        c.packetsThisSecond++;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/processor/MovementProcessor.java`:
+
+```java
+package net.nopp.ac.processor;
+
+import net.nopp.ac.Nopp;
+import net.nopp.ac.check.Check;
+import net.nopp.ac.check.impl.exploit.Crash;
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.util.Mat;
+import net.nopp.ac.util.Mth;
+import net.nopp.ac.util.Physics;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+
+/**
+ * The movement core. Consumes every player movement packet, computes deltas,
+ * keeps the ground/velocity/simulation state and runs the movement checks.
+ * It also owns the "setback" (pull back to the last valid position).
+ */
+public final class MovementProcessor {
+
+    private final Nopp nopp;
+
+    public MovementProcessor(Nopp nopp) {
+        this.nopp = nopp;
+    }
+
+    /** Called by the packet listener for every flying/position/rotation packet. */
+    public void handleMove(PlayerData data, double nx, double ny, double nz,
+                           boolean hasPos, boolean hasRot, boolean ground) {
+        Player p = data.player();
+        if (p == null || !p.isOnline()) return;
+        PlayerData.MoveData m = data.move();
+
+        // Bad packets: impossible coordinates. The Crash check punishes these
+        // immediately (kick, optional ip ban); a NaN/Infinity position must
+        // never reach the position math.
+        boolean bad = Crash.isInvalid(nx, ny, nz);
+
+        m.positionChanged = hasPos;
+        m.rotationChanged = hasRot;
+        m.flagged = false;
+
+        if (bad) {
+            // Let Crash flag immediately (kick + optional ip ban), then pull
+            // the player back so the bad position never reaches the server.
+            Check crash = data.check("crash");
+            if (crash != null && crash.isEnabled()) {
+                crash.flagImmediate(data, "InvalidPos x=" + nx + " y=" + ny + " z=" + nz);
+            }
+            data.move().flagged = true;
+            setback(data, null);
+            return;
+        }
+
+        // Teleport / respawn: a giant jump in coordinates, or a pending server teleport.
+        double dx = nx - m.lastX;
+        double dy = ny - m.lastY;
+        double dz = nz - m.lastZ;
+        double horiz = Mth.horizontal(dx, dz);
+        // Only a real teleport (setback after our own pull-back) resets the
+        // pipeline. A fast cheat jump (dy > 3, "moved too quickly") must NOT
+        // be treated as a teleport: it has to flow into the movement checks.
+        if (m.teleporting) {
+            resetAfterTeleport(data, nx, ny, nz);
+            return;
+        }
+
+        // Store the packet position and the deltas.
+        m.x = nx;
+        m.y = ny;
+        m.z = nz;
+        m.dx = dx;
+        m.dy = dy;
+        m.dz = dz;
+        m.lastHorizDelta = m.horizDelta;
+        m.horizDelta = horiz;
+        m.vertDelta = dy;
+        m.lastOnGround = m.onGround;
+        m.onGround = ground;
+        if (ground) {
+            m.groundTicks++;
+            m.airTicks = 0;
+            m.lastGroundY = ny;
+        } else {
+            m.airTicks++;
+            m.groundTicks = 0;
+        }
+        m.moveTick++;
+        m.packetsThisMoveTick++;
+        m.lastHasFloorBelow = m.hasFloorBelow;
+
+        // Environment counters (water, lava, web, climbable, slime, ice, soul sand).
+        updateEnvironment(data);
+
+        // Robust ground truth. Vanilla fly keeps onGround=true while rising; if
+        // the client keeps moving up while claiming to stand, it is airborne
+        // and the gravity simulation must keep running. A real jump (dy ~0.42)
+        // is also treated as airborne so the launch tick flows into the sim.
+        boolean claimedGround = m.onGround && m.hasFloorBelow;
+        if (claimedGround && m.vertDelta > 0.05D) {
+            m.risingGroundTicks++;
+        } else {
+            m.risingGroundTicks = 0;
+        }
+        m.lastRealGround = m.realGround;
+        m.realGround = claimedGround && m.risingGroundTicks < 3 && Math.abs(m.vertDelta) <= 0.30D;
+
+        // Vertical simulation: predict the next vertical velocity with vanilla gravity.
+        simulateVertical(data);
+
+        // Horizontal prediction: the maximum speed this move may have.
+        m.predictedHoriz = predictedMaxHorizontal(data);
+        m.lastSpeed = m.horizDelta;
+
+        // Run the movement checks.
+        runChecks(data);
+
+        // Velocity decay (knockback).
+        if (m.velocityTicks > 0) {
+            m.velocityTicks--;
+            m.velocityLen *= 0.91D;
+            if (m.velocityTicks == 0) {
+                m.velocityLen = 0;
+                m.kbX = m.kbZ = m.kbY = 0;
+            }
+        }
+
+        // A move that no check flagged is a valid position: remember it for setbacks.
+        if (!m.flagged && !m.teleporting) {
+            m.lastValid = new Location(p.getWorld(), nx, ny, nz, p.getLocation().getYaw(), p.getLocation().getPitch());
+        }
+    }
+
+    private void simulateVertical(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        // "Real ground" is the robust flag: onGround AND an actual floor below
+        // AND not a sustained rise while claiming to stand (vanilla fly spoofs
+        // onGround=true while airborne). The gravity simulation keeps running
+        // against the spoof so a climb cannot reset it.
+        boolean realGround = m.realGround;
+        boolean wasRealGround = m.lastRealGround;
+        if (realGround) {
+            m.simMotionY = 0;
+            m.simAirTicks = 0;
+            m.predictedVert = 0;
+            return;
+        }
+        if (wasRealGround) {
+            // Left the ground this move. This is a PURE PHYSICS prediction, never
+            // calibrated from the observed rise (calibrating would let a cheat
+            // set its own baseline on the first air tick and slip away). A rise
+            // of 0.3+ is a vanilla jump (0.42), anything less is walking off an
+            // edge (no upward velocity). Gravity takes over from there.
+            m.simAirTicks = 1;
+            m.simMotionY = m.vertDelta > 0.30D ? Physics.jump() : 0.0D;
+            m.predictedVert = m.simMotionY;
+            return;
+        }
+        m.simAirTicks++;
+        // predictedVert = the velocity this tick's vertical move should have had.
+        m.predictedVert = m.simMotionY;
+        m.simMotionY = (m.simMotionY - Physics.gravity()) * Physics.airDrag();
+    }
+
+    private double predictedMaxHorizontal(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        Player p = data.player();
+        boolean sprint = data.action().sprinting || p.isSprinting();
+        boolean ground = m.onGround;
+
+        // Base speed (blocks per tick).
+        double base = ground ? (sprint ? 0.2863D : 0.2158D) : (sprint ? 0.2863D : 0.2158D);
+        // Sprint jump gives a short burst in the air.
+        if (!ground && m.simAirTicks <= 3 && sprint) base = Math.max(base, 0.33D);
+
+        // Potion factors.
+        double speedAmp = net.nopp.ac.util.Potions.amplifier(p, org.bukkit.potion.PotionEffectType.SPEED);
+        double slowAmp = net.nopp.ac.util.Potions.amplifier(p, org.bukkit.potion.PotionEffectType.SLOW);
+        if (speedAmp >= 0) base *= 1.0D + 0.2D * (speedAmp + 1);
+        if (slowAmp >= 0) base *= Math.max(0.3D, 1.0D - 0.15D * (slowAmp + 1));
+
+        // Environment factors.
+        if (m.waterTicks > 0) base *= 0.5D;
+        if (m.lavaTicks > 0) base *= 0.5D;
+        if (m.webTicks > 0) base *= 0.33D;
+        if (m.soulTicks > 0) base *= 0.4D;
+        if (m.iceTicks > 0 && ground) base *= 1.9D;
+
+        // Knockback adds to the allowed speed while it is active.
+        double kbAllow = m.velocityLen;
+
+        // Tolerance covers ping and server lag spikes. The ping part is capped
+        // so a high-ping client cannot get an unlimited speed allowance.
+        double tol = nopp.config().movementTolerance
+                + nopp.config().pingTolerance * Math.min(data.connection().ping / 100.0D, 5.0D)
+                + (ServerLagNow.lag() ? 0.05D : 0.0D);
+
+        return base + kbAllow + tol;
+    }
+
+    private void updateEnvironment(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        Player p = data.player();
+        // Use the client-declared position (m.x/y/z), not the server position:
+        // behind Via a high-ping client's server position lags badly and would
+        // misclassify the environment (water / climb / floor) and wrongly
+        // exempt the checks. Never trigger a chunk load from the packet
+        // (Netty) thread: if the chunk is not loaded yet, treat the
+        // environment as unknown (no exemption, no floor).
+        World world = p.getWorld();
+        int fx = (int) Math.floor(m.x);
+        int fy = (int) Math.floor(m.y);
+        int fz = (int) Math.floor(m.z);
+        if (!world.isChunkLoaded(fx >> 4, fz >> 4)) {
+            m.waterTicks = m.lavaTicks = m.webTicks = m.climbTicks = 0;
+            m.slimeTicks = m.iceTicks = m.soulTicks = 0;
+            m.hasFloorBelow = false;
+            return;
+        }
+        Block feet = world.getBlockAt(fx, fy, fz);
+        Block below = world.getBlockAt(fx, fy - 1, fz);
+        Material a = feet.getType();
+        Material b = below.getType();
+
+        if (Mat.isWater(a) || Mat.isWater(b)) m.waterTicks++; else m.waterTicks = 0;
+        if (Mat.isLava(a) || Mat.isLava(b)) m.lavaTicks++; else m.lavaTicks = 0;
+        if (Mat.isWeb(a) || Mat.isWeb(b)) m.webTicks++; else m.webTicks = 0;
+        if (Mat.isClimbable(a) || Mat.isClimbable(b)) m.climbTicks++; else m.climbTicks = 0;
+        if (Mat.isSlime(a) || Mat.isSlime(b)) m.slimeTicks++; else m.slimeTicks = 0;
+        if (Mat.isIce(a) || Mat.isIce(b)) m.iceTicks++; else m.iceTicks = 0;
+        if (Mat.isSoulSand(a) || Mat.isSoulSand(b)) m.soulTicks++; else m.soulTicks = 0;
+
+        // Real floor check: a standable/stepable/liquid/web block below the feet.
+        m.hasFloorBelow = Mat.isStandable(below) || Mat.isStepable(b)
+                || Mat.isLiquid(b) || Mat.isWeb(b);
+    }
+
+    private void runChecks(PlayerData data) {
+        for (Check check : data.checks().values()) {
+            try {
+                check.handleMove(data);
+            } catch (Throwable ignored) {
+                // A failing check must never break the pipeline.
+            }
+        }
+    }
+
+    /** Called by a check to pull the player back to the last valid position. */
+    public void setback(PlayerData data, Check check) {
+        Player p = data.player();
+        PlayerData.MoveData m = data.move();
+        if (p == null || m.lastValid == null || m.teleporting) return;
+        if (!nopp.config().setback) return;
+        if (check != null && !check.setbackEnabled()) return;
+
+        Location target = m.lastValid.clone();
+        m.teleporting = true;
+        m.teleportTicks = nopp.config().teleportTicks;
+        m.simMotionY = 0;
+        m.simAirTicks = 0;
+        m.kbX = m.kbZ = m.kbY = 0;
+        m.velocityTicks = 0;
+        m.velocityLen = 0;
+        m.lastX = target.getX();
+        m.lastY = target.getY();
+        m.lastZ = target.getZ();
+        p.teleport(target);
+    }
+
+    /** Called by the packet listener when the server sends a position (teleport) packet. */
+    public void onServerTeleport(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        // A server position packet is usually a latency correction behind Via /
+        // a proxy, not a real teleport. Only shorten the teleport window (2
+        // ticks) instead of marking a full teleport, so high-ping clients do
+        // not keep the movement checks exempt forever. Real teleports are
+        // still caught by the large-delta reset in handleMove.
+        m.teleportTicks = 2;
+        m.velocityTicks = 0;
+        m.velocityLen = 0;
+    }
+
+    /** Called by the packet listener when the server applies velocity (knockback) to this player. */
+    public void applyVelocity(PlayerData data, double vx, double vy, double vz) {
+        PlayerData.MoveData m = data.move();
+        m.kbX = vx;
+        m.kbY = vy;
+        m.kbZ = vz;
+        m.velocityLen = Mth.horizontal(vx, vz);
+        m.velocityTicks = nopp.config().velocityTicks;
+    }
+
+    /** Reset the movement state after a teleport / respawn / big jump. */
+    public void resetAfterTeleport(PlayerData data, double x, double y, double z) {
+        Player p = data.player();
+        PlayerData.MoveData m = data.move();
+        if (p == null) return;
+        m.lastX = x;
+        m.lastY = y;
+        m.lastZ = z;
+        m.x = x;
+        m.y = y;
+        m.z = z;
+        m.dx = m.dy = m.dz = 0;
+        m.horizDelta = m.vertDelta = 0;
+        m.simMotionY = 0;
+        m.simAirTicks = 0;
+        m.velocityTicks = 0;
+        m.velocityLen = 0;
+        m.kbX = m.kbZ = m.kbY = 0;
+        // A large client-side move (the server rejecting a "moved too quickly"
+        // position, or a fast cheat) must NOT exempt the checks: reset the
+        // simulation and carry on. Only an active setback keeps the teleporting
+        // flag, so a real server teleport still gets its grace ticks.
+        m.lastValid = new Location(p.getWorld(), x, y, z, p.getLocation().getYaw(), p.getLocation().getPitch());
+    }
+
+    /** Called once per server tick to decay timers. */
+    public void handleTick(PlayerData data) {
+        PlayerData.MoveData m = data.move();
+        m.packetsThisMoveTick = 0;
+        if (m.teleportTicks > 0) {
+            m.teleportTicks--;
+            if (m.teleportTicks == 0) {
+                m.teleporting = false;
+                Player p = data.player();
+                if (p != null) {
+                    Location l = p.getLocation();
+                    m.lastValid = l.clone();
+                    m.lastX = l.getX();
+                    m.lastY = l.getY();
+                    m.lastZ = l.getZ();
+                }
+            }
+        }
+        if (m.iceTicks > 0) m.iceTicks--;
+        if (m.waterTicks > 0) m.waterTicks--;
+        if (m.lavaTicks > 0) m.lavaTicks--;
+        if (m.webTicks > 0) m.webTicks--;
+        if (m.slimeTicks > 0) m.slimeTicks--;
+        if (m.soulTicks > 0) m.soulTicks--;
+        if (m.climbTicks > 0) m.climbTicks--;
+    }
+
+    /** Server lag helper (avoid importing the manager in this hot path). */
+    private static final class ServerLagNow {
+        static boolean lag() {
+            return net.nopp.ac.util.ServerLag.get().lagging(12.0D);
+        }
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/processor/RotationProcessor.java`:
+
+```java
+package net.nopp.ac.processor;
+
+import net.nopp.ac.data.PlayerData;
+import net.nopp.ac.util.Mth;
+
+/**
+ * Tracks yaw/pitch deltas and feeds the aim statistics (gcd, movement ratio).
+ */
+public final class RotationProcessor {
+
+    public void handleRotation(PlayerData data, float yaw, float pitch) {
+        PlayerData.RotationData r = data.rotation();
+        r.lastYaw = r.yaw;
+        r.lastPitch = r.pitch;
+        r.yaw = yaw;
+        r.pitch = pitch;
+        double dyaw = Mth.wrap180(yaw - r.lastYaw);
+        double dpitch = pitch - r.lastPitch;
+        r.lastDeltaYaw = r.deltaYaw;
+        r.lastDeltaPitch = r.deltaPitch;
+        r.deltaYaw = dyaw;
+        r.deltaPitch = dpitch;
+        r.rotationTicks++;
+
+        if (Math.abs(dyaw) > 0.001D || Math.abs(dpitch) > 0.001D) {
+            if (r.samples == 0) {
+                r.gcdYaw = Math.abs(dyaw);
+                r.gcdPitch = Math.abs(dpitch);
+            } else {
+                r.gcdYaw = Mth.gcd(r.gcdYaw, Math.abs(dyaw));
+                r.gcdPitch = Mth.gcd(r.gcdPitch, Math.abs(dpitch));
+            }
+            r.totalYaw += Math.abs(dyaw);
+            r.totalPitch += Math.abs(dpitch);
+            r.samples++;
+        }
+    }
+
+    public void reset(PlayerData data) {
+        PlayerData.RotationData r = data.rotation();
+        r.gcdYaw = 0;
+        r.gcdPitch = 0;
+        r.totalYaw = 0;
+        r.totalPitch = 0;
+        r.samples = 0;
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/util/Mat.java`:
+
+```java
+package net.nopp.ac.util;
+
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+
+/**
+ * Block / material classification. Newer materials (post 1.8) are resolved by
+ * name so the same code compiles against the 1.8 API but still understands
+ * them on newer servers.
+ */
+public final class Mat {
+
+    private Mat() {
+    }
+
+    public static boolean isWater(Material m) {
+        return m == Material.WATER || m == Material.STATIONARY_WATER;
+    }
+
+    public static boolean isLava(Material m) {
+        return m == Material.LAVA || m == Material.STATIONARY_LAVA;
+    }
+
+    public static boolean isLiquid(Material m) {
+        return isWater(m) || isLava(m);
+    }
+
+    public static boolean isClimbable(Material m) {
+        return m == Material.LADDER || m == Material.VINE || m == byName("SCAFFOLDING");
+    }
+
+    public static boolean isWeb(Material m) {
+        return m == Material.WEB;
+    }
+
+    public static boolean isIce(Material m) {
+        return m == Material.ICE || m == Material.PACKED_ICE
+                || m == byName("FROSTED_ICE") || m == byName("BLUE_ICE");
+    }
+
+    public static boolean isSlime(Material m) {
+        return m == Material.SLIME_BLOCK;
+    }
+
+    public static boolean isSoulSand(Material m) {
+        return m == Material.SOUL_SAND;
+    }
+
+    public static boolean isHoney(Material m) {
+        return m == byName("HONEY_BLOCK");
+    }
+
+    public static boolean isPowderSnow(Material m) {
+        return m == byName("POWDER_SNOW");
+    }
+
+    public static boolean isSnow(Material m) {
+        return m == Material.SNOW || m == byName("SNOW_BLOCK");
+    }
+
+    public static boolean isCarpetLike(Material m) {
+        return m.name().contains("CARPET") || m == Material.SNOW;
+    }
+
+    /** Blocks a player can "step" on without jumping (stairs, slabs, fences, walls, carpets...). */
+    public static boolean isStepable(Material m) {
+        String n = m.name();
+        return n.contains("STAIRS") || n.contains("SLAB") || n.contains("STEP")
+                || n.contains("FENCE") || n.contains("WALL") || n.contains("CARPET")
+                || n.contains("PRESSURE") || n.contains("PLATE") || m == Material.SNOW
+                || n.contains("RAIL") || n.contains("PATH") || m == Material.TRAP_DOOR
+                || n.contains("TRAPDOOR") || n.contains("CANDLE") || n.contains("LILY")
+                || n.contains("TORCH") || n.contains("BUTTON") || n.contains("LEVER")
+                || n.contains("COBWEB") || m == Material.WEB;
+    }
+
+    public static boolean isFallingBlock(Material m) {
+        return m == Material.SAND || m == Material.GRAVEL || m == Material.ANVIL
+                || m == byName("CONCRETE_POWDER") || m == byName("SCAFFOLDING");
+    }
+
+    public static boolean isAir(Material m) {
+        return m == Material.AIR || m == byName("CAVE_AIR") || m == byName("VOID_AIR");
+    }
+
+    public static boolean isSolid(Material m) {
+        return m != null && m.isSolid();
+    }
+
+    public static Material byName(String name) {
+        try {
+            Material m = Material.matchMaterial(name);
+            return m != null ? m : Material.AIR;
+        } catch (Throwable t) {
+            return Material.AIR;
+        }
+    }
+
+    /** Whether the block at the given feet position is a solid floor to stand on. */
+    public static boolean isStandable(Block block) {
+        if (block == null) return false;
+        Material m = block.getType();
+        return m.isSolid() && !isLiquid(m);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/util/Mth.java`:
+
+```java
+package net.nopp.ac.util;
+
+/**
+ * Small math helpers used by the checks. Every implementation here is original.
+ */
+public final class Mth {
+
+    public static final double EPS = 1.0E-6;
+
+    private Mth() {
+    }
+
+    public static double clamp(double v, double min, double max) {
+        if (v < min) return min;
+        if (v > max) return max;
+        return v;
+    }
+
+    public static int clamp(int v, int min, int max) {
+        if (v < min) return min;
+        if (v > max) return max;
+        return v;
+    }
+
+    public static double horizontal(double dx, double dz) {
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    public static double lengthSq(double x, double y, double z) {
+        return x * x + y * y + z * z;
+    }
+
+    /** Wrap an angle in degrees to [-180, 180). */
+    public static double wrap180(double deg) {
+        deg = deg % 360.0D;
+        if (deg >= 180.0D) deg -= 360.0D;
+        if (deg < -180.0D) deg += 360.0D;
+        return deg;
+    }
+
+    /** Greatest common divisor for floats, used by the aim analysis. */
+    public static double gcd(double a, double b) {
+        a = Math.abs(a);
+        b = Math.abs(b);
+        if (a < 1.0E-4) return b;
+        if (b < 1.0E-4) return a;
+        // Newton / Euclid over the double values, with an epsilon cutoff.
+        double r;
+        while (b > 1.0E-4) {
+            r = a % b;
+            a = b;
+            b = r;
+        }
+        return a;
+    }
+
+    /** Euclidean distance between two 3D points. */
+    public static double dist(double x1, double y1, double z1, double x2, double y2, double z2) {
+        return Math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2) + (z1 - z2) * (z1 - z2));
+    }
+
+    public static double distHorizontal(double x1, double z1, double x2, double z2) {
+        return Math.sqrt((x1 - x2) * (x1 - x2) + (z1 - z2) * (z1 - z2));
+    }
+
+    public static int floor(double d) {
+        int i = (int) d;
+        return d < i ? i - 1 : i;
+    }
+
+    public static boolean isFinite(double d) {
+        return !Double.isNaN(d) && !Double.isInfinite(d);
+    }
+
+    /** Normalised dot of two vectors (both should be unit length), clamped to [-1, 1]. */
+    public static double dot(double ax, double ay, double az, double bx, double by, double bz) {
+        return clamp(ax * bx + ay * by + az * bz, -1.0D, 1.0D);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/util/Physics.java`:
+
+```java
+package net.nopp.ac.util;
+
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
+
+/**
+ * Vanilla movement physics, version-aware.
+ *
+ * <p>The core constants (jump velocity, gravity, air drag, ground/air friction)
+ * are identical from 1.8 through 1.21; 1.20.5+ exposes gravity as an entity
+ * attribute but keeps the same default. Centralising them here lets a check
+ * never hard-code a version-specific value, and gives the version checkpoints
+ * where behaviour genuinely differs (swimming, elytra, climbing).</p>
+ *
+ * <p>Behind Via the client keeps its own version physics, but the protocol
+ * translation preserves world coordinates, and the core constants are stable
+ * across every supported client, so the server-side detection uses these
+ * constants for every client version.</p>
+ */
+public final class Physics {
+
+    private Physics() {
+    }
+
+    /** Vanilla jump velocity (blocks/tick). Stable 1.8-1.21. */
+    public static double jump() {
+        return 0.42D;
+    }
+
+    /** Vanilla gravity applied to the vertical velocity each tick. */
+    public static double gravity() {
+        return 0.08D;
+    }
+
+    /** Vertical air drag multiplier applied after gravity. */
+    public static double airDrag() {
+        return 0.98D;
+    }
+
+    /** Horizontal friction when on the ground (slipperiness-scaled base). */
+    public static double groundFriction() {
+        return 0.6D;
+    }
+
+    /** Horizontal friction while airborne. */
+    public static double airFriction() {
+        return 0.91D;
+    }
+
+    /** Climbable (ladder/vine) vertical speed. */
+    public static double ladderSpeed() {
+        return 0.2D;
+    }
+
+    /** Base fly speed (creative flight). */
+    public static double flySpeed() {
+        return 0.05D;
+    }
+
+    /** Vertical speed a flying player may add per tick (flySpeed * 3). */
+    public static double flyVertical() {
+        return flySpeed() * 3.0D;
+    }
+
+    /** 1.13+ swim movement differs from the legacy (1.8-1.12) water behaviour. */
+    public static boolean newSwim() {
+        return Version.atLeast1_13();
+    }
+
+    /** 1.9+ adds the elytra, which changes air control entirely. */
+    public static boolean hasElytra() {
+        return Version.atLeast1_9();
+    }
+
+    /** 1.14+ reworked ladder/climb movement. */
+    public static boolean newClimb() {
+        return Version.isNewerOrEqual(ServerVersion.V_1_14);
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/util/Potions.java`:
+
+```java
+package net.nopp.ac.util;
+
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+/**
+ * Potion effect helpers. Types added after 1.8 are looked up by name so the
+ * code compiles against the 1.8 API but still reads newer effects.
+ */
+public final class Potions {
+
+    private Potions() {
+    }
+
+    /** Amplifier of a potion effect, -1 when absent. (1.8 has no getPotionEffect.) */
+    public static int amplifier(Player player, PotionEffectType type) {
+        if (type == null || player == null) return -1;
+        for (PotionEffect e : player.getActivePotionEffects()) {
+            if (type.equals(e.getType())) return e.getAmplifier();
+        }
+        return -1;
+    }
+
+    public static PotionEffectType byName(String name) {
+        try {
+            PotionEffectType t = PotionEffectType.getByName(name);
+            return t;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    public static int amplifierByName(Player player, String name) {
+        return amplifier(player, byName(name));
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/util/ServerLag.java`:
+
+```java
+package net.nopp.ac.util;
+
+import org.bukkit.Bukkit;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitRunnable;
+
+/**
+ * Tracks the server tick rate in a version independent way (no reliance on
+ * Paper's getTPS()). The checks use this to pause when the server is lagging.
+ */
+public final class ServerLag {
+
+    private static final int WINDOW = 40;
+    private final double[] samples = new double[WINDOW];
+    private int index;
+    private long lastNanos;
+
+    public void start(JavaPlugin plugin) {
+        lastNanos = System.nanoTime();
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                long now = System.nanoTime();
+                double deltaMs = (now - lastNanos) / 1_000_000.0D;
+                lastNanos = now;
+                double tps = deltaMs > 0 ? Math.min(20.0D, 1000.0D / deltaMs) : 20.0D;
+                samples[index] = tps;
+                index = (index + 1) % WINDOW;
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    /** Average TPS over the last second (or fewer samples when just started). */
+    public double tps() {
+        double sum = 0;
+        int n = 0;
+        for (int i = 0; i < WINDOW; i++) {
+            if (samples[i] > 0) {
+                sum += samples[i];
+                n++;
+            }
+        }
+        return n == 0 ? 20.0D : sum / n;
+    }
+
+    /** True when the server is running well below 20 TPS. */
+    public boolean lagging(double minTps) {
+        return tps() < minTps;
+    }
+
+    public static ServerLag get() {
+        return NoppHolder.INSTANCE;
+    }
+
+    private static final class NoppHolder {
+        static final ServerLag INSTANCE = new ServerLag();
+    }
+}
+
+```
+
+`src/main/java/net/nopp/ac/util/Version.java`:
+
+```java
+package net.nopp.ac.util;
+
+import com.github.retrooper.packetevents.PacketEvents;
+import com.github.retrooper.packetevents.manager.server.ServerVersion;
+
+/**
+ * Server version helper backed by PacketEvents (works for every supported
+ * server version, 1.7.10 up to the newest).
+ */
+public final class Version {
+
+    private static ServerVersion current;
+
+    private Version() {
+    }
+
+    public static void init() {
+        current = PacketEvents.getAPI().getServerManager().getVersion();
+    }
+
+    public static ServerVersion current() {
+        return current;
+    }
+
+    public static boolean isNewerThan(ServerVersion v) {
+        return current != null && current.isNewerThan(v);
+    }
+
+    public static boolean isOlderThan(ServerVersion v) {
+        return current != null && current.isOlderThan(v);
+    }
+
+    public static boolean isNewerOrEqual(ServerVersion v) {
+        return current != null && current.isNewerThanOrEquals(v);
+    }
+
+    public static boolean atLeast1_9() {
+        return isNewerOrEqual(ServerVersion.V_1_9);
+    }
+
+    public static boolean atLeast1_13() {
+        return isNewerOrEqual(ServerVersion.V_1_13);
+    }
+
+    public static String releaseName() {
+        return current == null ? "unknown" : current.getReleaseName();
+    }
+}
+
+```
+
+`src/main/resources/config.yml`:
+
+```yml
+# ---------------------------------------------------------------------------
+# Nopp Anticheat configuration
+# Every comment is English. All checks are original implementations (no code
+# is copied from Grim, NoCheatPlus, Vulcan or any other anticheat).
+#
+# Runtime requirements:
+#   - Java 8 or newer
+#   - Paper or Spigot 1.8 up to the newest version (26.x)
+#   - PacketEvents plugin (https://github.com/retrooper/packetevents), version
+#     matching your server. Nopp talks to the server through PacketEvents.
+# ---------------------------------------------------------------------------
+
+# Global behaviour.
+settings:
+  # Broadcast alerts to players with the "nopp.alerts" permission.
+  alerts: true
+  # Run the configured punishment commands on sustained violations.
+  punish: true
+  # Pull the player back to the last valid position ("setback") on violations.
+  setback: true
+  # Violations (vl) before the first setback is applied.
+  min-vl-to-setback: 5
+  # Violations before punishment commands run.
+  min-vl-to-punish: 25
+  # Only send an alert every N violations (0 = every violation).
+  alert-interval: 0
+  # Commands run when a player reaches min-vl-to-punish.
+  # Placeholders: {player} {world} {x} {y} {z} {check} {vl}
+  punish-commands:
+    - "kick {player} &c[Nopp] You have been caught cheating."
+  # Maximum punishment commands per minute per player (anti spam).
+  max-punishments-per-minute: 1
+  # Reset every check's violation level when a player goes this many ticks
+  # (200 ms each) without any flag. 0 = never.
+  decay-ticks: 600
+  # How often the per-tick decay task runs (ticks). 1 = every server tick.
+  decay-task-ticks: 1
+  # When a check detects a server-crash attempt (impossible coordinates,
+  # packet flood) the player is kicked immediately. When this is true the
+  # immediate-punish-commands below are also run (they usually ban the IP).
+  immediate-punish: false
+  # Commands for the immediate server-crash punishment.
+  # Placeholders: {player} {check} {vl}
+  immediate-punish-commands:
+    - "kick {player} &c[Nopp] Server-crash attempt blocked."
+    - "ban-ip {player} &c[Nopp] Server-crash attempt blocked."
+  # Packet-flood detection: more incoming packets per second than this,
+  # sustained for this many seconds, is a crash attempt.
+  flood-max-packets: 1000
+  flood-seconds: 2
+
+# Exemptions. These make sure normal gameplay never triggers a check.
+exempt:
+  # Ping and TPS exemptions are disabled by design: a lag spike or a Via /
+  # proxy latency reading must never disable the checks (that would be a free
+  # bypass). These two values are kept for reference only and have no effect.
+  max-ping: 500
+  min-tps: 10.0
+  # Ticks to ignore after a teleport / respawn / join.
+  teleport-ticks: 10
+  respawn-ticks: 20
+  join-ticks: 40
+  # Ticks to ignore after knockback / any server-applied velocity.
+  velocity-ticks: 8
+  # Ticks to ignore while the player is slowed by environmental blocks.
+  slime-ticks: 10
+  web-ticks: 15
+  soul-sand-ticks: 5
+  water-ticks: 15
+  lava-ticks: 15
+  # Blocks that always exempt the movement checks (creative flight etc.).
+  creative: true
+  flying: true
+  spectator: true
+  riding: true
+  elytra: true
+  swimming: true
+  # Exempt all checks for players with the "nopp.bypass" permission.
+  bypass-permission: true
+  # Movement tolerance in blocks. This covers packet ordering and small lag
+  # spikes. Lower it for a stricter anticheat, raise it for fewer false flags.
+  movement-tolerance: 0.05
+  # Extra tolerance per 100 ms of ping (movement checks).
+  ping-tolerance: 0.06
+
+# ---------------------------------------------------------------------------
+# Checks. Every check has:
+#   enabled  - register and run the check
+#   max-vl   - violation level at which the check punishes (if punish: true)
+#   buffer   - allowed "suspicion" before the violation level starts to rise
+#   setback  - pull the player back on violations of this check
+#   punish   - run the punishment commands at max-vl
+#   decay    - violations removed per second while clean (0 = no decay)
+# ---------------------------------------------------------------------------
+checks:
+  speed-a:
+    enabled: true
+    max-vl: 20
+    buffer: 4
+    setback: true
+    punish: true
+    decay: 3.0
+  speed-b:
+    enabled: true
+    max-vl: 25
+    buffer: 6
+    setback: true
+    punish: true
+    decay: 3.0
+  fly:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  nofall:
+    enabled: true
+    max-vl: 25
+    buffer: 6
+    setback: true
+    punish: true
+    decay: 4.0
+  velocity:
+    enabled: true
+    max-vl: 25
+    buffer: 8
+    setback: true
+    punish: true
+    decay: 5.0
+  step:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  scaffold:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  vclip:
+    enabled: true
+    max-vl: 10
+    buffer: 3
+    setback: true
+    punish: true
+    decay: 5.0
+  jesus:
+    enabled: true
+    max-vl: 25
+    buffer: 8
+    setback: true
+    punish: true
+    decay: 4.0
+  strafe:
+    enabled: true
+    max-vl: 25
+    buffer: 8
+    setback: true
+    punish: true
+    decay: 4.0
+  groundspoof:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  reach:
+    enabled: true
+    max-vl: 20
+    buffer: 6
+    setback: false
+    punish: true
+    decay: 4.0
+  aim:
+    enabled: true
+    max-vl: 25
+    buffer: 8
+    setback: false
+    punish: true
+    decay: 4.0
+  killaura:
+    enabled: true
+    max-vl: 20
+    buffer: 6
+    setback: false
+    punish: true
+    decay: 4.0
+  autoclicker:
+    enabled: true
+    max-vl: 25
+    buffer: 8
+    setback: false
+    punish: true
+    decay: 4.0
+  badpackets:
+    enabled: true
+    max-vl: 15
+    buffer: 4
+    setback: true
+    punish: true
+    decay: 5.0
+  timer:
+    enabled: true
+    max-vl: 25
+    buffer: 8
+    setback: false
+    punish: true
+    decay: 4.0
+  fastbreak:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  fastplace:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  airspeed:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  verticalmotion:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  bhop:
+    enabled: true
+    max-vl: 20
+    buffer: 5
+    setback: true
+    punish: true
+    decay: 4.0
+  crash:
+    enabled: true
+    max-vl: 5
+    buffer: 0
+    setback: true
+    punish: true
+    decay: 5.0
+  flood:
+    enabled: true
+    max-vl: 5
+    buffer: 0
+    setback: true
+    punish: true
+    decay: 5.0
+
+```
+
+`src/main/resources/plugin.yml`:
+
+```yml
+name: Nopp
+version: '1.0.0'
+main: net.nopp.ac.NoppPlugin
+author: nopp
+description: Original multi-version anticheat with movement simulation and setbacks (Paper/Spigot 1.8 - 26.x, via PacketEvents)
+api-version: 1.13
+depend: [packetevents]
+commands:
+  nopp:
+    description: Nopp anticheat admin tools
+    usage: /<command> <alerts|info|reset|reload|setback|punish|checks>
+permissions:
+  nopp.alerts:
+    description: Receive anticheat alert messages
+    default: op
+  nopp.admin:
+    description: Manage the anticheat
+    default: op
+  nopp.bypass:
+    description: Bypass all checks (exempt)
+    default: false
+
+```
