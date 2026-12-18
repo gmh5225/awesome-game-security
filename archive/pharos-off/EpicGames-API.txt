@@ -1,0 +1,2477 @@
+Project Path: arc_pharos-off_EpicGames-API__5bn4twy
+
+Source Tree:
+
+```txt
+arc_pharos-off_EpicGames-API__5bn4twy
+├── CONTRIBUTING.md
+├── CONTRIBUTORS.md
+├── README.md
+├── docs
+│   └── INTEGRATION.md
+├── fixtures
+│   ├── internal-auth.mjs
+│   └── internal-provider.mjs
+├── package.json
+├── public
+│   ├── app.js
+│   ├── index.html
+│   ├── openapi.json
+│   └── styles.css
+├── src
+│   ├── analyzer.mjs
+│   ├── mock-data.mjs
+│   ├── providers
+│   │   ├── loader.mjs
+│   │   └── simulation.mjs
+│   └── server.mjs
+└── test
+    ├── analyzer.test.mjs
+    ├── openapi.test.mjs
+    ├── provider.test.mjs
+    └── server.test.mjs
+
+```
+
+`CONTRIBUTING.md`:
+
+```md
+# Contribuer
+
+Merci de vouloir améliorer Fair Play API !
+
+1. Ouvrez une issue pour décrire le changement ou le problème.
+2. Gardez les contributions petites et ciblées ; expliquez tout changement de comportement.
+3. Ajoutez des tests pour les nouveaux comportements et les cas limites.
+4. Lancez `npm test` avant de proposer votre changement.
+5. Décrivez les limites, les risques de faux positifs et les hypothèses relatives aux statistiques utilisées.
+
+N'ajoutez pas de noms, pseudonymes ou affiliations d'autres personnes sans leur accord. N'incluez pas de données réelles de joueurs, secrets, identifiants, outils de contournement anti-triche ou accès non autorisés à des services tiers.
+
+```
+
+`CONTRIBUTORS.md`:
+
+```md
+# Contributeurs et crédits
+
+Cette liste crédite les personnes et outils ayant réellement contribué au projet. Les personnes choisissent elles-mêmes leur nom ou pseudonyme.
+
+## Assistant IA
+
+- **Copilot (assistant IA)** — aide à l'implémentation de l'API web, de l'interface, du contrat OpenAPI et des tests dans ce workspace.
+
+```
+
+`README.md`:
+
+```md
+# Epic Games-API
+
+API web provider-neutral pour un catalogue de jeux, des profils, des matchs, des classements et des signaux de fair-play.
+
+> Par défaut, le projet utilise un fournisseur **de simulation** : il n'est pas connecté à Epic Games. Un fournisseur interne et un module d'autorisation peuvent être branchés par l'équipe de déploiement ; cette intégration n'est pas fournie ni présumée par le dépôt.
+
+## Démarrage
+
+Prérequis : Node.js 20 ou plus récent. Aucune dépendance à installer.
+
+```bash
+npm start
+```
+
+Le serveur écoute par défaut sur `http://127.0.0.1:3000`. Pour modifier l'adresse :
+
+```powershell
+$env:HOST = "127.0.0.1"
+$env:PORT = "3000"
+npm start
+```
+
+## Routes
+
+Les réponses de données ont la forme `{ "meta": { ... }, "data": ... }`. En simulation, les métadonnées déclarent explicitement `mode: "simulation"`, `dataSource: "synthetic"` et `official: false`. Le contrat versionné est disponible dans [`public/openapi.json`](public/openapi.json).
+
+## Console web
+
+Lancez le serveur puis ouvrez [http://127.0.0.1:3000](http://127.0.0.1:3000). La console responsive comprend :
+
+- un tableau de bord avec métriques, activité et classement ;
+- les vues profils, matchs et classements avec recherche ou filtres ;
+- un formulaire interactif d'analyse fair-play ;
+- un explorateur qui exécute les routes GET et affiche leur réponse JSON ;
+- des indicateurs de l'état du serveur et de la provenance configurée par le provider.
+
+Les fichiers de l'interface se trouvent dans [`public/`](public/). L'interface et l'API sont servies par le même serveur local, sans dépendance de production, police externe ni stockage. En mode interne, protégez également le shell web derrière la passerelle d'identité du déploiement.
+
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/health` | État du serveur |
+| `GET` | `/openapi.json` | Contrat OpenAPI 3.1 |
+| `GET` | `/api/v1` | Présentation et liste des routes |
+| `GET` | `/api/v1/catalog/games` | Catalogue fourni par le provider |
+| `GET` | `/api/v1/players` | Profils paginés |
+| `GET` | `/api/v1/players/:playerId` | Profil |
+| `GET` | `/api/v1/players/:playerId/stats` | Statistiques agrégées |
+| `GET` | `/api/v1/matches` | Matchs filtrables par `playerId` ou `gameId` |
+| `GET` | `/api/v1/matches/:matchId` | Détail d'un match |
+| `GET` | `/api/v1/rankings` | Classement filtrable par `gameId` |
+| `GET` | `/api/v1/anti-cheat/rules` | Règles déclarées par le provider |
+| `POST` | `/api/v1/anti-cheat/analyze` | Analyse des statistiques fournies |
+| `POST` | `/api/v1/analyze` | Alias conservé pour compatibilité |
+
+Les listes acceptent `limit` (1 à 50, 20 par défaut) et `offset` (0 par défaut). Les filtres disponibles pour les matchs sont `playerId` et `gameId`.
+
+### Exemple : récupérer le catalogue
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/v1/catalog/games"
+```
+
+Réponse (abrégée) :
+
+```json
+{
+  "meta": {
+    "mode": "simulation",
+    "dataSource": "synthetic",
+    "official": false,
+    "notice": "Données fictives de démonstration ; aucune connexion à Epic Games."
+  },
+  "data": [
+    {
+      "id": "demo-fortnite",
+      "name": "Fortnite",
+      "genre": "battle-royale",
+      "platforms": ["PC", "Console"]
+    }
+  ]
+}
+```
+
+### Exemple : parcourir les profils et matchs
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/v1/players?limit=3&offset=0"
+Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/v1/players/demo-player-001/stats"
+Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/v1/matches?playerId=demo-player-001&limit=5"
+Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/v1/rankings?gameId=demo-fortnite"
+```
+
+En mode simulation, les identifiants `demo-*`, noms `DemoPlayer *`, résultats et dates sont générés localement pour les besoins de l'exemple. Ils ne représentent pas des comptes, matchs, classements ou résultats réels.
+
+### Exemple : analyse fair-play
+
+`POST /api/v1/anti-cheat/analyze` accepte les statistiques agrégées suivantes, sous forme d'entiers :
+
+```json
+{
+  "matchDurationSeconds": 900,
+  "shotsFired": 40,
+  "hits": 20,
+  "headshots": 5,
+  "actionsPerSecond": 4
+}
+```
+
+Exemple PowerShell :
+
+```powershell
+$body = @{
+  matchDurationSeconds = 900
+  shotsFired = 40
+  hits = 20
+  headshots = 5
+  actionsPerSecond = 4
+} | ConvertTo-Json
+
+Invoke-RestMethod -Uri "http://127.0.0.1:3000/api/v1/anti-cheat/analyze" `
+  -Method Post -ContentType "application/json" -Body $body
+```
+
+Les seuils heuristiques sont visibles dans [`src/analyzer.mjs`](src/analyzer.mjs). `review_recommended` suggère seulement une vérification humaine. **Un score n'est pas une preuve de triche et ne doit pas entraîner automatiquement une sanction.** Les seuils sont génériques et ne sont pas validés pour un jeu en particulier.
+
+## Périmètre et confidentialité
+
+- Le provider intégré ne se connecte pas à Epic Games et n'authentifie aucun compte Epic.
+- Pas d'identifiants de compte réels, de télémétrie en arrière-plan ni de stockage des requêtes.
+- Les données simulées sont générées localement ; les données envoyées pour l'analyse sont traitées en mémoire et ne sont pas journalisées par le projet.
+- Les statistiques fournies par un client ne constituent pas une preuve fiable et peuvent être falsifiées.
+- Une intégration réelle nécessiterait les interfaces et autorisations officielles applicables, ainsi qu'une politique documentée sur le consentement, la rétention et les droits des joueurs.
+
+En mode simulation, le serveur écoute seulement sur `127.0.0.1` par défaut. N'exposez pas ce prototype tel quel sur Internet. Le mode interne exige un adaptateur de données **et** un hook d'autorisation configurés ; le hook est un point d'intégration et non un système SSO prêt à l'emploi.
+
+## Préparer une intégration interne
+
+L'API n'invente aucune URL privée Epic. Le déploiement peut fournir des modules Node.js approuvés qui relient le contrat normalisé aux systèmes autorisés et au middleware d'identité déjà adopté par l'organisation. En mode `internal`, le serveur refuse de démarrer si l'un des deux modules est absent.
+
+```powershell
+$env:DATA_PROVIDER = "internal"
+$env:INTERNAL_PROVIDER_MODULE = "C:\path\to\approved-provider.mjs"
+$env:INTERNAL_AUTH_MODULE = "C:\path\to\approved-auth.mjs"
+npm start
+```
+
+Le provider exporte `createProvider()` et implémente les opérations catalogue, joueurs, matchs, classements, règles, analyse et métadonnées. Le module d'accès exporte `authorizeRequest(request)` ; il est appelé pour chaque route `/api/v1/*` et doit s'appuyer sur l'authentification vérifiée par l'infrastructure interne. Les identifiants de service appartiennent au gestionnaire de secrets du déploiement, jamais au code frontend.
+
+Voir le [guide d'intégration interne](docs/INTEGRATION.md), le [contrat OpenAPI](public/openapi.json) et le [fichier d'exemple de configuration](.env.example). La métadonnée `official` est une déclaration fournie par le provider et n'est pas vérifiée par le projet.
+
+`.env.example` est un aide-mémoire : Node.js ne charge pas automatiquement les fichiers `.env`. Les modules `fixtures/` servent uniquement aux tests et leur autorisation factice n'est pas sûre pour un déploiement.
+
+## Tests
+
+```bash
+npm test
+```
+
+## Contribuer
+
+Les contributions sont les bienvenues pour améliorer les routes et leurs validations, les tests, les exemples de données fictives et la documentation. Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md). Les personnes contributrices doivent s'ajouter elles-mêmes à [`CONTRIBUTORS.md`](CONTRIBUTORS.md) ; aucune identité n'est inventée ou ajoutée sans accord.
+
+## Licence
+
+Aucune licence n'est encore définie. Demandez l'accord du mainteneur avant toute réutilisation ou redistribution.
+
+```
+
+`docs/INTEGRATION.md`:
+
+```md
+# Internal provider integration
+
+The service is provider-neutral. Its built-in provider is synthetic and for local development only. No Epic Games URL, credential flow, client library, or private API is assumed here.
+
+## Select a provider
+
+The default mode is `simulation`. Internal mode requires **both** a trusted provider module and an authorization module; startup fails closed if either is missing:
+
+```powershell
+$env:DATA_PROVIDER = "internal"
+$env:INTERNAL_PROVIDER_MODULE = "C:\path\to\approved-provider.mjs"
+$env:INTERNAL_AUTH_MODULE = "C:\path\to\approved-auth.mjs"
+npm start
+```
+
+Module paths are resolved from the process working directory. Keep these modules in an approved, access-controlled deployment location. Do not commit credentials or tokens; the provider should obtain credentials from the deployment's approved secret manager and use only documented, authorized service interfaces.
+
+## Provider contract
+
+The provider module must export `createProvider()`. It returns an object implementing every method below. Provider operations may be asynchronous.
+
+| Method | Expected result |
+|---|---|
+| `getMetadata()` | `{ mode, dataSource, official, notice, serviceName? }` |
+| `getCatalog()` | `[{ id, name, genre, platforms: string[] }]` |
+| `listPlayers({ limit, offset })` | `{ items: Player[], total }` |
+| `getPlayer(playerId)` | `Player` or `undefined` |
+| `getPlayerStats(playerId)` | `{ playerId, career, recentMatches, recentEliminations, averageEliminations }` or `undefined` |
+| `listMatches({ limit, offset, playerId?, gameId? })` | `{ items: Match[], total }`, newest first |
+| `getMatch(matchId)` | `Match` or `undefined` |
+| `listRankings({ limit, offset, gameId? })` | `{ items: Ranking[], total }` |
+| `listAnalysisRules()` | Array of `{ id, description, weight }` |
+| `analyzeMatch(stats)` | `{ score, status, indicators, disclaimer }` |
+
+`Player`, `Match`, `Ranking`, aggregate-stat, and analysis field definitions are specified in the OpenAPI schemas. Player records contain `id`, `displayName`, `gameId`, `region`, `platform`, and `stats: { matchesPlayed, wins, winRate, points }`. Match records contain `id`, `playerId`, `gameId`, `playedAt`, `durationSeconds`, `outcome`, `placement`, `eliminations`, and `stats`. Keep the DTOs stable or version the HTTP contract before changing them.
+
+Use the response envelopes and analysis schema in [`../public/openapi.json`](../public/openapi.json) as the stable HTTP contract. Normalize upstream data inside the provider; never expose upstream credentials, raw account tokens, or fields the application does not need. Keep player identifiers pseudonymous where possible.
+
+The provider's `official` metadata is displayed in the web console. Set it to `true` only after the deployment owner has verified the provider's source and authorization. Metadata is an operator assertion, not a verification performed by this project.
+
+## Authorization contract
+
+The authorization module must export `authorizeRequest(request)` and return `true` only for an authenticated and authorized request. All `/api/v1/*` routes, including the analysis route, invoke this hook. The health endpoint exposes only process liveness. The static web shell does not contain credentials; deploy it behind the same approved SSO/gateway as the API.
+
+Implement this hook using the organization's established identity middleware or a verified gateway integration. Do not trust an unsigned user-name header, accept a client-supplied role, embed a service token in `public/app.js`, or create a substitute login system for production. The hook is an integration point, not an authentication implementation.
+
+The modules under [`../fixtures/`](../fixtures/) are test fixtures only. In particular, the fixture authorization module accepts a deliberately public test header and must never be used in a deployed environment.
+
+## Rollout checklist
+
+- Confirm data ownership, purpose limitation, player notice/consent, and retention with the relevant internal teams.
+- Use approved upstream APIs and service credentials managed outside this repository.
+- Require the production SSO/gateway module and provider module; never run the simulation provider against production data.
+- Review pagination, rate limits, audit logging, access scopes, and incident handling with the service owner.
+- Calibrate and validate anti-cheat rules against authorized, representative data. Results are advisory and must not trigger automatic sanctions.
+- Validate the OpenAPI contract and threat model before exposing the service beyond the local development host.
+
+```
+
+`fixtures/internal-auth.mjs`:
+
+```mjs
+export async function authorizeRequest(request) {
+  return request.headers['x-test-auth'] === 'test-only';
+}
+
+```
+
+`fixtures/internal-provider.mjs`:
+
+```mjs
+export async function createProvider() {
+  const metadata = {
+    mode: 'internal',
+    dataSource: 'test-fixture',
+    official: false,
+    notice: 'Internal provider test fixture.'
+  };
+  return {
+    async getMetadata() { return metadata; },
+    async getCatalog() { return [{ id: 'internal-fixture-game' }]; },
+    async listPlayers() { return { items: [], total: 0 }; },
+    async getPlayer() { return undefined; },
+    async getPlayerStats() { return undefined; },
+    async listMatches() { return { items: [], total: 0 }; },
+    async getMatch() { return undefined; },
+    async listRankings() { return { items: [], total: 0 }; },
+    async listAnalysisRules() { return []; },
+    async analyzeMatch() {
+      return {
+        score: 0,
+        status: 'no_strong_signal',
+        indicators: [],
+        disclaimer: 'Test fixture only.'
+      };
+    }
+  };
+}
+
+```
+
+`package.json`:
+
+```json
+{
+  "name": "epic-games-fair-play-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API de démonstration pour examiner des statistiques de jeu suspectes",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test"
+  }
+}
+
+```
+
+`public/app.js`:
+
+```js
+const app = document.querySelector('#app');
+const viewNames = {
+  overview: 'Vue générale',
+  players: 'Joueurs',
+  matches: 'Matchs',
+  rankings: 'Classements',
+  analysis: 'Analyse fair-play',
+  api: 'Explorateur API'
+};
+
+const demoEndpoints = [
+  { method: 'GET', path: '/api/v1', description: 'Présentation et index des routes.' },
+  { method: 'GET', path: '/api/v1/catalog/games', description: 'Catalogue d’exemple.' },
+  { method: 'GET', path: '/api/v1/players?limit=5', description: 'Profils fictifs paginés.' },
+  { method: 'GET', path: '/api/v1/players/demo-player-001', description: 'Détail d’un profil de démonstration.' },
+  { method: 'GET', path: '/api/v1/players/demo-player-001/stats', description: 'Statistiques agrégées fictives.' },
+  { method: 'GET', path: '/api/v1/matches?limit=5', description: 'Matchs simulés.' },
+  { method: 'GET', path: '/api/v1/matches/demo-match-001', description: 'Détail d’un match simulé.' },
+  { method: 'GET', path: '/api/v1/rankings?limit=5', description: 'Classement synthétique.' },
+  { method: 'GET', path: '/api/v1/anti-cheat/rules', description: 'Règles heuristiques de démonstration.' }
+];
+
+let activeView = 'overview';
+let serviceMeta = {
+  mode: 'unconfigured',
+  dataSource: 'unknown',
+  official: false,
+  notice: 'L’origine et l’autorisation des données sont déterminées par le fournisseur configuré.'
+};
+
+function isSimulation() {
+  return serviceMeta.mode === 'simulation';
+}
+
+function applyServiceMetadata(metadata) {
+  serviceMeta = metadata;
+  const badgeText = isSimulation()
+    ? 'SIMULATION · DONNÉES FICTIVES'
+    : metadata.official
+      ? 'SOURCE VALIDÉE PAR L’OPÉRATEUR'
+      : 'SOURCE À VÉRIFIER';
+  document.querySelector('#environment-badge').lastChild.textContent = badgeText;
+  document.querySelector('#environment-notice-text').textContent = metadata.notice;
+  document.querySelector('#environment-footer').textContent = isSimulation()
+    ? 'SIMULATION · 2026'
+    : `FOURNISSEUR · ${metadata.dataSource.toUpperCase()}`;
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || `Erreur HTTP ${response.status}`);
+  return body;
+}
+
+function pageHeading(title, subtitle, action = '') {
+  return `<div class="page-heading"><div><div class="eyebrow">FAIR PLAY · CONSOLE API</div><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;
+}
+
+function metric(title, value, caption, symbol) {
+  return `<article class="metric-card"><div class="metric-top"><span>${escapeHtml(title)}</span><span class="metric-icon">${escapeHtml(symbol)}</span></div><div class="metric-value">${escapeHtml(value)}</div><div class="metric-caption">${escapeHtml(caption)}</div></article>`;
+}
+
+function panelHeader(title, subtitle, action = '') {
+  return `<div class="panel-header"><div><div class="panel-title">${title}</div><div class="panel-subtitle">${subtitle}</div></div>${action}</div>`;
+}
+
+function playerCell(player) {
+  const initials = escapeHtml(player.displayName.slice(-3));
+  return `<div class="player-cell"><span class="mini-avatar">${initials}</span>${escapeHtml(player.displayName)}</div>`;
+}
+
+function playerRows(players) {
+  return players.map((player) => `<tr>
+    <td>${playerCell(player)}</td>
+    <td><span class="tag blue">${escapeHtml(player.region)}</span></td>
+    <td>${escapeHtml(player.platform)}</td>
+    <td>${escapeHtml(player.stats.matchesPlayed)}</td>
+    <td>${escapeHtml(player.stats.wins)}</td>
+    <td>${escapeHtml(player.stats.points.toLocaleString('fr-FR'))}</td>
+  </tr>`).join('');
+}
+
+function matchRows(matches, players, games) {
+  const playerMap = new Map(players.map((player) => [player.id, player]));
+  const gameMap = new Map(games.map((game) => [game.id, game]));
+  return matches.map((match) => {
+    const player = playerMap.get(match.playerId);
+    const game = gameMap.get(match.gameId);
+    const outcomeClass = match.outcome === 'victory' ? 'good' : '';
+    return `<tr>
+      <td><code>${escapeHtml(match.id)}</code></td>
+      <td>${player ? playerCell(player) : escapeHtml(match.playerId)}</td>
+      <td>${escapeHtml(game?.name || match.gameId)}</td>
+      <td><span class="tag ${outcomeClass}">${match.outcome === 'victory' ? 'Victoire' : 'Terminé'}</span></td>
+      <td>${escapeHtml(match.placement)}</td>
+      <td>${escapeHtml(match.eliminations)}</td>
+      <td>${escapeHtml(Math.floor(match.durationSeconds / 60))} min</td>
+    </tr>`;
+  }).join('');
+}
+
+function rankingRows(rankings) {
+  return rankings.map((entry) => `<div class="rank-row">
+    <span class="rank-number">#${escapeHtml(entry.rank)}</span>
+    <span class="mini-avatar">${escapeHtml(entry.displayName.slice(-3))}</span>
+    <div class="rank-info"><strong>${escapeHtml(entry.displayName)}</strong><small>${escapeHtml(entry.gameId)}</small></div>
+    <span class="rank-points">${escapeHtml(entry.points.toLocaleString('fr-FR'))} pts</span>
+  </div>`).join('');
+}
+
+function tablePanel(title, subtitle, headers, body, emptyMessage = 'Aucune donnée à afficher.') {
+  const content = body || `<tr><td colspan="${headers.length}"><div class="empty-state">${emptyMessage}</div></td></tr>`;
+  return `<section class="panel table-panel">${panelHeader(title, subtitle)}<div class="table-wrap"><table><thead><tr>${headers.map((header) => `<th>${header}</th>`).join('')}</tr></thead><tbody>${content}</tbody></table></div></section>`;
+}
+
+function renderError(error) {
+  app.innerHTML = `${pageHeading('Console indisponible', 'Impossible de charger les données du fournisseur configuré.') }<div class="panel error-state">${escapeHtml(error.message)}<br><br><button class="button" id="retry">Réessayer</button></div>`;
+  document.querySelector('#retry').addEventListener('click', render);
+}
+
+async function renderOverview() {
+  const [gamesResponse, playersResponse, matchesResponse, rankingsResponse] = await Promise.all([
+    api('/api/v1/catalog/games'),
+    api('/api/v1/players?limit=50'),
+    api('/api/v1/matches?limit=50'),
+    api('/api/v1/rankings?limit=5')
+  ]);
+  const games = gamesResponse.data;
+  const players = playersResponse.data;
+  const matches = matchesResponse.data;
+  const victories = matches.filter((match) => match.outcome === 'victory').length;
+  const recentMatches = matches.slice(0, 5);
+  const gameCards = games.map((game, index) => `<article class="game-card">
+    <span class="game-symbol">${['F', 'R', 'G'][index % 3]}</span>
+    <span><strong>${escapeHtml(game.name)}</strong><small>${escapeHtml(game.genre)} · ${isSimulation() ? 'données simulées' : 'catalogue fournisseur'}</small></span>
+    <span class="tag">${game.platforms.length} plateformes</span>
+  </article>`).join('');
+  const recentAction = '<button class="text-button" data-navigate="matches">Tous les matchs →</button>';
+
+  app.innerHTML = `${pageHeading('Vue générale', isSimulation() ? 'Un aperçu des données générées pour cette démonstration.' : 'Un aperçu des données du fournisseur configuré.', '<button class="button" data-navigate="api">↗ Explorer l’API</button>')}
+    <div class="metric-grid">
+      ${metric(isSimulation() ? 'JEUX DE DÉMO' : 'JEUX', games.length, isSimulation() ? 'Catalogue synthétique' : 'Catalogue fournisseur', '◈')}
+      ${metric(isSimulation() ? 'PROFILS FICTIFS' : 'PROFILS', playersResponse.pagination.total, isSimulation() ? 'Aucun compte réel' : 'Fournisseur configuré', '◎')}
+      ${metric(isSimulation() ? 'MATCHS SIMULÉS' : 'MATCHS', matchesResponse.pagination.total, isSimulation() ? 'Historique de démonstration' : 'Données du fournisseur', '▤')}
+      ${metric(isSimulation() ? 'VICTOIRES (DÉMO)' : 'VICTOIRES CHARGÉES', victories, isSimulation() ? 'Résultats inventés' : `Sur ${matches.length} matchs chargés`, '↗')}
+    </div>
+    <div class="game-grid">${gameCards}</div>
+    <div class="dashboard-grid">
+      <section class="panel">${panelHeader('Activité récente', isSimulation() ? 'Résultats synthétiques · matchs les plus récents' : 'Matchs les plus récents du fournisseur', recentAction)}
+        <div class="table-wrap"><table><thead><tr><th>Identifiant</th><th>Profil</th><th>Jeu</th><th>Résultat</th><th>Place</th><th>Élim.</th><th>Durée</th></tr></thead>
+        <tbody>${matchRows(recentMatches, players, games)}</tbody></table></div>
+      </section>
+      <section class="panel">${panelHeader(isSimulation() ? 'Classement démo' : 'Classement', isSimulation() ? 'Points générés localement' : 'Points du fournisseur', '<button class="text-button" data-navigate="rankings">Voir tout →</button>')}
+        <div class="rank-list">${rankingRows(rankingsResponse.data)}</div>
+      </section>
+    </div>`;
+  bindNavigation();
+}
+
+async function renderPlayers() {
+  const response = await api('/api/v1/players?limit=50');
+  app.innerHTML = `${pageHeading(isSimulation() ? 'Joueurs de démonstration' : 'Joueurs', isSimulation() ? 'Profils et statistiques entièrement synthétiques.' : 'Profils et statistiques fournis par la source configurée.')}
+    <div class="toolbar"><input class="search-control" id="player-search" type="search" placeholder="Rechercher un profil…"><span class="toolbar-spacer"></span><span class="tag">${isSimulation() ? 'Données fictives' : 'Source fournisseur'} · ${response.pagination.total} profils</span></div>
+    <div id="players-table">${tablePanel('Tous les profils', isSimulation() ? 'Aucun compte réel ou identifiant Epic.' : 'Données fournies par le provider configuré.', ['Profil', 'Région', 'Plateforme', 'Matchs', 'Victoires', 'Points'], playerRows(response.data))}</div>`;
+  const search = document.querySelector('#player-search');
+  search.addEventListener('input', () => {
+    const filtered = response.data.filter((player) =>
+      `${player.displayName} ${player.id} ${player.region}`.toLowerCase().includes(search.value.toLowerCase())
+    );
+    document.querySelector('#players-table').innerHTML = tablePanel(
+      'Tous les profils',
+      `${filtered.length} profil(s) affiché(s)`,
+      ['Profil', 'Région', 'Plateforme', 'Matchs', 'Victoires', 'Points'],
+      playerRows(filtered),
+      'Aucun profil ne correspond à la recherche.'
+    );
+  });
+}
+
+async function renderMatches() {
+  const [matchesResponse, playersResponse, gamesResponse] = await Promise.all([
+    api('/api/v1/matches?limit=50'),
+    api('/api/v1/players?limit=50'),
+    api('/api/v1/catalog/games')
+  ]);
+  const options = gamesResponse.data.map((game) => `<option value="${escapeHtml(game.id)}">${escapeHtml(game.name)}</option>`).join('');
+  app.innerHTML = `${pageHeading('Historique des matchs', isSimulation() ? 'Résultats générés pour illustrer les endpoints de match.' : 'Matchs renvoyés par le fournisseur configuré.')}
+    <div class="toolbar"><select class="select-control" id="game-filter"><option value="">Tous les jeux</option>${options}</select><span class="tag">${matchesResponse.pagination.total} matchs · ${isSimulation() ? 'simulation' : 'fournisseur'}</span></div>
+    <div id="matches-table">${tablePanel(isSimulation() ? 'Matchs simulés' : 'Matchs du fournisseur', isSimulation() ? 'Filtre local · aucun résultat réel' : 'Filtre local sur les données du fournisseur', ['Identifiant', 'Profil', 'Jeu', 'État', 'Place', 'Élim.', 'Durée'], matchRows(matchesResponse.data, playersResponse.data, gamesResponse.data))}</div>`;
+  document.querySelector('#game-filter').addEventListener('change', (event) => {
+    const filtered = matchesResponse.data.filter((match) => !event.target.value || match.gameId === event.target.value);
+    document.querySelector('#matches-table').innerHTML = tablePanel(
+      isSimulation() ? 'Matchs simulés' : 'Matchs du fournisseur',
+      `${filtered.length} match(s) affiché(s)`,
+      ['Identifiant', 'Profil', 'Jeu', 'État', 'Place', 'Élim.', 'Durée'],
+      matchRows(filtered, playersResponse.data, gamesResponse.data),
+      'Aucun match pour ce jeu.'
+    );
+  });
+}
+
+async function renderRankings() {
+  const [rankingResponse, gamesResponse] = await Promise.all([
+    api('/api/v1/rankings?limit=50'),
+    api('/api/v1/catalog/games')
+  ]);
+  const options = gamesResponse.data.map((game) => `<option value="${escapeHtml(game.id)}">${escapeHtml(game.name)}</option>`).join('');
+  app.innerHTML = `${pageHeading('Classements', isSimulation() ? 'Points et positions générés uniquement pour la démo.' : 'Classement retourné par le fournisseur configuré.')}
+    <div class="toolbar"><select class="select-control" id="ranking-game"><option value="">Tous les jeux</option>${options}</select><span class="tag">${isSimulation() ? 'Classement synthétique' : 'Données fournisseur'}</span></div>
+    <div id="ranking-list" class="panel">${panelHeader('Classement général', isSimulation() ? 'Aucune donnée de compétition réelle.' : 'Classement du fournisseur configuré.') }<div class="rank-list">${rankingRows(rankingResponse.data)}</div></div>`;
+  document.querySelector('#ranking-game').addEventListener('change', async (event) => {
+    try {
+      const query = event.target.value ? `?gameId=${encodeURIComponent(event.target.value)}&limit=50` : '?limit=50';
+      const filtered = await api(`/api/v1/rankings${query}`);
+      document.querySelector('#ranking-list').innerHTML = `${panelHeader('Classement général', `${filtered.data.length} profil(s) affiché(s).`)}<div class="rank-list">${rankingRows(filtered.data)}</div>`;
+    } catch (error) {
+      document.querySelector('#ranking-list').innerHTML = `<div class="error-state">${escapeHtml(error.message)}</div>`;
+    }
+  });
+}
+
+async function renderAnalysis() {
+  const rulesResponse = await api('/api/v1/anti-cheat/rules');
+  const fields = [
+    ['matchDurationSeconds', 'Durée du match (s)', 900, 1, 7200],
+    ['shotsFired', 'Tirs tentés', 40, 0, 5000],
+    ['hits', 'Tirs touchés', 20, 0, 5000],
+    ['headshots', 'Tirs à la tête', 5, 0, 5000],
+    ['actionsPerSecond', 'Actions par seconde', 4, 0, 100]
+  ];
+  app.innerHTML = `${pageHeading('Analyse fair-play', isSimulation() ? 'Essayez les heuristiques avec des valeurs de démonstration.' : 'Envoyez des statistiques agrégées au fournisseur configuré.')}
+    <div class="analysis-grid">
+      <form class="panel form-panel" id="analysis-form">
+        <h2>Statistiques de match</h2>
+        <p>Les valeurs sont évaluées en mémoire et ne sont pas enregistrées.</p>
+        <div class="field-grid">${fields.map(([name, label, value, min, max]) => `<div class="field"><label for="${name}">${label}</label><input id="${name}" name="${name}" type="number" min="${min}" max="${max}" step="1" value="${value}" required></div>`).join('')}</div>
+        <div class="form-actions"><button class="button primary" type="submit">Lancer l’analyse</button><span class="form-hint">Résultat indicatif, pas une décision.</span></div>
+      </form>
+      <section class="panel result-panel" id="analysis-result">
+        <h2>Résultat</h2><p>${isSimulation() ? 'Les règles de cette démo sont génériques et non validées pour un jeu.' : 'Le résultat dépend des règles déclarées par le fournisseur.'}</p>
+        <div class="empty-state">Soumettez des statistiques pour afficher les indicateurs.</div>
+        <div class="disclaimer">Règles actives : ${rulesResponse.data.map((rule) => escapeHtml(rule.id)).join(' · ')}. Une alerte n'est pas une preuve de triche.</div>
+      </section>
+    </div>`;
+  document.querySelector('#analysis-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    const output = document.querySelector('#analysis-result');
+    button.disabled = true;
+    button.textContent = 'Analyse…';
+    try {
+      const body = Object.fromEntries(new FormData(event.currentTarget).entries());
+      for (const key of Object.keys(body)) body[key] = Number(body[key]);
+      const result = await api('/api/v1/anti-cheat/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      output.innerHTML = `<h2>Résultat</h2><p>${result.data.status === 'review_recommended' ? 'Vérification manuelle suggérée' : 'Aucun signal fort détecté'}</p>
+        <div class="result-score"><strong>${escapeHtml(result.data.score)}</strong><span>/ 100 · score indicatif</span></div>
+        ${result.data.indicators.length
+          ? result.data.indicators.map((indicator) => `<div class="result-indicator"><strong>${escapeHtml(indicator.id)}</strong><br>${escapeHtml(indicator.description)}</div>`).join('')
+          : '<div class="tag good">Aucun indicateur déclenché</div>'}
+        <div class="disclaimer">${escapeHtml(result.data.disclaimer)} Aucune sanction n'est appliquée.</div>`;
+    } catch (error) {
+      output.innerHTML = `<h2>Erreur d’analyse</h2><div class="error-state">${escapeHtml(error.message)}</div>`;
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Lancer l’analyse';
+    }
+  });
+}
+
+async function renderApiExplorer() {
+  const endpoints = isSimulation()
+    ? demoEndpoints
+    : demoEndpoints.filter((endpoint) => !endpoint.path.includes('demo-player-') && !endpoint.path.includes('demo-match-'));
+  app.innerHTML = `${pageHeading('Explorateur API', 'Essayez les routes de lecture directement depuis le navigateur.', `<span class="tag ${isSimulation() ? 'warn' : 'blue'}">${isSimulation() ? 'DONNÉES SYNTHÉTIQUES' : 'CONTRAT OPENAPI · /openapi.json'}</span>`)}
+    <div class="endpoint-list">${endpoints.map((endpoint, index) => `<article class="endpoint-card">
+      <span class="method">${endpoint.method}</span>
+      <span class="endpoint-info"><code>${escapeHtml(endpoint.path)}</code><small>${escapeHtml(endpoint.description)}</small></span>
+      <button class="button" data-endpoint="${index}">Exécuter →</button>
+    </article>`).join('')}</div>
+    <pre class="response-box" id="api-response">Sélectionnez « Exécuter » pour inspecter une réponse JSON ${isSimulation() ? 'synthétique' : 'du fournisseur'}.</pre>`;
+  document.querySelectorAll('[data-endpoint]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const endpoint = endpoints[Number(button.dataset.endpoint)];
+      const output = document.querySelector('#api-response');
+      output.textContent = 'Chargement…';
+      try {
+        const result = await api(endpoint.path);
+        output.textContent = JSON.stringify(result, null, 2);
+      } catch (error) {
+        output.textContent = JSON.stringify({ error: error.message }, null, 2);
+      }
+    });
+  });
+}
+
+async function render() {
+  app.innerHTML = '<div class="loading-state"><span class="loader"></span>Chargement…</div>';
+  try {
+    const service = await api('/api/v1');
+    applyServiceMetadata(service.meta);
+    if (activeView === 'overview') await renderOverview();
+    else if (activeView === 'players') await renderPlayers();
+    else if (activeView === 'matches') await renderMatches();
+    else if (activeView === 'rankings') await renderRankings();
+    else if (activeView === 'analysis') await renderAnalysis();
+    else await renderApiExplorer();
+  } catch (error) {
+    renderError(error);
+  }
+}
+
+function bindNavigation() {
+  document.querySelectorAll('[data-navigate]').forEach((button) => {
+    button.addEventListener('click', () => navigate(button.dataset.navigate));
+  });
+}
+
+function navigate(view) {
+  if (!viewNames[view]) return;
+  activeView = view;
+  document.querySelectorAll('.nav-link').forEach((button) => {
+    const selected = button.dataset.view === view;
+    button.classList.toggle('active', selected);
+    if (selected) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  });
+  document.querySelector('#breadcrumb-current').textContent = viewNames[view];
+  render();
+}
+
+document.querySelectorAll('.nav-link').forEach((button) => {
+  button.addEventListener('click', () => navigate(button.dataset.view));
+});
+
+api('/health')
+  .then(() => { document.querySelector('#server-status').textContent = 'Disponible'; })
+  .catch(() => { document.querySelector('#server-status').textContent = 'Indisponible'; });
+
+render();
+
+```
+
+`public/index.html`:
+
+```html
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101116">
+    <meta name="description" content="Console web Fair Play API.">
+    <title>Fair Play — Console API</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="/" aria-label="Fair Play, accueil">
+          <span class="brand-mark">F</span>
+          <span class="brand-copy"><strong>FAIR PLAY</strong><small>CONTROL CENTER</small></span>
+        </a>
+
+        <div class="sidebar-label">ESPACE DE TRAVAIL</div>
+        <nav class="main-nav" aria-label="Navigation principale">
+          <button class="nav-link active" data-view="overview" title="Vue générale"><span class="nav-icon">◫</span>Vue générale</button>
+          <button class="nav-link" data-view="players" title="Joueurs"><span class="nav-icon">◎</span>Joueurs</button>
+          <button class="nav-link" data-view="matches" title="Matchs"><span class="nav-icon">▤</span>Matchs</button>
+          <button class="nav-link" data-view="rankings" title="Classements"><span class="nav-icon">↗</span>Classements</button>
+          <button class="nav-link" data-view="analysis" title="Analyse fair-play"><span class="nav-icon">⌁</span>Analyse fair-play</button>
+        </nav>
+
+        <div class="sidebar-label secondary-label">DÉVELOPPEURS</div>
+        <nav class="main-nav" aria-label="Outils de développement">
+          <button class="nav-link" data-view="api" title="Explorateur API"><span class="nav-icon">{ }</span>Explorateur API</button>
+        </nav>
+
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-note">
+          <span class="pulse-dot"></span>
+          <div><strong>Serveur</strong><small id="server-status">Vérification…</small></div>
+        </div>
+        <div class="sidebar-version">FAIR PLAY API <span>v1.0.0</span></div>
+      </aside>
+
+      <main class="main-area">
+        <header class="topbar">
+          <div class="breadcrumb"><span>ESPACE DE TRAVAIL</span><b>/</b><strong id="breadcrumb-current">Vue générale</strong></div>
+          <div class="topbar-right">
+            <div class="simulation-badge" id="environment-badge"><span></span>ORIGINE FOURNISSEUR À VÉRIFIER</div>
+            <div class="user-chip"><span class="user-avatar">F</span><span>Console API</span></div>
+          </div>
+        </header>
+
+        <section class="notice-banner" id="environment-notice" role="note">
+          <span class="notice-icon">i</span>
+          <p id="environment-notice-text">L’origine et l’autorisation des données sont déterminées par le fournisseur configuré.</p>
+        </section>
+
+        <div id="app" class="content" aria-live="polite">
+          <div class="loading-state"><span class="loader"></span>Chargement de la console…</div>
+        </div>
+        <footer class="footer"><span>FAIR PLAY API</span><span id="environment-footer">ORIGINE FOURNISSEUR À VÉRIFIER</span></footer>
+      </main>
+    </div>
+  </body>
+</html>
+
+```
+
+`public/openapi.json`:
+
+```json
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fair Play API",
+    "version": "1.0.0",
+    "description": "Provider-neutral contract for the Fair Play service. An internal provider and authorization module must be configured by the deploying organization; this document does not assert an Epic Games integration."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3000",
+      "description": "Local development only"
+    }
+  ],
+  "tags": [
+    { "name": "Service" },
+    { "name": "Catalog" },
+    { "name": "Players" },
+    { "name": "Matches" },
+    { "name": "Rankings" },
+    { "name": "Fair play" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Service"],
+        "summary": "Process health check",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The HTTP server is responding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "status": { "const": "ok" } },
+                  "required": ["status"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1": {
+      "get": {
+        "tags": ["Service"],
+        "summary": "Service metadata and route index",
+        "responses": {
+          "200": {
+            "description": "API metadata and supported routes.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Envelope" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/catalog/games": {
+      "get": {
+        "tags": ["Catalog"],
+        "summary": "List games from the configured provider",
+        "responses": {
+          "200": {
+            "description": "Normalized game records.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GameListEnvelope" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/players": {
+      "get": {
+        "tags": ["Players"],
+        "summary": "List players",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "A paginated list of normalized player records.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PlayerListEnvelope" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/players/{playerId}": {
+      "get": {
+        "tags": ["Players"],
+        "summary": "Get a player",
+        "parameters": [{ "$ref": "#/components/parameters/PlayerId" }],
+        "responses": {
+          "200": {
+            "description": "Normalized player record.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PlayerEnvelope" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/players/{playerId}/stats": {
+      "get": {
+        "tags": ["Players"],
+        "summary": "Get aggregate player statistics",
+        "parameters": [{ "$ref": "#/components/parameters/PlayerId" }],
+        "responses": {
+          "200": {
+            "description": "Provider-normalized aggregate statistics.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PlayerStatsEnvelope" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/matches": {
+      "get": {
+        "tags": ["Matches"],
+        "summary": "List matches",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" },
+          {
+            "name": "playerId",
+            "in": "query",
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "gameId",
+            "in": "query",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A paginated list of normalized match records.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatchListEnvelope" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/matches/{matchId}": {
+      "get": {
+        "tags": ["Matches"],
+        "summary": "Get a match",
+        "parameters": [{ "$ref": "#/components/parameters/MatchId" }],
+        "responses": {
+          "200": {
+            "description": "Normalized match record.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatchEnvelope" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/rankings": {
+      "get": {
+        "tags": ["Rankings"],
+        "summary": "List rankings",
+        "parameters": [
+          { "$ref": "#/components/parameters/Limit" },
+          { "$ref": "#/components/parameters/Offset" },
+          {
+            "name": "gameId",
+            "in": "query",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A paginated list of provider-ranked records.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RankingListEnvelope" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/anti-cheat/rules": {
+      "get": {
+        "tags": ["Fair play"],
+        "summary": "List configured analysis rules",
+        "responses": {
+          "200": {
+            "description": "Rule descriptions from the configured provider.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RuleListEnvelope" } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/anti-cheat/analyze": {
+      "post": {
+        "tags": ["Fair play"],
+        "summary": "Analyze aggregate match statistics",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MatchStats" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "An advisory result; not a cheating verdict.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnalysisEnvelope" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "413": { "$ref": "#/components/responses/PayloadTooLarge" },
+          "415": { "$ref": "#/components/responses/UnsupportedMediaType" }
+        }
+      }
+    },
+    "/api/v1/analyze": {
+      "post": {
+        "deprecated": true,
+        "tags": ["Fair play"],
+        "summary": "Legacy alias for anti-cheat analysis",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MatchStats" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Advisory analysis result.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AnalysisEnvelope" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
+      },
+      "Offset": {
+        "name": "offset",
+        "in": "query",
+        "schema": { "type": "integer", "minimum": 0, "default": 0 }
+      },
+      "PlayerId": {
+        "name": "playerId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1, "maxLength": 256 }
+      },
+      "MatchId": {
+        "name": "matchId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "schemas": {
+      "ProviderMetadata": {
+        "type": "object",
+        "required": ["mode", "dataSource", "official", "notice"],
+        "properties": {
+          "mode": { "type": "string" },
+          "dataSource": { "type": "string" },
+          "official": { "type": "boolean" },
+          "notice": { "type": "string" },
+          "serviceName": { "type": "string" }
+        }
+      },
+      "Envelope": {
+        "type": "object",
+        "required": ["meta", "data"],
+        "properties": {
+          "meta": { "$ref": "#/components/schemas/ProviderMetadata" },
+          "data": {}
+        }
+      },
+      "PaginatedEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Envelope" },
+          {
+            "type": "object",
+            "required": ["pagination"],
+            "properties": {
+              "pagination": {
+                "type": "object",
+                "required": ["limit", "offset", "total"],
+                "properties": {
+                  "limit": { "type": "integer" },
+                  "offset": { "type": "integer" },
+                  "total": { "type": "integer" }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Game": {
+        "type": "object",
+        "required": ["id", "name", "genre", "platforms"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "genre": { "type": "string" },
+          "platforms": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "PlayerStats": {
+        "type": "object",
+        "required": ["matchesPlayed", "wins", "winRate", "points"],
+        "properties": {
+          "matchesPlayed": { "type": "integer", "minimum": 0 },
+          "wins": { "type": "integer", "minimum": 0 },
+          "winRate": { "type": "number", "minimum": 0, "maximum": 1 },
+          "points": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "Player": {
+        "type": "object",
+        "required": ["id", "displayName", "gameId", "region", "platform", "stats"],
+        "properties": {
+          "id": { "type": "string" },
+          "displayName": { "type": "string" },
+          "gameId": { "type": "string" },
+          "region": { "type": "string" },
+          "platform": { "type": "string" },
+          "stats": { "$ref": "#/components/schemas/PlayerStats" }
+        }
+      },
+      "PlayerAggregateStats": {
+        "type": "object",
+        "required": ["playerId", "career", "recentMatches", "recentEliminations", "averageEliminations"],
+        "properties": {
+          "playerId": { "type": "string" },
+          "career": { "$ref": "#/components/schemas/PlayerStats" },
+          "recentMatches": { "type": "integer", "minimum": 0 },
+          "recentEliminations": { "type": "integer", "minimum": 0 },
+          "averageEliminations": { "type": "number", "minimum": 0 }
+        }
+      },
+      "Match": {
+        "type": "object",
+        "required": ["id", "playerId", "gameId", "playedAt", "durationSeconds", "outcome", "placement", "eliminations", "stats"],
+        "properties": {
+          "id": { "type": "string" },
+          "playerId": { "type": "string" },
+          "gameId": { "type": "string" },
+          "playedAt": { "type": "string", "format": "date-time" },
+          "durationSeconds": { "type": "integer", "minimum": 0 },
+          "outcome": { "type": "string" },
+          "placement": { "type": "integer", "minimum": 1 },
+          "eliminations": { "type": "integer", "minimum": 0 },
+          "stats": { "$ref": "#/components/schemas/MatchStats" }
+        }
+      },
+      "Ranking": {
+        "type": "object",
+        "required": ["rank", "playerId", "displayName", "points", "gameId"],
+        "properties": {
+          "rank": { "type": "integer", "minimum": 1 },
+          "playerId": { "type": "string" },
+          "displayName": { "type": "string" },
+          "points": { "type": "integer", "minimum": 0 },
+          "gameId": { "type": "string" }
+        }
+      },
+      "AnalysisRule": {
+        "type": "object",
+        "required": ["id", "description", "weight"],
+        "properties": {
+          "id": { "type": "string" },
+          "description": { "type": "string" },
+          "weight": { "type": "integer", "minimum": 0, "maximum": 100 }
+        }
+      },
+      "GameListEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Envelope" },
+          { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Game" } } } }
+        ]
+      },
+      "PlayerListEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedEnvelope" },
+          { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Player" } } } }
+        ]
+      },
+      "PlayerEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Envelope" },
+          { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Player" } } }
+        ]
+      },
+      "PlayerStatsEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Envelope" },
+          { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/PlayerAggregateStats" } } }
+        ]
+      },
+      "MatchListEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedEnvelope" },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Match" }
+              }
+            }
+          }
+        ]
+      },
+      "MatchEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Envelope" },
+          { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Match" } } }
+        ]
+      },
+      "RankingListEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/PaginatedEnvelope" },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Ranking" }
+              }
+            }
+          }
+        ]
+      },
+      "RuleListEnvelope": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Envelope" },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/AnalysisRule" }
+              }
+            }
+          }
+        ]
+      },
+      "MatchStats": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["matchDurationSeconds", "shotsFired", "hits", "headshots", "actionsPerSecond"],
+        "properties": {
+          "matchDurationSeconds": { "type": "integer", "minimum": 1, "maximum": 7200 },
+          "shotsFired": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "hits": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "headshots": { "type": "integer", "minimum": 0, "maximum": 5000 },
+          "actionsPerSecond": { "type": "integer", "minimum": 0, "maximum": 100 }
+        }
+      },
+      "AnalysisResult": {
+        "type": "object",
+        "required": ["score", "status", "indicators", "disclaimer"],
+        "properties": {
+          "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "status": { "type": "string", "enum": ["review_recommended", "no_strong_signal"] },
+          "indicators": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "description"],
+              "properties": {
+                "id": { "type": "string" },
+                "description": { "type": "string" }
+              }
+            }
+          },
+          "disclaimer": { "type": "string" }
+        }
+      },
+      "AnalysisEnvelope": {
+        "type": "object",
+        "required": ["meta", "data"],
+        "properties": {
+          "meta": { "$ref": "#/components/schemas/ProviderMetadata" },
+          "data": { "$ref": "#/components/schemas/AnalysisResult" }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "meta": { "$ref": "#/components/schemas/ProviderMetadata" },
+          "error": { "type": "string" }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid query or request body.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "Unauthorized": {
+        "description": "The configured authorization module denied the request.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "NotFound": {
+        "description": "The requested record does not exist.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "PayloadTooLarge": {
+        "description": "The JSON body exceeds 8 KiB.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "UnsupportedMediaType": {
+        "description": "Only application/json is accepted.",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    }
+  }
+}
+
+```
+
+`public/styles.css`:
+
+```css
+:root {
+  color-scheme: dark;
+  --bg: #101116;
+  --panel: #17191f;
+  --panel-raised: #1c1e25;
+  --border: #2a2c35;
+  --muted: #858894;
+  --text: #f1f1f3;
+  --accent: #c6f36b;
+  --accent-dark: #27351a;
+  --blue: #83b9ff;
+  --orange: #ffba73;
+  --red: #ff8088;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+button, input, select { font: inherit; }
+button { color: inherit; }
+a { color: inherit; }
+
+.app-shell { min-height: 100vh; }
+
+.sidebar {
+  width: 248px;
+  padding: 24px 16px 16px;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  background: #14151a;
+  border-right: 1px solid var(--border);
+}
+
+.brand { display: flex; align-items: center; gap: 12px; margin: 0 8px 40px; text-decoration: none; }
+.brand-mark {
+  width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px;
+  background: var(--accent); color: #141710; font-size: 21px; font-weight: 900;
+}
+.brand-copy { display: flex; flex-direction: column; line-height: 1.25; letter-spacing: .11em; }
+.brand-copy strong { font-size: 12px; }
+.brand-copy small { margin-top: 4px; color: var(--muted); font-size: 9px; letter-spacing: .15em; }
+.sidebar-label { padding: 0 11px; margin: 0 0 10px; color: #686b77; font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.secondary-label { margin-top: 32px; }
+.main-nav { display: grid; gap: 4px; }
+.nav-link {
+  min-height: 42px; width: 100%; padding: 0 11px; display: flex; align-items: center; gap: 12px;
+  border: 1px solid transparent; border-radius: 7px; background: transparent; color: #a4a6b0;
+  text-align: left; cursor: pointer; transition: background .15s, color .15s;
+}
+.nav-link:hover { background: #202127; color: var(--text); }
+.nav-link.active { background: #252a20; border-color: #3a462e; color: var(--accent); }
+.nav-icon { width: 18px; color: #777a85; font-size: 17px; text-align: center; }
+.nav-link.active .nav-icon { color: var(--accent); }
+.nav-count { margin-left: auto; color: #777a85; font: 11px ui-monospace, monospace; }
+.sidebar-spacer { flex: 1; min-height: 30px; }
+.sidebar-note { padding: 12px 10px; display: flex; align-items: center; gap: 10px; background: #1a1b20; border: 1px solid var(--border); border-radius: 8px; }
+.sidebar-note div { display: grid; }
+.sidebar-note strong { font-size: 11px; font-weight: 650; }
+.sidebar-note small { color: var(--muted); font-size: 10px; }
+.pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px #c6f36b66; }
+.sidebar-version { padding: 14px 5px 0; color: #70727d; font-size: 9px; font-weight: 700; letter-spacing: .1em; }
+.sidebar-version span { float: right; font-weight: 400; }
+
+.main-area { min-height: 100vh; margin-left: 248px; display: flex; flex-direction: column; }
+.topbar { height: 70px; padding: 0 38px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+.breadcrumb { display: flex; align-items: center; gap: 10px; color: #747782; font-size: 10px; letter-spacing: .08em; }
+.breadcrumb b { color: #4a4c55; font-weight: 400; }
+.breadcrumb strong { color: #d7d7dc; font-size: 11px; font-weight: 600; letter-spacing: 0; }
+.topbar-right { display: flex; align-items: center; gap: 20px; }
+.simulation-badge { padding: 6px 9px; display: flex; align-items: center; gap: 7px; border: 1px solid #55402a; border-radius: 5px; background: #251e18; color: #ffc98f; font-size: 9px; font-weight: 800; letter-spacing: .08em; }
+.simulation-badge span { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+.user-chip { display: flex; align-items: center; gap: 8px; color: #c4c5cc; font-size: 11px; }
+.user-avatar { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: #313440; color: #c8d4ff; font-weight: 700; }
+
+.notice-banner { margin: 20px 38px 0; padding: 10px 13px; display: flex; align-items: center; gap: 10px; border: 1px solid #403a2b; border-radius: 7px; background: #211f1a; color: #d7c6a9; }
+.notice-banner p { margin: 0; font-size: 11px; }
+.notice-banner strong { color: #f2d5a5; }
+.notice-icon { width: 17px; height: 17px; display: grid; flex: 0 0 auto; place-items: center; border: 1px solid #b39460; border-radius: 50%; font-size: 10px; font-weight: 700; }
+.content { width: min(1440px, 100%); padding: 31px 38px 50px; margin: 0 auto; flex: 1; }
+.page-heading { margin-bottom: 24px; display: flex; align-items: end; justify-content: space-between; gap: 18px; }
+.eyebrow { color: var(--accent); font-size: 9px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; }
+h1 { margin: 5px 0 4px; font-size: clamp(24px, 3vw, 32px); line-height: 1.15; letter-spacing: -.04em; }
+.page-heading p { margin: 0; color: var(--muted); font-size: 12px; }
+.heading-actions { display: flex; gap: 9px; }
+.button, .select-control, .search-control {
+  min-height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: #d8d9df;
+  font-size: 11px; text-decoration: none;
+}
+.button { cursor: pointer; }
+.button:hover { border-color: #555966; background: #22242b; }
+.button.primary { border-color: #c6f36b; background: var(--accent); color: #171b11; font-weight: 800; }
+.button.primary:hover { background: #d7ff82; }
+.select-control, .search-control { color: #cfd0d6; outline: none; }
+.search-control { min-width: 205px; }
+.search-control::placeholder { color: #70727c; }
+select option { background: var(--panel); }
+
+.metric-grid { margin-bottom: 18px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; }
+.metric-card, .panel, .game-card { border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+.metric-card { min-height: 117px; padding: 15px 16px; }
+.metric-top { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 10px; }
+.metric-icon { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 7px; background: #252a20; color: var(--accent); font-size: 13px; }
+.metric-value { margin-top: 11px; font-size: 25px; font-weight: 750; letter-spacing: -.04em; }
+.metric-caption { margin-top: 1px; color: #777a84; font-size: 10px; }
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(270px, .85fr); gap: 14px; }
+.panel { overflow: hidden; }
+.panel-header { min-height: 55px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+.panel-title { font-size: 12px; font-weight: 700; }
+.panel-subtitle { margin-top: 1px; color: var(--muted); font-size: 10px; }
+.text-button { padding: 4px 0; border: 0; background: none; color: var(--accent); font-size: 10px; cursor: pointer; }
+.table-wrap { width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+th { padding: 10px 15px; color: #787b85; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+td { padding: 11px 15px; border-top: 1px solid #252730; color: #c4c5cc; font-size: 11px; }
+tbody tr:hover { background: #1d1f25; }
+.player-cell { display: flex; align-items: center; gap: 8px; color: #e4e4e8; font-weight: 600; }
+.mini-avatar { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 6px; background: #292d3a; color: #b6c4ff; font-size: 9px; font-weight: 800; }
+.tag { padding: 3px 7px; display: inline-block; border: 1px solid #30333b; border-radius: 4px; background: #202127; color: #b1b2bb; font-size: 9px; }
+.tag.good { border-color: #34432a; background: #20281b; color: var(--accent); }
+.tag.warn { border-color: #59432c; background: #2a2119; color: var(--orange); }
+.tag.blue { border-color: #2d3f53; background: #1b2530; color: var(--blue); }
+.game-grid { margin: 18px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+.game-card { padding: 15px; display: flex; align-items: center; gap: 12px; }
+.game-symbol { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: #252a20; color: var(--accent); font-size: 16px; font-weight: 800; }
+.game-card strong { display: block; font-size: 11px; }
+.game-card small { color: var(--muted); font-size: 9px; }
+.rank-list { padding: 2px 15px 8px; }
+.rank-row { min-height: 48px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #252730; }
+.rank-row:last-child { border-bottom: 0; }
+.rank-number { width: 18px; color: #777a84; font: 11px ui-monospace, monospace; }
+.rank-row:nth-child(-n+3) .rank-number { color: var(--accent); }
+.rank-info { flex: 1; }
+.rank-info strong { display: block; font-size: 10px; }
+.rank-info small { color: var(--muted); font-size: 9px; }
+.rank-points { color: #d7d8df; font: 11px ui-monospace, monospace; }
+
+.toolbar { margin: 0 0 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toolbar-spacer { flex: 1; }
+.table-panel { margin-bottom: 15px; }
+.pagination { padding: 11px 15px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); color: var(--muted); font-size: 10px; }
+.pagination strong { color: #dbdce2; }
+.empty-state, .loading-state, .error-state { padding: 36px 15px; text-align: center; color: var(--muted); font-size: 12px; }
+.error-state { color: #ff9a9f; }
+.loading-state { padding-top: 90px; }
+.loader { width: 16px; height: 16px; margin: 0 auto 11px; display: block; border: 2px solid #3b3e47; border-top-color: var(--accent); border-radius: 50%; animation: spin .75s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.analysis-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr); gap: 14px; align-items: start; }
+.form-panel { padding: 18px; }
+.form-panel h2, .result-panel h2 { margin: 0 0 5px; font-size: 14px; }
+.form-panel > p, .result-panel > p { margin: 0 0 17px; color: var(--muted); font-size: 10px; }
+.field-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.field { display: grid; gap: 5px; }
+.field label { color: #bfc0c8; font-size: 10px; }
+.field input { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #343640; border-radius: 6px; outline: none; background: #121319; color: var(--text); }
+.field input:focus { border-color: #8fac4f; }
+.form-actions { margin-top: 15px; display: flex; align-items: center; gap: 11px; }
+.form-hint { color: var(--muted); font-size: 9px; }
+.result-panel { min-height: 185px; padding: 18px; }
+.result-score { margin: 14px 0; display: flex; align-items: baseline; gap: 7px; }
+.result-score strong { font-size: 42px; line-height: 1; letter-spacing: -.05em; }
+.result-score span { color: var(--muted); font-size: 11px; }
+.result-indicator { padding: 9px 10px; margin-top: 7px; border: 1px solid #493c2a; border-radius: 6px; background: #231f19; color: #e2c28e; font-size: 10px; }
+.disclaimer { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--border); color: #9a8d7a; font-size: 9px; }
+
+.endpoint-list { display: grid; gap: 9px; }
+.endpoint-card { padding: 12px 14px; display: grid; grid-template-columns: 55px minmax(0,1fr) auto; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--panel); }
+.method { color: var(--accent); font: 700 9px ui-monospace, monospace; }
+.method.post { color: var(--orange); }
+.endpoint-info code { color: #e4e5e9; font-size: 10px; }
+.endpoint-info small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+.endpoint-card .button { min-height: 28px; padding: 0 8px; font-size: 9px; }
+.response-box { max-height: 260px; margin-top: 14px; padding: 14px; overflow: auto; border: 1px solid var(--border); border-radius: 7px; background: #111217; color: #c9d7af; font: 10px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.footer { padding: 14px 38px; display: flex; justify-content: space-between; border-top: 1px solid var(--border); color: #5f626d; font-size: 8px; font-weight: 700; letter-spacing: .12em; }
+
+@media (max-width: 1050px) {
+  .sidebar { width: 210px; }
+  .main-area { margin-left: 210px; }
+  .content { padding-right: 24px; padding-left: 24px; }
+  .topbar { padding: 0 24px; }
+  .notice-banner { margin-right: 24px; margin-left: 24px; }
+  .metric-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 760px) {
+  .sidebar { width: 62px; padding: 16px 8px; align-items: center; }
+  .brand { margin: 0 0 30px; }
+  .brand-copy, .sidebar-label, .nav-link .nav-count { display: none; }
+  .main-nav { width: 100%; }
+  .nav-link { justify-content: center; padding: 0; font-size: 0; }
+  .nav-icon { width: auto; font-size: 17px; }
+  .sidebar-note { padding: 8px; }
+  .sidebar-note div, .sidebar-version { display: none; }
+  .main-area { margin-left: 62px; }
+  .topbar { height: 58px; padding: 0 14px; }
+  .breadcrumb > span, .breadcrumb > b, .user-chip > span:not(.user-avatar) { display: none; }
+  .topbar-right { gap: 9px; }
+  .simulation-badge { padding: 5px 6px; font-size: 7px; }
+  .notice-banner { margin: 12px 12px 0; align-items: flex-start; }
+  .content { padding: 24px 12px 35px; }
+  .page-heading { align-items: flex-start; flex-direction: column; }
+  .heading-actions { width: 100%; }
+  .dashboard-grid, .analysis-grid { grid-template-columns: 1fr; }
+  .game-grid { grid-template-columns: 1fr; }
+  .footer { padding: 13px 12px; }
+}
+
+@media (max-width: 440px) {
+  .metric-grid { gap: 8px; }
+  .metric-card { min-height: 103px; padding: 11px; }
+  .metric-value { font-size: 21px; }
+  .field-grid { grid-template-columns: 1fr; }
+  .endpoint-card { grid-template-columns: 43px minmax(0,1fr); }
+  .endpoint-card .button { grid-column: 2; justify-self: start; }
+  .search-control { min-width: 0; width: 100%; }
+}
+
+```
+
+`src/analyzer.mjs`:
+
+```mjs
+const RULES = [
+  {
+    id: 'exceptional-accuracy',
+    description: 'Précision inhabituellement élevée sur un échantillon suffisant.',
+    weight: 35,
+    matches: ({ shotsFired, hits }) => shotsFired >= 25 && hits / shotsFired >= 0.9
+  },
+  {
+    id: 'exceptional-headshot-rate',
+    description: 'Proportion de tirs à la tête inhabituellement élevée.',
+    weight: 30,
+    matches: ({ hits, headshots }) => hits >= 10 && headshots / hits >= 0.85
+  },
+  {
+    id: 'exceptional-action-rate',
+    description: 'Fréquence d’actions inhabituellement élevée.',
+    weight: 40,
+    matches: ({ actionsPerSecond }) => actionsPerSecond >= 15
+  }
+];
+
+export function validateMatchStats(stats) {
+  if (!stats || typeof stats !== 'object' || Array.isArray(stats)) {
+    return 'Le corps JSON doit être un objet.';
+  }
+
+  const limits = {
+    matchDurationSeconds: [1, 7200],
+    shotsFired: [0, 5000],
+    hits: [0, 5000],
+    headshots: [0, 5000],
+    actionsPerSecond: [0, 100]
+  };
+
+  const unknownField = Object.keys(stats).find((field) => !Object.hasOwn(limits, field));
+  if (unknownField) {
+    return `"${unknownField}" n'est pas un champ accepté.`;
+  }
+
+  for (const [field, [min, max]] of Object.entries(limits)) {
+    const value = stats[field];
+    if (!Number.isInteger(value) || value < min || value > max) {
+      return `"${field}" doit être un entier entre ${min} et ${max}.`;
+    }
+  }
+
+  if (stats.hits > stats.shotsFired) {
+    return '"hits" ne peut pas dépasser "shotsFired".';
+  }
+  if (stats.headshots > stats.hits) {
+    return '"headshots" ne peut pas dépasser "hits".';
+  }
+
+  return null;
+}
+
+export function analyzeMatch(stats) {
+  const matchedRules = RULES.filter((rule) => rule.matches(stats));
+  const score = Math.min(100, matchedRules.reduce((total, rule) => total + rule.weight, 0));
+
+  return {
+    score,
+    status: score >= 40 ? 'review_recommended' : 'no_strong_signal',
+    indicators: matchedRules.map(({ id, description }) => ({ id, description })),
+    disclaimer: 'Signal indicatif uniquement : vérifiez le contexte et les données avant toute décision.'
+  };
+}
+
+export function listRules() {
+  return RULES.map(({ id, description, weight }) => ({ id, description, weight }));
+}
+
+```
+
+`src/mock-data.mjs`:
+
+```mjs
+export const SIMULATION_META = Object.freeze({
+  mode: 'simulation',
+  dataSource: 'synthetic',
+  official: false,
+  notice: 'Données fictives de démonstration ; aucune connexion à Epic Games.'
+});
+
+export const games = [
+  { id: 'demo-fortnite', name: 'Fortnite', genre: 'battle-royale', platforms: ['PC', 'Console'] },
+  { id: 'demo-rocket-league', name: 'Rocket League', genre: 'sports', platforms: ['PC', 'Console'] },
+  { id: 'demo-fall-guys', name: 'Fall Guys', genre: 'party', platforms: ['PC', 'Console'] }
+];
+
+export const players = Array.from({ length: 8 }, (_, index) => {
+  const number = index + 1;
+  const matchesPlayed = 42 + number * 13;
+  const wins = 4 + number * 2;
+  return {
+    id: `demo-player-${String(number).padStart(3, '0')}`,
+    displayName: `DemoPlayer ${String(number).padStart(3, '0')}`,
+    gameId: games[index % games.length].id,
+    region: ['EU', 'NA', 'OCE', 'ASIA'][index % 4],
+    platform: index % 2 === 0 ? 'PC' : 'Console',
+    stats: {
+      matchesPlayed,
+      wins,
+      winRate: Number((wins / matchesPlayed).toFixed(3)),
+      points: 850 + number * 275
+    }
+  };
+});
+
+export const matches = Array.from({ length: 24 }, (_, index) => {
+  const player = players[index % players.length];
+  const number = index + 1;
+  return {
+    id: `demo-match-${String(number).padStart(3, '0')}`,
+    playerId: player.id,
+    gameId: player.gameId,
+    playedAt: new Date(Date.UTC(2026, 0, 1 + number)).toISOString(),
+    durationSeconds: 480 + (number % 8) * 90,
+    outcome: number % 5 === 0 ? 'victory' : 'eliminated',
+    placement: number % 5 === 0 ? 1 : (number % 40) + 2,
+    eliminations: (number * 3) % 12,
+    stats: {
+      shotsFired: 20 + number * 2,
+      hits: 8 + (number % 10),
+      headshots: number % 5,
+      actionsPerSecond: 2 + (number % 8)
+    }
+  };
+});
+
+export function getPlayer(playerId) {
+  return players.find((player) => player.id === playerId);
+}
+
+export function getMatch(matchId) {
+  return matches.find((match) => match.id === matchId);
+}
+
+export function getPlayerStats(playerId) {
+  const player = getPlayer(playerId);
+  if (!player) return undefined;
+
+  const playerMatches = matches.filter((match) => match.playerId === playerId);
+  return {
+    playerId,
+    career: player.stats,
+    recentMatches: playerMatches.length,
+    recentEliminations: playerMatches.reduce((total, match) => total + match.eliminations, 0),
+    averageEliminations: Number(
+      (playerMatches.reduce((total, match) => total + match.eliminations, 0) /
+        Math.max(playerMatches.length, 1)).toFixed(2)
+    )
+  };
+}
+
+export function getRankings(gameId) {
+  return players
+    .filter((player) => !gameId || player.gameId === gameId)
+    .slice()
+    .sort((left, right) => right.stats.points - left.stats.points)
+    .map((player, index) => ({
+      rank: index + 1,
+      playerId: player.id,
+      displayName: player.displayName,
+      points: player.stats.points,
+      gameId: player.gameId
+    }));
+}
+
+```
+
+`src/providers/loader.mjs`:
+
+```mjs
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { createSimulationProvider } from './simulation.mjs';
+
+const REQUIRED_PROVIDER_METHODS = [
+  'getMetadata',
+  'getCatalog',
+  'listPlayers',
+  'getPlayer',
+  'getPlayerStats',
+  'listMatches',
+  'getMatch',
+  'listRankings',
+  'listAnalysisRules',
+  'analyzeMatch'
+];
+
+function assertProvider(provider) {
+  if (!provider || typeof provider !== 'object') {
+    throw new Error('The configured provider must be an object.');
+  }
+  const missing = REQUIRED_PROVIDER_METHODS.filter((method) => typeof provider[method] !== 'function');
+  if (missing.length) {
+    throw new Error(`The configured provider is missing required methods: ${missing.join(', ')}.`);
+  }
+}
+
+function assertMetadata(metadata) {
+  if (!metadata || typeof metadata !== 'object' ||
+    typeof metadata.mode !== 'string' ||
+    typeof metadata.dataSource !== 'string' ||
+    typeof metadata.official !== 'boolean' ||
+    typeof metadata.notice !== 'string') {
+    throw new Error('The configured provider must return valid service metadata.');
+  }
+}
+
+export async function loadProvider(env = process.env) {
+  const providerType = env.DATA_PROVIDER ?? 'simulation';
+
+  if (providerType === 'simulation') {
+    return {
+      provider: createSimulationProvider(),
+      async authorizeRequest() {
+        return true;
+      }
+    };
+  }
+
+  if (providerType !== 'internal') {
+    throw new Error('DATA_PROVIDER must be "simulation" or "internal".');
+  }
+
+  if (!env.INTERNAL_PROVIDER_MODULE || !env.INTERNAL_AUTH_MODULE) {
+    throw new Error(
+      'Internal mode requires INTERNAL_PROVIDER_MODULE and INTERNAL_AUTH_MODULE; protected mode will not start without both.'
+    );
+  }
+
+  const providerModuleUrl = pathToFileURL(resolve(env.INTERNAL_PROVIDER_MODULE));
+  const authModuleUrl = pathToFileURL(resolve(env.INTERNAL_AUTH_MODULE));
+  const [providerModule, authModule] = await Promise.all([
+    import(providerModuleUrl.href),
+    import(authModuleUrl.href)
+  ]);
+
+  if (typeof providerModule.createProvider !== 'function') {
+    throw new Error('The internal provider module must export createProvider().');
+  }
+  if (typeof authModule.authorizeRequest !== 'function') {
+    throw new Error('The internal auth module must export authorizeRequest(request).');
+  }
+
+  const provider = await providerModule.createProvider();
+  assertProvider(provider);
+  assertMetadata(await provider.getMetadata());
+
+  return {
+    provider,
+    authorizeRequest: authModule.authorizeRequest
+  };
+}
+
+```
+
+`src/providers/simulation.mjs`:
+
+```mjs
+import {
+  games,
+  getMatch,
+  getPlayer,
+  getPlayerStats,
+  getRankings,
+  matches,
+  players,
+  SIMULATION_META
+} from '../mock-data.mjs';
+import { analyzeMatch, listRules } from '../analyzer.mjs';
+
+export function createSimulationProvider() {
+  return {
+    async getMetadata() {
+      return SIMULATION_META;
+    },
+    async getCatalog() {
+      return games;
+    },
+    async listPlayers({ limit, offset }) {
+      return { items: players.slice(offset, offset + limit), total: players.length };
+    },
+    async getPlayer(playerId) {
+      return getPlayer(playerId);
+    },
+    async getPlayerStats(playerId) {
+      return getPlayerStats(playerId);
+    },
+    async listMatches({ limit, offset, playerId, gameId }) {
+      const filtered = matches
+        .filter((match) =>
+          (!playerId || match.playerId === playerId) && (!gameId || match.gameId === gameId)
+        )
+        .slice()
+        .sort((left, right) => right.playedAt.localeCompare(left.playedAt));
+      return { items: filtered.slice(offset, offset + limit), total: filtered.length };
+    },
+    async getMatch(matchId) {
+      return getMatch(matchId);
+    },
+    async listRankings({ limit, offset, gameId }) {
+      const ranking = getRankings(gameId);
+      return { items: ranking.slice(offset, offset + limit), total: ranking.length };
+    },
+    async listAnalysisRules() {
+      return listRules();
+    },
+    async analyzeMatch(stats) {
+      return analyzeMatch(stats);
+    }
+  };
+}
+
+```
+
+`src/server.mjs`:
+
+```mjs
+import { readFile } from 'node:fs/promises';
+import { createServer as createHttpServer } from 'node:http';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validateMatchStats } from './analyzer.mjs';
+import { createSimulationProvider } from './providers/simulation.mjs';
+import { loadProvider } from './providers/loader.mjs';
+
+const MAX_BODY_BYTES = 8 * 1024;
+const PAGE_SIZE_MAX = 50;
+const PUBLIC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../public');
+const WEB_ASSETS = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/openapi.json', ['openapi.json', 'application/vnd.oai.openapi+json;version=3.1.0']]
+]);
+const SECURITY_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+};
+const API_ENDPOINTS = [
+  'GET /api/v1/catalog/games',
+  'GET /api/v1/players',
+  'GET /api/v1/players/:playerId',
+  'GET /api/v1/players/:playerId/stats',
+  'GET /api/v1/matches',
+  'GET /api/v1/matches/:matchId',
+  'GET /api/v1/rankings',
+  'GET /api/v1/anti-cheat/rules',
+  'POST /api/v1/anti-cheat/analyze'
+];
+
+function sendJson(response, statusCode, body) {
+  response.writeHead(statusCode, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    ...SECURITY_HEADERS
+  });
+  response.end(JSON.stringify(body));
+}
+
+async function sendWebAsset(response, asset) {
+  const [fileName, contentType] = asset;
+  const body = await readFile(resolve(PUBLIC_ROOT, fileName));
+  response.writeHead(200, {
+    'content-type': contentType,
+    'cache-control': 'no-cache',
+    ...SECURITY_HEADERS
+  });
+  response.end(body);
+}
+
+function sendData(response, metadata, data, statusCode = 200, pagination) {
+  sendJson(response, statusCode, {
+    meta: metadata,
+    data,
+    ...(pagination ? { pagination } : {})
+  });
+}
+
+function sendError(response, statusCode, message, metadata) {
+  sendJson(response, statusCode, {
+    ...(metadata ? { meta: metadata } : {}),
+    error: message
+  });
+}
+
+function validateMetadata(metadata) {
+  if (!metadata || typeof metadata !== 'object' ||
+    typeof metadata.mode !== 'string' ||
+    typeof metadata.dataSource !== 'string' ||
+    typeof metadata.official !== 'boolean' ||
+    typeof metadata.notice !== 'string') {
+    throw new Error('Provider metadata must include mode, dataSource, official, and notice.');
+  }
+  return metadata;
+}
+
+function getPagination(searchParams) {
+  const limit = Number(searchParams.get('limit') ?? 20);
+  const offset = Number(searchParams.get('offset') ?? 0);
+  if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_SIZE_MAX) {
+    return { error: `"limit" doit être un entier entre 1 et ${PAGE_SIZE_MAX}.` };
+  }
+  if (!Number.isInteger(offset) || offset < 0) {
+    return { error: '"offset" doit être un entier positif ou nul.' };
+  }
+  return { limit, offset };
+}
+
+function decodeIdentifier(encodedIdentifier) {
+  try {
+    const identifier = decodeURIComponent(encodedIdentifier);
+    return identifier &&
+      identifier.length <= 256 &&
+      !/[\/\\\u0000-\u001f]/.test(identifier)
+      ? identifier
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+async function readJsonBody(request) {
+  const chunks = [];
+  let bytesRead = 0;
+
+  for await (const chunk of request) {
+    bytesRead += chunk.length;
+    if (bytesRead > MAX_BODY_BYTES) {
+      request.resume();
+      const error = new Error('Le corps de la requête dépasse la limite de 8 Ko.');
+      error.statusCode = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    const error = new Error('Le corps de la requête doit contenir du JSON valide.');
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+async function handleRequest(request, response, provider, authorizeRequest) {
+  const url = new URL(request.url, 'http://localhost');
+  const path = url.pathname;
+
+  if (request.method === 'GET' && WEB_ASSETS.has(path)) {
+    await sendWebAsset(response, WEB_ASSETS.get(path));
+    return;
+  }
+
+  if (request.method === 'GET' && path === '/health') {
+    sendJson(response, 200, { status: 'ok' });
+    return;
+  }
+
+  if (path !== '/api/v1' && !path.startsWith('/api/v1/')) {
+    sendError(response, 404, 'Route introuvable.');
+    return;
+  }
+
+  if (await authorizeRequest(request) !== true) {
+    sendError(response, 401, 'Authentification requise.');
+    return;
+  }
+
+  const metadata = validateMetadata(await provider.getMetadata());
+
+  if (request.method === 'GET' && path === '/api/v1') {
+    sendData(response, metadata, {
+      name: metadata.serviceName ?? 'Fair Play API',
+      version: '1.0.0',
+      endpoints: API_ENDPOINTS
+    });
+    return;
+  }
+
+  if (request.method === 'GET' && path === '/api/v1/catalog/games') {
+    sendData(response, metadata, await provider.getCatalog());
+    return;
+  }
+
+  if (request.method === 'GET' && path === '/api/v1/players') {
+    const page = getPagination(url.searchParams);
+    if (page.error) {
+      sendError(response, 400, page.error, metadata);
+      return;
+    }
+    const result = await provider.listPlayers(page);
+    sendData(response, metadata, result.items, 200, {
+      limit: page.limit,
+      offset: page.offset,
+      total: result.total
+    });
+    return;
+  }
+
+  const playerRoute = path.match(/^\/api\/v1\/players\/([^/]+)(\/stats)?$/);
+  if (request.method === 'GET' && playerRoute) {
+    const [, encodedPlayerId, statsRoute] = playerRoute;
+    const playerId = decodeIdentifier(encodedPlayerId);
+    if (!playerId) {
+      sendError(response, 400, 'Identifiant de joueur invalide.', metadata);
+      return;
+    }
+    const playerData = statsRoute
+      ? await provider.getPlayerStats(playerId)
+      : await provider.getPlayer(playerId);
+    if (!playerData) {
+      sendError(response, 404, 'Joueur introuvable.', metadata);
+      return;
+    }
+    sendData(response, metadata, playerData);
+    return;
+  }
+
+  if (request.method === 'GET' && path === '/api/v1/matches') {
+    const page = getPagination(url.searchParams);
+    if (page.error) {
+      sendError(response, 400, page.error, metadata);
+      return;
+    }
+    const result = await provider.listMatches({
+      ...page,
+      playerId: url.searchParams.get('playerId') || undefined,
+      gameId: url.searchParams.get('gameId') || undefined
+    });
+    sendData(response, metadata, result.items, 200, {
+      limit: page.limit,
+      offset: page.offset,
+      total: result.total
+    });
+    return;
+  }
+
+  const matchRoute = path.match(/^\/api\/v1\/matches\/([^/]+)$/);
+  if (request.method === 'GET' && matchRoute) {
+    const matchId = decodeIdentifier(matchRoute[1]);
+    if (!matchId) {
+      sendError(response, 400, 'Identifiant de match invalide.', metadata);
+      return;
+    }
+    const match = await provider.getMatch(matchId);
+    if (!match) {
+      sendError(response, 404, 'Match introuvable.', metadata);
+      return;
+    }
+    sendData(response, metadata, match);
+    return;
+  }
+
+  if (request.method === 'GET' && path === '/api/v1/rankings') {
+    const page = getPagination(url.searchParams);
+    if (page.error) {
+      sendError(response, 400, page.error, metadata);
+      return;
+    }
+    const result = await provider.listRankings({
+      ...page,
+      gameId: url.searchParams.get('gameId') || undefined
+    });
+    sendData(response, metadata, result.items, 200, {
+      limit: page.limit,
+      offset: page.offset,
+      total: result.total
+    });
+    return;
+  }
+
+  if (request.method === 'GET' && path === '/api/v1/anti-cheat/rules') {
+    sendData(response, metadata, await provider.listAnalysisRules());
+    return;
+  }
+
+  if (request.method === 'POST' &&
+    (path === '/api/v1/analyze' || path === '/api/v1/anti-cheat/analyze')) {
+    if (!request.headers['content-type']?.toLowerCase().startsWith('application/json')) {
+      sendError(response, 415, 'Le type de contenu doit être application/json.', metadata);
+      return;
+    }
+
+    let stats;
+    try {
+      stats = await readJsonBody(request);
+    } catch (error) {
+      if (!error.statusCode) throw error;
+      sendError(response, error.statusCode, error.message, metadata);
+      return;
+    }
+
+    const validationError = validateMatchStats(stats);
+    if (validationError) {
+      sendError(response, 400, validationError, metadata);
+      return;
+    }
+
+    sendData(response, metadata, await provider.analyzeMatch(stats));
+    return;
+  }
+
+  sendError(response, 404, 'Route introuvable.', metadata);
+}
+
+export function createServer(options = {}) {
+  const provider = options.provider ?? createSimulationProvider();
+  const authorizeRequest = options.authorizeRequest ??
+    (options.provider ? async () => false : async () => true);
+  return createHttpServer((request, response) => {
+    handleRequest(request, response, provider, authorizeRequest).catch((error) => {
+      console.error('Request failed.', {
+        method: request.method,
+        route: request.url?.startsWith('/api/v1') ? '/api/v1/*' : request.url?.split('?')[0],
+        errorType: error instanceof Error ? error.name : 'UnknownError'
+      });
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      sendError(response, 500, 'Le fournisseur de données ou le contrôle d’accès a échoué.');
+    });
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const port = Number.parseInt(process.env.PORT ?? '3000', 10);
+  const host = process.env.HOST ?? '127.0.0.1';
+
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('PORT doit être un entier compris entre 1 et 65535.');
+  }
+
+  const { provider, authorizeRequest } = await loadProvider();
+  createServer({ provider, authorizeRequest }).listen(port, host, () => {
+    console.log(`Fair Play API disponible sur http://${host}:${port}`);
+  });
+}
+
+```
+
+`test/analyzer.test.mjs`:
+
+```mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyzeMatch, validateMatchStats } from '../src/analyzer.mjs';
+
+const ordinaryMatch = {
+  matchDurationSeconds: 900,
+  shotsFired: 40,
+  hits: 20,
+  headshots: 5,
+  actionsPerSecond: 4
+};
+
+test('ordinary match stats do not trigger strong signals', () => {
+  assert.deepEqual(analyzeMatch(ordinaryMatch), {
+    score: 0,
+    status: 'no_strong_signal',
+    indicators: [],
+    disclaimer: 'Signal indicatif uniquement : vérifiez le contexte et les données avant toute décision.'
+  });
+});
+
+test('multiple signals are combined and recommend a human review', () => {
+  const result = analyzeMatch({
+    ...ordinaryMatch,
+    shotsFired: 30,
+    hits: 28,
+    headshots: 25,
+    actionsPerSecond: 16
+  });
+
+  assert.equal(result.score, 100);
+  assert.equal(result.status, 'review_recommended');
+  assert.equal(result.indicators.length, 3);
+});
+
+test('rejects inconsistent or out-of-range match stats', () => {
+  assert.equal(validateMatchStats({ ...ordinaryMatch, hits: 41 }), '"hits" ne peut pas dépasser "shotsFired".');
+  assert.match(validateMatchStats({ ...ordinaryMatch, actionsPerSecond: 101 }), /actionsPerSecond/);
+  assert.match(validateMatchStats({ ...ordinaryMatch, playerName: 'unexpected' }), /champ accepté/);
+  assert.match(validateMatchStats(null), /objet/);
+});
+
+```
+
+`test/openapi.test.mjs`:
+
+```mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const contract = JSON.parse(await readFile(new URL('../public/openapi.json', import.meta.url), 'utf8'));
+
+function resolveReference(reference) {
+  if (!reference.startsWith('#/')) return undefined;
+  return reference.slice(2).split('/').reduce((value, segment) => {
+    const key = segment.replace(/~1/g, '/').replace(/~0/g, '~');
+    return value?.[key];
+  }, contract);
+}
+
+function assertReferencesResolve(value) {
+  if (!value || typeof value !== 'object') return;
+  for (const [key, child] of Object.entries(value)) {
+    if (key === '$ref') {
+      assert.notEqual(resolveReference(child), undefined, `Unresolved OpenAPI reference: ${child}`);
+    } else {
+      assertReferencesResolve(child);
+    }
+  }
+}
+
+test('OpenAPI contract is valid JSON and references defined schemas and responses', () => {
+  assert.equal(contract.openapi, '3.1.0');
+  assertReferencesResolve(contract);
+  assert.equal(
+    contract.paths['/api/v1/catalog/games'].get.responses['200'].content['application/json'].schema.$ref,
+    '#/components/schemas/GameListEnvelope'
+  );
+  assert.equal(
+    contract.paths['/api/v1/anti-cheat/analyze'].post.requestBody.content['application/json'].schema.$ref,
+    '#/components/schemas/MatchStats'
+  );
+});
+
+```
+
+`test/provider.test.mjs`:
+
+```mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { createServer } from '../src/server.mjs';
+import { loadProvider } from '../src/providers/loader.mjs';
+
+test('simulation provider is selected by default and exposes the provider contract', async () => {
+  const loaded = await loadProvider({});
+  assert.equal((await loaded.provider.getMetadata()).mode, 'simulation');
+  assert.deepEqual(await loaded.provider.listPlayers({ limit: 1, offset: 0 }).then((result) => result.items.length), 1);
+  assert.equal(await loaded.authorizeRequest({}), true);
+});
+
+test('internal mode fails closed when provider or authorization modules are missing', async () => {
+  await assert.rejects(
+    () => loadProvider({ DATA_PROVIDER: 'internal' }),
+    /requires INTERNAL_PROVIDER_MODULE and INTERNAL_AUTH_MODULE/
+  );
+  await assert.rejects(
+    () => loadProvider({ DATA_PROVIDER: 'unrecognized' }),
+    /must be "simulation" or "internal"/
+  );
+});
+
+test('internal modules are loaded and authorization is enforced on data routes', async (t) => {
+  const { provider, authorizeRequest } = await loadProvider({
+    DATA_PROVIDER: 'internal',
+    INTERNAL_PROVIDER_MODULE: fileURLToPath(new URL('../fixtures/internal-provider.mjs', import.meta.url)),
+    INTERNAL_AUTH_MODULE: fileURLToPath(new URL('../fixtures/internal-auth.mjs', import.meta.url))
+  });
+  const server = createServer({ provider, authorizeRequest });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const denied = await fetch(`${baseUrl}/api/v1/catalog/games`);
+  assert.equal(denied.status, 401);
+
+  const allowed = await fetch(`${baseUrl}/api/v1/catalog/games`, {
+    headers: { 'x-test-auth': 'test-only' }
+  });
+  assert.equal(allowed.status, 200);
+  const response = await allowed.json();
+  assert.equal(response.meta.mode, 'internal');
+  assert.deepEqual(response.data, [{ id: 'internal-fixture-game' }]);
+});
+
+```
+
+`test/server.test.mjs`:
+
+```mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from '../src/server.mjs';
+import { createSimulationProvider } from '../src/providers/simulation.mjs';
+
+test('HTTP API serves the web console, OpenAPI contract, health, and analysis', async (t) => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+
+  const address = server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  const homepage = await fetch(baseUrl);
+  assert.equal(homepage.status, 200);
+  assert.match(homepage.headers.get('content-security-policy'), /default-src 'self'/);
+  assert.match(await homepage.text(), /ORIGINE FOURNISSEUR À VÉRIFIER/);
+
+  const frontend = await fetch(`${baseUrl}/app.js`);
+  assert.equal(frontend.status, 200);
+  assert.match(frontend.headers.get('content-type'), /javascript/);
+
+  const openapi = await fetch(`${baseUrl}/openapi.json`);
+  assert.equal(openapi.status, 200);
+  const contract = await openapi.json();
+  assert.equal(contract.openapi, '3.1.0');
+  assert.ok(contract.paths['/api/v1/anti-cheat/analyze']);
+
+  const health = await fetch(`${baseUrl}/health`);
+  assert.equal(health.status, 200);
+  assert.deepEqual(await health.json(), { status: 'ok' });
+
+  const invalidType = await fetch(`${baseUrl}/api/v1/analyze`, {
+    method: 'POST',
+    body: '{}'
+  });
+  assert.equal(invalidType.status, 415);
+
+  const oversized = await fetch(`${baseUrl}/api/v1/analyze`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: ' '.repeat(9000)
+  });
+  assert.equal(oversized.status, 413);
+
+  const valid = await fetch(`${baseUrl}/api/v1/analyze`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      matchDurationSeconds: 900,
+      shotsFired: 40,
+      hits: 20,
+      headshots: 5,
+      actionsPerSecond: 4
+    })
+  });
+  assert.equal(valid.status, 200);
+  const analysis = await valid.json();
+  assert.equal(analysis.data.status, 'no_strong_signal');
+  assert.equal(analysis.meta.dataSource, 'synthetic');
+});
+
+test('simulation API exposes paginated catalog, player, match, and ranking data', async (t) => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const catalog = await (await fetch(`${baseUrl}/api/v1/catalog/games`)).json();
+  assert.equal(catalog.meta.mode, 'simulation');
+  assert.equal(catalog.meta.official, false);
+  assert.equal(catalog.data.length, 3);
+
+  const playersPage = await (await fetch(`${baseUrl}/api/v1/players?limit=2&offset=1`)).json();
+  assert.equal(playersPage.data.length, 2);
+  assert.deepEqual(playersPage.pagination, { limit: 2, offset: 1, total: 8 });
+
+  const player = await (await fetch(`${baseUrl}/api/v1/players/demo-player-001`)).json();
+  assert.equal(player.data.id, 'demo-player-001');
+
+  const stats = await (await fetch(`${baseUrl}/api/v1/players/demo-player-001/stats`)).json();
+  assert.equal(stats.data.playerId, 'demo-player-001');
+
+  const matches = await (
+    await fetch(`${baseUrl}/api/v1/matches?playerId=demo-player-001`)
+  ).json();
+  assert.ok(matches.data.length > 0);
+  assert.ok(matches.data.every((match) => match.playerId === 'demo-player-001'));
+
+  const rankings = await (await fetch(`${baseUrl}/api/v1/rankings?gameId=demo-fortnite`)).json();
+  assert.ok(rankings.data.length > 0);
+  assert.ok(rankings.data.every((entry) => entry.gameId === 'demo-fortnite'));
+});
+
+test('configured authorization denies protected API routes but leaves liveness public', async (t) => {
+  const server = createServer({
+    provider: createSimulationProvider(),
+    authorizeRequest: async () => false
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const denied = await fetch(`${baseUrl}/api/v1/catalog/games`);
+  assert.equal(denied.status, 401);
+  assert.equal((await denied.json()).error, 'Authentification requise.');
+
+  const health = await fetch(`${baseUrl}/health`);
+  assert.equal(health.status, 200);
+});
+
+```
