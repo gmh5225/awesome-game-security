@@ -2794,6 +2794,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/sercanarga/fpga-dma-multi-tool [Windows Go utility to detect/configure Artix-7 FPGA DMA boards, flash bitstreams, and measure DMA throughput]
 - https://github.com/Sylnar/NexusForge [Windows .NET tool to detect Artix-7 FPGA DMA boards, read device DNA, flash firmware, install CH347/FT601 drivers, and run DMA speed tests]
 - https://github.com/camraa/dma [Windows DMA card speedtest, diagnostics, and FT601/LeechCore firmware flashing (Dear ImGui + DXGI, FR/EN)]
+- https://github.com/affectioned/dma-doctor [Cross-platform (Windows/Linux) tester, troubleshooter, and benchmark tool for PCILeech-compatible FPGA DMA cards built on MemProcFS and LeechCore]
 - https://github.com/MewDMA/MewTools [Windows DMA setup utility for 35T/75T/100T FPGA cards: driver install, firmware flashing, DNA ID, speed tests, MAKCU/FERRUM support, and second-PC optimizer]
 - https://github.com/sercanarga/pcileechgen [Go tool to clone a real PCI/PCIe donor via VFIO and synthesize ready-to-flash PCILeech FPGA bitstreams through Vivado]
 - https://github.com/VoltCyclone/PCILeechFWGenerator [VFIO-based pipeline that profiles a real PCIe donor and generates customized PCILeech FPGA firmware (config shadow, MSI-X, Vivado build)]
@@ -4643,6 +4644,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
 - https://github.com/rebroin111/KazyalCheat.roblox.visuals [A Lua cheat script for Block PVP on Roblox, compatible with executors like Delta, featuring AimLock, TriggerBot, ESP, hitboxes, and an in-game radar]
 - https://github.com/SynapticASYNC/Patchdonis [A Luau script proof-of-concept that disables the Adonis anti-cheat and its punishment capabilities in Roblox games.]
+- https://github.com/aa31728286-source/Roblox-AntiCheat-Research [Roblox server-first defensive framework with research and vulnerability reports covering flight, noclip, remote event validation, and aim observation]
 
 ## Anti Cheat
 > Guide
@@ -5094,6 +5096,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - [Source Engine serverside anti-cheat plugin. (CS:S, CS:GO, CS:P, TF2)](https://github.com/kanekikun420/NoCheatZ-3)
 
 > Open Source Anti Cheat System
+- https://github.com/Cat-things/hiss [An open-source user-space anti-cheat solution designed for games built with Godot, Unity, Unreal Engine, GameMaker, and packaged Scratch projects]
 - https://github.com/djjrip/anti-cheat-sdk [Lightweight, user-space process scanning and active-window focus tracking SDK for Windows and macOS to verify game playtime and detect AFK fraud]
 - https://github.com/adelasia/obscura [An open-source DayZ anti-cheat mod that counters texture LOD-bias abuse by keeping an invisible fullscreen overlay that turns solid white if coarse mipmaps are selected.]
 - https://github.com/lostluben/mb_anticheat [An open-source Garry's Mod server-side anti-cheat with client-side evidence tools, screenshot capturing, file extraction, and server-side aim analysis.]
@@ -5121,6 +5124,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/DEV-AdriBOT/VectorGuard [Server-side combat and movement anti-cheat for Paper/Minecraft servers using packet-level telemetry and physics simulation.]
 - https://github.com/848488489-ff/Nopp-AntiCheat [Multi-version (1.8-26.x) Minecraft server-side anticheat plugin featuring vanilla-physics prediction, setbacks, and server-crash packet protection]
 - https://github.com/xCh4rL0ttEx/Sentinel-Anticheat [An open-source anti-cheat system for Minecraft Bedrock using the Bedrock scripting API to detect hacked clients and cheating behavior.]
+- https://github.com/dtpsaa/SinusAC [AI-powered anti-cheat for Minecraft Java and Bedrock servers with ML-based Combat and Fly detection and a live web dashboard]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
