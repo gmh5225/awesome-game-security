@@ -5115,6 +5115,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
 - https://github.com/luisrenatomkt/AntiCheatDetector [A client-side Minecraft Forge 1.8.9 mod that models nearby players and flags combat and movement cheats using motion heuristics and suspicion decay.]
 - https://github.com/JPalgo/miniac-anticheat [Experimental server-side anti-cheat for Paper MC 1.21 with vanilla-physics prediction and a Netty packet guard.]
+- https://github.com/DEV-AdriBOT/VectorGuard [Server-side combat and movement anti-cheat for Paper/Minecraft servers using packet-level telemetry and physics simulation.]
 - https://github.com/xCh4rL0ttEx/Sentinel-Anticheat [An open-source anti-cheat system for Minecraft Bedrock using the Bedrock scripting API to detect hacked clients and cheating behavior.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
@@ -6090,6 +6091,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/samaBR85/CTRComposer [Raw .3gx overlay/cheat plugin engine for Luma3DS with self-rendered UI and cheat-search template]
 - https://github.com/samaBR85/OcarinaCTRComposer [OoT3D cheat/tools overlay on CTRComposer with memory search, hex editor, and RAM dump]
 - https://github.com/simplysanatori/3ds-game-fixes [IPS patches and cheat codes that fix graphics glitches in retail 3DS titles for Citra/Azahar/Zakuro and Luma3DS game patching]
+- https://github.com/Angle-Brackets/UprisingRecompiled [Native self-bootstrapping AOT static recompilation and Vulkan port of Kid Icarus: Uprising for modern operating systems.]
 
 ## Nintendo Switch
 - https://github.com/STS78721/SkywardTears [A project to run Zelda: Tears of the Kingdom (Switch) natively on Windows, featuring a 'Celestial F1 menu' for potential game modifications.]
