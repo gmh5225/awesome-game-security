@@ -52,7 +52,7 @@ sources:
   - wiki/sources/descriptions/pharos-off__EpicGames-API.md
   - wiki/sources/descriptions/SynapticASYNC__Patchdonis.md
   - wiki/sources/descriptions/848488489-ff__Nopp-AntiCheat.md
-updated: 2026-12-18
+updated: 2026-12-19
 confidence: high
 ---
 
