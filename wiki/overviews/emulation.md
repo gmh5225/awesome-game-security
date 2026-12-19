@@ -25,7 +25,7 @@ sources:
   - wiki/sources/descriptions/Lucas-blip-png__smg2-pc-recomp.md
   - wiki/sources/descriptions/zinpod__Fireball.md
   - wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md
-updated: 2026-12-18
+updated: 2026-12-19
 confidence: medium
 ---
 

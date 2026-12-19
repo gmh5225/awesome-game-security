@@ -1,4 +1,5 @@
 
+- 2026-12-19: Ingested readme:categories, refreshed overviews mapping to major README sections, and updated Cheat and Anti-Cheat metrics to 3390 and 1080 across overviews, concepts, and index.md
 - 2026-12-19: Ingested description:TAC5-Studios/Elements-ShieldWall, created elements-shieldwall entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-19: Ingested description:JoasASantos/artex-arsenal-kit, created artex-arsenal-kit entity, updated reverse-engineering overview and ai concept
 - 2026-12-19: Ingested description:cv-superding/stepx-neo-temp-root, created stepx-neo-temp-root entity, updated mobile-security overview and mobile-anti-cheat concept
