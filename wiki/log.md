@@ -180,5 +180,6 @@
 - 2026-12-19: Ingested description:0x000NULL/gta6-save-editor, created gta6-save-editor entity, updated game-tools concept and game-hacking overview
 - 2026-12-19: Ingested readme:categories, refreshed README-categories overview, and updated Cheat and Anti-Cheat metrics to 3385 and 1077 across overviews, concepts, and index.md
 - 2026-12-19: Ingested description:csgo228cheese-blip/AntiCheat, created csgo228cheese-blip-anticheat entity, updated detector-operations concept and anti-cheat overview
+- 2026-12-19: Ingested description:Maxello1/kerosene-cheat-deck, created kerosene-cheat-deck entity, updated game-tools concept and game-hacking overview
 
 

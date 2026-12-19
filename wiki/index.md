@@ -2629,6 +2629,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [ksentinel](entities/ksentinel.md) — Linux LKM kernel integrity monitor (MatheuZSecurity; syscall table + LSTAR + prologue-hash checks; configurable intervals + anti-unload; rootkit hook-tampering detection research)
 - [ksurusda](entities/ksurusda.md) — Android Zygisk module: Rusda anti-detection Frida gadget on KernelSU/Magisk/APatch; WebUI, listen/offline modes, library remapping (cheat / Frida)
 - [kenshi-automation-harness](entities/kenshi-automation-harness.md) — Kenshi in-game mod test automation (C++ RE_Kenshi DLL + Python/PowerShell CLI; file-based spawn/world/AI/UI commands + mod C extension API; shaylanger; Game Testing)
+- [kerosene-cheat-deck](entities/kerosene-cheat-deck.md) — Open-source C++17 ASI plugin and add-on for Kerosene to unlock, browse, and auto-input all 61 standard story-mode cheats in GTA VI by resolving memory signature offsets and simulating phone inputs via ViceHook (Maxello1; Cheat / Game Tools)
 - [PZ DevHarness](entities/pz-devharness.md) — Project Zomboid B42 headless in-game Lua mod CI harness; Java reflection launchers; per-test undo/leak isolation; SP/local dedicated-server MP with DESYNC tile checks (CalebFenton; Game Testing)
 - [keusermodecallback](entities/keusermodecallback.md) — ExpLife0011; Windows kernel demo invoking user-mode via KeUserModeCallback; IOCTL driver; PEB/module export resolution; 32/64-bit callback stubs; kernel-to-user transition research; README [KeUserModeCallBack]
 - [kevar-integrity-checker](entities/kevar-integrity-checker.md) — windowsthumbsupsvg read-only C++/PowerShell tournament pre-play verifier for Secure Boot, Kernel DMA Protection, HVCI, and TPM 2.0; optional fileless PowerShell; game security platform-trust lane (Anti Cheat)
@@ -5089,6 +5090,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [LTX FiveM Anticheat](entities/ltxac-ltx-fivem-anticheat.md)
 - [AntiCheatDetector (luisrenatomkt)](entities/luisrenatomkt-anticheatdetector.md)
 - [Malpedia Flossed Plugin](entities/malpedia-flossed-plugin.md)
+- [Maxello1/kerosene-cheat-deck](entities/kerosene-cheat-deck.md)
 - [Megaphistrainer Battlefield 6 Cheat](entities/megaphistrainer-battlefield-6-cheat-download.md)
 - [Minecraft](entities/minecraft.md)
 - [Multi-Channel DMA Controller](entities/multi-channel-dma-controller.md)
