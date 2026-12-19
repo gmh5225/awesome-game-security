@@ -188,5 +188,6 @@
 - 2026-12-19: Ingested description:Maxello1/kerosene-cheat-deck, created kerosene-cheat-deck entity, updated game-tools concept and game-hacking overview
 - 2026-12-19: Ingested description:ikpehlivan/layerlab, created layerlab entity, updated frida concept and mobile-security overview
 - 2026-12-19: Ingested description:csgo228cheese-blip/AntiHide, created antihide entity, updated detector-operations concept and anti-cheat overview
+- 2026-12-19: Ingested readme:categories, updated Cheat and Anti-Cheat metrics to 3390 and 1083 across overviews, concepts, and index.md, refreshing and lightly updating index.md section notes
 
 
