@@ -1,4 +1,5 @@
 
+- 2026-12-19: Ingested description:huyfefe368-source/GGD-ModMenu, created ggd-modmenu entity, updated mobile-security overview and il2cpp concept
 - 2026-12-19: Ingested description:uday-g6/android-root-audit, created android-root-audit entity, updated mobile-security overview and frida concept
 - 2026-12-19: Ingested readme:categories, refreshed overviews mapping to major README sections, and updated Cheat and Anti-Cheat metrics to 3390 and 1080 across overviews, concepts, and index.md
 - 2026-12-19: Ingested description:TAC5-Studios/Elements-ShieldWall, created elements-shieldwall entity, updated anti-cheat overview and detector-operations concept

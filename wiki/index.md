@@ -1960,6 +1960,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [gc-wii-game-fixes](entities/gc-wii-game-fixes.md) — curated Dolphin GC/Wii fix catalog; JSON disc-ID entries; Gecko/AR/on-frame codes, INI tweaks, Riivolution, HD texture links; Python-validated catalogs; simplysanatori; GameCube/Wii
 - [gamecube-webgpu](entities/gamecube-webgpu.md) — browser Dolphin port; WASM PowerPC JIT, WebGPU/WGSL renderer, Web Audio; local GameCube disc images/homebrew in-tab; Emscripten/CMake; save states; alishobeiri; GameCube/Wii / DirectX Emulation
 - [gfred](entities/gfred.md) — Ghidra Command Palette extension (keyboard action search; prebuilt Ghidra 9.2.0 dist; cheat / Ghidra Plugins)
+- [GGD-ModMenu](entities/ggd-modmenu.md) — Goose Goose Duck iOS mod menu dylib (dynamic IL2CPP resolution, speed hacks, ESP, anti-cheat bypass; Objective-C++ Theos; huyfefe368-source)
 - [ghinterfacescsgo](entities/ghinterfacescsgo.md) — Linux CS:GO interface/hook scaffold (C++; shared-object loader; minimal interface interaction; educational Linux hook base; VitorMob; cheat / game:csgo [Internal])
 - [ghidra](entities/ghidra.md) — Full NSA Ghidra RE framework source (Java decompiler, debugger integrations; gmh5225 mirror/fork)
 - [ghidra-bridge](entities/ghidra-bridge.md) — Python 3 bridge to Ghidra scripting (CPython outside Jython; external automation / gpt-wpre)
@@ -5082,6 +5083,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [GuardAC Minecraft Anti-Enhancement](entities/guardac-minecraft-anti-enhancement.md)
 - [MLBB GAME TWEAK](entities/hafiezanarman-mlbb-game-tweak.md)
 - [GTA 5 Online Tool by Harborclaamend](entities/harborclaamend-gta-5-online-tool-2026.md)
+- [huyfefe368-source/GGD-ModMenu](entities/ggd-modmenu.md)
 - [hyperastro/osuVendetta](entities/hyperastro-osuvendetta.md)
 - [RenderPipelineExt/ida-rtti](entities/ida-rtti.md)
 - [Dune Awakening Helper (InspectionFortresss)](entities/inspectionfortresss-dune-awakening-helper-2026.md)

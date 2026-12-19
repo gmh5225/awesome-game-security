@@ -30,6 +30,7 @@ sources:
   - wiki/sources/descriptions/cv-superding__stepx-neo-temp-root.md
   - wiki/sources/descriptions/uday-g6__android-root-audit.md
   - wiki/sources/descriptions/ikpehlivan__layerlab.md
+  - wiki/sources/descriptions/huyfefe368-source__GGD-ModMenu.md
 updated: 2026-12-19
 confidence: high
 ---
@@ -66,6 +67,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
     *   **Sandbox Escapes & Filesystem Access:** Accessing sandbox container files, app groups, and extension data on non-jailbroken devices (iOS 15 to 27) utilizing vulnerabilities such as `hotd0g` and `worse_query` via tools like [[hotd0g-files]] or [[bad-query]], bypassing traditional container isolation boundaries. (source: wiki/sources/descriptions/joranemla__hotd0g-files.md)
     *   **Jailbreak and Pinning Evasion:** Tools like [[ios-jailmonkey-bypass-17.30]] utilize Frida scripts to bypass modern iOS jailbreak detection checks (such as JailMonkey, Dopamine rootless paths, and dyld image scans) and SSL certificate pinning by hooking libc, `UIApplication`, TrustKit, and BoringSSL. (source: wiki/sources/descriptions/3amur__ios-jailmonkey-bypass-17.30.md)
+    *   **Runtime IL2CPP Hooking and Mod Menus (iOS):** Injectable dylib dynamic libraries compiled with the Theos build system such as [[ggd-modmenu]] utilize dynamic IL2CPP API resolution at runtime to bypass client-side anti-cheat and integrity checks, allowing in-process hooks and native UIKit overlays for gameplay modifications. (source: wiki/sources/descriptions/huyfefe368-source__GGD-ModMenu.md)
 
 *   **Emulators:** While useful for development, emulators can also be used to bypass anti-cheat systems. Mobile-specific emulators include Android Emulator, iOS Emulator, and specialized OS environments like [[harmonyos]] for guest inspection and tracing (source: wiki/sources/descriptions/keowu__HarmonyOS.md), or app containers like [[ipabox]] which run decrypted iOS apps on Android natively (source: wiki/sources/descriptions/wkbin__IpaBox.md). Specifically, high-fidelity virtualization platforms like [[intercidona]] leverage KVM microVMs, a real GKI kernel, and an EL2-level runtime on ARM64 Linux to project undetectable device personas, successfully bypassing anti-virtualization and hardware fingerprinting checks (source: wiki/sources/descriptions/yuw868349-commits__intercidona.md).
     *   **Windows Subsystem for Android (WSA):** A highly customized Android runner on Windows used both for testing and bypass experiments. Modern builds include:
