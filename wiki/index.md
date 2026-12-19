@@ -1539,6 +1539,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Elden Ring Trainer](entities/elden-ring-trainer.md) — Magicdaclip52 ERTrainer; CMake C++20 external ImGui/DX11 overlay for Elden Ring 1.17.2 offline—sig scan, pointer chains, code caves, hooks (no DLL inject); runes, stats, flight, drops (Cheat / game:eldenring)
 - [EldenRingLauncher](entities/eldenringlauncher.md) — Elden Ring ImGui/SDL2 custom launcher; EAC bypass options + mod loading (cheat / game:eldenring [Launcher])
 - [EldenRingMods](entities/eldenringmods.md) — Elden Ring animation/modding (C++ / C/C++; cheat / game:eldenring [Mod])
+- [Elements: ShieldWall](entities/elements-shieldwall.md) — server-side movement, combat, world, and packet anti-cheat system for NeoForge 1.21.1 Minecraft servers featuring transaction-ping latency compensation and automatic API mod checks (TAC5-Studios; Java Gradle)
 - [EasyPixel](entities/easypixel.md) — Magisk module: disguise device as Google Pixel (Cheat Magisk)
 - [EasyRe](entities/easyre.md) — RE toolkit: pattern scan, memory dump, structure reconstruction (Trace Execution; gmh5225)
 - [EasyUefi](entities/easyuefi.md) — Visual Studio GNU-EFI UEFI app template (SamuelTulach; C/asm + linker scripts + bundled GNU-EFI; firmware security / boot-stage / game-security prototyping)
