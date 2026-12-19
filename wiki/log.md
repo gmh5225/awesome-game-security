@@ -1,4 +1,5 @@
 
+- 2026-12-19: Ingested readme:categories, refreshed README category overviews, updated Cheat metrics to 3387 and Game Develop to 219 across overviews, concepts, and index.md
 - 2026-12-19: Ingested description:account-IlIl/BLINK-Companion, created blink-companion entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-19: Ingested description:mazen-elmetwaly/rusticle, created rusticle entity, updated frame-observation-boundary and game-tools concepts
 - 2026-12-18: Ingested description:848488489-ff/Nopp-AntiCheat, created nopp-anticheat entity, updated anti-cheat overview and detector-operations concept
