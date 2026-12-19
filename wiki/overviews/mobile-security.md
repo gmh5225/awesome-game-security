@@ -27,7 +27,8 @@ sources:
   - wiki/sources/descriptions/xiaosan133__sanbuff.md
   - wiki/sources/descriptions/3amur__ios-jailmonkey-bypass-17.30.md
   - wiki/sources/descriptions/HoneyWhiteCloud__DirtyWrap-Android.md
-updated: 2026-12-18
+  - wiki/sources/descriptions/cv-superding__stepx-neo-temp-root.md
+updated: 2026-12-19
 confidence: high
 ---
 
@@ -42,7 +43,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Frida:** A dynamic instrumentation toolkit used for hooking functions in Android applications.
     *   **Hook ART (Android Runtime) & Hook syscall (Android):** Intercepting and modifying core Android functions and system calls.
     *   **Android Terminal Emulator, File Explorer, Memory Explorer:** Tools for direct interaction with the Android environment.
-    *   **Android Application CVE & Kernel CVE:** Exploiting known vulnerabilities in Android applications or the Android kernel. This includes memory-only exploit chains such as [[dirtywrap-android]] (CVE-2026-145930), which exploits page-cache write primitives to hijack system services and stage kernel module loading across complex SELinux domains. (source: wiki/sources/descriptions/HoneyWhiteCloud__DirtyWrap-Android.md)
+    *   **Android Application CVE & Kernel CVE:** Exploiting known vulnerabilities in Android applications or the Android kernel. This includes memory-only exploit chains such as [[dirtywrap-android]] (CVE-2026-145930), which exploits page-cache write primitives to hijack system services and stage kernel module loading across complex SELinux domains. (source: wiki/sources/descriptions/HoneyWhiteCloud__DirtyWrap-Android.md) Similarly, temporary root exploitation guides like [[stepx-neo-temp-root]] (CVE-2026-99491) target a Use-After-Free (UAF) vulnerability in the Wacom HID driver on StepX Neo devices to achieve local privilege escalation, temporarily disable SELinux, and late-load KernelSU-Next without unlocking the bootloader. (source: wiki/sources/descriptions/cv-superding__stepx-neo-temp-root.md)
     *   **Android Bootloader Bypass:** Circumventing the bootloader's security measures to flash custom firmware.
     *   **Android Key Attestation:** Verifying the integrity and authenticity of cryptographic keys on Android devices. Troubleshooting playbooks such as [[android-root-playbook]] guide researchers in migrating from Magisk to KernelSU, handling module conflicts, and passing Google Play Integrity (3/3 checks) via Tricky Store, Zygisk Next, and Duck ToolBox. (source: wiki/sources/descriptions/alfaragatak87__android-root-playbook.md) For systemless root environments, tools like [[falcon-integrity-fix]] bypass Google Play Integrity on Magisk, KernelSU, KernelSU Next, and APatch by combining device fingerprint spoofing with a Trusted Execution Environment (TEE) hardware simulation engine (FALCON TRICKY TEE). (source: wiki/sources/descriptions/AHMED2111X__falcon_integrity_fix.md)
     *   **IoT / Smart devices:** Security considerations for games interacting with or running on IoT devices.

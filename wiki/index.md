@@ -4314,6 +4314,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [StealthAPCDispatcher](entities/stealth-apc-dispatcher.md) — stealth kernel APC dispatch with encrypted shellcode (non-standard queue paths; AC APC monitoring bypass research; gmh5225)
 - [StealthSytemThreadFinderBE](entities/stealth-sytem-thread-finder-be.md) — find hidden system threads BE misses (PspCidTable; scheduler queue; manual-map)
 - [Stealthy-Kernelmode-Injector](entities/stealthy-kernelmode-injector.md) — kernel-mode stealth DLL injector (APC/thread hijack/image-load callbacks; PEB unlink + metadata cleanup; PTE/VAD manual map; charliewolfe)
+- [StepX Neo Temp Root](entities/stepx-neo-temp-root.md) — temporary root exploitation and KernelSU-Next injection package on StepX Neo via CVE-2026-99491 (cv-superding; mobile-security / KernelSU)
 - [SystemThreadFinder](entities/system-thread-finder.md) — detect hidden/manual-map system threads (NtQuerySystemInformation; BE-style)
 - [tabby](entities/tabby.md) — minimal PIC C shellcode micro-framework (PEB/EAT + FNV-1a API hashing; indirect NT syscalls; Linux mingw-w64/nasm → flat `.bin`; cocomelonc; AC shellcode engine & tricks)
 - [tabbit-anticheat](entities/tabbit-anticheat.md) — Paper **1.21.11** lightweight server AC (Java 21; movement/combat/world heuristics, Wurst/Meteor client signatures, `/ac` staff commands; Usermanter; Anti Cheat / game:minecraft)
@@ -5122,3 +5123,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [VolcanoAC Core](entities/volcano-ac-core.md)
 - [KernelBrowser](entities/zodiacon-kernelbrowser.md)
 - [3amur/ios-jailmonkey-bypass-17.30](entities/ios-jailmonkey-bypass-17.30.md)
+- [cv-superding/stepx-neo-temp-root](entities/stepx-neo-temp-root.md)
