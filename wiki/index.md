@@ -3997,6 +3997,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [RX25 DMA Reader](entities/rx25-dma-reader.md) — Guosstar two-board FPGA PCIe host physical-memory reader over 25G optical link; no target-OS driver; Corundum-style Ethernet + deep TLP/BAR RTL; KMDF initiator + LeechCore `device rx25` ([[pcileech]]/VMM); forensics / DMA / AC research)
 - [rust-dll-crab](entities/rust-dll-crab.md) — Rust Windows DLL injector (multiple methods; Injection Testing; gmh5225)
 - [RustBlox](entities/rustblox.md) — Rust Windows Roblox launcher with TheWatcher client-side watchdog (cheat process/DLL injection/executor scan; isolated CDN install; FastFlags; egui dashboard; no1qq)
+- [Rusticle](entities/rusticle.md) — lightweight, customizable crosshair overlay for Windows written in Rust with egui and no game injection or hooks (mazen-elmetwaly; game-hacking / graphics-api)
 - [SetWindowHookEx (ekknod)](entities/setwindowhookex.md) — SetWindowHookEx preinjected DLL research (C; hooking; Some Tricks / Windows Ring3; ekknod)
 - [setwindowshookex-injector](entities/setwindowshookex-injector.md) — SetWindowsHookExW injection-testing PoC (C/C++; hooking / modding / Unreal Engine; Injection Testing; gmh5225)
 - [simple-setwindowshookexw-injector](entities/simple-setwindowshookexw-injector.md) — SetWindowsHookExW DLL injector (Skengdo; C++; PE parsing + registry helpers + optional cert spoofing; window-class targeting; Injection Testing)

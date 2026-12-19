@@ -5,7 +5,8 @@ topics: [graphics-api, anti-cheat, game-hacking]
 sources:
   - wiki/sources/skills/graphics-api.md
   - wiki/sources/descriptions/Nn1ff__crosshair-z.md
-updated: 2026-10-13
+  - wiki/sources/descriptions/mazen-elmetwaly__rusticle.md
+updated: 2026-12-19
 confidence: high
 ---
 
@@ -51,7 +52,7 @@ Classify claims by required capability before attribution:
 | Separate-process overlay | Layered HWND, DWM draw, Steam/NVIDIA hijack | Window affinity, composition surface, ETW/GDI signals |
 | Frame access for analysis | OBS Game Capture, DDA, AC screenshot | Active capture API, inject footprint, readback bandwidth |
 
-Include **counterexamples**: legitimate streaming (OBS), accessibility overlays, vendor tools (GeForce Experience, Steam), debug visualization, post-processing injectors such as [[reshade]], and crosshair-only external HWND tools such as [[crosshair-z]] (no game inject; separate topmost window—classify under separate-process overlay, not Present-hook attribution). (source: wiki/sources/descriptions/Nn1ff__crosshair-z.md)
+Include **counterexamples**: legitimate streaming (OBS), accessibility overlays, vendor tools (GeForce Experience, Steam), debug visualization, post-processing injectors such as [[reshade]], and crosshair-only external HWND tools such as [[crosshair-z]] or [[entities/rusticle | Rusticle]] (no game inject; separate topmost window—classify under separate-process overlay, not Present-hook attribution). (source: wiki/sources/descriptions/Nn1ff__crosshair-z.md, wiki/sources/descriptions/mazen-elmetwaly__rusticle.md)
 
 ## Capture vs enforcement
 

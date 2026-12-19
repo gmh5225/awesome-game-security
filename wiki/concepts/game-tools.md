@@ -11,6 +11,7 @@ sources:
   - wiki/sources/descriptions/0x000NULL__gta6-save-editor.md
   - wiki/sources/descriptions/Tinkes-Productions__Zazam.md
   - wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md
+  - wiki/sources/descriptions/mazen-elmetwaly__rusticle.md
 updated: 2026-12-19
 confidence: medium
 ---
@@ -40,6 +41,7 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   `spyder`: Greybel multi-purpose in-game toolkit for Grey Hack.
 *   [[valorant-roomlens-contributors]]: Local on-screen OCR utility to quickly identify and copy in-game room codes from gameplay or video feeds without anti-cheat interaction. (source: wiki/sources/descriptions/Escanorrepo__VALORANT-RoomLens-contributors.md)
 *   [[entities/zerohair | ZeroHair]]: Anti-cheat-safe, zero-idle-CPU custom crosshair overlay and reticle customizer for Windows written in native Rust with no DLL injection or game hooks. (source: wiki/sources/descriptions/roihan123__zerohair.md)
+*   [[entities/rusticle | Rusticle]]: A lightweight, customizable, egui-based crosshair overlay for Windows that runs completely out-of-process without memory reads, injection, or graphics hooks. (source: wiki/sources/descriptions/mazen-elmetwaly__rusticle.md)
 *   [[entities/left-usb-guard | LeftUsbGuard]]: A lightweight, zero-dependency Windows physical USB port health monitor and anti-cheat-safe mouse polling rate diagnostics utility utilizing Win32 APIs and Foreground Raw Input to avoid global hooks. (source: wiki/sources/descriptions/buptanswer__LeftUsbGuard.md)
 *   [[entities/gta-vi-ps5-patches | GTA VI PS5 Patches]]: Curated library of PS Patch System XML definitions for GTA VI (PPSA38500) on PS5, enabling byte-level edits and inline x86-64 opcode payloads (e.g., FPS unlock, cheat-session fixes). (source: wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md)
 *   [[entities/starocean101-grand-theft-auto-6-game-save-editor- | GTA 6 Save Editor]]: A web-based save editor utilizing HTML, JavaScript, and Python to modify various in-game data (cars, cheats, items, and weapons) for Grand Theft Auto VI (PS5) saves. (source: wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md)
