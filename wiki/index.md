@@ -2114,6 +2114,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [gta5cheat-qt](entities/gta5cheat-qt.md) — GTA V Qt cheat (C/C++; memory analysis; cheat / game:gta5)
 - [GTA5-DMA-CHEAT](entities/gta5-dma-cheat.md) — GTA V DMA cheat (MemProcFS/VMMDLL + ImGui/DX11; god mode / teleport / vehicle edits; Legacy + Enhanced; CE offset tables incl. BattlEye patches; cheat / game:gta5 [DMA]; fmc999)
 - [gta5view](entities/gta5view.md) — GTA V snapmatic photo & save viewer/editor (proprietary format parse; Viewer/Editor)
+- [gta6-save-editor](entities/gta6-save-editor.md) — In-browser Grand Theft Auto VI story save editor; decrypts and resigns saves offline via white-box AES-256-CTR, LZ4, and JSAV decoding, using memory reflection tables and an x86-64 interpreter (0x000NULL; Cheat / Game Tools)
 - [gta-reversed-modern](entities/gta-reversed-modern.md) — GTA:SA 1.0 US binary-compatible C++ reimplementation (decompilation / RenderWare-era engine study)
 - [gta-sa-unreal](entities/gta-sa-unreal.md) — GTA:SA 1.0 US UE5.8 host port (CMake C++ core; Unicorn-oracle bit-match vs `gta_sa.exe`; Ghidra/Capstone/Python; BYO converted assets; sonochiwa)
 - [GTA VI PS5 Patches](entities/gta-vi-ps5-patches.md) — Eizovoid; PS Patch System XML for GTA VI PPSA38500 (versioned x86-64 byte/hook patches—FPS unlock, cheat-session/mission fixes, graphics/stability mods; PlayStation / console modding)

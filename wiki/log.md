@@ -173,5 +173,6 @@
 - 2026-12-18: Ingested description:HoneyWhiteCloud/DirtyWrap-Android, created dirtywrap-android entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-18: Ingested description:DEV-AdriBOT/VectorGuard, created vectorguard entity, updated detector-operations concept and anti-cheat overview
 - 2026-12-19: Ingested description:0x000NULL/vicehook, created vicehook entity, updated compatibility-layer and xbox concepts
+- 2026-12-19: Ingested description:0x000NULL/gta6-save-editor, created gta6-save-editor entity, updated game-tools concept and game-hacking overview
 
 

@@ -34,7 +34,8 @@ sources:
   - wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md
   - wiki/sources/descriptions/SynapticASYNC__Patchdonis.md
   - wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md
-updated: 2026-12-18
+  - wiki/sources/descriptions/0x000NULL__gta6-save-editor.md
+updated: 2026-12-19
 confidence: high
 ---
 
@@ -52,7 +53,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   **Mobile & macOS Hacking:** Specific techniques for Android (e.g., Magisk, Xposed, Frida hooking ART/syscalls, Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, IoT / Smart devices, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading), iOS (e.g., jailbreak), and macOS Apple Silicon ARM64 (e.g., [[mac-hacking]] covering C++ fundamentals, ARM64 assembly, Ghidra/LLDB dynamic/static patching, and Mach-O code-signing). (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
 *   [[dma-attack]]: Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
 *   **Roblox Scripting and Exploits:** Utilizing client-side Lua script executors (like Delta) to run combat, movement, and visual enhancement scripts (such as [[kazyalcheat-roblox-visuals]]) within Roblox environments (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md). Script bypasses like [[patchdonis]] target client-side Roblox anti-cheat frameworks (such as Adonis) by scanning the execution registry to terminate active threads and using garbage collection filters to locate and hook internal function tables (source: wiki/sources/descriptions/SynapticASYNC__Patchdonis.md).
-*   **GTA 6 Save Editor**: An offline save editor for Grand Theft Auto VI (PS5) that allows modification of various in-game data (e.g., [[entities/starocean101-grand-theft-auto-6-game-save-editor-]]). (source: wiki/sources/descriptions/Starocean101__Grand-the-ft-auto-6-game-save-editor-.md)
+*   **GTA VI Save Editors**: Save game editors for Grand Theft Auto VI that allow decryption and modification of save files, such as the web-based [[entities/starocean101-grand-theft-auto-6-game-save-editor-]] (source: wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md) and the in-browser, cryptographically verified [[entities/gta6-save-editor]] which handles white-box AES-256-CTR, LZ4, JSAV decoding, and game checksums (source: wiki/sources/descriptions/0x000NULL__gta6-save-editor.md).
 
 ## Types of Cheats
 Common game cheats include:
