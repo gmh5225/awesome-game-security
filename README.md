@@ -5125,6 +5125,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/mokshprogamerz2/simple-anticheat [A lightweight, server-side starter anti-cheat for Roblox games in Luau, implementing speed, flying, teleportation checks, and rate-limiting RemoteEvents.]
 - https://github.com/snipecraftads-ship-it/-sus-Minecraft [Minecraft moderation and investigation plugin with anti-cheat integrations.]
 - https://github.com/kdevarasetty7/linga-anticheat-system [A free, open-source anti-cheat plugin for Minecraft Paper 26.3 SMPs checking combat, movement, block, and inventory cheats with staff-only alerts.]
+- https://github.com/xieryzen/CrAntiCheat [An open-source Minecraft Paper server anti-cheat plugin specifically designed for RPG-style combat and movement checks.]
 - https://github.com/bobrykmv-lgtm/ChaosAntiCheat [An open-source Minecraft server anti-cheat plugin for Spigot/Paper, featuring packet/channel checks, combat reach/angle checks, click speed checks, and illegal block-break validation.]
 - https://github.com/ggb7891666/gediaoAC [Minecraft 1.8.8 Spigot/Paper lightweight HvH server-side anti-cheat plugin written in Java, checking reach, CPS, speed, flight, velocity, and packet anomalies.]
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
