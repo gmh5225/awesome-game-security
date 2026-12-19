@@ -5135,7 +5135,9 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/DEV-AdriBOT/VectorGuard [Server-side combat and movement anti-cheat for Paper/Minecraft servers using packet-level telemetry and physics simulation.]
 - https://github.com/848488489-ff/Nopp-AntiCheat [Multi-version (1.8-26.x) Minecraft server-side anticheat plugin featuring vanilla-physics prediction, setbacks, and server-crash packet protection]
 - https://github.com/xCh4rL0ttEx/Sentinel-Anticheat [An open-source anti-cheat system for Minecraft Bedrock using the Bedrock scripting API to detect hacked clients and cheating behavior.]
+- https://github.com/Fokend/sentinel-anticheat [Lightweight dependency-free server-side anti-cheat for Paper 1.21.4 covering combat, movement, and world checks with ping-aware grace-period validation.]
 - https://github.com/dtpsaa/SinusAC [AI-powered anti-cheat for Minecraft Java and Bedrock servers with ML-based Combat and Fly detection and a live web dashboard]
+- https://github.com/korpys667/FoxAC [An open-source AI-powered combat anti-cheat for Minecraft servers that analyzes mouse movements to detect killaura and aim assist.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
