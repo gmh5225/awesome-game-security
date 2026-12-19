@@ -629,6 +629,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/datalayer/jupyter-mcp-server [MCP for Jupyter]
 - https://github.com/PortSwigger/mcp-server [MCP for Burp Suite]
 - https://github.com/cycraft-corp/BinaryAnalysisMCPs [Binary analysis MCPs collections]
+- https://github.com/JoasASantos/artex-arsenal-kit [Complete upgrade kit for ARTEX AI agent with 12 MCP servers (IDA Pro, Ghidra, radare2, Binary Ninja, Frida, C2 adapters, redirectors) and 29 skills covering game RE logic, anti-cheat detection surface mapping, and DMA security analysis]
 
 > MCP server security
 - https://github.com/johnhalloran321/mcpSafetyScanner [MCPSafetyScanner - Automated MCP safety auditing and remediation using Agents]
