@@ -634,6 +634,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 > MCP server security
 - https://github.com/johnhalloran321/mcpSafetyScanner [MCPSafetyScanner - Automated MCP safety auditing and remediation using Agents]
 - https://github.com/appsecco/vulnerable-mcp-servers-lab [A collection of servers which are deliberately vulnerable to learn Pentesting MCP Servers]
+- https://github.com/crocs/redhand [Anti-cheat Stop hook, MCP server & CLI for AI coding agents to prevent reward-hacking and secure agent-assisted workflows]
 
 > AI Agents
 - https://github.com/0xeb/windbg-copilot [WinDbg Copilot - Agentic Debugging extension]
@@ -3137,6 +3138,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/bootmgfw/lithium-kernel [Windows kernel driver + usermode client: physical/virtual memory R/W, page-table walk, pattern scan, MouClass mouse IOCTL]
 - https://github.com/BotovodWF/wfb_driver [Minimal kmemread.sys kernel driver with IOCTL MmCopyVirtualMemory RPM/WPM and dump/scan tools for Warface impactdrv ObCallbacks-blocked processes]
 - https://github.com/zensenzay/wnf-driver-meme [Kernel driver and usermode client using Windows Notification Facility state names for covert UM/KM comm, plus process memory R/W and ObRegisterCallbacks handle stripping]
+- https://github.com/Autoplay1999/zDriver [A method to hook driver control dispatches (IRP_MJ_DEVICE_CONTROL) without triggering BattlEye and Easy Anti-Cheat hook detection]
 
 > EFI Driver
 - https://github.com/mrexodia/EfiCMake
