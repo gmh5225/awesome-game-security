@@ -1826,6 +1826,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/YuKongA/ghostlock-app [GhostLock One-Tap Execution App - CVE-2026-43499]
 - https://github.com/mitschud/DirtyFrag [Ephemeral root via the CVE-2026-43284 page-cache exploit]
 - https://github.com/HoneyWhiteCloud/DirtyWrap-Android [DirtyWrap (CVE-2026-145930) on Android, support android 12-5.10 to 17-6.18]
+- https://github.com/cv-superding/stepx-neo-temp-root [Temporary root guide and late-load KernelSU-Next LKM injection package for StepX Neo on Android 16 via CVE-2026-99491]
 
 > Android Bootloader Bypass
 - https://github.com/MlgmXyysd/Xiaomi-HyperOS-BootLoader-Bypass [Xiaomi HyperOS BootLoader Bypass]
@@ -4575,6 +4576,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 > Game:GTA VI
 - https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor- [Offline save editor for GTA VI (PS5) with cheats for money, items, and completion.]
+- https://github.com/Maxello1/kerosene-cheat-deck [ASI plugin and add-on for Kerosene to unlock, browse, and auto-input all 61 standard story-mode cheats in GTA VI]
 
 > Game:Geometry Dash
 - https://github.com/gmh5225/gd-internal
