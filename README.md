@@ -5125,6 +5125,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ggb7891666/gediaoAC [Minecraft 1.8.8 Spigot/Paper lightweight HvH server-side anti-cheat plugin written in Java, checking reach, CPS, speed, flight, velocity, and packet anomalies.]
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
 - https://github.com/luisrenatomkt/AntiCheatDetector [A client-side Minecraft Forge 1.8.9 mod that models nearby players and flags combat and movement cheats using motion heuristics and suspicion decay.]
+- https://github.com/TAC5-Studios/Elements-ShieldWall [Server-side movement, combat, world, and packet anti-cheat system for NeoForge 1.21.1]
 - https://github.com/JPalgo/miniac-anticheat [Experimental server-side anti-cheat for Paper MC 1.21 with vanilla-physics prediction and a Netty packet guard.]
 - https://github.com/DEV-AdriBOT/VectorGuard [Server-side combat and movement anti-cheat for Paper/Minecraft servers using packet-level telemetry and physics simulation.]
 - https://github.com/848488489-ff/Nopp-AntiCheat [Multi-version (1.8-26.x) Minecraft server-side anticheat plugin featuring vanilla-physics prediction, setbacks, and server-crash packet protection]
