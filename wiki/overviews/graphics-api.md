@@ -15,7 +15,7 @@ sources:
   - wiki/sources/descriptions/vicecore1__ViceCore.md
   - wiki/sources/descriptions/0xB7D__BasicGraphicsHook.md
   - wiki/sources/descriptions/0x10e__DropZero.md
-updated: 2026-12-18
+updated: 2026-12-19
 confidence: high
 ---
 

@@ -10,7 +10,7 @@ sources:
   - wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md
   - wiki/sources/descriptions/YANW-RGB__game-server-ram-benchmarks.md
   - wiki/sources/descriptions/pharos-off__EpicGames-API.md
-updated: 2026-12-18
+updated: 2026-12-19
 confidence: medium
 ---
 
