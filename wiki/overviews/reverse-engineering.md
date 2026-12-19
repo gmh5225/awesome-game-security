@@ -26,7 +26,8 @@ sources:
   - wiki/sources/descriptions/MmAllocateIndependentPages__vmp-unpacker.md
   - wiki/sources/descriptions/0x000NULL__vicerpf.md
   - wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md
-updated: 2026-12-18
+  - wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md
+updated: 2026-12-19
 confidence: medium
 ---
 # Reverse Engineering
@@ -88,6 +89,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[malpedia-flossed-plugin]])
     *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
     *   [[ai-reverse-engineering-toolkit]]: An AI-assisted reverse engineering toolkit and agent workflow collection that automates binary analysis, format migration, and decompilation while preventing LLM hallucinations via a structured evidence ledger. (source: wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md)
+    *   [[artex-arsenal-kit]]: An autonomous offensive-security upgrade suite that deploys 12 Model Context Protocol (MCP) servers (integrating IDA Pro, Ghidra, Frida, Binary Ninja, radare2, and C2 redirectors) and 29 skills spanning reverse engineering, anti-cheat mapping, and DMA security analysis. (source: wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md)
 
 
 ## Related Concepts
