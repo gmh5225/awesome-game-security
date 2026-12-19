@@ -1725,6 +1725,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/abcd123rft/terraria-android-modding [Documented Android Terraria IL2CPP modding skill plus Frida/JsHook injectable mod menu: il2cpp-by-name hooks, system-UI overlay menus, and offline icon extraction tooling]
 - https://github.com/AshrafMorningstar/hayday-bot [Frida-based Hay Day automation with guest ARM64 libg.so hooking on LDPlayer/Houdini and Promon SHIELD/Quago anti-cheat bypass]
 - https://github.com/quarkslab/android-hardware-attestation-demo [End-to-end PoC bypassing backend hardware Key Attestation by Frida-hooking KeystoreAttestation.generateAttestedKey and relaying the backend nonce to a clean, bootloader-locked device that returns a genuine TEE/StrongBox chain — no TEE tampering or forged certs]
+- https://github.com/uday-g6/android-root-audit [A lightweight, read-only Android runtime and root assessment auditing tool powered by Frida.]
 
 > Hook ART(android)
 - https://github.com/PAGalaxyLab/YAHFA
@@ -2012,6 +2013,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/crazymind90/CVE-2026-XNU-AIO-KEVENT-UAF [XNU kern_aio.c AIO+kevent UAF; sandbox app, no entitlements; panic/double-free; iOS 26.2, patched 26.3]
 - https://github.com/forcequitOS/bad_query [Experimental iOS 26.0–26.6.1 / 27.0 beta 4 sandbox-escape PoC demonstrating access to selected app, daemon, plug-in, App Group, and system-container paths]
 - https://github.com/34306/usbliter8-fun [iOS 27.0 beta CFW jailbreak via usbliter8 SecureROM exploit; iPhone 11 Pro only; RP2350 PWN DFU; destructive (breaks SEP/WiFi/baseband/Apple services)]
+- https://github.com/imomao/Andromeda [A rootless jailbreak detection bypass tweak for iOS 15-17 (palera1n/Dopamine) utilizing system integrity hooks and MobileGestalt hardware fingerprinting bypasses, adapted from Shadow architecture.]
 
 > IOS Network / Location
 - https://github.com/Yu9191/wloc [Spoof Apple WiFi/cell network location (gs-loc WLOC) — MITM protobuf patch via Surge/Quantumult X/Loon/Stash/Shadowrocket; online picker + Shortcuts; GCJ-02→WGS84; no jailbreak; indoor/WiFi positioning only]
@@ -4629,6 +4631,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 > Game:Goose Goose Duck
 - https://github.com/gmh5225/Goose_Goose_Duck_Hack
+- https://github.com/huyfefe368-source/GGD-ModMenu [An iOS mod menu dylib for Goose Goose Duck with speed hacks, ESP, full map/vision, and anti-cheat bypasses via runtime IL2CPP hooking.]
 
 > Game:Team Fortress 2
 - https://github.com/gmh5225/teamfortress2_internal
@@ -4693,6 +4696,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Krimziee/SecureBootCheck [Read-only PowerShell diagnostic that explains why Secure Boot or TPM 2.0 blocks kernel anti-cheat titles and gives step-by-step fixes without modifying the system]
 - https://github.com/ab1bas0/ab1bas-gamecheck [Read-only PowerShell crash and anti-cheat diagnostics (FACEIT, Vanguard, EAC, BattlEye): Windows logs, TPM/Secure Boot/HVCI checks; no admin rights or network]
 - https://github.com/arioofarmani/iG-Windows-Tuner [Auditable PowerShell/WPF Windows 11 competitive-gaming tuner with reversible snapshots, security hardening, and per-anti-cheat readiness checks without disabling VBS, TPM, or Defender]
+- https://github.com/ikpehlivan/layerlab [A layered Android defense and bypass laboratory app demonstrating OkHttp pinning, root, emulator, and native Frida detections, alongside a walkthrough on chained probe-level bypasses.]
 
 > Stress Testing
 - https://github.com/niemand-sec/AntiCheat-Testing-Framework [Testing Framework]
@@ -5433,6 +5437,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/alephc0rporation/Aleph0-Virtualization-Hypervisor [Rust Intel VT-x UEFI hypervisor with EPT isolation, built for below-OS game memory protection and anti-cheat research]
 - https://github.com/TOSTcRa/vigil [Open-source Linux-native anti-cheat powered by eBPF]
 - https://github.com/TuncorReUnion/TLAC-MODERN-LOCAL-ANTI-CHEAT-REUNIONED [Linux user-space anti-cheat with eBPF, signature scanning, HWID bans, and AI anomaly detection]
+- https://github.com/csgo228cheese-blip/AntiHide [A server-side Minecraft Paper 1.21.11 plugin that detects client mods and translation-filter exploits without client-side modifications by checking language/keybind tables.]
 
 > Analysis Framework
 - https://github.com/pandora-analysis/pandora
