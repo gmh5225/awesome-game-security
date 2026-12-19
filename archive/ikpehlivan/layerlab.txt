@@ -1,0 +1,2261 @@
+Project Path: arc_ikpehlivan_layerlab_lj7t3ioy
+
+Source Tree:
+
+```txt
+arc_ikpehlivan_layerlab_lj7t3ioy
+├── LICENSE
+├── README.md
+├── app
+│   ├── build.gradle.kts
+│   ├── proguard-l1.pro
+│   ├── proguard-rules.pro
+│   └── src
+│       └── main
+│           ├── AndroidManifest.xml
+│           ├── cpp
+│           │   ├── CMakeLists.txt
+│           │   └── guard.cpp
+│           ├── java
+│           │   └── com
+│           │       └── ikpehlivan
+│           │           └── layerlab
+│           │               ├── LabApp.kt
+│           │               ├── MainActivity.kt
+│           │               ├── guard
+│           │               │   ├── EmulatorGuard.kt
+│           │               │   ├── FridaGuard.kt
+│           │               │   ├── Guards.kt
+│           │               │   ├── Native.kt
+│           │               │   ├── RootGuard.kt
+│           │               │   ├── TamperGuard.kt
+│           │               │   └── Util.kt
+│           │               └── net
+│           │                   ├── Api.kt
+│           │                   └── PinInterceptor.kt
+│           └── res
+│               └── xml
+│                   └── network_security_config.xml
+├── assets
+│   └── banner.svg
+├── build.gradle.kts
+├── docs
+├── frida
+│   ├── 01_generic_universal.js
+│   └── 02_chained.js
+├── gradle
+│   └── wrapper
+│       ├── gradle-wrapper.jar
+│       └── gradle-wrapper.properties
+├── gradle.properties
+├── gradlew
+├── gradlew.bat
+├── server
+│   ├── gen_cert.sh
+│   └── server.py
+├── settings.gradle.kts
+└── tools
+    └── resolve.py
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 Ilteris Kaan Pehlivan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+<p align="center">
+  <img src="assets/banner.svg" alt="LayerLab: layered defenses, layered bypasses" width="100%">
+</p>
+
+<p align="center">
+  <img alt="levels" src="https://img.shields.io/badge/LEVELS-L1%20%7C%20L2%20%7C%20L3-E5322D?style=flat-square&labelColor=0A0A0A">
+  <img alt="platform" src="https://img.shields.io/badge/PLATFORM-ANDROID-F2F2F2?style=flat-square&labelColor=0A0A0A">
+  <img alt="tooling" src="https://img.shields.io/badge/TOOLING-FRIDA-E5322D?style=flat-square&labelColor=0A0A0A">
+  <img alt="license" src="https://img.shields.io/badge/LICENSE-MIT-F2F2F2?style=flat-square&labelColor=0A0A0A">
+</p>
+
+**LayerLab** is an Android lab app that is **deliberately layered**, not deliberately vulnerable.
+It shows why one universal Frida script is not enough, and why a bypass has to be done in the right order and at the probe level, not at the verdict.
+
+> 🟥 **Status (verified 2026-12-19):** built and run end to end on a rooted Genymotion Android 10 **x86 (32-bit)** device with Frida 17.32.1.
+> L1/L2/L3 build with AGP 8.5.2 / Gradle 8.7 / NDK 26.1 / CMake 3.22.1 without source changes except the ones listed in [Verified fixes](#-verified-fixes).
+> Generic script: works on L1 only. Chained script: real flag on L1, L2 and L3. Verdict-only patch: DECOY flag on L2 and L3.
+> Tested against the real lab server and against a second server with a different CA and pin (a stand-in for an intercepting proxy). Not tested on a physical ARM device or with a real Burp instance.
+
+> ⬛ **Scope:** a lab for your own device and your own server. Do not point these techniques at apps or services you do not have permission to test.
+
+---
+
+## 🟥 LEVELS
+
+| Level | Pinning | Detection | Hardening |
+|---|---|---|---|
+| **L1** | OkHttp `CertificatePinner` | root, emulator | no obfuscation, generic scripts work |
+| **L2** | custom `PinInterceptor` (post-handshake SPKI check) | + Frida (port, maps, threads, fds), tamper | R8 obfuscation, early kill in `Application.onCreate` |
+| **L3** | native pin check (JNI) | + native root, emulator and Frida scan | raw `syscall()`, watchdog thread, native attestation key |
+
+## ⬛ PROBE BITS
+
+| Guard | 1 | 2 | 4 | 8 | 16 | 32 |
+|---|---|---|---|---|---|---|
+| root | su file | test-keys | root app | props | su exec | rw /system |
+| emulator | fingerprint | hardware | model | vendor | qemu files | qemu prop |
+| frida | port | maps | threads | fds | | |
+| tamper | debuggable | debugger | signature | | | |
+| native (L3) | su file | magisk mount | frida maps | frida thread | qemu dev | qemu prop |
+
+## ⬜ CORE IDEA: VERDICT VS PROBE
+
+Every guard returns a **bitmask** (0 means clean). `Guards.allow()` only looks at the masks and decides.
+The `X-Attest` header sent to the server is an HMAC whose key is **derived from the masks**.
+
+```diff
+- patch Guards.allow()   ->  UI opens, server returns a DECOY flag
++ zero the probes        ->  key is correct, server returns the REAL flag
+```
+
+On L3 the key is built in native code, which rescans at the moment of use. Patching the JNI return value is not enough, the syscall level has to be filtered.
+
+---
+
+## 🟥 SETUP
+
+Requirements: Android Studio (with NDK and CMake 3.22.1), Python 3, OpenSSL, `adb`, `frida-tools`, Burp Suite (optional).
+
+```bash
+# 1) Generate the lab CA, the layerlab.local certificate and the SPKI pin
+#    (writes server/certs/, app/src/main/res/raw/lab_ca.pem, app/src/main/assets/pin.txt)
+./server/gen_cert.sh
+
+# 2) Start the lab server (https://layerlab.local:8443)
+python3 server/server.py
+
+# 3) Build: open the project in Android Studio, or generate a wrapper first
+gradle wrapper
+./gradlew assembleL1Release assembleL2Release assembleL3Release
+```
+
+The generated keys and certificates are intentionally **not** committed. Everyone generates their own.
+
+On an emulator the default server IP in the app (`10.0.2.2`) works. On a real device, type your computer's IP in the app.
+
+**Burp:** the app uses the host name `layerlab.local`. Add a hostname resolution override for it pointing to `127.0.0.1`, listen on 8443, and install Burp's CA on the device.
+
+**Frida on a custom port** (the default 27042 is probed by L2 and L3):
+
+```bash
+adb push frida-server /data/local/tmp/ && adb shell chmod +x /data/local/tmp/frida-server
+adb shell "su -c '/data/local/tmp/frida-server -l 127.0.0.1:6655 &'"
+adb forward tcp:6655 tcp:6655
+```
+
+## ⬛ DEMOS
+
+**Demo 1: the generic script works on L1 only**
+
+```bash
+frida -U -f com.ikpehlivan.layerlab.l1 -l frida/01_generic_universal.js
+```
+
+**Demo 2: the chained bypass**
+
+```bash
+# L1 has no obfuscation, no mapping needed
+python3 tools/resolve.py - frida/02_chained.js 1 probe > /tmp/c1.js
+
+# L2 and L3: resolve R8 names from the build's mapping.txt
+python3 tools/resolve.py app/build/outputs/mapping/l2Release/mapping.txt frida/02_chained.js 2 probe > /tmp/c2.js
+python3 tools/resolve.py app/build/outputs/mapping/l3Release/mapping.txt frida/02_chained.js 3 probe > /tmp/c3.js
+
+frida -H 127.0.0.1:6655 -f com.ikpehlivan.layerlab.l3 -l /tmp/c3.js
+```
+
+**Demo 3: patching only the verdict gives the decoy flag**
+
+```bash
+python3 tools/resolve.py app/build/outputs/mapping/l2Release/mapping.txt frida/02_chained.js 2 verdict > /tmp/c2v.js
+```
+
+**Tamper demo:** set `expectedSig=<signing cert sha256>` in `gradle.properties`, rebuild, re-sign the APK with another key. Tamper bit 4 lights up.
+
+## ⬜ THE CHAIN, IN ORDER
+
+| Step | Move | Why |
+|---|---|---|
+| 1 | Hide Frida: custom port, spawn mode | the tripwire fires first otherwise |
+| 2 | Hook early: `Instrumentation.callApplicationOnCreate` | `onCreate` kills the process before late hooks exist |
+| 3 | Zero the probes, not the verdict | the attestation key comes from the masks |
+| 4 | Trust chain: pin layers and the proxy CA | traffic has to reach the proxy |
+| 5 | L3 only: filter the raw `syscall()` | maps, mounts, thread names, su and qemu paths |
+
+---
+
+## 🟥 VERIFIED FIXES
+
+Found by running everything on a device (they were not visible from reading the code):
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | `INSTALL_FAILED_NO_MATCHING_ABIS` on Genymotion x86 images (32-bit x86) | `x86` added to `abiFilters` |
+| 2 | `server/gen_cert.sh` not executable after the GitHub upload; no `.gitignore` although the README says keys are ignored | `chmod +x`, `.gitignore` added |
+| 3 | Generic script: `CertificatePinner.check(String, List)` is removed by R8, the whole `try` block died with `TypeError` | every overload hooked in its own `try` |
+| 4 | Hooks on app and OkHttp classes never fired (ART runs compiled code that skips the hook) | `Java.deoptimizeEverything()` before installing app-class hooks |
+| 5 | Generic script bypassed `verifyChain` only; OkHttp's chain cleaner goes through `NetworkSecurityTrustManager` (the config trusts only the lab CA) | hook `NetworkSecurityTrustManager.checkServerTrusted` |
+| 6 | Chained script: `chain.proceed(...)` does not exist on L2/L3 (OkHttp is renamed too) and R8 removed `Chain.request()` | `patchIntercept()` finds `proceed` and the `Request` field with reflection |
+| 7 | Chained script: native probe stayed `0x20` on L3 (qemu prop is read with `__system_property_get`, not `syscall()`) | hook `__system_property_get` for `ro.kernel.qemu` |
+| 8 | Chained script: syscall numbers were x86_64 numbers on a 32-bit x86 device | numbers per `Process.arch` (arm64, x64, ia32, arm) |
+| 9 | Frida 17 removed the static `Module.getExportByName` | `Process.getModuleByName(...).getExportByName(...)` with fallback |
+
+Known leftover: Frida prints `TypeError: cannot read property 'address' of undefined` once during `deoptimizeEverything()` on this device. Hooks work afterwards, cause not investigated.
+
+## 🟥 TROUBLESHOOTING
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| App closes at launch | Frida port or thread tripwire | custom port, spawn mode |
+| UI opens, DECOY flag | verdict patched, probes not | zero the probes |
+| Hook not found | R8 renamed the method | `resolve.py` with the matching `mapping.txt` |
+| Dies after about 1.5 s on L3 | watchdog saw maps or threads | syscall filter, check syscall numbers for the CPU architecture |
+| Nothing in Burp | hostname override or CA | `layerlab.local` to `127.0.0.1`, CA on the device |
+| Hook installed but never fires | ART compiled code skips the hook | `Java.deoptimizeEverything()` (already in both scripts) |
+| `INSTALL_FAILED_NO_MATCHING_ABIS` | device ABI not in `abiFilters` | check `getprop ro.product.cpu.abi`; x86, x86_64 and arm64-v8a are built |
+| On a remote device `10.0.2.2` is unreachable | server runs on another host | `adb reverse tcp:8443 tcp:8443` and type `127.0.0.1` in the app |
+
+## ⬛ REPOSITORY LAYOUT
+
+```
+app/       Android app (Kotlin + C++/JNI), three flavors: l1, l2, l3
+server/    lab HTTPS server and certificate generator
+frida/     01 generic script, 02 chained script
+tools/     resolve.py (R8 mapping to Frida names)
+assets/    README banner
+```
+
+## ⬜ KNOWN LIMITS
+
+- The Frida scripts were not run against a real device while writing this repo. Verify hook points on your device.
+- `faccessat2` handling and R8 name resolution can differ between AGP versions.
+- The lab derives its attestation key on the client. Real products that verify attestation on the server are a different problem.
+
+---
+
+## LICENSE
+
+MIT, see [LICENSE](LICENSE).
+
+## AUTHOR
+
+Ilteris Kaan Pehlivan: [Medium @ikpehlivan](https://medium.com/@ikpehlivan), HackerOne `ilterispehlivan`.
+
+```
+
+`app/build.gradle.kts`:
+
+```kts
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.ikpehlivan.layerlab"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.ikpehlivan.layerlab"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+
+        val expectedSig = (project.findProperty("expectedSig") as String?) ?: ""
+        val enforce = ((project.findProperty("labEnforce") as String?) ?: "true") != "false"
+        buildConfigField("String", "EXPECTED_SIG", "\"$expectedSig\"")
+        buildConfigField("boolean", "ENFORCE", enforce.toString())
+
+        externalNativeBuild {
+            cmake { cppFlags += "-std=c++17" }
+        }
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64", "x86") }
+    }
+
+    flavorDimensions += "level"
+    productFlavors {
+        // L1: Java katmani, hazir evrensel scriptler yeter. Obfuscation yok.
+        create("l1") {
+            dimension = "level"
+            applicationIdSuffix = ".l1"
+            buildConfigField("int", "LEVEL", "1")
+            resValue("string", "app_name", "LayerLab L1")
+            proguardFiles("proguard-l1.pro")
+        }
+        // L2: ozel pin interceptor, Frida tespiti, tamper, R8 obfuscation
+        create("l2") {
+            dimension = "level"
+            applicationIdSuffix = ".l2"
+            buildConfigField("int", "LEVEL", "2")
+            resValue("string", "app_name", "LayerLab L2")
+        }
+        // L3: L2 + native (JNI) katman, raw syscall, watchdog thread, native attestation
+        create("l3") {
+            dimension = "level"
+            applicationIdSuffix = ".l3"
+            buildConfigField("int", "LEVEL", "3")
+            resValue("string", "app_name", "LayerLab L3")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Lab: debug anahtariyla imzala ki dogrudan kurulabilsin
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
+    packaging { jniLibs { useLegacyPackaging = true } }
+
+    buildFeatures { buildConfig = true }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+}
+
+```
+
+`app/proguard-l1.pro`:
+
+```pro
+# L1: obfuscation kapali, sinif adlari acik (hazir scriptlerin ve JADX'in ilk temasi icin)
+-dontobfuscate
+
+```
+
+`app/proguard-rules.pro`:
+
+```pro
+# JNI siniflari ismini korumali
+-keep class com.ikpehlivan.layerlab.guard.Native { *; }
+
+# Guard ve interceptor siniflari: silinmesin, inline edilmesin (Frida ile hook edilebilir kalsin), ama isimleri R8 degistirebilir
+-keep,allowobfuscation class com.ikpehlivan.layerlab.guard.** { *; }
+-keep,allowobfuscation class com.ikpehlivan.layerlab.net.PinInterceptor { *; }
+
+# L2/L3'te tum siniflari tek pakete topla
+-repackageclasses ''
+-allowaccessmodification
+
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+```
+
+`app/src/main/AndroidManifest.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Android 11+ paket gorunurlugu: root uygulamasi probe'u icin -->
+    <queries>
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="io.github.vvb2060.magisk" />
+        <package android:name="com.noshufou.android.su" />
+        <package android:name="eu.chainfire.supersu" />
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.koushikdutta.superuser" />
+    </queries>
+
+    <application
+        android:name=".LabApp"
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+
+```
+
+`app/src/main/cpp/CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.22.1)
+project(guard CXX)
+
+add_library(guard SHARED guard.cpp)
+target_compile_options(guard PRIVATE -O2 -fvisibility=hidden -fno-exceptions -fno-rtti)
+
+```
+
+`app/src/main/cpp/guard.cpp`:
+
+```cpp
+// LayerLab L3 native katmani.
+// Tasarim ilkeleri:
+//  - Dosya/syscall erisimleri libc open()/access() yerine syscall() ile yapilir (basit libc hook'larini atlatir)
+//  - Ic fonksiyonlar static + -fvisibility=hidden: release build'de sembol yok, hook icin offset gerekir
+//  - Sadece JNI export'lari gorunur: probe, verifyPin, attestKey
+//  - attestKey taramayi TEKRAR calistirir: JNI donus degerini yamamak attestation'i duzeltmez
+#include <jni.h>
+
+#include <dirent.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
+
+// ---------------------------------------------------------------- SHA-256
+static const uint32_t K256[64] = {
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
+
+static inline uint32_t rotr(uint32_t x, int n) { return (x >> n) | (x << (32 - n)); }
+
+static void sha256(const uint8_t* data, size_t len, uint8_t out[32]) {
+    uint32_t h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+    std::string msg(reinterpret_cast<const char*>(data), len);
+    msg.push_back(static_cast<char>(0x80));
+    while (msg.size() % 64 != 56) msg.push_back(0);
+    uint64_t bits = static_cast<uint64_t>(len) * 8;
+    for (int i = 7; i >= 0; --i) msg.push_back(static_cast<char>((bits >> (i * 8)) & 0xff));
+
+    for (size_t off = 0; off < msg.size(); off += 64) {
+        uint32_t w[64];
+        for (int i = 0; i < 16; ++i) {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(msg.data()) + off + i * 4;
+            w[i] = (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | uint32_t(p[3]);
+        }
+        for (int i = 16; i < 64; ++i) {
+            uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        }
+        uint32_t a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+        for (int i = 0; i < 64; ++i) {
+            uint32_t S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            uint32_t ch = (e & f) ^ (~e & g);
+            uint32_t t1 = hh + S1 + ch + K256[i] + w[i];
+            uint32_t S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            uint32_t mj = (a & b) ^ (a & c) ^ (b & c);
+            uint32_t t2 = S0 + mj;
+            hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    }
+    for (int i = 0; i < 8; ++i) {
+        out[i * 4] = uint8_t(h[i] >> 24);
+        out[i * 4 + 1] = uint8_t(h[i] >> 16);
+        out[i * 4 + 2] = uint8_t(h[i] >> 8);
+        out[i * 4 + 3] = uint8_t(h[i]);
+    }
+}
+
+static std::string b64(const uint8_t* d, size_t n) {
+    static const char* T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string o;
+    for (size_t i = 0; i < n; i += 3) {
+        uint32_t v = uint32_t(d[i]) << 16;
+        if (i + 1 < n) v |= uint32_t(d[i + 1]) << 8;
+        if (i + 2 < n) v |= uint32_t(d[i + 2]);
+        o.push_back(T[(v >> 18) & 63]);
+        o.push_back(T[(v >> 12) & 63]);
+        o.push_back(i + 1 < n ? T[(v >> 6) & 63] : '=');
+        o.push_back(i + 2 < n ? T[v & 63] : '=');
+    }
+    return o;
+}
+
+// ---------------------------------------------------------------- tuz (strings ile gorunmesin diye XOR 0x5A)
+static std::string salt() {
+    static const uint8_t S[] = {0x36, 0x3b, 0x38, 0x77, 0x29, 0x3b, 0x36, 0x2e, 0x77,
+                                0x6d, 0x3c, 0x69, 0x3b, 0x63, 0x6b, 0x39, 0x68};
+    std::string s;
+    for (uint8_t c : S) s.push_back(static_cast<char>(c ^ 0x5A));
+    return s;
+}
+
+// ---------------------------------------------------------------- raw syscall yardimcilari
+static long sc_open(const char* p) { return syscall(__NR_openat, AT_FDCWD, p, O_RDONLY | O_CLOEXEC, 0); }
+static bool sc_exists(const char* p) { return syscall(__NR_faccessat, AT_FDCWD, p, F_OK) == 0; }
+
+static std::string slurp(const char* path, size_t cap = 4u << 20) {
+    long fd = sc_open(path);
+    if (fd < 0) return std::string();
+    std::string s;
+    char buf[4096];
+    for (;;) {
+        long n = syscall(__NR_read, static_cast<int>(fd), buf, sizeof(buf));
+        if (n <= 0) break;
+        s.append(buf, static_cast<size_t>(n));
+        if (s.size() > cap) break;
+    }
+    syscall(__NR_close, static_cast<int>(fd));
+    return s;
+}
+
+static std::string lower(std::string s) {
+    for (auto& c : s) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
+    return s;
+}
+
+static bool contains_any(const std::string& hay, const char* const* needles) {
+    for (const char* const* n = needles; *n; ++n)
+        if (hay.find(*n) != std::string::npos) return true;
+    return false;
+}
+
+// ---------------------------------------------------------------- probe'lar
+// bit0 su dosyasi | bit1 magisk mount | bit2 frida maps | bit3 frida thread | bit4 qemu dev | bit5 qemu prop
+static bool threads_hit() {
+    static const char* const needles[] = {"gum-js-loop", "gmain", "gdbus", "pool-frida", nullptr};
+    DIR* d = opendir("/proc/self/task");
+    if (!d) return false;
+    bool hit = false;
+    while (dirent* e = readdir(d)) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9') continue;
+        std::string p = std::string("/proc/self/task/") + e->d_name + "/comm";
+        if (contains_any(slurp(p.c_str(), 256), needles)) { hit = true; break; }
+    }
+    closedir(d);
+    return hit;
+}
+
+static uint32_t scan_native() {
+    static const char* const su[] = {"/system/bin/su", "/system/xbin/su", "/sbin/su", "/system/su",
+                                     "/vendor/bin/su", "/data/local/xbin/su", "/data/local/bin/su",
+                                     "/data/local/su", nullptr};
+    static const char* const mount_needles[] = {"magisk", "/sbin/.magisk", "ksu", nullptr};
+    static const char* const map_needles[] = {"frida", "gum-js", "linjector", "gadget", nullptr};
+
+    uint32_t m = 0;
+    for (const char* const* p = su; *p; ++p)
+        if (sc_exists(*p)) { m |= 1; break; }
+    if (contains_any(lower(slurp("/proc/self/mounts")), mount_needles)) m |= 2;
+    if (contains_any(lower(slurp("/proc/self/maps")), map_needles)) m |= 4;
+    if (threads_hit()) m |= 8;
+    if (sc_exists("/dev/qemu_pipe") || sc_exists("/dev/goldfish_pipe")) m |= 16;
+#ifdef __ANDROID__
+    char v[PROP_VALUE_MAX] = {0};
+    if (__system_property_get("ro.kernel.qemu", v) > 0 && v[0] == '1') m |= 32;
+#endif
+    return m;
+}
+
+// ---------------------------------------------------------------- anahtar turetme (sunucu ile ayni formul)
+static void l3_key(uint32_t java_mask, uint32_t native_mask, uint8_t out[32]) {
+    std::string s = "layerlab|L3|" + std::to_string(java_mask) + "|" + std::to_string(native_mask) + "|" + salt();
+    sha256(reinterpret_cast<const uint8_t*>(s.data()), s.size(), out);
+}
+
+#ifndef LAB_TEST
+// ---------------------------------------------------------------- watchdog
+static void* watchdog(void*) {
+    for (;;) {
+        uint32_t m = scan_native();
+        if (m & (4 | 8)) syscall(__NR_exit_group, 10);  // frida: sert cikis
+        usleep(1500 * 1000);
+    }
+    return nullptr;
+}
+
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM*, void*) {
+    if (scan_native() & (4 | 8)) syscall(__NR_exit_group, 10);
+    pthread_t t;
+    if (pthread_create(&t, nullptr, watchdog, nullptr) == 0) pthread_detach(t);
+    return JNI_VERSION_1_6;
+}
+
+// ---------------------------------------------------------------- JNI
+extern "C" JNIEXPORT jint JNICALL Java_com_ikpehlivan_layerlab_guard_Native_probe(JNIEnv*, jclass) {
+    return static_cast<jint>(scan_native());
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_com_ikpehlivan_layerlab_guard_Native_verifyPin(
+    JNIEnv* env, jclass, jbyteArray spki, jstring expected) {
+    jsize n = env->GetArrayLength(spki);
+    std::string buf(static_cast<size_t>(n), '\0');
+    env->GetByteArrayRegion(spki, 0, n, reinterpret_cast<jbyte*>(&buf[0]));
+    uint8_t h[32];
+    sha256(reinterpret_cast<const uint8_t*>(buf.data()), buf.size(), h);
+    std::string got = b64(h, 32);
+    const char* exp = env->GetStringUTFChars(expected, nullptr);
+    bool ok = exp != nullptr && got == exp;
+    if (exp) env->ReleaseStringUTFChars(expected, exp);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL Java_com_ikpehlivan_layerlab_guard_Native_attestKey(
+    JNIEnv* env, jclass, jint java_mask) {
+    uint8_t key[32];
+    l3_key(static_cast<uint32_t>(java_mask), scan_native(), key);  // tarama burada tekrar kosar
+    jbyteArray out = env->NewByteArray(32);
+    env->SetByteArrayRegion(out, 0, 32, reinterpret_cast<jbyte*>(key));
+    return out;
+}
+#endif
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/LabApp.kt`:
+
+```kt
+package com.ikpehlivan.layerlab
+
+import android.app.Application
+import com.ikpehlivan.layerlab.guard.Guards
+
+class LabApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Guards.boot(this)
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/MainActivity.kt`:
+
+```kt
+package com.ikpehlivan.layerlab
+
+import android.app.Activity
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.text.InputType
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.ikpehlivan.layerlab.guard.Guards
+import com.ikpehlivan.layerlab.guard.Report
+import com.ikpehlivan.layerlab.guard.Util
+import com.ikpehlivan.layerlab.net.Api
+import okhttp3.Request
+import java.util.UUID
+
+class MainActivity : Activity() {
+    private val bg = Color.parseColor("#0A0A0A")
+    private val red = Color.parseColor("#E5322D")
+    private val fg = Color.parseColor("#F2F2F2")
+    private val dim = Color.parseColor("#8A8A8A")
+
+    private lateinit var console: TextView
+    private lateinit var ipBox: EditText
+    private lateinit var fetchBtn: Button
+
+    @Volatile
+    private var report: Report? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = bg
+        setContentView(buildUi())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        runProbes()
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun label(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = t
+        textSize = size
+        setTextColor(color)
+        typeface = Typeface.create(Typeface.MONOSPACE, if (bold) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    private fun button(t: String, onClick: () -> Unit) = Button(this).apply {
+        text = t
+        setTextColor(fg)
+        setBackgroundColor(red)
+        typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        setOnClickListener { onClick() }
+    }
+
+    private fun buildUi(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(bg)
+            setPadding(dp(18), dp(40), dp(18), dp(18))
+        }
+        root.addView(label("LAYERLAB // L${BuildConfig.LEVEL}", 24f, red, true))
+        root.addView(label("client-side defense lab", 12f, dim))
+
+        ipBox = EditText(this).apply {
+            setText("10.0.2.2")
+            hint = "lab server ip"
+            setTextColor(fg)
+            setHintTextColor(dim)
+            typeface = Typeface.MONOSPACE
+            inputType = InputType.TYPE_CLASS_TEXT
+        }
+        root.addView(ipBox)
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val probeBtn = button("RE-PROBE") { runProbes() }
+        fetchBtn = button("FETCH FLAG") { fetch() }
+        val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, dp(8), dp(8), dp(8)) }
+        row.addView(probeBtn, lp)
+        row.addView(fetchBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(0, dp(8), 0, dp(8)) })
+        root.addView(row)
+
+        console = label("", 12f, fg)
+        val scroll = ScrollView(this).apply { addView(console) }
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        return root
+    }
+
+    private fun append(s: String) {
+        console.append(s + "\n")
+    }
+
+    private fun maskLine(name: String, mask: Int, bits: Array<String>): String =
+        if (mask == 0) "[ ok ] $name"
+        else "[ !! ] $name 0x${mask.toString(16)} " +
+            bits.indices.filter { mask and (1 shl it) != 0 }.joinToString(",") { bits[it] }
+
+    private fun runProbes() {
+        fetchBtn.isEnabled = false
+        console.text = ""
+        append("probing...")
+        Thread {
+            val r = Guards.collect(this)
+            report = r
+            val allowed = Guards.allow(r)
+            runOnUiThread {
+                console.text = ""
+                append(maskLine("root    ", r.root, arrayOf("su-bin", "test-keys", "root-app", "props", "su-exec", "rw-system")))
+                append(maskLine("emulator", r.emu, arrayOf("fingerprint", "hardware", "model", "vendor", "qemu-files", "qemu-prop")))
+                if (BuildConfig.LEVEL >= 2) {
+                    append(maskLine("frida   ", r.frida, arrayOf("port", "maps", "threads", "fds")))
+                    append(maskLine("tamper  ", r.tamper, arrayOf("debuggable", "debugger", "signature")))
+                }
+                if (BuildConfig.LEVEL >= 3) {
+                    append(maskLine("native  ", r.nat, arrayOf("su-file", "mounts", "maps", "threads", "qemu-dev", "qemu-prop")))
+                }
+                append("")
+                if (allowed) {
+                    append("VERDICT: CLEAN")
+                    fetchBtn.isEnabled = true
+                } else {
+                    append("VERDICT: BLOCKED")
+                    if (BuildConfig.LEVEL >= 2) Guards.die("verdict") else append("(L1: istek devre disi)")
+                }
+            }
+        }.start()
+    }
+
+    private fun fetch() {
+        val r = report ?: return
+        val ip = ipBox.text.toString().trim()
+        append("\n> GET /l${BuildConfig.LEVEL}/flag")
+        Thread {
+            val out = try {
+                val client = Api.client(this, BuildConfig.LEVEL, ip)
+                val nonce = UUID.randomUUID().toString()
+                val key = Guards.attestKey(r)
+                val req = Request.Builder()
+                    .url("https://${Api.HOST}:${Api.PORT}/l${BuildConfig.LEVEL}/flag?nonce=$nonce")
+                    .header("X-Attest", Util.hmacHex(key, nonce))
+                    .build()
+                client.newCall(req).execute().use { "HTTP ${it.code}\n${it.body?.string()}" }
+            } catch (e: Throwable) {
+                "ERR ${e.javaClass.simpleName}: ${e.message}"
+            }
+            runOnUiThread { append(out) }
+        }.start()
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/guard/EmulatorGuard.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.guard
+
+import android.os.Build
+import java.io.File
+
+/**
+ * Emulator probe'lari. bit0 fingerprint | bit1 hardware | bit2 model | bit3 uretici/marka
+ * bit4 qemu dosyalari | bit5 ro.kernel.qemu
+ */
+object EmulatorGuard {
+    private val QEMU_FILES = arrayOf(
+        "/dev/qemu_pipe", "/dev/goldfish_pipe", "/sys/qemu_trace",
+        "/system/lib/libc_malloc_debug_qemu.so", "/system/bin/qemud"
+    )
+
+    fun probe(level: Int): Int {
+        var m = 0
+        val fp = Build.FINGERPRINT.lowercase()
+        if (fp.startsWith("generic") || fp.contains("emulator") || fp.contains("sdk_gphone")) m = m or 1
+        val hw = Build.HARDWARE.lowercase()
+        if (hw.contains("goldfish") || hw.contains("ranchu") || hw.contains("vbox")) m = m or 2
+        val model = Build.MODEL
+        if (model.contains("Emulator") || model.contains("Android SDK built for") || model.contains("sdk_gphone")) m = m or 4
+        if (Build.MANUFACTURER.equals("Genymotion", true) || Build.BRAND.equals("generic", true)) m = m or 8
+        if (level >= 2) {
+            if (QEMU_FILES.any { File(it).exists() }) m = m or 16
+            if (Util.sysProp("ro.kernel.qemu") == "1") m = m or 32
+        }
+        return m
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/guard/FridaGuard.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.guard
+
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Frida tespiti (Java katmani). bit0 frida-server portu | bit1 /proc/self/maps | bit2 thread isimleri | bit3 fd linkleri
+ */
+object FridaGuard {
+    private val MAP_NEEDLES = arrayOf("frida", "gum-js", "linjector", "gadget")
+    private val THREAD_NEEDLES = arrayOf("gum-js-loop", "gmain", "gdbus", "pool-frida")
+
+    fun probe(): Int {
+        var m = 0
+        if (portOpen(27042)) m = m or 1
+        if (mapsHit()) m = m or 2
+        if (threadHit()) m = m or 4
+        if (fdHit()) m = m or 8
+        return m
+    }
+
+    // Ana thread'de ag islemi yasak oldugu icin ayri thread'de dene
+    private fun portOpen(port: Int): Boolean {
+        val open = AtomicBoolean(false)
+        val t = Thread {
+            try {
+                Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 150); open.set(true) }
+            } catch (_: Throwable) {
+            }
+        }
+        t.start()
+        t.join(400)
+        return open.get()
+    }
+
+    private fun mapsHit(): Boolean = Util.readLines("/proc/self/maps").any { line ->
+        val l = line.lowercase()
+        MAP_NEEDLES.any { l.contains(it) }
+    }
+
+    private fun threadHit(): Boolean {
+        val tasks = File("/proc/self/task").listFiles() ?: return false
+        return tasks.any { t ->
+            val name = runCatching { File(t, "comm").readText().trim() }.getOrDefault("")
+            THREAD_NEEDLES.any { name.contains(it) }
+        }
+    }
+
+    private fun fdHit(): Boolean {
+        val fds = File("/proc/self/fd").listFiles() ?: return false
+        return fds.any { f ->
+            val target = runCatching { Files.readSymbolicLink(f.toPath()).toString() }.getOrDefault("")
+            target.contains("linjector") || target.contains("frida")
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/guard/Guards.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.guard
+
+import android.content.Context
+import com.ikpehlivan.layerlab.BuildConfig
+
+/** Her guard bir probe maskesi dondurur (0 = temiz). Verdict ve attestation bu maskelerden turetilir. */
+data class Report(val root: Int, val emu: Int, val frida: Int, val tamper: Int, val nat: Int) {
+    val detected: Boolean get() = (root or emu or frida or tamper or nat) != 0
+}
+
+object Guards {
+    val ENFORCE: Boolean = BuildConfig.ENFORCE
+
+    /** Application.onCreate: en erken tripwire. L2+ Frida'yi, L3 ayrica native watchdog'u baslatir. */
+    fun boot(@Suppress("UNUSED_PARAMETER") ctx: Context) {
+        if (BuildConfig.LEVEL >= 2 && FridaGuard.probe() != 0) die("frida@boot")
+        if (BuildConfig.LEVEL >= 3) System.loadLibrary("guard") // JNI_OnLoad: ilk tarama + watchdog thread
+    }
+
+    fun collect(ctx: Context): Report {
+        val l = BuildConfig.LEVEL
+        return Report(
+            root = RootGuard.probe(ctx, l),
+            emu = EmulatorGuard.probe(l),
+            frida = if (l >= 2) FridaGuard.probe() else 0,
+            tamper = if (l >= 2) TamperGuard.probe(ctx) else 0,
+            nat = if (l >= 3) Native.probe() else 0
+        )
+    }
+
+    /** UI/tripwire karari. Sadece "verdict": sunucu bundan habersizdir. */
+    fun allow(r: Report): Boolean = !r.detected
+
+    /**
+     * Sunucuya giden attestation anahtari. Verdict'ten degil probe maskelerinden turetilir:
+     * allow()'i yamamak uygulamayi acar ama sunucu decoy flag dondurur.
+     */
+    fun attestKey(r: Report): ByteArray =
+        if (BuildConfig.LEVEL >= 3) {
+            Native.attestKey(r.root or (r.emu shl 8) or (r.frida shl 16) or (r.tamper shl 24))
+        } else {
+            Util.sha256("layerlab|${r.root}|${r.emu}|${r.frida}|${r.tamper}|${r.nat}".toByteArray())
+        }
+
+    fun die(reason: String) {
+        if (!ENFORCE) return
+        android.util.Log.e("LayerLab", "tripwire: $reason")
+        android.os.Process.killProcess(android.os.Process.myPid())
+        System.exit(10)
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/guard/Native.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.guard
+
+/**
+ * L3 native katman (libguard.so). JNI fonksiyonlari ihrac edilmis semboldur.
+ * - probe():      native probe maskesi (sadece gosterim icin)
+ * - verifyPin():  SPKI sha256 -> base64 -> beklenen pin
+ * - attestKey():  native taramayi TEKRAR calistirip anahtar uretir; JNI donus degerini yamamak yetmez
+ */
+object Native {
+    @JvmStatic external fun probe(): Int
+    @JvmStatic external fun verifyPin(spki: ByteArray, expectedB64: String): Boolean
+    @JvmStatic external fun attestKey(javaMask: Int): ByteArray
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/guard/RootGuard.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.guard
+
+import android.content.Context
+import android.os.Build
+import java.io.File
+
+/**
+ * Root probe'lari. Donus degeri bir bit maskesidir: 0 = temiz.
+ * bit0 su dosyasi | bit1 test-keys | bit2 root uygulamasi | bit3 tehlikeli prop | bit4 su exec | bit5 rw /system
+ */
+object RootGuard {
+    private val SU_PATHS = arrayOf(
+        "/system/bin/su", "/system/xbin/su", "/sbin/su", "/system/su", "/vendor/bin/su",
+        "/su/bin/su", "/data/local/xbin/su", "/data/local/bin/su", "/data/local/su"
+    )
+    private val ROOT_PKGS = arrayOf(
+        "com.topjohnwu.magisk", "io.github.vvb2060.magisk", "com.noshufou.android.su",
+        "eu.chainfire.supersu", "me.weishu.kernelsu", "com.koushikdutta.superuser"
+    )
+    private val BAD_PROPS = mapOf("ro.debuggable" to "1", "ro.secure" to "0")
+
+    fun probe(ctx: Context, level: Int): Int {
+        var m = 0
+        if (SU_PATHS.any { File(it).exists() }) m = m or 1
+        if (Build.TAGS?.contains("test-keys") == true) m = m or 2
+        if (level >= 2) {
+            if (ROOT_PKGS.any { pkgInstalled(ctx, it) }) m = m or 4
+            if (BAD_PROPS.any { (k, v) -> Util.sysProp(k) == v }) m = m or 8
+            if (suOnPath()) m = m or 16
+            if (systemRw()) m = m or 32
+        }
+        return m
+    }
+
+    private fun pkgInstalled(ctx: Context, pkg: String): Boolean = try {
+        ctx.packageManager.getPackageInfo(pkg, 0)
+        true
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun suOnPath(): Boolean = try {
+        val p = Runtime.getRuntime().exec(arrayOf("/system/bin/sh", "-c", "command -v su"))
+        val out = p.inputStream.bufferedReader().readText().trim()
+        p.waitFor()
+        out.isNotEmpty()
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun systemRw(): Boolean = Util.readLines("/proc/mounts").any { line ->
+        val f = line.split(" ")
+        f.size > 3 && f[1] == "/system" && f[3].split(",").contains("rw")
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/guard/TamperGuard.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.guard
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Debug
+import com.ikpehlivan.layerlab.BuildConfig
+
+/**
+ * Tamper probe'lari. bit0 debuggable bayragi | bit1 debugger bagli | bit2 imza uyumsuz
+ * Imza kontrolu icin gradle.properties icinde expectedSig (cert SHA-256, hex) tanimli olmali; bos ise atlanir.
+ */
+object TamperGuard {
+    fun probe(ctx: Context): Int {
+        var m = 0
+        if (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) m = m or 1
+        if (Debug.isDebuggerConnected() || Debug.waitingForDebugger()) m = m or 2
+        if (BuildConfig.EXPECTED_SIG.isNotEmpty() && !signatureMatches(ctx)) m = m or 4
+        return m
+    }
+
+    @Suppress("DEPRECATION")
+    private fun signatureMatches(ctx: Context): Boolean = try {
+        val pm = ctx.packageManager
+        val sigs = if (Build.VERSION.SDK_INT >= 28) {
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo.apkContentsSigners
+        } else {
+            pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES).signatures
+        }
+        sigs.any { Util.hex(Util.sha256(it.toByteArray())) == BuildConfig.EXPECTED_SIG }
+    } catch (_: Throwable) {
+        false
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/guard/Util.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.guard
+
+import java.io.File
+import java.security.MessageDigest
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+internal object Util {
+    /** Gizli API: android.os.SystemProperties.get (greylist). Hata olursa bos string. */
+    fun sysProp(key: String): String = try {
+        val c = Class.forName("android.os.SystemProperties")
+        c.getMethod("get", String::class.java).invoke(null, key) as String
+    } catch (_: Throwable) {
+        ""
+    }
+
+    fun readLines(path: String): List<String> = try {
+        File(path).readLines()
+    } catch (_: Throwable) {
+        emptyList()
+    }
+
+    fun sha256(b: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(b)
+
+    fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
+
+    fun hmacHex(key: ByteArray, msg: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(key, "HmacSHA256"))
+        return hex(mac.doFinal(msg.toByteArray()))
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/net/Api.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.net
+
+import android.content.Context
+import okhttp3.CertificatePinner
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
+
+object Api {
+    const val HOST = "layerlab.local"
+    const val PORT = 8443
+
+    /**
+     * L1: OkHttp CertificatePinner (SPKI sha256)
+     * L2/L3: PinInterceptor (el yapimi, native destekli L3)
+     * Tum seviyeler: network_security_config yalnizca lab CA'ya guvenir.
+     */
+    fun client(ctx: Context, level: Int, labIp: String): OkHttpClient {
+        val pin = ctx.assets.open("pin.txt").bufferedReader().readText().trim()
+        val b = OkHttpClient.Builder()
+            .callTimeout(10, TimeUnit.SECONDS)
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> =
+                    if (hostname == HOST) listOf(InetAddress.getByName(labIp)) else Dns.SYSTEM.lookup(hostname)
+            })
+        if (level == 1) {
+            b.certificatePinner(CertificatePinner.Builder().add(HOST, "sha256/$pin").build())
+        } else {
+            b.addNetworkInterceptor(PinInterceptor(level, pin))
+        }
+        return b.build()
+    }
+}
+
+```
+
+`app/src/main/java/com/ikpehlivan/layerlab/net/PinInterceptor.kt`:
+
+```kt
+package com.ikpehlivan.layerlab.net
+
+import android.util.Base64
+import com.ikpehlivan.layerlab.guard.Native
+import okhttp3.Interceptor
+import okhttp3.Response
+import java.io.IOException
+import java.security.MessageDigest
+import java.security.cert.X509Certificate
+import javax.net.ssl.SSLPeerUnverifiedException
+
+/**
+ * El yapimi pin kontrolu (network interceptor, handshake sonrasi).
+ * CertificatePinner / TrustManager yamalari bunu atlatmaz: yaprak sertifikanin SPKI hash'i burada karsilastirilir.
+ * L3'te karsilastirma native katmanda yapilir.
+ */
+class PinInterceptor(private val level: Int, private val pinB64: String) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val hs = chain.connection()?.handshake() ?: throw IOException("no handshake")
+        val leaf = hs.peerCertificates.first() as X509Certificate
+        val spki = leaf.publicKey.encoded
+        val ok = if (level >= 3) {
+            Native.verifyPin(spki, pinB64)
+        } else {
+            Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(spki), Base64.NO_WRAP) == pinB64
+        }
+        if (!ok) throw SSLPeerUnverifiedException("pin mismatch")
+        return chain.proceed(chain.request())
+    }
+}
+
+```
+
+`app/src/main/res/xml/network_security_config.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sadece lab CA'ya guven: sistem CA'lari ve kullanici CA'lari (Burp) kabul edilmez -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="@raw/lab_ca" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+
+```
+
+`assets/banner.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-label="LayerLab: layered defenses, layered bypasses" xmlns:c2pa="http://c2pa.org/manifest">
+  <rect width="1280" height="320" fill="#0A0A0A"/>
+  <rect x="0" y="0" width="14" height="320" fill="#E5322D"/>
+  <rect x="14" y="0" width="1266" height="4" fill="#E5322D"/>
+  <rect x="14" y="316" width="1266" height="4" fill="#E5322D"/>
+
+  <text x="90" y="52" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="20" letter-spacing="4" fill="#E5322D">ANDROID // FRIDA // SOLUTION LAB</text>
+  <text x="86" y="188" font-family="Impact, 'Arial Black', 'Arial Narrow', sans-serif" font-size="124" letter-spacing="2" fill="#F2F2F2">LAYER<tspan fill="#E5322D">LAB</tspan></text>
+  <text x="90" y="240" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="24" fill="#F2F2F2">Layered defenses, layered bypasses</text>
+  <text x="90" y="278" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="19" fill="#9A9A9A">SSL pinning, root and emulator detection, chained with Frida</text>
+
+  <g fill="none" stroke-width="4">
+    <rect x="1010" y="70" width="200" height="130" stroke="#F2F2F2"/>
+    <rect x="1040" y="100" width="200" height="130" stroke="#E5322D"/>
+    <rect x="1070" y="130" width="160" height="130" fill="#0A0A0A" stroke="#F2F2F2"/>
+  </g>
+  <text x="1090" y="204" font-family="Consolas, Menlo, 'DejaVu Sans Mono', monospace" font-size="22" fill="#E5322D">L1 L2 L3</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo0MzliZDYwOS00Y2VmLTQ3NjAtODQyMi00MmIwMGFmNmFkNWQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaMmycLZKMEIuVVY+BtGb0XAAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo0YjYyYzRhMC1lMzg3LTQ4YjEtODNkYi0wNzc1NjBhOWNiNTRscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoewwCEoWrreeiiJ/HlOGOKwAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg8y8gEPYJDR5E7GdWxSYWOor63cPNHp0KhTka3cynP2akZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaN12FhY+asxOltUwX3q7z0cAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIN3BleEhvi4uZ3UNCVeFPxDkXh2c+1NG+5K/renRGhpNZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQYUZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjQzOWJkNjA5LTRjZWYtNDc2MC04NDIyLTQyYjAwYWY2YWQ1ZC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjhmOTBiMDdmLTljOWQtNDM4MS05NDM4LWFlMjAwMmVhMThlOXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDzLyAQ9gkNHkTsZ1bFJhY6ivrdw80enQqFORrdzKc/ZqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggv3zyyHyILUCzMy5kRp2qI4AIuAeetAod1kWc8VUbStqiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg2IABFSxy9rvOBqceLNiMq2zl9xP48btNN65U8ByoPVl0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQLMaoOAa4wm80kFrCFMWC0T7uoWWdeuoVo6fUXQNob+qdIsFmC2OdutqO9OxdUSPl7o2mhn48VwPu1+ZWupKlHg=</c2pa:manifest></metadata></svg>
+
+```
+
+`build.gradle.kts`:
+
+```kts
+plugins {
+    id("com.android.application") version "8.5.2" apply false
+    id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+}
+
+```
+
+`frida/01_generic_universal.js`:
+
+```js
+// 01_generic_universal.js
+// "Internetten bulunan evrensel script" mantigi: SSL + root + emulator maskeleme.
+// Beklenti: L1'de calisir, L2'de pin interceptor ve Frida tripwire yuzunden, L3'te native katman yuzunden basarisiz olur.
+//
+// Calistirma (L1):
+//   frida -U -f com.ikpehlivan.layerlab.l1 -l frida/01_generic_universal.js
+//
+Java.perform(function () {
+  const log = (m) => console.log("[generic] " + m);
+
+  // ---------- SSL: Conscrypt TrustManagerImpl
+  try {
+    const TMI = Java.use("com.android.org.conscrypt.TrustManagerImpl");
+    TMI.verifyChain.implementation = function (untrusted, anchors, host) {
+      log("TrustManagerImpl.verifyChain -> " + host);
+      return untrusted;
+    };
+  } catch (e) { log("TrustManagerImpl yok: " + e); }
+
+  // ---------- SSL: Network Security Config (android.security.net.config.*)
+  // OkHttp'nin zincir temizleyicisi (AndroidCertificateChainCleaner) platform TrustManager'ini (NSC) cagirir;
+  // verifyChain bu yolda hic cagrilmaz, o yuzden NSC katmaninda da maskelemek gerekir.
+  try {
+    const NSTM = Java.use("android.security.net.config.NetworkSecurityTrustManager");
+    const Arrays = Java.use("java.util.Arrays");
+    NSTM.checkServerTrusted.overloads.forEach(function (o) {
+      o.implementation = function () {
+        log("NetworkSecurityTrustManager.checkServerTrusted bypass");
+        if (o.returnType.className === "java.util.List") return Arrays.asList(arguments[0]);
+      };
+    });
+  } catch (e) { log("NetworkSecurityTrustManager hook yok: " + e); }
+
+  // ---------- Uygulama (OkHttp) sinif hook'lari: GECIKMELI kurulur + deoptimize.
+  // Gozlem (Genymotion Android 10 x86, speed-profile derleme): spawn aninda veya sonradan kurulan uygulama/OkHttp hook'lari
+  // tetiklenmedi, cunku ART derlenmis/JIT'lenmis kodda hook'lanan metodu atlayabiliyor. Java.deoptimizeEverything() ile
+  // kod yorumlayiciya dusurulunce hook'lar tetiklendi. Uygulama sinifi hook'lari bu yuzden uygulama ayaga kalktiktan sonra kurulur.
+  function installAppHooks() { Java.perform(function () {
+    const app = Java.use("android.app.ActivityThread").currentApplication();
+    if (app === null) { setTimeout(installAppHooks, 300); return; }
+    try { Java.deoptimizeEverything(); log("deoptimizeEverything ok"); } catch (e) { log("deoptimize basarisiz: " + e); }
+  // ---------- SSL: OkHttp3 CertificatePinner (4.x: check, check$okhttp)
+  // Her overload ayri try icinde: R8 bazi overload'lari kaldirir/inline eder (ornegin check(String,List)).
+  let CP = null;
+  try { CP = Java.use("okhttp3.CertificatePinner"); } catch (e) { log("CertificatePinner yok: " + e); }
+  if (CP) {
+    try {
+      CP.check.overload("java.lang.String", "java.util.List").implementation = function (host) {
+        log("CertificatePinner.check(List) -> " + host);
+      };
+    } catch (_) {}
+    try {
+      CP.check.overload("java.lang.String", "[Ljava.security.cert.Certificate;").implementation = function (host) {
+        log("CertificatePinner.check(array) -> " + host);
+      };
+    } catch (_) {}
+    try {
+      CP["check$okhttp"].implementation = function (host) {
+        log("CertificatePinner.check$okhttp -> " + host);
+      };
+    } catch (e) { log("check$okhttp hook yok: " + e); }
+  }
+
+  // ---------- SSL: OkHttpClient.Builder.certificatePinner -> bos pinner
+  // check$okhttp hook'u R8/ART yuzunden bazi build'lerde tetiklenmiyor; pinner'i kurulum aninda bos olanla degistirmek daha saglam.
+  try {
+    const B = Java.use("okhttp3.OkHttpClient$Builder");
+    const CPc = Java.use("okhttp3.CertificatePinner");
+    B.certificatePinner.implementation = function (p) {
+      log("OkHttpClient.Builder.certificatePinner -> DEFAULT (bos pinner)");
+      return this.certificatePinner(CPc.DEFAULT.value);
+    };
+  } catch (e) { log("Builder.certificatePinner hook yok: " + e); }
+
+    log("uygulama hook'lari kuruldu (gecikmeli)");
+  }); }
+  setTimeout(installAppHooks, 800);
+
+  // ---------- SSL: SSLContext.init -> TrustAll
+  try {
+    const X509TM = Java.use("javax.net.ssl.X509TrustManager");
+    const SSLContext = Java.use("javax.net.ssl.SSLContext");
+    const TrustAll = Java.registerClass({
+      name: "dev.lab.TrustAll",
+      implements: [X509TM],
+      methods: {
+        checkClientTrusted: function (c, a) {},
+        checkServerTrusted: function (c, a) {},
+        getAcceptedIssuers: function () { return []; },
+      },
+    });
+    SSLContext.init.overload("[Ljavax.net.ssl.KeyManager;", "[Ljavax.net.ssl.TrustManager;", "java.security.SecureRandom")
+      .implementation = function (km, tm, sr) {
+        log("SSLContext.init -> TrustAll");
+        return this.init(km, [TrustAll.$new()], sr);
+      };
+  } catch (e) { log("SSLContext hook basarisiz: " + e); }
+
+  // ---------- Root / emulator maskeleme (yuzeysel)
+  try {
+    const File = Java.use("java.io.File");
+    const bad = /(\/su|\/busybox|\/magisk|\/\.magisk|qemu_pipe|goldfish_pipe|qemu_trace|qemud)$/;
+    File.exists.implementation = function () {
+      const p = this.getAbsolutePath();
+      if (bad.test(p)) { log("File.exists maskelendi: " + p); return false; }
+      return this.exists();
+    };
+    const Build = Java.use("android.os.Build");
+    Build.TAGS.value = "release-keys";
+    Build.FINGERPRINT.value = "google/oriole/oriole:13/TQ3A.230805.001/10316531:user/release-keys";
+    Build.MODEL.value = "Pixel 6";
+    Build.HARDWARE.value = "oriole";
+    Build.MANUFACTURER.value = "Google";
+    Build.BRAND.value = "google";
+  } catch (e) { log("root/emulator maskeleme basarisiz: " + e); }
+
+  // ---------- Klasik "olmeyi engelle": killProcess / exit no-op
+  try {
+    const Process = Java.use("android.os.Process");
+    Process.killProcess.implementation = function (pid) { log("Process.killProcess engellendi"); };
+    const System = Java.use("java.lang.System");
+    System.exit.implementation = function (code) { log("System.exit(" + code + ") engellendi"); };
+  } catch (e) { log("kill hook basarisiz: " + e); }
+
+  log("hazir");
+});
+
+```
+
+`frida/02_chained.js`:
+
+```js
+// 02_chained.js : LayerLab zincirleme bypass (L1, L2, L3)
+//
+// Sira onemli:
+//   0) Frida'yi gizle: frida-server'i 27042 disinda bir portta calistir, SPAWN et (uygulama kodu calismadan once yuklen)
+//   1) Application.onCreate'ten ONCE app sinif hook'larini kur (Instrumentation.callApplicationOnCreate)
+//   2) Probe seviyesinde mudahale: verdict'i degil, probe maskelerini 0 yap (attestation maskelerden turetilir)
+//   3) Pin katmani: TrustManager + CertificatePinner (L1) / PinInterceptor (L2) / native verifyPin (L3)
+//   4) L3: native katman raw syscall() ile okur -> libc'deki "syscall" export'unu araya girerek filtrele
+//
+// Calistirma ornegi (frida-server -l 127.0.0.1:6655, adb forward tcp:6655 tcp:6655):
+//   frida -H 127.0.0.1:6655 -f com.ikpehlivan.layerlab.l1 -l frida/02_chained.js
+//   python3 tools/resolve.py mapping.txt frida/02_chained.js > /tmp/chained_l2.js   # L2/L3 (R8 isimleri)
+//   frida -H 127.0.0.1:6655 -f com.ikpehlivan.layerlab.l2 -l /tmp/chained_l2.js
+//
+// MODE:
+//   "probe"   : probe fonksiyonlarini 0 dondur -> attestation dogru, gercek flag
+//   "verdict" : sadece Guards.allow/die yamali -> uygulama acilir ama sunucu DECOY doner (demo icin)
+const CFG = { LEVEL: 1, MODE: "probe" };
+
+/*__NAMES__*/
+const NAMES = (typeof NAMES_GEN !== "undefined") ? NAMES_GEN : {};
+
+const DEFAULT_CLS = {
+  Guards: "com.ikpehlivan.layerlab.guard.Guards",
+  RootGuard: "com.ikpehlivan.layerlab.guard.RootGuard",
+  EmulatorGuard: "com.ikpehlivan.layerlab.guard.EmulatorGuard",
+  FridaGuard: "com.ikpehlivan.layerlab.guard.FridaGuard",
+  TamperGuard: "com.ikpehlivan.layerlab.guard.TamperGuard",
+  PinInterceptor: "com.ikpehlivan.layerlab.net.PinInterceptor",
+};
+
+const log = (m) => console.log("[chain] " + m);
+
+// Sinif + metot adini (varsa R8 mapping'inden) cozer; arg sayisina gore overload secer
+function patch(key, method, argc, impl) {
+  const n = NAMES[key];
+  const clsName = n ? n.cls : DEFAULT_CLS[key];
+  const mName = n && n.m && n.m[method] ? n.m[method] : method;
+  const C = Java.use(clsName);
+  let hit = 0;
+  C[mName].overloads.forEach(function (o) {
+    if (o.argumentTypes.length === argc) { o.implementation = impl; hit++; }
+  });
+  log((hit ? "hook " : "BULUNAMADI ") + key + "." + method + "/" + argc + " (" + clsName + "." + mName + ")");
+}
+
+
+// PinInterceptor.intercept'i "pin kontrolu olmadan proceed" ile degistirir.
+// L2/L3'te OkHttp de R8 ile yeniden adlandirildigi icin chain.proceed(...) adi sabit yazilamaz:
+// Chain arayuzunu reflection ile bulur (tek parametreli metot = proceed, Request donduren parametresiz metot = request).
+function patchIntercept() {
+  const n = NAMES.PinInterceptor;
+  const clsName = n ? n.cls : DEFAULT_CLS.PinInterceptor;
+  const mName = n && n.m && n.m.intercept ? n.m.intercept : "intercept";
+  let hit = 0;
+  Java.use(clsName)[mName].overloads.forEach(function (o) {
+    if (o.argumentTypes.length !== 1) return;
+    const chainCls = o.argumentTypes[0].className;
+    o.implementation = function (chain) {
+      // Not: obfuscated sinifta chain.getClass() dogrudan calismaz; Object'e cast et
+      const k = Java.cast(chain, Java.use("java.lang.Object")).getClass();
+      const ms = k.getMethods();
+      let proceed = null;
+      for (let i = 0; i < ms.length; i++) {
+        // Object'ten gelenleri ele: tek parametreli ve Response donduren (proceed)
+        if (ms[i].getDeclaringClass().getName() !== "java.lang.Object" && ms[i].getParameterTypes().length === 1) proceed = ms[i];
+      }
+      const reqType = proceed.getParameterTypes()[0];
+      // R8 Chain.request() metodunu kaldirabilir: Request nesnesi impl sinifinda bir alandir
+      let req = null;
+      for (let c = k; c !== null && req === null; c = c.getSuperclass()) {
+        const fs = c.getDeclaredFields();
+        for (let i = 0; i < fs.length; i++) {
+          if (fs[i].getType().equals(reqType)) { fs[i].setAccessible(true); req = fs[i].get(chain); break; }
+        }
+      }
+      return proceed.invoke(chain, Java.array("java.lang.Object", [req]));
+    };
+    hit++;
+  });
+  log((hit ? "hook " : "BULUNAMADI ") + "PinInterceptor.intercept (" + clsName + "." + mName + ")");
+}
+
+// ------------------------------------------------------------------ Java: SSL trust (L1 + L2 + L3 ortak)
+function hookSslTrust() {
+  try {
+    const TMI = Java.use("com.android.org.conscrypt.TrustManagerImpl");
+    TMI.verifyChain.implementation = function (untrusted) { return untrusted; };
+    log("hook TrustManagerImpl.verifyChain");
+  } catch (e) { log("TrustManagerImpl: " + e); }
+
+  // OkHttp zincir temizleyicisi platform TrustManager'ini (Network Security Config) cagirir; verifyChain o yolda cagrilmaz
+  try {
+    const NSTM = Java.use("android.security.net.config.NetworkSecurityTrustManager");
+    const Arrays = Java.use("java.util.Arrays");
+    NSTM.checkServerTrusted.overloads.forEach(function (o) {
+      o.implementation = function () {
+        if (o.returnType.className === "java.util.List") return Arrays.asList(arguments[0]);
+      };
+    });
+    log("hook NetworkSecurityTrustManager.checkServerTrusted");
+  } catch (e) { log("NetworkSecurityTrustManager: " + e); }
+
+  if (CFG.LEVEL === 1) {
+    const CP = Java.use("okhttp3.CertificatePinner");
+    // R8 bazi overload'lari kaldirir (ornegin check(String,List)); her biri ayri denenir
+    try { CP.check.overload("java.lang.String", "java.util.List").implementation = function () {}; } catch (_) {}
+    try { CP["check$okhttp"].implementation = function () {}; } catch (_) {}
+    log("hook CertificatePinner (L1 pin)");
+  }
+}
+
+// ------------------------------------------------------------------ Java: app katmani
+function hookApp() {
+  // ART derlenmis/JIT'lenmis kodda hook'lanan metodu atlayabiliyor (bkz. README Troubleshooting); yorumlayiciya dusur
+  try { Java.deoptimizeEverything(); log("deoptimizeEverything"); } catch (e) { log("deoptimize basarisiz: " + e); }
+  if (CFG.MODE === "verdict") {
+    // Demo: sadece karari yamala. Uygulama acilir, attestation yine bozuk kalir.
+    patch("Guards", "allow", 1, function (r) { return true; });
+    patch("Guards", "die", 1, function (s) { log("die(" + s + ") yutuldu"); });
+    hookSslTrust();
+    if (CFG.LEVEL >= 2) patchIntercept();
+    return;
+  }
+
+  // probe seviyesinde mudahale (attestation maskelerden turedigi icin dogru anahtar uretilir)
+  patch("RootGuard", "probe", 2, function (ctx, level) { return 0; });
+  patch("EmulatorGuard", "probe", 1, function (level) { return 0; });
+  if (CFG.LEVEL >= 2) {
+    patch("FridaGuard", "probe", 0, function () { return 0; });
+    patch("TamperGuard", "probe", 1, function (ctx) { return 0; });
+    patchIntercept();
+  }
+  hookSslTrust();
+
+  if (CFG.LEVEL >= 3) {
+    // Native pin dogrulamasi: Java'dan gorunen JNI metodunu yamala
+    const Native = Java.use("com.ikpehlivan.layerlab.guard.Native");
+    Native.verifyPin.implementation = function (spki, exp) { return true; };
+    log("hook Native.verifyPin");
+    // Sadece gozlem: native probe maskesini logla (donus degerini DEGISTIRME). Bitler: README "PROBE BITS" tablosu
+    const origProbe = Native.probe.overloads[0];
+    origProbe.implementation = function () {
+      const r = origProbe.call(this);
+      log("native probe mask=0x" + (r >>> 0).toString(16));
+      return r;
+    };
+    // Native.probe / attestKey: DOKUNMA. attestKey taramayi kendi icinde tekrarlar; asil is syscall filtresinde.
+  }
+}
+
+// ------------------------------------------------------------------ Native: raw syscall filtresi (L3)
+const KEEP = [];
+function str(s) { const p = Memory.allocUtf8String(s); KEEP.push(p); return p; }
+
+function hookNative() {
+  // Mimariye gore syscall numaralari: arm64 / x64 / ia32 (32-bit x86, Genymotion x86 imajlari) farkli
+  const NRS = {
+    arm64: { openat: 56, faccessat: 48, faccessat2: 439 },
+    x64: { openat: 257, faccessat: 269, faccessat2: 439 },
+    ia32: { openat: 295, faccessat: 307, faccessat2: 439 },
+    arm: { openat: 322, faccessat: 334, faccessat2: 439 },
+  };
+  const NR = NRS[Process.arch];
+  if (!NR) { log("bilinmeyen mimari: " + Process.arch); return; }
+  const DEVNULL = str("/dev/null");
+  const NOPE = str("/nonexistent/layerlab");
+  const BAD_OPEN = [/^\/proc\/self\/maps$/, /^\/proc\/self\/mounts$/, /^\/proc\/\d+\/maps$/, /^\/proc\/self\/task\/\d+\/comm$/];
+  const BAD_ACCESS = /(\/su|\/magisk|\/\.magisk|qemu_pipe|goldfish_pipe|qemu_trace|qemud)$/;
+
+  // Frida 17'de statik Module.getExportByName kaldirildi; eskisiyle de calissin
+  const libc = Process.getModuleByName("libc.so");
+  const sys = libc.getExportByName ? libc.getExportByName("syscall") : Module.getExportByName("libc.so", "syscall");
+  Interceptor.attach(sys, {
+    onEnter(args) {
+      const nr = args[0].toInt32();
+      if (nr === NR.openat) {
+        const p = args[2].readCString();
+        if (p && BAD_OPEN.some((r) => r.test(p))) args[2] = DEVNULL;
+      } else if (nr === NR.faccessat || nr === NR.faccessat2) {
+        const p = args[2].readCString();
+        if (p && BAD_ACCESS.test(p)) args[2] = NOPE;
+      }
+    },
+  });
+  log("hook libc!syscall (openat/faccessat filtresi)");
+
+  // bit5 (qemu prop) syscall ile degil libc __system_property_get ile okunur -> ayri filtre gerekir
+  const getprop = libc.getExportByName ? libc.getExportByName("__system_property_get") : Module.getExportByName("libc.so", "__system_property_get");
+  const BAD_PROPS = ["ro.kernel.qemu"];
+  Interceptor.attach(getprop, {
+    onEnter(args) { this.name = args[0].readCString(); this.val = args[1]; },
+    onLeave(ret) {
+      if (BAD_PROPS.indexOf(this.name) !== -1 && ret.toInt32() > 0) { this.val.writeU8(0); ret.replace(ptr(0)); }
+    },
+  });
+  log("hook libc!__system_property_get (ro.kernel.qemu filtresi)");
+}
+
+// ------------------------------------------------------------------ baslangic
+if (CFG.LEVEL >= 3) hookNative(); // syscall export'u zaten yuklu: libguard.so beklemeye gerek yok
+
+Java.perform(function () {
+  // Application.onCreate'ten once: app classloader hazir, Guards.boot henuz calismadi
+  const Instr = Java.use("android.app.Instrumentation");
+  Instr.callApplicationOnCreate.implementation = function (app) {
+    log("callApplicationOnCreate: hook'lar kuruluyor");
+    try { hookApp(); } catch (e) { log("hookApp hata: " + e); }
+    return this.callApplicationOnCreate(app);
+  };
+  log("hazir (LEVEL=" + CFG.LEVEL + ", MODE=" + CFG.MODE + ")");
+});
+
+```
+
+`gradle.properties`:
+
+```properties
+org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+kotlin.code.style=official
+
+# Lab ayarlari (komut satirindan -P ile de verilebilir)
+# Imza dogrulamasi icin: apksigner verify --print-certs ile sertifika SHA-256'sini yaz (hex, kucuk harf, iki nokta yok)
+expectedSig=
+# false yaparsan tripwire process'i oldurmez, sadece raporlar (taban cizgisini gormek icin)
+labEnforce=true
+
+```
+
+`gradle/wrapper/gradle-wrapper.properties`:
+
+```properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
+networkTimeout=10000
+validateDistributionUrl=true
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+```
+
+`gradlew`:
+
+```
+#!/bin/sh
+
+#
+# Copyright © 2015-2021 the original authors.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+##############################################################################
+#
+#   Gradle start up script for POSIX generated by Gradle.
+#
+#   Important for running:
+#
+#   (1) You need a POSIX-compliant shell to run this script. If your /bin/sh is
+#       noncompliant, but you have some other compliant shell such as ksh or
+#       bash, then to run this script, type that shell name before the whole
+#       command line, like:
+#
+#           ksh Gradle
+#
+#       Busybox and similar reduced shells will NOT work, because this script
+#       requires all of these POSIX shell features:
+#         * functions;
+#         * expansions «$var», «${var}», «${var:-default}», «${var+SET}»,
+#           «${var#prefix}», «${var%suffix}», and «$( cmd )»;
+#         * compound commands having a testable exit status, especially «case»;
+#         * various built-in commands including «command», «set», and «ulimit».
+#
+#   Important for patching:
+#
+#   (2) This script targets any POSIX shell, so it avoids extensions provided
+#       by Bash, Ksh, etc; in particular arrays are avoided.
+#
+#       The "traditional" practice of packing multiple parameters into a
+#       space-separated string is a well documented source of bugs and security
+#       problems, so this is (mostly) avoided, by progressively accumulating
+#       options in "$@", and eventually passing that to Java.
+#
+#       Where the inherited environment variables (DEFAULT_JVM_OPTS, JAVA_OPTS,
+#       and GRADLE_OPTS) rely on word-splitting, this is performed explicitly;
+#       see the in-line comments for details.
+#
+#       There are tweaks for specific operating systems such as AIX, CygWin,
+#       Darwin, MinGW, and NonStop.
+#
+#   (3) This script is generated from the Groovy template
+#       https://github.com/gradle/gradle/blob/HEAD/subprojects/plugins/src/main/resources/org/gradle/api/internal/plugins/unixStartScript.txt
+#       within the Gradle project.
+#
+#       You can find Gradle at https://github.com/gradle/gradle/.
+#
+##############################################################################
+
+# Attempt to set APP_HOME
+
+# Resolve links: $0 may be a link
+app_path=$0
+
+# Need this for daisy-chained symlinks.
+while
+    APP_HOME=${app_path%"${app_path##*/}"}  # leaves a trailing /; empty if no leading path
+    [ -h "$app_path" ]
+do
+    ls=$( ls -ld "$app_path" )
+    link=${ls#*' -> '}
+    case $link in             #(
+      /*)   app_path=$link ;; #(
+      *)    app_path=$APP_HOME$link ;;
+    esac
+done
+
+# This is normally unused
+# shellcheck disable=SC2034
+APP_BASE_NAME=${0##*/}
+# Discard cd standard output in case $CDPATH is set (https://github.com/gradle/gradle/issues/25036)
+APP_HOME=$( cd "${APP_HOME:-./}" > /dev/null && pwd -P ) || exit
+
+# Use the maximum available, or set MAX_FD != -1 to use that value.
+MAX_FD=maximum
+
+warn () {
+    echo "$*"
+} >&2
+
+die () {
+    echo
+    echo "$*"
+    echo
+    exit 1
+} >&2
+
+# OS specific support (must be 'true' or 'false').
+cygwin=false
+msys=false
+darwin=false
+nonstop=false
+case "$( uname )" in                #(
+  CYGWIN* )         cygwin=true  ;; #(
+  Darwin* )         darwin=true  ;; #(
+  MSYS* | MINGW* )  msys=true    ;; #(
+  NONSTOP* )        nonstop=true ;;
+esac
+
+CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
+
+
+# Determine the Java command to use to start the JVM.
+if [ -n "$JAVA_HOME" ] ; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
+        # IBM's JDK on AIX uses strange locations for the executables
+        JAVACMD=$JAVA_HOME/jre/sh/java
+    else
+        JAVACMD=$JAVA_HOME/bin/java
+    fi
+    if [ ! -x "$JAVACMD" ] ; then
+        die "ERROR: JAVA_HOME is set to an invalid directory: $JAVA_HOME
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+else
+    JAVACMD=java
+    if ! command -v java >/dev/null 2>&1
+    then
+        die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+fi
+
+# Increase the maximum file descriptors if we can.
+if ! "$cygwin" && ! "$darwin" && ! "$nonstop" ; then
+    case $MAX_FD in #(
+      max*)
+        # In POSIX sh, ulimit -H is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        MAX_FD=$( ulimit -H -n ) ||
+            warn "Could not query maximum file descriptor limit"
+    esac
+    case $MAX_FD in  #(
+      '' | soft) :;; #(
+      *)
+        # In POSIX sh, ulimit -n is undefined. That's why the result is checked to see if it worked.
+        # shellcheck disable=SC2039,SC3045
+        ulimit -n "$MAX_FD" ||
+            warn "Could not set maximum file descriptor limit to $MAX_FD"
+    esac
+fi
+
+# Collect all arguments for the java command, stacking in reverse order:
+#   * args from the command line
+#   * the main class name
+#   * -classpath
+#   * -D...appname settings
+#   * --module-path (only if needed)
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, and GRADLE_OPTS environment variables.
+
+# For Cygwin or MSYS, switch paths to Windows format before running java
+if "$cygwin" || "$msys" ; then
+    APP_HOME=$( cygpath --path --mixed "$APP_HOME" )
+    CLASSPATH=$( cygpath --path --mixed "$CLASSPATH" )
+
+    JAVACMD=$( cygpath --unix "$JAVACMD" )
+
+    # Now convert the arguments - kludge to limit ourselves to /bin/sh
+    for arg do
+        if
+            case $arg in                                #(
+              -*)   false ;;                            # don't mess with options #(
+              /?*)  t=${arg#/} t=/${t%%/*}              # looks like a POSIX filepath
+                    [ -e "$t" ] ;;                      #(
+              *)    false ;;
+            esac
+        then
+            arg=$( cygpath --path --ignore --mixed "$arg" )
+        fi
+        # Roll the args list around exactly as many times as the number of
+        # args, so each arg winds up back in the position where it started, but
+        # possibly modified.
+        #
+        # NB: a `for` loop captures its iteration list before it begins, so
+        # changing the positional parameters here affects neither the number of
+        # iterations, nor the values presented in `arg`.
+        shift                   # remove old arg
+        set -- "$@" "$arg"      # push replacement arg
+    done
+fi
+
+
+# Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+DEFAULT_JVM_OPTS='"-Xmx64m" "-Xms64m"'
+
+# Collect all arguments for the java command:
+#   * DEFAULT_JVM_OPTS, JAVA_OPTS, JAVA_OPTS, and optsEnvironmentVar are not allowed to contain shell fragments,
+#     and any embedded shellness will be escaped.
+#   * For example: A user cannot expect ${Hostname} to be expanded, as it is an environment variable and will be
+#     treated as '${Hostname}' itself on the command line.
+
+set -- \
+        "-Dorg.gradle.appname=$APP_BASE_NAME" \
+        -classpath "$CLASSPATH" \
+        org.gradle.wrapper.GradleWrapperMain \
+        "$@"
+
+# Stop when "xargs" is not available.
+if ! command -v xargs >/dev/null 2>&1
+then
+    die "xargs is not available"
+fi
+
+# Use "xargs" to parse quoted args.
+#
+# With -n1 it outputs one arg per line, with the quotes and backslashes removed.
+#
+# In Bash we could simply go:
+#
+#   readarray ARGS < <( xargs -n1 <<<"$var" ) &&
+#   set -- "${ARGS[@]}" "$@"
+#
+# but POSIX shell has neither arrays nor command substitution, so instead we
+# post-process each arg (as a line of input to sed) to backslash-escape any
+# character that might be a shell metacharacter, then use eval to reverse
+# that process (while maintaining the separation between arguments), and wrap
+# the whole thing up as a single "set" statement.
+#
+# This will of course break if any of these variables contains a newline or
+# an unmatched quote.
+#
+
+eval "set -- $(
+        printf '%s\n' "$DEFAULT_JVM_OPTS $JAVA_OPTS $GRADLE_OPTS" |
+        xargs -n1 |
+        sed ' s~[^-[:alnum:]+,./:=@_]~\\&~g; ' |
+        tr '\n' ' '
+    )" '"$@"'
+
+exec "$JAVACMD" "$@"
+
+```
+
+`gradlew.bat`:
+
+```bat
+@rem
+@rem Copyright 2015 the original author or authors.
+@rem
+@rem Licensed under the Apache License, Version 2.0 (the "License");
+@rem you may not use this file except in compliance with the License.
+@rem You may obtain a copy of the License at
+@rem
+@rem      https://www.apache.org/licenses/LICENSE-2.0
+@rem
+@rem Unless required by applicable law or agreed to in writing, software
+@rem distributed under the License is distributed on an "AS IS" BASIS,
+@rem WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+@rem See the License for the specific language governing permissions and
+@rem limitations under the License.
+@rem
+
+@if "%DEBUG%"=="" @echo off
+@rem ##########################################################################
+@rem
+@rem  Gradle startup script for Windows
+@rem
+@rem ##########################################################################
+
+@rem Set local scope for the variables with windows NT shell
+if "%OS%"=="Windows_NT" setlocal
+
+set DIRNAME=%~dp0
+if "%DIRNAME%"=="" set DIRNAME=.
+@rem This is normally unused
+set APP_BASE_NAME=%~n0
+set APP_HOME=%DIRNAME%
+
+@rem Resolve any "." and ".." in APP_HOME to make it shorter.
+for %%i in ("%APP_HOME%") do set APP_HOME=%%~fi
+
+@rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+set DEFAULT_JVM_OPTS="-Xmx64m" "-Xms64m"
+
+@rem Find java.exe
+if defined JAVA_HOME goto findJavaFromJavaHome
+
+set JAVA_EXE=java.exe
+%JAVA_EXE% -version >NUL 2>&1
+if %ERRORLEVEL% equ 0 goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH. 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+goto fail
+
+:findJavaFromJavaHome
+set JAVA_HOME=%JAVA_HOME:"=%
+set JAVA_EXE=%JAVA_HOME%/bin/java.exe
+
+if exist "%JAVA_EXE%" goto execute
+
+echo. 1>&2
+echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME% 1>&2
+echo. 1>&2
+echo Please set the JAVA_HOME variable in your environment to match the 1>&2
+echo location of your Java installation. 1>&2
+
+goto fail
+
+:execute
+@rem Setup the command line
+
+set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
+
+
+@rem Execute Gradle
+"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %*
+
+:end
+@rem End local scope for the variables with windows NT shell
+if %ERRORLEVEL% equ 0 goto mainEnd
+
+:fail
+rem Set variable GRADLE_EXIT_CONSOLE if you need the _script_ return code instead of
+rem the _cmd.exe /c_ return code!
+set EXIT_CODE=%ERRORLEVEL%
+if %EXIT_CODE% equ 0 set EXIT_CODE=1
+if not ""=="%GRADLE_EXIT_CONSOLE%" exit %EXIT_CODE%
+exit /b %EXIT_CODE%
+
+:mainEnd
+if "%OS%"=="Windows_NT" endlocal
+
+:omega
+
+```
+
+`server/gen_cert.sh`:
+
+```sh
+#!/usr/bin/env bash
+# LayerLab lab sertifikalari: lab CA + layerlab.local sunucu sertifikasi.
+# Cikti: server/certs/*, app/src/main/res/raw/lab_ca.pem, app/src/main/assets/pin.txt
+set -euo pipefail
+cd "$(dirname "$0")"
+ROOT="$(cd .. && pwd)"
+mkdir -p certs && cd certs
+
+if [ ! -f ca.key ]; then
+  openssl genrsa -out ca.key 2048 2>/dev/null
+  openssl req -x509 -new -nodes -key ca.key -sha256 -days 3650 \
+    -subj "/CN=LayerLab Lab CA" -out ca.crt
+fi
+
+if [ ! -f server.key ]; then
+  openssl genrsa -out server.key 2048 2>/dev/null
+  openssl req -new -key server.key -subj "/CN=layerlab.local" -out server.csr
+  printf "subjectAltName=DNS:layerlab.local\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n" > ext.cnf
+  openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+    -out server.crt -days 825 -sha256 -extfile ext.cnf 2>/dev/null
+fi
+
+# SPKI sha256 pin (OkHttp "sha256/<base64>" formati ile ayni)
+PIN=$(openssl x509 -in server.crt -pubkey -noout \
+  | openssl pkey -pubin -outform der \
+  | openssl dgst -sha256 -binary \
+  | openssl enc -base64)
+
+mkdir -p "$ROOT/app/src/main/res/raw" "$ROOT/app/src/main/assets"
+cp ca.crt "$ROOT/app/src/main/res/raw/lab_ca.pem"
+printf "%s" "$PIN" > "$ROOT/app/src/main/assets/pin.txt"
+
+echo "[+] CA   -> app/src/main/res/raw/lab_ca.pem"
+echo "[+] pin  -> sha256/$PIN"
+
+```
+
+`server/server.py`:
+
+```py
+#!/usr/bin/env python3
+"""LayerLab lab sunucusu: HTTPS + attestation dogrulama.
+
+Istemci her istekte X-Attest = HMAC-SHA256(key, nonce) gonderir.
+key, probe maskelerinin hepsi 0 (temiz cihaz) iken turetilen anahtardir.
+Dogru ise gercek flag, degilse decoy doner. Terminalde sonucu gosterir.
+"""
+import hashlib
+import hmac
+import http.server
+import json
+import os
+import ssl
+import sys
+import urllib.parse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SALT = b"lab-salt-7f3a91c2"
+FLAGS = {
+    1: "LAYERLAB{l1_java_pin_and_basic_checks_down}",
+    2: "LAYERLAB{l2_custom_pin_and_frida_tripwire_down}",
+    3: "LAYERLAB{l3_native_syscalls_and_attestation_down}",
+}
+RED, WHITE, DIM, RST = "\033[91m", "\033[97m", "\033[90m", "\033[0m"
+
+
+def expected_key(level: int) -> bytes:
+    if level >= 3:
+        return hashlib.sha256(b"layerlab|L3|0|0|" + SALT).digest()
+    return hashlib.sha256(b"layerlab|0|0|0|0|0").digest()
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def _send(self, code, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        parts = [p for p in u.path.split("/") if p]
+        if parts == ["health"]:
+            return self._send(200, {"ok": True})
+        if len(parts) == 2 and parts[0] in ("l1", "l2", "l3") and parts[1] == "flag":
+            level = int(parts[0][1])
+            nonce = (q.get("nonce") or [""])[0]
+            got = self.headers.get("X-Attest", "")
+            want = hmac.new(expected_key(level), nonce.encode(), hashlib.sha256).hexdigest()
+            ok = bool(nonce) and hmac.compare_digest(got, want)
+            tag = f"{RED}ATTEST OK  {RST}" if ok else f"{DIM}ATTEST FAIL{RST}"
+            print(f"{WHITE}[L{level}]{RST} {tag} {DIM}{self.client_address[0]} nonce={nonce[:8]}{RST}", flush=True)
+            if ok:
+                return self._send(200, {"flag": FLAGS[level], "attested": True})
+            return self._send(200, {"flag": "DECOY{nice_try_the_checks_still_see_you}", "attested": False})
+        self._send(404, {"error": "not found"})
+
+
+def main():
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8443
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(os.path.join(HERE, "certs", "server.crt"), os.path.join(HERE, "certs", "server.key"))
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    print(f"{RED}LAYERLAB server{RST} {WHITE}https://layerlab.local:{port}{RST}  (Ctrl+C ile cik)", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+`settings.gradle.kts`:
+
+```kts
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "LayerLab"
+include(":app")
+
+```
+
+`tools/resolve.py`:
+
+```py
+#!/usr/bin/env python3
+"""R8 mapping.txt -> Frida sablonuna isimleri ve seviye/mod ayarini isler.
+
+Kullanim:
+  python3 tools/resolve.py <mapping.txt|-> <sablon.js> [LEVEL] [MODE]  > cikti.js
+
+Ornekler:
+  python3 tools/resolve.py app/build/outputs/mapping/l2Release/mapping.txt frida/02_chained.js 2 probe > /tmp/chained_l2.js
+  python3 tools/resolve.py app/build/outputs/mapping/l3Release/mapping.txt frida/02_chained.js 3 probe > /tmp/chained_l3.js
+  python3 tools/resolve.py - frida/02_chained.js 1 verdict > /tmp/chained_l1_verdict.js   # L1: obfuscation yok, mapping gerekmez
+"""
+import json
+import re
+import sys
+
+ORIGINAL = {
+    "Guards": "com.ikpehlivan.layerlab.guard.Guards",
+    "RootGuard": "com.ikpehlivan.layerlab.guard.RootGuard",
+    "EmulatorGuard": "com.ikpehlivan.layerlab.guard.EmulatorGuard",
+    "FridaGuard": "com.ikpehlivan.layerlab.guard.FridaGuard",
+    "TamperGuard": "com.ikpehlivan.layerlab.guard.TamperGuard",
+    "PinInterceptor": "com.ikpehlivan.layerlab.net.PinInterceptor",
+}
+WANT = {
+    "Guards": ["allow", "die"],
+    "RootGuard": ["probe"],
+    "EmulatorGuard": ["probe"],
+    "FridaGuard": ["probe"],
+    "TamperGuard": ["probe"],
+    "PinInterceptor": ["intercept"],
+}
+
+CLS_RE = re.compile(r"^(\S+) -> (\S+):$")
+MEM_RE = re.compile(r"^\s+(?:\d+:\d+:)?\S+ (\w+)\(([^)]*)\)(?::\d+(?::\d+)?)? -> (\w+)$")
+CFG_RE = re.compile(r'const CFG = \{ LEVEL: \d+, MODE: "\w+" \};')
+
+
+def parse(path):
+    by_orig = {}
+    cur = None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if line.startswith("#") or not line.strip():
+                continue
+            m = CLS_RE.match(line)
+            if m:
+                cur = by_orig.setdefault(m.group(1), {"cls": m.group(2), "m": {}})
+                continue
+            m = MEM_RE.match(line)
+            if m and cur is not None:
+                cur["m"].setdefault(m.group(1), m.group(3))
+    return by_orig
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    mapping_path, template = sys.argv[1], sys.argv[2]
+    level = sys.argv[3] if len(sys.argv) > 3 else None
+    mode = sys.argv[4] if len(sys.argv) > 4 else None
+
+    names = {}
+    if mapping_path != "-":
+        mapping = parse(mapping_path)
+        for key, orig in ORIGINAL.items():
+            e = mapping.get(orig)
+            if not e:
+                sys.stderr.write(f"[!] {orig} mapping'de yok\n")
+                continue
+            names[key] = {"cls": e["cls"], "m": {mn: e["m"].get(mn, mn) for mn in WANT[key]}}
+
+    with open(template, encoding="utf-8") as f:
+        src = f.read()
+    if level or mode:
+        cur = CFG_RE.search(src)
+        if not cur:
+            sys.exit("[!] sablonda CFG satiri bulunamadi")
+        lv = level or re.search(r"LEVEL: (\d+)", cur.group(0)).group(1)
+        md = mode or re.search(r'MODE: "(\w+)"', cur.group(0)).group(1)
+        src = src.replace(cur.group(0), f'const CFG = {{ LEVEL: {lv}, MODE: "{md}" }};')
+    block = "const NAMES_GEN = " + json.dumps(names, indent=2) + ";" if names else ""
+    sys.stdout.write(src.replace("/*__NAMES__*/", block))
+
+
+if __name__ == "__main__":
+    main()
+
+```
