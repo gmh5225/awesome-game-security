@@ -1,4 +1,5 @@
 
+- 2026-12-19: Ingested description:account-IlIl/BLINK-Companion, created blink-companion entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-19: Ingested description:mazen-elmetwaly/rusticle, created rusticle entity, updated frame-observation-boundary and game-tools concepts
 - 2026-12-18: Ingested description:848488489-ff/Nopp-AntiCheat, created nopp-anticheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-18: Ingested description:NaCoLiu/DMASpeedTest, created nacoliu-dmaspeedtest entity, updated dma-attack overview and dma concept
