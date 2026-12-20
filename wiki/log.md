@@ -1,4 +1,5 @@
 
+- 2026-12-19: Ingested description:Fokend/sentinel-anticheat, created sentinel-anticheat-paper entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-19: Ingested description:xieryzen/CrAntiCheat, created cr-anti-cheat entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-19: Ingested description:huyfefe368-source/GGD-ModMenu, created ggd-modmenu entity, updated mobile-security overview and il2cpp concept
 - 2026-12-19: Ingested description:uday-g6/android-root-audit, created android-root-audit entity, updated mobile-security overview and frida concept
