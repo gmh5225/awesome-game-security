@@ -630,6 +630,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/PortSwigger/mcp-server [MCP for Burp Suite]
 - https://github.com/cycraft-corp/BinaryAnalysisMCPs [Binary analysis MCPs collections]
 - https://github.com/JoasASantos/artex-arsenal-kit [Complete upgrade kit for ARTEX AI agent with 12 MCP servers (IDA Pro, Ghidra, radare2, Binary Ninja, Frida, C2 adapters, redirectors) and 29 skills covering game RE logic, anti-cheat detection surface mapping, and DMA security analysis]
+- https://github.com/vmoranv/jshookmcp [An extensive MCP server providing 735 tools across 36 domains for AI-assisted reverse engineering, JavaScript debugging, and Frida hooking.]
 
 > MCP server security
 - https://github.com/johnhalloran321/mcpSafetyScanner [MCPSafetyScanner - Automated MCP safety auditing and remediation using Agents]
@@ -1798,6 +1799,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/mrexodia/lldbext-dump [Extension to create a full memory dump using LLDB on Android]
 - https://github.com/block/stoic [Run code within any debuggable Android process, without modifying its APK]
 - https://github.com/g2wfw/qbdi-tracer-android [Android assembly instruction tracing tool]
+- https://github.com/Jiuwei1337/kmem-toolkit [An Android ARM64 GKI 5.10+ hybrid kernel memory debugger featuring a speedhack LKM, ImGui overlay, and a Cheat Engine 7.6 server.]
 
 > Android Application CVE
 - https://github.com/shakevsky/keybuster [Samsung Keymaster TA — AES-GCM IV reuse (CVE-2021-25444) and downgrade (CVE-2021-25490) PoC; hardware key extraction on Galaxy S8–S21; TrustZone research client]
@@ -4243,6 +4245,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/NaiJii/Apex-Mizu-Base [Internal]
 - https://github.com/boowampp/ApexDmaCheatUpdated [DMA]
 - https://github.com/bootmgfw/apex-external-cheat [External Apex Legends cheat with driver-backed memory access and DX11 ImGui overlay]
+- https://github.com/derfasx8-ops/apex-ipa-cheat [An iOS dylib ESP cheat for Apex Legends Mobile, utilizing UE4 internal structures and rendering over a native overlay.]
 
 > Game:Fortnite
 - https://github.com/devnolanfr/get-fortnite-dawn [Fortnite cheat kit with HWID spoofer, aimbot, and ESP.]
