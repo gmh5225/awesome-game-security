@@ -54,6 +54,7 @@ sources:
   - wiki/sources/descriptions/AngeloAscheri__mario-tennis-fever-recomp.md
   - wiki/sources/descriptions/Lucas-blip-png__smg2-pc-recomp.md
   - wiki/sources/descriptions/Yokimitsuro__khdays-port.md
+  - wiki/sources/descriptions/ibuhs__StrayiOS.md
 updated: 2026-12-20
 confidence: high
 ---
@@ -144,7 +145,11 @@ Switch AArch64 static recompilation to native Windows x64 such as [[smo-recomp]]
 
 [[mario-tennis-fever-recomp]] (AngeloAscheri; *Mario Tennis Fever* Switch 2; AArch64 machine code→C via Python-based analysis and lifting tools; custom runtime HLE for Horizon OS kernel, replacing NintendoSDK with native calls, and NVN2 GPU operations / SM86 shaders translation to Vulkan and SPIR-V) extends the Switch 2 static-recomp lane beside [[mkw-thwomp]]—label lifted guest code vs reimplemented NVN 2 and OS services before preservation claims. (source: wiki/sources/descriptions/AngeloAscheri__mario-tennis-fever-recomp.md)
 
-[[sunhound]] (STS78721; *SteelTemple Star Fox* Switch 2; ARM64 modules→C via static binary lifter with NVN 2 Ampere→Vulkan 1.3 SPIR-V shader translation and Vulkan graphics translation; settings launcher, 4K, SMAA, AMD FSR; WIP—not a shipping port; BYO game assets) extends the Switch 2 static-recomp lane beside [[mkw-thwomp]]—label lifted guest code vs NVN 2 and OS HLE before preservation claims. (source: wiki/sources/descriptions/STS78721__SUNHOUND.md) General-purpose tooling such as [[switchrecomp-launcher]] (nvd123-YT; general launcher and graphical front-end template built on the SwitchRecomp engine managing local compilation and per-game options on Windows, Linux, and macOS) helps unify these game-specific Switch HLE efforts into structured ports while avoiding shipped retail files. (source: wiki/sources/descriptions/nvd123-YT__SwitchRecomp-Launcher.md)
+[[sunhound]] (STS78721; *SteelTemple Star Fox* Switch 2; ARM64 modules→C via static binary lifter with NVN 2 Ampere→Vulkan 1.3 SPIR-V shader translation and Vulkan graphics translation; settings launcher, 4K, SMAA, AMD FSR; WIP—not a shipping port; BYO game assets) extends the Switch 2 static-recomp lane beside [[mkw-thwomp]]—label lifted guest code vs NVN 2 and OS HLE before preservation claims. (source: wiki/sources/descriptions/STS78721__SUNHOUND.md)
+
+[[strayios]] (ibuhs; *Stray* Switch ARM64; native iOS port wrapper and compatibility layer enabling direct ARM64 execution with no CPU emulation; translates Switch NVN graphics calls to Metal 4 via the NX 18 engine, pre-compiles shaders on macOS, and reimplements console system APIs; integrates 13 built-in cheat switches directly into the compiled game binary to bypass iOS code signing restrictions preventing runtime memory patching) represents a mobile-targeted static port and modification environment—label lifted guest modules vs reimplemented OS/GPU services before citing behavior. (source: wiki/sources/descriptions/ibuhs__StrayiOS.md)
+
+General-purpose tooling such as [[switchrecomp-launcher]] (nvd123-YT; general launcher and graphical front-end template built on the SwitchRecomp engine managing local compilation and per-game options on Windows, Linux, and macOS) helps unify these game-specific Switch HLE efforts into structured ports while avoiding shipped retail files. (source: wiki/sources/descriptions/nvd123-YT__SwitchRecomp-Launcher.md)
 
 [[emblem-weave]] (XiONDiGiTaL; *Fire Emblem: Fortune's Weave*; **Rust** Windows launcher; compressed **NSO** decode, AArch64 control-flow recovery→portable **C** for x64; Horizon **SDK** service HLE; **NVN→Vulkan**; layered verification via reference interpreter and independent **CPU models**; save editor, RomFS mods, in-game menus, Atmosphere/Cheat Engine hooks on live memory—BYO dump) extends the Switch 2 static-recomp lane with explicit multi-oracle lift validation—label lifted guest code vs reimplemented services and cheat/mod host paths before preservation claims. (source: wiki/sources/descriptions/XiONDiGiTaL__EmblemWeave.md)
 

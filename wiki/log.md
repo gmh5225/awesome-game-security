@@ -213,6 +213,7 @@
 - 2026-12-20: Ingested description:derfasx8-ops/apex-ipa-cheat, created apex-ipa-cheat entity, updated mobile-security and game-hacking overviews
 - 2026-12-20: Ingested description:pjcampbe11/re-toolkit, created re-toolkit entity, updated reverse-engineering overview and mobile-network-trust-evidence concept
 - 2026-12-20: Ingested description:UmmItKin/ELgo, created elgo entity, updated game-hacking and cheat overviews
+- 2026-12-20: Ingested description:ibuhs/StrayiOS, created strayios entity, updated emulation overview and static-runtime-evidence concept
 
 
 
