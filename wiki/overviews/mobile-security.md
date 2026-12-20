@@ -32,7 +32,8 @@ sources:
   - wiki/sources/descriptions/ikpehlivan__layerlab.md
   - wiki/sources/descriptions/huyfefe368-source__GGD-ModMenu.md
   - wiki/sources/descriptions/imomao__Andromeda.md
-updated: 2026-12-19
+  - wiki/sources/descriptions/vmoranv__jshookmcp.md
+updated: 2026-12-20
 confidence: high
 ---
 
@@ -44,7 +45,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Mock Location & Environment Spoofing:** In-process LSPosed/Xposed modules such as [[locationmask]] spoof GPS coordinates, custom route emulations, Wi-Fi/cell details, step counters, and barometric pressure directly within target application processes to bypass local anti-cheat/RASP location and sensor checks. (source: wiki/sources/descriptions/AIR-pixel__Locationmask.md)
     *   **Root Module Managers:** Companion applications such as [[fox-magisk-module-manager]] and [[zamr-app]] that discover, download, and install systemless modules across Magisk, KernelSU, and APatch environments.
     *   **Root Module Baselines & Templates:** Skeletons and frameworks such as [[root-module-baseline]] (for Magisk, KernelSU, APatch, and LSPosed) and [[lsposed-universal-template]] that provide structured baselines, consistency checks, and automation tools for custom hooks and system-level modifications. (source: wiki/sources/descriptions/dioedh__root-module-baseline.md)
-    *   **Frida:** A dynamic instrumentation toolkit used for hooking functions in Android applications.
+    *   **Frida:** A dynamic instrumentation toolkit used for hooking functions in Android applications. Dynamic instrumentation platforms such as [[jshookmcp]] offer an extensive MCP server with 735 tools across 36 domains for AI-assisted reverse engineering, JavaScript debugging, Frida hooking, and APK analysis. (source: wiki/sources/descriptions/vmoranv__jshookmcp.md)
     *   **Hook ART (Android Runtime) & Hook syscall (Android):** Intercepting and modifying core Android functions and system calls.
     *   **Android Terminal Emulator, File Explorer, Memory Explorer:** Tools for direct interaction with the Android environment.
     *   **Android Application CVE & Kernel CVE:** Exploiting known vulnerabilities in Android applications or the Android kernel. This includes memory-only exploit chains such as [[dirtywrap-android]] (CVE-2026-145930), which exploits page-cache write primitives to hijack system services and stage kernel module loading across complex SELinux domains. (source: wiki/sources/descriptions/HoneyWhiteCloud__DirtyWrap-Android.md) Similarly, temporary root exploitation guides like [[stepx-neo-temp-root]] (CVE-2026-99491) target a Use-After-Free (UAF) vulnerability in the Wacom HID driver on StepX Neo devices to achieve local privilege escalation, temporarily disable SELinux, and late-load KernelSU-Next without unlocking the bootloader. (source: wiki/sources/descriptions/cv-superding__stepx-neo-temp-root.md)

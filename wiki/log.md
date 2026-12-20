@@ -205,6 +205,7 @@
 - 2026-12-19: Ingested readme:categories, updated Cheat and Anti-Cheat metrics to 3390 and 1083 across overviews, concepts, and index.md, refreshing and lightly updating index.md section notes
 - 2026-12-19: Ingested description:korpys667/FoxAC, created foxac entity, updated ai-aimbot-detection concept and anti-cheat overview
 - 2026-12-19: Ingested description:imomao/Andromeda, created andromeda entity, updated mobile-security overview and mobile-anti-cheat concept
+- 2026-12-20: Ingested description:vmoranv/jshookmcp, created jshookmcp entity, updated reverse-engineering and mobile-security overviews
 
 
 

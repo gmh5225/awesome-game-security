@@ -28,6 +28,7 @@ sources:
   - wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md
   - wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md
   - wiki/sources/descriptions/WeekAhrin__traceql.md
+  - wiki/sources/descriptions/vmoranv__jshookmcp.md
 updated: 2026-12-20
 confidence: medium
 ---
@@ -92,6 +93,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
     *   [[ai-reverse-engineering-toolkit]]: An AI-assisted reverse engineering toolkit and agent workflow collection that automates binary analysis, format migration, and decompilation while preventing LLM hallucinations via a structured evidence ledger. (source: wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md)
     *   [[artex-arsenal-kit]]: An autonomous offensive-security upgrade suite that deploys 12 Model Context Protocol (MCP) servers (integrating IDA Pro, Ghidra, Frida, Binary Ninja, radare2, and C2 redirectors) and 29 skills spanning reverse engineering, anti-cheat mapping, and DMA security analysis. (source: wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md)
+    *   [[jshookmcp]]: A comprehensive, search-first, and profile-aware reverse engineering workspace and Model Context Protocol (MCP) server providing 735 tools across 36 domains for AI-assisted reverse engineering, JavaScript debugging, and Frida hooking. (source: wiki/sources/descriptions/vmoranv__jshookmcp.md)
 
 
 ## Related Concepts
