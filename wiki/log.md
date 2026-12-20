@@ -1,4 +1,5 @@
 
+- 2026-12-20: Ingested readme:categories, refreshed Cheat category metrics to 3399 across index.md, cheat and dma-attack overviews, and compiled-wiki and resource-selection concepts
 - 2026-12-20: Ingested description:Jiuwei1337/kmem-toolkit, created kmem-toolkit entity, updated mobile-security overview and linux-kernel concept
 - 2026-12-20: Ingested readme:categories, refreshed Cheat (3395) and Game Develop (221) metrics across index.md, overviews, and concepts
 - 2026-12-20: Ingested description:Yokimitsuro/khdays-port, created khdays-port entity, updated static-runtime-evidence concept and game-engine overview
