@@ -58,7 +58,8 @@ sources:
   - wiki/sources/descriptions/Mumcord__ingame-overlay.md
   - wiki/sources/descriptions/pon-po__alkad_cheat.md
   - wiki/sources/descriptions/0xB7D__BasicGraphicsHook.md
-updated: 2026-12-18
+  - wiki/sources/descriptions/h2mCoreAi__FrameGlass.md
+updated: 2026-12-20
 confidence: high
 ---
 
@@ -101,7 +102,9 @@ Anti-cheat and integrity modules may check Present-path hooks through vtable int
 
 Windows provides no first-class API for third-party overlays to compose beside a game's DXGI swapchain; Steam, Discord, FPS counters, and cheat overlays converge on in-process `Present` hooks and DLL injection, creating race conditions and driver-level cascades (TDR/BSOD) when multiple presenters contend outside DWM coordination. Architecture analysis such as [[swapchain-bottleneck]] documents this systemic bottleneck and anti-cheat whitelist friction with legitimate injectors. (source: wiki/sources/descriptions/dantebuilds__swapchain-bottleneck.md)
 
+To sidestep these in-process hooks and platform constraints entirely, non-intrusive overlays like [[entities/frameglass | FrameGlass]] capture frame presentation statistics out-of-process using Event Tracing for Windows (ETW) via Intel PresentMon, displaying telemetry in a separate click-through window with zero process injection or API hooks. (source: wiki/sources/descriptions/h2mCoreAi__FrameGlass.md)
+
 ## Related
 
-[[frame-observation-boundary]] · [[k0t1k-overlay]] · [[nocturne-client]] · [[overviews/graphics-api]] · [[present-injector]] · [[reshade]] · [[swapchain-bottleneck]] · [[obs-game-capture]] · [[obs-graphics-hook32-hook]] · [[obs-hook]] · [[draw-call-hook]] · [[anti-screenshot-capture]] · [[kiero]] · [[kiero2]] · [[ingame-overlay]] · [[mumcord-ingame-overlay]] · [[console-mode-pro]] · [[directxhook]] · [[dx11-basehook]] · [[directx11hook]] · [[gh-d3d11-hook]] · [[hydrahook]] · [[d3dhook-imgui]] · [[d3d9-hook-imgui]] · [[d3d12-hook-imgui]] · [[gpui-hook]] · [[universalhookx]] · [[universal-dear-imgui-hook]] · [[direct3d9-overlay]] · [[vulkan-hook]] · [[wiz3d]] · [[pubg-dx]] · [[lazysight]] · [[modernwarfare2-cpp-external]] · [[alkad-cheat]] · [[present-hook-detection]] · [[vtguard]] · [[winbo]] · [[wda-monitor-trick]] · [[eac-overlay]] · [[dwm-hook]] · [[dwm-overlay]] · [[dwmhook]] · [[dwm-screen-shot]] · [[disablenvidiascreenshot]] · [[dxgkrnl-hook]] · [[krnl-gdi-render]] · [[edgegdi-hook]] · [[3d9]] · [[direct3d-hook]] · [[goverlay]] · [[battleye]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
+[[frame-observation-boundary]] · [[k0t1k-overlay]] · [[nocturne-client]] · [[overviews/graphics-api]] · [[present-injector]] · [[reshade]] · [[swapchain-bottleneck]] · [[obs-game-capture]] · [[obs-graphics-hook32-hook]] · [[obs-hook]] · [[draw-call-hook]] · [[anti-screenshot-capture]] · [[kiero]] · [[kiero2]] · [[ingame-overlay]] · [[mumcord-ingame-overlay]] · [[console-mode-pro]] · [[directxhook]] · [[dx11-basehook]] · [[directx11hook]] · [[gh-d3d11-hook]] · [[hydrahook]] · [[d3dhook-imgui]] · [[d3d9-hook-imgui]] · [[d3d12-hook-imgui]] · [[gpui-hook]] · [[entities/frameglass]] · [[universalhookx]] · [[universal-dear-imgui-hook]] · [[direct3d9-overlay]] · [[vulkan-hook]] · [[wiz3d]] · [[pubg-dx]] · [[lazysight]] · [[modernwarfare2-cpp-external]] · [[alkad-cheat]] · [[present-hook-detection]] · [[vtguard]] · [[winbo]] · [[wda-monitor-trick]] · [[eac-overlay]] · [[dwm-hook]] · [[dwm-overlay]] · [[dwmhook]] · [[dwm-screen-shot]] · [[disablenvidiascreenshot]] · [[dxgkrnl-hook]] · [[krnl-gdi-render]] · [[edgegdi-hook]] · [[3d9]] · [[direct3d-hook]] · [[goverlay]] · [[battleye]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
 

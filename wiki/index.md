@@ -1748,6 +1748,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [FPS Game Cheat Detection](entities/fps-game-cheat-detection.md) — KrTeaparty; I3D video-based FPS cheat/bot detection from recorded match footage with HUD-masked training, RTFM/MGFN/UR-DMU baselines, match-level metrics, temporal localization, and overlay-leakage audit workflows; Anti Cheat / Machine Learning
 - [fps-movement](entities/fps-movement.md) — Unity C# beginner FPS controller (OguzKaira; Rigidbody player; mouse look, walk/jump/dash/crouch; README setup/bindings; learner movement prototype; Game Engine / Unity FPS)
 - [FPSSample](entities/fpssample.md) — Unity official production FPS sample (character animation, weapons, networked multiplayer, asset pipelines; Game Engine / Unity Game; Unity-Technologies)
+- [FrameGlass](entities/frameglass.md) — open-source, anti-cheat-safe hardware telemetry and FPS overlay for Windows 11 using ETW via Intel PresentMon with zero process injection, hooks, or game memory reads (h2mCoreAi; graphics-api / game-hacking)
 - [Freedom](entities/freedom.md) — Android Google Play billing IAP bypass (billing-service hook; fake purchase confirmations; gmh5225)
 - [frida-android-audit](entities/frida-android-audit.md) — brianwang **fandraudit** white-hat APK audit; Python static rules (DEX/manifest/resources/native) + optional TypeScript Frida observations; root/anti-debug/anti-Frida/SSL pinning/signature-integrity verdicts + Markdown/JSON evidence; OWASP MASTG UnCrackable L1–L3 calibration
 - [frida-android-hook](entities/frida-android-hook.md) — Frida class/function trace + return-value modify (cheat / Frida)
@@ -5091,6 +5092,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [GrabRajaReachs/volleyball-legends-helper-2026](entities/grabrajareachs-volleyball-legends-helper-2026.md)
 - [Battlefield 6 Cheat by GrouseAnnihilate](entities/grouseannihilate-battlefield-6-tool-2026.md)
 - [GuardAC Minecraft Anti-Enhancement](entities/guardac-minecraft-anti-enhancement.md)
+- [h2mCoreAi/FrameGlass](entities/frameglass.md)
 - [MLBB GAME TWEAK](entities/hafiezanarman-mlbb-game-tweak.md)
 - [GTA 5 Online Tool by Harborclaamend](entities/harborclaamend-gta-5-online-tool-2026.md)
 - [huyfefe368-source/GGD-ModMenu](entities/ggd-modmenu.md)
