@@ -34,6 +34,7 @@ sources:
   - wiki/sources/descriptions/imomao__Andromeda.md
   - wiki/sources/descriptions/vmoranv__jshookmcp.md
   - wiki/sources/descriptions/derfasx8-ops__apex-ipa-cheat.md
+  - wiki/sources/descriptions/Jiuwei1337__kmem-toolkit.md
 updated: 2026-12-20
 confidence: high
 ---
@@ -54,7 +55,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Android Key Attestation:** Verifying the integrity and authenticity of cryptographic keys on Android devices. Troubleshooting playbooks such as [[android-root-playbook]] guide researchers in migrating from Magisk to KernelSU, handling module conflicts, and passing Google Play Integrity (3/3 checks) via Tricky Store, Zygisk Next, and Duck ToolBox. (source: wiki/sources/descriptions/alfaragatak87__android-root-playbook.md) For systemless root environments, tools like [[falcon-integrity-fix]] bypass Google Play Integrity on Magisk, KernelSU, KernelSU Next, and APatch by combining device fingerprint spoofing with a Trusted Execution Environment (TEE) hardware simulation engine (FALCON TRICKY TEE). (source: wiki/sources/descriptions/AHMED2111X__falcon_integrity_fix.md)
     *   **IoT / Smart devices:** Security considerations for games interacting with or running on IoT devices.
     *   **Android ROM & Device Trees:** Custom Android ROMs and device configurations for specific hardware.
-    *   **Android Kernel Source & Driver Development:** Analyzing and developing drivers for the Android kernel.
+    *   **Android Kernel Source & Driver Development:** Analyzing and developing drivers for the Android kernel. Hybrid, layered kernel-level debugging toolkits like [[kmem-toolkit]] leverage an ARM64 GKI 5.10+ kernel driver (Loadable Kernel Module / LKM) to bypass `ptrace` tracer detection, offering on-device ImGui overlays, speed-hacking, pointer scanning, and native Cheat Engine protocol servers for deep game-memory inspection. (source: wiki/sources/descriptions/Jiuwei1337__kmem-toolkit.md)
     *   **Samsung-Specific Kernel Orchestration:** In-memory late-load kernel root orchestrators like [[umamiroot]] bypass Samsung-specific mitigations (DEFEX, RKP, and Kernel Data Protection) on GKI 2.0 devices running Linux 5.10 to 6.18. It leverages unprivileged kernel vulnerabilities like [[dirty-frag]] (CVE-2026-43284) alongside custom on-device raw-DEFLATE scanning and in-place module injection to load KernelSU LKMs while leaving the Knox counter untouched. (source: wiki/sources/descriptions/HazY-Codes__UmamiRoot.md)
     *   **Android Network Explorer & Cellular / SIM:** Tools and techniques for analyzing network traffic and cellular communication on Android devices.
     *   **Android memory loading:** Techniques for injecting code or data directly into an application's memory.
