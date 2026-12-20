@@ -571,6 +571,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/rehan-remade/universal-modder [Agent skills, fal MCP, and um CLI for game recon, RE, mod building, and in-game verification]
 - https://github.com/laaielichter/reverseport [MCP server and CLI for agent-driven game RE: Godot packs, Unity IL2CPP, native/.NET via Ghidra/IDA/Hopper, build diffing, and cross-engine porting with parity checks]
 - https://github.com/1llu50ry/mcp-reverse [Aggregated MCP server for game RE and debugging: 180+ tools, multi-backend decompilation, Frida bridge, anti-cheat skill corpus, and agent mesh for Claude/Cursor/Codex]
+- https://github.com/piortdevofc/kore-craft-anything [Integration of the Craft Anything pure-Rust reverse-engineering engine into Kore, providing a local MCP server, custom plugins, and agent skills for headless static analysis, decompilation, and rebuilding without external IDA/Ghidra setups]
 - https://github.com/LaurieWired/GhidraMCP [MCP for Ghidra]
 - https://github.com/jtang613/GhidrAssistMCP [MCP for Ghidra]
 - https://github.com/mrphrazer/ghidra-headless-mcp [ghidra-headless-mcp — headless Ghidra over MCP]
