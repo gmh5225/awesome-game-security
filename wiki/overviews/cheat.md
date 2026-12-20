@@ -6,6 +6,7 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
   - wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md
+  - wiki/sources/descriptions/UmmItKin__ELgo.md
 updated: 2026-12-20
 confidence: high
 ---
@@ -16,7 +17,7 @@ Cheating in video games involves using unauthorized methods to gain an unfair ad
 
 *   **Platform-Specific Cheats:** Techniques and tools tailored for specific operating systems (e.g., [[windows-kernel | Windows Kernel Explorer]], Linux Kernel Explorer), mobile platforms (Android, iOS), or game consoles (Game Boy, GameCube/Wii, Nintendo 3DS, Nintendo Switch, Xbox, PlayStation).
 *   **Low-Level Exploits:** Cheats leveraging kernel-level access, root privileges (Magisk, Xposed), or hardware-based attacks ([[dma | DMA]]). This includes techniques like [[some-tricks | Windows Ring0/Ring3]] manipulation.
-*   **In-Game Manipulations:** Methods like SpeedHack, aimbots, ESP (Extra Sensory Perception), and wallhacks that directly alter game logic or provide hidden information.
+*   **In-Game Manipulations:** Methods like SpeedHack, aimbots, ESP (Extra Sensory Perception), and wallhacks that directly alter game logic or provide hidden information. For instance, [[elgo]] utilizes out-of-process memory reads and writes to implement automated trigger bots, bunny hopping, and radar hacks (source: wiki/sources/descriptions/UmmItKin__ELgo.md).
 *   **Reverse Engineering Tools:** Use of tools like Ghidra, Frida, and debuggers to analyze game binaries, understand their internal workings, and identify vulnerabilities for cheat development.
 *   **Obfuscation Bypasses:** Techniques to counter anti-cheat obfuscation methods such as Fix Themida (e.g., [[unlicense]], [[unpackthemida]], [[unthemidator]]), Fix VMP, and Fix OLLVM. This involves Dynamic Binary Instrumentation.
 *   **Emulation-Based Cheating:** Utilizing [[emulation | emulators]] to run games in controlled environments where cheating is easier to implement and harder to detect.

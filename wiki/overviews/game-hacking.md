@@ -38,6 +38,7 @@ sources:
   - wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md
   - wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md
   - wiki/sources/descriptions/derfasx8-ops__apex-ipa-cheat.md
+  - wiki/sources/descriptions/UmmItKin__ELgo.md
 updated: 2026-12-20
 confidence: high
 ---
@@ -67,7 +68,7 @@ Common game cheats include:
 *   **Speedhacks:** Altering game speed for unfair movement advantages.
 *   **Dune Awakening Helper**: An undetected private cheat for Dune: Awakening, offering God Mode, infinite resources, flight, item spawning, and sandworm control. (source: wiki/sources/descriptions/InspectionFortresss__dune-awakenin-g-helper-2026.md)
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
-*   **Triggerbots:** Automatically firing when an enemy is in the crosshair.
+*   **Triggerbots:** Automatically firing when an enemy is in the crosshair. For example, [[elgo]] implements a C++ trigger bot alongside anti-flash, anti-smoke, bunny hopping, and radar hacks via direct out-of-process memory reads and writes (source: wiki/sources/descriptions/UmmItKin__ELgo.md).
 *   **Valheim Mod RU**: A bilingual Cheat Engine table collection and graphical in-game cheat mod menu (Runic Shield of Valhalla) loaded via `version.dll` proxy injection for the survival game Valheim. [[valheim-mod-ru]] (source: wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md)
 *   **Game Automation and Pixel Bots:** Automating gameplay loops (such as fishing or routine actions) using computer-vision and pixel-scanning techniques without modifying game memory. For example, [[patnagle]] implements an external, memory-free World of Warcraft fishing bot in C# using Avalonia UI and simulated Win32 inputs. (source: wiki/sources/descriptions/Lunat1q__PatNagle.md) Alternatively, memory-based automation bots utilize DLL injection and low-level Win32 memory reads/writes to interact directly with the game client; for example, [[kma]] (ozandurmus) is a C-based DLL injection and MMORPG bot framework for *Knight Online* featuring auto-battle, auto-looting, and auto-potion mechanics (source: wiki/sources/descriptions/ozandurmus__KMA.md).
 *   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.
