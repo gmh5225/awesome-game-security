@@ -43,7 +43,7 @@ Popular game engines include:
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
 *   **Lumix Engine:** A modern, open-source 3D game engine.
 *   **Open-Source Reimplementations:** Recreations of classic game engines used for interoperability and preservation research, such as [[open-work-work]], an open-source C-based recreation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne) featuring a custom map editor, multithreaded simulation, and LAN/internet multiplayer with a custom rejoin protocol (source: wiki/sources/descriptions/saschb2b__open-work-work.md).
-*   [[nitricaciddev__omega-vi]] is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR.
+*   [[entities/nitricaciddev-omega-vi | nitricaciddev-omega-vi]] is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR.
 
 ## Game Engine Plugins and Subcategories
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:

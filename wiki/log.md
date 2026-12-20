@@ -1,4 +1,5 @@
 
+- 2026-12-20: Checked index.md cleanliness (all files match catalog); repaired broken/dead wikilinks across overview and concept pages (fixed nitricaciddev-omega-vi, cs2-cheat-esp-aimbot, skyward-tears, and various concepts links)
 - 2026-12-20: Ingested description:Buxingzhou/NeoRaven-B2.6-fixed-oldAndroid, created neoraven-b2.6-fixed-oldandroid entity, updated game-hacking and cheat overviews
 - 2026-12-20: Ingested description:Autoplay1999/zDriver, created zdriver entity, updated driver-communication and kernel-pool-scanning concepts
 - 2026-12-20: Ingested description:crocs/redhand, created redhand entity, updated game-development overview and ai concept
