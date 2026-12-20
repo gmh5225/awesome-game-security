@@ -808,6 +808,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/MmAllocateIndependentPages/despair-menu [Standalone Dear ImGui and DirectX 11 menu base and transparent overlay with a tabbed UI, custom widgets, notifications, keybinds, and click-through support]
 - https://github.com/dantebuilds/swapchain-bottleneck [Architecture analysis of DXGI swapchain/MPO overlay injection, Present-hook collisions, TDR cascades, and anti-cheat whitelist friction]
 - https://github.com/TheBlackSide243/perfoverlay-supreme [Single-exe Windows 10/11 in-game performance overlay (FPS, frame time, 1% low, CPU/GPU/RAM/VRAM) via ETW Present events—no DLL injection; D3D11 overlay window with RTSS-style layout editor]
+- https://github.com/h2mCoreAi/FrameGlass [Open-source, anti-cheat-safe FPS and hardware overlay for Windows 11 that operates as a click-through transparent window without process injection or hooks.]
 - https://github.com/justsomesnake/ACP-Reloaded [Unofficial Assassin's Creed Origins DirectX 11 in-game overlay (dinput8 proxy) rebuilding the Animus Control Panel with live parameter editing]
 - https://github.com/PEVsufferer/ViceSuite [Unified DirectX 12 modding suite, trainer overlay, freecam, and performance HUD for Grand Theft Auto and other DX12 games using a chained D3D12 hook and WndProc system]
 
@@ -4711,6 +4712,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/EnderDevelopment/roblox-speed-tester [Roblox Luau LocalScript with GUI to ramp movement speed and observe server rollback while exercising movement anti-cheat during development]
 - https://github.com/BonzeD/deadline_cheat_testAnticheat [Roblox Luau research client (ESP, aimbot, triggerbot, movement/bypass experiments) for exercising anti-cheat on an owner-authorized place, with mock-based tests]
 - https://github.com/JoshKappler/laneguard [Behavioral anti-cheat test bench simulating a lane-change mobile skill game with attacker ladder, detector ensemble, ROC calibration, and economy analysis]
+- https://github.com/thomas-feldmann/ant-wars-multi-hack [Official test cheat for the game Ant Wars with aimbot, triggerbot, player overlay, and movement cheats to validate server-side cheat detection models.]
 - https://github.com/stuxnet147/Known-Driver-Mappers [Known Driver Mappers]
 - https://github.com/DanielRTeixeira/injectAllTheThings [Injection Testing]
 - https://github.com/MahmoudZohdy/Process-Injection-Techniques [Injection Testing]
@@ -5451,6 +5453,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/BLCCoreStudio/BLCGameSecLab [Authorized game-security validation pipeline with BLCReverseLab intake, evidence graphs, build diffing, and incremental anti-cheat regression planning]
 - https://github.com/MeuxyVex/Snare [Agentless VM-side sandbox (early) for game developers to run cheats beside a title, baseline-diff host observations (memory, processes, drivers, network), and report game-symbol-aware cheat impact]
 - https://github.com/swimchicken777/reshield [Agent Skill and CLI scanner that scores shipped game/app builds for AI-assisted reverse-engineering exposure (source maps, symbols, keys) with SARIF and fix guidance for Unity, Unreal, Godot, and native targets]
+- https://github.com/WeekAhrin/traceql [High-performance static and LLVM IR behavioral analyzer for C++20/23/26 codebases to score programs against hardware locality, lock safety, and anti-cheat/EDR rules.]
 - https://github.com/ohmk1811/MobSentry [Evidence-first static analyzer for Android APK and iOS IPA with SSL pinning, root/jailbreak, and anti-instrumentation findings plus stack-aware bypass guidance and PDF reports]
 - https://github.com/brianwang/frida-android-audit [White-hat Frida and static toolkit auditing root, anti-debug, SSL pinning, and signature checks with evidence reports (OWASP MASTG L1–L3)]
 - https://github.com/xunyyds/litmus [Android tamper-detection benchmark with scored vectors for Frida, Xposed, Zygisk, repack, and emulator checks; reproducible JSON runs and blind-spot reporting]
