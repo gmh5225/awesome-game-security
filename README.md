@@ -1067,6 +1067,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/0liverFlow/CVE2PoC [Aggregate public PoCs/exploits for a CVE ID — GitHub, ExploitDB, Nuclei, Metasploit; CVSS/EPSS/CISA KEV; Docker labs, bug bounty write-ups, CVE↔CPE mapping; JSON/HTML reports]
 - https://github.com/Zierax/Grafana-Final-Scanner [Grafana scanner with public CVE checks, version fingerprinting, and config analysis for easier Grafana security testing]
 - https://github.com/mentebinaria/retoolkit [Reverse Engineer's Toolkit]
+- https://github.com/pjcampbe11/re-toolkit [Comprehensive reverse-engineering toolkit and local dashboard that leverages eBPF (ecapture) to trace plaintext TLS traffic and attribute connections back to function offsets under Ghidra/IDA.]
 - https://github.com/lilyco-42/rev-tools-setup [One-click Windows RE toolchain installer (Scoop) with Cheat Engine MCP setup and AI agent pitfalls guide]
 - https://github.com/thanhprty234/reverse-tools [Windows x64 RE toolkit and agent skill: LIEF/Capstone triage, fail-closed patch verify, PyGhidra, trace diffing, SLEIGH/Z3 MBA proofs, and VMP/Themida unpack pipelines]
 - https://github.com/SenjuWoo/reverse-this [One-click Windows RE/modkit workbench with version-pinned Ghidra, Unity/Unreal tooling, stable sandbox/bin shims, and CI]
@@ -1979,6 +1980,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 > Android Network Explorer
 - https://github.com/emanuele-f/PCAPdroid
 - https://github.com/DoranekoSystems/ebpf-analyzer [PacketProxy plugin with rooted Android x86_64 eBPF TCP/syscall capture, process attribution, and optional Frida native/Java stacks—no device proxy]
+- https://github.com/husoelrey/kernelsight [VPN-less Android firewall, speed limiter, and app traffic inspector for rooted devices running on GKI 6.6 eBPF (cgroup skb and tracepoints) without modifying system partitions.]
 - https://github.com/damanoreshkan-beep/rtl8852au-userspace [No-root userspace RTL8852AU Wi-Fi driver for Android with libusb monitor mode, channel hopping, and 802.11 frame injection]
 - https://github.com/zhizhuodemao/android_proxy_mcp [Android Proxy MCP — MCP-based HTTP/HTTPS capture & analysis for AI]
 
@@ -4661,6 +4663,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/rebroin111/KazyalCheat.roblox.visuals [A Lua cheat script for Block PVP on Roblox, compatible with executors like Delta, featuring AimLock, TriggerBot, ESP, hitboxes, and an in-game radar]
 - https://github.com/SynapticASYNC/Patchdonis [A Luau script proof-of-concept that disables the Adonis anti-cheat and its punishment capabilities in Roblox games.]
 - https://github.com/aa31728286-source/Roblox-AntiCheat-Research [Roblox server-first defensive framework with research and vulnerability reports covering flight, noclip, remote event validation, and aim observation]
+- https://github.com/Code-Leafy/Roblox-MCP [Attach your AI client to live Roblox executors using Model Context Protocol to decompile scripts, inspect remotes, and serialize game states with 99.9% bytecode recovery.]
 
 ## Anti Cheat
 > Guide
