@@ -1,4 +1,5 @@
 
+- 2026-12-20: Ingested description:WeekAhrin/traceql, created traceql entity, updated static-analysis concept and reverse-engineering overview
 - 2026-12-20: Ingested description:h2mCoreAi/FrameGlass, created frameglass entity, updated present-hook concept and graphics-api overview
 - 2026-12-20: Ingested description:thomas-feldmann/ant-wars-multi-hack, created ant-wars-multi-hack entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-20: Ingested readme:categories, refreshed README-categories overview, and updated Anti-Cheat and DirectX metrics to 1085 and 71 across compiled-wiki, resource-selection, and index.md

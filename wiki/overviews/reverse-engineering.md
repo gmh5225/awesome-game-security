@@ -27,7 +27,8 @@ sources:
   - wiki/sources/descriptions/0x000NULL__vicerpf.md
   - wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md
   - wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md
-updated: 2026-12-19
+  - wiki/sources/descriptions/WeekAhrin__traceql.md
+updated: 2026-12-20
 confidence: medium
 ---
 # Reverse Engineering
@@ -54,6 +55,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/x-b-hd-android-port | x-b-hd-android-port]]: An unofficial static recompilation port of the PC (x86) version of *X-Blades HD* to 64-bit Android (ARM64), demonstrating x86-to-ARM lifting with custom Python disasm/lifting tools, regcache optimizations, a custom C/C++ runtime replacing Windows subsystems, and D3D9-to-Vulkan translation. (source: wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md)
     *   [[entities/uprisingrecompiled | UprisingRecompiled]]: A self-bootstrapping ahead-of-time (AOT) static recompiler translating the Nintendo 3DS game *Kid Icarus: Uprising* to run natively on PC, Android, and Nintendo Switch via a custom ARM-to-x86/ARM64 compiler and Vulkan renderer. (source: wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md)
     *   [[entities/vicerpf | vicerpf]]: An OpenIV-style tool designed for extracting, searching, mounting, converting, and repacking GTA VI RPF9 archives, featuring archive table decryption/decompression, runtime executable key retrieval, and a C++ Xbox compatibility layer helper. (source: wiki/sources/descriptions/0x000NULL__vicerpf.md)
+    *   [[traceql]]: A static, LLVM IR, and runtime profiling and behavioral analysis framework for C++ applications that scores programs against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)
 *   **Educational Guides and Curricula:**
     *   [[entities/x64-game-hacking-guide]]: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
     *   [[entities/atari-hacking | Atari Hacking]]: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
