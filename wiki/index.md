@@ -74,7 +74,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Vanguard](concepts/vanguard.md)
 - [World-to-Screen](concepts/world-to-screen.md) — 3D view-matrix projection for ESP/aim FOV; client-state observation + graphics/composition defensive context
 - [Zygisk](concepts/zygisk.md) — Magisk zygote specialization hooks; early inject before Application.onCreate; standalone/ZygiskNext API loaders ([[rezygisk]], [[zygisk-next-next]], [[znnext]])
-- [AI](concepts/ai.md) — generative model pipelines (image-to-3D, sprite sheets), Model Context Protocol (MCP) server controls (Godot/Unreal), autonomous security research guardrails, disassembler assistants like [[ida-agent]], and the offensive-agent upgrade kit [[artex-arsenal-kit]]
+- [AI](concepts/ai.md) — generative model pipelines (image-to-3D, sprite sheets), Model Context Protocol (MCP) server controls (Godot/Unreal), autonomous security research guardrails, disassembler assistants like [[ida-agent]], the offensive-agent upgrade kit [[artex-arsenal-kit]], and agent anti-cheat hook [[redhand]]
 - [Compatibility Layer](concepts/compatibility-layer.md)
 - [Embedded Systems](concepts/embedded-systems.md)
 - [Firewall](concepts/firewall.md)
@@ -3885,6 +3885,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [registry-callbacks](entities/registry-callbacks.md) — registry-callback KM↔UM PoC for manually mapped drivers via jump gadget in legitimate module; memory R/W, protected patching, process-base lookup, heartbeat (0xGREG; Registry Callback)
 - [recompiler](entities/recompiler.md) — Xbox360→Windows executable porting (console emulator / Xbox RE)
 - [Red Alert 2 on Web](entities/redalert2.md) — RA2/YR RTS engine reimplementation (unit AI, buildings, resources, multiplayer, map rendering; Game Engine / source)
+- [Redhand](entities/redhand.md) — Anti-cheat stop hook, Model Context Protocol (MCP) server, and CLI for AI coding agents to prevent reward-hacking and secure agent-assisted workflows by running static detectors (crocs; Anti Cheat / Game Develop)
 - [RedTalaria](entities/red-talaria.md) — UE Hermes deep-link plugin (Blueprint nodes/assets/editor URLs; UE 5.3/4.27; team collaboration; Plugins:Unreal; cdpred)
 - [reddit-hacking-mcp](entities/reddit-hacking-mcp.md) — Ximeeek; TypeScript/Node MCP; curated hacking/RE subreddit catalog; topic routing for anti-cheat/game reversing/kernel; bounded Arctic Shift archive full-text search; no Reddit credentials; agent literature discovery (Cheat / community-knowledge)
 - [Reborn](entities/reborn.md) — Rust Fortnite cheat framework (web server / SQLite / Discord bot; modular crates)
