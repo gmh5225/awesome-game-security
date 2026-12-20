@@ -3795,6 +3795,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/hhhhhffd/_k0t1k-overlay [Cross-loader Minecraft Java in-game overlay via -javaagent: Byte Buddy LWJGL 2/3 hooks (OpenGL and Vulkan), no Minecraft class patches, 1.8 through 26.3+]
 - https://github.com/imoody1/No-Packs-Hacks [Fabric client mod for Minecraft Java 26.3 that screens server and manual resource packs for RCE, zip bombs, path traversal, and malicious fonts before load]
 - https://github.com/unleg1t/Yuri [Open-source 1.8.9 MCP hacked client with Watchdog/Polar/Grim bypass modules and bundled Java 8 runtime]
+- https://github.com/Buxingzhou/NeoRaven-B2.6-fixed-oldAndroid [Minecraft Forge 1.8.9 cheat mod (NeoRaven B2.6) with combat, movement, render, and utility modules]
 - https://github.com/adanainv3-creator/OxClient [Minecraft Bedrock/PE MITM cheat client with protocol relay, combat/movement modules, and ESP]
 - https://github.com/eksses/EAFE [Mineflayer elytra autopilot with vanilla physics, FSM navigation, and anti-cheat-aware Bézier flight paths]
 - https://github.com/WeiNaYongQ/OmniClutch [Fabric mod for automated elytra/fall clutch saves with configurable anti-cheat-aware timing]
