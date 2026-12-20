@@ -88,7 +88,8 @@ sources:
   - wiki/sources/descriptions/csgo228cheese-blip__AntiCheat.md
   - wiki/sources/descriptions/csgo228cheese-blip__AntiHide.md
   - wiki/sources/descriptions/TAC5-Studios__Elements-ShieldWall.md
-updated: 2026-12-19
+  - wiki/sources/descriptions/thomas-feldmann__ant-wars-multi-hack.md
+updated: 2026-12-20
 confidence: high
 ---
 
@@ -152,6 +153,8 @@ Spring Boot integrity backends such as [[gamerfield-backend]] (ArghadeepMisra; *
 Kafka streaming labs such as [[player-simulation]] (ArghadeepMisra; **Fairplay Telemetry**; Java simulator publishes high-rate match events with **seeded cheaters** and **ground-truth manifests**; replicated Kafka Streams hopping-window aimbot/speedhack rules emit **scored evidence**; optional verifier reconciles detector output and stream counts against simulator truth; exactly-once sequence-integrity exercises under failure—treat streaming flags as **measurement and calibration evidence**; pair with human review thresholds before mapping hop-window hits to enforcement ladders) complement desktop stream prototypes such as [[adaptive-anti-cheat-stream-processor]]. (source: wiki/sources/descriptions/ArghadeepMisra__player-simulation.md)
 
 Live-service triage pipelines such as [[aegis-log-sentinel]] (jeffreyesdavid; Python stdlib; SQLite ingest; **HMAC-SHA256** pseudonymization before external AI briefing; rule heuristics plus **Isolation Forest** behavioral scoring; severity-ranked trade-freeze/log-capture/**suspension recommendations**—routes ML hits to human review with **no auto-ban**; unittest-backed synthetic FP benches) rehearse privacy-preserving analyst workflows beside FPS SOC stacks such as [[aegis-ac-fps]]. (source: wiki/sources/descriptions/jeffreyesdavid__aegis-log-sentinel.md)
+
+For validating such server-side detection models and behavioral scoring pipelines, developers can deploy testing benchmarks like [[ant-wars-multi-hack]] (thomas-feldmann; official C++ test cheat for the multiplayer shooter *Ant Wars*) to simulate realistic, customizable client-side aimbot, trigger-bot, ESP overlays, and movement hacks in sandboxed environments without relying on third-party anti-cheat components. (source: wiki/sources/descriptions/thomas-feldmann__ant-wars-multi-hack.md)
 
 ## Related
 
