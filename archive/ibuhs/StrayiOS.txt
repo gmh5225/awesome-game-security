@@ -1,0 +1,1888 @@
+Project Path: arc_ibuhs_StrayiOS_i6uel6xi
+
+Source Tree:
+
+```txt
+arc_ibuhs_StrayiOS_i6uel6xi
+├── README.md
+├── assets
+│   └── banner.svg
+├── docs
+│   ├── BUILDING.md
+│   ├── CHEATS.md
+│   └── FIXES.md
+├── mods
+│   └── cheats
+│       └── 109D974E180A5AA1.txt
+├── patches
+│   ├── 0001-built-in-cheats.patch
+│   ├── 0002-shared-engine-fixes.patch
+│   └── 0003-stray-profile.patch
+├── third-party
+│   └── NX18-LICENSE
+└── tools
+    ├── build.sh
+    ├── setup.sh
+    ├── sign.sh
+    └── test.sh
+
+```
+
+`README.md`:
+
+```md
+<div align="center">
+
+<img src="assets/banner.svg" alt="StrayiOS: Stray, native on iPhone" width="100%">
+
+<br>
+
+[![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/Y5zKSrMETU)
+![Platform](https://img.shields.io/badge/platform-iOS%2027.2-black?logo=apple)
+![CPU](https://img.shields.io/badge/CPU-native%20ARM64-blue)
+![Graphics](https://img.shields.io/badge/graphics-Metal%204-orange)
+![iPhone Duo, warm](https://img.shields.io/badge/iPhone%20Duo%2C%20warm-58%20FPS-brightgreen)
+![iPhone Duo, hot](https://img.shields.io/badge/hot-30%20FPS-green)
+![Version](https://img.shields.io/badge/game-1.6.0-ff8a4c)
+
+**The Nintendo Switch version of Stray, as a native iPhone app.**<br>
+A lost cat, a neon city, 13 built-in cheats, and no emulated CPU.
+
+[Build it](docs/BUILDING.md) · [Cheats](docs/CHEATS.md) · [What was fixed](docs/FIXES.md) · [Discord](https://discord.gg/Y5zKSrMETU) · [Hogwarts Legacy](https://github.com/ibuhs/HogwartsiOS) · [Crysis Remastered](https://github.com/ibuhs/CrysisRemasterediOS) · [More native iOS ports](https://github.com/ibuhs/NativeiOSPorts)
+
+</div>
+
+---
+
+The Switch and the iPhone both run ARM64. [NX 18](https://github.com/kencalx/NX18) uses that: it rewrites the few instructions iOS refuses, stands in for the console's system, and draws the game with Metal. This repository adds three things for Stray: cheats that work in a signed app, a fix for the game closing itself during a slow load, and scripts that build it in two commands.
+
+> [!IMPORTANT]
+> **Bring your own copy of the game.** There is no game code, art, sound or key in this repository. You build the app on your Mac from the game and update you dumped from your own console. Don't share the app you build: it contains your copy of the game.
+
+## At a glance
+
+| | |
+| --- | --- |
+| 🐈 **Frame rate** | 60 FPS target; the engine holds 30 while the phone is hot. The Switch version is limited to 30 |
+| 🧪 **Cheats** | [13 of them](docs/CHEATS.md), in the in-game menu, all off at first |
+| ✨ **Shaders** | All 10,792 are translated on your Mac, not on the phone |
+| 🕹️ **Controls** | Game controllers, and NX 18's touch controls |
+| 💾 **Memory** | 3.3 GB at most in the session below |
+| 📦 **App size** | 4.3 GB |
+
+## Performance
+
+One session of 13 minutes on an iPhone Duo that was already hot when the game started. It did not crash:
+
+| Phone | Average |
+| --- | --- |
+| Hot, 9 minutes of play | **29.6 FPS** (the engine holds 30) |
+| Cooled down to warm, 1 full minute | **58.3 FPS** |
+
+When the phone gets **hot**, the engine drops to a steady 30 FPS. Once it has cooled down for a minute or two, the game goes back to 60 by itself: there is no need to restart it. The first minute, with the loading in it, averaged 23 FPS.
+
+On a Mac with an M5 Max, the game ran at 57 to 59 FPS.
+
+## What was fixed
+
+Each change is written up with its symptom, cause and test in **[docs/FIXES.md](docs/FIXES.md)**.
+
+| | Problem | Cause | Patch |
+| --- | --- | --- | --- |
+| 1 | The game closed while loading a save | Unreal Engine ends the game on purpose when a load takes too long | [0003](patches/0003-stray-profile.patch) |
+| 2 | Cheats don't work on iPhone | Signed code can't be changed while it runs | [0001](patches/0001-built-in-cheats.patch), [0003](patches/0003-stray-profile.patch) |
+| 3 | There were no cheats for this version | Nobody had published any for the Switch game | [0003](patches/0003-stray-profile.patch) |
+
+### The cheats, in short
+
+We found no Switch cheat codes for Stray, only trainers for the PC version. These 13 were made from the game's own code, with the PC trainers as the wish list: walk at double speed, slow the world down, jump farther, or stay invisible to the Zurks.
+
+Each one is a small switch that is put into the game's code **before** the app is signed. Off, the game runs its own instruction. On, it runs the cheat's. The in-game menu only flips the switch, which iOS allows.
+
+## Getting started
+
+**You need**
+
+- an Apple silicon Mac on macOS 27.2 or later, with Xcode 27.2 or 27.3, [Homebrew](https://brew.sh) and Python 3.12 or later
+- an iPhone 18 or later or an iPhone Duo, on iOS 27.2 or later (played on the Duo)
+- your own dump of the game, its **1.6.0** update, and your console's `prod.keys`
+- about 30 GB free on the Mac besides the game files, and 8 GB on the phone
+
+```sh
+brew install xcodegen zstd
+git clone https://github.com/ibuhs/StrayiOS.git
+cd StrayiOS
+
+# get NX 18 and apply the patches
+tools/setup.sh
+
+# build local/Stray.ipa
+tools/build.sh ~/Games/Stray ~/Games/prod.keys
+```
+
+Then sign and install it with your own Apple account. **[The build guide](docs/BUILDING.md)** has every step, the two entitlements the app needs, and what to do when something goes wrong.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Mac["On your Mac"]
+    A["Your game + 1.6.0 update"] --> B["Rewriter<br/>replaces what iOS refuses,<br/>adds the cheat switches"]
+    A --> C["Shader translator<br/>10,792 shaders to Metal"]
+    B --> D["Signed app"]
+    C --> D
+  end
+  subgraph Phone["On your iPhone"]
+    D --> E["The game's own ARM64 code"]
+    E --> F["System stand-in<br/>files, users, sound, input"]
+    E --> G["NVN graphics on Metal 4"]
+  end
+```
+
+| Part | Approach |
+| --- | --- |
+| **CPU** | The game's own machine code, run directly. Nothing is emulated and no JIT is needed |
+| **GPU** | The Switch's NVN graphics calls are carried out with Metal; shaders are translated ahead of time |
+| **System** | Reimplemented by NX 18: files, accounts, sound, input, fonts |
+| **Cheats** | Small switches built into the game's code before signing, flipped from the in-game menu |
+
+## In this repository
+
+| Path | What it is |
+| --- | --- |
+| [patches/](patches) | Three patches for NX 18, applied in order |
+| [tools/](tools) | `setup.sh`, `build.sh`, `sign.sh` and `test.sh` |
+| [mods/](mods) | The cheat list the app is built with |
+| [docs/BUILDING.md](docs/BUILDING.md) | From a new Mac to a cat on your phone |
+| [docs/CHEATS.md](docs/CHEATS.md) | What each cheat does and how it was checked |
+| [docs/FIXES.md](docs/FIXES.md) | Every change, its cause and its test |
+| `nx18/`, `local/` | The engine and your private builds. Ignored by git |
+
+## Community
+
+Questions, builds and other ports: **[join the Discord](https://discord.gg/Y5zKSrMETU)**. Found a bug, or a cheat that does nothing? Open an issue with your device, the chapter you were in, and the log from the in-game menu › **Share log**.
+
+## Credits
+
+- **[NX 18](https://github.com/kencalx/NX18)** by kencalx and contributors: the engine this port runs on.
+- **[NXNative](https://github.com/seedds/nxnative)** by seedds and contributors: the project NX 18 is built on, and the source of the Stray profile this port starts from, with its memory layout, shader rules and 60 FPS setting.
+
+## License
+
+The patches change NX 18, which is under the MIT License. They are offered under the same terms, and its [notice](third-party/NX18-LICENSE) is included.
+
+Stray belongs to BlueTwelve Studio and Annapurna Interactive. This is an unofficial fan project. It is not affiliated with or endorsed by BlueTwelve Studio, Annapurna Interactive, Nintendo or Apple.
+
+```
+
+`assets/banner.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Stray running natively on iPhone: a cat on a ledge above a neon city">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#12060f"/><stop offset=".55" stop-color="#4a0f1d"/><stop offset="1" stop-color="#b3322a"/></linearGradient>
+<linearGradient id="ink" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6ec"/><stop offset="1" stop-color="#ff9d5c"/></linearGradient>
+<linearGradient id="fade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#12060f" stop-opacity=".94"/><stop offset=".42" stop-color="#12060f" stop-opacity=".62"/><stop offset=".68" stop-color="#12060f" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffb37a" stop-opacity=".95"/><stop offset=".35" stop-color="#ff5a3c" stop-opacity=".55"/><stop offset="1" stop-color="#ff3b30" stop-opacity="0"/></radialGradient>
+<radialGradient id="lamp"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ff8a3c" stop-opacity="0"/></radialGradient>
+<radialGradient id="teal"><stop offset="0" stop-color="#4ff2d8" stop-opacity=".55"/><stop offset="1" stop-color="#4ff2d8" stop-opacity="0"/></radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4ff2d8"/><stop offset=".3" stop-color="#4ff2d8" stop-opacity="0"/><stop offset=".7" stop-color="#ff8a4c" stop-opacity="0"/><stop offset="1" stop-color="#ffb37a"/></linearGradient>
+<clipPath id="card"><rect width="1280" height="420" rx="24"/></clipPath>
+</defs><g clip-path="url(#card)"><rect width="1280" height="420" fill="url(#sky)"/><circle cx="955" cy="205" r="330" fill="url(#glow)"/>
+<rect x="-10" y="166" width="86" height="254" fill="#3a0f1c"/>
+<rect x="-2" y="220" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.64"/>
+<rect x="-2" y="262" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.53"/>
+<rect x="-2" y="283" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.73"/>
+<rect x="15" y="220" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.46"/>
+<rect x="15" y="262" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.55"/>
+<rect x="15" y="304" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.73"/>
+<rect x="32" y="325" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.59"/>
+<rect x="49" y="199" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.91"/>
+<rect x="49" y="220" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.94"/>
+<rect x="49" y="262" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.47"/>
+<rect x="49" y="346" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.80"/>
+<rect x="49" y="367" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.77"/>
+<rect x="49" y="388" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.83"/>
+<rect x="78" y="166" width="101" height="254" fill="#3a0f1c"/>
+<rect x="108" y="148" width="28" height="18" fill="#3a0f1c"/>
+<path d="M154 166v-34" stroke="#3a0f1c" stroke-width="3"/>
+<rect x="86" y="304" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.53"/>
+<rect x="103" y="199" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.48"/>
+<rect x="103" y="304" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.48"/>
+<rect x="103" y="346" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.57"/>
+<rect x="120" y="241" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.54"/>
+<rect x="120" y="325" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.91"/>
+<rect x="120" y="346" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.88"/>
+<rect x="137" y="178" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.66"/>
+<rect x="137" y="388" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.69"/>
+<rect x="154" y="283" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.60"/>
+<rect x="154" y="325" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.57"/>
+<rect x="154" y="367" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.43"/>
+<rect x="184" y="188" width="100" height="232" fill="#3a0f1c"/>
+<path d="M259 188v-34" stroke="#3a0f1c" stroke-width="3"/>
+<rect x="192" y="200" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.90"/>
+<rect x="192" y="284" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.73"/>
+<rect x="192" y="389" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.57"/>
+<rect x="209" y="200" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.79"/>
+<rect x="209" y="221" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.56"/>
+<rect x="226" y="263" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.42"/>
+<rect x="243" y="305" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.49"/>
+<rect x="260" y="221" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.44"/>
+<rect x="288" y="176" width="70" height="244" fill="#3a0f1c"/>
+<rect x="309" y="158" width="20" height="18" fill="#3a0f1c"/>
+<rect x="296" y="293" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.56"/>
+<rect x="296" y="335" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.92"/>
+<rect x="296" y="377" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.63"/>
+<rect x="330" y="335" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.49"/>
+<rect x="330" y="356" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.94"/>
+<rect x="330" y="377" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.73"/>
+<rect x="363" y="182" width="62" height="238" fill="#3a0f1c"/>
+<rect x="382" y="164" width="17" height="18" fill="#3a0f1c"/>
+<rect x="371" y="278" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.51"/>
+<rect x="388" y="257" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.58"/>
+<rect x="388" y="299" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.58"/>
+<rect x="429" y="196" width="92" height="224" fill="#3a0f1c"/>
+<path d="M498 196v-34" stroke="#3a0f1c" stroke-width="3"/>
+<rect x="437" y="229" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.40"/>
+<rect x="437" y="334" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.61"/>
+<rect x="437" y="355" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.55"/>
+<rect x="437" y="397" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.95"/>
+<rect x="471" y="250" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.86"/>
+<rect x="488" y="355" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.66"/>
+<rect x="505" y="271" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.63"/>
+<rect x="528" y="135" width="91" height="285" fill="#3a0f1c"/>
+<rect x="555" y="117" width="25" height="18" fill="#3a0f1c"/>
+<path d="M596 135v-34" stroke="#3a0f1c" stroke-width="3"/>
+<rect x="536" y="147" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.43"/>
+<rect x="536" y="189" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.44"/>
+<rect x="536" y="210" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.54"/>
+<rect x="536" y="273" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.70"/>
+<rect x="536" y="399" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.60"/>
+<rect x="553" y="168" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.87"/>
+<rect x="553" y="294" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.73"/>
+<rect x="553" y="336" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.54"/>
+<rect x="570" y="168" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.43"/>
+<rect x="570" y="189" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.41"/>
+<rect x="570" y="273" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.73"/>
+<rect x="570" y="315" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.76"/>
+<rect x="570" y="378" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.73"/>
+<rect x="587" y="231" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.72"/>
+<rect x="587" y="294" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.47"/>
+<rect x="587" y="378" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.43"/>
+<rect x="604" y="147" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.55"/>
+<rect x="604" y="252" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.37"/>
+<rect x="604" y="399" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.54"/>
+<rect x="620" y="185" width="109" height="235" fill="#3a0f1c"/>
+<rect x="628" y="239" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.94"/>
+<rect x="645" y="344" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.53"/>
+<rect x="645" y="365" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.94"/>
+<rect x="662" y="197" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.92"/>
+<rect x="679" y="239" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.41"/>
+<rect x="679" y="365" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.50"/>
+<rect x="696" y="344" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.75"/>
+<rect x="733" y="162" width="81" height="258" fill="#3a0f1c"/>
+<rect x="757" y="144" width="23" height="18" fill="#3a0f1c"/>
+<rect x="741" y="258" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.70"/>
+<rect x="741" y="342" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.80"/>
+<rect x="741" y="363" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.92"/>
+<rect x="741" y="384" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.61"/>
+<rect x="758" y="384" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.60"/>
+<rect x="775" y="174" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.56"/>
+<rect x="775" y="195" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.62"/>
+<rect x="792" y="216" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.82"/>
+<rect x="817" y="159" width="73" height="261" fill="#3a0f1c"/>
+<rect x="825" y="192" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.36"/>
+<rect x="825" y="234" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.41"/>
+<rect x="825" y="276" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.90"/>
+<rect x="825" y="297" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.73"/>
+<rect x="842" y="213" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.62"/>
+<rect x="842" y="360" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.74"/>
+<rect x="859" y="297" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.40"/>
+<rect x="859" y="318" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.69"/>
+<rect x="876" y="171" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.48"/>
+<rect x="876" y="213" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.65"/>
+<rect x="897" y="171" width="94" height="249" fill="#3a0f1c"/>
+<rect x="922" y="246" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.57"/>
+<rect x="922" y="288" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.69"/>
+<rect x="922" y="309" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.88"/>
+<rect x="922" y="351" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.38"/>
+<rect x="922" y="372" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.93"/>
+<rect x="939" y="204" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.53"/>
+<rect x="939" y="288" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.40"/>
+<rect x="939" y="330" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.84"/>
+<rect x="956" y="309" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.67"/>
+<rect x="997" y="113" width="84" height="307" fill="#3a0f1c"/>
+<rect x="1022" y="95" width="24" height="18" fill="#3a0f1c"/>
+<path d="M1060 113v-34" stroke="#3a0f1c" stroke-width="3"/>
+<rect x="1005" y="335" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.90"/>
+<rect x="1005" y="377" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.90"/>
+<rect x="1005" y="398" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.47"/>
+<rect x="1039" y="230" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.59"/>
+<rect x="1039" y="272" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.94"/>
+<rect x="1039" y="356" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.89"/>
+<rect x="1056" y="251" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.43"/>
+<rect x="1056" y="335" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.81"/>
+<rect x="1056" y="356" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.84"/>
+<rect x="1056" y="377" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.72"/>
+<rect x="1088" y="154" width="102" height="266" fill="#3a0f1c"/>
+<rect x="1119" y="136" width="29" height="18" fill="#3a0f1c"/>
+<rect x="1096" y="208" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.60"/>
+<rect x="1096" y="250" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.48"/>
+<rect x="1096" y="313" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.54"/>
+<rect x="1113" y="166" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.76"/>
+<rect x="1113" y="187" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.76"/>
+<rect x="1113" y="250" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.36"/>
+<rect x="1113" y="376" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.47"/>
+<rect x="1130" y="334" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.42"/>
+<rect x="1147" y="229" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.41"/>
+<rect x="1147" y="292" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.37"/>
+<rect x="1147" y="355" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.44"/>
+<rect x="1147" y="376" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.81"/>
+<rect x="1164" y="208" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.81"/>
+<rect x="1164" y="313" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.72"/>
+<rect x="1198" y="128" width="59" height="292" fill="#3a0f1c"/>
+<rect x="1216" y="110" width="17" height="18" fill="#3a0f1c"/>
+<path d="M1242 128v-34" stroke="#3a0f1c" stroke-width="3"/>
+<rect x="1206" y="161" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.47"/>
+<rect x="1206" y="224" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.45"/>
+<rect x="1206" y="350" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.47"/>
+<rect x="1223" y="203" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.47"/>
+<rect x="1223" y="224" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.64"/>
+<rect x="1223" y="287" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.51"/>
+<rect x="1240" y="161" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.45"/>
+<rect x="1240" y="245" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.52"/>
+<rect x="1240" y="350" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.84"/>
+<rect x="1267" y="134" width="66" height="286" fill="#3a0f1c"/>
+<rect x="1275" y="230" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.63"/>
+<rect x="1275" y="251" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.42"/>
+<rect x="1275" y="314" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.69"/>
+<rect x="1275" y="377" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.82"/>
+<rect x="1292" y="167" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.60"/>
+<rect x="1309" y="272" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.72"/>
+<rect x="-20" y="242" width="95" height="178" fill="#210914"/>
+<rect x="8" y="224" width="27" height="18" fill="#210914"/>
+<rect x="-12" y="296" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.68"/>
+<rect x="5" y="359" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.69"/>
+<rect x="22" y="254" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.42"/>
+<rect x="22" y="317" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.79"/>
+<rect x="22" y="338" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.39"/>
+<rect x="39" y="317" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.62"/>
+<rect x="39" y="380" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.88"/>
+<rect x="56" y="254" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.47"/>
+<rect x="56" y="338" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.47"/>
+<rect x="56" y="380" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.74"/>
+<rect x="79" y="220" width="120" height="200" fill="#210914"/>
+<rect x="87" y="232" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.60"/>
+<rect x="87" y="253" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.42"/>
+<rect x="87" y="295" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.65"/>
+<rect x="87" y="316" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.57"/>
+<rect x="104" y="232" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.89"/>
+<rect x="104" y="253" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.52"/>
+<rect x="104" y="295" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.61"/>
+<rect x="104" y="358" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.70"/>
+<rect x="121" y="274" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.50"/>
+<rect x="121" y="295" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.37"/>
+<rect x="121" y="337" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.72"/>
+<rect x="138" y="232" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.39"/>
+<rect x="138" y="253" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.54"/>
+<rect x="138" y="295" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.65"/>
+<rect x="155" y="232" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.42"/>
+<rect x="155" y="316" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.51"/>
+<rect x="172" y="232" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.71"/>
+<rect x="172" y="316" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.71"/>
+<rect x="210" y="188" width="113" height="232" fill="#210914"/>
+<rect x="244" y="170" width="32" height="18" fill="#210914"/>
+<rect x="218" y="263" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.38"/>
+<rect x="235" y="284" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.76"/>
+<rect x="235" y="347" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.63"/>
+<rect x="252" y="221" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.94"/>
+<rect x="252" y="242" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.66"/>
+<rect x="252" y="284" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.88"/>
+<rect x="252" y="305" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.68"/>
+<rect x="269" y="263" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.68"/>
+<rect x="269" y="284" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.40"/>
+<rect x="269" y="305" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.55"/>
+<rect x="269" y="368" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.70"/>
+<rect x="286" y="305" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.91"/>
+<rect x="286" y="326" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.82"/>
+<rect x="286" y="347" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.50"/>
+<rect x="303" y="347" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.47"/>
+<rect x="303" y="389" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.57"/>
+<rect x="327" y="251" width="82" height="169" fill="#210914"/>
+<rect x="352" y="233" width="23" height="18" fill="#210914"/>
+<path d="M388 251v-34" stroke="#210914" stroke-width="3"/>
+<rect x="335" y="326" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.38"/>
+<rect x="335" y="389" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.78"/>
+<rect x="352" y="284" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.85"/>
+<rect x="352" y="368" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.75"/>
+<rect x="369" y="305" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.71"/>
+<rect x="369" y="326" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.60"/>
+<rect x="416" y="202" width="131" height="218" fill="#210914"/>
+<rect x="455" y="184" width="37" height="18" fill="#210914"/>
+<rect x="424" y="214" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.57"/>
+<rect x="424" y="256" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.80"/>
+<rect x="424" y="298" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.75"/>
+<rect x="424" y="319" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.68"/>
+<rect x="424" y="361" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.49"/>
+<rect x="441" y="214" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.42"/>
+<rect x="441" y="298" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.48"/>
+<rect x="441" y="340" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.56"/>
+<rect x="458" y="298" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.54"/>
+<rect x="458" y="361" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.90"/>
+<rect x="458" y="382" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.65"/>
+<rect x="475" y="277" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.37"/>
+<rect x="475" y="340" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.74"/>
+<rect x="492" y="235" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.81"/>
+<rect x="492" y="340" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.88"/>
+<rect x="509" y="214" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.76"/>
+<rect x="509" y="235" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.57"/>
+<rect x="509" y="277" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.51"/>
+<rect x="509" y="298" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.49"/>
+<rect x="509" y="319" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.94"/>
+<rect x="509" y="340" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.65"/>
+<rect x="558" y="205" width="130" height="215" fill="#210914"/>
+<rect x="566" y="217" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.76"/>
+<rect x="566" y="259" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.52"/>
+<rect x="566" y="322" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.57"/>
+<rect x="583" y="385" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.87"/>
+<rect x="600" y="238" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.59"/>
+<rect x="600" y="301" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.57"/>
+<rect x="600" y="343" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.86"/>
+<rect x="617" y="322" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.72"/>
+<rect x="617" y="343" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.93"/>
+<rect x="634" y="259" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.60"/>
+<rect x="634" y="364" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.87"/>
+<rect x="634" y="385" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.79"/>
+<rect x="651" y="238" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.89"/>
+<rect x="651" y="301" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.54"/>
+<rect x="651" y="364" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.78"/>
+<rect x="668" y="217" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.58"/>
+<rect x="668" y="301" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.85"/>
+<rect x="690" y="187" width="121" height="233" fill="#210914"/>
+<rect x="726" y="169" width="34" height="18" fill="#210914"/>
+<path d="M781 187v-34" stroke="#210914" stroke-width="3"/>
+<rect x="698" y="199" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.51"/>
+<rect x="698" y="220" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.47"/>
+<rect x="698" y="283" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.89"/>
+<rect x="698" y="325" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.55"/>
+<rect x="698" y="346" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.94"/>
+<rect x="698" y="388" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.83"/>
+<rect x="715" y="220" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.72"/>
+<rect x="715" y="262" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.91"/>
+<rect x="715" y="388" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.92"/>
+<rect x="732" y="241" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.80"/>
+<rect x="732" y="304" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.39"/>
+<rect x="732" y="367" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.83"/>
+<rect x="749" y="304" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.59"/>
+<rect x="749" y="346" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.36"/>
+<rect x="749" y="388" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.78"/>
+<rect x="766" y="220" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.73"/>
+<rect x="766" y="283" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.71"/>
+<rect x="766" y="304" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.79"/>
+<rect x="766" y="325" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.68"/>
+<rect x="766" y="367" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.44"/>
+<rect x="783" y="199" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.36"/>
+<rect x="783" y="325" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.54"/>
+<rect x="783" y="367" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.61"/>
+<rect x="814" y="245" width="143" height="175" fill="#210914"/>
+<rect x="822" y="278" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.92"/>
+<rect x="822" y="320" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.67"/>
+<rect x="822" y="341" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.90"/>
+<rect x="822" y="362" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.72"/>
+<rect x="839" y="341" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.61"/>
+<rect x="856" y="320" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.67"/>
+<rect x="856" y="362" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.71"/>
+<rect x="873" y="257" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.55"/>
+<rect x="873" y="278" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.54"/>
+<rect x="873" y="383" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.42"/>
+<rect x="890" y="257" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.85"/>
+<rect x="890" y="341" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.78"/>
+<rect x="890" y="362" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.62"/>
+<rect x="907" y="278" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.93"/>
+<rect x="907" y="299" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.68"/>
+<rect x="907" y="362" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.86"/>
+<rect x="924" y="320" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.46"/>
+<rect x="941" y="257" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.42"/>
+<rect x="941" y="278" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.37"/>
+<rect x="941" y="362" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.67"/>
+<rect x="968" y="256" width="105" height="164" fill="#210914"/>
+<path d="M1047 256v-34" stroke="#210914" stroke-width="3"/>
+<rect x="976" y="268" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.77"/>
+<rect x="976" y="352" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.46"/>
+<rect x="976" y="373" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.63"/>
+<rect x="976" y="394" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.51"/>
+<rect x="993" y="331" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.76"/>
+<rect x="1010" y="289" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.60"/>
+<rect x="1027" y="310" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.42"/>
+<rect x="1027" y="331" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.92"/>
+<rect x="1027" y="352" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.49"/>
+<rect x="1027" y="394" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.71"/>
+<rect x="1044" y="289" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.55"/>
+<rect x="1044" y="352" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.75"/>
+<rect x="1044" y="373" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.57"/>
+<rect x="1086" y="234" width="112" height="186" fill="#210914"/>
+<rect x="1120" y="216" width="31" height="18" fill="#210914"/>
+<path d="M1170 234v-34" stroke="#210914" stroke-width="3"/>
+<rect x="1094" y="330" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.40"/>
+<rect x="1111" y="330" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.63"/>
+<rect x="1145" y="288" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.74"/>
+<rect x="1162" y="288" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.35"/>
+<rect x="1179" y="330" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.87"/>
+<rect x="1179" y="393" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.60"/>
+<rect x="1206" y="199" width="148" height="221" fill="#210914"/>
+<path d="M1317 199v-34" stroke="#210914" stroke-width="3"/>
+<rect x="1214" y="253" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.43"/>
+<rect x="1214" y="274" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.54"/>
+<rect x="1214" y="316" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.60"/>
+<rect x="1214" y="337" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.70"/>
+<rect x="1214" y="358" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.63"/>
+<rect x="1231" y="211" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.44"/>
+<rect x="1231" y="379" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.83"/>
+<rect x="1248" y="211" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.44"/>
+<rect x="1248" y="253" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.65"/>
+<rect x="1248" y="379" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.51"/>
+<rect x="1265" y="211" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.55"/>
+<rect x="1282" y="211" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.50"/>
+<rect x="1282" y="358" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.39"/>
+<rect x="1299" y="253" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.78"/>
+<rect x="1299" y="274" width="8" height="11" rx="1" fill="#4ff2d8" opacity="0.64"/>
+<rect x="1299" y="295" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.64"/>
+<rect x="1299" y="316" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.71"/>
+<rect x="1299" y="337" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.56"/>
+<rect x="1299" y="358" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.77"/>
+<rect x="1316" y="211" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.38"/>
+<rect x="1316" y="232" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.66"/>
+<rect x="1316" y="274" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.48"/>
+<rect x="1333" y="211" width="8" height="11" rx="1" fill="#ffc27a" opacity="0.76"/>
+<rect x="1333" y="232" width="8" height="11" rx="1" fill="#ff8a4c" opacity="0.85"/>
+<rect x="1333" y="358" width="8" height="11" rx="1" fill="#ff5a3c" opacity="0.38"/>
+<rect x="742" y="150" width="26" height="118" rx="5" fill="#12060f" stroke="#4ff2d8" stroke-width="2.5"/>
+<circle cx="755" cy="168" r="5" fill="none" stroke="#4ff2d8" stroke-width="2.5"/>
+<path d="M749 185h12M755 185v10" stroke="#4ff2d8" stroke-width="2.5"/>
+<path d="M749 215l6 -9l6 9" fill="none" stroke="#4ff2d8" stroke-width="2.5"/>
+<circle cx="755" cy="231" r="5" fill="none" stroke="#4ff2d8" stroke-width="2.5"/>
+<path d="M749 248h12M755 248v10" stroke="#4ff2d8" stroke-width="2.5"/>
+<rect x="1168" y="120" width="26" height="140" rx="5" fill="#12060f" stroke="#ff5a3c" stroke-width="2.5"/>
+<circle cx="1181" cy="138" r="5" fill="none" stroke="#ff5a3c" stroke-width="2.5"/>
+<path d="M1175 155h12M1181 155v10" stroke="#ff5a3c" stroke-width="2.5"/>
+<path d="M1175 185l6 -9l6 9" fill="none" stroke="#ff5a3c" stroke-width="2.5"/>
+<circle cx="1181" cy="201" r="5" fill="none" stroke="#ff5a3c" stroke-width="2.5"/>
+<path d="M1175 218h12M1181 218v10" stroke="#ff5a3c" stroke-width="2.5"/>
+<path d="M1175 248l6 -9l6 9" fill="none" stroke="#ff5a3c" stroke-width="2.5"/>
+<rect x="1236" y="190" width="26" height="96" rx="5" fill="#12060f" stroke="#ffc27a" stroke-width="2.5"/>
+<circle cx="1249" cy="208" r="5" fill="none" stroke="#ffc27a" stroke-width="2.5"/>
+<path d="M1243 225h12M1249 225v10" stroke="#ffc27a" stroke-width="2.5"/>
+<path d="M1243 255l6 -9l6 9" fill="none" stroke="#ffc27a" stroke-width="2.5"/>
+<circle cx="1249" cy="271" r="5" fill="none" stroke="#ffc27a" stroke-width="2.5"/>
+<circle cx="755" cy="205" r="95" fill="url(#teal)"/>
+<path d="M560 60Q925 140 1290 40" fill="none" stroke="#12060f" stroke-width="3"/>
+<circle cx="648" cy="95" r="34" fill="url(#lamp)"/><path d="M648 77v8" stroke="#12060f" stroke-width="2"/><ellipse cx="648" cy="96" rx="9" ry="11" fill="#ff7a3c"/><path d="M642 86h12M642 106h12" stroke="#12060f" stroke-width="3"/>
+<circle cx="779" cy="110" r="34" fill="url(#lamp)"/><path d="M779 92v8" stroke="#12060f" stroke-width="2"/><ellipse cx="779" cy="111" rx="9" ry="11" fill="#ff7a3c"/><path d="M773 101h12M773 121h12" stroke="#12060f" stroke-width="3"/>
+<circle cx="1086" cy="100" r="34" fill="url(#lamp)"/><path d="M1086 82v8" stroke="#12060f" stroke-width="2"/><ellipse cx="1086" cy="101" rx="9" ry="11" fill="#ff7a3c"/><path d="M1080 91h12M1080 111h12" stroke="#12060f" stroke-width="3"/>
+<circle cx="1202" cy="79" r="34" fill="url(#lamp)"/><path d="M1202 61v8" stroke="#12060f" stroke-width="2"/><ellipse cx="1202" cy="80" rx="9" ry="11" fill="#ff7a3c"/><path d="M1196 70h12M1196 90h12" stroke="#12060f" stroke-width="3"/>
+<path d="M640 20Q965 135 1290 110" fill="none" stroke="#12060f" stroke-width="3"/>
+<circle cx="770" cy="78" r="34" fill="url(#lamp)"/><path d="M770 60v8" stroke="#12060f" stroke-width="2"/><ellipse cx="770" cy="79" rx="9" ry="11" fill="#ff7a3c"/><path d="M764 69h12M764 89h12" stroke="#12060f" stroke-width="3"/>
+<circle cx="1180" cy="132" r="34" fill="url(#lamp)"/><path d="M1180 114v8" stroke="#12060f" stroke-width="2"/><ellipse cx="1180" cy="133" rx="9" ry="11" fill="#ff7a3c"/><path d="M1174 123h12M1174 143h12" stroke="#12060f" stroke-width="3"/>
+<circle cx="1258" cy="130" r="34" fill="url(#lamp)"/><path d="M1258 112v8" stroke="#12060f" stroke-width="2"/><ellipse cx="1258" cy="131" rx="9" ry="11" fill="#ff7a3c"/><path d="M1252 121h12M1252 141h12" stroke="#12060f" stroke-width="3"/>
+<rect x="0" y="372" width="1290" height="60" fill="#0c040a"/><rect x="0" y="368" width="1290" height="7" fill="#1d0a14"/><path d="M0 368H1290" stroke="#ff8a4c" stroke-width="1.5" opacity=".7"/>
+<path d="M1012 350C1052 366 1092 352 1096 318C1099 292 1078 280 1066 292C1058 301 1068 311 1075 306" fill="none" stroke="#0c040a" stroke-width="20" stroke-linecap="round"/><path d="M1012 350C1052 366 1092 352 1096 318C1099 292 1078 280 1066 292C1058 301 1068 311 1075 306" fill="none" stroke="#ff9d5c" stroke-width="1.5" opacity=".55" transform="translate(9 -5)"/>
+<path d="M905 222C884 244 872 284 870 324C869 346 872 362 880 371H1032C1041 360 1043 344 1040 324C1036 284 1024 244 1003 222Z" fill="#0c040a"/><path d="M905 222C884 244 872 284 870 324C869 346 872 362 880 371H1032C1041 360 1043 344 1040 324C1036 284 1024 244 1003 222Z" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+<path d="M897 168L889 104C888 97 894 95 899 99L932 127C946 122 966 122 979 127L1012 99C1017 95 1023 97 1022 104L1014 168C1016 180 1014 192 1008 202C998 220 978 230 955.500 230C933 230 913 220 903 202C897 192 895 180 897 168Z" fill="#0c040a"/><path d="M897 168L889 104C888 97 894 95 899 99L932 127C946 122 966 122 979 127L1012 99C1017 95 1023 97 1022 104L1014 168C1016 180 1014 192 1008 202C998 220 978 230 955.500 230C933 230 913 220 903 202C897 192 895 180 897 168Z" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+<path d="M898 112L903 146L922 130ZM1013 112L1008 146L989 130Z" fill="#5a1a22"/>
+<path d="M930 371C926 340 928 310 936 292M981 371C985 340 983 310 975 292M955.500 371V330" stroke="#2a0d18" stroke-width="3" fill="none" stroke-linecap="round"/>
+<ellipse cx="930" cy="172" rx="13" ry="11" fill="#b7f25a"/><ellipse cx="930" cy="172" rx="4" ry="10" fill="#0c040a"/><circle cx="934" cy="167" r="2.5" fill="#fff"/>
+<ellipse cx="981" cy="172" rx="13" ry="11" fill="#b7f25a"/><ellipse cx="981" cy="172" rx="4" ry="10" fill="#0c040a"/><circle cx="985" cy="167" r="2.5" fill="#fff"/>
+<path d="M949 193h13l-6.500 7Z" fill="#c8584c"/><path d="M955.500 200v5M955.500 205q-6 6 -12 2M955.500 205q6 6 12 2" stroke="#7a2c2c" stroke-width="2" fill="none" stroke-linecap="round"/>
+<path d="M925 196L872 186M925 201L870 204M927 206L876 222M986 196L1039 186M986 201L1041 204M984 206L1035 222" stroke="#ffe2c9" stroke-width="1.4" opacity=".75" stroke-linecap="round"/>
+<path d="M915 226Q955 246 996 226" stroke="#1f5f5a" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="955.500" cy="240" r="17" fill="url(#teal)"/><circle cx="955.500" cy="240" r="5" fill="#4ff2d8"/>
+<path d="M701 174l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.31"/>
+<path d="M1191 349l-4.6 21" stroke="#ffe2d2" stroke-width="1.1" opacity="0.17"/>
+<path d="M1119 2l-4.8 22" stroke="#ffe2d2" stroke-width="1.1" opacity="0.31"/>
+<path d="M988 171l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.28"/>
+<path d="M636 88l-4.6 21" stroke="#ffe2d2" stroke-width="1.1" opacity="0.14"/>
+<path d="M1261 384l-2.4 11" stroke="#ffe2d2" stroke-width="1.1" opacity="0.22"/>
+<path d="M1018 346l-3.3 15" stroke="#ffe2d2" stroke-width="1.1" opacity="0.33"/>
+<path d="M1015 163l-4.4 20" stroke="#ffe2d2" stroke-width="1.1" opacity="0.31"/>
+<path d="M678 182l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.34"/>
+<path d="M675 359l-2.2 10" stroke="#ffe2d2" stroke-width="1.1" opacity="0.22"/>
+<path d="M1267 334l-3.7 17" stroke="#ffe2d2" stroke-width="1.1" opacity="0.15"/>
+<path d="M776 49l-3.3 15" stroke="#ffe2d2" stroke-width="1.1" opacity="0.20"/>
+<path d="M703 63l-2.4 11" stroke="#ffe2d2" stroke-width="1.1" opacity="0.35"/>
+<path d="M1043 208l-2.0 9" stroke="#ffe2d2" stroke-width="1.1" opacity="0.35"/>
+<path d="M946 102l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.30"/>
+<path d="M1066 252l-3.3 15" stroke="#ffe2d2" stroke-width="1.1" opacity="0.30"/>
+<path d="M957 261l-4.6 21" stroke="#ffe2d2" stroke-width="1.1" opacity="0.25"/>
+<path d="M1122 380l-4.8 22" stroke="#ffe2d2" stroke-width="1.1" opacity="0.16"/>
+<path d="M1159 165l-2.6 12" stroke="#ffe2d2" stroke-width="1.1" opacity="0.12"/>
+<path d="M727 333l-3.1 14" stroke="#ffe2d2" stroke-width="1.1" opacity="0.22"/>
+<path d="M1092 350l-3.3 15" stroke="#ffe2d2" stroke-width="1.1" opacity="0.24"/>
+<path d="M1162 236l-3.1 14" stroke="#ffe2d2" stroke-width="1.1" opacity="0.32"/>
+<path d="M711 246l-4.4 20" stroke="#ffe2d2" stroke-width="1.1" opacity="0.37"/>
+<path d="M895 46l-4.4 20" stroke="#ffe2d2" stroke-width="1.1" opacity="0.25"/>
+<path d="M1207 133l-3.1 14" stroke="#ffe2d2" stroke-width="1.1" opacity="0.31"/>
+<path d="M1148 23l-2.9 13" stroke="#ffe2d2" stroke-width="1.1" opacity="0.36"/>
+<path d="M820 193l-2.6 12" stroke="#ffe2d2" stroke-width="1.1" opacity="0.31"/>
+<path d="M1003 316l-2.2 10" stroke="#ffe2d2" stroke-width="1.1" opacity="0.27"/>
+<path d="M983 271l-3.5 16" stroke="#ffe2d2" stroke-width="1.1" opacity="0.22"/>
+<path d="M680 118l-2.4 11" stroke="#ffe2d2" stroke-width="1.1" opacity="0.32"/>
+<path d="M664 347l-2.9 13" stroke="#ffe2d2" stroke-width="1.1" opacity="0.25"/>
+<path d="M713 17l-4.4 20" stroke="#ffe2d2" stroke-width="1.1" opacity="0.21"/>
+<path d="M723 282l-3.5 16" stroke="#ffe2d2" stroke-width="1.1" opacity="0.21"/>
+<path d="M715 228l-4.6 21" stroke="#ffe2d2" stroke-width="1.1" opacity="0.21"/>
+<path d="M869 50l-2.6 12" stroke="#ffe2d2" stroke-width="1.1" opacity="0.32"/>
+<path d="M783 102l-4.8 22" stroke="#ffe2d2" stroke-width="1.1" opacity="0.26"/>
+<path d="M1184 176l-2.2 10" stroke="#ffe2d2" stroke-width="1.1" opacity="0.16"/>
+<path d="M754 298l-2.4 11" stroke="#ffe2d2" stroke-width="1.1" opacity="0.35"/>
+<path d="M937 352l-3.1 14" stroke="#ffe2d2" stroke-width="1.1" opacity="0.21"/>
+<path d="M857 311l-4.8 22" stroke="#ffe2d2" stroke-width="1.1" opacity="0.34"/>
+<path d="M831 56l-2.6 12" stroke="#ffe2d2" stroke-width="1.1" opacity="0.21"/>
+<path d="M736 275l-2.9 13" stroke="#ffe2d2" stroke-width="1.1" opacity="0.29"/>
+<path d="M853 129l-3.7 17" stroke="#ffe2d2" stroke-width="1.1" opacity="0.15"/>
+<path d="M1056 38l-2.9 13" stroke="#ffe2d2" stroke-width="1.1" opacity="0.13"/>
+<path d="M844 260l-2.4 11" stroke="#ffe2d2" stroke-width="1.1" opacity="0.35"/>
+<path d="M723 278l-4.8 22" stroke="#ffe2d2" stroke-width="1.1" opacity="0.15"/>
+<path d="M651 278l-4.6 21" stroke="#ffe2d2" stroke-width="1.1" opacity="0.31"/>
+<path d="M1107 384l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.30"/>
+<path d="M1163 326l-2.9 13" stroke="#ffe2d2" stroke-width="1.1" opacity="0.20"/>
+<path d="M997 185l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.32"/>
+<path d="M799 246l-3.5 16" stroke="#ffe2d2" stroke-width="1.1" opacity="0.30"/>
+<path d="M913 373l-2.6 12" stroke="#ffe2d2" stroke-width="1.1" opacity="0.37"/>
+<path d="M1077 138l-4.0 18" stroke="#ffe2d2" stroke-width="1.1" opacity="0.31"/>
+<path d="M797 38l-3.7 17" stroke="#ffe2d2" stroke-width="1.1" opacity="0.15"/>
+<path d="M1232 380l-2.2 10" stroke="#ffe2d2" stroke-width="1.1" opacity="0.20"/>
+<path d="M562 52l-4.0 18" stroke="#ffe2d2" stroke-width="1.1" opacity="0.37"/>
+<path d="M759 188l-2.9 13" stroke="#ffe2d2" stroke-width="1.1" opacity="0.21"/>
+<path d="M704 31l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.29"/>
+<path d="M704 15l-3.3 15" stroke="#ffe2d2" stroke-width="1.1" opacity="0.27"/>
+<path d="M1261 266l-3.7 17" stroke="#ffe2d2" stroke-width="1.1" opacity="0.14"/>
+<path d="M1099 347l-2.4 11" stroke="#ffe2d2" stroke-width="1.1" opacity="0.14"/>
+<path d="M1271 181l-4.0 18" stroke="#ffe2d2" stroke-width="1.1" opacity="0.25"/>
+<path d="M762 360l-2.2 10" stroke="#ffe2d2" stroke-width="1.1" opacity="0.23"/>
+<path d="M1057 98l-2.2 10" stroke="#ffe2d2" stroke-width="1.1" opacity="0.30"/>
+<path d="M590 285l-3.7 17" stroke="#ffe2d2" stroke-width="1.1" opacity="0.14"/>
+<path d="M867 131l-3.1 14" stroke="#ffe2d2" stroke-width="1.1" opacity="0.18"/>
+<path d="M839 77l-3.7 17" stroke="#ffe2d2" stroke-width="1.1" opacity="0.37"/>
+<path d="M718 218l-4.6 21" stroke="#ffe2d2" stroke-width="1.1" opacity="0.13"/>
+<path d="M1061 302l-4.2 19" stroke="#ffe2d2" stroke-width="1.1" opacity="0.27"/>
+<path d="M1187 161l-2.4 11" stroke="#ffe2d2" stroke-width="1.1" opacity="0.14"/>
+<rect width="1280" height="420" fill="url(#fade)"/>
+<text x="64" y="112" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="5" fill="#ff9d5c">NATIVE ON iPHONE</text><text x="56" y="222" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="118" font-weight="800" letter-spacing="10" fill="url(#ink)">STRAY</text>
+<rect x="64" y="268" width="186" height="34" rx="17" fill="#fff" fill-opacity=".09" stroke="#ff9d5c" stroke-opacity=".55"/><text x="157.0" y="290" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#fff1e4">ARM64, no emulation</text>
+<rect x="262" y="268" width="84" height="34" rx="17" fill="#fff" fill-opacity=".09" stroke="#ff9d5c" stroke-opacity=".55"/><text x="304.0" y="290" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#fff1e4">Metal 4</text>
+<rect x="358" y="268" width="124" height="34" rx="17" fill="#fff" fill-opacity=".09" stroke="#ff9d5c" stroke-opacity=".55"/><text x="420.0" y="290" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#fff1e4">Up to 60 FPS</text>
+<rect x="494" y="268" width="100" height="34" rx="17" fill="#fff" fill-opacity=".09" stroke="#ff9d5c" stroke-opacity=".55"/><text x="544.0" y="290" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#fff1e4">13 cheats</text>
+</g></svg>
+```
+
+`docs/BUILDING.md`:
+
+```md
+# Building StrayiOS
+
+From your own game files to an app on your iPhone. On an M5 Max that was busy with other work, a first build took 23 minutes. A Mac with fewer cores takes longer.
+
+## What you need
+
+| | |
+| --- | --- |
+| **Mac** | Apple silicon, macOS 27.2 or later, about 30 GB free besides the game files |
+| **Xcode** | 27.2 or 27.3, with its iOS platform (Xcode › Settings › Components) |
+| **Tools** | [Homebrew](https://brew.sh), Python 3.12 or later |
+| **iPhone** | iPhone 18 or later or iPhone Duo, iOS 27.2 or later, about 8 GB free, Developer Mode on |
+| **Game** | Stray for Switch, title ID `010075101EF84000`, from your own console |
+| **Update** | Version **1.6.0** (`v131072`). The profile and the cheats are for this version |
+| **Keys** | `prod.keys` from your own console |
+
+`.xci`, `.nsp` and `.nsz` files all work. Put the game and its update in one folder with nothing else in it.
+
+## 1. Get the tools
+
+```sh
+sudo xcode-select -s /Applications/Xcode.app
+xcodebuild -downloadComponent MetalToolchain
+brew install xcodegen zstd
+
+git clone https://github.com/ibuhs/StrayiOS.git
+cd StrayiOS
+tools/setup.sh
+```
+
+`setup.sh` downloads NX 18 into `nx18/` at commit `dacdcda0`, applies the three patches, and makes a Python environment inside that folder. If your `python3` is older than 3.12, name a newer one: `PYTHON=/opt/homebrew/bin/python3 tools/setup.sh`.
+
+`tools/test.sh` runs the engine tests for this port's changes. It takes about seven minutes and needs no game files.
+
+## 2. Build
+
+```sh
+tools/build.sh ~/Games/Stray ~/Games/prod.keys
+```
+
+The result is `local/Stray.ipa`, 4.3 GB and not signed. The [cheats](CHEATS.md) are in it, all off. Put `NO_CHEATS=1` in front of the command to leave their list out.
+
+For an iPad with an M3 or later, add `ipad` at the end. Only the iPhone build has been played.
+
+## 3. Sign and install
+
+The app needs two entitlements, because the game uses more memory and address space than iOS gives an app by default:
+
+- **Increased Memory Limit**
+- **Extended Virtual Addressing**
+
+With a paid Apple Developer account, make an App ID with both, then a development profile for it and your phone:
+
+```sh
+IDENTITY="Apple Development: Your Name" \
+PROFILE=~/Downloads/stray.mobileprovision \
+BUNDLE_ID=com.example.stray \
+DEVICE=<id from: xcrun devicectl list devices> \
+tools/sign.sh
+```
+
+Leave `DEVICE` out to sign without installing. Use a cable if you can: it is faster than Wi-Fi. Delete `local/signed` afterwards to get the space back.
+
+With AltStore, SideStore or another sideloading tool, use the IPA as it is and see NX 18's notes on the [Increased Memory Limit](https://github.com/kencalx/NX18#increased-memory-limit).
+
+## 4. Play
+
+Open the in-game menu › **Cheats** for the [cheats](CHEATS.md). The touch controls have the full Switch layout: the left stick walks, the right stick moves the camera, and **B** jumps when the game shows the prompt.
+
+## Testing on a Mac
+
+```sh
+tools/build.sh ~/Games/Stray ~/Games/prod.keys mac
+```
+
+It prints the command that starts the game in a window. Don't run the Mac version while an iPhone build of the game is going.
+
+## When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| `setup.sh` stops at a patch | Delete the `nx18` folder and run it again. The patches fit commit `dacdcda0` only |
+| The build stops and names the Metal compiler | Select Xcode 27.2 or 27.3 with `xcode-select`, and install the Metal toolchain (step 1) |
+| iOS closes the game | An entitlement is missing. Check the profile for both from step 3 |
+| It runs at 30 FPS | The phone is hot. It goes back to 60 by itself after cooling down ([why](FIXES.md#frame-rate-and-heat)) |
+| A cheat does nothing | Check that the game is 1.6.0. [Some cheats](CHEATS.md#how-they-were-checked) matter only in later chapters |
+| `No space left on device` while signing | Unpacking needs about 6 GB beside the IPA. Delete `local/signed` from an earlier try |
+
+Still stuck? **[Ask on Discord](https://discord.gg/Y5zKSrMETU)**.
+
+```
+
+`docs/CHEATS.md`:
+
+```md
+# Cheats
+
+13 cheats are built into the app, all off at first. Open the in-game menu › **Cheats** and turn on what you want.
+
+| Health | |
+| --- | --- |
+| God Mode | Turns on a switch the developers left in the game: the cat takes no damage |
+| No Fall Death | A long fall no longer counts as deadly |
+
+| Zurks and Sentinels | |
+| --- | --- |
+| Zurks Can't See You | A swarm doesn't notice you from any distance |
+| Sentinels Can't See You | The drones look straight through you |
+| Shake Zurks Off Instantly | One press of the button is enough |
+| Zurks Don't Slow You | Run at full speed with Zurks hanging on |
+| Defluxor Never Overheats | B-12's light weapon can stay on |
+
+| Movement | |
+| --- | --- |
+| Longer and Higher Jumps | The game offers you jumps from farther away |
+| Cat Speed x1.5 | |
+| Cat Speed x2 | |
+
+| Game speed | |
+| --- | --- |
+| Game Speed x0.5 | Slow motion |
+| Game Speed x1.5 | |
+| Game Speed x2 | |
+
+Use one **Cat Speed** and one **Game Speed** at a time. If two are on, the one higher in the list wins.
+
+Jump is **B** on the Switch layout. Stray only offers a jump while the cat is moving, with the cheat as without it.
+
+## How they were checked
+
+**In the game, on a Mac.** The numbers were read from the running game:
+
+| Cheat | Result |
+| --- | --- |
+| Cat Speed x1.5 and x2 | About 210 and 305 units a second, against 103 to 154 without. Back to normal when switched off |
+| Game Speed x0.5, x1.5 and x2 | The game's clock ran at 0.51, 1.5 and 1.99 times real time |
+| Longer and Higher Jumps | A pipe jump was offered 20 to 70 units earlier, and landed. The gain at that spot was small |
+
+**Instruction by instruction.** Every place where a cheat touches the game's code was also run in an emulator, off and on. Off, the result is exactly the game's own. For **No Fall Death**, the **Zurk** and **Sentinel** cheats and **Defluxor Never Overheats** this is the only check, because they matter in later chapters than the one tested. **God Mode** is a plain setting: it was seen to switch on, but nothing in that chapter can hurt the cat.
+
+If one of them does nothing in your game, please [open an issue](https://github.com/ibuhs/StrayiOS/issues) and name the chapter.
+
+## Why they work on an iPhone
+
+A cheat file normally overwrites the game's instructions, which iOS forbids. Here the choice is already in the game's code, and the cheat only flips a switch that it reads. [How it's done](FIXES.md#2-cheats-in-signed-code).
+
+They are for version **1.6.0** only. To build without the list, put `NO_CHEATS=1` in front of `tools/build.sh`. The switches then stay off and the game runs its own instructions.
+
+```
+
+`docs/FIXES.md`:
+
+```md
+# How Stray was brought to the iPhone
+
+What each problem looked like, why it happened, what changed, and how that was checked. The changes are in [patches/](../patches), made against [NX 18](https://github.com/kencalx/NX18) commit `dacdcda0` (its `x3-preview` branch).
+
+| | |
+| --- | --- |
+| Game | Stray, `010075101EF84000`, update 1.6.0 (`v131072`) |
+| Engine | Unreal Engine 4.27.2, with NVN graphics |
+| Starting point | NX 18 already had a profile for this exact version, taken from [NXNative](https://github.com/seedds/nxnative). It had been tried on a Mac up to the first playable scene |
+
+**Contents:** [1 The game closed itself](#1-the-game-closed-itself-while-loading) · [2 Cheats](#2-cheats-in-signed-code) · [3 Finding the cheats](#3-finding-the-cheats) · [4 Shared fixes](#4-fixes-shared-with-other-games) · [Frame rate and heat](#frame-rate-and-heat)
+
+## 1. The game closed itself while loading
+
+- **Symptom:** on a Mac that was busy with other work, **Continue** showed the loading screen and then the app was gone. The log names a write to address 3, on a thread called `FHeartBeatThread`.
+- **Cause:** this is not a crash by accident. Unreal has a thread that watches the others. When one of them makes no progress for a while, it ends the game on purpose by writing to a forbidden address. A slow load looks the same to it as a frozen game.
+- **Fix:** the game is started with `-nothreadtimeout`, Unreal's own option to turn that watch off. It is one line in the game's profile.
+- **Checked by:** loading the same save again. It stood still for over a minute, and then the level appeared.
+- **Patch:** [0003](../patches/0003-stray-profile.patch)
+
+## 2. Cheats in signed code
+
+- **Problem:** most cheats replace instructions of the game. iOS doesn't let a signed app change its own code while it runs.
+- **Fix:** the change is made before signing. Each of 14 places in the game jumps to a small piece of code that looks at a switch: off, it runs the game's own instruction; on, the cheat's. The in-game menu sets the switches, which are plain data.
+- **Checked by:** running all 14 places of the finished build in an emulator, off and on, and comparing the results. `t_cheats` covers the switches.
+- **Patches:** [0001](../patches/0001-built-in-cheats.patch) for the engine, [0003](../patches/0003-stray-profile.patch) for the 14 places
+
+## 3. Finding the cheats
+
+We found no cheat codes for the Switch version anywhere, so the list of the PC trainers served as a guide and the places were found in the game itself.
+
+- **Unreal keeps names.** The game's reflection data lists its classes and their fields by name, such as `m_deadlyFallDistance` or `m_jumpCapacityCurve`. From a field's position, the code that reads it can be found.
+- **Why not a normal cheat file?** Those follow pointers through the console's memory. NX 18 gives Unreal's objects memory of the iPhone's own, where a cheat file may not write. That is why 12 of the 13 cheats are switches in the code. The thirteenth, God Mode, sets `g.DisableDamage`, a variable the developers left in.
+- **Cat Speed has to undo itself.** The cheat changes the cat's own time factor, and nothing in the game sets that back. Without care, the cat would stay fast after the cheat was turned off. So the switch puts the factor back to 1 itself.
+
+What each one does, and what was seen in the game: [CHEATS.md](CHEATS.md).
+
+## 4. Fixes shared with other games
+
+Patch [0002](../patches/0002-shared-engine-fixes.patch) and a part of 0001 carry engine fixes from [HogwartsiOS](https://github.com/ibuhs/HogwartsiOS): clear Opus voices, and no white flashes from pixels outside a lowered view or from leftover data in new textures. Stray was not seen to need them, but the app was built and played with them. The patch also lets the in-game menu's SwiftUI code build when a compiler plug-in can't be found.
+
+## Frame rate and heat
+
+The game's own limit is 30 FPS. NX 18 lifts it to 60 through two settings of Unreal: the fixed frame rate and the number of screen refreshes per picture.
+
+On a hot phone NX 18 sets both back to 30, and returns to 60 after the phone has stayed cooler for a while. In the session we measured, the phone was hot at launch. Seven minutes in it had cooled to warm, and the game went up to 58.3 FPS on average over the next full minute. When it got hot again, it went back to a steady 30.
+
+```
+
+`mods/cheats/109D974E180A5AA1.txt`:
+
+```txt
+[--SectionStart:Health--]
+
+[God Mode]
+01000000 0513F144 00000001
+
+[No Fall Death]
+04000000 066E0100 00000001
+
+[--SectionEnd:Health--]
+
+[--SectionStart:Zurks and Sentinels--]
+
+[Zurks Can't See You]
+04000000 066E0104 00000001
+
+[Sentinels Can't See You]
+04000000 066E0108 00000001
+
+[Shake Zurks Off Instantly]
+04000000 066E010C 00000001
+
+[Zurks Don't Slow You]
+04000000 066E0110 00000001
+
+[Defluxor Never Overheats]
+04000000 066E0114 00000001
+
+[--SectionEnd:Zurks and Sentinels--]
+
+[--SectionStart:Movement--]
+
+[Longer and Higher Jumps]
+04000000 066E0118 00000001
+
+[Cat Speed x1.5]
+04000000 066E011C 00000001
+
+[Cat Speed x2]
+04000000 066E0120 00000001
+
+[--SectionEnd:Movement--]
+
+[--SectionStart:Game Speed--]
+
+[Game Speed x0.5]
+04000000 066E0124 00000001
+
+[Game Speed x1.5]
+04000000 066E0128 00000001
+
+[Game Speed x2]
+04000000 066E012C 00000001
+
+[--SectionEnd:Game Speed--]
+
+```
+
+`patches/0001-built-in-cheats.patch`:
+
+```patch
+diff --git a/dm/host/dm.h b/dm/host/dm.h
+index de51e4ab..92b5594b 100644
+--- a/dm/host/dm.h
++++ b/dm/host/dm.h
+@@ -135,6 +135,8 @@ typedef struct {
+     uint32_t unity_qs_idx, unity_qs_arr, unity_qs_size, unity_qs_vsync;   // [obj + arr] + (int32)[obj + idx] * size + vsync; 0 = none
+     uint64_t fps_state_off;    // frame step state page (patch_nso.py FRAME_STEP: Tears of the Kingdom 1.4.3 and Breath of the Wild 1.9.0 main); 0 = none
+     uint64_t switch_state_off; // a switch page in its place for a main without a frame step (SWITCH_STATE_OFF: game switches and the interval floor only); 0 = none
++    uint64_t cheat_sw_off;     // the built-in cheats' words on that page (CHEAT_SW_OFF / CHEAT_SW_N, patch_nso.py ctx.cheat_switches; hle_cheats.c), an image offset; 0 = none
++    uint32_t cheat_sw_n;
+     uint32_t interval_floor;   // the interval floor's word in that page (INTERVAL_FLOOR, patch_nso.py "Interval floor"; hle_nvn.c interval_floor_tick); 0 = none
+     uint32_t step_max;         // the largest step the frame step stubs give the game (the fixups table's STEP_MAX, patch_nso.py ctx.step_max); 0 = FSTEP_MAX (upstream 1e3fd031)
+     int fstep_t120;            // the frame step stub takes its step in ticks of 1/120 s (the FRAME_STEP_120 capability: state +0x38 120, and 40 fps; upstream 5fc927d5e)
+diff --git a/dm/host/hle_cheats.c b/dm/host/hle_cheats.c
+index fc674210..14a55e65 100644
+--- a/dm/host/hle_cheats.c
++++ b/dm/host/hle_cheats.c
+@@ -643,6 +643,21 @@ static int changed_hit(uint64_t off, uint64_t len) {
+ //     signed code, which can never be made writable
+ // Data is written through the alias too when there is one, else directly (those pages are read + write). The checks
+ // run in a dry run too (main_write_check, before the description), so the preview says the write would stop the cheat
++// The game's built-in cheats (patch_nso.py ctx.cheat_switches: Hogwarts Legacy): u32 words on main's switch page that stubs in the signed code read, so a code cheat runs on an iPhone
++// too. A cheat file writes them by address. A write only notes the value; the pass's end stores the words (sw_commit), 0 in each one no running cheat wrote, so a cheat that is
++// turned off, or whose button is let go, puts the game's own instruction back without a restore entry
++static uint32_t g_sw_next[256], g_sw_cur[256];
++static int sw_index(uint64_t addr, uint64_t len) {   // the word a write names, -1: not one of them
++    uint64_t off = addr - ((uint64_t)(uintptr_t)g_main_mod->base + g_main_mod->cheat_sw_off);
++    return g_main_mod->cheat_sw_n && off < 4ull * g_main_mod->cheat_sw_n && off % 4 == 0 && len == 4 ? (int)(off / 4) : -1;
++}
++static void sw_commit(void) {   // under g_lock
++    if (!g_main_mod || !g_main_mod->cheat_sw_n) return;
++    _Atomic uint32_t *w = (_Atomic uint32_t *)(void *)(g_main_mod->base + g_main_mod->cheat_sw_off);
++    for (uint32_t i = 0; i < g_main_mod->cheat_sw_n && i < 256; i++)
++        if (g_sw_next[i] != g_sw_cur[i]) { atomic_store_explicit(&w[i], g_sw_next[i], memory_order_release); g_sw_cur[i] = g_sw_next[i]; }
++    memset(g_sw_next, 0, sizeof g_sw_next);
++}
+ static uint64_t main_rx_end(void) { static long pg; if (!pg) pg = getpagesize(); return (g_main_mod->text_end + pg - 1) & ~(uint64_t)(pg - 1); }
+ static int main_write_check(cheat_t *c, uint64_t addr, uint64_t len) {
+     module_t *m = g_main_mod; uint64_t off = addr - (uint64_t)(uintptr_t)m->base;
+@@ -711,7 +726,11 @@ static void value_text(const cheat_t *c, unsigned width, uint64_t v, char *out,
+ // logged as the cheat VM computes it (region base + rel + offset register), which is what the player reads in the cheat
+ // file's own terms. In a dry run the write is described (where, the value there now, the new value) instead
+ static void cheat_write(cheat_t *c, uint64_t addr, uint64_t len, uint64_t val) {
+-    where_t w;
++    where_t w; int sw = sw_index(addr, len);
++    if (sw >= 0) {
++        if (g_dry) { dry_line("built-in switch %d: %u -> %u", sw, g_sw_cur[sw], (uint32_t)val); g_dry_writes++; } else g_sw_next[sw] = (uint32_t)val;
++        return;
++    }
+     if (where_get(addr, len, &w)) { cheat_fail(c, "write", addr, "not mapped"); return; }
+     if (w.kind == WH_MODULE) {   // another module: only what the loader mapped writable (loader.c map_image). Refused: the
+                                  // code and read-only data before data_off (read + execute), the key page (read-only), and the
+@@ -1092,9 +1111,9 @@ static void note_settle(cheat_t *c) {
+ // operation or another pass runs is simply skipped (the next frame / tick applies again). The master switch stops
+ // everything; safe mode holds the masters back too; a "set" cheat turns itself off after its pass
+ static void cheats_pass(void) {
+-    if (!atomic_load(&g_active) || !atomic_load(&g_master)) return;
++    if (!atomic_load(&g_active)) return;
+     if (pthread_mutex_trylock(&g_lock)) return;
+-    if (!atomic_load(&g_master)) { pthread_mutex_unlock(&g_lock); return; }   // switched off while this pass waited for the lock
++    if (!atomic_load(&g_master)) { sw_commit(); pthread_mutex_unlock(&g_lock); return; }   // switched off while this pass waited for the lock
+     int fired = 0, ran = 0;
+     g_held = dm_cheats_keys();
+     memset(g_reg, 0, sizeof g_reg); memset(g_saved, 0, sizeof g_saved);   // the reference's once-per-pass ResetState (the loop tops: per cheat, in vm_run)
+@@ -1106,6 +1125,7 @@ static void cheats_pass(void) {
+         note_settle(c);
+         if ((c->once || c->restore_once) && half) { c->on = 0; c->restore_once = 0; fired = 1; }
+     }
++    sw_commit();
+     if (ran) g_keyold = g_held;
+     if (fired) states_save();   // the file writes themselves leave on the files queue: the presenting thread never waits for the disk
+     pthread_mutex_unlock(&g_lock);
+@@ -1862,6 +1882,7 @@ static void load_all(void) {
+     g_junk = g_junk_line = g_glued = 0; g_carried[0] = 0; g_version[0] = 0; g_meta_src[0] = 0;
+     memset(g_static, 0, sizeof g_static);   // the reference clears its static registers when it loads cheats
+     atomic_store(&g_active, 0);
++    sw_commit();   // no cheat of the old list keeps a built-in switch on
+     profile_version();
+     sources_scan();
+     char dirs[3][1024]; int nd = scan_dirs(dirs);
+diff --git a/dm/host/hle_hid.c b/dm/host/hle_hid.c
+index ab5c88e4..a01f191b 100644
+--- a/dm/host/hle_hid.c
++++ b/dm/host/hle_hid.c
+@@ -789,7 +789,7 @@ static void fill_(NpadState *s, uint32_t id, uint32_t style) {
+ // input source of this host reports them
+ uint64_t dm_cheats_keys(void) {
+     uint64_t b = 0; int32_t a[4] = {0};
+-    b |= atomic_load_explicit(&g_btn, memory_order_relaxed);
++    b |= atomic_load_explicit(&g_btn, memory_order_relaxed) | atomic_load_explicit(&g_sc_btn, memory_order_relaxed);   // the scripted presses too (DM_KEYS, DM_CTL)
+     for (int p = 0; p < DM_PLAYERS; p++) {
+         b |= atomic_load_explicit(&g_pad_btn[p], memory_order_relaxed);
+         uint64_t v = atomic_load_explicit(&g_pad_axes[p], memory_order_relaxed); for (int i = 0; i < 4; i++) a[i] = pick(a[i], ax(v, i));
+diff --git a/dm/host/loader.c b/dm/host/loader.c
+index c4a5a281..72ba6b2b 100644
+--- a/dm/host/loader.c
++++ b/dm/host/loader.c
+@@ -525,6 +525,8 @@ static void read_layout(module_t *m, const char *dir) {
+         else if (!strcmp(key, "DATA_OFF")) m->data_off = v;
+         else if (!strcmp(key, "FPS_STATE_OFF")) m->fps_state_off = v;
+         else if (!strcmp(key, "SWITCH_STATE_OFF")) m->switch_state_off = v;   // a switch page: game switches and the interval floor of a main without a frame step (patch_nso.py SW_WANT)
++        else if (!strcmp(key, "CHEAT_SW_OFF")) m->cheat_sw_off = v;   // the built-in cheats' words on that page (patch_nso.py ctx.cheat_switches)
++        else if (!strcmp(key, "CHEAT_SW_N")) m->cheat_sw_n = (uint32_t)v;
+         else if (!strcmp(key, "INTERVAL_FLOOR")) m->interval_floor = (uint32_t)v;   // the interval floor's word in the state or switch page (patch_nso.py "Interval floor"; hle_nvn.c)
+         else if (!strcmp(key, "RENDER_SCALE")) m->render_scale_max = (uint32_t)v;
+         else if (!strcmp(key, "STEP_MAX")) m->step_max = (uint32_t)v;
+@@ -806,6 +808,8 @@ static void install_switch_page(module_t *m) {
+     for (int k = 0; k < m->n_state_env; k++)
+         if (m->state_env[k].off > m->size - m->switch_state_off || m->size - m->switch_state_off - m->state_env[k].off < 4)
+             die("%s: game switch %s past the switch page", m->name, m->state_env[k].name);
++    if (m->cheat_sw_n && (m->cheat_sw_off < m->switch_state_off || (m->cheat_sw_off & 3) || m->cheat_sw_n > 256 || !mod_span_ok(m, m->cheat_sw_off, 4ull * m->cheat_sw_n)))
++        die("%s: built-in cheat switches outside the switch page", m->name);
+     uint8_t *p = m->base + m->switch_state_off;
+     if (!strcmp(m->name, "main")) {
+         g_env_page = p; g_fps_mod = m->name; g_env_mod = m; g_env_warned = 0;
+@@ -961,6 +965,15 @@ static unsigned relr_apply(module_t *m, uint64_t relr, uint64_t relrsz, uint64_t
+     return n;
+ }
+ 
++// Names a module binds to its own definition even when an earlier module exports the same one: libopus's internals, which the SDK leaves without its nncodecLibopus_ prefix. A game whose main
++// carries another libopus exports them too, with other layouts or number formats. Bound in load order, sdk's software decoder, which stands in for the console's hardware one (hle_codec.c),
++// read main's. EA SPORTS FC 24 (a newer libopus, silk_NLSF_CB_WB 0x48 bytes against 0x40): every voice in Opus's SILK and hybrid modes mirrored in frequency, a loud hiss, reproduced bit for
++// bit by running sdk's decoder with main's tables. Hogwarts Legacy (Unreal's floating-point libopus, eMeans 25 floats against 25 bytes): dialogue quiet and muffled. The console binds them
++// the same way but never runs that code: hwopus decodes there
++static int keeps_own_def(const char *name) {
++    return !strncmp(name, "silk_", 5) || !strcmp(name, "eMeans") || !strcmp(name, "tf_select_table") || !strcmp(name, "_celt_autocorr") || !strcmp(name, "_celt_lpc");
++}
++
+ // The address a symbol relocation of module m binds to, as Horizon's rtld would with the modules loaded now (forced take-over, then the loaded modules in load order, then HLE / stub).
+ // *other: the module's own definition was taken over by an earlier module's; *weak0: an undefined weak symbol nothing defines, bound to 0
+ static uint64_t bind_sym(module_t *m, const Elf64_Sym *s, int *other, int *weak0) {
+@@ -971,7 +984,7 @@ static uint64_t bind_sym(module_t *m, const Elf64_Sym *s, int *other, int *weak0
+     // so blocks from main's new were freed by sdk's libc++ string code into the SDK heap, and CentralHeap::Free reported NotNMallocPtr
+     if (!v && s->st_shndx) {
+         uint64_t self = (uint64_t)m->base + s->st_value;
+-        v = ELF64_ST_BIND(s->st_info) == STB_LOCAL || ELF64_ST_VISIBILITY(s->st_other) != STV_DEFAULT ? self : resolve_sym(m, m->strtab + s->st_name);
++        v = ELF64_ST_BIND(s->st_info) == STB_LOCAL || ELF64_ST_VISIBILITY(s->st_other) != STV_DEFAULT || keeps_own_def(m->strtab + s->st_name) ? self : resolve_sym(m, m->strtab + s->st_name);
+         if (!v) v = self;
+         *other = v != self;
+     }
+@@ -1519,6 +1532,11 @@ static void undo_alias_cuts(module_t *m) {
+         LOG("%s: %d cuts for a small alias region kept (DM_KEEP_ALIAS_CUTS=%s)", m->name, m->n_alias_cut, keep);
+         return;
+     }
++#if defined(DM_GAME_MEM_39BIT) && DM_GAME_MEM_39BIT
++    // the alias region is made smaller when the guest block is reserved (hle_svc.c reserve_below_2_39), after this
++    LOG("%s: %d cuts for a small alias region kept (mem_39bit keeps the guest block below 2^39)", m->name, m->n_alias_cut);
++    return;
++#endif
+     size_t a = dm_alias_size();
+     if (a < DM_SWITCH_ALIAS) {
+         LOG("%s: %d cuts for a small alias region kept (alias region %#zx, needs %#llx to restore)", m->name, m->n_alias_cut, a, (unsigned long long)DM_SWITCH_ALIAS);
+diff --git a/dm/host/tests/t_cheats.c b/dm/host/tests/t_cheats.c
+index 50a5f7ae..5b3670ae 100644
+--- a/dm/host/tests/t_cheats.c
++++ b/dm/host/tests/t_cheats.c
+@@ -687,6 +687,20 @@ int main(void) {
+     load_all();
+     CHECK(strstr(dm_cheats_report(), "1 cheats over 0x100 words") != NULL, "the report names a cheat over Atmosphère's 0x100 words");
+ 
++    // ---- built-in cheats (patch_nso.py ctx.cheat_switches): words past the key page that only these writes reach, cleared by the pass after a cheat stops writing them ----
++    { module_t keep = *m; m->key_page_off = 0x8000; m->cheat_sw_off = 0xC100; m->cheat_sw_n = 3; held = 0;
++      fresh("builtin", "[A]\n04000000 0000C100 00000001\n[B (hold)]\n80000002\n04000000 0000C104 00000001\n20000000\n[Past]\n04000000 0000C10C 00000001\n"); load_all();
++      uint8_t *alias = g_alias; g_alias = NULL;   // as on the iPhone: no writable copy of the code
++      on_and_pass(at("A", 0)); CHECK(rd32(0xC100) == 1 && !rd32(0xC104) && !g_cheat[at("A", 0)].dead, "a built-in cheat's word is set without a writable alias");
++      on_and_pass(at("B (hold)", 0)); CHECK(rd32(0xC100) == 1 && !rd32(0xC104), "a built-in cheat on a button waits for it");
++      held = 2; cheats_pass(); CHECK(rd32(0xC104) == 1, "and runs while it is held"); held = 0; cheats_pass(); CHECK(!rd32(0xC104) && rd32(0xC100) == 1, "letting go clears its word only");
++      char line[256]; dm_cheat_preview(at("A", 0), line, sizeof line); CHECK(strstr(line, "built-in switch 0") && rd32(0xC100) == 1, "the dry run names the switch and changes nothing");
++      dm_cheats_master_set(0); cheats_pass(); CHECK(!rd32(0xC100), "the master switch clears them all"); dm_cheats_master_set(1); cheats_pass(); CHECK(rd32(0xC100) == 1, "and brings them back");
++      dm_cheat_toggle(at("A", 0)); cheats_pass(); CHECK(!rd32(0xC100), "turning a built-in cheat off clears its word: the game's own instruction runs again");
++      on_and_pass(at("Past", 0)); CHECK(!rd32(0xC10C) && g_cheat[at("Past", 0)].dead, "a word past the declared ones stays refused");
++      on_and_pass(at("A", 0)); rm("1111111111111111.txt"); load_all(); CHECK(!rd32(0xC100), "a reload without the file clears them"); g_alias = alias; *m = keep;
++      fresh("afterbuiltin", "[Idle]\n20000000\n"); load_all(); }   // the idle thread below needs a file with a cheat in it
++
+     // ---- last, since the idle thread's passes would mix with the test's own: a pause (no present for more than 250 ms) still gets its passes at ~60 Hz ----
+     for (int k = 0; k < 300000; k++) (void)now_ns();   // the test's clock 300 ms on, with no present
+     { unsigned k0 = atomic_load(&key_reads); real_sleep_ms(600); unsigned n = atomic_load(&key_reads) - k0;
+diff --git a/dm/tools/docs_patches.py b/dm/tools/docs_patches.py
+index a11b05a2..88516585 100644
+--- a/dm/tools/docs_patches.py
++++ b/dm/tools/docs_patches.py
+@@ -315,7 +315,7 @@ def frame_step_sites(fn, base=0, others=(), found=None):   # (offset, reason) of
+     def emit(w): pos[0] += 4
+     at = {label: OTHER_BASE + i * 0x1000000 for i, label in enumerate(others)}
+     ctx = types.SimpleNamespace(here=lambda: pos[0], emit=emit, site=lambda off, orig: None, put=lambda off, words, why: puts.append((off, why)), state=0x9000000, render_scale=0, step_max=0, base=base,
+-                                others=at, found=found, capabilities=set(), address=lambda off, lo_off=None: 0, unity_target=0x100000)
++                                others=at, found=found, capabilities=set(), address=lambda off, lo_off=None: 0, unity_target=0x100000, cheat_switches=lambda off, n, page: None)
+     fn(ctx)
+     in_others = {label: sorted((off - a, why) for off, why in puts if a <= off < a + 0x1000000) for label, a in at.items()}
+     return sorted((off, why) for off, why in puts if off < OTHER_BASE), ctx.render_scale, in_others, sorted(ctx.capabilities)
+diff --git a/dm/tools/patch_nso.py b/dm/tools/patch_nso.py
+index 6f9b9fe8..351fa655 100644
+--- a/dm/tools/patch_nso.py
++++ b/dm/tools/patch_nso.py
+@@ -2577,6 +2577,13 @@ STEP_MAX = 0   # n = the stubs give the game steps of at most n vsyncs (ctx.step
+ RENDER_SCALE = 0   # n = the build has a render-scale stub (state +0x10) that takes scales up to n: the fixups table says so (RENDER_SCALE n), the loader holds DM_RENDER_SCALE to it and the launcher offers the setting up to it (dm/games/settings.tsv)
+ LIVE_SCALE = 0   # 1 = its render-scale stubs also read the host's live factor at state +0x14 (ctx.live_scale): the fixups table says so (LIVE_SCALE 1), and the host sets the heat ladder's resolution rungs and the GPU clock rescue there (hle_nvn.c scale_set)
+ FS_CAPABILITIES = set()   # capabilities the frame step stubs declare (ctx.capabilities)
++CHEAT_SW = None   # (offset on the switch page, count): the words of the game's built-in cheats (ctx.cheat_switches), which the host's cheat engine alone writes (hle_cheats.c)
++def cheat_switches(off, n, page):   # page: the switch page the game's cheat file writes to
++    global CHEAT_SW
++    assert page == (FS_STATE_OFF or SW_STATE_OFF), f'cheat switches: the cheat file writes to a page at {page:#x}, the page is at {FS_STATE_OFF or SW_STATE_OFF:#x}'
++    assert (FS_STATE_OFF or SW_STATE_OFF) and CHEAT_SW is None and off % 4 == 0 and off >= 0x100 and 0 < n <= 256 and off + 4 * n <= 0xff0, f'cheat switches: {n} words at state +{off:#x}'
++    assert not any(off <= o < off + 4 * n for o, *_ in FS_ENV.values()), 'cheat switches overlap a game switch'
++    CHEAT_SW = off, n
+ FS_ENV = {}   # name -> (state offset, default, lo, hi): the profile switches the frame step stubs read (ctx.env; loader.c state_env)
+ SW_STATE_OFF = 0   # the switch page (SW_WANT above), when the main has no frame step state page
+ INTERVAL_FLOOR_WORD = 0xf8   # the interval floor's u32 in the state page, written by the host (hle_nvn.c interval_floor_tick)
+@@ -2707,7 +2714,7 @@ if BUILD_ID in STUBS:
+     st = types.SimpleNamespace(here=here, emit=emit, site=lambda off, orig: stub_site(off, orig, 'stub'),
+                                put=lambda off, words, why: stub_put(off, words, why, 'stub'),
+                                address=lambda off, lo_off=None: stub_address(off, 'stub', lo_off),
+-                               state=FS_STATE_OFF or SW_STATE_OFF, env=fs_env, area=use_area,
++                               state=FS_STATE_OFF or SW_STATE_OFF, env=fs_env, cheat_switches=cheat_switches, area=use_area,
+                                base=0, others={}, found=None, fps_ready=False,
+                                unity_qs=UNITY_FPS.get('qs'), unity_target=UNITY_FPS.get('target'), ue_cvars=UE_CVARS,
+                                render_scale=RENDER_SCALE, capabilities=FS_CAPABILITIES,
+@@ -2723,7 +2730,7 @@ elif STUB_MATCHES:
+         st = types.SimpleNamespace(here=here, emit=emit, site=lambda off, orig: stub_site(off, orig, 'stub'),
+                                    put=lambda off, words, why: stub_put(off, words, why + ' [function match]', 'stub'),
+                                    address=lambda off, lo_off=None: stub_address(off, 'stub', lo_off),
+-                                   state=FS_STATE_OFF or SW_STATE_OFF, env=fs_env, area=use_area,
++                                   state=FS_STATE_OFF or SW_STATE_OFF, env=fs_env, cheat_switches=cheat_switches, area=use_area,
+                                    base=base, others=others, found=found, fps_ready=False,
+                                    unity_qs=UNITY_FPS.get('qs'), unity_target=UNITY_FPS.get('target'), ue_cvars=UE_CVARS,
+                                    render_scale=RENDER_SCALE, capabilities=FS_CAPABILITIES,
+@@ -2738,7 +2745,7 @@ for rule, base, others, found in SHARED_STUB_MATCHES:
+     st = types.SimpleNamespace(here=here, emit=emit, site=lambda off, orig: stub_site(off, orig, 'stub'),
+                                put=lambda off, words, why: stub_put(off, words, why + ' [function match]', 'stub'),
+                                address=lambda off, lo_off=None: stub_address(off, 'stub', lo_off),
+-                               state=FS_STATE_OFF or SW_STATE_OFF, env=fs_env, area=use_area,
++                               state=FS_STATE_OFF or SW_STATE_OFF, env=fs_env, cheat_switches=cheat_switches, area=use_area,
+                                base=base, others=others, found=found, fps_ready=False,
+                                unity_qs=UNITY_FPS.get('qs'), unity_target=UNITY_FPS.get('target'), ue_cvars=UE_CVARS,
+                                orig_words=lambda off, n: list(struct.unpack_from(f'<{n}I', ORIG_TEXT, off)))
+@@ -3304,7 +3311,8 @@ with open(P('fixups.tsv'), 'w') as f:
+     if TWO: f.write(f'# BACK_OFF\t{BACK_OFF:#x}\n# BACK_LEN\t{BACK_LEN:#x}\n')   # the back patch area (TWO): its offset in the image, and its length, the last bytes of the file
+     for k in KEY_INDEX: f.write(f'# KEY_{k}_IDX\t{KEY_INDEX[k]}\n')
+     if FS_STATE_OFF: f.write(f'# FPS_STATE_OFF\t{FS_STATE_OFF:#x}\n')   # frame step state page (FRAME_STEP): the loader writes the target fps there
+-    elif SW_STATE_OFF and (FS_ENV or INTERVAL_FLOOR): f.write(f'# SWITCH_STATE_OFF\t{SW_STATE_OFF:#x}\n')   # the switch page of a main without a frame step: game switches and the interval floor only
++    elif SW_STATE_OFF and (FS_ENV or INTERVAL_FLOOR or CHEAT_SW): f.write(f'# SWITCH_STATE_OFF\t{SW_STATE_OFF:#x}\n')   # the switch page of a main without a frame step: game switches and the interval floor only
++    if CHEAT_SW: f.write(f'# CHEAT_SW_OFF\t{(FS_STATE_OFF or SW_STATE_OFF) + CHEAT_SW[0]:#x}\n# CHEAT_SW_N\t{CHEAT_SW[1]:#x}\n')   # the built-in cheats' words, in the image
+     if INTERVAL_FLOOR: f.write(f'# INTERVAL_FLOOR\t{INTERVAL_FLOOR_WORD:#x}\n')   # the host writes the floor there (hle_nvn.c interval_floor_tick)
+     if UE_CALLS: f.write(f'# UE_MALLOC_VT\t{UE_VT:#x}\n# UE_MALLOC_SLOT\t{UE_SLOT:#x}\n')   # Unreal's FMallocBinned3 (ue_malloc.py): its vtable and the slot of its name getter, which names the slot layout
+     if FPS_TARGET_PTR is not None: f.write(f'# FPS_TARGET_PTR\t{FPS_TARGET_PTR:#x}\n# FPS_TARGET_FIELD\t{FPS_TARGET_FIELD:#x}\n')   # a target frame rate the game steps by (fps_target.py)
+
+```
+
+`patches/0002-shared-engine-fixes.patch`:
+
+```patch
+diff --git a/dm/games/README.md b/dm/games/README.md
+index 2d944942..009f2112 100644
+--- a/dm/games/README.md
++++ b/dm/games/README.md
+@@ -666,6 +666,7 @@ One row per profile; the notes are each profile's `README.md`. A game marked **u
+ | `tex_dirty_upload` | `on` / `off` (the default), needs `tex_flush_upload`: a registered texture whose pages the CPU writes after `nvnTextureInitialize` without any NVN flush is uploaded as well (its pages are write-protected at registration, checked on first use; `nvn_ft_written` in `hle_nvn.c`). Tears of the Kingdom fills its ASTC terrain material arrays this way; without it the cave is magenta. FINAL FANTASY TACTICS - The Ivalice Chronicles loads its UI textures straight into CPU-uncached pools, which need no flush, after creating them; without both keys its screen stays black. The Great Ace Attorney Chronicles copies every texture into a CPU-cached pool after creating it and never flushes (its `main` has no cache maintenance at all): black too. The Legend of Zelda: Ocarina of Time writes its terrain tiles' height, blend and hole maps this way, and without the keys has holes in the ground |
+ | `invalidate_wait` | `on` / `off` (the default): `nvnMemoryPoolInvalidateMappedRange` and `nvnBufferInvalidateMappedRange` wait for overlapping queued GPU writes (`nvn_queue.inc`; `DM_NVN_INVALIDATE_WAIT=0/1` overrides). Off by default because in NVN `InvalidateMappedRange` is strictly a non-blocking CPU cache invalidate, and waiting globally stalls games that invalidate GPU-written ranges inside graphics submissions (Tears of the Kingdom [#4146](https://github.com/seedds/nxnative/issues/4146), Ocarina of Time). Enabled on Donkey Kong Bananza (`040074A01BF12000`), whose unsynchronized `readSelectedCells` readback races `nq_worker`'s translation of async compute queue `q=8` ([nvn-objects.md](../../docs/reference/nvn-objects.md)) |
+ | `tex_copy_staging` | `<main build ID>:<return address offset>`: the bytes of `nvnCommandBufferCopyBufferToTexture` calls returning there are taken when the copy is recorded, into host command memory, for a loader that reuses its staging block as soon as the call returns (`hle_nvn.c` `rec_staged_texture_upload`). Catherine: Full Body 1.0.1a. See [CPU staging recycled before a texture upload](../../docs/reference/nvn-objects.md#cpu-staging-recycled-before-a-texture-upload) |
++| `fresh_buffer_zero` | `on` / `off` (the default): an R32F buffer texture whose element count is a multiple of 64 is filled with zeros on the GPU, in order, before the first dispatch that writes it (`nvn_mtl.m` `fresh_buffers_zero`; `DM_NVN_FRESH_BUFFER_ZERO=1` / `0` overrides it). Unreal's Niagara leaves particle attributes unwritten that its sprite shader reads as a colour (Hogwarts Legacy: [A particle's colour was never written](../../docs/reference/rendering.md#a-particles-colour-was-never-written)) |
+ | `tex_dyn_slots` | `on` / `off` (the default): a shader whose buffer-texture handle the translator could not trace to one slot gets Ryujinx's fallback arrays (`<stage>_<tb|s>_cb0_40000000`: 32 buffer textures and samplers indexed by the handle's texture / sampler ID; any other sampled texture indexes the whole pool without a key, [Texture handles from game memory index the pools](../../docs/reference/shaders.md#texture-handles-from-game-memory-index-the-pools)). With the key the replay puts slot indices in that shader's c2 texture and sampler tables (texture slot r → r, sampler slot r → r << 20) and binds slot k at element k, so the shader's own arithmetic picks the binding (`NVN_RB_TEXD` / `NVN_RB_SAMPD` in `nvn_mtl.m`). Right only where the handle comes from c2's tables: Octopath Traveler 0's 61 such vertex shaders read separate texture slots 0-10 and samplers 0-4 there and nothing else (FINAL FANTASY RESONANCE's 2,077 the texture table words 0x168-0x1c0 and sampler table words 0x568-0x590). Off, such shaders do not load. Not part of the shader chain version |
+ | `draw_barriers` | `full` (the default) / `game`: how draw passes are ordered. `full`: each waits for all earlier GPU work. `game`: by the game's own barriers (NVN asks for one before results of rendering are read), so a pass's vertex work overlaps the previous pass's fragments. Ocarina of Time's GPU time 25 → 18 ms, about 180 full barriers a frame halved. Only a barrier that orders primitives or indirect data waits for all earlier work; a fragment-only one keeps the overlap. Only vertex-stage reads of the previous pass's output without a barrier change order. `DM_NVN_BARRIER` overrides it: `DM_NVN_BARRIER=full` in a game's `env.txt` is the fallback that puts every draw pass back behind the full barrier, for a picture fault suspected of coming from the relaxed order |
+ | `pass_compute` | `on` (the default, while every game is being tested with it) / `off`: a render pass that holds one draw of one or two triangles into colour targets runs as one compute dispatch of its vertex / pixel pair's kernel (`<vertex>_<pixel>_pc` in the shader library, built for the pipeline record's K rows and the profile's `pass_compute.tsv`), where a render pass costs Apple GPUs a fixed 15-40 µs ([one-draw passes as compute dispatches](../../docs/reference/rendering.md#one-draw-passes-as-compute-dispatches)). A game whose picture or run shows a fault with it sets `off`; `DM_NVN_PCM=0` in `env.txt` turns it off for a quick check |
+diff --git a/dm/games/game.py b/dm/games/game.py
+index 8082baa9..2b7f1fa8 100644
+--- a/dm/games/game.py
++++ b/dm/games/game.py
+@@ -350,6 +350,8 @@ def header_one(g):
+     if tdu not in ('on', 'off') or (tdu == 'on' and tfu != 'on'): sys.exit(f'{g.id}: tex_dirty_upload must be on or off, and needs tex_flush_upload on: {tdu}')
+     iw = g.get('invalidate_wait', 'off')   # InvalidateMappedRange waits for overlapping queued GPU writes (nvn_queue.inc; DM_NVN_INVALIDATE_WAIT overrides): on / off
+     if iw not in ('on', 'off'): sys.exit(f'{g.id}: invalidate_wait must be on or off: {iw}')
++    fbz = g.get('fresh_buffer_zero', 'off')   # an R32F buffer texture of whole groups of 64 elements starts from zeros before the first dispatch that writes it (nvn_mtl.m fresh_buffers_zero; DM_NVN_FRESH_BUFFER_ZERO overrides): on / off
++    if fbz not in ('on', 'off'): sys.exit(f'{g.id}: fresh_buffer_zero must be on or off: {fbz}')
+     tds = g.get('tex_dyn_slots', 'off')   # shaders whose texture handle the translator could not trace to one slot: slot indices in c2, the bound slots in the fallback arrays (nvn_mtl.m): on / off
+     if tds not in ('on', 'off'): sys.exit(f'{g.id}: tex_dyn_slots must be on or off: {tds}')
+     vcr = g.get('vconv_range', 'off')   # vertex attributes converted on the CPU only over the vertices each draw reads (nvn_mtl.m vc_draw_range): on / off
+@@ -488,6 +490,7 @@ def header_one(g):
+          f'#define DM_GAME_LIVE_SCALE_PATCH {lsp}',
+          f'#define DM_GAME_TEX_DIRTY_UPLOAD {int(tdu == "on")}',
+          f'#define DM_GAME_INVALIDATE_WAIT {int(iw == "on")}',
++         f'#define DM_GAME_FRESH_BUFFER_ZERO {int(fbz == "on")}',
+          f'#define DM_GAME_TEX_DYN_SLOTS {int(tds == "on")}',
+          f'#define DM_GAME_TEX_COPY_STAGING_BUILD "{sc[1] if sc else ""}"',
+          f'#define DM_GAME_TEX_COPY_STAGING_PC {sc[2] if sc else 0}',
+diff --git a/dm/gfx/nvn/nvn_mtl.m b/dm/gfx/nvn/nvn_mtl.m
+index 97b30146..f0f7cd88 100644
+--- a/dm/gfx/nvn/nvn_mtl.m
++++ b/dm/gfx/nvn/nvn_mtl.m
+@@ -13832,7 +13832,9 @@ static int tex_init_fill(const tex_t *t, id<MTLTexture> mt) {
+     if (!no_cpu && !uncached && (!flush_fill || !nvn_flushed(t->mem, t->L.size))) return 0;
+     if (!atomic_load(&g_sub_thread_set) || !on_sub_thread() || !tex_mem_any(t)) return 0;   // the upload batch belongs to the submit thread
+     static int stale_keep = -1; if (stale_keep < 0) { const char *e = getenv("DM_NVN_STALE_FLOAT"); stale_keep = e && atoi(e) == 1; }
+-    if (no_cpu && !stale_keep && storage_has_nonfinite(t, mt)) {
++    // A COMPRESSIBLE one in a pool the CPU writes uncached as well: Unreal's transient targets there take memory the CPU or other targets used before. On the console the GPU's own earlier writes lie in
++    // it, on the host only what the CPU left (Hogwarts Legacy: 80x45 RGBA16F bloom and depth-of-field targets, up to 40,645 of 40,960 bytes of it, drawn only as far as a lowered dynamic resolution reaches)
++    if ((no_cpu || (uncached && (t->d.flags & NVN_TEXTURE_FLAGS_COMPRESSIBLE))) && !stale_keep && storage_has_nonfinite(t, mt)) {
+         static uint64_t ns;
+         if (ns++ < 8 || !(ns & (ns - 1))) MLOG("initial content: ser=%llu %ux%ux%u format %#x: its storage holds non-finite float texels; starts from zeros (%llu so far; DM_NVN_STALE_FLOAT=1 keeps it)",
+                                                (unsigned long long)t->serial, t->d.width, t->d.height, t->d.depth, t->d.format, (unsigned long long)ns);
+@@ -29288,6 +29290,36 @@ static void glog_tick(void) {
+ static id<MTLBuffer> dummy_buf(void) { static id<MTLBuffer> b; if (!b) { b = [g_dev newBufferWithLength:64 << 10 options:MTLResourceStorageModeShared]; res_add(b); } return b; }
+ static uint64_t dummy_buf_gpu(void) { static uint64_t gpu; if (!gpu) gpu = dummy_buf().gpuAddress; return gpu; }
+ // The texture of an image slot (a view of the shader's class and type when the texture's differ, img_fit), else the write sink. Caller holds g_rmu
++// A float buffer texture a dispatch writes for the first time starts from zeros (profile key fresh_buffer_zero, DM_NVN_FRESH_BUFFER_ZERO=1 / 0). Unreal's Niagara allocates a particle buffer without
++// clearing it, and its simulation shader leaves the attributes it does not know unwritten, while the sprite shader still reads its colour from them. On the console the GPU's own earlier writes lie in
++// that memory; on the host those went to Metal textures, and the CPU's old bytes are left: Hogwarts Legacy drew a sprite with a colour of 6e33 over the whole view, every second frame (the two buffers of
++// an emitter take turns), and bloom turned the picture white. Only buffers of whole groups of 64 elements (Niagara's padding), once per texture object, filled on the GPU in order before the dispatch
++#ifndef DM_GAME_FRESH_BUFFER_ZERO
++#define DM_GAME_FRESH_BUFFER_ZERO 0
++#endif
++static uint64_t g_fresh_fills;
++uint64_t mtl_fresh_buffer_fills(void) { return g_fresh_fills; }
++static void fresh_buffers_zero(NvShader *sh) {
++    static int on = -1; if (on < 0) { const char *e = getenv("DM_NVN_FRESH_BUFFER_ZERO"); on = e && *e ? atoi(e) != 0 : DM_GAME_FRESH_BUFFER_ZERO; }
++    if (!on || !sh) return;
++    static uint64_t *seen; static int nseen;   // by texture ID: the serial whose first write was handled
++    for (int i = 0; i < sh->rf.nb; i++) {
++        const nvn_rbind *b = &sh->rf.b[i]; if (b->kind != NVN_RB_IMG || b->reg >= 32 || !b->rw || b->atom) continue;
++        int tid = (int)(S.img[5][b->reg] & 0xfffff); uint64_t mem = 0, n = 0, ser = 0;
++        rmu_lock();
++        if (tid > 0 && tid < g_ntreg && g_treg[tid].ok && !g_treg[tid].gone) { const tex_t *t = &g_treg[tid].t;
++            if (t->d.target == NVN_TEXTURE_TARGET_BUFFER && t->d.format == NVN_FORMAT_R32F && t->mem && t->d.width && !(t->d.width & 63)) { mem = (uint64_t)t->mem; n = (uint64_t)t->d.width * 4; ser = t->serial; } }
++        os_unfair_lock_unlock(&g_rmu);
++        if (!n) continue;
++        if (tid >= nseen) { int m = tid + 1024; seen = realloc_or_die(seen, m * sizeof *seen, "the buffer textures' first writes"); memset(seen + nseen, 0, (m - nseen) * sizeof *seen); nseen = m; }
++        if (seen[tid] == ser) continue;
++        seen[tid] = ser;
++        void *mb; uint64_t mo; if (!mtl_addr(mem, n, &mb, &mo)) continue;
++        mtl_sub_fill(mem, n, 0);
++        if (!g_fresh_fills++ || !(g_fresh_fills & (g_fresh_fills - 1))) MLOG("float buffer texture ser=%llu (%llu elements) starts from zeros before its first write, by %s (%llu so far; DM_NVN_FRESH_BUFFER_ZERO=0 keeps the memory's old content)",
++            (unsigned long long)ser, (unsigned long long)(n / 4), sh->key, (unsigned long long)g_fresh_fills);
++    }
++}
+ static id<MTLTexture> img_binding(int tid, const nvn_rbind *b, uint64_t *rid, int *real) {
+     void *tv = NULL; unsigned tt = 0, tpf = 0;
+     *rid = tid ? tex_fast_rid_tp(tid, &tv, &tt, &tpf) : 0;
+@@ -36274,6 +36306,7 @@ static int pcm_aspect_ok(id<MTLTexture> c, NSUInteger level) {   // the pass's c
+              (unsigned long long)g_pcm_aspect_ok, (unsigned long long)g_pcm_no[17] + !ok);
+     return ok;
+ }
++static long pcm_vp_edge(float v) { return (long)ceilf(v - 0.5f); }   // the first pixel whose centre is at or past a viewport edge
+ static int pcm_run(NvProg *pr, const p_draw *dw, const p_draw_idx *di) {
+     __unsafe_unretained NvShader *vs = pr->sh[0], *fs = pr->sh[1];
+     if (g_imfit_npend) img_fit_upgrade();   // flush pending image-fit upgrades inline (as rp_begin_ex_ does)
+@@ -36419,6 +36452,10 @@ static int pcm_run(NvProg *pr, const p_draw *dw, const p_draw_idx *di) {
+       d.vp[0] = (float)v.originX; d.vp[1] = (float)v.originY; d.vp[2] = (float)v.width; d.vp[3] = (float)v.height; d.dr[0] = (float)v.znear; d.dr[1] = (float)v.zfar; }
+     long x0 = 0, y0 = 0, x1 = (long)tw, y1 = (long)th;
+     if (R.has_sc) { x0 = MAX(x0, lround((double)R.sc.x * pcm_sx)); y0 = MAX(y0, lround((double)R.sc.y * pcm_sy)); x1 = MIN(x1, lround((double)((long)R.sc.x + R.sc.w) * pcm_sx)); y1 = MIN(y1, lround((double)((long)R.sc.y + R.sc.h) * pcm_sy)); }
++    // The rasterizer clips a primitive to its viewport; the kernel covers whatever its triangle does, so the viewport bounds the rectangle here (pixels whose centres lie in it). Hogwarts Legacy's
++    // dynamic resolution draws a 960x540 view into 1280x720 targets with the scissor at the full target: the kernels wrote past the view, and the bloom turned the picture white
++    x0 = MAX(x0, pcm_vp_edge(MIN(d.vp[0], d.vp[0] + d.vp[2]))); x1 = MIN(x1, pcm_vp_edge(MAX(d.vp[0], d.vp[0] + d.vp[2])));
++    y0 = MAX(y0, pcm_vp_edge(MIN(d.vp[1], d.vp[1] + d.vp[3]))); y1 = MIN(y1, pcm_vp_edge(MAX(d.vp[1], d.vp[1] + d.vp[3])));
+     if (x1 <= x0 || y1 <= y0) PCM_NO(10);
+     d.rect[0] = (uint32_t)x0; d.rect[1] = (uint32_t)y0; d.rect[2] = (uint32_t)x1; d.rect[3] = (uint32_t)y1; d.base[0] = (uint32_t)x0; d.base[1] = (uint32_t)y0;
+     d.cull = S.poly.cull == NVN_FACE_FRONT ? 1 : S.poly.cull == NVN_FACE_BACK ? 2 : 0;
+@@ -37767,6 +37804,7 @@ static void dispatch(const p_dispatch *dp) {
+     pfm(PFM_C_FLUSH);
+     rp_flush();   // A full clear with no draw after it waits for the next pass on its targets, but it comes before this dispatch, which may read or write them as images: land it first, as copy_t2t does
+     image_prepare(prog_get(S.cprog), 0x20);
++    fresh_buffers_zero(cs);
+     img_fit_prescan(cs);   // and the image slots it reads through a view of another class (img_fit)
+     if (ndve_engine_dispatch(cs, dp)) return;   // nn::ndve's movie network as the host's kernels (DM_NDVE_ENGINE=1): it sees each prepared dispatch, even one whose pipeline is unavailable
+     if (fg_on() && !dp->ind && ((DM_GAME_UPSCALER_N > 0 && up_mfx_named(cs)) || up_mfx_wanted(cs))) fg_capture_ndsr(cs);   // frame generation's depth at the game's upscaler (NDSR), before it runs either way
+diff --git a/dm/gfx/tests/Makefile b/dm/gfx/tests/Makefile
+index 4c14ea5b..4bec2228 100644
+--- a/dm/gfx/tests/Makefile
++++ b/dm/gfx/tests/Makefile
+@@ -400,6 +400,13 @@ t_edge_cold: t_edge_cold.m $(MTL_T_DEP)
+ 	clang $(CFLAGS) -fobjc-arc -o $@ t_edge_cold.m $(MTL_T_SRC) $(FW)
+ t_pf_steps: t_pf_steps.m $(MTL_T_DEP)
+ 	clang $(CFLAGS) -fobjc-arc -o $@ t_pf_steps.m $(MTL_T_SRC) $(FW)
++# A float buffer texture starts from zeros before the first dispatch that writes it (fresh_buffers_zero), and keeps its old content with the switch off
++t_fresh_buffer: t_fresh_buffer.m $(MTL_T_DEP)
++	clang $(CFLAGS) -fobjc-arc -o $@ t_fresh_buffer.m $(MTL_T_SRC) $(FW)
++.PHONY: check_t_fresh_buffer
++check_t_fresh_buffer: t_fresh_buffer
++	MTL_DEBUG_LAYER=1 ./t_fresh_buffer
++	MTL_DEBUG_LAYER=1 ./t_fresh_buffer off
+ t_buffer_image_bias: t_buffer_image_bias.m $(MTL_T_DEP)
+ 	clang $(CFLAGS) -fobjc-arc -o $@ t_buffer_image_bias.m $(MTL_T_SRC) $(FW)
+ check_t_buffer_image_bias: RUN_ENV = MTL_DEBUG_LAYER=1 DM_TBUF_ALIGN=16
+diff --git a/dm/gfx/tests/t_fresh_buffer.m b/dm/gfx/tests/t_fresh_buffer.m
+new file mode 100644
+index 00000000..eea96519
+--- /dev/null
++++ b/dm/gfx/tests/t_fresh_buffer.m
+@@ -0,0 +1,65 @@
++// A float buffer texture a dispatch writes for the first time starts from zeros (nvn_mtl.m fresh_buffers_zero, profile key fresh_buffer_zero, DM_NVN_FRESH_BUFFER_ZERO). Unreal's Niagara leaves
++// particle attributes unwritten that its sprite shader reads as a colour; Hogwarts Legacy drew the memory's old bytes as a colour of 6e33 and the picture flashed white. The kernel below writes
++// only the second half of its buffer, as that simulation shader does. With the switch off ("off") every old value stays
++#include "../nvn/nvn_mtl.m"
++#include "t_mtl4.h"
++void *front_metal_layer(void) { return NULL; }
++module_t *module_of(const void *p) { (void)p; return NULL; }
++module_t *g_mod; int g_nmod;
++void svc_thread_dump(void) {}
++uint64_t now_ns(void) { return bp_now(); }
++static int checks, failed;
++#define CHECK(c, label) do { checks++; if (!(c)) { failed++; fprintf(stderr, "FAIL: %s (line %d)\n", label, __LINE__); } } while (0)
++enum { N = 256, TID = 710 };
++static const float OLD = 6.36883e33f;
++static prog_t g_kf = {.serial = 971001}, g_ku = {.serial = 971002}, g_kr = {.serial = 971003};
++static uint8_t *g_pool; static uint64_t g_serial = 971010;
++static void shader(id<MTLLibrary> lib, NSString *name, prog_t *pg, int dpf, int rw) {
++    NvProg *p = [NvProg new]; NvShader *cs = [NvShader new];
++    p->sh[5] = cs; cs->stage = 5; cs->fn = t4_fn(lib, name);
++    cs->arg_len = [cs->fn newArgumentEncoderWithBufferIndex:0].encodedLength;
++    cs->rf.tg[0] = 64; cs->rf.tg[1] = cs->rf.tg[2] = 1; cs->rf.nb = 1;
++    cs->rf.b[0] = (nvn_rbind){.kind = NVN_RB_IMG, .rw = rw, .dtt = MTLTextureTypeTextureBuffer, .dpf = dpf, .reg = 0, .aid = 0};
++    serial_put(pg->serial, p);
++}
++static tex_t *texture(int slot, int fmt, int width) {   // a new buffer texture at the slot's 4 KB of the pool, which hold old values
++    static tex_t t[8]; tex_t *x = &t[slot]; float *d = (float *)(void *)(g_pool + 65536 + slot * 4096); for (int i = 0; i < 1024; i++) d[i] = OLD;
++    *x = (tex_t){.magic = MAGIC('T','E','X',0), .serial = g_serial++, .mem = (uint8_t *)d};
++    x->d = (nvn_texdesc){.target = NVN_TEXTURE_TARGET_BUFFER, .format = fmt, .flags = NVN_TEXTURE_FLAGS_IMAGE, .width = width, .height = 1, .depth = 1, .levels = 1, .samples = 1};
++    nvn_tex_layout(&x->d, &x->L); mtl_tex_init(x); mtl_reg_tex(TID + slot, x, NULL); return x;
++}
++static void begin(void) { mtl_sub_begin(); state_reset(); memset(&R, 0, sizeof R); }
++static void run(prog_t *pg, int slot) { S.cprog = pg; S.img[5][0] = (uint64_t)(TID + slot); p_dispatch dp = {.x = N / 64, .y = 1, .z = 1}; dispatch(&dp); }
++static void end(void) { uint64_t f = mtl_sub_commit(); CHECK(mtl_wait(f, 5000000000ull), "the submission completes"); mtl_drain(); CHECK(!mtl_last_commit_error(), "no GPU error"); }
++static int all(const tex_t *t, int lo, int hi, float v) { const float *d = (const float *)(const void *)t->mem; for (int i = lo; i < hi; i++) if (d[i] != v) return 0; return 1; }
++int main(int argc, char **argv) { @autoreleasepool {
++    int on = !(argc > 1 && !strcmp(argv[1], "off")); setenv("DM_NVN_FRESH_BUFFER_ZERO", on ? "1" : "0", 1);
++    mtl_init(); NSError *error = nil;
++    id<MTLLibrary> lib = t4_lib(@"#include <metal_stdlib>\nusing namespace metal;\n"
++        "struct F { texture_buffer<float, access::read_write> t [[id(0)]]; }; struct U { texture_buffer<uint, access::read_write> t [[id(0)]]; };\n"
++        "kernel void wf(constant F &a [[buffer(0)]], uint i [[thread_position_in_grid]]) { if (i >= 128) a.t.write(float4(2.0), i); }\n"
++        "kernel void wu(constant U &a [[buffer(0)]], uint i [[thread_position_in_grid]]) { if (i >= 128) a.t.write(uint4(0x40000000), i); }\n", nil, &error);
++    CHECK(lib != nil, "the kernels compile"); if (!lib) return 1;
++    shader(lib, @"wf", &g_kf, NVN_DPF_FLOAT, 1); shader(lib, @"wu", &g_ku, NVN_DPF_UINT, 1); shader(lib, @"wf", &g_kr, NVN_DPF_FLOAT, 0);
++    size_t psz = 1u << 20; if (posix_memalign((void **)&g_pool, getpagesize(), psz)) return 1;
++    memset(g_pool, 0, psz); mtl_pool_add(g_pool, psz);
++    float unwritten = on ? 0 : OLD;
++    // 1. The first write: what the kernel leaves is zero, what it writes is there, the memory past the texture is not touched
++    tex_t *a = texture(0, NVN_FORMAT_R32F, N); begin(); run(&g_kf, 0); end();
++    CHECK(all(a, 128, N, 2), "the kernel's own writes stand: the fill came before them");
++    CHECK(all(a, 0, 128, unwritten), on ? "what it left unwritten is zero" : "off: what it left unwritten keeps the old content");
++    CHECK(all(a, N, 1024, OLD), "the memory past the texture keeps its content");
++    // 2. Only the first write: content from before a later dispatch stays (an emitter's simulation writes the same buffer again)
++    for (int i = 0; i < 128; i++) ((float *)(void *)a->mem)[i] = 5;
++    begin(); run(&g_kf, 0); run(&g_kf, 0); end(); CHECK(all(a, 0, 128, 5) && all(a, 128, N, 2), "a later dispatch keeps what the buffer holds");
++    // 3. A new texture under the same ID starts from zeros again
++    a = texture(0, NVN_FORMAT_R32F, N); begin(); run(&g_kf, 0); end(); CHECK(all(a, 0, 128, unwritten), "a new texture under the same ID is a new buffer");
++    // 4. Left alone: a width that is no whole group of 64, another format, a slot the shader only reads
++    tex_t *b = texture(1, NVN_FORMAT_R32F, N - 6), *c = texture(2, NVN_FORMAT_R32UI, N), *d = texture(3, NVN_FORMAT_R32F, N);
++    begin(); run(&g_kf, 1); run(&g_ku, 2); run(&g_kr, 3); end();
++    CHECK(all(b, 0, 128, OLD), "a width that is not a multiple of 64 keeps its content"); CHECK(all(c, 0, 128, OLD), "an integer buffer keeps its content");
++    CHECK(all(d, 0, 128, OLD), "a slot the shader does not write keeps its content");
++    CHECK(mtl_fresh_buffer_fills() == (on ? 2u : 0u), "the number of fills");
++    printf("t_fresh_buffer%s: %d checks, %d failed\n", on ? "" : " off", checks, failed);
++    return failed != 0;
++} }
+diff --git a/dm/gfx/tests/t_pcm_kernel.m b/dm/gfx/tests/t_pcm_kernel.m
+index 45445a03..c19a25e5 100644
+--- a/dm/gfx/tests/t_pcm_kernel.m
++++ b/dm/gfx/tests/t_pcm_kernel.m
+@@ -43,6 +43,10 @@ int main(void) { @autoreleasepool {
+     if (!build(dir, "00000000000000a1_00000000000000c1", k_const) || !build(dir, "00000000000000a1_00000000000000d1", k_plain)) { fprintf(stderr, "the kernels did not compile\n"); return 2; }
+     setenv("DM_NVN_PCM_DIR", tmp, 1); setenv("DM_NVN_PCM", "1", 1); unsetenv("DM_NVN_PCM_SKIP");
+     mtl_init();
++    // the viewport bounds the pixels a kernel writes (pcm_run), as the rasterizer clips to it: pixels whose centres lie in it
++    CHECK(pcm_vp_edge(0) == 0 && pcm_vp_edge(960) == 960 && pcm_vp_edge(60) == 60, "a whole viewport edge is that pixel");
++    CHECK(pcm_vp_edge(33.75f) == 34 && pcm_vp_edge(33.25f) == 33 && pcm_vp_edge(33.5f) == 33, "a fractional edge counts the pixels whose centres lie before it");
++    CHECK(pcm_vp_edge(-8) == -8, "an edge off the target stays off it");
+     CHECK(!pcm_kernel(VK, FC, 0), "the first ask gives no pipeline: it is built in the background");
+     id<MTLComputePipelineState> pc = kernel_of(VK, FC), pp = kernel_of(VK, FP);
+     CHECK(pc != nil, "a kernel with constants that have no default gets its pipeline");
+diff --git a/dm/gfx/tests/t_stale_float.m b/dm/gfx/tests/t_stale_float.m
+index 84eaef2a..f26d723f 100644
+--- a/dm/gfx/tests/t_stale_float.m
++++ b/dm/gfx/tests/t_stale_float.m
+@@ -132,6 +132,15 @@ int main(void) { @autoreleasepool {
+     ok = 1; for (int i = 0; i < W * H * 4; i++) ok &= i == 4 * 3 + 0 ? (hout[i] & 0x7c00) == 0x7c00 : i == 4 * 3 + 1 ? hout[i] == HALF_INF : hout[i] == HALF_ONE;
+     CHECK("CPU_UNCACHED RGBA16F keeps NaN and Inf content in both modes", ok);
+ 
++    // 9b. The same with COMPRESSIBLE, a transient render target over reused memory (Hogwarts Legacy) -> zeros by default; all finite -> content in both modes
++    readback(NVN_FORMAT_RGBA16F, 8, cpu_unc, NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_COMPRESSIBLE, hin, 9990, hout);
++    ok = 1; for (int i = 0; i < W * H * 4; i++) ok &= keep ? (i == 4 * 3 + 0 ? (hout[i] & 0x7c00) == 0x7c00 : i == 4 * 3 + 1 ? hout[i] == HALF_INF : hout[i] == HALF_ONE) : hout[i] == 0;
++    CHECK("CPU_UNCACHED COMPRESSIBLE RGBA16F with NaN starts from zeros (kept under DM_NVN_STALE_FLOAT=1)", ok);
++    for (int i = 0; i < W * H * 4; i++) hin[i] = HALF_ONE;
++    readback(NVN_FORMAT_RGBA16F, 8, cpu_unc, NVN_TEXTURE_FLAGS_IMAGE | NVN_TEXTURE_FLAGS_COMPRESSIBLE, hin, 9991, hout);
++    ok = 1; for (int i = 0; i < W * H * 4; i++) ok &= hout[i] == HALF_ONE;
++    CHECK("CPU_UNCACHED COMPRESSIBLE RGBA16F, finite, keeps its content", ok);
++
+     // 10. 1x1 R32F block-linear (512-byte GOB): +Inf in padding (offset 4 and all padding) preserves 1.0; +Inf in the real texel zeroes by default and is kept with DM_NVN_STALE_FLOAT=1
+     {
+         nvn_texdesc d = {.target = NVN_TEXTURE_TARGET_2D, .format = NVN_FORMAT_R32F, .width = 1, .height = 1, .depth = 1, .levels = 1, .samples = 1};
+diff --git a/dm/host/Makefile b/dm/host/Makefile
+index 520ebdb0..8d79c2fa 100644
+--- a/dm/host/Makefile
++++ b/dm/host/Makefile
+@@ -145,7 +145,7 @@ MENU_SDK := $(shell xcrun --show-sdk-path 2>/dev/null)
+ MENU_LIBS = -L$(MENU_SDK)/usr/lib/swift -framework SwiftUI -framework Combine -framework PDFKit   # PDFKit: Manual & documents' PDFs (GameDocumentsViewer.swift)
+ $(MENU_OBJ): $(MENU_SWIFT) $(MENU_H) Makefile ../mac/min_os.mk
+ 	@mkdir -p $(dir $@)
+-	xcrun swiftc -c -wmo -O -g -swift-version 6 -parse-as-library -sdk $(MENU_SDK) -target arm64-apple-macos$(MACOS_MIN) -module-name DmGameMenu -module-cache-path gen/menu/cache -import-objc-header ../mac/GameMenuMac-Bridging.h -o $@ $(MENU_SWIFT)
++	xcrun swiftc -c -wmo -O -g -swift-version 6 -parse-as-library -sdk $(MENU_SDK) -plugin-path $(shell xcode-select -p)/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins -target arm64-apple-macos$(MACOS_MIN) -module-name DmGameMenu -module-cache-path gen/menu/cache -import-objc-header ../mac/GameMenuMac-Bridging.h -o $@ $(MENU_SWIFT)
+ .PHONY: game_menu
+ game_menu: $(MENU_OBJ)
+ ifneq ($(filter ../%,$(filter-out ../gfx/%,$(HOST_SRC))),)
+diff --git a/dm/host/tests/t_symbols.c b/dm/host/tests/t_symbols.c
+index 406a16ff..a457aeb7 100644
+--- a/dm/host/tests/t_symbols.c
++++ b/dm/host/tests/t_symbols.c
+@@ -135,6 +135,28 @@ static void check_language_bindings(void) {
+     force_sec = forces; force_sec_n = 3;
+ }
+ 
++// Two modules export the same names: the earlier one's definition wins (operator new), but libopus's SILK tables stay each module's own, as their layouts differ by version
++// (EA SPORTS FC 24: sdk's decoder read main's tables and its voices hissed)
++static void check_own_definitions(void) {
++    static uint8_t a[0x100], b[0x100]; static const char names[] = "\0silk_NLSF_CB_WB\0_Znwm\0opus_custom";
++    static Elf64_Sym sa[3], sb[4]; static module_t first, second; static module_t *loaded[2];
++    sa[1] = (Elf64_Sym){.st_name = 1, .st_shndx = 1, .st_value = 0x10}; sa[2] = (Elf64_Sym){.st_name = 17, .st_shndx = 1, .st_value = 0x20};
++    sb[1] = (Elf64_Sym){.st_name = 1, .st_info = STB_GLOBAL << 4, .st_shndx = 1, .st_value = 0x40}; sb[2] = (Elf64_Sym){.st_name = 17, .st_info = STB_GLOBAL << 4, .st_shndx = 1, .st_value = 0x50};
++    sb[3] = (Elf64_Sym){.st_name = 1, .st_info = STB_GLOBAL << 4};   // the same name where the module only imports it
++    first.base = a; first.symtab = sa; first.strtab = names; first.nsym = 3; build_symhash(&first);
++    second.base = b; second.symtab = sb; second.strtab = names; second.nsym = 3; build_symhash(&second);
++    loaded[0] = &first; loaded[1] = &second; g_loaded = loaded; g_nloaded = 2;
++    int other, weak0;
++    assert(bind_sym(&second, &sb[1], &other, &weak0) == (uint64_t)(b + 0x40) && !other && !weak0);
++    assert(bind_sym(&second, &sb[2], &other, &weak0) == (uint64_t)(a + 0x20) && other);
++    assert(bind_sym(&second, &sb[3], &other, &weak0) == (uint64_t)(a + 0x10));
++    assert(bind_sym(&first, &sa[1], &other, &weak0) == (uint64_t)(a + 0x10) && !other);
++    static const char *const own[] = {"silk_NLSF_CB_WB", "eMeans", "tf_select_table", "_celt_autocorr", "_celt_lpc"}, *const shared[] = {"eMeans2", "_celt_lpc_x", "celt_silk_"};
++    for (size_t i = 0; i < sizeof own / sizeof *own; i++) assert(keeps_own_def(own[i]));
++    for (size_t i = 0; i < sizeof shared / sizeof *shared; i++) assert(!keeps_own_def(shared[i]));
++    g_loaded = NULL; g_nloaded = 0; reset_sections();
++}
++
+ static void check_sdk_modules(void) {
+     uint8_t ro[64] = {0};
+     strcpy((char *)ro + 16, "NintendoSDK_nnSdk-13_3_5");
+@@ -327,11 +349,13 @@ int main(void) {
+     g_loaded = NULL; g_nloaded = 0; force_sec = forces; force_sec_n = 3;
+     reset_sections();
+     check_language_bindings();
++    check_own_definitions();
+     check_sdk_modules();
+     check_swkbd_workbuf_offset();
+     puts("swkbd work-buffer locator: decodes SDK 1/3-5/6-16/18+/future offsets and fails closed on mismatch/ambiguity/bounds: OK");
+     puts("Language list and count: verified SDK exports and paired host fallback: OK");
+     puts("Guest aliases: bound to the loaded definition over the module's own, orphan left as bound, alias to a taken-over name rejected: OK");
++    puts("Own definitions: libopus's silk_*, eMeans and CELT internals stay each module's own, other shared names bind to the earlier module: OK");
+     puts("Symbol indexes: collisions, duplicate precedence/rejection, misses, wrappers, 4096 reusable stubs and the OpenGL / Vulkan stop: OK");
+     return 0;
+ }
+diff --git a/dm/tools/docs_patches.py b/dm/tools/docs_patches.py
+index 88516585..d97d73c5 100644
+--- a/dm/tools/docs_patches.py
++++ b/dm/tools/docs_patches.py
+@@ -197,6 +197,9 @@ SWITCH_BINDING = [
+      'why': 'as tex_flush_upload, for pools the CPU writes without a flush'}),
+     ('invalidate_wait', '', {'what': 'InvalidateMappedRange waits for overlapping queued GPU writes', 'now': 'game', 'goal': 'game', 'purpose': 'rendering',
+      'why': 'in NVN InvalidateMappedRange is a non-blocking CPU cache invalidate; waiting globally stalls games that invalidate GPU-written ranges inside graphics submissions (Tears of the Kingdom #4146, Ocarina of Time), so the wait is opt-in for games whose unsynchronized readbacks race nq_worker translation (Donkey Kong Bananza #4049)'}),
++    ('fresh_buffer_zero', '', {'what': 'new float buffer textures zeroed before the first dispatch that writes them', 'now': 'game', 'goal': 'host', 'purpose': 'rendering',
++     'why': "the host should give a buffer whose old content the GPU replaced on the console something harmless; per game because a game could fill part of such a buffer from the CPU and let a shader write the rest",
++     'blocked': 'regress.py on other Unreal games with GPU particles first'}),
+     ('tex_dyn_slots', '', {'what': "buffer-texture handles indexed through c2's tables", 'now': 'game', 'goal': 'host', 'purpose': 'shaders',
+      'why': "right only where the handle comes from c2's tables: the translator could prove that per shader"}),
+     ('feedback_snap', '', {'what': 'draws that sample their own colour attachment read a snapshot', 'now': 'game', 'goal': 'host', 'purpose': 'rendering',
+diff --git a/docs/agents/symptoms.md b/docs/agents/symptoms.md
+index ce37ba0d..f1d8af03 100644
+--- a/docs/agents/symptoms.md
++++ b/docs/agents/symptoms.md
+@@ -1376,6 +1376,8 @@ One line per symptom in the [subsystem references](../reference/): what you see
+ - bilinear copy into a MetalFX upscaler scratch texture bleeds border pixels from outside the active crop. → [Clamp-to-edge sampling on MetalFX upscaler copies (`COPY_T2T_EDGE`)](../reference/rendering.md#clamp-to-edge-sampling-on-metalfx-upscaler-copies-copy_t2t_edge)
+ - occluded crevices and indirect-lighting regions turn solid electric blue (`RGB_0 * ao + (0, 0, 1) * (1 - ao)`) starting a few frames into a scene, while non-occluded flat surfaces keep their normal lighting and colors. → [Render targets sampled through another texture object at the same pool offset](../reference/rendering.md#render-targets-sampled-through-another-texture-object-at-the-same-pool-offset)
+ - iOS logs `Error Domain=com.apple.appleneuralengine Code=2 "Realtime priority requires restricted access connection"` on `'dm-encode'` or `'NVN queue replay'` when creating or first encoding a DLSS `MTL4FXTemporalScaler`, stalling encoding on the failed XPC compile round-trip. → [`com.apple.appleneuralengine Code=2` on MetalFX temporal scaler under Mach real-time](../reference/rendering.md#comappleappleneuralengine-code2-on-metalfx-temporal-scaler-under-mach-real-time)
++- the whole 3D picture flashes white for a frame, or every second frame for a second or so, with the HUD and subtitles right. No red line in the log. Seen while particles are on screen. → [A particle's colour was never written](../reference/rendering.md#a-particles-colour-was-never-written)
++- a new floating-point texture starts with NaN or infinity, which temporal passes keep and spread. → [Storage of a colour texture that held other data](../reference/rendering.md#storage-of-a-colour-texture-that-held-other-data)
+ 
+ ## Shaders
+ 
+diff --git a/docs/env_switches.tsv b/docs/env_switches.tsv
+index 4a9f83b1..7f353185 100644
+--- a/docs/env_switches.tsv
++++ b/docs/env_switches.tsv
+@@ -332,6 +332,7 @@ DM_NVN_FB_TILE_EARLY	switch	`1` (default on the Mac; off on iOS until a Breath o
+ DM_NVN_FLATTEN_UNLOCKED	switch	On by default; `0` restores taking `g_sub_mu` across `nvn_queue_submit`'s command-buffer flatten (legacy locked flatten + `DM_NVN_SUB_YIELD` path) instead of decoupling flatten from `g_sub_mu` (`nvn_queue.inc` `nq_flatten_unlocked_on`)
+ DM_NVN_FLUSH_FILL	switch	`0` starts a new GPU texture in a CPU-writable pool as zeros; by default one whose storage the game flushed before its first use is filled from that storage once
+ DM_NVN_FRAMES	diagnostic	`=<N>` prints the NVN call table frame by frame for the first N frames (default 3)
++DM_NVN_FRESH_BUFFER_ZERO	switch	`1` / `0` overrides the profile's `fresh_buffer_zero`: an R32F buffer texture whose element count is a multiple of 64 is filled with zeros on the GPU before the first dispatch that writes it (`fresh_buffers_zero` in `nvn_mtl.m`)
+ DM_NVN_FT_CACHE	switch	`0` turns off the cache of fragment argument table writes across draws (on by default: an address the slot already holds is not written again), for A/B runs
+ DM_NVN_GEOMETRY_COLOR	switch	full retains inactive geometry color attachments; default omits them only when attachment bounds and state prove equivalence.
+ DM_NVN_GEOMETRY_COMPUTE	diagnostic	split ends the geometry compute encoder after each stage for comparison; default combines compatible stages.
+@@ -494,7 +495,7 @@ DM_NVN_SPARSE_LOG	switch	`0` checks a sparse texture made whole (not placement s
+ DM_NVN_SPARSE_TILES	switch	`0` makes a sparse texture of 64 MB or more whole, as before; by default it is a Metal placement sparse texture with only the mapped tiles backed
+ DM_NVN_SPARSE_VOLATILE	switch	`0` keeps empty sparse tile heaps non-volatile, as before; by default a placement heap the sparse tiles come from (lazy depth textures, sparse pools) every tile of which has been free, past the GPU's fence, for 2 s (at once at a memory trim) is marked `MTLPurgeableStateVolatile`, so it leaves the app's footprint and the system may take it under pressure; the first tile taken from it again makes it non-volatile, and one the system emptied is replaced by a new heap at its index (`nvn_mtl.m` `sp_vol_sweep_at`, `spv_take`). `DM_NVN_CACHE_VOLATILE=0` turns it off too. The memory line counts them (`sparse tile heaps`). Kept in player builds
+ DM_NVN_STAGE_POOL_MB	switch	`=<MB>` caps the upload staging pool, where a batch's retired temporary 32 MB staging blocks stay resident for the next burst instead of leaving the residency set and being freed (`nvn_mtl.m` `up_pool_put`; ported from S2Arm 01afd92a, 6e708d3e); `0` frees them after each batch, as before. By default 128 MB on iOS and 512 MB on the Mac; the pool goes after 5 s unused, at once when the headroom to the memory limit is under 1 GB, at a memory trim and going to the background. Kept in player builds, for the phone A/B
+-DM_NVN_STALE_FLOAT	switch	`1` fills a new floating-point texture in a `CPU_NO_ACCESS` pool from its storage as it is, NaN and infinity included; by default storage with any non-finite float element starts the texture from zeros (`storage_has_nonfinite` in `nvn_mtl.m`)
++DM_NVN_STALE_FLOAT	switch	`1` fills a new floating-point texture in a `CPU_NO_ACCESS` pool, or a `COMPRESSIBLE` one in a `CPU_UNCACHED` pool, from its storage as it is, NaN and infinity included; by default storage with any non-finite float element starts the texture from zeros (`storage_has_nonfinite` in `nvn_mtl.m`)
+ DM_NVN_STENCIL_SPLAT	switch	`0` lets a stencil-only texture view (a stencil-mode view or a texture built in stencil mode) read (stencil, 0, 0, 1), as before; by default one with no swizzle of the game's reads the stencil in all four channels, as Unreal's CustomStencil reads it from .g (FINAL FANTASY RESONANCE, SMT V) (`nvn_mtl.m` `tex_by_id_ptr`; ported from S2Arm 5e8c07f26; rendering.md; kept in player builds)
+ DM_NVN_STORAGE_FIRST_USE	switch	`0` keeps a sampled block-compressed texture in a CPU-writable pool to the one-time fill instead of making it CPU-written when its storage holds data at first use (on by default; `tex_cpu_content`), to measure it
+ DM_NVN_SUBMIT_PROBES	diagnostic	`0` / `off` / `lean` measures submit scopes by wall-clock only with zero Mach kernel traps (default in lean mode unless `DM_DIAG=1`); unset / `1` / `default` reads one `THREAD_BASIC_INFO` call on a kept port plus `thread_selfcounts` and `TASK_EVENTS_INFO` (~0.9 us a scope); `full` reads `clock_gettime` plus a thread port made and released per kernel-time reading (~1.6 us a scope; `nvn_queue.inc` `nq_cost_begin`)
+diff --git a/docs/reference/rendering.md b/docs/reference/rendering.md
+index d076f9e6..cdfcb3eb 100644
+--- a/docs/reference/rendering.md
++++ b/docs/reference/rendering.md
+@@ -2546,6 +2546,7 @@ NX 18 is Metal 4 only and renders NVN games only. The Vulkan layer (`dm/gfx/vk/h
+ - **Cause:** Apple GPUs. A render pass costs a fixed 15-40 µs however little it draws: plain Metal on an M4 Max, a dependent chain of 8x8 to 256x256 one-draw passes, 27-42 µs a pass, against 2.5-7 µs a step for the same chain as compute dispatches (NX18-X2.0 tinybench). The host's barriers are not it: `DM_NVN_BARRIER=game` (no full barrier before each pass) left the passes' time as it was.
+ - **Fix:** general, on for every game while each is tested with it (profile key `pass_compute`, `off` for a game that shows a fault; `DM_NVN_PCM` overrides: `0`, `1`, `ab`): such a pass runs as one dispatch of a kernel made offline for its vertex / pixel shader pair (`dm/gfx/tools/dmsh_pcomp.py`, built by `dmsh_build.py` as `<vertex>_<pixel>_pc` for the pairs of the pipeline record's K rows and the profile's `pass_compute.tsv`). A threadgroup is 8x8 pixels; lanes 0-5 run the vertex shader's pulling entry once per index into threadgroup memory; each lane finds its pixel's triangle, interpolates the inputs (perspective, linear, flat), runs the pixel shader's body (its implicit-LOD samples take their gradients from the 2x2 lane quad), and writes the targets with the colour attachment's blending and write mask, after a depth test against the depth target when the pass has one; an occlusion query's slot gets the passing pixels. The host (`nvn_mtl.m` `pcm_plan`, `pcm_scan`, `pcm_samples_rt`, `pcm_run`) takes a pass whose one draw has one or two triangles, no depth or stencil write, stencil test, depth bounds or polygon offset, no discard, alpha test, logic operation, advanced or second-source blending or storage writes, samples no level it writes, and is the pass's only draw or clear (a scan of the recorded commands); it attaches the targets as the pass would and dispatches in the copy encoder behind its barrier. A pair with no kernel keeps its render pass and is written to the pipeline record as a K row; a kernel's pipeline is built in the background (and by the prewarm for the lists' K rows), the render pass drawing until it is ready. Colour targets up to `DM_NVN_PCM_MAXPX` pixels (1 MP) are made shader-writable from creation (`pcm_usage`): made so on first use instead, a target left its family's shared heap. A resolution family gets the usage on every member when its largest size is within that limit and on none when it is over (`fam_usage`), as a heap is shared only among members of one usage and the usage takes lossless compression away (an 8192x8192 RGBA8 target on the Mac read flat in 0.254 ms with render-target and read usage, 0.48 ms with shader write, the same as noise): a larger family stays compressed, and its passes keep their render pass (`pcm_run` declines at 5). With `DM_NVN_FAMILY_NOCOMPRESS=1` every member gets it, as before. A family member whose heap holds another size is declined too (16), so its render pass clears the load ([valid-size tracking](#a-resolution-family-member-reads-another-sizes-compressed-blocks-as-garbage)).
+ - **Faults found on the way (Breath of the Wild, by bisection over pairs, `DM_NVN_PCM_SKIP`):** an RG11B10 target took negative values a render pipeline would store as 0, which darkened the scene through the exposure chain (the kernel clamps unsigned float targets at 0); level views of the targets were freed before the GPU ran the kernel, and the ID went to another texture the kernel then wrote (the hearts as a red block: views go through the deferred release).
++- **Pixels outside the viewport (Hogwarts Legacy, 2026-12-19):** the whole 3D picture flashed white, a frame at a time or for a whole shot, with the HUD and subtitles right, once the game's dynamic resolution had lowered the view. Unreal draws a smaller view (960x540) into targets of the full size (1280x720) with the scissor at the full target and only the viewport reduced. A rasterizer clips the full-screen triangle to the viewport; the kernel covered the triangle within the scissor, so it also wrote the pixels past the view from inputs that hold nothing there, and the bloom spread them. `pcm_run` now bounds the kernel's rectangle by the viewport too (`pcm_vp_edge`: the pixels whose centres lie in it); the kernels are unchanged. Mac, the same 40 s of a cutscene with the view held small: 87 of 194 frames white before, 8 of 196 after (the rest had another cause: [A particle's colour was never written](#a-particles-colour-was-never-written)), 0 of 194 with `DM_NVN_PCM=0`. To force it on the Mac: `cvarf` on `r.DynamicRes.TargetedGPUHeadRoomPercentage` to 95.
+ - **Measured:** Breath of the Wild, Great Plateau, Mac (`DM_NVN_PCM=ab`, `DM_AB=600`): render passes about 145 → 92 a frame, GPU mean 10.9 → 9.8 ms, p50 11.95 → 11.2.
+ - **Check:** the picture against a run without kernels (hearts, scene brightness); `t_nvn`; `dm/gfx/tests/test_dmsh_pcomp.py` (the composer on a synthetic pair, compiled for both platforms). Not yet run on an iPhone or on Tears of the Kingdom.
+ - **Under Ultrawide's camera (2026-11-28; `DM_NVN_PCM_ASPECT`):** `pcm_run` declined every pass while the camera was wider than 16:9 (`dm_game_aspect() > 0`), so Tears of the Kingdom, which the owner plays with Ultrawide, ran none of its one-draw passes as compute (NX18-X2.0 zelda-ghidra-2026-11-28.md, E3). The reason holds only for some targets: a pass run as compute opens no render pass, so neither the learning of the final picture (`nvn_aspect_canvas_pass`, in `rp_begin_ex_`) nor the HUD squeeze (`draw_`, on the final picture) sees it ([Tears of the Kingdom's Ultrawide camera](../../dm/games/0100F2C0115B6000/README.md#ultrawides-camera-dm_mod_ultrawide-current)). Now a pass keeps its render pass under the camera only when its colour target 0, attached as `rp_begin_ex_` attaches it, is the final picture (or the last candidate for it), a window texture, or itself a candidate (16:9, at least 640 wide, level 0, no depth, RGB10A2 or floating point: what a later window pass could make the final picture) (`nvn_aspect.h` `nvn_aspect_pcm_ok`, `nvn_mtl.m` `pcm_aspect_ok`, before the pair's kernel is asked for); the game's other targets (blur, luminance and mip ladders, small or not 16:9, mip levels, with depth) may run as compute. The final picture is learnt the same either way, since `nvn_aspect_canvas_pass` ignores passes that are neither candidates nor window passes, and the squeeze is untouched. Declines count at 17 on the `pass-as-compute … declined at:` line; `pass-as-compute under Ultrawide's camera: N passes allowed, M kept their render pass` at the first decline and every 4,096 passes. On by default; `DM_NVN_PCM_ASPECT=0` declines every pass under the camera, as before. Check: `make -C dm/gfx/tests GAME=<id> t_aspect && dm/gfx/tests/t_aspect` (the final picture, a window texture and a candidate keep their render pass; a small blur, a mip level and an RGBA8 target may not; `=0` none; the final picture learnt the same with the allowed passes left out; the squeeze cases as before). TotK has no pass-as-compute kernels yet (no K rows: its shader rebuild is the game agent's), so nothing changes on screen until it has. Phone check, once it has: Tears of the Kingdom with Ultrawide on, the HUD and menus at their own shape in the middle band as before, and the `allowed` count above zero.
+@@ -2590,3 +2591,18 @@ NX 18 is Metal 4 only and renders NVN games only. The Vulkan layer (`dm/gfx/vk/h
+ - **Fix:** `dm/gfx/nvn/nvn_mtl.m` adds `mfx_rt_suspend` / `mfx_rt_resume` to temporarily drop a `POLICY_RR` thread to `THREAD_STANDARD_POLICY` and restore its time-constraint policy immediately after. Async builds on `dlss_build_queue()` run detached at `QOS_CLASS_USER_INITIATED` (`DISPATCH_BLOCK_DETACHED | DISPATCH_BLOCK_ENFORCE_QOS_CLASS`) under `mfx_rt_suspend`; synchronous scaler creation and the first `[sc encodeToCommandBuffer:cb]` per `(scaler, iw, ih)` (`dlss_scaler.ane_wh`) are bracketed with `mfx_rt_suspend` / `mfx_rt_resume` (zero syscalls on steady-state frames).
+ - **Check:** `dm/gfx/tests/t_dlss_scaler.m` (`mfx_rt_suspend` drops `POLICY_RR` to standard and `mfx_rt_resume` restores `POLICY_RR`) and `dm/gfx/tests/t_dlss_mfx.m`.
+ - **Found on:** [Star Fox](../../dm/games/0400E88025B1A000/README.md) (docked `3ad2fa70fdae`), [Xenoblade Chronicles: Definitive Edition – Nintendo Switch 2 Edition](../../dm/games/0400FF500E34A001/README.md), [Fast Fusion](../../dm/games/040041E0212AE000/README.md), and [Fire Emblem Fortune's Weave](../../dm/games/04007EF01F8AE000/README.md).
++### A particle's colour was never written
++
++- **Symptom:** the whole 3D picture flashes white for a frame, or every second frame for a second or so, with the HUD and subtitles right. No red line in the log. Seen while particles are on screen.
++- **Found on:** [Hogwarts Legacy](../../dm/games/0100F7E00C70E000/README.md) (Unreal Engine 4, 1.0.5; Mac and iPhone, 2026-12-19), once the same flashes from [pixels outside the viewport](#one-draw-passes-as-compute-dispatches) were gone.
++- **Cause:** Unreal's Niagara keeps GPU particles in two R32F buffer textures that take turns (11264 elements: 176 attributes of 64 particles) and allocates them without clearing them. The simulation shader (`dbee8bbdf4f532b6`) writes attributes 50 to 170; the sprite vertex shader (`02e6ba8b882281e6`) reads its colour from attributes 9 to 12, which nothing writes. It draws whatever the memory held before. On the host that included values up to 1e36, in the same memory for as long as the emitter lived, and the bloom and exposure passes spread them over the picture.
++- **Fix:** profile key `fresh_buffer_zero on` (`nvn_mtl.m` `fresh_buffers_zero`; `DM_NVN_FRESH_BUFFER_ZERO=1` / `0` overrides it): before the first dispatch that writes an R32F buffer texture whose element count is a multiple of 64, a GPU fill in the same submission sets it to zero. Once per texture object; buffers that are only read, integer buffers and other widths are left alone. Per game, as a game could fill part of such a buffer from the CPU and let a shader write the rest.
++- **Log:** `float buffer texture ser=… (11264 elements) starts from zeros before its first write, by … (N so far …)` at the 1st, 2nd, 4th, 8th … fill.
++- **Check:** `check_t_fresh_buffer` (the switch on and off). On the Mac with the view held small: without it, sprites with such a colour in 1,584 of 1,970 sampled draws of a run that flashed; with it, none in four runs and no white frame in 400.
++
++### Storage of a colour texture that held other data
++
++- **Symptom:** a new floating-point texture starts with NaN or infinity, which temporal passes keep and spread.
++- **Cause:** `tex_init_fill` checked the storage of a new float texture for non-finite values only in a `CPU_NO_ACCESS` pool. Hogwarts Legacy makes its volumes and targets with `COMPRESSIBLE` in a `CPU_UNCACHED` pool, where the CPU's old bytes of another use were taken as the texture's content.
++- **Fix:** every game: the check also covers a `COMPRESSIBLE` texture in a `CPU_UNCACHED` pool. Storage with any non-finite element starts the texture from zeros; other storage is taken as before. `DM_NVN_STALE_FLOAT=1` takes it as it is.
++- **Check:** `check_t_stale_float`, case 9b.
+
+```
+
+`patches/0003-stray-profile.patch`:
+
+```patch
+diff --git a/dm/games/010075101EF84000/README.md b/dm/games/010075101EF84000/README.md
+index 68dc8e19..a665594d 100644
+--- a/dm/games/010075101EF84000/README.md
++++ b/dm/games/010075101EF84000/README.md
+@@ -1,13 +1,15 @@
+ # Stray (`010075101EF84000`)
+ 
+-Switch update 1.6.0 (v131072), Unreal Engine 4.27.2, Nintendo SDK 17.5.6, NVN, and Bink movies. The game loads `main`, `subsdk0` (Nintendo's movie module) and `sdk`. A profile from upstream NXNative (`94318b010`, `496b8e6c4`; MIT): the results in this note are upstream's. Not run on NX 18 yet.
++Switch update 1.6.0 (v131072), Unreal Engine 4.27.2, Nintendo SDK 17.5.6, NVN, and Bink movies. The game loads `main`, `subsdk0` (Nintendo's movie module) and `sdk`. A profile from upstream NXNative (`94318b010`, `496b8e6c4`; MIT): the results under Mac validation and Frame rate are upstream's. Played on an iPhone Duo with NX 18 on 2026-12-20 (below).
+ 
+ ## On NX 18
+ 
+ - Build it from your legally owned and acquired copy of this exact build: 1.6.0 (`v131072`, `main` `109d974e…`); no other version is registered.
+ - The profile asks for 60 fps (`fps_target 60`); the Gate's Frame rate setting can pick 30.
+ - No shader tables are committed: each build takes them from its own shader split (`tables_from split`) and checks the prewarm list against that map.
+-- iPhone and iPad: untested on NX 18. Check the log's `[mem] guest memory` line and the footprint first.
++- iPhone Duo, 2026-12-20, 12 min 52 s, hot at launch: 29.6 to 29.9 fps while the phone was hot (the host holds 30 at thermal state 2), 49.9 and then 58.3 fps in the two minutes it had cooled to state 1, a footprint of 3,327 MiB at most, no crash. iPad: untested.
++- `game_args -nothreadtimeout`: Unreal's `FThreadHeartBeat` ends the game on purpose (a write to address 3 at `main+0xbdafe0`, thread `FHeartBeatThread`) when a thread makes no progress for a while. Loading a save on an overloaded Mac went past its limit; with the argument a stall of over a minute passed and the level loaded.
++- Cheats ([patches.py](patches.py)): 12 switches at 14 places of `main`, read from words at `main+0x66e0100`. The engine's objects live in the host's malloc zone, where a cheat file may not read or write, so a cheat that follows a pointer cannot work here. Each place was run in an emulator with its switch off and on. Seen at work in the game on a Mac: both cat speeds, the three game speeds and the jumps. The others need later chapters.
+ 
+ ## Mac validation
+ 
+diff --git a/dm/games/010075101EF84000/game.tsv b/dm/games/010075101EF84000/game.tsv
+index 6ef45aef..2d5ac49e 100644
+--- a/dm/games/010075101EF84000/game.tsv
++++ b/dm/games/010075101EF84000/game.tsv
+@@ -1,4 +1,4 @@
+-# Game profile of Stray (Switch, 1.6.0 = v131072). Upstream NXNative's profile (94318b010, 496b8e6c4); not run on NX 18.
++# Game profile of Stray (Switch, 1.6.0 = v131072). Upstream NXNative's profile (94318b010, 496b8e6c4); played on an iPhone Duo with NX 18 on 2026-12-20.
+ # Notes and what is open: README.md. Format: see dm/games/README.md
+ # Upstream's summary: Stray, Switch update 1.6.0 (v131072)
+ # Unreal Engine 4.27.2, SDK 17.5.6, NVN, Bink movies. See README.md for validation.
+@@ -23,6 +23,10 @@ modules	main subsdk0 sdk
+ romfs_marker	Hk_project/Content/Paks/Hk_project-Switch.pak
+ zip_store	.bk2:.mp4:.pak:.metallib
+ 
++# Unreal's thread watchdog (FThreadHeartBeat) ends the game on purpose when no picture is presented for a while. Loading a save on a Mac busy with other games, with
++# pipelines still being built, went past it (2026-12-20: write to address 3 at main+0xbdafe0). The argument turns the watchdog off.
++game_args	-nothreadtimeout
++
+ # ---- Memory ----
+ # The NPDM declares 80 MiB of system resources. The shared Unreal region rule fits its
+ # startup reservation in this alias region when using the iPhone address layout.
+diff --git a/dm/games/010075101EF84000/patches.py b/dm/games/010075101EF84000/patches.py
+new file mode 100644
+index 00000000..6b72af22
+--- /dev/null
++++ b/dm/games/010075101EF84000/patches.py
+@@ -0,0 +1,72 @@
++"""Stray: the player's cheats as switches in the game's code."""
++import struct
++from nso_asm import ADRP, B, CBNZW, LDP_POST, STP_PRE
++
++# Cheats of 1.6.0 (v131072, main 109D974E180A5AA1). No cheat codes for the Switch version were published (2026-12-20), so these come from the game's own code; the PC trainers' list was
++# the model. An iPhone cannot write into an app's signed code, so each place a cheat changes becomes a branch to a stub that reads the cheat's word on the switch page: 0 runs the game's
++# own instruction, anything else the cheat's. The cheat file (cheats/109D974E180A5AA1.txt, packed with --mods) writes 1 to those words and the host clears them when a cheat is off
++# (hle_cheats.c, CHEAT_SW). The engine's objects live in the host's malloc heap (Unreal's allocator is replaced), where a cheat file may not read or write, so no cheat follows a pointer. x16 / x17 are saved around a stub, and no stub changes flags that the game reads afterwards. God Mode alone is a plain write, to the developers' variable g.DisableDamage
++stray_build = '109d974e180a5aa100c3e9e3464058ab'
++page = 0x66e0000        # the switch page of this build: the cheat file names it
++first = 0x100            # the first cheat's word on it
++names = ('No Fall Death', "Zurks Can't See You", "Sentinels Can't See You", 'Shake Zurks Off Instantly', "Zurks Don't Slow You", 'Defluxor Never Overheats', 'Longer and Higher Jumps',
++         'Cat Speed x1.5', 'Cat Speed x2', 'Game Speed x0.5', 'Game Speed x1.5', 'Game Speed x2')
++slot = {n: i for i, n in enumerate(names)}
++restore = LDP_POST(16, 17, 31, 16)
++
++def words(*w): return lambda at, default: [restore, *w]
++
++
++def speed(high): return words(0x52a00008 | high << 5, 0xb900a268, 0x52800068)      # mov w8,#the float's high half; str w8,[x19,#0xa0]; the game's mov w8,#3
++
++
++# Off: the cat's own rate again (1.0) if a cheat had set it, which nothing else does after the switch is turned off; then the game's mov w8,#3
++speed_off = [0xb940a268, *(w for high in (0x3fc0, 0x4000) for w in (0x52a00011 | high << 5, 0x4b110111, 0x34000000 | (5 if high == 0x3fc0 else 2) << 5 | 17)), 0x14000003, 0x52a7f008, 0xb900a268]
++
++# site: (the game's word, ((cheat, code), ...), what runs before the game's word when no cheat is on); the first cheat that is on runs
++sites = {
++    0x931434: (0xbd490e61, (('No Fall Death', words(0x1e2703e0, 0xbd490e61)),), ()),                # the fall so far (s0) is 0 where it is compared with m_deadlyFallDistance
++    0xa96964: (0x1e222821, (("Zurks Can't See You", words(0x1e2703e1)),), ()),                      # a swarm's sight: radius + VisionOffset (s1) is 0, so no distance is inside it
++    0xa6263c: (0x3953e008, (("Sentinels Can't See You", words(0x52800028)),), ()),                  # ASentinel::IsActorInVision: as while the Sentinel is disabled, "no"
++    0x921d60: (0xbd48ea60, (('Shake Zurks Off Instantly', words(0x52a88f48, 0x1e270100)),), ()),    # m_struggleGaugePressIncrement -> 1000
++    0x967258: (0x1e21ac00, (("Zurks Don't Slow You", words(0x1e2e1000)),), ()),                     # the speed factor with Zurks attached -> 1.0
++    0x2a4c84: (0x1e200840, (('Defluxor Never Overheats', words(0x1e2703e0)),), ()),                 # BP_Drone: what a frame of strong light adds to its gauge -> 0
++    0x9524c8: (0xbd4f8660, (('Longer and Higher Jumps', words(0xbd4f8660, 0x1e202800)),), ()),      # m_jumpCapacityCurve: highest, longest and the height at a length, each doubled
++    0x9524d0: (0xbd4f8e61, (('Longer and Higher Jumps', words(0xbd4f8e61, 0x1e212821)),), ()),
++    0x9524f4: (0x1e202120, (('Longer and Higher Jumps', words(0x1e202800, 0x1e202120)),), ()),
++    0x953088: (0xbd4f8701, (('Longer and Higher Jumps', words(0xbd4f8701, 0x1e212821)),), ()),
++    0x953094: (0xbd4f8f02, (('Longer and Higher Jumps', words(0xbd4f8f02, 0x1e222842)),), ()),
++    0x9530b4: (0x1e202100, (('Longer and Higher Jumps', words(0x1e202800, 0x1e202100)),), ()),
++    0x93dbd8: (0x52800068, (('Cat Speed x1.5', speed(0x3fc0)), ('Cat Speed x2', speed(0x4000))), speed_off),      # the cat's tick (x19): its CustomTimeDilation
++    0xa1ecf0: (0x1e210860, tuple((f'Game Speed x{n}', words(0x1e210860, w, 0x1e210800)) for n, w in (('0.5', 0x1e2c1001), ('1.5', 0x1e2f1001), ('2', 0x1e201001))), ()),   # GetEffectiveTimeDilation: x factor
++}
++
++
++def cheats(ctx):
++    for at, (orig, variants, before) in sites.items():
++        ctx.site(at, struct.pack('<I', orig).hex())
++        start = ctx.here(); default = start + 4 * (2 + 2 * len(variants))
++        bodies, pos = [], default + 4 * (3 + len(before))
++        for name, code in variants:
++            w = code(pos, default); w.append(B(pos + 4 * len(w), at + 4)); bodies.append((pos, w)); pos += 4 * len(w)
++        ctx.emit(STP_PRE(16, 17, 31, -16)); ctx.emit(ADRP(16, ctx.here(), ctx.state))
++        for (name, _), (to, _) in zip(variants, bodies):
++            ctx.emit(0xb9400211 | (first // 4 + slot[name]) << 10)      # ldr w17,[x16,#the cheat's word]
++            ctx.emit(CBNZW(17, ctx.here(), to))
++        assert ctx.here() == default
++        for w in (*before, restore, orig): ctx.emit(w)
++        ctx.emit(B(ctx.here(), at + 4))
++        for to, w in bodies:
++            assert ctx.here() == to
++            for x in w: ctx.emit(x)
++        ctx.put(at, [B(at, start)], f"cheat switch: {', '.join(n for n, _ in variants)} (off: the game's own instruction)")
++    ctx.cheat_switches(first, len(names), page)
++
++
++cheats.switches = True    # the cheats need a switch page (patch_nso.py SW_WANT)
++STUBS = {stray_build: cheats}
++
++BINDING = [
++    {'what': f"{len(names)} of the player's cheats as switches in the game's code (ctx.cheat_switches; the Cheats page turns them on)", 'now': 'build', 'goal': 'build', 'purpose': 'runtime',
++     'why': 'each changes instructions of one build', 'checked': '1.6.0 main: every original word against main'},
++]
+diff --git a/docs/agents/game-patches.md b/docs/agents/game-patches.md
+index ba872681..bd28ac8a 100644
+--- a/docs/agents/game-patches.md
++++ b/docs/agents/game-patches.md
+@@ -161,6 +161,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ | [Sonic Racing: CrossWorlds](#sonic-racing-crossworlds) | 0 | 0 | 0 | 0 | 0 | `game` |
+ | [South Park: The Stick of Truth](#south-park-the-stick-of-truth) | 0 | 0 | 0 | 1 | 0 | `game` |
+ | [Star Fox](#star-fox) | 0 | 1 | 0 | 0 | 0 | `build` → `game` ×3 |
++| [Stray](#stray) | 0 | 0 | 14 | 0 | 0 | `build` |
+ | [Super Mario 3D All-Stars: Super Mario Sunshine](#super-mario-3d-all-stars-super-mario-sunshine) | 2 | 0 | 0 | 0 | 0 | `build` → `game` |
+ | [Super Mario Bros. 35](#super-mario-bros-35) | 0 | 0 | 0 | 1 | 0 | `game` |
+ | [Super Smash Bros. Ultimate](#super-smash-bros-ultimate) | 0 | 0 | 3 | 1 | 0 | `game`, `build` → `game` |
+@@ -863,6 +864,28 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **v131072 `main`** `a7730d0f…` ([patches.py:6](../../dm/games/0400E88025B1A000/patches.py#L6))
+   - gate 72477213 at `+0xb45ae74`: dynamic resolution update's entry: the render state (x0), whose scale pair at +0x451ea0 the host logs with DM_SF_DRS_LOG=1; mov x19,x0 runs after the callback
+ 
++### Stray
++
++[Stray](../../dm/games/010075101EF84000/README.md), `010075101EF84000`, [patches.py](../../dm/games/010075101EF84000/patches.py).
++
++- **`build`**, runtime, at goal, checked: 1.6.0 main: every original word against main: 12 of the player's cheats as switches in the game's code (ctx.cheat_switches; the Cheats page turns them on). Each changes instructions of one build
++
++- **1.6.0 `main`** `109d974e…` ([patches.py:9](../../dm/games/010075101EF84000/patches.py#L9))
++  - stub `+0x2a4c84`: cheat switch: Defluxor Never Overheats (off: the game's own instruction)
++  - stub `+0x921d60`: cheat switch: Shake Zurks Off Instantly (off: the game's own instruction)
++  - stub `+0x931434`: cheat switch: No Fall Death (off: the game's own instruction)
++  - stub `+0x93dbd8`: cheat switch: Cat Speed x1.5, Cat Speed x2 (off: the game's own instruction)
++  - stub `+0x9524c8`: cheat switch: Longer and Higher Jumps (off: the game's own instruction)
++  - stub `+0x9524d0`: cheat switch: Longer and Higher Jumps (off: the game's own instruction)
++  - stub `+0x9524f4`: cheat switch: Longer and Higher Jumps (off: the game's own instruction)
++  - stub `+0x953088`: cheat switch: Longer and Higher Jumps (off: the game's own instruction)
++  - stub `+0x953094`: cheat switch: Longer and Higher Jumps (off: the game's own instruction)
++  - stub `+0x9530b4`: cheat switch: Longer and Higher Jumps (off: the game's own instruction)
++  - stub `+0x967258`: cheat switch: Zurks Don't Slow You (off: the game's own instruction)
++  - stub `+0xa1ecf0`: cheat switch: Game Speed x0.5, Game Speed x1.5, Game Speed x2 (off: the game's own instruction)
++  - stub `+0xa6263c`: cheat switch: Sentinels Can't See You (off: the game's own instruction)
++  - stub `+0xa96964`: cheat switch: Zurks Can't See You (off: the game's own instruction)
++
+ ### Super Mario 3D All-Stars: Super Mario Sunshine
+ 
+ [Super Mario 3D All-Stars: Super Mario Sunshine](../../dm/games/010049900F546002/README.md), `010049900F546002`, [patches.py](../../dm/games/010049900F546002/patches.py).
+@@ -1004,7 +1027,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ 
+   - render scale stub (the launcher offers DM_RENDER_SCALE)
+   - launcher capabilities: CAMERA_ASPECT
+-  - host [loader.c:717](../../dm/host/loader.c#L717): build check
++  - host [loader.c:719](../../dm/host/loader.c#L719): build check
+ 
+ ### The Legend of Zelda: Link's Awakening
+ 
+@@ -1112,7 +1135,7 @@ Every patch bound tighter than it could be: the open gaps, then the blocked, kep
+ - **`build` → `host`**, rendering, kept: only the builds whose camera stubs were checked publish the ratio, checked: t_aspect (loader): key, build gate, Ultrawide and screen conditions, acknowledgement, bounds: Ultrawide's camera: the builds whose camera stubs read and acknowledge the host's ratio (loader.c). The fixups table's CAMERA_ASPECT could say it alone; the build check keeps an older rewrite or another build from being handed a ratio
+ 
+ - **1.4.3 `main`** `277178b7…` ([patches.py:438](../../dm/games/0100F2C0115B6000/patches.py#L438))
+-  - host [loader.c:717](../../dm/host/loader.c#L717): build check
++  - host [loader.c:719](../../dm/host/loader.c#L719): build check
+ - **anchored frame step** (`main` of builds without FRAME_STEP): 60 fps frame step and render scale: the one function that calls `_ZN2nn2oe25TryPopNotificationMessageEPj`, its sites checked in each build's code; on the reviewed builds `+0x34`, `+0x4c` in it (frame step: `+0x18`; game step reader 2: `+0x4c`, `+0x58`; menu fade: `+0x130`; swapchain argument: `+0x1a4`; view render size: `+0x9c`, `+0x15c`)
+ 
+ ### Tomodachi Life: Living the Dream
+@@ -1259,7 +1282,6 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from
+ | `fps_target 30` | [Catherine: Full Body](../../dm/games/0100BF00112C0000/README.md) | `game`, at goal | a choice per game |
+ | `game_args +set r_swapInterval 1 +set com_adaptiveTickMaxHz 90` | [DOOM: Eternal](../../dm/games/0100B1A00D8CE000/README.md) | `game`, at goal | the profile selects the swap interval and adaptive tick ceiling by engine console variable name across builds |
+ | `game_args -SwitchVirtualAddressSpaceSize=3584` | [Horizon Chase 2](../../dm/games/0100001019F6E000/README.md) | `game`, at goal | the profile uses the Unreal startup option to leave room for later reservations measured for this game in the smaller alias layout |
+-| `game_args -nothreadtimeout` | [Life is Strange 2](../../dm/games/0100FD101186C000/README.md) | `game`, at goal | this game's startup sequence can exceed the heartbeat deadline while loading continues |
+ | `game_args -setvar r_rhirenderfamily nvn` | [PowerSlave Exhumed](../../dm/games/01008E100E416000/README.md) | `game` → `host`, kept: KEX ships both renderers. The NVN path already supports the triangle culling and vertex transforms that would need a new Vulkan geometry path | the game's NVN renderer runs the level geometry shader that the host's Vulkan layer cannot translate |
+ | `game_env DOTNET_GCRegionRange=60000000` | [Absolum](../../dm/games/0100A83022A22000/README.md) | `game`, at goal | measured for the game's regions |
+ | `gpu_time_scale 0.6144` | [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md) | `game`, at goal | the owner's choice for one game after its iPhone run with true report times (60 fps 59% of the time against 83-93% before); every other game reads the GPU's true times |
+@@ -1310,6 +1332,7 @@ Profile keys (`game.tsv`) whose value changes what the host does, set away from
+ | `vconv_range on` | [Hyrule Warriors: Age of Calamity](../../dm/games/01002B00111A2000/README.md) | `game` → `host`, gap | the same vertices as the whole range, for less work; DM_NVN_VCONV_CHECK checks it: a default for every game after `regress.py check` on the games |
+ | `yield_storm sleep` | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | `game` → `host`, blocked: iPhone runs on battery of other games that spin on yields, then a default for every game | cuts the CPU a game burns spinning on yields once its clock drops; per game (Ocarina of Time, test 3 on battery) in X1.0 only for the frozen release |
+ | `draw_barriers game` | [Donkey Kong Bananza](../../dm/games/040074A01BF12000/README.md), [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | `game` → `host`, gap | what NVN specifies: a default for every game after `regress.py check` on the games |
++| `game_args -nothreadtimeout` | [Life is Strange 2](../../dm/games/0100FD101186C000/README.md), [Stray](../../dm/games/010075101EF84000/README.md) | `game`, at goal | this game's startup sequence can exceed the heartbeat deadline while loading continues |
+ | `ghost_table 4096` | [Professor Layton and the New World of Steam](../../dm/games/01007E301AA90000/README.md), [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md) | `game` → `host`, blocked: an iPhone A/B on Ocarina of Time first, then a memory check of a larger default on games near their limit | a table sized to what a game replays of its finalized textures; a larger one for every game holds more of those textures alive, so the size stays per game until a memory check on games near their limit |
+ | `pass_alternate cube:92` | [The Legend of Zelda: Ocarina of Time](../../dm/games/0400486024DEC000/README.md), [The Legend of Zelda: Tears of the Kingdom](../../dm/games/0100F2C0115B6000/README.md) | `game`, at goal | a picture trade the owner chose for Balanced and Battery Saver (Quality turns it off with DM_NVN_PASS_ALT=0 and DM_NVN_CUBE_ALT=0); which pass can wait a frame is the game's own (NX18-X2.0 gpu-clock-collapse.md, bananza-alldata-analysis.md) |
+ | `perf_mode boost` | [Big Brain Academy: Brain vs. Brain](../../dm/games/0100620012D6E000/README.md), [Rhythm Heaven Groove](../../dm/games/0100D9F01D474000/README.md) | `game`, at goal | a combination a Switch 1 never reports: a choice per game |
+
+```
+
+`third-party/NX18-LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 seedds
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`tools/build.sh`:
+
+```sh
+#!/bin/bash
+# tools/build.sh <folder with your game and its 1.6.0 update> <prod.keys> [iphone|ipad|mac]
+# The result is local/Stray.ipa (unsigned), or for mac the command that starts the test version.
+# The cheats of docs/CHEATS.md are put in, all off. NO_CHEATS=1 leaves their list out.
+set -euo pipefail
+[ $# -ge 2 ] || { sed -n '2,4p' "$0"; exit 1; }
+abs() { (cd "$(dirname "$1")" && echo "$PWD/$(basename "$1")"); }
+game=$(abs "$1"); keys=$(abs "$2"); target=${3:-iphone}; mods=()
+cd "$(dirname "$0")/.."; root=$PWD
+if [ -z "${NO_CHEATS:-}" ]; then mods=(--mods "$root/mods"); fi
+[ -f nx18/.stray-patched ] || { echo "run tools/setup.sh first"; exit 1; }
+mkdir -p local
+common=("$game" -k "$keys" --title-id 010075101EF84000 -p v131072 --work-dir "$root/local/build" --progress lines ${mods[@]+"${mods[@]}"})
+cd nx18; export PATH="$PWD/.venv/bin:$PATH"
+case $target in
+  iphone|ipad) python scripts/build_ipa_from_nsp.py "${common[@]}" --platform ios --device "$target" -o "$root/local/Stray.ipa" ;;
+  mac) python scripts/build_ipa_from_nsp.py "${common[@]}" --platform mac; echo "Start it with the command above" ;;
+  *) echo "unknown target: $target"; exit 1 ;;
+esac
+
+```
+
+`tools/setup.sh`:
+
+```sh
+#!/bin/bash
+# Gets the engine, NX 18, at the version this port was made with and applies this repository's patches. Safe to run again.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+commit=dacdcda03f5ca5eb8f571def548f034380dade42   # the x3-preview branch on 2026-12-20
+if [ ! -d nx18/.git ]; then git clone https://github.com/kencalx/NX18.git nx18; fi
+cd nx18
+if [ -f .stray-patched ]; then echo "already set up: delete the nx18 folder to start over"; exit 0; fi
+git checkout -q "$commit"
+for p in ../patches/*.patch; do echo "applying $(basename "$p")"; git apply --index "$p"; done
+git reset -q
+touch .stray-patched; echo .stray-patched >> .git/info/exclude
+PY=${PYTHON:-python3}
+"$PY" -c 'import sys; sys.exit(sys.version_info < (3, 12))' || { echo "Python 3.12 or later is needed (PYTHON=/path/to/python3 tools/setup.sh)"; exit 1; }
+[ -d .venv ] || "$PY" -m venv .venv
+.venv/bin/python -m pip install -q lz4 "capstone>=5,<6" fonttools nsz zbic "backports.zstd; python_version < '3.14'"
+for t in xcodegen zstd; do command -v $t >/dev/null || echo "missing: $t (brew install $t)"; done
+echo "ready: tools/build.sh <game folder> <prod.keys>"
+
+```
+
+`tools/sign.sh`:
+
+```sh
+#!/bin/bash
+# Signs the IPA with your own identity and, with DEVICE set, installs it. It is not opened.
+#   IDENTITY="Apple Development: Your Name" PROFILE=my.mobileprovision BUNDLE_ID=com.example.stray [DEVICE=<id from: xcrun devicectl list devices>] tools/sign.sh
+# The profile needs Increased Memory Limit and Extended Virtual Addressing. Keep about 15 GB free: the app is unpacked beside the IPA, and macOS keeps a copy of its own while it installs.
+set -euo pipefail
+: "${IDENTITY:?}" "${PROFILE:?}" "${BUNDLE_ID:?}"
+profile=$(cd "$(dirname "$PROFILE")" && echo "$PWD/$(basename "$PROFILE")")
+cd "$(dirname "$0")/.."; out=local/signed
+rm -rf "$out"; mkdir -p "$out"; echo "unpacking"; ditto -x -k local/Stray.ipa "$out"
+app=$(ls -d "$out"/Payload/*.app | head -1)
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$app/Info.plist"
+cp "$profile" "$app/embedded.mobileprovision"
+security cms -D -i "$profile" > "$out/profile.plist"; plutil -extract Entitlements xml1 -o "$out/entitlements.plist" "$out/profile.plist"
+for e in increased-memory-limit extended-virtual-addressing; do grep -q "$e" "$out/entitlements.plist" || { echo "the profile lacks $e"; exit 1; }; done
+xattr -cr "$app"
+find "$app" -depth \( -name "*.framework" -o -name "*.dylib" -o -name "*.appex" \) -print0 | while IFS= read -r -d '' f; do codesign --force --sign "$IDENTITY" --timestamp=none "$f"; done
+echo "signing"; codesign --force --sign "$IDENTITY" --timestamp=none --entitlements "$out/entitlements.plist" "$app"
+codesign --verify --deep --strict "$app"; echo "signed: $app"
+if [ -n "${DEVICE:-}" ]; then xcrun devicectl device install app --device "$DEVICE" "$app"; fi
+
+```
+
+`tools/test.sh`:
+
+```sh
+#!/bin/bash
+# The engine tests that cover this port's changes. No game files needed; a window may flash up for a moment.
+set -euo pipefail
+cd "$(dirname "$0")/../nx18"; out=$(mktemp -d); trap 'rm -rf "$out"' EXIT; id=010075101EF84000
+for t in test_patches test_game_profile test_docs; do .venv/bin/python dm/tools/tests/$t.py; done
+for t in t_symbols t_cheats; do make -s -C dm/host/tests GAME=$id B="$out" "$out/$t"; "$out/$t"; done
+for t in t_fresh_buffer t_pcm_kernel t_stale_float; do make -s -C dm/gfx/tests GAME=$id check_$t; done
+
+```
