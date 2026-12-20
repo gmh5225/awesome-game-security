@@ -1092,6 +1092,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/xshxdex98/OpenMCM2 [Native Motocross Madness 2 rebuild: Ghidra export/relink harness, retail section verification, and integrated OpenGL renderer]
 - https://github.com/pablocpas/OpenCMR2 [Native SDL3/Vulkan/Metal port of Colin McRae Rally 2.0 from the CMR2Decomp decompilation; cross-platform replacement of legacy DirectX APIs]
 - https://github.com/PipeKnight/drig-race-driver [Open-source Rust/Bevy/Vulkan reimplementation of Race Driver: GRID (2008) via game decompilation and preservation]
+- https://github.com/Yokimitsuro/khdays-port [Native PC port of Kingdom Hearts 358/2 Days, developed alongside the matching khdays-decomp Nintendo DS decompilation]
 - https://github.com/AngeloAscheri/mario-tennis-fever-recomp [Static recompilation of Mario Tennis Fever (Nintendo Switch 2) into a native PC program, showcasing advanced binary translation and reverse-engineering techniques]
 - https://github.com/ironsniper1/izzys-quest-decomp [Source-level Win16 decompilation of Izzy's Quest for Olympic Gold into portable C99 with Windows 10/11 port, script toolchain, and regression tests—BYO game assets]
 - https://github.com/imjustadudegamer/Provenance-Elite-Force-II-decomp-Android-linux [Unofficial Android/Linux port of Star Trek: Voyager — Elite Force II (de-MOHAAd id Tech 3, GLES 3.2/Vulkan); no game data]
