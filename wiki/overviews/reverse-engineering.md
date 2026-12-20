@@ -29,6 +29,7 @@ sources:
   - wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md
   - wiki/sources/descriptions/WeekAhrin__traceql.md
   - wiki/sources/descriptions/vmoranv__jshookmcp.md
+  - wiki/sources/descriptions/pjcampbe11__re-toolkit.md
 updated: 2026-12-20
 confidence: medium
 ---
@@ -79,6 +80,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
 *   **Network Proxies:**
     *   Wireshark: A network protocol analyzer.
     *   Fiddler: A web debugging proxy.
+    *   [[entities/re-toolkit | RE Toolkit]]: A comprehensive dynamic-analysis suite and local dashboard that leverages kernel-level eBPF (`ecapture`) to record plaintext TLS traffic without installing certificates or proxies, tracing connections back to function offsets under Ghidra/IDA. (source: wiki/sources/descriptions/pjcampbe11__re-toolkit.md)
 *   **Frameworks/Plugins:**
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
     *   [[ret-sync]]: A synchronization toolset connecting live debuggers (WinDbg, GDB, LLDB, x64dbg) with major disassemblers (IDA Pro, Ghidra, Binary Ninja) to enable combined static and dynamic analysis. (source: wiki/sources/descriptions/bootleg__ret-sync.md)
