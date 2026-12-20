@@ -36,7 +36,8 @@ sources:
   - wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md
   - wiki/sources/descriptions/0x000NULL__gta6-save-editor.md
   - wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md
-updated: 2026-12-19
+  - wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md
+updated: 2026-12-20
 confidence: high
 ---
 
@@ -84,6 +85,7 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **Kerosene Cheat Deck**: An open-source C++17 ASI plugin and add-on for the Kerosene SDK that unlocks all 61 standard story-mode cheats in GTA VI by resolving memory signature offsets and automating phone inputs via ViceHook. [[entities/kerosene-cheat-deck]] (source: wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md)
 *   **Zazam**: An open-source, one-click game trainer and memory modification tool written in Rust/Tauri that automatically detects installed games, injects BepInEx plugins for Unity titles, and supports real-time memory scanning. [[entities/zazam]] (source: wiki/sources/descriptions/Tinkes-Productions__Zazam.md)
 *   **Trainer Lab**: An open-source Windows game trainer and memory editor built with Rust, Tauri, TypeScript, and React that performs external memory operations (scans, pointer chains, AOB scans, freezing) without administrator privileges, integrating platform checks (Steam, Epic, GOG) to avoid anti-cheat attach. [[entities/trainer-lab]] (source: wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md)
+*   **NeoRaven B2.6 Fixed OldAndroid**: A custom Minecraft 1.8.9 Forge utility mod and cheat client using SpongePowered Mixin bytecode injection and featuring combat, movement, rendering modules, a Lua scripting engine, and ViaVersion compatibility. [[entities/neoraven-b2.6-fixed-oldandroid]] (source: wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md)
 
 ## Educational Resources and Guides
 Comprehensive tutorials, structured curricula, and guides that teach game-hacking theory, assembly language, debugging, and cheat development from the ground up:

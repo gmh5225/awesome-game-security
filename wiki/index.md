@@ -3196,6 +3196,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [NeacSafe-Analysis](entities/neacsafe-analysis.md) — NetEase NeacSafe minifilter IPC probe (`\NeacSafePort`, encoded buffers; Pediy writeup reproduction; explore anticheat; gmh5225)
 - [Nemesis](entities/nemesis.md) — kernel-space process dump (cheat / windows kernel explorer)
 - [Nebula](entities/nebula.md) — modular C++ game engine (fips build; Nebula-demo setup.bat; Game Engine / source)
+- [NeoRaven B2.6 Fixed OldAndroid](entities/neoraven-b2.6-fixed-oldandroid.md) — Buxingzhou; custom Minecraft 1.8.9 Forge cheat mod with combat, movement, rendering, and utility modules (Java, SpongePowered Mixin bytecode injection, ViaVersion compatibility, robust Lua scripting; cheat / game:minecraft [Client])
 - [NeoTTY](entities/neotty.md) — experimental Termux fork (Android terminal; full Linux system usage; cheat / Android Terminal Emulator; gmh5225)
 - [NeoTerm](entities/neoterm.md) — modern Android terminal emulator (NeoTerrm; Java/Kotlin; Termux-oriented workflow; mobile shell usability; portable CLI for mobile security practitioners)
 - [NEXUS](entities/nexus.md) — AtawurRahmanTanvir; root-required Kotlin/Compose Android utility; macro-execution via su into device-identity spoofing, build.prop/network/DNS reset, cache purge, Google telemetry cleanup; Ghost Module silent ops; live terminal console; device fingerprint evasion / anti-ban identity rotation; cheat / Android
