@@ -1,4 +1,5 @@
 
+- 2026-12-20: Ingested description:Yokimitsuro/khdays-port, created khdays-port entity, updated static-runtime-evidence concept and game-engine overview
 - 2026-12-20: Ingested readme:categories, refreshed Cheat category metrics to 3393 across index.md, cheat and dma-attack overviews, and compiled-wiki and resource-selection concepts
 - 2026-12-20: Ingested description:WeekAhrin/traceql, created traceql entity, updated static-analysis concept and reverse-engineering overview
 - 2026-12-20: Ingested description:h2mCoreAi/FrameGlass, created frameglass entity, updated present-hook concept and graphics-api overview

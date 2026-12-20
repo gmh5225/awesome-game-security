@@ -53,7 +53,8 @@ sources:
   - wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md
   - wiki/sources/descriptions/AngeloAscheri__mario-tennis-fever-recomp.md
   - wiki/sources/descriptions/Lucas-blip-png__smg2-pc-recomp.md
-updated: 2026-12-17
+  - wiki/sources/descriptions/Yokimitsuro__khdays-port.md
+updated: 2026-12-20
 confidence: high
 ---
 
@@ -160,6 +161,8 @@ PS2 R5900 static recompilation such as [[gow-pc-port]] (danielalves96; *God of W
 [[mksm]] (lagando; *Mortal Kombat: Shaolin Monks* SLUS-210.87; **PS2Recomp** clone with patch layer; lifts EE while emulating/accelerating IOP, DMA, VIF, VU0/VU1 (**x86-64 JIT**), GIF/**Vulkan GS**, and CDVD/libc/boot HLE—label JIT vs interpreted vs host GPU paths before determinism claims beside [[vp2s-recomp]]; BYO ISO; regression tests) pushes the same lineage toward fuller subsystem fidelity. (source: wiki/sources/descriptions/lagando__MKSM.md)
 
 [[ultimate-mortal-kombat-3-ios-decompiled]] (MaryNCRT; iOS armv7 Mach-O clean-room Ghidra lift to verified C with armrecomp/differential oracle tests and Win32/SDL2 desktop hosts on OpenGL/Vulkan/D3D12) illustrates mobile fighting-game preservation where lift fidelity is argued via per-function differential checks rather than Switch-style NVN HLE—separate LIME engine/format recovery from GPU backend choice before citing gameplay logic. (source: wiki/sources/descriptions/MaryNCRT__Ultimate-Mortal-Kombat-3-iOS-Decompiled.md)
+
+[[khdays-port]] (Yokimitsuro; Nintendo DS *Kingdom Hearts 358/2 Days* native PC port; built on top of a clean-room decompilation of the original game, replacing retro DS hardware subsystems with a modern C/C++ platform layer targeting Vulkan and Direct3D 12 with widescreen rendering and analog controls; BYO assets) represents another decomp-to-native preservation workflow; label which modern GPU features, high-resolution rendering, and Lua modding interfaces are fully verified vs remaining original game behaviors. (source: wiki/sources/descriptions/Yokimitsuro__khdays-port.md)
 
 [[copyapp]] (everettjf; Python CLI + agent workflow on USB-attached **iOS/macOS** targets) chains device collection (UI/accessibility trees, sandbox, optional Frida traces; FairPlay-related decrypt on jailbroken paths) with optional Ghidra/Hopper/ARM64 static follow-on through **verifiable evidence cases** and playbooks—label which observations came from standard capture vs jailbroken/runtime lanes before treating rebuilt flows as behaviorally equivalent to the original app. (source: wiki/sources/descriptions/everettjf__copyapp.md)
 
