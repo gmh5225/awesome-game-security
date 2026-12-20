@@ -206,6 +206,7 @@
 - 2026-12-19: Ingested description:korpys667/FoxAC, created foxac entity, updated ai-aimbot-detection concept and anti-cheat overview
 - 2026-12-19: Ingested description:imomao/Andromeda, created andromeda entity, updated mobile-security overview and mobile-anti-cheat concept
 - 2026-12-20: Ingested description:vmoranv/jshookmcp, created jshookmcp entity, updated reverse-engineering and mobile-security overviews
+- 2026-12-20: Ingested description:derfasx8-ops/apex-ipa-cheat, created apex-ipa-cheat entity, updated mobile-security and game-hacking overviews
 
 
 

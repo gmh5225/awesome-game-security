@@ -355,6 +355,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [ApexD3D_External](entities/apexd3d-external.md) — Apex Legends external: D3D hooking / driver / SDK generation (C/C++; cheat / game:apex legends)
 - [ApexDmaCheatUpdated](entities/apex-dma-cheat-updated.md) — Apex Legends DMA external: PCILeech/MemProcFS FPGA reads; aimbot/recoil/ESP/camera math (C++; cheat / game:apex legends [DMA]; boowampp)
 - [apex-dma-kvm-pub](entities/apex-dma-kvm-pub.md) — Apex Legends QEMU/KVM external: C++ gameplay + Rust memflow + C FFI; virtualization connectors; ESP/aim/prediction; Linux build scripts (MisterY52; cheat / game:apex legends [KVM/DMA])
+- [apex-ipa-cheat](entities/apex-ipa-cheat.md) — iOS dylib ESP cheat for Apex Legends Mobile using Metal, Dear ImGui, pattern scanning, and UE4 structure reflection (derfasx8-ops; cheat / iOS overlay)
 - [ArcEngine](entities/arc-engine.md) — custom C++ game engine + editor (rendering, scene, physics, audio, input; C# script core; premake; sandbox; engine architecture prototyping; Game Engine / source)
 - [ArcRaidersRadar-dma-Radar](entities/arc-raiders-radar-dma-radar.md) — Arc Raiders DMA radar/ESP: FPGA + MemProcFS; Unicorn Engine pointer-decryption emulation; player/actor iteration (C++; cheat / game:arc raiders [DMA]; a0yark)
 - [Arch Linux Secure Boot Guide](entities/arch-linux-secure-boot-guide.md) — OTAKUWeBer Markdown guide: sbctl keys, GRUB/systemd-boot/rEFInd/UKI signing + pacman hooks, Microsoft key retention, Windows dual-boot BitLocker notes for Vanguard/FACEIT/Valorant, Linux bootkit defense (Guide)
@@ -5149,3 +5150,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [KernelBrowser](entities/zodiacon-kernelbrowser.md)
 - [3amur/ios-jailmonkey-bypass-17.30](entities/ios-jailmonkey-bypass-17.30.md)
 - [cv-superding/stepx-neo-temp-root](entities/stepx-neo-temp-root.md)
+- [derfasx8-ops/apex-ipa-cheat](entities/apex-ipa-cheat.md)
