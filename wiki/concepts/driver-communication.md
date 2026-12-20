@@ -8,7 +8,8 @@ sources:
   - wiki/sources/descriptions/gmh5225__Driver-read_write.md
   - wiki/sources/descriptions/gmh5225__DataPtrSwap-driver.md
   - wiki/sources/descriptions/Sinclairq__data-communication.md
-updated: 2026-09-13
+  - wiki/sources/descriptions/Autoplay1999__zDriver.md
+updated: 2026-12-20
 confidence: high
 ---
 
@@ -30,6 +31,7 @@ Kernel–user **data channels** used by cheat drivers, research tools, and some 
 
 - [[boom]] — hijacks `Beep.sys` for covert KM↔UM I/O (zoand; cheat / driver communication)
 - [[driver-read-write]] — swaps `IRP_MJ_DEVICE_CONTROL` on a hijacked driver for process R/W + module base; PiDDBCache/MmUnloadedDrivers cleanup (gmh5225)
+- [[zdriver]] — hijacks major function dispatch (`IRP_MJ_DEVICE_CONTROL`) on legitimate system drivers (e.g., ACPI) to bypass BE/EAC hook detection; process memory manipulation; PiDDBCache and MmUnloadedDrivers cleanup (Autoplay1999) (source: wiki/sources/descriptions/Autoplay1999__zDriver.md)
 - [[dataptrswap-driver]] — win32kbase data-pointer swap on `NtSetCompositionSurfaceAnalogExclusive` with explorer attach (gmh5225)
 - [[data-communication]] — kernel `.data` pointer swap for high-speed messaging and R/W via `NtCompareSigningLevels` research (Sinclairq)
 - [[driver-communication-list]] — curated README index of communication methods
