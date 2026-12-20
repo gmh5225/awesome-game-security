@@ -4078,6 +4078,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/snipcola/ProExt [Open-source external CS2 cheat written in Rust; ESP/RCS/Aimbot/Triggerbot/Crosshair/Radar/Bomb Timer/Spectator List]
 - https://github.com/yoshisaac/CounterStrike2-Linux-Cheat [Linux External]
 - https://github.com/avitran0/deadlocked [Linux-only external CS2 aimbot and ESP in Rust with releases, uinput setup, and an update checker]
+- https://github.com/UmmItKin/ELgo [An open-source external Counter-Strike 2 cheat written in C++ with memory manipulation and ongoing Linux platform support]
 - https://github.com/KisSsArt/CS2-Cheat-Base [Internal]
 - https://github.com/redbg/CS2-Internal [Internal]
 - https://github.com/gmh5225/CS2-Cheat-Base [Internal]
