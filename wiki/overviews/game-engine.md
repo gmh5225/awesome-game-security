@@ -16,7 +16,7 @@ sources:
   - wiki/sources/descriptions/Nelaric__UnrealModFramework.md
   - wiki/sources/descriptions/saschb2b__open-work-work.md
   - wiki/sources/descriptions/youichi-uda__godot-mcp-pro.md
-updated: 2026-12-19
+updated: 2026-12-20
 confidence: high
 ---
 

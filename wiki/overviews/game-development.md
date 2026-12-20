@@ -6,7 +6,7 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/zkonikishi__Minecraft-Server-MCP.md
   - wiki/sources/descriptions/YANW-RGB__game-server-ram-benchmarks.md
-updated: 2026-12-19
+updated: 2026-12-20
 confidence: medium
 ---
 

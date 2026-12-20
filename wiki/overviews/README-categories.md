@@ -4,7 +4,7 @@ kind: overview
 topics: [readme]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-19
+updated: 2026-12-20
 confidence: high
 ---
 

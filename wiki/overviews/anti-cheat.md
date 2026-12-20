@@ -59,7 +59,7 @@ sources:
   - wiki/sources/descriptions/csgo228cheese-blip__AntiCheat.md
   - wiki/sources/descriptions/csgo228cheese-blip__AntiHide.md
   - wiki/sources/descriptions/TAC5-Studios__Elements-ShieldWall.md
-updated: 2026-12-19
+updated: 2026-12-20
 confidence: high
 ---
 
