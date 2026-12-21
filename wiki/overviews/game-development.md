@@ -7,7 +7,7 @@ sources:
   - wiki/sources/descriptions/zkonikishi__Minecraft-Server-MCP.md
   - wiki/sources/descriptions/YANW-RGB__game-server-ram-benchmarks.md
   - wiki/sources/descriptions/crocs__redhand.md
-updated: 2026-12-20
+updated: 2026-12-21
 confidence: medium
 ---
 

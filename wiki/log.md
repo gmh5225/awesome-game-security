@@ -1,4 +1,5 @@
 
+- 2026-12-21: Ingested readme:categories, refreshed README-categories, overview, and game-development overviews, updated compiled-wiki and resource-selection concepts, and refreshed Game Develop metrics to 222 across overviews, concepts, and index.md
 - 2026-12-21: Ingested description:JinJinovo/JIN-DMA-Test, created jin-dma-test entity, updated dma-attack overview, dma concept, and index
 - 2026-12-21: Ingested description:hohohoh228/x3d, created x3d entity, updated game-hacking overview, source-netvars concept, and index
 - 2026-12-20: Ingested readme:categories, refreshed Cheat (3401) and Nintendo Switch (15) metrics across index.md, overviews, and concepts
