@@ -30,7 +30,8 @@ sources:
   - wiki/sources/descriptions/WeekAhrin__traceql.md
   - wiki/sources/descriptions/vmoranv__jshookmcp.md
   - wiki/sources/descriptions/pjcampbe11__re-toolkit.md
-updated: 2026-12-20
+  - wiki/sources/descriptions/piortdevofc__kore-craft-anything.md
+updated: 2026-12-21
 confidence: medium
 ---
 # Reverse Engineering
@@ -96,6 +97,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[ai-reverse-engineering-toolkit]]: An AI-assisted reverse engineering toolkit and agent workflow collection that automates binary analysis, format migration, and decompilation while preventing LLM hallucinations via a structured evidence ledger. (source: wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md)
     *   [[artex-arsenal-kit]]: An autonomous offensive-security upgrade suite that deploys 12 Model Context Protocol (MCP) servers (integrating IDA Pro, Ghidra, Frida, Binary Ninja, radare2, and C2 redirectors) and 29 skills spanning reverse engineering, anti-cheat mapping, and DMA security analysis. (source: wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md)
     *   [[jshookmcp]]: A comprehensive, search-first, and profile-aware reverse engineering workspace and Model Context Protocol (MCP) server providing 735 tools across 36 domains for AI-assisted reverse engineering, JavaScript debugging, and Frida hooking. (source: wiki/sources/descriptions/vmoranv__jshookmcp.md)
+    *   [[kore-craft-anything]]: A Kore integration suite consisting of a global skill, custom plugin, and Model Context Protocol (MCP) server for the Craft Anything pure-Rust reverse-engineering engine, supporting headless static analysis, decompilation, and asset unpacking without IDA/Ghidra. (source: wiki/sources/descriptions/piortdevofc__kore-craft-anything.md)
 
 
 ## Related Concepts
