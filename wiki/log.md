@@ -223,6 +223,7 @@
 - 2026-12-20: Ingested description:ibuhs/StrayiOS, created strayios entity, updated emulation overview and static-runtime-evidence concept
 - 2026-12-20: Ingested description:husoelrey/kernelsight, created kernelsight entity, updated mobile-security overview and mobile-network-trust-evidence concept
 - 2026-12-21: Ingested description:nelj14/pe-unpack-dumper, created pe-unpack-dumper entity, updated reverse-engineering overview and vmprotect concept
+- 2026-12-21: Linted LLM wiki; verified index mappings for overviews, concepts, and entities; confirmed 0 dead or missing page links; validated cross-linked wikilinks across all overview pages
 
 
 
