@@ -1328,6 +1328,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/SynthesisLab/MBA [High-performance Mixed Boolean-Arithmetic (MBA) expression synthesis tool]
 - https://github.com/astean1001/ProMBA [MBA deobfuscator via Program Synthesis and Term Rewriting]
 - https://github.com/mrphrazer/msynth [MBA deobfuscation framework using pre-computed oracles, algebraic simplification, and stochastic program synthesis; integrates with Miasm symbolic execution]
+- https://github.com/RUB-SysSec/syntia [Program synthesis-based deobfuscation framework using instruction traces as a black-box oracle to simplify Mixed Boolean-Arithmetic (MBA) and obfuscated expressions]
 - https://github.com/fvrmatteo/DrillAndJoin [C++17 Drill & Join exact Boolean synthesis; SMT-guided 64-bit opaque-predicate and MBA-style simplification via Bitwuzla]
 - https://github.com/DenuvoSoftwareSolutions/GAMBA [Simplification of General Mixed Boolean-Arithmetic Expressions: GAMBA]
 - https://github.com/mizt0/mixed-boolean-transform [Mixed boolean arithmetic x+y transform]
@@ -3799,7 +3800,6 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 > Game:Minecraft
 - [A minecraft server backend written in c++](https://github.com/gmh5225/minecpp)
 - https://github.com/AnarchDevelopment/aegledll [Internal Minecraft DX11 DLL client with ImGui overlay and MinHook hooks]
-- https://github.com/naoano0415/Horizon [Internal client DLL for Minecraft Education (UWP) featuring automatic DirectX 11/DX12 hook detection, MinHook-managed API hooking, and a customizable ImGui HUD overlay]
 - https://github.com/inpeacedTeams/phantom-client [Lunar Client 1.8.9 internal DLL with JNI/JVMTI, wglSwapBuffers OpenGL hook, and ImGui overlay modules]
 - https://github.com/liuyyx/nocturne-client [Cross-version Minecraft Java JVM attach injector and in-process agent (1.8.9–26.3) with mapping tables, LWJGL frame hooks, and OpenGL overlay modules]
 - https://github.com/hhhhhffd/_k0t1k-overlay [Cross-loader Minecraft Java in-game overlay via -javaagent: Byte Buddy LWJGL 2/3 hooks (OpenGL and Vulkan), no Minecraft class patches, 1.8 through 26.3+]
