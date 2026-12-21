@@ -2330,6 +2330,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Honor V10 Lab](entities/honor-v10-lab.md) — Honor V10 (BKL-AL20) EMUI 9 root lab: SWTP unlock, Magisk/EdXposed, Frida Gadget vs broken frida-server on Huawei SELinux, system CA MITM, Termux tcpdump, HwOUC notes, harness skill (yingyangdao; Cheat / Android Root)
 - [honor-of-kings-RE-research](entities/honor-of-kings-re-research.md) — Honor of Kings Android RE (ACE / libtersafe / IL2CPP / KernelPatch KPMs)
 - [Hotkeybased Keylogger Detector](entities/hotkeybased-keylogger-detector.md) — win32kfull global hotkey-table scanner; detects keyloggers abusing RegisterHotKey (AsuNa-jp; KMDF; defensive endpoint research; Detect RegisterHotKey API)
+- [Horizon](entities/horizon.md) — naoano0415; open-source Minecraft Education C++20 UWP client DLL; MinHook swap-chain hooks + Dear ImGui HUD; automated DirectX 11/12 detection in AppContainer sandbox environments; game modding, HUD rendering, and Minecraft UWP reverse engineering (graphics-api / game-hacking)
 - [Horizon Engine](entities/horizon-engine.md) — Windows 3D rendering engine (D3D12 / Vulkan / Metal; Game Engine source)
 - [HoudiniEngineForUnreal](entities/houdini-engine-for-unreal.md) — SideFX Houdini Engine UE plugin (HDAs / procedural workflow; Plugins:Unreal)
 - [How to Download and Install WSA](entities/how-to-download-and-install-wsa.md) — step-by-step Win11 WSA manual install guide (Developer Mode + Virtual Machine Platform; dependency packages; Explorer/PowerShell; K3V1991; Cheat WSA / Guide)

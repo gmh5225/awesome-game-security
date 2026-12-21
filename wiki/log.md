@@ -1,4 +1,5 @@
 
+- 2026-12-21: Ingested description:naoano0415/Horizon, created horizon entity, updated graphics-api overview, present-hook concept, and index
 - 2026-12-21: Ingested readme:categories, refreshed Emulation, Game Network, Graphics API, Mobile Security, and Windows Kernel overviews
 - 2026-12-21: Ingested description:denoflionsx/Aura, created aura entity, updated game-engine overview, static-runtime-evidence concept, and index
 - 2026-12-21: Ingested readme:categories, refreshed Cheat (3402) metrics across index.md, overviews, and concepts
