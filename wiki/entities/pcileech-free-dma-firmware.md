@@ -10,7 +10,7 @@ confidence: high
 
 # PCILeech Free DMA Firmware (mooser1337)
 
-**[[pcileech]]-class custom FPGA DMA firmware** specifically designed to emulate the **Intel X710 10GBASE-T Ethernet controller** on PCIe. Implemented to bypass anti-cheat systems such as **[[easy-anti-cheat]]** and **[[battlEye]]** via full PCIe hardware-level emulation. (source: wiki/sources/descriptions/mooser1337__PCILeech-Free-DMA-Firmware.md)
+**[[pcileech]]-class custom FPGA DMA firmware** specifically designed to emulate the **Intel X710 10GBASE-T Ethernet controller** on PCIe. Implemented to bypass anti-cheat systems such as **[[easy-anti-cheat]]** and **[[battleye]]** via full PCIe hardware-level emulation. (source: wiki/sources/descriptions/mooser1337__PCILeech-Free-DMA-Firmware.md)
 
 ## Anti-Cheat Context & Features
 

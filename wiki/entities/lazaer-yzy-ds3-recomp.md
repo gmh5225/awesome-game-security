@@ -13,4 +13,4 @@ This project provides a developer's setup for recompiling and applying extensive
 
 (source: wiki/sources/descriptions/Lazaer-YZY__ds3-recomp.md)
 
-Related: [[dark-souls-3]]
+Related: [[dark-souls-iii-cheat-engine-guide]]

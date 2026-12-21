@@ -15,7 +15,7 @@ confidence: high
 ## Key Features
 
 - **Jailbreak Detection Bypass:** Utilizes JavaScript-based hooking to intercept and neutralize various jailbreak detection vectors on modern jailbroken environments.
-  - Neutralizes [[jailmonkey]] checks.
+  - Neutralizes JailMonkey checks.
   - Bypasses Dopamine rootless paths, libc file APIs, `UIApplication` URL opening, and dyld image scans.
 - **SSL Pinning Bypass:** Hooks TrustKit, Security framework, and BoringSSL APIs to effectively bypass SSL certificate pinning mechanisms.
 - **Dynamic Analysis Support:** Designed for security researchers, reverse engineers, and penetration testers to analyze iOS applications on modern jailbroken environments without interference from anti-tamper or anti-analysis measures.

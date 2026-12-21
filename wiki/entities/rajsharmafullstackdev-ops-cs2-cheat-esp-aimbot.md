@@ -18,4 +18,4 @@ This project is a Counter-Strike 2 cheat for Windows 10/11, providing Extra Sens
 
 ## Related
 
-[[overviews/game-hacking]] · [[overviews/anti-cheat]] · [[entities/esp]] · [[entities/aimbot]] · [[entities/imgui]] · [[entities/directx-11]] · [[entities/directx-12]] · [[entities/vulkan]] · [[entities/source-2]] · [[entities/windows-10]] · [[entities/windows-11]]
+[[overviews/game-hacking]] · [[overviews/anti-cheat]] · ESP · Aimbot · [[entities/imgui | ImGui]] · [[entities/directx-11 | DirectX 11]] · DirectX 12 · [[entities/vulkan | Vulkan]] · Source 2 · Windows 10 · Windows 11

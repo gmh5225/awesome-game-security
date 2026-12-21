@@ -99,8 +99,89 @@ Compiled knowledge catalog for awesome-game-security.
 
 ## Entities
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 - [0xdea-frida-scripts](entities/0xdea-frida-scripts.md) — Frida JS instrumentation scripts for iOS/Android/Linux dynamic analysis; method tracing, class discovery, bypass-oriented snippets (0xdea; cheat / Frida; slug disambiguated from [[frida-scripts]])
 - [0xCr0ssCrush](entities/0xcrosscrush.md) — Rust BYOVD lab harness + IOCTL/RE docs for `DCRCVDrv.sys`/`Alinubx.sys` Cruciferra-loader kernel process termination; Sigma/YARA, driver registry, controlled blue/AC reproduction (DeathShotXD; cheat / `DCRCVDrv.sys+Alinubx.sys`)
+- [ardazgn/netguard](entities/ardazgn-netguard.md) — NetGuard is a static security scanner designed for FiveM Lua resources. (fivem / lua / static-analysis; ardazgn)
+- [CashierScissors HWID Spoofer (Robrun/Tarkov/Fortnite/Rust)](entities/cashierscissors-hwid-spoofer-robrun-rust-tarkov-fortnite.md) — A kernel-driver based HWID spoofer by CashierScissors, designed to bypass anti-cheat systems like BattlEye, Xenuine, and Easy Anti-Cheat. (game-hacking / anti-cheat / windows-kernel; CashierScissors)
+- [ChampionWarblere/build-your-world-helper-rbx](entities/championwarblere-build-your-world-helper-rbx.md) — This project is a comprehensive Lua script designed for the Roblox game "Build Your World." It provides automation and enhancement tools, including auto-building, automated reso... (game-hacking / anti-cheat / roblox; ChampionWarblere)
+- [ChampionWarblere/mvs-rbx-2026](entities/championwarblere-mvs-rbx-2026.md) — This project is a comprehensive cheat script designed for the Roblox game 'Murderers VS Sheriffs'. (game-hacking / anti-cheat; ChampionWarblere)
+- [ChampionWarblere / Violence-District-Helper-RBX](entities/championwarblere-violence-district-helper-rbx.md) — This project is a script designed for the Roblox game "Violence District" to provide players with various in-game advantages. (game-hacking / anti-cheat / roblox; ChampionWarblere)
+- [Dandy's World Helper 2026](entities/comptrollerfaucets-dandys-world-helper-2026.md) — The `dandys-world-helper-2026` is a Lua script for the Roblox game "Dandy's World". (game-hacking / anti-cheat / roblox; ComptrollerFaucets)
+- [Throw An Egg Into Space Helper RBX 2026](entities/comptrollerfaucets-throw-an-egg-into-space-helper-rbx-2026.md) — This project by ComptrollerFaucets is an advanced script and hub designed for the Roblox game "Throw An Egg Into Space". (game-hacking / roblox; ComptrollerFaucets)
+- [Counter-Strike 2 Software Notes](entities/counter-strike-2-software-2026.md) — The project "counter-strike-2-software-2026" by StitchCarpenterDone is a fan-created compilation of text-based notes and example settings for Counter-Strike 2, focusing on the 2... (game-hacking / game-engine; StitchCarpenterDone)
+- [Nexus Droid](entities/destroyed-team-nexus-droid.md) — Nexus Droid is a native macOS Android emulator workstation designed for Apple Silicon, serving as an advanced replacement for other emulators. (mobile-security / anti-cheat / reverse-engineering; DestroyedTeam)
+- [Devnolanfr/get-fortnite-dawn](entities/devnolanfr-get-fortnite-dawn.md) — This project appears to be a multi-language security tool for Fortnite, as indicated by its archive name. (game-hacking / anti-cheat; devnolanfr)
+- [DirectX 11](entities/directx-11.md) — DirectX 11 is a version of Microsoft's DirectX API, a collection of application programming interfaces for handling tasks related to multimedia, especially game programming and ... (graphics-api / windows; BigBE4TS)
+- [EAC Individual DMA Firmware 2026](entities/eac-individual-dma-firmware-2026.md) — The project is a firmware emulation package designed to replicate Easy Anti-Cheat's direct memory access behavior. (dma-attack / anti-cheat / firmware; SettlementBison)
+- [ElytraGuard](entities/elytraguard.md) — ElytraGuard is an open-source Windows tool designed to stop the Elytra anti-cheat service for the game WARDOGS when the game is not actively running. (anti-cheat / windows-kernel; superhelten)
+- [EverVerity AtlasAC](entities/eververity-atlasac.md) — AtlasAC is a zero-trace, RAM-only desktop forensic and anti-cheat scanner developed by EverVerity. (anti-cheat / desktop-forensics / windows-kernel; EverVerity)
+- [EverVerity/AtlasAC-Mobile](entities/eververity-atlasac-mobile.md) — AtlasAC-Mobile is an on-device Android anti-cheat and forensic signature analyzer for Minecraft mobile screenshare verification. (mobile-security / anti-cheat / android; EverVerity)
+- [Firewall X](entities/firewall-x.md) — `FIREWALL X` is a project implementing a firewall for embedded systems, specifically targeting the QNX operating system. (firewall / embedded-systems / qnx; Kevincruz2005)
+- [Aegis AntiCheat](entities/free-minecraft-anticheat-plugin.md) — Aegis AntiCheat is a free Minecraft anti-cheat plugin for Paper 1.21 servers, written in Java. (anti-cheat; satyam0N)
+- [Ghidra FR60 Processor Module](entities/ghidra-fr60.md) — This project provides a Ghidra processor module for the Fujitsu FR60 instruction set. (reverse-engineering / game-hacking; desrdev)
+- [Glassbone](entities/glassbone.md) — Glassbone is an experimental compatibility layer that enables native execution of Windows .exe programs and .sys kernel drivers on Linux, bypassing the need for virtual machines... (windows-kernel / reverse-engineering / anti-cheat; rennerdo30)
+- [Scaner Cs 1.6 CheatSweep](entities/gnao20-scaner-cs-1-6-cheatsweep-0-0-1-4.md) — `GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4` is a local, read-only cheat detection tool that scans a computer for evidence of cheating software, providing a detailed report without... (anti-cheat / cheat-detection / game-security; GNAO20)
+- [System Monitor](entities/gnkev-system-monitor.md) — System Monitor by gnkev is a high-performance, real-time Windows hardware monitoring dashboard with an in-game OSD (On-Screen Display) overlay. (windows-kernel / graphics-api / game-hacking; gnkev)
+- [GrabRajaReachs/volleyball-legends-helper-2026](entities/grabrajareachs-volleyball-legends-helper-2026.md) — `GrabRajaReachs/volleyball-legends-helper-2026` is a helper script for the Roblox game "Volleyball Legends". (game-hacking / anti-cheat / roblox; GrabRajaReachs)
+- [Battlefield 6 Cheat by GrouseAnnihilate](entities/grouseannihilate-battlefield-6-tool-2026.md) — This project, found at [https://github.com/GrouseAnnihilate/battlefield-6-tool-2026](https://github.com/GrouseAnnihilate/battlefield-6-tool-2026), is a collection of notes and e... (game-hacking / anti-cheat; GrouseAnnihilate)
+- [GuardAC Minecraft Anti-Enhancement](entities/guardac-minecraft-anti-enhancement.md) — GuardAC is a server-side anti-cheat plugin specifically designed for Minecraft to detect and manage cheating, with a particular focus on aim behavior. (anti-cheat / minecraft; luyuwang957-stack)
+- [MLBB GAME TWEAK](entities/hafiezanarman-mlbb-game-tweak.md) — MLBB GAME TWEAK is a kernel-level optimization engine designed for the mobile game Mobile Legends: Bang Bang. (mobile-security; Hafiezanarman)
+- [GTA 5 Online Tool by Harborclaamend](entities/harborclaamend-gta-5-online-tool-2026.md) — This project, developed by Harborclaamend, is a companion tool for GTA 5 Online. (game-hacking / gta; Harborclaamend)
+- [hyperastro/osuVendetta](entities/hyperastro-osuvendetta.md) — `osuVendetta` is an AI model designed to detect cheaters in the rhythm game osu! (anti-cheat / ai; hyperastro)
+- [Dune Awakening Helper (InspectionFortresss)](entities/inspectionfortresss-dune-awakening-helper-2026.md) — This project, [InspectionFortresss/dune-awakening-helper-2026](https://github.com/InspectionFortresss/dune-awakening-helper-2026), is an undetected private cheat for the game Du... (game-hacking / anti-cheat; InspectionFortresss)
+- [JaceG/ThorDex](entities/jaceg-thordex.md) — ThorDex is an Android application by JaceG that provides comprehensive guides for Pokémon fan games and ROM hacks, optimized for devices with dual screens like the AYN Thor. (game-hacking / mobile-security; JaceG)
+- [JourneymanImagine Hacks Arizona RP 2026](entities/journeymanimagine-hacks-arizona-rp-2026.md) — This project, named Arizona RP Notes 2026, serves as a comprehensive collection of notes and example settings for players of Arizona RP, an open-world multiplayer roleplaying game. (game-hacking / game-engine / mobile-security; JourneymanImagine)
+- [Lazaer-YZY/ds3-recomp](entities/lazaer-yzy-ds3-recomp.md) — This project provides a developer's setup for recompiling and applying extensive patches to the native game code of Dark Souls 3 for Android devices. (game-hacking / reverse-engineering / mobile-security; Lazaer-YZY)
+- [Lean Svm Jit](entities/lean-svm-jit.md) — `aeyakovenko/lean-svm-jit` is a high-performance Just-In-Time (JIT) compiler for sBPF, specifically designed to accelerate the execution of smart contracts on the Solana blockch... (anti-cheat / solana / jit-compiler; aeyakovenko)
+- [LTX FiveM Anticheat](entities/ltxac-ltx-fivem-anticheat.md) — LTX Anticheat is a server-side anti-cheat solution designed for FiveM servers operating under OneSync. (anti-cheat / fivem; ltxac)
+- [Malpedia Flossed Plugin](entities/malpedia-flossed-plugin.md) — A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed. (reverse-engineering / malware-analysis; malpedia)
+- [Megaphistrainer Battlefield 6 Cheat](entities/megaphistrainer-battlefield-6-cheat-download.md) — This project is a cheat for Battlefield 6. It provides an external overlay with player ESP (Extra Sensory Perception), aimbot, and radar with elevation arrows. (game-hacking / anti-cheat; Megaphistrainer)
+- [Minecraft](entities/minecraft.md) — Minecraft is a popular sandbox video game developed by Mojang Studios. (game-engine / game-hacking / anti-cheat; luyuwang957-stack)
+- [Multi-Channel DMA Controller](entities/multi-channel-dma-controller.md) — A synthesizable 4-channel programmable Direct Memory Access (DMA) controller implemented in Verilog. (dma-attack / dma / hardware-security; rahul-6266)
+- [NeverC & NeverD](entities/neverc-neverd.md) — "NeverC & NeverD" is described as a "Compiler & Decoder for the AI Era." While the specifics are not fully detailed, it suggests a tool or framework involved in code compilation... (game-hacking / anti-cheat)
+- [NitricAcidDev/Omega-VI](entities/nitricaciddev-omega-vi.md) — Omega-VI is a game utility by NitricAcidDev focused on advanced graphics enhancement and performance optimization. (graphics-api / game-engine / compatibility-layer; NitricAcidDev)
+- [OptiMax Pro-Tuner](entities/optimax-pro-tuner.md) — OptiMax Pro-Tuner is a Windows application designed to optimize PC gaming performance by tuning system settings for steadier frame times. (gaming / performance / windows-kernel; BigBE4TS)
+- [OS Kernels RTOS Mobile Security Windows Mega Explorer](entities/os-kernels-rtos-mobile-security-windows-mega-explorer.md) — The **OS Kernels RTOS Mobile Security Windows Mega Explorer** is a multi-version explorer that traces 47 architectural milestones across various operating system kernels, real-t... (mobile-security / windows-kernel / reverse-engineering; aryanroy40020107-svg)
+- [pabeda1337/vmp-unpacker](entities/pabeda1337__vmp-unpacker.md) — This project is a **static unpacker** designed for executables protected with VMProtect, supporting versions 2.0.x through 3.x.x. (reverse-engineering / malware-analysis / vmprotect; pabeda1337)
+- [PhysX SDK](entities/physx-sdk.md) — NVIDIA PhysX SDK is a real-time physics engine middleware developed by NVIDIA, widely used in video games to simulate realistic physical interactions. (game-engine / game-development)
+- [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md) — This project provides an automation script for the Roblox game "Snipe For Animals". (game-hacking / anti-cheat / roblox; plateravenkinkn)
+- [QNX](entities/qnx.md) — QNX is a commercial Unix-like real-time operating system, aimed primarily at the embedded systems market. (general; Kevincruz2005)
+- [CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)](entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md) — This project is a Counter-Strike 2 cheat for Windows 10/11, providing Extra Sensory Perception (ESP) and Aimbot functionalities. (game-hacking / anti-cheat / graphics-api; rajsharmafullstackdev-ops)
+- [Roblox](entities/roblox.md) — Roblox is an online game platform and game creation system developed by Roblox Corporation. (game-hacking / anti-cheat; GrabRajaReachs)
+- [shywolf91/aos-demo-toolkit](entities/shywolf91-aos-demo-toolkit.md) — Ace of Spades demo toolkit for parsing, rendering, and aim forensics research, relevant for anti-cheat. (anti-cheat; shywolf91)
+- [Skyward Tears](entities/skyward-tears.md) — `Skyward Tears` is a project offering a collection of tools for game modification, custom launchers, and recompilation of game assets. (game-hacking / reverse-engineering; STS78721)
+- [Snipecraftads-Ship-It -sus-Minecraft](entities/snipecraftads-ship-it--sus-minecraft.md) — This project is a Minecraft server-side plugin or mod. It is primarily written in Java and likely focuses on game security. (anti-cheat / game-hacking; snipecraftads-ship-it)
 - [SSL-bypass](entities/ssl-bypass.md) — universal Frida JS script; Android root detection + SSL pinning bypass via Java/native library hooks; no per-app customization (0xCD4; cheat / Root Detection & SSL Bypass Script)
 - [1.6 C2](entities/1-6-c2.md) — CS1.6 cheat (C++; HL1 client DLL; ESP/aimbot/movement; GoldSrc hook patterns; cheat / game:cs1.6; eversinc33)
 - [2048.cpp](entities/2048-cpp.md) — terminal C++ 2048 (console board / merge scoring; Game Develop / source)
@@ -392,7 +473,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [OPPO K3 root research](entities/oppo-k3-root-research.md) — kipcloud120; locked-bootloader OPPO K3 (SDM710, Android 11, Linux 4.9.227) shell-ADB temp-root feasibility study; KGSL, GhostLock-style futex/rtmutex races, binder CVEs, FastRPC negative results; Python/C vmlinux/syscall analyzers + on-device probes; cheat / Android Root
 - [OPPO R9sk root](entities/oppo-r9sk-root.md) — YuanZ1949; OPPO R9sk (Android 6.0.1, ColorOS 3.0, MSM8953) documented root paths; Qualcomm 9008 EDL + TWRP + Magisk 23.0/MagiskHide, BL unlock, ColorOS install-gate bypass; KingRoot blacklist/engineermode RE, CVE-2019-2215 lab; binary AXML decoder; cheat / Android Root
 - [OPPO/OnePlus/Realme SM8750 kernel builder](entities/oppo-oplus-realme-sm8750.md) — OPPO/OnePlus/Realme SM8750 + MT6991 automated kernel build scripts (OKI/GKI, f2fs patches, KernelSU; Andrea-lyz; cheat / Android Kernel Source)
-
 - [android-kernel-samsung-universal5433](entities/android-kernel-samsung-universal5433.md) — Samsung Exynos 5433 Android kernel (Note 4 / Alpha; cheat / Android Kernel Source)
 - [android-kernel-samsung-sm7150](entities/android-kernel-samsung-sm7150.md) — Samsung SM7150 Android kernel source (cheat / Android Kernel Source)
 - [A146B-KSU](entities/a146b-ksu.md) — Samsung Galaxy A14 5G (A146B / a14x) Android kernel + KernelSU (cheat / Android Kernel Source; gmh5225)
@@ -401,7 +481,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [android-kernel-xiaomi-sweet](entities/android-kernel-xiaomi-sweet.md) — Redmi Note 10 Pro (sweet) Android kernel + KernelSU (Qualcomm; cheat / Android Kernel Source)
 - [android-kernel-xiaomi-sm8475](entities/android-kernel-xiaomi-sm8475.md) — Redmi K60 / POCO F5 Pro (mondrian) SM8475 Snapdragon 8+ Gen 1 GKI Android kernel source (Pixel Experience Plus; cheat / Android Kernel Source)
 - [kernel-xiaomi-sm8250](entities/kernel-xiaomi-sm8250.md) — POCO F3/F4 SM8250 custom Xiaomi Android kernel (AnyKernel3, defconfigs, GitLab CI, GKI ABI; Snapdragon 870/888; cheat / xiaomi kernel for POCO F3/F4)
-
 - [Android-Emulator-Detection](entities/android-emulator-detection.md) — Android Anti-Emulator (gmh5225 Java/Kotlin scoring library; reveny Java/C++ fork; Detection:Virtual Environments)
 - [Android Compatibility Layer](entities/android-compatibility-layer.md) — reveny Linux APK translation layer (ARM64/x86_64) without VM/container; AOSP host ART + LLVM AOT/JIT native; Wayland/Vulkan/GLES framework reimplementation; seccomp/Landlock namespaces; app/game analysis on Wayland Linux; Android Emulator category
 - [android-classyshark](entities/android-classyshark.md) — Google ClassyShark APK/DEX/AAR/class bytecode viewer (hierarchies, dependencies, multidex triage)
@@ -430,7 +509,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Android-Native-Root-Detector](entities/android-native-root-detector.md) — Kotlin Android root detector (Detection:Android root)
 - [Android-Native-Import-Hide](entities/android-native-import-hide.md) — ELF import hide/retrieve lib (C++; AC Compile Time)
 - [android-privilege-cve-2022-20452-leakvalue](entities/android-privilege-cve-2022-20452-leakvalue.md) — CVE-2022-20452 LazyValue deserialization LPE (unprivileged app → system; Java/Kotlin PoC; gmh5225)
-
 - [android-mod-games-by-inject-zygote](entities/android-mod-games-by-inject-zygote.md) — Android game modding via zygote injection (C/C++; kernel/OpenGL/networking; cheat / injection:android; gmh5225)
 - [android-mod-loader](entities/android-mod-loader.md) — native Android mod loader framework (C++ NDK; inject/manage mods; patching, memory write, function hook, interface-based mod APIs; ARM hooking, IL2CPP utilities, mod templates; cheat / Android Mod Loader)
 - [Android-Mod-Menu](entities/android-mod-menu.md) — Java + native C/C++ floating mod-menu framework for IL2CPP/native Android (KittyMemory, MSHook, And64InlineHook; ARMv7/ARM64; cheat / Floating mod menu for Android; LGLTeam)
@@ -460,6 +538,12 @@ Compiled knowledge catalog for awesome-game-security.
 - [Android-Ptrace-Injector](entities/android-ptrace-injector.md) — Android ptrace injector (C/C++; cheat / injection:android)
 - [Android-Virtual-Inject](entities/android-virtual-inject.md) — no-root Virtual Space inject (not for AC games; cheat / injection:android)
 - [Android-VirtualCam-Manager](entities/android-virtualcam-manager.md) — Magisk/Zygisk virtual camera (ArtHook Camera1 NV21/surface injection; no LSPosed; camera spoofing / liveness AC research)
+- [Starocean101 Grand Theft Auto 6 Game Save Editor](entities/starocean101-grand-theft-auto-6-game-save-editor-.md) — This project is a save editor for Grand Theft Auto 6. It allows users to modify various in-game data such as cars, cheats, items, and weapons. (game-hacking; Starocean101)
+- [TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp](entities/thebozos-breath-of-fire-dragon-quarter-recomp.md) — This project is a native PC port of the PlayStation 2 game Breath of Fire: Dragon Quarter, achieved by statically recompiling the original game's code to C++. (game-hacking / reverse-engineering / emulation; TheBozos)
+- [Tokitauhid Tailscale on Rooted Android](entities/tokitauhid-tailscale-on-rooted-android.md) — This project transforms a rooted Android device into a persistent, "always-on" home network gateway using Tailscale. (mobile-security; tokitauhid)
+- [Vanderhell/storevia](entities/vanderhell-storevia.md) — `storevia` is a small C99 library for deterministic storage and transfer bookkeeping in embedded and systems software. (dma / embedded-systems / anti-cheat; Vanderhell)
+- [HUDMind (Vgarzaniti/HUDmind)](entities/vgarzaniti-hudmind.md) — HUDMind is a real-time tactical eSports AI coach and co-pilot designed for Windows 10/11. (anti-cheat / ai / game-hacking; Vgarzaniti)
+- [VolcanoAC Core](entities/volcano-ac-core.md) — **VolcanoAC Core** is an open-source anti-cheat system specifically designed for **Roblox** games. (anti-cheat / game-engine / roblox; jessesmithkind321-dev)
 - [xCam-Enhanced](entities/xcam-enhanced.md) — LibXposed virtual camera (Camera1/2, ImageReader, MediaRecorder, WebRTC; MediaCodec YUV/JPEG; LSPosed/LSPatch; optional spoof helpers; anti-fraud / liveness AC research; Klassiqblintz)
 - [VirtualApp](entities/virtual-app.md) — Android app virtualization framework (cloned apps in isolated container; Xposed + SandHook; virtual package/process/component management; mobile RE / multi-instance sandbox; ServenScorpion)
 - [VirtualMachine](entities/virtualmachine.md)
@@ -542,7 +626,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Anti-xorstr](entities/anti-xorstr.md) — Python IDA anti-Xorstr plugin (cheat / IDA Plugins)
 - [Anti-Forensics](entities/anti-forensics.md) — curated anti-forensic technique knowledge base (data hiding, log tampering, registry/FS artifacts, virtualization evasion; DFIR tradecraft study)
 - [ANTfs](entities/antfs.md) — NTFS anti-forensics (user-mode MFT recovery + WDK kernel secure wipe; Delete File)
-
 - [anticuckoo](entities/anticuckoo.md) — Cuckoo sandbox / VE detection demos (Detection:Virtual Environments)
 - [anti-sandbox](entities/anti-sandbox.md) — Windows C++ PoC; Any.Run-style sandbox detection via host artifact checks (folders, processes, user profile, services/drivers; layered multi-indicator scoring; SaadAhla)
 - [anubis](entities/anubis.md) — Linux CS:GO internal cheat (danielkrupinski; C++; process injection; ESP/aimbot via Source SDK hooks on client rendering and game events; cheat / game:csgo [Linux])
@@ -769,7 +852,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [BytecodeVM](entities/bytecodevm.md) — Java bytecode virtualizing obfuscator (Gradle/ASM CLI; pure-Java VM; dispatch/threaded/register/FSM architectures; encrypted operands + shuffled CFG; educational Java hardening; NHCM-dev; AC Obfuscation Engine)
 - [ByteDance JB Research](entities/bytedance-jb-research.md) — ByteDance multi-app iOS jailbreak/injection/integrity detection RE (Capstone/NumPy Mach-O·ObjC xref, encrypted string pools, read-only Frida + IDA Hex-Rays; rule-engine VMs, HMD telemetry, risk-control paths; 5hux1n; Cheat / Analysis Framework)
 - [C-Android-Memory-Tool](entities/c-android-memory-tool.md) — C++ rooted Android memory toolkit (process search/read/write, offset scan, result management, value freeze; reusable class over process mappings + memory files; cheat-engine style workflows; Anonym0usWork1221; cheat / RPM)
-
 - [byfron-bypass](entities/byfron-bypass.md) — Byfron/Roblox client AC bypass research (C++; asset pipelines / editor tooling; explore anticheat:byfron; gmh5225)
 - [byvalver](entities/byvalver.md) — shellcode bad-byte banisher (2 modes; AC shellcode engine & tricks)
 - [callout-poc](entities/callout-poc.md) — kernel callout / spoof-stack PoC (C/C++; Cheat Spoof Stack)
@@ -809,7 +891,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Certael](entities/certael.md) — server-authoritative OSS AC (Rust C ABI; Godot/Unity/Unreal; .NET control plane)
 - [Cerberus](entities/cerberus.md) — Win32 ChaosVm x86 bytecode PE protector (disasm/asm, PE patcher, CRC32, Qt GUI; AC Obfuscation Engine `[VM]`)
 - [CFB](entities/cfb.md) — Canadian Furious Beaver IRP monitor (filter driver hooks dispatch table; C driver + Python client; IOCTL RE / fuzzing)
-
 - [cet-research](entities/cet-research.md) — CET / shadow-stack research (C; Windows Security Features)
 - [cet-spoofing-detection](entities/cet-spoofing-detection.md) — PoC: detect stack spoofing in CET-enabled processes (shadow stack vs user stack; usermode; Clang/CMake; 0xjbb; Detection:Spoof Stack)
 - [cet-win10](entities/cet-win10.md) — Windows 10 Intel CET research (shadow stack + IBT; kernel forward/backward-edge CFI; gmh5225)
@@ -892,7 +973,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Controller Mode](entities/controller-mode.md) — official CE Lua add-on: gamepad-operated CE UI (D-pad navigation, A/B confirm/cancel, `.CT` picker, Steam Deck keyboard; cheat-engine)
 - [CountHook](entities/count-hook.md) — working-set memory-check bypass (count-oriented; Cheat / Bypass Page Protection)
 - [CppServer](entities/cppserver.md) — C++ server framework with Fast Binary Encoding message protocols (Game Network / source; modding + memory analysis)
-
 - [com.unity.demoteam.hair](entities/com-unity-demoteam-hair.md) — Unity strand-based hair package (Alembic import, GPU sim, hierarchical LOD; Built-in/URP/HDRP; character rendering; Plugins:Unity)
 - [com.unity.ide.cursor](entities/com-unity-ide-cursor.md) — Unity package: Cursor as external code editor (Plugins:Unity; C#/C++)
 - [com.sipvlib.anticheat](entities/com-sipvlib-anticheat.md) — Unity UPM soft AC (server-verified GameTime + root/jailbreak/emulator/debugger)
@@ -1013,7 +1093,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [csgo-auto-dumper](entities/csgo-auto-dumper.md) — CS:GO C++ auto-dump pipeline (Akandesh; steamcmd + build-ID polling; launches local dumper + scripts on new builds; cheat `[Auto Dump]` / game:csgo)
 - [csgo-bot](entities/csgo-bot.md) — CS:GO bot; driver / OpenGL / shader (C/C++; cheat / game:csgo)
 - [csgo_cheat_external](entities/csgo-cheat-external.md) — external CS:GO; driver development (C++; cheat / game:csgo)
-
 - [csgo-external-ahk-hack](entities/csgo-external-ahk-hack.md) — external CS:GO; AutoHotkey script RPM; triggerbot / bhop / basic ESP (cheat / game:csgo)
 - [csgo-external-cheat](entities/csgo-external-cheat.md) — external CS:GO; RPM/driver reads; ESP / aimbot / radar (C++; cheat / game:csgo)
 - [csgo-external-esp](entities/csgo-external-esp.md) — external CS:GO ESP (forceinline; MIT; cheat / game:csgo [External])
@@ -1054,7 +1133,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [CTRComposer](entities/ctr-composer.md) — raw Luma3DS .3gx overlay/cheat engine (self-rendered UI; any Title ID template)
 - [CTTrainer](entities/cttrainer.md) — standalone Windows ImGui/DX11 trainer (abhijeetadarsh; loads CE `.CT` tables; module offsets, pointer chains, value freeze; 32/64-bit attach; external trainer without CE)
 - [custom-game-engines](entities/custom-game-engines.md) — curated custom game engines list (2020 study; Game Engine / guide)
-
 - [CounterStrikeSource-Linux-Trainer](entities/counterstrikesource-linux-trainer.md) — Linux external CS:S trainer (movement / info display)
 - [CovertThread (brew02)](entities/covert-thread.md) — covert system threads via page-table module removal, custom IDT address space, NMI-blocked inspection; direct kernel fn exec (Windows Ring0 / anti-forensic research)
 - [cpp-3d-game-tutorial-series](entities/cpp-3d-game-tutorial-series.md) — C++ DirectX 11 3D game tutorial (Win32 windowing; DX11 graphics; entity-component + input; staged engine modules vs game project; tagged milestones; README [DirectX]; PardCode)
@@ -1126,7 +1204,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [darwin-vm](entities/darwin-vm.md) — QEMU Darwin VM boot iOS/macOS to root shell; virtual iPhone 12–17 (A14–A19) and M1–M5 Macs; SPTM/TXM/MIE kernel debug; no GUI/SpringBoard (jprx; IOS Emulator)
 - [dae](entities/dae.md) — config-driven Rust CLI Dart/Flutter AOT snapshot debug-info exporter for Mach-O/ELF/PE; IDA/radare2/Frida scripts; Dart 2.7–3.14; blutter-compatible; no Dart SDK (ejfkdev; Cheat / RE Tools)
 - [dayu](entities/dayu.md) — Open/HarmonyOS `.abc` parser and decompiler (mobile RE; maintenance not guaranteed)
-
 - [DayZ-Cheat](entities/dayz-cheat.md) — DayZ external cheat (ESP, aimbot, item ESP; external memory reads + overlay; gmh5225)
 - [DayZ ESP](entities/dayz-esp.md) — external DayZ MinGW C++20 DX11/Win32 ImGui ESP; iqvw64e.sys BYOVD kernel memory reads for BattlEye-protected Enfusion client (cmachale14-eng; Cheat / game:dayz [External])
 - [rea](entities/rea.md) — morluto REA CLI + MCP agent-assisted RE (native/JS/.NET/web/mobile/firmware, process runtime, ELF/crash diagnostics; evidence provenance + limitations; bridges Hopper/Ghidra/IDA/JADX/pwntools/mitmproxy; companion project index [[rea-atlas]]; Game Develop / MCP)
@@ -1250,7 +1327,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [discord-dpi-bridge](entities/discord-dpi-bridge.md) — user-space ByeDPI SOCKS5 + DoH + TCP relay + hosts/Chromium proxy flags for Discord client/updater; PowerShell install/status/fix/uninstall + JSON config; avoids WinDivert kernel drivers that break EAC/Denuvo (egeorcun; Some Tricks / Windows Ring3)
 - [discord-overlay-hook](entities/discord-overlay-hook.md) — Discord overlay DX11 hook sample (C++; rendering / modding / hooking)
 - [disrobe](entities/disrobe.md) — Rust modular static recovery platform; unpack/deobfuscate/decompile native PE packers, Python protections (PyArmor/PyInstaller), APKs, WASM, JVM/.NET/Go/JS bytecode, and nested archives; Ghidra integration; Python/TypeScript bindings; benchmark harnesses (1-3-7; cheat / RE Tools)
-
 - [dll-hot-reload](entities/dll-hot-reload.md) — injectable DLL hot-reload wrapper (ergrelet; reload payload on disk change; cheat / injection:windows)
 - [dll-ollvm](entities/dll-ollvm.md) — LLVM 18 pass plugin (sub/bcf/fla/trim) for manually mapped Windows DLLs; tess-obf pipeline; per-function markers; evades AC allocation/table pattern scans (R7flex; Obfuscation Engine)
 - [DllNotif](entities/dllnotif.md) — `LdrRegisterDllNotification` Ring3 callback research (blaquee; C++/C++; modding; anti-cheat / defensive Ring3 callback lane)
@@ -1479,7 +1555,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [DxWrapper](entities/dxwrapper.md) — DirectX compatibility proxy DLL (DDraw/D3D8–9/DInput; DDrawCompat/d3d8to9/Dd7to9; DirectX Compatibility)
 - [DLSS Unlocked](entities/dlss-unlocked.md) — DirectX 12 mod/installer unlocking DLSS-G/multi-frame generation/DLSS-NR on RTX 20xx–40xx (ShyVortex; NGX/Streamline proxy DLL inject; OptiScaler/FSR 3.1 bridge; driver-signature bypass; ASI/DXGI loaders; Windows + Proton; DirectX Compatibility)
 - [DLSSG 30s Manager](entities/dlssg-30s-manager.md) — WPF .NET 8 deploy manager for RTX 30 `dlssg_for_sm86` DLSS-G proxy on `nvngx_dlssg.dll` titles (BUNNY-19C; Steam/custom scan; per-game INI; Authenticode/SHA-256 verified downloads; kernel AC fingerprinting blocks unsafe installs and quarantined proxy DLLs; DirectX Compatibility)
-
 - [dxgkrnl_hook](entities/dxgkrnl-hook.md) — dxgkrnl screen-buffer hook (kernel overlay / render-draw)
 - [e3](entities/e3.md) — C++ homomorphic encryption framework (MoMA Lab; FHE backends; encrypted compute; AC Encrypt Variable research)
 - [e9patch](entities/e9patch.md) — Linux x86-64 ELF static binary rewriter (instruction punning + eviction; jumps/trampolines/instrumentation without reassembly; GJDuck)
@@ -1806,8 +1881,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [frinet](entities/frinet.md) — IDA Pro plugin: Frida dynamic instrumentation ↔ static analysis sync (memory/args/returns; cheat / Frida-based tracer)
 - [flare-engine](entities/flare-engine.md) — VROOM-YAY C#/.NET WinForms Windows CE-style memory scanner/editor (exact/increased/decreased/unknown scans, freeze, disk-backed results; Insight behavioral HP/currency/ammo typing via samples, ranges, marks/hotkeys; per-user installer; offline single-player; cheat / memory scanner)
 - [flare-vm](entities/flare-vm.md) — Mandiant Windows analysis VM (Chocolatey/Boxstarter; malware/IR/RE lab provisioning)
-
-
 - [fdlibm](entities/fdlibm.md) — portable C libm (Sun fdlibm transcendental/elementary math; Mathematics)
 - [file-explorer](entities/file-explorer.md) — Kotlin/Compose rooted Android file manager (dual-pane, Shizuku/libsu, APK analyzer, hex editor, Magisk/KernelSU/APatch module browser; Cheat Android File Explorer; SysAdminDoc)
 - [FreeDirect](entities/free-direct.md) — DX3 DirectDraw/DirectSound/DirectPlay subset on SDL3 (legacy 2D; DirectX Compatibility)
@@ -1823,7 +1896,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Free-RASP-ReactNative](entities/free-rasp-reactnative.md) — React Native freeRASP plugin (Talsec; Magisk/KernelSU/Frida/tamper/integrity; Android+iOS)
 - [Free-RASP-Unity-POC](entities/free-rasp-unity-poc.md) — Unity freeRASP plugin (Talsec; root/jailbreak/Frida/tamper/integrity; Android+iOS)
 - [Free to Learn](entities/free-to-learn.md) — itsHabib open multi-track interactive labs (JS/Python + automated checks; anti-cheat engineering I/II on server authority/replay/integrity for toy game; time-travel debug, firmware forensics, agents; Anti Cheat / Guide)
-
 - [fn-dma-cheat](entities/fn-dma-cheat.md) — Fortnite DMA cheat sample (C++; Unreal Engine; cheat / game:fortnite [DMA])
 - [fnv-speedhack](entities/fnv-speedhack.md) — lightview FNV MinHook timing-API speed control (NVSE or dinput8 proxy; optional Decky/Proton; cheat / game:fallout new vegas [SpeedHack])
 - [fortnite-3.5](entities/fortnite-3.5.md) — Fortnite 3.50 internal DLL (memory aimbot + ESP; zgui menu; user-generated UE SDK; gmh5225; [Internal])
@@ -2062,7 +2134,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Game Release Guard](entities/game-release-guard.md) — huangzhuzhu75-bit; multi-engine AI security skills + Python CLI/Tkinter GUI; Unity/Unreal C# editor adapters; backup/audit/staging/rollback; IL2CPP/native, Pak/IoStore, obfuscation, integrity/DRM, optional Steam wrap; authorized Windows/Steam pre-ship hardening (Game Develop / Game Engine Protection)
 - [GoodEye](entities/goodeye.md) — BEDaisy APC instrumentation kernel driver (BE per-thread APC callback RE; cheat / explore anticheat system:be)
 - [unturned-godot](entities/unturned-godot.md) — Godot 4.7 port: reverse-engineers Unturned Unity formats from Steam install (Game Engine / asset extraction)
-
 - [gemini-genius](entities/gemini-genius.md) — IDA Python 3 graph-embedding binary function similarity (Jackiemin233; CFG/ACFG extraction, model training/inference, cross-binary matching; cheat / IDA python 3 plugin and binary file similarity comparison)
 - [genmc](entities/genmc.md) — IDAPython Hex-Rays microcode IR viewer (decompiler-plugin debug; cheat / IDA Plugins)
 - [genpatch](entities/genpatch.md) — Python binary-patch script generator (dialog on success; cheat / IDA Plugins)
@@ -2456,7 +2527,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [idenLib](entities/idenlib.md) — IDA plugin: static library function ID (VC++/STL sigs; FLIRT-adjacent; Cheat IDA Plugins)
 - [idenLibX](entities/idenlibx.md) — x64dbg plugin: static library function ID (signatures → live names; Cheat x64dbg Plugins)
 - [idov31-venom](entities/idov31-venom.md) — Windows covert networking library (Idov31; single-header C++; hidden detached browser + stolen socket; Winsock handle discovery/duplication; evasion-oriented networking research; slug disambiguated from [[venom]])
-
 - [IDADeflat](entities/idadeflat.md) — IDA Pro CFF deflatten (angr; OLLVM-style)
 - [IL22CPP](entities/il22cpp.md) — C++ IL2CPP internal reflection remake (metadata resolution, managed type reconstruction, VM interface; gmh5225)
 - [IL2CPP_Resolver](entities/il2cpp-resolver.md) — C++ Unity IL2CPP resolver (cheat / game engine explorer:Unity)
@@ -2547,7 +2617,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [IpaBox](entities/ipabox.md) — iOS app container for Android translating Apple Metal to Vulkan for hardware-accelerated rendering; decrypted IPA packages/OTA deployment, debug bridge (wkbin; IOS Emulator)
 - [IPAPatch](entities/ipapatch.md) — patch iOS apps without jailbreak (C/C++/ObjC; cheat / IOS jailbreak)
 - [irql](entities/irql.md) — Rust compile-time IRQL safety / pool Box·Vec (Windows KM drivers)
-
 - [Infosec_Reference](entities/infosec-reference.md) — infosec wiki with Games / Game Hacking draft (cheat / guide)
 - [INF Studio](entities/infstudio.md) — zodiacon C++20/WTL GUI editor + section tree for Windows driver installation INF files; Scintilla/Lexilla/InfCore; SetupAPI parse; infverif/WHQL validation; KMDF/UMDF/USB/virtual templates + DumpInf CLI; Cheat / Windows Kernel Explorer
 - [Investigacion-Kerne](entities/investigacion-kerne.md) — N0tJ03; Spanish Markdown notebook on kernel-mode AC architecture (BattlEye, EAC, Vanguard) and CrowdStrike Falcon outage context; Cheat / Guide
@@ -2769,7 +2838,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [kurasagi](entities/kurasagi.md) — Win11 24H2–25H2 runtime PatchGuard bypass PoC; C/C++ kernel components; kdmapper manual-map load; CRITICAL_STRUCTURE_CORRUPTION edge-case research (NeoMaster831; cheat / PatchGuard-related)
 - [KX-Vision](entities/kx-vision.md) — Guild Wars 2 open-source ESP overlay (husnaintariq577; C++23 VS Windows; D3D11 Present MinHook + ImGui/GLM; game-thread capture-and-store ContextCollection reads across logic/render threads; ReClass structures + generated API headers; MMO client-overlay RE; Cheat / DirectX / Overlay / game:guild wars 2)
 - [KvcForensic](entities/kvcforensic.md) — LSASS credential forensics (MSV/WDigest/Kerberos/DPAPI; Win/Linux dumps)
-
 - [lamda](entities/lamda.md) — FIRERPA all-in-one Android control (Python API; UI automation, WebRTC mirror, MITM, built-in Frida, MCP; root/non-root; firerpa)
 - [Lampas](entities/lampas.md) — formetaohy Rust CLI graphics debugger (Vulkan/D3D11/12/Metal frame capture; ZSTD files; shell inspection, replay, diff, shader reflection; headless lab rendering RE; Cheat / Debugging)
 - [lara](entities/lara.md) — WIP DarkSword kexploit (iOS 17.1.1–26.0.1; font/app bypass / DirtyZero2)
@@ -3718,7 +3786,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Provenance Elite Force II decomp (Android/Linux)](entities/provenance-elite-force-ii-decomp-android-linux.md) — imjustadudegamer; decompiled rebuildable id Tech 3 *Star Trek: Voyager — Elite Force II* tree (CMake, Android Gradle/JNI); GLES3/Vulkan renderer options, PK3 packaging, Linux AppImage helpers; no game data; RE/preservation
 - [Prospero.Eden Encore](entities/prospero-eden-encore.md) — PS5 homebrew ProsperoEden Switch emulator launcher (niakw; C++/Makefile; FW 13.60; Dynarmic JIT; Vulkan/OpenGL + RADV; DualSense TV UI; NS1/NS2 containers; CodeQL; Nintendo Switch / PS5 crossover)
 - [ProxyAPICall](entities/proxy-api-call.md) — custom stack call for proxying API calls through fabricated stacks (C/C++; Cheat Spoof Stack / Custom stack call; evilashz)
-
 - [PPLKiller](entities/pplkiller.md) — BYOVD PPL strip via **`RTCore64.sys`** (patch `EPROCESS` protection level; downgrade antimalware for debug/terminate; gmh5225)
 - [Process Killer BYOVD](entities/process-killer-byovd.md) — BYOVD process terminator via **`viragt64.sys`** (kernel access → forceful kill of protected AC/EDR/AV; gmh5225)
 - [PoisonKiller BOF](entities/poison-killer-bof.md) — Cobalt Strike BOFs via **`PoisonX.sys`** BYOVD (process kill, driver load/unload, kernel file delete; MinGW + Python helper; Muz1K1zuM; `[PoisonX.sys]`)
@@ -4245,7 +4312,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Squalr-Sharp](entities/squalr-sharp.md) — C#/.NET Windows memory editor (SIMD scan, pointers, NASM asm inject, WPF GUI + CLI + engine API, .NET object inspect; Squalr)
 - [StackSpoofer_Macro](entities/stack-spoofer-macro.md) — easy-to-use C/C++ macro for stack spoofing (gmh5225; Cheat Spoof Stack)
 - [speedfan-exploit](entities/speedfan-exploit.md) — SpeedFan `Speedfan.sys` BYOVD (IOCTL → physmem R/W; legacy monitoring-tool kernel exploitation; gmh5225)
-
 - [simple-anti-cheat](entities/simple-anti-cheat.md) — IMJNMHTODRLA; lightweight Kotlin server-side Minecraft anti-cheat plugin; intercept packet-level player position updates using PacketEvents API to detect vertical and horizontal movement exploits; real-time logging, automated setback system (Anti Cheat / game:minecraft)
 - [simple-anticheat](entities/simple-anticheat.md) — mokshprogamerz2; lightweight server-side starter anti-cheat for Roblox games in Luau; server-side validation checks for speed-hacking, flying, teleportation, and RemoteEvent rate-limiting/spam; rubberbanding, kicks, flag accumulation/decay to handle player lag; easy-to-read drop-in template (Anti Cheat / game:roblox)
 - [simple-cs-16-multihack](entities/simple-cs-16-multihack.md) — CS1.6 multihack (C/C++; asset pipelines + Unity + hooking; cheat / game:cs1.6; execnone)
@@ -4269,7 +4335,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [sogen](entities/sogen.md) — Windows userspace PE emulator (Unicorn + Capstone; minidump / Zstd state; React web UI; FlatBuffers trace IPC; Windows User Space Emulator)
 - [snapshot](entities/snapshot.md) — Rust WinDbg extension; JSON CPU register state + VM physical memory crash dump for snapshot-based kernel fuzzing (0vercl0k; dbgeng cdylib; full-kernel/active-kernel modes; companion to wtf; WinDbg extension reference)
 - [stackplz](entities/stackplz.md) — Android eBPF stack tracing + hook analysis (SeeFlowerX; Go + C eBPF; syscall/uprobe/hardware-breakpoint capture on ARM64; args/registers/stacks; filtering, structured output, optional Frida RPC; rooted mobile security / game protection RE; cheat / eBPF-based debugger for Android)
-
 - [Static String Obfuscation](entities/static-string-obfuscation.md) — Zig compile-time static string crypter (build-time randomized XOR keys; stripped x86_64 Windows; lightweight runtime decrypt; AC String Crypter; Reijaff)
 - [Static-Variables-Obfuscator-UE4](entities/static-variables-obfuscator-ue4.md) — UE4 static-variable obfuscation vs memory scanners
 - [STB (gmh5225)](entities/stb-gmh5225.md) — compile-time IDA-style string-to-array for stack trace building / spoofing research (gmh5225; Cheat Compile Time)
@@ -4557,7 +4622,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [UAssetGUI](entities/uassetgui.md) — C# GUI for UE4–UE5 `.uasset`/`.umap` view/edit (exports/imports/properties; Game Assets)
 - [UE-Explorer](entities/ue-explorer.md) — Windows UE1–UE3 package browser/decompiler (C# WinForms; UnrealScript decompile, class/sound export, dependency inspection, hex viewer; Game Engine Explorer:Unreal / Game Assets)
 - [UETools](entities/uetools.md) — .NET UE4 binary asset libraries (PAK VFS; asset structures/registries; C# modules; offline inspection/modding/research; Game Assets)
-
 - [UniCli](entities/unicli.md) — Unity Editor terminal CLI (compile/test/build/inspect; AI-agent ready)
 - [UniStory](entities/unistory.md) — Unity MapleStory client reimplementation (WIP TMS v245; C#; WzComparerR2.WzLib WZ parse; map layers/foothold physics/portals/sprite animation/BGM; no server yet; Game Develop / source / game:maplestory; ppodds)
 - [GamesTestAutomationExample](entities/games-test-automation-example.md) — Unity mobile game test automation (Appium + in-game logs; Android/iOS; Game Testing)
@@ -4729,7 +4793,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Vortex Client](entities/vortex-client.md) — Marcinator31 Fabric 1.21.11 Minecraft utility client (Java; Gradle + Mixins; in-game HUD/ESP/waypoints/skins/performance menu; combat overlays, projectile previews, freecam, macros, shareable presets; aimbot/auto-totem/fly/no-fall marked easily AC-detectable; cheat / game:minecraft)
 - [vm (ekknod)](entities/vm.md) — cross-platform C/C++ memory library (unified `vm.h`; kernel/RPM/DMA/KVM/Proton/EFI backends; CR3 walk, PEB/LDR, pattern scan)
 - [vm_str.hpp](entities/vm-str-hpp.md) — header-only C++20 compile-time string obfuscator (obfuscation bytecode schema at compile time + stack-based VM runtime reconstruct; narrow/wide string macros; keeps plaintext out of static data; software hardening / RE resistance; AC String Crypter; Mowokuma)
-
 - [Void Anti Cheat](entities/void-anticheat.md) — voidcat14; Paper/DivineMC Java Maven server-side plugin (configurable movement speed, reach, swing rate, optional scaffold heuristics; staff chat alerts; no default auto-punish; bypass permissions; Anti Cheat / game:minecraft)
 - [Void Engine](entities/void-engine.md) — Godot 4.x GDScript editor plugin with WhiteVoid AntiCheat autoload (debugger/process/window detection, honeypot integrity checks, HWID ban enforcement), VoidNet ENet/Firebase WebRTC multiplayer stack, and VoidForge editor tooling (lannden1245; Anti Cheat / Open Source Anti Cheat System)
 - [Voidmaw](entities/voidmaw.md) — VEH + PAGE_GUARD code-hiding (AV/AC page-protection research)
@@ -4815,13 +4878,11 @@ Compiled knowledge catalog for awesome-game-security.
 - [webcheat](entities/webcheat.md) — Chrome extension CE-style WASM memory scan/edit/freeze + game speed control (Manifest V3; Unity/Godot/Emscripten WebGL)
 - [weightBufs](entities/weightbufs.md) — ANE multi-bug XNU kernel R/W exploit chain for iOS 15 and macOS 12 (IOKit/IOSurface; Neural-Engine Apple devices; 0x36)
 - [WebUI X Portable](entities/webui-x-portable.md) — standalone Kotlin/Compose MMRL WebUI X host; HybridWebUI + JS bridge for Magisk/KernelSU/APatch modules; non-root + spoofed builds (MMRLApp)
-
 - [w1tn3ss](entities/w1tn3ss.md) — C++/C DBI / analysis / patching framework (modding / hooking / memory; Cheat DBI)
 - [WABM](entities/wabm.md) — Retro-is-here; WinAPI usage analysis and behavior mapping IDA Pro plugin; automatically identifies suspicious logical call patterns such as process injection, hollowing, and persistence (cheat / IDA Plugins)
 - [Waldo](entities/waldo.md) — CS2 deep-learning triggerbot/aimbot detection (user-trained model; Detection:Aimbot)
 - [WarriOrb](entities/warriorb.md) — public UE4 action-platformer source release (NotYetGames; C++ gameplay + engine config; code-only study of production Unreal architecture; Game Engine / source)
 - [WardSweep](entities/wardsweep.md) — Windows Rust/WPF AC audit + orphan driver/service/registry/filesystem cleanup (Vanguard, EAC, BE, ACE; quarantine/rollback; poli0981)
-
 - [WaryasSWHE](entities/waryasswhe.md) — usermode shatter-attack AC bypass PoC (0day; cheat / RPM; C++)
 - [Wells Anti Cheat](entities/wellsanticheat.md) — Among Us host-side BepInEx AC (RPC abuse / crashers / spam; Harmony)
 - [Weird Anti Cheat Ideas](entities/weird-anti-cheat-ideas.md) — unconventional AC design guide (anti-cheat research, networking, modding; Anti Cheat / guide; gmh5225)
@@ -4833,7 +4894,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Wazuh](entities/wazuh.md) — open-source XDR / HIDS (agent–manager; FIM / log / vuln; Elasticsearch)
 - [WickedEngine](entities/wickedengine.md) — open C++ 3D engine (`WickedEngine_Windows` static lib; Game Engine source)
 - [wda_monitor_trick](entities/wda-monitor-trick.md) — WDA/D3D9 monitor hook (display capture intercept; C++)
-
 - [WDACTools](entities/wdactools.md) — PowerShell WDAC CI policy build/deploy (UMCI, CiTool.exe, p7b decrypt)
 - [WProtect](entities/wprotect.md) — C/C++ obfuscation engine (xiaoweime; Anti Cheat → Obfuscation Engine)
 - [WProtectSDK](entities/wprotectsdk.md) — C/C++ WProtect SDK generation (Anti Cheat → Obfuscation Engine)
@@ -4880,7 +4940,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [WSL2 Linux Kernel](entities/wsl2-linux-kernel.md) — official Microsoft WSL2 utility-VM Linux kernel source (arch/drivers/fs; WSL lane)
 - [WSL2 Linux Kernel Rolling](entities/wsl2-linux-kernel-rolling.md) — Nevuly rolling stable WSL2 kernel builds (CI x86/ARM64; reproducible guest-kernel workflows; config guidance; WSL lane)
 - [WubbabooMark](entities/wubbaboomark.md) — debugger-use / anti-anti-debug trace detector (Ghidra/IDA/OllyDbg/x32dbg/x64dbg/WinDbg; Anti Debugging)
-
 - [win11_apk_installer](entities/win11-apk-installer.md) — Win11 APK installer (Python; WSA / Android-on-Windows)
 - [WSA-AOSP](entities/wsa-aosp.md) — unofficial WSA with AOSP Android 17 guest + Linux 6.18 kernel on Microsoft host (gfxstream/Mesa/ANGLE; GApps/NoGApps; Berberis/Houdini + wsapad; KernelSU/Magisk root variants; Ognisty321; Cheat WSA)
 - [WSA Builds](entities/wsa-builds.md) — customized WSA build distribution (Magisk/KernelSU + optional GApps; automation scripts; install/troubleshoot/recovery docs; MustardChef)
@@ -4940,7 +4999,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [VeiledExpertsSDK](entities/veiled-expertssdk.md) — Veiled Experts UE SDK dump (Da3kL3o; generated UE-style C++ headers + object/name tables; class/struct layouts and runtime metadata for static analysis and external tooling; cheat / game:veiled experts)
 - [VX-It](entities/vx-it.md) — Unreal decrypt for Veiled Experts (C/C++; cheat / game:veiled experts `[Decrypt]`)
 - [VxLang](entities/vxlang-page.md) — Windows x86-64/.NET binary protector (virtualization / flatten / anti-tamper; PE/DLL/SYS)
-
 - [x-b-hd-android-port](entities/x-b-hd-android-port.md) — unofficial static recompilation port of X-Blades HD x86 to 64-bit Android ARM64; custom Python lifting, custom C/C++ Windows subsystem replacement runtime, patched dxvk-native D3D9-to-Vulkan, and libadrenotools Snapdragon driver support (idontwannabe520; Cheat / RE Tools)
 - [X-Hair](entities/x-hair.md) — ybreakless Pure Rust cross-platform click-through FPS crosshair overlay (Windows/X11/Wayland; Raw Input/evdev; egui reticle studio; per-game weapon profiles, share codes, community catalog; no injection/hooks/game memory/graphics hooks; Cheat / overlay)
 - [x14.08-coverstory-blizzard](entities/x14-08-coverstory-blizzard.md) — WoW cheat / Warden bypass (loader hooks / RunScript; C++)
@@ -4967,7 +5025,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [x86RetSpoof](entities/x86-ret-spoof.md) — x86 (32-bit) return-address spoofing header-only library (`JMP DWORD PTR [EBX]` gadget; stdcall/cdecl/fastcall/thiscall; danielkrupinski; Cheat Spoof Stack)
 - [xash-rt](entities/xash-rt.md) — Xash3D FWGS realtime path tracing (C/C++; OpenGL; Renderer)
 - [xray-16](entities/xray-16.md) — open-source S.T.A.L.K.E.R. X-Ray engine (OpenXRay; 64-bit, performance fixes, mod-creator features; Windows/Linux/macOS; C++; Game Engine / RE)
-
 - [x670e-tomahawk-anticheat-update](entities/x670e-tomahawk-anticheat-update.md) — MSI X670E Tomahawk BIOS v1KB DXE anti-cheat (option-ROM strip / NX)
 - [xemu](entities/xemu.md) — original Xbox LLE emulator (QEMU fork; NV2A/OpenGL; ISO/XISO)
 - [xenia](entities/xenia.md) — Xbox 360 emulator (PowerPC recompiler; D3D12/Vulkan; XEX)
@@ -5047,6 +5104,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [ZhangBing-Injector](entities/zhangbing-injector.md) — M3351AN BYOVD DLL injector (C++ usermode + bundled WHQL-signed vulnerable `.sys` drivers; driver memory ops + protected-process injection; credits kdmapper; kernel-assisted injection research)
 - [zig-gamedev](entities/zig-gamedev.md) — cross-platform Zig gamedev libs (DX12/Vulkan/OpenGL/audio; GPU-driven rendering samples; Game Engine)
 - [zig-mcp-server](entities/zig-mcp-server.md) — high-performance memory-efficient MCP protocol implementation in Zig (Game Develop / MCP server)
+- [KernelBrowser](entities/zodiacon-kernelbrowser.md) — KernelBrowser is a Linux kernel source browser for Windows, written in C++23/WTL. (reverse-engineering / windows-kernel / linux-kernel; zodiacon)
 - [zodiak](entities/zodiak.md) — CS 1.6 Fastcup full kernel driver cheat (3a1; C/assembly; kernel GDI ESP + MouHID callback aimbot; automatic offset detection, thread context spoofing, compact single-thread model; low-trace kernel cheat engineering + AC evasion research; cheat / game:cs1.6 [Fastcup Full Kernel Driver Cheat])
 - [zn-toolbox](entities/zn-toolbox.md) — host-no-root Android container VM (Twoyi fork; Rust + Kotlin Compose; built-in root + LSPosed; multi-profile sandbox + Scrcpy remote control; Chinaapps; Cheat Xposed)
 - [ZNNext](entities/znnext.md) — VeryBaaad; Magisk-style module loading **ZygiskNext API** modules (C++ loader + inline/PLT hooks; Rust daemon with tracefs/proc-connector/eBPF tracking; KernelSU WebUI; Magisk/KernelSU/APatch; Cheat / Magisk)
@@ -5068,7 +5126,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk_mod](entities/zygisk-mod.md) — standalone Zygisk runtime interface (Kotlin + native); KernelSU/APatch/Magisk; alternative module-loading path when built-in or closed Zygisk stacks unavailable (Admirepowered; Standalone implementation of Zygisk)
 - [ZyGuard](entities/zyguard.md) — Windows client-side Minecraft JVMTI anti-cheat scanner for memory, thread, constant-pool, class-loader, injected native code, process hooks, and mouse-button macro timing (PotFasterFiji; Anti Cheat / game:minecraft)
 - [ZyvenAntiCheat](entities/zyven-anticheat.md) — Paper/Bukkit 1.21 server-side AC plugin (Java/Maven; movement/combat/mining/vehicle/utility checks; violation levels; line-of-sight hiding, decoy entities, client-only bait blocks vs ESP/freecam; orglatis-a11y; Anti Cheat / game:minecraft)
-
 ## Sources
 
 - Projected category map: `sources/README-categories.md` (generated on scan; 41 top-level sections; NeverC & NeverD — Your Compiler & Decoder for the AI Era category; Game Engine ~163 / Renderer ~18 / Cheat ~3401 [[cheat-engine-client]]/[[tee-forge-cd]]/[[classrevive]]/[[kozdbg]]/[[kozvm]]/[[frida-forge]]/[[oo0l1ivvmm]]/[[binja-d810]]/[[orress]]/[[hexlab]]/[[hermit]]/[[titanium-macro]]/[[dreams-to-reality-re]]/[[sre-re]]/[[menace-reverse-engineering]]/[[injectsetconsole]]/[[phantom-buffer]]/[[ps2-port-engine]]/[[gow-pc-port]]/[[ida-plugin-strings-decryptor-anogs]]/[[fs15-reconstruction]]/[[samurais-scripts]]/[[nocturne-client]]/[[k0t1k-overlay]]/[[devos-map-doctor]]/[[ngbrecomp]]/[[sf33rdsxbrecompo]]/[[ms-kit]]/[[smo-recomp]]/[[letsgo-recomp]]/[[new-pokemon-snap-recomp]]/[[xc2-recomp]]/[[ultimate-mortal-kombat-3-ios-decompiled]]/[[ac1-re]]/[[sephile]]/[[crosshair-z]]/[[kx-vision]]/[[sunset-client]]/[[vortex-client]]/[[dragonburn]]/[[zircon-ue-dumper]]/[[unity-apk-reverse]]/[[pymemory-editor]]/[[ferret]]/[[hell-is-us-mod]]/[[farcry-6-hack]]/[[splinter-cell-trainer]]/[[miata]]/[[dayz-esp]]/[[ttd-capa-cpp]]/[[binary-cartography]]/[[urkit]]/[[dae]]/[[ceasta]]/[[veridiff]]/[[all-about-eac]]/[[apexbot]]/[[apexdream]]/[[astronaut00-apex-external]]/[[binarylens]]/[[ida-pro-agent]]/[[sako-restudio]]/[[reverify]]/[[skid-factory]]/[[aitools]]/[[dereferencing]]/[[aetheris]]/[[resim-ghidra-plugins]]/[[dsh-rea-plugin]]/[[dsh-plugins]]/[[dsh-ghidra]]/[[ghidra-skill-for-dsh]]/[[ponce4ghidra]]/[[d810g]]/[[ik-plus-reforged]]/[[pipeline-disasm]]/[[openmcm2]]/[[ida-vmx128-helper]]/[[kpa-root]]/[[disrobe]]/[[dragons-vs-vms]]/[[nuitka-themida-unpacker]]/[[seb-re-toolkit]]/[[vmprotect-unpacker]]/[[ida-zh-cn]]/[[scalpel]]/[[anti-anti-debugger-driver]]/[[magisk-hub]]/[[zamr]]/[[axmanagerd]]/[[device-reset-spoofer]]/[[defcon-dreamcast-planetweb-research]]/[[appsealing-reversal]]/[[g-presto-anti-cheat-reverse-engineered]]/[[android-security-wizard]]+[[re4f]]+[[mytechnotalent-reverse-engineering]]/[[hacking-windows]]/[[hacking-rust]]/[[go-hacking]]/[[embedded-hacking]]/[[intro-to-gamehacking]]/[[android-modding]]/[[farming-simulator-12-mp-build]]+[[terraria-android-modding]]+[[rooted-android-game-vm]]/[[dino-printer]]/[[zenware-cc]]/[[root-detection-low-level]]/[[usb-detection-bypass]]/[[xiaomi-usb-security-bypass]]/[[com-fuck-iab]]/[[omikron-tns-omk-engine]]/[[r6-siege-battleye-launch-bug]]/[[msynth]] / Anti Cheat (~1086 [[aegis-ac-fps]]/[[anticheat-detection]]/[[kings-safe]]/[[gato-anticheat]]) [[halo-ce-server]] [[minecraft-anticheat-docs]]/[[powerac]] [[argus-ac]]/[[aegis-ac]]/[[pfnwatch]]/[[novaguard]]/[[vylorq-vigil]]/[[detect-fps-hackers]] [[rearguard]]/[[key-value-checker]]/sm-plugin-AntiBhopCheat/ [[esp-killer]]/[[dexcheck]]/[[bloxdesk]]/[[anticheat-dashboard]]/[[securify]]/[[security-risk-android]]/[[cs2-overwatch]]/[[h-ac]]/[[sentinel-anticheat-chess]] [[hawkeye]] [[yaacs-anticheat]] [[pe-protector]] [[blc-gamesec-lab]] [[aeterna-rongroi]] irembo337 Fusion-AntiCheat [[ntcall64]] [[hook-detector]] [[petal-anti-freecam]] [[tshock]] [[linux-anticheat]] [[shinobix]] [[minecraft-anticheat-list]] [[are-we-anti-cheat-yet]]/[[ac-compat-research]] [[noimportz]]+[[zeroimport]]+Free-RASP-Community/[[obfstr]] / [[anti-cheat-emulator]]/[[plugify-cs2ac]]/[[sac-the-server-anticheat]]/[[cs2-anticheat-by-chmonya]]/[[thorium-minecraft-plugin]]/[[cs2guard]]/[[ff-ace-anticheat-analysis]]/[[pokealliance-anti-cheat-analysis]]/[[void-engine]] / DirectX ~71 [[wiz3d]]+shader inject+[[segcap]]+[[dlss-unlocked]] / Vulkan ~17 kiero2+[[vulkan-wallhack]]+vocem+[[vkhook]]+[[cyberpunk-better-shaders]] / Game Develop ~222 [[awesome-game-analysis]]/[[uc-mcp]] / Game Network ~39 [[yojimbo]]/[[schema]]/[[ggpo]]/[[ggrs]]/[[gekkonet]]/[[lastwar-client]]/lightyear/ds2os/ds3os / Game CI ~3 Epic lore / Image Codec ~5 [[paintfe]] / Windows Security Features ~11 [[windows-runtime-attestation-report]] / IOS Emulator ~7 [[hackios-xnu-kernel]]/[[vphone-ws]]/[[vphone-windows]]/[[darwin-vm]]/[[ipabox]] / Xbox ~17 [[jsrf-recomp]]/[[mcla-pc]]/[[dead-rising-2-case-zero-xenon-recomp]]/[[nhl-legacy-remaster]] (ReXGlue) / PlayStation ~20 [[codebreaker-rs]]+[[reaperpy]]+[[slopstation]]+[[game-cheats]] / Nintendo 3DS ~5 [[3beans]] LLE / GameCube/Wii ~3 gecko)
