@@ -231,6 +231,7 @@
 - 2026-12-21: Ingested description:nelj14/pe-unpack-dumper, created pe-unpack-dumper entity, updated reverse-engineering overview and vmprotect concept
 - 2026-12-21: Linted LLM wiki; verified index mappings for overviews, concepts, and entities; confirmed 0 dead or missing page links; validated cross-linked wikilinks across all overview pages
 - 2026-12-21: Linted LLM wiki; added 57 missing entity files to the ## Entities index section; validated 5,118 index links and resolved 10 dead wikilinks across all wiki pages
+- 2026-12-21: Ingested description:RUB-SysSec/syntia, created syntia entity, updated reverse-engineering overview and mixed-boolean-arithmetic concept
 
 
 

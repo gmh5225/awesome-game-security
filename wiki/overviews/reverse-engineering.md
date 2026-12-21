@@ -32,6 +32,7 @@ sources:
   - wiki/sources/descriptions/vmoranv__jshookmcp.md
   - wiki/sources/descriptions/pjcampbe11__re-toolkit.md
   - wiki/sources/descriptions/piortdevofc__kore-craft-anything.md
+  - wiki/sources/descriptions/RUB-SysSec__syntia.md
 updated: 2026-12-21
 confidence: medium
 ---
@@ -100,6 +101,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[artex-arsenal-kit]]: An autonomous offensive-security upgrade suite that deploys 12 Model Context Protocol (MCP) servers (integrating IDA Pro, Ghidra, Frida, Binary Ninja, radare2, and C2 redirectors) and 29 skills spanning reverse engineering, anti-cheat mapping, and DMA security analysis. (source: wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md)
     *   [[jshookmcp]]: A comprehensive, search-first, and profile-aware reverse engineering workspace and Model Context Protocol (MCP) server providing 735 tools across 36 domains for AI-assisted reverse engineering, JavaScript debugging, and Frida hooking. (source: wiki/sources/descriptions/vmoranv__jshookmcp.md)
     *   [[kore-craft-anything]]: A Kore integration suite consisting of a global skill, custom plugin, and Model Context Protocol (MCP) server for the Craft Anything pure-Rust reverse-engineering engine, supporting headless static analysis, decompilation, and asset unpacking without IDA/Ghidra. (source: wiki/sources/descriptions/piortdevofc__kore-craft-anything.md)
+    *   [[syntia]]: A program synthesis-based deobfuscation framework designed to recover the semantic meaning of obfuscated assembly code and binary expressions. It executes instruction traces within a black-box emulator to generate random input-output pairs, which are then analyzed using Monte Carlo Tree Search to synthesize semantically equivalent, simplified expressions (such as Mixed Boolean-Arithmetic). (source: wiki/sources/descriptions/RUB-SysSec__syntia.md)
 
 
 ## Related Concepts
