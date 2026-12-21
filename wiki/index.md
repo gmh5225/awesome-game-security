@@ -4972,6 +4972,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [xeno-dllre](entities/xeno-dllre.md) — defensive static RE of Xeno Roblox executor v1.3.65 (bytecode hijack attach, XOR+zstd resources, localhost HTTP control, YARA/score scanner, IOC notes; aauuzy)
 - [xenondumper](entities/xenondumper.md) — Xbox 360 fuse/bootloader/NAND dumper for LLE emulator prep (C/C++; RGH/JTAG/devkit)
 - [x360gamehack2025](entities/x360gamehack2025.md) — Xbox 360/OG Xbox all-in-one XEX/XBE/XISO/PKG/GOD patching (RGH/JTAG/Bad Update; C# WinForms)
+- [x3d](entities/x3d.md) — cross-platform CS2 cheat menu and injector (C++; Win32 GDI/GTK3; DLL injection / Linux memory R/W; cs2-dumper; hohohoh228)
 - [xbox360-emu](entities/xbox360-emu.md) — Xbox 360 emulator (C/C++; kernel, modding, memory analysis)
 - [XFiles](entities/xfiles.md) — rooted Android file explorer (prebuilt APKs; Cheat Android File Explorer)
 - [xFindOut](entities/xfindout.md) — x64dbg plugin: find what writes to / accesses an address (C/C++; Cheat x64dbg Plugins)
