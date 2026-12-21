@@ -1,4 +1,5 @@
 
+- 2026-12-21: Completed comprehensive LLM Wiki lint pass. Verified wiki/index.md alignment against all files on disk under overviews, concepts, and entities (found zero orphans or missing files). Audited and validated 310 wikilinks across all overview and concept pages (all links are fully healthy).
 - 2026-12-21: Checked index.md cleanliness (all files match catalog perfectly with zero orphans); verified and validated wikilinks across all overview pages with zero broken references found.
 - 2026-12-21: Ingested readme:categories, refreshed Anti-Cheat overview and compiled-wiki/resource-selection concepts, and updated Anti-Cheat metrics to 1086 across overviews, concepts, and index.md
 - 2026-12-21: Checked index.md cleanliness (all files match catalog); repaired broken/dead wikilinks across overview pages (fixed wiki/concepts references in game-development overview)
