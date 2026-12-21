@@ -772,6 +772,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/adriank56793/rdc-cli [Scriptable CLI to query RenderDoc .rdc captures (draws, shaders, diffs) for terminal, CI, and agent workflows on D3D/Vulkan/OpenGL frames]
 - https://github.com/Kalmarv/locum [D3D11/DXGI proxy capture: record every draw, shader, and resource for a frame into SQLite for browse, SQL query, live edits, and offline replay—RenderDoc-style analysis from DLLs beside the game exe]
 - https://github.com/iamnotoneself/GameApiDetector [Windows Rust utility that scans local game libraries and running processes to detect DXGI/Vulkan/OpenGL usage and manage DXVK installs]
+- https://github.com/slaviktim13-creator/gpu-downgrader-rs [A DirectX 12 and DXGI proxy DLL in Rust designed to emulate and spoof lower-tier graphics cards (GTX 960, 970, 1050 Ti, etc.) for hardware performance testing and analysis]
 
 > Emulation 
 - https://github.com/code-tom-code/Software_D3D9 [DX9]
@@ -2179,6 +2180,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/Tenet-IDA9.0 [Execution Traces]
 - https://github.com/gmh5225/frinet [Frida-based tracer]
 - https://github.com/ys1231/idafridascript [IDA Pro 9 plugin to one-click generate Frida hook scripts from the disassembly view (shortcut F), with optional MCP integration]
+- https://github.com/ph4ntom-rev/ph4ntom-ida-bridge [Autonomous Model Context Protocol (MCP) server, REST API, and headless CLI control plane to connect AI agents with IDA Pro 9.5 and the Hex-Rays decompiler]
 - https://github.com/gmh5225/findcrypt-yara [Find crypto constants]
 - https://github.com/shadowstrike-labs/cryptolens [IDA Pro plugin and Python package to locate crypto algorithms, hashes, magic constants, API-name hashes, and memory-resident keys in x86/x64 Windows binaries]
 - https://github.com/gmh5225/VMAttack [VMAttack PlugIn for IDA Pro]
@@ -5127,6 +5129,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 > Open Source Anti Cheat System
 - https://github.com/Cat-things/hiss [An open-source user-space anti-cheat solution designed for games built with Godot, Unity, Unreal Engine, GameMaker, and packaged Scratch projects]
+- https://github.com/trapcat-net/trapcat [Self-hosted, driverless ban-evasion protection for games, servers, and web services using network-level fingerprinting and VPN/proxy detection]
 - https://github.com/djjrip/anti-cheat-sdk [Lightweight, user-space process scanning and active-window focus tracking SDK for Windows and macOS to verify game playtime and detect AFK fraud]
 - https://github.com/adelasia/obscura [An open-source DayZ anti-cheat mod that counters texture LOD-bias abuse by keeping an invisible fullscreen overlay that turns solid white if coarse mipmaps are selected.]
 - https://github.com/lostluben/mb_anticheat [An open-source Garry's Mod server-side anti-cheat with client-side evidence tools, screenshot capturing, file extraction, and server-side aim analysis.]
