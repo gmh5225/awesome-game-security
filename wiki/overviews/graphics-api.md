@@ -16,7 +16,7 @@ sources:
   - wiki/sources/descriptions/0xB7D__BasicGraphicsHook.md
   - wiki/sources/descriptions/0x10e__DropZero.md
   - wiki/sources/descriptions/h2mCoreAi__FrameGlass.md
-updated: 2026-12-20
+updated: 2026-12-21
 confidence: high
 ---
 

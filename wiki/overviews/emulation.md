@@ -26,7 +26,7 @@ sources:
   - wiki/sources/descriptions/zinpod__Fireball.md
   - wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md
   - wiki/sources/descriptions/ibuhs__StrayiOS.md
-updated: 2026-12-20
+updated: 2026-12-21
 confidence: medium
 ---
 

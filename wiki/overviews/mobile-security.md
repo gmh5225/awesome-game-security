@@ -36,7 +36,7 @@ sources:
   - wiki/sources/descriptions/derfasx8-ops__apex-ipa-cheat.md
   - wiki/sources/descriptions/Jiuwei1337__kmem-toolkit.md
   - wiki/sources/descriptions/husoelrey__kernelsight.md
-updated: 2026-12-20
+updated: 2026-12-21
 confidence: high
 ---
 
