@@ -1,4 +1,5 @@
 
+- 2026-12-21: Checked index.md cleanliness (all files match catalog); repaired broken/dead wikilinks across overview pages (fixed wiki/concepts references in game-development overview)
 - 2026-12-21: Ingested description:piortdevofc/kore-craft-anything, created kore-craft-anything entity, updated reverse-engineering overview, ai concept, and index
 - 2026-12-21: Ingested readme:categories, refreshed README-categories, overview, and game-development overviews, updated compiled-wiki and resource-selection concepts, and refreshed Game Develop metrics to 222 across overviews, concepts, and index.md
 - 2026-12-21: Ingested description:JinJinovo/JIN-DMA-Test, created jin-dma-test entity, updated dma-attack overview, dma concept, and index
