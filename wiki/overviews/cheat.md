@@ -7,11 +7,11 @@ sources:
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
   - wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md
   - wiki/sources/descriptions/UmmItKin__ELgo.md
-updated: 2026-12-20
+updated: 2026-12-21
 confidence: high
 ---
 
-Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3401 links, indicating a broad and active area of research and development for both offensive and defensive security.
+Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3402 links, indicating a broad and active area of research and development for both offensive and defensive security.
 
 ## Major Cheating Categories
 
