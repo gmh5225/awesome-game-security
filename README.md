@@ -1911,6 +1911,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Android Root
 - https://github.com/fynks/awesome-android-root [Awesome Android Root]
+- https://github.com/krishna3163/best-root-apps-for-android [A curated directory of Android root applications, Magisk, KernelSU, LSPosed modules, system tools, privacy utilities, and no-root Shizuku apps.]
 - https://github.com/topjohnwu/Magisk
 - https://github.com/topjohnwu/magisk-files [Official JSON manifests (stable/beta/canary/debug) that Magisk clients use to discover release APKs and notes]
 - https://github.com/tiann/KernelSU
@@ -2796,6 +2797,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Metick/DMALibrary [DMA library]
 - https://github.com/lyk64/VolkDMA [C++ DMA library for FPGA memory R/W, scatter I/O, module dumps, signature scans, CR3 fix, and kernel-derived input state (LeechCore/MemProcFS based)]
 - https://github.com/chase-irql/StrataDMA [Cross-platform C++17 MemProcFS/VMMDLL wrapper for authorized DMA Windows memory inspection: scatter I/O, CR3 recovery, signature scans, VFS/registry, and hardware-free mock tests]
+- https://github.com/plisskien/Poor-DMA [A software alternative to hardware-based PCIe DMA cards utilizing Remote Memory Introspection via vulnerable KslD.sys drivers (BYOVD).]
 - https://github.com/ekknod/vm [Minimal memory library for Windows/Linux]
 - https://github.com/gmh5225/ReClass-DMA [ReClass DMA]
 - https://github.com/Metick/CheatEngine-DMA [CheatEngine DMA]
@@ -5463,6 +5465,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/csgo228cheese-blip/AntiHide [A server-side Minecraft Paper 1.21.11 plugin that detects client mods and translation-filter exploits without client-side modifications by checking language/keybind tables.]
 
 > Analysis Framework
+- https://github.com/linn0x/vac-pro [CS2 offline demo (.dem) replay triage and gunplay mechanics toolkit that analyzes 3D ray-capsule geometry, sub-tick USB HID mouse logs, and per-observer spotted masks.]
 - https://github.com/pandora-analysis/pandora
 - https://github.com/cocomelonc/peekaboo [Modular malware-behavior emulator for safe evasion testing, telemetry generation, and detection engineering]
 - https://github.com/BLCCoreStudio/BLCGameSecLab [Authorized game-security validation pipeline with BLCReverseLab intake, evidence graphs, build diffing, and incremental anti-cheat regression planning]
@@ -6161,6 +6164,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/rexdex/recompiler [Porting Xbox360 executables to Windows]
 - https://github.com/3bdull4h2008/mcla-pc [Native D3D12 renderer rebuild for Midnight Club: LA via Xbox 360 PPC static recompilation, Xenos shader translation, and PSO cache]
 - https://github.com/andeecollard/jsrf-recomp [WIP static recompilation of Jet Set Radio Future (Xbox XBE) to native macOS, built on sp00nznet/xboxrecomp]
+- https://github.com/digitalpigskin/college-football-2004 [Native PC static recompilation of NCAA Football 2004 (original Xbox) translating x86 code to C++ and running against XboxXBERecomp runtime with a Vulkan renderer.]
 - https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp [Native Windows/Linux port of Dead Rising 2: Case Zero (XBLA) via Xbox 360 PPC static recompilation (XenonRecomp), Vulkan renderer, and XMA audio]
 - https://github.com/megarohas/nhl-legacy-remaster [NHL Legacy Edition (Xbox 360) native PC port via ReXGlue static recompilation, plus roster/uniform mod tooling and docs (no game assets)]
 - https://github.com/nefariousjosiah/WWE-SVR2009-RECOMP [Native Windows/Linux/Steam Deck port of WWE SmackDown vs. Raw 2009 (Xbox 360) via static recompilation with D3D12/Vulkan renderers; BYO disc image, no game assets in repo]
@@ -6172,6 +6176,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/exjam/xbox360-emu [A xbox 360 emulator]
 - https://github.com/NitricAcidDev/Omega-VI [Compatibility layer for running Xbox Series executables on Windows, involving console API translation.]
 - https://github.com/vicecore1/ViceCore [Open-source Windows x64 Xbox Series X|S (Scarlett) GDK and DirectX 12 compatibility runtime and launcher]
+- https://github.com/realairr/larplette [An offline Xbox Series compatibility layer and Rust launcher for Windows x64 with DirectX 12 and DLSS support, forked from VODKA.]
 
 ## PlayStation
 - https://github.com/TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp [Native PC port of a PS2 game through static recompilation and reverse engineering.]
