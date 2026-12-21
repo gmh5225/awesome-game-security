@@ -60,7 +60,7 @@ sources:
   - wiki/sources/descriptions/csgo228cheese-blip__AntiHide.md
   - wiki/sources/descriptions/TAC5-Studios__Elements-ShieldWall.md
   - wiki/sources/descriptions/thomas-feldmann__ant-wars-multi-hack.md
-updated: 2026-12-20
+updated: 2026-12-21
 confidence: high
 ---
 
