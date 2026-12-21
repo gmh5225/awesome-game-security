@@ -1,4 +1,5 @@
 
+- 2026-12-21: Ingested description:realairr/larplette, created larplette entity, updated xbox and compatibility-layer concepts, and index
 - 2026-12-21: Ingested readme:categories, refreshed Cheat (3406), Anti-Cheat (1087), and Xbox (19) metrics across index.md, overviews, and concepts
 - 2026-12-21: Ingested description:nelj14/vmprotect-dumper, updated vmprotect-dumper entity, vmprotect concept, reverse-engineering overview, and index
 - 2026-12-21: Ingested readme:categories, refreshed Cheat (3404) metrics across index.md, overviews, and concepts

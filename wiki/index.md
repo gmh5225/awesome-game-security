@@ -95,7 +95,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Task Scheduler](concepts/task-scheduler.md)
 - [VMProtect](concepts/vmprotect.md)
 - [Wavefront Obj](concepts/wavefront-obj.md)
-- [Xbox](concepts/xbox.md) — OS, security architecture, compatibility layers ([[entities/fireball | Fireball]]), and static recompilation SDKs ([[entities/any360 | Any360]], [[tdurewrite]]) for game preservation and reverse engineering
+- [Xbox](concepts/xbox.md) — OS, security architecture, compatibility layers ([[entities/fireball | Fireball]], [[entities/larplette | Larplette]]), and static recompilation SDKs ([[entities/any360 | Any360]], [[tdurewrite]]) for game preservation and reverse engineering
 
 ## Entities
 
@@ -2843,6 +2843,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [lamda](entities/lamda.md) — FIRERPA all-in-one Android control (Python API; UI automation, WebRTC mirror, MITM, built-in Frida, MCP; root/non-root; firerpa)
 - [Lampas](entities/lampas.md) — formetaohy Rust CLI graphics debugger (Vulkan/D3D11/12/Metal frame capture; ZSTD files; shell inspection, replay, diff, shader reflection; headless lab rendering RE; Cheat / Debugging)
 - [lara](entities/lara.md) — WIP DarkSword kexploit (iOS 17.1.1–26.0.1; font/app bypass / DirtyZero2)
+- [larplette](entities/larplette.md) — realairr; an offline, telemetry-free Rust compatibility layer and launcher for Windows x64 with Direct3D 12 translation, shader replacement compiling, and DLSS/FSR/XeSS upscaling, forked from VODKA (emulation / Xbox)
 - [LayerLab](entities/layerlab.md) — layered Android defense and bypass laboratory app demonstrating OkHttp pinning, root, emulator, and native Frida detections with walkthroughs on chained bypasses (ikpehlivan; mobile-security)
 - [LazySign](entities/lazy-sign.md) — fake-cert Authenticode signing (Microsoft devkit binaries; zero extra deps; Some Tricks / Ring3)
 - [LazyIDA](entities/lazyida.md) — IDA Pro productivity plugin (debug auto-relocation jump, memory dump, ASCII/HEX/BASE64 paste, RVA copy, jump-to-address without rebasing; gmh5225; cheat / IDA Plugins)
