@@ -1,4 +1,5 @@
 
+- 2026-12-21: Ingested description:denoflionsx/Aura, created aura entity, updated game-engine overview, static-runtime-evidence concept, and index
 - 2026-12-21: Ingested readme:categories, refreshed Cheat (3402) metrics across index.md, overviews, and concepts
 - 2026-12-21: Completed comprehensive LLM Wiki lint pass. Verified wiki/index.md alignment against all files on disk under overviews, concepts, and entities (found zero orphans or missing files). Audited and validated 310 wikilinks across all overview and concept pages (all links are fully healthy).
 - 2026-12-21: Checked index.md cleanliness (all files match catalog perfectly with zero orphans); verified and validated wikilinks across all overview pages with zero broken references found.
