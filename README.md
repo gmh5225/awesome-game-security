@@ -1380,6 +1380,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/UzawaReisaQwQ/codex-vmprotect-unpack-skill [Codex/Claude agent skill and sample workflow to unpack VMProtect 3.5–3.10.x PEs: strip debugger/VM checks and rebuild IAT for local debugging]
 - https://github.com/ivanpotatoes/VMProtect-Resource-Extractor [Static, Unicorn emulation, and x64dbg plugin workflows to discover and extract VMProtect encrypted PE/DLL resources with manifest output]
 - https://github.com/x86rc/vmp-lazy-unpack [An emulation-based unpacker and import resolver for Windows (x64, x32) VMProtect 3.x binaries, using dynamic emulation to resolve obfuscated imports and reconstruct protected PE files]
+- https://github.com/nelj14/vmprotect-dumper [VMProtect payload extractor with IAT reconstruction, supporting EXE and DLL targets (x86/x64).]
 
 > Fix Themida
 - https://github.com/sodareverse/TDE
