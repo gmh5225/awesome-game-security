@@ -1158,6 +1158,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/danielalves96/gow-pc-port [Static recompilation of God of War (PS2 SCUS-97399) to native C++/OpenGL for Windows/Linux; Rust MIPS recompiler, BYO disc assets, documented RE and porting pipeline]
 - https://github.com/TheBozos/VP2S_Recomp [Native PC port of Valkyrie Profile 2: Silmeria (SLUS-21452) via PS2Recomp static recompilation with native OpenGL renderer and audio; no GS/VU1/SPU2 emulation, BYO disc]
 - https://github.com/lagando/MKSM [PS2 static recompilation of Mortal Kombat: Shaolin Monks (SLUS-210.87) to native PC via PS2Recomp, with Vulkan GS renderer and VU1 JIT; BYO disc, no game assets in repo]
+- https://github.com/denoflionsx/Aura [A native Windows, Linux, and Android source-port of the .hack IMOQ PS2 series rebuilt from the clean-room IMOQ_Decomp decompilation project]
 - https://github.com/GreenieSparkles/COD6-NX [WIP Switch port of Modern Warfare 2 (COD6) via ReXGlue static recompilation and custom native Vulkan renderer (PM4 ring, SPIR-V caches); research only, no game data]
 - https://github.com/exp0t/SDNX [Early WIP Switch port of Sleeping Dogs (Xbox 360) via ReXGlue static recompilation and native Vulkan Xenos renderer; bench tooling and BYO game data]
 - https://github.com/springah/futari_recomp [Static recompilation of Mushihimesama Futari (Xbox 360) to native Windows/macOS via ReXGlue, with opt-in Vulkan renderer Renut; BYO assets and dumping docs]
