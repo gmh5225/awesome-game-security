@@ -7,7 +7,8 @@ sources:
   - wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md
   - wiki/sources/descriptions/SamuelTulach__obfuscator-samples.md
   - wiki/sources/descriptions/MmAllocateIndependentPages__vmp-unpacker.md
-updated: 2026-12-18
+  - wiki/sources/descriptions/nelj14__pe-unpack-dumper.md
+updated: 2026-12-21
 confidence: medium
 ---
 
@@ -36,4 +37,5 @@ VMProtect is widely used to protect games, intellectual property, and sensitive 
 *   [[vmp-unpacker]]
 *   [[mmallocateindependentpages__vmp-unpacker]]
 *   [[vmp-lazy-unpack]]
+*   [[pe-unpack-dumper]]
 *   [[obfuscator-samples]]

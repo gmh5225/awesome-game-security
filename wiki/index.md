@@ -3589,6 +3589,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [pe-obfuscation-detection](entities/pe-obfuscation-detection.md) — Python PE single-byte XOR detect + key recovery (entropy vs Capstone disassembly coverage; `peunxor.py` / `peobf` CLI; PE Doctor Pro GUI; gem3match-dev; cheat / RE Tools)
 - [pecleaner](entities/pecleaner.md) — C# strip Rich header, debug dir, PDB path, and timestamp metadata from x86/x64 PE (cheat / RE tools)
 - [pe-sieve](entities/pe-sieve.md) — Lightweight single-process malware/injection scan engine (Detection:hook; hasherezade; lib behind xMalHunter)
+- [PE Unpack Dumper](entities/pe-unpack-dumper.md) — unified modular runtime unpacking and offline PE rebuilding tool for Themida, WinLicense, and VMProtect; features native C VM-isolated in-memory dumping and a Unicorn/Capstone post-processing engine for stolen prologue resolution and IAT reconstruction (nelj14; Fix VMP / Fix Themida)
 - [PeVisor](entities/pevisor.md) — Early-stage Windows PE analysis/instrumentation toolkit (Nitr0-G; C/C++; Blackbone + Unicorn; process control, hooking, mapping, emulation; protection test material; cheat / [PE])
 - [PEReconstruct](entities/pereconstruct.md) — Python headerless PE rebuild from process memory (manual-map scan/dump, hook analysis, export resolution; no driver/debugger)
 - [Pew Game](entities/pew-game.md) — browser pixel twin-stick shooter (TypeScript/Next.js/Bun; HMAC session tokens; server score/wave/duration plausibility + replay checks; SQLite leaderboard; Anti Cheat / browser game)
