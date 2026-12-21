@@ -24,6 +24,7 @@ sources:
   - wiki/sources/descriptions/19h__ida-codedump.md
   - wiki/sources/descriptions/jamilahmed2__ida-agent.md
   - wiki/sources/descriptions/MmAllocateIndependentPages__vmp-unpacker.md
+  - wiki/sources/descriptions/nelj14__vmprotect-dumper.md
   - wiki/sources/descriptions/nelj14__pe-unpack-dumper.md
   - wiki/sources/descriptions/0x000NULL__vicerpf.md
   - wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md
@@ -53,6 +54,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[mmallocateindependentpages__vmp-unpacker]]: A VMProtect 3.x unpacker and analysis tool featuring static LZMA decompression, active process attachment, process dumping, IAT reconstruction, and bytecode devirtualization lifting. (source: wiki/sources/descriptions/MmAllocateIndependentPages__vmp-unpacker.md)
     *   [[vmp-lazy-unpack]]: An emulation-based unpacker and import resolver designed for Windows executables protected by VMProtect 3.x, simulating the unpacking process and Windows environment in Rust. (source: wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md)
     *   [[pe-unpack-dumper]]: A unified runtime unpacking and offline PE rebuilding tool for Themida, WinLicense, and VMProtect using a native C core for VM-isolated in-memory dumping and a Unicorn/Capstone post-processing engine to resolve stolen prologues and reconstruct imports. (source: wiki/sources/descriptions/nelj14__pe-unpack-dumper.md)
+    *   [[vmprotect-dumper]]: An automated live-memory dumper and PE repair tool designed to reconstruct VMProtect-protected binaries (EXE/DLL) via thread context OEP discovery, rolling executable region tracking, and automated IAT rebuilding. (source: wiki/sources/descriptions/nelj14__vmprotect-dumper.md, wiki/sources/descriptions/whoamicrash__VMProtectDumper.md)
     *   [[driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
 *   **Static Parsers and Binary Analysis:**
     *   [[unaot]]: A static parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers. It recovers symbols, relocations, and function boundaries, and provides a Ghidra loader. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
