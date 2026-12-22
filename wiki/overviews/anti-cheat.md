@@ -61,6 +61,7 @@ sources:
   - wiki/sources/descriptions/TAC5-Studios__Elements-ShieldWall.md
   - wiki/sources/descriptions/thomas-feldmann__ant-wars-multi-hack.md
   - wiki/sources/descriptions/linn0x__vac-pro.md
+  - wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md
 updated: 2026-12-22
 confidence: high
 ---
@@ -93,7 +94,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 
 ## Protection Techniques
 *   **Anti-Cheat Safe AI Tools**: Tools like HUDmind are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe.
-*   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes.
+*   **Anti-Debugging:** Making it difficult for debuggers to attach to or analyze game processes. This is often integrated into multi-platform defense-in-depth toolkits such as [[entities/anti-reverse-shield | anti-reverse-shield]], which package native C/C++ detectors for anti-debugging, inline hook identification, Frida detection, and compile-time string obfuscation (source: wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md).
 *   **Obfuscation:** Obscuring game code and data to hinder reverse engineering. This includes techniques like Mixed boolean-arithmetic, Control Flow Flattening, Binary Packer, Anti Disassembly, Obfuscation Engine, and fixing VMP, Themida, OLLVM.
 *   **Code Integrity:** Ensuring that game files and memory are not tampered with. This involves Page Protection, CLR Protection, Dump Fix, Encrypt Variable, and Lazy Importer.
 *   **Driver Signature Enforcement:** On Windows, requiring kernel-mode drivers to be digitally signed, complicating the use of unsigned cheat drivers. This includes PatchGuard-related protections.

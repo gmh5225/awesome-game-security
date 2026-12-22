@@ -37,6 +37,7 @@ sources:
   - wiki/sources/descriptions/ph4ntom-rev__ph4ntom-ida-bridge.md
   - wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md
   - wiki/sources/descriptions/1stheend__UmBru.md
+  - wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md
 updated: 2026-12-22
 confidence: medium
 ---
@@ -74,6 +75,8 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/atari-hacking | Atari Hacking]]: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
 *   **macOS / ARM64 Analysis and Reverse Engineering Courses:**
     *   [[mac-hacking]]: A hands-on guide and interactive course focused on reverse engineering compiled C and C++ programs on macOS Apple Silicon ARM64 architecture, covering ARM64 registers, Mach-O binary formats, Clang, Ghidra, and LLDB dynamic/static patching. (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
+*   **Anti-Reversing and Anti-Tampering Toolkits:**
+    *   [[entities/anti-reverse-shield | anti-reverse-shield]]: A cross-platform, defense-in-depth anti-reversing and anti-tampering toolkit providing native C/C++ detectors for anti-debugging, Frida detection, inline-hook identification, timing anomalies, dynamic library injection, and integrity checks. (source: wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md)
 
 
 Many specialized tools and techniques are used in reverse engineering for game security:

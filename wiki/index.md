@@ -594,6 +594,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Anti-Cheat SDK](entities/anti-cheat-sdk.md) — djjrip lightweight Rust user-space playtime verification and game-process detection SDK for Windows and macOS; active foreground window focus tracking, native process enumeration, SHA-256 binary validation, and HMAC-SHA256 telemetry session signing; prevents AFK fraud and idle reward farming (Anti Cheat / Open Source Anti Cheat System)
 - [anti-cheat](entities/anti-cheat.md) — C/C++ open-source anti-cheat system (jnastarot; Anti Cheat → Open Source Anti Cheat System)
 - [anti-cheating-assistant](entities/anti-cheating-assistant.md) — jshdcn; AI agent skill package + playbooks; three-flow business risk modeling, fraud slang lexicon sync, risk-catalog mapping, domain control playbooks (account/mobile/transaction/marketing/content/financial); business-security consulting workflow (Anti Cheat)
+- [Anti-Reverse Shield](entities/anti-reverse-shield.md) — cross-platform, defense-in-depth anti-reversing and anti-tampering toolkit providing native C/C++ detectors for anti-debugging, Frida detection, inline-hook identification, timing anomalies, dynamic library injection, and integrity checks (jongsu-king; reverse-engineering / anti-cheat / mobile-security)
 - [AntiCheat-Testing-Framework](entities/anti-cheat-testing-framework.md) — modular Windows AC detection test harness (mem R/W / inject / overlay / input / KM; Testing Framework)
 - [Anti-Cheat-TestBench (ekknod)](entities/anti-cheat-testbench.md) — AC testBench harness (C++/C; AC research + driver development + hooking; Open Source Anti Cheat System; README [TestBench])
 - [UAC (c4kef)](entities/uac.md) — anti-cheat development platform (Visual Studio kernel driver; common cheat-technique detection; C++ kernel detection test framework; Cheat developer platform)
@@ -5238,3 +5239,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [cv-superding/stepx-neo-temp-root](entities/stepx-neo-temp-root.md)
 - [derfasx8-ops/apex-ipa-cheat](entities/apex-ipa-cheat.md)
 - [karakocanill/ChessOverlay-CPP](entities/chessoverlay-cpp.md)
+- [jongsu-king/anti-reverse-shield](entities/anti-reverse-shield.md)

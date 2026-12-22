@@ -253,3 +253,4 @@
 - 2026-12-22: Ingested description:GaetanVigner/Fable2Rewrite, created fable2rewrite entity, updated emulation overview, xbox concept, any360 entity, and index.md
 - 2026-12-22: Ingested description:1stheend/UmBru, created umbru entity, updated reverse-engineering overview and vmprotect concept
 - 2026-12-22: Ingested description:xplicit-dev/RebirthRoot, created rebirthroot entity, updated mobile-security overview and mobile-trust-boundaries concept
+- 2026-12-22: Ingested description:jongsu-king/anti-reverse-shield, created anti-reverse-shield entity, updated reverse-engineering and anti-cheat overviews
