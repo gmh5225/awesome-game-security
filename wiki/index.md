@@ -3688,6 +3688,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [perses](entities/perses.md) — x86 PE instruction-expansion obfuscator (semantic-equivalent replacement sequences; Anti Cheat → Obfuscation Engine)
 - [petoy](entities/petoy.md) — PE-focused binary packer (C/C++ + JS; Anti Cheat → Binary Packer `[PE]`)
 - [PEzor](entities/pezor.md) — C++/C PE packer (hooking-oriented; Anti Cheat → Binary Packer)
+- [ph4ntom-ida-bridge](entities/ph4ntom-ida-bridge.md) — autonomous Model Context Protocol (MCP) server, REST API, and headless CLI control plane to connect AI agents with IDA Pro 9.5 and the Hex-Rays decompiler (ph4ntom-rev; reverse-engineering / ai)
 - [Phantasm x86 Virtualizer](entities/phantasm-x86-virtualizer.md) — x86 code virtualizer (static-link or manual VM-runtime embed; AC Obfuscation Engine `[VM]`)
 - [PhantomBuffer](entities/phantom-buffer.md) — WM_SETTEXT Edit-control shellcode staging + cdb RIP redirect (TwoSevenOneT; C++; remote pattern scan + VirtualProtectEx; no VirtualAllocEx/WriteProcessMemory; EDR/injection research; Injection Testing)
 - [PhantomKiller](entities/phantomkiller.md) — BYOVD via Lenovo BootRepair.sys (IOCTL 0x222014 ZwTerminateProcess; PPL AV/EDR)
