@@ -809,6 +809,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/SeanPesce/Direct3D9-Overlay
 - https://github.com/adamhlt/D3D9-Overlay-ImGui [D3D9 ImGui overlay template (x86/x64) as standalone EXE or injected DLL for in-game DirectX 9 drawing]
 - https://github.com/adamhlt/D3D11-Overlay-ImGui [D3D11 ImGui overlay template (x86/x64) as EXE or DLL for DirectX 11 in-game UI and diagnostics]
+- https://github.com/CLANNAD-O/Nagisa [A lightweight C++23 DirectX 11 overlay skeleton and `dwmapi.dll` proxy DLL for Unity (Mono) games with unified `SafetyHook` inline hooking and input interception.]
 - https://github.com/MmAllocateIndependentPages/despair-menu [Standalone Dear ImGui and DirectX 11 menu base and transparent overlay with a tabbed UI, custom widgets, notifications, keybinds, and click-through support]
 - https://github.com/dantebuilds/swapchain-bottleneck [Architecture analysis of DXGI swapchain/MPO overlay injection, Present-hook collisions, TDR cascades, and anti-cheat whitelist friction]
 - https://github.com/TheBlackSide243/perfoverlay-supreme [Single-exe Windows 10/11 in-game performance overlay (FPS, frame time, 1% low, CPU/GPU/RAM/VRAM) via ETW Present events—no DLL injection; D3D11 overlay window with RTSS-style layout editor]
@@ -2094,6 +2095,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/kernelstub/Cognitor [Patch Tuesday semantic diff CLI for Windows build snapshots; driver IOCTL lab, defensive patch review, disclosure workflows]
 - https://github.com/azw413/Glass [Rust, GPL-3.0] Mobile-first GPU disassembler (gpui) for APK/DEX/smali and AArch64 ELF/Mach-O (Android/iOS); CFG, xref, bin/insn search, annotations, in-place patch export; CLI + MCP; free IDA alternative]
 - https://github.com/Maxamedxasa/SakoREStudio [Mobile-first Android disassembler and decompiler for APK, ELF, PE, and DEX with ptrace debugger, call graph, and SakoScript plugins]
+- https://github.com/LoafyHehe/ByteLab-Decompiler [An on-device mobile binary analysis and decompiler workbench for Android to inspect DEX, JVM, PE, ELF, and .NET assemblies with native Rust core and Jetpack Compose UI.]
 - https://github.com/Col-E/Recaf [Java]
 - https://github.com/gmh5225/bytecode-viewer [Java]
 - https://github.com/gmh5225/deobfuscator [Java]
@@ -5493,6 +5495,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/xunyyds/litmus [Android tamper-detection benchmark with scored vectors for Frida, Xposed, Zygisk, repack, and emulator checks; reproducible JSON runs and blind-spot reporting]
 - https://github.com/5hux1n/bytedance-jb-research [Documented iOS RE of ByteDance apps’ shared jailbreak, injection, and device-integrity detection (static Capstone/ObjC indexing plus read-only Frida validation)]
 - https://github.com/Leeksov/ios-mlbb-research [Documented iOS Mobile Legends reverse-engineering of ByteDance GSDK integrity layers, Navi VM, native/managed AC checks, and transport without distributing bypass tooling]
+- https://github.com/Leeksov/ios-standoff2-research [Documented iOS reverse engineering of Standoff 2's Warden anti-cheat (Rust), analyzing its fingerprint report, challenge-response protocol, and anti-tamper traps.]
 - https://github.com/Shrawan-13/ff-dts-analysis [Defensive Il2CPP static-analysis pipeline for Free Fire MAX (XOR metadata decrypt, Il2CppDumper workflow) to research client-side aim/cheat mechanics]
 - https://github.com/LooperSalty/cs2-tracker [CS2 stats tracker with local FastAPI, Game State Integration live match feed, and explainable heuristic anti-cheat suspicion scoring]
 - https://github.com/ShaniTheDeveloper/Adaptive_Anti-Cheat_Stream_Processor [C++/Qt desktop pipeline that ingests simulated gameplay telemetry and flags suspicious patterns with Bloom filters, count-min sketches, and sliding windows]
