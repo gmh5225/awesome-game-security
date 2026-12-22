@@ -4362,6 +4362,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/a0yark/Pubg-demo [External]
 - https://github.com/Valthrun/Valthrun_PUBG [External read-only kernel-based gameplay enhancer in Rust; requires Zenith driver; radar/ESP/health/distance]
 - https://github.com/TwilightMaharaja/PUBG-Radar [External Windows PUBG radar: cross-process memory reads, DX11/ImGui minimap overlay, player and vehicle blips; no injection or kernel driver]
+- https://github.com/AIN-sch/pubg-reverse-research-cheat [Reverse engineering study notes on PUBG (TslGame), focusing on DMA memory reading, offset relocation, pointer decryption, and UE4 data structures.]
 
 > Game:PUBG Lite
 - https://github.com/gmh5225/Pubg-Lite-ESP
@@ -4627,6 +4628,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/thatkidglitchy/chess-hacks [Client-side Chess Assist userscripts (Tampermonkey/mobile) using Stockfish for auto-play, move hints, eval bar, and opponent engine-use heuristics on chess.com]
 - https://github.com/Coding-With-SouRav/Chess-Cheater [Windows overlay using screen capture (OpenCV/mss) and local Stockfish UCI to suggest chess moves]
 - https://github.com/karakocanill/ChessOverlay-CPP [Pure C++20 external chess study overlay for Windows using DirectX 11, DXGI desktop capture, Stockfish integration, and adaptive legitimate coach modes.]
+- https://github.com/uzi4you1/autochess [A Python/Qt-based chess coaching assistant that uses screen capture to recognize board positions and Stockfish to suggest moves on a companion board and overlay.]
 
 > Game:BLOCKPOST
 - https://github.com/gmh5225/BLOCKPOST-Cheat
@@ -5155,6 +5157,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/tankol2015-hue/Delta-Anticheat-CS2 [A custom ring-3 user-mode anti-cheat and logger for Counter-Strike 2 that scans processes for unauthorized memory access, DLL injection, and manual-mapped cheats.]
 - https://github.com/28errors/tick64 [AI anticheat built on 735 million moments for CS2. Finds aimbots and wallhacks from yaw, pitch, enemy positions and visibility checks.]
 - https://github.com/Armatura-Create/spectra [Open-source player checks and scanner for CS2 communities, providing signature scans, kernel driver analysis, BAM/PCA forensics, and live media sharing with admins.]
+- https://github.com/Plyxen/ss-rice [An open-source player screenshare scanner and check utility for CS:GO, CS2, and Minecraft, built in Rust to detect unauthorized memory modifications and cheat artifacts.]
 - https://github.com/luyuwang957-stack/guardac-minecraft-anti-enhancement [Server-side integrity enforcement and detection anti-cheat system specifically for Minecraft.]
 - https://github.com/jessesmithkind321-dev/Volcano-AC-Core [An open-source anti-cheat detector for Roblox.]
 - https://github.com/mokshprogamerz2/simple-anticheat [A lightweight, server-side starter anti-cheat for Roblox games in Luau, implementing speed, flying, teleportation checks, and rate-limiting RemoteEvents.]
