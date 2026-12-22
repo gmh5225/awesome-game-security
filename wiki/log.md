@@ -248,3 +248,4 @@
 - 2026-12-21: Ingested description:plisskien/Poor-DMA, created poor-dma entity, updated dma and byovd concepts
 - 2026-12-22: Ingested description:linn0x/vac-pro, created vac-pro entity, updated ai-aimbot-detection concept and anti-cheat overview
 - 2026-12-22: Ingested description:djo755/JAGWAR-RoadMap, created jagwar-roadmap entity, updated game-hacking and reverse-engineering overviews
+- 2026-12-22: Ingested description:GaetanVigner/Fable2Rewrite, created fable2rewrite entity, updated emulation overview, xbox concept, any360 entity, and index.md
