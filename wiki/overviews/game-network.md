@@ -10,7 +10,8 @@ sources:
   - wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md
   - wiki/sources/descriptions/YANW-RGB__game-server-ram-benchmarks.md
   - wiki/sources/descriptions/pharos-off__EpicGames-API.md
-updated: 2026-12-21
+  - wiki/sources/descriptions/trapcat-net__trapcat.md
+updated: 2026-12-22
 confidence: medium
 ---
 
@@ -33,7 +34,7 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **PhysX SDK:** Physics simulation libraries like the PhysX SDK (e.g., NVIDIA PhysX, Bullet3) are often integrated with game networking for synchronized physics (`NVIDIAGameWorks/PhysX`, `NVIDIAGameWorks/PhysX-3.4`, `bulletphysics/bullet3`).
 
 ## Security Considerations
-*   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats. For example, the decentralized framework [[dlan]] (Talha-12462) implements peer-to-peer consensus to detect and verify common network-related and gameplay exploits (e.g. teleportation, packet replay, speed hacks) across distributed edge nodes (source: wiki/sources/descriptions/Talha-12462__dlan.md). Additionally, mock API environments and telemetry ingestion simulators like [[epicgames-api]] provide provider-neutral reference servers and interactive consoles to model player match statistics, verify secure OpenAPI backend endpoints, and design telemetry-driven cheat auditing systems without external runtime dependencies (source: wiki/sources/descriptions/pharos-off__EpicGames-API.md).
+*   **Anti-Cheat Integration:** Network-level anti-cheat measures to detect abnormal network traffic or synchronized cheats. For example, the decentralized framework [[dlan]] (Talha-12462) implements peer-to-peer consensus to detect and verify common network-related and gameplay exploits (e.g. teleportation, packet replay, speed hacks) across distributed edge nodes (source: wiki/sources/descriptions/Talha-12462__dlan.md). Additionally, mock API environments and telemetry ingestion simulators like [[epicgames-api]] provide provider-neutral reference servers and interactive consoles to model player match statistics, verify secure OpenAPI backend endpoints, and design telemetry-driven cheat auditing systems without external runtime dependencies (source: wiki/sources/descriptions/pharos-off__EpicGames-API.md). Self-hosted network-level security agents such as [[entities/trapcat | trapcat]] utilize passive TCP/IP fingerprinting, VPN/proxy range mapping, and application-level identifiers to calculate multi-layered risk scores and automatically restrict or flag malicious traffic directly at the network level before it can reach downstream applications (source: wiki/sources/descriptions/trapcat-net__trapcat.md).
 *   **Data Integrity:** Ensuring that data transmitted over the network is not tampered with.
 *   **Authentication and Authorization:** Robust mechanisms to prevent unauthorized access or impersonation.
 *   **DDoS Protection:** Measures to protect game servers from denial-of-service attacks.

@@ -6,7 +6,8 @@ sources:
   - wiki/sources/skills/anti-cheat.md
   - wiki/sources/descriptions/aryribeiro__cobra.md
   - wiki/sources/descriptions/pealz1__cheeto.md
-updated: 2026-10-01
+  - wiki/sources/descriptions/trapcat-net__trapcat.md
+updated: 2026-12-22
 confidence: medium
 ---
 
@@ -29,6 +30,8 @@ Neither retry delay nor error code alone establishes a game sanction. (source: w
 Browser leaderboard backends such as [[cobra-snake]] apply **submission rate limits** on score POST endpoints separately from plausibility checks and HMAC session binding—throttled requests are a service-level control, not proof of account sanction. (source: wiki/sources/descriptions/aryribeiro__cobra.md)
 
 Roblox networking compilers such as [[cheeto]] apply **compile-time rate limits and policy hooks** that reject malformed or unauthorized remote packets before application handlers—transport rejection is a boundary control, not proof of account sanction. (source: wiki/sources/descriptions/pealz1__cheeto.md)
+
+Self-hosted network-level risk engines like [[entities/trapcat | trapcat]] combine passive TCP/IP fingerprints, VPN range checks, and application-level identifiers to calculate multi-layered risk scores, dropping or flagging evasive client traffic before it reaches target applications. (source: wiki/sources/descriptions/trapcat-net__trapcat.md)
 
 ## Event separation
 

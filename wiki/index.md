@@ -4497,6 +4497,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [tracee](entities/tracee.md) — Linux/Android runtime security + forensics via eBPF (Go; kernel telemetry + behavioral detections; K8s/container paths; Aqua Security)
 - [traceql](entities/traceql.md) — static, LLVM IR, and runtime profiling and behavioral analyzer for C++ codebases; scores programs against hardware locality, lock safety, and anti-cheat/EDR rules (WeekAhrin; Static Analysis / Game Tools)
 - [Trainer Lab](entities/trainer-lab.md) — Rust/Tauri Windows game trainer and memory editor; performs external memory operations (scans, pointer chains, AOB scans, freezing) without admin privileges; Steam/Epic/GOG integration to avoid anti-cheat attach; single-player focus (pcostabuxeda-crypto; cheat / trainer)
+- [Trapcat](entities/trapcat.md) — self-hosted, driverless ban-evasion protection for games, servers, and web services using network-level fingerprinting and VPN/proxy detection (trapcat-net; game-network / anti-cheat)
 - [TrickyStore](entities/trickystore.md) — Android key-attestation cert-chain module (per-app config, SPL spoof; 5ec1cff + beakthoven rewrite; cheat / HWID research)
 - [Triton](entities/triton.md) — dynamic binary analysis library (symbolic exec, taint analysis, SMT simplification; x86/x64/ARM/AArch64/RISC-V; LLVM/Z3 lift; Z3/Bitwuzla; C++/Python; JonathanSalwan; DBA RE automation)
 - [triton-bn](entities/triton-bn.md) — Binary Ninja Triton DBA plugin scaffold (symbolic exec / lifting base; ergrelet; Cheat Binary Ninja Plugins)
