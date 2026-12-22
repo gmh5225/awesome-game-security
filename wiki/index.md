@@ -292,6 +292,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [bevy](entities/bevy.md) — Rust data-driven ECS game engine (free OSS; Game Engine / source)
 - [bevy-input-driver](entities/bevy-input-driver.md) — Bevy 0.20 automated playtesting plugin; in-process keyboard/mouse/touch/gesture injection, screenshots, seeds, virtual time, frame step, save hooks via BRP JSON-RPC or JSONL; winit-style events (halfdeadgames; Game Testing)
 - [bevy-personal-test](entities/bevy-personal-test.md) — Rust/Bevy multiplayer security testbed (rollback netcode, shadow-VM Wasm checks, Rhai sandbox VM, server replay validation; XX-Batsu)
+- [bevy-quinnet](entities/bevy-quinnet.md) — client-server game networking plugin using QUIC for Bevy in Rust, providing encrypted communications, reliable/unreliable message channels, and server authentication (Henauxg; Game Network)
 - [breach](entities/breach.md) — Browser terminal pentest training game (ctrl-sagesh; Next.js/TypeScript; Kali-style shell; missions + daily challenges; Supabase Edge Function command-log replay for cheat-resistant leaderboards; Vitest replay/AC coverage; Cheat / Guide)
 - [BridgeBoost](entities/bridgeboost.md) — free, one-click companion macOS utility that clones and patches Wine to apply Rosetta fast syscall dispatching, virtual memory pointer probing, and thread local storage preservation for running DirectX 12/UE5/Denuvo games on Apple Silicon (KobraPlayz)
 - [big5-decode-ida](entities/big5-decode-ida.md) — IDA plugin: decode bytes as Big5 (Python; cheat / IDA Plugins)
