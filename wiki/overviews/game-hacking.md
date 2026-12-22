@@ -41,6 +41,7 @@ sources:
   - wiki/sources/descriptions/UmmItKin__ELgo.md
   - wiki/sources/descriptions/Code-Leafy__Roblox-MCP.md
   - wiki/sources/descriptions/hohohoh228__x3d.md
+  - wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md
 updated: 2026-12-22
 confidence: high
 ---
@@ -93,5 +94,6 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 
 ## Educational Resources and Guides
 Comprehensive tutorials, structured curricula, and guides that teach game-hacking theory, assembly language, debugging, and cheat development from the ground up:
+*   **JAGWAR RoadMap**: An interactive, offline desktop learning roadmap for game hacking, reverse engineering, and anti-cheat research. [[entities/jagwar-roadmap]] (source: wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md)
 *   **x64 Game Hacking Field Guide**: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. [[entities/x64-game-hacking-guide]] (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
 *   **Atari Hacking**: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. [[entities/atari-hacking]] (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)

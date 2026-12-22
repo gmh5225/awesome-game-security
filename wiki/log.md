@@ -246,3 +246,4 @@
 - 2026-12-21: Linted LLM wiki; verified index.md alignment against disk files under overviews (14 files), concepts (73 files), and entities (4996 files); confirmed 100% link integrity with 0 dead or missing links and 0 broken wikilinks on overview pages.
 - 2026-12-21: Ingested description:plisskien/Poor-DMA, created poor-dma entity, updated dma and byovd concepts
 - 2026-12-22: Ingested description:linn0x/vac-pro, created vac-pro entity, updated ai-aimbot-detection concept and anti-cheat overview
+- 2026-12-22: Ingested description:djo755/JAGWAR-RoadMap, created jagwar-roadmap entity, updated game-hacking and reverse-engineering overviews
