@@ -1,4 +1,5 @@
 
+- 2026-12-22: Ingested description:slaviktim13-creator/GPU-Downgrader-RS, created gpu-downgrader-rs entity, updated graphics-api overview, game-testing concept, and index
 - 2026-12-22: Ingested description:trapcat-net/trapcat, created trapcat entity, updated game-network overview, network-environment-evidence concept, and index
 - 2026-12-22: Ingested readme:categories, refreshed Cheat (3407), Anti-Cheat (1089), DirectX (72), Game Network (40), and Xbox (20) metrics across index.md, overviews, and concepts
 - 2026-12-22: Ingested description:digitalpigskin/college-football-2004, created college-football-2004 entity, updated xbox and static-runtime-evidence concepts, and index

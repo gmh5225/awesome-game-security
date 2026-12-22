@@ -5,7 +5,8 @@ topics: [game-development, anti-cheat]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/tamler__phontrol.md
-updated: 2026-12-12
+  - wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md
+updated: 2026-12-22
 confidence: medium
 ---
 
@@ -19,6 +20,7 @@ Game testing is a crucial phase in game development to ensure quality, performan
 
 ## Relevant Tools and Concepts
 *   [[phontrol]]: Rust-based lightweight Android automation CLI and MCP server featuring a rolling game dashcam (Unity/Godot), pixel sampling, and template matching for agentic mobile game testing. (source: wiki/sources/descriptions/tamler__phontrol.md)
+*   [[entities/gpu-downgrader-rs | GPU Downgrader RS]]: DXGI and DirectX 12 proxy DLL in pure Rust that spoofs GPU adapter identity, clamps hardware capability levels, and restricts/tracks video memory allocations to emulate low-spec hardware (and model GTX 970 split memory pools) for out-of-memory and fallback rendering path testing. (source: wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md)
 *   `UnityTech/GamesTestAutomationExample`: Ideas on how to do Test Automation in Games (Unity).
 *   `UnityAutomatedQAExamples`: Unity Automated QA Guidebook.
 *   `Airtest`: UI Automation Framework.

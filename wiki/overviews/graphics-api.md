@@ -17,7 +17,8 @@ sources:
   - wiki/sources/descriptions/0x10e__DropZero.md
   - wiki/sources/descriptions/h2mCoreAi__FrameGlass.md
   - wiki/sources/descriptions/naoano0415__Horizon.md
-updated: 2026-12-21
+  - wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md
+updated: 2026-12-22
 confidence: high
 ---
 
@@ -25,7 +26,7 @@ Graphics APIs provide the interface between software applications and graphics h
 
 ## Major Graphics APIs
 *   **DirectX:** Microsoft's collection of APIs for handling multimedia tasks, especially game programming on Windows and Xbox. It includes Direct3D for 3D graphics. Subcategories include: Guide, Hook, Tools, Emulation, Compatibility, and Overlay.
-    *   **Tools & Emulation:** Utilities for DirectX development, debugging, and compatibility layers. Examples include [[entities/dx8wasm | dx8wasm]], which translates the Direct3D 8 COM API to WebGL2 and generates fixed-function pipeline emulation dynamically as GLSL shaders for WebAssembly ports. (source: wiki/sources/descriptions/fadi-labib__dx8wasm.md) For modern consoles, [[entities/vicecore | ViceCore]] is a compatibility runtime designed to run Xbox Series X/S titles natively on Windows x64 PCs running DirectX 12, featuring an RDNA2-to-DXIL shader recompiler that translates custom DirectX 12 graphics commands and audio formats into native Windows subsystems. (source: wiki/sources/descriptions/vicecore1__ViceCore.md)
+    *   **Tools & Emulation:** Utilities for DirectX development, debugging, and compatibility layers. Examples include [[entities/dx8wasm | dx8wasm]], which translates the Direct3D 8 COM API to WebGL2 and generates fixed-function pipeline emulation dynamically as GLSL shaders for WebAssembly ports. (source: wiki/sources/descriptions/fadi-labib__dx8wasm.md) For modern consoles, [[entities/vicecore | ViceCore]] is a compatibility runtime designed to run Xbox Series X/S titles natively on Windows x64 PCs running DirectX 12, featuring an RDNA2-to-DXIL shader recompiler that translates custom DirectX 12 graphics commands and audio formats into native Windows subsystems. (source: wiki/sources/descriptions/vicecore1__ViceCore.md) Another utility, [[entities/gpu-downgrader-rs | GPU Downgrader RS]], is a DXGI and DirectX 12 proxy DLL written in pure Rust that emulates lower-tier or older graphics cards (such as the GTX 960, 970, or 1050 Ti) and restricts video memory allocations to test low-spec environments, texture streaming, and fallback renderers without physical hardware swaps. (source: wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md)
     *   **DirectX Hooks:** Techniques to intercept DirectX API calls, often used for injecting overlays or modifying rendering behavior (e.g., `adamhlt/D3D9-Hook-ImGui`, `rdbo/DX11-BaseHook`, `DrNseven/D3D12-Hook-ImGui`).
     *   **Shader Injection:** Modifying or replacing shaders at runtime for visual exploits or enhancements (e.g., `frostbone25/ShaderInjector`).
 *   **OpenGL:** A cross-platform, cross-language API for rendering 2D and 3D vector graphics. Subcategories include: Guide, Source, and Hook.
