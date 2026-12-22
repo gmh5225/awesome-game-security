@@ -901,6 +901,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://gamehacking.academy
 - https://github.com/GameHackingAcademy
 - https://github.com/deavers/re-dojo [Interactive offline game-hacking and reverse-engineering academy: tiered curriculum, C++20 dojo labs, crackmes, auto-grader, and a companion web RPG]
+- https://github.com/djo755/JAGWAR-RoadMap [Interactive desktop learning roadmap for game hacking, covering C++ basics, memory editing, and anti-cheat research.]
 - https://github.com/Entkenntnis/htw [Self-hostable Hack The Web browser game: Node.js hacking puzzles and tasks for hands-on web security practice]
 - https://github.com/GameHackingBook/GameHackingCode [Example code for the No Starch Press Game Hacking book]
 - https://areweanticheatyet.com [A list of games using anti-cheats]
