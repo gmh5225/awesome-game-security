@@ -18,7 +18,8 @@ sources:
   - wiki/sources/descriptions/youichi-uda__godot-mcp-pro.md
   - wiki/sources/descriptions/Yokimitsuro__khdays-port.md
   - wiki/sources/descriptions/denoflionsx__Aura.md
-updated: 2026-12-21
+  - wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md
+updated: 2026-12-22
 confidence: high
 ---
 
@@ -45,6 +46,7 @@ Popular game engines include:
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
 *   **Lumix Engine:** A modern, open-source 3D game engine.
 *   **Open-Source Reimplementations:** Recreations of classic game engines used for interoperability and preservation research, such as [[open-work-work]], an open-source C-based recreation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne) featuring a custom map editor, multithreaded simulation, and LAN/internet multiplayer with a custom rejoin protocol (source: wiki/sources/descriptions/saschb2b__open-work-work.md).
+*   **Engine Reconstruction:** C++ reconstructions of proprietary engines, such as [[entities/capgrasdelusion | CapgrasDelusion]] (Martymoose98), a C++ engine reconstruction of *NieR Replicant ver.1.22474487139* that boots into the main menu and supports a free camera view using a player's own copy of the game, rebuilding the proprietary engine's graphics layer, UI rendering system, and integrations for Wwise and Enlighten (source: wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md).
 *   **Nintendo DS Decompilation and Porting:** Native PC ports constructed on top of game decompilations, such as [[entities/khdays-port | khdays-port]] (Yokimitsuro), a native PC port of *Kingdom Hearts 358/2 Days* built from a decompilation of the original Nintendo DS game code, replacing retro hardware systems with a modern C/C++ platform layer using Vulkan and Direct3D 12 APIs to support widescreen rendering and high-definition asset replacement (source: wiki/sources/descriptions/Yokimitsuro__khdays-port.md).
 *   **PlayStation 2 Decompilation and Source Porting:** Native cross-platform source ports built on classic console decompilations, such as [[entities/aura | Aura]] (denoflionsx), a modern C++20 port of the four classic PlayStation 2 games in the *.hack* IMOQ series (Infection, Mutation, Outbreak, and Quarantine) built on top of the clean-room `IMOQ_Decomp` decompilation project, utilizing Vulkan for rendering and integrating a Lua API for custom player models and user interface mods (source: wiki/sources/descriptions/denoflionsx__Aura.md).
 *   [[entities/nitricaciddev-omega-vi | nitricaciddev-omega-vi]] is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR.
