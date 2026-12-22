@@ -36,6 +36,7 @@ sources:
   - wiki/sources/descriptions/RUB-SysSec__syntia.md
   - wiki/sources/descriptions/ph4ntom-rev__ph4ntom-ida-bridge.md
   - wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md
+  - wiki/sources/descriptions/1stheend__UmBru.md
 updated: 2026-12-22
 confidence: medium
 ---
@@ -58,6 +59,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[pe-unpack-dumper]]: A unified runtime unpacking and offline PE rebuilding tool for Themida, WinLicense, and VMProtect using a native C core for VM-isolated in-memory dumping and a Unicorn/Capstone post-processing engine to resolve stolen prologues and reconstruct imports. (source: wiki/sources/descriptions/nelj14__pe-unpack-dumper.md)
     *   [[vmprotect-dumper]]: An automated live-memory dumper and PE repair tool designed to reconstruct VMProtect-protected binaries (EXE/DLL) via thread context OEP discovery, rolling executable region tracking, and automated IAT rebuilding. (source: wiki/sources/descriptions/nelj14__vmprotect-dumper.md, wiki/sources/descriptions/whoamicrash__VMProtectDumper.md)
     *   [[driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
+    *   [[entities/umbru | UmBru]]: An open-source Portable Executable (PE) protection toolkit and loader compatible with VMProtect and Themida, providing advanced runtime decryption, PEB export hash import reconstruction, memory integrity checks, and lazy VEH/PAGE_GUARD decryption. (source: wiki/sources/descriptions/1stheend__UmBru.md)
 *   **Static Parsers and Binary Analysis:**
     *   [[unaot]]: A static parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers. It recovers symbols, relocations, and function boundaries, and provides a Ghidra loader. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
     *   [[xref]]: An ultra-fast, zero-index binary analysis and reverse engineering tool written in pure Rust, supporting ELF, Mach-O, PE, .NET, and Unity IL2CPP across multiple architectures with parallel query capabilities on multi-core CPUs. (source: wiki/sources/descriptions/alex09x__xref.md)
