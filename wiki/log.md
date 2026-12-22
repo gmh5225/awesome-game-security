@@ -1,4 +1,5 @@
 
+- 2026-12-22: Ingested readme:categories, refreshed Cheat (3407), Anti-Cheat (1089), DirectX (72), Game Network (40), and Xbox (20) metrics across index.md, overviews, and concepts
 - 2026-12-22: Ingested description:digitalpigskin/college-football-2004, created college-football-2004 entity, updated xbox and static-runtime-evidence concepts, and index
 - 2026-12-21: Ingested description:realairr/larplette, created larplette entity, updated xbox and compatibility-layer concepts, and index
 - 2026-12-21: Ingested readme:categories, refreshed Cheat (3406), Anti-Cheat (1087), and Xbox (19) metrics across index.md, overviews, and concepts

@@ -41,7 +41,7 @@ sources:
   - wiki/sources/descriptions/UmmItKin__ELgo.md
   - wiki/sources/descriptions/Code-Leafy__Roblox-MCP.md
   - wiki/sources/descriptions/hohohoh228__x3d.md
-updated: 2026-12-21
+updated: 2026-12-22
 confidence: high
 ---
 
