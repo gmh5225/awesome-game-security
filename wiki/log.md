@@ -1,4 +1,5 @@
 
+- 2026-12-22: Ingested description:uzi4you1/Autochess, created autochess entity, updated game-hacking overview, ai-aimbot-detection concept, and index
 - 2026-12-22: Ingested readme:categories, refreshed Cheat (3415) and Anti-Cheat (1092) metrics across index.md, overviews, and concepts
 - 2026-12-22: Ingested description:Martymoose98/CapgrasDelusion, created capgrasdelusion entity, updated game-engine and reverse-engineering overviews, and index
 - 2026-12-22: Ingested description:RealThalesGit/JARONA, created jarona entity, updated reverse-engineering and mobile-security overviews, and index

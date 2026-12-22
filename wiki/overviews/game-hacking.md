@@ -18,6 +18,7 @@ sources:
   - wiki/sources/descriptions/Harborclaamend__gta-5-online-tool-2026.md
   - wiki/sources/descriptions/aeyakovenko__lean-svm-jit.md
   - wiki/sources/descriptions/Lunat1q__PatNagle.md
+  - wiki/sources/descriptions/uzi4you1__Autochess.md
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
   - wiki/sources/descriptions/MmAllocateIndependentPages__despair-menu.md
   - wiki/sources/descriptions/PEVsufferer__ViceSuite.md
@@ -73,7 +74,7 @@ Common game cheats include:
 *   **Wallhacks:** Rendering objects or players through solid surfaces.
 *   **Triggerbots:** Automatically firing when an enemy is in the crosshair. For example, [[elgo]] implements a C++ trigger bot alongside anti-flash, anti-smoke, bunny hopping, and radar hacks via direct out-of-process memory reads and writes (source: wiki/sources/descriptions/UmmItKin__ELgo.md).
 *   **Valheim Mod RU**: A bilingual Cheat Engine table collection and graphical in-game cheat mod menu (Runic Shield of Valhalla) loaded via `version.dll` proxy injection for the survival game Valheim. [[valheim-mod-ru]] (source: wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md)
-*   **Game Automation and Pixel Bots:** Automating gameplay loops (such as fishing or routine actions) using computer-vision and pixel-scanning techniques without modifying game memory. For example, [[patnagle]] implements an external, memory-free World of Warcraft fishing bot in C# using Avalonia UI and simulated Win32 inputs. (source: wiki/sources/descriptions/Lunat1q__PatNagle.md) Alternatively, memory-based automation bots utilize DLL injection and low-level Win32 memory reads/writes to interact directly with the game client; for example, [[kma]] (ozandurmus) is a C-based DLL injection and MMORPG bot framework for *Knight Online* featuring auto-battle, auto-looting, and auto-potion mechanics (source: wiki/sources/descriptions/ozandurmus__KMA.md).
+*   **Game Automation and Pixel Bots:** Automating gameplay loops (such as fishing or routine actions) or providing external cognitive assistance (such as board tracking and Stockfish best-move suggestions) using computer-vision and pixel-scanning techniques without modifying game memory. For example, [[patnagle]] implements an external, memory-free World of Warcraft fishing bot in C# using Avalonia UI and simulated Win32 inputs (source: wiki/sources/descriptions/Lunat1q__PatNagle.md), while [[entities/autochess | Autochess]] relies on real-time OpenCV, NumPy, and PIL window capture to reconstruct active chessboards externally and guide players without memory probes (source: wiki/sources/descriptions/uzi4you1__Autochess.md). Alternatively, memory-based automation bots utilize DLL injection and low-level Win32 memory reads/writes to interact directly with the game client; for example, [[kma]] (ozandurmus) is a C-based DLL injection and MMORPG bot framework for *Knight Online* featuring auto-battle, auto-looting, and auto-potion mechanics (source: wiki/sources/descriptions/ozandurmus__KMA.md).
 *   **Packet Sniffer & Filter:** Tools for intercepting and manipulating game network traffic.
 *   **Custom Launchers / Game Modification Tools:** Tools that allow users to launch modified versions of games or apply custom patches and alterations.
 
