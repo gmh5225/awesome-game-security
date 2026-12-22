@@ -74,7 +74,8 @@ sources:
   - wiki/sources/descriptions/KrTeaparty__FPS_game_cheat_detection.md
   - wiki/sources/descriptions/Lunat1q__PatNagle.md
   - wiki/sources/descriptions/28errors__tick64.md
-updated: 2026-12-19
+  - wiki/sources/descriptions/linn0x__vac-pro.md
+updated: 2026-12-22
 confidence: medium
 ---
 
@@ -146,6 +147,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[cs2-overwatch]] — magicnothief CPU-friendly offline CS2 demo review pipeline (Python; hard rules + ray-cast visibility + CS2CD-trained ML behavior scoring + calibrated suspicion tiers; optional local LLM evidence summaries via llama.cpp; browser UI + CLI; ONNX inference; optional YOLO vision cross-checks; privacy-preserving local review; Anti Cheat / Analysis Framework) (source: wiki/sources/descriptions/magicnothief__cs2-overwatch.md)
 - [[fps-game-cheat-detection]] — KrTeaparty reproducible FPS **match-video** cheat/bot detection (I3D on HUD-masked frames; RTFM/MGFN/UR-DMU baselines; match-level metrics and temporal localization; HUD/overlay leakage audits with planted cues and same-match control players; human-review-oriented false-positive control; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/KrTeaparty__FPS_game_cheat_detection.md)
 - [[nullcs]] — gjones01 offline CS2 demo research pipeline (Python; demoparser2/awpy per-engagement windows; 1D-CNN on aim/mouse/visibility/timing ticks + XGBoost over ~450 player features for lobby rankings with evidence tables; Next.js + FastAPI-style worker; human-review-first—not production AC; Anti Cheat / Analysis Framework) (source: wiki/sources/descriptions/gjones01__NullCS.md)
+- [[vac-pro]] — linn0x Counter-Strike 2 offline demo (.dem) replay triage and gunplay mechanics toolkit; analyzes Source 2 3D ray-capsule geometry, sub-tick USB HID mouse logs, and per-observer spotted masks through eight orthogonal detection channels with Syte-80M and AntiCheatPT_256 deep learning models and a Gradio dashboard (source: wiki/sources/descriptions/linn0x__vac-pro.md)
 - [[sentinel-anticheat-chess]] — AbdulAmi09 chess integrity platform (Python FastAPI + Next.js; Regan-style move-quality baseline + seven statistical signal layers—complexity, timing, historical play, behavioral/online/environmental cues—fused to explainable risk tiers; Stockfish PGN + Maia human-likeness; optional XGBoost/Isolation Forest; hash-chained audit logging, case management, live monitoring, partner API; human-review-first engine-assistance detection; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/AbdulAmi09__SentinelAntiCheat.md)
 - [[chess-anti-cheat]] — MaksymSakundiak TensorFlow/Keras engine-assistance scorer (move embeddings + bidirectional LSTM + Conv1D + color; Lichess PGN→HDF5 ingest; player-split training; clock-annotation timing/low-variance think-time features; interactive risk-factor explanations; reproducible ML baseline—not federation arbiter workflow; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/MaksymSakundiak__chess-anti-cheat.md)
 - [[chess-sentinel]] — prob1st Chrome MV3 Chess.com extension; local **Bayesian** fusion of six Published-Data API forensic signals (CAPS2 vs Elo, `[%clk]` metronome/engine-toggle timing, win-rate/rating/trust); Shadow DOM HUD; fair-play closure watchlists; public historical stats only—no live board eval or client move assistance (Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/prob1st__chess-sentinel.md)
