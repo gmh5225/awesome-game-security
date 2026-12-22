@@ -15,7 +15,8 @@ sources:
   - wiki/sources/descriptions/VD171__VD-Google.md
   - wiki/sources/descriptions/arash25363__Universal-Recovery-Manager.md
   - wiki/sources/descriptions/joranemla__hotd0g-files.md
-updated: 2026-12-15
+  - wiki/sources/descriptions/xplicit-dev__RebirthRoot.md
+updated: 2026-12-22
 confidence: high
 ---
 
@@ -51,7 +52,7 @@ Keep **local indicators**, **verified attestation**, **backend decisions**, and 
 
 ## Platform integrity specifics
 
-- **SELinux** — mandatory access control applies to root processes too. Record enforcement state, domain, build, and relevant policy denials instead of assigning universal trust or stealth ratings to framework names. (source: wiki/sources/skills/mobile-security.md)
+- **SELinux** — mandatory access control applies to root processes too. Record enforcement state, domain, build, and relevant policy denials instead of assigning universal trust or stealth ratings to framework names. (source: wiki/sources/skills/mobile-security.md) For instance, in-memory root utilities like [[rebirthroot]] bypass standard controls by targeting CVE-2026-143466 and CVE-2026-143204 to temporarily overwrite capability settings and SELinux enforcing states for non-destructive security research. (source: wiki/sources/descriptions/xplicit-dev__RebirthRoot.md)
 - **OEM install / sideload policy** — vendor ROMs may block modified or re-signed APK installs even after root (ColorOS install gates, KingRoot blacklists, engineer-mode checks). Documented handset studies such as [[oppo-r9sk-root]] treat install-policy bypass as a **separate platform boundary** from Magisk grant or bootloader unlock—record which gate failed (package manager, OEM daemon, or policy file) before attributing “rooted” to full modding eligibility. (source: wiki/sources/descriptions/YuanZ1949__oppo-r9sk-root.md)
 - **AVB boot / vbmeta layout** — Magisk-patched `boot` on some OEMs still requires preserving stock **vbmeta** blobs and AVB hash footers inside fixed partition sizes (e.g. full 64 MiB `boot_a` on Unisoc TECNO BG6). Treat boot-image assembly as a **separate platform boundary** from bootloader unlock—incorrect vbmeta/footer handling causes bootloops even when unlock and Magisk patch are otherwise valid. Documented runbooks such as [[tecno-bg6-root]] record those layout constraints for repeatable lab roots. (source: wiki/sources/descriptions/daniil43ru__tecno-bg6-root.md)
 - **Dedicated recovery partition** — On devices with a separate recovery image, firmware maintenance is a distinct flashable surface from `boot`/`vendor_boot`. Rooted module tooling such as [[universal-recovery-manager]] performs partition discovery, backup, image validation, controlled flashes, and SHA-256 read-back verification with explicit write confirmation—record whether lab state depends on custom recovery versus recovery-only maintenance when attributing platform integrity. (source: wiki/sources/descriptions/arash25363__Universal-Recovery-Manager.md)
