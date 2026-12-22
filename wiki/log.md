@@ -1,4 +1,5 @@
 
+- 2026-12-22: Ingested description:RealThalesGit/JARONA, created jarona entity, updated reverse-engineering and mobile-security overviews, and index
 - 2026-12-22: Ingested description:karakocanill/ChessOverlay-CPP, created chessoverlay-cpp entity, updated graphics-api overview, anti-screenshot-capture concept, and index
 - 2026-12-22: Ingested readme:categories, refreshed Cheat (3412) and Anti-Cheat (1090) metrics across index.md, overviews, and concepts
 - 2026-12-22: Ingested description:Henauxg/bevy_quinnet, created bevy-quinnet entity, updated game-network overview, bevy entity, and index

@@ -38,6 +38,7 @@ sources:
   - wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md
   - wiki/sources/descriptions/1stheend__UmBru.md
   - wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md
+  - wiki/sources/descriptions/RealThalesGit__JARONA.md
 updated: 2026-12-22
 confidence: medium
 ---
@@ -111,6 +112,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[ai-reverse-engineering-toolkit]]: An AI-assisted reverse engineering toolkit and agent workflow collection that automates binary analysis, format migration, and decompilation while preventing LLM hallucinations via a structured evidence ledger. (source: wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md)
     *   [[artex-arsenal-kit]]: An autonomous offensive-security upgrade suite that deploys 12 Model Context Protocol (MCP) servers (integrating IDA Pro, Ghidra, Frida, Binary Ninja, radare2, and C2 redirectors) and 29 skills spanning reverse engineering, anti-cheat mapping, and DMA security analysis. (source: wiki/sources/descriptions/JoasASantos__artex-arsenal-kit.md)
     *   [[jshookmcp]]: A comprehensive, search-first, and profile-aware reverse engineering workspace and Model Context Protocol (MCP) server providing 735 tools across 36 domains for AI-assisted reverse engineering, JavaScript debugging, and Frida hooking. (source: wiki/sources/descriptions/vmoranv__jshookmcp.md)
+    *   [[jarona]]: A standalone QuickJS bytecode disassembler and decompiler in Rust supporting stock QuickJS and Frida's fork (from 2019 to 2026), enabling version/endianness auto-detection, symbolic execution for expression reconstruction, and script recovery from memory/heap dumps. (source: wiki/sources/descriptions/RealThalesGit__JARONA.md)
     *   [[kore-craft-anything]]: A Kore integration suite consisting of a global skill, custom plugin, and Model Context Protocol (MCP) server for the Craft Anything pure-Rust reverse-engineering engine, supporting headless static analysis, decompilation, and asset unpacking without IDA/Ghidra. (source: wiki/sources/descriptions/piortdevofc__kore-craft-anything.md)
     *   [[syntia]]: A program synthesis-based deobfuscation framework designed to recover the semantic meaning of obfuscated assembly code and binary expressions. It executes instruction traces within a black-box emulator to generate random input-output pairs, which are then analyzed using Monte Carlo Tree Search to synthesize semantically equivalent, simplified expressions (such as Mixed Boolean-Arithmetic). (source: wiki/sources/descriptions/RUB-SysSec__syntia.md)
 
