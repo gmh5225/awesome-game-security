@@ -1,0 +1,759 @@
+Project Path: arc_Acles007_atole_owo328q6
+
+Source Tree:
+
+```txt
+arc_Acles007_atole_owo328q6
+├── AGENTS.local.md.example
+├── AGENTS.md
+├── CONTRIBUTING.md
+├── Cargo.toml
+├── HANDOFF.md
+├── README.md
+├── UPSTREAM.md
+├── crates
+│   ├── atole-amd-fallback
+│   │   ├── Cargo.toml
+│   │   └── src
+│   │       └── lib.rs
+│   ├── atole-cli
+│   │   ├── Cargo.toml
+│   │   └── src
+│   │       └── main.rs
+│   ├── atole-core
+│   │   ├── Cargo.toml
+│   │   └── src
+│   │       └── lib.rs
+│   └── atole-mh
+│       ├── Cargo.toml
+│       └── src
+│           └── lib.rs
+├── docs
+│   └── development
+│       ├── agents.md
+│       ├── architecture.md
+│       ├── performance.md
+│       ├── shader-cache.md
+│       └── testing.md
+├── opencode.jsonc
+├── refs
+│   └── README.md
+├── scripts
+│   ├── get-runtimes.ps1
+│   └── verify-run.ps1
+└── shaders
+    └── replace
+        └── README.md
+
+```
+
+`AGENTS.local.md.example`:
+
+```example
+# Local Machine Context (PRIVATE — copy to AGENTS.local.md, NEVER commit)
+
+## Local Paths (example — customize on your PC)
+- Repo checkout: `C:\path\to\atole`
+- Local test executable dir: `D:\isolated_test_title\`
+- Local `mesh-hybrid-rs` checkout: `C:\path\to\mesh-hybrid-rs`
+
+## Local Hardware Profile
+- CPU/APU: AMD Ryzen 7 7730U (8C/16T)
+- GPU: AMD Radeon Graphics (Vega 8 / GCN 5, MeshShader Tier-0, No Hardware DXR)
+- RAM: 32 GB DDR4 (UMA shared)
+- OS: Windows 10 IoT Enterprise LTSC + Agility SDK 1.620.2
+
+## Local Verification Rules
+- Always keep Windows pagefile >= 24 GB before launching full title smoke tests.
+- Never run capture overlays during benchmark timing passes (`ATOLE_CAPTURE=0`).
+
+```
+
+`AGENTS.md`:
+
+```md
+# Working on ATOLE
+
+Make every problem reproducible and keep every change small, clean, and easy to review.
+For a local checkout, read `AGENTS.local.md` if present. **Keep its contents strictly private** (never copy local paths, usernames, or game file names into commits, code, PRs, or docs).
+Both **Antigravity** and **OpenCode** read this file alongside `HANDOFF.md`.
+
+## 1. Start with the goal (Mandatory Session Boot)
+
+Before editing any file:
+1. Read `AGENTS.md`, `AGENTS.local.md` (if present), and `HANDOFF.md`.
+2. Confirm the current git branch, `git status`, latest commit, and the single active atomic task in `HANDOFF.md`.
+3. Preserve existing local changes and human authorship. Stop work immediately on any paused goal. A status question alone does not change the goal.
+4. Read `CONTRIBUTING.md` and `docs/development/architecture.md` to trace the producer and every affected consumer. Prefer the smallest fix that resolves the actual failure.
+5. Respect the user's scope for commits, pushes, tags, publishing, and installs. Default to a human merge.
+
+## 2. Protect users, hardware, and legality
+
+- **Zero proprietary/private leaks**: Keep personal settings, game executables/assets, private reports, crash dumps, saves, shader caches, and absolute local paths out of commits and release packages. Use isolated synthetic fixtures for tests.
+- **Public prose rule**: Always write **"the game"** or **"the title"** in public documentation, commits, and PRs. Never expose local disk paths, private crash logs, or unpublished build details.
+- **Target hardware envelope (Primary)**: AMD Ryzen 7 7730U (iGPU Radeon Vega 8 / GCN 5, wave64 native, **MeshShader Tier-0**, **no hardware DXR**, 32 GB UMA system RAM) on Windows 10 with Agility SDK `1.620.2`.
+- **Memory safety**: Because UMA titles can commit ~32 GB virtual memory, keep memory watchdog checks active and never allocate unbounded staging buffers without eviction/LRU caps.
+- **Never interrupt a live session**: Never overwrite a running runtime directory or delete user saves/caches without explicit instruction.
+
+## 3. Prove every change (Code + Visual + Performance)
+
+- Run focused unit/integration checks (`cargo test --workspace`) and report exact observed results, untested hardware, and limitations. A successful build alone never proves runtime behavior.
+- Follow `docs/development/performance.md`: keep scored timing runs strictly **capture-off**, compare like-for-like runs, report median + tail latencies (p95/p99), and document confounders.
+- Pair performance changes with separate visual verification (`docs/development/testing.md`): inspect matched control vs. candidate frames and separate motion clips. Missing geometry, broken shaders, or unexplained regressions disqualify any speedup.
+- For shader or pipeline changes, state cache impact (`docs/development/shader-cache.md`) and verify a warm restart.
+- For risky changes, run a focused independent review (1–3 rounds max; stop on nits; recheck only changed behavior and open findings).
+
+## 4. Antigravity <-> OpenCode Handoff & Commit Signing
+
+This project alternates between **Antigravity** and **OpenCode** depending on available credits.
+
+### Mandatory Git Trailers (enforced by `.githooks/commit-msg`)
+Every commit authored or assisted by an AI agent MUST end with exact execution metadata:
+
+```text
+AI-Harness: <Antigravity | OpenCode>
+AI-Model: <exact-runtime-model-id>
+AI-Role: <implementation | review | docs | test>
+Co-authored-by: <exact-runtime-model-id> via <Antigravity | OpenCode> <noreply@atole.local>
+```
+
+Rules:
+- **Never guess a model name.** Use only the real model identifier reported in your active session.
+- Separate implementers from reviewers. Omit a model used only to draft a PR description from implementation credit.
+- Purely human commits with zero AI assistance must include `AI-Disclosure: none`.
+
+### Mandatory Handoff before switching harness
+Before ending a session or switching tools, invoke skill `.agents/skills/handoff-and-sign/SKILL.md`:
+1. Leave the working tree clean (atomic signed commit or explicit WIP note on a feature branch).
+2. Update `HANDOFF.md` with exact commit hash, last test results, blockers, and **one single next atomic task**.
+
+## 5. Project Skills & Command Map
+
+Use project skills in `.agents/skills/` for recurring workflows (a skill name grants no extra permissions):
+- `.agents/skills/handoff-and-sign/SKILL.md`
+- `.agents/skills/amd-vega-verify/SKILL.md`
+- `.agents/skills/upstream-cherry-pick/SKILL.md`
+
+```text
+cargo test --workspace
+cargo build --release --workspace
+powershell -ExecutionPolicy Bypass -File scripts/get-runtimes.ps1
+powershell -ExecutionPolicy Bypass -File scripts/verify-run.ps1 -Mode smoke
+```
+
+## 6. Pull Requests & Attribution
+
+Follow `.github/pull_request_template.md`. Lead with the problem and concrete verification evidence.
+Credit upstream repositories (`VODKA`, `vodka-rdna`, `pascalvodka`, `LARP-no-rtx-fix`, `victory-rx580`, `XboxCompatLayer`, `mesh-hybrid-rs`) in `UPSTREAM.md` and commit messages.
+End every PR and Release note with an explicit **AI Disclosure** section.
+
+```
+
+`CONTRIBUTING.md`:
+
+```md
+# Contributing to ATOLE
+
+1. Read `AGENTS.md` and `docs/development/architecture.md` before writing code.
+2. Keep pull requests focused on a single failure mode or milestone.
+3. Never commit proprietary game files, dumps, caches, saves, or private system paths.
+4. Keep commits atomic and include required `AI-Harness` / `AI-Model` / `AI-Role` trailers (or `AI-Disclosure: none` for human-only commits).
+5. Install the repository Git hooks before committing:
+   ```powershell
+   git config core.hooksPath .githooks
+   ```
+6. Pair performance claims with `ATOLE_CAPTURE=0` measurements and separate visual checks.
+
+```
+
+`Cargo.toml`:
+
+```toml
+[workspace]
+resolver = "2"
+members = [
+    "crates/atole-core",
+    "crates/atole-mh",
+    "crates/atole-amd-fallback",
+    "crates/atole-cli",
+]
+
+[workspace.package]
+version = "0.1.0-alpha.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+authors = ["Acles007"]
+
+```
+
+`HANDOFF.md`:
+
+```md
+# HANDOFF
+
+- **Última sesión:** YYYY-MM-DD HH:MM | Harness: Human (Bootstrap) | Modelo: N/A
+- **Rama y commit base:** `main` @ `initial` (pendiente primer commit tras inicializar Git)
+- **Objetivo activo:** Fase 0 — Inicializar workspace `atole`, clonar referencias en `refs/`, descargar Agility SDK `1.620.2` e integrar `mh-emu` desde `mesh-hybrid-rs` dentro de `crates/atole-mh`.
+- **Última verificación ejecutada:** Pendiente (`cargo test --workspace` tras setup inicial).
+- **Siguiente tarea atómica (1 solo foco):**
+  1. Verificar que `cargo test --workspace` compila y pasa en verde en el esqueleto inicial.
+  2. Inspeccionar `refs/vodka` y `refs/mesh-hybrid-rs` para mapear las interfaces mínimas de `DispatchMesh` hacia `crates/atole-mh` en `docs/development/architecture.md`.
+- **No tocar / Pausado:**
+  - Launcher gráfico (Tauri/UI)
+  - DLSS / Streamline / Frame Generation propietario
+  - Optimizaciones específicas de NVIDIA RTX
+
+## Registro breve de relevos
+| Fecha | Harness | Modelo | Commit | Resumen |
+| :--- | :--- | :--- | :--- | :--- |
+| Inicial | Human | N/A | — | Bootstrap de estructura ATOLE |
+
+```
+
+`README.md`:
+
+```md
+# ATOLE
+
+Capa de compatibilidad experimental en **Rust** orientada a ejecutar binarios `.exe` de consola de arquitectura moderna en PCs con GPUs **sin Mesh Shaders por hardware (Tier-0) y sin Ray Tracing (DXR)**, diseñada y probada principalmente sobre **AMD Radeon Vega 8 (Ryzen 7 7730U, 32 GB UMA)** con **Windows 10 + DirectX 12 Agility SDK 1.620.2**.
+
+## Pilares técnicos
+
+- **Base runtime en Rust (`crates/atole-core`)**: sincronización de memoria unificada (`WriteWatch` + fallos de página en solo lectura), traducción de llamadas de sistema y gestión de caché de shaders inspirada en la arquitectura de VODKA.
+- **Emulación Mesh Shader Tier-0 integrada (`crates/atole-mh`)**: integración directa del motor `mh-emu` de `mesh-hybrid-rs` (**Tier-0 Indexed + TopologyCache en VRAM + precalentamiento offline de PSOs**) sin la sobrecarga de un proxy `d3d12.dll` externo.
+- **Rutas AMD GCN / No-DXR (`crates/atole-amd-fallback`)**: soporte para *guarded shaders* de AMD Adrenalin, reemplazos HLSL sin `TraceRay` (*indirect-light stand-in*), descarte selectivo de sombras lejanas (`ATOLE_SKIP_SHADOW_MESH=far`) y *memory watchdog* para equipos con 32 GB de RAM.
+
+## Inicio rápido
+
+```powershell
+# 1. Activar hooks de firma y privacidad
+git config core.hooksPath .githooks
+
+# 2. Compilar y ejecutar tests unitarios del workspace
+cargo test --workspace
+
+# 3. Descargar DirectX 12 Agility SDK 1.620.2 en runtime/D3D12
+powershell -ExecutionPolicy Bypass -File scripts/get-runtimes.ps1
+```
+
+## Flujo de trabajo con IA (Antigravity + OpenCode)
+
+Consulta `AGENTS.md`, `HANDOFF.md` y `.agents/skills/` para las reglas de sesión, verificación dual (rendimiento sin captura + validación visual) y firmas obligatorias de commits.
+
+## Aviso legal y atribución
+
+Este repositorio no distribuye ejecutables, assets ni archivos propietarios de ningún título comercial. Consulta `UPSTREAM.md` para los créditos a proyectos comunitarios y licencias aplicables.
+
+```
+
+`UPSTREAM.md`:
+
+```md
+# Upstream Attribution & Port Tracking
+
+`atole` builds upon open-source research and GPL-3.0 compatibility work from the community plus our own `mesh-hybrid-rs` Tier-0 mesh shader emulation engine.
+Every borrowed patch, shader workaround, or architectural component MUST be logged below with upstream repository, commit/tag, license, and local destination.
+
+## Reference Repositories (cloned locally in `refs/`, gitignored)
+
+| Alias | Repository | License | Intended Role in `atole` |
+| :--- | :--- | :--- | :--- |
+| `vodka` | `https://github.com/skuza-oss/vodka` | GPL-3.0 | Base Rust runtime architecture, WriteWatch/page-fault UMA sync, HLSL replacement pipeline |
+| `vodka-rdna` | `https://github.com/VGLALALA/vodka-rdna` | GPL-3.0 | 12 AMD guarded shaders (`LARP_GUARDED_SHADERS`), Adrenalin stability fixes, runtime fetcher pattern |
+| `pascalvodka` | `https://github.com/CheatoOfficial/pascalvodka` | GPL-3.0 | Non-DXR fallback (`indirect-light stand-in` / miss path), Agility SDK 1.620.2 integration |
+| `larp-no-rtx-fix` | `https://github.com/gleb4456/LARP-no-rtx-fix` | Check repo | `LARP_SKIP_SHADOW_MESH=far`, soft shadows without DXR, low-VRAM profiles |
+| `victory-rx580` | `https://github.com/bymsec/victory-rx580` | Check repo | GCN / AMD fixes and ~32 GB RAM memory watchdog pattern |
+| `xcl` | `https://github.com/Sicaduj/XboxCompatLayer` | Check repo | Clean-room GFX10 texture/shader reference and GPU test ideas |
+| `mesh-hybrid-rs` | `https://github.com/Acles007/mesh-hybrid-rs` | Own repo | Tier-0 Indexed + VRAM `TopologyCache` + offline PSO warmer (`mh-emu`) |
+
+## Ported Commits / Components Log
+
+| Date | Upstream | Ref / Commit | Local Path | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| — | — | — | — | (Log first ported commit here) |
+
+```
+
+`crates/atole-amd-fallback/Cargo.toml`:
+
+```toml
+[package]
+name = "atole-amd-fallback"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+```
+
+`crates/atole-amd-fallback/src/lib.rs`:
+
+```rs
+//! AMD GCN / Vega 8 guardrails:
+//! - Guarded shader registry (Adrenalin compiler crash prevention)
+//! - Non-DXR lighting fallback descriptors (indirect-light stand-in)
+//! - UMA memory watchdog threshold checks
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WatchdogStatus {
+    Normal,
+    WarningTrimCaches,
+    CriticalAbortAlloc,
+}
+
+pub fn evaluate_memory_pressure(used_mb: u64, limit_mb: u64) -> WatchdogStatus {
+    if limit_mb == 0 || used_mb >= limit_mb {
+        WatchdogStatus::CriticalAbortAlloc
+    } else if used_mb * 100 >= limit_mb * 85 {
+        WatchdogStatus::WarningTrimCaches
+    } else {
+        WatchdogStatus::Normal
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memory_watchdog_tiers_work() {
+        assert_eq!(evaluate_memory_pressure(16_000, 28_672), WatchdogStatus::Normal);
+        assert_eq!(
+            evaluate_memory_pressure(25_000, 28_672),
+            WatchdogStatus::WarningTrimCaches
+        );
+        assert_eq!(
+            evaluate_memory_pressure(29_000, 28_672),
+            WatchdogStatus::CriticalAbortAlloc
+        );
+    }
+}
+
+```
+
+`crates/atole-cli/Cargo.toml`:
+
+```toml
+[package]
+name = "atole-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+atole-core = { path = "../atole-core" }
+atole-mh = { path = "../atole-mh" }
+atole-amd-fallback = { path = "../atole-amd-fallback" }
+
+```
+
+`crates/atole-cli/src/main.rs`:
+
+```rs
+use atole_amd_fallback::evaluate_memory_pressure;
+use atole_core::RuntimeConfig;
+use atole_mh::{select_dispatch_mode, DispatchHint};
+
+fn main() {
+    let cfg = RuntimeConfig::from_env();
+    let sample_mode = select_dispatch_mode(
+        DispatchHint {
+            is_far_shadow_cascade: false,
+            topology_cached: true,
+        },
+        cfg.skip_shadow_mesh_far,
+    );
+    let mem_status = evaluate_memory_pressure(8_192, cfg.memory_watchdog_limit_mb);
+
+    println!("ATOLE v{} — bootstrap diagnostics", env!("CARGO_PKG_VERSION"));
+    println!("  capture_enabled:            {}", cfg.capture_enabled);
+    println!("  skip_shadow_mesh_far:       {}", cfg.skip_shadow_mesh_far);
+    println!("  enable_amd_guarded_shaders: {}", cfg.enable_amd_guarded_shaders);
+    println!("  enable_dxr_fallback:        {}", cfg.enable_dxr_fallback);
+    println!("  default_dispatch_mode:      {:?}", sample_mode);
+    println!("  memory_watchdog_status:     {:?}", mem_status);
+}
+
+```
+
+`crates/atole-core/Cargo.toml`:
+
+```toml
+[package]
+name = "atole-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+```
+
+`crates/atole-core/src/lib.rs`:
+
+```rs
+//! Core runtime configuration, UMA memory sync abstractions, and feature flags for ATOLE.
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimeConfig {
+    pub capture_enabled: bool,
+    pub skip_shadow_mesh_far: bool,
+    pub enable_amd_guarded_shaders: bool,
+    pub enable_dxr_fallback: bool,
+    pub memory_watchdog_limit_mb: u64,
+}
+
+impl Default for RuntimeConfig {
+    fn default() -> Self {
+        Self {
+            capture_enabled: false,
+            skip_shadow_mesh_far: true,
+            enable_amd_guarded_shaders: true,
+            enable_dxr_fallback: true,
+            // Default safety threshold for 32 GB UMA laptops
+            memory_watchdog_limit_mb: 28_672,
+        }
+    }
+}
+
+impl RuntimeConfig {
+    pub fn from_env() -> Self {
+        let mut cfg = Self::default();
+        if let Ok(v) = std::env::var("ATOLE_CAPTURE") {
+            cfg.capture_enabled = v == "1" || v.eq_ignore_ascii_case("true");
+        }
+        if let Ok(v) = std::env::var("ATOLE_SKIP_SHADOW_MESH") {
+            cfg.skip_shadow_mesh_far = v.eq_ignore_ascii_case("far") || v == "1";
+        }
+        if let Ok(v) = std::env::var("ATOLE_GUARDED_SHADERS") {
+            cfg.enable_amd_guarded_shaders = v != "0" && !v.eq_ignore_ascii_case("false");
+        }
+        cfg
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_config_is_safe_for_vega8_uma() {
+        let cfg = RuntimeConfig::default();
+        assert!(!cfg.capture_enabled, "scored runs must default to capture-off");
+        assert!(cfg.skip_shadow_mesh_far);
+        assert!(cfg.enable_amd_guarded_shaders);
+        assert!(cfg.enable_dxr_fallback);
+        assert_eq!(cfg.memory_watchdog_limit_mb, 28_672);
+    }
+}
+
+```
+
+`crates/atole-mh/Cargo.toml`:
+
+```toml
+[package]
+name = "atole-mh"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+```
+
+`crates/atole-mh/src/lib.rs`:
+
+```rs
+//! Embedded Tier-0 Mesh Shader emulation bridge (target home for mesh-hybrid-rs `mh-emu`).
+//!
+//! Integrates Tier-0 Indexed routing, VRAM `TopologyCache`, and offline PSO prewarming
+//! directly inside the ATOLE workspace without external `d3d12.dll` proxy indirection.
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MeshDispatchMode {
+    /// Fast path: cached topology in VRAM + indexed draw (Tier-0 Indexed)
+    Tier0Indexed,
+    /// Dynamic path: full compute-to-VS fallback when topology is uncached
+    DynamicFallback,
+    /// Culled (e.g. far shadow cascade skipped on iGPU)
+    Skipped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DispatchHint {
+    pub is_far_shadow_cascade: bool,
+    pub topology_cached: bool,
+}
+
+pub fn select_dispatch_mode(hint: DispatchHint, skip_far_shadows: bool) -> MeshDispatchMode {
+    if skip_far_shadows && hint.is_far_shadow_cascade {
+        return MeshDispatchMode::Skipped;
+    }
+    if hint.topology_cached {
+        MeshDispatchMode::Tier0Indexed
+    } else {
+        MeshDispatchMode::DynamicFallback
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selects_tier0_indexed_when_cached() {
+        let mode = select_dispatch_mode(
+            DispatchHint {
+                is_far_shadow_cascade: false,
+                topology_cached: true,
+            },
+            true,
+        );
+        assert_eq!(mode, MeshDispatchMode::Tier0Indexed);
+    }
+
+    #[test]
+    fn skips_far_shadow_cascades_when_enabled() {
+        let mode = select_dispatch_mode(
+            DispatchHint {
+                is_far_shadow_cascade: true,
+                topology_cached: true,
+            },
+            true,
+        );
+        assert_eq!(mode, MeshDispatchMode::Skipped);
+    }
+}
+
+```
+
+`docs/development/agents.md`:
+
+```md
+# Project Agent Skills
+
+Skills live under `.agents/skills/` and are shared by **Antigravity** and **OpenCode**:
+
+- `handoff-and-sign`: End-of-session verification, signed atomic commit, and `HANDOFF.md` update.
+- `amd-vega-verify`: Build + test + capture-off timing + separate visual check for Vega 8 Tier-0.
+- `upstream-cherry-pick`: Safe, minimal, GPL-compliant porting from `refs/` with `UPSTREAM.md` tracking.
+
+```
+
+`docs/development/architecture.md`:
+
+```md
+# Architecture Map (Producer -> Consumer)
+
+## High-Level Data Flow
+
+```text
+[Console .exe (x86_64)]
+        │
+        ├── OS / Win32 / Xbox API calls ──► crates/atole-core (UMA WriteWatch + Page-Fault Sync)
+        │
+        ├── GFX10 Shaders ────────────────► Shader Translator (GFX10 -> DXIL)
+        │                                       ├── shaders/replace/ (VODKA HLSL overrides)
+        │                                       └── crates/atole-amd-fallback (AMD Guarded + No-DXR stand-in)
+        │
+        └── DispatchMesh / Indirect ──────► crates/atole-mh (mesh-hybrid-rs mh-emu: Tier-0 Indexed + TopologyCache)
+                                                │
+                                                ▼
+                                    [D3D12 Agility SDK 1.620.2 -> AMD Vega 8 (GCN 5 / Wave64)]
+```
+
+## Crate Ownership
+
+| Crate | Responsibility | Key Consumers |
+| :--- | :--- | :--- |
+| `atole-core` | Runtime lifecycle, memory sync (WriteWatch + ReadOnly fault trap), config env vars | `atole-cli`, `atole-mh`, `atole-amd-fallback` |
+| `atole-mh` | Embedded `mesh-hybrid-rs` Tier-0 mesh shader emulation (`TopologyCache`, `R16_UINT`, `PSO` prewarm) | `atole-core` |
+| `atole-amd-fallback` | AMD Adrenalin guarded shaders list, No-DXR indirect-light stand-in, shadow cascade culling, RAM watchdog | `atole-core`, `atole-mh` |
+| `atole-cli` | Headless launcher, smoke runner, diagnostics and runtime verification entrypoint | Users, `scripts/verify-run.ps1` |
+
+```
+
+`docs/development/performance.md`:
+
+```md
+# Performance Methodology
+
+1. **Capture-off rule**: All scored benchmarks MUST run with `ATOLE_CAPTURE=0` and overlays disabled.
+2. **Like-for-like**: Same power plan, plugged-in laptop, same Agility SDK (`1.620.2`), same shader cache state.
+3. **Include tails**: Report median alongside p95/p99 frame times (or GPU us/dispatch) and document confounders (thermal throttling, background processes, pagefile paging).
+4. **Warm-up**: Run one normal warm-up pass for local tests; verify a separate warm restart before tagging a release.
+
+```
+
+`docs/development/shader-cache.md`:
+
+```md
+# Shader Cache Policy
+
+- Shaders live in `shaders/replace/` as clean HLSL source + attribution metadata only.
+- Compiled DXIL/PSO caches belong in gitignored `cache/` directories.
+- Every PR touching shader translation, `shaders/replace/`, or `atole-mh` PSO layout MUST state whether existing user caches remain valid or require invalidation/re-warming.
+
+```
+
+`docs/development/testing.md`:
+
+```md
+# Testing & Visual Verification
+
+## Automated Tests
+- Run `cargo test --workspace` after every code change.
+- Add regression tests for every bug fixed in memory sync, topology caching, or shader routing.
+
+## Visual Verification Protocol
+1. Never mix frame capture with scored performance timing.
+2. Compare a fixed scene/camera between **control** (previous known-good commit) and **candidate**.
+3. Check for:
+   - Missing meshes or corrupted index buffers (`TopologyCache` regressions)
+   - Black frames / broken post-processing (GCN root-constant regressions)
+   - NaN/firefly artifacts in non-DXR fallback lighting
+
+```
+
+`opencode.jsonc`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Instrucciones cargadas automáticamente al abrir OpenCode en este repo.
+  // Mantiene sincronía exacta con Antigravity usando AGENTS.md + HANDOFF.md.
+  "instructions": [
+    "AGENTS.md",
+    "HANDOFF.md"
+  ],
+  "watcher": {
+    "ignore": [
+      "target/**",
+      "build/**",
+      "refs/**",
+      "runtime/**",
+      "game/**",
+      "dumps/**",
+      "cache/**",
+      "captures/**"
+    ]
+  }
+}
+
+```
+
+`refs/README.md`:
+
+```md
+# Reference Repositories (Local Only)
+
+Esta carpeta está ignorada en `.gitignore` (excepto este README).
+Usa los comandos de PowerShell para clonar aquí los repositorios de estudio (`vodka`, `vodka-rdna`, `pascalvodka`, `larp-no-rtx-fix`, `victory-rx580`, `xcl`, `mesh-hybrid-rs`) sin contaminar el historial Git de `atole`.
+
+```
+
+`scripts/get-runtimes.ps1`:
+
+```ps1
+<#
+.SYNOPSIS
+    Descarga DirectX 12 Agility SDK 1.620.2 oficial desde NuGet en runtime\D3D12    y verifica los hashes SHA-256 de las DLLs extraidas.
+#>
+[CmdletBinding()]
+param(
+    [string]$AgilityVersion = "1.620.2"
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$RuntimeDir = Join-Path $RepoRoot "runtime"
+$D3D12Dir = Join-Path $RuntimeDir "D3D12"
+$TempDir = Join-Path $RuntimeDir "_tmp_agility"
+
+New-Item -ItemType Directory -Force -Path $D3D12Dir | Out-Null
+if (Test-Path $TempDir) { Remove-Item -Recurse -Force $TempDir }
+New-Item -ItemType Directory -Force -Path $TempDir | Out-Null
+
+$NupkgUrl = "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/$AgilityVersion"
+$ZipPath = Join-Path $TempDir "agility_$AgilityVersion.zip"
+
+Write-Host "[atole] Descargando Microsoft.Direct3D.D3D12 $AgilityVersion..." -ForegroundColor Cyan
+Invoke-WebRequest -Uri $NupkgUrl -OutFile $ZipPath
+
+Write-Host "[atole] Extrayendo binarios x64..." -ForegroundColor Cyan
+Expand-Archive -Path $ZipPath -DestinationPath $TempDir -Force
+
+$BinSource = Join-Path $TempDir "build
+ativeind"
+foreach ($dll in @("D3D12Core.dll", "d3d12SDKLayers.dll")) {
+    $src = Join-Path $BinSource $dll
+    if (Test-Path $src) {
+        $dst = Join-Path $D3D12Dir $dll
+        Copy-Item -Path $src -Destination $dst -Force
+        $hash = (Get-FileHash -Path $dst -Algorithm SHA256).Hash
+        Write-Host ("  OK {0} | SHA-256: {1}" -f $dll, $hash) -ForegroundColor Green
+    } else {
+        Write-Warning "No se encontro $dll en $BinSource"
+    }
+}
+
+Remove-Item -Recurse -Force $TempDir
+Write-Host "[atole] Agility SDK listo en: $D3D12Dir" -ForegroundColor Green
+
+```
+
+`scripts/verify-run.ps1`:
+
+```ps1
+<#
+.SYNOPSIS
+    Ejecuta pruebas locales controladas de ATOLE garantizando captura apagada
+    en corridas cronometradas (regla de rendimiento estilo VODKA).
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet("smoke", "bench", "visual")]
+    [string]$Mode = "smoke"
+)
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+Push-Location $RepoRoot
+
+try {
+    Write-Host "[atole] 1/2 Ejecutando cargo test --workspace..." -ForegroundColor Cyan
+    cargo test --workspace
+    if ($LASTEXITCODE -ne 0) { throw "cargo test fallo" }
+
+    if ($Mode -eq "bench") {
+        $env:ATOLE_CAPTURE = "0"
+    } elseif ($Mode -eq "visual") {
+        $env:ATOLE_CAPTURE = "1"
+    } else {
+        $env:ATOLE_CAPTURE = "0"
+    }
+
+    Write-Host "[atole] 2/2 Ejecutando atole-cli (Mode=$Mode, ATOLE_CAPTURE=$env:ATOLE_CAPTURE)..." -ForegroundColor Cyan
+    cargo run --quiet -p atole-cli
+    if ($LASTEXITCODE -ne 0) { throw "atole-cli fallo" }
+}
+finally {
+    Pop-Location
+}
+
+```
+
+`shaders/replace/README.md`:
+
+```md
+# Shaders Replace Directory
+
+Coloca aquí únicamente código fuente **HLSL limpio** (reemplazos comunitarios de VODKA, parches *guarded* de AMD y rutas *indirect-light stand-in* sin DXR).
+
+Reglas:
+- No subir binarios compilados (`.dxil`, `.cso`) ni volcados extraídos del juego.
+- Cada lote de shaders portados desde `refs/vodka` o `refs/vodka-rdna` debe quedar registrado en `UPSTREAM.md` con hash de commit y licencia.
+
+```
