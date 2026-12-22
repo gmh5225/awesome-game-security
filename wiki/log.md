@@ -1,4 +1,5 @@
 
+- 2026-12-22: Ingested readme:categories delta, refreshed Cheat metrics to 3408 across index.md, overviews, and concepts
 - 2026-12-22: Ingested description:krishna3163/best-root-apps-for-android, created best-root-apps-for-android entity, updated mobile-security overview, mobile-anti-cheat concept, and index
 - 2026-12-22: Ingested description:ph4ntom-rev/ph4ntom-ida-bridge, created ph4ntom-ida-bridge entity, updated reverse-engineering overview, ai concept, and index
 - 2026-12-22: Ingested description:slaviktim13-creator/GPU-Downgrader-RS, created gpu-downgrader-rs entity, updated graphics-api overview, game-testing concept, and index
