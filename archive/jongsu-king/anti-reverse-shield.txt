@@ -1,0 +1,3437 @@
+Project Path: arc_jongsu-king_anti-reverse-shield_fcfngrrj
+
+Source Tree:
+
+```txt
+arc_jongsu-king_anti-reverse-shield_fcfngrrj
+├── CITATION.cff
+├── LICENSE
+├── README.ko.md
+├── README.md
+├── SECURITY.md
+├── android
+│   ├── README.md
+│   ├── SecurityChecks.kt
+│   ├── native-bridge
+│   │   ├── NativeBridge.kt
+│   │   ├── README.md
+│   │   └── shield_jni.c
+│   ├── network_security_config.xml
+│   └── proguard-rules.pro
+├── docs
+│   ├── DIAGRAMS.md
+│   ├── PRINCIPLES.md
+│   ├── REA-anti-anti.md
+│   ├── UPDATING.md
+│   ├── WEAKNESSES.md
+│   ├── guide.md
+│   ├── images
+│   │   └── architecture.svg
+│   └── release-notes
+│       └── 0.3.0.md
+├── dotnet
+│   ├── Integrity.cs
+│   ├── README.md
+│   ├── SecurityGuard.cs
+│   └── confuser.crproj
+├── electron
+│   ├── README.md
+│   ├── package.json
+│   └── src
+│       └── devtools-guard.js
+├── native
+│   ├── CMakeLists.txt
+│   ├── README.md
+│   ├── examples
+│   │   ├── consumer
+│   │   │   └── CMakeLists.txt
+│   │   └── demo.c
+│   ├── include
+│   │   ├── obfstr.hpp
+│   │   └── shield.h
+│   ├── src
+│   │   ├── antidebug.c
+│   │   ├── antihook.c
+│   │   ├── envcheck.c
+│   │   ├── frida_detect.c
+│   │   ├── integrity.c
+│   │   ├── memhash.c
+│   │   ├── react.c
+│   │   └── timing.c
+│   └── tests
+│       └── test_shield.c
+├── scripts
+│   ├── update-sdk.ps1
+│   └── update-sdk.sh
+└── server
+    ├── README.md
+    └── verify.py
+
+```
+
+`CITATION.cff`:
+
+```cff
+cff-version: 1.2.0
+title: "anti-reverse-shield: a defense-in-depth anti-reversing / anti-tamper toolkit"
+message: "If you use this software, please cite it using these metadata."
+type: software
+authors:
+  - family-names: Lim
+    given-names: Jongsu
+    orcid: "https://orcid.org/0009-0000-3395-1484"
+    affiliation: "Hybrid Materials & Optoelectronics Laboratory (HMOL), Department of Physics, Incheon National University"
+repository-code: "https://github.com/jongsu-king/anti-reverse-shield"
+abstract: >-
+  Cross-platform anti-reverse-engineering and anti-tamper building blocks for
+  native (C/C++), Electron/JavaScript, Android, and .NET targets, with a
+  threat-model analysis of automated AI reverse-engineering pipelines and an
+  honest account of each defense's limitations.
+keywords:
+  - anti-reversing
+  - anti-tamper
+  - obfuscation
+  - anti-debugging
+  - software-protection
+  - reverse-engineering-defense
+license: MIT
+version: 0.3.0
+doi: 10.5281/zenodo.24082422
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 anti-reverse-shield contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.ko.md`:
+
+```md
+# anti-reverse-shield
+
+[English](README.md) · **한국어**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/jongsu-king/anti-reverse-shield)](https://github.com/jongsu-king/anti-reverse-shield/releases/latest)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23970278.svg)](https://doi.org/10.5281/zenodo.23970278)
+[![native-build](https://github.com/jongsu-king/anti-reverse-shield/actions/workflows/native-build.yml/badge.svg)](https://github.com/jongsu-king/anti-reverse-shield/actions/workflows/native-build.yml)
+
+배포한 프로그램을 자동화된 리버스 엔지니어링과 변조로부터 지키는 코드 모음입니다. AI 분석 에이전트가 자동으로 돌리는 Ghidra/IDA, Frida, MITM 프록시 같은 도구를 상대로 분석에 드는 비용을 높입니다. **자기 프로그램을** 지키려는 개발자를 위한 것이며, 남의 소프트웨어를 뚫는 도구가 아닙니다.
+
+![계층 다이어그램: 왼쪽에 공격자의 정적·동적·네트워크·AI 재구성 파이프라인, 오른쪽에 각 단계를 막는 anti-reverse-shield 계층, 그 아래에 실제 신뢰 경계인 서버.](docs/images/architecture.svg)
+
+*왼쪽은 공격자가 거치는 단계, 오른쪽은 각 단계를 막는 이 라이브러리의 계층입니다. 끝까지 믿을 수 있는 경계는 서버뿐이고, 클라이언트 쪽 계층은 시간을 벌어 줍니다.*
+
+> ### 할 수 있는 것과 없는 것
+> **절대 뚫리지 않는 클라이언트 보호는 없습니다.** 내가 통제하지 못하는 기기에서 도는 코드는 언젠가 분석됩니다. 이 모듈들은 분석과 변조에 드는 **비용을 높여** 가벼운 공격과 자동화된 공격을 단념하게 할 뿐, 보안 경계가 **아닙니다**.
+>
+> **진짜 경계는 서버입니다.** 라이선스, 결제, 비밀값, 중요한 신뢰 검사는 서버에 두고, 이 라이브러리는 보조 수단으로만 쓰세요.
+
+## 구성 요소
+
+계층마다 분석 과정의 한 단계를 겨냥합니다. 네이티브 계층이 가장 많이 만들어져 있고, 나머지 폴더는 복사해서 고쳐 쓰는 소스 파일입니다.
+
+| 플랫폼 | 폴더 | 내용 |
+|----------|-----------|--------|
+| 네이티브 C/C++ (Linux/macOS/Win, x86-64 + arm64) | [`native/`](native)   | 디버거 탐지, Frida 탐지(메모리 맵 **+ 포트 검사**), 인라인 훅 탐지(**x86-64 + arm64**), 실행 시간 이상 검사, **환경변수 주입(LD_PRELOAD/DYLD) 탐지**, 디스크와 메모리의 무결성 해시, 컴파일할 때 문자열 암호화, 간접 반응 함수, **ctest 테스트** |
+| Electron / JavaScript          | [`electron/`](electron) | V8 바이트코드, 난독화, Electron fuses, 개발자 도구 차단 |
+| Android (APK)                  | [`android/`](android)  | 디버거, 루팅, 에뮬레이터, Frida 탐지, 서명 검사, 인증서 고정(pinning), R8 규칙, **네이티브 JNI 연결** |
+| .NET (C#)                       | [`dotnet/`](dotnet)    | 디버거 탐지, 자기 파일 무결성 해시, ConfuserEx 설정 |
+| 서버(참고용 예제)             | [`server/`](server)    | **HMAC + nonce + 타임스탬프** 요청 검증. 끝까지 믿을 수 있는 경계 |
+
+## 동작 원리
+
+분석은 증거를 모으는 과정입니다. 정적 분석 도구는 심볼, 문자열, 제어 흐름을 뽑고, 동적 분석 도구는 실행 중인 프로세스에 붙어 함수를 가로채고, 네트워크 도구는 암호화되지 않은 통신을 잡습니다. AI는 이렇게 남은 증거로 코드의 의도를 복원합니다. 각 방어는 **그중 한 단계에서 얻을 증거를 줄여** 복원 결과가 "알 수 없음"으로 끝나게 합니다.
+
+```mermaid
+flowchart LR
+  subgraph A["Attacker pipeline"]
+    A1["Static extraction<br/>Ghidra · IDA · JADX"] --> A2["Dynamic observation<br/>Frida · gdb · LD_PRELOAD"]
+    A2 --> A3["Network capture<br/>mitmproxy · tshark"] --> A4["AI reconstruction"]
+  end
+  subgraph D["anti-reverse-shield"]
+    L1["L1 strip · ARS_OBF · OLLVM"]
+    L2["L2 anti-debug · anti-hook · timing · env"]
+    L3["L3 integrity hashes · indirect reaction"]
+    L4["L4 cert pinning · payload crypto"]
+  end
+  A1 -. starves .-> L1
+  A2 -. starves .-> L2
+  A3 -. starves .-> L4
+  A4 -. degraded .-> L3
+  D --> S["Server boundary<br/>HMAC(body ‖ nonce ‖ timestamp)"]
+```
+
+네이티브 탐지 함수와 동작 방법:
+
+| 검사 | 함수 | 방법과 파일 |
+|-------|----------|-------|
+| 디버거가 붙었는지 | `ars_is_debugged()` | ptrace/`TracerPid`(Linux), `sysctl` `P_TRACED`(macOS), `IsDebuggerPresent`+PEB(Windows) · [`native/src/antidebug.c`](native/src/antidebug.c) |
+| Frida 등 계측 도구 | `ars_frida_present()` | `/proc/self/maps` 검사 + Frida 포트 검사 · [`native/src/frida_detect.c`](native/src/frida_detect.c) |
+| 인라인 훅 | `ars_hooks_present()` | 자주 쓰는 libc 함수 앞부분이 다른 곳으로 뛰는 코드로 바뀌었는지, x86-64 + arm64 · [`native/src/antihook.c`](native/src/antihook.c) |
+| 실행 시간 이상 | `ars_timing_anomaly()` | 짧은 반복문이 걸린 시간(monotonic clock) · [`native/src/timing.c`](native/src/timing.c) |
+| 라이브러리 주입 | `ars_env_suspicious()` | `LD_PRELOAD`/`LD_AUDIT`/`DYLD_INSERT_LIBRARIES` · [`native/src/envcheck.c`](native/src/envcheck.c) |
+| 디스크 무결성 | `ars_self_file_hash()` | 실행 파일의 FNV-1a 해시 · [`native/src/integrity.c`](native/src/integrity.c) |
+| 메모리 무결성 | `ars_text_hash()` | 메모리에 올라온 `.text`의 FNV-1a 해시(Linux 전용, 다른 곳에서는 0) · [`native/src/memhash.c`](native/src/memhash.c) |
+| 간접 반응 | `ars_react()` | 불규칙한 지연 + 값 흐트러뜨리기, `exit()`는 쓰지 않음 · [`native/src/react.c`](native/src/react.c) |
+
+자세한 동작 원리는 [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md)(영어)에, 분석 도구별 대응은 [`docs/REA-anti-anti.md`](docs/REA-anti-anti.md)(한국어)에 있습니다. 여기 있는 기법은 모두 뚫을 수 있습니다. 어떻게 뚫리고 무엇이 남는지는 [`docs/WEAKNESSES.md`](docs/WEAKNESSES.md)(한국어)에 적었습니다.
+
+## 네이티브 빠른 시작
+
+CMake와 최신 C/C++ 컴파일러가 필요합니다. 아래 데모와 테스트는 macOS(Apple clang, arm64)에서 직접 빌드하고 실행했습니다.
+
+```bash
+cd native
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/ars_demo        # 모든 탐지 함수를 한 번 실행
+ctest --test-dir build  # 자동 테스트
+```
+
+![터미널 출력: 분석 도구가 붙지 않은 컴퓨터에서 ars_demo의 모든 항목이 clean이고, 테스트가 ok 줄 7개를 출력하며, ctest가 테스트 1개 통과를 알린다.](docs/images/native-demo.png)
+
+*macOS(arm64)에서 CMake와 Apple clang으로 빌드해 실행한 출력(경로는 지웠습니다). 분석 도구가 붙지 않아 모든 항목이 `clean`입니다. 메모리 `.text` 해시는 Linux에만 구현되어 있어 `text seg hash`가 `0`이고, `ars_react()`는 무언가 탐지됐을 때만 실행되므로 `guarded value`는 그대로입니다.*
+
+쓰는 방법([`native/README.md`](native/README.md)에 더 있습니다):
+
+```c
+#include "shield.h"
+
+unsigned flags = ars_scan();            /* ARS_FLAG_* 비트마스크 */
+if (flags) value = ars_react(value);    /* 지연 + 값 흐트러뜨리기, 여기서 exit() 금지 */
+/* 릴리스할 때 넣어 둔 값과 ars_self_file_hash() / ars_text_hash()를 비교한다.
+   앞의 것은 고친 파일을, 뒤의 것은 실행 중에 고친 코드를 잡는다. */
+```
+
+검사는 `check()` 함수 하나에 모으지 말고 여러 곳에 흩어 두고, 반응은 간접적으로 하세요. 검사한 자리에서 바로 `exit()`하면 분석하는 사람에게 검사 위치를 알려 주는 셈입니다.
+
+## 다운로드 (네이티브 SDK)
+
+[릴리스](https://github.com/jongsu-king/anti-reverse-shield/releases/latest)마다 바로 링크할 수 있는 SDK가 있습니다. 헤더, 정적 라이브러리, CMake 패키지(`find_package(ars_shield)` → `ars::shield`), 데모가 들어 있고 `SHA256SUMS.txt`도 함께 올라갑니다. 최신 릴리스 **v0.3.0**의 파일:
+
+| 플랫폼 | 파일 |
+|----------|-------|
+| Linux x86-64 (glibc 2.35 이상) | `anti-reverse-shield-sdk-0.3.0-linux-x86_64.tar.gz` |
+| Linux ARM64 (glibc 2.35 이상) | `anti-reverse-shield-sdk-0.3.0-linux-arm64.tar.gz` |
+| macOS 11 이상 Apple silicon | `anti-reverse-shield-sdk-0.3.0-macos-arm64.tar.gz` |
+| macOS 11 이상 Intel | `anti-reverse-shield-sdk-0.3.0-macos-x86_64.tar.gz` |
+| Windows x64 (MSVC) | `anti-reverse-shield-sdk-0.3.0-windows-x64.zip` |
+
+Android, Electron, .NET, 서버 쪽은 일반 소스 파일입니다. 저장소나 릴리스의 *Source code* 압축 파일에서 가져오세요.
+
+`scripts/update-sdk.sh`와 `scripts/update-sdk.ps1`은 플랫폼에 맞는 최신 SDK를 받아 `SHA256SUMS.txt`로 확인한 뒤 프로젝트에 넣어 둔 사본을 바꿉니다. `--check`를 붙이면 새 릴리스가 있는지만 알려 줍니다. 매주 풀 리퀘스트를 여는 워크플로는 [`docs/UPDATING.md`](docs/UPDATING.md)에 있습니다. 프로그램이 실행 중에 스스로 업데이트하는 기능은 일부러 넣지 않았습니다. 실행 중에 코드를 내려받는 보호 계층은 그 자체로 새로운 공격 지점이 됩니다.
+
+## 설계 규칙(모든 계층 공통)
+
+1. **계층을 함께 쓰세요.** 정적 난독화만으로는 실행 중 캡처를 막지 못하고, 디버거 탐지만으로는 파일을 고치는 공격을 막지 못합니다. 정적 보호, 동적 탐지, 무결성 검사를 같이 쓰세요.
+2. **검사를 흩어 두세요.** `check()` 함수 하나가 아니라 여러 곳에서 호출하세요.
+3. **간접적으로 반응하세요.** 늦추거나, 상태를 흐트러뜨리거나, 나중에 실패하게 하세요. 검사한 자리에서 바로 `exit()`하면 위치가 드러납니다.
+4. **핀과 키는 교체할 수 있게 하고 예비를 두세요.** 핀이 만료되어 앱이 멈추는 일은 막으려던 공격보다 피해가 큽니다.
+
+## 문서
+
+| 문서 | 언어 | 내용 |
+|-----|----------|-----------|
+| [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md)       | 영어 | 방어 기법마다 어떻게 동작하는지 |
+| [`docs/DIAGRAMS.md`](docs/DIAGRAMS.md)           | 한국어 + ASCII | 글자로 그린 동작 그림 |
+| [`docs/guide.md`](docs/guide.md)                 | 한국어  | 계층 방어의 개념 설명 |
+| [`docs/REA-anti-anti.md`](docs/REA-anti-anti.md) | 한국어  | 분석 과정 뜯어보기 + 분석 도구별 대응 표 |
+| [`docs/WEAKNESSES.md`](docs/WEAKNESSES.md)        | 한국어  | 방어마다 뚫는 방법 + 그래도 남는 효과 |
+
+## 저장소 구조
+
+```text
+native/     C/C++ 탐지 함수, CMake 패키지, 데모, ctest 테스트
+electron/   Electron/JS 보호 스크립트와 개발자 도구 차단
+android/    Kotlin 검사 코드, 네트워크 보안 설정, R8 규칙, JNI 연결
+dotnet/     C# 디버거 탐지와 무결성 검사, ConfuserEx 설정
+server/     HMAC/nonce/타임스탬프 요청 검증 예제(Python)
+scripts/    SDK 업데이트 스크립트(shell + PowerShell)
+docs/       원리, 그림, 설명서, 약점, 업데이트
+```
+
+## 테스트와 검증 상태
+
+- 네이티브 라이브러리, 데모, ctest 테스트를 **macOS(Apple clang, arm64)에서 빌드하고 실행**했습니다. 위 그림이 그 출력이며 `ctest`는 테스트 1개 통과입니다.
+- CI(`.github/workflows/native-build.yml`)는 ubuntu-latest, macos-latest, windows-latest에서 빌드하고 `ctest`를 돌립니다.
+- 탐지 함수는 어림짐작이지 보장이 아닙니다. 특히 `ars_timing_anomaly()`는 컴퓨터가 바쁠 때 잘못 탐지할 수 있으니 이것 하나로 판단하지 마세요.
+
+## 한계
+
+이 기법들은 리버스 엔지니어링을 **더 비싸고 더 불확실하게** 만들 뿐 불가능하게 하지는 못합니다.
+
+- 복호화한 문자열이나 키는 쓰는 동안 메모리에 있으므로, 메모리 덤프 앞에서는 정적으로 숨기는 기법이 모두 소용없습니다.
+- 참/거짓 하나로 끝나는 검사는 명령어 하나만 고치면 사라집니다. 그래서 검사를 흩어 두고 간접적으로 반응해야 합니다.
+- 루팅한 기기에서는 범용 SSL 언피닝 도구로 인증서 고정을 풀 수 있습니다.
+- 공개된 난독화 해제 도구와 AI를 쓰는 해제 기법은 계속 좋아지고 있습니다.
+
+마지막 방어선은 두 가지입니다. 하나는 서버에 둔 로직과 검증이고, 다른 하나는 뚫을 만한 이득이 없게 만드는 것입니다. 방어마다 뚫는 방법은 [`docs/WEAKNESSES.md`](docs/WEAKNESSES.md)에 있습니다.
+
+## 문제 해결
+
+- **glibc에서 `RTLD_DEFAULT`가 선언되지 않았다는 오류**: 훅 탐지 코드는 헤더를 불러오기 전에 `_GNU_SOURCE`를 정의합니다. 파일을 고칠 때 이 줄을 지우지 마세요.
+- **Windows에 `nanosleep`이 없음**: `ars_react()`는 MSVC에서 `Sleep()`을 씁니다. 함께 있는 CMake로 빌드하면 플랫폼에 맞는 코드가 선택됩니다.
+- **`text seg hash`가 `0`**: Linux가 아니면 정상입니다. 메모리 `.text` 해시(`native/src/memhash.c`)는 Linux 전용입니다. 다른 곳에서는 `ars_self_file_hash()`를 쓰세요.
+- **Windows에서 `ctest`가 `Not Run`이라고 나옴**: Visual Studio 생성기는 빌드 구성을 여러 개 다룹니다. `cmake --build build --config Release`로 빌드하고 `ctest --test-dir build -C Release`로 실행하세요.
+
+## 인용과 DOI
+
+이 저장소는 Zenodo에 보관되어 있습니다. DOI [10.5281/zenodo.23970278](https://doi.org/10.5281/zenodo.23970278)은 항상 최신 릴리스로 이어지고, v0.3.0만 가리키는 DOI는 [10.5281/zenodo.24082422](https://doi.org/10.5281/zenodo.24082422)입니다.
+
+인용 정보는 [`CITATION.cff`](CITATION.cff)에 있고, GitHub의 "Cite this repository" 단추로도 볼 수 있습니다. Zenodo와 GitHub 연동이 켜져 있으면 새 릴리스가 자동으로 보관됩니다.
+
+## 라이선스
+
+MIT. [LICENSE](LICENSE)를 보세요. 자기 소유이거나 보호할 권한이 있는 소프트웨어에만 쓰세요.
+
+```
+
+`README.md`:
+
+```md
+# anti-reverse-shield
+
+**English** · [한국어](README.ko.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/jongsu-king/anti-reverse-shield)](https://github.com/jongsu-king/anti-reverse-shield/releases/latest)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23970278.svg)](https://doi.org/10.5281/zenodo.23970278)
+[![native-build](https://github.com/jongsu-king/anti-reverse-shield/actions/workflows/native-build.yml/badge.svg)](https://github.com/jongsu-king/anti-reverse-shield/actions/workflows/native-build.yml)
+
+Defense-in-depth building blocks that raise the cost of automated reverse
+engineering and tampering against software you ship — the Ghidra/IDA +
+Frida + MITM-proxy pipeline that AI reverse-engineering agents automate. It is
+for developers who want to protect **their own** application, not a tool for
+breaking anyone else's.
+
+![Layer diagram: the attacker's static / dynamic / network / AI-reconstruction pipeline on the left, each stage countered by an anti-reverse-shield layer on the right, with the server as the real trust boundary underneath.](docs/images/architecture.svg)
+
+*The attacker's pipeline (left) versus the library's layers (right). The server
+is the only durable trust boundary; the client-side layers buy time.*
+
+> ### Honest scope
+> **There is no such thing as perfect, unbreakable client-side protection.**
+> Code that runs on a machine you do not control can always, eventually, be
+> analyzed. These modules **raise the cost** of analysis and tampering — enough
+> to deter casual and automated attackers. They are **not** a security boundary.
+>
+> **The real boundary is your server.** Keep licensing, payment, secrets, and
+> decisive trust checks server-side. Use this library only as a supplementary layer.
+
+## What's inside
+
+Each layer targets one stage of the analysis pipeline. The native layer is the
+most developed; the other folders are source files you copy and adapt.
+
+| Platform | Directory | Covers |
+|----------|-----------|--------|
+| Native C/C++ (Linux/macOS/Win, x86-64 + arm64) | [`native/`](native)   | anti-debug, Frida detection (maps **+ port scan**), inline-hook detection (**x86-64 + arm64**), timing-anomaly check, **env-injection (LD_PRELOAD/DYLD) detection**, on-disk and in-memory integrity hashes, compile-time string encryption, indirect-reaction helper, **ctest suite** |
+| Electron / JavaScript          | [`electron/`](electron) | V8 bytecode, obfuscation, Electron fuses, DevTools guard |
+| Android (APK)                  | [`android/`](android)  | debugger/root/emulator/Frida detection, signature check, cert pinning, R8 rules, **native JNI bridge** |
+| .NET (C#)                       | [`dotnet/`](dotnet)    | anti-debug, self-integrity hash, ConfuserEx config |
+| Server (reference)             | [`server/`](server)    | **HMAC + nonce + timestamp** request verification — the durable boundary |
+
+## How it works
+
+The threat model is an evidence-driven pipeline: static tools extract symbols,
+strings and control flow; dynamic tools attach and hook a running process;
+network tools capture cleartext traffic; and an AI layer reconstructs intent from
+whatever evidence survives. Each defense **starves one of those stages of
+evidence**, so the reconstruction degrades to "unknown".
+
+```mermaid
+flowchart LR
+  subgraph A["Attacker pipeline"]
+    A1["Static extraction<br/>Ghidra · IDA · JADX"] --> A2["Dynamic observation<br/>Frida · gdb · LD_PRELOAD"]
+    A2 --> A3["Network capture<br/>mitmproxy · tshark"] --> A4["AI reconstruction"]
+  end
+  subgraph D["anti-reverse-shield"]
+    L1["L1 strip · ARS_OBF · OLLVM"]
+    L2["L2 anti-debug · anti-hook · timing · env"]
+    L3["L3 integrity hashes · indirect reaction"]
+    L4["L4 cert pinning · payload crypto"]
+  end
+  A1 -. starves .-> L1
+  A2 -. starves .-> L2
+  A3 -. starves .-> L4
+  A4 -. degraded .-> L3
+  D --> S["Server boundary<br/>HMAC(body ‖ nonce ‖ timestamp)"]
+```
+
+The native detectors and their mechanisms (file → function):
+
+| Check | Function | Where |
+|-------|----------|-------|
+| Debugger attached | `ars_is_debugged()` | ptrace/`TracerPid` (Linux), `sysctl` `P_TRACED` (macOS), `IsDebuggerPresent`+PEB (Windows) — [`native/src/antidebug.c`](native/src/antidebug.c) |
+| Frida / instrumentation | `ars_frida_present()` | `/proc/self/maps` scan + Frida port scan — [`native/src/frida_detect.c`](native/src/frida_detect.c) |
+| Inline hooks | `ars_hooks_present()` | detour-prologue bytes on hot libc functions, x86-64 + arm64 — [`native/src/antihook.c`](native/src/antihook.c) |
+| Timing anomaly | `ars_timing_anomaly()` | monotonic-clock delta over a tight loop — [`native/src/timing.c`](native/src/timing.c) |
+| Library injection | `ars_env_suspicious()` | `LD_PRELOAD`/`LD_AUDIT`/`DYLD_INSERT_LIBRARIES` — [`native/src/envcheck.c`](native/src/envcheck.c) |
+| On-disk integrity | `ars_self_file_hash()` | FNV-1a over the executable file — [`native/src/integrity.c`](native/src/integrity.c) |
+| In-memory integrity | `ars_text_hash()` | FNV-1a over the mapped `.text` (Linux; returns 0 elsewhere) — [`native/src/memhash.c`](native/src/memhash.c) |
+| Indirect reaction | `ars_react()` | jittered delay + value perturbation, never `exit()` — [`native/src/react.c`](native/src/react.c) |
+
+A deep dive into every mechanism is in [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md)
+(English); the per-analyzer counter-mapping is in
+[`docs/REA-anti-anti.md`](docs/REA-anti-anti.md) (Korean).
+
+## Native quick start
+
+Builds with CMake and any modern C/C++ compiler. The example and test below were
+built and run on macOS (Apple clang, arm64) for this README.
+
+```bash
+cd native
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/ars_demo        # run all detectors once
+ctest --test-dir build  # the assertion harness
+```
+
+![Terminal output: ars_demo reports every detector as clean on an un-instrumented host, the assertion harness prints seven "ok" lines, and ctest reports one test passed.](docs/images/native-demo.png)
+
+*Real output built with CMake + Apple clang on macOS (arm64), paths removed. On
+this un-instrumented host every detector reads `clean`; `text seg hash` is `0`
+because the in-memory `.text` hash is implemented on Linux only, and `guarded
+value` is unchanged because `ars_react()` runs only when a detector fires.*
+
+Usage pattern (from [`native/README.md`](native/README.md)):
+
+```c
+#include "shield.h"
+
+unsigned flags = ars_scan();            /* bitmask of ARS_FLAG_* */
+if (flags) value = ars_react(value);    /* delay + perturb, never exit() here */
+/* compare ars_self_file_hash() / ars_text_hash() against values baked in at
+   release time: the first catches a patched file, the second a runtime patch. */
+```
+
+Scatter these calls across many sites, not one `check()` function, and react
+indirectly — an instant `exit()` at the check tells the analyst exactly where it is.
+
+## Download (native SDK)
+
+Each [release](https://github.com/jongsu-king/anti-reverse-shield/releases/latest)
+ships a ready-to-link SDK — headers, static library, a CMake package
+(`find_package(ars_shield)` → `ars::shield`) and the demo — with `SHA256SUMS.txt`.
+Assets of the latest release (**v0.3.0**):
+
+| Platform | Asset |
+|----------|-------|
+| Linux x86-64 (glibc 2.35+) | `anti-reverse-shield-sdk-0.3.0-linux-x86_64.tar.gz` |
+| Linux ARM64 (glibc 2.35+) | `anti-reverse-shield-sdk-0.3.0-linux-arm64.tar.gz` |
+| macOS 11+ Apple silicon | `anti-reverse-shield-sdk-0.3.0-macos-arm64.tar.gz` |
+| macOS 11+ Intel | `anti-reverse-shield-sdk-0.3.0-macos-x86_64.tar.gz` |
+| Windows x64 (MSVC) | `anti-reverse-shield-sdk-0.3.0-windows-x64.zip` |
+
+The Android, Electron, .NET and server modules are plain source files — take them
+from the repository or the release's *Source code* archive.
+
+`scripts/update-sdk.sh` / `scripts/update-sdk.ps1` fetch the newest SDK for your
+platform, verify its checksum against `SHA256SUMS.txt` and replace your vendored
+copy; `--check` reports whether a newer release exists.
+[`docs/UPDATING.md`](docs/UPDATING.md) has a weekly workflow that opens a pull
+request. There is deliberately no run-time self-update inside your program — a
+protection layer that downloads code at run time would be a new attack surface.
+
+## Design rules (apply to every layer)
+
+1. **Combine layers.** Static obfuscation alone falls to runtime capture;
+   anti-debug alone falls to static patching. Use static + dynamic + integrity together.
+2. **Scatter the checks.** Many call sites, not one `check()` function.
+3. **React indirectly.** Delay, corrupt state, or fail later — never `exit()` at
+   the check. An instant exit pinpoints the check for the attacker.
+4. **Rotate and back up pins and keys.** A bricked app from an expired pin is a
+   worse outcome than the threat.
+
+## Documentation
+
+| Doc | Language | What it is |
+|-----|----------|-----------|
+| [`docs/PRINCIPLES.md`](docs/PRINCIPLES.md)       | English | Mechanism / internals of every defense |
+| [`docs/DIAGRAMS.md`](docs/DIAGRAMS.md)           | Korean + ASCII | Mechanism diagrams drawn in text |
+| [`docs/guide.md`](docs/guide.md)                 | Korean  | Conceptual, layered-defense guide |
+| [`docs/REA-anti-anti.md`](docs/REA-anti-anti.md) | Korean  | Analysis-pipeline dissection + per-analyzer counter-mapping |
+| [`docs/WEAKNESSES.md`](docs/WEAKNESSES.md)        | Korean  | How each defense is bypassed + residual value |
+
+## Repository layout
+
+```text
+native/     C/C++ detectors, CMake package, demo and ctest suite
+electron/   Electron/JS hardening scripts and DevTools guard
+android/    Kotlin checks, network-security config, R8 rules, JNI bridge
+dotnet/     C# anti-debug + integrity, ConfuserEx config
+server/     HMAC/nonce/timestamp request-verification reference (Python)
+scripts/    SDK update scripts (shell + PowerShell)
+docs/       principles, diagrams, guide, weaknesses, updating
+```
+
+## Tests and validation status
+
+- The native library, demo and ctest harness **build and run on macOS (Apple
+  clang, arm64)**; the output above is from that run and `ctest` reports the one
+  test passing.
+- CI (`.github/workflows/native-build.yml`) builds and runs `ctest` on
+  ubuntu-latest, macos-latest and windows-latest.
+- The detectors are heuristics, not guarantees. `ars_timing_anomaly()` in
+  particular can false-positive under heavy load and is not meant to be a sole gate.
+
+## Limits
+
+These techniques make reverse engineering **more expensive and less certain**;
+they do not make it impossible. In particular:
+
+- A decrypted string or key is in memory while in use, so a memory dump defeats
+  every static hiding technique.
+- Any single boolean detection check can be removed with a one-instruction patch;
+  that is why checks must be scattered and reactions indirect.
+- On a rooted device, universal SSL unpinning disables certificate pinning.
+- Public deobfuscators and AI-assisted deobfuscation keep improving.
+
+The honest conclusion is that the final line of defense is (1) server-side logic
+and verification, and (2) economics — making a crack not worth the effort. See
+[`docs/WEAKNESSES.md`](docs/WEAKNESSES.md) for the per-defense bypasses.
+
+## Troubleshooting
+
+- **`RTLD_DEFAULT` undeclared on glibc** — the anti-hook code defines
+  `_GNU_SOURCE` before its includes; keep that if you adapt the file.
+- **`nanosleep` missing on Windows** — `ars_react()` uses `Sleep()` under MSVC;
+  build with the provided CMake so the platform branches are selected.
+- **`text seg hash` is `0`** — expected off Linux; the in-memory `.text` hash is
+  Linux-only (`native/src/memhash.c`). Use `ars_self_file_hash()` elsewhere.
+- **`ctest` reports `Not Run` on Windows** — the Visual Studio generator is
+  multi-config; build with `cmake --build build --config Release` and run
+  `ctest --test-dir build -C Release`.
+
+## Citation and DOI
+
+This repository is archived on Zenodo, so the DOI badge above resolves. The
+concept DOI [10.5281/zenodo.23970278](https://doi.org/10.5281/zenodo.23970278)
+always points to the latest archived release; version v0.3.0 has its own DOI
+[10.5281/zenodo.24082422](https://doi.org/10.5281/zenodo.24082422).
+
+Citation metadata is in [`CITATION.cff`](CITATION.cff) (GitHub shows a
+"Cite this repository" button from it). A new release is archived automatically
+once the Zenodo–GitHub integration is enabled for the repository.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Use only on software you own or are authorized to protect.
+
+```
+
+`SECURITY.md`:
+
+```md
+# Security policy & intended use
+
+This project provides **defensive** anti-tampering and anti-reverse-engineering
+primitives for developers protecting **their own** software.
+
+- Do not use it to obstruct lawful security research, interoperability, or
+  accessibility beyond what your threat model requires.
+- These techniques are not a substitute for server-side authorization.
+- Report issues via GitHub issues.
+
+```
+
+`android/README.md`:
+
+```md
+# android — APK hardening
+
+| File | Purpose |
+|------|---------|
+| `SecurityChecks.kt`            | debugger / root / emulator / Frida / re-signing detection |
+| `network_security_config.xml`  | block cleartext + certificate pinning (defeats MITM proxy) |
+| `proguard-rules.pro`           | R8 name obfuscation + log stripping |
+
+## Layering
+- R8 (free) only renames. For string + control-flow obfuscation use a commercial
+  tool (DexGuard) or move the logic to native.
+- **Put the real checks in native** (`../native`, built with the NDK) and call
+  via JNI. Kotlin checks alone are trivially patched in smali.
+- Pinning: compute the SPKI pin with
+  `openssl x509 -in cert.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | openssl enc -base64`
+
+```
+
+`android/SecurityChecks.kt`:
+
+```kt
+// SPDX-License-Identifier: MIT
+package shield
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Debug
+import java.io.File
+import java.security.MessageDigest
+
+/**
+ * Kotlin-level checks are easy to patch out. Treat them as ONE layer and put
+ * the decisive checks in native (.so via NDK) using the C code in ../native.
+ * React with delay / degraded behaviour, not an instant finish().
+ */
+object SecurityChecks {
+
+    fun isDebuggerAttached(): Boolean =
+        Debug.isDebuggerConnected() || Debug.waitingForDebugger()
+
+    fun isRooted(): Boolean {
+        val suPaths = listOf(
+            "/system/bin/su", "/system/xbin/su", "/sbin/su",
+            "/system/app/Superuser.apk", "/data/local/su", "/su/bin/su"
+        )
+        if (suPaths.any { File(it).exists() }) return true
+        return Build.TAGS?.contains("test-keys") == true
+    }
+
+    fun isEmulator(): Boolean = with(Build) {
+        FINGERPRINT.startsWith("generic") || FINGERPRINT.contains("vbox") ||
+        MODEL.contains("Emulator") || MODEL.contains("sdk") ||
+        MANUFACTURER.contains("Genymotion") || PRODUCT.contains("sdk_gphone") ||
+        HARDWARE.contains("goldfish") || HARDWARE.contains("ranchu")
+    }
+
+    fun isFridaPresent(): Boolean {
+        runCatching {
+            File("/proc/self/maps").forEachLine { line ->
+                if (line.contains("frida") || line.contains("gum-js") ||
+                    line.contains("gadget")) return true
+            }
+        }
+        return false
+    }
+
+    /** Detects re-signing / re-packaging by comparing the signer's SHA-256. */
+    @Suppress("DEPRECATION", "PackageManagerGetSignatures")
+    fun signatureMatches(ctx: Context, expectedSha256: String): Boolean = runCatching {
+        val sigs = ctx.packageManager
+            .getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
+            .signatures ?: return false
+        val digest = MessageDigest.getInstance("SHA-256").digest(sigs[0].toByteArray())
+        digest.joinToString("") { "%02x".format(it) }
+            .equals(expectedSha256, ignoreCase = true)
+    }.getOrDefault(false)
+}
+
+```
+
+`android/native-bridge/NativeBridge.kt`:
+
+```kt
+// SPDX-License-Identifier: MIT
+package shield
+
+/**
+ * Kotlin side of the JNI bridge. The real detection runs in libshield.so
+ * (native/), so an attacker cannot simply patch Kotlin/smali to bypass it —
+ * they must defeat the native code, which also carries anti-debug + integrity.
+ *
+ * Bitmask matches ARS_FLAG_* in native/include/shield.h.
+ */
+object NativeBridge {
+    init { System.loadLibrary("shield") }
+
+    external fun scan(): Int        // bitmask of ARS_FLAG_*
+    external fun textHash(): Long   // in-memory .text FNV-1a
+
+    const val FLAG_DEBUGGER = 1
+    const val FLAG_FRIDA    = 2
+    const val FLAG_HOOK     = 4
+    const val FLAG_TIMING   = 8
+
+    fun isInstrumented(): Boolean = scan() != 0
+}
+
+```
+
+`android/native-bridge/README.md`:
+
+```md
+# android/native-bridge — move the decisive checks into native
+
+Kotlin/Java checks are patched out in smali in minutes. This bridge runs the
+detectors from [`../../native`](../../native) inside a `.so` via JNI, so a
+bypass requires defeating native code (which also carries anti-debug, inline-
+hook detection, and in-memory integrity).
+
+- `shield_jni.c`   — JNI entry points calling `ars_scan()` / `ars_text_hash()`
+- `NativeBridge.kt` — Kotlin `external` declarations + flag constants
+
+Build `libshield.so` with the NDK (link the `ars_shield` static lib from
+`native/`), place it under `src/main/jniLibs/<abi>/`, and gate sensitive paths
+on `NativeBridge.isInstrumented()` — reacting indirectly, never with an instant
+`finish()`.
+
+```
+
+`android/native-bridge/shield_jni.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * JNI bridge: expose the native detectors (from ../../native) to Kotlin so the
+ * decisive checks live in a .so, not in easily-patched smali.
+ * Build with the NDK, linking the ars_shield static lib. */
+#include <jni.h>
+#include "shield.h"   /* from native/include */
+
+JNIEXPORT jint JNICALL
+Java_shield_NativeBridge_scan(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    return (jint)ars_scan();
+}
+
+JNIEXPORT jlong JNICALL
+Java_shield_NativeBridge_textHash(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    return (jlong)ars_text_hash();
+}
+
+```
+
+`android/network_security_config.xml`:
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<!-- res/xml/network_security_config.xml
+     Block cleartext + pin the server cert to defeat MITM proxies (mitmproxy).
+     Reference it from AndroidManifest: android:networkSecurityConfig="@xml/network_security_config" -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">api.example.com</domain>
+        <pin-set expiration="2027-01-01">
+            <!-- SHA-256 of the SubjectPublicKeyInfo. Keep a BACKUP pin for rotation. -->
+            <pin digest="SHA-256">REPLACE_WITH_BASE64_SPKI_PIN==</pin>
+            <pin digest="SHA-256">REPLACE_WITH_BACKUP_SPKI_PIN==</pin>
+        </pin-set>
+    </domain-config>
+</network-security-config>
+
+```
+
+`android/proguard-rules.pro`:
+
+```pro
+# R8 / ProGuard hardening. Enable in build.gradle:
+#   release { minifyEnabled true; shrinkResources true }
+-repackageclasses ''
+-allowaccessmodification
+-overloadaggressively
+-optimizationpasses 5
+
+# Strip logging from release builds (removes string hints)
+-assumenosideeffects class android.util.Log {
+    public static *** d(...);
+    public static *** v(...);
+    public static *** i(...);
+}
+
+# Keep JNI entry points if you bridge to the native .so layer
+-keepclasseswithmembernames class * { native <methods>; }
+
+```
+
+`docs/DIAGRAMS.md`:
+
+```md
+# 메커니즘 다이어그램 (ASCII) — 원리를 그림으로
+
+> 글자 그림으로 각 방어가 "무엇을, 어느 순간, 어떻게" 막는지 보여줍니다.
+> 코드 레벨 설명은 [`PRINCIPLES.md`](PRINCIPLES.md), 한계는 [`WEAKNESSES.md`](WEAKNESSES.md).
+
+---
+
+## 0. 큰 그림 — 공격 파이프라인 vs 4계층 방어
+
+REA 류 도구는 "정적 추출 → 동적 관찰 → AI 재구성"으로 움직이고, 각 단계는 특정
+산출물(evidence)에 의존합니다. 방어는 그 산출물을 단계마다 고갈시킵니다.
+
+```
+      ATTACKER  (REA + 하부 툴)                 DEFENSE  (anti-reverse-shield)
+      ==========================               ==============================
+
+      [ Ghidra / IDA / JADX ] ---- static ----> L1  strip · ARS_OBF · OLLVM
+                                                     (심볼/문자열/CFG 제거)
+      [ Frida / gdb / pwndbg ] --- dynamic ---> L2  anti-debug · anti-hook · timing
+                                                     (attach/후킹 교란)
+      [ mitmproxy / tshark ] ----- network ---> L4  cert pinning · payload crypto
+             |                                       (평문 -> 쓰레기)
+             |                                  L3  integrity · indirect reaction
+             v                                       (패치 탐지 · 간접 반응)
+      [ AI reconstruction ] <----- evidence ---------+
+             |                     (산출물이 마르면 재구성 불가)
+             v
+      findings { code, refs, UNKNOWN, limitations }   <= 목표: UNKNOWN/limitations 최대화
+```
+
+---
+
+## 1. 인라인 훅 (detour) — `ars_hooks_present()`
+
+Frida 같은 도구는 함수 **프롤로그**를 점프 명령으로 덮어써서 가로챕니다. 우리는 핫한
+libc 함수의 첫 바이트가 점프 계열 opcode인지 검사해 그 흔적을 봅니다.
+
+```
+   BEFORE (clean `open`)              AFTER (hooked)
+   ---------------------              --------------------------------------
+   open+0:  F3 0F 1E FA  endbr64      open+0:  E9 7B 3C 11 00   jmp   detour   <-- 탐지!
+   open+4:  55           push rbp              (원래 명령은 trampoline으로 이동)
+   open+5:  48 89 E5     mov rbp,rsp
+            ...                        detour:  <attacker code>
+                                                ... ; jmp open+5   (원함수로 복귀)
+
+   검사: endbr64(F3 0F 1E FA)는 건너뛰고, 그 다음 바이트가
+         E9 / FF25 / FFE0 / push+ret / mov rax,imm64;jmp rax 이면 훅으로 판정.
+```
+
+---
+
+## 2. 안티 디버그 — `ars_is_debugged()` 결정 흐름
+
+```
+   ars_is_debugged()
+        |
+        v
+   /proc/self/status 의 TracerPid 읽기
+        |
+     == 0 ? --------- no ---------> [ DEBUGGER ]  (gdb/strace/pwndbg가 붙음)
+        | yes
+        v
+   ptrace(PTRACE_TRACEME) == -1 ? -- yes --> [ DEBUGGER ]  (이미 누군가 trace 중)
+        | no
+        v
+   ptrace(PTRACE_DETACH);  ---> [ clean ]
+
+   * TracerPid 읽기를 먼저 하는 이유: 프로세스 상태를 건드리지 않는 순수 read라,
+     ptrace 프로브(상태 변화)보다 안전하고 조용하다.
+```
+
+---
+
+## 3. 무결성 — 디스크 해시 vs 메모리 해시 (서로 다른 걸 잡는다)
+
+```
+                     on-disk file           in-memory .text (RAM)
+                     ------------           ---------------------
+   clean             [ 90 1A 7C .. ]        [ 90 1A 7C .. ]
+   cracked.exe 배포  [ EB 1A 7C .. ]  <--    [ EB 1A 7C .. ]     파일이 다름
+   런타임 패치(gdb)  [ 90 1A 7C .. ] 파일OK  [ EB 1A 7C .. ]  <-- RAM만 다름
+
+   ars_self_file_hash()  => 잡음: 배포된 cracked.exe   (디스크 불일치)
+   ars_text_hash()       => 잡음: 실행 중 메모리 패치  (파일은 멀쩡, RAM 불일치)
+
+   둘 다 필요: 하나만 쓰면 반대 케이스를 놓친다.
+```
+
+---
+
+## 4. 인증서 피닝 — MITM 프록시(mitmproxy)를 끊는 지점
+
+```
+   client ===ClientHello===>  [ mitmproxy ]  ===>  real server
+   client <==FAKE cert=======  CA = mitm 가짜
+      |
+      | 1) 체인 검증은 통과 (기기에 mitm CA가 설치돼 있으면)
+      v
+   2) SPKI(서버 공개키) 해시 == 앱에 박힌 pin ?
+      |                               |
+     NO                              YES (공격자가 pin까지 바꿔치기한 경우만)
+      |                               |
+      v                               v
+   [ ABORT ]  캡처 결과 = TLS 에러      [ 통과 ]
+   = 평문이 아니라 쓰레기만 남음
+
+   그래서 루팅+universal unpinning에 대비해 페이로드 2차 암호화 + HMAC를 겹친다.
+```
+
+---
+
+## 5. 제어흐름 평탄화 (control-flow flattening) — 디컴파일러의 구조 복원 파괴
+
+```
+   ORIGINAL (읽기 쉬움)            FLATTENED (디스패처 수프)
+   --------------------            -------------------------------
+      A                            state = 0
+      if (c) B else C              while (1) switch (state) {
+      D                              case 0: A; state = c ? 1 : 2; break;
+                                     case 1: B; state = 3;         break;
+   디컴파일 결과:                    case 2: C; state = 3;         break;
+      명확한 if/else/흐름             case 3: D; return;
+                                   }
+                                 디컴파일 결과: 거대한 switch 하나,
+                                 원래의 if/else 구조는 사라짐
+```
+
+---
+
+## 6. 컴파일타임 문자열 암호화 — 평문이 "존재하는 창"을 좁힌다
+
+```
+   binary .rodata:   [ 32 1B 0F 55 .. ]   <- XOR된 바이트. `strings`는 쓰레기만 봄
+         |
+         |  사용 시점에 decrypt(buf)
+         v
+   stack buffer:     [ 'h' 't' 't' 'p' .. ]  <- 평문이 RAM에 "존재"  <== 메모리 덤프는 이걸 봄
+         |
+         |  memset(buf, 0, n)
+         v
+   stack buffer:     [ 00 00 00 00 .. ]      <- 평문 창 닫힘
+
+   결론: 정적(strings/디컴파일)은 막지만 런타임 덤프는 못 막는다.
+         decrypt -> 사용 -> 즉시 wipe 로 창을 최소화하는 게 핵심.
+```
+
+---
+
+## 7. 증거 고갈 깔때기 — 왜 REA가 "UNKNOWN"을 뱉게 되는가
+
+```
+   방어를 겹칠수록 REA가 볼 수 있는 evidence가 줄어든다:
+
+   (무방비)        REA: "verify_license() 가 서버에 POST 한다" (확신)
+   + strip         REA: "sub_4011A0() 가 뭔가 한다"            (이름 소실)
+   + 문자열 암호화  REA: "상수 불명, 용도 추정"                  (힌트 소실)
+   + CFF 난독화     REA: "디스패처 루프, 로직 불명"              (구조 소실)
+   + 피닝/암호화    REA: "암호문만 관측됨"                       (행동 소실)
+   + 서버 로직      REA: "입력/출력만 보임" -> findings = 대부분 UNKNOWN
+
+   REA는 각 결론에 evidence와 limitations를 함께 보고한다.
+   방어의 성공 = limitations 칸이 길어지고 결론이 추측으로 전락하는 것.
+```
+
+---
+
+## 8. 간접 반응 — `ars_react()` 타임라인 (즉시 종료 금지)
+
+```
+   t0      [탐지]  디버거/훅 발견        <-- 여기서 exit() 하면 체크 위치를 알려주는 꼴
+   t0+δ    ars_react(v): sleep(50~113ms, 지터)
+   t0+δ    return v ^ 0xA5A5A5A5         <-- 값을 살짝 오염
+   ...     (수백 개 명령 뒤, 멀리 떨어진 곳에서)
+   tN      [결과] 엉뚱한 값 / 지연된 크래시  <-- 분석가는 "버그"처럼 보이는 실패만 목격
+
+   공격자는 "체크 한 줄"이 아니라 "의미 전체"를 이해해야 하므로 비용이 급증한다.
+```
+
+---
+
+## 9. 서버측 HMAC 검증 — 패치 불가능한 유일한 경계 (`server/verify.py`)
+
+클라이언트 체크는 공격자 기기에서 돌아 전부 패치 가능하지만, 이건 서버에서 돈다.
+
+```
+   CLIENT (신뢰 불가)                          SERVER (신뢰 경계)
+   ==================                          =================
+   body  = {"action":"unlock","sku":"pro"}
+   nonce = 랜덤 32hex (1회용)
+   ts    = now
+   sig   = HMAC_SHA256(mac_key, body‖nonce‖ts)
+        |
+        |====== pinned TLS + (선택)페이로드 암호화 ======>
+        |                                        |
+        |                                   1) |now-ts| > skew ?  --yes--> [REJECT: stale]
+        |                                        | no
+        |                                   2) nonce 재사용 ?     --yes--> [REJECT: replay]
+        |                                        | no
+        |                                   3) HMAC 재계산 == sig ? --no--> [REJECT: forged]
+        |                                        | yes
+        |   <==== 서버 서명 capability 토큰 ======  [OK] (짧은 수명·범위 한정)
+        v
+   클라이언트엔 NOP 할 "boolean"이 없다 — 답이 네트워크 건너편에 있으므로.
+```
+
+---
+
+## 10. Electron fuses — "run as node" 덤프 경로를 컴파일 단계에서 제거
+
+```
+   공격자: ELECTRON_RUN_AS_NODE=1 ./YourApp      (또는 --inspect)
+        |
+        v
+   [기본값]  앱이 "그냥 node"로 부팅 → require 캐시/모듈 통째 덤프  ===> 소스 유출
+   ----------------------------------------------------------------------------
+   [fuses]   RunAsNode=false, EnableNodeCliInspectArguments=false
+        |
+        v
+   그 능력 자체가 바이너리에서 빠짐 → 덤프 경로 없음  ===> [BLOCKED]
+   + EnableEmbeddedAsarIntegrityValidation: asar 헤더 해시 검증
+   + OnlyLoadAppFromAsar: 아카이브 밖 코드 로드 금지
+```
+
+---
+
+## 11. Frida 탐지 — `/proc/self/maps` 스캔 (인라인 훅과는 다른 벡터)
+
+```
+   Frida가 붙으면 에이전트 .so 가 프로세스 주소공간에 매핑된다:
+
+   /proc/self/maps
+   ---------------------------------------------------------
+   7f..  r-xp  /usr/lib/libc.so.6
+   7f..  r-xp  /tmp/frida-<rand>/frida-agent.so   <-- "frida"
+   7f..  rw-p  [ gum-js-loop 스레드 힙 ]           <-- "gum-js"
+   7f..  r-xp  /data/local/tmp/re.frida.gadget    <-- "gadget"
+        |
+        v
+   문자열 매칭(frida/gum-js/gadget/linjector) 히트 -> [DETECTED]
+
+   우회: gadget 리네임, fopen/read 후킹으로 maps 필터링
+   -> 그래서 11은 1(인라인 훅)·2(안티디버그)와 "겹쳐서" 쓴다.
+```
+
+---
+
+## 12. 타이밍 이상 — 단일 스텝/브레이크포인트 탐지 (`ars_timing_anomaly()`)
+
+```
+   측정: ~1000회 덧셈 전후의 monotonic clock 차이(Δt)
+
+   정상 실행      |·|                      Δt ≈ 수 µs
+   -----------------------------------------------------------
+   단일 스텝/BP   |······ ······ ·······|  Δt ≈ 수 ms (수백~수천 배)
+                  ^ 디버거가 매 명령마다 개입
+
+   Δt > 2ms  ->  [ANOMALY]  (누군가 한 명령씩 지켜보는 중)
+   * 부하 높은 환경의 오탐 여지가 있어 단독 판정엔 쓰지 않음.
+```
+
+---
+
+## 13. 탐지 집계 — `ars_scan()` 와 플래그 비트마스크
+
+```
+   ars_scan()
+     ├─ ars_is_debugged()    --true--> | FLAG_DEBUGGER (1<<0)
+     ├─ ars_frida_present()  --true--> | FLAG_FRIDA    (1<<1)
+     ├─ ars_hooks_present()  --true--> | FLAG_HOOK     (1<<2)
+     └─ ars_timing_anomaly() --true--> | FLAG_TIMING   (1<<3)
+                                       v
+                                  unsigned flags  (여러 벡터 OR 합)
+                                       |
+          flags != 0 이면 즉시 종료 대신 ->  ars_react(value)  (8번 참조)
+
+   설계 원칙: (a) 벡터를 여러 개 OR 로 모아 한 개를 패치해도 다른 게 남게,
+             (b) 이 호출을 한 곳에 몰지 말고 여러 지점에 분산.
+```
+
+```
+
+`docs/PRINCIPLES.md`:
+
+```md
+# Principles & Internals — how each defense actually works
+
+> English deep-dive into the *mechanism* behind every module. For the
+> conceptual guide see [`guide.md`](guide.md); for how each defense is
+> defeated see [`WEAKNESSES.md`](WEAKNESSES.md); for the REA-specific mapping
+> see [`REA-anti-anti.md`](REA-anti-anti.md).
+
+Each technique below is explained at the level of *why it works and against
+what exactly*, so you can reason about residual risk instead of cargo-culting.
+
+---
+
+## 1. Anti-debugging — detecting an attached tracer
+
+### 1.1 Linux: `ptrace(PTRACE_TRACEME)` and `TracerPid`
+On Linux a process can be traced by **at most one** tracer at a time. The
+kernel stores the tracer's PID in the task's `ptrace` relationship.
+
+- **Self-trace probe:** calling `ptrace(PTRACE_TRACEME, 0, 0, 0)` asks "make my
+  parent my tracer." If a debugger (gdb, strace, REA's pwndbg) is **already**
+  attached, there is already a tracer, so the call returns `-1`/`EPERM`. That
+  failure is the signal. The weakness: a debugger can intercept the syscall, and
+  the probe itself changes state, so we prefer reading `TracerPid` first.
+- **`/proc/self/status` → `TracerPid:`** The kernel exposes the current tracer's
+  PID here. `0` means no tracer; non-zero is the debugger's PID. This is a pure
+  read — it does not perturb process state, which is why `antidebug.c` checks it
+  before the ptrace probe.
+
+### 1.2 macOS: `sysctl` + `P_TRACED`
+Darwin has no `/proc`. Instead you ask the kernel for your own `kinfo_proc`
+via `sysctl({CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()})` and test the
+`p_flag` field for the `P_TRACED` bit, which the kernel sets while a debugger
+is attached. This is the canonical, documented check used by Apple's own tools.
+
+### 1.3 Windows: `BeingDebugged`, `NtGlobalFlag`, remote checks
+- `IsDebuggerPresent()` simply reads `PEB->BeingDebugged`. Easy to call, easy to
+  defeat (an attacker flips the byte), so we also read the **PEB directly** via
+  the `gs`/`fs` segment (`__readgsqword(0x60)` on x64) to bypass a hooked
+  `IsDebuggerPresent`.
+- `CheckRemoteDebuggerPresent()` asks the kernel whether a debugger is attached
+  to a given process handle — catches debuggers that do not set the local flag.
+- Stronger variants (not shipped, to stay portable): `NtGlobalFlag` heap flags,
+  heap tail-check patterns, and hardware-breakpoint detection via `GetThreadContext`
+  reading `Dr0–Dr7`.
+
+### 1.4 The golden rule: react indirectly
+Every check above yields a boolean. If you branch `if (detected) exit()`, the
+attacker sets a breakpoint on `exit`, walks back one frame, and NOPs the branch.
+So the library's guidance is to **scatter** checks and **react with latency or
+state corruption** (return subtly wrong results minutes later), which forces the
+attacker to understand *semantics*, not just find one branch.
+
+---
+
+## 2. Anti-instrumentation — detecting Frida and inline hooks
+
+### 2.1 How Frida gets in
+Frida injects an agent (`frida-agent`, `gum-js-loop` thread) into the target,
+either by `ptrace`-based injection into a running process or by linking a
+**gadget** library into the app. Either way, the agent's shared object is mapped
+into the process address space and shows up in the memory map.
+
+### 2.2 The `/proc/self/maps` scan
+`frida_detect.c` reads `/proc/self/maps` and looks for the agent's footprint:
+`frida`, `gum-js`, `gadget`, `linjector`. If the agent is mapped, its name is
+in the maps. **Weakness:** the gadget can be renamed and Frida can hook the very
+`fopen`/`read` used to read `maps` and filter itself out — hence the "residual
+hardening" column in the docs calls for cross-checking from native code and
+detecting hooks on `fopen` itself.
+
+### 2.3 Inline-hook / PLT-GOT detection (the next layer)
+A more robust check (documented as a strengthening path) is to checksum your own
+`.plt`/`.got` and the first bytes of hot libc functions. An inline hook
+overwrites a function prologue with a `jmp` to the detour; comparing the live
+bytes against a known-good hash reveals the trampoline even when the agent hides
+from `maps`.
+
+---
+
+## 3. Integrity — self-checksums and why disk ≠ memory
+
+`integrity.c` computes an **FNV-1a 64-bit** hash over the process's own
+executable file (found via `/proc/self/exe`, `_NSGetExecutablePath`, or
+`GetModuleFileNameA`). FNV-1a is used for speed and simplicity — this is a
+tamper tripwire, not a cryptographic MAC.
+
+**The critical nuance:** hashing the file on disk detects a *patched binary on
+disk* (a cracked `.exe` shipped to others). It does **not** detect an attacker
+who loads the clean binary and patches it **in memory** under a debugger — the
+file is untouched. Catching that requires hashing the in-memory `.text` segment,
+which is harder because you must (a) know the segment bounds at runtime, and
+(b) exclude relocated/ASLR-adjusted bytes or hash before relocation. Even then,
+the attacker can hook the hash function or patch the comparison — so the expected
+value must be obfuscated and the comparison scattered.
+
+---
+
+## 4. Compile-time string encryption — defeating `strings`, not memory
+
+`obfstr.hpp` uses a C++ `constexpr` constructor to XOR each character at
+**compile time**. Because the transformation happens during compilation, the
+plaintext literal is never emitted into the `.rodata` section — only the XORed
+bytes are. That is why `strings mybinary | grep api.example.com` returns nothing
+(verified in this repo: zero hits).
+
+**Mechanism boundary:** the key is a compile-time constant embedded in the
+binary, and decryption happens at runtime into a stack buffer. So the protection
+holds only against *static* extraction. An attacker who sets a breakpoint right
+after `decrypt()` reads the plaintext straight from the stack. The mitigation is
+**decrypt → use → `memset` wipe** in the tightest possible window, plus
+per-string keys so one recovered key doesn't unlock everything.
+
+---
+
+## 5. Control-flow flattening & opaque predicates (OLLVM)
+
+Decompilers reconstruct a function's control-flow graph (CFG) from its branch
+structure, then recover `if`/`while`/`for` from that graph. **Flattening**
+destroys the recoverable shape:
+
+- Every basic block is pulled into a single `switch` dispatched by a **state
+  variable**. The original fall-through/branch edges become `state = N; goto
+  dispatcher;`. The decompiler now sees one giant dispatcher loop instead of
+  nested conditionals, and the human-readable structure is gone.
+- **Opaque predicates** add branches whose outcome is known to the compiler but
+  not obvious to an analyzer (e.g. `(x*x) >= 0` is always true), inflating the
+  graph with dead edges.
+
+**Why it only raises cost:** the semantics are unchanged, so dynamic tracing and
+purpose-built deobfuscators (symbolic execution to collapse opaque predicates,
+state-variable recovery to unflatten) can reverse it — and an AI agent can be
+pointed at those tools. It buys time, not secrecy.
+
+---
+
+## 6. Electron: V8 bytecode and fuses
+
+### 6.1 bytenode / V8 bytecode
+V8 compiles JS to **Ignition bytecode** and can serialize that compiled form
+(`vm.Script` `cachedData`). `bytenode` ships the `.jsc` (bytecode) and discards
+the `.js`, so `asar` extraction yields bytecode, not source. **Boundary:** this
+is obfuscation, not encryption — V8 bytecode disassemblers exist, and the
+bytecode is version-locked to the exact V8 build you compiled with.
+
+### 6.2 Electron fuses — closing the "run as node" door
+An Electron binary is also a Node runtime. By default an attacker can set
+`ELECTRON_RUN_AS_NODE=1` (or pass `--inspect`) to launch your app as plain Node
+and dump every module from memory. The fuses `RunAsNode:false` and
+`EnableNodeCliInspectArguments:false` **compile these capabilities out of the
+binary**, so the dump path is gone. `EnableEmbeddedAsarIntegrityValidation`
+makes the loader verify the asar's header hash, and `OnlyLoadAppFromAsar`
+forbids loading code from outside the (hash-checked) archive.
+
+---
+
+## 7. Certificate pinning — defeating the MITM proxy (REA's mitmdump)
+
+A normal TLS client trusts any certificate that chains to a trusted CA. A MITM
+proxy (mitmproxy/mitmdump, which REA uses for network capture) installs its own
+CA on the device, then presents a freshly minted cert for `api.example.com`
+signed by that CA — the client validates it and the proxy sees plaintext.
+
+**Pinning** adds a second check: after normal chain validation, the client
+compares the server's **SubjectPublicKeyInfo (SPKI)** hash against a hash
+**baked into the app**. The proxy's substitute cert has a different public key,
+so its SPKI hash doesn't match the pin, and the connection is aborted — the
+capture yields TLS errors instead of plaintext. That is exactly the "turn
+plaintext into garbage" outcome in the REA mapping.
+
+**Boundary / why a backup pin:** if you pin a leaf cert and rotate it, the app
+breaks; so pin the SPKI (stable across renewals) and ship a **backup pin**. On a
+rooted device, a universal Frida script hooks the validation callback and
+returns "valid" regardless — which is why pinning must be paired with
+payload-level encryption + HMAC request signing so the body is useless even if
+the pin is stripped.
+
+---
+
+## 8. Android R8 / ConfuserEx — what "obfuscation" buys
+
+- **R8 (Android):** renames classes/methods to `a.a.a`, shrinks unused code, and
+  optimizes. It raises the cost of *reading* JADX output but leaves the logic
+  intact and fully recoverable. `repackageclasses ''` collapses the package tree
+  so the structure no longer telegraphs intent.
+- **ConfuserEx (.NET) anti-tamper:** encrypts method bodies at protect time and
+  decrypts them at runtime in the module constructor, which also checksums the
+  module; a patched assembly fails the checksum and the decryptor produces
+  garbage. **Boundary:** public unpackers (de4dot-family) and runtime dumping at
+  the moment of decryption defeat it — it is cost, not a vault.
+
+---
+
+## 9. The only durable layer — server-side authority + economics
+
+Every technique above is **advisory**: it runs on hardware the attacker
+controls, so it can be observed, patched, or lied to. The two defenses that do
+**not** depend on client trust:
+
+1. **Keep the decision on the server.** A license check that returns a
+   server-signed capability token (short-lived, scoped) cannot be NOP-ed,
+   because the client has nothing to NOP — the answer lives across the network.
+   Pair requests with **HMAC(body ‖ nonce ‖ timestamp)** so they can't be
+   forged or replayed, and encrypt sensitive fields end-to-end so a stripped pin
+   still yields ciphertext.
+2. **Remove the incentive.** If cracking the client grants nothing of value
+   (because the value is a server-rendered result, a SaaS feature, or
+   server-held data), the economic motive to reverse-engineer evaporates. This
+   is the strongest "anti-anti" of all: it makes REA's output *correct but
+   useless*.
+
+---
+
+## 10. Library-injection & Frida-port detection (v0.3.0)
+
+### 10.1 Loader-injection env vars — `ars_env_suspicious()`
+The dynamic loader honors environment variables that force an extra library to
+load before `main()`: `LD_PRELOAD` / `LD_AUDIT` (glibc) and
+`DYLD_INSERT_LIBRARIES` (macOS). That injected `.so`/`.dylib` can hook any
+symbol the moment the process starts — the cheapest instrumentation there is.
+The check simply reads those variables; if any is set and non-empty, the
+process was very likely launched with an injector. **Boundary:** an attacker who
+injects by other means (ptrace, a patched loader) leaves these unset, and the
+variables can be cleared after injection — so this is one signal among several.
+
+### 10.2 Frida default-port scan — `ars_frida_present()`
+Frida's agent, in its common server/gadget modes, listens on TCP **27042**
+(0x699A) and sometimes 27043. The detector parses `/proc/net/tcp` and
+`/proc/net/tcp6` for a socket in state `0A` (TCP_LISTEN) on those ports. This
+catches a Frida session that the `/proc/self/maps` string scan misses (e.g. an
+agent mapped under a renamed path). **Boundary:** Frida can be told to listen on
+a non-default port, which defeats the port scan — hence it runs *in addition to*
+the maps scan and the inline-hook prologue check, not instead of them.
+
+### 10.3 arm64 detour recognition — `ars_hooks_present()`
+On arm64 (Apple Silicon, most Android), an inline hook typically writes a
+literal-pool absolute jump — `LDR X16,#8` (`0x58000050`) then `BR X16`
+(`0xD61F0200`) followed by the 8-byte target — or a `B` immediate branch. The
+prologue check recognizes those encodings in addition to the x86-64 ones, so the
+same API works across both architectures.
+
+```
+
+`docs/REA-anti-anti.md`:
+
+```md
+# REA 대응 심층 분석 — 약점과 anti-anti 설계
+> "REA는 이렇게 분석한다 → 그 분석은 이런 산출물에 의존한다(= 약점) → 그래서 우리는 그 산출물을 각 단계에서 고갈시키는 anti-anti를 만들었다."
+
+본 문서는 `anti-reverse-shield`가 **왜 이렇게 설계됐는지**를 REA의 실제 동작 기준으로 설명합니다.
+개념 설명은 [`guide.md`](guide.md), 각 방어의 한계는 [`WEAKNESSES.md`](WEAKNESSES.md)를 함께 보세요.
+
+---
+
+## TL;DR
+
+REA는 **정적 추출 → 런타임 관찰 → AI 재구성**의 3단 파이프라인입니다. 각 단계는 특정 산출물에
+의존합니다: symbols·strings·metadata·source map(정적), attach 가능한 프로세스·복호화된
+트래픽(런타임), 그리고 그 둘을 재료로 한 evidence(AI 재구성). 결정적으로 REA는
+**"각 결론의 evidence와 limitations를 함께 보고"** 합니다.
+
+> **anti-anti의 목표 = REA 출력의 `limitations` 칸을 최대한 길게 만드는 것.**
+> 산출물을 각 단계에서 굶기면, AI가 아무리 똑똑해도 추론할 재료가 없습니다.
+> REA 출력 품질 = f(evidence quality). evidence를 열화시키면 REA가 열화됩니다.
+
+---
+
+## 0. REA 아키텍처 해부 (무엇을 상대하는가)
+
+- **형태:** 단일 **MCP 서버** + 범용 AI 코딩 에이전트 +
+  외부 RE 툴 오케스트레이션. `npx rea-agents setup`으로 MCP 등록 + 워크플로우 지침 설치.
+- **조사 루프:** 에이전트가 로컬 타깃 지정 → REA가 `inspect` + `trace` → findings(코드,
+  references, **unknowns**) 반환 → 에이전트가 설명·구현·테스트. HAR을 AgentEnv/Docker
+  환경으로 내보내 재현도 함.
+- **두 축:**
+  1. **정적 inspector** — 대부분의 바이너리/패키지 포맷. 타깃을 *실행하지 않고* 파일만 읽음.
+  2. **런타임 capture** — "사용자 권한으로 타깃을 **실행하거나 상호작용**." 웹/프로세스/안드로이드/캡처.
+- **핵심 성질:** evidence-based. **산출물이 없으면 결론도 없다.** 이게 REA의 구조적 약점이자 우리의 공략점.
+
+---
+
+## 1. REA가 각 타깃에서 노리는 "약점" (산출물 단위로 아주 자세히)
+
+REA는 마법이 아니라, 아래 산출물을 긁어모읍니다. 각 항목이 곧 **우리가 없애야 할 대상**입니다.
+
+### 1.1 네이티브 바이너리 — Hopper / Ghidra / IDA / Kuna (+ objdump, Rizin)
+- **긁는 것:** pseudocode, assembly, **strings, symbols**, calls, references.
+- **약점:** 심볼이 남으면 `verify_license`, `check_subscription` 같은 함수명이 그대로 노출 →
+  AI가 즉시 의미 부여. 평문 문자열(URL, 에러 메시지, 키 포맷)은 동작의 지도. 표준 CFG는
+  디컴파일러가 고수준 구조로 복원. imports/relocations로 어떤 API를 쓰는지 파악.
+
+### 1.2 ELF 레이아웃 — pwntools
+- **긁는 것:** sections, segments, **symbols, relocations**.
+- **약점:** 동적 심볼 테이블·PLT로 외부 호출 목록이 그대로. 진입점·초기화 구조 노출.
+
+### 1.3 언어별 built-in 정적 inspector — Go / Rust / IL2CPP / Godot PCK / BEAM / EVM / WASM 등
+- **Go(최악):** `pclntab`·`moduledata`·타입 메타데이터·문자열 테이블 때문에 **함수명과 타입이
+  거의 그대로 복원**. 컴파일 바이너리인데도 소스 구조가 보임.
+- **Rust:** 심볼 demangle + panic 문자열(파일/라인 경로 포함)로 모듈 구조 유추.
+- **IL2CPP:** `global-metadata.dat`가 있으면 Unity C# 메서드명·클래스 복원.
+- **WASM(WABT), EVM:** 텍스트 포맷으로 변환되어 제어흐름이 드러남.
+
+### 1.4 .NET 어셈블리 — metadata + CIL (정적만으로)
+- **긁는 것:** 메타데이터 테이블, CIL 명령, 네이티브 의존성.
+- **약점:** IL + 풍부한 메타데이터 = **거의 소스 수준 디컴파일**(dnSpy/ILSpy). 전 타깃 중 최약체.
+
+### 1.5 JavaScript / Electron — 엔진 없이 정적만으로
+- **긁는 것:** modules, imports, **source maps**, routes, IPC, native add-on 관계.
+- **약점:** `app.asar` 풀면 **평문 JS 전부**. source map이 배포에 섞이면 원본 복원.
+  라우트/IPC 채널이 그대로 보여 앱 구조가 통째로 노출. "정적만으로 충분"이 핵심 위험.
+
+### 1.6 Android APK — headless JADX / `inspect_apk_signature` / Apktool
+- **긁는 것:** manifest, classes, **디컴파일된 메서드**, 서명, 리소스 string table.
+- **약점:** JADX가 읽기 쉬운 Java로 복원. 서명 정보·권한·컴포넌트 노출. 문자열 리소스가 힌트.
+
+### 1.7 PyInstaller / Flutter
+- **PyInstaller:** CArchive 멤버 + 추출된 bytecode → `.pyc` → 소스 복원.
+- **Flutter:** Dart snapshot 해시·per-ABI digest로 버전/구성 식별.
+
+### 1.8 런타임 / 캡처 (타깃을 실제로 돌려서 관찰)
+- **웹:** Chrome 계열로 page structure, **scripts, network observations, screenshots**.
+- **네트워크 캡처:** HAR / Fiddler SAZ, Linux에서 **mitmdump**(mitmproxy) → **평문 트래픽**.
+  피닝이 없으면 API 구조·토큰·페이로드가 전부 노출.
+- **패킷:** TShark / capinfos.
+- **프로세스 행동:** native **PTY**로 터미널 출력·상호작용·종료·**파일시스템 관찰**.
+- **Android 기기:** **adb**로 패키지·프로세스·로그·덤프·스크린샷·전송.
+- **Linux 크래시:** pwntools + 선택적 **GDB/pwndbg**.
+- **SQLite:** 테이블·인덱스·뷰·트리거·행 전체.
+
+---
+
+## 2. REA의 진짜 레버리지 — AI 자동화가 바꾸는 것 / 못 바꾸는 것
+
+**바꾸는 것 (그래서 위험):**
+- 속도: Ghidra/JADX 출력의 cross-reference를 사람 대신 수 분 안에 연결.
+- 재구성: 저수준 디스어셈블 → 고수준 "이 함수는 라이선스를 검증한다" 서술로 승격.
+- 숙련도 장벽 제거: RE 비전문가도 에이전트에게 시키면 됨.
+- evidence 링크: 결론마다 근거 코드/참조를 붙여 신뢰도를 올림.
+
+**못 바꾸는 것 (그래서 공략 가능):**
+- **산출물 의존성은 그대로.** REA도 결국 Ghidra·JADX·dnSpy·mitmdump가 뱉은 것 **이상은 못 본다.**
+- 재료가 없으면 AI는 빈손. 심볼이 없으면 `sub_4011A0`만 보이고, 트래픽이 암호화면 바이트 쓰레기만 본다.
+- REA는 **limitations를 명시 보고**한다 → 우리가 산출물을 굶길수록 그 칸이 길어지고 결론은 "unknown"이 된다.
+
+> **결론:** AI 자동화는 "분석을 빠르고 쉽게" 만들 뿐, "없는 정보를 만들어내지" 못한다.
+> anti-anti는 바로 그 "없는 정보"를 의도적으로 만든다.
+
+---
+
+## 3. anti-anti 설계 — REA 파이프라인 **단계별 차단**
+
+### Stage 1 — 정적 추출 고갈 (Starve the static inspectors)
+REA의 1.1~1.7을 겨냥. 목표: 긁을 산출물 자체를 제거/변형.
+
+| 없앨 산출물 | 방법 (본 툴킷) | 무력화되는 REA 분석기 |
+|---|---|---|
+| symbols | `strip --strip-all`, `-fvisibility=hidden`; Go `-ldflags "-s -w" -trimpath`; Rust `strip=true` | Hopper/Ghidra/IDA, pwntools, Go/Rust inspector |
+| strings/constants | `ARS_OBF()` 컴파일타임 XOR (native/include/obfstr.hpp); garble `-literals` | strings 추출, 모든 디컴파일러의 상수 힌트 |
+| 표준 CFG | OLLVM/o-mvll control-flow flattening, VMProtect | 디컴파일러의 구조 복원 |
+| .NET IL/metadata | ConfuserEx `constants`+`ctrl flow`+`rename`+`anti ildasm`; **PublishAot**(IL 제거) | .NET inspector(1.4) |
+| JS source maps / 평문 | source map 배포 금지, `javascript-obfuscator`, **bytenode(.jsc)** | JS/Electron inspector(1.5) |
+| APK 가독 클래스 | R8 `repackageclasses ''` + 로그 제거, (상용) DexGuard 문자열 암호화 | JADX(1.6) |
+
+### Stage 2 — 런타임 관찰 차단 (Blind the capture)
+REA의 1.8을 겨냥. 목표: "실행해서 관찰"하는 경로를 교란/거부.
+
+| 막을 캡처 | 방법 (본 툴킷) | 무력화되는 REA 캡처 |
+|---|---|---|
+| 디버거 attach | `ars_is_debugged()` — ptrace/TracerPid, sysctl P_TRACED, IsDebuggerPresent+PEB | GDB/pwndbg, Linux 크래시 분석 |
+| 동적 instrumentation | `ars_frida_present()` — `/proc/self/maps` 스캔 (+ 네이티브 확장점) | Frida 기반 런타임 후킹 |
+| 네트워크 가로채기 | Android `network_security_config.xml` 핀셋 + OkHttp `CertificatePinner` | **mitmdump/HAR 캡처(핵심)** → 평문 대신 거부 |
+| node 덤프 | Electron fuses `RunAsNode:false`, `EnableNodeCliInspectArguments:false` | Electron 런타임 소스 덤프 |
+| 변조된 상태 분석 | `ars_self_file_hash()` + (권장)in-memory `.text` 해시 | 패치 후 재배포/재실행 |
+
+### Stage 3 — AI 재구성 열화 (Degrade the reconstruction)
+Stage 1·2가 성공하면 자동으로 따라오는 효과 + 추가 장치.
+
+- **unknowns 증가:** 심볼·문자열·CFG가 없으면 REA findings의 "unknown"이 급증, evidence가 비어 결론이 추측으로 전락.
+- **간접 반응으로 행동 관찰 교란:** 탐지 시 즉시 종료하지 말 것(그러면 체크 지점을 알려줌).
+  지연·상태 오염으로 PTY/프로세스 관찰에 **일관성 없는 신호**를 주입 → 재구성 난이도↑.
+- **핵심 로직 서버 이전(최강):** REA가 볼 수 있는 건 네트워크 입출력뿐. 로직은 서버 너머라
+  정적으로도 런타임으로도 재구성 불가. 클라이언트 체크 결과를 서버가 신뢰하지 않게 설계.
+
+---
+
+## 4. 종합 매핑 — REA 분석기 → 약점 → 우리 모듈 → REA의 재시도 → 잔여 강화
+
+| REA 분석기 | 노리는 약점 | 우리 모듈/설정 | REA의 우회 재시도 | 잔여 강화 |
+|---|---|---|---|---|
+| Ghidra/IDA (native) | symbols·strings·CFG | strip + `ARS_OBF` + OLLVM | AI 디옵스큐에이션, 디컴파일 | VM 패커, 상수 분산 |
+| pwntools (ELF) | symbols·relocations | strip, visibility hidden | 동적 심볼만으로 유추 | import 간접화(dlopen) |
+| Go inspector | pclntab·type meta | `garble -literals -tiny`, `-trimpath` | garble 패턴 복원 연구 | 버전 갱신, 서버 로직 |
+| .NET inspector | IL·metadata | ConfuserEx + **PublishAot** | de4dot 계열 언패커 | 네이티브 DLL 분리 |
+| JS/Electron inspector | asar·source map·IPC | obfuscator + **bytenode** + source map 제거 | .jsc 디스어셈블, de4js | 핵심 로직 WASM/서버 |
+| JADX (APK) | 디컴파일 클래스 | R8 repackage + 네이티브 분리 | smali 패치, Frida | 네이티브 JNI 체크 |
+| mitmdump/HAR (network) | 미피닝 TLS | **cert pinning** (xml + OkHttp) | 루팅+universal unpinning | 페이로드 2차 암호화 + HMAC 서명 |
+| GDB/pwndbg (crash/runtime) | attach 가능 | `ars_is_debugged()` 분산 | ScyllaHide, 체크 패치 | 다중 벡터 + in-memory 해시 |
+| Frida (instrumentation) | 후킹 가능 | `ars_frida_present()` | gadget 리네임, maps 위조 | PLT/GOT 체크섬, libc 훅 탐지 |
+| PTY/process 관찰 | 행동 노출 | 간접 반응 + 서버 종속 | 장시간 관찰 | 민감 동작을 서버로 |
+
+---
+
+## 5. 한계 — REA가 여전히 이기는 지점 (정직하게)
+
+anti-anti는 **"REA를 불가능하게"가 아니라 "REA를 비싸고 불확실하게"** 만듭니다. 다음은 그대로 둡니다:
+- **메모리 덤프:** 복호화된 문자열·키는 결국 메모리에 뜸 → 모든 정적 은닉 무력.
+- **boolean 분기 패치:** 모든 탐지 체크는 한 줄 NOP으로 제거 가능.
+- **루팅 기기 universal SSL unpinning:** Frida 스크립트 하나로 피닝 통째 무력화.
+- **공개 디옵스큐에이터 + AI 디옵스큐에이션:** de4dot, OLLVM 디플래트너, de4js 등.
+
+→ 그래서 **최종 방어선은 (1) 서버 측 로직/검증, (2) 경제성(크랙해도 이득 없게)** 입니다. 자세히는 [`WEAKNESSES.md`](WEAKNESSES.md).
+
+---
+
+## 6. REA 상대 배포 체크리스트
+
+- [ ] 심볼·디버그 정보·source map·`.pdb`/`.dSYM`를 배포본에서 제거 → 정적 inspector 굶김
+- [ ] 문자열/상수 암호화(`ARS_OBF`, garble `-literals`) → strings/상수 힌트 제거
+- [ ] CFG 난독화(OLLVM) 또는 상용 패커 → 디컴파일 구조 복원 방해
+- [ ] .NET은 PublishAot 또는 ConfuserEx(constants+ctrl flow) → IL 노출 최소화
+- [ ] Electron: source map 제거 → obfuscate → **bytenode** → **fuses(RunAsNode off)**
+- [ ] Android: R8 + 네이티브 JNI 체크 + **cert pinning(백업 핀 포함)**
+- [ ] 안티 디버그/Frida 탐지를 **여러 지점에 분산**, 탐지 시 **지연·오염**(즉시 종료 금지)
+- [ ] 자가 무결성 해시(디스크) + (권장) in-memory `.text` 해시
+- [ ] **핵심 로직·검증·비밀을 서버로** → REA가 볼 수 있는 건 입출력뿐
+- [ ] 네트워크 페이로드 2차 암호화 + HMAC 서명 → 피닝 뚫려도 본문 무의미
+
+```
+
+`docs/UPDATING.md`:
+
+```md
+# Getting and updating the native SDK
+
+Every [release](https://github.com/jongsu-king/anti-reverse-shield/releases/latest)
+carries one archive per platform plus `SHA256SUMS.txt`:
+
+| Platform | Archive |
+|---|---|
+| Linux x86-64 (glibc 2.35+) | `anti-reverse-shield-sdk-<version>-linux-x86_64.tar.gz` |
+| Linux ARM64 (glibc 2.35+) | `anti-reverse-shield-sdk-<version>-linux-arm64.tar.gz` |
+| macOS 11+ Apple silicon | `anti-reverse-shield-sdk-<version>-macos-arm64.tar.gz` |
+| macOS 11+ Intel | `anti-reverse-shield-sdk-<version>-macos-x86_64.tar.gz` |
+| Windows x64 (MSVC) | `anti-reverse-shield-sdk-<version>-windows-x64.zip` |
+
+Layout of an archive:
+
+```
+anti-reverse-shield-sdk-<version>-<platform>/
+├── include/shield.h, include/obfstr.hpp
+├── lib/libars_shield.a        (ars_shield.lib on Windows)
+├── lib/cmake/ars_shield/      CMake package: find_package(ars_shield) -> ars::shield
+├── bin/ars_demo               runnable example
+├── VERSION, LICENSE, README.md, NATIVE.md
+```
+
+## Using it from CMake
+
+```cmake
+find_package(ars_shield 0.3 REQUIRED)            # -DCMAKE_PREFIX_PATH=third_party/anti-reverse-shield
+target_link_libraries(my_app PRIVATE ars::shield)
+```
+
+Without CMake: add `include/` to the include path and link `lib/libars_shield.a`
+(plus `-ldl` on Linux). A complete consumer is in `native/examples/consumer/`.
+
+## Updating a vendored copy
+
+```bash
+scripts/update-sdk.sh                         # Linux / macOS
+scripts/update-sdk.sh --check                 # exit 10 if a newer release exists
+scripts/update-sdk.sh --dir vendor/ars        # another folder
+```
+
+```powershell
+scripts\update-sdk.ps1                        # Windows
+scripts\update-sdk.ps1 -Check
+```
+
+The script asks the GitHub API for the latest release (one anonymous request),
+downloads the archive for the current platform, compares its SHA-256 with the
+release's `SHA256SUMS.txt` - on a mismatch nothing is changed - and replaces the
+folder, writing the version to `VERSION`. Copy the script into your own project
+(it has no dependencies besides `curl`, `tar` and `sha256sum`/`shasum`).
+
+## Automatic update pull requests
+
+To be told about new versions without checking by hand, add this workflow to
+**your** repository (`.github/workflows/update-ars-shield.yml`). Once a week it
+updates the vendored SDK and, if anything changed, opens a pull request, so your
+tests run before the new version reaches a build:
+
+```yaml
+name: Update anti-reverse-shield
+on:
+  schedule: [{ cron: "0 3 * * 1" }]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Update the vendored SDK
+        run: |
+          curl -fsSL -o /tmp/update-sdk.sh \
+            https://raw.githubusercontent.com/jongsu-king/anti-reverse-shield/master/scripts/update-sdk.sh
+          sh /tmp/update-sdk.sh --dir third_party/anti-reverse-shield
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet && exit 0
+          V=$(cat third_party/anti-reverse-shield/VERSION)
+          git switch -c "ars-shield-$V"
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+            commit -am "anti-reverse-shield $V"
+          git push -u origin "ars-shield-$V"
+          gh pr create --fill
+```
+
+The Linux x86-64 archive is what the workflow vendors; build machines for other
+platforms run the script themselves (or vendor several archives side by side).
+
+## Why there is no in-app updater
+
+The library is linked into **your** program. A protection layer that fetched and
+loaded code at run time would itself be something an attacker could redirect, so
+updates are a build-time step: update the vendored SDK, test, ship your next build.
+The Android, Electron, .NET and server modules are source files - update them with
+`git pull` (or a git submodule) in the same way.
+
+```
+
+`docs/WEAKNESSES.md`:
+
+```md
+# 약점 · 우회 방법 · 한계 (Known weaknesses & bypasses)
+
+이 저장소의 모든 클라이언트 측 방어는 **숙련된 분석가 앞에서는 결국 뚫립니다.**
+AI 자동화 도구(REA 류)는 이 한계를 바꾸지 못하지만, 뚫는 데 걸리는 *시간과 숙련도*를
+크게 낮춥니다. 아래는 각 기법이 정확히 어떻게 무력화되는지와, 그럼에도 남는 가치입니다.
+현실적인 기대치를 갖고 레이어를 겹치세요.
+
+## 공통 진실 (먼저 읽기)
+- **메모리 덤프 앞에서 문자열/상수 은닉은 전부 무의미.** 복호화된 평문은 결국 메모리에 뜬다.
+- **결과가 boolean 분기인 모든 체크는 패치 가능.** `if (detected)` 한 줄을 NOP 하면 끝.
+- **단일 지점 체크는 즉사.** 한 함수에 몰린 검사는 브레이크포인트 한 번에 발각·제거된다.
+- **유일하게 내구성 있는 보호는 세 가지뿐:** (1) 비밀·핵심 로직을 서버에 두기, (2) 크랙의
+  경제적 이득을 없애기(SaaS·서버 검증 라이선스), (3) 잦은 업데이트로 크랙을 무효화.
+
+---
+
+## 네이티브 (C/C++)
+
+| 기법 | 우회 방법 | 남는 가치 |
+|------|-----------|-----------|
+| ptrace self-trace / TracerPid | 체크 분기 패치, `LD_PRELOAD`로 `ptrace`/`fopen` 후킹해 `/proc` 위조 | 자동 디버거 attach를 한 번 걸러줌 |
+| IsDebuggerPresent / PEB | ScyllaHide 등으로 모든 표준 체크 무력화, PEB 플래그 패치, 하드웨어 BP는 플래그 미설정 | 초보적 디버깅만 차단 |
+| Frida `/proc/self/maps` 스캔 | gadget 리네임, `fopen`/`read` 후킹으로 maps 필터링, embedded 모드, anti-anti-frida 스크립트 | 기본 Frida 세션 탐지 |
+| 실행파일 자가 해시 | **메모리 패치는 탐지 못 함**(디스크 원본 그대로), 해시 함수 자체를 후킹해 기대값 반환, 비교 분기 패치 | 디스크 변조·재배포 탐지 |
+| 컴파일타임 XOR 문자열 | 복호화 직후 BP 걸고 메모리에서 평문 読取, XOR 키가 바이너리에 존재 | `strings`/정적 grep만 차단 (런타임 무력) |
+| strip / OLLVM 난독화 | 디컴파일러+AI가 구조 복원, OLLVM 전용 디옵스큐에이터 존재, VMProtect도 전문가가 분석 | 읽는 비용 대폭 상승 |
+
+**핵심 약점:** 자가 해시는 *디스크*만 본다. 실행 중 메모리 `.text` 패치는 못 잡는다 →
+in-memory 해시를 병행해야 하고, 그마저 해시 함수 후킹으로 뚫린다.
+
+---
+
+## Electron / JavaScript
+
+| 기법 | 우회 방법 | 남는 가치 |
+|------|-----------|-----------|
+| bytenode (V8 바이트코드) | V8 바이트코드 디스어셈블러·디컴파일러 존재, `Module`/`vm` 후킹으로 소스 덤프, V8 버전 고정 취약 | 평문 소스 즉시 노출은 방지 |
+| javascript-obfuscator | de4js 등 디옵스큐에이터+AST 도구로 대부분 복원, `selfDefending`/`debugProtection`만 제거 가능 | 캐주얼 분석 지연 |
+| Electron fuses | `asar`는 정적으로 여전히 추출됨, fuses는 run-as-node 경로만 차단, 구버전/패치된 Electron으로 우회 | node 덤프 공격 차단 |
+| devtools 타이밍 가드 | 렌더러 JS에서 체크 한 줄 삭제, 원격 디버깅, 그냥 `debugger` 제거 | 비개발자 차단 수준 |
+
+**핵심 약점:** Electron은 구조상 최약체. `asar` 추출은 못 막고, bytenode도 "난독화"지
+"암호화"가 아니다. 비밀은 절대 두지 말 것.
+
+---
+
+## Android
+
+| 기법 | 우회 방법 | 남는 가치 |
+|------|-----------|-----------|
+| Kotlin 디버거/루트/에뮬 탐지 | smali 패치, Frida 후킹으로 `false` 반환, Magisk Hide/Zygisk DenyList로 루트 은폐, `Build` 속성 위조 | 기본 환경 1차 필터 |
+| 서명(재패키징) 검증 | 체크를 patch 하거나 `PackageManager` 후킹, Java에만 있으면 즉시 제거 | 단순 재서명 탐지 |
+| Network Security Config 피닝 | 루팅+Frida universal SSL unpinning, objection, Magisk 모듈, APK 내 config 패치, Magisk로 사용자 CA 주입 | 비루팅 기기 MITM 차단 |
+| R8 난독화 | 이름만 바뀜, JADX가 읽기 쉬운 코드로 복원 | 심볼 가독성만 저하 |
+
+**핵심 약점:** 루팅된 기기에서는 Frida universal unpinning 스크립트 하나로 피닝이 통째로
+무력화된다. Kotlin 레벨 체크는 Frida 스크립트가 가장 먼저 노리는 표적.
+
+---
+
+## .NET (C#)
+
+| 기법 | 우회 방법 | 남는 가치 |
+|------|-----------|-----------|
+| `Debugger.IsAttached` | dnSpy로 한 줄 패치, 후킹 | 초보 디버깅 차단 |
+| 어셈블리 자가 해시 | 메모리 패치 미탐지, single-file/AOT에서 `Location` 공백, 해시 후킹 | 디스크 변조 탐지 |
+| ConfuserEx | 공개 디옵스큐에이터/언패커 존재(de4dot 계열), anti-tamper 돌파 사례 다수 | 비용 상승, 비밀 보호는 아님 |
+
+**핵심 약점:** .NET IL은 전 플랫폼 중 가장 쉽게 디컴파일된다. 중요 로직은 네이티브 DLL로
+빼거나(P/Invoke), 서버로 옮기거나, NativeAOT로 IL 자체를 없애야 한다.
+
+---
+
+## 그래서 어떻게 설계해야 하나
+1. 이 도구들은 **"시간 벌기 + 자동화 공격 차단"** 용도. 비밀 저장소가 아니다.
+2. 반드시 **서버 측 검증**과 함께 쓴다. 클라이언트 체크 결과를 서버가 신뢰하면 안 된다.
+3. 체크는 **분산 + 간접 반응**(지연·상태 오염)으로. 즉시 종료는 체크 위치를 알려주는 꼴.
+4. **경제성**이 최종 방어선: 크랙해도 얻을 게 없게 만들면(서버 종속) 공격 동기가 사라진다.
+
+```
+
+`docs/guide.md`:
+
+```md
+# Anti-Reverse-Engineering 종합 방어 가이드
+> REA(Reverse Engineer Anything) 류의 AI 자동 분석 도구에 대응하는 레이어드 디펜스
+
+작성일: 2026-11-04
+
+---
+
+## 0. 먼저 알아야 할 현실 (중요)
+
+1. **완벽한 방어는 없다.** 클라이언트에서 실행되는 코드는 메모리에 올라가는 순간 분석 가능합니다. 목표는 *불가능*이 아니라 *분석 비용을 포기할 만큼 높이는 것*입니다.
+2. **진짜 보안 경계는 서버다.** 라이선스 검증, 결제 로직, API 키, 핵심 알고리즘은 가능한 한 **서버로 옮기세요.** 클라이언트 난독화는 "보조 방어선"이지 "경계"가 아닙니다.
+3. **REA는 새로운 공격이 아니다.** Ghidra/IDA(정적) + Frida(동적) + mitmproxy(네트워크)를 AI로 자동화한 것입니다. 그래서 방어도 수십 년 된 안티 리버싱 기법 그대로입니다. 단, AI 자동화로 **진입 장벽이 낮아졌으므로** 정적+동적+무결성을 **동시에** 걸어야 효과가 있습니다.
+4. **한 겹만 막으면 뚫린다.** 정적 난독화만 하면 런타임 캡처로, 안티 디버그만 하면 정적 패치로 우회됩니다. 반드시 조합하세요.
+
+---
+
+## 1. REA 분석 기능 → 방어 매핑
+
+| REA가 하는 것 | 사용 도구(예) | 대응 방어 |
+|---|---|---|
+| 네이티브 바이너리 디스어셈블 | Ghidra, IDA, Hopper | 심볼 스트립, 난독화(CFF/opaque predicate), 패킹, 안티 디스어셈블 |
+| 문자열/상수 추출 | strings, 디컴파일러 | 문자열 컴파일타임 암호화 |
+| .NET/IL 디컴파일 | dnSpy, ILSpy | ConfuserEx 난독화 + anti-tamper |
+| Electron/JS 소스 추출 | asar extract | V8 바이트코드 컴파일, asar 무결성, JS 난독화 |
+| APK dex 디컴파일 | JADX, apktool | R8/ProGuard, DexGuard류, 네이티브 분리 |
+| 런타임 후킹/트레이스 | Frida, ptrace, gdb | 안티 디버그, Frida 탐지, 무결성 자가검증 |
+| 네트워크 캡처 | mitmproxy, Wireshark | TLS + certificate pinning + 페이로드 암호화 |
+| VM/에뮬레이터 자동 실행 | QEMU, Android emulator | VM/에뮬레이터 탐지 |
+
+---
+
+## 2. 레이어드 디펜스 4계층
+
+```
+┌─────────────────────────────────────────────┐
+│ L4. 네트워크   TLS + cert pinning + E2E 암호화   │
+├─────────────────────────────────────────────┤
+│ L3. 무결성     자가 체크섬 / 서명 검증 / 탬퍼 탐지 │
+├─────────────────────────────────────────────┤
+│ L2. 동적 방어  안티 디버그 / Frida·VM 탐지       │
+├─────────────────────────────────────────────┤
+│ L1. 정적 방어  난독화 / 문자열 암호화 / 심볼 스트립 │
+└─────────────────────────────────────────────┘
+          ↑ 가장 중요: 핵심 로직은 서버로
+```
+
+
+---
+
+## 3. 플랫폼별 실전 코드
+
+### 3.1 네이티브 바이너리 (C/C++/Rust/Go)
+
+#### (a) 안티 디버그 — 크로스 플랫폼
+```c
+// antidebug.c  — 디버거 attach 탐지
+#include <stdbool.h>
+
+#if defined(_WIN32)
+  #include <windows.h>
+  bool is_debugged(void) {
+      if (IsDebuggerPresent()) return true;
+      BOOL remote = FALSE;
+      CheckRemoteDebuggerPresent(GetCurrentProcess(), &remote);
+      if (remote) return true;
+      // PEB->BeingDebugged 직접 확인 (IsDebuggerPresent 후킹 우회)
+      #ifdef _M_X64
+        PBYTE peb = (PBYTE)__readgsqword(0x60);
+      #else
+        PBYTE peb = (PBYTE)__readfsdword(0x30);
+      #endif
+      return peb[2] != 0;
+  }
+
+#elif defined(__APPLE__)
+  #include <sys/sysctl.h>
+  #include <unistd.h>
+  bool is_debugged(void) {
+      struct kinfo_proc info; size_t size = sizeof(info);
+      int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid() };
+      if (sysctl(mib, 4, &info, &size, NULL, 0) != 0) return false;
+      return (info.kp_proc.p_flag & P_TRACED) != 0;  // 디버거가 붙으면 set
+  }
+
+#else // Linux
+  #include <sys/ptrace.h>
+  #include <stdio.h>
+  #include <string.h>
+  bool is_debugged(void) {
+      // 자기 자신을 trace 시도: 이미 디버거가 붙어있으면 실패(-1)
+      if (ptrace(PTRACE_TRACEME, 0, 0, 0) == -1) return true;
+      ptrace(PTRACE_DETACH, 0, 0, 0);
+      // /proc/self/status 의 TracerPid 확인 (gdb/strace 탐지)
+      FILE *f = fopen("/proc/self/status", "r");
+      if (!f) return false;
+      char line[256]; bool traced = false;
+      while (fgets(line, sizeof line, f)) {
+          if (strncmp(line, "TracerPid:", 10) == 0) {
+              traced = (atoi(line + 10) != 0); break;
+          }
+      }
+      fclose(f);
+      return traced;
+  }
+#endif
+```
+> 팁: 탐지되면 *즉시 종료하지 말고* 몇 초/몇 분 뒤에 엉뚱한 값을 리턴하거나 조용히 crash 하세요. 즉시 종료는 분석가에게 "여기가 체크 지점"이라고 알려주는 꼴입니다.
+
+#### (b) Frida / 런타임 후킹 탐지 (Linux/Android 공통 아이디어)
+```c
+// frida_detect.c
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
+
+bool frida_present(void) {
+    // 1) 메모리 맵에서 frida 흔적
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (f) {
+        char line[512];
+        while (fgets(line, sizeof line, f)) {
+            if (strstr(line, "frida") || strstr(line, "gum-js") ||
+                strstr(line, "gadget")) { fclose(f); return true; }
+        }
+        fclose(f);
+    }
+    // 2) Frida 기본 포트(27042/27043) listen 여부는 /proc/net/tcp 파싱으로 추가 가능
+    return false;
+}
+```
+
+#### (c) 문자열 컴파일타임 암호화 (C++)
+```cpp
+// obfstr.hpp  — 평문 문자열을 바이너리에 남기지 않음 (strings로 안 보임)
+#include <array>
+#include <cstddef>
+
+template <std::size_t N>
+struct XorStr {
+    std::array<char, N> data{};
+    static constexpr char KEY = 0x5A;
+    constexpr XorStr(const char (&s)[N]) {
+        for (std::size_t i = 0; i < N; ++i) data[i] = s[i] ^ KEY;
+    }
+    // 사용 직전에만 복호화 (쓰고 나면 즉시 덮어쓰기 권장)
+    const char* get(char* buf) const {
+        for (std::size_t i = 0; i < N; ++i) buf[i] = data[i] ^ KEY;
+        return buf;
+    }
+};
+#define OBF(s) XorStr<sizeof(s)>(s)
+
+// 사용:
+//   char buf[32];
+//   const char* url = OBF("https://api.example.com/license").get(buf);
+//   ... 사용 후 ...
+//   memset(buf, 0, sizeof buf);
+```
+
+#### (d) 코드 섹션 무결성 자가검증
+```c
+// integrity.c — .text 영역 체크섬으로 패치 탐지
+#include <stdint.h>
+extern char __text_start[], __text_end[];  // 링커 심볼(플랫폼별 조정)
+
+uint32_t crc_text(void) {
+    uint32_t h = 2166136261u;               // FNV-1a
+    for (char *p = __text_start; p < __text_end; ++p) {
+        h ^= (uint8_t)*p; h *= 16777619u;
+    }
+    return h;
+}
+// 빌드 후 기대값을 구워넣고, 실행 중 주기적으로 비교.
+// 다르면 → crack/패치됨. (단, 기대값 비교 지점도 난독화/분산시킬 것)
+```
+
+#### (e) 빌드 레벨 난독화 (가장 효율 좋음)
+- **OLLVM / o-mvll**: LLVM 패스로 control-flow flattening, bogus control flow, instruction substitution. 소스 수정 없이 컴파일 플래그로 적용.
+- **Tigress** (C 소스 변환), **VMProtect / Themida** (상용 패커 + 가상화).
+- 공통 플래그: `strip`, `-fvisibility=hidden`, 심볼/디버그 정보 제거.
+```bash
+# 심볼·디버그 정보 제거 (Linux)
+strip --strip-all mybinary
+# 섹션 이름까지 제거
+strip -R .comment -R .note mybinary
+```
+
+#### (f) Go / Rust 특이사항
+```bash
+# Go: 심볼·디버그 제거 + 경로 정보 제거 (-trimpath)
+go build -trimpath -ldflags="-s -w" -o app .
+# 추가 난독화: garble (github.com/burrowers/garble)
+garble -literals -tiny build -o app .
+```
+```toml
+# Rust: Cargo.toml 릴리스 프로파일
+[profile.release]
+strip = true          # 심볼 제거
+lto = true            # 함수 경계 흐리기
+codegen-units = 1
+panic = "abort"       # unwind 테이블/문자열 축소
+opt-level = "z"
+```
+> Go 바이너리는 런타임 메타데이터가 많아 REA가 특히 잘 분석합니다. `garble -literals`로 문자열까지 암호화하세요.
+
+
+### 3.2 Electron / JavaScript / 웹 앱
+
+> Electron 앱은 REA가 `asar` 하나만 풀면 전체 JS 소스가 그대로 나옵니다. 가장 취약한 축이니 반드시 다단계로 막으세요.
+
+#### (a) V8 바이트코드로 컴파일 (소스 자체를 숨김)
+```bash
+npm install --save-dev bytenode
+```
+```js
+// build-bytecode.js
+const bytenode = require('bytenode');
+const fs = require('fs');
+// main 로직을 .jsc(V8 바이트코드)로 컴파일 → 평문 JS가 배포본에 없음
+bytenode.compileFile({
+  filename: './dist/core.js',
+  output:   './dist/core.jsc',
+  compileAsModule: true,
+});
+fs.unlinkSync('./dist/core.js'); // 원본 삭제
+```
+```js
+// 런타임 로드
+require('bytenode');
+const core = require('./dist/core.jsc');
+```
+> 주의: bytenode는 V8 버전에 묶입니다. 빌드 때 Electron이 쓰는 node 버전으로 컴파일하세요. 디컴파일이 아예 불가능한 건 아니지만 비용이 크게 올라갑니다.
+
+#### (b) 소스 난독화 (바이트코드 전/보조)
+```bash
+npm install --save-dev javascript-obfuscator
+```
+```js
+// obfuscate.config.js
+module.exports = {
+  compact: true,
+  controlFlowFlattening: true,
+  controlFlowFlatteningThreshold: 0.75,
+  deadCodeInjection: true,
+  stringArray: true,
+  stringArrayEncoding: ['rc4'],
+  stringArrayThreshold: 1,
+  splitStrings: true,
+  selfDefending: true,          // 포맷팅/디버깅 시 코드 깨짐
+  debugProtection: true,        // devtools 열면 무한 debugger
+  disableConsoleOutput: true,
+};
+```
+
+#### (c) asar 무결성 + Electron Fuses (탬퍼 방지)
+```bash
+npm install --save-dev @electron/fuses
+```
+```js
+// fuses.js — 빌드 후 실행
+const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses');
+flipFuses(require('electron'), {
+  version: FuseVersion.V1,
+  [FuseV1Options.RunAsNode]: false,                         // ELECTRON_RUN_AS_NODE 차단
+  [FuseV1Options.EnableNodeCliInspectArguments]: false,     // --inspect 디버깅 차단
+  [FuseV1Options.EnableEmbeddedAsarIntegrityValidation]: true, // asar 변조 탐지
+  [FuseV1Options.OnlyLoadAppFromAsar]: true,                // asar 밖 코드 로드 금지
+});
+```
+> `RunAsNode`/`inspect`를 끄는 게 핵심입니다. 안 끄면 공격자가 앱을 node로 띄워서 내부를 전부 덤프할 수 있습니다.
+
+#### (d) DevTools / 디버거 탐지 (런타임)
+```js
+// devtools-guard.js
+setInterval(() => {
+  const t0 = performance.now();
+  // 열린 devtools에서는 debugger가 멈춤 → 시간 차로 탐지
+  debugger;  // eslint-disable-line no-debugger
+  if (performance.now() - t0 > 100) {
+    // devtools 열림: 조용히 상태 오염 or 종료
+    document.body.innerHTML = '';
+    if (window.require) require('electron').app?.quit?.();
+  }
+}, 1000 + Math.random() * 500);
+```
+
+#### (e) 웹 프런트엔드 공통
+- 소스맵 **배포 금지** (`devtool: false` 또는 `hidden-source-map`을 외부에 올리지 않기).
+- API 응답에 민감 로직/전체 데이터를 내려주지 말고 **필요한 것만** 서버에서 가공.
+- WASM으로 핵심 로직 이전(완전하진 않지만 JS보다 분석 비용↑).
+
+
+### 3.3 Android (APK)
+
+#### (a) R8 / ProGuard 난독화 (기본)
+```gradle
+// app/build.gradle
+android {
+  buildTypes {
+    release {
+      minifyEnabled true
+      shrinkResources true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro'
+    }
+  }
+}
+```
+```proguard
+# proguard-rules.pro
+-repackageclasses ''         # 모든 클래스를 한 패키지로 (구조 파악 방해)
+-allowaccessmodification
+-overloadaggressively
+-optimizationpasses 5
+# 로그 완전 제거
+-assumenosideeffects class android.util.Log { public static *** d(...); public static *** v(...); }
+```
+> 무료 R8은 이름 난독화 수준입니다. 문자열 암호화·제어흐름 난독화까지 원하면 상용(DexGuard) 또는 네이티브 분리를 병행하세요.
+
+#### (b) 디버거 / 루트 / 에뮬레이터 / Frida 탐지
+```kotlin
+// SecurityChecks.kt
+import android.os.Debug
+import java.io.File
+
+object SecurityChecks {
+    fun isDebuggerAttached() =
+        Debug.isDebuggerConnected() || Debug.waitingForDebugger()
+
+    fun isRooted(): Boolean {
+        val paths = listOf(
+            "/system/bin/su", "/system/xbin/su", "/sbin/su",
+            "/system/app/Superuser.apk", "/data/local/su"
+        )
+        if (paths.any { File(it).exists() }) return true
+        // 빌드 태그
+        return android.os.Build.TAGS?.contains("test-keys") == true
+    }
+
+    fun isEmulator(): Boolean {
+        val b = android.os.Build
+        return (b.FINGERPRINT.contains("generic") || b.MODEL.contains("Emulator")
+             || b.MODEL.contains("sdk") || b.MANUFACTURER.contains("Genymotion")
+             || b.PRODUCT.contains("sdk_gphone") || b.HARDWARE.contains("goldfish")
+             || b.HARDWARE.contains("ranchu"))
+    }
+
+    fun isFridaPresent(): Boolean {
+        // 메모리 맵에서 frida 흔적
+        runCatching {
+            File("/proc/self/maps").readLines().forEach {
+                if (it.contains("frida") || it.contains("gum-js") ||
+                    it.contains("gadget")) return true
+            }
+        }
+        // 기본 포트 27042 연결 시도도 추가 가능
+        return false
+    }
+}
+```
+> 이런 Kotlin/Java 체크는 **그 자체가 쉽게 패치**됩니다. 진짜 중요한 체크는 **네이티브(.so, C/C++)** 에 넣고, JNI로 결과를 섞어 쓰세요. 섹션 3.1의 네이티브 안티 디버그/Frida 탐지 코드를 NDK로 빌드해서 넣으면 됩니다.
+
+#### (c) APK 서명·무결성 검증
+```kotlin
+// 설치된 APK의 서명 해시가 "내 서명"과 같은지 확인 (재패키징 탐지)
+fun verifySignature(ctx: android.content.Context, expectedSha256: String): Boolean {
+    val pm = ctx.packageManager
+    val sigs = pm.getPackageInfo(ctx.packageName,
+        android.content.pm.PackageManager.GET_SIGNATURES).signatures
+    val md = java.security.MessageDigest.getInstance("SHA-256")
+    val hash = md.digest(sigs!![0].toByteArray())
+        .joinToString("") { "%02x".format(it) }
+    return hash == expectedSha256
+}
+```
+
+#### (d) 네트워크: SSL/TLS 피닝 (mitmproxy 차단)
+```xml
+<!-- res/xml/network_security_config.xml : 평문 금지 + 핀 고정 -->
+<network-security-config>
+  <domain-config cleartextTrafficPermitted="false">
+    <domain includeSubdomains="true">api.example.com</domain>
+    <pin-set>
+      <pin digest="SHA-256">BASE64_OF_LEAF_OR_INTERMEDIATE_SPKI==</pin>
+      <pin digest="SHA-256">BACKUP_PIN_IN_CASE_OF_ROTATION==</pin>
+    </pin-set>
+  </domain-config>
+</network-security-config>
+```
+```kotlin
+// OkHttp 에서 코드로도 피닝 (백업)
+val pinner = okhttp3.CertificatePinner.Builder()
+    .add("api.example.com", "sha256/BASE64_SPKI==")
+    .build()
+val client = okhttp3.OkHttpClient.Builder().certificatePinner(pinner).build()
+```
+
+### 3.4 .NET 애플리케이션 (C#)
+
+#### (a) 난독화 — ConfuserEx (오픈소스)
+적용 권장 프로텍션:
+- `rename` (심볼 난독화), `ctrl flow` (제어흐름 난독화)
+- `constants` (문자열/상수 암호화), `resources` (리소스 암호화)
+- `anti ildasm`, `anti tamper`, `anti debug`
+```xml
+<!-- confuser.crproj -->
+<project outputDir="./out" baseDir="." xmlns="http://confuser.codeplex.com">
+  <module path="MyApp.exe">
+    <rule pattern="true" preset="aggressive">
+      <protection id="anti debug" />
+      <protection id="anti tamper" />
+      <protection id="constants" />
+      <protection id="ctrl flow" />
+      <protection id="rename" />
+    </rule>
+  </module>
+</project>
+```
+> dnSpy로 바로 복원되는 걸 막으려면 `anti tamper`+`constants`가 핵심입니다. rename만으로는 로직이 그대로 보입니다.
+
+#### (b) 런타임 안티 디버그 (코드 레벨 보강)
+```csharp
+// SecurityGuard.cs
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+static class SecurityGuard {
+    [DllImport("kernel32.dll")]
+    static extern bool CheckRemoteDebuggerPresent(System.IntPtr h, ref bool b);
+
+    public static bool IsDebugged() {
+        if (Debugger.IsAttached || Debugger.IsLogging()) return true;
+        bool remote = false;
+        CheckRemoteDebuggerPresent(Process.GetCurrentProcess().Handle, ref remote);
+        return remote;
+    }
+}
+```
+
+#### (c) 어셈블리 변조 탐지
+```csharp
+// 자기 어셈블리의 해시를 빌드 시 기록한 값과 비교
+using System.Security.Cryptography;
+static bool SelfIntact(string expectedSha256) {
+    var path = System.Reflection.Assembly.GetExecutingAssembly().Location;
+    using var sha = SHA256.Create();
+    using var fs  = System.IO.File.OpenRead(path);
+    var hex = System.BitConverter.ToString(sha.ComputeHash(fs))
+                 .Replace("-", "").ToLowerInvariant();
+    return hex == expectedSha256;
+}
+```
+> .NET은 IL이 그대로 노출되는 구조라 특히 약합니다. 핵심 로직은 **네이티브 DLL(C++)로 빼서** P/Invoke 하거나, **서버로 이전**하는 것이 가장 확실합니다. 또는 AOT 컴파일(`PublishAot`)로 IL 노출을 줄이세요.
+
+
+---
+
+## 4. 공통: 네트워크 보호 (REA의 트래픽 캡처 대응)
+
+REA는 mitmproxy/프록시로 앱↔서버 트래픽을 가로채 API 구조와 데이터를 파악합니다. 핵심 대응:
+
+1. **TLS 강제 + Certificate Pinning** (위 3.3-d 참고). 프록시의 가짜 인증서를 거부해 MITM을 끊습니다.
+2. **페이로드 추가 암호화 (E2E).** TLS만 믿지 말고, 민감 필드는 앱이 가진 키로 한 번 더 암호화해서 보내세요. 피닝이 뚫려도 본문은 안 보입니다.
+3. **요청 서명(HMAC) + nonce + timestamp.** 리플레이/위조 방지. 서버가 서명과 시간 창을 검증.
+4. **키를 코드에 평문으로 두지 않기.** 화이트박스 암호나 서버에서 받은 세션 키 사용. 하드코딩된 키는 3.1-c의 문자열 암호화로라도 숨기되, "숨김 ≠ 안전"임을 기억.
+5. **중요 로직은 서버에서.** 가로채도 입력/출력만 보이고 로직은 안 보이게.
+
+```text
+요청 예시 (개념):
+  body      = AES-GCM(session_key, json_payload)
+  signature = HMAC-SHA256(mac_key, body + nonce + ts)
+  헤더에 nonce, ts, signature 동봉 → 서버 검증
+```
+
+---
+
+## 5. 배포 전 체크리스트
+
+- [ ] 디버그 심볼 / 소스맵 / `.pdb` / `.dSYM` 를 **배포본에 포함하지 않았다**
+- [ ] 릴리스 빌드에 로그/콘솔 출력 제거 (문자열 힌트 최소화)
+- [ ] 하드코딩된 API 키·시크릿 없음 (grep로 재확인, 있으면 서버로 이전)
+- [ ] 난독화 적용 (플랫폼별: garble / javascript-obfuscator / R8 / ConfuserEx)
+- [ ] 안티 디버그 + 무결성 검증이 **여러 지점에 분산**되어 있다 (한 함수 X)
+- [ ] 탐지 시 **즉시 종료하지 않고** 지연/오염 방식으로 대응
+- [ ] certificate pinning 적용 + 백업 핀 등록 (키 로테이션 대비)
+- [ ] 핵심 로직/검증이 **서버 측에도** 존재한다 (클라이언트만 믿지 않음)
+- [ ] 난독화·피닝 적용 후 **정상 동작 QA 통과** (과한 방어로 크래시 주의)
+
+---
+
+## 6. 효과·우선순위 요약
+
+| 방어 | 비용 | 효과 | 우선순위 |
+|---|---|---|---|
+| 핵심 로직 서버 이전 | 중 | ★★★★★ | 1순위 |
+| 빌드 난독화(garble/R8/Confuser/OLLVM) | 저 | ★★★★ | 2순위 |
+| Certificate pinning | 저 | ★★★★ | 2순위 |
+| 안티 디버그 + 무결성(분산) | 중 | ★★★ | 3순위 |
+| 문자열/상수 암호화 | 저 | ★★★ | 3순위 |
+| 상용 패커/가상화(VMProtect 등) | 고 | ★★★★ | 자산 가치 높을 때 |
+
+**한 줄 결론:** 난독화·안티디버그는 "시간 벌기"이고, **진짜 방어선은 서버**입니다. 둘을 같이 가야 REA 같은 자동 분석의 비용을 실질적으로 올릴 수 있습니다.
+
+---
+
+## 7. 법적 · 윤리 주의
+
+- 위 기법은 **본인이 소유하거나 배포 권한이 있는 소프트웨어**를 보호할 때만 사용하세요.
+- 안티 디버그/루트 탐지는 **접근성 도구·보안 연구·정당한 상호운용성**을 방해할 수 있어, 과하면 사용자 반발이나 스토어 정책 위반이 될 수 있습니다. 균형을 잡으세요.
+- 일부 국가/플랫폼은 특정 탬퍼 방지나 루팅 차단에 규제가 있을 수 있으니 배포 지역 정책을 확인하세요.
+
+```
+
+`docs/images/architecture.svg`:
+
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif">
+  <rect width="1000" height="560" fill="#ffffff"/>
+  <style>
+    .t  { fill:#1f2328; }
+    .mut{ fill:#59636e; }
+    .hd { font-weight:700; }
+    .box{ rx:8; }
+  </style>
+
+  <!-- Titles -->
+  <text x="250" y="34" text-anchor="middle" class="t hd" font-size="20">Attacker pipeline (RE / AI RE agents)</text>
+  <text x="750" y="34" text-anchor="middle" class="t hd" font-size="20">anti-reverse-shield defenses</text>
+  <line x1="500" y1="56" x2="500" y2="520" stroke="#d1d9e0" stroke-width="2" stroke-dasharray="6 6"/>
+
+  <!-- ===================== Attacker column ===================== -->
+  <!-- Stage 1 -->
+  <rect x="40" y="66" width="420" height="78" class="box" fill="#fdecea" stroke="#f0b4ab" stroke-width="1.5"/>
+  <text x="56" y="92" class="t hd" font-size="16">1 · Static extraction</text>
+  <text x="56" y="114" class="mut" font-size="13">Ghidra · IDA · JADX · dnSpy · objdump</text>
+  <text x="56" y="133" class="mut" font-size="13">reads symbols, strings, control-flow, metadata</text>
+
+  <!-- Stage 2 -->
+  <rect x="40" y="158" width="420" height="78" class="box" fill="#fdecea" stroke="#f0b4ab" stroke-width="1.5"/>
+  <text x="56" y="184" class="t hd" font-size="16">2 · Dynamic observation</text>
+  <text x="56" y="206" class="mut" font-size="13">Frida · gdb / pwndbg · LD_PRELOAD / DYLD</text>
+  <text x="56" y="225" class="mut" font-size="13">attaches, hooks, single-steps a live process</text>
+
+  <!-- Stage 3 -->
+  <rect x="40" y="250" width="420" height="78" class="box" fill="#fdecea" stroke="#f0b4ab" stroke-width="1.5"/>
+  <text x="56" y="276" class="t hd" font-size="16">3 · Network capture</text>
+  <text x="56" y="298" class="mut" font-size="13">mitmproxy · tshark · HAR</text>
+  <text x="56" y="317" class="mut" font-size="13">records cleartext requests and tokens</text>
+
+  <!-- Stage 4 -->
+  <rect x="40" y="342" width="420" height="78" class="box" fill="#eef1fb" stroke="#b9c2ec" stroke-width="1.5"/>
+  <text x="56" y="368" class="t hd" font-size="16">4 · AI reconstruction</text>
+  <text x="56" y="390" class="mut" font-size="13">turns the evidence above into "this function</text>
+  <text x="56" y="409" class="mut" font-size="13">verifies the licence" — reports evidence + limits</text>
+
+  <!-- vertical flow arrow on attacker side -->
+  <line x1="250" y1="144" x2="250" y2="158" stroke="#c0392b" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="250" y1="236" x2="250" y2="250" stroke="#c0392b" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="250" y1="328" x2="250" y2="342" stroke="#c0392b" stroke-width="2" marker-end="url(#ar)"/>
+
+  <!-- ===================== Defense column ===================== -->
+  <!-- L1 -->
+  <rect x="540" y="66" width="420" height="78" class="box" fill="#eaf6ec" stroke="#aad6b5" stroke-width="1.5"/>
+  <text x="556" y="92" class="t hd" font-size="16">L1 · Starve the static tools</text>
+  <text x="556" y="114" class="mut" font-size="13">strip · ARS_OBF compile-time strings · OLLVM</text>
+  <text x="556" y="133" class="mut" font-size="13">native/include/obfstr.hpp · dotnet · electron</text>
+
+  <!-- L2 -->
+  <rect x="540" y="158" width="420" height="78" class="box" fill="#eaf6ec" stroke="#aad6b5" stroke-width="1.5"/>
+  <text x="556" y="184" class="t hd" font-size="16">L2 · Blind the dynamic tools</text>
+  <text x="556" y="206" class="mut" font-size="13">ars_is_debugged · ars_frida_present · ars_hooks_present</text>
+  <text x="556" y="225" class="mut" font-size="13">ars_timing_anomaly · ars_env_suspicious</text>
+
+  <!-- L3 -->
+  <rect x="540" y="250" width="420" height="78" class="box" fill="#eaf6ec" stroke="#aad6b5" stroke-width="1.5"/>
+  <text x="556" y="276" class="t hd" font-size="16">L3 · Integrity + indirect reaction</text>
+  <text x="556" y="298" class="mut" font-size="13">ars_self_file_hash (disk) · ars_text_hash (memory)</text>
+  <text x="556" y="317" class="mut" font-size="13">ars_react: delay + perturb, never exit() at the check</text>
+
+  <!-- L4 -->
+  <rect x="540" y="342" width="420" height="78" class="box" fill="#eaf6ec" stroke="#aad6b5" stroke-width="1.5"/>
+  <text x="556" y="368" class="t hd" font-size="16">L4 · Network hardening</text>
+  <text x="556" y="390" class="mut" font-size="13">certificate pinning (Android config + OkHttp)</text>
+  <text x="556" y="409" class="mut" font-size="13">payload encryption so a stripped pin yields ciphertext</text>
+
+  <!-- horizontal "starves" arrows across the divider -->
+  <line x1="462" y1="105" x2="538" y2="105" stroke="#2e7d32" stroke-width="2" marker-end="url(#ag)"/>
+  <line x1="462" y1="197" x2="538" y2="197" stroke="#2e7d32" stroke-width="2" marker-end="url(#ag)"/>
+  <line x1="462" y1="289" x2="538" y2="289" stroke="#2e7d32" stroke-width="2" marker-end="url(#ag)"/>
+  <line x1="462" y1="381" x2="538" y2="381" stroke="#2e7d32" stroke-width="2" marker-end="url(#ag)"/>
+
+  <!-- ===================== Server boundary ===================== -->
+  <rect x="40" y="448" width="920" height="78" class="box" fill="#fff8e6" stroke="#e8cf86" stroke-width="2"/>
+  <text x="500" y="476" text-anchor="middle" class="t hd" font-size="17">The real boundary: your server  —  server/verify.py</text>
+  <text x="500" y="499" text-anchor="middle" class="mut" font-size="13">HMAC-SHA256(body ‖ nonce ‖ timestamp) over pinned TLS · keep licensing, payment, secrets and decisive trust checks here</text>
+  <text x="500" y="518" text-anchor="middle" class="mut" font-size="12">Client-side layers raise the attacker's cost; they are not a security boundary. There is no unbreakable client-side protection.</text>
+
+  <defs>
+    <marker id="ar" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#c0392b"/></marker>
+    <marker id="ag" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#2e7d32"/></marker>
+  </defs>
+</svg>
+
+```
+
+`docs/release-notes/0.3.0.md`:
+
+```md
+anti-reverse-shield 0.3.0 ships the native library as ready-to-link SDK archives
+for every desktop platform and adds scripts that keep a vendored copy current.
+The detection code is unchanged from 0.2.0.
+
+### New
+- **Native SDK archives** for Linux (x86-64, ARM64), macOS (Apple silicon, Intel)
+  and Windows (x64, MSVC): headers, static library, a CMake package
+  (`find_package(ars_shield)` → `ars::shield`) and the demo. Every archive is
+  built and checked on its own platform (demo run + a `find_package` consumer).
+- **`cmake --install`** support in `native/CMakeLists.txt` (`include/`, `lib/`,
+  `lib/cmake/ars_shield/`, `bin/ars_demo`), project version 0.3.0.
+- **Update scripts**: `scripts/update-sdk.sh` and `scripts/update-sdk.ps1` download
+  the newest SDK for the current platform, verify it against `SHA256SUMS.txt` and
+  replace `third_party/anti-reverse-shield`; `--check` / `-Check` exits 10 when a
+  newer release exists. [docs/UPDATING.md](https://github.com/jongsu-king/anti-reverse-shield/blob/master/docs/UPDATING.md)
+  includes a weekly GitHub Actions workflow that opens a pull request.
+
+A library never updates itself inside your shipped program - a protection layer
+that downloads code at run time would be a new attack surface. Updates happen in
+your source tree, through the scripts above, and reach users with your next build.
+
+```
+
+`dotnet/Integrity.cs`:
+
+```cs
+// SPDX-License-Identifier: MIT
+using System;
+using System.IO;
+using System.Reflection;
+using System.Security.Cryptography;
+
+namespace Shield
+{
+    /// <summary>Detects tampering by hashing the running assembly file.</summary>
+    public static class Integrity
+    {
+        /// <param name="expectedSha256">hex digest baked in at release time</param>
+        public static bool SelfIntact(string expectedSha256)
+        {
+            try
+            {
+                string path = Assembly.GetExecutingAssembly().Location;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                    return false; // single-file/AOT: use a different anchor
+                using var sha = SHA256.Create();
+                using var fs = File.OpenRead(path);
+                string hex = Convert.ToHexString(sha.ComputeHash(fs)).ToLowerInvariant();
+                return string.Equals(hex, expectedSha256, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+}
+
+```
+
+`dotnet/README.md`:
+
+```md
+# dotnet — .NET (C#) hardening
+
+| File | Purpose |
+|------|---------|
+| `SecurityGuard.cs` | runtime anti-debug (`Debugger.IsAttached` + `CheckRemoteDebuggerPresent`) |
+| `Integrity.cs`     | self-assembly SHA-256 tamper check |
+| `confuser.crproj`  | ConfuserEx config (anti-tamper + constants + ctrl flow + rename) |
+
+## Notes
+- .NET ships IL, which is the easiest target of all. Obfuscation only slows it.
+- For anything that matters: move logic server-side, or isolate it in a native
+  C/C++ DLL (see `../native`) and call it via P/Invoke.
+- `PublishAot` (NativeAOT) removes IL entirely and is the strongest built-in option;
+  note that `Assembly.Location` is empty under single-file/AOT, so anchor
+  `Integrity` on a shipped data file instead.
+
+```
+
+`dotnet/SecurityGuard.cs`:
+
+```cs
+// SPDX-License-Identifier: MIT
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace Shield
+{
+    /// <summary>
+    /// Runtime anti-debug for .NET. IL is trivially decompiled (dnSpy/ILSpy),
+    /// so pair this with ConfuserEx (anti tamper + constants) and, for anything
+    /// that truly matters, a native DLL via P/Invoke or server-side logic.
+    /// </summary>
+    public static class SecurityGuard
+    {
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool CheckRemoteDebuggerPresent(IntPtr hProcess, ref bool pbDebuggerPresent);
+
+        public static bool IsDebugged()
+        {
+            if (Debugger.IsAttached || Debugger.IsLogging())
+                return true;
+
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                bool remote = false;
+                try
+                {
+                    CheckRemoteDebuggerPresent(Process.GetCurrentProcess().Handle, ref remote);
+                }
+                catch (DllNotFoundException) { /* non-Windows */ }
+                if (remote) return true;
+            }
+            return false;
+        }
+    }
+}
+
+```
+
+`dotnet/confuser.crproj`:
+
+```crproj
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ConfuserEx project. anti-tamper + constants are what actually stop dnSpy;
+     rename alone leaves your logic readable. -->
+<project outputDir="./out" baseDir="." xmlns="http://confuser.codeplex.com">
+  <module path="MyApp.dll">
+    <rule pattern="true" preset="aggressive">
+      <protection id="anti debug" />
+      <protection id="anti dump" />
+      <protection id="anti ildasm" />
+      <protection id="anti tamper" />
+      <protection id="constants" />
+      <protection id="ctrl flow" />
+      <protection id="ref proxy" />
+      <protection id="rename" />
+      <protection id="resources" />
+    </rule>
+  </module>
+</project>
+
+```
+
+`electron/README.md`:
+
+```md
+# electron — JavaScript app hardening
+
+Electron is the weakest target: unpacking `app.asar` yields full source.
+Apply these **in order**:
+
+1. **Obfuscate** sensitive JS — `npm run obfuscate` (`build/obfuscate.config.js`)
+2. **Compile to V8 bytecode** — `npm run bytecode` (`build/build-bytecode.js`), removes plaintext `.js`
+3. **Flip Electron fuses** after packaging — `build/fuses.js`
+   - `RunAsNode: false` and `EnableNodeCliInspectArguments: false` are the critical ones.
+     Without them an attacker launches your app as plain node and dumps everything.
+4. **DevTools guard** in the renderer — `src/devtools-guard.js`
+
+> None of this is unbreakable. bytenode raises cost a lot but can be disassembled.
+> Keep licensing/payment/secret logic on the server.
+
+```
+
+`electron/package.json`:
+
+```json
+{
+  "name": "anti-reverse-shield-electron",
+  "version": "0.1.0",
+  "description": "Anti-reversing helpers for Electron apps",
+  "license": "MIT",
+  "scripts": {
+    "obfuscate": "javascript-obfuscator ./src --config ./build/obfuscate.config.js --output ./dist",
+    "bytecode": "node ./build/build-bytecode.js",
+    "fuses": "node ./build/fuses.js"
+  },
+  "devDependencies": {
+    "@electron/fuses": "^1.8.0",
+    "bytenode": "^1.5.7",
+    "javascript-obfuscator": "^4.1.1"
+  }
+}
+
+```
+
+`electron/src/devtools-guard.js`:
+
+```js
+// SPDX-License-Identifier: MIT
+// Detect an open DevTools / attached debugger via the debugger-statement
+// timing trick, and react quietly. Run in the renderer.
+'use strict';
+
+function startDevtoolsGuard(onDetected) {
+  const tick = () => {
+    const t0 = performance.now();
+    // eslint-disable-next-line no-debugger
+    debugger; // pauses only when devtools is open
+    if (performance.now() - t0 > 100) {
+      onDetected();
+    }
+  };
+  // jittered interval so the check point is not at a fixed cadence
+  setInterval(tick, 1000 + Math.floor(Math.random() * 600));
+}
+
+if (typeof module !== 'undefined') module.exports = { startDevtoolsGuard };
+
+```
+
+`native/CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.15)
+project(anti_reverse_shield_native VERSION 0.3.0 LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+
+add_library(ars_shield STATIC
+    src/antidebug.c
+    src/frida_detect.c
+    src/antihook.c
+    src/timing.c
+    src/react.c
+    src/envcheck.c
+    src/integrity.c
+    src/memhash.c)
+target_include_directories(ars_shield PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>)
+
+if(UNIX AND NOT APPLE)
+    target_link_libraries(ars_shield PUBLIC ${CMAKE_DL_LIBS})  # dlsym/dl_iterate_phdr
+endif()
+if(APPLE)
+    target_link_libraries(ars_shield PUBLIC ${CMAKE_DL_LIBS})
+endif()
+
+add_executable(ars_demo examples/demo.c)
+target_link_libraries(ars_demo PRIVATE ars_shield)
+
+if(NOT MSVC)
+    target_compile_options(ars_shield PRIVATE -fvisibility=hidden -O2)
+    if(CMAKE_BUILD_TYPE STREQUAL "Release")
+        target_link_options(ars_demo PRIVATE -s)
+    endif()
+endif()
+
+# ---- install / SDK package ------------------------------------------------
+# `cmake --install build --prefix <dir>` lays out an SDK:
+#   include/shield.h, include/obfstr.hpp, lib/<static library>, bin/ars_demo,
+#   lib/cmake/ars_shield/ (find_package(ars_shield) -> target ars::shield)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+set_target_properties(ars_shield PROPERTIES EXPORT_NAME shield)
+install(TARGETS ars_shield EXPORT ars_shieldTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS ars_demo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT ars_shieldTargets NAMESPACE ars:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ars_shield)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ars_shieldConfig.cmake
+     "include(CMakeFindDependencyMacro)\ninclude(\"\${CMAKE_CURRENT_LIST_DIR}/ars_shieldTargets.cmake\")\n")
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/ars_shieldConfigVersion.cmake
+     VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ars_shieldConfig.cmake
+              ${CMAKE_CURRENT_BINARY_DIR}/ars_shieldConfigVersion.cmake
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/ars_shield)
+
+# ---- tests ----------------------------------------------------------------
+enable_testing()
+add_executable(ars_test tests/test_shield.c)
+target_link_libraries(ars_test PRIVATE ars_shield)
+add_test(NAME shield_checks COMMAND ars_test)
+
+```
+
+`native/README.md`:
+
+```md
+# native — C/C++ defense primitives
+
+Cross-platform (Linux / macOS / Windows) building blocks:
+
+| File | What it does |
+|------|--------------|
+| `include/shield.h`       | Public API |
+| `src/antidebug.c`        | `ars_is_debugged()` — ptrace/TracerPid, sysctl P_TRACED, IsDebuggerPresent + PEB |
+| `src/frida_detect.c`     | `ars_frida_present()` — scans `/proc/self/maps` for Frida/gadget |
+| `src/antihook.c`         | `ars_hooks_present()` — detects inline-hook detours on hot libc prologues |
+| `src/timing.c`           | `ars_timing_anomaly()` — flags single-step/breakpoint tracing via timing |
+| `src/envcheck.c`         | `ars_env_suspicious()` — flags loader-injection variables (`LD_PRELOAD`, `LD_AUDIT`, `DYLD_INSERT_LIBRARIES`) |
+| `src/integrity.c`        | `ars_self_file_hash()` — FNV-1a over the on-disk executable (patched-file tripwire) |
+| `src/memhash.c`          | `ars_text_hash()` — FNV-1a over the in-memory exec segment (runtime-patch tripwire) |
+| `src/react.c`            | `ars_react()` — indirect reaction (delay + value perturbation), never `exit()` |
+| `include/obfstr.hpp`     | Compile-time XOR strings (plaintext never hits the binary) |
+| `examples/demo.c`        | Runnable example exercising the whole API |
+
+## Build
+```bash
+cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+./build/ars_demo
+```
+Verified to build and run on Linux/macOS/Windows via CI (`.github/workflows/native-build.yml`).
+
+## Usage pattern (important)
+- **Scatter** checks across many call sites; never put them all in one function.
+- **React with `ars_react()`**, not an immediate `exit()`. An instant exit hands
+  the analyst the exact address of your check.
+- Bake the expected `ars_self_file_hash()` **and** `ars_text_hash()` into the
+  build and compare at runtime — the first catches a patched file, the second a
+  runtime (in-memory) patch that leaves the file intact.
+- For strings: `char b[64]; const char* s = ARS_OBF("secret").decrypt(b); /* use */ memset(b,0,sizeof b);`
+
+## Hardening at build time (biggest win per effort)
+- Strip symbols: `strip --strip-all`
+- LLVM obfuscation passes: **OLLVM / o-mvll** (control-flow flattening, bogus flow)
+- Commercial virtualization for high-value binaries: VMProtect / Themida
+
+See [`../docs/PRINCIPLES.md`](../docs/PRINCIPLES.md) for exactly how each check works.
+
+```
+
+`native/examples/consumer/CMakeLists.txt`:
+
+```txt
+# How an application uses the SDK from a release (also run by the release workflow):
+#   cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/anti-reverse-shield-sdk
+cmake_minimum_required(VERSION 3.15)
+project(ars_consumer C)
+find_package(ars_shield 0.3 REQUIRED)
+add_executable(ars_consumer ../demo.c)
+target_link_libraries(ars_consumer PRIVATE ars::shield)
+
+```
+
+`native/examples/demo.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * Minimal demo. Build with the provided CMakeLists.txt.
+ *
+ * Real deployments should:
+ *   - scatter these checks across many call sites (not one function)
+ *   - react via ars_react(), NOT an immediate exit
+ *   - compare ars_self_file_hash() / ars_text_hash() against values baked in
+ *     at release time (on-disk detects a patched file; in-memory detects a
+ *     runtime patch that leaves the file intact)
+ */
+#include "shield.h"
+#include <stdio.h>
+
+int main(void) {
+    unsigned flags = ars_scan();
+    printf("debugger      : %s\n", (flags & ARS_FLAG_DEBUGGER) ? "DETECTED" : "clean");
+    printf("frida         : %s\n", (flags & ARS_FLAG_FRIDA)    ? "DETECTED" : "clean");
+    printf("inline hooks  : %s\n", (flags & ARS_FLAG_HOOK)     ? "DETECTED" : "clean");
+    printf("timing anomaly: %s\n", (flags & ARS_FLAG_TIMING)   ? "DETECTED" : "clean");
+    printf("env injection : %s\n", (flags & ARS_FLAG_ENVINJECT)? "DETECTED" : "clean");
+    printf("self file hash: %016llx\n", (unsigned long long)ars_self_file_hash());
+    printf("text seg hash : %016llx\n", (unsigned long long)ars_text_hash());
+
+    unsigned long long demo = 0x1234;
+    if (flags) demo = ars_react(demo); /* indirect reaction */
+    printf("guarded value : %llx\n", demo);
+    return 0;
+}
+
+```
+
+`native/include/obfstr.hpp`:
+
+```hpp
+// SPDX-License-Identifier: MIT
+// Compile-time XOR string: the plaintext never appears in the binary,
+// so `strings` and static decompilers do not see it. Decrypt only at the
+// point of use, and overwrite the buffer immediately after.
+#ifndef ARS_OBFSTR_HPP
+#define ARS_OBFSTR_HPP
+#include <array>
+#include <cstddef>
+
+namespace ars {
+
+template <std::size_t N, char KEY>
+class XorStr {
+    std::array<char, N> enc_{};
+public:
+    constexpr explicit XorStr(const char (&s)[N]) {
+        for (std::size_t i = 0; i < N; ++i)
+            enc_[i] = static_cast<char>(s[i] ^ KEY);
+    }
+    // Writes the decrypted, NUL-terminated string into `out` (size >= N).
+    char *decrypt(char *out) const {
+        for (std::size_t i = 0; i < N; ++i)
+            out[i] = static_cast<char>(enc_[i] ^ KEY);
+        return out;
+    }
+    static constexpr std::size_t size() { return N; }
+};
+
+} // namespace ars
+
+// Pick a per-string key at the call site for variety.
+#define ARS_OBF(s)      (ars::XorStr<sizeof(s), 0x5A>(s))
+#define ARS_OBF_K(s, k) (ars::XorStr<sizeof(s), (k)>(s))
+
+#endif // ARS_OBFSTR_HPP
+
+```
+
+`native/include/shield.h`:
+
+```h
+/* anti-reverse-shield : native defense primitives
+ * SPDX-License-Identifier: MIT
+ *
+ * NOTE: These are defense-in-depth measures. They RAISE the cost of
+ * reverse engineering; they do NOT make it impossible. Keep real
+ * secrets and trust decisions on the server.
+ */
+#ifndef ARS_SHIELD_H
+#define ARS_SHIELD_H
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* --- detection ---------------------------------------------------------- */
+
+/* True if a debugger is attached to this process. */
+bool ars_is_debugged(void);
+
+/* True if Frida / a dynamic instrumentation toolkit is detected
+ * (agent mapping and/or default listening ports 27042/27043). */
+bool ars_frida_present(void);
+
+/* True if a hot libc function looks inline-hooked (detour prologue).
+ * Catches instrumentation that hides from /proc/self/maps. x86-64 + arm64. */
+bool ars_hooks_present(void);
+
+/* True if a timing probe is anomalously slow, implying single-step /
+ * breakpoint tracing is active. */
+bool ars_timing_anomaly(void);
+
+/* True if a library-injection environment variable is set
+ * (LD_PRELOAD, LD_AUDIT, DYLD_INSERT_LIBRARIES, ...). */
+bool ars_env_suspicious(void);
+
+/* --- integrity ---------------------------------------------------------- */
+
+/* FNV-1a of this process's own on-disk executable (detects a patched file). */
+uint64_t ars_self_file_hash(void);
+
+/* FNV-1a of the in-memory executable segment (detects a RUNTIME patch that
+ * leaves the file intact). Returns 0 where unsupported (non-Linux for now). */
+uint64_t ars_text_hash(void);
+
+/* --- reaction ----------------------------------------------------------- */
+
+/* Indirect reaction helper. Do NOT exit() at a check — call this with a value
+ * your logic depends on. It jitters a short delay and perturbs the value so
+ * failure surfaces far from the detection site. */
+uint64_t ars_react(uint64_t value);
+
+/* --- aggregate ---------------------------------------------------------- */
+
+enum {
+    ARS_FLAG_DEBUGGER  = 1u << 0,
+    ARS_FLAG_FRIDA     = 1u << 1,
+    ARS_FLAG_HOOK      = 1u << 2,
+    ARS_FLAG_TIMING    = 1u << 3,
+    ARS_FLAG_ENVINJECT = 1u << 4,
+};
+/* Run all detectors; returns a bitmask of ARS_FLAG_*. */
+unsigned ars_scan(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* ARS_SHIELD_H */
+
+```
+
+`native/src/antidebug.c`:
+
+```c
+/* SPDX-License-Identifier: MIT */
+#include "shield.h"
+
+#if defined(_WIN32)
+  #include <windows.h>
+  bool ars_is_debugged(void) {
+      if (IsDebuggerPresent()) return true;
+      BOOL remote = FALSE;
+      CheckRemoteDebuggerPresent(GetCurrentProcess(), &remote);
+      if (remote) return true;
+  #if defined(_MSC_VER)
+    #if defined(_M_X64)
+      const unsigned char *peb = (const unsigned char *)__readgsqword(0x60);
+    #else
+      const unsigned char *peb = (const unsigned char *)__readfsdword(0x30);
+    #endif
+      if (peb && peb[2] != 0) return true; /* PEB->BeingDebugged */
+  #endif
+      return false;
+  }
+
+#elif defined(__APPLE__)
+  #include <sys/sysctl.h>
+  #include <unistd.h>
+  #include <string.h>
+  bool ars_is_debugged(void) {
+      struct kinfo_proc info;
+      size_t size = sizeof(info);
+      int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid() };
+      memset(&info, 0, sizeof(info));
+      if (sysctl(mib, 4, &info, &size, NULL, 0) != 0) return false;
+      return (info.kp_proc.p_flag & P_TRACED) != 0;
+  }
+
+#else /* Linux / generic */
+  #include <sys/ptrace.h>
+  #include <stdio.h>
+  #include <stdlib.h>
+  #include <string.h>
+  bool ars_is_debugged(void) {
+      /* TracerPid from /proc first (does not perturb state). */
+      FILE *f = fopen("/proc/self/status", "r");
+      if (f) {
+          char line[256];
+          while (fgets(line, sizeof line, f)) {
+              if (strncmp(line, "TracerPid:", 10) == 0) {
+                  int pid = atoi(line + 10);
+                  fclose(f);
+                  if (pid != 0) return true;
+                  return false;
+              }
+          }
+          fclose(f);
+      }
+      /* Fallback: self-trace probe. */
+      if (ptrace(PTRACE_TRACEME, 0, 0, 0) == -1) return true;
+      ptrace(PTRACE_DETACH, 0, 0, 0);
+      return false;
+  }
+#endif
+
+```
+
+`native/src/antihook.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * Detect inline hooks by inspecting the prologue bytes of hot libc functions.
+ * A detour overwrites the first instructions with a branch to the attacker's
+ * code; the common encodings are recognizable even when the agent hides from
+ * /proc/self/maps. Heuristic: one signal among several, never a sole gate. */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE  /* glibc declares RTLD_DEFAULT in <dlfcn.h> only with this */
+#endif
+#include "shield.h"
+
+#if (defined(__linux__) || defined(__APPLE__)) && \
+    (defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__))
+#include <dlfcn.h>
+#include <string.h>
+
+#if defined(__aarch64__)
+static bool prologue_hooked(const unsigned char *p) {
+    if (!p) return false;
+    uint32_t w0, w1;
+    memcpy(&w0, p, 4);
+    memcpy(&w1, p + 4, 4);
+    /* LDR X16,#8 (0x58000050) ; BR X16 (0xD61F0200) : literal-pool absolute jump */
+    if (w0 == 0x58000050u && w1 == 0xD61F0200u) return true;
+    /* unconditional B imm26: top 6 bits == 0b000101 (0x14000000) */
+    if ((w0 & 0xFC000000u) == 0x14000000u) return true;
+    /* BR Xn (0xD61F0000 | Rn<<5) */
+    if ((w0 & 0xFFFFFC1Fu) == 0xD61F0000u) return true;
+    return false;
+}
+#else /* x86-64 */
+static bool prologue_hooked(const unsigned char *p) {
+    if (!p) return false;
+    if (p[0] == 0xF3 && p[1] == 0x0F && p[2] == 0x1E && p[3] == 0xFA)
+        p += 4;                                         /* skip CET endbr64    */
+    if (p[0] == 0xE9) return true;                      /* jmp rel32           */
+    if (p[0] == 0xFF && (p[1] == 0x25 ||                /* jmp [rip+disp32]    */
+                         p[1] == 0xE0 || p[1] == 0xE1)) /* jmp rax / jmp rcx   */
+        return true;
+    if (p[0] == 0x68 && p[5] == 0xC3) return true;      /* push imm32 ; ret    */
+    if (p[0] == 0x48 && p[1] == 0xB8 &&                 /* mov rax, imm64 ;    */
+        p[10] == 0xFF && p[11] == 0xE0) return true;    /*  ... jmp rax        */
+    return false;
+}
+#endif
+
+bool ars_hooks_present(void) {
+    static const char *names[] = {
+        "open", "read", "fopen", "connect", "ptrace", "dlopen", "recv", "send"
+    };
+    for (unsigned i = 0; i < sizeof names / sizeof *names; ++i) {
+        const unsigned char *fn = (const unsigned char *)dlsym(RTLD_DEFAULT, names[i]);
+        if (prologue_hooked(fn)) return true;
+    }
+    return false;
+}
+
+#else /* unsupported arch/OS */
+bool ars_hooks_present(void) { return false; }
+#endif
+
+```
+
+`native/src/envcheck.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * Detect library-injection via the dynamic loader's environment hooks.
+ * LD_PRELOAD / LD_AUDIT (glibc) and DYLD_INSERT_LIBRARIES (macOS) are the
+ * classic ways to inject a .so/.dylib that hooks the process before main(). */
+#include "shield.h"
+#include <stdlib.h>
+
+bool ars_env_suspicious(void) {
+    static const char *vars[] = {
+        "LD_PRELOAD", "LD_AUDIT", "LD_LIBRARY_PATH_FORCE",
+        "DYLD_INSERT_LIBRARIES", "DYLD_FORCE_FLAT_NAMESPACE"
+    };
+    for (unsigned i = 0; i < sizeof vars / sizeof *vars; ++i) {
+        const char *v = getenv(vars[i]);
+        if (v && v[0] != '\0') return true;
+    }
+    return false;
+}
+
+```
+
+`native/src/frida_detect.c`:
+
+```c
+/* SPDX-License-Identifier: MIT */
+#include "shield.h"
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+#if defined(__linux__) || defined(__ANDROID__)
+/* Scan /proc/net/tcp[6] for a socket LISTENing on Frida's default ports
+ * 27042 (0x699A) / 27043 (0x699B). State 0A == TCP_LISTEN. */
+static bool scan_ports(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (!f) return false;
+    char line[512];
+    bool hit = false;
+    if (fgets(line, sizeof line, f)) { /* skip header */ }
+    while (fgets(line, sizeof line, f)) {
+        char local[128], st[8];
+        if (sscanf(line, "%*s %127s %*s %7s", local, st) == 2) {
+            char *colon = strrchr(local, ':');
+            if (colon) {
+                unsigned port = (unsigned)strtoul(colon + 1, NULL, 16);
+                if ((port == 0x699A || port == 0x699B) && strcmp(st, "0A") == 0) {
+                    hit = true;
+                    break;
+                }
+            }
+        }
+    }
+    fclose(f);
+    return hit;
+}
+#endif
+
+bool ars_frida_present(void) {
+#if defined(__linux__) || defined(__ANDROID__)
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (f) {
+        char line[512];
+        while (fgets(line, sizeof line, f)) {
+            if (strstr(line, "frida")  || strstr(line, "gum-js") ||
+                strstr(line, "gadget") || strstr(line, "linjector")) {
+                fclose(f);
+                return true;
+            }
+        }
+        fclose(f);
+    }
+    if (scan_ports("/proc/net/tcp"))  return true;
+    if (scan_ports("/proc/net/tcp6")) return true;
+#endif
+    return false;
+}
+
+```
+
+`native/src/integrity.c`:
+
+```c
+/* feature test macro must precede all includes */
+#if defined(__linux__)
+#  define _POSIX_C_SOURCE 200112L
+#endif
+/* SPDX-License-Identifier: MIT */
+#include "shield.h"
+#include <stdio.h>
+#include <stdint.h>
+
+#if defined(_WIN32)
+  #include <windows.h>
+#elif defined(__APPLE__)
+  #include <mach-o/dyld.h>
+#else
+  #include <unistd.h>
+  #include <sys/types.h>
+#endif
+
+static const char *exe_path(char *buf, unsigned long cap) {
+#if defined(_WIN32)
+    DWORD n = GetModuleFileNameA(NULL, buf, (DWORD)cap);
+    if (n == 0 || n >= cap) return NULL;
+    return buf;
+#elif defined(__APPLE__)
+    uint32_t sz = (uint32_t)cap;
+    if (_NSGetExecutablePath(buf, &sz) != 0) return NULL;
+    return buf;
+#else
+    ssize_t n = readlink("/proc/self/exe", buf, cap - 1);
+    if (n <= 0) return NULL;
+    buf[n] = '\0';
+    return buf;
+#endif
+}
+
+uint64_t ars_self_file_hash(void) {
+    char path[4096];
+    if (!exe_path(path, sizeof path)) return 0;
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+
+    uint64_t h = 1469598103934665603ULL;      /* FNV-1a 64-bit offset */
+    const uint64_t prime = 1099511628211ULL;
+    unsigned char chunk[8192];
+    size_t got;
+    while ((got = fread(chunk, 1, sizeof chunk, f)) > 0) {
+        for (size_t i = 0; i < got; ++i) {
+            h ^= chunk[i];
+            h *= prime;
+        }
+    }
+    fclose(f);
+    return h;
+}
+
+unsigned ars_scan(void) {
+    unsigned flags = 0;
+    if (ars_is_debugged())    flags |= ARS_FLAG_DEBUGGER;
+    if (ars_frida_present())  flags |= ARS_FLAG_FRIDA;
+    if (ars_hooks_present())  flags |= ARS_FLAG_HOOK;
+    if (ars_timing_anomaly()) flags |= ARS_FLAG_TIMING;
+    if (ars_env_suspicious()) flags |= ARS_FLAG_ENVINJECT;
+    return flags;
+}
+
+```
+
+`native/src/memhash.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * Hash the in-memory executable segment of the main program. Unlike the
+ * on-disk hash, this detects a RUNTIME patch (e.g. a debugger NOP-ing a check)
+ * that leaves the file on disk untouched. Linux implementation walks the
+ * program headers; other platforms return 0 (documented limitation). */
+#if defined(__linux__)
+#  define _GNU_SOURCE
+#  include <link.h>
+#  include "shield.h"
+
+struct ctx { uint64_t h; };
+
+static int cb(struct dl_phdr_info *info, size_t size, void *data) {
+    (void)size;
+    /* main executable is the entry whose name is empty */
+    if (info->dlpi_name && info->dlpi_name[0] != '\0') return 0;
+    struct ctx *c = (struct ctx *)data;
+    for (int i = 0; i < info->dlpi_phnum; ++i) {
+        const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
+        if (ph->p_type == PT_LOAD && (ph->p_flags & PF_X)) {
+            const unsigned char *base =
+                (const unsigned char *)(info->dlpi_addr + ph->p_vaddr);
+            uint64_t h = 1469598103934665603ULL;
+            for (ElfW(Word) k = 0; k < ph->p_memsz; ++k) {
+                h ^= base[k];
+                h *= 1099511628211ULL;
+            }
+            c->h = h;
+        }
+    }
+    return 1; /* stop after the main object */
+}
+
+uint64_t ars_text_hash(void) {
+    struct ctx c = { 0 };
+    dl_iterate_phdr(cb, &c);
+    return c.h;
+}
+
+#else
+#  include "shield.h"
+uint64_t ars_text_hash(void) { return 0; } /* TODO: Mach-O / PE segment walk */
+#endif
+
+```
+
+`native/src/react.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * Indirect reaction: never exit() at the detection site (that pinpoints it).
+ * Delay, then perturb a value the caller's logic depends on, so the failure
+ * manifests far away and looks like a bug rather than a tripped check. */
+#include "shield.h"
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <time.h>
+#endif
+
+uint64_t ars_react(uint64_t value) {
+    unsigned ms = 50u + (unsigned)(value & 0x3F);  /* 50-113 ms jitter */
+#ifdef _WIN32
+    Sleep(ms);  /* MSVC has no nanosleep */
+#else
+    struct timespec ts;
+    ts.tv_sec  = 0;
+    ts.tv_nsec = (long)ms * 1000000L;
+    nanosleep(&ts, NULL);
+#endif
+    return value ^ 0xA5A5A5A5ULL; /* subtle corruption, surfaces downstream */
+}
+
+```
+
+`native/src/timing.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * A debugger that single-steps or breakpoints inflates the wall-clock time
+ * between adjacent instructions by orders of magnitude. */
+#include "shield.h"
+#include <time.h>
+
+bool ars_timing_anomaly(void) {
+#if defined(CLOCK_MONOTONIC)
+    struct timespec a, b;
+    if (clock_gettime(CLOCK_MONOTONIC, &a) != 0) return false;
+    volatile unsigned x = 0;
+    for (int i = 0; i < 1000; ++i) x += (unsigned)i;
+    if (clock_gettime(CLOCK_MONOTONIC, &b) != 0) return false;
+    (void)x;
+    long ns = (b.tv_sec - a.tv_sec) * 1000000000L + (b.tv_nsec - a.tv_nsec);
+    return ns > 2000000L; /* >2ms for ~1000 adds => someone is watching */
+#else
+    return false;
+#endif
+}
+
+```
+
+`native/tests/test_shield.c`:
+
+```c
+/* SPDX-License-Identifier: MIT
+ * Minimal assertion harness for the native library. Run via `ctest`. */
+#include "shield.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int failures = 0;
+#define CHECK(cond, msg) do { \
+    if (cond) { printf("ok   - %s\n", msg); } \
+    else      { printf("FAIL - %s\n", msg); ++failures; } \
+} while (0)
+
+/* MSVC has no setenv/unsetenv; _putenv_s with an empty value removes the
+ * variable. Both update the environment that getenv() in the library reads. */
+static int env_set(const char *name, const char *value) {
+#if defined(_WIN32)
+    return _putenv_s(name, value);
+#else
+    return setenv(name, value, 1);
+#endif
+}
+
+static int env_unset(const char *name) {
+#if defined(_WIN32)
+    return _putenv_s(name, "");
+#else
+    return unsetenv(name);
+#endif
+}
+
+int main(void) {
+    /* integrity hashes are non-zero and deterministic within a run */
+    uint64_t f1 = ars_self_file_hash();
+    uint64_t f2 = ars_self_file_hash();
+    CHECK(f1 != 0,  "self_file_hash is non-zero");
+    CHECK(f1 == f2, "self_file_hash is deterministic");
+
+#if defined(__linux__)
+    uint64_t t1 = ars_text_hash();
+    uint64_t t2 = ars_text_hash();
+    CHECK(t1 != 0,  "text_hash is non-zero on Linux");
+    CHECK(t1 == t2, "text_hash is deterministic");
+#endif
+
+    /* env-injection detector flips with LD_PRELOAD. The detector checks the same
+     * variable names on every platform, so this holds on Windows too, although
+     * the Windows loader itself ignores LD_PRELOAD. */
+    env_unset("LD_PRELOAD");
+    CHECK(ars_env_suspicious() == false, "env clean when no inject var set");
+    env_set("LD_PRELOAD", "/tmp/evil.so");
+    CHECK(ars_env_suspicious() == true,  "env detected with LD_PRELOAD set");
+    env_unset("LD_PRELOAD");
+
+    /* reaction perturbs its input and does not return it unchanged */
+    uint64_t v = 0x1234;
+    CHECK(ars_react(v) != v, "react perturbs the guarded value");
+
+    /* scan returns a bitmask; under a normal test run (no debugger/frida/hook)
+     * those three flags should be clear. timing is load-sensitive, so skip it. */
+    unsigned flags = ars_scan();
+    CHECK((flags & ARS_FLAG_FRIDA) == 0, "no frida in test run");
+    CHECK((flags & ARS_FLAG_HOOK)  == 0, "no inline hook in test run");
+
+    if (failures) { printf("\n%d check(s) failed\n", failures); return 1; }
+    printf("\nall checks passed\n");
+    return 0;
+}
+
+```
+
+`scripts/update-sdk.ps1`:
+
+```ps1
+<#
+  Download the latest anti-reverse-shield native SDK for Windows x64, verify it
+  against the release's SHA256SUMS.txt and unpack it into a vendor folder.
+
+    scripts\update-sdk.ps1 [-Check] [-Dir third_party\anti-reverse-shield]
+
+  -Check  only compare; exit code 10 if a newer release exists.
+  The installed version is recorded in <Dir>\VERSION.
+#>
+param([switch]$Check, [string]$Dir = "third_party\anti-reverse-shield")
+$ErrorActionPreference = "Stop"
+$repo = "jongsu-king/anti-reverse-shield"
+$release = Invoke-RestMethod -Headers @{ Accept = "application/vnd.github+json" } "https://api.github.com/repos/$repo/releases/latest"
+$version = $release.tag_name.TrimStart("v")
+$current = if (Test-Path "$Dir\VERSION") { (Get-Content "$Dir\VERSION" -Raw).Trim() } else { "none" }
+Write-Host "installed: $current   latest: $version"
+if ($current -eq $version) { Write-Host "up to date"; exit 0 }
+if ($Check) { Write-Host "a newer SDK is available"; exit 10 }
+
+$name = "anti-reverse-shield-sdk-$version-windows-x64.zip"
+$base = "https://github.com/$repo/releases/download/$($release.tag_name)"
+$tmp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid()))
+try {
+  Invoke-WebRequest "$base/$name" -OutFile "$tmp\$name"
+  Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile "$tmp\SHA256SUMS.txt"
+  $line = Select-String -Path "$tmp\SHA256SUMS.txt" -Pattern " $([regex]::Escape($name))$"
+  $expected = if ($line) { ($line.Line -split '\s+')[0].ToLower() } else { "" }
+  $actual = (Get-FileHash "$tmp\$name" -Algorithm SHA256).Hash.ToLower()
+  if (-not $expected -or $expected -ne $actual) { throw "SHA-256 of $name does not match SHA256SUMS.txt; nothing changed" }
+  Expand-Archive "$tmp\$name" -DestinationPath "$tmp\x"
+  $src = Get-ChildItem "$tmp\x" -Directory | Select-Object -First 1
+  if (Test-Path $Dir) { Remove-Item $Dir -Recurse -Force }
+  $parent = Split-Path -Parent $Dir
+  if ($parent) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+  Move-Item $src.FullName $Dir
+  Set-Content "$Dir\VERSION" $version
+  Write-Host "updated $Dir to $version (verified $actual)"
+} finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+
+```
+
+`scripts/update-sdk.sh`:
+
+```sh
+#!/bin/sh
+# Download the latest anti-reverse-shield native SDK for this OS/CPU, verify it
+# against the release's SHA256SUMS.txt and unpack it into a vendor folder.
+#
+#   scripts/update-sdk.sh [--check] [--dir third_party/anti-reverse-shield]
+#
+# --check   only compare; exit 10 if a newer release exists (handy in CI/cron)
+# The installed version is recorded in <dir>/VERSION. Needs curl, tar, and
+# sha256sum or shasum.
+set -eu
+REPO="jongsu-king/anti-reverse-shield"
+DIR="third_party/anti-reverse-shield"
+CHECK=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --check) CHECK=1 ;;
+    --dir) DIR="$2"; shift ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+case "$(uname -s)" in Linux) OS=linux ;; Darwin) OS=macos ;; *) echo "use update-sdk.ps1 on Windows" >&2; exit 2 ;; esac
+case "$(uname -m)" in arm64|aarch64) ARCH=arm64 ;; *) ARCH=x86_64 ;; esac
+
+JSON=$(curl -fsSL -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$REPO/releases/latest")
+TAG=$(printf '%s' "$JSON" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1)
+VERSION=${TAG#v}
+CURRENT=$(cat "$DIR/VERSION" 2>/dev/null || echo none)
+echo "installed: $CURRENT   latest: $VERSION"
+if [ "$CURRENT" = "$VERSION" ]; then echo "up to date"; exit 0; fi
+if [ "$CHECK" = 1 ]; then echo "a newer SDK is available"; exit 10; fi
+
+NAME="anti-reverse-shield-sdk-$VERSION-$OS-$ARCH.tar.gz"
+BASE="https://github.com/$REPO/releases/download/$TAG"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+curl -fsSL -o "$TMP/$NAME" "$BASE/$NAME"
+curl -fsSL -o "$TMP/SHA256SUMS.txt" "$BASE/SHA256SUMS.txt"
+EXPECTED=$(grep " $NAME\$" "$TMP/SHA256SUMS.txt" | cut -d' ' -f1)
+if command -v sha256sum >/dev/null 2>&1; then ACTUAL=$(sha256sum "$TMP/$NAME" | cut -d' ' -f1)
+else ACTUAL=$(shasum -a 256 "$TMP/$NAME" | cut -d' ' -f1); fi
+if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
+  echo "SHA-256 of $NAME does not match SHA256SUMS.txt; nothing changed" >&2; exit 1
+fi
+mkdir -p "$TMP/x" && tar -C "$TMP/x" -xzf "$TMP/$NAME"
+SRC=$(find "$TMP/x" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+mkdir -p "$(dirname "$DIR")"
+rm -rf "$DIR.new" && mv "$SRC" "$DIR.new" && rm -rf "$DIR" && mv "$DIR.new" "$DIR"
+echo "$VERSION" > "$DIR/VERSION"
+echo "updated $DIR to $VERSION (verified $ACTUAL)"
+
+```
+
+`server/README.md`:
+
+```md
+# server — the durable boundary
+
+Client-side protection buys time; **server-side authority is the real defense.**
+`verify.py` is a reference for authenticating client requests so that a cracked
+or instrumented client still cannot forge, replay, or tamper with requests.
+
+- **HMAC-SHA256(body ‖ nonce ‖ timestamp)** — integrity + authenticity.
+- **nonce** (single-use) — blocks replay.
+- **timestamp** (± skew window) — blocks delayed replay.
+- Combine with TLS **certificate pinning** on the client and **E2E payload
+  encryption** so a stripped pin still yields ciphertext.
+
+Design so the decision lives here: return a short-lived, scoped, server-signed
+capability token instead of a client-side boolean. There is then nothing on the
+client to NOP.
+
+Run the self-test:
+```bash
+python3 server/verify.py
+```
+
+```
+
+`server/verify.py`:
+
+```py
+# SPDX-License-Identifier: MIT
+"""
+Server-side request verification reference.
+
+This is the ONLY durable layer: it runs on hardware the attacker does not
+control, so it cannot be patched or lied to from the client. Every client-side
+check in this repo is advisory; this is the real boundary.
+
+Protocol (client -> server), all over pinned TLS:
+    headers:
+        X-Nonce      : 32 random hex chars, single-use
+        X-Timestamp  : unix seconds
+        X-Signature  : hex HMAC-SHA256( body || nonce || timestamp )
+    body: the request bytes (optionally with sensitive fields E2E-encrypted)
+
+The server rejects: bad signature, stale timestamp, or replayed nonce.
+Run `python3 -m pytest` style check at the bottom via `python3 verify.py`.
+"""
+from __future__ import annotations
+
+import hmac
+import hashlib
+import time
+
+CLOCK_SKEW_SECONDS = 30          # reject requests older/newer than this
+_seen_nonces: dict[str, float] = {}  # nonce -> expiry (use Redis in production)
+
+
+def sign(mac_key: bytes, body: bytes, nonce: str, timestamp: int) -> str:
+    msg = body + nonce.encode() + str(timestamp).encode()
+    return hmac.new(mac_key, msg, hashlib.sha256).hexdigest()
+
+
+def verify(mac_key: bytes, body: bytes, nonce: str, timestamp: int,
+           signature: str, now: int | None = None) -> tuple[bool, str]:
+    now = int(time.time()) if now is None else now
+
+    if abs(now - timestamp) > CLOCK_SKEW_SECONDS:
+        return False, "stale timestamp"
+
+    # purge expired nonces, then reject replays
+    for n, exp in list(_seen_nonces.items()):
+        if exp < now:
+            del _seen_nonces[n]
+    if nonce in _seen_nonces:
+        return False, "replayed nonce"
+
+    expected = sign(mac_key, body, nonce, timestamp)
+    if not hmac.compare_digest(expected, signature):  # constant-time
+        return False, "bad signature"
+
+    _seen_nonces[nonce] = now + CLOCK_SKEW_SECONDS
+    return True, "ok"
+
+
+if __name__ == "__main__":
+    key = b"server-only-secret-never-shipped-to-client"
+    body = b'{"action":"unlock_feature","sku":"pro"}'
+    nonce = "0123456789abcdef0123456789abcdef"
+    ts = int(time.time())
+    sig = sign(key, body, nonce, ts)
+
+    ok, why = verify(key, body, nonce, ts, sig)
+    assert ok, why
+    # replay must fail
+    ok2, why2 = verify(key, body, nonce, ts, sig)
+    assert not ok2 and why2 == "replayed nonce", why2
+    # tamper must fail
+    ok3, _ = verify(key, body + b"x", "ffffffffffffffffffffffffffffffff", ts, sig)
+    assert not ok3
+    print("verify.py self-test: PASS")
+
+```
