@@ -1064,6 +1064,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/lightview/fnv-speedhack [Fallout: New Vegas speed control via NVSE plugin, dinput8 proxy, and optional Steam Deck Decky paddles]
 
 > RE Tools
+- https://github.com/Martymoose98/CapgrasDelusion [Research notes and file tools for NieR Replicant ver.1.22474487139 engine, renderer, and file formats, featuring a C++ reconstruction that runs on your own copy of the game.]
 - https://github.com/bootleg/ret-sync [Synchronizes debugging sessions (WinDbg, GDB, LLDB, x64dbg) with major disassemblers including IDA Pro, Ghidra, and Binary Ninja.]
 - https://github.com/DhruvDagarREAL/Obsidian-Reverse-Engineering [Obsidian reverse engineering for security boundaries.]
 - https://dogbolt.org
@@ -1922,6 +1923,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/KernelSU-4.4 [Adapted for Linux Kernel 4.4 + Google GCC 4.9]
 - https://github.com/BuSung-dev/Root-My-Galaxy [One-click KernelSU installer for supported Samsung Galaxy firmware via CVE-2026-43499]
 - https://github.com/HazY-Codes/UmamiRoot [In-memory temporary root orchestrator for Samsung devices built on UniRoot and KernelSU/KernelSU-Next to manage runtime LKM loading while keeping Knox intact]
+- https://github.com/xplicit-dev/RebirthRoot [An in-memory Android root frontend built with Shizuku utilizing CVE-2026 exploits, enabling temporary root access while keeping Knox intact.]
 - https://github.com/tbc0309/KPA-Root [Bootloader unlock, Magisk root, and restore toolkit for the KONKR Pocket Advance gaming handheld with integrity-module support]
 - https://github.com/yingyangdao/honor-v10-lab [Documented Honor V10 (EMUI 9) root lab: SWTP bootloader unlock, Magisk 20.1, EdXposed, Frida Gadget workaround for Huawei SELinux limits, tcpdump, and reusable scripts]
 - https://github.com/YuanZ1949/oppo-r9sk-root [Documented OPPO R9sk (Android 6.0.1) root path: 9008 EDL, BL unlock, Magisk 23.0, MagiskHide, and ColorOS install-gate bypass with evidence chain]
@@ -2099,6 +2101,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Coldzer0/LuaDecompiler [Lua bytecode disassembler and decompiler for Lua 5.1, 5.2, 5.3, 5.4, and 5.5 binary chunks]
 - https://github.com/KamiKitsune420/bgt-decomp-tools [Python toolkit to recover AngelScript structure, strings, and assets from BGT/NVGT blind-audio-game executables with identify/recover workflows]
 - https://github.com/xV4L3x/hermit [Hermes bytecode (HBC) toolkit: parse, disassemble, decompile to JavaScript, and structurally patch React Native Hermes bundles with round-trip fidelity]
+- https://github.com/RealThalesGit/JARONA [A QuickJS bytecode disassembler and decompiler for both stock QuickJS and Frida, written in Rust.]
 - https://github.com/gmh5225/binsync [Sync]
 - https://github.com/gmh5225/ethersplay [EVM dissassembler]
 - https://github.com/Hexorg/Ouroboros [A Symbolic-Execution Decompiler written in Rust]
@@ -4622,6 +4625,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/Stockfish [Chess Engine]
 - https://github.com/thatkidglitchy/chess-hacks [Client-side Chess Assist userscripts (Tampermonkey/mobile) using Stockfish for auto-play, move hints, eval bar, and opponent engine-use heuristics on chess.com]
 - https://github.com/Coding-With-SouRav/Chess-Cheater [Windows overlay using screen capture (OpenCV/mss) and local Stockfish UCI to suggest chess moves]
+- https://github.com/karakocanill/ChessOverlay-CPP [Pure C++20 external chess study overlay for Windows using DirectX 11, DXGI desktop capture, Stockfish integration, and adaptive legitimate coach modes.]
 
 > Game:BLOCKPOST
 - https://github.com/gmh5225/BLOCKPOST-Cheat
@@ -4794,6 +4798,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/wpdk/wdutf
 
 > Anti Debugging
+- https://github.com/jongsu-king/anti-reverse-shield [Multi-platform anti-debugging, Frida and hook detection, integrity checks, and string encryption library for native, Electron, Android, and .NET applications.]
 - https://github.com/LordNoteworthy/al-khaser
 - https://github.com/guidedhacking/GH_AntiDebug_Bypass_Practice_Tool [Win32 practice app with common anti-debug checks for bypass training]
 - https://github.com/hfiref0x/WubbabooMark
