@@ -4533,6 +4533,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/khang06/misc/tree/master/reversing/genshin [Decode CFG]
 - https://github.com/DNLINYJ/Anti_miHoYo_Jcc_Obfuscate [Decode CFG By X64DBG]
 - https://github.com/gmh5225/genshin-cheat
+- https://github.com/Levqro/genshin-impact-cheat [Python-based Genshin Impact cheat utilizing ctypes for memory read/write operations, process auto-attach, configurable offsets, and a Tkinter GUI.]
 - https://github.com/Grasscutters/Grasscutter [Private Server]
 - https://github.com/gmh5225/Genshin-Akebi-GC [Cheat]
 - https://github.com/gmh5225/Akebi-Cheat-3.3 [Cheat]
@@ -5153,6 +5154,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/vipclient/SPARTA-SSCheck [Counter-Strike 1.6 AMX Mod X server-side anti-cheat plugin that detects Anti-Screenshot cheats using automated snapshots and video validation.]
 - https://github.com/tankol2015-hue/Delta-Anticheat-CS2 [A custom ring-3 user-mode anti-cheat and logger for Counter-Strike 2 that scans processes for unauthorized memory access, DLL injection, and manual-mapped cheats.]
 - https://github.com/28errors/tick64 [AI anticheat built on 735 million moments for CS2. Finds aimbots and wallhacks from yaw, pitch, enemy positions and visibility checks.]
+- https://github.com/Armatura-Create/spectra [Open-source player checks and scanner for CS2 communities, providing signature scans, kernel driver analysis, BAM/PCA forensics, and live media sharing with admins.]
 - https://github.com/luyuwang957-stack/guardac-minecraft-anti-enhancement [Server-side integrity enforcement and detection anti-cheat system specifically for Minecraft.]
 - https://github.com/jessesmithkind321-dev/Volcano-AC-Core [An open-source anti-cheat detector for Roblox.]
 - https://github.com/mokshprogamerz2/simple-anticheat [A lightweight, server-side starter anti-cheat for Roblox games in Luau, implementing speed, flying, teleportation checks, and rate-limiting RemoteEvents.]
