@@ -922,6 +922,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Chess Sentinel](entities/chess-sentinel.md) — Chrome MV3 Chess.com local Bayesian cheat-probability HUD; six Published-Data API signals incl. CAPS2 Elo bands, archived-PGN `[%clk]` metronome/engine-toggle timing, fair-play closure watchlists; no telemetry (prob1st; Anti Cheat / Open Source Anti Cheat System)
 - [chess-anti-cheat](entities/chess-anti-cheat.md) — TensorFlow/Keras LSTM+Conv1D engine-assistance detector over moves, clock-variance timing, and color; Lichess PGN→HDF5 ingest, player-split training, interactive risk-factor explanations (MaksymSakundiak; Anti Cheat / Machine Learning)
 - [Chess King](entities/chessking.md) — Rust Axum multiplayer chess platform (server-side AC: risk scoring, device fingerprint, match integrity, CAPTCHA step-up, ban escalation; shakmaty; admin dashboard; Anti Cheat / educational)
+- [ChessOverlay-CPP](entities/chessoverlay-cpp.md) — pure C++20 external chess study overlay, adaptive coach, and game analyzer for Windows utilizing DirectX 11, DXGI Desktop Duplication capture, hand-rolled computer vision algorithms, Stockfish integration, and Anti-OBS capture exclusion (karakocanill; game-hacking / graphics-api)
 - [cheat-agent](entities/cheat-agent.md) — heaven-hm cross-platform C++/Rust autonomous RE agent (native scan, pointer chains, five-stage closed-loop trainer verification; MCP or CLI with OpenAI/Anthropic/OpenRouter/Ollama; authorized offline SP; Cheat / RE Tools)
 - [LLM Game Automation MCP](entities/llm-game-automation-mcp.md) — MSVC vinput inject (MinHook KB/mouse/gamepad, fake focus) + Node MCP (launch, D3D/GL/Vulkan capture, OCR, scripting); refuses known online AC processes; offline SP agent automation vs [[playgoblin]] in-engine QA (CorruptedAng3l; Game Develop / MCP server)
 - [cheat-mcp](entities/cheat-mcp.md) — AnonymoDGH C++17 Windows MCP server (stdio JSON-RPC; process/module inspect, CE-style scan/pointers/patch, DLL/shellcode injection, IAT/speedhack hooks, EAC/BE/Vanguard recon; Game Develop / MCP server)
@@ -5236,3 +5237,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [3amur/ios-jailmonkey-bypass-17.30](entities/ios-jailmonkey-bypass-17.30.md)
 - [cv-superding/stepx-neo-temp-root](entities/stepx-neo-temp-root.md)
 - [derfasx8-ops/apex-ipa-cheat](entities/apex-ipa-cheat.md)
+- [karakocanill/ChessOverlay-CPP](entities/chessoverlay-cpp.md)
