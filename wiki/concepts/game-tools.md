@@ -13,7 +13,8 @@ sources:
   - wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md
   - wiki/sources/descriptions/mazen-elmetwaly__rusticle.md
   - wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md
-updated: 2026-12-19
+  - wiki/sources/descriptions/Cheesedigg__one-click-trainer.md
+updated: 2026-12-23
 confidence: medium
 ---
 
@@ -49,4 +50,5 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   [[entities/gta6-save-editor | GTA VI Save Editor (0x000NULL)]]: An in-browser GTA VI story save editor implementing white-box AES-256-CTR, LZ4, and JSAV decoding, schema structures, and compiled x86-64 interpreter checksum rebuilding. (source: wiki/sources/descriptions/0x000NULL__gta6-save-editor.md)
 *   [[entities/kerosene-cheat-deck | Kerosene Cheat Deck]]: An open-source C++17 ASI plugin and add-on for Kerosene to unlock, browse, and auto-input all 61 standard story-mode cheats in GTA VI by resolving memory signature offsets and automating inputs via ViceHook. (source: wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md)
 *   [[entities/zazam | Zazam]]: An open-source, one-click game trainer and memory modification tool written in Rust/Tauri that injects BepInEx plugins for Unity titles and performs external memory editing for other engines. (source: wiki/sources/descriptions/Tinkes-Productions__Zazam.md)
+*   [[entities/one-click-trainer | One-click Trainer]]: An open-source, engine-level Windows game trainer maker that automatically identifies a single-player game's engine (Unity, Unreal, Godot, GameMaker) to auto-generate cheats, supporting process injection, custom native bridges, and Cheat Engine table imports with built-in multiplayer anti-cheat safety checks. (source: wiki/sources/descriptions/Cheesedigg__one-click-trainer.md)
 *   [[entities/trainer-lab | Trainer Lab]]: An open-source Windows game trainer and memory editor built with Rust, Tauri, TypeScript, and React that performs external memory operations (scans, pointer chains, AOB scans, freezing) without administrator privileges, integrating platform checks (Steam, Epic, GOG) to avoid anti-cheat attach. (source: wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md)
