@@ -82,7 +82,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Game CI](concepts/game-ci.md)
 - [Game Hot Patch](concepts/game-hot-patch.md)
 - [Game Manager](concepts/game-manager.md)
-- [Game Testing](concepts/game-testing.md) — functional/performance testing, automated QA, and playtesting input injection; [[phontrol]] Android testing automation; [[gpu-downgrader-rs]] low-spec hardware and OOM emulation
+- [Game Testing](concepts/game-testing.md) — functional/performance testing, automated QA, and playtesting input injection; [[zeroframe]] macOS/Windows black-box game testing; [[phontrol]] Android testing automation; [[gpu-downgrader-rs]] low-spec hardware and OOM emulation
 - [Game Tools](concepts/game-tools.md) — hardware telemetry overlays, AI tactical coaching, zero-injection performance tuners, and resource scanning toolkits; [[left-usb-guard]] Raw Input mouse polling
 - [Image Codec](concepts/image-codec.md)
 - [Linux Kernel](concepts/linux-kernel.md) — core operating system components, kernel-level hardening (lockdown, LSM BPF, IOMMU translation), and platform trust verification such as [[tgos]] (measured boot and remote attestation), or [[fortnite-arch]] (automated Secure Boot, TPM 2.0, and Btrfs snapshots for Arch Linux gaming), or [[linux-injector]] (ptrace-less user-space mem injection via procfs), or [[kmem-toolkit]] (ARM64 GKI kernel-level memory debugger)
@@ -5129,6 +5129,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [ZAMR App](entities/zamr-app.md) — companion Android module manager for Magisk/KernelSU/APatch (Kotlin/Compose, cryptographic feed signature verification, certificate pinning, safe mode bootloop protection; zelect0r; cheat / Magisk)
 - [Zazam](entities/zazam.md) — open-source one-click Windows game trainer and memory modification tool (Rust/Tauri GUI, BepInEx plugin injection for Unity titles, external memory editing/scanning, JSON profiles, casual game limitations; Tinkes-Productions; cheat / game-hacking)
 - [zDriver](entities/zdriver.md) — Windows kernel-mode driverless module hijacking major function dispatches (e.g., ACPI) to bypass BE/EAC hook detection; process memory manipulation; PiDDBCache and MmUnloadedDrivers cleanup (Autoplay1999; Anti Cheat / driver communication)
+- [ZeroFrame](entities/zeroframe.md) — Rust-based ultra-fast, clean-room desktop and black-box game testing engine for macOS and Windows offering sub-millisecond frame capture (ScreenCaptureKit/WGC), game-ready HID input simulation (ScanCodes, 3D mouse deltas), YAML QA suites, and pluggable MCP server integration (fpgames; Game Testing / graphics-api)
 - [ZeroHair](entities/zerohair.md) — anti-cheat-safe, zero-idle-CPU custom crosshair overlay and reticle customizer for Windows written in native Rust with no DLL injection or game hooks (roihan123; graphics-api / game-hacking)
 - [ZeroHVCI](entities/zero-hvci.md) — HVCI bypass PoC for unsigned kernel code (gmh5225; policy edge cases / vulnerable signed drivers; VBS research)
 - [ZeroImport](entities/zeroimport.md) — C++ kernel driver runtime import resolver; hashed ntoskrnl export walk, no cleartext API strings, optional cache; import-table stealth (1hAck-0; Anti Cheat / Lazy Importer)
@@ -5193,6 +5194,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [EverVerity/AtlasAC-Mobile](entities/eververity-atlasac-mobile.md)
 - [Firewall X](entities/firewall-x.md)
 - [faynekitty/FortniteSpoofer](entities/fortnitespoofer.md)
+- [fpgames/zeroframe](entities/zeroframe.md)
 - [Aegis AntiCheat](entities/free-minecraft-anticheat-plugin.md)
 - [ggb7891666/gediaoAC](entities/gediaoac.md)
 - [Ghidra FR60 Processor Module](entities/ghidra-fr60.md)

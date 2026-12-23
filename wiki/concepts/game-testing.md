@@ -6,7 +6,8 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/tamler__phontrol.md
   - wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md
-updated: 2026-12-22
+  - wiki/sources/descriptions/fpgames__zeroframe.md
+updated: 2026-12-23
 confidence: medium
 ---
 
@@ -19,6 +20,7 @@ Game testing is a crucial phase in game development to ensure quality, performan
 *   **Security Testing:** Probing for vulnerabilities, exploits, and anti-cheat bypasses.
 
 ## Relevant Tools and Concepts
+*   [[zeroframe]]: Rust-based ultra-fast, clean-room desktop and black-box game testing engine for macOS and Windows offering sub-millisecond frame capture (ScreenCaptureKit/WGC), game-ready HID input injection (ScanCodes, 3D mouse deltas), YAML-driven QA test suites with crash/freeze anomaly detection, and pluggable Model Context Protocol (MCP) server integration. (source: wiki/sources/descriptions/fpgames__zeroframe.md)
 *   [[phontrol]]: Rust-based lightweight Android automation CLI and MCP server featuring a rolling game dashcam (Unity/Godot), pixel sampling, and template matching for agentic mobile game testing. (source: wiki/sources/descriptions/tamler__phontrol.md)
 *   [[entities/gpu-downgrader-rs | GPU Downgrader RS]]: DXGI and DirectX 12 proxy DLL in pure Rust that spoofs GPU adapter identity, clamps hardware capability levels, and restricts/tracks video memory allocations to emulate low-spec hardware (and model GTX 970 split memory pools) for out-of-memory and fallback rendering path testing. (source: wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md)
 *   `UnityTech/GamesTestAutomationExample`: Ideas on how to do Test Automation in Games (Unity).
