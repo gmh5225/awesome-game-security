@@ -11,6 +11,7 @@ sources:
   - wiki/sources/descriptions/rennerdo30__glassbone.md
   - wiki/sources/descriptions/mrexodia__driver_unpacking.md
   - wiki/sources/descriptions/5evenTeam__phalanx.md
+  - wiki/sources/descriptions/VOLQUBIT__cheat-and-anti-cheat-example.md
 updated: 2026-12-23
 confidence: high
 ---
@@ -29,7 +30,7 @@ Modern Windows versions include several security features that impact game and a
 *   **[[patchguard]]**: Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
 *   **Driver Signature Enforcement (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers.
 *   **CET (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks, including shadow stack protections.
-*   **TPM (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation.
+*   **TPM (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation. Educational reference suites such as [[cheat-and-anti-cheat-example]] (VOLQUBIT) demonstrate remote attestation pipelines utilizing vTPMs and Azure Attestation to verify boot state integrity, alongside Ring 0 kernel monitoring drivers. (source: wiki/sources/descriptions/VOLQUBIT__cheat-and-anti-cheat-example.md)
 *   **SEH (Structured Exception Handling):** A mechanism for handling hardware and software exceptions.
 *   **OS Kernel Explorer:** Tools for exploring Windows kernel internals (`aryanroy40020107-svg/os-kernels-rtos-mobile-security-windows-mega-explorer`).
 *   **Secure Boot, VBS/HVCI, DSE, Vulnerable Driver Blocklist Verification:** Tools to verify the integrity of Windows security features (`fsquirt/SEWindows`, `windowsthumbsupsvg/kevar-integrity-checker`).
