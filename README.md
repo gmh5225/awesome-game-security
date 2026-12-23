@@ -5206,6 +5206,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Vasieco/Kernel-Anticheat [Kernel Anticheat]
 - https://github.com/PatchRequest/PeregrineAntiCheat [Educational Windows anti-cheat: kernel minifilter, ObCallbacks, APC injection, MinHook API hooks, ETW-TI, YARA, Tauri GUI, cheat test suite]
 - https://github.com/sayborok/verdict [Hybrid Windows x64 open-source anti-cheat: WDK ObCallbacks driver, .NET 10 agent/SDK/server, fuzzy HWID bans, and red-team lab]
+- https://github.com/hackermen0/vigil-anticheat [Windows kernel-mode anti-cheat framework featuring handle protection, injection detection, and memory/code-integrity scanning.]
 - https://github.com/5evenTeam/phalanx [Windows 11 client-side anti-cheat stack: user-mode agent, optional WDM driver, detection database, and telemetry collector.]
 - https://github.com/Brad-Edwards/owlbear [Educational ARM64 Linux anti-cheat prototype: kernel module, eBPF LSM hooks, userspace daemon with policy/signature scanning, ncurses game target, and bundled external-memory cheat attack programs for verification]
 - https://github.com/SlabyLol/AUSP-3DS-FHG [Nintendo 3DS homebrew anti-cheat library: memory-only detection of NTR/3GX/CTRPluginFramework loaders with configurable citro2d splash and reaction screen]
