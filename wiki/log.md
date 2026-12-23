@@ -1,4 +1,5 @@
 
+- 2026-12-23: Completed routine LLM wiki lint pass. Aligned index.md with disk files, repaired self-reference wikilink in entities/meowtils-betterac.md, and verified 100% link integrity across 14 overviews, 73 concepts, and 5039 entities.
 - 2026-12-23: Routine LLM wiki lint pass. Audited index.md against 14 overviews, 73 concepts, and 5039 entities on disk with 100% accuracy. Verified 358 wikilinks on overview pages with zero broken references.
 - 2026-12-23: Completed routine LLM wiki lint pass. Verified 100% alignment of index.md with 14 overviews, 73 concepts, and 5039 entities on disk; parsed and verified all 358 wikilinks on overview pages with 0 broken references.
 - 2026-12-23: Ingested description:CLANNAD-O/Aoi, created aoi entity, updated present-hook and il2cpp concepts, and index.md

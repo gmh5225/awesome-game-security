@@ -8,7 +8,7 @@ updated: 2026-12-23
 confidence: high
 ---
 
-[[Meowtils-BetterAC]] 是一个针对 Minecraft 1.8.9 的客户端启发式反作弊 Meowtils 扩展。它旨在通过监控周围玩家来生成本地审查警报。(source: wiki/sources/descriptions/antlmao1337__Meowtils-BetterAC.md)
+[[meowtils-betterac]] 是一个针对 Minecraft 1.8.9 的客户端启发式反作弊 Meowtils 扩展。它旨在通过监控周围玩家来生成本地审查警报。(source: wiki/sources/descriptions/antlmao1337__Meowtils-BetterAC.md)
 
 ## 主要特性
 
