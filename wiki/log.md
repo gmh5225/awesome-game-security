@@ -1,4 +1,6 @@
 
+- 2026-12-23: Linted LLM wiki; verified index.md is fully aligned against 14 overview files, 73 concepts, and 5033 entities on disk; completed spot-check of overview page wikilinks with 0 broken links found.
+- 2026-12-23: Ingested readme:categories, refreshed Cheat (3423), Anti-Cheat (1096), Game Engine (164), and Game Tools (17) metrics across index.md, overviews, and concepts
 - 2026-12-23: Completed LLM Wiki lint pass. Verified catalog alignment (14 overviews, 73 concepts, 5033 entities) and validated all wikilinks on overview pages with 0 broken references found.
 - 2026-12-23: Completed comprehensive LLM Wiki lint pass. Verified 100% alignment of index.md against all 14 overviews, 73 concepts, and 5033 entities on disk (zero orphans or missing files found). Audited all wikilinks across all overview files and confirmed zero broken references.
 - 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5033 files); checked wikilinks on all 14 overview pages and found 0 broken links.
