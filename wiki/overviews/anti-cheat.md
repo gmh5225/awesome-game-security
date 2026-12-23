@@ -64,7 +64,8 @@ sources:
   - wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md
   - wiki/sources/descriptions/Plyxen__ss-rice.md
   - wiki/sources/descriptions/Levqro__genshin-impact-cheat.md
-updated: 2026-12-22
+  - wiki/sources/descriptions/altairflyy__GameAuth.md
+updated: 2026-12-23
 confidence: high
 ---
 
@@ -114,3 +115,4 @@ Reverse engineering and analysis frameworks are often used by cheat developers t
 ### Resource Throttling and Mitigation
 Intrusive anti-cheat clients running with high system privileges can consume significant CPU, disk I/O, and memory resources, leading to in-game stuttering and performance drops. To mitigate these performance issues, users and researchers employ specialized Windows utilities to restrict the anti-cheat resource footprint:
 *   **EcoQoS and Thread Affinity Throttling:** Windows-based utilities target Tencent's Anti-Cheat Expert (ACE) / SGuard processes to lower scheduling, disk, and memory priorities. For instance, [[fuck-ace]] (moeskia) dynamically applies idle priority, last-logical-CPU affinity, and EcoQoS to SGuard processes (source: wiki/sources/descriptions/moeskia__fuckAce.md). Similarly, [[acethrottle]] (shiyi278314-eng) uses Windows Image File Execution Options (IFEO) and Task Scheduler background daemons to automatically and persistently limit SGuard64 resource footprint and boost game processes (source: wiki/sources/descriptions/shiyi278314-eng__ACEThrottle.md).
+*   **Launcher Frontend Overhead Reduction:** Running official games often requires heavy third-party launcher frontends (Epic, Ubisoft, Battle.net) that spin up resource-intensive Chromium Embedded Framework (CEF) and WebView2 subprocesses. To bypass this, lightweight runtimes can prune unnecessary background processes or optimize authentication. For example, [[gameauth]] (altairflyy) is a native Windows runtime written in Rust that eliminates heavyweight launcher frontends while using Windows DPAPI, per-user protocol hooks, and post-launch subprocess pruning to keep Steam integration, licensing, and anti-cheat (EAC, BE) integrity intact (source: wiki/sources/descriptions/altairflyy__GameAuth.md).
