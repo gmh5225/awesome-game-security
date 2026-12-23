@@ -297,3 +297,4 @@
 - 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5033 files); checked wikilinks on all 14 overview pages and found 0 broken links.
 - 2026-12-23: Ingested description:antlmao1337/Meowtils-BetterAC, created meowtils-betterac entity, updated anti-cheat overview and detector-operations concept
 - 2026-12-23: Ingested description:SeniorCppDeveloper/Cs2CheatCppExternal, created cs2cheatcppexternal entity, updated game-hacking overview and present-hook concept
+- 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5036 files); checked wikilinks on all 14 overview pages and found 0 broken links.
