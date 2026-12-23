@@ -42,6 +42,7 @@ sources:
   - wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md
   - wiki/sources/descriptions/Leeksov__ios-standoff2-research.md
   - wiki/sources/descriptions/PowerAnyPotato__Auto-Android-App-Modding-Tool.md
+  - wiki/sources/descriptions/CrackerCat__magisk_overlayfs.md
 updated: 2026-12-23
 confidence: high
 ---
@@ -50,7 +51,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 
 ## Key Aspects of Mobile Game Security
 *   **Android Hacking:** Techniques and tools specific to the Android operating system, such as:
-    *   **Magisk & Xposed:** Frameworks for modifying Android system behavior without altering the official system partition.
+    *   **Magisk & Xposed:** Frameworks for modifying Android system behavior without altering the official system partition. Systemless partition-write emulators such as [[magisk-overlayfs]] leverage kernel-supported overlayfs to create a writable layer over read-only system partitions on Android 10+, allowing systemless modification and hiding of custom ROM files/directories from root/tamper detectors like Momo. (source: wiki/sources/descriptions/CrackerCat__magisk_overlayfs.md)
     *   **Mock Location & Environment Spoofing:** In-process LSPosed/Xposed modules such as [[locationmask]] spoof GPS coordinates, custom route emulations, Wi-Fi/cell details, step counters, and barometric pressure directly within target application processes to bypass local anti-cheat/RASP location and sensor checks. (source: wiki/sources/descriptions/AIR-pixel__Locationmask.md)
     *   **Root Module Managers:** Companion applications such as [[fox-magisk-module-manager]] and [[zamr-app]] that discover, download, and install systemless modules across Magisk, KernelSU, and APatch environments.
     *   **Root Directories and Recommendation Catalogs:** Curated repositories and auto-updating databases such as [[best-root-apps-for-android]] track systemless modifications, Magisk/KernelSU/APatch/LSPosed modules, and Shizuku-compatible tools, providing mobile researchers with verified compatibility and recommended utilities for deep Android customization. (source: wiki/sources/descriptions/krishna3163__best-root-apps-for-android.md)

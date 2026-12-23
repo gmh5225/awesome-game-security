@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested description:CrackerCat/magisk_overlayfs, created magisk-overlayfs entity, updated mobile-security overview, mobile-anti-cheat concept, and index.md
 - 2026-12-23: Ingested description:PowerAnyPotato/Auto-Android-App-Modding-Tool, updated auto-android-app-modding-tool entity, mobile-security overview, frida concept, and index.md
 - 2026-12-23: Ingested readme:categories, refreshed Cheat metrics to 3424 across index.md, overviews, and concepts.
 - 2026-12-23: Linted LLM wiki; verified index.md is fully aligned against 14 overview files, 73 concepts, and 5033 entities on disk; completed spot-check of overview page wikilinks with 0 broken links found.
