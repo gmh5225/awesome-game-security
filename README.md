@@ -1689,6 +1689,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/oldboysonnt/mobile-harness [One-click Android pentest harness: rooted emulator setup, SSL/root/Play Integrity bypass helpers, Burp routing, jadx indexing, and Frida-ready MCP surfaces for agents]
 - https://github.com/0xramm/apk-analysis-toolkit [Rust TUI that wires rooted Android sandbox setup, Frida SSL-pinning bypass, mitmproxy, apktool, and JADX into one mobile analysis workflow]
 - https://github.com/zezindozap/android-game-hacking [Reproducible on-device Android game analysis toolkit (dops CLI): recon, backups, memory scan, Il2Cpp dump, Frida hooks, FKIAB/LSPosed IAP tooling, and selective MITM with evidence/rollback runbooks]
+- https://github.com/PowerAnyPotato/Auto-Android-App-Modding-Tool [All-in-one Android APK modding and injection tool supporting Frida Gadget and native library injection, patching, and signing]
 - https://github.com/Abhi-Hackz/SentryProbe [Android RASP and security testing utility to identify protections, inspect traffic, and deploy Frida hooks to bypass root checks, hook engines, and SSL pinning]
 - https://github.com/jafarm189/MOABile [Multi-device terminal UI for Android/iOS mobile app testing with Frida, Objection, adb, scrcpy, and iproxy orchestration]
 - https://github.com/GliTcHZzZ67/mast-orchestrator [Flask web dashboard to deploy frida-server on rooted Android devices and run whitelisted injection scripts (SSL pinning bypass, root detection bypass, crypto monitoring)]
@@ -4070,6 +4071,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ianveig29/cs2-internals [Educational CS2/Source 2 internals guide covering schemas, offsets, entities, networking, Panorama, and verification labs]
 - https://github.com/ianveig29/OverlayAI [External CS2 overlay in C++/DirectX 11 with ESP, aimbot, radar, and inventory/Panorama bridge via cs2-dumper offsets]
 - https://github.com/Read1dno/vesta [Open-source external CS2 cheat in C++23 with DX11 overlay ESP/chams, aim/trigger tools, grenade helper, Lua API, and optional Web Radar]
+- https://github.com/SeniorCppDeveloper/Cs2CheatCppExternal [External C++ cheat codebase for Counter-Strike 2 featuring ESP, aimbot, and an overlay menu interface]
 - https://github.com/imnotdatguy/csgo2-cheat
 - https://github.com/papstuc/counterstrike2
 - https://github.com/nezu-cc/BakaWare4
@@ -5182,6 +5184,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ggb7891666/gediaoAC [Minecraft 1.8.8 Spigot/Paper lightweight HvH server-side anti-cheat plugin written in Java, checking reach, CPS, speed, flight, velocity, and packet anomalies.]
 - https://github.com/IMJNMHTODRLA/SimpleAntiCheat [An open-source Minecraft server anti-cheat plugin written in Kotlin, checking vertical and horizontal movement exploits.]
 - https://github.com/luisrenatomkt/AntiCheatDetector [A client-side Minecraft Forge 1.8.9 mod that models nearby players and flags combat and movement cheats using motion heuristics and suspicion decay.]
+- https://github.com/antlmao1337/Meowtils-BetterAC [Client-side Minecraft 1.8.9 anti-cheat extension for Meowtils providing integrity and active checks]
 - https://github.com/TAC5-Studios/Elements-ShieldWall [Server-side movement, combat, world, and packet anti-cheat system for NeoForge 1.21.1]
 - https://github.com/JPalgo/miniac-anticheat [Experimental server-side anti-cheat for Paper MC 1.21 with vanilla-physics prediction and a Netty packet guard.]
 - https://github.com/DEV-AdriBOT/VectorGuard [Server-side combat and movement anti-cheat for Paper/Minecraft servers using packet-level telemetry and physics simulation.]
