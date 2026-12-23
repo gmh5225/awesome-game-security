@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested readme:categories, refreshed Cheat (3421), Game Develop (223), and Game Testing (26) metrics across index.md, overviews, and concepts
 - 2026-12-23: Ingested description:Cheesedigg/one-click-trainer, created one-click-trainer entity, updated game-hacking overview, game-tools concept, and index
 - 2026-12-23: Ingested description:ElGuslml/GHWoR-Ultimate-Edition, created ghwor-ultimate-edition entity, updated xbox and static-runtime-evidence concepts, and index
 - 2026-12-23: Ingested description:atherr977/LLVM-Obfuscator, created llvm-obfuscator entity, updated control-flow-flattening and mixed-boolean-arithmetic concepts, and index
