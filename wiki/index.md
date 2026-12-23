@@ -3850,6 +3850,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [pubg-internal](entities/pubg-internal.md) — PUBG internal cheat refs (gmh5225 D3D11 Present/MinHook/FW1FontWrapper ESP; iCollin learning RE; ajkhoury archived UM+KM driver/SDK/ESP stack; cheat / game:pubg)
 - [pubg-p2c-re](entities/pubg-p2c-re.md) — PUBG commercial P2C loader RE report (VMProtect; WebView2 auth; DWM Direct2D ESP injection; BattlEye bypass; Zakynthos detection; experienceds)
 - [pubg-radar](entities/pubg-radar.md) — External Windows PUBG radar (TwilightMaharaja; C++20 user-mode cross-process reads; DX11/ImGui 2D minimap; player/vehicle/airdrop/zone blips; stream-proof; no injection or kernel driver; cheat / game:pubg)
+- [pubg-reverse-research-cheat](entities/pubg-reverse-research-cheat.md) — PUBG desktop DMA data extraction and ImGui/DX11 overlay (C++20; scatter reading, TLB cache management, obfuscated pointer decryption, offset self-relocation guidelines; educational RE research + DMA analysis; AIN-sch)
 - [pubgstar](entities/pubgstar.md) — PUBG hooking + memory-analysis sample (C/C++; pubgstar; cheat / game:pubg; gmh5225)
 - [pubg-mobile-memory-hacking](entities/pubg-mobile-memory-hacking.md) — PUBG Mobile Gameloop emulator cheat (C++; kernel-driver ESP/aimbot; DirectX overlay; UE SDK; DSEFix; atulkunal999)
 - [pubg-mobile-memory-hacking-examples](entities/pubg-mobile-memory-hacking-examples.md) — PUBG Mobile Android memory hacking examples (entity/player/weapon reads; scan + modify; cheat / game:pubgm; gmh5225)
