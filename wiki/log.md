@@ -260,3 +260,4 @@
 - 2026-12-22: Ingested description:1stheend/UmBru, created umbru entity, updated reverse-engineering overview and vmprotect concept
 - 2026-12-22: Ingested description:xplicit-dev/RebirthRoot, created rebirthroot entity, updated mobile-security overview and mobile-trust-boundaries concept
 - 2026-12-22: Ingested description:jongsu-king/anti-reverse-shield, created anti-reverse-shield entity, updated reverse-engineering and anti-cheat overviews
+- 2026-12-23: Ingested readme:categories, updated Cheat, Anti-Cheat, and DirectX metrics to 3416, 1093, and 74 across overviews, concepts, and index.md, refreshing and lightly updating index.md section notes
