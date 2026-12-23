@@ -7,6 +7,7 @@ sources:
   - wiki/sources/descriptions/tamler__phontrol.md
   - wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md
   - wiki/sources/descriptions/fpgames__zeroframe.md
+  - wiki/sources/descriptions/coop-collective__gam3stack.md
 updated: 2026-12-23
 confidence: medium
 ---
@@ -23,6 +24,7 @@ Game testing is a crucial phase in game development to ensure quality, performan
 *   [[zeroframe]]: Rust-based ultra-fast, clean-room desktop and black-box game testing engine for macOS and Windows offering sub-millisecond frame capture (ScreenCaptureKit/WGC), game-ready HID input injection (ScanCodes, 3D mouse deltas), YAML-driven QA test suites with crash/freeze anomaly detection, and pluggable Model Context Protocol (MCP) server integration. (source: wiki/sources/descriptions/fpgames__zeroframe.md)
 *   [[phontrol]]: Rust-based lightweight Android automation CLI and MCP server featuring a rolling game dashcam (Unity/Godot), pixel sampling, and template matching for agentic mobile game testing. (source: wiki/sources/descriptions/tamler__phontrol.md)
 *   [[entities/gpu-downgrader-rs | GPU Downgrader RS]]: DXGI and DirectX 12 proxy DLL in pure Rust that spoofs GPU adapter identity, clamps hardware capability levels, and restricts/tracks video memory allocations to emulate low-spec hardware (and model GTX 970 split memory pools) for out-of-memory and fallback rendering path testing. (source: wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md)
+*   [[entities/gam3stack | gam3stack]]: An open-source toolkit and Model Context Protocol (MCP) server enabling AI coding agents to interact directly with Unreal Engine and Unity pipelines to compile code, run deterministic tests, simulate player inputs with automated bots, profile performance, and generate shader-driven procedural terrain. (source: wiki/sources/descriptions/coop-collective__gam3stack.md)
 *   `UnityTech/GamesTestAutomationExample`: Ideas on how to do Test Automation in Games (Unity).
 *   `UnityAutomatedQAExamples`: Unity Automated QA Guidebook.
 *   `Airtest`: UI Automation Framework.

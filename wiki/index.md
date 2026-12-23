@@ -82,7 +82,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Game CI](concepts/game-ci.md)
 - [Game Hot Patch](concepts/game-hot-patch.md)
 - [Game Manager](concepts/game-manager.md)
-- [Game Testing](concepts/game-testing.md) — functional/performance testing, automated QA, and playtesting input injection; [[zeroframe]] macOS/Windows black-box game testing; [[phontrol]] Android testing automation; [[gpu-downgrader-rs]] low-spec hardware and OOM emulation
+- [Game Testing](concepts/game-testing.md) — functional/performance testing, automated QA, and playtesting input injection; [[zeroframe]] macOS/Windows black-box game testing; [[phontrol]] Android testing automation; [[gpu-downgrader-rs]] low-spec hardware and OOM emulation; [[gam3stack]] multi-engine AI-agent testing and profiling
 - [Game Tools](concepts/game-tools.md) — hardware telemetry overlays, AI tactical coaching, zero-injection performance tuners, and resource scanning toolkits; [[left-usb-guard]] Raw Input mouse polling
 - [Image Codec](concepts/image-codec.md)
 - [Linux Kernel](concepts/linux-kernel.md) — core operating system components, kernel-level hardening (lockdown, LSM BPF, IOMMU translation), and platform trust verification such as [[tgos]] (measured boot and remote attestation), or [[fortnite-arch]] (automated Secure Boot, TPM 2.0, and Btrfs snapshots for Arch Linux gaming), or [[linux-injector]] (ptrace-less user-space mem injection via procfs), or [[kmem-toolkit]] (ARM64 GKI kernel-level memory debugger)
@@ -2031,6 +2031,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [GamesoftACS](entities/gamesoftacs.md) — Knight Online Gamesoft server-side AC (speed/teleport/damage/inventory + client integrity)
 - [GarHal CSGO](entities/garhal-csgo.md) — CS:GO kernel cheat driver + IOCTL usermode controller (KM entity R/W; planned kernel DirectX overlay; dretax; cheat / game:csgo)
 - [gan-aimbots](entities/gan-aimbots.md) — Miffyli academic ML-aimbot research (Python; ViZDoom; data collection, GAN training/evaluation, classifier plots, experiment orchestration; cheat generation + detection research; cheat / Machine Learning)
+- [gam3stack](entities/gam3stack.md) — Open-source toolkit and Model Context Protocol (MCP) server that empowers AI coding agents to interact directly with Unreal Engine and Unity, featuring plugins for code compilation, deterministic testing, automated bot simulation, and profiling (coop-collective; Game Develop / MCP server)
 - [gamba](entities/gamba.md) — Python MBA expression simplifier (DenuvoSoftwareSolutions; linear/nonlinear MBA + bitwise expression factory; NeuReduce/QSynth/Syntia experiment datasets; research paper + slides; obfuscation/deobfuscation research; Cheat Simplify MBA)
 - [garble](entities/garble.md) — Go build-time obfuscator (wraps `cmd/go`; identifier/path hash rename, metadata strip, optional literals, tiny mode, experimental CFF; `garble reverse`; AC Obfuscation Engine)
 - [garlic](entities/garlic.md) — C multi-format binary analysis / Fast APK/DEX/JAR Java decompiler (PE/ELF/Mach-O/DEX/APK + ARM)
