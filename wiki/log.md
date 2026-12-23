@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested description:Armatura-Create/spectra, created spectra entity, updated static-runtime-evidence and detector-operations concepts, and index
 - 2026-12-23: Ingested description:coop-collective/gam3stack, created gam3stack entity, updated game-development overview, game-testing concept, and index
 - 2026-12-23: Ingested description:fpgames/zeroframe, created zeroframe entity, updated game-development overview, game-testing concept, and index
 - 2026-12-23: Ingested readme:categories, refreshed Cheat (3421), Game Develop (223), and Game Testing (26) metrics across index.md, overviews, and concepts
