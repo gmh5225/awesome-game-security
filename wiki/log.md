@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested readme:categories, refreshed Cheat metrics to 3424 across index.md, overviews, and concepts.
 - 2026-12-23: Linted LLM wiki; verified index.md is fully aligned against 14 overview files, 73 concepts, and 5033 entities on disk; completed spot-check of overview page wikilinks with 0 broken links found.
 - 2026-12-23: Ingested readme:categories, refreshed Cheat (3423), Anti-Cheat (1096), Game Engine (164), and Game Tools (17) metrics across index.md, overviews, and concepts
 - 2026-12-23: Completed LLM Wiki lint pass. Verified catalog alignment (14 overviews, 73 concepts, 5033 entities) and validated all wikilinks on overview pages with 0 broken references found.
