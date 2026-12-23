@@ -1600,6 +1600,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/PShocker/Zygisk-MagiskHide
 - https://github.com/longpoxin/hideroot
 - https://github.com/canyie/Riru-MomoHider
+- https://github.com/CrackerCat/magisk_overlayfs [Magisk module that emulates system-writeable partitions via overlayfs, allowing systemless modification and hiding of Custom ROM files/directories from Momo detection]
 - https://github.com/newbit1/rootAVD [root AVD]
 - https://github.com/CHERWING/xiaomi_usb_security_bypass [Magisk module bypassing MIUI USB debugging (Security settings), USB install, and fastboot account/SIM gates for scrcpy input injection on rooted Xiaomi]
 - https://github.com/ravindu644/USB-Arsenal [Rooted Android app (Magisk/KernelSU) combining USB configfs gadget modes—mass storage/CD-ROM, RNDIS/NCM tethering, and HID keyboard/mouse—for host boot and input tooling]
