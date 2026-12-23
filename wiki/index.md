@@ -694,6 +694,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Astral AntiCheat](entities/astral-anticheat.md) — Paper **1.21.11** Java 21 MC plugin (ClientTickEndEvent vanilla movement replay; packet-order silent rotation/swap checks; lag-compensated combat; block mode setbacks; staff GUI/alerts; simulation tests; tahad4492-svg; Anti Cheat / game:minecraft)
 - [AstroX AntiCheat](entities/astrox-anticheat.md) — GeyserMC extension Bedrock AC (Java Maven; raw RakNet/UDP Netty intercept before Java translation; sub-ms off-tick heuristics—reach/hitbox backtracking/flight/autoclicker/device spoof/crash-packet firewall; input-mode reach + leaky-bucket FP reduction; Discord alerts; Anti Cheat / game:minecraft)
 - [atmosphere](entities/atmosphere.md) — Nintendo Switch custom firmware platform (Atmosphere-NX; C/C++; Fusee/Exosphere/Stratosphere; boot/runtime patches, TrustZone, sysmodules, emuMMC; console security research + homebrew; README [Customized firmware])
+- [Atole](entities/atole.md) — experimental Rust DirectX 12 compatibility layer and Tier-0 mesh shader emulation workspace designed to execute modern console binaries on legacy or integrated GPUs using page-fault memory synchronization and system call translation. (graphics-api / game-engine; Acles007)
 - [Aurora](entities/aurora.md) — internal CS2 cheat (ESP / aimbot / visual mods; Source 2 schema + entity enumeration; cheat / game:cs2 [Internal]; gmh5225)
 - [Aurix Net](entities/aurix-net.md) — self-hostable Rust multiplayer backend (aurix-voice; QUIC/WebTransport relay + authoritative sync + deterministic lockstep; optional WASM server referee; fixed-point hash-aligned sim; desync detection; Postgres/Redis control plane; Web/Unity/C++/Godot SDKs; Game Network / source)
 - [AUSP-3DS-FHG](entities/ausp-3ds-fhg.md) — Nintendo 3DS homebrew C anti-cheat library; memory-query signature scan for NTR/3GX/CTRPluginFramework/Luma loaders (no SD/filesystem); citro2d splash + configurable reaction; libctru/citro2d; SlabyLol; Anti Cheat / Nintendo 3DS
@@ -5170,6 +5171,7 @@ Compiled knowledge catalog for awesome-game-security.
 - Description projections: `sources/descriptions/` (incremental only)
 - [0x000NULL/vicehook](entities/vicehook.md)
 - [0x000NULL/vicerpf](entities/vicerpf.md)
+- [Acles007/atole](entities/atole.md)
 - [AngeloAscheri/mario-tennis-fever-recomp](entities/mario-tennis-fever-recomp.md)
 - [ardazgn/netguard](entities/ardazgn-netguard.md)
 - [Armatura-Create/spectra](entities/spectra.md)
