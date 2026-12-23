@@ -317,3 +317,4 @@
 - 2026-12-23: Ingested description:KG2G/vcop3-recomp, created vcop3-recomp entity, updated emulation overview, xbox concept, and index.md
 - 2026-12-23: Ingested description:Flann3l/ZeroHookHUD, created zerohookhud entity, updated present-hook concept and graphics-api overview
 - 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5041 files); checked wikilinks on all 14 overview pages and found 0 broken links.
+- 2026-12-23: Ingested description:EternalEXE/coroq, created coroq entity, updated compatibility-layer and xbox concepts, and index.md
