@@ -9,6 +9,7 @@ sources:
   - wiki/sources/descriptions/Amjad611__BadScoutWatcher.md
   - wiki/sources/descriptions/StitchCarpenterDone__counter-strike-2-software-2026.md
   - wiki/sources/descriptions/amandykovxd__memward.md
+  - wiki/sources/descriptions/CLANNAD-O__Nagisa.md
   - wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md
   - wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md
   - wiki/sources/descriptions/bluenight258__game-agent-harness.md
@@ -19,7 +20,7 @@ sources:
   - wiki/sources/descriptions/Yokimitsuro__khdays-port.md
   - wiki/sources/descriptions/denoflionsx__Aura.md
   - wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md
-updated: 2026-12-22
+updated: 2026-12-23
 confidence: high
 ---
 
@@ -54,7 +55,7 @@ Popular game engines include:
 ## Game Engine Plugins and Subcategories
 Engines often support plugins and extensions to enhance functionality, which can also introduce new attack surfaces. These can include:
 *   **Unreal Engine Plugins:** Extensions specifically for Unreal Engine, such as [[unrealmodframework]] which enables secure, structured mod integration using a modular loader, a Blueprint behavior SDK, and a Native C++20 SDK with Wasmtime support (source: wiki/sources/descriptions/Nelaric__UnrealModFramework.md), and cross-engine integrations such as [[game-agent-harness]] which provides a secure, sandboxed execution harness and five-layer safety guardrail system for game AI agents supporting Unreal Engine 5 and Godot (source: wiki/sources/descriptions/bluenight258__game-agent-harness.md).
-*   **Unity Engine Plugins:** Extensions specifically for Unity Engine, such as [[memward]], an anti-tamper and security library for C# and Unity variables, saves, and speedhack detection (source: wiki/sources/descriptions/amandykovxd__memward.md), and [[badscoutwatcher]] (Amjad611), a BepInEx-based C# and Harmony-patching security mod for the multiplayer game PEAK that features movement validation, RPC shields, and Steam ID scrambling (source: wiki/sources/descriptions/Amjad611__BadScoutWatcher.md).
+*   **Unity Engine Plugins:** Extensions specifically for Unity Engine, such as [[memward]], an anti-tamper and security library for C# and Unity variables, saves, and speedhack detection (source: wiki/sources/descriptions/amandykovxd__memward.md), [[badscoutwatcher]] (Amjad611), a BepInEx-based C# and Harmony-patching security mod for the multiplayer game PEAK that features movement validation, RPC shields, and Steam ID scrambling (source: wiki/sources/descriptions/Amjad611__BadScoutWatcher.md), and [[entities/nagisa | Nagisa]] (CLANNAD-O), a lightweight C++23 DirectX 11 overlay skeleton and `dwmapi.dll` proxy DLL for modding Unity Mono games, integrating SafetyHook and a custom Mono-reflection C++ SDK (source: wiki/sources/descriptions/CLANNAD-O__Nagisa.md).
 *   **Godot Engine Plugins:** Extensions specifically for Godot Engine, such as [[godot-mcp]] which provides Model Context Protocol (MCP) servers (implemented in both TypeScript and Rust) for runtime control, scene edits, and simulated inputs to aid dynamic analysis and security auditing (sources: wiki/sources/descriptions/zeegzoog__godot-mcp.md; wiki/sources/descriptions/tugcantopaloglu__godot-mcp.md), [[godot-mcp-pro]] which provides a WebSocket-based MCP server and Godot editor plugin with over 200 tools for real-time asset management, automatic checkpoints, script linting, C# builds, and record-and-replay automated testing (source: wiki/sources/descriptions/youichi-uda__godot-mcp-pro.md), and [[game-develop-autopilot]], a GDExtension plugin and native CLI that exposes running Godot projects directly to AI agents for automated playtesting, input injection, and GDScript evaluation (source: wiki/sources/descriptions/jesspig__Game-Develop-Autopilot.md).
 *   **Lumix Engine Plugins:** Extensions specifically for Lumix Engine.
 *   **Graphics Plugins:** For advanced rendering effects or integrations.

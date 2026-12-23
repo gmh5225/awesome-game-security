@@ -264,3 +264,4 @@
 - 2026-12-22: Ingested description:jongsu-king/anti-reverse-shield, created anti-reverse-shield entity, updated reverse-engineering and anti-cheat overviews
 - 2026-12-23: Ingested readme:categories, updated Cheat, Anti-Cheat, and DirectX metrics to 3416, 1093, and 74 across overviews, concepts, and index.md, refreshing and lightly updating index.md section notes
 - 2026-12-23: Linted LLM wiki; checked and aligned index.md with disk files; resolved dead/missing links and fixed overview wikilinks
+- 2026-12-23: Ingested description:CLANNAD-O/Nagisa, created nagisa entity, updated game-engine overview and present-hook concept
