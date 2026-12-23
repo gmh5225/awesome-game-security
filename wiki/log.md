@@ -314,3 +314,4 @@
 - 2026-12-23: Ingested description:uday-g6/android-all-bypass, created android-all-bypass entity, updated frida concept, mobile-security overview, and index.md
 - 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5039 files); checked wikilinks on all 14 overview pages and found 0 broken links.
 - 2026-12-23: Ingested readme:categories, refreshed README category overviews and updated Cheat and DirectX metrics to 3426 and 78 across index.md, overviews, and concepts.
+- 2026-12-23: Ingested description:KG2G/vcop3-recomp, created vcop3-recomp entity, updated emulation overview, xbox concept, and index.md
