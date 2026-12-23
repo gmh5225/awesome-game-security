@@ -1448,6 +1448,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Launcher Abuser
 - https://github.com/Ricardonacif/launcher-abuser
+- https://github.com/altairflyy/GameAuth [Native Windows Rust headless gaming runtime that eliminates heavy third-party launcher frontends (Epic, Ubisoft, Battle.net) while keeping genuine authentication, Steam integration, and anti-cheat (EAC, BE) intact]
 
 > PatchGuard-related
 - https://github.com/armasm/EasyAntiPatchGuard
@@ -5068,6 +5069,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/aftermathlabs/llvm-msvc [LLVM-MSVC compiler with MSVC-compatible syntax, Windows/Android kernel driver toolchains, and support for custom obfuscation passes]
 - https://github.com/luluovo1/Oboro [Prebuilt Android NDK LLVM 21 / OLLVM toolchain with FLA, BCF, indirection, and string/constant encryption for native .so hardening]
 - https://github.com/nkhmelni/Obscura [Hassle-free LLVM pass-plugin obfuscator for C/C++/ObjC/Swift]
+- https://github.com/atherr977/LLVM-Obfuscator [Multi-language LLVM 21 compile-time code obfuscation and IR analysis platform supporting C/C++ with a Next.js web workspace and Avalonia desktop interface]
 - https://github.com/jnastarot/furikuri
 - https://github.com/nickcano/RelocBonus [Attack Reloc]
 - https://github.com/maoabc/nmmp [Dex]
