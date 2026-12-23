@@ -59,6 +59,7 @@ sources:
   - wiki/sources/descriptions/ibuhs__StrayiOS.md
   - wiki/sources/descriptions/denoflionsx__Aura.md
   - wiki/sources/descriptions/digitalpigskin__college-football-2004.md
+  - wiki/sources/descriptions/PatrikScully__OpenSpidey.md
 updated: 2026-12-23
 confidence: high
 ---
@@ -108,6 +109,8 @@ BBC Micro preservation rebuilds such as [[pipeline-disasm]] (mattgodbolt; annota
 16-bit DOS preservation RE such as [[sre-re]] (formix; *Solar Realms Elite* 0.994b Borland C++ 3.0 BBS door binary; Ghidra including headless export; **VROOMM overlay flattening** for static study; Python disassembly/string/call annotation; encrypted `.II` save decoders) transcribes turn-by-turn rules from decompiled logic but treats a **DOSBox workflow** that re-runs formulas against the retail executable as the gate before accepting recovered specs—static Ghidra output alone is not sufficient for game-rule claims. (source: wiki/sources/descriptions/formix__sre-re.md)
 
 Win32 PE preservation workbenches such as [[legacy-recreated]] (tamcdonald42; *Septerra Core* 1.04; **M-HT SRW** static recompilation as a runnable behavioral oracle alongside Java Ghidra scripts that inventory functions, walk WinMain call graphs, apply types, and export decompiled C; MSVC/NASM builds and runtime patches for blit logging and presentation study; no bundled retail assets) pair static Ghidra recovery with a rebuilt executable baseline—label which engine behaviors are oracle-validated vs documentation-only before citing game-state or combat-registration claims. (source: wiki/sources/descriptions/tamcdonald42__legacy-recreated.md)
+
+PC decompilation and porting projects such as [[openspidey]] (PatrikScully; *Spider-Man* 2000 PC; rebuilt in C++ using SDL3 and OpenGL for native execution on Windows and Linux while striving for instruction-matching equivalence with the original compiler) represent high-fidelity preservation work targeting classic PC-era commercial titles; separate lifted/decompiled logic from host OS/graphics API shims before evaluating engine behavior. (source: wiki/sources/descriptions/PatrikScully__OpenSpidey.md)
 
 Windows PE32 relink harnesses such as xshxdex98/[[openmcm2]] (*Motocross Madness 2*; fixed-base MSVC 6.0 image; Ghidra export + assembly/link verification) keep **retail sections byte-for-byte** while selectively replacing routines with ported C that must match retail behavior; optional DirectDraw tracing compares renderer calls against the original path. (source: wiki/sources/descriptions/xshxdex98__OpenMCM2.md)
 
