@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested description:CLANNAD-O/Aoi, created aoi entity, updated present-hook and il2cpp concepts, and index.md
 - 2026-12-23: Completed routine LLM wiki lint pass. Verified 100% alignment of index.md with 14 overviews, 73 concepts, and 5037 entities on disk; parsed and verified all 357 wikilinks on overview pages with 0 broken references.
 - 2026-12-23: LLM Wiki lint pass completed. Verified index.md matches all 14 overviews, 73 concepts, and 5037 entities on disk with 100% accuracy. Verified zero broken wikilinks on overview pages.
 - 2026-12-23: Completed LLM Wiki lint pass. Verified 100% alignment of index.md against 14 overviews, 73 concepts, and 5037 entities on disk. Audited wikilinks in overview pages with zero broken references found.
