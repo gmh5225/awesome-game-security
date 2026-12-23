@@ -279,3 +279,4 @@
 - 2026-12-23: Ingested description:altairflyy/GameAuth, created gameauth entity, updated anti-cheat overview and index.md
 - 2026-12-23: Ingested description:maxk2799/vanillaclientmac, created vanillaclientmac entity, updated game-hacking and cheat overviews, and index.md
 - 2026-12-23: Ingested description:AIN-sch/pubg-reverse-research-cheat, created pubg-reverse-research-cheat entity, updated dma concept and dma-attack overview
+- 2026-12-23: Ingested description:3oFiz4/Ripple, created ripple entity, updated game-hacking overview, roblox entity, and index.md

@@ -4058,6 +4058,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [RiscyWorkshop](entities/riscy-workshop.md) — RISC-V payload obfuscation workshop (riscvm VM + llvm-mingw + insn mutation; red-team exercises)
 - [RisohEditor](entities/risoh-editor.md) — free Win32 PE resource editor (dialogs, menus, icons, RC import/export; 32/64-bit)
 - [RiskEngine](entities/risk-engine.md) — Android risk-control SDK + management platform (device fingerprinting; JNI root/hook/emulator/debug/VPN/sandbox detection; WsttXm)
+- [ripple](entities/ripple.md) — Rust-based TUI/CLI Roblox script executor; out-of-process memory hooking and Luau bytecode patching (3oFiz4; game-hacking / reverse-engineering)
 - [ripr](entities/ripr.md) — IDA/BN function rip → Python/Unicorn harness (r2pipe; Cheat IDA/BN Plugins)
 - [Rigel-Driver](entities/rigel-driver.md) — C++ KM R/W driver; module-base/export lookup; protected-region writes; mapper load; dxgkrnl hook context (`NtGdiDdDDINetDispGetNextChunkInfo`; Lynnette177; driver-assisted memory access / AC bypass research)
 - [RigCheck](entities/rigcheck.md) — Glory42; local-first Rust/iced Linux desktop; Steam hardware vs min/rec specs; ProtonDB + [[are-we-anti-cheat-yet]] + Vulkan/driver + Steam Deck verdicts; SQLite catalog; My Rig what-if overrides; no accounts/telemetry
