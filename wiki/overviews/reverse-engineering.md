@@ -40,7 +40,8 @@ sources:
   - wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md
   - wiki/sources/descriptions/RealThalesGit__JARONA.md
   - wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md
-updated: 2026-12-22
+  - wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md
+updated: 2026-12-23
 confidence: medium
 ---
 # Reverse Engineering
@@ -88,6 +89,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   IDA Pro: A powerful, industry-standard disassembler and debugger.
     *   Ghidra: A free and open-source reverse engineering suite developed by the NSA.
     *   Binary Ninja: A reverse engineering platform that offers a unique intermediate language.
+    *   [[entities/bytelab-decompiler | ByteLab]]: An on-device mobile binary analysis and decompiler workbench for Android to inspect DEX, JVM, PE, ELF, and .NET assemblies with a native Rust core and Jetpack Compose UI. (source: wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md)
 *   **Debuggers:**
     *   x64dbg: An open-source x64/x32 debugger for Windows.
     *   WinDbg: Microsoft's powerful debugger for Windows.

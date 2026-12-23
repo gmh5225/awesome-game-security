@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested description:LoafyHehe/ByteLab-Decompiler, created bytelab-decompiler entity, updated reverse-engineering and mobile-security overviews, and index
 - 2026-12-22: Ingested description:Levqro/genshin-impact-cheat, created genshin-impact-cheat entity, updated game-hacking and anti-cheat overviews, and index
 - 2026-12-22: Ingested description:Plyxen/ss-rice, created ss-rice entity, updated anti-cheat overview, detector-operations concept, and index
 - 2026-12-22: Ingested description:uzi4you1/Autochess, created autochess entity, updated game-hacking overview, ai-aimbot-detection concept, and index

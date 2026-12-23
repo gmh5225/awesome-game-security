@@ -39,7 +39,8 @@ sources:
   - wiki/sources/descriptions/krishna3163__best-root-apps-for-android.md
   - wiki/sources/descriptions/xplicit-dev__RebirthRoot.md
   - wiki/sources/descriptions/RealThalesGit__JARONA.md
-updated: 2026-12-22
+  - wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md
+updated: 2026-12-23
 confidence: high
 ---
 
@@ -54,6 +55,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Root Module Baselines & Templates:** Skeletons and frameworks such as [[root-module-baseline]] (for Magisk, KernelSU, APatch, and LSPosed) and [[lsposed-universal-template]] that provide structured baselines, consistency checks, and automation tools for custom hooks and system-level modifications. (source: wiki/sources/descriptions/dioedh__root-module-baseline.md)
     *   **Frida:** A dynamic instrumentation toolkit used for hooking functions in Android applications. Dynamic instrumentation platforms such as [[jshookmcp]] offer an extensive MCP server with 735 tools across 36 domains for AI-assisted reverse engineering, JavaScript debugging, Frida hooking, and APK analysis. (source: wiki/sources/descriptions/vmoranv__jshookmcp.md)
     *   **QuickJS & Frida Script Decompilation:** Standalone bytecode disassemblers and decompilers such as [[jarona]] allow reverse engineers to reconstruct readable, equivalent JavaScript from compiled scripts using QuickJS and Frida's fork (covering releases from 2019 to 2026), supporting symbolic execution and specialized runtime memory/heap scanning. (source: wiki/sources/descriptions/RealThalesGit__JARONA.md)
+    *   **On-Device Binary Analysis & Source Reconstruction:** Integrated on-device workbenches such as [[entities/bytelab-decompiler | ByteLab]] allow researchers to inspect DEX, JVM, PE, ELF, and .NET assemblies directly on Android devices, utilizing a project explorer, SQLite FTS4-powered symbol indexing, format-specific backends, and an optional Rust native core. (source: wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md)
     *   **Hook ART (Android Runtime) & Hook syscall (Android):** Intercepting and modifying core Android functions and system calls.
     *   **Android Terminal Emulator, File Explorer, Memory Explorer:** Tools for direct interaction with the Android environment.
     *   **Android Application CVE & Kernel CVE:** Exploiting known vulnerabilities in Android applications or the Android kernel. This includes memory-only exploit chains such as [[dirtywrap-android]] (CVE-2026-145930), which exploits page-cache write primitives to hijack system services and stage kernel module loading across complex SELinux domains. (source: wiki/sources/descriptions/HoneyWhiteCloud__DirtyWrap-Android.md) Similarly, temporary root exploitation guides like [[stepx-neo-temp-root]] (CVE-2026-99491) target a Use-After-Free (UAF) vulnerability in the Wacom HID driver on StepX Neo devices to achieve local privilege escalation, temporarily disable SELinux, and late-load KernelSU-Next without unlocking the bootloader. (source: wiki/sources/descriptions/cv-superding__stepx-neo-temp-root.md) Additionally, temporary in-memory root utilities like [[rebirthroot]] utilize Shizuku to orchestrate CVE-2026-143466 and CVE-2026-143204 exploits written in C, bypassing KASLR, leaking process credentials, overwriting capability settings, and disabling SELinux to provide a reboot-reversible root environment for non-destructive security and kernel analysis. (source: wiki/sources/descriptions/xplicit-dev__RebirthRoot.md)
