@@ -40,6 +40,7 @@ sources:
   - wiki/sources/descriptions/xplicit-dev__RebirthRoot.md
   - wiki/sources/descriptions/RealThalesGit__JARONA.md
   - wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md
+  - wiki/sources/descriptions/Leeksov__ios-standoff2-research.md
 updated: 2026-12-23
 confidence: high
 ---
@@ -77,6 +78,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
+    *   **Native iOS Anti-Cheat Reverse Engineering:** Detailed research on native iOS anti-cheats (such as Rust-based Warden on *Standoff 2*) is documented in [[ios-standoff2-research]], including complete fingerprint report schemas, cryptographic and challenge-response protocols, anti-tamper traps, and Python-based emulation for report generation. (source: wiki/sources/descriptions/Leeksov__ios-standoff2-research.md)
     *   **Sandbox Escapes & Filesystem Access:** Accessing sandbox container files, app groups, and extension data on non-jailbroken devices (iOS 15 to 27) utilizing vulnerabilities such as `hotd0g` and `worse_query` via tools like [[hotd0g-files]] or [[bad-query]], bypassing traditional container isolation boundaries. (source: wiki/sources/descriptions/joranemla__hotd0g-files.md)
     *   **Jailbreak and Pinning Evasion:** Tools like [[ios-jailmonkey-bypass-17.30]] utilize Frida scripts to bypass modern iOS jailbreak detection checks (such as JailMonkey, Dopamine rootless paths, and dyld image scans) and SSL certificate pinning by hooking libc, `UIApplication`, TrustKit, and BoringSSL. (source: wiki/sources/descriptions/3amur__ios-jailmonkey-bypass-17.30.md) For rootless jailbreaks on iOS 15–17, [[andromeda]] acts as a system integrity hook and MobileGestalt hardware fingerprinting bypass tweak (adapted from [[shadow]]) that hooks runtime behavior using MobileSubstrate to evade anti-tamper, dyld image scans, and Apple App Attest checks. (source: wiki/sources/descriptions/imomao__Andromeda.md)
     *   **Runtime IL2CPP Hooking and Mod Menus (iOS):** Injectable dylib dynamic libraries compiled with the Theos build system such as [[ggd-modmenu]] utilize dynamic IL2CPP API resolution at runtime to bypass client-side anti-cheat and integrity checks, allowing in-process hooks and native UIKit overlays for gameplay modifications. (source: wiki/sources/descriptions/huyfefe368-source__GGD-ModMenu.md) Similarly, [[apex-ipa-cheat]] is an internal iOS dylib cheat that injects into games like *Apex Legends Mobile* to render interactive menus and ESP overlays via Metal and Dear ImGui, locating global objects dynamically at runtime using Unreal Engine 4 pattern scanning and reflection. (source: wiki/sources/descriptions/derfasx8-ops__apex-ipa-cheat.md)

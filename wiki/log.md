@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested description:Leeksov/ios-standoff2-research, created ios-standoff2-research entity, updated mobile-security overview, mobile-anti-cheat concept, and index
 - 2026-12-23: Ingested description:LoafyHehe/ByteLab-Decompiler, created bytelab-decompiler entity, updated reverse-engineering and mobile-security overviews, and index
 - 2026-12-22: Ingested description:Levqro/genshin-impact-cheat, created genshin-impact-cheat entity, updated game-hacking and anti-cheat overviews, and index
 - 2026-12-22: Ingested description:Plyxen/ss-rice, created ss-rice entity, updated anti-cheat overview, detector-operations concept, and index
@@ -262,3 +263,4 @@
 - 2026-12-22: Ingested description:xplicit-dev/RebirthRoot, created rebirthroot entity, updated mobile-security overview and mobile-trust-boundaries concept
 - 2026-12-22: Ingested description:jongsu-king/anti-reverse-shield, created anti-reverse-shield entity, updated reverse-engineering and anti-cheat overviews
 - 2026-12-23: Ingested readme:categories, updated Cheat, Anti-Cheat, and DirectX metrics to 3416, 1093, and 74 across overviews, concepts, and index.md, refreshing and lightly updating index.md section notes
+- 2026-12-23: Linted LLM wiki; checked and aligned index.md with disk files; resolved dead/missing links and fixed overview wikilinks
