@@ -273,3 +273,4 @@
 - 2026-12-23: Linted LLM wiki; checked and aligned index.md with disk files; resolved dead/missing links and fixed overview wikilinks
 - 2026-12-23: Ingested description:CLANNAD-O/Nagisa, created nagisa entity, updated game-engine overview and present-hook concept
 - 2026-12-23: Ingested description:altairflyy/GameAuth, created gameauth entity, updated anti-cheat overview and index.md
+- 2026-12-23: Ingested description:maxk2799/vanillaclientmac, created vanillaclientmac entity, updated game-hacking and cheat overviews, and index.md

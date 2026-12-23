@@ -7,6 +7,7 @@ sources:
   - wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md
   - wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md
   - wiki/sources/descriptions/UmmItKin__ELgo.md
+  - wiki/sources/descriptions/maxk2799__vanillaclientmac.md
 updated: 2026-12-23
 confidence: high
 ---
@@ -22,7 +23,7 @@ Cheating in video games involves using unauthorized methods to gain an unfair ad
 *   **Obfuscation Bypasses:** Techniques to counter anti-cheat obfuscation methods such as Fix Themida (e.g., [[unlicense]], [[unpackthemida]], [[unthemidator]]), Fix VMP, and Fix OLLVM. This involves Dynamic Binary Instrumentation.
 *   **Emulation-Based Cheating:** Utilizing [[emulation | emulators]] to run games in controlled environments where cheating is easier to implement and harder to detect.
 *   **Network-Based Cheats:** [[game-network | Packet Sniffer & Filter]] and Packet Capture & Parse for manipulating game network traffic.
-*   **Loader and Injection Techniques:** Methods for injecting cheat code into running game processes, often abusing legitimate system functionalities. This includes Launcher Abuser techniques, as well as startup DLL proxying / hijacking (e.g., loading a graphical cheat menu via a custom `version.dll` proxy in [[valheim-mod-ru]]). (source: wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md) It also includes Minecraft bytecode injection using SpongePowered Mixin inside custom Forge mod utility packages such as [[neoraven-b2.6-fixed-oldandroid]]. (source: wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md)
+*   **Loader and Injection Techniques:** Methods for injecting cheat code into running game processes, often abusing legitimate system functionalities. This includes Launcher Abuser techniques, as well as startup DLL proxying / hijacking (e.g., loading a graphical cheat menu via a custom `version.dll` proxy in [[valheim-mod-ru]]). (source: wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md) It also includes Minecraft bytecode injection using SpongePowered Mixin inside custom Forge mod utility packages such as [[neoraven-b2.6-fixed-oldandroid]]. (source: wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md) It also includes dynamic runtime process attachment using the Java Attach API and ASM bytecode patching in-memory, such as with [[vanillaclientmac]]. (source: wiki/sources/descriptions/maxk2799__vanillaclientmac.md)
 *   **PatchGuard-related:** Techniques to interact with or bypass Windows PatchGuard.
 *   **Driver Signature Enforcement:** Bypassing driver signature enforcement to load unsigned cheat drivers.
 *   **Mobile-Specific Cheats:** Techniques leveraging Magisk, Xposed, Frida, Hook ART (Android), Hook syscall (Android), Android Terminal Emulator, Android File Explorer, Android Memory Explorer, Android Application CVE, Android Kernel CVE, Android Bootloader Bypass, Android Key Attestation, Android ROM, Android Device Trees, Android Kernel Source, Android Root, Android Kernel driver development, Android Kernel Explorer, Android Kernel Driver, Android Network Explorer, Cellular / SIM, Android memory loading.
