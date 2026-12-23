@@ -1,4 +1,5 @@
 
+- 2026-12-23: Completed LLM Wiki lint pass. Verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5036 files); checked wikilinks on all 14 overview pages and found 0 broken links.
 - 2026-12-23: Completed comprehensive LLM Wiki lint pass. Verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5036 files); checked wikilinks on all 14 overview pages and found 0 broken links.
 - 2026-12-23: Ingested description:CrackerCat/magisk_overlayfs, created magisk-overlayfs entity, updated mobile-security overview, mobile-anti-cheat concept, and index.md
 - 2026-12-23: Ingested description:PowerAnyPotato/Auto-Android-App-Modding-Tool, updated auto-android-app-modding-tool entity, mobile-security overview, frida concept, and index.md
