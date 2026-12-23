@@ -237,6 +237,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/RSDKModding/RSDKv5-Decompilation [Retro Engine v5 / v5Ultimate decompilation]
 - https://github.com/InfiniteC0re/OpenBarnyard [WIP decompilation of Barnyard and the proprietary TOSHI 2.0 engine, with Ghidra RE workflow]
 - https://github.com/BurnerAccount-dec/linnut1.6.2-decomp [Unofficial C++ Angry Birds PC engine rebuilt from Ghidra decompiles; runs original Lua with SDL2, OpenGL, Lua 5.1, and Box2D]
+- https://github.com/PatrikScully/OpenSpidey [Native Linux and Windows rebuild of Spider-Man (2000, PC), decompiled to C++ using SDL3 and OpenGL.]
 - https://github.com/OpenKH/OpenKh [Kingdom Hearts reverse-engineering libraries, tools, engine research, and modding documentation]
 - https://github.com/OpenGamePlus/OpenBF1942-Plus [Clean-room C++17 reimplementation of Battlefield 1942's Refractor 1 engine that loads retail game data, with documented format and AI reverse-engineering work]
 - https://github.com/saschb2b/open-work-work [An open-source C-based reimplementation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne), reverse-engineered to run campaigns, skirmishes, and LAN play]
@@ -4704,6 +4705,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/WeirdAntiCheatIdeas
 - https://github.com/xhscfq/anti-cheat-research-index [Structured research index covering anti-cheat architecture, Windows kernel security, VT-x/EPT virtualization, graphics integrity, and reverse engineering references]
 - https://github.com/randheimer/anticheat-mechanisms-explained [Chaptered reverse-engineering write-ups on BattlEye and EasyAntiCheat kernel drivers (architecture, HWID telemetry, integrity checks, and comparisons)]
+- https://github.com/VOLQUBIT/cheat-and-anti-cheat-example [Technical repository showcasing modern cheat and anti-cheat implementation examples, containing game, hypervisor, kernel driver, UEFI, and userland code.]
 - https://github.com/ANTI-CHEAT-OBSERVATORY/ANTI-CHEAT-OBSERVATORY.github.io [Version-scoped, source-backed anti-cheat catalog (Astro/TypeScript) with scoped claims, evidence origins, dispute handling, and static GitHub Pages export]
 - https://github.com/thexin7/kernel-cve-analysis [Defensive write-ups on publicly disclosed Windows kernel CVEs from an anti-cheat/EDR telemetry and mitigation perspective]
 - https://github.com/gmh5225/AntiCheat-chrysalis
