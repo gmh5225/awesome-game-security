@@ -12,7 +12,7 @@ sources:
   - wiki/sources/descriptions/pharos-off__EpicGames-API.md
   - wiki/sources/descriptions/trapcat-net__trapcat.md
   - wiki/sources/descriptions/Henauxg__bevy_quinnet.md
-updated: 2026-12-22
+updated: 2026-12-23
 confidence: medium
 ---
 

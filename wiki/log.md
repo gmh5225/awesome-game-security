@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested readme:categories, refreshed Cheat, Anti-Cheat, Game Engine, and Windows Emulator metrics across index.md, overviews, and concepts
 - 2026-12-23: Linted LLM wiki; verified index.md is fully aligned against 14 overview files, 73 concepts, and 5031 entities on disk; completed spot-check of overview page wikilinks with 0 broken links found.
 - 2026-12-23: Ingested description:Acles007/atole, created atole entity, updated compatibility-layer concept, graphics-api overview, and index
 - 2026-12-23: Ingested description:Armatura-Create/spectra, created spectra entity, updated static-runtime-evidence and detector-operations concepts, and index

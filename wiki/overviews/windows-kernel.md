@@ -11,7 +11,7 @@ sources:
   - wiki/sources/descriptions/rennerdo30__glassbone.md
   - wiki/sources/descriptions/mrexodia__driver_unpacking.md
   - wiki/sources/descriptions/5evenTeam__phalanx.md
-updated: 2026-12-21
+updated: 2026-12-23
 confidence: high
 ---
 
