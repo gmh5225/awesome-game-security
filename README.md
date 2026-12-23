@@ -557,6 +557,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/wondeks/unity-mcp [MCP for unity]
 - https://github.com/gmh5225/mcpup [MCP for unity]
 - https://github.com/IvanMurzak/GameDev-MCP-Server [Engine-agnostic MCP server shared by Unity-MCP, Godot-MCP, and Unreal-MCP]
+- https://github.com/coop-collective/gam3stack [Game development integration kits and skills for coding agents, featuring Unreal Engine and Unity plugins with a local MCP server.]
 - https://github.com/IvanMurzak/Unreal-MCP [Unreal Editor MCP plugin (C++ editor plugin + .NET bridge) for AI agents via GameDev-MCP-Server or ai-game.dev]
 - https://github.com/IvanMurzak/Godot-MCP [Godot 4 editor MCP addon (C#) for AI-driven scene, script, and asset tooling via GameDev-MCP-Server or ai-game.dev]
 - https://github.com/n24q02m/better-godot-mcp [Composite MCP server for Godot Engine AI-assisted game development]
@@ -698,6 +699,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/milostosic/rprof [CPU scope based profiling library]
 - https://github.com/DarknessFX/DFoundryFX [UE Performance]
 - https://github.com/AitiX/Fastlogs [Unity/GameMaker debug engine that ships logs, device state, and screenshots from remote builds as short links]
+- https://github.com/fpgames/zeroframe [An ultra-fast, clean-room Rust engine for black-box game testing and AI desktop automation with sub-millisecond frame capture and MCP support.]
 
 ## Game Tools
 - https://github.com/gnkev/system-monitor [Windows hardware monitor with an in-game overlay for displaying system stats.]
@@ -3839,6 +3841,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/RTSBlood/argus-minecraft-anticheat [A robust Minecraft server anti-cheat and moderation plugin for Folia 26.3, featuring speed, fly, killaura, reach checks, local Ollama AI chat analysis, an MCP server interface, and a companion 'CheatTest' Fabric mod to simulate cheats]
 - https://github.com/vibecodrr/crossguard [Unified anti-cheat system designed to detect combat, movement, duplication, and camera hacks across Minecraft Java and Bedrock crossplay servers]
 - https://github.com/PotFasterFiji/ZyGuard [Windows anti-cheat scanner for Minecraft staff that reviews running Java sessions for cheat client signatures, injected native code, thread evidence, and macro indicators]
+- https://github.com/maxk2799/vanillaclientmac [Vanilla Client for macOS, a Minecraft 1.21.1 injectable client featuring over 25 functional cheat modules including combat and velocity.]
 
 > Game:Sword With Sauce
 - https://github.com/1hAck-0/UE4-Cheat-Source-Code
@@ -4690,6 +4693,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/SynapticASYNC/Patchdonis [A Luau script proof-of-concept that disables the Adonis anti-cheat and its punishment capabilities in Roblox games.]
 - https://github.com/aa31728286-source/Roblox-AntiCheat-Research [Roblox server-first defensive framework with research and vulnerability reports covering flight, noclip, remote event validation, and aim observation]
 - https://github.com/Code-Leafy/Roblox-MCP [Attach your AI client to live Roblox executors using Model Context Protocol to decompile scripts, inspect remotes, and serialize game states with 99.9% bytecode recovery.]
+- https://github.com/3oFiz4/Ripple [A Rust-based terminal user interface executor and reverse-engineering experiment for Roblox, supporting up to 85% UNC functions.]
 
 ## Anti Cheat
 > Guide
