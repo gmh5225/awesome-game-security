@@ -292,3 +292,4 @@
 - 2026-12-23: Ingested description:3oFiz4/Ripple, created ripple entity, updated game-hacking overview, roblox entity, and index.md
 - 2026-12-23: Linted LLM wiki; verified index.md is fully aligned against 14 overview files, 73 concepts, and 5031 entities on disk; completed spot-check of overview page wikilinks with 0 broken links found.
 - 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5033 files); checked wikilinks on all 14 overview pages and found 0 broken links.
+- 2026-12-23: Ingested description:antlmao1337/Meowtils-BetterAC, created meowtils-betterac entity, updated anti-cheat overview and detector-operations concept
