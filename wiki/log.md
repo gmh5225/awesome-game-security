@@ -1,4 +1,6 @@
 
+- 2026-12-23: Linted wiki; verified all files on disk under overviews, concepts, and entities align perfectly with index.md, and validated all wikilinks on overview pages with zero broken references found
+- 2026-12-23: Ingested readme:categories, updated Cheat (3419), Anti-Cheat (1094), and DirectX (75) metrics across index.md, overviews, and concepts
 - 2026-12-23: Ingested description:Leeksov/ios-standoff2-research, created ios-standoff2-research entity, updated mobile-security overview, mobile-anti-cheat concept, and index
 - 2026-12-23: Ingested description:LoafyHehe/ByteLab-Decompiler, created bytelab-decompiler entity, updated reverse-engineering and mobile-security overviews, and index
 - 2026-12-22: Ingested description:Levqro/genshin-impact-cheat, created genshin-impact-cheat entity, updated game-hacking and anti-cheat overviews, and index
