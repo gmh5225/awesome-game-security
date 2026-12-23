@@ -800,6 +800,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ajendras/velox [Rust native compatibility layer that loads unaltered Xbox Series PE binaries on Windows with pluggable GPU/audio/input backends, default sandboxing, and HTTP monitoring]
 - https://github.com/fxceless/victory-fork [GPL fork of Marvisak VIctory for Xbox Series titles on Windows—D3D12 backend, shader recompiler fixes, and perf tuning; BYO game files]
 - https://github.com/zinpod/Fireball [Standalone Xbox Series compatibility layer and runtime for Windows that loads unaltered Scarlett PE binaries, featuring Direct3D 12X HLE, shader translation, and upscaler integration]
+- https://github.com/EternalEXE/coroq [Console compatibility runtime for Windows x64, written in Rust on DirectX 12]
 - https://github.com/Acles007/atole [DirectX 12 compatibility layer and Mesh Shader emulation workspace in Rust for Tier-0 GPUs, utilizing page faults and system call translation]
 - https://github.com/BUNNY-19C/DLSSG-30s-manager [WPF manager for per-game dlssg_for_sm86 deployment on RTX 30 (SM86), with backups, restore, and automatic kernel anti-cheat detection that blocks unsafe installs]
 - https://github.com/REDPOWAR/D2GI [DirectDraw7/D3D7 to D3D9 wrapper for Hard Truck 2 (King of the Road) — modern resolutions, MSAA, anisotropic filtering, graphics fixes, widescreen hooks]
@@ -820,6 +821,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/dantebuilds/swapchain-bottleneck [Architecture analysis of DXGI swapchain/MPO overlay injection, Present-hook collisions, TDR cascades, and anti-cheat whitelist friction]
 - https://github.com/TheBlackSide243/perfoverlay-supreme [Single-exe Windows 10/11 in-game performance overlay (FPS, frame time, 1% low, CPU/GPU/RAM/VRAM) via ETW Present events—no DLL injection; D3D11 overlay window with RTSS-style layout editor]
 - https://github.com/h2mCoreAi/FrameGlass [Open-source, anti-cheat-safe FPS and hardware overlay for Windows 11 that operates as a click-through transparent window without process injection or hooks.]
+- https://github.com/Flann3l/ZeroHookHUD [Anti-cheat-safe, zero-injection Windows FPS counter and performance overlay running as a transparent click-through window with zero DLL injection]
 - https://github.com/justsomesnake/ACP-Reloaded [Unofficial Assassin's Creed Origins DirectX 11 in-game overlay (dinput8 proxy) rebuilding the Animus Control Panel with live parameter editing]
 - https://github.com/PEVsufferer/ViceSuite [Unified DirectX 12 modding suite, trainer overlay, freecam, and performance HUD for Grand Theft Auto and other DX12 games using a chained D3D12 hook and WndProc system]
 
@@ -1110,6 +1112,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Yokimitsuro/khdays-port [Native PC port of Kingdom Hearts 358/2 Days, developed alongside the matching khdays-decomp Nintendo DS decompilation]
 - https://github.com/AngeloAscheri/mario-tennis-fever-recomp [Static recompilation of Mario Tennis Fever (Nintendo Switch 2) into a native PC program, showcasing advanced binary translation and reverse-engineering techniques]
 - https://github.com/ElGuslml/GHWoR-Ultimate-Edition [Xbox 360 Guitar Hero: Warriors of Rock static recompilation to native PC using ReXGlue, with custom Vulkan renderer support up to 240 FPS, achievements, and local DLC loading.]
+- https://github.com/KG2G/vcop3-recomp [Static recompilation of Virtua Cop 3 (Sega Chihiro arcade) to native Windows and Linux]
 - https://github.com/ironsniper1/izzys-quest-decomp [Source-level Win16 decompilation of Izzy's Quest for Olympic Gold into portable C99 with Windows 10/11 port, script toolchain, and regression tests—BYO game assets]
 - https://github.com/imjustadudegamer/Provenance-Elite-Force-II-decomp-Android-linux [Unofficial Android/Linux port of Star Trek: Voyager — Elite Force II (de-MOHAAd id Tech 3, GLES 3.2/Vulkan); no game data]
 - https://github.com/idontwannabe520/X-B-HD-android-port [An unofficial static recompilation port of X-Blades HD to 64-bit Android with x86-to-ARM lifting tools, regcache optimizations, and dxvk-native Vulkan patches.]
