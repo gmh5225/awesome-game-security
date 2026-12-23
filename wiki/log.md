@@ -1,4 +1,5 @@
 
+- 2026-12-23: Routine LLM Wiki lint pass. Checked index.md mapping for 14 overviews, 73 concepts, and 5036 entities; spot-checked and verified all wikilinks in overview files with 0 dead links found.
 - 2026-12-23: Completed LLM Wiki lint pass. Verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5036 files); checked wikilinks on all 14 overview pages and found 0 broken links.
 - 2026-12-23: Completed comprehensive LLM Wiki lint pass. Verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5036 files); checked wikilinks on all 14 overview pages and found 0 broken links.
 - 2026-12-23: Ingested description:CrackerCat/magisk_overlayfs, created magisk-overlayfs entity, updated mobile-security overview, mobile-anti-cheat concept, and index.md
