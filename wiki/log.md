@@ -1,4 +1,5 @@
 
+- 2026-12-22: Ingested description:Levqro/genshin-impact-cheat, created genshin-impact-cheat entity, updated game-hacking and anti-cheat overviews, and index
 - 2026-12-22: Ingested description:Plyxen/ss-rice, created ss-rice entity, updated anti-cheat overview, detector-operations concept, and index
 - 2026-12-22: Ingested description:uzi4you1/Autochess, created autochess entity, updated game-hacking overview, ai-aimbot-detection concept, and index
 - 2026-12-22: Ingested readme:categories, refreshed Cheat (3415) and Anti-Cheat (1092) metrics across index.md, overviews, and concepts

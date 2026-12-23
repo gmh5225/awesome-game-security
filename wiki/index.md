@@ -2162,6 +2162,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [genshin-easy-peasy-bypass](entities/genshin-easy-peasy-bypass.md) — Genshin Impact EasyPeasy/`mhyprot2` AC bypass (circumvent kernel driver checks; modified clients; gmh5225)
 - [genshin-genshin-data](entities/genshin-genshin-data.md) — Genshin Impact live-game data dump (GenshinData client config/content tables; gmh5225)
 - [genshin-impact-base](entities/genshin-impact-base.md) — Genshin Impact cheat/mod base framework (memory access, SDK structures, IL2CPP hooks; gmh5225)
+- [genshin-impact-cheat](entities/genshin-impact-cheat.md) — Python-based Genshin Impact cheat utilizing ctypes for memory read/write operations, process auto-attach, configurable offsets, and a Tkinter GUI (Levqro)
 - [genshin-impact-script](entities/genshin-impact-script.md) — TypeScript Genshin Impact script (cheat / game:genshin impact)
 - [genshinjumpfixer2](entities/genshinjumpfixer2.md) — Genshin Impact Decode CFG (jump-target calc + code simplify; khang06)
 - [genshin-remove-banner](entities/genshin-remove-banner.md) — C++ Genshin Impact in-game banner removal (cheat / game:genshin impact; gmh5225)
