@@ -280,3 +280,4 @@
 - 2026-12-23: Ingested description:maxk2799/vanillaclientmac, created vanillaclientmac entity, updated game-hacking and cheat overviews, and index.md
 - 2026-12-23: Ingested description:AIN-sch/pubg-reverse-research-cheat, created pubg-reverse-research-cheat entity, updated dma concept and dma-attack overview
 - 2026-12-23: Ingested description:3oFiz4/Ripple, created ripple entity, updated game-hacking overview, roblox entity, and index.md
+- 2026-12-23: Linted LLM wiki; verified index.md is fully aligned against 14 overview files, 73 concepts, and 5031 entities on disk; completed spot-check of overview page wikilinks with 0 broken links found.
