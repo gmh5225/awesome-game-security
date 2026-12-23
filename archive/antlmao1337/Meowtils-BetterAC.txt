@@ -1,0 +1,2573 @@
+Project Path: arc_antlmao1337_Meowtils-BetterAC_wfg6xscm
+
+Source Tree:
+
+```txt
+arc_antlmao1337_Meowtils-BetterAC_wfg6xscm
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── README.md
+├── build.gradle
+├── gradle
+│   └── wrapper
+│       ├── gradle-wrapper.jar
+│       └── gradle-wrapper.properties
+├── gradlew
+├── gradlew.bat
+└── src
+    ├── main
+    │   ├── java
+    │   │   └── meowtils
+    │   │       └── extension
+    │   │           ├── BetterAntiCheat.java
+    │   │           ├── Hitbox.java
+    │   │           ├── Main.java
+    │   │           └── ReviewEvidence.java
+    │   └── resources
+    │       └── META-INF
+    │           └── meowtils.extension
+    └── test
+        └── java
+            └── meowtils
+                └── extension
+                    └── ReviewEvidenceTest.java
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+All notable changes to BetterAC are documented here.
+
+## Unreleased
+
+## 1.6 - 2026-12-22
+
+- Added Speed, Fly, Reach, Velocity, Ray Miss, Bridge Return, Bridge 45 Snap and Jump Place Line. Velocity, Ray Miss, Bridge 45 Snap and Jump Place Line start disabled.
+- Replaced pooled violation levels and escalating verdicts with independent scores, observation counts, measured details and review-only alerts.
+- Moved world access to the client thread. Added packet freshness, latency, movement exemptions, session resets and stricter placement attribution.
+- Replaced On-Target Angle with Hitbox Margin, default 8 degrees, for the ray and silhouette calculation. Previous angle values are not migrated.
+
+## 1.5 - 2026-09-25
+
+### Changed
+
+- Loosened kill aura, aim snap, snap-hit, and aim-lock so a hitbox snap counts. It no longer has to land on the eyes and sit there perfectly.
+- A single pattern now adds violation level immediately. A repeat adds more, so a real aura can reach chat without a long streak.
+- Default violation threshold is 7. Snap threshold is 45°. On-target angle is 36°. Violation level decays more slowly and drops by 3 after a chat line instead of 6.
+- Chat lines use one format. Repeats say Likely, then Confirmed. The same check will not print more than once every 1.5 seconds.
+
+### Validation
+
+- `gradlew.bat build` completed successfully.
+
+## 1.4 - 2026-09-25
+
+### Changed
+
+- Rebuilt aim-snap, killaura snap-hit, killaura angle, killaura consistency, and multiaura so they use the crosshair and the hitbox instead of the nearest player.
+- Rotation packets are queued as they arrive and judged together on the client tick. A turn no longer stays "armed" until later swings.
+- Aim Snap now needs repeated snaps that land on the eyes and stay there. Snap-Hit now needs the rotation to return to the pre-snap angles (silent aura). One flick is not enough.
+- Killaura Angle only builds when this player is the only nearby swinger and someone in reach takes damage while the crosshair is off them.
+- Consistency now looks at aim-error spread on a moving target, not at "they aimed well."
+- Multiaura only counts players whose hitbox is actually under the crosshair. The local player counts as a target.
+- One frame can add at most 8 violation level, so a single bad tick cannot confirm a cheat by itself.
+- New threshold: On-Target Angle.
+
+### Validation
+
+- `gradlew.bat build` completed successfully.
+
+## 1.3 - 2026-09-22
+
+### Added
+
+- Added Killaura snap-hit and consistency checks.
+- Split scaffold detection into place-rate, snap, and Telly checks.
+- Added sword-specific AutoBlock tracking.
+
+### Changed
+
+- Raised the default violation threshold from 10 to 12.
+- Tuned combat angle, snap, and MultiAura thresholds.
+- Made Aim Snap require a combat swing and nearby target to reduce false positives.
+- Increased violation decay frequency.
+
+### Validation
+
+- `gradlew.bat build` completed successfully.
+
+```
+
+`CONTRIBUTING.md`:
+
+```md
+# Contributing
+
+Thanks for taking a look at BetterAC. Small fixes and useful reports are welcome, especially when they include the Minecraft version, Meowtils version, enabled checks, and a short description of what happened.
+
+## Before opening a pull request
+
+Please check the existing issues first. For code changes, keep the pull request focused on one thing and explain the reason for the change. Anti-cheat changes should call out any new thresholds, configuration fields, chat messages, or situations that may cause false positives.
+
+Run the build from the project directory before pushing:
+
+```bat
+gradlew.bat clean build
+```
+
+If the change affects detection behavior, include a quick note about how you tested it. A short reproduction, replay, or debug-log excerpt is more useful than a general statement that it was tested.
+
+## Commits
+
+Use a short imperative subject and keep it under about 72 characters. For example:
+
+```text
+Fix snap-hit restore timing
+Document current check thresholds
+Reduce NoSlow false positives
+```
+
+The commit body is optional, but use it when the reason for a change is not obvious from the subject.
+
+## Pull request checklist
+
+- The change is limited to the stated problem.
+- `gradlew.bat clean build` completes successfully.
+- README or changelog entries are updated when behavior or configuration changes.
+- Generated files and the local `libs/meowtils.jar` dependency are not included.
+- Known limitations and false-positive risks are mentioned.
+
+BetterAC is a client-side heuristic tool. A flag is an indicator for review, not proof that someone is cheating, so reports and changes should keep that distinction in mind.
+
+```
+
+`README.md`:
+
+```md
+# Meowtils BetterAC 1.6
+
+BetterAC is a Minecraft 1.8.9 Meowtils extension for reviewing repeated patterns in nearby players. It watches players within 32 blocks and prints local **Review** alerts. It never punishes, marks, targets or submits player names to an external service.
+
+## Reading an alert
+
+A line such as `Review Alex » Reach · min 3.62 blocks over 6 ticks, ray 3.88 · 3 observations, VL 9` describes the latest event and the accumulated evidence for that player and check. One observation can represent several samples. VL is a configurable score, not a probability. In particular, an animation does not identify an attack target, and a damage event does not identify the attacker.
+
+Each player and check has its own score. A chat alert requires at least two observations on different ticks and enough points to reach the VL threshold. The score loses one point per 30 complete ticks between observations and expires after a 120-tick gap. An alert consumes that score and starts an 80-tick cooldown for that player and check. Debug Mode shows individual contributions before an alert. The frame budget is eight points across checks per player.
+
+A world or local player change, position correction, long client stall or check toggle resets tracking. New entities, teleports and packet bursts get a grace period. Repeated alerts are still only reasons to review a recording.
+
+## Checks
+
+| Check | Default | Evidence |
+|---|---|---|
+| Killaura Angle and Invalid Pitch | On | A sole nearby swing coincides with damage, with prior and current aim outside the configured angle. Pitch needs three fresh out-of-range updates per observation. |
+| Killaura Snap-Hit | On | A swing matches a large isolated turn onto a visible player and the view returns within 250 ms. |
+| Aim Snap | On | A swing matches a large isolated turn and the target is still aligned when the 250 ms window ends. |
+| Killaura Consistency | On | Ten swing samples track the same moving target through more than 25° of bearing travel with low yaw and pitch error spread. |
+| MultiAura | On | Swing rays intersect three or more distinct nearby hitboxes within short windows, or four in 25 ticks. |
+| AutoBlock | On | Three separate swing ticks while continuously blocking with a sword near another player. |
+| Reach | On | Local damage, one plausible nearby swinger, a visible ray entry and a six-tick minimum distance both over 3.45 blocks. A closer current server position vetoes it. |
+| Ray Miss | Off | Isolated local damage despite a swing missing the expanded hitbox by over 15° across the observed turn. |
+| Speed | On | Seven consecutive ticks over ground or air caps adjusted for sprint and visible Speed effects. |
+| Fly | On | More than 12 unsupported ticks followed by nine ticks of moving hover or ascent with recent position updates. |
+| NoSlow | On | Sustained fast grounded movement while sprint and item use remain visible. |
+| Velocity | Off | A horizontal S12 impulse of at least 0.32 coincides with damage. At least two updates arrive, yet peak displacement stays under 0.10 blocks for six ticks in open space. |
+| Scaffold Telly | On | Three pitch reversals associated with separate placements in 20 ticks. |
+| Bridge Return | On | Two large yaw turns with opposite returns on a connected bridge of at least four blocks. |
+| Bridge 45 Snap | Off | Three turns over 60° ending within one packet yaw unit of a 45° heading on a linked bridge. |
+| Jump Place Line | Off | Three jump-associated snaps while placing along a straight bridge. |
+| Scaffold Place Rate / Snap / Legit Scaffold | Off | Rapid placements, repeated snap placements or low-variation aligned bridging. |
+
+Placement checks require a replaceable-to-solid update, one plausible holder of the matching block, a recent swing and a nearby underfoot position. Large batches and ambiguous candidates are ignored. The same swing cannot advance multiple placements. Linked bridges use face-adjacent blocks at the same height, with a maximum 12-tick gap and 60-tick history.
+
+## Settings and migration
+
+| Option | Range | Default |
+|---|---|---|
+| VL Threshold | 4–20 | 7 |
+| Max Angle | 50–130° | 90° |
+| MultiAura Ticks | 2–8 | 3 |
+| Snap Threshold | 30–90° | 45° |
+| Hitbox Margin | 0–12° | 8° |
+
+**Hitbox Margin** replaces the 1.5 **On-Target Angle** setting. The new calculation measures the angular distance to the edge of the expanded box. A direct intersection has zero error. The old value is not imported. Ignore Bots exempts stationary NPC-like names absent from the tab list. It cannot identify every NPC.
+
+## Installation and build
+
+1. In the Minecraft 1.8.9 instance running Meowtils, open the Meowtils extensions directory.
+2. Keep only one active BetterAntiCheat version there. Place `BetterAntiCheat-1.6.meowtils` inside.
+3. Reload extensions or restart Minecraft. Enable BetterAntiCheat and verify the settings.
+
+To build from source, use JDK 8 and a compatible Forge Meowtils development jar at `libs/meowtils.jar`. The dependency is excluded from the source archive. Run `gradlew.bat clean build` on Windows or `./gradlew clean build` on Unix. The extension appears in `build/libs`. The test report appears in `build/reports/tests/test/index.html`.
+
+## Accuracy and validation
+
+The reference was [OpenAstralis at d471feb](https://github.com/yxzeroo/openastralis/tree/d471feb914f8e95e5a02ad9fa6fdaac047e9352b/src/main/java/astralis/module/impl/anticheat). This implementation adapts observable patterns to 1.8.9. Other players' outgoing attack and placement packets, exact input, clicked faces and server hit validation are unavailable. An observer cannot reproduce self-only checks. Speed changes during a snap provide context only. Automated player-list actions and external tags are excluded.
+
+The movement checks skip uncertain game modes, mounts, water, lava, ladders, webs and missing chunks. Damage, velocity, Jump Boost, ice and slime interrupt speed, flight and NoSlow sampling. Damage attribution for angle, reach and ray misses skips missing or negative latency readings, either player above 200 ms, or combined latency above 250 ms. Tab values can be stale or zero. Custom abilities, server boosts, hidden effects, legitimate block-hitting, skilled bridging, mobs, projectiles and network jitter remain possible sources of error. These conservative filters can also miss real events.
+
+The 20 automated tests exercise scoring, timing, geometry, motion sequences, impulse response and placement histories. They do not measure live accuracy. For a server-specific evaluation, record known legitimate sessions and controlled examples separately. Include sprint jumps, potion changes, crowded fights, knockback into walls, rapid building, server teleports and latency spikes. Log each check's alerts per legitimate player-hour and the fraction of controlled sequences detected. Reserve separate sessions for evaluating any threshold changes.
+
+```
+
+`build.gradle`:
+
+```gradle
+/*
+This is a very basic build.gradle that is very similar to what you would have for a typical Forge mod,
+you can edit this however you want or create your own updated project with your own preferences.
+ */
+buildscript {
+    repositories {
+        mavenCentral()
+        maven {
+            name = "forge"
+            url = 'https://maven.minecraftforge.net/'
+        }
+    }
+    dependencies {
+        classpath 'net.minecraftforge.gradle:ForgeGradle:2.1-SNAPSHOT'
+
+        // Meowtils already uses JNA, you can use it too if needed.
+        // https://github.com/java-native-access/jna
+        classpath "net.java.dev.jna:jna:5.13.0"
+    }
+}
+apply plugin: 'net.minecraftforge.gradle.forge'
+
+version = "1.6"
+archivesBaseName = "BetterAntiCheat" // This is the name of the file, you should change it to something relevant
+group = "meowtils.extension"
+
+/*
+This is the file extension, it will be .meowtils instead of .jar.
+You can read more about it here: docs.tatp.wtf/extensions/introduction
+ */
+jar {
+    extension = "meowtils"
+}
+
+// Java 8, you can change this if wanted
+sourceCompatibility = 1.8
+targetCompatibility = 1.8
+
+minecraft {
+    version = "1.8.9-11.15.1.2318-1.8.9"
+    mappings = "stable_22"
+    makeObfSourceJar = false
+}
+
+/*
+You need to add Meowtils jar as a library, this can be done by;
+1. Download Meowtils: tatp.wtf/download or github.com/femboytatp/meowtils/releases
+2. Add the jar to the libs folder at root
+3. Reload project if needed
+
+Guide: docs.tatp.wtf/extensions/setup
+ */
+repositories { mavenCentral() }
+
+dependencies {
+    compileOnly files('libs/meowtils.jar')
+    testCompile 'junit:junit:4.13.2'
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+```
+
+`gradle/wrapper/gradle-wrapper.properties`:
+
+```properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-4.5-bin.zip
+
+```
+
+`gradlew`:
+
+```
+#!/usr/bin/env sh
+
+##############################################################################
+##
+##  Gradle start up script for UN*X
+##
+##############################################################################
+
+# Attempt to set APP_HOME
+# Resolve links: $0 may be a link
+PRG="$0"
+# Need this for relative symlinks.
+while [ -h "$PRG" ] ; do
+    ls=`ls -ld "$PRG"`
+    link=`expr "$ls" : '.*-> \(.*\)$'`
+    if expr "$link" : '/.*' > /dev/null; then
+        PRG="$link"
+    else
+        PRG=`dirname "$PRG"`"/$link"
+    fi
+done
+SAVED="`pwd`"
+cd "`dirname \"$PRG\"`/" >/dev/null
+APP_HOME="`pwd -P`"
+cd "$SAVED" >/dev/null
+
+APP_NAME="Gradle"
+APP_BASE_NAME=`basename "$0"`
+
+# Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+DEFAULT_JVM_OPTS=""
+
+# Use the maximum available, or set MAX_FD != -1 to use that value.
+MAX_FD="maximum"
+
+warn () {
+    echo "$*"
+}
+
+die () {
+    echo
+    echo "$*"
+    echo
+    exit 1
+}
+
+# OS specific support (must be 'true' or 'false').
+cygwin=false
+msys=false
+darwin=false
+nonstop=false
+case "`uname`" in
+  CYGWIN* )
+    cygwin=true
+    ;;
+  Darwin* )
+    darwin=true
+    ;;
+  MINGW* )
+    msys=true
+    ;;
+  NONSTOP* )
+    nonstop=true
+    ;;
+esac
+
+CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
+
+# Determine the Java command to use to start the JVM.
+if [ -n "$JAVA_HOME" ] ; then
+    if [ -x "$JAVA_HOME/jre/sh/java" ] ; then
+        # IBM's JDK on AIX uses strange locations for the executables
+        JAVACMD="$JAVA_HOME/jre/sh/java"
+    else
+        JAVACMD="$JAVA_HOME/bin/java"
+    fi
+    if [ ! -x "$JAVACMD" ] ; then
+        die "ERROR: JAVA_HOME is set to an invalid directory: $JAVA_HOME
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+    fi
+else
+    JAVACMD="java"
+    which java >/dev/null 2>&1 || die "ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+
+Please set the JAVA_HOME variable in your environment to match the
+location of your Java installation."
+fi
+
+# Increase the maximum file descriptors if we can.
+if [ "$cygwin" = "false" -a "$darwin" = "false" -a "$nonstop" = "false" ] ; then
+    MAX_FD_LIMIT=`ulimit -H -n`
+    if [ $? -eq 0 ] ; then
+        if [ "$MAX_FD" = "maximum" -o "$MAX_FD" = "max" ] ; then
+            MAX_FD="$MAX_FD_LIMIT"
+        fi
+        ulimit -n $MAX_FD
+        if [ $? -ne 0 ] ; then
+            warn "Could not set maximum file descriptor limit: $MAX_FD"
+        fi
+    else
+        warn "Could not query maximum file descriptor limit: $MAX_FD_LIMIT"
+    fi
+fi
+
+# For Darwin, add options to specify how the application appears in the dock
+if $darwin; then
+    GRADLE_OPTS="$GRADLE_OPTS \"-Xdock:name=$APP_NAME\" \"-Xdock:icon=$APP_HOME/media/gradle.icns\""
+fi
+
+# For Cygwin, switch paths to Windows format before running java
+if $cygwin ; then
+    APP_HOME=`cygpath --path --mixed "$APP_HOME"`
+    CLASSPATH=`cygpath --path --mixed "$CLASSPATH"`
+    JAVACMD=`cygpath --unix "$JAVACMD"`
+
+    # We build the pattern for arguments to be converted via cygpath
+    ROOTDIRSRAW=`find -L / -maxdepth 1 -mindepth 1 -type d 2>/dev/null`
+    SEP=""
+    for dir in $ROOTDIRSRAW ; do
+        ROOTDIRS="$ROOTDIRS$SEP$dir"
+        SEP="|"
+    done
+    OURCYGPATTERN="(^($ROOTDIRS))"
+    # Add a user-defined pattern to the cygpath arguments
+    if [ "$GRADLE_CYGPATTERN" != "" ] ; then
+        OURCYGPATTERN="$OURCYGPATTERN|($GRADLE_CYGPATTERN)"
+    fi
+    # Now convert the arguments - kludge to limit ourselves to /bin/sh
+    i=0
+    for arg in "$@" ; do
+        CHECK=`echo "$arg"|egrep -c "$OURCYGPATTERN" -`
+        CHECK2=`echo "$arg"|egrep -c "^-"`                                 ### Determine if an option
+
+        if [ $CHECK -ne 0 ] && [ $CHECK2 -eq 0 ] ; then                    ### Added a condition
+            eval `echo args$i`=`cygpath --path --ignore --mixed "$arg"`
+        else
+            eval `echo args$i`="\"$arg\""
+        fi
+        i=$((i+1))
+    done
+    case $i in
+        (0) set -- ;;
+        (1) set -- "$args0" ;;
+        (2) set -- "$args0" "$args1" ;;
+        (3) set -- "$args0" "$args1" "$args2" ;;
+        (4) set -- "$args0" "$args1" "$args2" "$args3" ;;
+        (5) set -- "$args0" "$args1" "$args2" "$args3" "$args4" ;;
+        (6) set -- "$args0" "$args1" "$args2" "$args3" "$args4" "$args5" ;;
+        (7) set -- "$args0" "$args1" "$args2" "$args3" "$args4" "$args5" "$args6" ;;
+        (8) set -- "$args0" "$args1" "$args2" "$args3" "$args4" "$args5" "$args6" "$args7" ;;
+        (9) set -- "$args0" "$args1" "$args2" "$args3" "$args4" "$args5" "$args6" "$args7" "$args8" ;;
+    esac
+fi
+
+# Escape application args
+save () {
+    for i do printf %s\\n "$i" | sed "s/'/'\\\\''/g;1s/^/'/;\$s/\$/' \\\\/" ; done
+    echo " "
+}
+APP_ARGS=$(save "$@")
+
+# Collect all arguments for the java command, following the shell quoting and substitution rules
+eval set -- $DEFAULT_JVM_OPTS $JAVA_OPTS $GRADLE_OPTS "\"-Dorg.gradle.appname=$APP_BASE_NAME\"" -classpath "\"$CLASSPATH\"" org.gradle.wrapper.GradleWrapperMain "$APP_ARGS"
+
+# by default we should be in the correct project dir, but when run from Finder on Mac, the cwd is wrong
+if [ "$(uname)" = "Darwin" ] && [ "$HOME" = "$PWD" ]; then
+  cd "$(dirname "$0")"
+fi
+
+exec "$JAVACMD" "$@"
+
+```
+
+`gradlew.bat`:
+
+```bat
+@if "%DEBUG%" == "" @echo off
+@rem ##########################################################################
+@rem
+@rem  Gradle startup script for Windows
+@rem
+@rem ##########################################################################
+
+@rem Set local scope for the variables with windows NT shell
+if "%OS%"=="Windows_NT" setlocal
+
+set DIRNAME=%~dp0
+if "%DIRNAME%" == "" set DIRNAME=.
+set APP_BASE_NAME=%~n0
+set APP_HOME=%DIRNAME%
+
+@rem Add default JVM options here. You can also use JAVA_OPTS and GRADLE_OPTS to pass JVM options to this script.
+set DEFAULT_JVM_OPTS=
+
+@rem Find java.exe
+if defined JAVA_HOME goto findJavaFromJavaHome
+
+set JAVA_EXE=java.exe
+%JAVA_EXE% -version >NUL 2>&1
+if "%ERRORLEVEL%" == "0" goto init
+
+echo.
+echo ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.
+echo.
+echo Please set the JAVA_HOME variable in your environment to match the
+echo location of your Java installation.
+
+goto fail
+
+:findJavaFromJavaHome
+set JAVA_HOME=%JAVA_HOME:"=%
+set JAVA_EXE=%JAVA_HOME%/bin/java.exe
+
+if exist "%JAVA_EXE%" goto init
+
+echo.
+echo ERROR: JAVA_HOME is set to an invalid directory: %JAVA_HOME%
+echo.
+echo Please set the JAVA_HOME variable in your environment to match the
+echo location of your Java installation.
+
+goto fail
+
+:init
+@rem Get command-line arguments, handling Windows variants
+
+if not "%OS%" == "Windows_NT" goto win9xME_args
+
+:win9xME_args
+@rem Slurp the command line arguments.
+set CMD_LINE_ARGS=
+set _SKIP=2
+
+:win9xME_args_slurp
+if "x%~1" == "x" goto execute
+
+set CMD_LINE_ARGS=%*
+
+:execute
+@rem Setup the command line
+
+set CLASSPATH=%APP_HOME%\gradle\wrapper\gradle-wrapper.jar
+
+@rem Execute Gradle
+"%JAVA_EXE%" %DEFAULT_JVM_OPTS% %JAVA_OPTS% %GRADLE_OPTS% "-Dorg.gradle.appname=%APP_BASE_NAME%" -classpath "%CLASSPATH%" org.gradle.wrapper.GradleWrapperMain %CMD_LINE_ARGS%
+
+:end
+@rem End local scope for the variables with windows NT shell
+if "%ERRORLEVEL%"=="0" goto mainEnd
+
+:fail
+rem Set variable GRADLE_EXIT_CONSOLE if you need the _script_ return code instead of
+rem the _cmd.exe /c_ return code!
+if  not "" == "%GRADLE_EXIT_CONSOLE%" exit 1
+exit /b 1
+
+:mainEnd
+if "%OS%"=="Windows_NT" endlocal
+
+:omega
+
+```
+
+`src/main/java/meowtils/extension/BetterAntiCheat.java`:
+
+```java
+package meowtils.extension;
+
+import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.network.NetworkPlayerInfo;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.ItemSword;
+import net.minecraft.network.Packet;
+import net.minecraft.network.play.server.S08PacketPlayerPosLook;
+import net.minecraft.network.play.server.S0BPacketAnimation;
+import net.minecraft.network.play.server.S12PacketEntityVelocity;
+import net.minecraft.network.play.server.S14PacketEntity;
+import net.minecraft.network.play.server.S18PacketEntityTeleport;
+import net.minecraft.network.play.server.S19PacketEntityHeadLook;
+import net.minecraft.network.play.server.S22PacketMultiBlockChange;
+import net.minecraft.network.play.server.S23PacketBlockChange;
+import net.minecraft.potion.Potion;
+import net.minecraft.potion.PotionEffect;
+import net.minecraft.util.AxisAlignedBB;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.MathHelper;
+import net.minecraft.world.WorldSettings;
+import wtf.tatp.meowtils.Meowtils;
+import wtf.tatp.meowtils.config.Config;
+import wtf.tatp.meowtils.event.ClientTickEvent;
+import wtf.tatp.meowtils.event.ReceivePacketEvent;
+import wtf.tatp.meowtils.event.api.EventTarget;
+import wtf.tatp.meowtils.extension.Extension;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+public class BetterAntiCheat extends Extension {
+
+    private static final Minecraft mc = Minecraft.getMinecraft();
+
+    private static final Pattern BOT_NAME = Pattern.compile(
+            "^(NPC|BOT|CIT-|CITIZEN|Shop|Guard|Villager|\\[NPC\\]).*",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    /** How close a post-snap rotation must land on the pre-snap rotation to count as a silent restore. */
+    private static final float RESTORE_YAW = 16.0F;
+    private static final float RESTORE_PITCH = 12.0F;
+    private static final int AIM_SNAP_WINDOW = 80;
+    private static final int SNAP_BACK_WINDOW = 100;
+    private static final int OFF_AIM_COUNT = 3;
+    private static final int OFF_AIM_WINDOW = 70;
+    private static final long SWING_MATCH_NS = 120_000_000L;
+    private static final long RESTORE_WINDOW_NS = 250_000_000L;
+    private static final long MERGE_NS = 5_000_000L;
+
+    private final ReviewEvidence.History localFeet = new ReviewEvidence.History();
+    private final Map<BlockPos, IBlockState> blockUpdates = new HashMap<>();
+    private net.minecraft.world.World world;
+    private EntityPlayer localPlayer;
+    private volatile int session;
+    private int correctionUntil;
+    private long lastTickNanos;
+    private int settingsMask;
+
+    @Config public boolean enabled = true;
+    @Config public int key = 0;
+
+    @Config public boolean debug = false;
+    @Config public boolean flagSound = true;
+    @Config public boolean ignoreBots = true;
+    @Config public int vlThreshold = 7;
+
+    // Combat
+    @Config public boolean checkKillaura = true;
+    @Config public boolean checkKillauraSnap = true;
+    @Config public boolean checkKillauraConsistency = true;
+    @Config public boolean checkMultiAura = true;
+    @Config public boolean checkAutoBlock = true;
+    @Config public boolean checkNoSlow = true;
+    @Config public boolean checkAimSnap = true;
+
+    @Config public boolean checkSpeed = true;
+    @Config public boolean checkFly = true;
+    @Config public boolean checkVelocity = false;
+    @Config public boolean checkReach = true;
+    @Config public boolean checkRayMiss = false;
+    @Config public boolean checkBridgeReturn = true;
+    @Config public boolean checkBridgeGrid = false;
+    @Config public boolean checkJumpPlace = false;
+
+    // Placement checks
+    @Config public boolean checkScaffoldPlaceRate = false;
+    @Config public boolean checkScaffoldSnap = false;
+    @Config public boolean checkScaffoldTelly = true;
+    @Config public boolean checkLegitScaffold = false;
+
+    @Config public double maxAngle = 90.0;
+    @Config public int multiAuraTicks = 3;
+    @Config public double snapThreshold = 45.0;
+    /** Angular tolerance outside the silhouette of the expanded hitbox. */
+    @Config public double hitboxMargin = 8.0;
+
+    private final Map<UUID, PlayerData> dataMap = new HashMap<>();
+    private int tickCounter = 0;
+    private int localLastHurtTime = 0;
+    private int localLastHurtTick = -999;
+
+    public BetterAntiCheat() {
+        super("BetterAntiCheat", "Local review of repeated player patterns");
+
+        check("Debug Mode", "debug");
+        check("Flag Sound", "flagSound");
+        check("Ignore Bots", "ignoreBots");
+        slider("VL Threshold", 4, 20, 1, null, "vlThreshold", int.class);
+
+        expand("Checks", e -> {
+            e.check("Killaura Angle", "checkKillaura");
+            e.check("Killaura Snap-Hit", "checkKillauraSnap");
+            e.check("Killaura Consistency", "checkKillauraConsistency");
+            e.check("MultiAura", "checkMultiAura");
+            e.check("AutoBlock", "checkAutoBlock");
+            e.check("NoSlow", "checkNoSlow");
+            e.check("Aim Snap", "checkAimSnap");
+            e.check("Reach", "checkReach");
+            e.check("Ray Miss", "checkRayMiss");
+            e.check("Speed", "checkSpeed");
+            e.check("Fly", "checkFly");
+            e.check("Velocity", "checkVelocity");
+            e.check("Bridge Return", "checkBridgeReturn");
+            e.check("Bridge 45 Snap", "checkBridgeGrid");
+            e.check("Jump Place Line", "checkJumpPlace");
+            e.check("Scaffold Place Rate", "checkScaffoldPlaceRate");
+            e.check("Scaffold Snap", "checkScaffoldSnap");
+            e.check("Scaffold Telly", "checkScaffoldTelly");
+            e.check("Legit Scaffold", "checkLegitScaffold");
+        });
+
+        expand("Thresholds", e -> {
+            e.slider("Max Angle", 50, 130, 1, "°", "maxAngle", double.class);
+            e.slider("MultiAura Ticks", 2, 8, 1, null, "multiAuraTicks", int.class);
+            e.slider("Snap Threshold", 30, 90, 1, "°", "snapThreshold", double.class);
+            e.slider("Hitbox Margin", 0, 12, 1, "°", "hitboxMargin", double.class);
+        });
+    }
+
+    private void resetSession() {
+        session++;
+        dataMap.clear();
+        localFeet.clear();
+        blockUpdates.clear();
+        localLastHurtTime = 0;
+        localLastHurtTick = -999;
+        correctionUntil = tickCounter + 10;
+        world = mc.theWorld;
+        localPlayer = mc.thePlayer;
+    }
+
+    @Override
+    public void onEnable() {
+        resetSession();
+        if (debug) Meowtils.addMessage("§a[BetterAC] Enabled");
+    }
+
+    @Override
+    public void onDisable() {
+        resetSession();
+        world = null;
+        localPlayer = null;
+        if (debug) Meowtils.addMessage("§c[BetterAC] Disabled");
+    }
+
+    private int activeChecks() {
+        int mask = 0;
+        for (boolean on : new boolean[]{ignoreBots, checkKillaura, checkKillauraSnap,
+                checkKillauraConsistency, checkMultiAura, checkAutoBlock, checkNoSlow, checkAimSnap,
+                checkScaffoldPlaceRate, checkScaffoldSnap, checkScaffoldTelly, checkLegitScaffold,
+                checkSpeed, checkFly, checkVelocity, checkReach, checkRayMiss, checkBridgeReturn,
+                checkBridgeGrid, checkJumpPlace}) {
+            mask = (mask << 1) | (on ? 1 : 0);
+        }
+        return mask;
+    }
+
+    private boolean isBot(EntityPlayer player) {
+        if (!ignoreBots || player == null || player == mc.thePlayer) return false;
+        if (!BOT_NAME.matcher(player.getName()).matches()) return false;
+        if (mc.getNetHandler() != null && mc.getNetHandler().getPlayerInfo(player.getUniqueID()) != null) {
+            return false;
+        }
+
+        double motion = Math.hypot(player.posX - player.lastTickPosX, player.posZ - player.lastTickPosZ);
+        if (motion > 0.08) return false;
+
+        PlayerData existing = dataMap.get(player.getUniqueID());
+        if (existing != null && (existing.movingForward || existing.placesLastSecond() >= 1)) {
+            return false;
+        }
+        return true;
+    }
+
+    private double targetAngle() {
+        return MathHelper.clamp_double(hitboxMargin, 0, 12);
+    }
+
+    @EventTarget
+    public void onTick(ClientTickEvent event) {
+        if (event.getPhase() != ClientTickEvent.Phase.POST) return;
+        if (!enabled) return;
+        int mask = activeChecks();
+        long now = System.nanoTime();
+        if (world != mc.theWorld || localPlayer != mc.thePlayer || mask != settingsMask
+                || now - lastTickNanos > 350_000_000L) {
+            resetSession();
+            settingsMask = mask;
+        }
+        lastTickNanos = now;
+        if (mc.thePlayer == null || mc.theWorld == null) return;
+        tickCounter++;
+        updateLocalHurt();
+        localFeet.add(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ);
+
+        List<PlayerData> tracked = new ArrayList<>();
+        for (EntityPlayer p : mc.theWorld.playerEntities) {
+            if (p == null || p == mc.thePlayer || !p.isEntityAlive() || p.isSpectator()
+                    || mc.thePlayer.getDistanceToEntity(p) > 32 || isBot(p)) continue;
+            PlayerData d = state(p);
+            d.seenTick = tickCounter;
+            prepareFrame(d, p);
+            d.tick(p);
+            d.updateHurt();
+            if (Math.hypot(d.deltaX, d.deltaZ) > 3 || Math.abs(d.deltaY) > 3) {
+                d.graceUntilNanos = now + 250_000_000L;
+                d.frameGrace = true;
+            }
+            if (d.frameGrace || tickCounter < correctionUntil) {
+                d.suppress();
+            } else {
+                d.eyes.add(p.posX, p.posY + p.getEyeHeight(), p.posZ);
+            }
+            tracked.add(d);
+        }
+        dataMap.values().removeIf(d -> d.seenTick != tickCounter);
+        if (blockUpdates.size() <= 16) {
+            blockUpdates.forEach((pos, block) -> attributePlacement(pos, block, tracked));
+        }
+        blockUpdates.clear();
+
+        for (PlayerData d : tracked) {
+            if (d.frameGrace) continue;
+            if (d.pendingBlock != null && !d.ambiguousBlock && d.lastSwingTick > d.usedPlaceSwing) {
+                d.onPlacedBlock(d.pendingBlock, tickCounter);
+                d.usedPlaceSwing = d.lastSwingTick;
+            }
+            resolveCombat(d);
+            checkMovement(d);
+            if (d.placedThisTick) checkScaffold(d);
+        }
+        for (PlayerData d : tracked) d.endFrame();
+    }
+
+    private PlayerData state(EntityPlayer p) {
+        PlayerData d = dataMap.get(p.getUniqueID());
+        if (d == null || d.player != p) {
+            d = new PlayerData(p);
+            dataMap.put(p.getUniqueID(), d);
+        }
+        return d;
+    }
+
+    @EventTarget
+    public void onPacket(ReceivePacketEvent event) {
+        if (!enabled) return;
+        Packet<?> packet = event.getPacket();
+        if (!(packet instanceof S14PacketEntity || packet instanceof S19PacketEntityHeadLook
+                || packet instanceof S18PacketEntityTeleport || packet instanceof S0BPacketAnimation
+                || packet instanceof S12PacketEntityVelocity || packet instanceof S08PacketPlayerPosLook
+                || packet instanceof S23PacketBlockChange || packet instanceof S22PacketMultiBlockChange)) return;
+        long nanos = System.nanoTime();
+        int generation = session;
+        // This event precedes vanilla packet application. Keep world reads and histories on the game thread.
+        mc.addScheduledTask(() -> {
+            if (enabled && generation == session && world != null && world == mc.theWorld
+                    && localPlayer != null && localPlayer == mc.thePlayer) receive(packet, nanos);
+        });
+    }
+
+    private void receive(Packet<?> packet, long nanos) {
+        if (packet instanceof S08PacketPlayerPosLook) {
+            resetSession();
+        } else if (packet instanceof S12PacketEntityVelocity) {
+            S12PacketEntityVelocity p = (S12PacketEntityVelocity) packet;
+            PlayerData d = remote(mc.theWorld.getEntityByID(p.getEntityID()));
+            if (d != null) {
+                d.motionUntil = tickCounter + 10;
+                d.motion.reset();
+                double impulse = Math.hypot(p.getMotionX(), p.getMotionZ()) / 8000.0;
+                if (d.knockback.active()) {
+                    d.knockback.reset();
+                    d.noProbeUntil = tickCounter + 8;
+                } else if (checkVelocity && impulse >= 0.32 && tickCounter >= d.noProbeUntil
+                        && d.player.onGround && !d.player.isBlocking() && eligible(d.player)
+                        && clearAround(d.player)) {
+                    d.knockback.begin(tickCounter + 1, d.player.posX, d.player.posZ);
+                }
+            }
+        } else if (packet instanceof S23PacketBlockChange) {
+            S23PacketBlockChange p = (S23PacketBlockChange) packet;
+            handleBlockUpdate(p.getBlockPosition(), p.getBlockState());
+        } else if (packet instanceof S22PacketMultiBlockChange) {
+            S22PacketMultiBlockChange.BlockUpdateData[] changes =
+                    ((S22PacketMultiBlockChange) packet).getChangedBlocks();
+            if (changes != null && changes.length <= 16) {
+                for (S22PacketMultiBlockChange.BlockUpdateData c : changes) {
+                    if (c != null) handleBlockUpdate(c.getPos(), c.getBlockState());
+                }
+            }
+        } else if (packet instanceof S19PacketEntityHeadLook) {
+            S19PacketEntityHeadLook p = (S19PacketEntityHeadLook) packet;
+            offerRotation(p.getEntity(mc.theWorld), new RotSample(p.getYaw() * 360F / 256F,
+                    0, true, false, false, nanos));
+        } else if (packet instanceof S14PacketEntity) {
+            S14PacketEntity p = (S14PacketEntity) packet;
+            PlayerData d = remote(p.getEntity(mc.theWorld));
+            if (d == null) return;
+            if (p instanceof S14PacketEntity.S15PacketEntityRelMove
+                    || p instanceof S14PacketEntity.S17PacketEntityLookMove) {
+                d.positionUpdates++;
+                d.lastPositionTick = tickCounter + 1;
+            }
+            if (p.func_149060_h()) {
+                d.offerRotation(new RotSample(p.func_149066_f() * 360F / 256F,
+                        p.func_149063_g() * 360F / 256F, true, true, false, nanos));
+            }
+        } else if (packet instanceof S18PacketEntityTeleport) {
+            S18PacketEntityTeleport p = (S18PacketEntityTeleport) packet;
+            offerRotation(mc.theWorld.getEntityByID(p.getEntityId()), new RotSample(
+                    p.getYaw() * 360F / 256F, p.getPitch() * 360F / 256F, true, true, true, nanos));
+        } else if (packet instanceof S0BPacketAnimation) {
+            S0BPacketAnimation p = (S0BPacketAnimation) packet;
+            if (p.getAnimationType() != 0) return;
+            PlayerData d = remote(mc.theWorld.getEntityByID(p.getEntityID()));
+            if (d != null) d.offerSwing(nanos);
+        }
+    }
+
+    private PlayerData remote(Entity e) {
+        return e instanceof EntityPlayer && e != mc.thePlayer && mc.thePlayer.getDistanceToEntity(e) <= 32
+                ? state((EntityPlayer) e) : null;
+    }
+
+    private void offerRotation(Entity e, RotSample sample) {
+        PlayerData d = remote(e);
+        if (d != null) d.offerRotation(sample);
+    }
+
+    private void updateLocalHurt() {
+        if (mc.thePlayer == null) return;
+        int ht = mc.thePlayer.hurtTime;
+        if (ht > localLastHurtTime && ht > 0) localLastHurtTick = tickCounter;
+        localLastHurtTime = ht;
+    }
+
+    private void handleBlockUpdate(BlockPos pos, IBlockState newState) {
+        if (pos == null || newState == null || mc.theWorld == null || mc.thePlayer == null) return;
+        if (newState.getBlock().getMaterial().isReplaceable() || !mc.theWorld.isBlockLoaded(pos, false)) return;
+
+        double dx = (pos.getX() + 0.5) - mc.thePlayer.posX;
+        double dz = (pos.getZ() + 0.5) - mc.thePlayer.posZ;
+        if ((dx * dx + dz * dz) > 48 * 48) return;
+
+        IBlockState oldState = mc.theWorld.getBlockState(pos);
+        if (oldState != null && !oldState.getBlock().getMaterial().isReplaceable()) return;
+
+        if (blockUpdates.size() <= 16) blockUpdates.put(pos, newState);
+    }
+
+    private static boolean holdsBlock(EntityPlayer p, IBlockState state) {
+        ItemStack held = p.getHeldItem();
+        return held != null && held.getItem() instanceof ItemBlock
+                && ((ItemBlock) held.getItem()).getBlock() == state.getBlock();
+    }
+
+    private void attributePlacement(BlockPos pos, IBlockState state, List<PlayerData> tracked) {
+        if (mc.theWorld.getBlockState(pos).getBlock() != state.getBlock()) return;
+        if (mc.thePlayer.getDistanceSq(pos) <= 36 && holdsBlock(mc.thePlayer, state)) return;
+        PlayerData candidate = null;
+        for (PlayerData d : tracked) {
+            EntityPlayer p = d.player;
+            if (p.getDistanceSq(pos) > 30 || !holdsBlock(p, state)) continue;
+            if (candidate != null) return;
+            candidate = d;
+        }
+        if (candidate == null || candidate.frameGrace || tickCounter - candidate.lastSwingTick > 2) return;
+        EntityPlayer p = candidate.player;
+        if (p.posY - pos.getY() < 0.8 || p.posY - pos.getY() > 2.5
+                || Math.hypot(pos.getX() + 0.5 - p.posX, pos.getZ() + 0.5 - p.posZ) > 2.2) return;
+        // Reject batches with multiple possible placements for the same swing.
+        if (candidate.pendingBlock != null) candidate.ambiguousBlock = true;
+        candidate.pendingBlock = pos;
+    }
+
+    // ===================== COMBAT =====================
+
+    private void prepareFrame(PlayerData data, EntityPlayer player) {
+        data.swingsThisTick = data.frameSwings.size();
+        if (data.swingsThisTick > 0) data.lastSwingTick = tickCounter;
+        data.previousYaw = data.aimYaw;
+        data.previousPitch = data.aimPitch;
+
+        boolean teleport = false;
+        for (int i = 0; i < data.frameRaw.size(); i++) {
+            if (data.frameRaw.get(i).teleport) {
+                teleport = true;
+                break;
+            }
+        }
+
+        boolean burst = data.forceBurst || data.frameRaw.size() >= 8 || data.swingsThisTick > 2 || data.positionUpdates > 2;
+        data.forceBurst = false;
+        long now = System.nanoTime();
+        if (burst) {
+            data.graceUntilNanos = now + 200_000_000L;
+        }
+        if (teleport) {
+            data.lastPosX = player.posX;
+            data.lastPosY = player.posY;
+            data.lastPosZ = player.posZ;
+            data.graceUntilNanos = now + 250_000_000L;
+            data.clearPending();
+        }
+
+        data.frameGrace = teleport || burst || now < data.graceUntilNanos;
+        data.readySteps.clear();
+        if (data.frameGrace) {
+            applyLastSample(data);
+            data.clearPending();
+            data.prevStep = 0.0F;
+            data.prevStep2 = 0.0F;
+            return;
+        }
+
+        float yaw = data.aimYaw;
+        float pitch = data.aimPitch;
+        float prev = data.prevStep;
+        float prev2 = data.prevStep2;
+        int i = 0;
+        while (i < data.frameRaw.size()) {
+            RotSample s = data.frameRaw.get(i);
+            float ny = s.yawSet ? s.yaw : yaw;
+            float np = s.pitchSet ? s.pitch : pitch;
+            long nanos = s.nanos;
+            int j = i + 1;
+            while (j < data.frameRaw.size()) {
+                RotSample n = data.frameRaw.get(j);
+                if (n.nanos - nanos > MERGE_NS) break;
+                if (s.yawSet && n.yawSet && Math.abs(wrap(n.yaw - ny)) > 1.0F) break;
+                if (n.yawSet) ny = n.yaw;
+                if (n.pitchSet) np = n.pitch;
+                j++;
+            }
+
+            float yawDelta = wrap(ny - yaw);
+            float pitchDelta = wrap(np - pitch);
+            float step = (float) Math.hypot(yawDelta, pitchDelta);
+            if (step > 0.05F) {
+                Step built = new Step(nanos, yaw, pitch, ny, np, yawDelta, pitchDelta, step, prev, prev2);
+                data.readySteps.add(built);
+                data.lastHeadYaw = data.headYaw;
+                data.lastPitch = data.pitch;
+                data.headYaw = ny;
+                data.pitch = np;
+                data.avgYawChange = data.avgYawChange * 0.75F + Math.abs(yawDelta) * 0.25F;
+                data.noteRotationDelta(Math.abs(yawDelta), Math.abs(pitchDelta));
+                prev2 = prev;
+                prev = step;
+                yaw = ny;
+                pitch = np;
+            }
+            i = j;
+        }
+
+        if (data.readySteps.size() >= 5) {
+            data.frameGrace = true;
+            data.graceUntilNanos = now + 200_000_000L;
+            data.clearPending();
+            data.readySteps.clear();
+            data.prevStep = 0.0F;
+            data.prevStep2 = 0.0F;
+        } else {
+            data.prevStep2 = prev2;
+            data.prevStep = prev;
+        }
+        data.aimYaw = yaw;
+        data.aimPitch = pitch;
+        data.headYaw = yaw;
+        data.pitch = pitch;
+    }
+
+    private void applyLastSample(PlayerData data) {
+        for (RotSample s : data.frameRaw) {
+            if (s.yawSet) data.aimYaw = s.yaw;
+            if (s.pitchSet) data.aimPitch = s.pitch;
+        }
+        data.headYaw = data.aimYaw;
+        data.pitch = data.aimPitch;
+    }
+
+    private void resolveCombat(PlayerData data) {
+        if (data.inScaffoldContext()) {
+            data.clearPending();
+            data.clearConsistency();
+            return;
+        }
+        if (data.swingsThisTick > 0 && (checkReach || checkRayMiss)) checkContact(data);
+        if (checkAutoBlock) checkAutoBlock(data);
+        if (checkKillaura) checkInvalidPitch(data);
+        if (data.swingsThisTick == 0 && data.pendingActive == 0) return;
+        if (data.swingsThisTick > 0 && tickCounter - data.lastLookTick > 8) {
+            data.clearPending();
+            data.clearConsistency();
+            return;
+        }
+
+        List<Step> steps = data.readySteps;
+        int n = steps.size();
+        AimTarget[] aims = new AimTarget[n];
+        boolean lookedAtSomeone = false;
+        double onTarget = targetAngle();
+
+        for (int i = 0; data.swingsThisTick > 0 && i < n; i++) {
+            Step s = steps.get(i);
+            aims[i] = bestAim(data, s.yaw, s.pitch, s.preYaw, s.prePitch);
+            if (aims[i] != null && aims[i].boxAngle <= maxAngle && aims[i].distance <= 6.0) {
+                lookedAtSomeone = true;
+            }
+        }
+
+        boolean[] chosen = new boolean[n];
+        int plainSwings = 0;
+        if (data.swingsThisTick > 0 && n > 0) {
+            for (int w = 0; w < data.frameSwings.size(); w++) {
+                long sw = data.frameSwings.get(w);
+                int bestI = -1;
+                double bestImprove = -1.0E9;
+                for (int i = 0; i < n; i++) {
+                    if (Math.abs(steps.get(i).nanos - sw) > SWING_MATCH_NS) continue;
+                    AimTarget at = aims[i];
+                    double improve = at == null ? -1000.0 : at.preBoxAngle - at.boxAngle;
+                    if (improve > bestImprove) {
+                        bestImprove = improve;
+                        bestI = i;
+                    }
+                }
+                if (bestI >= 0) chosen[bestI] = true;
+                else plainSwings++;
+            }
+        } else if (data.swingsThisTick > 0) {
+            plainSwings = data.swingsThisTick;
+        }
+
+        boolean armedThisFrame = false;
+        data.targetAdded = false;
+        for (int i = 0; i < n; i++) {
+            Step s = steps.get(i);
+            boolean restored = false;
+            if (data.pendingActive != 0 && s.nanos + 1_000_000L < data.pendingNanos) {
+                restored = false;
+            } else if (data.pendingActive != 0 && s.nanos - data.pendingNanos > RESTORE_WINDOW_NS) {
+                finishPending(data);
+            } else if (data.pendingActive != 0) {
+                restored = advancePending(data, s);
+            }
+            if (restored || !chosen[i]) continue;
+
+            AimTarget at = aims[i];
+            if (data.pendingActive == 0 && (checkAimSnap || checkKillauraSnap)) {
+                if (maybeArm(data, s, at, onTarget)) armedThisFrame = true;
+            }
+            scoreSwing(data, s.step, at, s.yaw);
+        }
+
+        if (plainSwings > 0 && !anyChosen(chosen)) {
+            AimTarget held = bestAim(data, data.aimYaw, data.aimPitch, data.aimYaw, data.aimPitch);
+            if (held != null && held.boxAngle <= maxAngle && held.distance <= 6.0) lookedAtSomeone = true;
+            scoreSwing(data, 0.0F, held, data.aimYaw);
+        }
+
+        if (checkMultiAura && data.targetAdded) {
+            evaluateMultiAura(data);
+        }
+        if (data.swingsThisTick > 0 && checkKillaura && !lookedAtSomeone) {
+            checkOffAimHurt(data);
+        }
+        if (!armedThisFrame) finishPending(data);
+    }
+
+    private static boolean anyChosen(boolean[] chosen) {
+        for (int i = 0; i < chosen.length; i++) {
+            if (chosen[i]) return true;
+        }
+        return false;
+    }
+
+    private boolean maybeArm(PlayerData data, Step s, AimTarget at, double onTarget) {
+        if (at == null || System.nanoTime() < data.graceUntilNanos) return false;
+        boolean isolated = s.step >= (float) snapThreshold && s.prevStep < 24.0F && s.prevStep2 < 36.0F;
+        boolean landed = at.boxAngle <= onTarget && at.distance <= 4.5
+                && at.distance >= 0.8 && data.player.canEntityBeSeen(at.entity);
+        boolean improved = at.preBoxAngle >= 36.0 && (at.preBoxAngle - at.boxAngle) >= 16.0;
+        if (!isolated || !landed || !improved) return false;
+
+        data.pendingActive = 1;
+        data.pendingNanos = s.nanos;
+        data.pendingPreYaw = s.preYaw;
+        data.pendingPrePitch = s.prePitch;
+        data.pendingSnapYawDelta = s.yawDelta;
+        data.pendingSnapPitchDelta = s.pitchDelta;
+        data.pendingTargetId = at.entityId;
+        data.pendingEyeAngle = (float) Math.hypot(at.eyeYawErr, at.eyePitchErr);
+        // Steady sprint speed can be ordinary interpolation. Include it as context only.
+        data.snapDetails = String.format("%.0f° turn, %.1f° off box", s.step, at.boxAngle);
+        if (data.player.isSprinting() && data.previousSpeed > 0.22 && data.speedChange < 0.0025) {
+            data.snapDetails += String.format(", sprint Δ%.4f", data.speedChange);
+        }
+        data.pendingSwept = false;
+        if (debug) {
+            Meowtils.addMessage(String.format(
+                    "§8[§cBetterAC§8] §8debug §f%s §7snap §f%.0f° §7onto §f%s §8· §7eye §f%.1f°",
+                    data.player.getName(), s.step, at.entity.getName(), data.pendingEyeAngle));
+        }
+        return true;
+    }
+
+    /** @return true when this step was a silent restore and should not also start a new snap */
+    private boolean advancePending(PlayerData data, Step s) {
+        if (data.pendingActive == 0) return false;
+        Entity entity = mc.theWorld.getEntityByID(data.pendingTargetId);
+        if (!(entity instanceof EntityPlayer) || entity.isDead) {
+            data.clearPending();
+            return false;
+        }
+
+        float backYaw = Math.abs(wrap(s.yaw - data.pendingPreYaw));
+        float backPitch = Math.abs(wrap(s.pitch - data.pendingPrePitch));
+        double boxNow = boxAngleTo(data, (EntityPlayer) entity, s.yaw, s.pitch);
+        boolean restored = backYaw <= RESTORE_YAW && backPitch <= RESTORE_PITCH && boxNow >= 20.0;
+
+        double pendMag = Math.hypot(data.pendingSnapYawDelta, data.pendingSnapPitchDelta);
+        double dot = s.yawDelta * data.pendingSnapYawDelta + s.pitchDelta * data.pendingSnapPitchDelta;
+        boolean sweep = s.step > 18.0F && pendMag > 1.0 && dot > 0.55 * s.step * pendMag;
+
+        if (restored) {
+            data.recordSnapBack();
+            data.clearPending();
+            return true;
+        }
+        if (sweep) {
+            data.pendingSwept = true;
+            data.clearPending();
+        }
+        return false;
+    }
+
+    private void finishPending(PlayerData data) {
+        if (data.pendingActive == 0) return;
+        if (System.nanoTime() - data.pendingNanos < RESTORE_WINDOW_NS) return;
+
+        if (!data.pendingSwept && checkAimSnap) {
+            Entity entity = mc.theWorld.getEntityByID(data.pendingTargetId);
+            if (entity instanceof EntityPlayer && !entity.isDead) {
+                double box = boxAngleTo(data, (EntityPlayer) entity, data.aimYaw, data.aimPitch);
+                if (box <= targetAngle() && data.player.canEntityBeSeen(entity)) data.recordAimSnap();
+            }
+        }
+        data.clearPending();
+    }
+
+    private void scoreSwing(PlayerData data, float step, AimTarget at, float yaw) {
+        if (at == null || !data.player.canEntityBeSeen(at.entity)) {
+            data.clearConsistency();
+            return;
+        }
+        if (data.consistencyTarget != at.entityId) data.clearConsistency();
+        if (at.boxAngle <= 0.01 && at.distance <= 4.3 && at.distance >= 0.45) {
+            data.noteAimedTarget(at.entityId);
+        }
+        if (!checkKillauraConsistency) return;
+        if (at.distance < 1.8 || at.distance > 5.5) return;
+        if (at.boxAngle > 20.0 || at.speed < 0.14 || step > 45.0F) return;
+        data.trackConsistency(at, yaw);
+    }
+
+    private void evaluateMultiAura(PlayerData data) {
+        if (tickCounter - data.lastMultiFlagTick < 15) return;
+        int shortDistinct = data.distinctTargets(Math.max(1, multiAuraTicks));
+        int midDistinct = data.distinctTargets(12);
+        int longDistinct = data.distinctTargets(25);
+        if (shortDistinct >= 3) {
+            data.addVL(5, "MultiAura", shortDistinct + " targets");
+            data.lastMultiFlagTick = tickCounter;
+            data.keepLastTarget();
+        } else if (midDistinct >= 3) {
+            data.addVL(4, "MultiAura", midDistinct + " targets");
+            data.lastMultiFlagTick = tickCounter;
+            data.keepLastTarget();
+        } else if (longDistinct >= 4) {
+            data.addVL(4, "MultiAura", longDistinct + " targets in 25 ticks");
+            data.lastMultiFlagTick = tickCounter;
+            data.keepLastTarget();
+        }
+    }
+
+    private void checkOffAimHurt(PlayerData data) {
+        EntityPlayer attacker = data.player;
+        if (attacker == null) return;
+        double[] ap = posOf(attacker);
+
+        EntityPlayer victim = null;
+        final double maxDistanceSq = 3.6 * 3.6;
+        for (EntityPlayer other : mc.theWorld.playerEntities) {
+            if (other == null || other == attacker || !other.isEntityAlive() || other.isSpectator()) continue;
+            if (other != mc.thePlayer && isBot(other)) continue;
+            if (!hurtThisTick(other)) continue;
+            PlayerData victimState = dataMap.get(other.getUniqueID());
+            if (other != mc.thePlayer && (victimState == null || victimState.frameGrace)) continue;
+            if (!soleSwinger(data, other)) continue;
+
+            double[] op = posOf(other);
+            double dx = op[0] - ap[0];
+            double dy = op[1] - ap[1];
+            double dz = op[2] - ap[2];
+            if (Math.abs(dy) > 2.4) continue;
+            double flat = dx * dx + dz * dz;
+            if (flat < maxDistanceSq && flat > 0.16) {
+                if (victim != null) return;
+                victim = other;
+            }
+        }
+        if (victim == null || !timingReliable(attacker, victim)) return;
+
+        double box = boxAngleTo(data, victim, data.aimYaw, data.aimPitch);
+        if (box <= maxAngle || boxAngleTo(data, victim, data.previousYaw, data.previousPitch) <= maxAngle
+                || !attacker.canEntityBeSeen(victim) || !recentLook(data)) return;
+
+        data.offAimTicks.add(tickCounter);
+        data.prune(data.offAimTicks, OFF_AIM_WINDOW);
+        int hits = data.offAimTicks.size();
+        if (hits >= OFF_AIM_COUNT) {
+            data.addVL(5, "Killaura-Angle", String.format("%.0f° off %s during damage", box, victim.getName()));
+            data.offAimTicks.clear();
+        } else {
+            data.addVL(2, "Killaura-Angle", String.format("%.0f° off %s during damage", box, victim.getName()));
+        }
+    }
+
+    private boolean hurtThisTick(EntityPlayer player) {
+        int ht = player == mc.thePlayer ? localLastHurtTick : -999;
+        if (player != mc.thePlayer) {
+            PlayerData d = dataMap.get(player.getUniqueID());
+            ht = d == null ? -999 : d.lastHurtTick;
+        }
+        return ht == tickCounter;
+    }
+
+    private boolean soleSwinger(PlayerData attacker, EntityPlayer victim) {
+        double[] vp = posOf(victim);
+        for (EntityPlayer other : mc.theWorld.playerEntities) {
+            if (other == null || other == attacker.player || other == victim || other.isDead) continue;
+            if (other == mc.thePlayer) {
+                if (other.isSwingInProgress && other.getDistanceToEntity(victim) < 6) return false;
+                continue;
+            }
+            PlayerData otherData = dataMap.get(other.getUniqueID());
+            if (otherData == null || otherData.frameGrace) {
+                if (other.getDistanceToEntity(victim) < 6) return false;
+                continue;
+            }
+            if (tickCounter - otherData.lastSwingTick > 2) continue;
+            double[] op = posOf(other);
+            double dx = op[0] - vp[0];
+            double dz = op[2] - vp[2];
+            if (dx * dx + dz * dz < 36.0) return false;
+        }
+        return true;
+    }
+
+    private void checkInvalidPitch(PlayerData data) {
+        for (RotSample sample : data.frameRaw) {
+            if (sample.pitchSet && Math.abs(sample.pitch) <= 90.01F) {
+                data.pitchEvidence.reset();
+                return;
+            }
+        }
+        for (RotSample sample : data.frameRaw) {
+            if (sample.pitchSet && data.pitchEvidence.sample(tickCounter, sample.pitch)) {
+                data.addVL(4, "Killaura-Pitch", String.format("3 updates outside range, %.1f°", sample.pitch));
+                break;
+            }
+        }
+    }
+
+    private boolean recentLook(PlayerData d) {
+        return tickCounter - d.lastLookTick <= 4 && d.swingsThisTick == 1;
+    }
+
+    private boolean timingReliable(EntityPlayer a, EntityPlayer b) {
+        if (mc.getNetHandler() == null) return false;
+        NetworkPlayerInfo first = mc.getNetHandler().getPlayerInfo(a.getUniqueID());
+        NetworkPlayerInfo second = mc.getNetHandler().getPlayerInfo(b.getUniqueID());
+        return first != null && second != null && ReviewEvidence.acceptLatency(
+                first.getResponseTime(), second.getResponseTime());
+    }
+
+    private void checkContact(PlayerData d) {
+        EntityPlayer p = d.player;
+        EntityPlayer victim = mc.thePlayer;
+        if (!hurtThisTick(victim) || !recentLook(d) || !soleSwinger(d, victim)
+                || !survival(p) || !timingReliable(p, victim) || p.isRiding() || victim.isRiding() || !p.canEntityBeSeen(victim)
+                || victim.isSpectator() || !victim.isEntityAlive() || p.getDistanceToEntity(victim) > 5.5
+                || tickCounter - d.lastPositionTick > 4 || tickCounter < d.motionUntil) return;
+        // A nearby alternative victim or a second possible attacker makes attribution unsafe.
+        for (EntityPlayer other : mc.theWorld.playerEntities) {
+            if (other == p || other == victim || !other.isEntityAlive() || other.isSpectator()) continue;
+            if (other.getDistanceToEntity(p) < 4.5 || other.getDistanceToEntity(victim) < 5.5) return;
+        }
+        double half = victim.width / 2.0 + 0.15;
+        double distance = d.eyes.lowerBound(localFeet, half, victim.height);
+        Hitbox box = new Hitbox(victim.posX - p.posX, victim.posY - p.posY - p.getEyeHeight(),
+                victim.posZ - p.posZ, half, victim.height, d.aimYaw, d.aimPitch);
+        // Vanilla interpolates remote positions. A newer server position closer to the
+        // victim must also veto a long-reach estimate made from delayed rendered poses.
+        double[] server = posOf(p);
+        distance = Math.min(distance, ReviewEvidence.History.distance(server[0],
+                server[1] + p.getEyeHeight(), server[2], victim.posX, victim.posY, victim.posZ, half, victim.height));
+        if (checkReach && ReviewEvidence.reach(distance, box.entry())) {
+            d.addVL(3, "Reach", String.format("min %.2f blocks over 6 ticks, ray %.2f", distance, box.entry()));
+        } else if (checkRayMiss && distance > 1.2 && distance < 3.3 && box.angle() > 15
+                && box.angle() <= maxAngle && boxAngleTo(d, victim, d.previousYaw, d.previousPitch) > 15) {
+            for (Step step : d.readySteps) {
+                if (boxAngleTo(d, victim, step.yaw, step.pitch) <= 15) return;
+            }
+            d.addVL(3, "Ray Miss", String.format("%.1f° off during local damage", box.angle()));
+        }
+    }
+
+    private AimTarget bestAim(PlayerData attacker, float yaw, float pitch, float preYaw, float prePitch) {
+        EntityPlayer self = attacker.player;
+        if (self == null || mc.theWorld == null) return null;
+
+        double[] ap = posOf(self);
+        double eyeY = ap[1] + self.getEyeHeight();
+        EntityPlayer best = null;
+        double bestBox = 999.0;
+        double bestDist = 999.0;
+        double[] bestPos = null;
+
+        for (EntityPlayer other : mc.theWorld.playerEntities) {
+            if (other == null || other == self || !other.isEntityAlive() || other.isSpectator()) continue;
+            PlayerData targetData = dataMap.get(other.getUniqueID());
+            if (targetData != null && targetData.frameGrace) continue;
+            if (other != mc.thePlayer && isBot(other)) continue;
+
+            double[] op = posOf(other);
+            double dx = op[0] - ap[0];
+            double dy = op[1] - ap[1];
+            double dz = op[2] - ap[2];
+            double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist < 0.45 || dist > 6.0) continue;
+
+            double box = boxAngle(ap[0], eyeY, ap[2], yaw, pitch, other, op);
+            if (box < bestBox - 0.01 || (Math.abs(box - bestBox) <= 0.01 && dist < bestDist)) {
+                bestBox = box;
+                bestDist = dist;
+                best = other;
+                bestPos = op;
+            }
+        }
+        if (best == null || bestPos == null) return null;
+
+        double preBox = boxAngle(ap[0], eyeY, ap[2], preYaw, prePitch, best, bestPos);
+        float[] err = eyeError(ap[0], eyeY, ap[2], yaw, pitch,
+                bestPos[0], bestPos[1] + best.getEyeHeight(), bestPos[2]);
+        double speed = Math.hypot(best.posX - best.lastTickPosX, best.posZ - best.lastTickPosZ);
+        return new AimTarget(best, best.getEntityId(), bestDist, bestBox, preBox, err[0], err[1], speed);
+    }
+
+    private double boxAngleTo(PlayerData attacker, EntityPlayer target, float yaw, float pitch) {
+        if (attacker.player == null || target == null) return 180.0;
+        double[] ap = posOf(attacker.player);
+        double[] tp = posOf(target);
+        return boxAngle(ap[0], ap[1] + attacker.player.getEyeHeight(), ap[2], yaw, pitch, target, tp);
+    }
+
+    private static double boxAngle(double eyeX, double eyeY, double eyeZ, float yaw, float pitch,
+                                   EntityPlayer target, double[] pos) {
+        return new Hitbox(pos[0] - eyeX, pos[1] - eyeY, pos[2] - eyeZ,
+                Math.max(0.3, target.width * 0.5) + 0.12, Math.max(1.5, target.height), yaw, pitch).angle();
+    }
+
+    private static float[] eyeError(double eyeX, double eyeY, double eyeZ, float yaw, float pitch,
+                                    double tx, double ty, double tz) {
+        double dx = tx - eyeX;
+        double dy = ty - eyeY;
+        double dz = tz - eyeZ;
+        double distXZ = Math.sqrt(dx * dx + dz * dz);
+        float yawTo = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
+        float pitchTo = (float) -(Math.atan2(dy, distXZ) * 180.0 / Math.PI);
+        return new float[]{wrap(yaw - yawTo), wrap(pitch - pitchTo)};
+    }
+
+    private static double[] posOf(EntityPlayer player) {
+        double x = player.serverPosX / 32.0;
+        double y = player.serverPosY / 32.0;
+        double z = player.serverPosZ / 32.0;
+        if (player == mc.thePlayer || Math.abs(z - player.posZ) > 64.0 || (x == 0.0 && y == 0.0 && z == 0.0)
+                || Math.abs(x - player.posX) > 64.0
+                || Math.abs(y - player.posY) > 64.0) {
+            return new double[]{player.posX, player.posY, player.posZ};
+        }
+        return new double[]{x, y, z};
+    }
+
+    private static float wrap(float angle) {
+        return MathHelper.wrapAngleTo180_float(angle);
+    }
+
+    private static String prettyCheck(String check) {
+        if ("Killaura-SnapHit".equals(check)) return "Snap Hit";
+        if ("Killaura-Angle".equals(check)) return "Kill Aura";
+        if ("Killaura-Pitch".equals(check)) return "Invalid Pitch";
+        if ("Killaura-Consistency".equals(check)) return "Aim Lock";
+        if ("AimSnap".equals(check)) return "Aim Snap";
+        if ("MultiAura".equals(check)) return "Multi Aura";
+        if ("AutoBlock".equals(check)) return "Auto Block";
+        if ("NoSlow".equals(check)) return "No Slow";
+        if ("LegitScaffold".equals(check)) return "Scaffold Assist";
+        return check;
+    }
+
+    private static double stddev(List<Float> values) {
+        double mean = 0.0;
+        for (int i = 0; i < values.size(); i++) mean += values.get(i);
+        mean /= values.size();
+        double acc = 0.0;
+        for (int i = 0; i < values.size(); i++) {
+            double d = values.get(i) - mean;
+            acc += d * d;
+        }
+        return Math.sqrt(acc / values.size());
+    }
+
+    private static double meanAbs(List<Float> values) {
+        double sum = 0.0;
+        for (int i = 0; i < values.size(); i++) sum += Math.abs(values.get(i));
+        return sum / values.size();
+    }
+
+    private void checkAutoBlock(PlayerData d) {
+        EntityPlayer p = d.player;
+        ItemStack held = p.getHeldItem();
+        if (held == null || !(held.getItem() instanceof ItemSword) || !p.isBlocking()
+                || d.useItemTime <= 8 || tickCounter - d.lastBlockSwing > 12) {
+            d.swordSwingsWhileBlocking = 0;
+        }
+        if (held != null && held.getItem() instanceof ItemSword && p.isBlocking() && d.useItemTime > 8
+                && d.swingsThisTick == 1 && d.hasNearbyCombatTarget()) {
+            d.lastBlockSwing = tickCounter;
+            if (++d.swordSwingsWhileBlocking >= 3) {
+                d.addVL(4, "AutoBlock", "3 separate swings during continuous sword use");
+                d.swordSwingsWhileBlocking = 0;
+            }
+        }
+    }
+
+    private boolean survival(EntityPlayer p) {
+        NetworkPlayerInfo info = mc.getNetHandler() == null ? null
+                : mc.getNetHandler().getPlayerInfo(p.getUniqueID());
+        return info != null && (info.getGameType() == WorldSettings.GameType.SURVIVAL
+                || info.getGameType() == WorldSettings.GameType.ADVENTURE);
+    }
+
+    private boolean eligible(EntityPlayer p) {
+        if (p.isRiding() || p.isInWater() || p.isInLava() || p.isOnLadder()
+                || p.capabilities.allowFlying || p.capabilities.isFlying || !survival(p)) return false;
+        BlockPos feet = new BlockPos(p.posX, p.posY, p.posZ);
+        if (!mc.theWorld.isBlockLoaded(feet, false)) return false;
+        return mc.theWorld.getBlockState(feet).getBlock() != Blocks.web
+                && mc.theWorld.getBlockState(feet.up()).getBlock() != Blocks.web;
+    }
+
+    private boolean clearAround(EntityPlayer p) {
+        AxisAlignedBB box = p.getEntityBoundingBox().expand(0.6, 0, 0.6);
+        return mc.theWorld.getCollidingBoundingBoxes(p, box).isEmpty();
+    }
+
+    private void checkMovement(PlayerData d) {
+        EntityPlayer p = d.player;
+        ReviewEvidence.Motion motion = d.motion;
+        if (!checkSpeed && !checkFly && !checkNoSlow && !checkVelocity) return;
+        if (!eligible(p)) {
+            motion.reset();
+            d.knockback.reset();
+            return;
+        }
+        if (d.knockback.active()) {
+            if (d.positionUpdates > 1 || p.isBlocking() || !clearAround(p)) d.knockback.reset();
+            else if (d.knockback.observe(tickCounter, p.posX, p.posZ, d.positionUpdates == 1, d.lastHurtTick)) {
+                d.addVL(3, "Velocity", String.format("impulse ≥0.32, peak %.2f in 6 ticks", d.knockback.peak()));
+            }
+        }
+        net.minecraft.block.Block below = mc.theWorld.getBlockState(
+                new BlockPos(p.posX, p.posY - 0.2, p.posZ)).getBlock();
+        if (below == Blocks.ice || below == Blocks.packed_ice || below == Blocks.slime_block
+                || p.hurtTime > 0 || p.isPotionActive(Potion.jump)) d.motionUntil = tickCounter + 10;
+        if (tickCounter < d.motionUntil || tickCounter - d.lastPositionTick > 3 || d.positionUpdates > 1) {
+            motion.reset();
+            return;
+        }
+        double speed = Math.hypot(d.deltaX, d.deltaZ);
+        PotionEffect effect = p.getActivePotionEffect(Potion.moveSpeed);
+        int level = effect == null ? 0 : effect.getAmplifier() + 1;
+        boolean supported = p.onGround || !mc.theWorld.getCollidingBoundingBoxes(p,
+                p.getEntityBoundingBox().offset(0, -0.15, 0)).isEmpty();
+        double cap = ReviewEvidence.speedCap(supported, p.isSprinting(), level);
+        if (checkSpeed && motion.speed.observe(speed > cap, 7)) {
+            d.addVL(4, "Speed", String.format("7 ticks, %.2f blocks/tick vs %.2f", speed, cap));
+        }
+        if (checkFly && motion.flightSample(supported, d.deltaY, speed, tickCounter - d.lastPositionTick <= 2)) {
+            d.addVL(4, "Fly", String.format("air %dt, vertical %+.3f", motion.air, d.deltaY));
+        }
+        boolean usingFast = d.useItemTime > 8 && d.sprintTime > 8 && supported && d.moveLookDiff <= 100
+                && speed > 0.30 * (1 + 0.2 * level);
+        if (checkNoSlow && motion.noSlow.observe(usingFast, 6)) {
+            d.addVL(4, "NoSlow", String.format("using item %dt, %.2f blocks/tick", d.useItemTime, speed));
+        }
+    }
+
+    private void checkScaffold(PlayerData d) {
+        if (!d.movingForward) return;
+        int places = d.placesLastSecond();
+        if (checkScaffoldPlaceRate && places >= 11) {
+            d.addVL(4, "Scaffold Rate", places + " distinct placements in 20 ticks");
+            d.placeTicks.clear();
+        }
+        if (checkJumpPlace && d.bridge.jumpChain()) {
+            d.addVL(4, "Jump Place Line", "3 jump snaps along a straight bridge");
+            d.bridge.reset();
+        } else if (checkBridgeGrid && d.bridge.gridChain()) {
+            d.addVL(4, "Bridge 45 Snap", "3 large turns onto 45° headings during linked placements");
+            d.bridge.reset();
+        } else if (checkScaffoldSnap && d.bridge.snapChain()) {
+            d.addVL(4, "Scaffold Snap", "3 snap placements in a linked bridge");
+            d.bridge.reset();
+        } else if (checkBridgeReturn && d.bridge.returnChain()) {
+            d.addVL(4, "Bridge Return", "2 opposite yaw returns during linked placements");
+            d.bridge.reset();
+        }
+        if (checkScaffoldTelly && d.tellyTicks.size() >= 3 && places >= 3) {
+            d.addVL(4, "Scaffold Telly", "3 pitch reversals on separate placements");
+            d.tellyTicks.clear();
+        }
+        if (checkLegitScaffold && places >= 7 && d.bridge.length() >= 5
+                && d.avgYawChange < 0.9F && d.accurateTicks.size() >= 5 && d.pitch > 55.0F) {
+            d.addVL(3, "LegitScaffold", "5 aligned placements in a linked bridge");
+            d.accurateTicks.clear();
+        }
+    }
+
+    // ===================== DATA =====================
+
+    private class PlayerData {
+        final EntityPlayer player;
+        float headYaw, pitch, lastHeadYaw, lastPitch;
+        float aimYaw, aimPitch;
+        double lastPosX, lastPosY, lastPosZ;
+        double deltaX, deltaY, deltaZ;
+        int useItemTime;
+        int sprintTime;
+        int swordSwingsWhileBlocking;
+        int swingsThisTick;
+        boolean movingForward;
+        boolean holdingBlock;
+        float avgYawChange;
+        float moveLookDiff;
+        final ReviewEvidence evidence = new ReviewEvidence();
+        final ReviewEvidence.History eyes = new ReviewEvidence.History();
+        final ReviewEvidence.Motion motion = new ReviewEvidence.Motion();
+        final ReviewEvidence.Knockback knockback = new ReviewEvidence.Knockback();
+        final ReviewEvidence.Bridge bridge = new ReviewEvidence.Bridge();
+        final List<Integer> tellyTicks = new ArrayList<>(), accurateTicks = new ArrayList<>();
+        int seenTick, motionUntil, noProbeUntil, positionUpdates;
+        int lastSwingTick = -999, lastBlockSwing = -999, lastPositionTick = -999, lastLookTick = -999;
+        int lastGridTurn = -999, lastRise = -999;
+        boolean grounded;
+        int usedPlaceSwing = -999, lastBounce = -999, returnStart = -999, lastReturn = -999;
+        float previousYaw, previousPitch, returnYaw, returnDelta;
+        int consistencyTarget = -1, consistencySampleTick = -999;
+        float previousBearing, bearingTravel;
+        boolean targetAdded, placedThisTick, ambiguousBlock;
+        BlockPos pendingBlock;
+        int lastSnapTick = -999;
+        int lastDownSnapTick = -999;
+        int lastUpSnapTick = -999;
+
+        float prevStep;
+        float prevStep2;
+        boolean forceBurst;
+        boolean frameGrace;
+        long graceUntilNanos;
+        int pendingActive;
+        long pendingNanos;
+        float pendingPreYaw, pendingPrePitch;
+        float pendingSnapYawDelta, pendingSnapPitchDelta;
+        int pendingTargetId;
+        float pendingEyeAngle;
+        String snapDetails;
+        double previousSpeed, speedChange;
+        boolean pendingSwept;
+        final ReviewEvidence.Pitch pitchEvidence = new ReviewEvidence.Pitch();
+        int vlThisTick;
+        int lastHurtTime;
+        int lastHurtTick = -999;
+        int lastMultiFlagTick = -999;
+        int lastConsistencyTick = -999;
+
+        final List<SwingTarget> lastSwingTargets = new ArrayList<SwingTarget>(8);
+        final List<Integer> placeTicks = new ArrayList<Integer>(24);
+        final List<Integer> aimSnapTicks = new ArrayList<Integer>(6);
+        final List<Integer> snapBackTicks = new ArrayList<Integer>(6);
+        final List<Integer> offAimTicks = new ArrayList<Integer>(8);
+        final List<Float> consYaw = new ArrayList<Float>(16);
+        final List<Float> consPitch = new ArrayList<Float>(16);
+        final List<RotSample> frameRaw = new ArrayList<RotSample>(8);
+        final List<Long> frameSwings = new ArrayList<Long>(8);
+        final List<Step> readySteps = new ArrayList<Step>(8);
+        PlayerData(EntityPlayer p) {
+            this.player = p;
+            this.lastPosX = p.posX;
+            this.lastPosY = p.posY;
+            this.lastPosZ = p.posZ;
+            this.headYaw = p.rotationYawHead;
+            this.pitch = p.rotationPitch;
+            this.aimYaw = this.headYaw;
+            this.aimPitch = this.pitch;
+            this.graceUntilNanos = System.nanoTime() + 500_000_000L;
+        }
+
+        void offerRotation(RotSample sample) {
+            if (sample.pitchSet) lastLookTick = tickCounter + 1;
+            if (frameRaw.size() >= 32) {
+                forceBurst = true;
+                frameRaw.clear();
+            }
+            frameRaw.add(sample);
+        }
+
+        void offerSwing(long nanos) {
+            if (frameSwings.size() < 20) frameSwings.add(nanos);
+            else forceBurst = true;
+        }
+
+        void suppress() {
+            frameGrace = true;
+            clearPending();
+            clearConsistency();
+            eyes.clear();
+            motion.reset();
+            knockback.reset();
+            bridge.reset();
+            placeTicks.clear();
+            tellyTicks.clear();
+            accurateTicks.clear();
+            aimSnapTicks.clear();
+            snapBackTicks.clear();
+            offAimTicks.clear();
+            lastSwingTargets.clear();
+            evidence.interrupt();
+            pitchEvidence.reset();
+            swordSwingsWhileBlocking = useItemTime = sprintTime = 0;
+            lastSwingTick = lastSnapTick = lastBounce = lastReturn = returnStart = -999;
+            lastGridTurn = lastRise = lastDownSnapTick = lastUpSnapTick = -999;
+            motionUntil = tickCounter + 8;
+        }
+
+        void tick(EntityPlayer p) {
+            deltaX = p.posX - lastPosX;
+            deltaY = p.posY - lastPosY;
+            deltaZ = p.posZ - lastPosZ;
+            lastPosX = p.posX;
+            lastPosY = p.posY;
+            lastPosZ = p.posZ;
+
+            double speed = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+            speedChange = Math.abs(speed - previousSpeed);
+            previousSpeed = speed;
+            movingForward = speed > 0.08;
+
+            ItemStack held = p.getHeldItem();
+            holdingBlock = held != null && held.getItem() instanceof ItemBlock;
+            if (grounded && !p.onGround && deltaY > 0.18 && holdingBlock && p.hurtTime == 0
+                    && tickCounter >= motionUntil) lastRise = tickCounter;
+            grounded = p.onGround;
+
+            if (p.isUsingItem()) useItemTime++;
+            else {
+                useItemTime = 0;
+                swordSwingsWhileBlocking = 0;
+            }
+
+            if (p.isSprinting()) sprintTime++;
+            else sprintTime = 0;
+
+            float moveYaw = speed > 0.01 ? (float) (Math.atan2(deltaZ, deltaX) * 180.0 / Math.PI) - 90.0F : headYaw;
+            moveLookDiff = Math.abs(wrap(headYaw - moveYaw));
+
+            prune(placeTicks, 19);
+            prune(tellyTicks, 19);
+            prune(accurateTicks, 19);
+        }
+
+        void updateHurt() {
+            int ht = player.hurtTime;
+            if (ht > lastHurtTime && ht > 0) lastHurtTick = tickCounter;
+            lastHurtTime = ht;
+        }
+
+        void endFrame() {
+            frameRaw.clear();
+            frameSwings.clear();
+            readySteps.clear();
+            positionUpdates = 0;
+            pendingBlock = null;
+            ambiguousBlock = placedThisTick = false;
+            swingsThisTick = 0;
+            vlThisTick = 0;
+            frameGrace = false;
+        }
+
+        boolean inScaffoldContext() {
+            if (placedThisTick || (holdingBlock && placesLastSecond() > 0)) return true;
+            if (holdingBlock && movingForward && pitch > 48.0F && !hasNearbyCombatTarget()) return true;
+            return tickCounter - lastSnapTick <= 6 && holdingBlock && pitch > 40.0F;
+        }
+
+        boolean hasNearbyCombatTarget() {
+            if (player == null || mc.theWorld == null) return false;
+            for (EntityPlayer other : mc.theWorld.playerEntities) {
+                if (other == null || other == player || other.isDead) continue;
+                if (other != mc.thePlayer && isBot(other)) continue;
+                if (player.getDistanceToEntity(other) < 4.2) return true;
+            }
+            return false;
+        }
+
+        void noteRotationDelta(float yawDelta, float pitchDelta) {
+            ItemStack held = player.getHeldItem();
+            if (held == null || !(held.getItem() instanceof ItemBlock)) return;
+            float turn = wrap(headYaw - lastHeadYaw);
+            if (ReviewEvidence.gridTurn(headYaw, turn)) lastGridTurn = tickCounter;
+            if (Math.hypot(yawDelta, pitchDelta) >= snapThreshold) lastSnapTick = tickCounter;
+            if (tickCounter - returnStart <= 7 && turn * returnDelta < 0 && yawDelta > 12
+                    && Math.abs(wrap(headYaw - returnYaw)) < 18) {
+                lastReturn = tickCounter;
+                returnStart = -999;
+            } else if (yawDelta > 100) {
+                returnStart = tickCounter;
+                returnYaw = lastHeadYaw;
+                returnDelta = turn;
+            }
+            if (pitchDelta > 28) {
+                if (pitch > lastPitch) {
+                    lastDownSnapTick = tickCounter;
+                    if (tickCounter - lastUpSnapTick <= 8) lastBounce = tickCounter;
+                } else {
+                    lastUpSnapTick = tickCounter;
+                    if (tickCounter - lastDownSnapTick <= 8) lastBounce = tickCounter;
+                }
+            }
+        }
+
+        void onPlacedBlock(BlockPos pos, int tick) {
+            boolean snap = tick - lastSnapTick <= 2;
+            boolean returned = tick - lastReturn <= 3 && !player.isSneaking();
+            if (!bridge.add(tick, pos.getX(), pos.getY(), pos.getZ(), snap, returned,
+                    tick - lastGridTurn <= 2, tick - lastRise <= 3)) return;
+            placedThisTick = true;
+            placeTicks.add(tick);
+            if (tick - lastBounce <= 3 && !player.isSneaking()) tellyTicks.add(tick);
+            lastGridTurn = lastRise = lastBounce = lastReturn = lastSnapTick = -999;
+            Hitbox block = new Hitbox(pos.getX() + 0.5 - player.posX,
+                    pos.getY() - player.posY - player.getEyeHeight(), pos.getZ() + 0.5 - player.posZ,
+                    0.5, 1.0, headYaw, pitch);
+            if (block.angle() < 8) accurateTicks.add(tick);
+        }
+
+        int placesLastSecond() {
+            return placeTicks.size();
+        }
+
+        void prune(List<Integer> ticks, int window) {
+            while (!ticks.isEmpty() && tickCounter - ticks.get(0) > window) {
+                ticks.remove(0);
+            }
+        }
+
+        void clearPending() {
+            pendingActive = 0;
+            pendingSwept = false;
+            pendingEyeAngle = 180.0F;
+        }
+
+        void noteAimedTarget(int entityId) {
+            targetAdded = true;
+            lastSwingTargets.add(new SwingTarget(entityId, tickCounter));
+            if (lastSwingTargets.size() > 12) lastSwingTargets.remove(0);
+        }
+
+        void keepLastTarget() {
+            if (lastSwingTargets.isEmpty()) return;
+            SwingTarget last = lastSwingTargets.get(lastSwingTargets.size() - 1);
+            lastSwingTargets.clear();
+            lastSwingTargets.add(last);
+        }
+
+        int distinctTargets(int window) {
+            HashSet<Integer> seen = new HashSet<Integer>();
+            for (int i = lastSwingTargets.size() - 1; i >= 0; i--) {
+                SwingTarget st = lastSwingTargets.get(i);
+                if (tickCounter - st.tick > window) break;
+                seen.add(st.entityId);
+            }
+            return seen.size();
+        }
+
+        void clearConsistency() {
+            consYaw.clear();
+            consPitch.clear();
+            consistencyTarget = -1;
+            bearingTravel = 0;
+        }
+
+        void trackConsistency(AimTarget at, float sampleYaw) {
+            if (consistencyTarget != at.entityId || tickCounter - consistencySampleTick > 8) clearConsistency();
+            if (consistencySampleTick == tickCounter) return;
+            float bearing = wrap(sampleYaw - at.eyeYawErr);
+            if (!consYaw.isEmpty()) bearingTravel += Math.abs(wrap(bearing - previousBearing));
+            consistencySampleTick = tickCounter;
+            consistencyTarget = at.entityId;
+            previousBearing = bearing;
+            consYaw.add(at.eyeYawErr);
+            consPitch.add(at.eyePitchErr);
+            if (consYaw.size() < 10) return;
+            double ys = stddev(consYaw), ps = stddev(consPitch);
+            if (tickCounter - lastConsistencyTick > 20 && bearingTravel > 25 && ys < 2.4 && ps < 2.4
+                    && meanAbs(consYaw) < 6 && meanAbs(consPitch) < 12) {
+                addVL(5, "Killaura-Consistency", String.format("10 swings, yaw SD %.1f°, pitch SD %.1f°", ys, ps));
+                lastConsistencyTick = tickCounter;
+            }
+            clearConsistency();
+        }
+
+        void recordSnapBack() {
+            if (!checkKillauraSnap) return;
+            snapBackTicks.add(tickCounter);
+            prune(snapBackTicks, SNAP_BACK_WINDOW);
+            if (snapBackTicks.size() >= 2) {
+                addVL(6, "Killaura-SnapHit", snapDetails + ", returned within 250 ms");
+                snapBackTicks.clear();
+                aimSnapTicks.clear();
+            } else {
+                addVL(3, "Killaura-SnapHit", snapDetails + ", returned within 250 ms");
+            }
+        }
+
+        void recordAimSnap() {
+            if (!checkAimSnap) return;
+            aimSnapTicks.add(tickCounter);
+            prune(aimSnapTicks, AIM_SNAP_WINDOW);
+            if (aimSnapTicks.size() >= 2) {
+                addVL(5, "AimSnap", snapDetails + ", aligned at 250 ms");
+                aimSnapTicks.clear();
+            } else {
+                addVL(2, "AimSnap", snapDetails + ", aligned at 250 ms");
+            }
+        }
+
+        void addVL(int amount, String check, String extra) {
+            if (amount <= 0 || vlThisTick >= 8) return;
+            if (vlThisTick + amount > 8) amount = 8 - vlThisTick;
+            vlThisTick += amount;
+
+            ReviewEvidence.Score score = evidence.record(check, tickCounter, amount, vlThreshold);
+            String nice = prettyCheck(check);
+            String detail = extra == null ? "" : " §8· §7" + extra;
+            if (debug && !score.alert) {
+                Meowtils.addMessage("§8[§cBetterAC§8] §8debug §f" + player.getName()
+                        + " §7+" + amount + " " + nice + detail + " §8· §7VL §f" + score.level);
+            }
+            if (score.alert) {
+                Meowtils.addMessage("§8[§cBetterAC§8] §eReview §f" + player.getName()
+                        + " §8» §f" + nice + detail + " §8· §7" + score.alertSamples
+                        + " observations, VL " + score.alertLevel);
+                if (flagSound && mc.thePlayer != null) mc.thePlayer.playSound("random.orb", 0.7F, 1.15F);
+            }
+        }
+    }
+
+    private static final class RotSample {
+        final float yaw;
+        final float pitch;
+        final boolean yawSet;
+        final boolean pitchSet;
+        final boolean teleport;
+        final long nanos;
+
+        RotSample(float yaw, float pitch, boolean yawSet, boolean pitchSet, boolean teleport, long nanos) {
+            this.yaw = yaw;
+            this.pitch = pitch;
+            this.yawSet = yawSet;
+            this.pitchSet = pitchSet;
+            this.teleport = teleport;
+            this.nanos = nanos;
+        }
+    }
+
+    private static final class Step {
+        final long nanos;
+        final float preYaw, prePitch, yaw, pitch;
+        final float yawDelta, pitchDelta, step, prevStep, prevStep2;
+
+        Step(long nanos, float preYaw, float prePitch, float yaw, float pitch,
+             float yawDelta, float pitchDelta, float step, float prevStep, float prevStep2) {
+            this.nanos = nanos;
+            this.preYaw = preYaw;
+            this.prePitch = prePitch;
+            this.yaw = yaw;
+            this.pitch = pitch;
+            this.yawDelta = yawDelta;
+            this.pitchDelta = pitchDelta;
+            this.step = step;
+            this.prevStep = prevStep;
+            this.prevStep2 = prevStep2;
+        }
+    }
+
+    private static final class AimTarget {
+        final EntityPlayer entity;
+        final int entityId;
+        final double distance;
+        final double boxAngle;
+        final double preBoxAngle;
+        final float eyeYawErr;
+        final float eyePitchErr;
+        final double speed;
+
+        AimTarget(EntityPlayer entity, int entityId, double distance, double boxAngle, double preBoxAngle,
+                  float eyeYawErr, float eyePitchErr, double speed) {
+            this.entity = entity;
+            this.entityId = entityId;
+            this.distance = distance;
+            this.boxAngle = boxAngle;
+            this.preBoxAngle = preBoxAngle;
+            this.eyeYawErr = eyeYawErr;
+            this.eyePitchErr = eyePitchErr;
+            this.speed = speed;
+        }
+    }
+
+    private static class SwingTarget {
+        final int entityId;
+        final int tick;
+
+        SwingTarget(int id, int tick) {
+            this.entityId = id;
+            this.tick = tick;
+        }
+    }
+}
+
+```
+
+`src/main/java/meowtils/extension/Hitbox.java`:
+
+```java
+package meowtils.extension;
+
+/** Distances and angular error from an eye at the origin to an axis-aligned box. */
+final class Hitbox {
+    private final double[] lo, hi, look;
+    private final double entry;
+
+    Hitbox(double x, double y, double z, double halfWidth, double height, double yaw, double pitch) {
+        lo = new double[]{x - halfWidth, y - 0.05, z - halfWidth};
+        hi = new double[]{x + halfWidth, y + height + 0.05, z + halfWidth};
+        double a = Math.toRadians(yaw), b = Math.toRadians(pitch);
+        look = new double[]{-Math.sin(a) * Math.cos(b), -Math.sin(b), Math.cos(a) * Math.cos(b)};
+        entry = intersect();
+    }
+
+    double entry() { return entry; }
+
+    private double intersect() {
+        double near = 0, far = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(look[i]) < 1e-10) {
+                if (lo[i] > 0 || hi[i] < 0) return Double.POSITIVE_INFINITY;
+            } else {
+                double a = lo[i] / look[i], b = hi[i] / look[i];
+                near = Math.max(near, Math.min(a, b));
+                far = Math.min(far, Math.max(a, b));
+                if (near > far) return Double.POSITIVE_INFINITY;
+            }
+        }
+        return near;
+    }
+
+    double angle() {
+        if (Double.isFinite(entry)) return 0;
+        // On a miss, the nearest direction lies on a silhouette edge. Maximize the
+        // normalized dot product along each edge, testing its ends and stationary point.
+        double best = -1;
+        for (int i = 0; i < 3; i++) {
+            int j = (i + 1) % 3, k = (i + 2) % 3;
+            for (int corner = 0; corner < 4; corner++) {
+                double u = (corner & 1) == 0 ? lo[j] : hi[j];
+                double v = (corner & 2) == 0 ? lo[k] : hi[k];
+                double dot = u * look[j] + v * look[k];
+                double r2 = u * u + v * v;
+                best = Math.max(best, cosine(dot, r2, look[i], lo[i]));
+                best = Math.max(best, cosine(dot, r2, look[i], hi[i]));
+                if (dot > 0) {
+                    double p = look[i] * r2 / dot;
+                    if (p > lo[i] && p < hi[i]) best = Math.max(best, cosine(dot, r2, look[i], p));
+                }
+            }
+        }
+        return Math.toDegrees(Math.acos(Math.min(1.0, best)));
+    }
+
+    private static double cosine(double dot, double r2, double axis, double point) {
+        return (dot + axis * point) / Math.sqrt(r2 + point * point);
+    }
+}
+
+```
+
+`src/main/java/meowtils/extension/Main.java`:
+
+```java
+package meowtils.extension;
+
+import wtf.tatp.meowtils.extension.Extension;
+
+public class Main {
+    public static void init() {
+        Extension.registerModule(new BetterAntiCheat());
+    }
+}
+```
+
+`src/main/java/meowtils/extension/ReviewEvidence.java`:
+
+```java
+package meowtils.extension;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Independent player/check histories. All times are client ticks unless explicitly named. */
+final class ReviewEvidence {
+    private static final int COOLDOWN = 80;
+    private final Map<String, Score> scores = new HashMap<>();
+
+    void interrupt() {
+        for (Score score : scores.values()) {
+            score.samples = score.level = 0;
+        }
+    }
+
+    static final class Score {
+        int level, samples, lastTick = -1, lastAlert = -COOLDOWN;
+        int alertSamples, alertLevel;
+        boolean alert;
+    }
+
+    Score record(String check, int tick, int points, int threshold) {
+        Score score = scores.computeIfAbsent(check, k -> new Score());
+        score.alert = false;
+        if (score.lastTick == tick) return score;
+        int age = tick - score.lastTick;
+        // Expire sparse coincidences. Slow checks (e.g. separate damage events) need time to repeat.
+        if (age >= 120) score.level = 0;
+        else score.level = Math.max(0, score.level - age / 30);
+        if (score.level == 0) score.samples = 0;
+        score.lastTick = tick;
+        score.samples++;
+        score.level = Math.min(threshold + 6, score.level + points);
+        if (score.level >= threshold && score.samples >= 2 && tick - score.lastAlert >= COOLDOWN) {
+            score.alert = true;
+            score.alertSamples = score.samples;
+            score.alertLevel = score.level;
+            score.lastAlert = tick;
+            score.samples = 0;
+            score.level = 0;
+        }
+        return score;
+    }
+
+    // RTTs beyond the sampled history make ordering especially uncertain.
+    static boolean acceptLatency(int firstMs, int secondMs) {
+        return firstMs >= 0 && secondMs >= 0 && firstMs <= 200 && secondMs <= 200 && firstMs + secondMs <= 250;
+    }
+
+    static boolean reach(double lowerBound, double entry) {
+        return lowerBound > 3.45 && entry > 3.45 && entry <= 5.5;
+    }
+
+    static final class Pitch {
+        private int count, lastTick = -999;
+
+        boolean sample(int tick, float pitch) {
+            if (tick - lastTick > 10 || Math.abs(pitch) <= 90.01F) count = 0;
+            if (tick == lastTick) return false;
+            lastTick = tick;
+            if (Math.abs(pitch) > 90.01F && ++count >= 3) {
+                count = 0;
+                return true;
+            }
+            return false;
+        }
+        void reset() { count = 0; }
+    }
+
+    static final class Streak {
+        private int count;
+
+        boolean observe(boolean evidence, int required) {
+            if (!evidence) count = 0;
+            else if (++count >= required) {
+                count = 0;
+                return true;
+            }
+            return false;
+        }
+
+        void reset() { count = 0; }
+    }
+
+    static double speedCap(boolean ground, boolean sprint, int speedLevel) {
+        double base = ground ? (sprint ? 0.42 : 0.30) : (sprint ? 0.66 : 0.48);
+        return base * (1 + 0.20 * Math.max(0, speedLevel)) + 0.035;
+    }
+
+    static final class Motion {
+        final Streak speed = new Streak(), flight = new Streak(), noSlow = new Streak();
+        int air;
+        void reset() {
+            air = 0;
+            speed.reset();
+            flight.reset();
+            noSlow.reset();
+        }
+
+        boolean flightSample(boolean grounded, double dy, double horizontal, boolean fresh) {
+            air = grounded ? 0 : air + 1;
+            // No updates might just mean a stalled connection.
+            return flight.observe(air > 12 && fresh && (Math.abs(dy) < 0.028 || dy > 0.055)
+                    && (horizontal > 0.02 || dy > 0.055), 9);
+        }
+    }
+
+    /** Measure peak displacement, so moving away then walking back cannot look like no response. */
+    static final class Knockback {
+        private int start, updates;
+        private double x, z, peak;
+        private boolean active;
+        void begin(int tick, double x, double z) {
+            start = tick;
+            this.x = x;
+            this.z = z;
+            peak = 0;
+            updates = 0;
+            active = true;
+        }
+        void reset() { active = false; }
+        boolean active() { return active; }
+        boolean observe(int tick, double x, double z, boolean fresh, int hurtTick) {
+            if (!active || tick <= start) return false;
+            if (fresh) updates++;
+            peak = Math.max(peak, Math.hypot(x - this.x, z - this.z));
+            if (tick - start < 6) return false;
+            active = false;
+            return tick - start == 6 && Math.abs(hurtTick - start) <= 2 && updates >= 2 && peak < 0.10;
+        }
+        double peak() { return peak; }
+    }
+
+    /** Minimum over every pairing of recent positions, deliberately biased toward shorter reaches. */
+    static final class History {
+        private final double[][] positions = new double[6][3];
+        private int size, next;
+        void clear() { size = next = 0; }
+        void add(double x, double y, double z) {
+            double[] p = positions[next];
+            p[0] = x;
+            p[1] = y;
+            p[2] = z;
+            next = (next + 1) % positions.length;
+            if (size < positions.length) size++;
+        }
+        double lowerBound(History target, double halfWidth, double height) {
+            if (size < positions.length || target.size < target.positions.length) return 0;
+            double min = Double.POSITIVE_INFINITY;
+            for (double[] eye : positions) {
+                for (double[] feet : target.positions) {
+                    min = Math.min(min, distance(eye[0], eye[1], eye[2], feet[0], feet[1], feet[2], halfWidth, height));
+                }
+            }
+            return min;
+        }
+
+        static double distance(double ex, double ey, double ez, double x, double y, double z,
+                               double halfWidth, double height) {
+            double dx = Math.max(0, Math.abs(ex - x) - halfWidth);
+            double dz = Math.max(0, Math.abs(ez - z) - halfWidth);
+            double dy = Math.max(0, Math.abs(ey - y - height / 2) - height / 2 - 0.1);
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+    }
+
+    /** A large yaw change landing within one transmitted yaw unit of a 45-degree heading. */
+    static boolean gridTurn(float yaw, float delta) {
+        return Math.abs(delta) > 60 && Math.abs(Math.IEEEremainder(yaw, 45)) <= 360.0 / 256;
+    }
+
+    /** A bridge needs separate, face-adjacent blocks. Duplicate updates cannot advance it. */
+    static final class Bridge {
+        private int x, y, z, tick = -100, length, snaps, returns;
+        private int aligned, jumps, directionX, directionZ, start;
+
+        boolean add(int tick, int x, int y, int z, boolean snap, boolean returned,
+                    boolean gridTurn, boolean jump) {
+            if (this.tick == tick || (this.x == x && this.y == y && this.z == z && tick - this.tick <= 12)) {
+                return false;
+            }
+            int dx = x - this.x, dz = z - this.z;
+            if (tick - start > 60 || tick - this.tick > 12 || y != this.y || Math.abs(dx) + Math.abs(dz) != 1
+                    || (dx == -directionX && dz == -directionZ)) {
+                reset();
+            } else {
+                if (length >= 2 && (dx != directionX || dz != directionZ)) jumps = 0;
+                directionX = dx;
+                directionZ = dz;
+            }
+            if (length == 0) start = tick;
+            this.tick = tick;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            length++;
+            if (snap) snaps++;
+            if (returned) returns++;
+            if (gridTurn) aligned++;
+            if (jump && snap) jumps++;
+            return true;
+        }
+        int length() { return length; }
+        boolean snapChain() { return length >= 4 && snaps >= 3; }
+        boolean returnChain() { return length >= 4 && returns >= 2; }
+        boolean gridChain() { return length >= 5 && aligned >= 3; }
+        boolean jumpChain() { return length >= 5 && jumps >= 3; }
+        void reset() {
+            tick = -100;
+            length = snaps = returns = aligned = jumps = directionX = directionZ = 0;
+        }
+    }
+}
+
+```
+
+`src/main/resources/META-INF/meowtils.extension`:
+
+```extension
+main=meowtils.extension.Main
+```
+
+`src/test/java/meowtils/extension/ReviewEvidenceTest.java`:
+
+```java
+package meowtils.extension;
+
+import org.junit.Test;
+import java.util.Random;
+import static org.junit.Assert.*;
+
+public class ReviewEvidenceTest {
+    @Test public void aSingleTickCannotAlertEvenAtMinimumThreshold() {
+        ReviewEvidence e = new ReviewEvidence();
+        assertFalse(e.record("A", 2, 6, 4).alert);
+        assertFalse(e.record("A", 2, 6, 4).alert);
+        assertTrue(e.record("A", 3, 1, 4).alert);
+        assertFalse(e.record("A", 3, 6, 4).alert);
+    }
+
+    @Test public void independentScoresAndCooldowns() {
+        ReviewEvidence e = new ReviewEvidence();
+        assertFalse(e.record("Speed", 1, 4, 7).alert);
+        assertFalse(e.record("Fly", 2, 4, 7).alert);
+        ReviewEvidence.Score result = e.record("Fly", 11, 4, 7);
+        assertTrue(result.alert);
+        assertEquals(2, result.alertSamples);
+        assertEquals(8, result.alertLevel);
+        assertTrue(e.record("Speed", 13, 4, 7).alert);
+        for (int t = 14; t < 93; t++) assertFalse(e.record("Speed", t, 4, 7).alert);
+        assertTrue(e.record("Speed", 93, 4, 7).alert);
+        assertFalse(new ReviewEvidence().record("Speed", 93, 4, 7).alert);
+    }
+
+    @Test public void interruptionsAndAgingDiscardCoincidences() {
+        ReviewEvidence e = new ReviewEvidence();
+        e.record("Reach", 0, 4, 7);
+        assertEquals(6, e.record("Reach", 60, 4, 7).level);
+        assertEquals(4, e.record("Reach", 180, 4, 7).level);
+        e.interrupt();
+        assertFalse(e.record("Reach", 181, 4, 7).alert);
+    }
+
+    @Test public void pitchNeedsIndependentFreshPackets() {
+        ReviewEvidence.Pitch p = new ReviewEvidence.Pitch();
+        for (int i = 0; i < 100; i++) assertFalse(p.sample(1, 110));
+        assertFalse(p.sample(2, -90));
+        assertFalse(p.sample(3, -92));
+        assertFalse(p.sample(4, 92));
+        assertFalse(p.sample(22, 92));
+        assertFalse(p.sample(23, -92));
+        assertTrue(p.sample(24, 92));
+    }
+
+    @Test public void rayCanHitAnEdgeAwayFromTheClosestPoint() {
+        Hitbox b = new Hitbox(0, -1.62, 3, 0.42, 1.8, 7, 25);
+        assertEquals(0, b.angle(), 0);
+        assertEquals(2.58 / (Math.cos(Math.toRadians(7)) * Math.cos(Math.toRadians(25))), b.entry(), 1e-8);
+    }
+
+    @Test public void parallelInsideAndBehindRays() {
+        assertTrue(Double.isInfinite(new Hitbox(1, -1, 3, .42, 1.8, 0, 0).entry()));
+        assertEquals(0, new Hitbox(0, -1, 0, .42, 1.8, 180, 70).entry(), 0);
+        assertTrue(new Hitbox(0, -1, -3, .42, 1.8, 0, 0).angle() > 140);
+        assertEquals(0, new Hitbox(0, -1, -3, .42, 1.8, -180, 0).angle(), 0);
+        assertEquals(0, new Hitbox(0, 2, 0, .42, 1.8, 0, -90).angle(), 0);
+    }
+
+    @Test public void yawErrorMeasuresAngularDistanceToEdge() {
+        double edge = Math.toDegrees(Math.atan2(.42, 2.58));
+        for (int yaw = 0; yaw <= 90; yaw++) {
+            assertEquals(Math.max(0, yaw - edge), new Hitbox(0, -1, 3, .42, 1.8, yaw, 0).angle(), 1e-7);
+        }
+    }
+
+    @Test public void randomizedRaysPointingInsideABoxAlwaysHit() {
+        Random r = new Random(189);
+        for (int i = 0; i < 2000; i++) {
+            double x = r.nextDouble() * 12 - 6, y = r.nextDouble() * 6 - 3, z = r.nextDouble() * 12 - 6;
+            double dx = x + r.nextDouble() * .8 - .4, dy = y + r.nextDouble() * 1.8, dz = z + r.nextDouble() * .8 - .4;
+            Hitbox b = new Hitbox(x, y, z, .42, 1.8, Math.toDegrees(Math.atan2(-dx, dz)),
+                    -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            assertEquals(0, b.angle(), 0);
+            assertTrue(b.entry() <= Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-8);
+        }
+    }
+
+    @Test public void lateSeparationAndMissingHistoryCannotMakeLongReach() {
+        ReviewEvidence.History eye = new ReviewEvidence.History(), feet = new ReviewEvidence.History();
+        for (int i = 0; i < 6; i++) {
+            eye.add(0, 1.62, 0);
+            feet.add(0, 0, i == 0 ? 3.4 : 4.5);
+            assertFalse(ReviewEvidence.reach(eye.lowerBound(feet, .45, 1.8), 4.05));
+        }
+        assertEquals(2.95, eye.lowerBound(feet, .45, 1.8), 1e-8);
+        feet.add(0, 0, 4.5);
+        assertTrue(ReviewEvidence.reach(eye.lowerBound(feet, .45, 1.8), 4.05));
+        eye.clear();
+        assertFalse(ReviewEvidence.reach(eye.lowerBound(feet, .45, 1.8), 4.05));
+    }
+
+    @Test public void reachRequiresPlausibleRayAndStrictLowerBound() {
+        assertFalse(ReviewEvidence.reach(3.45, 4));
+        assertFalse(ReviewEvidence.reach(4, Double.POSITIVE_INFINITY));
+        assertFalse(ReviewEvidence.reach(4, 3));
+        assertFalse(ReviewEvidence.reach(4, 5.51));
+        assertTrue(ReviewEvidence.reach(3.46, 3.5));
+    }
+
+    @Test public void speedAndPotionThresholds() {
+        assertEquals(.455, ReviewEvidence.speedCap(true, true, 0), 1e-8);
+        assertEquals(.623, ReviewEvidence.speedCap(true, true, 2), 1e-8);
+        assertTrue(ReviewEvidence.speedCap(false, false, 0) > .48);
+        ReviewEvidence.Streak s = new ReviewEvidence.Streak();
+        for (int i = 0; i < 100; i++) assertFalse(s.observe(i % 7 != 0, 7));
+        s.reset();
+        for (int i = 1; i <= 14; i++) assertEquals(i % 7 == 0, s.observe(true, 7));
+    }
+
+    @Test public void ordinaryJumpsFallsAndStallsDoNotFlag() {
+        ReviewEvidence.Motion m = new ReviewEvidence.Motion();
+        for (int jump = 0; jump < 30; jump++) {
+            double dy = .42;
+            for (int i = 0; i < 12; i++) {
+                assertFalse(m.flightSample(false, dy, .29, true));
+                dy = (dy - .08) * .98;
+            }
+            assertFalse(m.flightSample(true, 0, .29, true));
+        }
+        for (int i = 0; i < 100; i++) assertFalse(m.flightSample(false, -.4, .24, true));
+        for (int i = 0; i < 100; i++) assertFalse(m.flightSample(false, 0, .2, false));
+        for (int i = 0; i < 100; i++) assertFalse(m.flightSample(false, 0, 0, true));
+    }
+
+    @Test public void sustainedUnsupportedMotionAndReset() {
+        ReviewEvidence.Motion m = new ReviewEvidence.Motion();
+        for (int i = 1; i <= 30; i++) {
+            assertEquals(i == 21 || i == 30, m.flightSample(false, 0, .24, true));
+        }
+        m.reset();
+        for (int i = 1; i <= 21; i++) assertEquals(i == 21, m.flightSample(false, .12, 0, true));
+    }
+
+    @Test public void knockbackNeedsDamageAndUpdatesAndUsesPeak() {
+        for (int scenario = 0; scenario < 4; scenario++) {
+            ReviewEvidence.Knockback kb = new ReviewEvidence.Knockback();
+            kb.begin(10, 0, 0);
+            for (int tick = 10; tick <= 17; tick++) {
+                boolean observed = kb.observe(tick, scenario == 1 && tick == 13 ? .2 : .02,
+                        0, scenario != 2, scenario == 3 ? 1 : 11);
+                assertEquals(scenario == 0 && tick == 16, observed);
+            }
+            assertFalse(kb.active());
+        }
+    }
+
+    @Test public void duplicateAndUnlinkedPlacementsCannotBuildBridge() {
+        ReviewEvidence.Bridge b = new ReviewEvidence.Bridge();
+        assertTrue(b.add(1, 0, 64, 0, true, true, false, false));
+        assertFalse(b.add(1, 1, 64, 0, true, true, false, false));
+        assertFalse(b.add(2, 0, 64, 0, true, true, false, false));
+        assertEquals(1, b.length());
+        for (int i = 1; i <= 3; i++) b.add(i * 3, i, 64, 0, true, i == 3, false, false);
+        assertTrue(b.snapChain());
+        assertTrue(b.returnChain());
+        b.add(10, 4, 65, 0, true, true, false, false);
+        assertEquals(1, b.length());
+        b.add(11, 7, 65, 0, true, true, false, false);
+        assertEquals(1, b.length());
+        b.add(30, 8, 65, 0, true, true, false, false);
+        assertEquals(1, b.length());
+        b.reset();
+        assertFalse(b.returnChain());
+    }
+
+    @Test public void gridSnapRespectsPacketResolutionAndRequiresALargeTurn() {
+        assertTrue(ReviewEvidence.gridTurn(-135, 100));
+        assertTrue(ReviewEvidence.gridTurn(45 + 360f / 256, -75));
+        assertFalse(ReviewEvidence.gridTurn(47.9f, -75));
+        assertFalse(ReviewEvidence.gridTurn(45, 60));
+    }
+
+    @Test public void straightJumpLineNeedsSeparateSnapsAndBreaksAtCorners() {
+        ReviewEvidence.Bridge b = new ReviewEvidence.Bridge();
+        for (int x = 0; x < 5; x++) b.add(x * 4, x, 64, 1, x % 2 == 0, false, true, true);
+        assertTrue(b.jumpChain());
+        assertTrue(b.gridChain());
+        b.add(20, 4, 64, 2, true, false, false, true);
+        assertFalse(b.jumpChain());
+        b.add(24, 4, 64, 1, true, false, false, true);
+        assertEquals(1, b.length());
+        assertFalse(b.gridChain());
+    }
+
+    @Test public void latencyGuardRejectsStaleOrUncertainPairings() {
+        assertTrue(ReviewEvidence.acceptLatency(50, 200));
+        assertFalse(ReviewEvidence.acceptLatency(0, 201));
+        assertFalse(ReviewEvidence.acceptLatency(130, 130));
+        assertFalse(ReviewEvidence.acceptLatency(-1, 20));
+    }
+
+    @Test public void serverPositionCanVetoAnInterpolatedReachEstimate() {
+        double newer = ReviewEvidence.History.distance(0, 1.62, 1, 0, 0, 4.2, .45, 1.8);
+        assertEquals(2.75, newer, 1e-8);
+        assertFalse(ReviewEvidence.reach(Math.min(newer, 3.75), 3.75));
+    }
+
+    @Test public void slowBridgeCannotCombineDistantTurns() {
+        ReviewEvidence.Bridge b = new ReviewEvidence.Bridge();
+        for (int i = 0; i <= 6; i++) {
+            b.add(i * 11, i, 64, 0, i == 0 || i == 6, i == 0 || i == 6, false, false);
+        }
+        assertFalse(b.returnChain());
+        assertEquals(1, b.length());
+    }
+}
+
+```

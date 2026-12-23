@@ -1,0 +1,2775 @@
+Project Path: arc_SeniorCppDeveloper_Cs2CheatCppExternal_v7h0nz1c
+
+Source Tree:
+
+```txt
+arc_SeniorCppDeveloper_Cs2CheatCppExternal_v7h0nz1c
+├── CMakeLists.txt
+├── README.md
+├── include
+│   ├── effects.h
+│   ├── features.h
+│   ├── globals.h
+│   ├── memory.h
+│   ├── menu.h
+│   ├── offsets.h
+│   ├── render.h
+│   └── types.h
+└── src
+    ├── effects.cpp
+    ├── features.cpp
+    ├── globals.cpp
+    ├── main.cpp
+    ├── memory.cpp
+    ├── menu.cpp
+    └── render.cpp
+
+```
+
+`CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.16)
+
+project(Cs2CheatCppExternal LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_executable(Cs2CheatCppExternal WIN32
+    src/main.cpp
+    src/globals.cpp
+    src/memory.cpp
+    src/render.cpp
+    src/effects.cpp
+    src/features.cpp
+    src/menu.cpp
+)
+
+target_include_directories(Cs2CheatCppExternal PRIVATE include)
+
+target_link_libraries(Cs2CheatCppExternal PRIVATE gdi32 user32 kernel32)
+
+```
+
+`README.md`:
+
+```md
+# Cs2CheatCppExternal
+
+Внешний чит для CS2: подсветка игроков, меню и настройки.
+INSERT — открыть меню, END — выйти. Запускать после старта игры.
+
+```
+
+`include/effects.h`:
+
+```h
+#ifndef EFFECTS_H
+#define EFFECTS_H
+
+#include "types.h"
+
+float EaseOutCubic(float t);
+float EaseInOutCubic(float t);
+float EaseOutBack(float t);
+float Lerp(float a, float b, float t);
+
+void UpdateFPS();
+void PlayClickSound();
+
+void InitStars();
+void SpawnSparkle(float x, float y, int r, int g, int b);
+void UpdateParticles();
+void UpdateStars();
+void DrawStars(float anchorX, float anchorY, int w, int h);
+void DrawParticles();
+void UpdateMouseTrail();
+void DrawMouseTrail();
+
+void UpdateFpsHistory();
+void DrawFpsGraph(int x, int y, int w, int h, Color3 a);
+
+#endif
+
+```
+
+`include/features.h`:
+
+```h
+#ifndef FEATURES_H
+#define FEATURES_H
+
+void UpdatePlayers();
+void SpawnHitMarker(int damage, bool isKill);
+void UpdateHitMarkers();
+void DrawHitMarkers();
+void UpdateDeathMarks();
+void DrawDeathMarks();
+
+void RenderESP();
+void DrawCrosshair();
+void DrawRadar();
+void DrawHealthBar(int x, int y, int w, int h, int health);
+void DrawArmorBar(int x, int y, int w, int h, int armor);
+
+void BunnyHop();
+void TriggerBot();
+void SilentAim();
+
+#endif
+
+```
+
+`include/globals.h`:
+
+```h
+#ifndef GLOBALS_H
+#define GLOBALS_H
+
+#include <Windows.h>
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+#include "types.h"
+
+extern HWND overlayWnd;
+extern HWND gameWnd;
+extern HANDLE gameProcess;
+extern uintptr_t clientBase;
+extern bool running;
+extern bool menuOpen;
+extern bool settingsOpen;
+extern bool debugPrint;
+extern DWORD lastDebugTick;
+
+extern int MENU_X;
+extern int MENU_Y;
+extern int SETTINGS_X;
+extern int SETTINGS_Y;
+const int MENU_W = 820;
+#undef MENU_H
+const int MENU_H = 480;
+const int TITLE_H = 40;
+const int PAD = 14;
+const int COL_W = (MENU_W - PAD * 3) / 2;
+const int ROW_H = 32;
+const int ROW_GAP = 6;
+
+const int SET_W = 280;
+const int SET_H = 540;
+const int SET_ROW_GAP = 5;
+
+extern bool dragging;
+extern int dragOffsetX;
+extern int dragOffsetY;
+
+extern bool draggingSettings;
+extern int dragSettingsOffsetX;
+extern int dragSettingsOffsetY;
+
+extern float menuAnim;
+extern float settingsAnim;
+
+extern bool cursorOverMenu;
+
+extern float fps;
+extern int frameCount;
+extern DWORD lastFpsTime;
+
+extern POINT lastMousePos;
+
+extern std::vector<MenuItem> menuItems;
+extern std::vector<TrailPoint> mouseTrail;
+extern std::vector<Sparkle> sparkles;
+extern std::vector<Ripple> ripples;
+extern std::vector<Star> stars;
+
+extern float menuTime;
+extern float hueShift;
+
+extern HDC memDC;
+extern HBITMAP memBitmap;
+extern HBITMAP oldBitmap;
+extern int screenW;
+extern int screenH;
+
+extern std::vector<HitMarker> hitMarkers;
+extern std::vector<DeathMark> deathMarks;
+
+extern float crosshairKick;
+
+extern float fpsHistory[60];
+extern int fpsHistoryIdx;
+
+extern std::unordered_map<uintptr_t, int> lastHealth;
+
+extern MapState mapState;
+
+extern POINT cachedCursor;
+
+extern Settings settings;
+
+extern int activeTab;
+extern int activeSetTab;
+extern float tabAnim;
+extern float setTabAnim;
+extern const char* TAB_NAMES[3];
+extern const char* SET_TAB_NAMES[3];
+
+extern std::vector<PlayerData> players;
+
+extern float viewMatrix[16];
+
+#endif
+
+```
+
+`include/memory.h`:
+
+```h
+#ifndef MEMORY_H
+#define MEMORY_H
+
+#include <Windows.h>
+
+#include "globals.h"
+#include "types.h"
+
+DWORD GetProcessId(const wchar_t* name);
+uintptr_t GetModuleBase(DWORD pid, const wchar_t* module);
+void UpdateViewMatrix();
+Vector3 GetPlayerPos(uintptr_t pawn);
+
+__forceinline bool WorldToScreen(Vector3 world, Vector3& screen, int screenWidth, int screenHeight) {
+    float w = viewMatrix[12] * world.x + viewMatrix[13] * world.y + viewMatrix[14] * world.z + viewMatrix[15];
+    if (w < 0.01f) return false;
+
+    float invW = 1.0f / w;
+    screen.x = (viewMatrix[0] * world.x + viewMatrix[1] * world.y + viewMatrix[2] * world.z + viewMatrix[3]) * invW;
+    screen.y = (viewMatrix[4] * world.x + viewMatrix[5] * world.y + viewMatrix[6] * world.z + viewMatrix[7]) * invW;
+
+    screen.x = (screenWidth / 2) + (screen.x * screenWidth / 2);
+    screen.y = (screenHeight / 2) - (screen.y * screenHeight / 2);
+
+    return true;
+}
+
+template<typename T>
+T ReadMem(uintptr_t address) {
+    T buffer = {};
+    ReadProcessMemory(gameProcess, (LPCVOID)address, &buffer, sizeof(T), NULL);
+    return buffer;
+}
+
+template<typename T>
+bool WriteMem(uintptr_t address, T value) {
+    return WriteProcessMemory(gameProcess, (LPVOID)address, &value, sizeof(T), NULL);
+}
+
+#endif
+
+```
+
+`include/menu.h`:
+
+```h
+#ifndef MENU_H
+#define MENU_H
+
+#include <Windows.h>
+
+#include "types.h"
+
+void UpdateCursorState();
+
+void DrawSectionDivider(int x, int y, int w);
+void DrawBadge(int x, int y, const char* txt, bool on);
+void DrawAuroraWaves(float anchorX, float anchorY, int w, int h, Color3 a);
+void DrawAnimatedBorder(int x, int y, int w, int h, int radius, Color3 a);
+void DrawToggleEx(int x, int y, int w, int h, int id, const char* label, bool& state, int animSlot);
+void DrawTabs(int x, int y, int w, const char** names, int count, int& active, float& anim, int baseId);
+void DrawStepperEx(int x, int y, int w, int h, int idMinus, int idPlus, const char* label, const char* value, float progress);
+void DrawColorPicker(int x, int y, int w, int h, int idLeft, int idRight, const char* label, int colorIdx);
+
+void RenderSettingsPanel();
+void RenderMenu();
+int HitTestMenu(int mx, int my);
+void CycleColor(int& idx, int dir);
+void HandleMenuClick(int mx, int my);
+
+LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
+HWND CreateOverlay();
+
+#endif
+
+```
+
+`include/offsets.h`:
+
+```h
+#ifndef OFFSETS_H
+#define OFFSETS_H
+
+#define OFFSET_DW_ENTITY_LIST             0x2717828
+#define OFFSET_DW_VIEW_MATRIX             0x2567FA0
+#define OFFSET_DW_LOCAL_PLAYER_PAWN       0x2562808
+#define OFFSET_DW_LOCAL_PLAYER_CONTROLLER 0x253A068
+#define OFFSET_DW_VIEW_ANGLES             0x25787E8
+#define OFFSET_DW_CSGO_INPUT              0x2578160
+#define OFFSET_DW_GLOBAL_VARS             0x222DE98
+
+#define OFFSET_M_HEALTH                   0x34C
+#define OFFSET_M_LIFESTATE                0x354
+#define OFFSET_M_TEAM                     0x3E7
+#define OFFSET_M_FLAGS                    0x3F4
+#define OFFSET_M_VEC_VELOCITY             0x430
+#define OFFSET_M_H_PLAYER_PAWN            0x8E8
+#define OFFSET_M_PGAMESCENENODE           0x330
+#define OFFSET_M_VEC_ORIGIN_IN_SCENENODE  0x80
+#define OFFSET_M_ARMOR                    0x1EC8
+#define OFFSET_M_ID_ENT_INDEX             0x36DC
+#define OFFSET_M_ISCOPED                  0x1E98
+#define OFFSET_M_PLAYER_NAME              0x6FC
+
+#endif
+
+```
+
+`include/render.h`:
+
+```h
+#ifndef RENDER_H
+#define RENDER_H
+
+#include <Windows.h>
+
+#include "types.h"
+
+void InitBackBuffer();
+void ShutdownBackBuffer();
+void ClearScreen();
+void Present();
+
+HBRUSH GetBrushCached(int r, int g, int b);
+HPEN GetPenCached(int r, int g, int b, int thickness);
+
+void DrawFilledRect(int x, int y, int w, int h, int r, int g, int b, int a = 255);
+void DrawRect(int x, int y, int w, int h, int r, int g, int b, int thickness = 2);
+void DrawLine(int x1, int y1, int x2, int y2, int r, int g, int b, int thickness = 1);
+void DrawText(int x, int y, const char* text, int r, int g, int b, int size = 12);
+void DrawTextCenter(int cx, int y, const char* text, int r, int g, int b, int size = 12);
+void DrawCircle(int x, int y, int radius, int r, int g, int b);
+void DrawCircleOutline(int x, int y, int radius, int r, int g, int b, int thickness = 1);
+void DrawFilledCircle(int x, int y, int radius, int r, int g, int b);
+void DrawRoundedRect(int x, int y, int w, int h, int radius, int r, int g, int b);
+void DrawRoundedRectOutline(int x, int y, int w, int h, int radius, int r, int g, int b, int thickness = 1);
+void DrawGradientHLine(int x, int y, int w, Color3 a, Color3 b);
+
+Color3 HSVtoRGB(float h, float s, float v);
+Color3 GetAccent();
+Color3 GetTrailColor();
+Color3 GetEspColor();
+
+#endif
+
+```
+
+`include/types.h`:
+
+```h
+#ifndef TYPES_H
+#define TYPES_H
+
+#include <Windows.h>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+struct Color3 {
+    int r, g, b;
+};
+
+struct Vector3 {
+    float x, y, z;
+
+    float DistTo(const Vector3& other) const {
+        return sqrtf((other.x - x) * (other.x - x) +
+            (other.y - y) * (other.y - y) +
+            (other.z - z) * (other.z - z));
+    }
+};
+
+struct MenuItem {
+    RECT rect;
+    int id;
+};
+
+struct TrailPoint {
+    float x;
+    float y;
+    float life;
+    int r, g, b;
+};
+
+struct Sparkle {
+    float x, y;
+    float vx, vy;
+    float life;
+    float maxLife;
+    int r, g, b;
+    float size;
+};
+
+struct Ripple {
+    float x, y;
+    float life;
+    int r, g, b;
+};
+
+struct Star {
+    float x, y;
+    float twinkle;
+    float speed;
+};
+
+struct HitMarker {
+    float x, y;
+    float life;
+    float maxLife;
+    int damage;
+    bool isKill;
+};
+
+struct DeathMark {
+    Vector3 worldPos;
+    float life;
+    int r, g, b;
+};
+
+struct MapState {
+    float zoom = 1.0f;
+    float targetZoom = 1.0f;
+    float offsetX = 0.0f;
+    float offsetY = 0.0f;
+    int dragStartX = 0;
+    int dragStartY = 0;
+    bool dragging = false;
+    bool enabled = true;
+};
+
+struct Settings {
+    bool esp = true;
+    bool bhop = true;
+    bool box = true;
+    bool line = true;
+    bool health = true;
+    bool armor = true;
+    bool name = true;
+    bool distance = true;
+    bool snaplines = true;
+    bool headDot = true;
+    bool glow = false;
+    bool triggerbot = false;
+    bool silentAim = false;
+    bool radar = true;
+    bool crosshair = false;
+    bool mouseTrail = true;
+    bool particles = true;
+    bool rgbMode = false;
+    bool starsBg = true;
+    bool soundFx = false;
+    bool trailSparkles = true;
+    bool trailGlow = true;
+    bool auroraWaves = true;
+    bool animatedBorder = true;
+
+    int espColorMode = 0;
+    int espColorIdx = 1;
+    int trailColorIdx = 0;
+    int menuAccentIdx = 0;
+
+    float glowIntensity = 0.8f;
+    int triggerDelay = 0;
+    int aimFov = 30;
+    float aimSmoothness = 5.0f;
+
+    float toggleAnim[64] = { 0 };
+};
+
+struct PlayerData {
+    uintptr_t controller;
+    uintptr_t pawn;
+    Vector3 position;
+    Vector3 headPos;
+    int health;
+    int armor;
+    uint8_t team;
+    bool alive;
+    bool spotted;
+    float distance;
+    char name[64];
+};
+
+const Color3 COLOR_PALETTE[] = {
+    {139, 92, 246},
+    {168, 85, 247},
+    {124, 58, 237},
+    {192, 132, 252},
+    {255, 60, 60},
+    {60, 220, 255},
+    {100, 255, 100},
+    {255, 220, 60},
+    {255, 255, 255},
+    {180, 180, 180},
+    {80, 80, 90},
+    {40, 40, 40}
+};
+const int COLOR_COUNT = 12;
+
+#endif
+
+```
+
+`src/effects.cpp`:
+
+```cpp
+#include "effects.h"
+
+#include "globals.h"
+#include "render.h"
+
+#include <Windows.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+float EaseOutCubic(float t) {
+    return 1.0f - powf(1.0f - t, 3.0f);
+}
+
+float EaseInOutCubic(float t) {
+    return t < 0.5f ? 4.0f * t * t * t : 1.0f - powf(-2.0f * t + 2.0f, 3.0f) * 0.5f;
+}
+
+float EaseOutBack(float t) {
+    const float c1 = 1.70158f;
+    const float c3 = c1 + 1.0f;
+    return 1.0f + c3 * powf(t - 1.0f, 3.0f) + c1 * powf(t - 1.0f, 2.0f);
+}
+
+float Lerp(float a, float b, float t) {
+    return a + (b - a) * t;
+}
+
+void UpdateFPS() {
+    frameCount++;
+    DWORD now = GetTickCount();
+    if (now - lastFpsTime >= 500) {
+        fps = frameCount * 1000.0f / (now - lastFpsTime);
+        frameCount = 0;
+        lastFpsTime = now;
+    }
+}
+
+void PlayClickSound() {
+    if (settings.soundFx) {
+        Beep(1200, 30);
+    }
+}
+
+void InitStars() {
+    stars.clear();
+    for (int i = 0; i < 120; i++) {
+        Star s;
+        s.x = (float)(rand() % screenW);
+        s.y = (float)(rand() % screenH);
+        s.twinkle = (float)(rand() % 100) / 100.0f;
+        s.speed = 0.003f + (rand() % 30) / 1000.0f;
+        stars.push_back(s);
+    }
+}
+
+void SpawnSparkle(float x, float y, int r, int g, int b) {
+    if (sparkles.size() > 200) return;
+
+    Sparkle s;
+    s.x = x;
+    s.y = y;
+    float angle = (float)(rand() % 360) * 3.14159f / 180.0f;
+    float speed = 1.0f + (float)(rand() % 100) / 50.0f;
+    s.vx = cosf(angle) * speed;
+    s.vy = sinf(angle) * speed;
+    s.maxLife = 0.6f + (float)(rand() % 60) / 100.0f;
+    s.life = s.maxLife;
+    s.r = r;
+    s.g = g;
+    s.b = b;
+    s.size = 1.5f + (float)(rand() % 20) / 10.0f;
+    sparkles.push_back(s);
+}
+
+void UpdateParticles() {
+    if (!settings.particles) {
+        sparkles.clear();
+        ripples.clear();
+        return;
+    }
+
+    for (auto& s : sparkles) {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.96f;
+        s.vy *= 0.96f;
+        s.vy += 0.08f;
+        s.life -= 0.025f;
+    }
+
+    sparkles.erase(
+        std::remove_if(sparkles.begin(), sparkles.end(),
+            [](const Sparkle& s) { return s.life <= 0.0f; }),
+        sparkles.end());
+
+    for (auto& r : ripples) {
+        r.life -= 0.04f;
+    }
+
+    ripples.erase(
+        std::remove_if(ripples.begin(), ripples.end(),
+            [](const Ripple& r) { return r.life <= 0.0f; }),
+        ripples.end());
+}
+
+void UpdateStars() {
+    if (!settings.starsBg) return;
+    for (auto& s : stars) {
+        s.twinkle += s.speed;
+        if (s.twinkle > 1.0f) s.twinkle -= 1.0f;
+    }
+}
+
+void DrawStars(float anchorX, float anchorY, int w, int h) {
+    if (!settings.starsBg) return;
+    if (!settings.rgbMode) return;
+
+    Color3 a = GetAccent();
+
+    for (const auto& s : stars) {
+        float tw = sinf(s.twinkle * 6.28318f);
+        float alpha = 0.15f + 0.5f * fabsf(tw);
+
+        int px = (int)(anchorX + fmodf(s.x, (float)w));
+        int py = (int)(anchorY + fmodf(s.y, (float)h));
+        if (px < anchorX || px > anchorX + w || py < anchorY || py > anchorY + h) continue;
+
+        int r = (int)(a.r * alpha * 0.4f);
+        int g = (int)(a.g * alpha * 0.4f);
+        int b = (int)(a.b * alpha * 0.4f);
+        if (r < 3) r = 3;
+        if (g < 3) g = 3;
+        if (b < 3) b = 3;
+
+        int size = (int)(1 + fabsf(tw) * 2);
+        DrawFilledRect(px, py, size, size, r, g, b);
+    }
+}
+
+void DrawParticles() {
+    if (!settings.particles) return;
+
+    for (const auto& s : sparkles) {
+        float t = s.life / s.maxLife;
+        int radius = (int)(s.size * t * 3.0f);
+        if (radius < 1) radius = 1;
+
+        int sr = (int)(s.r * t);
+        int sg = (int)(s.g * t);
+        int sb = (int)(s.b * t);
+
+        if (sr < 15) sr = 15;
+        if (sg < 15) sg = 15;
+        if (sb < 15) sb = 15;
+
+        DrawFilledCircle((int)s.x, (int)s.y, radius, sr, sg, sb);
+    }
+
+    for (const auto& r : ripples) {
+        float t = r.life;
+        int radius = (int)((1.0f - t) * 60.0f);
+
+        int rr = (int)(r.r * t);
+        int rg = (int)(r.g * t);
+        int rb = (int)(r.b * t);
+
+        if (rr < 20) rr = 20;
+        if (rg < 20) rg = 20;
+        if (rb < 20) rb = 20;
+
+        DrawCircleOutline((int)r.x, (int)r.y, radius, rr, rg, rb, 2);
+    }
+}
+
+void UpdateMouseTrail() {
+    if (!settings.mouseTrail) {
+        mouseTrail.clear();
+        return;
+    }
+
+    POINT p = cachedCursor;
+
+    for (auto& pt : mouseTrail) {
+        pt.life -= 0.045f;
+    }
+
+    mouseTrail.erase(
+        std::remove_if(mouseTrail.begin(), mouseTrail.end(),
+            [](const TrailPoint& tp) { return tp.life <= 0.0f; }),
+        mouseTrail.end());
+
+    float dx = (float)(p.x - lastMousePos.x);
+    float dy = (float)(p.y - lastMousePos.y);
+    float moveDist = sqrtf(dx * dx + dy * dy);
+
+    if (lastMousePos.x < 0 || moveDist > 2.0f) {
+        Color3 c = GetTrailColor();
+        TrailPoint tp;
+        tp.x = (float)p.x;
+        tp.y = (float)p.y;
+        tp.life = 1.0f;
+        tp.r = c.r;
+        tp.g = c.g;
+        tp.b = c.b;
+        mouseTrail.push_back(tp);
+
+        if (mouseTrail.size() > 30) {
+            mouseTrail.erase(mouseTrail.begin());
+        }
+
+        if (settings.particles && settings.trailSparkles && moveDist > 6.0f && (rand() % 100) < 25) {
+            SpawnSparkle((float)p.x, (float)p.y, c.r, c.g, c.b);
+        }
+    }
+
+    lastMousePos = p;
+}
+
+void DrawMouseTrail() {
+    if (!settings.mouseTrail) return;
+
+    for (size_t i = 0; i < mouseTrail.size(); i++) {
+        float life = mouseTrail[i].life;
+
+        int radius = (int)(life * 4.0f);
+        if (radius < 1) radius = 1;
+
+        int tr = (int)(mouseTrail[i].r * life * life);
+        int tg = (int)(mouseTrail[i].g * life * life);
+        int tb = (int)(mouseTrail[i].b * life * life);
+
+        if (tr < 20) tr = 20;
+        if (tg < 20) tg = 20;
+        if (tb < 20) tb = 20;
+
+        int px = (int)mouseTrail[i].x;
+        int py = (int)mouseTrail[i].y;
+
+        if (settings.trailGlow && i > 0) {
+            int px2 = (int)mouseTrail[i - 1].x;
+            int py2 = (int)mouseTrail[i - 1].y;
+            int gr = tr / 4, gg = tg / 4, gb = tb / 4;
+            if (gr < 5) gr = 5;
+            if (gg < 5) gg = 5;
+            if (gb < 5) gb = 5;
+            DrawLine(px2, py2, px, py, gr, gg, gb, radius + 2);
+        }
+
+        if (i > 0) {
+            int px2 = (int)mouseTrail[i - 1].x;
+            int py2 = (int)mouseTrail[i - 1].y;
+            int lineR = (int)(tr * life);
+            int lineG = (int)(tg * life);
+            int lineB = (int)(tb * life);
+            if (lineR < 15) lineR = 15;
+            if (lineG < 15) lineG = 15;
+            if (lineB < 15) lineB = 15;
+            DrawLine(px2, py2, px, py, lineR, lineG, lineB, radius);
+        }
+    }
+}
+
+void UpdateFpsHistory() {
+    static int frameCounter = 0;
+    frameCounter++;
+    if (frameCounter >= 3) {
+        frameCounter = 0;
+        fpsHistory[fpsHistoryIdx] = fps;
+        fpsHistoryIdx = (fpsHistoryIdx + 1) % 60;
+    }
+}
+
+void DrawFpsGraph(int x, int y, int w, int h, Color3 a) {
+    DrawFilledRect(x, y, w, h, 8, 8, 10);
+    DrawRect(x, y, w, h, 20, 20, 24, 1);
+    float maxF = 240.0f;
+    int prevX = -1, prevY = -1;
+    for (int i = 0; i < 60; i++) {
+        int idx = (fpsHistoryIdx + i) % 60;
+        float v = fpsHistory[idx];
+        if (v > maxF) v = maxF;
+        int px = x + i * w / 60;
+        int py = y + h - (int)(v / maxF * h);
+        if (py < y) py = y;
+        if (py > y + h) py = y + h;
+        if (prevX >= 0) {
+            int cr = (int)(a.r * 0.9f), cg = (int)(a.g * 0.9f), cb = (int)(a.b * 0.9f);
+            DrawLine(prevX, prevY, px, py, cr, cg, cb, 1);
+        }
+        prevX = px; prevY = py;
+    }
+}
+
+```
+
+`src/features.cpp`:
+
+```cpp
+#include "features.h"
+
+#include "globals.h"
+#include "memory.h"
+#include "offsets.h"
+#include "render.h"
+
+#include <Windows.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+void BunnyHop() {
+    if (!settings.bhop) return;
+
+    uintptr_t localPawn = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    if (!localPawn) return;
+
+    uint32_t flags = ReadMem<uint32_t>(localPawn + OFFSET_M_FLAGS);
+    bool isOnGround = (flags & 1) != 0;
+
+    if ((GetAsyncKeyState(VK_SPACE) & 0x8000) && isOnGround) {
+        INPUT input = { 0 };
+        input.type = INPUT_KEYBOARD;
+        input.ki.wVk = VK_SPACE;
+        SendInput(1, &input, sizeof(INPUT));
+        input.ki.dwFlags = KEYEVENTF_KEYUP;
+        SendInput(1, &input, sizeof(INPUT));
+    }
+}
+
+void TriggerBot() {
+    if (!settings.triggerbot) return;
+    if (!(GetAsyncKeyState(VK_LBUTTON) & 0x8000)) return;
+
+    uintptr_t localPawn = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    if (!localPawn) return;
+
+    int crosshairId = ReadMem<int>(localPawn + OFFSET_M_ID_ENT_INDEX);
+    if (crosshairId <= 0 || crosshairId > 64) return;
+
+    uintptr_t entityList = ReadMem<uintptr_t>(clientBase + OFFSET_DW_ENTITY_LIST);
+    if (!entityList) return;
+
+    uintptr_t listEntry = ReadMem<uintptr_t>(entityList + (8 * (crosshairId & 0x7FFF) >> 9) + 16);
+    if (!listEntry) return;
+
+    uintptr_t playerController = ReadMem<uintptr_t>(listEntry + 120 * (crosshairId & 0x1FF));
+    if (!playerController) return;
+
+    uint32_t pawnHandle = ReadMem<uint32_t>(playerController + OFFSET_M_H_PLAYER_PAWN);
+    if (!pawnHandle) return;
+
+    uintptr_t listEntry2 = ReadMem<uintptr_t>(entityList + ((8 * (pawnHandle & 0x7FFF)) >> 9) + 16);
+    if (!listEntry2) return;
+
+    uintptr_t pawn = ReadMem<uintptr_t>(listEntry2 + 120 * (pawnHandle & 0x1FF));
+    if (!pawn) return;
+
+    int health = ReadMem<int>(pawn + OFFSET_M_HEALTH);
+    if (health <= 0) return;
+
+    uint8_t localTeam = ReadMem<uint8_t>(localPawn + OFFSET_M_TEAM);
+    uint8_t targetTeam = ReadMem<uint8_t>(pawn + OFFSET_M_TEAM);
+    if (targetTeam == localTeam) return;
+
+    if (settings.triggerDelay > 0) Sleep(settings.triggerDelay);
+
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    Sleep(1);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+}
+
+void SilentAim() {
+    if (!settings.silentAim) return;
+    if (!(GetAsyncKeyState(VK_RBUTTON) & 0x8000)) return;
+
+    uintptr_t localPawn = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    if (!localPawn) return;
+
+    Vector3 localPos = GetPlayerPos(localPawn);
+    uint8_t localTeam = ReadMem<uint8_t>(localPawn + OFFSET_M_TEAM);
+
+    PlayerData* target = nullptr;
+    float closestFov = (float)settings.aimFov;
+
+    int sw = GetSystemMetrics(SM_CXSCREEN);
+    int sh = GetSystemMetrics(SM_CYSCREEN);
+
+    for (auto& player : players) {
+        if (player.team == localTeam) continue;
+        if (player.health <= 0) continue;
+
+        Vector3 screenHead;
+        if (!WorldToScreen(player.headPos, screenHead, sw, sh)) continue;
+
+        float fov = sqrtf(powf(screenHead.x - sw / 2.0f, 2) + powf(screenHead.y - sh / 2.0f, 2));
+        if (fov < closestFov) {
+            closestFov = fov;
+            target = &player;
+        }
+    }
+
+    if (!target) return;
+
+    Vector3 delta = { target->headPos.x - localPos.x, target->headPos.y - localPos.y, target->headPos.z - localPos.z };
+    float distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
+    if (distance < 1.0f) return;
+
+    float pitch = -asinf(delta.z / distance) * (180.0f / 3.14159265f);
+    float yaw = atan2f(delta.y, delta.x) * (180.0f / 3.14159265f);
+
+    Vector3 currentAngles = ReadMem<Vector3>(clientBase + OFFSET_DW_VIEW_ANGLES);
+
+    float smoothFactor = 1.0f / settings.aimSmoothness;
+    pitch = currentAngles.x + (pitch - currentAngles.x) * smoothFactor;
+    yaw = currentAngles.y + (yaw - currentAngles.y) * smoothFactor;
+
+    Vector3 newAngles = { pitch, yaw, 0 };
+
+    WriteMem(clientBase + OFFSET_DW_VIEW_ANGLES, newAngles);
+}
+
+void SpawnHitMarker(int damage, bool isKill) {
+    int sw = GetSystemMetrics(SM_CXSCREEN) / 2;
+    int sh = GetSystemMetrics(SM_CYSCREEN) / 2;
+    HitMarker hm;
+    hm.x = (float)sw + (float)(rand() % 20 - 10);
+    hm.y = (float)sh + (float)(rand() % 20 - 10);
+    hm.maxLife = isKill ? 1.2f : 0.7f;
+    hm.life = hm.maxLife;
+    hm.damage = damage;
+    hm.isKill = isKill;
+    hitMarkers.push_back(hm);
+}
+
+void UpdatePlayers() {
+    players.clear();
+
+    uintptr_t localPawn = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    if (!localPawn) return;
+
+    uint8_t localTeam = ReadMem<uint8_t>(localPawn + OFFSET_M_TEAM);
+    Vector3 localPos = GetPlayerPos(localPawn);
+
+    for (auto it = lastHealth.begin(); it != lastHealth.end(); ) {
+        if (it->second <= 0) it = lastHealth.erase(it);
+        else ++it;
+    }
+
+    uintptr_t entityList = ReadMem<uintptr_t>(clientBase + OFFSET_DW_ENTITY_LIST);
+    if (!entityList) return;
+
+    for (int i = 1; i <= 64; i++) {
+        uintptr_t listEntry = ReadMem<uintptr_t>(entityList + (8 * (i & 0x7FFF) >> 9) + 16);
+        if (!listEntry) continue;
+
+        uintptr_t playerController = ReadMem<uintptr_t>(listEntry + 120 * (i & 0x1FF));
+        if (!playerController || playerController < 0x10000 || playerController > 0x7FFFFFFFFFFF) continue;
+
+        uint32_t pawnHandle = ReadMem<uint32_t>(playerController + OFFSET_M_H_PLAYER_PAWN);
+        if (!pawnHandle || pawnHandle == (uint32_t)-1) continue;
+
+        uintptr_t listEntry2 = ReadMem<uintptr_t>(entityList + ((8 * (pawnHandle & 0x7FFF)) >> 9) + 16);
+        if (!listEntry2) continue;
+
+        uintptr_t pawn = ReadMem<uintptr_t>(listEntry2 + 120 * (pawnHandle & 0x1FF));
+        if (!pawn || pawn == localPawn) continue;
+
+        uint8_t lifeState = ReadMem<uint8_t>(pawn + OFFSET_M_LIFESTATE);
+        if (lifeState != 0) continue;
+
+        int health = ReadMem<int>(pawn + OFFSET_M_HEALTH);
+        if (health <= 0 || health > 100) continue;
+
+        uint8_t team = ReadMem<uint8_t>(pawn + OFFSET_M_TEAM);
+
+        auto hpIt = lastHealth.find(pawn);
+        if (hpIt != lastHealth.end()) {
+            int prevHp = hpIt->second;
+            if (health < prevHp && team != localTeam && prevHp > 0 && health >= 0) {
+                int dmg = prevHp - health;
+                bool isKill = (health <= 0);
+                SpawnHitMarker(dmg, isKill);
+                if (isKill) {
+                    DeathMark dm;
+                    dm.worldPos = GetPlayerPos(pawn);
+                    dm.life = 1.5f;
+                    dm.r = 255; dm.g = 60; dm.b = 60;
+                    deathMarks.push_back(dm);
+                }
+            }
+        }
+        lastHealth[pawn] = health;
+
+        PlayerData player;
+        player.controller = playerController;
+        player.pawn = pawn;
+        player.position = GetPlayerPos(pawn);
+        player.headPos = player.position;
+        player.headPos.z += 72.0f;
+        player.health = health;
+        player.armor = ReadMem<int>(pawn + OFFSET_M_ARMOR);
+        player.team = team;
+        player.alive = true;
+        player.distance = localPos.DistTo(player.position);
+
+        ReadProcessMemory(gameProcess, (LPCVOID)(playerController + OFFSET_M_PLAYER_NAME), player.name, sizeof(player.name) - 1, NULL);
+        player.name[sizeof(player.name) - 1] = 0;
+
+        players.push_back(player);
+    }
+}
+
+void UpdateHitMarkers() {
+    for (auto& hm : hitMarkers) hm.life -= 0.03f;
+    hitMarkers.erase(
+        std::remove_if(hitMarkers.begin(), hitMarkers.end(),
+            [](const HitMarker& h) { return h.life <= 0.0f; }),
+        hitMarkers.end());
+}
+
+void DrawHitMarkers() {
+    for (const auto& hm : hitMarkers) {
+        float t = hm.life / hm.maxLife;
+        int size = (int)((1.0f - t) * 18.0f + 4.0f);
+        int r = 255;
+        int g = hm.isKill ? 60 : (int)(t * 200 + 55);
+        int b = hm.isKill ? 60 : (int)(t * 200 + 55);
+
+        DrawLine((int)hm.x - size, (int)hm.y - size, (int)hm.x - 3, (int)hm.y - 3, r, g, b, 2);
+        DrawLine((int)hm.x + size, (int)hm.y - size, (int)hm.x + 3, (int)hm.y - 3, r, g, b, 2);
+        DrawLine((int)hm.x - size, (int)hm.y + size, (int)hm.x - 3, (int)hm.y + 3, r, g, b, 2);
+        DrawLine((int)hm.x + size, (int)hm.y + size, (int)hm.x + 3, (int)hm.y + 3, r, g, b, 2);
+
+        char dmg[16];
+        sprintf_s(dmg, "%d", hm.damage);
+        DrawTextCenter((int)hm.x, (int)hm.y + 22, dmg, r, g, b, hm.isKill ? 14 : 11);
+
+        if (hm.isKill) {
+            DrawTextCenter((int)hm.x, (int)hm.y - 32, "KILL", 255, 80, 80, 13);
+        }
+    }
+}
+
+void UpdateDeathMarks() {
+    for (auto& dm : deathMarks) dm.life -= 0.015f;
+    deathMarks.erase(
+        std::remove_if(deathMarks.begin(), deathMarks.end(),
+            [](const DeathMark& d) { return d.life <= 0.0f; }),
+        deathMarks.end());
+}
+
+void DrawDeathMarks() {
+    int sw = GetSystemMetrics(SM_CXSCREEN);
+    int sh = GetSystemMetrics(SM_CYSCREEN);
+    for (const auto& dm : deathMarks) {
+        Vector3 scr;
+        if (!WorldToScreen(dm.worldPos, scr, sw, sh)) continue;
+        float t = dm.life;
+        int sz = (int)(t * 25.0f);
+        int rr = (int)(255 * t);
+        int gg = (int)(60 * t);
+        DrawLine((int)scr.x - sz, (int)scr.y - sz, (int)scr.x + sz, (int)scr.y + sz, rr, gg, gg, 2);
+        DrawLine((int)scr.x + sz, (int)scr.y - sz, (int)scr.x - sz, (int)scr.y + sz, rr, gg, gg, 2);
+    }
+}
+
+void DrawHealthBar(int x, int y, int w, int h, int health) {
+    int barHeight = (int)(h * (health / 100.0f));
+    int red = 255 - (int)(health * 2.55f);
+    int green = (int)(health * 2.55f);
+    DrawFilledRect(x - 6, y + h - barHeight, 4, barHeight, red, green, 0);
+    DrawFilledRect(x - 6, y, 4, h - barHeight, 255, 0, 0, 100);
+}
+
+void DrawArmorBar(int x, int y, int w, int h, int armor) {
+    int barHeight = (int)(h * (armor / 100.0f));
+    DrawFilledRect(x - 11, y + h - barHeight, 3, barHeight, 100, 150, 255);
+}
+
+void RenderESP() {
+    if (!settings.esp) return;
+
+    int sw = GetSystemMetrics(SM_CXSCREEN);
+    int sh = GetSystemMetrics(SM_CYSCREEN);
+
+    uintptr_t localPawn = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    if (!localPawn) return;
+
+    uint8_t localTeam = ReadMem<uint8_t>(localPawn + OFFSET_M_TEAM);
+
+    UpdateViewMatrix();
+
+    Color3 espC = GetEspColor();
+
+    for (const auto& player : players) {
+        bool isEnemy = (player.team != localTeam);
+
+        int r = isEnemy ? espC.r : 100;
+        int g = isEnemy ? espC.g : 255;
+        int b = isEnemy ? espC.b : 100;
+
+        switch (settings.espColorMode) {
+        case 0:
+            r = isEnemy ? espC.r : 100;
+            g = isEnemy ? espC.g : 255;
+            b = isEnemy ? espC.b : 100;
+            break;
+        case 1:
+            r = 255; g = 255; b = 255;
+            break;
+        case 2:
+            r = espC.r; g = espC.g; b = espC.b;
+            break;
+        }
+
+        Vector3 screenPos, screenHead;
+        if (!WorldToScreen(player.position, screenPos, sw, sh)) continue;
+        if (!WorldToScreen(player.headPos, screenHead, sw, sh)) continue;
+
+        float boxHeight = fabs(screenPos.y - screenHead.y);
+        float boxWidth = boxHeight / 1.8f;
+        if (boxHeight < 20) boxHeight = 20;
+        if (boxHeight > 200) boxHeight = 200;
+        if (boxWidth < 12) boxWidth = 12;
+
+        int boxX = (int)(screenPos.x - boxWidth / 2);
+        int boxY = (int)(screenHead.y);
+        int boxW = (int)boxWidth;
+        int boxH = (int)boxHeight;
+
+        float pulse = 0.7f + 0.3f * sinf(menuTime * 3.0f + player.distance * 0.1f);
+
+        if (settings.box) {
+            int rr = (int)(r * pulse);
+            int gg = (int)(g * pulse);
+            int bb = (int)(b * pulse);
+
+            DrawRect(boxX - 1, boxY - 1, boxW + 2, boxH + 2, 2, 2, 2, 1);
+            DrawRect(boxX, boxY, boxW, boxH, rr, gg, bb, 2);
+        }
+
+        if (settings.health) {
+            DrawHealthBar(boxX + boxW, boxY, boxW, boxH, player.health);
+        }
+
+        if (settings.armor && player.armor > 0) {
+            DrawArmorBar(boxX + boxW, boxY, boxW, boxH, player.armor);
+        }
+
+        if (settings.snaplines) {
+            DrawLine(sw / 2, sh, (int)screenPos.x, (int)screenPos.y, r, g, b, 1);
+        }
+
+        if (settings.headDot) {
+            DrawCircle((int)screenHead.x, (int)screenHead.y, 3, r, g, b);
+        }
+
+        if (settings.line) {
+            DrawLine((int)screenPos.x, (int)screenPos.y, (int)screenPos.x, sh, r, g, b, 1);
+        }
+
+        int textY = boxY - 18;
+
+        if (settings.name && player.name[0]) {
+            DrawText(boxX, textY, player.name, 255, 255, 255, 10);
+            textY -= 14;
+        }
+
+        if (settings.distance) {
+            char distText[32];
+            sprintf_s(distText, "%.0fm", player.distance);
+            DrawText(boxX + boxW / 2 - 20, boxY + boxH + 2, distText, 255, 255, 255, 10);
+        }
+
+        char hpText[16];
+        sprintf_s(hpText, "%d", player.health);
+        DrawText(boxX + boxW + 8, boxY + boxH - 15, hpText, r, g, b, 11);
+
+        char colorChar[2] = { (char)(player.team == 2 ? 'T' : (player.team == 3 ? 'C' : '?')), 0 };
+        DrawText(boxX - 15, boxY + boxH - 15, colorChar, r, g, b, 10);
+    }
+}
+
+void DrawCrosshair() {
+    if (!settings.crosshair) return;
+    int sw = GetSystemMetrics(SM_CXSCREEN);
+    int sh = GetSystemMetrics(SM_CYSCREEN);
+    int cx = sw / 2;
+    int cy = sh / 2;
+    Color3 a = GetAccent();
+
+    if (GetAsyncKeyState(VK_LBUTTON) & 0x8000) {
+        crosshairKick = 1.0f;
+    }
+    crosshairKick *= 0.85f;
+    int spread = 10 + (int)(crosshairKick * 8.0f);
+
+    int kr = (int)(a.r * (1.0f + crosshairKick * 0.5f));
+    int kg = (int)(a.g * (1.0f - crosshairKick * 0.3f));
+    int kb = (int)(a.b * (1.0f - crosshairKick * 0.3f));
+    if (kr > 255) kr = 255;
+
+    DrawLine(cx - spread, cy, cx - 3, cy, kr, kg, kb, 2);
+    DrawLine(cx + 3, cy, cx + spread, cy, kr, kg, kb, 2);
+    DrawLine(cx, cy - spread, cx, cy - 3, kr, kg, kb, 2);
+    DrawLine(cx, cy + 3, cx, cy + spread, kr, kg, kb, 2);
+    DrawFilledCircle(cx, cy, 1, kr, kg, kb);
+}
+
+void DrawRadar() {
+    if (!settings.radar) return;
+
+    int baseX = GetSystemMetrics(SM_CXSCREEN) - 220;
+    int baseY = 10;
+    int radarSize = 210;
+
+    Color3 a = GetAccent();
+
+    mapState.zoom += (mapState.targetZoom - mapState.zoom) * 0.2f;
+    if (mapState.zoom < 0.5f) mapState.zoom = 0.5f;
+    if (mapState.zoom > 4.0f) mapState.zoom = 4.0f;
+
+    DrawRoundedRect(baseX - 2, baseY - 2, radarSize + 4, radarSize + 4, 8, 5, 5, 8);
+    DrawFilledRect(baseX, baseY, radarSize, radarSize, 5, 5, 8);
+    DrawRoundedRectOutline(baseX, baseY, radarSize, radarSize, 8, a.r, a.g, a.b, 2);
+
+    for (int gx = 0; gx < radarSize; gx += 30) {
+        DrawFilledRect(baseX + gx, baseY, 1, radarSize, 15, 12, 22);
+    }
+    for (int gy = 0; gy < radarSize; gy += 30) {
+        DrawFilledRect(baseX, baseY + gy, radarSize, 1, 15, 12, 22);
+    }
+
+    DrawLine(baseX + radarSize / 2, baseY, baseX + radarSize / 2, baseY + radarSize, a.r / 2, a.g / 2, a.b / 2, 1);
+    DrawLine(baseX, baseY + radarSize / 2, baseX + radarSize, baseY + radarSize / 2, a.r / 2, a.g / 2, a.b / 2, 1);
+
+    uintptr_t localPawn = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    if (!localPawn) return;
+
+    Vector3 localPos = GetPlayerPos(localPawn);
+    uint8_t localTeam = ReadMem<uint8_t>(localPawn + OFFSET_M_TEAM);
+
+    Color3 e = GetEspColor();
+
+    float cx = baseX + radarSize / 2.0f + mapState.offsetX;
+    float cy = baseY + radarSize / 2.0f + mapState.offsetY;
+
+    for (const auto& player : players) {
+        if (player.team == localTeam) continue;
+
+        float dx = player.position.x - localPos.x;
+        float dy = player.position.y - localPos.y;
+        float distance = sqrtf(dx * dx + dy * dy);
+        if (distance > 3000.0f) continue;
+
+        float scale = (radarSize / 2.0f) / 1500.0f * mapState.zoom;
+        float nx = dx * scale;
+        float ny = dy * scale;
+
+        int px = (int)(cx + nx);
+        int py = (int)(cy + ny);
+
+        if (px < baseX + 2 || px > baseX + radarSize - 2) continue;
+        if (py < baseY + 2 || py > baseY + radarSize - 2) continue;
+
+        int dotSize = (int)(2 + mapState.zoom);
+        DrawFilledRect(px - dotSize, py - dotSize, dotSize * 2, dotSize * 2, e.r, e.g, e.b);
+    }
+
+    float pulseR = 4.0f + 2.0f * sinf(menuTime * 4.0f);
+    DrawFilledCircle((int)cx, (int)cy, (int)pulseR, a.r, a.g, a.b);
+    DrawFilledCircle((int)cx, (int)cy, 1, 255, 255, 255);
+
+    int btnY = baseY + radarSize + 4;
+    int btnH = 18;
+    int btnW = 24;
+    int btnX = baseX;
+
+    bool hoverMinus = (cachedCursor.x >= btnX && cachedCursor.x <= btnX + btnW &&
+        cachedCursor.y >= btnY && cachedCursor.y <= btnY + btnH);
+    DrawRoundedRect(btnX, btnY, btnW, btnH, 4, hoverMinus ? a.r / 3 : 15, hoverMinus ? a.g / 3 : 15, hoverMinus ? a.b / 3 : 20);
+    DrawTextCenter(btnX + btnW / 2, btnY + 3, "-", 220, 220, 230, 12);
+
+    MenuItem mi; mi.rect = { btnX, btnY, btnX + btnW, btnY + btnH }; mi.id = 500;
+    menuItems.push_back(mi);
+
+    btnX += btnW + 4;
+    bool hoverPlus = (cachedCursor.x >= btnX && cachedCursor.x <= btnX + btnW &&
+        cachedCursor.y >= btnY && cachedCursor.y <= btnY + btnH);
+    DrawRoundedRect(btnX, btnY, btnW, btnH, 4, hoverPlus ? a.r / 3 : 15, hoverPlus ? a.g / 3 : 15, hoverPlus ? a.b / 3 : 20);
+    DrawTextCenter(btnX + btnW / 2, btnY + 3, "+", 220, 220, 230, 12);
+    MenuItem pi; pi.rect = { btnX, btnY, btnX + btnW, btnY + btnH }; pi.id = 501;
+    menuItems.push_back(pi);
+
+    btnX += btnW + 4;
+    bool hoverReset = (cachedCursor.x >= btnX && cachedCursor.x <= btnX + btnW &&
+        cachedCursor.y >= btnY && cachedCursor.y <= btnY + btnH);
+    DrawRoundedRect(btnX, btnY, btnW, btnH, 4, hoverReset ? a.r / 3 : 15, hoverReset ? a.g / 3 : 15, hoverReset ? a.b / 3 : 20);
+    DrawTextCenter(btnX + btnW / 2, btnY + 3, "R", 220, 220, 230, 12);
+    MenuItem ri; ri.rect = { btnX, btnY, btnX + btnW, btnY + btnH }; ri.id = 502;
+    menuItems.push_back(ri);
+
+    char zoomTxt[32];
+    sprintf_s(zoomTxt, "%.1fx", mapState.zoom);
+    DrawText(baseX + radarSize - 50, btnY + 2, zoomTxt, 180, 160, 230, 10);
+}
+
+```
+
+`src/globals.cpp`:
+
+```cpp
+#include "globals.h"
+
+HWND overlayWnd = NULL;
+HWND gameWnd = NULL;
+HANDLE gameProcess = NULL;
+uintptr_t clientBase = 0;
+bool running = true;
+bool menuOpen = false;
+bool settingsOpen = false;
+bool debugPrint = false;
+DWORD lastDebugTick = 0;
+
+int MENU_X = 200;
+int MENU_Y = 200;
+int SETTINGS_X = 540;
+int SETTINGS_Y = 200;
+
+bool dragging = false;
+int dragOffsetX = 0;
+int dragOffsetY = 0;
+
+bool draggingSettings = false;
+int dragSettingsOffsetX = 0;
+int dragSettingsOffsetY = 0;
+
+float menuAnim = 0.0f;
+float settingsAnim = 0.0f;
+
+bool cursorOverMenu = false;
+
+float fps = 0.0f;
+int frameCount = 0;
+DWORD lastFpsTime = 0;
+
+POINT lastMousePos = { -1, -1 };
+
+std::vector<MenuItem> menuItems;
+
+std::vector<TrailPoint> mouseTrail;
+
+std::vector<Sparkle> sparkles;
+
+std::vector<Ripple> ripples;
+
+std::vector<Star> stars;
+
+float menuTime = 0.0f;
+float hueShift = 0.0f;
+
+HDC memDC = NULL;
+HBITMAP memBitmap = NULL;
+HBITMAP oldBitmap = NULL;
+int screenW = 0, screenH = 0;
+
+std::vector<HitMarker> hitMarkers;
+
+std::vector<DeathMark> deathMarks;
+
+float crosshairKick = 0.0f;
+
+float fpsHistory[60] = { 0 };
+int fpsHistoryIdx = 0;
+
+std::unordered_map<uintptr_t, int> lastHealth;
+
+MapState mapState;
+
+POINT cachedCursor = { -1, -1 };
+
+Settings settings;
+
+int activeTab = 0;
+int activeSetTab = 0;
+float tabAnim = 0.0f;
+float setTabAnim = 0.0f;
+const char* TAB_NAMES[3] = { "COMBAT", "VISUALS", "MISC" };
+const char* SET_TAB_NAMES[3] = { "COLORS", "EFFECTS", "AIM" };
+
+std::vector<PlayerData> players;
+
+float viewMatrix[16];
+
+```
+
+`src/main.cpp`:
+
+```cpp
+#include "globals.h"
+
+#include "effects.h"
+#include "features.h"
+#include "memory.h"
+#include "menu.h"
+#include "offsets.h"
+#include "render.h"
+
+#include <Windows.h>
+#include <cstdio>
+
+void DebugPrintState() {
+    DWORD now = GetTickCount();
+    if (now - lastDebugTick < 1000) return;
+    lastDebugTick = now;
+
+    uintptr_t lp = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    printf("[DBG] localPawn=0x%llX\n", (unsigned long long)lp);
+    if (lp) {
+        uintptr_t sn = ReadMem<uintptr_t>(lp + OFFSET_M_PGAMESCENENODE);
+        Vector3 pos = GetPlayerPos(lp);
+        int hp = ReadMem<int>(lp + OFFSET_M_HEALTH);
+        uint8_t team = ReadMem<uint8_t>(lp + OFFSET_M_TEAM);
+        uint32_t flags = ReadMem<uint32_t>(lp + OFFSET_M_FLAGS);
+        uint8_t ls = ReadMem<uint8_t>(lp + OFFSET_M_LIFESTATE);
+        printf("[DBG] sceneNode=0x%llX pos=(%.1f %.1f %.1f)\n",
+            (unsigned long long)sn, pos.x, pos.y, pos.z);
+        printf("[DBG] hp=%d team=%d flags=0x%X lifeState=%d\n", hp, team, flags, ls);
+    }
+    UpdateViewMatrix();
+    printf("[DBG] viewMatrix[0]=%.3f [5]=%.3f [12]=%.3f [15]=%.3f\n",
+        viewMatrix[0], viewMatrix[5], viewMatrix[12], viewMatrix[15]);
+    printf("[DBG] players.size()=%zu\n", players.size());
+}
+
+int main() {
+    AllocConsole();
+    FILE* f;
+    freopen_s(&f, "CONOUT$", "w", stdout);
+    printf("[NULLCORE] Starting...\n");
+
+    MessageBoxW(NULL, L"Click OK when CS2 is running and you are IN GAME (not menu)", L"NULLCORE", MB_OK);
+
+    DWORD pid = GetProcessId(L"cs2.exe");
+    if (!pid) {
+        MessageBoxW(NULL, L"CS2 NOT FOUND!", L"ERROR", MB_OK);
+        return 1;
+    }
+
+    gameProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
+    if (!gameProcess) {
+        MessageBoxW(NULL, L"Run as Administrator!", L"ERROR", MB_OK);
+        return 1;
+    }
+
+    clientBase = GetModuleBase(pid, L"client.dll");
+    gameWnd = FindWindowW(NULL, L"Counter-Strike 2");
+    overlayWnd = CreateOverlay();
+    InitBackBuffer();
+    InitStars();
+
+    lastFpsTime = GetTickCount();
+
+    printf("[NULLCORE] CS2 PID: %d\n", pid);
+    printf("[NULLCORE] client.dll: 0x%llX\n", (unsigned long long)clientBase);
+
+    uintptr_t testPawn = ReadMem<uintptr_t>(clientBase + OFFSET_DW_LOCAL_PLAYER_PAWN);
+    printf("[NULLCORE] Local pawn: 0x%llX\n", (unsigned long long)testPawn);
+    if (!testPawn) {
+        printf("[WARN] Local pawn NULL - offsets outdated OR not in game\n");
+    }
+    uintptr_t testList = ReadMem<uintptr_t>(clientBase + OFFSET_DW_ENTITY_LIST);
+    printf("[NULLCORE] Entity list: 0x%llX\n", (unsigned long long)testList);
+
+    LARGE_INTEGER qpcFreq, qpcLast;
+    QueryPerformanceFrequency(&qpcFreq);
+    QueryPerformanceCounter(&qpcLast);
+
+    MSG msg;
+    while (running) {
+        while (PeekMessage(&msg, NULL, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessage(&msg);
+        }
+
+        menuTime += 0.016f;
+        hueShift += 2.0f;
+        if (hueShift > 360.0f) hueShift -= 360.0f;
+
+        UpdateFPS();
+        UpdateCursorState();
+        ClearScreen();
+        UpdateMouseTrail();
+        UpdateParticles();
+        UpdateHitMarkers();
+        UpdateDeathMarks();
+        UpdateFpsHistory();
+        UpdateStars();
+
+        if (settings.esp || settings.radar || settings.silentAim) {
+            UpdatePlayers();
+        }
+
+        if (debugPrint) {
+            DebugPrintState();
+        }
+
+        RenderESP();
+        DrawRadar();
+        DrawCrosshair();
+        DrawParticles();
+        DrawHitMarkers();
+        DrawDeathMarks();
+        RenderMenu();
+        DrawMouseTrail();
+        BunnyHop();
+        TriggerBot();
+        SilentAim();
+
+        Present();
+
+        LARGE_INTEGER qpcNow;
+        QueryPerformanceCounter(&qpcNow);
+        float elapsed = (float)(qpcNow.QuadPart - qpcLast.QuadPart) / (float)qpcFreq.QuadPart;
+        if (elapsed < 0.011f) {
+            DWORD sleepMs = (DWORD)((0.011f - elapsed) * 1000.0f);
+            if (sleepMs > 5) sleepMs -= 1;
+            if (sleepMs > 0) Sleep(sleepMs);
+        }
+        qpcLast = qpcNow;
+    }
+
+    ShowCursor(TRUE);
+    ShutdownBackBuffer();
+    FreeConsole();
+    CloseHandle(gameProcess);
+    return 0;
+}
+
+```
+
+`src/memory.cpp`:
+
+```cpp
+#include "memory.h"
+
+#include "offsets.h"
+
+#include <Windows.h>
+#include <TlHelp32.h>
+#include <cwchar>
+
+DWORD GetProcessId(const wchar_t* name) {
+    DWORD pid = 0;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    PROCESSENTRY32W pe = { sizeof(pe) };
+    if (Process32FirstW(snapshot, &pe)) {
+        do { if (_wcsicmp(pe.szExeFile, name) == 0) { pid = pe.th32ProcessID; break; } } while (Process32NextW(snapshot, &pe));
+    }
+    CloseHandle(snapshot);
+    return pid;
+}
+
+uintptr_t GetModuleBase(DWORD pid, const wchar_t* module) {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
+    MODULEENTRY32W me = { sizeof(me) };
+    uintptr_t base = 0;
+    if (Module32FirstW(snapshot, &me)) {
+        do {
+            if (_wcsicmp(me.szModule, module) == 0) {
+                base = (uintptr_t)me.modBaseAddr;
+                break;
+            }
+        } while (Module32NextW(snapshot, &me));
+    }
+    CloseHandle(snapshot);
+    return base;
+}
+
+void UpdateViewMatrix() {
+    uintptr_t viewMatrixAddr = clientBase + OFFSET_DW_VIEW_MATRIX;
+    ReadProcessMemory(gameProcess, (LPCVOID)viewMatrixAddr, &viewMatrix, sizeof(viewMatrix), NULL);
+}
+
+Vector3 GetPlayerPos(uintptr_t pawn) {
+    uintptr_t sceneNode = ReadMem<uintptr_t>(pawn + OFFSET_M_PGAMESCENENODE);
+    if (!sceneNode) return { 0, 0, 0 };
+    return ReadMem<Vector3>(sceneNode + OFFSET_M_VEC_ORIGIN_IN_SCENENODE);
+}
+
+```
+
+`src/menu.cpp`:
+
+```cpp
+#include "menu.h"
+
+#include "effects.h"
+#include "globals.h"
+#include "render.h"
+
+#include <Windows.h>
+#include <windowsx.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+#ifndef max
+using std::max;
+#endif
+#ifndef min
+using std::min;
+#endif
+
+void UpdateCursorState() {
+    POINT p;
+    GetCursorPos(&p);
+    cachedCursor.x = p.x;
+    cachedCursor.y = p.y;
+
+    bool over = false;
+
+    if (menuOpen && menuAnim > 0.5f) {
+        if (p.x >= MENU_X && p.x <= MENU_X + MENU_W &&
+            p.y >= MENU_Y && p.y <= MENU_Y + MENU_H) {
+            over = true;
+        }
+    }
+
+    if (settingsOpen && menuAnim > 0.5f) {
+        if (p.x >= SETTINGS_X && p.x <= SETTINGS_X + SET_W &&
+            p.y >= SETTINGS_Y && p.y <= SETTINGS_Y + SET_H) {
+            over = true;
+        }
+    }
+
+    cursorOverMenu = over;
+    ShowCursor(cursorOverMenu ? FALSE : TRUE);
+}
+
+void DrawSectionDivider(int x, int y, int w) {
+    Color3 a = GetAccent();
+    Color3 dark = { a.r / 4, a.g / 4, a.b / 4 };
+    DrawGradientHLine(x, y, w / 2, dark, a);
+    DrawGradientHLine(x + w / 2, y, w - w / 2, a, dark);
+}
+
+void DrawBadge(int x, int y, const char* txt, bool on) {
+    Color3 a = GetAccent();
+    int w = (int)strlen(txt) * 7 + 10;
+    int h = 14;
+    if (on) {
+        DrawRoundedRect(x, y, w, h, 3, a.r / 3, a.g / 3, a.b / 3);
+        DrawRoundedRectOutline(x, y, w, h, 3, a.r, a.g, a.b, 1);
+        DrawText(x + 5, y + 1, txt, a.r, a.g, a.b, 9);
+    }
+    else {
+        DrawRoundedRect(x, y, w, h, 3, 18, 18, 20);
+        DrawText(x + 5, y + 1, txt, 100, 105, 115, 9);
+    }
+}
+
+void DrawAuroraWaves(float anchorX, float anchorY, int w, int h, Color3 a) {
+    if (!settings.auroraWaves) return;
+    if (!settings.rgbMode) return;
+
+    int baseY = (int)(anchorY + h * 0.6f);
+
+    for (int layer = 0; layer < 2; layer++) {
+        float phase = menuTime * (0.22f + layer * 0.11f) + layer * 3.7f;
+        float amp = 22.0f + layer * 14.0f;
+        float freq = 0.006f + layer * 0.004f;
+        float alphaMul = 0.16f - layer * 0.05f;
+
+        for (int x = 0; x < w; x += 4) {
+            float yOff = sinf(x * freq + phase) * amp
+                + sinf(x * freq * 1.73f + phase * 0.8f) * (amp * 0.35f);
+            int py = baseY + (int)yOff;
+            if (py < anchorY || py > anchorY + h) continue;
+
+            float edgeFade = 1.0f - fabsf((float)x / w - 0.5f) * 2.0f;
+            if (edgeFade < 0.0f) edgeFade = 0.0f;
+            edgeFade = edgeFade * edgeFade;
+
+            float a2 = alphaMul * edgeFade;
+            if (a2 < 0.01f) continue;
+
+            int r = (int)(a.r * a2);
+            int g = (int)(a.g * a2);
+            int b = (int)(a.b * a2);
+            if (r < 1) r = 1;
+            if (g < 1) g = 1;
+            if (b < 1) b = 1;
+            DrawFilledRect((int)anchorX + x, py, 4, 2, r, g, b);
+        }
+    }
+}
+
+void DrawAnimatedBorder(int x, int y, int w, int h, int radius, Color3 a) {
+    if (!settings.animatedBorder) return;
+
+    if (!settings.rgbMode) {
+        DrawRoundedRectOutline(x, y, w, h, radius, a.r, a.g, a.b, 2);
+        return;
+    }
+
+    int perimeter = (w + h) * 2;
+    int count = perimeter / 6;
+    for (int i = 0; i < count; i++) {
+        float t = (float)i / count;
+        float hue = fmodf(menuTime * 60.0f + t * 360.0f, 360.0f);
+        Color3 c = HSVtoRGB(hue, 1.0f, 1.0f);
+
+        int px, py;
+        int p = i * 6;
+        if (p < w) { px = x + p; py = y; }
+        else if (p < w + h) { px = x + w; py = y + (p - w); }
+        else if (p < w * 2 + h) { px = x + w - (p - w - h); py = y + h; }
+        else { px = x; py = y + h - (p - w * 2 - h); }
+
+        DrawFilledRect(px, py, 4, 2, c.r, c.g, c.b);
+    }
+}
+
+void DrawToggleEx(int x, int y, int w, int h, int id, const char* label,
+    bool& state, int animSlot) {
+    bool hover = (cachedCursor.x >= x && cachedCursor.x <= x + w &&
+        cachedCursor.y >= y && cachedCursor.y <= y + h);
+
+    if (animSlot < 0) animSlot = 0;
+    if (animSlot > 63) animSlot = 63;
+
+    float& ta = settings.toggleAnim[animSlot];
+    float target = state ? 1.0f : 0.0f;
+    ta += (target - ta) * 0.15f;
+
+    Color3 a = GetAccent();
+    int bg = hover ? 22 : 12;
+    int textShift = hover ? 2 : 0;
+
+    if (hover) {
+        for (int i = 3; i >= 1; i--) {
+            DrawRoundedRect(x - i, y - i, w + i * 2, h + i * 2, 8 + i,
+                a.r / 14, a.g / 14, a.b / 14);
+        }
+    }
+
+    DrawRoundedRect(x, y, w, h, 8, bg, bg, bg + 3);
+
+    if (hover)
+        DrawRoundedRectOutline(x, y, w, h, 8, a.r, a.g, a.b, 1);
+
+    if (ta > 0.05f) {
+        int barH = (int)((h - 8) * ta);
+        DrawFilledRect(x + 2, y + (h - barH) / 2, 2, barH,
+            (int)(a.r * ta), (int)(a.g * ta), (int)(a.b * ta));
+    }
+
+    DrawFilledCircle(x + 14, y + h / 2, 3,
+        state ? a.r : 60, state ? a.g : 60, state ? a.b : 65);
+
+    DrawText(x + 24 + textShift, y + (h - 14) / 2, label, 220, 225, 235, 12);
+
+    int tw = 42, th = 20;
+    int tx = x + w - tw - 8;
+    int ty = y + (h - th) / 2;
+
+    int offR = 30, offG = 30, offB = 36;
+    int r = (int)Lerp((float)offR, (float)a.r, ta);
+    int g = (int)Lerp((float)offG, (float)a.g, ta);
+    int b = (int)Lerp((float)offB, (float)a.b, ta);
+    DrawRoundedRect(tx, ty, tw, th, th / 2, r, g, b);
+
+    float spring = ta;
+    if (state) {
+        spring = EaseOutBack(ta);
+    }
+
+    int knobR = 8;
+    int knobX = (int)(tx + 3 + (tw - th) * spring);
+    int knobY = ty + (th - knobR * 2) / 2;
+
+    HBRUSH brush = GetBrushCached(240, 245, 255);
+    HPEN pen = GetPenCached(240, 245, 255, 1);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(memDC, brush);
+    Ellipse(memDC, knobX, knobY, knobX + knobR * 2, knobY + knobR * 2);
+    SelectObject(memDC, oldPen);
+    SelectObject(memDC, oldBrush);
+
+    MenuItem item;
+    item.rect = { x, y, x + w, y + h };
+    item.id = id;
+    menuItems.push_back(item);
+}
+
+void DrawTabs(int x, int y, int w, const char** names, int count,
+    int& active, float& anim, int baseId) {
+    Color3 a = GetAccent();
+    int tabW = w / count;
+
+    float targetAnim = (float)active;
+    anim += (targetAnim - anim) * 0.12f;
+
+    float easedAnim = EaseInOutCubic(anim);
+
+    int ulX = x + (int)(easedAnim * tabW) + 6;
+    int ulW = tabW - 12;
+    DrawFilledRect(ulX, y + 28, ulW, 2, a.r, a.g, a.b);
+    DrawFilledRect(ulX + 4, y + 29, ulW - 8, 1, a.r / 2, a.g / 2, a.b / 2);
+
+    for (int i = 0; i < count; i++) {
+        int tx = x + i * tabW;
+        bool isActive = (i == active);
+        bool hover = (cachedCursor.x >= tx && cachedCursor.x <= tx + tabW &&
+            cachedCursor.y >= y && cachedCursor.y <= y + 28);
+
+        int cr = isActive ? 235 : (hover ? 200 : 130);
+        int cg = isActive ? 235 : (hover ? 200 : 135);
+        int cb = isActive ? 248 : (hover ? 215 : 155);
+
+        DrawTextCenter(tx + tabW / 2, y + 7, names[i], cr, cg, cb, 11);
+
+        MenuItem item;
+        item.rect = { tx, y, tx + tabW, y + 28 };
+        item.id = baseId + i;
+        menuItems.push_back(item);
+    }
+}
+
+void DrawStepperEx(int x, int y, int w, int h, int idMinus, int idPlus,
+    const char* label, const char* value, float progress) {
+    Color3 a = GetAccent();
+    DrawText(x + 4, y + (h - 14) / 2, label, 220, 225, 235, 12);
+
+    if (progress >= 0.0f) {
+        int pbY = y + h - 4;
+        int pbW = w - 140;
+        DrawFilledRect(x + 4, pbY, pbW, 2, 30, 30, 34);
+        DrawFilledRect(x + 4, pbY, (int)(pbW * progress), 2, a.r, a.g, a.b);
+    }
+
+    int bx = x + w - 130;
+    int bw = 30;
+
+    bool hM = (cachedCursor.x >= bx && cachedCursor.x <= bx + bw &&
+        cachedCursor.y >= y && cachedCursor.y <= y + h);
+    DrawRoundedRect(bx, y + 2, bw, h - 4, 6,
+        hM ? a.r / 2 : 28, hM ? a.g / 2 : 28, hM ? a.b / 2 : 32);
+    DrawTextCenter(bx + bw / 2, y + (h - 16) / 2, "-", 220, 220, 230, 15);
+    MenuItem mi; mi.rect = { bx, y, bx + bw, y + h }; mi.id = idMinus;
+    menuItems.push_back(mi);
+
+    DrawTextCenter(bx + 58, y + (h - 14) / 2, value, a.r, a.g, a.b, 11);
+
+    int px = bx + 90;
+    bool hP = (cachedCursor.x >= px && cachedCursor.x <= px + bw &&
+        cachedCursor.y >= y && cachedCursor.y <= y + h);
+    DrawRoundedRect(px, y + 2, bw, h - 4, 6,
+        hP ? a.r / 2 : 28, hP ? a.g / 2 : 28, hP ? a.b / 2 : 32);
+    DrawTextCenter(px + bw / 2, y + (h - 16) / 2, "+", 220, 220, 230, 15);
+    MenuItem pi; pi.rect = { px, y, px + bw, y + h }; pi.id = idPlus;
+    menuItems.push_back(pi);
+}
+
+void DrawColorPicker(int x, int y, int w, int h, int idLeft, int idRight,
+    const char* label, int colorIdx) {
+
+    Color3 a = GetAccent();
+    Color3 sel = COLOR_PALETTE[colorIdx];
+
+    DrawText(x + 4, y + (h - 14) / 2, label, 220, 225, 235, 12);
+
+    int bx = x + w - 130;
+    int bw = 30;
+
+    bool hoverMinus = (cachedCursor.x >= bx && cachedCursor.x <= bx + bw &&
+        cachedCursor.y >= y && cachedCursor.y <= y + h);
+    DrawRoundedRect(bx, y + 2, bw, h - 4, 6,
+        hoverMinus ? a.r / 2 : 28,
+        hoverMinus ? a.g / 2 : 28,
+        hoverMinus ? a.b / 2 : 32);
+    DrawTextCenter(bx + bw / 2, y + (h - 16) / 2, "<", 220, 220, 230, 13);
+    MenuItem mi; mi.rect = { bx, y, bx + bw, y + h }; mi.id = idLeft;
+    menuItems.push_back(mi);
+
+    DrawFilledRect(bx + 40, y + (h - 18) / 2, 30, 18, sel.r, sel.g, sel.b);
+    DrawRect(bx + 40, y + (h - 18) / 2, 30, 18, 200, 200, 200, 1);
+
+    int px = bx + 90;
+    bool hoverPlus = (cachedCursor.x >= px && cachedCursor.x <= px + bw &&
+        cachedCursor.y >= y && cachedCursor.y <= y + h);
+    DrawRoundedRect(px, y + 2, bw, h - 4, 6,
+        hoverPlus ? a.r / 2 : 28,
+        hoverPlus ? a.g / 2 : 28,
+        hoverPlus ? a.b / 2 : 32);
+    DrawTextCenter(px + bw / 2, y + (h - 16) / 2, ">", 220, 220, 230, 13);
+    MenuItem pi; pi.rect = { px, y, px + bw, y + h }; pi.id = idRight;
+    menuItems.push_back(pi);
+}
+
+void RenderSettingsPanel() {
+    Color3 a = GetAccent();
+    float sa = settingsAnim;
+    if (sa < 0.01f) return;
+
+    int sx = SETTINGS_X;
+    int sy = SETTINGS_Y;
+    int sh = (int)(SET_H * EaseOutCubic(sa));
+
+    for (int i = 6; i >= 0; i--) {
+        int gray = 1 + (int)((7 - i) * 2 * sa);
+        DrawRoundedRect(sx - i, sy - i, SET_W + i * 2, sh + i * 2, 10 + i, gray, gray, gray + 2);
+    }
+
+    DrawRoundedRect(sx, sy, SET_W, sh, 10, 0, 0, 0);
+    for (int i = 0; i < sh; i += 6) {
+        float t = (float)i / sh;
+        int shade = 4 + (int)(t * 4.0f);
+        DrawFilledRect(sx + 1, sy + i, SET_W - 2, 6, shade, shade - 1, shade + 3);
+    }
+    DrawAuroraWaves((float)sx, (float)sy, SET_W, sh, a);
+    DrawStars((float)sx, (float)sy, SET_W, sh);
+    DrawRoundedRectOutline(sx, sy, SET_W, sh, 10, a.r, a.g, a.b, 2);
+
+    if (sh < 60) return;
+
+    DrawRoundedRect(sx, sy, SET_W, 32, 10, 15, 15, 15);
+    DrawFilledRect(sx, sy + 22, SET_W, 10, 15, 15, 15);
+    DrawFilledRect(sx, sy + 31, SET_W, 1, a.r, a.g, a.b);
+    DrawText(sx + 12, sy + 8, "SETTINGS", 230, 235, 245, 13);
+
+    int gearSize = 16;
+    int gearX = sx + SET_W - gearSize - 10;
+    int gearY = sy + (32 - gearSize) / 2;
+    float gearRot = menuTime * 2.0f;
+    for (int i = 0; i < 8; i++) {
+        float ang = gearRot + i * 3.14159f / 4.0f;
+        int px = gearX + gearSize / 2 + (int)(cosf(ang) * 6);
+        int py = gearY + gearSize / 2 + (int)(sinf(ang) * 6);
+        DrawFilledRect(px - 1, py - 1, 2, 2, a.r, a.g, a.b);
+    }
+    DrawFilledCircle(gearX + gearSize / 2, gearY + gearSize / 2, 4, a.r, a.g, a.b);
+    DrawFilledCircle(gearX + gearSize / 2, gearY + gearSize / 2, 2, 0, 0, 0);
+
+    if (settingsAnim < 0.9f) return;
+    if (sh < SET_H - 10) return;
+
+    int tabX = sx + 10;
+    int tabW = SET_W - 20;
+    int tabY = sy + 40;
+    DrawTabs(tabX, tabY, tabW, SET_TAB_NAMES, 3, activeSetTab, setTabAnim, 400);
+
+    DrawSectionDivider(sx + 10, tabY + 34, SET_W - 20);
+
+    int cx = sx + 14;
+    int cw = SET_W - 28;
+    int cy = tabY + 46;
+
+    if (activeSetTab == 0) {
+        DrawColorPicker(cx, cy, cw, ROW_H, 40, 41, "Menu Color", settings.menuAccentIdx);
+        cy += ROW_H + SET_ROW_GAP;
+        DrawColorPicker(cx, cy, cw, ROW_H, 42, 43, "Trail Color", settings.trailColorIdx);
+        cy += ROW_H + SET_ROW_GAP;
+        DrawColorPicker(cx, cy, cw, ROW_H, 44, 45, "ESP Color", settings.espColorIdx);
+        cy += ROW_H + SET_ROW_GAP;
+        DrawToggleEx(cx, cy, cw, ROW_H, 52, "RGB Mode", settings.rgbMode, 22);
+    }
+    else if (activeSetTab == 1) {
+        DrawToggleEx(cx, cy, cw, ROW_H, 53, "Particles", settings.particles, 23); cy += ROW_H + SET_ROW_GAP;
+        DrawToggleEx(cx, cy, cw, ROW_H, 54, "Stars BG", settings.starsBg, 24); cy += ROW_H + SET_ROW_GAP;
+        DrawToggleEx(cx, cy, cw, ROW_H, 56, "Sound FX", settings.soundFx, 26); cy += ROW_H + SET_ROW_GAP;
+        DrawToggleEx(cx, cy, cw, ROW_H, 58, "Trail Sparkles", settings.trailSparkles, 28); cy += ROW_H + SET_ROW_GAP;
+        DrawToggleEx(cx, cy, cw, ROW_H, 59, "Trail Glow", settings.trailGlow, 29); cy += ROW_H + SET_ROW_GAP;
+        DrawToggleEx(cx, cy, cw, ROW_H, 62, "Aurora Waves", settings.auroraWaves, 30); cy += ROW_H + SET_ROW_GAP;
+        DrawToggleEx(cx, cy, cw, ROW_H, 63, "Animated Border", settings.animatedBorder, 31);
+    }
+    else {
+        char fovBuf[16]; sprintf_s(fovBuf, "%d", settings.aimFov);
+        DrawStepperEx(cx, cy, cw, ROW_H, 46, 47, "Aim FOV", fovBuf, (settings.aimFov - 5) / 175.0f);
+        cy += ROW_H + SET_ROW_GAP;
+        char smoothBuf[16]; sprintf_s(smoothBuf, "%.1f", settings.aimSmoothness);
+        DrawStepperEx(cx, cy, cw, ROW_H, 48, 49, "Smoothness", smoothBuf, (settings.aimSmoothness - 1.0f) / 19.0f);
+        cy += ROW_H + SET_ROW_GAP;
+        char delayBuf[16]; sprintf_s(delayBuf, "%dms", settings.triggerDelay);
+        DrawStepperEx(cx, cy, cw, ROW_H, 50, 51, "Trig Delay", delayBuf, settings.triggerDelay / 200.0f);
+    }
+}
+
+void RenderMenu() {
+    menuItems.clear();
+
+    static bool insertWasDown = false;
+    bool insertDown = (GetAsyncKeyState(VK_INSERT) & 0x8000) != 0;
+    if (insertDown && !insertWasDown) {
+        menuOpen = !menuOpen;
+        if (!menuOpen) settingsOpen = false;
+        PlayClickSound();
+    }
+    insertWasDown = insertDown;
+
+    static bool endWasDown = false;
+    bool endDown = (GetAsyncKeyState(VK_END) & 0x8000) != 0;
+    if (endDown && !endWasDown) running = false;
+    endWasDown = endDown;
+
+    float target = menuOpen ? 1.0f : 0.0f;
+    menuAnim += (target - menuAnim) * 0.12f;
+    if (menuAnim < 0.001f) menuAnim = 0.0f;
+    if (menuAnim > 0.999f) menuAnim = 1.0f;
+
+    float settingsTarget = settingsOpen ? 1.0f : 0.0f;
+    settingsAnim += (settingsTarget - settingsAnim) * 0.18f;
+    if (settingsAnim < 0.001f) settingsAnim = 0.0f;
+    if (settingsAnim > 0.999f) settingsAnim = 1.0f;
+
+    {
+        float t = (float)activeTab;
+        tabAnim += (t - tabAnim) * 0.12f;
+        float st = (float)activeSetTab;
+        setTabAnim += (st - setTabAnim) * 0.12f;
+    }
+
+    if (menuAnim < 0.01f) return;
+
+    float ease = EaseOutCubic(menuAnim);
+    int scaledW = (int)(MENU_W * (0.85f + 0.15f * ease));
+    int scaledH = (int)(MENU_H * (0.85f + 0.15f * ease));
+    int offsetX = (MENU_W - scaledW) / 2;
+    int offsetY = (MENU_H - scaledH) / 2;
+    int drawX = MENU_X + offsetX;
+    int drawY = MENU_Y + offsetY;
+
+    Color3 a = GetAccent();
+
+    float glowPulse = 0.85f + 0.15f * sinf(menuTime * 0.6f);
+    for (int i = 10; i >= 0; i--) {
+        float t = 1.0f - (float)i / 10.0f;
+        float fade = t * t * ease * glowPulse;
+        int r = (int)(a.r * fade * 0.22f);
+        int g = (int)(a.g * fade * 0.22f);
+        int b = (int)(a.b * fade * 0.22f);
+        if (r < 2) r = 2;
+        if (g < 2) g = 2;
+        if (b < 2) b = 2;
+        DrawRoundedRect(drawX - i, drawY - i, scaledW + i * 2, scaledH + i * 2,
+            12 + i, r, g, b);
+    }
+
+    DrawRoundedRect(drawX, drawY, scaledW, scaledH, 12, 0, 0, 0);
+    for (int i = 0; i < scaledH; i += 6) {
+        float t = (float)i / scaledH;
+        int shade = 4 + (int)(t * 4.0f);
+        DrawFilledRect(drawX + 1, drawY + i, scaledW - 2, 6, shade, shade - 1, shade + 3);
+    }
+    DrawAuroraWaves((float)drawX, (float)drawY, scaledW, scaledH, a);
+    DrawStars((float)drawX, (float)drawY, scaledW, scaledH);
+    DrawRoundedRectOutline(drawX, drawY, scaledW, scaledH, 12, a.r, a.g, a.b, 2);
+    DrawAnimatedBorder(drawX, drawY, scaledW, scaledH, 12, a);
+
+    DrawRoundedRect(drawX, drawY, scaledW, TITLE_H, 12, 0, 0, 0);
+    DrawFilledRect(drawX, drawY + TITLE_H - 12, scaledW, 12, 0, 0, 0);
+
+    if (settings.rgbMode) {
+        for (int i = 0; i < scaledW; i += 2) {
+            float t = (float)i / scaledW;
+            float hue = fmodf(hueShift + t * 300.0f, 360.0f);
+            Color3 lineC = HSVtoRGB(hue, 1.0f, 1.0f);
+            DrawFilledRect(drawX + i, drawY + TITLE_H - 2, 2, 2, lineC.r, lineC.g, lineC.b);
+        }
+    }
+    else {
+        DrawFilledRect(drawX, drawY + TITLE_H - 2, scaledW, 2, a.r, a.g, a.b);
+    }
+
+    float logoPulse = 0.6f + 0.4f * sinf(menuTime * 3.0f);
+    DrawFilledCircle(drawX + 18, drawY + TITLE_H / 2, 5,
+        (int)(a.r * logoPulse), (int)(a.g * logoPulse), (int)(a.b * logoPulse));
+    DrawFilledCircle(drawX + 18, drawY + TITLE_H / 2, 2, 255, 255, 255);
+    DrawText(drawX + 32, drawY + (TITLE_H - 16) / 2, "NULLCORE", 235, 240, 250, 14);
+    DrawBadge(drawX + 118, drawY + (TITLE_H - 14) / 2, "v2.0", true);
+
+    int gearSize = 24;
+    int gearX = drawX + scaledW - gearSize - 14;
+    int gearY = drawY + (TITLE_H - gearSize) / 2;
+
+    bool gearHover = (cachedCursor.x >= gearX && cachedCursor.x <= gearX + gearSize &&
+        cachedCursor.y >= gearY && cachedCursor.y <= gearY + gearSize);
+
+    DrawRoundedRect(gearX, gearY, gearSize, gearSize, 6,
+        gearHover ? a.r / 3 : 12,
+        gearHover ? a.g / 3 : 12,
+        gearHover ? a.b / 3 : 12);
+
+    float gearRot = menuTime * (gearHover ? 6.0f : 1.5f);
+    for (int i = 0; i < 8; i++) {
+        float ang = gearRot + i * 3.14159f / 4.0f;
+        int px = gearX + gearSize / 2 + (int)(cosf(ang) * 8);
+        int py = gearY + gearSize / 2 + (int)(sinf(ang) * 8);
+        DrawFilledRect(px - 1, py - 1, 3, 3, a.r, a.g, a.b);
+    }
+    DrawFilledCircle(gearX + gearSize / 2, gearY + gearSize / 2, 6, a.r, a.g, a.b);
+    DrawFilledCircle(gearX + gearSize / 2, gearY + gearSize / 2, 3, 0, 0, 0);
+
+    MenuItem gearItem;
+    gearItem.rect = { gearX, gearY, gearX + gearSize, gearY + gearSize };
+    gearItem.id = 99;
+    menuItems.push_back(gearItem);
+
+    int tabX = drawX + PAD;
+    int tabW = scaledW - PAD * 2;
+    int tabY = drawY + TITLE_H + 8;
+
+    DrawTabs(tabX, tabY, tabW, TAB_NAMES, 3, activeTab, tabAnim, 200);
+    DrawSectionDivider(tabX, tabY + 34, tabW);
+
+    int leftX = drawX + PAD;
+    int rightX = drawX + PAD * 2 + COL_W;
+    int startY = tabY + 46;
+
+    if (activeTab == 0) {
+        int ly = startY;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 1, "ESP", settings.esp, 0);              ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 3, "Box ESP", settings.box, 1);          ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 4, "Snaplines", settings.snaplines, 2);  ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 5, "Health ESP", settings.health, 3);    ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 6, "Armor ESP", settings.armor, 4);      ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 13, "Head Dot", settings.headDot, 5);    ly += ROW_H + ROW_GAP;
+
+        int ry = startY;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 8, "TriggerBot", settings.triggerbot, 6); ry += ROW_H + ROW_GAP;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 9, "Silent Aim", settings.silentAim, 7); ry += ROW_H + ROW_GAP;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 11, "Crosshair", settings.crosshair, 8); ry += ROW_H + ROW_GAP;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 10, "Radar", settings.radar, 9);         ry += ROW_H + ROW_GAP;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 2, "BunnyHop", settings.bhop, 10);       ry += ROW_H + ROW_GAP;
+
+        char aimBuf[64];
+        sprintf_s(aimBuf, "FOV %d  |  Smooth %.1f  |  Delay %dms",
+            settings.aimFov, settings.aimSmoothness, settings.triggerDelay);
+        DrawText(rightX + 4, ry + 6, aimBuf, 130, 135, 155, 10);
+    }
+    else if (activeTab == 1) {
+        int ly = startY;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 14, "Name", settings.name, 11);           ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 7, "Distance", settings.distance, 12);     ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 12, "Mouse Trail", settings.mouseTrail, 13); ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 60, "Trail Sparkles", settings.trailSparkles, 14); ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 61, "Trail Glow", settings.trailGlow, 15); ly += ROW_H + ROW_GAP;
+
+        int ry = startY;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 53, "Particles", settings.particles, 16); ry += ROW_H + ROW_GAP;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 54, "Stars BG", settings.starsBg, 17);    ry += ROW_H + ROW_GAP;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 62, "Aurora Waves", settings.auroraWaves, 19); ry += ROW_H + ROW_GAP;
+        DrawToggleEx(rightX, ry, COL_W, ROW_H, 63, "Animated Border", settings.animatedBorder, 20); ry += ROW_H + ROW_GAP;
+    }
+    else {
+        int ly = startY;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 56, "Sound FX", settings.soundFx, 21);     ly += ROW_H + ROW_GAP;
+        DrawToggleEx(leftX, ly, COL_W, ROW_H, 52, "RGB Mode", settings.rgbMode, 22);     ly += ROW_H + ROW_GAP;
+
+        Color3 acc = GetAccent();
+        int btnY = ly + 10;
+        bool hov = (cachedCursor.x >= leftX && cachedCursor.x <= leftX + COL_W &&
+            cachedCursor.y >= btnY && cachedCursor.y <= btnY + 34);
+        DrawRoundedRect(leftX, btnY, COL_W, 34, 8,
+            hov ? 60 : 30, hov ? 30 : 15, hov ? 30 : 15);
+        DrawRoundedRectOutline(leftX, btnY, COL_W, 34, 8, 255, 80, 80, 1);
+        DrawTextCenter(leftX + COL_W / 2, btnY + 9, "RESET SETTINGS", 255, 120, 120, 12);
+        MenuItem rb; rb.rect = { leftX, btnY, leftX + COL_W, btnY + 34 }; rb.id = 300;
+        menuItems.push_back(rb);
+
+        int infoY = btnY + 50;
+        DrawRoundedRect(leftX, infoY, COL_W, 90, 8, 12, 12, 14);
+        DrawRoundedRectOutline(leftX, infoY, COL_W, 90, 8, acc.r / 2, acc.g / 2, acc.b / 2, 1);
+        DrawText(leftX + 10, infoY + 8, "NULLCORE v2.0", 220, 225, 235, 12);
+        DrawText(leftX + 10, infoY + 26, "INSERT - toggle menu", 130, 135, 155, 10);
+        DrawText(leftX + 10, infoY + 40, "END - exit", 130, 135, 155, 10);
+        DrawText(leftX + 10, infoY + 54, "Drag title to move", 130, 135, 155, 10);
+        DrawText(leftX + 10, infoY + 68, "Gear = settings", 130, 135, 155, 10);
+    }
+
+    int footerY = drawY + scaledH - 22;
+    DrawSectionDivider(drawX + PAD, footerY - 4, scaledW - PAD * 2);
+    DrawText(drawX + 16, footerY, "INSERT - close", 130, 135, 155, 11);
+
+    DrawFpsGraph(drawX + scaledW - 130, footerY - 2, 60, 14, a);
+    char fpsText[32];
+    sprintf_s(fpsText, "%.0f FPS", fps);
+    DrawText(drawX + scaledW - 64, footerY, fpsText, 130, 135, 155, 11);
+
+    char dbgBuf[128];
+    sprintf_s(dbgBuf, "Players: %d", (int)players.size());
+    DrawText(drawX + 200, footerY, dbgBuf, 130, 135, 155, 10);
+}
+
+int HitTestMenu(int mx, int my) {
+    for (auto it = menuItems.rbegin(); it != menuItems.rend(); ++it) {
+        if (mx >= it->rect.left && mx <= it->rect.right &&
+            my >= it->rect.top && my <= it->rect.bottom) {
+            return it->id;
+        }
+    }
+    return -1;
+}
+
+void CycleColor(int& idx, int dir) {
+    idx = (idx + dir + COLOR_COUNT) % COLOR_COUNT;
+}
+
+void HandleMenuClick(int mx, int my) {
+    int id = HitTestMenu(mx, my);
+    if (id < 0) return;
+
+    Color3 a = GetAccent();
+
+    switch (id) {
+    case 1: settings.esp = !settings.esp; break;
+    case 2: settings.bhop = !settings.bhop; break;
+    case 3: settings.box = !settings.box; break;
+    case 4: settings.snaplines = !settings.snaplines; break;
+    case 5: settings.health = !settings.health; break;
+    case 6: settings.armor = !settings.armor; break;
+    case 7: settings.distance = !settings.distance; break;
+    case 8: settings.triggerbot = !settings.triggerbot; break;
+    case 9: settings.silentAim = !settings.silentAim; break;
+    case 10: settings.radar = !settings.radar; break;
+    case 11: settings.crosshair = !settings.crosshair; break;
+    case 12: settings.mouseTrail = !settings.mouseTrail; break;
+    case 13: settings.headDot = !settings.headDot; break;
+    case 14: settings.name = !settings.name; break;
+
+    case 60: settings.trailSparkles = !settings.trailSparkles; break;
+    case 61: settings.trailGlow = !settings.trailGlow; break;
+    case 62: settings.auroraWaves = !settings.auroraWaves; break;
+    case 63: settings.animatedBorder = !settings.animatedBorder; break;
+
+    case 99:
+        settingsOpen = !settingsOpen;
+        PlayClickSound();
+        break;
+
+    case 40: CycleColor(settings.menuAccentIdx, -1); break;
+    case 41: CycleColor(settings.menuAccentIdx, 1); break;
+    case 42: CycleColor(settings.trailColorIdx, -1); break;
+    case 43: CycleColor(settings.trailColorIdx, 1); break;
+    case 44: CycleColor(settings.espColorIdx, -1); break;
+    case 45: CycleColor(settings.espColorIdx, 1); break;
+
+    case 46: settings.aimFov = max(5, settings.aimFov - 5); break;
+    case 47: settings.aimFov = min(180, settings.aimFov + 5); break;
+    case 48: settings.aimSmoothness = max(1.0f, settings.aimSmoothness - 0.5f); break;
+    case 49: settings.aimSmoothness = min(20.0f, settings.aimSmoothness + 0.5f); break;
+    case 50: settings.triggerDelay = max(0, settings.triggerDelay - 10); break;
+    case 51: settings.triggerDelay = min(200, settings.triggerDelay + 10); break;
+
+    case 52: settings.rgbMode = !settings.rgbMode; break;
+    case 53: settings.particles = !settings.particles; break;
+    case 54: settings.starsBg = !settings.starsBg; break;
+    case 56: settings.soundFx = !settings.soundFx; break;
+
+    case 200: activeTab = 0; PlayClickSound(); break;
+    case 201: activeTab = 1; PlayClickSound(); break;
+    case 202: activeTab = 2; PlayClickSound(); break;
+
+    case 300:
+        settings = Settings();
+        PlayClickSound();
+        break;
+
+    case 400: activeSetTab = 0; PlayClickSound(); break;
+    case 401: activeSetTab = 1; PlayClickSound(); break;
+    case 402: activeSetTab = 2; PlayClickSound(); break;
+
+    case 500: mapState.targetZoom -= 0.25f; if (mapState.targetZoom < 0.5f) mapState.targetZoom = 0.5f; break;
+    case 501: mapState.targetZoom += 0.25f; if (mapState.targetZoom > 4.0f) mapState.targetZoom = 4.0f; break;
+    case 502: mapState.targetZoom = 1.0f; mapState.offsetX = 0; mapState.offsetY = 0; break;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        SpawnSparkle((float)mx, (float)my, a.r, a.g, a.b);
+    }
+    Ripple rip;
+    rip.x = (float)mx;
+    rip.y = (float)my;
+    rip.life = 1.0f;
+    rip.r = a.r;
+    rip.g = a.g;
+    rip.b = a.b;
+    ripples.push_back(rip);
+
+    PlayClickSound();
+}
+
+LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+    case WM_PAINT:
+        ValidateRect(hwnd, NULL);
+        return 0;
+
+    case WM_ERASEBKGND:
+        return 1;
+
+    case WM_SETCURSOR: {
+        if (cursorOverMenu) {
+            SetCursor(NULL);
+            return TRUE;
+        }
+        break;
+    }
+
+    case WM_NCHITTEST: {
+        POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+        ScreenToClient(hwnd, &pt);
+
+        if (menuOpen && menuAnim > 0.5f) {
+            if (pt.x >= MENU_X && pt.x <= MENU_X + MENU_W &&
+                pt.y >= MENU_Y && pt.y <= MENU_Y + MENU_H) {
+                return HTCLIENT;
+            }
+        }
+
+        if (settingsOpen && menuAnim > 0.5f) {
+            if (pt.x >= SETTINGS_X && pt.x <= SETTINGS_X + SET_W &&
+                pt.y >= SETTINGS_Y && pt.y <= SETTINGS_Y + SET_H) {
+                return HTCLIENT;
+            }
+        }
+
+        if (settings.radar) {
+            int rx = GetSystemMetrics(SM_CXSCREEN) - 220;
+            int ry = 10;
+            int rs = 210;
+            if (pt.x >= rx && pt.x <= rx + rs && pt.y >= ry && pt.y <= ry + rs + 26) {
+                return HTCLIENT;
+            }
+        }
+
+        return HTTRANSPARENT;
+    }
+
+    case WM_LBUTTONDOWN: {
+        int mx = GET_X_LPARAM(lParam);
+        int my = GET_Y_LPARAM(lParam);
+
+        if (settings.radar) {
+            int radarX = GetSystemMetrics(SM_CXSCREEN) - 220;
+            int radarY = 10;
+            int radarSize = 210;
+            if (mx >= radarX && mx <= radarX + radarSize &&
+                my >= radarY && my <= radarY + radarSize) {
+                mapState.dragging = true;
+                mapState.dragStartX = mx - (int)mapState.offsetX;
+                mapState.dragStartY = my - (int)mapState.offsetY;
+                SetCapture(hwnd);
+                return 0;
+            }
+            if (mx >= radarX && mx <= radarX + radarSize &&
+                my >= radarY + radarSize + 4 && my <= radarY + radarSize + 22) {
+                HandleMenuClick(mx, my);
+                return 0;
+            }
+        }
+
+        if (settingsOpen && menuAnim > 0.5f) {
+            if (mx >= SETTINGS_X && mx <= SETTINGS_X + SET_W &&
+                my >= SETTINGS_Y && my <= SETTINGS_Y + 32) {
+                draggingSettings = true;
+                dragSettingsOffsetX = mx - SETTINGS_X;
+                dragSettingsOffsetY = my - SETTINGS_Y;
+                SetCapture(hwnd);
+                return 0;
+            }
+        }
+
+        if (menuOpen && menuAnim > 0.5f) {
+            if (mx >= MENU_X && mx <= MENU_X + MENU_W &&
+                my >= MENU_Y && my <= MENU_Y + TITLE_H) {
+
+                bool overGear = false;
+                for (const auto& item : menuItems) {
+                    if (item.id == 99 &&
+                        mx >= item.rect.left && mx <= item.rect.right &&
+                        my >= item.rect.top && my <= item.rect.bottom) {
+                        overGear = true;
+                        break;
+                    }
+                }
+                if (!overGear) {
+                    dragging = true;
+                    dragOffsetX = mx - MENU_X;
+                    dragOffsetY = my - MENU_Y;
+                    SetCapture(hwnd);
+                    return 0;
+                }
+            }
+
+            HandleMenuClick(mx, my);
+        }
+        return 0;
+    }
+
+    case WM_MOUSEMOVE: {
+        int mx = GET_X_LPARAM(lParam);
+        int my = GET_Y_LPARAM(lParam);
+
+        cachedCursor.x = mx;
+        cachedCursor.y = my;
+
+        if (mapState.dragging) {
+            mapState.offsetX = (float)(mx - mapState.dragStartX);
+            mapState.offsetY = (float)(my - mapState.dragStartY);
+            float maxOff = 100.0f * mapState.zoom;
+            if (mapState.offsetX > maxOff) mapState.offsetX = maxOff;
+            if (mapState.offsetX < -maxOff) mapState.offsetX = -maxOff;
+            if (mapState.offsetY > maxOff) mapState.offsetY = maxOff;
+            if (mapState.offsetY < -maxOff) mapState.offsetY = -maxOff;
+        }
+
+        if (dragging) {
+            MENU_X = mx - dragOffsetX;
+            MENU_Y = my - dragOffsetY;
+
+            if (MENU_X < 0) MENU_X = 0;
+            if (MENU_Y < 0) MENU_Y = 0;
+            if (MENU_X + MENU_W > screenW) MENU_X = screenW - MENU_W;
+            if (MENU_Y + MENU_H > screenH) MENU_Y = screenH - MENU_H;
+        }
+
+        if (draggingSettings) {
+            SETTINGS_X = mx - dragSettingsOffsetX;
+            SETTINGS_Y = my - dragSettingsOffsetY;
+
+            if (SETTINGS_X < 0) SETTINGS_X = 0;
+            if (SETTINGS_Y < 0) SETTINGS_Y = 0;
+            if (SETTINGS_X + SET_W > screenW) SETTINGS_X = screenW - SET_W;
+            if (SETTINGS_Y + SET_H > screenH) SETTINGS_Y = screenH - SET_H;
+        }
+        return 0;
+    }
+
+    case WM_LBUTTONUP: {
+        if (mapState.dragging) {
+            mapState.dragging = false;
+            ReleaseCapture();
+        }
+        if (dragging) {
+            dragging = false;
+            ReleaseCapture();
+        }
+        if (draggingSettings) {
+            draggingSettings = false;
+            ReleaseCapture();
+        }
+        return 0;
+    }
+
+    case WM_MOUSEWHEEL: {
+        if (settings.radar) {
+            POINT p;
+            GetCursorPos(&p);
+            ScreenToClient(hwnd, &p);
+            int radarX = GetSystemMetrics(SM_CXSCREEN) - 220;
+            int radarY = 10;
+            int radarSize = 210;
+            if (p.x >= radarX && p.x <= radarX + radarSize &&
+                p.y >= radarY && p.y <= radarY + radarSize) {
+                int delta = GET_WHEEL_DELTA_WPARAM(wParam);
+                mapState.targetZoom += (delta > 0) ? 0.25f : -0.25f;
+                if (mapState.targetZoom < 0.5f) mapState.targetZoom = 0.5f;
+                if (mapState.targetZoom > 4.0f) mapState.targetZoom = 4.0f;
+                return 0;
+            }
+        }
+        break;
+    }
+
+    case WM_DESTROY:
+    case WM_CLOSE:
+        running = false;
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProc(hwnd, msg, wParam, lParam);
+}
+
+HWND CreateOverlay() {
+    WNDCLASSEXW wc = {};
+    wc.cbSize = sizeof(WNDCLASSEXW);
+    wc.style = CS_HREDRAW | CS_VREDRAW;
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = GetModuleHandleW(NULL);
+    wc.hCursor = LoadCursorW(NULL, MAKEINTRESOURCEW(32512));
+    wc.hbrBackground = NULL;
+    wc.lpszClassName = L"NULLCORE_OVERLAY";
+    RegisterClassExW(&wc);
+
+    HWND hwnd = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+        L"NULLCORE_OVERLAY", L"NULLCORE", WS_POPUP,
+        0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN),
+        NULL, NULL, wc.hInstance, NULL);
+
+    SetLayeredWindowAttributes(hwnd, RGB(1, 1, 1), 0, LWA_COLORKEY);
+    ShowWindow(hwnd, SW_SHOW);
+    return hwnd;
+}
+
+```
+
+`src/render.cpp`:
+
+```cpp
+#include "render.h"
+
+#include "globals.h"
+
+#include <Windows.h>
+#include <cmath>
+#include <cstring>
+
+static HBRUSH g_clearBrush = NULL;
+static HBRUSH g_brushCache[256] = { 0 };
+static COLORREF g_brushColor[256] = { 0 };
+static HPEN g_penCache[256] = { 0 };
+static COLORREF g_penColor[256] = { 0 };
+static int g_penThick[256] = { 0 };
+
+Color3 HSVtoRGB(float h, float s, float v) {
+    float c = v * s;
+    float x = c * (1 - fabsf(fmodf(h / 60.0f, 2) - 1));
+    float m = v - c;
+    float r = 0, g = 0, b = 0;
+
+    if (h < 60) { r = c; g = x; b = 0; }
+    else if (h < 120) { r = x; g = c; b = 0; }
+    else if (h < 180) { r = 0; g = c; b = x; }
+    else if (h < 240) { r = 0; g = x; b = c; }
+    else if (h < 300) { r = x; g = 0; b = c; }
+    else { r = c; g = 0; b = x; }
+
+    Color3 c3;
+    c3.r = (int)((r + m) * 255);
+    c3.g = (int)((g + m) * 255);
+    c3.b = (int)((b + m) * 255);
+    return c3;
+}
+
+Color3 GetAccent() {
+    if (settings.rgbMode && settingsOpen) {
+        return HSVtoRGB(fmodf(hueShift, 360.0f), 1.0f, 1.0f);
+    }
+    return { 220, 220, 230 };
+}
+
+Color3 GetTrailColor() {
+    return COLOR_PALETTE[settings.trailColorIdx];
+}
+
+Color3 GetEspColor() {
+    return COLOR_PALETTE[settings.espColorIdx];
+}
+
+void InitBackBuffer() {
+    screenW = GetSystemMetrics(SM_CXSCREEN);
+    screenH = GetSystemMetrics(SM_CYSCREEN);
+
+    HDC hdc = GetDC(overlayWnd);
+    memDC = CreateCompatibleDC(hdc);
+    memBitmap = CreateCompatibleBitmap(hdc, screenW, screenH);
+    oldBitmap = (HBITMAP)SelectObject(memDC, memBitmap);
+    ReleaseDC(overlayWnd, hdc);
+}
+
+void ShutdownBackBuffer() {
+    if (memDC) {
+        SelectObject(memDC, oldBitmap);
+        DeleteObject(memBitmap);
+        DeleteDC(memDC);
+        memDC = NULL;
+    }
+}
+
+void ClearScreen() {
+    if (!g_clearBrush) g_clearBrush = CreateSolidBrush(RGB(1, 1, 1));
+    RECT full = { 0, 0, screenW, screenH };
+    FillRect(memDC, &full, g_clearBrush);
+}
+
+void Present() {
+    HDC hdc = GetDC(overlayWnd);
+    BitBlt(hdc, 0, 0, screenW, screenH, memDC, 0, 0, SRCCOPY);
+    ReleaseDC(overlayWnd, hdc);
+}
+
+HBRUSH GetBrushCached(int r, int g, int b) {
+    COLORREF c = RGB(r, g, b);
+    int slot = (((c >> 3) & 0x1F) ^ ((c >> 8) & 0x3E0) ^ ((c >> 13) & 0x1F000)) & 255;
+    if (g_brushCache[slot] && g_brushColor[slot] == c) return g_brushCache[slot];
+    if (g_brushCache[slot]) DeleteObject(g_brushCache[slot]);
+    g_brushCache[slot] = CreateSolidBrush(c);
+    g_brushColor[slot] = c;
+    return g_brushCache[slot];
+}
+
+HPEN GetPenCached(int r, int g, int b, int thickness) {
+    COLORREF c = RGB(r, g, b);
+    int slot = (((c >> 3) & 0x1F) ^ ((c >> 8) & 0x3E0) ^ ((c >> 13) & 0x1F000) ^ (thickness << 16)) & 255;
+    if (g_penCache[slot] && g_penColor[slot] == c && g_penThick[slot] == thickness) return g_penCache[slot];
+    if (g_penCache[slot]) DeleteObject(g_penCache[slot]);
+    g_penCache[slot] = CreatePen(PS_SOLID, thickness, c);
+    g_penColor[slot] = c;
+    g_penThick[slot] = thickness;
+    return g_penCache[slot];
+}
+
+void DrawFilledRect(int x, int y, int w, int h, int r, int g, int b, int a) {
+    if (w <= 0 || h <= 0) return;
+    if (r == 1 && g == 1 && b == 1) { r = 2; g = 2; b = 2; }
+    RECT rect = { x, y, x + w, y + h };
+    HBRUSH brush = GetBrushCached(r, g, b);
+    FillRect(memDC, &rect, brush);
+}
+
+void DrawRect(int x, int y, int w, int h, int r, int g, int b, int thickness) {
+    HPEN pen = GetPenCached(r, g, b, thickness);
+    HBRUSH brush = (HBRUSH)GetStockObject(NULL_BRUSH);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(memDC, brush);
+    Rectangle(memDC, x, y, x + w, y + h);
+    SelectObject(memDC, oldPen);
+    SelectObject(memDC, oldBrush);
+}
+
+void DrawLine(int x1, int y1, int x2, int y2, int r, int g, int b, int thickness) {
+    HPEN pen = GetPenCached(r, g, b, thickness);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    MoveToEx(memDC, x1, y1, NULL);
+    LineTo(memDC, x2, y2);
+    SelectObject(memDC, oldPen);
+}
+
+HFONT GetCachedFont(int size) {
+    static HFONT cache[32] = { 0 };
+    if (size < 6 || size >= 32) size = 12;
+    if (!cache[size]) {
+        cache[size] = CreateFontA(size, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY, DEFAULT_PITCH, "Segoe UI");
+    }
+    return cache[size];
+}
+
+void DrawText(int x, int y, const char* text, int r, int g, int b, int size) {
+    SetBkMode(memDC, TRANSPARENT);
+    SetTextColor(memDC, RGB(r, g, b));
+    HFONT font = GetCachedFont(size);
+    HFONT oldFont = (HFONT)SelectObject(memDC, font);
+    TextOutA(memDC, x, y, text, (int)strlen(text));
+    SelectObject(memDC, oldFont);
+}
+
+void DrawTextCenter(int cx, int y, const char* text, int r, int g, int b, int size) {
+    SetBkMode(memDC, TRANSPARENT);
+    SetTextColor(memDC, RGB(r, g, b));
+    HFONT font = GetCachedFont(size);
+    HFONT oldFont = (HFONT)SelectObject(memDC, font);
+    SIZE sz;
+    GetTextExtentPoint32A(memDC, text, (int)strlen(text), &sz);
+    TextOutA(memDC, cx - sz.cx / 2, y, text, (int)strlen(text));
+    SelectObject(memDC, oldFont);
+}
+
+void DrawCircle(int x, int y, int radius, int r, int g, int b) {
+    HPEN pen = GetPenCached(r, g, b, 2);
+    HBRUSH brush = GetBrushCached(r, g, b);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(memDC, brush);
+    Ellipse(memDC, x - radius, y - radius, x + radius, y + radius);
+    SelectObject(memDC, oldPen);
+    SelectObject(memDC, oldBrush);
+}
+
+void DrawCircleOutline(int x, int y, int radius, int r, int g, int b, int thickness) {
+    HPEN pen = GetPenCached(r, g, b, thickness);
+    HBRUSH brush = (HBRUSH)GetStockObject(NULL_BRUSH);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(memDC, brush);
+    Ellipse(memDC, x - radius, y - radius, x + radius, y + radius);
+    SelectObject(memDC, oldPen);
+    SelectObject(memDC, oldBrush);
+}
+
+void DrawFilledCircle(int x, int y, int radius, int r, int g, int b) {
+    HBRUSH brush = GetBrushCached(r, g, b);
+    HPEN pen = GetPenCached(r, g, b, 1);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(memDC, brush);
+    Ellipse(memDC, x - radius, y - radius, x + radius, y + radius);
+    SelectObject(memDC, oldPen);
+    SelectObject(memDC, oldBrush);
+}
+
+void DrawRoundedRect(int x, int y, int w, int h, int radius, int r, int g, int b) {
+    HBRUSH brush = GetBrushCached(r, g, b);
+    HPEN pen = GetPenCached(r, g, b, 1);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(memDC, brush);
+    RoundRect(memDC, x, y, x + w, y + h, radius, radius);
+    SelectObject(memDC, oldPen);
+    SelectObject(memDC, oldBrush);
+}
+
+void DrawRoundedRectOutline(int x, int y, int w, int h, int radius, int r, int g, int b, int thickness) {
+    HPEN pen = GetPenCached(r, g, b, thickness);
+    HBRUSH brush = (HBRUSH)GetStockObject(NULL_BRUSH);
+    HPEN oldPen = (HPEN)SelectObject(memDC, pen);
+    HBRUSH oldBrush = (HBRUSH)SelectObject(memDC, brush);
+    RoundRect(memDC, x, y, x + w, y + h, radius, radius);
+    SelectObject(memDC, oldPen);
+    SelectObject(memDC, oldBrush);
+}
+
+void DrawGradientHLine(int x, int y, int w, Color3 a, Color3 b) {
+    for (int i = 0; i < w; i += 2) {
+        float t = (float)i / w;
+        int r = (int)(a.r + (b.r - a.r) * t);
+        int g = (int)(a.g + (b.g - a.g) * t);
+        int bb = (int)(a.b + (b.b - a.b) * t);
+        DrawFilledRect(x + i, y, 2, 1, r, g, bb);
+    }
+}
+
+```
