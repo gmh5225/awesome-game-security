@@ -306,3 +306,4 @@
 - 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5036 files); checked wikilinks on all 14 overview pages and found 0 broken links.
 - 2026-12-23: Ingested description:hackermen0/vigil-anticheat, created vigil-anticheat entity, updated kernel-callbacks and byovd concepts
 - 2026-12-23: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5037 files); checked wikilinks on all 14 overview pages and found 0 broken links.
+- 2026-12-23: Ingested readme:categories, updated Cheat and DirectX metrics to 3425 and 76 across index.md, overviews, and concepts.
