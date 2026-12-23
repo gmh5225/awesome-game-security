@@ -1,4 +1,5 @@
 
+- 2026-12-23: Ingested description:cfitz3219/NeuralAlias-DLSS-DLAA-Neural-Rendering-for-any-DirectX-11-12-game, created neuralalias-dlss-dlaa-neural-rendering-for-any-directx-11-12-game entity, updated graphics-api overview, present-hook concept, and index
 - 2026-12-23: Linted wiki; verified all files on disk under overviews, concepts, and entities align perfectly with index.md, and validated all wikilinks on overview pages with zero broken references found
 - 2026-12-23: Ingested readme:categories, updated Cheat (3419), Anti-Cheat (1094), and DirectX (75) metrics across index.md, overviews, and concepts
 - 2026-12-23: Ingested description:Leeksov/ios-standoff2-research, created ios-standoff2-research entity, updated mobile-security overview, mobile-anti-cheat concept, and index
