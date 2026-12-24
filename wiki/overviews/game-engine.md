@@ -21,7 +21,8 @@ sources:
   - wiki/sources/descriptions/denoflionsx__Aura.md
   - wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md
   - wiki/sources/descriptions/PatrikScully__OpenSpidey.md
-updated: 2026-12-23
+  - wiki/sources/descriptions/antilogic1923__roblox-server-guard.md
+updated: 2026-12-24
 confidence: high
 ---
 
@@ -62,7 +63,7 @@ Engines often support plugins and extensions to enhance functionality, which can
 *   **Lumix Engine Plugins:** Extensions specifically for Lumix Engine.
 *   **Graphics Plugins:** For advanced rendering effects or integrations.
 *   **Input/Output Plugins:** For handling specialized hardware or peripherals.
-*   **Security Plugins:** Built-in or third-party tools for anti-cheat or DRM, such as server-authoritative Roblox Luau modules including [[simple-anticheat]] (source: wiki/sources/descriptions/mokshprogamerz2__simple-anticheat.md), [[volcano-ac]], and [[bloxdesk]].
+*   **Security Plugins:** Built-in or third-party tools for anti-cheat or DRM, such as server-authoritative Roblox Luau modules including [[simple-anticheat]] (source: wiki/sources/descriptions/mokshprogamerz2__simple-anticheat.md), [[roblox-server-guard]] (source: wiki/sources/descriptions/antilogic1923__roblox-server-guard.md), [[volcano-ac]], and [[bloxdesk]].
 
 ## Game Engine Detector
 Tools and techniques exist to identify the game engine used in a particular game, which can inform reverse engineering and security analysis efforts.

@@ -1,3 +1,4 @@
+- 2026-12-24: Ingested description:antilogic1923/roblox-server-guard, created roblox-server-guard entity, updated anti-cheat and game-engine overviews, and index.md
 - 2026-12-24: Completed routine LLM wiki lint pass. Verified 100% alignment of index.md with 14 overviews, 73 concepts, and 5046 entities on disk (found zero orphans or missing files). Spot-checked and verified all 364 wikilinks on overview pages with 0 broken references.
 - 2026-12-24: Completed routine LLM wiki lint pass. Verified 100% alignment of index.md with 14 overviews, 73 concepts, and 5046 entities on disk (found zero orphans or missing files). Spot-checked and verified all 364 wikilinks on overview pages with 0 broken references.
 - 2026-12-24: Ingested description:33dew/amber, created amber-replay entity, updated anti-cheat overview, and index.md
