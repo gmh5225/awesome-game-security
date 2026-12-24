@@ -8,7 +8,7 @@ sources:
   - wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md
   - wiki/sources/descriptions/UmmItKin__ELgo.md
   - wiki/sources/descriptions/maxk2799__vanillaclientmac.md
-updated: 2026-12-23
+updated: 2026-12-24
 confidence: high
 ---
 
@@ -20,7 +20,7 @@ Cheating in video games involves using unauthorized methods to gain an unfair ad
 *   **Low-Level Exploits:** Cheats leveraging kernel-level access, root privileges (Magisk, Xposed), or hardware-based attacks ([[dma | DMA]]). This includes techniques like [[some-tricks | Windows Ring0/Ring3]] manipulation.
 *   **In-Game Manipulations:** Methods like SpeedHack, aimbots, ESP (Extra Sensory Perception), and wallhacks that directly alter game logic or provide hidden information. For instance, [[elgo]] utilizes out-of-process memory reads and writes to implement automated trigger bots, bunny hopping, and radar hacks (source: wiki/sources/descriptions/UmmItKin__ELgo.md).
 *   **Reverse Engineering Tools:** Use of tools like Ghidra, Frida, and debuggers to analyze game binaries, understand their internal workings, and identify vulnerabilities for cheat development.
-*   **Obfuscation Bypasses:** Techniques to counter anti-cheat obfuscation methods such as Fix Themida (e.g., [[unlicense]], [[unpackthemida]], [[unthemidator]]), Fix VMP, and Fix OLLVM. This involves Dynamic Binary Instrumentation.
+*   **Obfuscation Bypasses:** Techniques to counter anti-cheat obfuscation methods such as Fix Themida (e.g., [[unlicense]], [[unpackthemida]], [[unthemidator]]), Fix VMP, and Fix OLLVM. This involves Dynamic Binary Instrumentation. On the hardening side, ports of OLLVM (Obfuscator-LLVM) such as `vertigo-z/ollvm` provide compile-time passes (bogus control flow, flattening, instructions substitution) up to LLVM 23 to secure binary integrity (source: https://github.com/vertigo-z/ollvm).
 *   **Emulation-Based Cheating:** Utilizing [[emulation | emulators]] to run games in controlled environments where cheating is easier to implement and harder to detect.
 *   **Network-Based Cheats:** [[game-network | Packet Sniffer & Filter]] and Packet Capture & Parse for manipulating game network traffic.
 *   **Loader and Injection Techniques:** Methods for injecting cheat code into running game processes, often abusing legitimate system functionalities. This includes Launcher Abuser techniques, as well as startup DLL proxying / hijacking (e.g., loading a graphical cheat menu via a custom `version.dll` proxy in [[valheim-mod-ru]]). (source: wiki/sources/descriptions/neoru-droid__valheim-mod-ru.md) It also includes Minecraft bytecode injection using SpongePowered Mixin inside custom Forge mod utility packages such as [[neoraven-b2.6-fixed-oldandroid]]. (source: wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md) It also includes dynamic runtime process attachment using the Java Attach API and ASM bytecode patching in-memory, such as with [[vanillaclientmac]]. (source: wiki/sources/descriptions/maxk2799__vanillaclientmac.md)
