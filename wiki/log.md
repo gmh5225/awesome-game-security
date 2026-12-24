@@ -1,3 +1,4 @@
+- 2026-12-24: Ingested description:Benyahya7/ai-cheat-engine, created ai-cheat-engine entity, updated game-hacking overview, ai concept, and index.md
 - 2026-12-24: Ingested readme:categories, updated Cheat metrics from 3433 to 3434 and Anti-Cheat from 1101 to 1102 across index.md, overviews, and concepts, reflecting the latest README category map.
 - 2026-12-24: Routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5054 files) with zero missing or dead links. Audited all 373 wikilinks on overview pages with zero broken references found.
 - 2026-12-24: Routine LLM wiki lint pass. Confirmed 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5054 files). Checked and validated all 373 wikilinks on overview pages with 0 broken references.

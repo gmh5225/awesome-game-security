@@ -74,7 +74,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Vanguard](concepts/vanguard.md)
 - [World-to-Screen](concepts/world-to-screen.md) — 3D view-matrix projection for ESP/aim FOV; client-state observation + graphics/composition defensive context
 - [Zygisk](concepts/zygisk.md) — Magisk zygote specialization hooks; early inject before Application.onCreate; standalone/ZygiskNext API loaders ([[rezygisk]], [[zygisk-next-next]], [[znnext]])
-- [AI](concepts/ai.md) — generative model pipelines (image-to-3D, sprite sheets), Model Context Protocol (MCP) server controls (Godot/Unreal), autonomous security research guardrails, disassembler assistants like [[ida-agent]], the offensive-agent upgrade kit [[artex-arsenal-kit]], and agent anti-cheat hook [[redhand]]
+- [AI](concepts/ai.md) — generative model pipelines (image-to-3D, sprite sheets), Model Context Protocol (MCP) server controls (Godot/Unreal), autonomous security research guardrails, disassembler assistants like [[ida-agent]], the offensive-agent upgrade kit [[artex-arsenal-kit]], agent anti-cheat hook [[redhand]], and local agent memory scanner [[ai-cheat-engine]]
 - [Compatibility Layer](concepts/compatibility-layer.md)
 - [Embedded Systems](concepts/embedded-systems.md)
 - [Firewall](concepts/firewall.md)
@@ -326,6 +326,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [AiDA](entities/aida.md) — AI-powered IDA 9.0+ assistant for C++ game RE (cheat / IDA Plugins)
 - [AICommand](entities/ai-command.md) — ChatGPT integration with Unity Editor (API key in UserSettings; Game Engine Plugins:Unity)
 - [AI-Aimbot](entities/ai-aimbot.md) — RootKit-Org YOLOv5 screen-capture aimbot (Conda; Fortnite/Rust custom models; detection sensitivity + aim tuning; cheat / Machine Learning YOLOv5)
+- [AI Cheat Engine](entities/ai-cheat-engine.md) — Windows Cheat Engine-style memory scanner and editor driven by a local AI agent; offline models, OCR window reading, AOB signatures, pointer scanning, hardware breakpoints, standalone trainers; Flutter/Dart + C++ Capstone; Benyahya7; Cheat / RE Tools
 - [AIMr](entities/aimr.md) — ai-aimbot Python YOLO screen-capture external aimbot (CustomTkinter CLI/GUI; bettercam; optional DirectML; triggerbot/recoil/silent aim; optional Arduino/KMBOX hardware input; cheat / Machine Learning YOLO)
 - [AI-FPS-b00m-h3adsh0t](entities/ai-fps-b00m-h3adsh0t.md) — AI-powered FPS aimbot (Python/C++; external screen capture + YOLO player detection + mouse aim; cheat / Neural Network; gmh5225)
 - [AI Game Trainer](entities/ai-game-trainer.md) — Hello-DaTang Windows local-first trainer console; Python HTTP + SQLite + browser UI; CE 7.x MCP Lua bridge; capture/persist `.CT` presets per game library; offline single-player; Codex + CE MCP
