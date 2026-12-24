@@ -1082,6 +1082,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/0liverFlow/CVE2PoC [Aggregate public PoCs/exploits for a CVE ID — GitHub, ExploitDB, Nuclei, Metasploit; CVSS/EPSS/CISA KEV; Docker labs, bug bounty write-ups, CVE↔CPE mapping; JSON/HTML reports]
 - https://github.com/Zierax/Grafana-Final-Scanner [Grafana scanner with public CVE checks, version fingerprinting, and config analysis for easier Grafana security testing]
 - https://github.com/mentebinaria/retoolkit [Reverse Engineer's Toolkit]
+- https://github.com/zer0condition/ReverseKit [Windows x64 dynamic reverse engineering toolkit featuring system call interception, debugger bypasses, thread suspension, and ImGui-based visual dashboard]
 - https://github.com/pjcampbe11/re-toolkit [Comprehensive reverse-engineering toolkit and local dashboard that leverages eBPF (ecapture) to trace plaintext TLS traffic and attribute connections back to function offsets under Ghidra/IDA.]
 - https://github.com/lilyco-42/rev-tools-setup [One-click Windows RE toolchain installer (Scoop) with Cheat Engine MCP setup and AI agent pitfalls guide]
 - https://github.com/thanhprty234/reverse-tools [Windows x64 RE toolkit and agent skill: LIEF/Capstone triage, fail-closed patch verify, PyGhidra, trace diffing, SLEIGH/Z3 MBA proofs, and VMP/Themida unpack pipelines]
