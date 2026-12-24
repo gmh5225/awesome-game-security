@@ -957,6 +957,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/cheat-engine/cheat-engine
 - https://github.com/L-Spiro/MhsX [64-bit from-scratch MHS successor: memory searcher/debugger with expression scans, regex/string search, floating-point studio, hex editor, and scripting]
 - https://github.com/NulledNah/cheat-engine-undetectable [Modified Cheat Engine with user-mode evasion, direct syscalls, and BYOVD kernel bridge for AC research]
+- https://github.com/benyahya7/ai-cheat-engine [Windows Cheat Engine–style memory scanner and editor driven by a local AI agent to search, narrow down, and freeze values]
 - https://github.com/VollRagm/ghostdebug [Windows x64 VEH-based stealth debugger (native DLL + .NET CLI) for targets with anti-debug checks]
 - https://github.com/Squalr/Squalr-Sharp [C# game memory editor with scanning, pointers, and assembly injection]
 - https://github.com/daveymcq/SimpleMemoryEditor [Portable Windows game memory scanner/editor in C with process attach, value scan, and freeze UI]
@@ -5175,6 +5176,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/djjrip/anti-cheat-sdk [Lightweight, user-space process scanning and active-window focus tracking SDK for Windows and macOS to verify game playtime and detect AFK fraud]
 - https://github.com/adelasia/obscura [An open-source DayZ anti-cheat mod that counters texture LOD-bias abuse by keeping an invisible fullscreen overlay that turns solid white if coarse mipmaps are selected.]
 - https://github.com/lostluben/mb_anticheat [An open-source Garry's Mod server-side anti-cheat with client-side evidence tools, screenshot capturing, file extraction, and server-side aim analysis.]
+- https://github.com/matinsanei/chernobyl-recall [Open-source Battle Royale modification structure for S.T.A.L.K.E.R. 2 with a dedicated server lag compensator, Agones-integrated control plane, and C++ Ring-0 anti-cheat kernel driver]
 - https://github.com/ardazgn/netguard [Static security scanner for FiveM Lua resources.]
 - https://github.com/EverVerity/AtlasAC [Zero-trace desktop anti-cheat scanner.]
 - https://github.com/EverVerity/AtlasAC-Mobile [On-device Android anti-cheat scanner.]
