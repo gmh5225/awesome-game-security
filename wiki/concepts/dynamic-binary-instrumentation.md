@@ -14,7 +14,8 @@ sources:
   - wiki/sources/descriptions/GlacierW__MBA.md
   - wiki/sources/descriptions/DynamoRIO__drmemory.md
   - wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md
-updated: 2026-12-10
+  - wiki/sources/descriptions/zer0condition__ReverseKit.md
+updated: 2026-12-24
 confidence: high
 ---
 
@@ -39,6 +40,7 @@ Offline **static binary rewriting** on Linux ELF via [[e9patch]] can insert jump
 | [[panda]] | Whole-system QEMU DBI |
 | [[glacierw-mba]] | QEMU Malware Behavior Analyzer; memory forensics, API tracing, behavioral monitoring (Windows/Linux guests) |
 | [[covcane]] | Experimental Windows x86-64 DBI; loader + runtime; Zydis + AsmJIT |
+| [[entities/reversekit | ReverseKit]] | Windows x86-64 dynamic reverse engineering toolkit and visual dashboard; instrumentation callbacks for system call interception, thread monitoring, heap audits, and dynamic hooking (source: wiki/sources/descriptions/zer0condition__ReverseKit.md) |
 | [[adbi]] | Android ARM/Thumb DBI; hijack injector + inline entry hooks; NDK sample instruments |
 
 Corpus frameworks: [[w1tn3ss]], [[smallworld]] (multi-emulator harness).

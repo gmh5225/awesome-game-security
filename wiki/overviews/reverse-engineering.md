@@ -41,7 +41,8 @@ sources:
   - wiki/sources/descriptions/RealThalesGit__JARONA.md
   - wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md
   - wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md
-updated: 2026-12-23
+  - wiki/sources/descriptions/zer0condition__ReverseKit.md
+updated: 2026-12-24
 confidence: medium
 ---
 # Reverse Engineering
@@ -101,6 +102,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   Fiddler: A web debugging proxy.
     *   [[entities/re-toolkit | RE Toolkit]]: A comprehensive dynamic-analysis suite and local dashboard that leverages kernel-level eBPF (`ecapture`) to record plaintext TLS traffic without installing certificates or proxies, tracing connections back to function offsets under Ghidra/IDA. (source: wiki/sources/descriptions/pjcampbe11__re-toolkit.md)
 *   **Frameworks/Plugins:**
+    *   [[entities/reversekit | ReverseKit]]: A comprehensive Windows x64 dynamic reverse engineering toolkit and visual dashboard developed in C++ and powered by ImGui. It integrates system call interception via instrumentation callbacks, thread creation tracking, heap allocation analysis, and network traffic monitoring. (source: wiki/sources/descriptions/zer0condition__ReverseKit.md)
     *   Frida: A dynamic instrumentation toolkit for developers, reverse-engineers, and security researchers.
     *   [[ret-sync]]: A synchronization toolset connecting live debuggers (WinDbg, GDB, LLDB, x64dbg) with major disassemblers (IDA Pro, Ghidra, Binary Ninja) to enable combined static and dynamic analysis. (source: wiki/sources/descriptions/bootleg__ret-sync.md)
     *   [[d810]]: A Python IDA Pro plugin for decompilation-time microcode deobfuscation, patched specifically for IDA Pro 9.5 compatibility by NonMirror. (source: wiki/sources/descriptions/NonMirror__d810.md)
