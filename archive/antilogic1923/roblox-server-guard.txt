@@ -1,0 +1,556 @@
+Project Path: arc_antilogic1923_roblox-server-guard_b_e7j7ir
+
+Source Tree:
+
+```txt
+arc_antilogic1923_roblox-server-guard_b_e7j7ir
+├── README.md
+└── ServerGuard.lua
+
+```
+
+`README.md`:
+
+```md
+# ServerGuard (Roblox Luau)
+
+A server-side defensive ModuleScript for movement anomaly signals and guarded `RemoteEvent` handlers. It is intentionally not an automatic ban system: detections are noisy evidence, and enforcement should be based on server-side game state and reviewable policy.
+
+## Install
+
+1. In Roblox Studio, create a **ModuleScript** named `ServerGuard` under `ServerScriptService` and replace its contents with `ServerGuard.lua`.
+2. Create a normal **Script** beside it, for example `ServerBootstrap`, and initialize the module:
+
+```lua
+local ServerGuard = require(script.Parent.ServerGuard)
+
+ServerGuard.Flagged:Connect(function(player, reason, score)
+	warn(("ServerGuard signal: %s (%s; score %.2f)"):format(player.Name, reason, score))
+	-- Apply your own server-side policy. Do not ban on a single heuristic.
+end)
+
+ServerGuard.Start({
+	MovementEnabled = true,
+	DefaultMaxSpeed = 24,
+	OnFlagged = function(player, reason, score)
+		-- Optional server-only callback for logging or escalation.
+	end,
+})
+```
+
+`Start` is explicit because a ModuleScript does not execute until something requires it. Do not put this module in `ReplicatedStorage` or require it from a `LocalScript`.
+
+## Guarding a RemoteEvent
+
+Register each event on the server and make the validator check both shape and game-specific authorization. The handler should derive currency, damage, ownership, and rewards from server state rather than accept client claims.
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PurchaseRequest = ReplicatedStorage.Remotes.PurchaseRequest
+
+ServerGuard.ProtectRemoteEvent(
+	PurchaseRequest,
+	"purchase",
+	function(player, itemId)
+		return type(itemId) == "string"
+			and #itemId <= 48
+			and ServerCatalog[itemId] ~= nil,
+		"unknown item"
+	end,
+	function(player, itemId)
+		local item = ServerCatalog[itemId]
+		-- Re-check balance, eligibility, and inventory capacity here on the server.
+		-- Charge and grant the item from server-owned state.
+	end
+)
+```
+
+The helper applies a per-player token bucket by event key, limits argument counts/string lengths, total table entries and nesting, then invokes a custom validator before the handler. It does not replace game-specific validation. A validly shaped request can still be unauthorized or economically abusive.
+
+## Movement tuning and teleports
+
+The module samples server-observed horizontal character displacement. This is a heuristic, not proof: network ownership, physics, slopes, knockback, vehicles, moving platforms, and game mechanics can produce unusual movement. Adjust limits for the experience; use grace windows around server-authorized teleports and movement upgrades:
+
+```lua
+ServerGuard.SetMovementLimit(player, 32) -- expected maximum horizontal speed, studs/second
+ServerGuard.GrantMovementGrace(player, 2) -- call immediately before/after a trusted teleport
+```
+
+Limits are per player and should be set from authoritative game state. `SetMovementLimit` does not set `Humanoid.WalkSpeed`; it configures the monitor's expectation. Exempt movement states (seated, platform-standing, anchored, or in grace) reset the sampling baseline so movement during an exempt interval is not compared against the next sample.
+
+## API
+
+- `Start(options)` starts player tracking and monitoring. Call once from a server `Script`.
+- `Stop()` disconnects monitoring, player connections, and guarded remote handlers; it clears per-player limits and grace state. If you start the module again, register protected remotes again after `Start`.
+- `ProtectRemoteEvent(remote, key, validator, handler)` returns the `RBXScriptConnection`.
+- `SetMovementLimit(player, studsPerSecond)` sets a per-player expected movement cap.
+- `GrantMovementGrace(player, durationSeconds?)` suppresses movement checks temporarily.
+- `Flag(player, reason, points?)` records a server-originated signal.
+- `Flagged` is a server-side `BindableEvent.Event`; listeners receive `(player, reason, score)`.
+
+Options are validated in `Start`; unknown options and invalid values error rather than silently fall back. The default score decays and is for signal aggregation only. No player is kicked or banned by default.
+
+## Security boundaries and references
+
+Roblox's security guidance emphasizes that the server is the authority, every client-triggered action must be validated and rate-limited on the server, and client-side checks are not a security boundary. Server-side detection should aggregate contextual signals and account for false positives. Network ownership affects who simulates physics; use server ownership selectively for critical unanchored assemblies where latency and gameplay permit, not as a blanket setting for every character part.
+
+Official references:
+
+- [Security tactics](https://create.roblox.com/docs/scripting/security/security-tactics)
+- [Server-side detection and consequencing](https://create.roblox.com/docs/scripting/security/server-side-detection)
+- [Network ownership](https://create.roblox.com/docs/scripting/security/network-ownership)
+- [Remote events and callbacks](https://create.roblox.com/docs/scripting/events/remote)
+
+These pages are the primary references for the design principles above. The module is a starting point, not a guarantee against cheating; keep purchases, combat, progression, and other valuable state server-authoritative.
+
+```
+
+`ServerGuard.lua`:
+
+```lua
+-- Server-only defensive primitives. Require from a Script in ServerScriptService.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Guard = {}
+
+local defaults = {
+	MovementEnabled = true,
+	SampleInterval = 0.25,
+	DefaultMaxSpeed = 24,
+	SpeedMultiplier = 1.6,
+	HorizontalSlack = 2,
+	ViolationSamples = 3,
+	GracePeriod = 1.25,
+	MovementFlagCooldown = 5,
+	ScoreDecayPerSecond = 0.1,
+	RemoteCapacity = 12,
+	RemoteRefillPerSecond = 6,
+	MaxRemoteArguments = 12,
+	MaxStringLength = 4096,
+	MaxTableEntries = 128,
+	MaxTableDepth = 4,
+	OnFlagged = nil,
+}
+
+local settingTypes = {
+	MovementEnabled = "boolean",
+	SampleInterval = "number",
+	DefaultMaxSpeed = "number",
+	SpeedMultiplier = "number",
+	HorizontalSlack = "number",
+	ViolationSamples = "number",
+	GracePeriod = "number",
+	MovementFlagCooldown = "number",
+	ScoreDecayPerSecond = "number",
+	RemoteCapacity = "number",
+	RemoteRefillPerSecond = "number",
+	MaxRemoteArguments = "number",
+	MaxStringLength = "number",
+	MaxTableEntries = "number",
+	MaxTableDepth = "number",
+	OnFlagged = "function",
+}
+
+local settings = defaults
+local records = {}
+local limits = {}
+local pendingGrace = {}
+local buckets = {}
+local remoteConnections = {}
+local running = false
+local heartbeatConnection
+local playerAddedConnection
+local playerRemovingConnection
+local flaggedSignal = Instance.new("BindableEvent")
+
+Guard.Flagged = flaggedSignal.Event
+
+local function isFiniteNumber(value)
+	return type(value) == "number"
+		and value == value
+		and value > -math.huge
+		and value < math.huge
+end
+
+local function validateOptions(options)
+	assert(options == nil or type(options) == "table", "options must be a table")
+	local merged = {}
+	for key, value in pairs(defaults) do
+		merged[key] = value
+	end
+
+	for key, value in pairs(options or {}) do
+		assert(defaults[key] ~= nil or key == "OnFlagged", "unknown ServerGuard option: " .. tostring(key))
+		assert(type(value) == settingTypes[key], "invalid type for ServerGuard option: " .. tostring(key))
+		if settingTypes[key] == "number" then
+			assert(isFiniteNumber(value), "ServerGuard numeric options must be finite")
+			if key == "ScoreDecayPerSecond" or key == "HorizontalSlack" then
+				assert(value >= 0, key .. " must be non-negative")
+			else
+				assert(value > 0, key .. " must be greater than zero")
+			end
+		end
+		merged[key] = value
+	end
+
+	for _, key in ipairs({
+		"ViolationSamples",
+		"MaxRemoteArguments",
+		"MaxStringLength",
+		"MaxTableEntries",
+		"MaxTableDepth",
+	}) do
+		assert(merged[key] % 1 == 0, key .. " must be an integer")
+	end
+
+	return merged
+end
+
+local function getRecord(player)
+	return records[player.UserId]
+end
+
+local function flag(player, reason, points)
+	if not player or player.Parent ~= Players then
+		return
+	end
+
+	local record = getRecord(player)
+	if not record then
+		return
+	end
+
+	record.score += points or 1
+	flaggedSignal:Fire(player, reason, record.score)
+
+	if settings.OnFlagged then
+		local ok, err = pcall(settings.OnFlagged, player, reason, record.score)
+		if not ok then
+			warn("[ServerGuard] OnFlagged callback failed: " .. tostring(err))
+		end
+	end
+end
+
+function Guard.Flag(player, reason, points)
+	assert(typeof(player) == "Instance" and player:IsA("Player"), "player must be a Player")
+	assert(type(reason) == "string" and #reason > 0, "reason must be a non-empty string")
+	assert(points == nil or (isFiniteNumber(points) and points > 0), "points must be a positive finite number")
+	flag(player, reason, points)
+end
+
+local function bindCharacter(player, character)
+	local record = getRecord(player)
+	if not record then
+		return
+	end
+
+	record.character = character
+	record.lastPosition = nil
+	record.lastSample = nil
+	record.violations = 0
+	record.graceUntil = pendingGrace[player.UserId] or (os.clock() + settings.GracePeriod)
+	pendingGrace[player.UserId] = nil
+end
+
+local function addPlayer(player)
+	if records[player.UserId] then
+		return
+	end
+
+	local record = {
+		score = 0,
+		lastDecay = os.clock(),
+		violations = 0,
+		lastMovementFlag = -math.huge,
+		graceUntil = pendingGrace[player.UserId] or (os.clock() + settings.GracePeriod),
+	}
+	records[player.UserId] = record
+	pendingGrace[player.UserId] = nil
+	record.characterConnection = player.CharacterAdded:Connect(function(character)
+		bindCharacter(player, character)
+	end)
+
+	if player.Character then
+		bindCharacter(player, player.Character)
+	end
+end
+
+local function removePlayer(player)
+	local record = records[player.UserId]
+	if record and record.characterConnection then
+		record.characterConnection:Disconnect()
+	end
+	records[player.UserId] = nil
+	limits[player.UserId] = nil
+	buckets[player.UserId] = nil
+	pendingGrace[player.UserId] = nil
+end
+
+local function getMovementCap(player)
+	return limits[player.UserId] or settings.DefaultMaxSpeed
+end
+
+local function sampleMovement(player, now)
+	local record = getRecord(player)
+	local character = record and record.character
+	if not character or player.Character ~= character then
+		return
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then
+		record.lastPosition = nil
+		record.lastSample = nil
+		record.violations = 0
+		return
+	end
+
+	local position = root.Position
+	local previousPosition = record.lastPosition
+	local previousSample = record.lastSample
+	record.lastPosition = position
+	record.lastSample = now
+
+	if humanoid.SeatPart or humanoid.PlatformStand or root.Anchored or now < record.graceUntil then
+		record.lastPosition = nil
+		record.lastSample = nil
+		record.violations = 0
+		return
+	end
+
+	if not previousPosition or not previousSample then
+		return
+	end
+
+	local elapsed = now - previousSample
+	if elapsed <= 0 then
+		return
+	end
+
+	local offset = position - previousPosition
+	local horizontalDistance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+	local allowedDistance = getMovementCap(player) * elapsed * settings.SpeedMultiplier
+		+ settings.HorizontalSlack
+
+	if horizontalDistance > allowedDistance then
+		record.violations += 1
+		if record.violations >= settings.ViolationSamples
+			and now - record.lastMovementFlag >= settings.MovementFlagCooldown
+		then
+			record.lastMovementFlag = now
+			record.violations = 0
+			flag(player, "sustained_excess_horizontal_movement", 1)
+		end
+	else
+		record.violations = math.max(0, record.violations - 1)
+	end
+end
+
+local function decayScores(now)
+	for _, record in pairs(records) do
+		local elapsed = now - record.lastDecay
+		record.score = math.max(0, record.score - elapsed * settings.ScoreDecayPerSecond)
+		record.lastDecay = now
+	end
+end
+
+local function startMonitoring()
+	local elapsed = 0
+	heartbeatConnection = RunService.Heartbeat:Connect(function(deltaTime)
+		if not running then
+			return
+		end
+
+		elapsed += deltaTime
+		if elapsed < settings.SampleInterval then
+			return
+		end
+		elapsed %= settings.SampleInterval
+
+		local now = os.clock()
+		decayScores(now)
+		if settings.MovementEnabled then
+			for _, player in ipairs(Players:GetPlayers()) do
+				sampleMovement(player, now)
+			end
+		end
+	end)
+end
+
+function Guard.Start(options)
+	assert(not running, "ServerGuard has already been started")
+	assert(RunService:IsServer(), "ServerGuard must only be started on the server")
+	settings = validateOptions(options)
+	running = true
+
+	playerAddedConnection = Players.PlayerAdded:Connect(addPlayer)
+	playerRemovingConnection = Players.PlayerRemoving:Connect(removePlayer)
+	for _, player in ipairs(Players:GetPlayers()) do
+		addPlayer(player)
+	end
+	startMonitoring()
+	return Guard
+end
+
+function Guard.Stop()
+	if not running then
+		return
+	end
+	running = false
+	if heartbeatConnection then
+		heartbeatConnection:Disconnect()
+		heartbeatConnection = nil
+	end
+	if playerAddedConnection then
+		playerAddedConnection:Disconnect()
+		playerAddedConnection = nil
+	end
+	if playerRemovingConnection then
+		playerRemovingConnection:Disconnect()
+		playerRemovingConnection = nil
+	end
+	for _, record in pairs(records) do
+		if record.characterConnection then
+			record.characterConnection:Disconnect()
+		end
+	end
+	for _, connection in ipairs(remoteConnections) do
+		connection:Disconnect()
+	end
+	table.clear(records)
+	table.clear(limits)
+	table.clear(pendingGrace)
+	table.clear(buckets)
+	table.clear(remoteConnections)
+end
+
+function Guard.SetMovementLimit(player, studsPerSecond)
+	assert(typeof(player) == "Instance" and player:IsA("Player"), "player must be a Player")
+	assert(isFiniteNumber(studsPerSecond) and studsPerSecond > 0, "speed limit must be positive and finite")
+	limits[player.UserId] = studsPerSecond
+end
+
+function Guard.GrantMovementGrace(player, duration)
+	assert(typeof(player) == "Instance" and player:IsA("Player"), "player must be a Player")
+	duration = duration or settings.GracePeriod
+	assert(isFiniteNumber(duration) and duration > 0, "grace duration must be positive and finite")
+	local untilTime = os.clock() + duration
+	pendingGrace[player.UserId] = untilTime
+	local record = getRecord(player)
+	if record then
+		record.graceUntil = untilTime
+		record.lastPosition = nil
+		record.lastSample = nil
+		record.violations = 0
+	end
+end
+
+local function payloadWithinLimits(value, depth, budget)
+	local valueType = typeof(value)
+	if valueType == "string" then
+		return #value <= settings.MaxStringLength
+	elseif valueType == "number" then
+		return isFiniteNumber(value) and math.abs(value) <= 1e9
+	elseif valueType ~= "table" then
+		return true
+	end
+
+	if depth > settings.MaxTableDepth or budget.active[value] then
+		return false
+	end
+	budget.active[value] = true
+
+	for key, item in pairs(value) do
+		budget.entries += 1
+		if budget.entries > settings.MaxTableEntries
+			or not payloadWithinLimits(key, depth + 1, budget)
+			or not payloadWithinLimits(item, depth + 1, budget)
+		then
+			budget.active[value] = nil
+			return false
+		end
+	end
+
+	budget.active[value] = nil
+	return true
+end
+
+local function consumeRemoteToken(player, key)
+	local userBuckets = buckets[player.UserId]
+	if not userBuckets then
+		userBuckets = {}
+		buckets[player.UserId] = userBuckets
+	end
+
+	local now = os.clock()
+	local bucket = userBuckets[key]
+	if not bucket then
+		bucket = { tokens = settings.RemoteCapacity, updatedAt = now }
+		userBuckets[key] = bucket
+	end
+	bucket.tokens = math.min(
+		settings.RemoteCapacity,
+		bucket.tokens + (now - bucket.updatedAt) * settings.RemoteRefillPerSecond
+	)
+	bucket.updatedAt = now
+	if bucket.tokens < 1 then
+		return false
+	end
+	bucket.tokens -= 1
+	return true
+end
+
+function Guard.ProtectRemoteEvent(remote, key, validator, handler)
+	assert(running, "call ServerGuard.Start before protecting remotes")
+	assert(typeof(remote) == "Instance" and remote:IsA("RemoteEvent"), "remote must be a RemoteEvent")
+	assert(type(key) == "string" and #key > 0, "key must be a non-empty string")
+	assert(type(validator) == "function", "validator must be a function")
+	assert(type(handler) == "function", "handler must be a function")
+
+	local connection = remote.OnServerEvent:Connect(function(player, ...)
+		if not running or not getRecord(player) then
+			return
+		end
+
+		if not consumeRemoteToken(player, key) then
+			flag(player, "remote_rate_limited:" .. key, 1)
+			return
+		end
+
+		local arguments = table.pack(...)
+		if arguments.n > settings.MaxRemoteArguments then
+			flag(player, "remote_too_many_arguments:" .. key, 1)
+			return
+		end
+		local payloadBudget = { entries = 0, active = {} }
+		for index = 1, arguments.n do
+			if not payloadWithinLimits(arguments[index], 1, payloadBudget) then
+				flag(player, "remote_payload_out_of_bounds:" .. key, 1)
+				return
+			end
+		end
+
+		local validCall, isValid, reason = pcall(validator, player, table.unpack(arguments, 1, arguments.n))
+		if not validCall then
+			warn("[ServerGuard] Validator failed for " .. key .. ": " .. tostring(isValid))
+			return
+		end
+		if isValid ~= true then
+			flag(player, "remote_invalid:" .. key .. ":" .. tostring(reason or "rejected"), 1)
+			return
+		end
+
+		local handled, err = pcall(handler, player, table.unpack(arguments, 1, arguments.n))
+		if not handled then
+			warn("[ServerGuard] Handler failed for " .. key .. ": " .. tostring(err))
+		end
+	end)
+	table.insert(remoteConnections, connection)
+	return connection
+end
+
+return Guard
+
+```
