@@ -28,7 +28,7 @@ sources:
   - wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md
   - wiki/sources/descriptions/ibuhs__StrayiOS.md
   - wiki/sources/descriptions/KG2G__vcop3-recomp.md
-updated: 2026-12-23
+updated: 2026-12-24
 confidence: medium
 ---
 

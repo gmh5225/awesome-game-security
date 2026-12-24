@@ -48,7 +48,7 @@ sources:
   - wiki/sources/descriptions/maxk2799__vanillaclientmac.md
   - wiki/sources/descriptions/3oFiz4__Ripple.md
   - wiki/sources/descriptions/SeniorCppDeveloper__Cs2CheatCppExternal.md
-updated: 2026-12-23
+updated: 2026-12-24
 confidence: high
 ---
 

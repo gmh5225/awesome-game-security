@@ -44,7 +44,7 @@ sources:
   - wiki/sources/descriptions/PowerAnyPotato__Auto-Android-App-Modding-Tool.md
   - wiki/sources/descriptions/CrackerCat__magisk_overlayfs.md
   - wiki/sources/descriptions/uday-g6__android-all-bypass.md
-updated: 2026-12-23
+updated: 2026-12-24
 confidence: high
 ---
 

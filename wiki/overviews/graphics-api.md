@@ -22,7 +22,7 @@ sources:
   - wiki/sources/descriptions/cfitz3219__NeuralAlias-DLSS-DLAA-Neural-Rendering-for-any-DirectX-11-12-game.md
   - wiki/sources/descriptions/Acles007__atole.md
   - wiki/sources/descriptions/Flann3l__ZeroHookHUD.md
-updated: 2026-12-23
+updated: 2026-12-24
 confidence: high
 ---
 
