@@ -5082,6 +5082,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/expend20/shifting-codes-python-port [Python port of Pluto, Polaris, riscy-business, and VMwhere LLVM obfuscation passes using llvm-nanobind, featuring a PyQt6 visualization UI.]
 - https://github.com/aftermathlabs/llvm-msvc [LLVM-MSVC compiler with MSVC-compatible syntax, Windows/Android kernel driver toolchains, and support for custom obfuscation passes]
 - https://github.com/luluovo1/Oboro [Prebuilt Android NDK LLVM 21 / OLLVM toolchain with FLA, BCF, indirection, and string/constant encryption for native .so hardening]
+- https://github.com/vertigo-z/ollvm [Port of OLLVM (Obfuscator-LLVM) plugin to LLVM 23, providing bogus control flow, flattening, basic block splitting, and instructions substitution passes to harden C/C++ binaries]
 - https://github.com/nkhmelni/Obscura [Hassle-free LLVM pass-plugin obfuscator for C/C++/ObjC/Swift]
 - https://github.com/atherr977/LLVM-Obfuscator [Multi-language LLVM 21 compile-time code obfuscation and IR analysis platform supporting C/C++ with a Next.js web workspace and Avalonia desktop interface]
 - https://github.com/jnastarot/furikuri
@@ -5199,6 +5200,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Fokend/sentinel-anticheat [Lightweight dependency-free server-side anti-cheat for Paper 1.21.4 covering combat, movement, and world checks with ping-aware grace-period validation.]
 - https://github.com/dtpsaa/SinusAC [AI-powered anti-cheat for Minecraft Java and Bedrock servers with ML-based Combat and Fly detection and a live web dashboard]
 - https://github.com/korpys667/FoxAC [An open-source AI-powered combat anti-cheat for Minecraft servers that analyzes mouse movements to detect killaura and aim assist.]
+- https://github.com/33dew/amber [A Minecraft Paper server replay plugin that records player movement, block updates, and inventory interactions to replay in a 3D browser viewer for detecting cheats such as x-ray, speed, and fly hacks]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
@@ -5528,6 +5530,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Shri-abi/anti-cheat-aimbot-reanalysis [Offline defensive reanalysis of published GAN-Aimbots ViZDoom recordings with VACNet-style shot-window scoring and device-group train/calibration splits]
 - https://github.com/essensha/cs2-anti-cheat-ml-research [CS2-framed ML research notebooks on synthetic telemetry: classifiers, calibration, concept drift, graph-based coordination, and production-style review-capacity simulations]
 - https://github.com/PanodManodee/AntiCheat-with-XGBoost [UE5 (Lyra) server-side cheat research: decode UDP pcaps, align ground-truth cheat labels, and train multi-label XGBoost detectors on sliding network windows]
+- https://github.com/lZXGl/pubg-cheater-detection [An end-to-end imbalanced binary classification pipeline and machine learning rule-based anomaly flagging system analyzing 4.45M PUBG match records to detect anomalous gameplay]
 - https://github.com/magicnothief/cs2-overwatch [Offline CS2 demo review pipeline with aim/behavior models, ray-cast visibility checks, calibrated suspicion scoring, and optional local LLM evidence summaries]
 - https://github.com/gjones01/NullCS [Offline CS2 demo (.dem) pipeline that extracts tick-level aim/visibility features and ranks players with evidence tables for human review—not automated bans]
 - https://github.com/AODOJUST/gomoku-anti-cheat-detector [Browser extension (Baishen) that replays gomoku.com and papergames.io games locally with Rapfi WASM to score AI-assistance suspicion via multi-engine move analysis and feature fingerprinting]
