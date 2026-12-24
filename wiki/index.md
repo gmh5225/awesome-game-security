@@ -86,7 +86,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Game Tools](concepts/game-tools.md) — hardware telemetry overlays, AI tactical coaching, zero-injection performance tuners, and resource scanning toolkits; [[left-usb-guard]] Raw Input mouse polling
 - [Image Codec](concepts/image-codec.md)
 - [Linux Kernel](concepts/linux-kernel.md) — core operating system components, kernel-level hardening (lockdown, LSM BPF, IOMMU translation), and platform trust verification such as [[tgos]] (measured boot and remote attestation), or [[fortnite-arch]] (automated Secure Boot, TPM 2.0, and Btrfs snapshots for Arch Linux gaming), or [[linux-injector]] (ptrace-less user-space mem injection via procfs), or [[kmem-toolkit]] (ARM64 GKI kernel-level memory debugger)
-- [Malware Analysis](concepts/malware-analysis.md)
+- [Malware Analysis](concepts/malware-analysis.md) — analyzing cheats, bots, and unauthorized modifications as malware; static/dynamic analysis, memory forensics, and decompilation; [[wabm]] IDA categorizer; [[pabeda1337__vmp-unpacker]] VMProtect unpacker; [[entities/malpedia-flossed-plugin | Malpedia Flossed Plugin]] string lookup; [[entities/baitguard | BaitGuard]] proactive Sysmon decoy defender
 - [Mathematics](concepts/mathematics.md)
 - [NeverC & NeverD](concepts/neverc-neverd.md)
 - [Some Tricks](concepts/some-tricks.md)
@@ -223,6 +223,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [BadScoutWatcher](entities/badscoutwatcher.md) — BepInEx client/host-side anti-cheat mod for PEAK (C# / Harmony runtime patching, movement validation, RPC shields, Steam ID scrambling; Amjad611; Open Source Anti Cheat System / Unity)
 - [bagbak](entities/bagbak.md) — iOS Frida app decrypt/dump to IPA CLI; Node.js/TypeScript; extensions and embedded frameworks; USB/remote jailbroken devices; deprecated; bagbak@5 needs Frida 17 (ChiChou; cheat / Frida)
 - [badlion-logger](entities/badlion-logger.md) — KiFilterFiberContext PoC kernel logger for AC driver observation (IAT hooks on image-load callbacks; VMProtect-virtualized target; C++; driver-level monitoring research)
+- [BaitGuard](entities/baitguard.md) — Open-source Windows bait-file antivirus and proactive defense tool for gamers that deploys decoy password lists, wallets, and browser profiles, using Microsoft Sysmon to detect and freeze info-stealers and ransomware. (socialtommy; Anti-Cheat / Malware Analysis)
 - [BaiZe](entities/baize.md) — Magisk/KernelSU/APatch graded cache, log, APK-residue, and deep junk cleanup (Kotlin/C; risk tiers, quarantine)
 - [bam-extension-table-hook](entities/bam-extension-table-hook.md) — BAM extension-table process-notify hook PoC (Dor00tkit; swaps `bam!BampCreateProcessCallback`; ntoskrnl offset lookup + notify-mask handling; AC/EDR callback bypass research)
 - [AmongShield](entities/among-shield.md) — AmongShieldServer; free Impostor-based Among Us community server AC (role-ESP decoy impostors, impossible-action/menu-advert kicks, post-round impostor summaries, host vision commands; PowerShell/HTML custom-region onboarding; vanilla PC/mobile without BepInEx; Open Source Anti Cheat System)
