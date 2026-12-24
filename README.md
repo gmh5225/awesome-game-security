@@ -5455,6 +5455,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/TheHive-Project/TheHive [EDR]
 - https://github.com/0xflux/Sanctum [Sanctum is an experimental proof-of-concept EDR, designed to detect modern malware techniques, above and beyond the capabilities of antivirus. Built in Rust]
 - https://github.com/wazuh/wazuh [XDR]
+- https://github.com/socialtommy/BaitGuard [Open-source Windows bait-file antivirus for gamers: freezes info-stealers (fake cheats, "free Robux" tools) that read decoy or real browser/Discord credentials, using Sysmon]
 - https://github.com/AlSch092/UltimateAntiCheat
 - https://github.com/JonathanBerkeley/Quack
 - [Source Engine serverside anti-cheat plugin. (CS:S, CS:GO, CS:P, TF2)](https://github.com/kanekikun420/NoCheatZ-3)
