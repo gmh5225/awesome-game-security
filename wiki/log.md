@@ -1,3 +1,4 @@
+- 2026-12-24: Ingested description:33dew/amber, created amber-replay entity, updated anti-cheat overview, and index.md
 - 2026-12-24: Ingested description:zer0condition/ReverseKit, created reversekit entity, updated reverse-engineering overview, dynamic-binary-instrumentation concept, and index.md
 - 2026-12-24: Completed routine LLM wiki lint pass. Verified 100% alignment of index.md with 14 overviews, 73 concepts, and 5042 entities on disk (found zero orphans or missing files). Spot-checked and verified all 360 wikilinks on overview pages with 0 broken references.
 - 2026-12-23: Completed comprehensive LLM Wiki lint pass. Verified 100% alignment of index.md with 14 overviews, 73 concepts, and 5042 entities on disk (zero orphans or missing files found). Audited all wikilinks across overview and concept pages with zero broken references.
