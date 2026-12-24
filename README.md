@@ -609,6 +609,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/IChooseYou/Reclass [MCP for Reclass]
 - https://github.com/ant4g0nist/lisa.py [MCP for LLDB]
 - https://github.com/droidrun/droidrun [MCP for Android]
+- https://github.com/LambdaTest/embody [MCP for real iOS/Android phones, emulators, macOS and Linux desktops]
 - https://github.com/un4ckn0wl3z/MemMCP [Cheat Engine-like but MCP]
 - https://github.com/Neverdecel/pcileech-memprocfs-mcp [Linux-native MCP server for PCILeech/MemProcFS DMA memory R/W, RE scanning, and UE/Unity SDK dumping]
 - https://github.com/rabbanyhmm/DnSpyMCP [MCP server for .NET assembly RE, IL2CPP/Unity dump analysis, cross-refs, and network patching (31 tools)]
