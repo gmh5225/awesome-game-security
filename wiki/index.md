@@ -1340,6 +1340,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [dlac](entities/dlac.md) — LaihoE CS:GO demo-analysis deep-learning anti-cheat (Python + Go parser; ONNX models; per-shot suspicious-aim prediction; CSV/terminal export; tunable confidence; replay-based behavioral detection research; Anti Cheat / Machine Learning)
 - [dlan](entities/dlan.md) — Talha-12462; decentralized and consensus-based anti-cheat and latency monitoring system using distributed peer edge nodes to detect teleportation, speed hacks, aimbots, macro abuse, god mode, and packet replay attacks (anti-cheat / game-network)
 - [disable-call-recording-bookrestore](entities/disable-call-recording-bookrestore.md) — iOS bl_sbx file-exploit tool to suppress call-recording notification sounds (system audio asset replace; cheat / iOS file explorer)
+- [disable-flag-secure-zygisk](entities/disable-flag-secure-zygisk.md) — standalone systemless Zygisk module disabling FLAG_SECURE system-wide on Android 12+ (LSPlant + Dobby; BhargavPalan; mobile-security)
 - [disable-threat-tracing](entities/disable-threat-tracing.md) — C ETW Testing / threat-tracing disable (AC stress-testing)
 - [disabling-hyper-v](entities/disabling-hyper-v.md) — Win10 Hyper-V / Device Guard / Credential Guard teardown guide (Microsoft hardware readiness tool → disable HVCI + VBS; gmh5225; Disable Hyper-V)
 - [DirectInput (adspro15)](entities/directinput.md) — kbd/mou class-service input injection (WDK driver + UM; bypass SendInput; game automation / AC input-path research)

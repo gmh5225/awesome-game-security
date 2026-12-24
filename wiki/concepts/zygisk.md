@@ -20,7 +20,8 @@ sources:
   - wiki/sources/descriptions/hex91__zygisk-gadget-stealth.md
   - wiki/sources/descriptions/stupidgiraffe__android-root-feed-bridge.md
   - wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md
-updated: 2026-12-14
+  - wiki/sources/descriptions/BhargavPalan__DisableFlagSecureZygisk.md
+updated: 2026-12-24
 confidence: medium
 ---
 
@@ -58,9 +59,10 @@ Modules compile as `.so` loaded by Magisk's Zygisk loader ([[magisk]] DenyList /
 - **Conflict management** — managed-instrumentation workflows may disable conflicting Zygisk modules, reboot for analysis, then restore (source: wiki/sources/skills/mobile-security.md).
 - **Module distribution** — curated MMRL catalog [[zamr]] indexes Zygisk runtimes, Zygisk Assistant, HMA-OSS Zygisk, and related root-hide/integrity modules for Magisk/KernelSU/APatch with hourly JSON manifest refresh. (source: wiki/sources/descriptions/zelect0r__zamr.md) Federated hub [[android-root-feed-bridge]] (RootAtlas) merges MMRL JSON, KernelSU Next manifests, and independent GitHub module repos into unified feeds with provenance reports and upstream-only download links. (source: wiki/sources/descriptions/stupidgiraffe__android-root-feed-bridge.md)
 - **Security-testing companion** — [[sentryprobe]] is a Kotlin-based companion app and custom Zygisk module for rooted Android that provides toggle switches for CA certificate injection, proxy routing, SSL pinning bypass, and root/hook detection evasion. It also features a memory-based DEX dumper and an automated attack-surface probe. (source: wiki/sources/descriptions/Abhi-Hackz__SentryProbe.md)
+- **Screen and restriction bypass** — [[disable-flag-secure-zygisk]] disables Android's `FLAG_SECURE` restrictions system-wide on Android 12+ using LSPlant and Dobby, allowing screenshot and screen-recording capability and preventing screenshot detection in the system server even for applications on the Zygisk DenyList or unmounted from root. (source: wiki/sources/descriptions/BhargavPalan__DisableFlagSecureZygisk.md)
 
 Pair with [[research-rigor]] when generalizing injection timing across OEM/Android versions.
 
 ## Related
 
-[[magisk]] · [[kernelsu]] · [[rezygisk]] · [[zygisk-on-kernelsu]] · [[zygisk-mod]] · [[zygisk-next-next]] · [[znnext]] · [[zygisk-magiskhide]] · [[nohello]] · [[magiskhide]] · [[frida]] · [[ksurusda]] · [[zygisk-gadget-stealth]] · [[integrated-kernel-module]] · [[il2cpp]] · [[zygisk-dump-dex]] · [[zygisk-imgui-menu]] · [[zygisk-imgui-mod-menu]] · [[zygisk-imgui-modmenu]] · [[zamr]] · [[android-root-feed-bridge]] · [[fox-magisk-module-manager]] · [[mobile-anti-cheat]] · [[overviews/mobile-security]] · [[overviews/game-hacking]] · [[sentryprobe]]
+[[magisk]] · [[kernelsu]] · [[rezygisk]] · [[zygisk-on-kernelsu]] · [[zygisk-mod]] · [[zygisk-next-next]] · [[znnext]] · [[zygisk-magiskhide]] · [[nohello]] · [[magiskhide]] · [[frida]] · [[ksurusda]] · [[zygisk-gadget-stealth]] · [[integrated-kernel-module]] · [[il2cpp]] · [[zygisk-dump-dex]] · [[zygisk-imgui-menu]] · [[zygisk-imgui-mod-menu]] · [[zygisk-imgui-modmenu]] · [[zamr]] · [[android-root-feed-bridge]] · [[fox-magisk-module-manager]] · [[mobile-anti-cheat]] · [[overviews/mobile-security]] · [[overviews/game-hacking]] · [[sentryprobe]] · [[disable-flag-secure-zygisk]]

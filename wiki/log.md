@@ -348,3 +348,5 @@
 - 2026-12-24: Ingested description:socialtommy/BaitGuard, created baitguard entity, updated anti-cheat overview, malware-analysis concept, and index.md
 - 2026-12-24: Ingested description:hax0r31337/vuln-driver-acfilter64, created vuln-driver-acfilter64 entity, updated byovd concept, windows-kernel overview, and index.md
 - 2026-12-24: Ingested description:LambdaTest/embody, created embody entity, updated game-development overview, ai concept, and index.md
+- 2026-12-24: Ingested description:BhargavPalan/DisableFlagSecureZygisk, created disable-flag-secure-zygisk entity, updated zygisk concept, mobile-security overview, and index.md
+- 2026-12-24: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5051 files) with 0 missing or dead links; audited and validated all cross-linked wikilinks on overview pages with 0 broken references found.
