@@ -1648,6 +1648,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ayoubvvch/sshserver-magisk [Magisk/KernelSU/APatch module with statically linked Dropbear SSH and SFTP for headless root shell access from boot]
 - https://github.com/j-hc/FlagSecurePatcher [Disable flag secure and screenshot listeners]
 - https://github.com/ShivamXD6/Simple-Flag-Secure [Standalone Magisk/KernelSU/APatch module that patches services.jar to disable FLAG_SECURE and block screenshot detection on Android 14+]
+- https://github.com/BhargavPalan/DisableFlagSecureZygisk [A standalone Zygisk module that disables FLAG_SECURE and blocks screenshot and screen-recording detection system-wide on Android 12+]
 - https://github.com/saadnahid7/smalipatcher_reborn [Magisk/KernelSU/APatch module that patches services.jar on-device for mock-location spoofing and secure-window screenshot bypass on Android 10–17]
 - https://github.com/Mods-Center/Apk-Protection-Patch [Magisk/KernelSU module that patches framework/services JARs so modified or unsigned APKs can run as system apps on Android 13+ OEM ROMs]
 - https://github.com/Mods-Center/Apk-Signature-Verification-Patch [Magisk/KernelSU module that disables system APK signature checks by patching framework and OEM service JARs (Android 16 / ColorOS supported)]
@@ -3830,6 +3831,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 > Game:Minecraft
 - [A minecraft server backend written in c++](https://github.com/gmh5225/minecpp)
 - https://github.com/AnarchDevelopment/aegledll [Internal Minecraft DX11 DLL client with ImGui overlay and MinHook hooks]
+- https://github.com/AnarchDevelopment/AzyreDll [A lightweight modular internal C++ client for Minecraft Bedrock Edition featuring a DirectX 11 overlay, immediate-mode ImGui interface, and integrated Luau scripting engine]
 - https://github.com/inpeacedTeams/phantom-client [Lunar Client 1.8.9 internal DLL with JNI/JVMTI, wglSwapBuffers OpenGL hook, and ImGui overlay modules]
 - https://github.com/liuyyx/nocturne-client [Cross-version Minecraft Java JVM attach injector and in-process agent (1.8.9–26.3) with mapping tables, LWJGL frame hooks, and OpenGL overlay modules]
 - https://github.com/hhhhhffd/_k0t1k-overlay [Cross-loader Minecraft Java in-game overlay via -javaagent: Byte Buddy LWJGL 2/3 hooks (OpenGL and Vulkan), no Minecraft class patches, 1.8 through 26.3+]
