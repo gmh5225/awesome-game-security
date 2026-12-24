@@ -12,7 +12,8 @@ sources:
   - wiki/sources/descriptions/mrexodia__driver_unpacking.md
   - wiki/sources/descriptions/5evenTeam__phalanx.md
   - wiki/sources/descriptions/VOLQUBIT__cheat-and-anti-cheat-example.md
-updated: 2026-12-23
+  - wiki/sources/descriptions/hax0r31337__vuln-driver-acfilter64.md
+updated: 2026-12-24
 confidence: high
 ---
 
@@ -28,7 +29,7 @@ Kernel-mode drivers run with the highest privilege level (Ring 0) and can access
 Modern Windows versions include several security features that impact game and anti-cheat development:
 *   **[[hvci]] (Hypervisor-Protected Code Integrity):** Uses virtualization-based security to protect kernel-mode processes and drivers from tampering.
 *   **[[patchguard]]**: Features like PatchGuard prevent unauthorized modification of critical kernel structures, complicating many kernel-mode hooking techniques.
-*   **Driver Signature Enforcement (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers.
+*   **Driver Signature Enforcement (DSE):** Requires all kernel-mode drivers to be digitally signed, preventing the loading of unsigned or malicious drivers. Under BYOVD (Bring Your Own Vulnerable Driver) threat models, signed drivers with known vulnerabilities are leveraged to bypass DSE or execute Ring 0 exploits. For example, NetEase game anti-cheat kernel driver **`AcFilter64.sys`** (CVE-2026-143825), analyzed in [[vuln-driver-acfilter64]], exposes powerful primitives such as arbitrary kernel read/write, handle manufacturing, and process termination (source: wiki/sources/descriptions/hax0r31337__vuln-driver-acfilter64.md).
 *   **CET (Control-flow Enforcement Technology):** Hardware-based protection against certain types of memory corruption attacks, including shadow stack protections.
 *   **TPM (Trusted Platform Module):** Hardware-based security for cryptographic keys and attestation. Educational reference suites such as [[cheat-and-anti-cheat-example]] (VOLQUBIT) demonstrate remote attestation pipelines utilizing vTPMs and Azure Attestation to verify boot state integrity, alongside Ring 0 kernel monitoring drivers. (source: wiki/sources/descriptions/VOLQUBIT__cheat-and-anti-cheat-example.md)
 *   **SEH (Structured Exception Handling):** A mechanism for handling hardware and software exceptions.
