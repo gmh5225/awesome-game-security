@@ -336,3 +336,4 @@
 - 2026-12-24: Ingested readme:categories, updated Cheat (3429), Anti-Cheat (1101), and Game Develop (224) metrics across index.md, compiled-wiki and resource-selection concepts, cheat/dma-attack overviews, and log.md.
 - 2026-12-24: Ingested description:socialtommy/BaitGuard, created baitguard entity, updated anti-cheat overview, malware-analysis concept, and index.md
 - 2026-12-24: Ingested description:hax0r31337/vuln-driver-acfilter64, created vuln-driver-acfilter64 entity, updated byovd concept, windows-kernel overview, and index.md
+- 2026-12-24: Ingested description:LambdaTest/embody, created embody entity, updated game-development overview, ai concept, and index.md
