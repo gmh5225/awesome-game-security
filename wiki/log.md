@@ -376,3 +376,4 @@
 - 2026-12-24: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5052 files); audited 371 wikilinks across all 14 overview pages and 3195 wikilinks across all 73 concept pages with 0 broken references found.
 - 2026-12-24: Ingested description:axtrough/giants-rt, created giants-rt entity, updated emulation overview, xbox concept, and index.md
 - 2026-12-24: Routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5054 files) with zero missing or dead links. Checked 373 wikilinks on overview pages with zero broken references found.
+- 2026-12-24: Ingested description:matinsanei/Chernobyl-Recall, created chernobyl-recall entity, removed obsolete duplicate chornobyl-recall, updated anti-cheat and game-engine overviews, and index.md
