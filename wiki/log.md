@@ -328,3 +328,4 @@
 - 2026-12-24: Ingested readme:categories, updated Anti-Cheat metric to 1100 across index.md, overviews, and concepts, and refreshed major README categories (Anti-Cheat, Cheat, Control Flow Flattening) for vertigo-z/ollvm, 33dew/amber, and lZXGl/pubg-cheater-detection.
 - 2026-12-24: Ingested readme:categories, refreshed major README category overviews and concepts, and updated Cheat metrics from 3426 to 3427 across overviews, concepts, and index.md.
 - 2026-12-24: Ingested description:vertigo-z/ollvm, created ollvm entity, updated control-flow-flattening concept, cheat overview, and index.md
+- 2026-12-24: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5046 files); checked wikilinks on all 14 overview pages and found 0 broken links.
