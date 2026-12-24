@@ -76,7 +76,8 @@ sources:
   - wiki/sources/descriptions/28errors__tick64.md
   - wiki/sources/descriptions/linn0x__vac-pro.md
   - wiki/sources/descriptions/uzi4you1__Autochess.md
-updated: 2026-12-22
+  - wiki/sources/descriptions/lZXGl__pubg-cheater-detection.md
+updated: 2026-12-24
 confidence: medium
 ---
 
@@ -142,6 +143,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[ban-hammer]] — AadityaPokhriyal CS2 behavioural ML cheat detector from match stats (Python/Jupyter; Parquet tick + JSON event logs; K/D, headshot rate, speed, accuracy penalties, contextual kill ratios; sklearn/XGBoost with group-aware validation and threshold tuning; serialized models on held-out matches; statistics-first aimbot/spinbot research without client hooks; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/AadityaPokhriyal__Ban-Hammer.md)
 - [[pubg-bigdata-analytics]] — ahuhu789 PUBG big-data pipeline (PySpark cleanse + Spark SQL match analytics, MLlib K-Means + game-physics rule flags, Parquet → Cassandra, Streamlit ranked alerts; offline/server-side batch research; Anti Cheat / batch ML) (source: wiki/sources/descriptions/ahuhu789__pubg-bigdata-analytics.md)
 - [[pubg-match-pipeline]] — eysang-blip PUBG official match API → SQLite pipeline (Python; rate-limit-aware JSON ingest; nine-check quality gate; SQL z-score/headshot outlier ranking for manual review; public match summaries only; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/eysang-blip__pubg-match-pipeline.md)
+- [[pubg-cheater-detection]] — lZXGl PUBG end-to-end ML & rule-based pipeline (XGBoost/LightGBM/Decision Trees/Random Forests + fifteen domain rule checks; TreeSHAP feature explanation; dark-themed FastAPI web UI for single-player scanning and bulk CSV triage; game security analyst/triage target; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/lZXGl__pubg-cheater-detection.md)
 - [[aegis-ac-fps]] — phugiadang12 multiplayer-FPS server stack (Python FastAPI JSONL/UDP collector → SQLite; explainable turn/hit/headshot-rate rules + honeypot simulators; Claude SOC analyst case triage before delayed ban waves; React ops dashboard; no client driver or memory reads; Anti Cheat / Open Source Anti Cheat System) (source: wiki/sources/descriptions/phugiadang12__aegis-ac.md)
 - [[deepaimdetector]] — 87andrewh SourceTV demo LSTM prototype (Go demo parser → view-angle delta + crosshair-to-target angular features around attack events; Python notebooks; classifies legit-aimbot-assisted gunfights; research experiment; Anti Cheat / Deep Learning) (source: wiki/sources/descriptions/87andrewh__DeepAimDetector.md)
 - [[yaacs-anticheat]] — oykuoner CS2 demo pitch/yaw telemetry research pipeline (Python; demoparser2 HLTV parsing; 100-tick spatiotemporal features from Fitts' Law + Minimum Jerk Model; heuristic rule engine vs Random Forest; synthetic + real datasets for honest/pro/aimbot/humanised-evasion profiles; privacy-preserving server-side aimbot detection without client memory probes; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/oykuoner__YAACS-AntiCheat.md)
