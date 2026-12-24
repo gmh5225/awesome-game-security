@@ -48,6 +48,7 @@ sources:
   - wiki/sources/descriptions/maxk2799__vanillaclientmac.md
   - wiki/sources/descriptions/3oFiz4__Ripple.md
   - wiki/sources/descriptions/SeniorCppDeveloper__Cs2CheatCppExternal.md
+  - wiki/sources/descriptions/AnarchDevelopment__AzyreDll.md
 updated: 2026-12-24
 confidence: high
 ---
@@ -99,6 +100,7 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **One-click Trainer**: An open-source, engine-level Windows game trainer maker that automatically identifies a single-player game's engine (Unity, Unreal, Godot, GameMaker) to auto-generate cheats, supporting process injection, custom native bridges, and Cheat Engine table imports with built-in multiplayer anti-cheat safety checks. [[entities/one-click-trainer]] (source: wiki/sources/descriptions/Cheesedigg__one-click-trainer.md)
 *   **Trainer Lab**: An open-source Windows game trainer and memory editor built with Rust, Tauri, TypeScript, and React that performs external memory operations (scans, pointer chains, AOB scans, freezing) without administrator privileges, integrating platform checks (Steam, Epic, GOG) to avoid anti-cheat attach. [[entities/trainer-lab]] (source: wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md)
 *   **NeoRaven B2.6 Fixed OldAndroid**: A custom Minecraft 1.8.9 Forge utility mod and cheat client using SpongePowered Mixin bytecode injection and featuring combat, movement, rendering modules, a Lua scripting engine, and ViaVersion compatibility. [[entities/neoraven-b2.6-fixed-oldandroid]] (source: wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md)
+*   **AzyreDll**: An internal C++ custom client and cheat SDK for Minecraft Bedrock Edition on Windows 10/11 featuring a DirectX 11 overlay via Dear ImGui, vtable hooking via MinHook, and integrated Luau scripting. [[entities/azyredll]] (source: wiki/sources/descriptions/AnarchDevelopment__AzyreDll.md)
 
 ## Educational Resources and Guides
 Comprehensive tutorials, structured curricula, and guides that teach game-hacking theory, assembly language, debugging, and cheat development from the ground up:

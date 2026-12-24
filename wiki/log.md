@@ -350,3 +350,4 @@
 - 2026-12-24: Ingested description:LambdaTest/embody, created embody entity, updated game-development overview, ai concept, and index.md
 - 2026-12-24: Ingested description:BhargavPalan/DisableFlagSecureZygisk, created disable-flag-secure-zygisk entity, updated zygisk concept, mobile-security overview, and index.md
 - 2026-12-24: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5051 files) with 0 missing or dead links; audited and validated all cross-linked wikilinks on overview pages with 0 broken references found.
+- 2026-12-24: Ingested description:AnarchDevelopment/AzyreDll, created azyredll entity, updated present-hook concept, game-hacking overview, and index.md
