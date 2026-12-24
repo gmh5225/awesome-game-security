@@ -1115,6 +1115,8 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/AngeloAscheri/mario-tennis-fever-recomp [Static recompilation of Mario Tennis Fever (Nintendo Switch 2) into a native PC program, showcasing advanced binary translation and reverse-engineering techniques]
 - https://github.com/ElGuslml/GHWoR-Ultimate-Edition [Xbox 360 Guitar Hero: Warriors of Rock static recompilation to native PC using ReXGlue, with custom Vulkan renderer support up to 240 FPS, achievements, and local DLC loading.]
 - https://github.com/KG2G/vcop3-recomp [Static recompilation of Virtua Cop 3 (Sega Chihiro arcade) to native Windows and Linux]
+- https://github.com/axtrough/giants-rt [Unofficial native PC port and static recompilation of Skylanders Giants (Xbox 360) with a new raytraced DirectX 12 renderer, advanced binary translation, and performance tuning.]
+- https://github.com/mattiasribera/WarriorsReborn [Native PC port and static recompilation of The Warriors (Xbox 2005) featuring a Vulkan renderer, 60 FPS support, modern lighting, and launcher integration.]
 - https://github.com/ironsniper1/izzys-quest-decomp [Source-level Win16 decompilation of Izzy's Quest for Olympic Gold into portable C99 with Windows 10/11 port, script toolchain, and regression tests—BYO game assets]
 - https://github.com/imjustadudegamer/Provenance-Elite-Force-II-decomp-Android-linux [Unofficial Android/Linux port of Star Trek: Voyager — Elite Force II (de-MOHAAd id Tech 3, GLES 3.2/Vulkan); no game data]
 - https://github.com/idontwannabe520/X-B-HD-android-port [An unofficial static recompilation port of X-Blades HD to 64-bit Android with x86-to-ARM lifting tools, regcache optimizations, and dxvk-native Vulkan patches.]
