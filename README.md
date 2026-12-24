@@ -4704,6 +4704,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/aa31728286-source/Roblox-AntiCheat-Research [Roblox server-first defensive framework with research and vulnerability reports covering flight, noclip, remote event validation, and aim observation]
 - https://github.com/Code-Leafy/Roblox-MCP [Attach your AI client to live Roblox executors using Model Context Protocol to decompile scripts, inspect remotes, and serialize game states with 99.9% bytecode recovery.]
 - https://github.com/3oFiz4/Ripple [A Rust-based terminal user interface executor and reverse-engineering experiment for Roblox, supporting up to 85% UNC functions.]
+- https://github.com/antilogic1923/roblox-server-guard [Server-side Roblox Luau anti-cheat primitives for movement anomaly detection, rate-limiting, and RemoteEvent validation.]
 
 ## Anti Cheat
 > Guide
