@@ -4085,6 +4085,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/ianveig29/cs2-internals [Educational CS2/Source 2 internals guide covering schemas, offsets, entities, networking, Panorama, and verification labs]
 - https://github.com/ianveig29/OverlayAI [External CS2 overlay in C++/DirectX 11 with ESP, aimbot, radar, and inventory/Panorama bridge via cs2-dumper offsets]
 - https://github.com/Read1dno/vesta [Open-source external CS2 cheat in C++23 with DX11 overlay ESP/chams, aim/trigger tools, grenade helper, Lua API, and optional Web Radar]
+- https://github.com/hypnotized1337/Cs2_Walkbot_Pasta [An external Counter-Strike 2 (CS2) cheat featuring DirectX 11 ESP, chams, aimbot, triggerbot, and enhanced walkbot automation.]
 - https://github.com/SeniorCppDeveloper/Cs2CheatCppExternal [External C++ cheat codebase for Counter-Strike 2 featuring ESP, aimbot, and an overlay menu interface]
 - https://github.com/imnotdatguy/csgo2-cheat
 - https://github.com/papstuc/counterstrike2
