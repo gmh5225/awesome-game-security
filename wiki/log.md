@@ -1,3 +1,4 @@
+- 2026-12-25: Routine LLM wiki lint audit. Audited all 14 overviews, 73 concepts, and 5061 entities on disk, confirming 100% case-sensitive alignment with index.md. Verified all 383 cross-linked wikilinks on overview pages with zero broken references.
 - 2026-12-25: Completed routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5061 files). Confirmed zero missing or dead links, and verified all 383 wikilinks on overview pages with zero broken references.
 - 2026-12-25: Ingested description:nixoslinuxb/rusthud, created rusthud entity, updated graphics-api overview, present-hook concept, and index.md
 - 2026-12-25: Ingested readme:categories, refreshed overviews mapping to major README sections (anti-cheat, game-development, game-engine, game-network, mobile-security, windows-kernel, README-categories), and lightly updated index.md.
