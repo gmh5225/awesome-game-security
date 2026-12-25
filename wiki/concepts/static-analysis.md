@@ -11,7 +11,8 @@ sources:
   - wiki/sources/descriptions/lab313ru__ida_leftovers.md
   - wiki/sources/descriptions/LordeTyrael__PokeXGamesAntiCheatAnalysis.md
   - wiki/sources/descriptions/WeekAhrin__traceql.md
-updated: 2026-12-20
+  - wiki/sources/descriptions/mahmoudimus__ida-themr.md
+updated: 2026-12-25
 confidence: medium
 ---
 # Static Analysis
@@ -27,5 +28,6 @@ Static analysis is a method of computer program debugging that is done by examin
 - [[ida-rtti]] is an IDA Pro plugin that reconstructs C++ classes from RTTI for MSVC and Itanium ABIs, identifying class hierarchies and virtual tables. (source: wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md)
 - [[flirt-loader]] is a Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
 - [[ida-leftovers]] is an IDAPython plugin for IDA Pro 9.5+ that helps reverse engineers and ROM hackers identify unreferenced functions, unreferenced data, loose instructions, and code with no execution path in binary databases. (source: wiki/sources/descriptions/lab313ru__ida_leftovers.md)
+- [[entities/ida-themr|ida-themr]] is a pure Python toolkit and plugin for IDA Pro designed to simplify creating, maintaining, and applying custom color themes (e.g., porting VS Code themes). (source: wiki/sources/descriptions/mahmoudimus__ida-themr.md)
 - [[pokexgames-anticheat-analysis]] is a client-side security audit and anti-cheat analysis of the PokeXGames OTClient-based PokeTibia binary, featuring a static analysis report examining the client's lack of anti-debugging, timing traps, or binary integrity mechanisms. (source: wiki/sources/descriptions/LordeTyrael__PokeXGamesAntiCheatAnalysis.md)
 - [[traceql]] is a static, LLVM IR, and runtime profiling framework that automates CPU and GPU zone instrumentation while scoring C++ codebases against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)

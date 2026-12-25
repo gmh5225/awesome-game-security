@@ -2500,6 +2500,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [ida-teams-docker](entities/ida-teams-docker.md) — Docker Compose self-hosted IDA Pro Teams Hexvault + Lumina servers; MySQL backend; TLS volumes; license validation and schema init (ioncodes; Cheat / RE Tools)
 - [ida-ttd](entities/ida-ttd.md) — HullaBrian IDA Pro 9.5 TTD plugin—`.run` (TTD Replay SDK) + Sogen `.sogttd` debugger sessions, reverse stepping, trace queries, decoded API logging, coverage/heatmap (Cheat / RE Tools)
 - [IdaThemer](entities/ida-themer.md) — VS Code theme JSON → IDA Pro color theme converter (Long Night/Celestial base; cheat / IDA themes; gmh5225)
+- [ida-themr](entities/ida-themr.md) — pure Python IDA Pro theme toolkit and plugin for porting VS Code themes and resolving CSS variables (mahmoudimus/ida-themr)
 - [ida-unity-pdb-downloader](entities/ida-unity-pdb-downloader.md) — IDA Pro plugin: download PDB symbols from Unity symbol server (C++; automates matching debug-symbol retrieval; game/Unity RE; cheat / IDA Plugins; SamuelTulach)
 - [ida-vtable-explorer](entities/ida-vtable-explorer.md) — IDA Pro 9.x C++ plugin: GCC/MSVC vtable detection, class extraction, virtual-function index/offset annotation, RTTI inheritance analysis, override comparison, hierarchy visualization (K4ryuu; cheat / IDA Plugins)
 - [ida-vtable-tools](entities/ida-vtable-tools.md) — IDA 9.X vtable ops: `.hpp` skeleton / rename / `this` type / slot index (Python; IDA Plugins)

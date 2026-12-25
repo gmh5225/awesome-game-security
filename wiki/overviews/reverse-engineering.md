@@ -42,7 +42,8 @@ sources:
   - wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md
   - wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md
   - wiki/sources/descriptions/zer0condition__ReverseKit.md
-updated: 2026-12-24
+  - wiki/sources/descriptions/mahmoudimus__ida-themr.md
+updated: 2026-12-25
 confidence: medium
 ---
 # Reverse Engineering
@@ -110,6 +111,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[function-string-associate]]: A disassembler-agnostic Binary Ninja and IDA Pro plugin in Rust to automate the association of direct and indirect string references with functions via code comments. (source: wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md)
     *   [[flirt-loader]]: A Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
     *   [[ida-leftovers]]: An IDAPython plugin for IDA Pro 9.5+ designed to identify unreferenced functions, unreferenced data, loose instructions, and code with no execution path in binary databases for retro game reverse engineering. (source: wiki/sources/descriptions/lab313ru__ida_leftovers.md)
+    *   [[entities/ida-themr|ida-themr]]: A pure Python toolkit and plugin for IDA Pro designed to simplify creating, maintaining, and applying custom color themes (e.g., porting VS Code themes). (source: wiki/sources/descriptions/mahmoudimus__ida-themr.md)
     *   [[ida-codedump]]: An IDA Pro and Hex-Rays plugin and headless CLI tool to export decompiled functions, types, call graphs, and argument provenance tracking, enabling analysis porting across database builds. (source: wiki/sources/descriptions/19h__ida-codedump.md)
     *   [[ida-agent]]: A dockable chat window plugin for the IDA Pro disassembler that integrates an interactive AI agent powered by Pydantic AI with database control tools for automated binary analysis. (source: wiki/sources/descriptions/jamilahmed2__ida-agent.md)
     *   [[ph4ntom-ida-bridge]]: An autonomous AI and Model Context Protocol (MCP) control layer plugin and REST API for IDA Pro 9.x, integrating 138 tools for agentic decompilation, microcode access, patching, and live debugging. (source: wiki/sources/descriptions/ph4ntom-rev__ph4ntom-ida-bridge.md)
