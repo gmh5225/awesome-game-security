@@ -2858,7 +2858,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [kpa-root](entities/kpa-root.md) — Windows host toolkit for KONKR Pocket Advance gaming handheld: bootloader unlock, Magisk 30.7 + Zygisk root, stock restore; bundled ADB/Fastboot; GT78-VN SHA-256/A/B-slot safeguards; optional Play Integrity Fork/Shamiko (tbc0309; Cheat / Android Root)
 - [KPM-MemReader](entities/kpm-memreader.md) — KernelPatch/APatch KPM cross-process memory read via ioctl hook (C/C++; libtersafe; cheat / Android kernel driver)
 - [kptnhook](entities/kptnhook.md) — system-wide KM DLL inject + function hook (every process; cheat / injection:windows)
-- [krishna3163/best-root-apps-for-android](entities/best-root-apps-for-android.md) — A curated, comprehensive directory and auto-updating catalog of root applications, Magisk, KernelSU, APatch, and LSPosed modules, and Shizuku-compatible tools. (krishna3163)
 - [krnl-gdi-render](entities/krnl-gdi-render.md) — KM GDI overlay framework (WDK; GDI hooks + sigscan; Dxgkrnl + GDI)
 - [KRY Identity Shield](entities/kry-identity-shield.md) — user-mode hardware identity, anti-spoofing, and anti-abuse SDK for Windows x64 using silicon timing, clock drift, and an eight-model neural network ensemble (AlbertCodex; Anti Cheat / HWID)
 - [KSOCKET](entities/ksocket.md) — kernel WSK BSD-socket lib (TCP/UDP from ring 0; no UM)
@@ -5192,7 +5191,6 @@ Compiled knowledge catalog for awesome-game-security.
 - [Zygisk_mod](entities/zygisk-mod.md) — standalone Zygisk runtime interface (Kotlin + native); KernelSU/APatch/Magisk; alternative module-loading path when built-in or closed Zygisk stacks unavailable (Admirepowered; Standalone implementation of Zygisk)
 - [ZyGuard](entities/zyguard.md) — Windows client-side Minecraft JVMTI anti-cheat scanner for memory, thread, constant-pool, class-loader, injected native code, process hooks, and mouse-button macro timing (PotFasterFiji; Anti Cheat / game:minecraft)
 - [ZyvenAntiCheat](entities/zyven-anticheat.md) — Paper/Bukkit 1.21 server-side AC plugin (Java/Maven; movement/combat/mining/vehicle/utility checks; violation levels; line-of-sight hiding, decoy entities, client-only bait blocks vs ESP/freecam; orglatis-a11y; Anti Cheat / game:minecraft)
-- [iOS Standoff 2 Research](entities/ios-standoff2-research.md)
 - [SPECTRA](entities/spectra.md) — Armatura-Create/spectra; an open-source, portable Windows player-check client and system scanner designed for Counter-Strike 2 player verification on-demand, with prefetch/registry/event-log forensics, a declarative rules engine, and secure report uploads (Anti Cheat)
 ## Sources
 
