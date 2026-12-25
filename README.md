@@ -875,6 +875,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jbro129/android-modding [A collection of repositories related to Android game modding]
 - https://github.com/liuyiyi0219-arch/unity-apk-reverse [40-chapter hands-on Unity mobile APK reverse-engineering course covering IL2CPP, Lua, DEX, Frida, and asset extraction with runnable demos and auto-graded labs]
 - https://github.com/Kevin6giao/pvz2cthd-reverse [Android game reverse engineering notes and tooling for Plants vs. Zombies 2, covering save decryption (Rijndael-192/RTON), ARM32 PIE cross-reference scanning, ARM32 PLT patching, and native Zig hook implementations.]
+- https://github.com/overkazaf/reverse_engineering [Reverse engineering cookbooks covering binary analysis, Frida hooks, deobfuscation (VMP, OLLVM), Android security, and CTF challenges.]
 - https://github.com/kovidomi/game-reversing
 - https://github.com/Vieuxnorris/farcry-6-hack [Offline Far Cry 6 RE learning project: in-process C++ DLL with aimbot, skeleton ESP, D2D overlay, fc6probe scanner, and Python tooling over game systems (Havok, aim-assist targets)]
 - https://github.com/xxchaosxx210/SplinterCellTrainer [C#/WPF Windows trainer for Tom Clancy's Splinter Cell (Steam build 252083) with ESP overlay, god-mode flags, and movement/detection tweaks via a 32-bit game helper]
@@ -4729,6 +4730,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/gmh5225/WeirdAntiCheatIdeas
 - https://github.com/xhscfq/anti-cheat-research-index [Structured research index covering anti-cheat architecture, Windows kernel security, VT-x/EPT virtualization, graphics integrity, and reverse engineering references]
 - https://github.com/randheimer/anticheat-mechanisms-explained [Chaptered reverse-engineering write-ups on BattlEye and EasyAntiCheat kernel drivers (architecture, HWID telemetry, integrity checks, and comparisons)]
+- https://github.com/WeebXDchi/ocean-anticheat-reversal [Clean-room functional replica and offline static-analysis notes for Ocean Anti-Cheat, covering VMProtect unpacking, Go symbol recovery, Lua engine sandboxing, and forensic scanning.]
 - https://github.com/VOLQUBIT/cheat-and-anti-cheat-example [Technical repository showcasing modern cheat and anti-cheat implementation examples, containing game, hypervisor, kernel driver, UEFI, and userland code.]
 - https://github.com/ANTI-CHEAT-OBSERVATORY/ANTI-CHEAT-OBSERVATORY.github.io [Version-scoped, source-backed anti-cheat catalog (Astro/TypeScript) with scoped claims, evidence origins, dispute handling, and static GitHub Pages export]
 - https://github.com/thexin7/kernel-cve-analysis [Defensive write-ups on publicly disclosed Windows kernel CVEs from an anti-cheat/EDR telemetry and mitigation perspective]
@@ -4974,6 +4976,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/nelj14/pe-unpack-dumper [Unified native C PE unpacker for Themida/WinLicense 3.x, VMProtect 3.x, and generic runtime payloads with offline Unicorn/Capstone IAT rebuilder]
 - https://github.com/strazzere/android-unpacker [Android]
 - https://github.com/strazzere/secneo-gadget [Frida/TypeScript gadgets to debug, dump, and dissect SecNeo-protected Android apps]
+- https://github.com/overkazaf/unpack [Commercial-grade Android APK unpacker and DEX repair pipeline with support for 24 packer vendors and 3 engines (Memory, Frida, and eBPF)]
 
 > Dump Fix
 - https://github.com/t3ssellate/unmapper
