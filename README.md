@@ -459,6 +459,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/sonochiwa/gta-sa-unreal [Bit-exact UE5.8 port of GTA San Andreas 1.0 US with Unicorn-oracle verification against original gta_sa.exe functions]
 - https://github.com/monstercameron/LibertyFlux [GTA IV RAGE engine Rust reimplementation via Ghidra-assisted reverse engineering for 64-bit Windows, Windows on ARM, and macOS; no game assets]
 - https://github.com/ThirteenAG/GTAIV.EFLC.FusionFix [GTA IV: Complete Edition fixes and modern-feature patch (graphics, FPS, QoL, scripting, widescreen)]
+- https://github.com/kirklandsig/halo2-decompiled [Halo 2 decompilation, complete: the retail original Xbox game (2004) as readable C/C++ source, all 11,326 functions matching byte for byte, with a native PC port]
 - https://github.com/gmh5225/Grand-Theft-Auto-Modding-Source [Code snippets for Vice City]
 - https://github.com/Harrison1/unrealcpp [UE4 C++ examples]
 - https://github.com/QianMo/UE4-FPS-Game [UE4 FPS Game]
