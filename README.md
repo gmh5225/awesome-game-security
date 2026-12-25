@@ -702,6 +702,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DarknessFX/DFoundryFX [UE Performance]
 - https://github.com/AitiX/Fastlogs [Unity/GameMaker debug engine that ships logs, device state, and screenshots from remote builds as short links]
 - https://github.com/fpgames/zeroframe [An ultra-fast, clean-room Rust engine for black-box game testing and AI desktop automation with sub-millisecond frame capture and MCP support.]
+- https://github.com/sparten11740/mc-blockpilot [Minecraft mod and local interface enabling AI agents and automated scripts to play and smoke-test the game.]
 
 ## Game Tools
 - https://github.com/gnkev/system-monitor [Windows hardware monitor with an in-game overlay for displaying system stats.]
@@ -853,6 +854,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/klotzbrocken/MacShade [macOS ReShade 6.8 port with dyld interposing, MoltenVK/OpenGL/Metal injection bridges, and a SwiftUI per-game launcher]
 - https://github.com/ales-drnz/vocem-overlay [Linux in-game overlay via Vulkan implicit layer and OpenGL interposer]
 - https://github.com/Mumcord/ingame-overlay [Linux 平台下用 Rust 编写的游戏内覆盖层：包含 Vulkan 隐式层与 OpenGL LD_PRELOAD 钩子，以及一个用于传递图像的本地 IPC 通道]
+- https://github.com/nixoslinuxb/rusthud [A Linux game performance overlay in Rust implementing a Vulkan implicit layer and OpenGL shim for in-process frame measurement.]
 - https://github.com/sorche942/VkHook [Linux Vulkan implicit layer for OpenDLSS-NR (DLSS5) and ReShade chains with depth capture and an in-game ImGui overlay on native Vulkan and Wine/Proton titles]
 - https://github.com/blanec/cyberpunk-better-shaders [Vulkan implicit layer (VkLayer_callisto_spvswap) that hot-swaps Cyberpunk 2077 path-tracer ray-gen SPIR-V at load time via Proton on Linux]
 - https://github.com/labj1987/neural-forge [Neural Forge: A Rust Vulkan layer and settings GUI to run the DLSS 5 Neural Rendering model in Linux and Proton games by hooking the GPU render pipeline.]
