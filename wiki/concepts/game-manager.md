@@ -4,7 +4,8 @@ kind: concept
 topics: [game-development]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-09
+  - wiki/sources/descriptions/sguzman__linux-cheat-manager.md
+updated: 2026-12-25
 confidence: medium
 ---
 
@@ -18,3 +19,4 @@ A game manager is typically a software application designed to organize, launch,
 
 ## Relevant Tools
 *   `Playnite`: An open-source video game library manager with support for various game platforms.
+*   [[entities/linux-cheat-manager|Linux Cheat Manager]]: A Linux desktop game trainer and cheat manager that organizes, downloads, and runs Windows-based game trainers in Bottles/Wine/Proton prefixes. (source: wiki/sources/descriptions/sguzman__linux-cheat-manager.md)

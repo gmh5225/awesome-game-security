@@ -390,3 +390,5 @@
 - 2026-12-25: Ingested description:hypnotized1337/Cs2_Walkbot_Pasta, created cs2-walkbot-pasta entity, updated game-hacking and graphics-api overviews, and index.md
 - 2026-12-25: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5056 files) with 0 missing or dead links; audited and validated all cross-linked wikilinks on overview pages with 0 broken references found.
 - 2026-12-25: Ingested readme:categories, updated Cheat metrics from 3435 to 3437 across index.md, overviews, and concepts, reflecting the latest README category map.
+- 2026-12-25: Ingested description:sguzman/linux-cheat-manager, created linux-cheat-manager entity, updated emulation overview, game-manager concept, and index.md
+- 2026-12-25: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5057 files) with 0 missing or dead links; audited and validated all cross-linked wikilinks on overview pages with 0 broken references found.
