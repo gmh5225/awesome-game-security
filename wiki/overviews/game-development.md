@@ -10,7 +10,7 @@ sources:
   - wiki/sources/descriptions/fpgames__zeroframe.md
   - wiki/sources/descriptions/coop-collective__gam3stack.md
   - wiki/sources/descriptions/LambdaTest__embody.md
-updated: 2026-12-24
+updated: 2026-12-25
 confidence: medium
 ---
 

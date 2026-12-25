@@ -45,7 +45,7 @@ sources:
   - wiki/sources/descriptions/CrackerCat__magisk_overlayfs.md
   - wiki/sources/descriptions/uday-g6__android-all-bypass.md
   - wiki/sources/descriptions/BhargavPalan__DisableFlagSecureZygisk.md
-updated: 2026-12-24
+updated: 2026-12-25
 confidence: high
 ---
 

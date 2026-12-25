@@ -13,7 +13,7 @@ sources:
   - wiki/sources/descriptions/5evenTeam__phalanx.md
   - wiki/sources/descriptions/VOLQUBIT__cheat-and-anti-cheat-example.md
   - wiki/sources/descriptions/hax0r31337__vuln-driver-acfilter64.md
-updated: 2026-12-24
+updated: 2026-12-25
 confidence: high
 ---
 
