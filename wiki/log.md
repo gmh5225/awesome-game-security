@@ -412,4 +412,5 @@
 - 2026-12-25: Ingested readme:categories, updated Cheat (3438), Anti-Cheat (1103), Vulkan (18), and Game Testing (27) metrics across index.md, compiled-wiki and resource-selection concepts, and cheat/dma-attack overviews.
 - 2026-12-25: Ingested description:Vedkoch/Need-Ac-x-Grim-x-FancyNpc, created need-ac-x-grim-x-fancynpc entity, updated anti-cheat overview, detector-operations concept, and index.md
 - 2026-12-25: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5063 files) with 0 missing or dead links; audited and validated all 385 cross-linked wikilinks on overview pages with 0 broken references.
+- 2026-12-25: Routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md against all files on disk under overviews (14 files), concepts (73 files), and entities (5063 files) with 0 missing or dead links; audited and validated all 385 cross-linked wikilinks on overview pages with 0 broken references.
 
