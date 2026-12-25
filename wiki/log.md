@@ -430,3 +430,4 @@
 - 2026-12-25: Ingested readme:categories, updated Game Develop metrics to 225 across index.md, compiled-wiki, and resource-selection concepts.
 - 2026-12-25: Ingested description:kirklandsig/halo2-decompiled, created halo2-decompiled entity, updated game-engine overview, xbox concept, and index.md
 - 2026-12-25: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5067 files) with 0 missing or dead links; audited and validated all 391 cross-linked wikilinks on overview pages with 0 broken references.
+- 2026-12-25: Linted LLM wiki; verified 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5067 files) with 0 missing or dead links; audited and verified all 391 wikilinks across all overview pages with 0 broken references.
