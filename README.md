@@ -1706,6 +1706,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/oldboysonnt/mobile-harness [One-click Android pentest harness: rooted emulator setup, SSL/root/Play Integrity bypass helpers, Burp routing, jadx indexing, and Frida-ready MCP surfaces for agents]
 - https://github.com/0xramm/apk-analysis-toolkit [Rust TUI that wires rooted Android sandbox setup, Frida SSL-pinning bypass, mitmproxy, apktool, and JADX into one mobile analysis workflow]
 - https://github.com/zezindozap/android-game-hacking [Reproducible on-device Android game analysis toolkit (dops CLI): recon, backups, memory scan, Il2Cpp dump, Frida hooks, FKIAB/LSPosed IAP tooling, and selective MITM with evidence/rollback runbooks]
+- https://github.com/ndtn3010/frida-mobile-triage [Frida scripts for Android defensive triage, featuring anti-debug/anti-hook observation, JNI tracing, and inline-hook detection.]
 - https://github.com/PowerAnyPotato/Auto-Android-App-Modding-Tool [All-in-one Android APK modding and injection tool supporting Frida Gadget and native library injection, patching, and signing]
 - https://github.com/Abhi-Hackz/SentryProbe [Android RASP and security testing utility to identify protections, inspect traffic, and deploy Frida hooks to bypass root checks, hook engines, and SSL pinning]
 - https://github.com/uday-g6/android-all-bypass [A Frida-based Android root, anti-debugging, and runtime security auditing toolkit containing 14 independent assessment/bypass modules.]
@@ -5699,6 +5700,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/paradoxwastaken/WindowsHardwareInfo
 - https://github.com/odzhan/hwid [Read-only Windows 10/11 x64 console tool inventorying hardware identifiers with provenance, confidence, mutability, and JSON output]
 - https://github.com/AlbertCodex/kry-identity-shield [User-mode hardware fingerprinting, anti-spoofing, and anti-abuse SDK for Windows x64 designed for games.]
+- https://github.com/AliElKassem0/hwid-shield [Anti-cheat HWID fingerprinting system and red/blue team toolkit with inline hooking spoofer, 5-layer detection engine, and web dashboard]
 - https://github.com/gmh5225/query-gpu-name-rs [GPU name for windows]
 - https://github.com/lavoiesl/osx-cpu-temp [CPU temperature for OSX]
 - https://github.com/ashleyhung/WinRing0 [CPU temperature for windows]
@@ -6238,6 +6240,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/GaetanVigner/Any360 [Static recompilation toolkit for porting Xbox 360 games to native PC codebases, translating PPC instructions, handling system calls, and utilizing a Vulkan renderer]
 - https://github.com/GaetanVigner/TDURewrite [Test Drive Unlimited (Xbox 360) statically recompiled to native PC code using Any360]
 - https://github.com/GaetanVigner/Fable2Rewrite [Fable II static recompilation onto Any360 for native PC execution.]
+- https://github.com/GaetanVigner/CrackdownRewrite [Crackdown (Xbox 360, 2007) statically recompiled to native PC code and rewritten step by step onto Any360]
 - https://github.com/IcyModz420/X360GameHack2025 [Xbox 360/OG Xbox all-in-one XEX/XBE/XISO/PKG/GOD patching tool for RGH/JTAG and Bad Update]
 - https://github.com/exploits-forsale/collateral-damage [Kernel exploit for Xbox SystemOS using CVE-2024-30088]
 - https://github.com/Byrom90/XenonDumper [Dumps files & data required to use the Xenon Xbox 360 Low Level Emulator]
