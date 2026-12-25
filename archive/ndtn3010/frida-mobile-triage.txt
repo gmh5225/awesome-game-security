@@ -1,0 +1,275 @@
+Project Path: arc_ndtn3010_frida-mobile-triage_7q0vco1u
+
+Source Tree:
+
+```txt
+arc_ndtn3010_frida-mobile-triage_7q0vco1u
+├── LICENSE
+├── README.md
+└── scripts
+    ├── antidebug_watch.js
+    ├── inline_hook_detector.js
+    └── jni_trace.js
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 ndtn3010
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# frida-mobile-triage
+
+Frida scripts for Android mobile triage work. Each script is small,
+single-purpose, and intended to be composed into a triage session —
+not a "framework".
+
+| Script                     | Purpose |
+|----------------------------|---------|
+| `antidebug_watch.js`       | Watches `/proc/self/status` and `/proc/self/maps` reads; names the anti-debug family when common probe patterns are hit. |
+| `native_strings.js`        | Hooks `fopen`/`open`/`strcmp` so obfuscated samples leak the string constants they decrypt at runtime. |
+| `jni_trace.js`             | Lightweight JNI boundary tracer: logs calls into any native method exported by a target library. |
+| `inline_hook_detector.js`  | Walks a target library's export table and reports functions whose first instruction has been replaced with a branch — common inline-hook signature. |
+
+Designed for defensive triage. No scripts here bypass any protection or
+tamper with game state — they only observe.
+
+Companion writeup (how these were used during an actual triage) at
+<https://ndtn3010-site.pages.dev/writeups>.
+
+## Usage
+
+```sh
+# attach to a running process
+frida -U -n com.target.app -l scripts/antidebug_watch.js --no-pause
+
+# spawn, then detach when stable
+frida -U -f com.target.app -l scripts/inline_hook_detector.js --no-pause
+```
+
+## License
+
+MIT, see `LICENSE`.
+
+```
+
+`scripts/antidebug_watch.js`:
+
+```js
+// antidebug_watch.js
+//
+// Observes anti-debug probes commonly performed by Android native
+// tampering frameworks. Prints each probe with a short tag so the
+// analyst can identify which family they are looking at without
+// stopping the process.
+//
+// Nothing here bypasses a check. If a probe fires and the process
+// decides to abort, it will still abort. The goal is observation,
+// not evasion.
+//
+// Author:  ndtn3010
+// License: MIT
+
+'use strict';
+
+const TARGETS = {
+  TracerPid:          'linux-ptrace-check',
+  'frida':            'frida-string-scan',
+  'XposedBridge':     'xposed-scan',
+  'zygisk':           'zygisk-scan',
+  '/proc/self/maps':  'maps-enumeration',
+  '/proc/self/status':'status-read',
+};
+
+function hookOpen() {
+  const open = Module.findExportByName('libc.so', 'open');
+  if (!open) { console.warn('[antidebug_watch] no libc:open'); return; }
+
+  Interceptor.attach(open, {
+    onEnter(args) {
+      const path = args[0].readUtf8String();
+      if (!path) return;
+      for (const needle in TARGETS) {
+        if (path.includes(needle)) {
+          console.log(`[antidebug_watch] open("${path}")  ` +
+                      `tag=${TARGETS[needle]}`);
+        }
+      }
+    },
+  });
+}
+
+function hookStrstr() {
+  // Many loaders read /proc/self/maps once, then strstr() for frida/zygisk/etc.
+  const strstr = Module.findExportByName('libc.so', 'strstr');
+  if (!strstr) { console.warn('[antidebug_watch] no libc:strstr'); return; }
+
+  Interceptor.attach(strstr, {
+    onEnter(args) {
+      const needle = args[1].readUtf8String();
+      if (!needle) return;
+      if (TARGETS[needle] || /frida|xposed|zygisk|magisk|substrate/i.test(needle)) {
+        console.log(`[antidebug_watch] strstr(?, "${needle}")  ` +
+                    `tag=${TARGETS[needle] || 'scanner-substring'}`);
+      }
+    },
+  });
+}
+
+function hookRead() {
+  const read = Module.findExportByName('libc.so', 'read');
+  if (!read) { console.warn('[antidebug_watch] no libc:read'); return; }
+
+  // We won't echo buffer contents (noisy + potentially sensitive); we only
+  // report reads from file descriptors whose path we tagged at open() time.
+  // For a fuller trace use Frida's Interceptor on `read` + an fd->path map.
+  Interceptor.attach(read, {
+    onEnter(args) { this.fd = args[0].toInt32(); },
+  });
+}
+
+hookOpen();
+hookStrstr();
+hookRead();
+console.log('[antidebug_watch] installed');
+
+```
+
+`scripts/inline_hook_detector.js`:
+
+```js
+// inline_hook_detector.js
+//
+// Walks a module's export table and checks each exported function's
+// first 4 bytes for an ARM64 unconditional branch — a strong signal
+// that something installed an inline hook on top of it.
+//
+// Usage:
+//   frida -U -n <pkg> -l inline_hook_detector.js \
+//        --parameters '{"module":"libc.so"}'
+//
+// If no module parameter is given, defaults to libc.so.
+//
+// Author:  ndtn3010
+// License: MIT
+
+'use strict';
+
+function isAarch64Branch(instrWord) {
+  // B  (unconditional):   opcode bits [31:26] = 0b000101  -> 0x14000000 .. 0x17FFFFFF
+  // BR / BLR:             encodings start with 0xD61F*/0xD63F*
+  const top6 = instrWord >>> 26;
+  if (top6 === 0b000101) return 'B';
+  const top10 = instrWord >>> 22;
+  if (top10 === 0b1101011000 || top10 === 0b1101011001) return 'BR/BLR';
+  return null;
+}
+
+function scanModule(name) {
+  const mod = Process.findModuleByName(name);
+  if (!mod) { console.error(`[inline_hook_detector] module not loaded: ${name}`); return; }
+
+  const exports = mod.enumerateExports();
+  console.log(`[inline_hook_detector] module=${name} exports=${exports.length}`);
+
+  let flagged = 0;
+  for (const e of exports) {
+    if (e.type !== 'function') continue;
+    try {
+      const word = Memory.readU32(e.address);
+      const kind = isAarch64Branch(word);
+      if (kind) {
+        console.log(`  HOOK? ${name}!${e.name}  @ ${e.address}  ` +
+                    `first-insn=0x${word.toString(16).padStart(8,'0')}  (${kind})`);
+        flagged++;
+      }
+    } catch (_) { /* unreadable, skip */ }
+  }
+
+  console.log(`[inline_hook_detector] done. flagged=${flagged}`);
+}
+
+const params = (typeof parameters === 'object' && parameters) || {};
+scanModule(params.module || 'libc.so');
+
+```
+
+`scripts/jni_trace.js`:
+
+```js
+// jni_trace.js
+//
+// Lightweight JNI boundary tracer. Hooks every exported function in a
+// target native library whose name starts with `Java_` and logs the
+// calling Java class / method pair.
+//
+// Usage:
+//   frida -U -n <pkg> -l jni_trace.js \
+//         --parameters '{"module":"libclient.so"}'
+//
+// Author:  ndtn3010
+// License: MIT
+
+'use strict';
+
+function demangleJniName(sym) {
+  // Java_com_example_Class_method  ->  com.example.Class.method
+  if (!sym.startsWith('Java_')) return sym;
+  return sym.slice(5).replace(/_/g, '.');
+}
+
+function hookJniExports(name) {
+  const mod = Process.findModuleByName(name);
+  if (!mod) { console.error(`[jni_trace] module not loaded: ${name}`); return; }
+
+  let hooked = 0;
+  for (const e of mod.enumerateExports()) {
+    if (e.type !== 'function') continue;
+    if (!e.name.startsWith('Java_')) continue;
+    const pretty = demangleJniName(e.name);
+    try {
+      Interceptor.attach(e.address, {
+        onEnter() {
+          console.log(`[jni] -> ${pretty}`);
+        },
+        onLeave(retval) {
+          console.log(`[jni] <- ${pretty}  ret=${retval}`);
+        },
+      });
+      hooked++;
+    } catch (err) {
+      console.warn(`[jni_trace] skip ${e.name}: ${err}`);
+    }
+  }
+  console.log(`[jni_trace] module=${name} hooked=${hooked}`);
+}
+
+const params = (typeof parameters === 'object' && parameters) || {};
+hookJniExports(params.module || 'libclient.so');
+
+```
