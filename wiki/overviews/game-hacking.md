@@ -51,6 +51,7 @@ sources:
   - wiki/sources/descriptions/AnarchDevelopment__AzyreDll.md
   - wiki/sources/descriptions/Benyahya7__ai-cheat-engine.md
   - wiki/sources/descriptions/hypnotized1337__Cs2_Walkbot_Pasta.md
+  - wiki/sources/descriptions/h1meji__SpongeCC.md
 updated: 2026-12-25
 confidence: high
 ---
@@ -104,6 +105,7 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **AI Cheat Engine**: A Windows-based game memory scanner and editor driven by a local AI agent to search, narrow down, and freeze values in single-player games using natural language commands. [[entities/ai-cheat-engine|ai-cheat-engine]] (source: wiki/sources/descriptions/Benyahya7__ai-cheat-engine.md)
 *   **NeoRaven B2.6 Fixed OldAndroid**: A custom Minecraft 1.8.9 Forge utility mod and cheat client using SpongePowered Mixin bytecode injection and featuring combat, movement, rendering modules, a Lua scripting engine, and ViaVersion compatibility. [[entities/neoraven-b2.6-fixed-oldandroid]] (source: wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md)
 *   **AzyreDll**: An internal C++ custom client and cheat SDK for Minecraft Bedrock Edition on Windows 10/11 featuring a DirectX 11 overlay via Dear ImGui, vtable hooking via MinHook, and integrated Luau scripting. [[entities/azyredll]] (source: wiki/sources/descriptions/AnarchDevelopment__AzyreDll.md)
+*   **SpongeCC**: An injectable C++20 client for Minecraft 1.8.9 featuring a JNI and JVMTI bridge to locate the running JVM, custom platform mapping, native API hooking for a Dear ImGui overlay, and a Java method hooking framework. [[entities/spongecc]] (source: wiki/sources/descriptions/h1meji__SpongeCC.md)
 
 ## Educational Resources and Guides
 Comprehensive tutorials, structured curricula, and guides that teach game-hacking theory, assembly language, debugging, and cheat development from the ground up:
