@@ -1,3 +1,4 @@
+- 2026-12-25: Completed routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with 14 overviews, 73 concepts, and 5056 entities on disk. Checked all 378 wikilinks on overview pages with zero broken or dead references found.
 - 2026-12-25: Completed routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with 14 overviews, 73 concepts, and 5056 entities. Zero broken or missing links found; all wikilinks on overview pages are fully verified.
 - 2026-12-25: Completed routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5056 files). Confirmed zero missing or dead links. Audited all wikilinks on overview pages with zero broken references.
 - 2026-12-25: Ingested readme:categories, updated Cheat metrics from 3434 to 3435 across index.md, overviews, and concepts, reflecting the latest README category map.
