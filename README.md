@@ -1111,6 +1111,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/kejoat/open-atrain4 [Reverse engineering and AGPL C++ reimplementation of A-Train IV (1995): formats, simulation rules, Ghidra toolchain, and moddable remake work (requires original media)]
 - https://github.com/chaossource/menace-reverse-engineering [Reverse engineering and SDL2 C++ port of 1988 Amiga game Menace: annotated disassemblies, asset extraction tooling, and a working rebuild]
 - https://github.com/reikop/axis-web [Reverse-engineered AXIS (2005) client rebuilt as WebAssembly/WebGL with byte-exact asset decoders and multiplayer protocol research]
+- https://github.com/rages4calm/BreathOfFire3PSXRecomp [Statically recompiled port of Breath of Fire III (PlayStation, USA) to native Windows, Linux, and Android using psxrecomp, featuring widescreen support, graphics enhancements, save states, and rewind.]
 - https://github.com/iniGlowee/headless-asset-re [Documented methodology for headless game-asset reverse engineering without the original SDK—reference-first decode, render validation, and IP-safe workflows (no bundled game data).]
 - https://github.com/xshxdex98/OpenMCM2 [Native Motocross Madness 2 rebuild: Ghidra export/relink harness, retail section verification, and integrated OpenGL renderer]
 - https://github.com/pablocpas/OpenCMR2 [Native SDL3/Vulkan/Metal port of Colin McRae Rally 2.0 from the CMR2Decomp decompilation; cross-platform replacement of legacy DirectX APIs]
@@ -5217,6 +5218,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/dtpsaa/SinusAC [AI-powered anti-cheat for Minecraft Java and Bedrock servers with ML-based Combat and Fly detection and a live web dashboard]
 - https://github.com/korpys667/FoxAC [An open-source AI-powered combat anti-cheat for Minecraft servers that analyzes mouse movements to detect killaura and aim assist.]
 - https://github.com/33dew/amber [A Minecraft Paper server replay plugin that records player movement, block updates, and inventory interactions to replay in a 3D browser viewer for detecting cheats such as x-ray, speed, and fly hacks]
+- https://github.com/Vedkoch/Need-Ac-x-Grim-x-FancyNpc [An open-source Paper server anti-cheat plugin integrating GrimAC movement predictions and FancyNpcs bait entities, featuring anti-ESP honeypots, combat and movement heuristics, and an in-game case management menu.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
