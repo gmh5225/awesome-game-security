@@ -441,3 +441,4 @@
 - 2026-12-25: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5067 files) with 0 missing or dead links; audited and validated all 391 cross-linked wikilinks on overview pages with 0 broken references.
 - 2026-12-25: Linted LLM wiki; verified 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5067 files) with 0 missing or dead links; audited and verified all 391 wikilinks across all overview pages with 0 broken references.
 - 2026-12-25: Ingested description:ndtn3010/frida-mobile-triage, created frida-mobile-triage entity, updated mobile-security overview, frida concept, and index.md
+- 2026-12-25: Ingested description:GaetanVigner/CrackdownRewrite, created crackdownrewrite entity, updated emulation overview, xbox concept, and index.md
