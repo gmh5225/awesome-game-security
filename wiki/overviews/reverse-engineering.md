@@ -43,6 +43,7 @@ sources:
   - wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md
   - wiki/sources/descriptions/zer0condition__ReverseKit.md
   - wiki/sources/descriptions/mahmoudimus__ida-themr.md
+  - wiki/sources/descriptions/overkazaf__reverse_engineering.md
 updated: 2026-12-25
 confidence: medium
 ---
@@ -76,6 +77,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/capgrasdelusion|CapgrasDelusion]]: A C++ engine reconstruction of *NieR Replicant ver.1.22474487139* that boots into the main menu and supports a free camera view using a player's own copy of the game, featuring specialized Python and C++ file utilities for PACK archive extraction and verification. (source: wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md)
     *   [[traceql]]: A static, LLVM IR, and runtime profiling and behavioral analysis framework for C++ applications that scores programs against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)
 *   **Educational Guides and Curricula:**
+    *   [[overkazaf__reverse-engineering]]: A comprehensive, recipe-oriented security engineering encyclopedia and knowledge base covering Android and Web reverse engineering, deobfuscation (VMP, OLLVM), Frida hooks, and Unidbg. (source: wiki/sources/descriptions/overkazaf__reverse_engineering.md)
     *   [[entities/jagwar-roadmap|JAGWAR RoadMap]]: An interactive, offline desktop learning roadmap for game hacking, reverse engineering, and anti-cheat research. (source: wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md)
     *   [[entities/x64-game-hacking-guide]]: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
     *   [[entities/atari-hacking|Atari Hacking]]: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
