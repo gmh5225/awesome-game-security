@@ -408,3 +408,5 @@
 - 2026-12-25: Linted LLM wiki; verified 100% case-sensitive alignment of index.md against all files on disk under overviews (14 files), concepts (73 files), and entities (5059 files); resolved 2 redundant duplicate index links (bare ios-standoff2-research and owner-prefixed best-root-apps-for-android); audited 381 wikilinks across all overview pages with 0 broken references found.
 - 2026-12-25: Ingested description:sparten11740/mc-blockpilot, created mc-blockpilot entity, updated game-development overview, game-testing concept, and index.md
 - 2026-12-25: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5060 files) with 0 missing or dead links; audited and validated all 382 cross-linked wikilinks on overview pages with 0 broken references.
+- 2026-12-25: Ingested readme:categories, updated Cheat (3438), Anti-Cheat (1103), Vulkan (18), and Game Testing (27) metrics across index.md, compiled-wiki and resource-selection concepts, and cheat/dma-attack overviews.
+
