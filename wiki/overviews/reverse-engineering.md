@@ -44,6 +44,7 @@ sources:
   - wiki/sources/descriptions/zer0condition__ReverseKit.md
   - wiki/sources/descriptions/mahmoudimus__ida-themr.md
   - wiki/sources/descriptions/overkazaf__reverse_engineering.md
+  - wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md
 updated: 2026-12-25
 confidence: medium
 ---
@@ -76,6 +77,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/vicerpf|vicerpf]]: An OpenIV-style tool designed for extracting, searching, mounting, converting, and repacking GTA VI RPF9 archives, featuring archive table decryption/decompression, runtime executable key retrieval, and a C++ Xbox compatibility layer helper. (source: wiki/sources/descriptions/0x000NULL__vicerpf.md)
     *   [[entities/capgrasdelusion|CapgrasDelusion]]: A C++ engine reconstruction of *NieR Replicant ver.1.22474487139* that boots into the main menu and supports a free camera view using a player's own copy of the game, featuring specialized Python and C++ file utilities for PACK archive extraction and verification. (source: wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md)
     *   [[traceql]]: A static, LLVM IR, and runtime profiling and behavioral analysis framework for C++ applications that scores programs against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)
+    *   [[ocean-anticheat-reversal]]: An educational clean-room study replica and offline static-analysis suite for Ocean Anti-Cheat, featuring Python helper scripts for VMProtect deobfuscation, Go symbol restoration, and disassembly annotation, backed by a C++20 functional replica client. (source: wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md)
 *   **Educational Guides and Curricula:**
     *   [[overkazaf__reverse-engineering]]: A comprehensive, recipe-oriented security engineering encyclopedia and knowledge base covering Android and Web reverse engineering, deobfuscation (VMP, OLLVM), Frida hooks, and Unidbg. (source: wiki/sources/descriptions/overkazaf__reverse_engineering.md)
     *   [[entities/jagwar-roadmap|JAGWAR RoadMap]]: An interactive, offline desktop learning roadmap for game hacking, reverse engineering, and anti-cheat research. (source: wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md)
