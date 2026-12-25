@@ -8,7 +8,8 @@ sources:
   - wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md
   - wiki/sources/descriptions/fpgames__zeroframe.md
   - wiki/sources/descriptions/coop-collective__gam3stack.md
-updated: 2026-12-23
+  - wiki/sources/descriptions/sparten11740__mc-blockpilot.md
+updated: 2026-12-25
 confidence: medium
 ---
 
@@ -25,6 +26,7 @@ Game testing is a crucial phase in game development to ensure quality, performan
 *   [[phontrol]]: Rust-based lightweight Android automation CLI and MCP server featuring a rolling game dashcam (Unity/Godot), pixel sampling, and template matching for agentic mobile game testing. (source: wiki/sources/descriptions/tamler__phontrol.md)
 *   [[entities/gpu-downgrader-rs | GPU Downgrader RS]]: DXGI and DirectX 12 proxy DLL in pure Rust that spoofs GPU adapter identity, clamps hardware capability levels, and restricts/tracks video memory allocations to emulate low-spec hardware (and model GTX 970 split memory pools) for out-of-memory and fallback rendering path testing. (source: wiki/sources/descriptions/slaviktim13-creator__GPU-Downgrader-RS.md)
 *   [[entities/gam3stack | gam3stack]]: An open-source toolkit and Model Context Protocol (MCP) server enabling AI coding agents to interact directly with Unreal Engine and Unity pipelines to compile code, run deterministic tests, simulate player inputs with automated bots, profile performance, and generate shader-driven procedural terrain. (source: wiki/sources/descriptions/coop-collective__gam3stack.md)
+*   [[entities/mc-blockpilot | MC-Blockpilot]]: A Java-based client-side Minecraft mod supporting Fabric, Forge, and NeoForge that provides an MCP server and CLI for automated playtesting, script-based navigation, and AI research inside the live client. (source: wiki/sources/descriptions/sparten11740__mc-blockpilot.md)
 *   `UnityTech/GamesTestAutomationExample`: Ideas on how to do Test Automation in Games (Unity).
 *   `UnityAutomatedQAExamples`: Unity Automated QA Guidebook.
 *   `Airtest`: UI Automation Framework.
