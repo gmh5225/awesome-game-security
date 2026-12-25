@@ -728,6 +728,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 ## Game Manager
 - https://github.com/JosefNemec/Playnite
+- https://github.com/sguzman/linux-cheat-manager [A Linux desktop cheat and trainer manager with Bottles/Wine support, allowing convenient downloading and integration of single-player game cheats]
 
 ## Game CI
 - https://github.com/game-ci
@@ -2140,6 +2141,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/ida-dark-plus [Dark+ Theme]
 - https://github.com/gmh5225/long_night
 - https://github.com/gmh5225/IdaThemer
+- https://github.com/mahmoudimus/ida-themr [A pure Python IDA Pro theme toolkit and plugin for porting Visual Studio Code themes to IDA Pro and resolving CSS variables]
 - https://github.com/PoP-Lin/IDAPro-MuiLs [Modern Windows UI theme plugin for IDA Pro 9.3 with scoped Qt styling, live preview, and persistent appearance settings]
 - https://github.com/shwetsoni/idanime [Twelve anime IDA Pro 9.x color themes plus an IDAPython/PySide6 plugin for background art in disassembly, pseudocode, and graph views]
 
@@ -3836,6 +3838,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/AnarchDevelopment/aegledll [Internal Minecraft DX11 DLL client with ImGui overlay and MinHook hooks]
 - https://github.com/AnarchDevelopment/AzyreDll [A lightweight modular internal C++ client for Minecraft Bedrock Edition featuring a DirectX 11 overlay, immediate-mode ImGui interface, and integrated Luau scripting engine]
 - https://github.com/inpeacedTeams/phantom-client [Lunar Client 1.8.9 internal DLL with JNI/JVMTI, wglSwapBuffers OpenGL hook, and ImGui overlay modules]
+- https://github.com/h1meji/SpongeCC [An injectable C++ client for Minecraft 1.8.9 featuring Java method hooks, JNI/JVMTI game access, and an in-game ImGui overlay]
 - https://github.com/liuyyx/nocturne-client [Cross-version Minecraft Java JVM attach injector and in-process agent (1.8.9–26.3) with mapping tables, LWJGL frame hooks, and OpenGL overlay modules]
 - https://github.com/hhhhhffd/_k0t1k-overlay [Cross-loader Minecraft Java in-game overlay via -javaagent: Byte Buddy LWJGL 2/3 hooks (OpenGL and Vulkan), no Minecraft class patches, 1.8 through 26.3+]
 - https://github.com/imoody1/No-Packs-Hacks [Fabric client mod for Minecraft Java 26.3 that screens server and manual resource packs for RCE, zip bombs, path traversal, and malicious fonts before load]
