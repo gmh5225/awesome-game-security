@@ -480,4 +480,5 @@
 - 2026-12-26: Ingested description:vylness/cachy-arch, created cachy-arch entity, updated easy-anti-cheat concept, anti-cheat overview, and index.md.
 - 2026-12-26: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5076 files) with 0 missing or dead links; audited and verified all 400 wikilinks on overview pages with 0 broken references.
 - 2026-12-26: Ingested description:nyxiereal/touchstone, created touchstone entity, updated anti-cheat overview, detector-operations concept, and index.md.
+- 2026-12-26: Ingested description:leonardo-ferioli/NUE-Engine, created nue-engine entity, updated static-runtime-evidence concept, emulation overview, and index.md.
 
