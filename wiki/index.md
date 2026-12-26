@@ -4083,6 +4083,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Ret-Spoofing](entities/ret-spoofing.md) — minimal x64 return-address spoofing without exception handlers (Peribunt; C++ + ASM stubs; low-overhead fake return targets; Windows x64 nonvolatile-register assumptions; Cheat Spoof Stack)
 - [Return-address-spoofer](entities/return-address-spoofer.md) — return-address / stack spoof illustration (C/C++; Cheat Spoof Stack)
 - [Return-address-spoofing](entities/return-address-spoofing.md) — compact x64 return-address spoofing for invoker pipelines (Apex-master; C++ templates + ASM stubs; native function invocation bypass; anti-detection evasion research; Cheat Spoof Stack)
+- [RAE](entities/rae.md) — Python-based command-line utility that automates deploying, rooting, and configuring reproducible Android emulators with Kitsune Magisk, root hiding, and Burp HTTPS interception (argendo; Cheat / Android Emulator)
 - [RASD](entities/rasd.md) — R5AC/Apex Legends return-address spoofing detector (cryotb; `RtlCaptureStackBackTrace` stackwalk; gadget + unbacked-RWX heuristics; Detection:Spoof Stack)
 - [RGC2.0-war3.exe-Linux](entities/rgc2.0-war3.exe-linux.md) — reproducible installation guide and launcher scripts to run Warcraft III and Ranked Gaming Client (RGC) anti-cheat on Linux under Wine (SLAYER-CODE; custom memory hooks bypassing DACL access errors; Wine preloader mouse cursor fixes; UDP LAN game packet relay)
 - [ricochet-deobfuscator](entities/ricochet-deobfuscator.md) — Ricochet AC deobfuscator (C/C++; driver / memory analysis)

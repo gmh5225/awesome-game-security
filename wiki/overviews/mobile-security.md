@@ -48,7 +48,8 @@ sources:
   - wiki/sources/descriptions/overkazaf__unpack.md
   - wiki/sources/descriptions/overkazaf__reverse_engineering.md
   - wiki/sources/descriptions/ndtn3010__frida-mobile-triage.md
-updated: 2026-12-25
+  - wiki/sources/descriptions/argendo__rae.md
+updated: 2026-12-26
 confidence: high
 ---
 
@@ -98,6 +99,7 @@ Mobile game security is a specialized field that addresses the unique challenges
         *   `wsa-next`: AOSP Android 15 images for WSA 2407 on Windows 11 with a C++23 installer, Google Play, ARM64 ndk_translation, and root authorization via Windows Hello.
         *   `WSA-AOSP`: Unofficial builds with Android 17 AOSP, Linux 6.18 kernel, Google Play, and optional Magisk/KernelSU root integrations.
     *   [[multiplatform]]: A native macOS manager and frontend for the official Google Android emulator that automates SDK tools setup, Magisk rooting via rootAVD, and dynamic logical partition resizing to flash custom GSI ROMs (source: wiki/sources/descriptions/fayzullayev1s__multiplatform.md).
+    *   [[rae]]: An automated Python command-line utility to provision reproducible Pixel emulators across macOS, Linux, and Windows, patching their ramdisks with Kitsune Magisk for persistent root, deploying system-trusted certificates for HTTPS interception, and configuring device-wide proxies (source: wiki/sources/descriptions/argendo__rae.md).
 
 ## Security Challenges
 *   **Root Detection & Jailbreak Detection:** Anti-cheat systems actively detect rooted or jailbroken devices.
