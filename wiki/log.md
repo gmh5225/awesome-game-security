@@ -496,4 +496,5 @@
 - 2026-12-26: Ingested description:NL-Retro-Decomps/a2racer2, created a2racer2 entity, updated game-engine and reverse-engineering overviews, and index.md.
 - 2026-12-26: Linted LLM wiki; verified index.md against disk files (14 overviews, 73 concepts, 5084 entities) finding no missing or dead links; completed spot-check of overview wikilinks with zero broken references (audited 410 wikilinks).
 - 2026-12-26: Linted LLM wiki; verified index.md against disk files (14 overviews, 73 concepts, 5085 entities) finding no missing or dead links; completed spot-check of overview wikilinks with zero broken references (audited 411 wikilinks).
+- 2026-12-26: Completed routine LLM wiki linting pass. Verified 100% case-sensitive alignment of index.md with all 5172 files on disk (14 overviews, 73 concepts, and 5085 entities) with zero missing or dead links. Audited and verified all 411 wikilinks on overview pages with 0 broken references.
 
