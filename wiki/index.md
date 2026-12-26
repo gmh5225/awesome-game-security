@@ -74,7 +74,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Vanguard](concepts/vanguard.md)
 - [World-to-Screen](concepts/world-to-screen.md) — 3D view-matrix projection for ESP/aim FOV; client-state observation + graphics/composition defensive context
 - [Zygisk](concepts/zygisk.md) — Magisk zygote specialization hooks; early inject before Application.onCreate; standalone/ZygiskNext API loaders ([[rezygisk]], [[zygisk-next-next]], [[znnext]])
-- [AI](concepts/ai.md) — generative model pipelines (image-to-3D, sprite sheets), Model Context Protocol (MCP) server controls (Godot/Unreal), autonomous security research guardrails, disassembler assistants like [[ida-agent]], the offensive-agent upgrade kit [[artex-arsenal-kit]], agent anti-cheat hook [[redhand]], and local agent memory scanner [[ai-cheat-engine]]
+- [AI](concepts/ai.md) — generative model pipelines (image-to-3D, sprite sheets), Model Context Protocol (MCP) server controls (Godot/Unreal), autonomous security research guardrails, disassembler assistants like [[ida-agent]], the offensive-agent upgrade kit [[artex-arsenal-kit]], agent anti-cheat hook [[redhand]], local agent memory scanner [[ai-cheat-engine]], and [[pcengine]]
 - [Compatibility Layer](concepts/compatibility-layer.md)
 - [Embedded Systems](concepts/embedded-systems.md)
 - [Firewall](concepts/firewall.md)
@@ -3679,6 +3679,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [pbcharactermovement](entities/pbcharactermovement.md) — UE4 C++ character movement plugin recreating HL2/Source-style FPS movement (bunnyhopping, surfing, strafe boosting, wall strafing, advanced crouch; source + prebuilt binaries; ProjectBorealis; Game Engine / UE4 Game)
 - [PC Cheat Checking Rulebook](entities/pc-cheat-checking-rulebook.md) — Esports tournament rulebook and competitive integrity standard for inspecting PCs, covering live checks, Windows forensic artifacts, cheat logs, and DMA hardware. (tasfik222; anti-cheat / windows-kernel)
 - [pc_ginkgo](entities/pc-ginkgo.md) — Redmi Note 8/8T (ginkgo) Android kernel + KernelSU (cheat / Android Kernel Source)
+- [PCEngine](entities/pcengine.md) — Windows memory scanner, debugger, and reverse-engineering workspace; automatic class and field name inspection for Unity, Unreal, Godot, REDengine, and Lua; Model Context Protocol (MCP) server integration for AI-driven automation; C#; itay2405; Cheat
 - [pedigest](entities/pedigest.md) — C PE Authenticode digest library (hash-exclusion; BCrypt SHA-*; kernel ksecdd + usermode; WIN_CERTIFICATE parse; Anti Cheat → Sign Tools)
 - [payload_dumper](entities/payload-dumper.md) — Android OTA payload.bin dumper (Python; Magisk / ROM RE)
 - [payload-dumper-go](entities/payload-dumper-go.md) — Android OTA payload.bin dumper (Go; parallel xz / checksum / zip)
@@ -5276,6 +5277,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [imomao/Andromeda](entities/andromeda.md)
 - [RenderPipelineExt/ida-rtti](entities/ida-rtti.md)
 - [Dune Awakening Helper (InspectionFortresss)](entities/inspectionfortresss-dune-awakening-helper-2026.md)
+- [itay2405/PCEngine](entities/pcengine.md)
 - [JaceG/ThorDex](entities/jaceg-thordex.md)
 - [JoasASantos/artex-arsenal-kit](entities/artex-arsenal-kit.md)
 - [JourneymanImagine Hacks Arizona RP 2026](entities/journeymanimagine-hacks-arizona-rp-2026.md)
