@@ -778,6 +778,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Tools
 - https://github.com/visotw/3d9 [Fixing broken stereoscopic effects in DX11 games]
+- https://github.com/baldurk/renderdoc [Standalone graphics debugger for Vulkan, Direct3D, and OpenGL]
 - https://github.com/adriank56793/rdc-cli [Scriptable CLI to query RenderDoc .rdc captures (draws, shaders, diffs) for terminal, CI, and agent workflows on D3D/Vulkan/OpenGL frames]
 - https://github.com/Kalmarv/locum [D3D11/DXGI proxy capture: record every draw, shader, and resource for a frame into SQLite for browse, SQL query, live edits, and offline replay—RenderDoc-style analysis from DLLs beside the game exe]
 - https://github.com/iamnotoneself/GameApiDetector [Windows Rust utility that scans local game libraries and running processes to detect DXGI/Vulkan/OpenGL usage and manage DXVK installs]
