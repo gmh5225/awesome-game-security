@@ -469,4 +469,5 @@
 - 2026-12-26: Ingested description:17wss/Anti_cheat, created anti-cheat-17wss entity, updated anti-cheat and game-hacking overviews, and index.md
 - 2026-12-26: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5074 files) with 0 missing or dead links; audited and verified all 398 wikilinks on overview pages with 0 broken references.
 - 2026-12-26: Completed LLM wiki linting pass. Verified alignment of index.md with disk files (14 overviews, 73 concepts, and 5074 entities) with 0 missing or dead target links. Spot-checked and validated 398 wikilinks across all 14 overview pages with 0 broken references found.
+- 2026-12-26: Ingested description:rauwman/vector-evolved, created vector-evolved entity, updated emulation overview, xbox concept, and index.md.
 
