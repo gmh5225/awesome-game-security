@@ -12,6 +12,7 @@ sources:
   - wiki/sources/descriptions/pharos-off__EpicGames-API.md
   - wiki/sources/descriptions/trapcat-net__trapcat.md
   - wiki/sources/descriptions/Henauxg__bevy_quinnet.md
+  - wiki/sources/descriptions/drakestapleton__omega-lockstep.md
 updated: 2026-12-26
 confidence: medium
 ---
@@ -20,6 +21,7 @@ Game networking involves the communication infrastructure and protocols that ena
 
 ## Key Aspects
 *   **Network Protocols:** Games often use custom or adapted network protocols (e.g., UDP for low-latency, TCP for reliable data) for client-server or peer-to-peer communication.
+*   **Deterministic Lockstep & State Validation:** Replicating game state deterministically across differing architectures. For example, the zero-rootkit multiplayer engine [[entities/omega-lockstep|Omega-Lockstep]] (drakestapleton/omega-lockstep) achieves bit-exact state replication across Apple Silicon (ARM64) and x86_64, using carry-conserving fixed-point physics and Strassen-49 exact transform matrices alongside post-quantum cryptographic commitments (ML-KEM/ML-DSA) to prevent desynchronization, speedhacks, and memory edits (source: wiki/sources/descriptions/drakestapleton__omega-lockstep.md).
 *   **Secure Networking Stack:** Modern high-performance architectures, such as the Rust-based [[praetor-net]], focus on end-to-end security featuring hybrid post-quantum handshakes (X-Wing), record encryption (ChaCha20-Poly1305), replay rejection, and connection migration over raw UDP. (source: wiki/sources/descriptions/LeonidaMP__praetor-net.md)
 *   **QUIC-based Client-Server Transport:** Modern game network transport layers leverage QUIC to avoid head-of-line blocking while maintaining connection orientation and encryption-by-default. The Rust-based Bevy engine plugin [[bevy-quinnet]] uses the Quinn library to implement a secure, encrypted client-server transport featuring server authentication, flexible reliable/unreliable channels, and synchronous APIs on top of an asynchronous backend. (source: wiki/sources/descriptions/Henauxg__bevy_quinnet.md)
 *   **Packet Sniffing and Manipulation:** Intercepting, analyzing, and altering network packets to gain an advantage or disrupt gameplay. This includes tools for packet capture and parsing.

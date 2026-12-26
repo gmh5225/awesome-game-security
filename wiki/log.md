@@ -1,3 +1,4 @@
+- 2026-12-26: Ingested description:drakestapleton/omega-lockstep, created omega-lockstep entity, updated anti-cheat and game-network overviews, and index.md.
 - 2026-12-26: Ingested description:itay2405/PCEngine, created pcengine entity, updated ai concept, reverse-engineering overview, and index.md.
 - 2026-12-26: Ingested description:tasfik222/pc-cheat-checking-rulebook, created pc-cheat-checking-rulebook entity, updated anti-cheat overview, detector-operations concept, and index.md.
 - 2026-12-26: Ingested readme:categories source delta, updated Cheat (from 3449 to 3451) and Anti-Cheat (from 1111 to 1113) metrics across index.md, overviews (cheat, dma-attack), and concepts (compiled-wiki, resource-selection) to align with the latest README category map.
