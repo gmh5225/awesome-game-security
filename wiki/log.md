@@ -1,3 +1,4 @@
+- 2026-12-26: Ingested description:Northgreswell/cs2-external-cheat-2026, created cs2-external-cheat-2026 entity, updated cheat and game-hacking overviews, and index.md.
 - 2026-12-26: Ingested description:olaspace285-netizen/bank-security-shield, created bank-security-shield entity, updated mobile-anti-cheat concept, mobile-security overview, and index.md.
 - 2026-12-26: Ingested readme:categories source delta, refreshed overviews/concepts mapping to major README sections (cheat, dma-attack, resource-selection, compiled-wiki, game-tools, game-assets, ai) to synchronize metrics and align with the latest subcategory mappings.
 - 2026-12-26: Completed routine LLM wiki linting pass. Verified 100% case-sensitive alignment of index.md with all 5167 files on disk (14 overviews, 73 concepts, and 5080 entities). Spot-checked and validated 404 wikilinks on overview pages with 0 broken references.

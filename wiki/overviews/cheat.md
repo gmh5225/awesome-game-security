@@ -9,6 +9,7 @@ sources:
   - wiki/sources/descriptions/UmmItKin__ELgo.md
   - wiki/sources/descriptions/maxk2799__vanillaclientmac.md
   - wiki/sources/descriptions/vertigo-z__ollvm.md
+  - wiki/sources/descriptions/Northgreswell__cs2-external-cheat-2026.md
 updated: 2026-12-26
 confidence: high
 ---
@@ -19,7 +20,7 @@ Cheating in video games involves using unauthorized methods to gain an unfair ad
 
 *   **Platform-Specific Cheats:** Techniques and tools tailored for specific operating systems (e.g., [[windows-kernel|Windows Kernel Explorer]], Linux Kernel Explorer), mobile platforms (Android, iOS), or game consoles (Game Boy, GameCube/Wii, Nintendo 3DS, Nintendo Switch, Xbox, PlayStation).
 *   **Low-Level Exploits:** Cheats leveraging kernel-level access, root privileges (Magisk, Xposed), or hardware-based attacks ([[dma|DMA]]). This includes techniques like [[some-tricks|Windows Ring0/Ring3]] manipulation.
-*   **In-Game Manipulations:** Methods like SpeedHack, aimbots, ESP (Extra Sensory Perception), and wallhacks that directly alter game logic or provide hidden information. For instance, [[elgo]] utilizes out-of-process memory reads and writes to implement automated trigger bots, bunny hopping, and radar hacks (source: wiki/sources/descriptions/UmmItKin__ELgo.md).
+*   **In-Game Manipulations:** Methods like SpeedHack, aimbots, ESP (Extra Sensory Perception), and wallhacks that directly alter game logic or provide hidden information. For instance, [[elgo]] utilizes out-of-process memory reads and writes to implement automated trigger bots, bunny hopping, and radar hacks (source: wiki/sources/descriptions/UmmItKin__ELgo.md). Similarly, [[entities/cs2-external-cheat-2026|cs2-external-cheat-2026]] implements an out-of-process memory reader in C that enables ESP skeleton rendering, smoothed aim assist/triggerbots, and stream-proof overlays for Counter-Strike 2 (source: wiki/sources/descriptions/Northgreswell__cs2-external-cheat-2026.md).
 *   **Reverse Engineering Tools:** Use of tools like Ghidra, Frida, and debuggers to analyze game binaries, understand their internal workings, and identify vulnerabilities for cheat development.
 *   **Obfuscation Bypasses:** Techniques to counter anti-cheat obfuscation methods such as Fix Themida (e.g., [[unlicense]], [[unpackthemida]], [[unthemidator]]), Fix VMP, and Fix OLLVM. This involves Dynamic Binary Instrumentation. On the hardening side, ports of OLLVM (Obfuscator-LLVM) such as [[ollvm]] provide compile-time passes (bogus control flow, flattening, instructions substitution) up to LLVM 23 to secure binary integrity (source: wiki/sources/descriptions/vertigo-z__ollvm.md).
 *   **Emulation-Based Cheating:** Utilizing [[emulation|emulators]] to run games in controlled environments where cheating is easier to implement and harder to detect.

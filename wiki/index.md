@@ -1083,6 +1083,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [cs2-anti-cheat-ml-research](entities/cs2-anti-cheat-ml-research.md) — CS2-framed ML notebooks on synthetic player/match telemetry (essensha; calibration, concept drift, co-play graphs, review-capacity sims; fairness-by-skill evaluation; research pipeline—not production AC; Anti Cheat / Machine Learning)
 - [cs2fixes](entities/cs2fixes.md) — Metamod CS2 server plugin: gameplay fixes + zombie-escape features (Source2ZE; hook-driven logic, config/admin tooling, bundled assets; Source 2 mod boilerplate; CS2 mod / game:cs2)
 - [CS2-External-Cheat](entities/cs2-external-cheat.md) — external CS2 cheat (C++; D3D11 ImGui overlay / aimbot / memory)
+- [cs2-external-cheat-2026](entities/cs2-external-cheat-2026.md) — external CS2 overlay utility in C (Northgreswell; ESP skeleton overlays, aimbot/triggerbot, stream-proof capture; cheat / game:cs2 [External])
 - [CS2-External](entities/cs2-external.md) — external CS2 cheat (Zckyy; C#; read-only memory + overlay; entity/offset/view-matrix helpers; auth/subscription; cheat / game:cs2 [External])
 - [cs2-external-1](entities/cs2-external-1.md) — external CS2 cheat (gmh5225; ImGui + DirectX 11 overlay; aimbot / ESP / skeleton / snaplines; cheat / game:cs2 [External])
 - [cs2-external-base](entities/cs2-external-base.md) — CS2 external overlay starter base (UnnamedZ03; C++; team checks + box/health/distance/skeleton/text ESP; overlay structure only—no memory driver; educational; cheat / game:cs2 [External])
