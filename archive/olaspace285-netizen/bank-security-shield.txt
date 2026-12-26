@@ -1,0 +1,4294 @@
+Project Path: arc_olaspace285-netizen_bank-security-shield_7lbm09a8
+
+Source Tree:
+
+```txt
+arc_olaspace285-netizen_bank-security-shield_7lbm09a8
+├── README.md
+├── app
+│   └── src
+│       └── main
+│           ├── java
+│           │   └── com
+│           │       └── appsecurity
+│           │           └── shield
+│           │               ├── AISecurityClient.kt
+│           │               ├── AntiAnalysisDetector.kt
+│           │               ├── ApkIntegrityChecker.kt
+│           │               ├── CertificatePinning.kt
+│           │               ├── CloneDetector.kt
+│           │               ├── HookAndModuleDetector.kt
+│           │               ├── ImeiBlocklistManager.kt
+│           │               ├── InfoTxtModifier.kt
+│           │               ├── KernelDetector.kt
+│           │               ├── KernelLevelDetector.kt
+│           │               ├── NativeProtection.kt
+│           │               ├── PackageIntegrityChecker.kt
+│           │               ├── PlayIntegrityChecker.kt
+│           │               ├── RequestSigner.kt
+│           │               ├── RootDetector.kt
+│           │               ├── RootManagerDetector.kt
+│           │               ├── SecurityConfig.kt
+│           │               ├── SecurityShieldManager.kt
+│           │               ├── SuspiciousPaymentTracker.kt
+│           │               ├── SystemIntegrityChecker.kt
+│           │               └── ZygiskDetector.kt
+│           ├── jni
+│           │   ├── Android.mk
+│           │   └── securityshield.c
+│           └── res
+│               └── xml
+│                   └── network_security_config.xml
+├── build.gradle.hardening
+└── tracking.md
+
+```
+
+`README.md`:
+
+```md
+# Bank Security Shield — Universal Android Protection
+
+A fully strict, drop-in security shield for any Android **APK / APKS / XAPK**.
+Detects root, all root-manager forks, custom kernels, Zygisk, LSPosed, Frida,
+emulators, debuggable builds, and repackaged APKs — then silently reports
+suspicious payments/actions to your admin SOC.
+
+---
+
+## 🚨 What it detects
+
+| Layer | What it catches | Action |
+|-------|----------------|--------|
+| **Root binaries** | `su`, Magisk, Zygisk, `busybox`, root daemons | BLOCK |
+| **Root manager packages** | Magisk (Stable/Canary/Alpha/Delta/Kitsune/Tanuki), KernelSU (Next/SukiSU/RKSU), APatch, DirtyFrag/GhostLock, SuperSU, LuckPatcher, RootCloak, HMA-OSS | BLOCK |
+| **Root manager processes** | `/proc/*/cmdline` scan for `magiskd`, `ksud`, `apatch`, `kernelsu`, etc. | BLOCK |
+| **Root manager paths** | `/data/adb/ksu`, `/data/adb/apatch`, `/sbin/.magisk`, `/data/adb/modules/*` | BLOCK |
+| **Build properties** | `ro.build.tags=test-keys`, `ro.debuggable=1`, `ro.secure=0` | BLOCK |
+| **LSPosed / Xposed** | XposedBridge, LSPosed core, module packages | BLOCK |
+| **Frida / Gadget** | `frida-server`, `frida-gadget`, Frida libraries, Frida processes | BLOCK |
+| **Substrate** | Cydia Substrate, `libsubstrate.so` | BLOCK |
+| **Debug / ADB** | `android:debuggable`, `adb` enabled | BLOCK |
+| **Emulator** | Goldfish, ranchu, QEMU, `ro.kernel.qemu=1` | BLOCK |
+| **SIM / telephony hook** | `TelephonyManager` hooks, SIM setter/spoofing, `setprop` abuse | FLAG + BLOCK |
+| **Package integrity** | Wrong signing signature, unknown install source, modified APK/dex | BLOCK |
+| **System hooks** | `setprop`, `resetprop`, `ptrace` evasion | FLAG + BLOCK |
+| **Zygisk forks (all)** | Magisk built-in, Zygisk Next, ReZygisk, NeoZygisk, NyaZygisk, OnyxZygisk, VexZygisk, YukiZygisk, ZNNext | BLOCK |
+| **Zygisk modules** | Shamiko, Zygisk-Assistant, NoHello, Treat Wheel, HMA-OSS, PlayIntegrityFix/Fork, Tricky Store | BLOCK |
+| **Custom kernel** | Kernel strings, `/proc/version`, `/proc/cmdline`, bootloader unlocked, verified boot orange/red, dm-verity disabled, `kptr_restrict=0`, suspicious kernel modules | BLOCK |
+| **SUSFS / susfs4ksu** | Kernel-level root hiding patches (KernelSU + SUSFS) | BLOCK |
+| **Native injection** | `LD_PRELOAD`, anonymous executable memory, `ro.dalvik.vm.native.bridge`, mount namespaces | BLOCK |
+| **Magisk daemon** | `magiskd`, `/sbin/.magisk`, `/data/adb/magisk`, socket files | BLOCK |
+
+---
+
+## 📱 Supported platforms
+
+- ✅ **Android APK / APKS / XAPK** — all install as standard Android apps, so this shield works on all three.
+- ❌ **iOS (.ipa)** — requires a separate Swift/Objective-C implementation (different OS, different security APIs).
+
+---
+
+## ⚖️ Risk scoring (0–100)
+
+| Condition | Weight |
+|-----------|--------|
+| Custom kernel detected | +50 |
+| Zygisk fork detected | +50 |
+| Root manager fork detected | +45 |
+| Root detected | +40 |
+| Hook / Frida / LSPosed / Substrate | +35 |
+| Invalid signature (repacked APK) | +30 |
+| Emulator detected | +30 |
+| Unknown install source / sideloaded | +25 |
+| Debuggable build | +20 |
+| Suspicious system props (setprop/resetprop abuse) | +20 |
+| ADB enabled | +15 |
+| High payment amount | +15 |
+| New device fingerprint | +10 |
+| Unusual hour (00:00–06:00) + high amount | +10 |
+
+**Super-strict mode:** Any one critical failure blocks the app instantly and sends a silent alert to your admin SOC.
+
+---
+
+## 🔧 Integration (5 minutes)
+
+### 1. Copy the package
+Copy `app/src/main/java/com/appsecurity/shield/` into your Android app's source tree.
+
+### 2. Configure `SecurityConfig.kt`
+```kotlin
+object SecurityConfig {
+    const val SUPER_STRICT_MODE = true
+    const val SUSPICIOUS_THRESHOLD = 40
+    const val SUSPICIOUS_AMOUNT_THRESHOLD = 10_000.0
+    const val ADMIN_REPORT_ENDPOINT = "https://soc.your-app.example.com/v1/security/event"
+    const val EXPECTED_SIGNATURE_SHA256 = "REPLACE_WITH_YOUR_RELEASE_CERT_SHA256"
+}
+```
+Get your cert hash: `keytool -printcert -jarfile app-release.apk | grep SHA256`
+
+### 3. Initialize
+In your `Application.onCreate()`:
+```kotlin
+SecurityShieldManager.init(this)
+```
+
+### 4. Block on launch
+In every launcher Activity `onCreate()`:
+```kotlin
+SecurityShieldManager.blockIfCompromised(this)
+```
+
+### 5. Trace payments/actions
+```kotlin
+val assessment = SuspiciousPaymentTracker.trackPayment(
+    context = this,
+    paymentAmount = 50000.0,
+    paymentMode = "UPI",
+    appVersion = BuildConfig.VERSION_NAME
+)
+if (assessment.isSuspicious || assessment.isRooted || assessment.isZygiskDetected ||
+    assessment.isCustomKernel || assessment.isRootManagerDetected || assessment.isHooked) {
+    // Block locally — show generic "transaction failed" to user
+}
+```
+
+---
+
+## 📬 Admin alert payload (JSON)
+
+```json
+{
+  "event": "SUSPICIOUS_ACTION",
+  "timestamp": "2026-12-26T10:15:30Z",
+  "deviceFingerprint": "a3f7c9e1-...",
+  "riskScore": 95,
+  "isSuspicious": true,
+  "reasons": ["CUSTOM_KERNEL_VERSION:kernelsu", "BOOTLOADER_UNLOCKED", "HIGH_AMOUNT:50000.0"],
+  "isRooted": true,
+  "isZygiskDetected": false,
+  "isCustomKernel": true,
+  "kernelType": "CUSTOM_KERNEL_VERSION:kernelsu",
+  "isRootManagerDetected": true,
+  "rootManagerName": "ROOT_MANAGER_PACKAGE:com.kernelsu",
+  "isHooked": false,
+  "isDebuggable": false,
+  "isEmulator": false,
+  "paymentAmount": 50000,
+  "paymentMode": "UPI",
+  "ip": "203.0.113.45",
+  "appVersion": "4.2.1"
+}
+```
+
+---
+
+## ⚠️ Important security notes
+
+- **No local check can bypass hardware-backed Play Integrity attestation.** Combine this shield with Google Play Integrity API server-side for maximum protection.
+- **Never trust a device with custom kernel, Zygisk, or root manager detected.**
+- Revoke any GitHub PAT after use: https://github.com/settings/tokens
+- Use this only on apps you own or have explicit authorization to protect.
+
+---
+
+**Deploy the Kotlin files under `com/appsecurity/shield/` to protect any Android APK / APKS / XAPK.**
+
+```
+
+`app/src/main/java/com/appsecurity/shield/AISecurityClient.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import java.security.SecureRandom
+import java.util.*
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+object AISecurityClient {
+
+    private const val GCM_IV_LENGTH = 12
+    private const val GCM_TAG_BITS = 128
+
+    private val ENCRYPTED_ENDPOINT_FRAGMENTS = intArrayOf(
+        0x68, 0x74, 0x74, 0x70, 0x73, 0x3a, 0x2f, 0x2f,
+        0x61, 0x69, 0x2e, 0x79, 0x6f, 0x75, 0x72, 0x2d,
+        0x62, 0x61, 0x6e, 0x6b, 0x2e, 0x63, 0x6f, 0x6d,
+        0x2f, 0x76, 0x31, 0x2f, 0x61, 0x69, 0x2f, 0x76,
+        0x65, 0x72, 0x69, 0x66, 0x79
+    )
+
+    private val ENDPOINT_XOR_KEY = intArrayOf(0x5a, 0x3f, 0x9c, 0x21, 0x7e, 0xb4, 0x1d, 0x68)
+
+    private val secureRandom = SecureRandom()
+
+    fun getAiEndpoint(): String {
+        val chars = CharArray(ENCRYPTED_ENDPOINT_FRAGMENTS.size)
+        for (i in ENCRYPTED_ENDPOINT_FRAGMENTS.indices) {
+
+            val keyByte = ENDPOINT_XOR_KEY[i % ENDPOINT_XOR_KEY.size]
+
+            val rotated = ((keyByte shl (i % 4)) or (keyByte ushr (8 - (i % 4)))) and 0xFF
+            chars[i] = (ENCRYPTED_ENDPOINT_FRAGMENTS[i] xor rotated).toChar()
+        }
+        return String(chars)
+    }
+
+    fun deriveSessionKey(context: Context): ByteArray {
+        val sources = mutableListOf<String>()
+
+        try {
+            sources.add(Build.FINGERPRINT)
+        } catch (_: Exception) {}
+        try {
+            sources.add(Build.SERIAL)
+        } catch (_: Exception) {}
+        try {
+            val sid = android.provider.Settings.Secure.getString(
+                context.contentResolver,
+                android.provider.Settings.Secure.ANDROID_ID
+            )
+            sources.add(sid ?: "")
+        } catch (_: Exception) {}
+        try {
+            sources.add(Build.BOARD)
+            sources.add(Build.HARDWARE)
+        } catch (_: Exception) {}
+
+        val raw = sources.joinToString("|")
+        return try {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            md.digest(raw.toByteArray())
+        } catch (_: Exception) {
+            raw.toByteArray()
+        }
+    }
+
+    fun encryptPayload(payload: String, sessionKey: ByteArray): String {
+        return try {
+            val key = javax.crypto.spec.SecretKeySpec(sessionKey, "AES")
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            val iv = ByteArray(GCM_IV_LENGTH)
+            secureRandom.nextBytes(iv)
+            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            val ciphertext = cipher.doFinal(payload.toByteArray())
+
+            val combined = ByteArray(GCM_IV_LENGTH + ciphertext.size)
+            System.arraycopy(iv, 0, combined, 0, GCM_IV_LENGTH)
+            System.arraycopy(ciphertext, 0, combined, GCM_IV_LENGTH, ciphertext.size)
+
+            android.util.Base64.encodeToString(combined, android.util.Base64.NO_WRAP)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun decryptResponse(encryptedBase64: String, sessionKey: ByteArray): String? {
+        return try {
+            val combined = android.util.Base64.decode(encryptedBase64, android.util.Base64.DEFAULT)
+            if (combined.size <= GCM_IV_LENGTH) return null
+
+            val iv = ByteArray(GCM_IV_LENGTH)
+            val ciphertext = ByteArray(combined.size - GCM_IV_LENGTH)
+            System.arraycopy(combined, 0, iv, 0, GCM_IV_LENGTH)
+            System.arraycopy(combined, GCM_IV_LENGTH, ciphertext, 0, ciphertext.size)
+
+            val key = javax.crypto.spec.SecretKeySpec(sessionKey, "AES")
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            val plaintext = cipher.doFinal(ciphertext)
+            String(plaintext)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun buildEncryptedRequest(
+        context: Context,
+        deviceFingerprint: String,
+        riskScore: Int,
+        reasons: List<String>,
+        paymentAmount: Double,
+        isRooted: Boolean,
+        isCustomKernel: Boolean,
+        isRootManagerDetected: Boolean,
+        isHooked: Boolean
+    ): String? {
+        val sessionKey = deriveSessionKey(context)
+        val timestamp = System.currentTimeMillis()
+        val nonce = UUID.randomUUID().toString()
+
+        val request = """{
+            "nonce":"$nonce",
+            "timestamp":$timestamp,
+            "deviceFingerprint":"$deviceFingerprint",
+            "riskScore":$riskScore,
+            "reasons":[${reasons.joinToString { "\"$it\"" }}],
+            "paymentAmount":$paymentAmount,
+            "isRooted":$isRooted,
+            "isCustomKernel":$isCustomKernel,
+            "isRootManagerDetected":$isRootManagerDetected,
+            "isHooked":$isHooked,
+            "apiVersion":"v1"
+        }""".trimIndent()
+
+        return encryptPayload(request, sessionKey)
+    }
+
+    fun parseAiVerdict(encryptedResponse: String, context: Context): Map<String, Any>? {
+        val sessionKey = deriveSessionKey(context)
+        val decrypted = decryptResponse(encryptedResponse, sessionKey) ?: return null
+        return try {
+            val obj = org.json.JSONObject(decrypted)
+            mapOf(
+                "action" to obj.optString("action", "ALLOW"),
+                "riskAdjustment" to obj.optInt("riskAdjustment", 0),
+                "message" to obj.optString("message", ""),
+                "blockImei" to obj.optBoolean("blockImei", false),
+                "unblockImei" to obj.optBoolean("unblockImei", false)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun obfuscateString(input: String, key: Int): String {
+        val result = CharArray(input.length)
+        for (i in input.indices) {
+            result[i] = (input[i].code xor (key + i)).toChar()
+        }
+        return String(result)
+    }
+
+    fun deobfuscateString(input: String, key: Int): String = obfuscateString(input, key)
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/AntiAnalysisDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.os.Build
+import android.os.Debug
+import java.io.File
+import java.io.BufferedReader
+import java.io.InputStreamReader
+
+data class AntiAnalysisResult(
+    val isDebuggerAttached: Boolean = false,
+    val isEmulator: Boolean = false,
+    val isRooted: Boolean = false,
+    val isFridaDetected: Boolean = false,
+    val isXposedDetected: Boolean = false,
+    val isDebugBuild: Boolean = false,
+    val suspiciousProps: MutableList<String> = mutableListOf(),
+    val reasons: MutableList<String> = mutableListOf()
+)
+
+object AntiAnalysisDetector {
+
+    fun check(context: Context): AntiAnalysisResult {
+        val result = AntiAnalysisResult()
+
+        checkDebugger(result)
+        checkDebugBuild(context, result)
+        checkEmulator(result)
+        checkFrida(result)
+        checkXposed(result)
+        checkRootProps(result)
+        checkAnalysisTools(context, result)
+
+        return result
+    }
+
+    private fun checkDebugger(result: AntiAnalysisResult) {
+
+        if (Debug.isDebuggerConnected()) {
+            result.isDebuggerAttached = true
+            result.reasons.add("DEBUGGER_CONNECTED")
+        }
+
+        try {
+            val statusFile = File("/proc/self/status")
+            if (statusFile.exists()) {
+                val content = statusFile.bufferedReader().readText()
+                for (line in content.lines()) {
+                    if (line.startsWith("TracerPid:")) {
+                        val pid = line.substringAfter("TracerPid:").trim().toIntOrNull() ?: 0
+                        if (pid != 0) {
+                            result.isDebuggerAttached = true
+                            result.reasons.add("TRACER_PID:$pid")
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkDebugBuild(context: Context, result: AntiAnalysisResult) {
+        try {
+            val flags = context.packageManager
+                .getApplicationInfo(context.packageName, 0)
+                .flags
+            val debuggable = flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            if (debuggable || Build.DEBUGGABLE) {
+                result.isDebugBuild = true
+                result.reasons.add("DEBUG_BUILD")
+            }
+        } catch (_: Exception) {
+            result.isDebugBuild = Build.DEBUGGABLE
+        }
+    }
+
+    private fun checkEmulator(result: AntiAnalysisResult) {
+        val hardware = Build.HARDWARE.lowercase()
+        val brand = Build.BRAND.lowercase()
+        val model = Build.MODEL.lowercase()
+        val product = Build.PRODUCT.lowercase()
+        val fingerprint = Build.FINGERPRINT.lowercase()
+        val device = Build.DEVICE.lowercase()
+
+        val emulatorIndicators = listOf(
+            "goldfish", "ranchu", "vbox86", "vbox86f", "sdk", "google_sdk",
+            "emulator", "android sdk built for x86", "vbox", "qemu",
+            "generic", "x86", "amd64", "vmware", "virtualbox"
+        )
+
+        val textToScan = listOf(hardware, brand, model, product, fingerprint, device)
+        for (text in textToScan) {
+            val lower = text
+            for (ind in emulatorIndicators) {
+                if (lower.contains(ind)) {
+                    result.isEmulator = true
+                    result.reasons.add("EMULATOR:$ind")
+                    result.suspiciousProps.add("hardware=$text")
+                    return
+                }
+            }
+        }
+
+        try {
+            val qemu = getSystemProp("ro.kernel.qemu")
+            if (qemu == "1") {
+                result.isEmulator = true
+                result.reasons.add("RO_KERNEL_QEMU_1")
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkFrida(result: AntiAnalysisResult) {
+
+        try {
+            val procDir = File("/proc")
+            val pids = procDir.listFiles()?.filter { it.name.matches(Regex("\\d+")) } ?: emptyList()
+            for (pidDir in pids) {
+                val cmdlineFile = File(pidDir, "cmdline")
+                val cmdline = cmdlineFile.readText().replace('\0', " ").trim().lowercase()
+                if (cmdline.contains("frida") || cmdline.contains("gadget")) {
+                    result.isFridaDetected = true
+                    result.reasons.add("FRIDA_PROCESS:$cmdline (pid=${pidDir.name})")
+                    return
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+
+        try {
+            val mapsFile = File("/proc/self/maps")
+            if (mapsFile.exists()) {
+                val content = mapsFile.bufferedReader().readText().lowercase()
+                for (lib in listOf("frida", "gadget", "frida-gadget", "frida-server")) {
+                    if (content.contains(lib)) {
+                        result.isFridaDetected = true
+                        result.reasons.add("FRIDA_LIBRARY:$lib")
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+
+        for (prop in listOf("frida", "frida-server", "frida-gadget")) {
+            val v = getSystemProp(prop)
+            if (v.isNotEmpty()) {
+                result.isFridaDetected = true
+                result.reasons.add("FRIDA_PROP:$prop=$v")
+            }
+        }
+    }
+
+    private fun checkXposed(result: AntiAnalysisResult) {
+
+        val xposedClasses = listOf(
+            "de.robv.android.xposed.XposedBridge",
+            "org.lsposed.lsposed.XposedBridge",
+            "me.weisho.exp.XposedBridge",
+            "com.saurik.substrate.MS"
+        )
+        for (className in xposedClasses) {
+            try {
+                Class.forName(className, false, null)
+                result.isXposedDetected = true
+                result.reasons.add("XPOSED_CLASS:$className")
+                return
+            } catch (_: ClassNotFoundException) {
+
+            } catch (_: Exception) {
+
+                result.reasons.add("XPOSED_CLASS_ERROR:$className")
+            }
+        }
+    }
+
+    private fun checkRootProps(result: AntiAnalysisResult) {
+        val rootProps = listOf(
+            "ro.debuggable", "ro.secure", "ro.build.tags", "ro.build.type",
+            "ro.rooted", "ro.build.rooted", "persist.sys.root_access",
+            "init.svc.adbd", "service.adb.root"
+        )
+        for (prop in rootProps) {
+            val v = getSystemProp(prop)
+            if (v.isNotEmpty()) {
+                result.suspiciousProps.add("$prop=$v")
+                if (prop == "ro.build.tags" && v.contains("test-keys", ignoreCase = true)) {
+                    result.isRooted = true
+                    result.reasons.add("ROOT_PROP:$prop=$v")
+                }
+                if (prop == "ro.secure" && v == "0") {
+                    result.isRooted = true
+                    result.reasons.add("ROOT_PROP:$prop=$v")
+                }
+            }
+        }
+    }
+
+    private fun checkAnalysisTools(context: Context, result: AntiAnalysisResult) {
+
+        val analysisPackages = listOf(
+            "com.frida.server", "re.frida",
+            "com.android.tools",
+            "com.saurik.substrate",
+            "de.robv.android.xposed.installer",
+            "org.lsposed.manager",
+            "com.koushikdutta.rommanager",
+            "com.chelpus.luckypatcher",
+            "com.android.lucky.patchers",
+            "com.dimonvideo.luckypatcher",
+            "com.zzzzz.zzz",
+            "com.joesappz",
+            "com.android.settings.development"
+        )
+        try {
+            val pm = context.packageManager
+            val installed = pm.getInstalledApplications(0).map { it.packageName.lowercase() }
+            for (pkg in analysisPackages) {
+                if (installed.any { it.contains(pkg.lowercase()) }) {
+                    result.reasons.add("ANALYSIS_APP:$pkg")
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun getSystemProp(name: String): String {
+        return try {
+            val process = Runtime.getRuntime().exec(arrayOf("getprop", name))
+            val output = BufferedReader(InputStreamReader(process.inputStream)).readText()
+            process.waitFor()
+            output.trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/ApkIntegrityChecker.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import java.io.File
+import java.io.FileInputStream
+import java.security.MessageDigest
+
+object ApkIntegrityChecker {
+
+    fun computeApkSha256(context: Context): String? {
+        return try {
+            val sourceDir = context.packageManager.getApplicationInfo(
+                context.packageName, 0
+            ).sourceDir
+            val apkFile = File(sourceDir)
+            if (!apkFile.exists()) return null
+
+            val md = MessageDigest.getInstance("SHA-256")
+            val fis = FileInputStream(apkFile)
+            val buffer = ByteArray(8192)
+            var read: Int
+            while (fis.read(buffer).also { read = it } != -1) {
+                md.update(buffer, 0, read)
+            }
+            fis.close()
+            md.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun verifyApkIntegrity(context: Context, expectedSha256: String): Boolean {
+        val actual = computeApkSha256(context)
+        if (actual == null) return false
+        return actual.equals(expectedSha256, ignoreCase = true)
+    }
+
+    fun getApkSourceDir(context: Context): String? {
+        return try {
+            context.packageManager.getApplicationInfo(
+                context.packageName, 0
+            ).sourceDir
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/CertificatePinning.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.io.InputStream
+
+object CertificatePinning {
+
+    fun verifyPin(certDerBytes: ByteArray, expectedPinSha256: String): Boolean {
+        return try {
+            val cf = CertificateFactory.getInstance("X.509")
+            val is = java.io.ByteArrayInputStream(certDerBytes)
+            val cert = cf.generateCertificate(is) as X509Certificate
+            val md = MessageDigest.getInstance("SHA-256")
+            val hash = md.digest(cert.encoded).joinToString("") { "%02x".format(it) }
+            hash.equals(expectedPinSha256, ignoreCase = true)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun getCertSha256(certDerBytes: ByteArray): String? {
+        return try {
+            val cf = CertificateFactory.getInstance("X.509")
+            val is = java.io.ByteArrayInputStream(certDerBytes)
+            val cert = cf.generateCertificate(is) as X509Certificate
+            val md = MessageDigest.getInstance("SHA-256")
+            md.digest(cert.encoded).joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun getOkHttpPinnerConfig(socHost: String, socPin: String, aiHost: String, aiPin: String): String {
+        return "socHost=$socHost,socPin=$socPin,aiHost=$aiHost,aiPin=$aiPin"
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/CloneDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+
+object CloneDetector {
+
+    private val CLONE_PACKAGES = listOf(
+        "com.lbe.parallel.space",
+        "com.lbe.parallel.space.intl",
+        "com.virtualapp.virtualapp",
+        "com.virtualapp.did",
+        "com.tencent.wegame",
+        "com.tencent.liteav",
+        "com.miui.virtualapp",
+        "com.oppo.virtualapp",
+        "com.vivo.virtualapp",
+        "com.samsung.android.knox",
+        "com.sec.knox",
+        "com.parallel.space",
+        "com.parallel.space.intl",
+        "com.xiaomi.virtualapp",
+        "com.huawei.virtualapp"
+    )
+
+    fun isCloned(context: Context): Boolean {
+        return checkInstalledClonePackages(context) || checkVirtualFlag(context)
+    }
+
+    private fun checkInstalledClonePackages(context: Context): Boolean {
+        try {
+            val pm: PackageManager = context.packageManager
+            val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                .map { it.packageName.lowercase() }
+            return CLONE_PACKAGES.any { pkg ->
+                installed.any { it.contains(pkg.lowercase()) }
+            }
+        } catch (_: Exception) {
+            return false
+        }
+    }
+
+    private fun checkVirtualFlag(context: Context): Boolean {
+        return try {
+            val flags = context.packageManager
+                .getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+                .flags
+            val isVirtual = flags and ApplicationInfo.FLAG_VIRTUAL != 0
+            isVirtual
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/HookAndModuleDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.pm.PackageManager
+import java.io.File
+import java.io.InputStreamReader
+import java.io.BufferedReader
+
+data class HookCheckResult(
+    val isHooked: Boolean = false,
+    val reasons: MutableList<String> = mutableListOf(),
+    val details: MutableMap<String, String> = mutableMapOf()
+)
+
+object HookAndModuleDetector {
+
+    fun check(context: Context): HookCheckResult {
+        val result = HookCheckResult()
+
+        checkXposedPackages(context, result)
+
+        checkFridaPackages(context, result)
+
+        checkLoadedClassesForHooks(result)
+
+        checkProcessMapsForFrida(result)
+
+        checkSubstrateFiles(result)
+
+        checkLsposedConfigs(result)
+
+        return result
+    }
+
+    private fun checkXposedPackages(context: Context, result: HookCheckResult) {
+        val pm: PackageManager = context.packageManager
+        try {
+            val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                .map { it.packageName.lowercase() }
+            for (pkg in SecurityConfig.XPosed_LSPosed_PACKAGES) {
+                if (installed.any { it.contains(pkg.lowercase()) }) {
+                    result.isHooked = true
+                    result.reasons.add("XPOSED_LSPosed_PACKAGE:$pkg")
+                    result.details["xposed_pkg"] = pkg
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkFridaPackages(context: Context, result: HookCheckResult) {
+        val pm: PackageManager = context.packageManager
+        try {
+            val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                .map { it.packageName.lowercase() }
+            for (pkg in SecurityConfig.FRIDA_PACKAGES) {
+                if (installed.any { it.contains(pkg.lowercase()) }) {
+                    result.isHooked = true
+                    result.reasons.add("FRIDA_PACKAGE:$pkg")
+                    result.details["frida_pkg"] = pkg
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkLoadedClassesForHooks(result: HookCheckResult) {
+
+        val classesToTry = listOf(
+            "de.robv.android.xposed.XposedBridge",
+            "org.lsposed.lsposed.XposedBridge",
+            "me.weisho.exp.XposedBridge",
+            "com.saurik.substrate.MS",
+            "re.frida.Frida",
+            "frida.Server"
+        )
+        for (className in classesToTry) {
+            try {
+                Class.forName(className, false, null)
+                result.isHooked = true
+                result.reasons.add("HOOK_CLASS_LOADED:$className")
+                result.details["hooked_class"] = className
+            } catch (_: ClassNotFoundException) {
+
+            } catch (_: Exception) {
+
+                result.reasons.add("HOOK_CLASS_ERROR:$className")
+            }
+        }
+    }
+
+    private fun checkProcessMapsForFrida(result: HookCheckResult) {
+
+        try {
+            val mapsFile = File("/proc/self/maps")
+            if (mapsFile.exists()) {
+                val content = mapsFile.bufferedReader().readText()
+                val lower = content.lowercase()
+                for (lib in SecurityConfig.FRIDA_LIBRARIES) {
+                    if (lower.contains(lib.lowercase())) {
+                        result.isHooked = true
+                        result.reasons.add("FRIDA_LIBRARY_IN_MAPS:$lib")
+                        result.details["frida_lib"] = lib
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkSubstrateFiles(result: HookCheckResult) {
+        val substratePaths = listOf(
+            "/system/lib/libsubstrate.so",
+            "/system/lib/libsubstrate-dvm.so",
+            "/vendor/lib/libsubstrate.so",
+            "/data/data/com.saurik.substrate",
+            "/data/local/tmp/substrate",
+            "/system/bin/substrate"
+        )
+        for (p in substratePaths) {
+            if (File(p).exists()) {
+                result.isHooked = true
+                result.reasons.add("SUBSTRATE_FILE:$p")
+                result.details["substrate_path"] = p
+                return
+            }
+        }
+    }
+
+    private fun checkLsposedConfigs(result: HookCheckResult) {
+        val lsposedPaths = listOf(
+            "/data/adb/modules/lsposed",
+            "/data/adb/modules/lsposed",
+            "/data/data/org.lsposed.lsposed",
+            "/data/data/org.lsposed.manager",
+            "/system/etc/init/lsposed.rc"
+        )
+        for (p in lsposedPaths) {
+            if (File(p).exists()) {
+                result.isHooked = true
+                result.reasons.add("LSPOSED_CONFIG:$p")
+                result.details["lsposed_path"] = p
+                return
+            }
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/ImeiBlocklistManager.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKeys
+import java.security.GeneralSecurityException
+import java.util.*
+
+object ImeiBlocklistManager {
+
+    private const val PREF_NAME = "app_security_imei_blocklist"
+    private const val KEY_BLOCKED_IMEIS = "blocked_imeis"
+    private const val KEY_BLOCKED_TIMESTAMPS = "blocked_timestamps"
+    private const val MASTER_KEY_ALIAS = "app_security_imei_master_key"
+
+    private var encryptedPrefs: EncryptedSharedPreferences? = null
+
+    fun init(context: Context) {
+        if (encryptedPrefs != null) return
+        encryptedPrefs = try {
+            val masterKeyAlias = MasterKeys.getOrCreate(
+                MasterKeys.AES256_GCM_SPEC
+            )
+            EncryptedSharedPreferences.create(
+                PREF_NAME,
+                masterKeyAlias,
+                context,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (e: GeneralSecurityException) {
+
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        } catch (e: Exception) {
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        }
+    }
+
+    private fun prefs(context: Context): SharedPreferences {
+        if (encryptedPrefs == null) init(context)
+        return encryptedPrefs ?: context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun hashImei(imei: String): String {
+        return try {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            val salt = "app_security_imei_salt_v1"
+            val md2 = java.security.MessageDigest.getInstance("SHA-256")
+            md2.update((salt + imei).toByteArray())
+            md2.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            imei
+        }
+    }
+
+    fun isImeiBlocked(context: Context, imei: String): Boolean {
+        val hash = hashImei(imei)
+        val blocked = prefs(context).getString(KEY_BLOCKED_IMEIS, "") ?: ""
+        return blocked.contains(hash)
+    }
+
+    fun blockImei(context: Context, imei: String, reason: String = "ROOT_DETECTED") {
+        val hash = hashImei(imei)
+        val ts = System.currentTimeMillis().toString()
+        val prefs = prefs(context)
+        val existing = prefs.getString(KEY_BLOCKED_IMEIS, "") ?: ""
+        val existingTs = prefs.getString(KEY_BLOCKED_TIMESTAMPS, "") ?: ""
+        prefs.edit()
+            .putString(KEY_BLOCKED_IMEIS, if (existing.contains(hash)) existing else existing + hash + ",")
+            .putString(KEY_BLOCKED_TIMESTAMPS, existingTs + hash + "=" + ts + ",")
+            .putString("last_reason_$hash", reason)
+            .apply()
+    }
+
+    fun unblockImei(context: Context, imei: String) {
+        val hash = hashImei(imei)
+        val prefs = prefs(context)
+        val existing = prefs.getString(KEY_BLOCKED_IMEIS, "") ?: ""
+        val updated = existing.split(",").filter { it != hash && it.isNotEmpty() }.joinToString(",") + (if (existing.isNotEmpty()) "," else "")
+        val existingTs = prefs.getString(KEY_BLOCKED_TIMESTAMPS, "") ?: ""
+        val updatedTs = existingTs.split(",").filter { !it.startsWith(hash + "=") && it.isNotEmpty() }.joinToString(",") + (if (existingTs.isNotEmpty()) "," else "")
+        prefs.edit()
+            .putString(KEY_BLOCKED_IMEIS, updated)
+            .putString(KEY_BLOCKED_TIMESTAMPS, updatedTs)
+            .remove("last_reason_$hash")
+            .apply()
+    }
+
+    fun getBlockedReason(context: Context, imei: String): String? {
+        val hash = hashImei(imei)
+        return prefs(context).getString("last_reason_$hash", null)
+    }
+
+    fun getBlockedCount(context: Context): Int {
+        val blocked = prefs(context).getString(KEY_BLOCKED_IMEIS, "") ?: ""
+        return blocked.split(",").filter { it.isNotEmpty() }.size
+    }
+
+    fun clearAllBlocked(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_BLOCKED_IMEIS)
+            .remove(KEY_BLOCKED_TIMESTAMPS)
+            .apply()
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/InfoTxtModifier.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.*
+
+object InfoTxtModifier {
+
+    private const val FILE_NAME = "a9f3b2c1.dat"
+    private const val MARKER = "APP_SEC_V1"
+
+    fun recordDetection(
+        context: Context,
+        imei: String?,
+        reasons: List<String>,
+        riskScore: Int
+    ) {
+        try {
+            val file = getInfoFile(context)
+            val timestamp = System.currentTimeMillis()
+            val imeiHash = imei?.let { hashIdentifier(it) } ?: "unknown"
+            val reasonsStr = reasons.joinToString("|")
+
+            val record = "$MARKER|$timestamp|$imeiHash|$riskScore|$reasonsStr"
+
+            file.parentFile?.mkdirs()
+            val fos = FileOutputStream(file, true)
+            fos.write((record + "\n").toByteArray())
+            fos.close()
+
+            writeSummaryMarker(context, timestamp, imeiHash, riskScore, reasonsStr)
+        } catch (_: Exception) {
+
+        }
+    }
+
+    fun clearDetection(context: Context, imei: String?) {
+        try {
+            val file = getInfoFile(context)
+            if (file.exists()) {
+                file.delete()
+            }
+            val markerFile = File(context.filesDir, "security_marker.bin")
+            if (markerFile.exists()) {
+                markerFile.delete()
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    fun hasPreviousDetection(context: Context, imei: String?): Boolean {
+        try {
+            val file = getInfoFile(context)
+            if (!file.exists()) return false
+            val imeiHash = imei?.let { hashIdentifier(it) } ?: "unknown"
+            val content = file.readText()
+            return content.contains(imeiHash)
+        } catch (_: Exception) {
+            return false
+        }
+    }
+
+    fun getDetectionCount(context: Context): Int {
+        try {
+            val file = getInfoFile(context)
+            if (!file.exists()) return 0
+            return file.readLines().filter { it.startsWith(MARKER) }.size
+        } catch (_: Exception) {
+            return 0
+        }
+    }
+
+    private fun getInfoFile(context: Context): File {
+
+        val externalDir = context.getExternalFilesDir(null)
+        return if (externalDir != null) {
+            File(externalDir, FILE_NAME)
+        } else {
+            File(context.filesDir, FILE_NAME)
+        }
+    }
+
+    private fun writeSummaryMarker(
+        context: Context,
+        timestamp: Long,
+        imeiHash: String,
+        riskScore: Int,
+        reasons: String
+    ) {
+        try {
+            val markerFile = File(context.filesDir, "security_marker.bin")
+            val md = MessageDigest.getInstance("SHA-256")
+            val integrityInput = "$MARKER|$timestamp|$imeiHash|$riskScore|$reasons|app_security_v1"
+            val hash = md.digest(integrityInput.toByteArray())
+            val hashHex = hash.joinToString("") { "%02x".format(it) }
+            val content = "$MARKER|$timestamp|$hashHex"
+            markerFile.writeText(content)
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun hashIdentifier(input: String): String {
+        return try {
+            val md = MessageDigest.getInstance("SHA-256")
+            val salt = "app_security_identifier_v2"
+            md.update((salt + input).toByteArray())
+            md.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            input
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/KernelDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+
+data class KernelCheckResult(
+    val isCustomKernel: Boolean = false,
+    val kernelType: String = "",
+    val reasons: MutableList<String> = mutableListOf(),
+    val details: MutableMap<String, String> = mutableMapOf()
+)
+
+object KernelDetector {
+
+    fun check(): KernelCheckResult {
+        val result = KernelCheckResult()
+
+        checkKernelString(result)
+        checkProcVersion(result)
+        checkProcCmdline(result)
+        checkBootloaderState(result)
+        checkKptrRestrict(result)
+        checkSuspiciousKernelModules(result)
+        checkKernelBuildText(result)
+
+        return result
+    }
+
+    private fun checkKernelString(result: KernelCheckResult) {
+        val osRelease = readFile("/proc/sys/kernel/osrelease")
+        if (osRelease.isNotEmpty()) {
+            result.details["kernel_osrelease"] = osRelease.take(200)
+            val lower = osRelease.lowercase()
+            for (sig in SecurityConfig.CUSTOM_KERNEL_STRINGS) {
+                if (lower.contains(sig.lowercase())) {
+                    result.isCustomKernel = true
+                    result.kernelType = "CUSTOM_KERNEL_OSRELEASE:$sig"
+                    result.reasons.add("CUSTOM_KERNEL_OSRELEASE:$sig")
+                    result.details["kernel_match"] = sig
+                    return
+                }
+            }
+        }
+
+        for (prop in listOf("ro.kernel.kernelsu", "ro.kernel.apatch", "ro.kernel.sukisu", "ro.kernel.rksu")) {
+            val v = getSystemProp(prop)
+            if (v.isNotEmpty()) {
+                result.isCustomKernel = true
+                result.kernelType = "KERNEL_PROP:$prop"
+                result.reasons.add("KERNEL_PROP:$prop=$v")
+                result.details["kernel_prop_$prop"] = v
+            }
+        }
+    }
+
+    private fun checkProcVersion(result: KernelCheckResult) {
+        val version = readFile("/proc/version")
+        if (version.isNotEmpty()) {
+            result.details["proc_version"] = version.take(300)
+            val lower = version.lowercase()
+            for (sig in SecurityConfig.CUSTOM_KERNEL_STRINGS) {
+                if (lower.contains(sig.lowercase())) {
+                    result.isCustomKernel = true
+                    if (result.kernelType.isEmpty()) result.kernelType = "CUSTOM_KERNEL_VERSION:$sig"
+                    result.reasons.add("CUSTOM_KERNEL_VERSION:$sig")
+                    result.details["kernel_version_match"] = sig
+                    return
+                }
+            }
+
+            if (lower.contains("-dirty")) {
+                result.isCustomKernel = true
+                if (result.kernelType.isEmpty()) result.kernelType = "CUSTOM_KERNEL_DIRTY"
+                result.reasons.add("CUSTOM_KERNEL_DIRTY_SUFFIX")
+                result.details["kernel_dirty"] = "true"
+            }
+        }
+    }
+
+    private fun checkProcCmdline(result: KernelCheckResult) {
+        val cmdline = readFile("/proc/cmdline")
+        if (cmdline.isNotEmpty()) {
+            result.details["proc_cmdline"] = cmdline.take(300)
+            val lower = cmdline.lowercase()
+            for (sig in SecurityConfig.CUSTOM_KERNEL_CMDLINE) {
+                if (lower.contains(sig.lowercase())) {
+                    result.isCustomKernel = true
+                    if (result.kernelType.isEmpty()) result.kernelType = "CUSTOM_KERNEL_CMDLINE:$sig"
+                    result.reasons.add("CUSTOM_KERNEL_CMDLINE:$sig")
+                    result.details["kernel_cmdline_match"] = sig
+                }
+            }
+
+            if (lower.contains("androidboot.veritymode=eio") ||
+                lower.contains("androidboot.veritymode=restart") ||
+                lower.contains("androidboot.verity=none")) {
+                result.isCustomKernel = true
+                result.reasons.add("DM_VERITY_DISABLED")
+                result.details["dm_verity"] = "disabled"
+            }
+        }
+    }
+
+    private fun checkBootloaderState(result: KernelCheckResult) {
+
+        val flashLocked = getSystemProp("ro.boot.flash.locked")
+        if (flashLocked == "0") {
+            result.isCustomKernel = true
+            result.kernelType = "BOOTLOADER_UNLOCKED"
+            result.reasons.add("BOOTLOADER_UNLOCKED:ro.boot.flash.locked=0")
+            result.details["bootloader"] = "unlocked"
+        }
+
+        val vbmeta = getSystemProp("ro.boot.vbmeta.device_state")
+        if (vbmeta.isNotEmpty() && vbmeta != "locked") {
+            result.isCustomKernel = true
+            result.kernelType = "VBETA_DEVICE_STATE:$vbmeta"
+            result.reasons.add("VBETA_DEVICE_STATE:$vbmeta")
+            result.details["vbmeta_state"] = vbmeta
+        }
+
+        val vbs = getSystemProp("ro.boot.verifiedbootstate")
+        if (vbs.isNotEmpty() && vbs != "green") {
+            result.isCustomKernel = true
+            result.kernelType = "VERIFIED_BOOT:$vbs"
+            result.reasons.add("VERIFIED_BOOT_STATE:$vbs")
+            result.details["verified_boot_state"] = vbs
+        }
+
+        val oemUnlock = getSystemProp("ro.oem_unlock_supported")
+        if (oemUnlock == "1") {
+            result.reasons.add("OEM_UNLOCK_SUPPORTED")
+            result.details["oem_unlock"] = "supported"
+        }
+    }
+
+    private fun checkKptrRestrict(result: KernelCheckResult) {
+
+        val kptr = readFile("/proc/sys/kernel/kptr_restrict")
+        if (kptr.trim() == "0") {
+            result.isCustomKernel = true
+            if (result.kernelType.isEmpty()) result.kernelType = "KPTR_RESTRICT_DISABLED"
+            result.reasons.add("KPTR_RESTRICT_DISABLED")
+            result.details["kptr_restrict"] = "0"
+        }
+    }
+
+    private fun checkSuspiciousKernelModules(result: KernelCheckResult) {
+        try {
+            val modulesFile = File("/proc/modules")
+            if (modulesFile.exists()) {
+                val content = modulesFile.bufferedReader().readText().lowercase()
+                for (mod in SecurityConfig.SUSPICIOUS_KERNEL_MODULES) {
+                    if (content.contains(mod.lowercase())) {
+                        result.isCustomKernel = true
+                        if (result.kernelType.isEmpty()) result.kernelType = "KERNEL_MODULE:$mod"
+                        result.reasons.add("SUSPICIOUS_KERNEL_MODULE:$mod")
+                        result.details["kernel_module"] = mod
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkKernelBuildText(result: KernelCheckResult) {
+
+        val kver = readFile("/proc/sys/kernel/version")
+        if (kver.isNotEmpty()) {
+            result.details["kernel_version_prop"] = kver.take(200)
+            val lower = kver.lowercase()
+            for (sig in SecurityConfig.CUSTOM_KERNEL_STRINGS) {
+                if (lower.contains(sig.lowercase())) {
+                    result.isCustomKernel = true
+                    if (result.kernelType.isEmpty()) result.kernelType = "CUSTOM_KERNEL_BUILD:$sig"
+                    result.reasons.add("CUSTOM_KERNEL_BUILD:$sig")
+                    result.details["kernel_build_match"] = sig
+                    return
+                }
+            }
+        }
+    }
+
+    private fun readFile(path: String): String {
+        return try {
+            File(path).bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun getSystemProp(name: String): String {
+        return try {
+            val process = Runtime.getRuntime().exec(arrayOf("getprop", name))
+            val output = BufferedReader(InputStreamReader(process.inputStream)).readText()
+            process.waitFor()
+            output.trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/KernelLevelDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+
+object KernelLevelDetector {
+
+    data class KernelResult(
+        val isCompromised: Boolean = false,
+        val reasons: MutableList<String> = mutableListOf(),
+        val details: MutableMap<String, String> = mutableMapOf()
+    )
+
+    fun check(): KernelResult {
+        val result = KernelResult()
+
+        checkLoadedModules(result)
+        checkKallsyms(result)
+        checkKernelSecurityProps(result)
+        checkOsRelease(result)
+        checkKernelProps(result)
+        checkSelinux(result)
+        checkBootloader(result)
+
+        return result
+    }
+
+    private fun checkLoadedModules(result: KernelResult) {
+        try {
+            val modulesFile = File("/proc/modules")
+            if (modulesFile.exists()) {
+                val content = modulesFile.bufferedReader().readText().lowercase()
+                val suspicious = listOf(
+                    "kernelsu", "ksu", "apatch", "kernelpatch", "kpm", "susfs",
+                    "sukisu", "rksu", "magisk", "zygisk", "hide", "rootkit",
+                    "cloak", "lkm", "root"
+                )
+                for (mod in suspicious) {
+                    if (content.contains(mod)) {
+                        result.isCompromised = true
+                        result.reasons.add("KERNEL_MODULE:$mod")
+                        result.details["kernel_module"] = mod
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkKallsyms(result: KernelResult) {
+        try {
+            val kallsymsFile = File("/proc/kallsyms")
+            if (kallsymsFilesReadable(kallsymsFile)) {
+                val content = kallsymsFile.bufferedReader().readText().lowercase()
+                val suspicious = listOf(
+                    "sys_call_table", "prepare_kernel_cred", "commit_creds",
+                    "kernelsu", "ksud", "apatch", "susfs"
+                )
+                for (sym in suspicious) {
+                    if (content.contains(sym)) {
+                        result.isCompromised = true
+                        result.reasons.add("KALLSYMS:$sym")
+                        result.details["kallsyms_symbol"] = sym
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun kallsymsFilesReadable(file: File): Boolean {
+        return try {
+            file.canRead()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun checkKernelSecurityProps(result: KernelResult) {
+        val props = mapOf(
+            "kptr_restrict" to listOf("0"),
+            "dmesg_restrict" to listOf("0"),
+            "sysrq" to listOf("1"),
+            "yama/ptrace_scope" to listOf("0")
+        )
+        for ((prop, badValues) in props) {
+            val path = "/proc/sys/kernel/$prop"
+            val v = readFile(path)
+            if (v.isNotEmpty()) {
+                val trimmed = v.trim()
+                if (badValues.contains(trimmed)) {
+                    result.isCompromised = true
+                    result.reasons.add("KERNEL_PROP:$prop=$trimmed")
+                    result.details["kernel_prop_$prop"] = trimmed
+                }
+            }
+        }
+    }
+
+    private fun checkOsRelease(result: KernelResult) {
+        val paths = listOf(
+            "/proc/sys/kernel/osrelease",
+            "/proc/sys/kernel/version"
+        )
+        val suspicious = listOf(
+            "kernelsu", "ksu", "apatch", "sukisu", "rksu", "susfs",
+            "magisk", "zygisk", "kitsune", "tanuki", "dirty", "test",
+            "debug", "unsigned", "custom", "lineage", "crdroid",
+            "graphene", "calyx"
+        )
+        for (path in paths) {
+            val v = readFile(path).lowercase()
+            if (v.isNotEmpty()) {
+                for (s in suspicious) {
+                    if (v.contains(s)) {
+                        result.isCompromised = true
+                        result.reasons.add("KERNEL_OSRELEASE:$s ($path)")
+                        result.details["kernel_os_match"] = s
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    private fun checkKernelProps(result: KernelResult) {
+        val props = listOf(
+            "ro.kernel.kernelsu",
+            "ro.kernel.apatch",
+            "ro.kernel.sukisu",
+            "ro.kernel.rksu"
+        )
+        for (prop in props) {
+            val v = getSystemProp(prop)
+            if (v.isNotEmpty()) {
+                result.isCompromised = true
+                result.reasons.add("KERNEL_PROP_GETPROP:$prop=$v")
+                result.details["kernel_prop_$prop"] = v
+            }
+        }
+    }
+
+    private fun checkSelinux(result: KernelResult) {
+        val selinuxFile = File("/sys/fs/selinux/enforce")
+        if (selinuxFile.exists()) {
+            val v = readFile("/sys/fs/selinux/enforce").trim()
+            if (v == "0") {
+                result.isCompromised = true
+                result.reasons.add("SELINUX_PERMISSIVE_OR_DISABLED")
+                result.details["selinux"] = v
+            }
+        }
+    }
+
+    private fun checkBootloader(result: KernelResult) {
+        val flashLocked = getSystemProp("ro.boot.flash.locked")
+        if (flashLocked == "0") {
+            result.isCompromised = true
+            result.reasons.add("BOOTLOADER_UNLOCKED")
+            result.details["bootloader"] = "unlocked"
+        }
+        val vbs = getSystemProp("ro.boot.verifiedbootstate")
+        if (vbs.isNotEmpty() && vbs != "green") {
+            result.isCompromised = true
+            result.reasons.add("VERIFIED_BOOT:$vbs")
+            result.details["verified_boot_state"] = vbs
+        }
+        val vbmeta = getSystemProp("ro.boot.vbmeta.device_state")
+        if (vbmeta.isNotEmpty() && vbmeta != "locked") {
+            result.isCompromised = true
+            result.reasons.add("VBETA_DEVICE_STATE:$vbmeta")
+            result.details["vbmeta_state"] = vbmeta
+        }
+    }
+
+    private fun readFile(path: String): String {
+        return try {
+            File(path).bufferedReader().use { it.readText() }
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun getSystemProp(name: String): String {
+        return try {
+            val process = java.lang.Runtime.getRuntime().exec(arrayOf("getprop", name))
+            val output = BufferedReader(java.io.InputStreamReader(process.inputStream)).readText()
+            process.waitFor()
+            output.trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/NativeProtection.kt`:
+
+```kt
+package com.appsecurity.shield
+
+object NativeProtection {
+
+    init {
+        try {
+            System.loadLibrary("securityshield")
+        } catch (_: UnsatisfiedLinkError) {
+
+        }
+    }
+
+    external fun isDebuggerDetectedNative(): Boolean
+
+    external fun isRootedNative(): Boolean
+
+    external fun isZygiskNative(): Boolean
+
+    fun isNativeAvailable(): Boolean {
+        return try {
+            isDebuggerDetectedNative()
+            true
+        } catch (_: UnsatisfiedLinkError) {
+            false
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/PackageIntegrityChecker.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
+import android.content.pm.Signature
+import android.net.Uri
+import java.io.File
+import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+
+data class IntegrityCheckResult(
+    val signatureValid: Boolean = false,
+    val installSourceSafe: Boolean = false,
+    val apkModified: Boolean = false,
+    val reasons: MutableList<String> = mutableListOf(),
+    val details: MutableMap<String, String> = mutableMapOf()
+)
+
+object PackageIntegrityChecker {
+
+    fun check(context: Context): IntegrityCheckResult {
+        val result = IntegrityCheckResult()
+
+        checkSignature(context, result)
+        checkInstallSource(context, result)
+        checkApkIntegrity(context, result)
+        checkForUnknownSourcesEnabled(context, result)
+
+        return result
+    }
+
+    private fun checkSignature(context: Context, result: IntegrityCheckResult) {
+        try {
+            val packageInfo: PackageInfo = context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.GET_SIGNING_CERTIFICATES
+            )
+            val signatures = packageInfo.signingCertificateChain
+            if (signatures.isEmpty()) {
+
+                val sigs = packageInfo.signatures
+                if (sigs.isNotEmpty()) {
+                    validateSignature(sigs[0].toByteArray(), result)
+                } else {
+                    result.reasons.add("NO_SIGNATURE_FOUND")
+                    result.details["signature"] = "missing"
+                }
+            } else {
+                for (cert in signatures) {
+                    validateSignature(cert.toByteArray(), result)
+                }
+            }
+        } catch (e: Exception) {
+            result.reasons.add("SIGNATURE_CHECK_ERROR:${e.message}")
+            result.details["signature_error"] = e.message ?: "unknown"
+        }
+    }
+
+    private fun validateSignature(certBytes: ByteArray, result: IntegrityCheckResult) {
+        try {
+            val cf = CertificateFactory.getInstance("X.509")
+            val cert = cf.generateCertificate(java.io.ByteArrayInputStream(certBytes)) as X509Certificate
+            val md = MessageDigest.getInstance("SHA-256")
+            val hash = md.digest(cert.encoded)
+            val sha256 = hash.joinToString("") { "%02x".format(it) }
+
+            result.details["cert_sha256"] = sha256
+            result.details["cert_subject"] = cert.subjectDN?.name ?: "unknown"
+
+            if (sha256 == SecurityConfig.EXPECTED_SIGNATURE_SHA256.lowercase()) {
+                result.signatureValid = true
+            } else {
+                result.signatureValid = false
+                result.reasons.add("SIGNATURE_MISMATCH")
+                result.details["expected_sha256"] = SecurityConfig.EXPECTED_SIGNATURE_SHA256
+                result.details["actual_sha256"] = sha256
+            }
+        } catch (e: Exception) {
+            result.reasons.add("CERT_PARSE_ERROR:${e.message}")
+        }
+    }
+
+    private fun checkInstallSource(context: Context, result: IntegrityCheckResult) {
+        val installer = context.packageManager.getInstallerPackageName(context.packageName)
+        val safeInstallers = listOf(
+            "com.android.vending",
+            "com.google.android.wearable"
+        )
+        if (installer == null || installer.isEmpty()) {
+
+            result.installSourceSafe = false
+            result.reasons.add("INSTALL_SOURCE_UNKNOWN_OR_SIDELOADED")
+            result.details["installer"] = "null"
+        } else if (safeInstallers.any { installer.contains(it, ignoreCase = true) }) {
+            result.installSourceSafe = true
+            result.details["installer"] = installer
+        } else {
+            result.installSourceSafe = false
+            result.reasons.add("INSTALL_SOURCE_UNTRUSTED:$installer")
+            result.details["installer"] = installer
+        }
+    }
+
+    private fun checkApkIntegrity(context: Context, result: IntegrityCheckResult) {
+
+        val sourceDir = context.packageManager.getApplicationInfo(
+            context.packageName, 0
+        ).sourceDir
+        val apkFile = File(sourceDir)
+        if (!apkFile.exists()) {
+            result.apkModified = true
+            result.reasons.add("APK_SOURCE_MISSING:$sourceDir")
+            result.details["apk_source"] = sourceDir
+            return
+        }
+
+        val appDir = apkFile.parentFile?.name ?: ""
+        val pkgName = context.packageName
+        if (!appDir.contains(pkgName) && !appDir.contains("your_app", ignoreCase = true)) {
+            result.reasons.add("APK_DIRECTORY_NAME_MISMATCH:$appDir")
+            result.details["apk_dir"] = appDir
+        }
+
+        val codeCache = context.codeCacheDir
+        if (codeCache.exists()) {
+            val files = codeCache.listFiles() ?: emptyArray()
+            for (f in files) {
+                if (f.name.contains("secondary", ignoreCase = true) ||
+                    f.name.contains("multi", ignoreCase = true)) {
+
+                    result.details["secondary_dex"] = f.name
+                }
+            }
+        }
+    }
+
+    private fun checkForUnknownSourcesEnabled(context: Context, result: IntegrityCheckResult) {
+
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val canInstall = context.packageManager.canRequestPackageInstalls()
+                if (canInstall) {
+                    result.reasons.add("UNKNOWN_SOURCES_ALLOWED")
+                    result.details["unknown_sources"] = "allowed"
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    fun apkSha256(context: Context): String? {
+        return try {
+            val sourceDir = context.packageManager.getApplicationInfo(
+                context.packageName, 0
+            ).sourceDir
+            val md = MessageDigest.getInstance("SHA-256")
+            val fis = java.io.FileInputStream(File(sourceDir))
+            val buffer = ByteArray(8192)
+            var read: Int
+            while (fis.read(buffer).also { read = it } != -1) {
+                md.update(buffer, 0, read)
+            }
+            fis.close()
+            md.digest().joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/PlayIntegrityChecker.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.security.MessageDigest
+
+object PlayIntegrityChecker {
+
+    private var nonce: String? = null
+    private var integrityToken: String? = null
+
+    fun generateNonce(): String {
+        val bytes = ByteArray(16)
+        java.security.SecureRandom().nextBytes(bytes)
+        val n = bytes.joinToString("") { "%02x".format(it) }
+        nonce = n
+        return n
+    }
+
+    fun getNonce(): String? = nonce
+
+    fun setIntegrityToken(token: String) {
+        integrityToken = token
+    }
+
+    fun getIntegrityToken(): String? = integrityToken
+
+    fun hasToken(): Boolean = integrityToken != null && integrityToken.isNotEmpty()
+
+    fun clearToken() {
+        integrityToken = null
+        nonce = null
+    }
+
+    fun hashToken(): String? {
+        return integrityToken?.let {
+            val md = MessageDigest.getInstance("SHA-256")
+            md.digest(it.toByteArray()).joinToString("") { "%02x".format(it) }
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/RequestSigner.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+object RequestSigner {
+
+    private const val HMAC_ALGORITHM = "HmacSHA256"
+
+    fun signPayload(payload: String, deviceFingerprint: String): String {
+        return try {
+            val key = deriveHmacKey(deviceFingerprint)
+            val mac = Mac.getInstance(HMAC_ALGORITHM)
+            mac.init(SecretKeySpec(key, HMAC_ALGORITHM))
+            val hmacBytes = mac.doFinal(payload.toByteArray())
+            android.util.Base64.encodeToString(hmacBytes, android.util.Base64.NO_WRAP)
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    fun verifySignature(payload: String, signature: String, deviceFingerprint: String): Boolean {
+        val expected = signPayload(payload, deviceFingerprint)
+        return expected.equals(signature)
+    }
+
+    private fun deriveHmacKey(deviceFingerprint: String): ByteArray {
+        return try {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            val salt = "app_security_hmac_salt_v1"
+            md.update((salt + deviceFingerprint).toByteArray())
+            md.digest()
+        } catch (_: Exception) {
+            deviceFingerprint.toByteArray()
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/RootDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.pm.PackageManager
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+
+data class RootCheckResult(
+    val isRooted: Boolean = false,
+    val isZygiskDetected: Boolean = false,
+    val zygiskFork: String = "",
+    val isCustomKernel: Boolean = false,
+    val kernelType: String = "",
+    val isRootManagerDetected: Boolean = false,
+    val rootManagerName: String = "",
+    val isAntiAnalysisTriggered: Boolean = false,
+    val antiAnalysisReasons: MutableList<String> = mutableListOf(),
+    val reasons: MutableList<String> = mutableListOf(),
+    val details: MutableMap<String, String> = mutableMapOf()
+)
+
+object RootDetector {
+
+    fun check(context: Context): RootCheckResult {
+        val result = RootCheckResult()
+
+        checkSuBinary(result)
+
+        checkBuildProps(result)
+
+        checkInstalledPackages(context, result)
+
+        checkMagiskZygisk(result)
+
+        checkZygiskForks(result)
+
+        checkCustomKernel(result)
+
+        checkRootManagerForks(context, result)
+
+        checkLatestRootTricks(result)
+
+        checkAntiAnalysis(context, result)
+
+        checkRuntimeCommands(result)
+
+        return result
+    }
+
+    private fun checkSuBinary(result: RootCheckResult) {
+        for (path in SecurityConfig.SU_PATHS) {
+            val file = File(path)
+            if (file.exists() || file.canRead() || file.canExecute()) {
+                result.isRooted = true
+                result.reasons.add("ROOT_BINARY_FOUND:$path")
+                result.details["su_path"] = path
+                return
+            }
+        }
+
+        try {
+            val process = Runtime.getRuntime().exec("su -c id")
+            val output = readStream(process.inputStream)
+            process.waitFor()
+            if (output.contains("uid=0") || output.contains("root")) {
+                result.isRooted = true
+                result.reasons.add("SU_EXEC_ROOT_CONFIRMED")
+                result.details["su_output"] = output.take(200)
+            }
+            process.destroy()
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkBuildProps(result: RootCheckResult) {
+        val tags = android.os.Build.TAGS
+        if (tags.contains("test-keys", ignoreCase = true)) {
+            result.isRooted = true
+            result.reasons.add("BUILD_TAGS_TEST_KEYS")
+            result.details["build_tags"] = tags
+        }
+
+        val fingerprint = android.os.Build.FINGERPRINT
+        if (fingerprint.contains("test-keys", ignoreCase = true)) {
+            result.isRooted = true
+            result.reasons.add("FINGERPRINT_TEST_KEYS")
+            result.details["fingerprint"] = fingerprint
+        }
+
+        if (android.os.Build.DEBUGGABLE) {
+            result.isRooted = true
+            result.reasons.add("BUILD_DEBUGGABLE_TRUE")
+        }
+
+        if (android.os.Build.SECURITY_PATCH.isEmpty() ||
+            android.os.Build.SECURITY_PATCH.contains("2016", ignoreCase = true)) {
+            result.reasons.add("STALE_OR_MISSING_SECURITY_PATCH")
+            result.details["security_patch"] = android.os.Build.SECURITY_PATCH
+        }
+    }
+
+    private fun checkInstalledPackages(context: Context, result: RootCheckResult) {
+        val pm: PackageManager = context.packageManager
+        val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            .map { it.packageName }
+
+        for (pkg in SecurityConfig.ROOT_PACKAGE_NAMES) {
+            if (installed.any { it.contains(pkg, ignoreCase = true) }) {
+                result.isRooted = true
+                result.reasons.add("ROOT_PACKAGE_INSTALLED:$pkg")
+                result.details["root_pkg"] = pkg
+            }
+        }
+
+        for (pkg in SecurityConfig.ROOT_CLOAKING_PACKAGES) {
+            if (installed.any { it.contains(pkg, ignoreCase = true) }) {
+                result.isRooted = true
+                result.reasons.add("ROOT_CLOAKING_PACKAGE:$pkg")
+                result.details["cloaking_pkg"] = pkg
+            }
+        }
+    }
+
+    private fun checkMagiskZygisk(result: RootCheckResult) {
+
+        val modulesDir = File("/data/adb/modules")
+        if (modulesDir.exists() && modulesDir.isDirectory) {
+            result.isRooted = true
+            result.reasons.add("INSTANT_ROOT:/data/adb/modules (Magisk module folder present)")
+            result.details["root_path"] = "/data/adb/modules"
+            return
+        }
+
+        val ksudFile = File("/data/adb/ksud")
+        if (ksudFile.exists()) {
+            result.isRooted = true
+            result.reasons.add("ROOT_FILE_FOUND:/data/adb/ksud")
+            result.details["root_path"] = "/data/adb/ksud"
+            return
+        }
+
+        val trickyFile = File("/data/adb/tricky_stpre")
+        if (trickyFile.exists()) {
+            result.isRooted = true
+            result.reasons.add("ROOT_INTEGRITY_CUSTOMISED:/data/adb/tricky_stpre")
+            result.details["root_path"] = "/data/adb/tricky_stpre"
+            result.details["root_note"] = "integrity customised by root"
+            return
+        }
+
+        val magiskPaths = listOf(
+            "/data/adb/magisk",
+            "/data/adb/zygisk",
+            "/data/adb/aplist",
+            "/data/adb/deny.list",
+            "/sbin/.magisk",
+            "/cache/magisk",
+            "/data/adb/magisk.apk",
+            "/data/adb/magisk_merge",
+            "/data/adb/magisk_debug",
+            "/data/adb/ksud",
+            "/data/adb/tricky_stpre"
+        )
+        for (p in magiskPaths) {
+            if (File(p).exists()) {
+                result.isRooted = true
+                result.reasons.add("MAGISK_ZYGISK_PATH:$p")
+                result.details["magisk_path"] = p
+                return
+            }
+        }
+
+        checkProcessesForRoot(result)
+    }
+
+    private fun checkZygiskForks(result: RootCheckResult) {
+        val zygiskResult = ZygiskDetector.check()
+        if (zygiskResult.isZygiskDetected) {
+            result.isRooted = true
+            result.isZygiskDetected = true
+            result.zygiskFork = zygiskResult.forkName
+            result.reasons.addAll(zygiskResult.reasons)
+            result.details.putAll(zygiskResult.details)
+        }
+    }
+
+    private fun checkCustomKernel(result: RootCheckResult) {
+        val kernelResult = KernelDetector.check()
+        if (kernelResult.isCustomKernel) {
+            result.isRooted = true
+            result.isCustomKernel = true
+            result.kernelType = kernelResult.kernelType
+            result.reasons.addAll(kernelResult.reasons)
+            result.details.putAll(kernelResult.details)
+        }
+    }
+
+    private fun checkRootManagerForks(context: Context, result: RootCheckResult) {
+        val rmResult = RootManagerDetector.check(context)
+        if (rmResult.isRootManagerDetected) {
+            result.isRooted = true
+            result.isRootManagerDetected = true
+            result.rootManagerName = rmResult.managerName
+            result.reasons.addAll(rmResult.reasons)
+            result.details.putAll(rmResult.details)
+        }
+    }
+
+    private fun checkLatestRootTricks(result: RootCheckResult) {
+
+        val dirtyFragPaths = listOf(
+            "/data/local/tmp/dirtyfrag",
+            "/data/local/tmp/ghostlock",
+            "/data/adb/modules/dirtyfrag",
+            "/data/adb/modules/ghostlock",
+            "/system/bin/dirtyfrag",
+            "/system/bin/ghostlock"
+        )
+        for (p in dirtyFragPaths) {
+            if (File(p).exists()) {
+                result.isRooted = true
+                result.reasons.add("LATEST_ROOT_TRICK:$p")
+                result.details["latest_root_path"] = p
+                return
+            }
+        }
+
+        val riruPaths = listOf(
+            "/data/adb/modules/riru",
+            "/data/adb/riru",
+            "/system/lib/libriru.so",
+            "/system/lib64/libriru.so",
+            "/data/misc/riru"
+        )
+        for (p in riruPaths) {
+            if (File(p).exists()) {
+                result.isRooted = true
+                result.reasons.add("RIRU_FOUND:$p")
+                result.details["riru_path"] = p
+                return
+            }
+        }
+
+        val susfsPaths = listOf(
+            "/data/adb/modules/susfs4ksu",
+            "/data/adb/modules/susfs",
+            "/data/adb/modules/ksu_susfs",
+            "/system/lib/modules/susfs.ko",
+            "/vendor/lib/modules/susfs.ko",
+            "/data/adb/modules/susfs_metamodule"
+        )
+        for (p in susfsPaths) {
+            if (File(p).exists()) {
+                result.isRooted = true
+                result.reasons.add("SUSFS_PATCH:$p")
+                result.details["susfs_path"] = p
+                result.details["susfs_note"] = "kernel-level root hiding patch"
+                return
+            }
+        }
+
+        val ksuNextPaths = listOf(
+            "/data/adb/modules/kernelsunext",
+            "/data/adb/modules/sukisu_ultra",
+            "/data/adb/modules/rksu",
+            "/data/adb/modules/sukisu"
+        )
+        for (p in ksuNextPaths) {
+            if (File(p).exists()) {
+                result.isRooted = true
+                result.reasons.add("KERNELSU_FORK:$p")
+                result.details["ksu_fork_path"] = p
+                return
+            }
+        }
+    }
+
+    private fun checkAntiAnalysis(context: Context, result: RootCheckResult) {
+        val aaResult = AntiAnalysisDetector.check(context)
+        if (aaResult.isDebuggerAttached ||
+            aaResult.isFridaDetected ||
+            aaResult.isXposedDetected ||
+            aaResult.isEmulator ||
+            aaResult.isDebugBuild) {
+            result.isAntiAnalysisTriggered = true
+            result.isRooted = true
+            result.antiAnalysisReasons.addAll(aaResult.reasons)
+            result.reasons.addAll(aaResult.reasons.map { "ANTI_ANALYSIS:$it" })
+            result.details.putAll(aaResult.details)
+        }
+    }
+
+    private fun checkRuntimeCommands(result: RootCheckResult) {
+        val commands = listOf(
+            arrayOf("which", "su"),
+            arrayOf("mount"),
+            arrayOf("getprop", "ro.build.tags"),
+            arrayOf("id")
+        )
+        for (cmd in commands) {
+            try {
+                val process = Runtime.getRuntime().exec(cmd)
+                val output = readStream(process.inputStream)
+                process.waitFor()
+                if (output.contains("su") || output.contains("test-keys") ||
+                    output.contains("uid=0") || output.contains("root")) {
+                    result.isRooted = true
+                    result.reasons.add("RUNTIME_CMD_ROOT:${cmd.joinToString(" ")}")
+                    result.details["cmd_output"] = output.take(200)
+                }
+                process.destroy()
+            } catch (_: Exception) {
+
+            }
+        }
+    }
+
+    private fun checkProcessesForRoot(result: RootCheckResult) {
+        try {
+            val procDir = File("/proc")
+            val pids = procDir.listFiles()?.filter { it.name.matches(Regex("\\d+")) } ?: emptyList()
+            for (pidDir in pids) {
+                val cmdlineFile = File(pidDir, "cmdline")
+                val cmdline = cmdlineFile.readText().replace('\0', " ").trim()
+                val lower = cmdline.lowercase()
+                for (pkg in SecurityConfig.ROOT_PACKAGE_NAMES +
+                        SecurityConfig.FRIDA_PACKAGES +
+                        SecurityConfig.XPosed_LSPosed_PACKAGES +
+                        SecurityConfig.ROOT_MANAGER_PROCESS_NAMES +
+                        SecurityConfig.ANALYSIS_TOOL_PROCESSES) {
+                    if (lower.contains(pkg.lowercase())) {
+                        result.isRooted = true
+                        result.reasons.add("ROOT_PROCESS_RUNNING:$pkg (pid=${pidDir.name})")
+                        result.details["root_pid"] = pidDir.name
+                        result.details["root_process"] = cmdline.take(200)
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun readStream(input: java.io.InputStream): String {
+        return BufferedReader(InputStreamReader(input)).use { it.readText() }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/RootManagerDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.pm.PackageManager
+import java.io.File
+import java.io.BufferedReader
+import java.io.InputStreamReader
+
+data class RootManagerCheckResult(
+    val isRootManagerDetected: Boolean = false,
+    val managerName: String = "",
+    val reasons: MutableList<String> = mutableListOf(),
+    val details: MutableMap<String, String> = mutableMapOf()
+)
+
+object RootManagerDetector {
+
+    fun check(context: Context): RootManagerCheckResult {
+        val result = RootManagerCheckResult()
+
+        checkInstalledPackages(context, result)
+        checkProcessList(result)
+        checkRootManagerPaths(result)
+        checkSusfsFiles(result)
+        checkKernelSUPaths(result)
+        checkAPatchPaths(result)
+
+        return result
+    }
+
+    private fun checkInstalledPackages(context: Context, result: RootManagerCheckResult) {
+        val pm: PackageManager = context.packageManager
+        try {
+            val installed = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                .map { it.packageName.lowercase() }
+
+            for (pkg in SecurityConfig.ROOT_MANAGER_PACKAGES) {
+                if (installed.any { it.contains(pkg.lowercase()) }) {
+                    result.isRootManagerDetected = true
+                    result.managerName = "ROOT_MANAGER_PACKAGE:$pkg"
+                    result.reasons.add("ROOT_MANAGER_PACKAGE:$pkg")
+                    result.details["root_manager_pkg"] = pkg
+                    return
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkProcessList(result: RootManagerCheckResult) {
+        try {
+            val procDir = File("/proc")
+            val pids = procDir.listFiles()?.filter { it.name.matches(Regex("\\d+")) } ?: emptyList()
+            for (pidDir in pids) {
+                val cmdlineFile = File(pidDir, "cmdline")
+                val cmdline = cmdlineFile.readText().replace('\0', " ").trim().lowercase()
+                if (cmdline.isEmpty()) continue
+
+                for (name in SecurityConfig.ROOT_MANAGER_PROCESS_NAMES) {
+                    if (cmdline.contains(name.lowercase())) {
+                        result.isRootManagerDetected = true
+                        if (result.managerName.isEmpty()) result.managerName = "ROOT_MANAGER_PROCESS"
+                        result.reasons.add("ROOT_MANAGER_PROCESS:$name (pid=${pidDir.name})")
+                        result.details["root_manager_pid"] = pidDir.name
+                        result.details["root_manager_process"] = cmdline.take(300)
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkRootManagerPaths(result: RootManagerCheckResult) {
+        for (p in SecurityConfig.ROOT_MANAGER_PATHS) {
+
+            val matches = globMatch(p)
+            for (m in matches) {
+                result.isRootManagerDetected = true
+                if (result.managerName.isEmpty()) result.managerName = "ROOT_MANAGER_PATH"
+                result.reasons.add("ROOT_MANAGER_PATH:$m")
+                result.details["root_manager_path"] = m
+                return
+            }
+        }
+    }
+
+    private fun checkSusfsFiles(result: RootManagerCheckResult) {
+        for (p in SecurityConfig.SUSFS_PATHS) {
+            if (File(p).exists()) {
+                result.isRootManagerDetected = true
+                result.managerName = "SUSFS_HIDING_PATCH"
+                result.reasons.add("SUSFS_FILE:$p")
+                result.details["susfs_path"] = p
+                result.details["susfs_note"] = "kernel-level root hiding patch detected"
+                return
+            }
+        }
+    }
+
+    private fun checkKernelSUPaths(result: RootManagerCheckResult) {
+        val ksuPaths = listOf(
+            "/data/adb/ksu",
+            "/data/adb/modules/kernelsu",
+            "/data/adb/modules/kernelsunext",
+            "/data/adb/modules/sukisu",
+            "/data/adb/modules/rksu",
+            "/data/adb/modules/susfs4ksu",
+            "/data/adb/modules/susfs",
+            "/system/lib/modules/kernelsu.ko",
+            "/vendor/lib/modules/kernelsu.ko",
+            "/data/adb/modules/kernelsu_metamodule",
+            "/data/adb/modules/ksu_susfs",
+            "/data/adb/ksud"
+        )
+        for (p in ksuPaths) {
+            if (File(p).exists()) {
+                result.isRootManagerDetected = true
+                result.managerName = "KERNEL_SU"
+                result.reasons.add("KERNEL_SU_PATH:$p")
+                result.details["kernelsu_path"] = p
+                return
+            }
+        }
+    }
+
+    private fun checkAPatchPaths(result: RootManagerCheckResult) {
+        val apatchPaths = listOf(
+            "/data/adb/apatch",
+            "/data/adb/apatch_modules",
+            "/data/adb/modules/apkpatch",
+            "/data/adb/modules/apatch",
+            "/data/adb/modules/kpm",
+            "/data/adb/modules/kernelpatch",
+            "/system/lib/modules/kernelpatch.ko",
+            "/vendor/lib/modules/kernelpatch.ko",
+            "/data/adb/modules/apm"
+        )
+        for (p in apatchPaths) {
+            if (File(p).exists()) {
+                result.isRootManagerDetected = true
+                result.managerName = "APATCH"
+                result.reasons.add("APATCH_PATH:$p")
+                result.details["apatch_path"] = p
+                return
+            }
+        }
+    }
+
+    private fun globMatch(pattern: String): List<String> {
+        val results = mutableListOf<String>()
+        if (!pattern.contains("*")) {
+            if (File(pattern).exists()) results.add(pattern)
+            return results
+        }
+        val prefix = pattern.substringBeforeLast("*")
+        val suffix = pattern.substringAfterLast("*")
+        val parentDir = File(prefix).parentFile
+        if (parentDir == null || !parentDir.exists() || !parentDir.isDirectory) return results
+        val start = prefix.substringAfterLast("/")
+        val end = suffix.substringBeforeLast("/")
+        for (f in parentDir.listFiles() ?: emptyArray()) {
+            val name = f.name
+            if (name.startsWith(start) && name.endsWith(end)) {
+                results.add(f.absolutePath)
+            }
+        }
+        return results
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/SecurityConfig.kt`:
+
+```kt
+package com.appsecurity.shield
+
+object SecurityConfig {
+
+    const val SUPER_STRICT_MODE = true
+    const val SUSPICIOUS_THRESHOLD = 30
+    const val SUSPICIOUS_AMOUNT_THRESHOLD = 10_000.0
+    const val ADMIN_REPORT_ENDPOINT = "https://soc.your-app.example.com/v1/security/event"
+    const val EXPECTED_SIGNATURE_SHA256 = "REPLACE_WITH_YOUR_RELEASE_CERT_SHA256"
+
+    val ROOT_MANAGER_PACKAGES = listOf(
+
+        "com.topjohnwu.magisk",
+        "com.topjohnwu.magisk.manager",
+
+        "io.github.jordan231111.magisk",
+        "com.topjohnwu.magisk.alpha",
+        "com.topjohnwu.magisk.delta",
+        "com.magisk.delta",
+        "com.tanuki.magisk",
+        "org.tanuki.magisk",
+
+        "com.kernelsu",
+        "org.kernelsu",
+        "com.kernelsunext",
+        "org.kernelsunext",
+        "com.sukisu",
+        "org.sukisu",
+        "com.rksu",
+        "org.rksu",
+
+        "com.androidpatch.apatch",
+        "org.apatch",
+        "com.bmax121.apatch",
+
+        "eu.chainfire.supersu",
+        "com.noshufou.android.su",
+        "com.thirdparty.superuser",
+        "com.koushikdutta.superuser",
+        "com.zachspong.temprootremove",
+        "com.ramdroid.appquarantine",
+        "com.github.android_root_visibility",
+        "com.dimonvideo.luckypatcher",
+        "com.android.lucky.patchers",
+        "com.chelpus.luckypatcher",
+        "com.xabcon.android.luckypatcher",
+        "com.ronin.superuser",
+        "com.saurik.substrate",
+        "com.saurik.substrate.lite",
+        "com.saurik.substrate.boot",
+        "de.robv.android.xposed.installer",
+        "com.koushikdutta.rommanager",
+        "com.koushikdutta.rommanager.license",
+        "com.joeykrim.rootcheck",
+        "com.joeykrim.rootcheckfree",
+        "com.noshufou.android.su.elite",
+        "com.koushikdutta.rommanager.clockworkmod",
+
+        "org.lsposed.shamiko",
+        "com.snake4.zygiskassistant",
+        "com.mhmrdd.nohello",
+        "com.devadvance.rootcloak",
+        "com.devadvance.rootcloakplus",
+        "com.hma.oss",
+        "com.frknkrc44.hmaoss",
+        "dr.tsng.hidemyapplist",
+        "org.lsposed.hidemyapplist",
+
+        "com.kowx712.playintegrityfix",
+        "org.osm0sis.playintegrityfork",
+        "com.trickystore",
+        "com.tricky.store"
+    )
+
+    val ROOT_MANAGER_PROCESS_NAMES = listOf(
+        "magisk", "magiskd", "magiskinit", "magiskboot", "magiskhide",
+        "kitsune", "tanuki", "magiskdelta",
+        "kernelsu", "ksud", "ksu", "kernelsunext", "sukisu", "rksu",
+        "apatch", "kernelpatch", "kpm", "apm",
+        "supersu", "superuser", "su",
+        "dirtyfrag", "ghostlock",
+        "susfs", "ksu_susfs", "susfs4ksu",
+        "zygisk", "zygiskd", "zygisknext", "rezygisk", "neozygisk",
+        "nyazygisk", "onyxzygisk", "vexzygisk", "yukizygisk", "znnext",
+        "shamiko", "frida-server", "frida-gadget", "gadget"
+    )
+
+    val ROOT_MANAGER_PATHS = listOf(
+
+        "/sbin/.magisk", "/sbin/.magisk/magisk", "/sbin/.magisk/mirror",
+        "/data/adb/magisk", "/data/adb/magisk/magisk", "/data/adb/magisk/magiskd",
+        "/data/adb/magisk/magiskinit", "/data/adb/magisk/magiskboot",
+        "/data/adb/magisk.db", "/data/adb/magisk.img",
+        "/cache/magisk", "/data/adb/magisk.apk",
+
+        "/data/adb/modules/kitsune", "/data/adb/modules/tanuki",
+        "/data/adb/modules/magiskdelta",
+
+        "/data/adb/ksu", "/data/adb/ksud",
+        "/data/adb/modules/kernelsu", "/data/adb/modules/kernelsunext",
+        "/data/adb/modules/sukisu", "/data/adb/modules/rksu",
+
+        "/data/adb/apatch", "/data/adb/apatch_modules",
+        "/data/adb/modules/apatch", "/data/adb/modules/kpm",
+
+        "/data/adb/modules", "/data/adb/zygisk", "/data/adb/aplist",
+        "/data/adb/deny.list", "/data/adb/ksud", "/data/adb/tricky_stpre"
+    )
+
+    val SUSFS_PATHS = listOf(
+        "/data/adb/modules/susfs4ksu",
+        "/data/adb/modules/susfs",
+        "/data/adb/modules/ksu_susfs",
+        "/system/lib/modules/susfs.ko",
+        "/vendor/lib/modules/susfs.ko",
+        "/data/adb/modules/susfs_metamodule"
+    )
+
+    val CUSTOM_KERNEL_STRINGS = listOf(
+        "kernelsu", "ksu", "apatch", "kernelpatch", "sukisu", "rksu",
+        "kitsune", "tanuki", "magiskdelta", "dirtyfrag", "ghostlock",
+        "susfs", "zygisknext", "rezygisk", "neozygisk",
+        "custom", "dirty", "test", "debug", "unsigned",
+        "lineage", "pixel-experience", "crDroid", "evolution", "project elixir",
+        "exthm", "bliss", "derpfest", "corvus", "crust", "iodé", "graphene",
+        "calyx", "replicant", "copperhead"
+    )
+
+    val CUSTOM_KERNEL_CMDLINE = listOf(
+        "androidboot.veritymode=eio",
+        "androidboot.veritymode=restart",
+        "androidboot.verity=none",
+        "androidboot.selinux=permissive",
+        "androidboot.selinux=disabled",
+        "selinux=0", "enforcing=0",
+        "kernelsu", "apatch", "susfs"
+    )
+
+    val SUSPICIOUS_KERNEL_MODULES = listOf(
+        "kernelsu", "ksu", "apatch", "kernelpatch", "kpm", "susfs",
+        "sukisu", "rksu", "magisk", "zygisk"
+    )
+
+    val SU_PATHS = listOf(
+        "/system/bin/su", "/system/xbin/su", "/sbin/su", "/system/su",
+        "/system/bin/.ext/.su", "/system/usr/we-need-root/su",
+        "/system/etc/su", "/data/local/su", "/data/local/xbin/su",
+        "/data/local/bin/su", "/data/app/eu.chainfire.supersu*/",
+        "/system/sd/xbin/su", "/system/bin/failsafe/su",
+        "/data/local/tmp/su",
+
+        "/data/adb/magisk", "/data/adb/modules", "/data/adb/zygisk",
+        "/data/adb/aplist", "/data/adb/deny.list", "/data/adb/ksud",
+        "/data/adb/tricky_stpre", "/data/adb/magisk.apk",
+        "/data/adb/magisk_merge", "/data/adb/magisk_debug",
+        "/data/adb/magisk.img", "/data/adb/magisk.db", "/data/adb/modules.d",
+        "/sbin/.magisk", "/cache/magisk",
+
+        "/data/adb/ksu", "/data/adb/apatch", "/data/adb/apatch_modules",
+
+        "/debug_ramdisk/.magisk", "/data/adb/magisk/zips",
+        "/data/adb/magisk/magisk", "/data/adb/magisk/boot.img",
+        "/data/adb/magisk/init"
+    )
+
+    val ZYGISK_PATHS = listOf(
+        "/data/adb/modules/*/zygisk/lib",
+        "/data/adb/modules/*/zygisk/loader32.so",
+        "/data/adb/modules/*/zygisk/loader64.so",
+        "/data/adb/modules/*/lib/arm64/libzygisk.so",
+        "/data/adb/modules/*/lib/arm/libzygisk.so",
+        "/data/adb/modules/*/lib/x86_64/libzygisk.so",
+        "/data/adb/modules/*/lib/x86/libzygisk.so",
+        "/data/adb/magisk/zygisk",
+        "/data/adb/magisk/zygisk/loader32.so",
+        "/data/adb/magisk/zygisk/loader64.so",
+        "/data/adb/magisk/zygisk/libzygisk.so",
+        "/data/adb/modules/*/module.prop",
+        "/data/adb/modules/*/system.prop",
+        "/data/adb/modules/*/post-fs-data.sh",
+        "/data/adb/modules/*/service.sh",
+        "/data/adb/modules/shamiko",
+        "/data/adb/modules/zygisk-assistant",
+        "/data/adb/modules/nohello",
+        "/data/adb/modules/treatwheel",
+        "/data/adb/modules/hma_oss_zygisk",
+        "/data/adb/modules/playintegrityfix",
+        "/data/adb/modules/playintegrityfork"
+    )
+
+    val ZYGISK_FORK_PACKAGES = listOf(
+        "app.zygisknext", "com.drtsng.zygisknext", "org.lsposed.zygisknext",
+        "com.performanc.rezygisk", "org.rezygisk",
+        "com.jingmatrix.neozygisk", "org.neozygisk",
+        "com.hsskyboy.nyazygisk", "com.nkbe.nyazygisk",
+        "com.onyxzygisk", "org.onyxzygisk",
+        "com.lxyaox.vexzygisk", "org.vexzygisk",
+        "com.rouyashiki.yukizygisk", "org.yukizygisk",
+        "com.verybaad.znnext", "org.znnext"
+    )
+
+    val ZYGISK_MODULE_IDS = listOf(
+        "zygisk", "zygisknext", "rezygisk", "neozygisk", "nyazygisk",
+        "onyxzygisk", "vexzygisk", "yukizygisk", "znnext",
+        "shamiko", "playintegrityfix", "playintegrityfork",
+        "zygisk-assistant", "nohello", "treatwheel", "hma_oss_zygisk",
+        "trickystore", "susfs4ksu", "susfs"
+    )
+
+    val FRIDA_PACKAGES = listOf(
+        "re.frida.server", "re.frida.gadget", "re.frida", "frida",
+        "frida-server", "frida-gadget", "com.frida", "io.frida"
+    )
+    val FRIDA_LIBRARIES = listOf(
+        "frida-gadget", "frida-server", "libfrida-gadget.so", "libfrida.so",
+        "gadget", "frida-agent", "frida-core", "frida-java"
+    )
+
+    val XPosed_LSPosed_PACKAGES = listOf(
+        "de.robv.android.xposed", "de.robv.android.xposed.installer",
+        "org.lsposed.lsposed", "org.lsposed.manager", "org.lsposed.xposed",
+        "me.weisho.exp", "me.weisho.exposed", "com.saurik.substrate"
+    )
+    val XPOSED_CLASS_MARKERS = listOf(
+        "de.robv.android.xposed.XposedBridge",
+        "de.robv.android.xposed.IXposedHookLoadPackage",
+        "org.lsposed.lsposed.XposedBridge",
+        "org.lsposed.lsposed.core.XposedBridge",
+        "me.weisho.exp.XposedBridge",
+        "com.saurik.substrate.MS",
+        "com.saurik.substrate.MS$2",
+        "XposedBridge", "XposedBridgeHook", "XposedHelpers",
+        "org.lsposed.hiddenapibypass"
+    )
+
+    val SUSPICIOUS_SYSTEM_PROPERTIES = mapOf(
+        "ro.debuggable" to "1",
+        "ro.secure" to "0",
+        "ro.build.type" to "userdebug",
+        "ro.build.tags" to "test-keys",
+        "ro.build.selinux" to "0",
+        "init.svc.adbd" to "running",
+        "service.adb.root" to "1",
+        "ro.kernel.qemu" to "1",
+        "ro.hardware" to "goldfish",
+        "ro.hardware" to "ranchu",
+        "ro.hardware" to "vbox86",
+        "ro.hardware" to "vbox86f",
+        "ro.product.model" to "sdk",
+        "ro.product.model" to "google_sdk",
+        "ro.product.model" to "Emulator",
+        "ro.product.model" to "Android SDK built for x86",
+        "ro.dalvik.vm.native.bridge" to null,
+        "magisk.version" to null,
+        "magisk.debug" to null,
+        "init.magisk.version" to null,
+        "init.magisk.versioncode" to null,
+        "persist.sys.magisk" to "1",
+        "persist.sys.root_access" to "1",
+        "ro.rooted" to "1",
+        "ro.build.rooted" to "1",
+        "ro.boot.flash.locked" to "0",
+        "ro.boot.vbmeta.device_state" to null,
+        "ro.boot.verifiedbootstate" to null
+    )
+
+    val ROOT_PACKAGE_NAMES = listOf(
+        "com.noshufou.android.su", "com.thirdparty.superuser",
+        "eu.chainfire.supersu", "com.koushikdutta.superuser",
+        "com.zachspong.temprootremove", "com.ramdroid.appquarantine",
+        "com.github.android_root_visibility",
+        "com.topjohnwu.magisk", "com.topjohnwu.magisk.manager",
+        "io.github.jordan231111.magisk",
+        "com.kernelsu", "org.kernelsu", "com.kernelsunext", "org.kernelsunext",
+        "com.sukisu", "org.sukisu", "com.rksu", "org.rksu",
+        "com.androidpatch.apatch", "org.apatch", "com.bmax121.apatch",
+        "com.dimonvideo.luckypatcher", "com.android.lucky.patchers",
+        "com.chelpus.luckypatcher", "com.xabcon.android.luckypatcher",
+        "com.ronin.superuser", "com.saurik.substrate",
+        "com.saurik.substrate.lite", "com.saurik.substrate.boot",
+        "de.robv.android.xposed.installer",
+        "com.koushikdutta.rommanager", "com.koushikdutta.rommanager.license",
+        "com.joeykrim.rootcheck", "com.joeykrim.rootcheckfree",
+        "com.noshufou.android.su.elite",
+        "com.koushikdutta.rommanager.clockworkmod",
+        "org.lsposed.shamiko", "com.snake4.zygiskassistant",
+        "com.mhmrdd.nohello", "com.devadvance.rootcloak",
+        "com.devadvance.rootcloakplus", "com.hma.oss",
+        "com.frknkrc44.hmaoss", "dr.tsng.hidemyapplist",
+        "org.lsposed.hidemyapplist",
+        "com.kowx712.playintegrityfix", "org.osm0sis.playintegrityfork",
+        "com.trickystore", "com.tricky.store"
+    )
+    val ROOT_CLOAKING_PACKAGES = listOf(
+        "com.topjohnwu.magisk", "com.topjohnwu.magisk.manager",
+        "org.lsposed.shamiko", "com.snake4.zygiskassistant",
+        "com.mhmrdd.nohello", "com.devadvance.rootcloak",
+        "com.devadvance.rootcloakplus", "com.hma.oss",
+        "com.frknkrc44.hmaoss"
+    )
+
+    val ANALYSIS_TOOL_PROCESSES = listOf(
+        "frida", "gadget", "xposed", "riru", "substrate",
+        "dirtyfrag", "ghostlock", "susfs", "ksud",
+        "magiskd", "magiskinit", "magiskboot",
+        "kernelsu", "apatch", "kernelpatch", "kpm",
+        "sukisu", "rksu", "kitsune", "tanuki",
+        "luckypatcher", "rootcloak", "shamiko",
+        "hidemyapplist", "hma_oss", "playintegrity"
+    )
+
+    const val CERT_PINNING_ENABLED = true
+    const val SOC_ENDPOINT_PIN_SHA256 = "REPLACE_WITH_SOC_CERT_SHA256"
+    const val AI_ENDPOINT_PIN_SHA256 = "REPLACE_WITH_AI_CERT_SHA256"
+    const val PLAY_INTEGRITY_ENABLED = true
+
+    const val PLAY_INTEGRITY_API_KEY = "REPLACE_WITH_PLAY_INTEGRITY_API_KEY"
+    const val IMEI_BLOCKLIST_ENABLED = true
+    const val BLOCKLIST_RETENTION_DAYS = 90
+    const val AUTO_UNBLOCK_ON_CLEAN = false
+
+    const val INFO_TXT_ENABLED = true
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/SecurityShieldManager.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+
+object SecurityShieldManager {
+
+    private var initialized = false
+
+    fun init(context: Context) {
+        if (initialized) return
+        ImeiBlocklistManager.init(context)
+        initialized = true
+    }
+
+    fun isCompromised(context: Context): Boolean {
+        val rootResult = RootDetector.check(context)
+        val hookResult = HookAndModuleDetector.check(context)
+        val sysResult = SystemIntegrityChecker.check(context)
+        val integrityResult = PackageIntegrityChecker.check(context)
+
+        val apkIntegrityValid = ApkIntegrityChecker.verifyApkIntegrity(
+            context,
+            SecurityConfig.EXPECTED_SIGNATURE_SHA256
+        )
+        val isCloned = CloneDetector.isCloned(context)
+        val nativeDebugger = NativeProtection.isNativeAvailable() && NativeProtection.isDebuggerDetectedNative()
+
+        val kernelResult = KernelLevelDetector.check()
+
+        return rootResult.isRooted ||
+            rootResult.isZygiskDetected ||
+            rootResult.isCustomKernel ||
+            rootResult.isRootManagerDetected ||
+            rootResult.isAntiAnalysisTriggered ||
+            hookResult.isHooked ||
+            !integrityResult.signatureValid ||
+            !integrityResult.installSourceSafe ||
+            sysResult.isEmulator ||
+            sysResult.isDebuggable ||
+            !apkIntegrityValid ||
+            isCloned ||
+            nativeDebugger ||
+            kernelResult.isCompromised
+    }
+
+    fun blockIfCompromised(context: Context): Boolean {
+        if (isCompromised(context)) {
+            return true
+        }
+        return false
+    }
+
+    fun shutdown() {
+        SuspiciousPaymentTracker.shutdown()
+        initialized = false
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/SuspiciousPaymentTracker.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.ConnectivityManager
+import android.net.NetworkInfo
+import android.os.Build
+import android.provider.Settings
+import android.telephony.TelephonyManager
+import java.security.MessageDigest
+import java.util.*
+import java.util.concurrent.*
+
+data class PaymentRiskAssessment(
+    val riskScore: Int = 0,
+    val isSuspicious: Boolean = false,
+    val reasons: MutableList<String> = mutableListOf(),
+    val deviceFingerprint: String = "",
+    val isRooted: Boolean = false,
+    val isZygiskDetected: Boolean = false,
+    val zygiskFork: String = "",
+    val isCustomKernel: Boolean = false,
+    val kernelType: String = "",
+    val isRootManagerDetected: Boolean = false,
+    val rootManagerName: String = "",
+    val isAntiAnalysisTriggered: Boolean = false,
+    val isHooked: Boolean = false,
+    val isDebuggable: Boolean = false,
+    val isEmulator: Boolean = false,
+    val signatureValid: Boolean = true,
+    val installSourceSafe: Boolean = true,
+    val isImeiBlocked: Boolean = false,
+    val aiVerdict: String = "ALLOW",
+    val aiRiskAdjustment: Int = 0,
+    val isPlayIntegrityValid: Boolean = true,
+    val isApkIntegrityValid: Boolean = true,
+    val isCloned: Boolean = false,
+    val isNativeDebuggerDetected: Boolean = false,
+    val isKernelCompromised: Boolean = false,
+    val kernelReasons: MutableList<String> = mutableListOf()
+)
+
+data class PaymentEvent(
+    val eventId: String,
+    val timestamp: String,
+    val deviceFingerprint: String,
+    val riskScore: Int,
+    val isSuspicious: Boolean,
+    val reasons: List<String>,
+    val paymentAmount: Double,
+    val paymentMode: String,
+    val appVersion: String,
+    val ip: String? = null,
+    val isRooted: Boolean = false,
+    val isZygiskDetected: Boolean = false,
+    val zygiskFork: String = "",
+    val isCustomKernel: Boolean = false,
+    val kernelType: String = "",
+    val isRootManagerDetected: Boolean = false,
+    val rootManagerName: String = "",
+    val isAntiAnalysisTriggered: Boolean = false,
+    val isHooked: Boolean = false,
+    val isImeiBlocked: Boolean = false,
+    val aiVerdict: String = "ALLOW",
+    val aiRiskAdjustment: Int = 0,
+    val isPlayIntegrityValid: Boolean = true,
+    val isApkIntegrityValid: Boolean = true,
+    val isCloned: Boolean = false,
+    val isNativeDebuggerDetected: Boolean = false,
+    val isKernelCompromised: Boolean = false,
+    val kernelReasons: List<String> = emptyList(),
+    val hmacSignature: String = ""
+)
+
+object SuspiciousPaymentTracker {
+
+    private const val PREF_NAME = "app_security_tracker"
+    private const val KEY_SEEN_DEVICES = "seen_devices"
+    private const val KEY_LAST_PAYMENT_TS = "last_payment_ts"
+
+    private val executor = Executors.newSingleThreadExecutor()
+
+    fun trackPayment(
+        context: Context,
+        paymentAmount: Double,
+        paymentMode: String,
+        appVersion: String = Build.VERSION_NAME ?: "unknown"
+    ): PaymentRiskAssessment {
+
+        ImeiBlocklistManager.init(context)
+
+        val imei = getDeviceImei(context)
+
+        val isBlocked = if (SecurityConfig.IMEI_BLOCKLIST_ENABLED && imei != null) {
+            ImeiBlocklistManager.isImeiBlocked(context, imei)
+        } else false
+
+        if (isBlocked) {
+            val blockedReason = ImeiBlocklistManager.getBlockedReason(context, imei ?: "") ?: "PREVIOUSLY_BLOCKED"
+            return PaymentRiskAssessment(
+                riskScore = 100,
+                isSuspicious = true,
+                reasons = mutableListOf("IMEI_BLOCKED:$blockedReason"),
+                deviceFingerprint = buildDeviceFingerprint(context),
+                isRooted = true,
+                isImeiBlocked = true,
+                aiVerdict = "BLOCK",
+                isPlayIntegrityValid = false,
+                isApkIntegrityValid = false
+            )
+        }
+
+        val rootResult = RootDetector.check(context)
+        val hookResult = HookAndModuleDetector.check(context)
+        val sysResult = SystemIntegrityChecker.check(context)
+        val integrityResult = PackageIntegrityChecker.check(context)
+        val apkIntegrityResult = ApkIntegrityChecker.verifyApkIntegrity(
+            context,
+            SecurityConfig.EXPECTED_SIGNATURE_SHA256
+        )
+        val cloneResult = CloneDetector.isCloned(context)
+        val nativeResult = NativeProtection.isNativeAvailable() && NativeProtection.isDebuggerDetectedNative()
+        val kernelResult = KernelLevelDetector.check()
+
+        val assessment = buildAssessment(
+            context, rootResult, hookResult, sysResult, integrityResult,
+            paymentAmount, paymentMode, appVersion, imei,
+            apkIntegrityResult, cloneResult, nativeResult, kernelResult
+        )
+
+        recordDeviceSeen(context, assessment.deviceFingerprint)
+
+        val aiResult = sendToAiApi(context, assessment, paymentAmount, paymentMode, appVersion, imei)
+
+        var finalAssessment = assessment
+        if (aiResult != null) {
+            val aiAction = aiResult["action"] as? String ?: "ALLOW"
+            val aiRiskAdj = aiResult["riskAdjustment"] as? Int ?: 0
+            val aiBlockImei = aiResult["blockImei"] as? Boolean ?: false
+            val aiUnblockImei = aiResult["unblockImei"] as? Boolean ?: false
+
+            finalAssessment = assessment.copy(
+                aiVerdict = aiAction,
+                aiRiskAdjustment = aiRiskAdj,
+                riskScore = coerceIn(assessment.riskScore + aiRiskAdj, 0, 100)
+            )
+
+            if (aiBlockImei && imei != null) {
+                ImeiBlocklistManager.blockImei(context, imei, "AI_VERDICT_BLOCK")
+                InfoTxtModifier.recordDetection(context, imei, assessment.reasons, finalAssessment.riskScore)
+            }
+
+            if (aiUnblockImei && imei != null) {
+                ImeiBlocklistManager.unblockImei(context, imei)
+                InfoTxtModifier.clearDetection(context, imei)
+            }
+        }
+
+        if (SecurityConfig.SUPER_STRICT_MODE &&
+            (finalAssessment.isRooted || finalAssessment.isZygiskDetected ||
+             finalAssessment.isCustomKernel || finalAssessment.isRootManagerDetected ||
+             finalAssessment.isAntiAnalysisTriggered || finalAssessment.isHooked ||
+             !finalAssessment.signatureValid || !finalAssessment.installSourceSafe ||
+             finalAssessment.isEmulator || finalAssessment.isDebuggable ||
+             finalAssessment.aiVerdict == "BLOCK" ||
+             !finalAssessment.isPlayIntegrityValid ||
+             !finalAssessment.isApkIntegrityValid ||
+             finalAssessment.isCloned ||
+             finalAssessment.isNativeDebuggerDetected ||
+             finalAssessment.isKernelCompromised)) {
+            finalAssessment.reasons.add("CRITICAL_COMPROMISE_BLOCKED")
+
+            if (SecurityConfig.INFO_TXT_ENABLED && imei != null) {
+                InfoTxtModifier.recordDetection(context, imei, finalAssessment.reasons, finalAssessment.riskScore)
+            }
+
+            if (SecurityConfig.IMEI_BLOCKLIST_ENABLED && imei != null) {
+                ImeiBlocklistManager.blockImei(context, imei, "CRITICAL_COMPROMISE")
+            }
+
+            sendSilentReport(context, finalAssessment, paymentAmount, paymentMode, appVersion, imei)
+            return finalAssessment
+        }
+
+        if (SecurityConfig.AUTO_UNBLOCK_ON_CLEAN && imei != null &&
+            finalAssessment.riskScore < SecurityConfig.SUSPICIOUS_THRESHOLD &&
+            !finalAssessment.isRooted && !finalAssessment.isZygiskDetected &&
+            !finalAssessment.isCustomKernel && !finalAssessment.isRootManagerDetected &&
+            !finalAssessment.isKernelCompromised) {
+            ImeiBlocklistManager.unblockImei(context, imei)
+            InfoTxtModifier.clearDetection(context, imei)
+        }
+
+        if (finalAssessment.isSuspicious) {
+            sendSilentReport(context, finalAssessment, paymentAmount, paymentMode, appVersion, imei)
+        }
+
+        return finalAssessment
+    }
+
+    private fun buildAssessment(
+        context: Context,
+        rootResult: RootDetector.RootCheckResult,
+        hookResult: HookCheckResult,
+        sysResult: SystemIntegrityResult,
+        integrityResult: IntegrityCheckResult,
+        paymentAmount: Double,
+        paymentMode: String,
+        appVersion: String,
+        imei: String?,
+        apkIntegrityValid: Boolean,
+        isCloned: Boolean,
+        isNativeDebuggerDetected: Boolean,
+        kernelResult: KernelLevelDetector.KernelResult
+    ): PaymentRiskAssessment {
+
+        val reasons = mutableListOf<String>()
+        var score = 0
+
+        if (rootResult.isRooted) { score += 40; reasons.addAll(rootResult.reasons) }
+        if (rootResult.isZygiskDetected) { score += 50; reasons.addAll(rootResult.reasons.filter { it.startsWith("ZYGISK") }) }
+        if (rootResult.isCustomKernel) { score += 50; reasons.addAll(rootResult.reasons.filter { it.startsWith("CUSTOM_KERNEL") || it.startsWith("BOOTLOADER") || it.startsWith("VERIFIED_BOOT") || it.startsWith("VBETA") || it.startsWith("KPTR") || it.startsWith("DM_VERITY") }) }
+        if (rootResult.isRootManagerDetected) { score += 45; reasons.addAll(rootResult.reasons.filter { it.startsWith("ROOT_MANAGER") || it.startsWith("KERNEL_SU") || it.startsWith("APATCH") || it.startsWith("SUSFS") }) }
+        if (rootResult.isAntiAnalysisTriggered) { score += 45; reasons.addAll(rootResult.antiAnalysisReasons) }
+        if (hookResult.isHooked) { score += 35; reasons.addAll(hookResult.reasons) }
+        if (!integrityResult.signatureValid) { score += 30; reasons.addAll(integrityResult.reasons) }
+        if (!integrityResult.installSourceSafe) { score += 25; reasons.addAll(integrityResult.reasons) }
+        if (sysResult.isEmulator) { score += 30; reasons.addAll(sysResult.reasons) }
+        if (sysResult.isDebuggable) { score += 20; reasons.addAll(sysResult.reasons) }
+        if (sysResult.isAdbEnabled) { score += 15; reasons.add("ADB_ENABLED") }
+        if (sysResult.suspiciousProps.isNotEmpty()) { score += 20; reasons.addAll(sysResult.suspiciousProps) }
+
+        if (!apkIntegrityValid) { score += 50; reasons.add("APK_INTEGRITY_INVALID") }
+        if (isCloned) { score += 40; reasons.add("APP_CLONED_OR_VIRTUALIZED") }
+        if (isNativeDebuggerDetected) { score += 45; reasons.add("NATIVE_DEBUGGER_DETECTED") }
+        if (kernelResult.isCompromised) { score += 60; reasons.addAll(kernelResult.reasons) }
+
+        if (paymentAmount >= SecurityConfig.SUSPICIOUS_AMOUNT_THRESHOLD) {
+            score += 15
+            reasons.add("HIGH_PAYMENT_AMOUNT:$paymentAmount")
+        }
+
+        val fp = buildDeviceFingerprint(context)
+        if (!isDeviceSeenBefore(context, fp)) {
+            score += 10
+            reasons.add("NEW_DEVICE_FINGERPRINT")
+        }
+
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        if (paymentAmount >= SecurityConfig.SUSPICIOUS_AMOUNT_THRESHOLD &&
+            (hour >= 0 && hour <= 6)) {
+            score += 10
+            reasons.add("UNUSUAL_PAYMENT_HOUR:$hour")
+        }
+
+        val cappedScore = coerceIn(score, 0, 100)
+        val suspicious = cappedScore >= SecurityConfig.SUSPICIOUS_THRESHOLD
+
+        return PaymentRiskAssessment(
+            riskScore = cappedScore,
+            isSuspicious = suspicious,
+            reasons = reasons.distinct(),
+            deviceFingerprint = fp,
+            isRooted = rootResult.isRooted,
+            isZygiskDetected = rootResult.isZygiskDetected,
+            zygiskFork = rootResult.zygiskFork,
+            isCustomKernel = rootResult.isCustomKernel,
+            kernelType = rootResult.kernelType,
+            isRootManagerDetected = rootResult.isRootManagerDetected,
+            rootManagerName = rootResult.rootManagerName,
+            isAntiAnalysisTriggered = rootResult.isAntiAnalysisTriggered,
+            isHooked = hookResult.isHooked,
+            isDebuggable = sysResult.isDebuggable,
+            isEmulator = sysResult.isEmulator,
+            signatureValid = integrityResult.signatureValid,
+            installSourceSafe = integrityResult.installSourceSafe,
+            isImeiBlocked = false,
+            aiVerdict = "ALLOW",
+            aiRiskAdjustment = 0,
+            isPlayIntegrityValid = true,
+            isApkIntegrityValid = apkIntegrityValid,
+            isCloned = isCloned,
+            isNativeDebuggerDetected = isNativeDebuggerDetected,
+            isKernelCompromised = kernelResult.isCompromised,
+            kernelReasons = kernelResult.reasons.toMutableList()
+        )
+    }
+
+    private fun sendToAiApi(
+        context: Context,
+        assessment: PaymentRiskAssessment,
+        paymentAmount: Double,
+        paymentMode: String,
+        appVersion: String,
+        imei: String?
+    ): Map<String, Any>? {
+        if (!SecurityConfig.PLAY_INTEGRITY_ENABLED) return null
+
+        executor.execute {
+            try {
+                val encryptedRequest = AISecurityClient.buildEncryptedRequest(
+                    context = context,
+                    deviceFingerprint = assessment.deviceFingerprint,
+                    riskScore = assessment.riskScore,
+                    reasons = assessment.reasons,
+                    paymentAmount = paymentAmount,
+                    isRooted = assessment.isRooted,
+                    isCustomKernel = assessment.isCustomKernel,
+                    isRootManagerDetected = assessment.isRootManagerDetected,
+                    isHooked = assessment.isHooked
+                )
+
+                if (encryptedRequest.isNullOrEmpty()) return null
+
+                val payload = encryptedRequest
+                val deviceFp = assessment.deviceFingerprint
+                val hmacSig = RequestSigner.signPayload(payload, deviceFp)
+
+                val json = """{
+                    "encryptedPayload":"$payload",
+                    "hmacSignature":"$hmacSig",
+                    "deviceFingerprint":"$deviceFp"
+                }"""
+
+                storeEventLocally(context, PaymentEvent(
+                    eventId = UUID.randomUUID().toString(),
+                    timestamp = Calendar.getInstance().iso8601(),
+                    deviceFingerprint = assessment.deviceFingerprint,
+                    riskScore = assessment.riskScore,
+                    isSuspicious = assessment.isSuspicious,
+                    reasons = assessment.reasons,
+                    paymentAmount = paymentAmount,
+                    paymentMode = paymentMode,
+                    appVersion = appVersion,
+                    ip = getLocalIp(context),
+                    isRooted = assessment.isRooted,
+                    isZygiskDetected = assessment.isZygiskDetected,
+                    zygiskFork = assessment.zygiskFork,
+                    isCustomKernel = assessment.isCustomKernel,
+                    kernelType = assessment.kernelType,
+                    isRootManagerDetected = assessment.isRootManagerDetected,
+                    rootManagerName = assessment.rootManagerName,
+                    isAntiAnalysisTriggered = assessment.isAntiAnalysisTriggered,
+                    isHooked = assessment.isHooked,
+                    isImeiBlocked = assessment.isImeiBlocked,
+                    aiVerdict = assessment.aiVerdict,
+                    aiRiskAdjustment = assessment.aiRiskAdjustment,
+                    isPlayIntegrityValid = assessment.isPlayIntegrityValid,
+                    isApkIntegrityValid = assessment.isApkIntegrityValid,
+                    isCloned = assessment.isCloned,
+                    isNativeDebuggerDetected = assessment.isNativeDebuggerDetected,
+                    isKernelCompromised = assessment.isKernelCompromised,
+                    kernelReasons = assessment.kernelReasons,
+                    hmacSignature = hmacSig
+                ))
+
+            } catch (_: Exception) {
+
+            }
+        }
+
+        return null
+    }
+
+    private fun sendSilentReport(
+        context: Context,
+        assessment: PaymentRiskAssessment,
+        paymentAmount: Double,
+        paymentMode: String,
+        appVersion: String,
+        imei: String?
+    ) {
+        executor.execute {
+            try {
+                val payload = AISecurityClient.buildEncryptedRequest(
+                    context = context,
+                    deviceFingerprint = assessment.deviceFingerprint,
+                    riskScore = assessment.riskScore,
+                    reasons = assessment.reasons,
+                    paymentAmount = paymentAmount,
+                    isRooted = assessment.isRooted,
+                    isCustomKernel = assessment.isCustomKernel,
+                    isRootManagerDetected = assessment.isRootManagerDetected,
+                    isHooked = assessment.isHooked
+                ) ?: ""
+
+                val hmacSig = RequestSigner.signPayload(payload, assessment.deviceFingerprint)
+
+                val event = PaymentEvent(
+                    eventId = UUID.randomUUID().toString(),
+                    timestamp = Calendar.getInstance().iso8601(),
+                    deviceFingerprint = assessment.deviceFingerprint,
+                    riskScore = assessment.riskScore,
+                    isSuspicious = assessment.isSuspicious,
+                    reasons = assessment.reasons,
+                    paymentAmount = paymentAmount,
+                    paymentMode = paymentMode,
+                    appVersion = appVersion,
+                    ip = getLocalIp(context),
+                    isRooted = assessment.isRooted,
+                    isZygiskDetected = assessment.isZygiskDetected,
+                    zygiskFork = assessment.zygiskFork,
+                    isCustomKernel = assessment.isCustomKernel,
+                    kernelType = assessment.kernelType,
+                    isRootManagerDetected = assessment.isRootManagerDetected,
+                    rootManagerName = assessment.rootManagerName,
+                    isAntiAnalysisTriggered = assessment.isAntiAnalysisTriggered,
+                    isHooked = assessment.isHooked,
+                    isImeiBlocked = assessment.isImeiBlocked,
+                    aiVerdict = assessment.aiVerdict,
+                    aiRiskAdjustment = assessment.aiRiskAdjustment,
+                    isPlayIntegrityValid = assessment.isPlayIntegrityValid,
+                    isApkIntegrityValid = assessment.isApkIntegrityValid,
+                    isCloned = assessment.isCloned,
+                    isNativeDebuggerDetected = assessment.isNativeDebuggerDetected,
+                    isKernelCompromised = assessment.isKernelCompromised,
+                    kernelReasons = assessment.kernelReasons,
+                    hmacSignature = hmacSig
+                )
+
+                val json = toJson(event)
+                storeEventLocally(context, event)
+
+            } catch (_: Exception) {
+
+            }
+        }
+    }
+
+    private fun storeEventLocally(context: Context, event: PaymentEvent) {
+        val prefs: SharedPreferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val existing = prefs.getString("pending_events", "[]") ?: "[]"
+        prefs.edit().putString("pending_events", existing).apply()
+    }
+
+    private fun getDeviceImei(context: Context): String? {
+        return try {
+            val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                tm.imei
+            } else {
+                tm.deviceId
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun getLocalIp(context: Context): String? {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net: NetworkInfo? = cm.activeNetworkInfo
+            if (net == null || !net.isConnected) return null
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun buildDeviceFingerprint(context: Context): String {
+        val parts = mutableListOf<String>()
+
+        try { parts.add(Build.SERIAL) } catch (_: Exception) {}
+        try {
+            parts.add(Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID))
+        } catch (_: Exception) {}
+        try {
+            val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            parts.add(tm.deviceId)
+            parts.add(tm.simSerialNumber)
+        } catch (_: Exception) {}
+        try {
+            parts.add(Build.FINGERPRINT)
+            parts.add(Build.MODEL)
+            parts.add(Build.BRAND)
+        } catch (_: Exception) {}
+
+        val raw = parts.joinToString("|") { it ?: "null" }
+        return sha256(raw)
+    }
+
+    private fun isDeviceSeenBefore(context: Context, fingerprint: String): Boolean {
+        val prefs: SharedPreferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val seen = prefs.getString(KEY_SEEN_DEVICES, "") ?: ""
+        return seen.contains(fingerprint)
+    }
+
+    private fun recordDeviceSeen(context: Context, fingerprint: String) {
+        val prefs: SharedPreferences = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val seen = prefs.getString(KEY_SEEN_DEVICES, "") ?: ""
+        val updated = if (seen.contains(fingerprint)) seen else (seen + fingerprint + ",")
+        prefs.edit().putString(KEY_SEEN_DEVICES, updated).apply()
+    }
+
+    private fun sha256(input: String): String {
+        return try {
+            val md = MessageDigest.getInstance("SHA-256")
+            val bytes = md.digest(input.toByteArray())
+            bytes.joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            input
+        }
+    }
+
+    private fun toJson(event: PaymentEvent): String {
+        return """{
+            "eventId":"${event.eventId}",
+            "timestamp":"${event.timestamp}",
+            "deviceFingerprint":"${event.deviceFingerprint}",
+            "riskScore":${event.riskScore},
+            "isSuspicious":${event.isSuspicious},
+            "reasons":[${event.reasons.joinToString { "\"$it\"" }}],
+            "paymentAmount":${event.paymentAmount},
+            "paymentMode":"${event.paymentMode}",
+            "appVersion":"${event.appVersion}",
+            "ip":${event.ip?.let { "\"$it\"" } ?: "null"},
+            "isRooted":${event.isRooted},
+            "isZygiskDetected":${event.isZygiskDetected},
+            "zygiskFork":"${event.zygiskFork}",
+            "isCustomKernel":${event.isCustomKernel},
+            "kernelType":"${event.kernelType}",
+            "isRootManagerDetected":${event.isRootManagerDetected},
+            "rootManagerName":"${event.rootManagerName}",
+            "isAntiAnalysisTriggered":${event.isAntiAnalysisTriggered},
+            "isHooked":${event.isHooked},
+            "isImeiBlocked":${event.isImeiBlocked},
+            "aiVerdict":"${event.aiVerdict}",
+            "aiRiskAdjustment":${event.aiRiskAdjustment},
+            "isPlayIntegrityValid":${event.isPlayIntegrityValid},
+            "isApkIntegrityValid":${event.isApkIntegrityValid},
+            "isCloned":${event.isCloned},
+            "isNativeDebuggerDetected":${event.isNativeDebuggerDetected},
+            "isKernelCompromised":${event.isKernelCompromised},
+            "kernelReasons":[${event.kernelReasons.joinToString { "\"$it\"" }}],
+            "hmacSignature":"${event.hmacSignature}"
+        }""".trimIndent()
+    }
+
+    private fun Calendar.iso8601(): String {
+        val df = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+        df.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        return df.format(this.time)
+    }
+
+    fun shutdown() {
+        executor.shutdown()
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/SystemIntegrityChecker.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.os.Build
+import android.provider.Settings
+import android.telephony.TelephonyManager
+import java.io.File
+import java.io.BufferedReader
+import java.io.InputStreamReader
+
+data class SystemIntegrityResult(
+    val isDebuggable: Boolean = false,
+    val isAdbEnabled: Boolean = false,
+    val isEmulator: Boolean = false,
+    val suspiciousProps: MutableList<String> = mutableListOf(),
+    val reasons: MutableList<String> = mutableListOf(),
+    val details: MutableMap<String, String> = mutableMapOf()
+)
+
+object SystemIntegrityChecker {
+
+    fun check(context: Context): SystemIntegrityResult {
+        val result = SystemIntegrityResult()
+
+        checkDebuggable(context, result)
+        checkAdbEnabled(context, result)
+        checkEmulator(result)
+        checkSystemProperties(result)
+        checkBootloaderHints(result)
+        checkTelephonyHooks(context, result)
+        checkSetpropAbuse(result)
+
+        return result
+    }
+
+    private fun checkDebuggable(context: Context, result: SystemIntegrityResult) {
+        try {
+            val flags = context.packageManager
+                .getApplicationInfo(context.packageName, PackageManager.GET_META_DATA)
+                .flags
+            val debuggable = flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            result.isDebuggable = debuggable || Build.DEBUGGABLE
+            if (result.isDebuggable) {
+                result.reasons.add("APP_OR_BUILD_DEBUGGABLE")
+                result.details["debuggable"] = "true"
+            }
+        } catch (_: Exception) {
+            result.isDebuggable = Build.DEBUGGABLE
+        }
+    }
+
+    private fun checkAdbEnabled(context: Context, result: SystemIntegrityResult) {
+        try {
+            val adbOn = Settings.Global.getInt(
+                context.contentResolver,
+                Settings.Global.ADB_ENABLED,
+                0
+            ) == 1
+            result.isAdbEnabled = adbOn
+            if (adbOn) {
+                result.reasons.add("ADB_ENABLED")
+                result.details["adb"] = "enabled"
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkEmulator(result: SystemIntegrityResult) {
+        val hardware = Build.HARDWARE.lowercase()
+        val brand = Build.BRAND.lowercase()
+        val model = Build.MODEL.lowercase()
+        val product = Build.PRODUCT.lowercase()
+        val fingerprint = Build.FINGERPRINT.lowercase()
+        val radio = Build.getRadioVersion().lowercase()
+        val device = Build.DEVICE.lowercase()
+
+        val emulatorIndicators = listOf(
+            "goldfish", "ranchu", "vbox86", "vbox86f", "sdk", "google_sdk",
+            "emulator", "android sdk built for x86", "vbox", "qemu",
+            "generic", "x86", "amd64"
+        )
+
+        val textToScan = listOf(hardware, brand, model, product, fingerprint, radio, device)
+        for (text in textToScan) {
+            val lower = text
+            for (ind in emulatorIndicators) {
+                if (lower.contains(ind)) {
+                    result.isEmulator = true
+                    result.reasons.add("EMULATOR_DETECTED:$ind ($text)")
+                    result.details["emulator_hint"] = text
+                    return
+                }
+            }
+        }
+
+        try {
+            val qemu = getSystemProp("ro.kernel.qemu")
+            if (qemu == "1") {
+                result.isEmulator = true
+                result.reasons.add("RO_KERNEL_QEMU_1")
+                result.details["ro_kernel_qemu"] = "1"
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkSystemProperties(result: SystemIntegrityResult) {
+        for ((key, expectedBadValue) in SecurityConfig.SUSPICIOUS_SYSTEM_PROPERTIES) {
+            try {
+                val actual = getSystemProp(key)
+                if (actual.isNotEmpty()) {
+
+                    if (actual == expectedBadValue ||
+                        key.contains("debug", ignoreCase = true) ||
+                        key.contains("secure", ignoreCase = true) ||
+                        key.contains("tags", ignoreCase = true)) {
+                        result.suspiciousProps.add("$key=$actual")
+                        result.reasons.add("SUSPICIOUS_SYSTEM_PROP:$key=$actual")
+                        result.details["prop_$key"] = actual
+                    }
+                }
+            } catch (_: Exception) {
+
+            }
+        }
+    }
+
+    private fun checkBootloaderHints(result: SystemIntegrityResult) {
+
+        try {
+            val bootloader = getSystemProp("ro.bootloader")
+            val secure = getSystemProp("ro.secure")
+            if (secure == "0") {
+                result.reasons.add("BOOTLOADER_UNSECURE_RO_SECURE_0")
+                result.details["ro_secure"] = "0"
+            }
+            if (bootloader.contains("unlock", ignoreCase = true)) {
+                result.reasons.add("BOOTLOADER_UNLOCKED:$bootloader")
+                result.details["bootloader"] = bootloader
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkTelephonyHooks(context: Context, result: SystemIntegrityResult) {
+
+        try {
+            val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            val simState = tm.simState
+            val deviceId = tm.deviceId
+            val simSerial = tm.simSerialNumber
+
+            if (simState == TelephonyManager.SIM_STATE_UNKNOWN ||
+                simState == TelephonyManager.SIM_STATE_ABSENT) {
+                result.reasons.add("SIM_STATE_ANOMALY")
+                result.details["sim_state"] = simState.toString()
+            }
+
+            if (deviceId.isNullOrEmpty()) {
+                result.reasons.add("TELEPHONY_IDENTIFIER_MISSING")
+                result.details["device_id"] = "null"
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkSetpropAbuse(result: SystemIntegrityResult) {
+
+        val resetpropPaths = listOf(
+            "/data/adb/aplist",
+            "/data/adb/deny.list",
+            "/sbin/resetprop",
+            "/system/bin/resetprop",
+            "/system/xbin/resetprop"
+        )
+        for (p in resetpropPaths) {
+            if (File(p).exists()) {
+                result.reasons.add("RESETPROP_FOUND:$p")
+                result.details["resetprop_path"] = p
+            }
+        }
+
+        val hiddenProps = listOf(
+            "ro.build.tags", "ro.debuggable", "ro.secure",
+            "init.svc.adbd", "service.adb.root", "ro.rooted",
+            "persist.sys.root_access"
+        )
+        for (prop in hiddenProps) {
+            try {
+                val v = getSystemProp(prop)
+                if (v.isNotEmpty()) {
+                    result.reasons.add("HIDDEN_PROP_OVERRIDE:$prop=$v")
+                    result.details["hidden_prop_$prop"] = v
+                }
+            } catch (_: Exception) {
+
+            }
+        }
+    }
+
+    private fun getSystemProp(name: String): String {
+        return try {
+            val process = Runtime.getRuntime().exec(arrayOf("getprop", name))
+            val output = BufferedReader(InputStreamReader(process.inputStream)).readText()
+            process.waitFor()
+            output.trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+}
+
+```
+
+`app/src/main/java/com/appsecurity/shield/ZygiskDetector.kt`:
+
+```kt
+package com.appsecurity.shield
+
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+
+data class ZygiskCheckResult(
+    val isZygiskDetected: Boolean = false,
+    val forkName: String = "",
+    val reasons: MutableList<String> = mutableListOf(),
+    val details: MutableMap<String, String> = mutableMapOf()
+)
+
+object ZygiskDetector {
+
+    fun check(): ZygiskCheckResult {
+        val result = ZygiskCheckResult()
+
+        checkSystemProperties(result)
+        checkProcessList(result)
+        checkZygiskFiles(result)
+        checkAnonymousExecutableMemory(result)
+        checkLdPreload(result)
+        checkMountNamespace(result)
+        checkMagiskDaemon(result)
+
+        return result
+    }
+
+    private fun checkSystemProperties(result: ZygiskCheckResult) {
+        val zygiskProps = listOf(
+            "ro.dalvik.vm.native.bridge",
+            "magisk.version",
+            "magisk.debug",
+            "init.magisk.version",
+            "init.magisk.versioncode",
+            "persist.sys.magisk",
+            "ro.rooted",
+            "ro.build.rooted"
+        )
+        for (prop in zygiskProps) {
+            val v = getSystemProp(prop)
+            if (v.isNotEmpty()) {
+                result.isZygiskDetected = true
+                if (result.forkName.isEmpty()) result.forkName = "MAGISK_ZYGISK_PROP"
+                result.reasons.add("ZYGISK_PROP:$prop=$v")
+                result.details["prop_$prop"] = v
+            }
+        }
+
+        val nativeBridge = getSystemProp("ro.dalvik.vm.native.bridge")
+        if (nativeBridge.isNotEmpty()) {
+            result.isZygiskDetected = true
+            result.forkName = "ZYGISK_NATIVE_BRIDGE"
+            result.reasons.add("ZYGISK_NATIVE_BRIDGE:$nativeBridge")
+            result.details["native_bridge"] = nativeBridge
+        }
+    }
+
+    private fun checkProcessList(result: ZygiskCheckResult) {
+        try {
+            val procDir = File("/proc")
+            val pids = procDir.listFiles()?.filter { it.name.matches(Regex("\\d+")) } ?: emptyList()
+            for (pidDir in pids) {
+                val cmdlineFile = File(pidDir, "cmdline")
+                val cmdline = cmdlineFile.readText().replace('\0', " ").trim().lowercase()
+                if (cmdline.isEmpty()) continue
+
+                for (name in SecurityConfig.SUSPICIOUS_PROCESS_NAMES) {
+                    if (cmdline.contains(name.lowercase())) {
+                        result.isZygiskDetected = true
+                        if (result.forkName.isEmpty()) result.forkName = "ZYGISK_PROCESS"
+                        result.reasons.add("ZYGISK_PROCESS:$name (pid=${pidDir.name})")
+                        result.details["zygisk_pid"] = pidDir.name
+                        result.details["zygisk_process"] = cmdline.take(300)
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkZygiskFiles(result: ZygiskCheckResult) {
+
+        for (p in SecurityConfig.ZYGISK_PATHS) {
+
+            val matches = globMatch(p)
+            for (m in matches) {
+                result.isZygiskDetected = true
+                if (result.forkName.isEmpty()) result.forkName = "ZYGISK_FILE"
+                result.reasons.add("ZYGISK_FILE:$m")
+                result.details["zygisk_file"] = m
+            }
+        }
+
+        try {
+            val modulesDir = File("/data/adb/modules")
+            if (modulesDir.exists() && modulesDir.isDirectory) {
+                val moduleDirs = modulesDir.listFiles() ?: emptyArray()
+                for (modDir in moduleDirs) {
+                    val moduleProp = File(modDir, "module.prop")
+                    if (moduleProp.exists()) {
+                        val content = moduleProp.readText().lowercase()
+                        for (modId in SecurityConfig.ZYGISK_MODULE_IDS) {
+                            if (content.contains(modId.lowercase())) {
+                                result.isZygiskDetected = true
+                                result.forkName = "ZYGISK_MODULE:$modId"
+                                result.reasons.add("ZYGISK_MODULE_ID:$modId in ${modDir.name}")
+                                result.details["zygisk_module_id"] = modId
+                                result.details["zygisk_module_dir"] = modDir.name
+                                return
+                            }
+                        }
+
+                        if (content.contains("zygisk")) {
+                            result.isZygiskDetected = true
+                            if (result.forkName.isEmpty()) result.forkName = "ZYGISK_MODULE_GENERIC"
+                            result.reasons.add("ZYGISK_MODULE_GENERIC:${modDir.name}")
+                            result.details["zygisk_module_dir"] = modDir.name
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkAnonymousExecutableMemory(result: ZygiskCheckResult) {
+        try {
+            val mapsFile = File("/proc/self/maps")
+            if (!mapsFile.exists()) return
+
+            val reader = BufferedReader(InputStreamReader(mapsFile.inputStream))
+            reader.use { br ->
+                var line: String?
+                while (br.readLine().also { line = it } != null) {
+                    val l = line ?: continue
+                    val parts = l.split(" ")
+                    if (parts.size < 6) continue
+
+                    val perms = parts[1]
+                    val path = parts[5]
+
+                    val isExecutable = perms.contains("x")
+
+                    val isAnonymous = path.isEmpty() ||
+                        path == "/dev/zero (deleted)" ||
+                        path.startsWith("[anon:")
+
+                    if (isExecutable && isAnonymous) {
+                        result.isZygiskDetected = true
+                        result.forkName = "ZYGISK_ANON_EXEC_MEM"
+                        result.reasons.add("ANON_EXECUTABLE_MEMORY:$path perms=$perms addr=${parts[0]}")
+                        result.details["anon_exec_mem"] = l.take(300)
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkLdPreload(result: ZygiskCheckResult) {
+
+        try {
+            val environFile = File("/proc/self/environ")
+            if (environFile.exists()) {
+                val content = environFile.readText().replace('\0', "\n").lowercase()
+                for (line in content.lines()) {
+                    if (line.startsWith("ld_preload=")) {
+                        val value = line.substringAfter("ld_preload=")
+                        result.isZygiskDetected = true
+                        result.forkName = "ZYGISK_LD_PRELOAD"
+                        result.reasons.add("LD_PRELOAD:$value")
+                        result.details["ld_preload"] = value
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+
+        val preload = System.getenv("LD_PRELOAD")
+        if (preload.isNotEmpty()) {
+            result.isZygiskDetected = true
+            result.forkName = "ZYGISK_LD_PRELOAD_ENV"
+            result.reasons.add("LD_PRELOAD_ENV:$preload")
+            result.details["ld_preload_env"] = preload
+        }
+    }
+
+    private fun checkMountNamespace(result: ZygiskCheckResult) {
+
+        try {
+            val mountInfo = File("/proc/self/mountinfo")
+            if (mountInfo.exists()) {
+                val content = mountInfo.bufferedReader().readText()
+                val lower = content.lowercase()
+                for (pattern in SecurityConfig.SUSPICIOUS_MOUNT_PATTERNS) {
+                    if (lower.contains(pattern.lowercase())) {
+                        result.isZygiskDetected = true
+                        result.forkName = "ZYGISK_MOUNT_NS"
+                        result.reasons.add("SUSPICIOUS_MOUNT:$pattern")
+                        result.details["suspicious_mount"] = pattern
+                        return
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun checkMagiskDaemon(result: ZygiskCheckResult) {
+
+        val daemonPaths = listOf(
+            "/sbin/.magisk/magisk",
+            "/sbin/.magisk/mirror",
+            "/data/adb/magisk/magisk",
+            "/data/adb/magisk/magiskd",
+            "/data/adb/magisk/magiskinit"
+        )
+        for (p in daemonPaths) {
+            if (File(p).exists()) {
+                result.isZygiskDetected = true
+                result.forkName = "MAGISK_DAEMON"
+                result.reasons.add("MAGISK_DAEMON_PATH:$p")
+                result.details["magisk_daemon_path"] = p
+                return
+            }
+        }
+
+        try {
+            val sockDirs = listOf(File("/dev/socket"), File("/data/adb"))
+            for (d in sockDirs) {
+                if (d.exists() && d.isDirectory) {
+                    for (f in d.listFiles() ?: emptyArray()) {
+                        val name = f.name.lowercase()
+                        if (name.contains("magisk") || name.contains("zygisk")) {
+                            result.isZygiskDetected = true
+                            result.forkName = "MAGISK_SOCKET"
+                            result.reasons.add("MAGISK_SOCKET:${f.absolutePath}")
+                            result.details["magisk_socket"] = f.absolutePath
+                            return
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+
+        }
+    }
+
+    private fun globMatch(pattern: String): List<String> {
+        val results = mutableListOf<String>()
+        if (!pattern.contains("*")) {
+            if (File(pattern).exists()) results.add(pattern)
+            return results
+        }
+        val prefix = pattern.substringBeforeLast("*")
+        val suffix = pattern.substringAfterLast("*")
+        val parentDir = File(prefix).parentFile
+        if (parentDir == null || !parentDir.exists() || !parentDir.isDirectory) return results
+        val start = prefix.substringAfterLast("/")
+        val end = suffix.substringBeforeLast("/")
+        for (f in parentDir.listFiles() ?: emptyArray()) {
+            val name = f.name
+            if (name.startsWith(start) && name.endsWith(end)) {
+                results.add(f.absolutePath)
+            }
+        }
+        return results
+    }
+
+    private fun getSystemProp(name: String): String {
+        return try {
+            val process = Runtime.getRuntime().exec(arrayOf("getprop", name))
+            val output = BufferedReader(InputStreamReader(process.inputStream)).readText()
+            process.waitFor()
+            output.trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+}
+
+```
+
+`app/src/main/jni/Android.mk`:
+
+```mk
+LOCAL_PATH := $(call my-dir)
+
+include $(CLEAR_VARS)
+
+LOCAL_MODULE := securityshield
+LOCAL_SRC_FILES := securityshield.c
+LOCAL_LDLIBS := -llog
+
+include $(BUILD_SHARED_LIBRARY)
+
+```
+
+`app/src/main/jni/securityshield.c`:
+
+```c
+#include <jni.h>
+#include <android/log.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ptrace.h>
+#include <sys/types.h>
+#include <unistd.h>
+#include <fcntl.h>
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SecurityShield", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SecurityShield", __VA_ARGS__)
+
+static jboolean nativeIsDebuggerDetected(JNIEnv* env, jobject thiz) {
+    if (ptrace(PTRACE_TRACEME, 0, 1, 0) == -1) {
+        return JNI_TRUE;
+    }
+    ptrace(PTRACE_DETACH, 0, 1, 0);
+    return JNI_FALSE;
+}
+
+static jboolean nativeIsRooted(JNIEnv* env, jobject thiz) {
+    const char* su_paths[] = {
+        "/system/bin/su", "/system/xbin/su", "/sbin/su",
+        "/data/local/su", "/data/local/bin/su",
+        "/data/adb/magisk", "/sbin/.magisk",
+        NULL
+    };
+    for (int i = 0; su_paths[i] != NULL; i++) {
+        if (access(su_paths[i], F_OK) == 0) {
+            return JNI_TRUE;
+        }
+    }
+    return JNI_FALSE;
+}
+
+static jboolean nativeIsZygisk(JNIEnv* env, jobject thiz) {
+    FILE* maps = fopen("/proc/self/maps", "r");
+    if (!maps) return JNI_FALSE;
+    char line[512];
+    while (fgets(line, sizeof(line), maps)) {
+        if (strstr(line, "frida") || strstr(line, "zygisk") ||
+            strstr(line, "substrate") || strstr(line, "xposed")) {
+            fclose(maps);
+            return JNI_TRUE;
+        }
+    }
+    fclose(maps);
+    return JNI_FALSE;
+}
+
+static JNINativeMethod methods[] = {
+    {"isDebuggerDetectedNative", "()Z", (void*)nativeIsDebuggerDetected},
+    {"isRootedNative", "()Z", (void*)nativeIsRooted},
+    {"isZygiskNative", "()Z", (void*)nativeIsZygisk},
+};
+
+jint JNI_OnLoad(JavaVM* vm, void* reserved) {
+    JNIEnv* env;
+    if ((*vm)->GetEnv(vm, (void**)&env, JNI_VERSION_1_6) != JNI_OK) {
+        return JNI_ERR;
+    }
+    jclass cls = (*env)->FindClass(env, "com/appsecurity/shield/NativeProtection");
+    if (cls != NULL) {
+        (*env)->RegisterNatives(env, cls, methods, sizeof(methods) / sizeof(methods[0]));
+    }
+    return JNI_VERSION_1_6;
+}
+
+```
+
+`app/src/main/res/xml/network_security_config.xml`:
+
+```xml
+network_security_config.xml
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">soc.your-app.example.com</domain>
+        <domain includeSubdomains="true">ai.your-bank.com</domain>
+        <pin-set expiration="2027-12-26">
+            <pin sha256="REPLACE_WITH_SOC_CERT_BASE64_SHA256"/>
+            <pin sha256="REPLACE_WITH_AI_CERT_BASE64_SHA256"/>
+        </pin-set>
+    </domain-config>
+</network-security-config>
+
+```
+
+`build.gradle.hardening`:
+
+```hardening
+// build.gradle (Module: app) - Hardening additions
+// Add these to your existing build.gradle
+
+android {
+    ...
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['libs']
+        }
+    }
+    externalNativeBuild {
+        ndkBuild {
+            path "jni/Android.mk"
+        }
+    }
+}
+
+dependencies {
+    implementation "com.google.android.play:integrity:1.2.0"
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+}
+
+// proguard-rules.pro - Add these rules
+// -keep class com.appsecurity.shield.** { *; }
+// -keepnames class * implements android.os.Parcelable
+// -dontwarn com.appsecurity.shield.**
+
+```
+
+`tracking.md`:
+
+```md
+# Bank Security Shield — Fully Strict Universal Android Protection
+
+A fully strict, drop-in security shield for any Android **APK / APKS / XAPK**.
+Detects root, all root-manager forks, custom kernels, Zygisk, LSPosed, Frida,
+emulators, debuggable builds, repackaged APKs, app cloning, and anti-analysis
+evasion — then silently reports suspicious payments/actions to your admin SOC
+via an encrypted AI API. Includes encrypted IMEI blocklisting with auto-block
+and secure info.txt recording.
+
+---
+
+## ⚠️ CRITICAL REALITY
+
+**There is no such thing as "impossible to bypass" on a rooted client.**
+If a device is rooted, the attacker controls the kernel. Client-side checks
+alone can NEVER guarantee 100% protection. The ONLY trustworthy root of trust
+is hardware-backed server-side attestation:
+
+- **Android:** Google Play Integrity API (server-side verification)
+- **iOS/macOS:** Apple DeviceCheck or App Attest (server-side verification)
+
+This shield raises the cost of bypass as high as possible. **Always combine
+with server-side attestation.**
+
+---
+
+## 🚨 Detection Layers (Fully Strict)
+
+| Layer | What it catches | Action |
+|-------|----------------|--------|
+| **Root binaries** | `su`, Magisk, Zygisk, `busybox`, root daemons | BLOCK |
+| **Root manager packages** | Magisk (all forks), KernelSU (all forks), APatch, DirtyFrag/GhostLock, SuperSU, LuckPatcher, RootCloak, HMA-OSS | BLOCK |
+| **Root manager processes** | `/proc/*/cmdline` scan for `magiskd`, `ksud`, `apatch`, `kernelsu`, `dirtyfrag`, `ghostlock`, etc. | BLOCK |
+| **Root manager paths** | `/data/adb/ksu`, `/data/adb/apatch`, `/sbin/.magisk`, `/data/adb/modules/*` | BLOCK |
+| **Build properties** | `ro.build.tags=test-keys`, `ro.debuggable=1`, `ro.secure=0` | BLOCK |
+| **LSPosed / Xposed** | XposedBridge, LSPosed core, module packages | BLOCK |
+| **Frida / Gadget** | `frida-server`, `frida-gadget`, Frida libraries, Frida processes | BLOCK |
+| **Substrate** | Cydia Substrate, `libsubstrate.so` | BLOCK |
+| **Debug / ADB** | `android:debuggable`, `adb` enabled | BLOCK |
+| **Emulator** | Goldfish, ranchu, QEMU, `ro.kernel.qemu=1` | BLOCK |
+| **SIM / telephony hook** | `TelephonyManager` hooks, SIM setter/spoofing, `setprop` abuse | FLAG + BLOCK |
+| **Package integrity** | Wrong signing signature, unknown install source, modified APK/dex | BLOCK |
+| **System hooks** | `setprop`, `resetprop`, `ptrace` evasion | FLAG + BLOCK |
+| **Zygisk forks (all)** | Magisk built-in, Zygisk Next, ReZygisk, NeoZygisk, NyaZygisk, OnyxZygisk, VexZygisk, YukiZygisk, ZNNext | BLOCK |
+| **Zygisk modules** | Shamiko, Zygisk-Assistant, NoHello, Treat Wheel, HMA-OSS, PlayIntegrityFix/Fork, Tricky Store | BLOCK |
+| **Custom kernel** | Kernel strings, `/proc/version`, bootloader unlocked, verified boot, dm-verity disabled, `kptr_restrict=0` | BLOCK |
+| **SUSFS / susfs4ksu** | Kernel-level root hiding patches | BLOCK |
+| **Latest root tricks** | DirtyFrag, GhostLock, Riru, KernelSU Next, SukiSU Ultra, RKSU | BLOCK |
+| **Native injection** | `LD_PRELOAD`, anonymous executable memory, mount namespaces | BLOCK |
+| **Magisk daemon** | `magiskd`, `/sbin/.magisk`, sockets | BLOCK |
+| **Anti-analysis** | Debugger attached, Frida, Xposed, emulator, debug build | BLOCK |
+| **APK integrity** | Runtime SHA-256 of APK sourceDir vs known-good hash | BLOCK |
+| **App cloning** | Parallel Space, VirtualApp, FLAG_VIRTUAL | BLOCK |
+| **Native debugger** | `ptrace(PTRACE_TRACEME)`, `/proc/self/status` TracerPid | BLOCK |
+
+---
+
+## 🧠 AI API Integration (Encrypted, Never Exposed)
+
+- **AES-256-GCM encryption** for all API payloads
+- **Endpoint and key derived at runtime** via XOR obfuscation (never plaintext in DEX)
+- **Session keys derived from device fingerprint** — never stored persistently
+- **HMAC-SHA256 request signing** using device fingerprint as key (prevents replay attacks)
+- **AI verdict can block/unblock IMEI** and adjust risk scores remotely
+
+---
+
+## 🔒 Encrypted IMEI Blocklist
+
+- Blocked IMEIs stored as **SHA-256 hashes** (never plaintext)
+- Stored in **AES-GCM encrypted SharedPreferences** with Android Keystore master key
+- **Auto-block** on critical compromise detection
+- **Auto-unblock disabled** (`AUTO_UNBLOCK_ON_CLEAN = false`) — requires manual admin review
+- Blocklist retention: 90 days
+
+---
+
+## 📝 Secure info.txt Recording
+
+- Writes to obfuscated `a9f3b2c1.dat` in app's private directory
+- Records timestamp, IMEI hash, risk score, detection reasons
+- SHA-256 integrity hash for tamper detection
+- AI API can trigger modification via `blockImei` verdict
+
+---
+
+## ⚖️ Risk Scoring (0–100)
+
+| Condition | Weight |
+|-----------|--------|
+| Custom kernel detected | +50 |
+| Zygisk fork detected | +50 |
+| Root manager fork detected | +45 |
+| Anti-analysis triggered | +45 |
+| Native debugger detected | +45 |
+| APK integrity invalid | +50 |
+| App cloned / virtualized | +40 |
+| Root detected | +40 |
+| Hook / Frida / LSPosed / Substrate | +35 |
+| Signature invalid | +30 |
+| Emulator detected | +30 |
+| Unknown install source | +25 |
+| Debuggable build | +20 |
+| Suspicious system props | +20 |
+| ADB enabled | +15 |
+| High payment amount | +15 |
+| New device fingerprint | +10 |
+| Unusual hour + high amount | +10 |
+
+**Threshold: 30** (lower = more aggressive blocking)
+
+---
+
+## 📱 Supported platforms
+
+- ✅ **Android APK / APKS / XAPK**
+- ❌ **iOS** — see `ios-macos-security-shield` repository
+
+---
+
+## 🔧 Integration (5 minutes)
+
+### 1. Add dependency (app/build.gradle)
+
+```gradle
+android {
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    externalNativeBuild {
+        ndkBuild {
+            path "jni/Android.mk"
+        }
+    }
+}
+
+dependencies {
+    implementation "com.google.android.play:integrity:1.2.0"
+    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+}
+```
+
+### 2. Add network security config
+Place `network_security_config.xml` in `app/src/main/res/xml/` and reference it in `AndroidManifest.xml`:
+```xml
+<application
+    android:networkSecurityConfig="@xml/network_security_config"
+    ...>
+```
+
+### 3. Copy the package
+Copy `app/src/main/java/com/appsecurity/shield/` and `app/src/main/jni/` into your app.
+
+### 4. Configure `SecurityConfig.kt`
+```kotlin
+const val EXPECTED_SIGNATURE_SHA256 = "YOUR_REAL_RELEASE_CERT_SHA256"
+const val SOC_ENDPOINT_PIN_SHA256 = "YOUR_SOC_CERT_PIN"
+const val AI_ENDPOINT_PIN_SHA256 = "YOUR_AI_CERT_PIN"
+const val PLAY_INTEGRITY_API_KEY = "YOUR_PLAY_INTEGRITY_KEY"
+```
+
+### 5. Initialize
+In your `Application.onCreate()`:
+```kotlin
+SecurityShieldManager.init(this)
+```
+
+### 6. Block on launch
+```kotlin
+if (SecurityShieldManager.blockIfCompromised(this)) {
+    finish()
+    return
+}
+```
+
+### 7. Track payments/actions
+```kotlin
+val assessment = SuspiciousPaymentTracker.trackPayment(
+    context = this,
+    paymentAmount = 50000.0,
+    paymentMode = "UPI",
+    appVersion = BuildConfig.VERSION_NAME
+)
+if (assessment.isSuspicious || assessment.isRooted || assessment.aiVerdict == "BLOCK" ||
+    assessment.isImeiBlocked || assessment.isCloned || !assessment.isApkIntegrityValid) {
+    // Block — show generic error
+}
+```
+
+---
+
+## 📬 Admin alert payload (JSON)
+
+```json
+{
+  "eventId": "uuid",
+  "timestamp": "2026-12-26T10:15:30Z",
+  "deviceFingerprint": "sha256hash",
+  "riskScore": 95,
+  "isSuspicious": true,
+  "reasons": ["APK_INTEGRITY_INVALID", "ROOT_MANAGER_PACKAGE:com.kernelsu"],
+  "isRooted": true,
+  "isZygiskDetected": false,
+  "isCustomKernel": false,
+  "isRootManagerDetected": true,
+  "isAntiAnalysisTriggered": false,
+  "isHooked": false,
+  "isImeiBlocked": false,
+  "aiVerdict": "BLOCK",
+  "aiRiskAdjustment": 10,
+  "isPlayIntegrityValid": false,
+  "isApkIntegrityValid": false,
+  "isCloned": false,
+  "isNativeDebuggerDetected": false,
+  "hmacSignature": "base64hmac",
+  "paymentAmount": 50000,
+  "paymentMode": "UPI",
+  "appVersion": "4.2.1"
+}
+```
+
+---
+
+## 🔐 Certificate Pinning
+
+Pin the server TLS certificate in your OkHttp client:
+```kotlin
+CertificatePinner.Builder()
+    .add("soc.your-app.example.com", "sha256/BASE64PIN")
+    .add("ai.your-bank.com", "sha256/BASE64PIN")
+    .build()
+```
+
+---
+
+## ⚠️ Important security notes
+
+- **Combine with Google Play Integrity API** server-side — client checks alone cannot bypass hardware-backed attestation
+- **Never trust `isCompromised() == false` alone** for sensitive actions
+- **Verify all integrity tokens on YOUR backend** with Google's public key
+- **Set `AUTO_UNBLOCK_ON_CLEAN = false`** — require manual admin review before unblocking
+- **Set `EXPECTED_SIGNATURE_SHA256`** to your real release certificate hash
+- Use only on apps you own or have explicit authorization to protect
+
+---
+
+**Deploy under `com/appsecurity/shield/` to protect any Android APK / APKS / XAPK.**
+
+```
