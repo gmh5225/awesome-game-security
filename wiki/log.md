@@ -456,3 +456,4 @@
 - 2026-12-25: Ingested description:AliElKassem0/hwid-shield, created hwid-shield entity, updated anti-cheat overview, hwid-spoofing concept, and index.md
 - 2026-12-26: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5070 files) with 0 missing or dead links; audited and verified all 394 wikilinks on overview pages with 0 broken references.
 - 2026-12-26: Ingested description:D4rkFl4sh/RBO-Rebuilt, created rbo-rebuilt entity, updated static-runtime-evidence concept, emulation overview, and index.md
+- 2026-12-26: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5073 files) with 0 missing or dead links; audited and verified all 396 wikilinks on overview pages with 0 broken references.
