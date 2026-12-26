@@ -1052,6 +1052,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/sylvrwynd/railroader-cheat-menu [Railroader Unity/C# mod with in-game debug/cheat menu: economy, damage, wear, and runtime patches for single-player tinkering]
 - https://github.com/LLeavesG/eBPFDexDumper [DexDumper based eBPF on Android Platform]
 - https://github.com/un4ckn0wl3z/dioprocess-private [Advanced Windows Internals, Evasion, Rootkit, Hypervisor, SMM & Bootkit Research Framework]
+- https://github.com/itay2405/PCEngine [Windows memory scanner, debugger, and reverse-engineering workspace that supports Unity, Unreal, Godot, and .NET targets by name.]
 
 > Packet Sniffer&Filter
 - https://github.com/WPO-Foundation/win-shaper
@@ -1352,6 +1353,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/HullaBrian/ttd-capa-cpp [TTD capa]
 - https://binarybacktrace.com/tools/rubber_room [Rubber Room, a browser tool for PE analysis, x86-64 disassembly, decompilation and Win32 emulation; alpha, nothing is uploaded]
 - https://github.com/alex09x/xref [Command-line RE for ELF, Mach-O and PE binaries, .NET assemblies and Unity IL2CPP: cross-references, call graphs, pseudo-C and pseudo-C#, with JSON and MCP output for agents]
+- https://github.com/USA-RedDragon/relift [Static recompiler written in Rust that translates machine code executables and libraries ahead of time into portable C11 for cross-platform play and retro-console preservation.]
 
 
 > Mixed boolean-arithmetic
@@ -4778,6 +4780,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ab1bas0/ab1bas-gamecheck [Read-only PowerShell crash and anti-cheat diagnostics (FACEIT, Vanguard, EAC, BattlEye): Windows logs, TPM/Secure Boot/HVCI checks; no admin rights or network]
 - https://github.com/arioofarmani/iG-Windows-Tuner [Auditable PowerShell/WPF Windows 11 competitive-gaming tuner with reversible snapshots, security hardening, and per-anti-cheat readiness checks without disabling VBS, TPM, or Defender]
 - https://github.com/ikpehlivan/layerlab [A layered Android defense and bypass laboratory app demonstrating OkHttp pinning, root, emulator, and native Frida detections, alongside a walkthrough on chained probe-level bypasses.]
+- https://github.com/tasfik222/pc-cheat-checking-rulebook [Esports tournament rulebook and competitive integrity standard for inspecting PCs, covering live checks, Windows forensic artifacts, cheat logs, and DMA hardware.]
 
 > Stress Testing
 - https://github.com/niemand-sec/AntiCheat-Testing-Framework [Testing Framework]
@@ -5541,6 +5544,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/TOSTcRa/vigil [Open-source Linux-native anti-cheat powered by eBPF]
 - https://github.com/TuncorReUnion/TLAC-MODERN-LOCAL-ANTI-CHEAT-REUNIONED [Linux user-space anti-cheat with eBPF, signature scanning, HWID bans, and AI anomaly detection]
 - https://github.com/csgo228cheese-blip/AntiHide [A server-side Minecraft Paper 1.21.11 plugin that detects client mods and translation-filter exploits without client-side modifications by checking language/keybind tables.]
+- https://github.com/drakestapleton/omega-lockstep [Zero-rootkit user-space game anti-cheat and bit-exact deterministic multiplayer lockstep engine leveraging cryptographic commitments to prevent memory tampering, speedhacks, and teleportation.]
 
 > Analysis Framework
 - https://github.com/linn0x/vac-pro [CS2 offline demo (.dem) replay triage and gunplay mechanics toolkit that analyzes 3D ray-capsule geometry, sub-tick USB HID mouse logs, and per-observer spotted masks.]
