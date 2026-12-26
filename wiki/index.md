@@ -182,6 +182,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [PhysX SDK](entities/physx-sdk.md) — NVIDIA PhysX SDK is a real-time physics engine middleware developed by NVIDIA, widely used in video games to simulate realistic physical interactions. (game-engine / game-development)
 - [plateravenkinkn/snipe-for-animals-helper-rbx-2026](entities/plateravenkinkn-snipe-for-animals-helper-rbx-2026.md) — This project provides an automation script for the Roblox game "Snipe For Animals". (game-hacking / anti-cheat / roblox; plateravenkinkn)
 - [plisskien/Poor-DMA](entities/poor-dma.md) — A software-based alternative to hardware-based PCIe DMA cards utilizing Remote Memory Introspection via vulnerable KslD.sys drivers (BYOVD). (dma-attack / windows-kernel / reverse-engineering / game-hacking; plisskien)
+- [plisskien/WHPX-Unpacker](entities/whpx-unpacker.md) — Hardware-assisted VMProtect and Themida unpacker utilizing Windows Hypervisor Platform (WHPX) to execute protected binaries in a sandboxed guest VM and dump decrypted memory at OEP. (reverse-engineering / malware-analysis; plisskien)
 - [QNX](entities/qnx.md) — QNX is a commercial Unix-like real-time operating system, aimed primarily at the embedded systems market. (general; Kevincruz2005)
 - [CS2 Cheat ESP Aimbot (rajsharmafullstackdev-ops)](entities/rajsharmafullstackdev-ops-cs2-cheat-esp-aimbot.md) — This project is a Counter-Strike 2 cheat for Windows 10/11, providing Extra Sensory Perception (ESP) and Aimbot functionalities. (game-hacking / anti-cheat / graphics-api; rajsharmafullstackdev-ops)
 - [CS2 Walkbot Pasta](entities/cs2-walkbot-pasta.md) — Windows external game assist and automation tool for Counter-Strike 2 featuring an advanced walkbot with navmesh routing, aimbot, triggerbot, visual ESP/chams, and sandboxed Lua scripting. (game-hacking / graphics-api / reverse-engineering; hypnotized1337)
@@ -5316,3 +5317,4 @@ Compiled knowledge catalog for awesome-game-security.
 - [karakocanill/ChessOverlay-CPP](entities/chessoverlay-cpp.md)
 - [jongsu-king/anti-reverse-shield](entities/anti-reverse-shield.md)
 - [zer0condition/ReverseKit](entities/reversekit.md)
+- [plisskien/WHPX-Unpacker](entities/whpx-unpacker.md)

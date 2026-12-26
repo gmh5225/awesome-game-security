@@ -15,7 +15,8 @@ sources:
   - wiki/sources/descriptions/DynamoRIO__drmemory.md
   - wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md
   - wiki/sources/descriptions/zer0condition__ReverseKit.md
-updated: 2026-12-24
+  - wiki/sources/descriptions/plisskien__WHPX-Unpacker.md
+updated: 2026-12-26
 confidence: high
 ---
 
@@ -80,6 +81,8 @@ For an analysis trace, record host/guest boundaries, guest execution state, mode
 
 WHP trap libraries such as [[vmtrace]] (host-backed guest memory, page traps, VM-exit single-step tracing; asmjit codegen) complement full PE emulators like [[winvisor]]. (source: wiki/sources/descriptions/momo5502__vmtrace.md)
 
+Hardware-assisted VMProtect and Themida unpackers such as [[whpx-unpacker]] use lightweight hypervisor VMs under WHPX to bypass anti-virtualization/debugging and safely dump decrypted memory images once they reach their original entry point (OEP). (source: wiki/sources/descriptions/plisskien__WHPX-Unpacker.md)
+
 ## Related
 
-[[static-runtime-evidence]] · [[binary-evidence]] · [[e9patch]] · [[frida]] · [[adbi]] · [[tinyinst]] · [[drmemory]] · [[river]] · [[mambo]] · [[covcane]] · [[cpp-veh-dbi]] · [[w1tn3ss]] · [[pyda]] · [[panda]] · [[glacierw-mba]] · [[vmtrace]] · [[winvisor]] · [[hyper-rev]] · [[ripr]] · [[obsidian-reverse-engineering]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]]
+[[static-runtime-evidence]] · [[binary-evidence]] · [[e9patch]] · [[frida]] · [[adbi]] · [[tinyinst]] · [[drmemory]] · [[river]] · [[mambo]] · [[covcane]] · [[cpp-veh-dbi]] · [[w1tn3ss]] · [[pyda]] · [[panda]] · [[glacierw-mba]] · [[vmtrace]] · [[winvisor]] · [[hyper-rev]] · [[ripr]] · [[obsidian-reverse-engineering]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[whpx-unpacker]]
