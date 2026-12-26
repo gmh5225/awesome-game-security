@@ -1,3 +1,4 @@
+- 2026-12-26: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5073 files) with 0 missing or dead links; audited and verified all 396 wikilinks on overview pages with 0 broken references.
 - 2026-12-26: Ingested description:Ale0sh/TheOutlastTrials-Reverse-Research, created the-outlast-trials-reverse-research entity, updated easy-anti-cheat concept and anti-cheat overview, and index.md.
 - 2026-12-26: Ingested description:plisskien/WHPX-Unpacker, created whpx-unpacker entity, updated vmprotect and dynamic-binary-instrumentation concepts, and index.md.
 - 2026-12-26: Ingested readme:categories, updated Cheat metrics (from 3440 to 3442) and Anti-Cheat metrics (from 1106 to 1107) across index.md, overviews (cheat, dma-attack, README-categories), and concepts (compiled-wiki, resource-selection) to align with the latest README category map.
