@@ -1,3 +1,4 @@
+- 2026-12-26: Completed comprehensive LLM wiki linting pass. Checked and confirmed case-sensitive alignment of index.md with all 5172 files on disk (14 overviews, 73 concepts, and 5085 entities) and verified zero broken wikilinks across all overview pages.
 - 2026-12-26: Completed routine LLM wiki linting pass. Verified 100% case-sensitive alignment of index.md with all 5172 files on disk (14 overviews, 73 concepts, and 5085 entities) with zero missing or dead links. Audited and verified all 411 wikilinks on overview pages with 0 broken references.
 - 2026-12-26: Ingested description:MicheleRuscigno/cs2-ai-security, created cs2-ai-security entity, updated ai-aimbot-detection concept, anti-cheat overview, and index.md.
 - 2026-12-26: Ingested description:Northgreswell/cs2-external-cheat-2026, created cs2-external-cheat-2026 entity, updated cheat and game-hacking overviews, and index.md.
