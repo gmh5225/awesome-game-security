@@ -45,7 +45,8 @@ sources:
   - wiki/sources/descriptions/mahmoudimus__ida-themr.md
   - wiki/sources/descriptions/overkazaf__reverse_engineering.md
   - wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md
-updated: 2026-12-25
+  - wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md
+updated: 2026-12-26
 confidence: medium
 ---
 # Reverse Engineering
@@ -76,6 +77,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/uprisingrecompiled|UprisingRecompiled]]: A self-bootstrapping ahead-of-time (AOT) static recompiler translating the Nintendo 3DS game *Kid Icarus: Uprising* to run natively on PC, Android, and Nintendo Switch via a custom ARM-to-x86/ARM64 compiler and Vulkan renderer. (source: wiki/sources/descriptions/Angle-Brackets__UprisingRecompiled.md)
     *   [[entities/vicerpf|vicerpf]]: An OpenIV-style tool designed for extracting, searching, mounting, converting, and repacking GTA VI RPF9 archives, featuring archive table decryption/decompression, runtime executable key retrieval, and a C++ Xbox compatibility layer helper. (source: wiki/sources/descriptions/0x000NULL__vicerpf.md)
     *   [[entities/capgrasdelusion|CapgrasDelusion]]: A C++ engine reconstruction of *NieR Replicant ver.1.22474487139* that boots into the main menu and supports a free camera view using a player's own copy of the game, featuring specialized Python and C++ file utilities for PACK archive extraction and verification. (source: wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md)
+    *   [[entities/a2racer2|a2racer2]]: A byte-matching C++ decompilation of the 1998 classic Windows game *A2 Racer II* race program, accompanied by custom Python-based analysis and verification scripts, alongside a modern C/SDL2/OpenGL port targeting Linux and WebAssembly. (source: wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md)
     *   [[traceql]]: A static, LLVM IR, and runtime profiling and behavioral analysis framework for C++ applications that scores programs against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)
     *   [[ocean-anticheat-reversal]]: An educational clean-room study replica and offline static-analysis suite for Ocean Anti-Cheat, featuring Python helper scripts for VMProtect deobfuscation, Go symbol restoration, and disassembly annotation, backed by a C++20 functional replica client. (source: wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md)
 *   **Educational Guides and Curricula:**

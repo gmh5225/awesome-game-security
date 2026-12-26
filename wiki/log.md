@@ -492,4 +492,6 @@
 - 2026-12-26: Linted LLM wiki; verified index.md against disk files (14 overviews, 73 concepts, 5080 entities) finding no missing or dead links; completed spot-check of overview wikilinks with zero broken references.
 - 2026-12-26: Ingested description:truly-tren/ml-anticheat, created ml-anticheat entity, updated anti-cheat overview, ai-aimbot-detection concept, and index.md.
 - 2026-12-26: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5082 files) with 0 missing or dead links; audited and verified all 406 wikilinks on overview pages with 0 broken references.
+- 2026-12-26: Ingested description:NL-Retro-Decomps/a2racer2, created a2racer2 entity, updated game-engine and reverse-engineering overviews, and index.md.
+- 2026-12-26: Linted LLM wiki; verified index.md against disk files (14 overviews, 73 concepts, 5084 entities) finding no missing or dead links; completed spot-check of overview wikilinks with zero broken references (audited 410 wikilinks).
 
