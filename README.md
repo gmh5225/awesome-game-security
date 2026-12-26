@@ -1258,6 +1258,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/VelocityRa/awesome-game-file-format-reversing [Curated docs/tools for reverse engineering video game file formats and assets]
 - https://github.com/vs-sr-dev/pc-wackywheels-doc [RE documentation for Wacky Wheels (1994): WACKY.DAT archive, track/sprite formats, and fixed-point LUTs behind its pseudo-3D renderer]
 - https://github.com/vs-sr-dev/saturnkit [Game-agnostic Sega Saturn RE toolkit: disc/IP.BIN parsing, SH-2 decode, static recompilation to C++, and a hardware runtime (VDP1/2, SCU, SMPC, CD block, SCSP) for native PC ports]
+- https://github.com/leonardo-ferioli/NUE-Engine [Cross-platform native runtime designed for executing statically recompiled game console binaries on modern operating systems.]
 - https://github.com/robbe1912/motorstorm-mv-recomp [Source-only PS3 MotorStorm Monument Valley static recompilation and translation tooling (ps3recomp-based) for authorized local RE and native Windows experiments]
 - https://github.com/MormonFTP-hub/gt5-recomp [Gran Turismo 5 (PS3) static recompilation to native Windows/Linux via ps3recomp: PPC/SPU lift, D3D12/Vulkan RSX runtime, launcher installer, and documented modding pipeline (BYO disc)]
 - https://github.com/TalhaMudo/NFSU2Recomp [Static recompilation pipeline and runtime lifting Need for Speed: Underground 2 (Win32/x86, D3D9) to native ARM64 macOS with documented RE tooling]
@@ -3665,6 +3666,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/jaxxen-dev/nixos-eac [NixOS flake/module for EAC Linux v2: CachyOS-signed kernel and systemd-boot beside Lanzaboote, build-time compliance policy checks, and eac-setup/eac-status tooling]
 - https://github.com/albertbogusz/eac-flake [NixOS Nix flake and module to play Easy Anti-Cheat Linux v2 games using CachyOS's signed kernel and bootloader.]
 - https://github.com/Helyosfer/fortnite-arch [Setup guide and configuration helper to run Fortnite on plain Arch Linux using CachyOS's signed kernel for Easy Anti-Cheat Linux v2 compliance]
+- https://github.com/vylness/cachy-arch [Automated bash script to configure Easy Anti-Cheat Linux v2 and Secure Boot for Fortnite compatibility on plain Arch Linux using the CachyOS signed kernel and systemd-boot.]
 - https://github.com/CrowOfTheNorth/nv-guardian [Fedora KDE tray app that installs and updates Universal Blue–signed NVIDIA drivers so Easy Anti-Cheat titles run with Secure Boot enabled]
 - https://github.com/mattgrass2001-bit/tgos [Linux gaming OS based on Bazzite with measured boot and TPM attestation to meet Easy Anti-Cheat Linux v2 requirements]
 - https://github.com/Crafer32/EasyAntiCheat-nosystemd [Compatibility shims and socket-activation wrappers that emulate Epic's systemd-based Easy Anti-Cheat v2 service on non-systemd Linux distributions like Void Linux, Devuan, and Artix]
@@ -3868,6 +3870,8 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/xuanfeng0316/MCBotMod [Fabric mod exposing a live Minecraft Java client over TCP/JSON so external tools can drive native client methods for bots and automation]
 - https://github.com/RTSBlood/argus-minecraft-anticheat [A robust Minecraft server anti-cheat and moderation plugin for Folia 26.3, featuring speed, fly, killaura, reach checks, local Ollama AI chat analysis, an MCP server interface, and a companion 'CheatTest' Fabric mod to simulate cheats]
 - https://github.com/vibecodrr/crossguard [Unified anti-cheat system designed to detect combat, movement, duplication, and camera hacks across Minecraft Java and Bedrock crossplay servers]
+- https://github.com/NaySurGithub/Cairn [A lightweight, server-side anti-cheat plugin for Altay Minecraft Bedrock servers to detect anomalous player actions.]
+- https://github.com/nyxiereal/touchstone [An anti-cheat plugin for Calcite survival servers that detects flight, speed, reach, aim, and x-ray hacks.]
 - https://github.com/PotFasterFiji/ZyGuard [Windows anti-cheat scanner for Minecraft staff that reviews running Java sessions for cheat client signatures, injected native code, thread evidence, and macro indicators]
 - https://github.com/maxk2799/vanillaclientmac [Vanilla Client for macOS, a Minecraft 1.21.1 injectable client featuring over 25 functional cheat modules including combat and velocity.]
 
@@ -6177,6 +6181,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/jwmcglynn/android-emulator
 - https://github.com/NKS1608/kiln-android-emulator [Apple Silicon macOS Android 16 emulator (HVF, GLES/Vulkan) with per-instance IMEI/serial/SIM, adb, and per-game key mapping]
 - https://github.com/AbdurahmanAlmehdi/jidr [Open-source Apple Silicon macOS Android emulator (Rust) with one-click Magisk full root, shell root, CLI/JSON, and MCP for automated device testing]
+- https://github.com/argendo/rae [A Python CLI tool to deploy a rooted Android emulator (reproducible Pixel AVD) with Kitsune Magisk, root hiding, and Burp HTTPS interception.]
 - https://github.com/fayzullayev1s/multiplatform [A multi-instance manager for Google's Android emulator on macOS, supporting Android 9–15 with Google Play and Magisk root]
 - https://github.com/google/android-emulator-hypervisor-driver
 - https://github.com/ant4g0nist/rudroid [Rust]
