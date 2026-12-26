@@ -24,7 +24,7 @@ sources:
   - wiki/sources/descriptions/antilogic1923__roblox-server-guard.md
   - wiki/sources/descriptions/matinsanei__Chernobyl-Recall.md
   - wiki/sources/descriptions/kirklandsig__halo2-decompiled.md
-updated: 2026-12-25
+updated: 2026-12-26
 confidence: high
 ---
 

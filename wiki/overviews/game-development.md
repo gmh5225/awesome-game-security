@@ -11,7 +11,7 @@ sources:
   - wiki/sources/descriptions/coop-collective__gam3stack.md
   - wiki/sources/descriptions/LambdaTest__embody.md
   - wiki/sources/descriptions/sparten11740__mc-blockpilot.md
-updated: 2026-12-25
+updated: 2026-12-26
 confidence: medium
 ---
 

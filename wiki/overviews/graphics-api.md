@@ -24,7 +24,7 @@ sources:
   - wiki/sources/descriptions/Flann3l__ZeroHookHUD.md
   - wiki/sources/descriptions/hypnotized1337__Cs2_Walkbot_Pasta.md
   - wiki/sources/descriptions/nixoslinuxb__rusthud.md
-updated: 2026-12-25
+updated: 2026-12-26
 confidence: high
 ---
 
