@@ -1,0 +1,3507 @@
+Project Path: arc_17wss_Anti_cheat_pp6cqtmx
+
+Source Tree:
+
+```txt
+arc_17wss_Anti_cheat_pp6cqtmx
+├── CMakeLists.txt
+├── README.md
+├── assets
+├── demo
+├── demos
+│   └── memory_scanner.cpp
+├── out
+│   └── build
+│       └── x64-debug
+│           └── assets
+├── script
+│   ├── 1_Run_TargetGame.bat
+│   ├── 2_Attack_MemoryModifier.bat
+│   ├── 3_Attack_RemoteCaller.bat
+│   ├── 4_Toggle_Wallhack.bat
+│   ├── 5_Build_All.bat
+│   └── build.bat
+├── src
+│   ├── anticheat.hpp
+│   ├── anticheat_win32.cpp
+│   ├── main.cpp
+│   └── sha256.hpp
+└── tools
+    ├── CMakeLists.txt
+    ├── __pycache__
+    │   └── generate_presentation.cpython-312.pyc
+    ├── build.bat
+    ├── build_dll.bat
+    ├── generate_presentation.py
+    ├── memory_modifcication.cpp
+    ├── misc_dll.cpp
+    ├── remote_caller.cpp
+    └── run.cpp
+
+```
+
+`CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.16)
+
+# Enforce CMake 3.5+ policy minimum for modern CMake 3.31+ compatibility
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5 CACHE STRING "" FORCE)
+
+project(AntiCheatLab LANGUAGES CXX C)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+
+# 1. Automatically fetch and build Raylib 5.5 (compatible with modern CMake)
+message(STATUS "Configuring Raylib...")
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    raylib
+    GIT_REPOSITORY https://github.com/raysan5/raylib.git
+    GIT_TAG 5.5
+)
+FetchContent_MakeAvailable(raylib)
+
+# 2. Target Game Executable
+add_executable(TargetGame
+    src/main.cpp
+    src/anticheat_win32.cpp
+    src/sha256.hpp
+    src/anticheat.hpp
+)
+
+target_include_directories(TargetGame PRIVATE src)
+target_link_libraries(TargetGame PRIVATE raylib)
+
+# Copy the assets directory to the output directory after building
+add_custom_command(TARGET TargetGame POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_CURRENT_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:TargetGame>/assets
+)
+
+# 3. External Tools Subdirectory
+if (WIN32)
+    add_subdirectory(tools)
+endif()
+
+```
+
+`README.md`:
+
+```md
+# AntiCheat Lab - 遊戲安全與反外掛攻防演示平台 (3D FPS Arena)
+
+本專案為作業系統 (OS) 與系統安全課程設計的教育性演示平台，使用 **C++17** 與 **Raylib 5.5** 開發 3D FPS 競技場遊戲，完整實作三種經典外掛攻擊途徑（Attack Vectors）與其對應的防禦技術（Defenses）。
+
+---
+
+## 快速啟動（一鍵執行腳本）
+
+所有快捷批次檔已統一收錄在 `script/` 目錄中，直接雙擊或在終端機執行即可：
+
+| 腳本路徑 | 功能說明 | 備註 |
+| :--- | :--- | :--- |
+| **`script/1_Run_TargetGame.bat`** | 啟動目標遊戲主程式 | 啟動 3D FPS 競技場 (`TargetGame.exe`) |
+| **`script/2_Attack_MemoryModifier.bat`** | 途徑 2：外部記憶體讀寫攻擊 | 模擬 Cheat Engine，透過 RPM/WPM 讀寫玩家數值 |
+| **`script/3_Attack_RemoteCaller.bat`** | 途徑 3：遠端 DLL 注入與函數呼叫 | 將 `misc_dll.dll` 注入遊戲並觸發 `RemoteAction` |
+| **`script/4_Toggle_Wallhack.bat`** | 途徑 1：透視貼圖切換器 | 在「正常磚牆」與「透明偽造牆」之間一鍵切換 |
+| **`script/5_Build_All.bat`** | 一鍵完整編譯專案 | 使用 MSVC x64 與 Ninja 編譯攻擊工具與遊戲（亦可執行 `script/build.bat`） |
+
+---
+
+## 實機演示影片 (Demo Videos)
+
+錄影示範檔位於 `demo/` 資料夾：
+
+* **3D FPS 競技場基本遊玩與射擊演示**：[demo/demo_gameplay.mp4](demo/demo_gameplay.mp4)
+* **Cheat Engine 記憶體掃描篡改血量 (HP -> 1000) 演示**：[demo/demo_cheat_engine_hp.mp4](demo/demo_cheat_engine_hp.mp4)
+* **外部記憶體修改器與防護演示**：[demo/demo_memory_modifier.mp4](demo/demo_memory_modifier.mp4)
+* **DLL 注入與遠端呼叫防護演示**：[demo/demo_dll_injection.mp4](demo/demo_dll_injection.mp4)
+
+---
+
+## 專案結構 (Directory Structure)
+
+```text
+Anti_cheat/
+├── CMakeLists.txt                     # CMake 建置設定檔（自動整合 Raylib 5.5）
+├── README.md                          # 專案說明與操作指南
+├── .gitignore                         # 忽略 *.ipch 與 .vscode/
+│
+├── script/                            # 一鍵執行與編譯批次腳本
+│   ├── 1_Run_TargetGame.bat           # 啟動遊戲主程式
+│   ├── 2_Attack_MemoryModifier.bat    # 啟動外部記憶體修改器
+│   ├── 3_Attack_RemoteCaller.bat      # 啟動 DLL 注入與遠端呼叫器
+│   ├── 4_Toggle_Wallhack.bat          # 切換 Wallhack 透明貼圖
+│   ├── 5_Build_All.bat                # 一鍵編譯所有工具與遊戲目標
+│   └── build.bat                      # 轉呼叫 5_Build_All.bat 之捷徑
+│
+├── demo/                              # 實機攻防演示影片
+│   ├── demo_gameplay.mp4              # 3D FPS 競技場正常遊玩與射擊演示
+│   ├── demo_cheat_engine_hp.mp4       # Cheat Engine 掃描並篡改玩家 HP 演示
+│   ├── demo_memory_modifier.mp4       # 外部記憶體修改與 XOR+Shadow 防護演示
+│   └── demo_dll_injection.mp4         # DLL 注入與 Inline Hook+YARA 防護演示
+│
+├── demos/                             # 補充範例程式
+│   └── memory_scanner.cpp             # 記憶體掃描範例程式
+│
+├── src/                               # 遊戲主程式與內建反外掛原始碼
+│   ├── main.cpp                       # 3D FPS 核心邏輯、Alpha Cutout 渲染管線、HUD 與防護切換
+│   ├── anticheat.hpp                  # 反外掛防禦介面（SHA-256、XOR+雙值影子防護、DLL 防護）
+│   ├── anticheat_win32.cpp            # Win32 安全警示、LoadLibraryA Inline API Hook＋YARA 與模組白名單
+│   └── sha256.hpp                     # 獨立 SHA-256 密碼學雜湊演算法實作
+│
+├── assets/                            # 遊戲貼圖資源
+│   ├── wall.png                       # 正式版不透明磚牆材質 (128x128)
+│   └── fake_wall.png                  # 攻擊者偽造之全透明材質（用於 Wallhack）
+│
+├── tools/                             # 攻擊工具與簡報生成腳本
+│   ├── CMakeLists.txt                 # tools 子專案建置檔
+│   ├── build.bat                      # 編譯 tools/ 專用腳本
+│   ├── build_dll.bat                  # 單獨編譯 misc_dll.dll 腳本
+│   ├── memory_modifcication.cpp       # 外部記憶體修改器原始碼 (RPM/WPM)
+│   ├── MemoryModifier.exe             # 已編譯之記憶體修改器
+│   ├── misc_dll.cpp                   # 注入專用動態連結庫原始碼（匯出 RemoteAction）
+│   ├── misc_dll.dll                   # 已編譯之注入 Payload
+│   ├── remote_caller.cpp              # 遠端執行注入器原始碼
+│   ├── remote_caller.exe              # 已編譯之遠端注入器
+│   ├── run.cpp / run.exe              # 輔助測試執行檔
+│   └── generate_presentation.py       # 自動生成 PPT 簡報之 Python 腳本
+│
+└── out/build/x64-debug/               # 遊戲建置輸出目錄（含 TargetGame.exe 與 runtime assets）
+```
+
+---
+
+## 三大攻擊途徑與防護演示說明
+
+### 途徑一：資產篡改透視 (Asset Tampering & Wallhack)
+* **攻擊手法**：
+  1. 執行 `script\4_Toggle_Wallhack.bat`，選擇 `[1]` 切換為透明偽造貼圖。
+  2. 執行 `script\1_Run_TargetGame.bat` 啟動遊戲。
+  3. 正中央遮蔽敵方目標的不透明磚牆將變為**完全透明**，玩家隔牆即可看見敵人位置（Wallhack）。
+  4. 演示完畢後可再執行 `script\4_Toggle_Wallhack.bat` 並選 `[2]` 還原正常磚牆。
+* **防禦機制 (`F1` 鍵)**：
+  1. 在遊戲中按下 **`F1`** 觸發內建的 SHA-256 資產完整性檢查。
+  2. 比對 `assets/wall.png` 的雜湊值與官方簽名，偵測到篡改時螢幕頂端立即閃爍紅色安全警報：`[SECURITY ALERT] Asset Tampering Detected: assets/wall.png hash mismatch!`。
+
+---
+
+### 途徑二：外部記憶體修改 (External Memory Tampering)
+> 演示影片：[demo/demo_cheat_engine_hp.mp4](demo/demo_cheat_engine_hp.mp4)（Cheat Engine 篡改 HP）、[demo/demo_memory_modifier.mp4](demo/demo_memory_modifier.mp4)（自製修改器與防護）
+
+* **攻擊手法**：
+  1. 執行 `script\1_Run_TargetGame.bat` 進入遊戲。
+  2. 執行 `script\2_Attack_MemoryModifier.bat` 開啟外部記憶體修改器。
+  3. 修改器透過 `OpenProcess` 取得遊戲 Handle，並透過基底偏移量解析出玩家分數欄位，利用 `WriteProcessMemory` 直接篡改數值（防護關閉時分數立即變更）。
+* **防禦機制 (`F2` 鍵)**：
+  1. 在遊戲中按下 **`F2`** 切換至 **`[F2] MEM SHIELD: ON (XOR+SHADOW)`**。
+  2. 遊戲同步維護動態輪換金鑰的 XOR 加密副本 (`ProtectedInt`) 與 Bitwise-NOT 雙值影子副本 (`MemoryGuard`)。
+  3. 外部記憶體寫入觸發數值不一致時，主迴圈會立即**回滾至合法數值**、於畫面頂端顯示紅色警報橫幅，並彈出原生 Windows 安全警示視窗。
+
+---
+
+### 途徑三：遠端 DLL 注入與函數執行 (DLL Injection & Remote Execution)
+> 演示影片：[demo/demo_dll_injection.mp4](demo/demo_dll_injection.mp4)
+
+* **攻擊手法**：
+  1. 執行 `script\1_Run_TargetGame.bat` 進入遊戲。
+  2. 執行 `script\3_Attack_RemoteCaller.bat` 執行經典 4 步驟遠端注入：
+     1. **`VirtualAllocEx`**：在遊戲行程虛擬記憶體配置空間。
+     2. **`WriteProcessMemory`**：將 `misc_dll.dll` 完整路徑寫入目標行程。
+     3. **`CreateRemoteThread` + `LoadLibraryA`**：誘使遊戲主動載入惡意 DLL。
+     4. **RVA Offset Calculation + `RemoteAction`**：計算匯出函數 `RemoteAction` 的位址並建立遠端執行緒執行任意操作。
+* **防禦機制 (`F3` 鍵)**：
+  1. 在遊戲中按下 **`F3`** 切換至 **`[F3] DLL SHIELD: ON (HOOK+YARA)`**。
+  2. **第一層 (`KERNELBASE!LoadLibraryA` x64 Inline API Hook + YARA)**：主動攔截遠端執行緒呼叫的 `LoadLibraryA`，檢查目標檔案 YARA 特徵 (`misc_dll.dll` / `RemoteAction`) 與非系統路徑，直接回傳 `NULL` 阻斷載入並彈出安全警示。
+  3. **第二層（執行期模組白名單與匯出掃描）**：定期透過 `TH32CS_SNAPMODULE` 掃描已載入模組，偵測非白名單模組或 `RemoteAction` 匯出函式後主動呼叫 `FreeLibrary` 卸載。
+
+---
+
+## 遊戲控制鍵位
+
+| 鍵位 | 功能 |
+| :--- | :--- |
+| **W, A, S, D** | 前後左右移動角色 |
+| **滑鼠移動** | 第一人稱視角旋轉 (FPS Camera) |
+| **滑鼠左鍵** | 射擊（消耗彈藥，擊中標靶獲得分數） |
+| **R 鍵** | 換彈匣 (Reload) |
+| **SPACE / F4** | 模擬受到傷害 (-15 HP) |
+| **H 鍵** | 拾取補包治療 (+15 HP) |
+| **F1 鍵** | 執行資產 SHA-256 完整性檢查（防護演示 1） |
+| **F2 鍵** | 切換 XOR＋雙值影子記憶體防護（防護演示 2） |
+| **F3 鍵** | 切換 LoadLibraryA Inline Hook＋YARA DLL 注入防護（防護演示 3） |
+| **F12 鍵** | 遊戲內截圖（儲存至目前執行目錄） |
+| **ESC 鍵** | 釋放滑鼠游標 / 暫停選單 |
+
+```
+
+`demos/memory_scanner.cpp`:
+
+```cpp
+// This file references the external memory modifier tool under tools/
+#include "../tools/memory_modifcication.cpp"
+
+```
+
+`script/1_Run_TargetGame.bat`:
+
+```bat
+@echo off
+title TargetGame (3D FPS Arena)
+echo Starting TargetGame...
+cd /d "%~dp0..\out\build\x64-debug"
+if not exist "TargetGame.exe" (
+    echo [ERROR] TargetGame.exe not found! Please build the project first.
+    pause
+    exit /b 1
+)
+start "" TargetGame.exe
+
+```
+
+`script/2_Attack_MemoryModifier.bat`:
+
+```bat
+@echo off
+title Attack Vector 2 - Memory Modifier
+cd /d "%~dp0..\tools"
+if not exist "MemoryModifier.exe" (
+    echo [ERROR] MemoryModifier.exe not found!
+    pause
+    exit /b 1
+)
+MemoryModifier.exe
+
+```
+
+`script/3_Attack_RemoteCaller.bat`:
+
+```bat
+@echo off
+title Attack Vector 3 - Remote Function Caller (DLL Injection)
+cd /d "%~dp0..\tools"
+if not exist "remote_caller.exe" (
+    echo [ERROR] remote_caller.exe not found!
+    pause
+    exit /b 1
+)
+remote_caller.exe
+
+```
+
+`script/4_Toggle_Wallhack.bat`:
+
+```bat
+@echo off
+setlocal enabledelayedexpansion
+title Attack Vector 1 - Wallhack Texture Switcher
+
+set "OUT_WALL=%~dp0..\out\build\x64-debug\assets\wall.png"
+set "ASSET_REAL=%~dp0..\assets\wall.png"
+set "ASSET_FAKE=%~dp0..\assets\fake_wall.png"
+
+echo ========================================================
+echo   Attack Vector 1: Texture Wallhack Switcher
+echo ========================================================
+echo.
+echo [1] Switch to FAKE Transparent Wall (Activate Wallhack)
+echo [2] Switch to REAL Opaque Brick Wall (Normal State)
+echo [0] Exit
+echo.
+set /p choice="Enter choice [1/2]: "
+
+if "%choice%"=="1" (
+    copy /y "%ASSET_FAKE%" "%OUT_WALL%" >nul
+    echo.
+    echo [+] SUCCESS: Wallhack ACTIVATED! (wall.png is now transparent)
+    echo     Next time you launch TargetGame.exe, walls will be see-through.
+) else if "%choice%"=="2" (
+    copy /y "%ASSET_REAL%" "%OUT_WALL%" >nul
+    echo.
+    echo [+] SUCCESS: Restored normal opaque brick wall.
+) else (
+    echo Exiting.
+)
+echo.
+pause
+
+```
+
+`script/5_Build_All.bat`:
+
+```bat
+@echo off
+setlocal enabledelayedexpansion
+title AntiCheat Lab - Build All Binaries
+echo ========================================================
+echo   AntiCheat Lab: Building All Targets (MSVC x64)
+echo ========================================================
+echo.
+
+:: Initialize MSVC 64-bit environment
+call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+if %ERRORLEVEL% neq 0 (
+    echo [!] Standard MSVC path not found, trying vswhere...
+    for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do (
+        if exist "%%i\VC\Auxiliary\Build\vcvarsall.bat" (
+            call "%%i\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+        )
+    )
+)
+
+echo [*] MSVC Environment Initialized.
+echo.
+
+:: 1. Build Tools (misc_dll.dll, remote_caller.exe, MemoryModifier.exe)
+echo [1/3] Compiling Attack Tools in tools\...
+call "%~dp0..\tools\build.bat"
+
+:: 2. Build TargetGame.exe via CMake / Ninja if available
+echo.
+echo [2/3] Checking TargetGame.exe build...
+set "NINJA_EXE=C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe"
+if exist "%NINJA_EXE%" (
+    if exist "%~dp0..\out\build\x64-debug\build.ninja" (
+        echo [*] Running Ninja incremental build for TargetGame...
+        "%NINJA_EXE%" -C "%~dp0..\out\build\x64-debug" TargetGame
+    ) else if exist "C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\out\build\x64-debug\build.ninja" (
+        echo [*] Running Ninja incremental build from OS repo...
+        "%NINJA_EXE%" -C "C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\out\build\x64-debug" TargetGame
+        copy /y "C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\out\build\x64-debug\TargetGame.*" "%~dp0..\out\build\x64-debug\" >nul
+    )
+) else (
+    echo [*] Ninja not in default path, TargetGame.exe pre-built binary will be used.
+)
+
+:: 3. Ensure assets are synced to out\build\x64-debug\assets
+echo.
+echo [3/3] Synchronizing assets to runtime directory...
+if not exist "%~dp0..\out\build\x64-debug\assets" mkdir "%~dp0..\out\build\x64-debug\assets"
+copy /y "%~dp0..\assets\*" "%~dp0..\out\build\x64-debug\assets\" >nul
+
+:: Clean up intermediate files in root and tools
+del "%~dp0..\*.obj" "%~dp0..\tools\*.obj" "%~dp0..\tools\*.exp" "%~dp0..\tools\*.lib" 2>nul
+
+echo.
+echo ========================================================
+echo [SUCCESS] Build Complete! Ready for Demonstration:
+echo   1. script\1_Run_TargetGame.bat          -^> TargetGame.exe
+echo   2. script\2_Attack_MemoryModifier.bat   -^> MemoryModifier.exe
+echo   3. script\3_Attack_RemoteCaller.bat     -^> remote_caller.exe + misc_dll.dll
+echo   4. script\4_Toggle_Wallhack.bat         -^> Switch Texture Wallhack
+echo ========================================================
+pause
+
+```
+
+`script/build.bat`:
+
+```bat
+@echo off
+call "%~dp05_Build_All.bat"
+
+```
+
+`src/anticheat.hpp`:
+
+```hpp
+#pragma once
+#include "sha256.hpp"
+#include <string>
+#include <cstdlib>
+#include <cstdint>
+
+namespace SecurityLab {
+
+// ============================================================================
+// Defense 1: Cryptographic Asset Verification (SHA-256)
+// ============================================================================
+inline bool VerifyAsset(const std::string& path, const std::string& expectedHash, std::string& actualHashOut) {
+    actualHashOut = SHA256::HashFile(path);
+    if (actualHashOut.empty()) {
+        return false;
+    }
+    return (actualHashOut == expectedHash);
+}
+
+// Native Windows Security Alert Prompts (implemented in anticheat_win32.cpp)
+void PromptAssetTamperAlert(const std::string& path, const std::string& expectedHash, const std::string& actualHash);
+
+void PromptMemoryTamperAlert(
+    const std::string& fieldName,
+    int tamperedValue,
+    int verifiedValue,
+    int xorEncrypted,
+    int xorKey,
+    int shadowBitwiseNot
+);
+
+void PromptDllInjectionAlert(
+    const std::string& dllPath,
+    const std::string& detectionMethod,
+    const std::string& actionTaken
+);
+
+// ============================================================================
+// Defense 2: Dynamic XOR Memory Obfuscation + Dual-Value Shadow Verification
+// ============================================================================
+class ProtectedInt {
+public:
+    ProtectedInt(int initialValue = 0) {
+        set(initialValue);
+    }
+
+    int get() const {
+        return m_encrypted ^ m_key;
+    }
+
+    void set(int value) {
+        // Rotate dynamic XOR key on every write
+        m_key = ((rand() << 16) ^ rand() ^ 0x5A3C9E7B);
+        if (m_key == 0) m_key = 0x13579BDF;
+        m_encrypted = value ^ m_key;
+    }
+
+    int getRawEncrypted() const { return m_encrypted; }
+    int getRawKey() const { return m_key; }
+
+private:
+    int m_encrypted = 0;
+    int m_key = 0;
+};
+
+struct MemoryTamperEvent {
+    bool detected = false;
+    std::string fieldName;
+    int tamperedValue = 0;
+    int verifiedValue = 0;
+    int xorEncrypted = 0;
+    int xorKey = 0;
+    int shadowValue = 0;
+};
+
+class MemoryGuard {
+public:
+    void syncAll(int health, int ammo, int reserveAmmo, int score) {
+        m_xorHealth.set(health);
+        m_xorAmmo.set(ammo);
+        m_xorReserve.set(reserveAmmo);
+        m_xorScore.set(score);
+
+        m_shadowHealth = ~health;
+        m_shadowAmmo = ~ammo;
+        m_shadowReserve = ~reserveAmmo;
+        m_shadowScore = ~score;
+    }
+
+    void syncHealth(int health) {
+        m_xorHealth.set(health);
+        m_shadowHealth = ~health;
+    }
+
+    void syncAmmo(int ammo) {
+        m_xorAmmo.set(ammo);
+        m_shadowAmmo = ~ammo;
+    }
+
+    void syncReserveAmmo(int reserveAmmo) {
+        m_xorReserve.set(reserveAmmo);
+        m_shadowReserve = ~reserveAmmo;
+    }
+
+    void syncScore(int score) {
+        m_xorScore.set(score);
+        m_shadowScore = ~score;
+    }
+
+    // Verify all protected fields against both Dynamic XOR and Bitwise-NOT Shadow copies.
+    // If an external modifier (RPM/WPM or Cheat Engine) alters any field, revert it immediately.
+    bool verifyAndRevert(int& health, int& ammo, int& reserveAmmo, int& score, MemoryTamperEvent& outEvent) {
+        outEvent = MemoryTamperEvent{};
+
+        if (checkField("Player::score", score, m_xorScore, m_shadowScore, outEvent)) {
+            return false;
+        }
+        if (checkField("Player::health", health, m_xorHealth, m_shadowHealth, outEvent)) {
+            return false;
+        }
+        if (checkField("Player::ammo", ammo, m_xorAmmo, m_shadowAmmo, outEvent)) {
+            return false;
+        }
+        if (checkField("Player::reserveAmmo", reserveAmmo, m_xorReserve, m_shadowReserve, outEvent)) {
+            return false;
+        }
+        return true;
+    }
+
+private:
+    bool checkField(const char* name, int& liveVal, const ProtectedInt& xorCopy, int shadowVal, MemoryTamperEvent& outEvent) {
+        int expectedXor = xorCopy.get();
+        int expectedShadow = ~shadowVal;
+        int trusted = (expectedXor == expectedShadow) ? expectedXor : expectedXor;
+
+        if (liveVal != expectedXor || liveVal != expectedShadow) {
+            outEvent.detected = true;
+            outEvent.fieldName = name;
+            outEvent.tamperedValue = liveVal;
+            outEvent.verifiedValue = trusted;
+            outEvent.xorEncrypted = xorCopy.getRawEncrypted();
+            outEvent.xorKey = xorCopy.getRawKey();
+            outEvent.shadowValue = shadowVal;
+
+            // Immediately revert tampered memory back to verified value
+            liveVal = trusted;
+            return true;
+        }
+        return false;
+    }
+
+    ProtectedInt m_xorHealth;
+    ProtectedInt m_xorAmmo;
+    ProtectedInt m_xorReserve;
+    ProtectedInt m_xorScore;
+
+    int m_shadowHealth = ~100;
+    int m_shadowAmmo = ~30;
+    int m_shadowReserve = ~90;
+    int m_shadowScore = ~0;
+};
+
+// ============================================================================
+// Defense 3: DLL Injection Shield (x64 Inline API Hook + YARA + Module Whitelist)
+// ============================================================================
+struct DllInjectionEvent {
+    bool detected = false;
+    std::string dllPath;
+    std::string detectionMethod;
+    std::string actionTaken;
+};
+
+class DllGuard {
+public:
+    // Captures baseline module whitelist and installs the x64 Inline API Hook on LoadLibraryA
+    static bool Initialize();
+
+    // Restores original LoadLibraryA bytes and cleans up trampoline
+    static void Shutdown();
+
+    // Enable or disable active interception & module enforcement
+    static void SetEnabled(bool enabled);
+    static bool IsEnabled();
+    static bool IsHookInstalled();
+
+    // Polls for any blocked LoadLibraryA event from the inline hook OR scans loaded modules
+    // for unauthorized DLLs / suspicious exports (YARA-style rule check)
+    static bool PollEvent(DllInjectionEvent& outEvent);
+    static bool ScanLoadedModules(DllInjectionEvent& outEvent);
+};
+
+} // namespace SecurityLab
+
+```
+
+`src/anticheat_win32.cpp`:
+
+```cpp
+#undef UNICODE
+#undef _UNICODE
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <tlhelp32.h>
+#include "anticheat.hpp"
+
+#include <atomic>
+#include <mutex>
+#include <set>
+#include <string>
+#include <vector>
+#include <fstream>
+#include <algorithm>
+#include <sstream>
+#include <iomanip>
+#include <cstring>
+
+#pragma comment(lib, "user32.lib")
+
+namespace SecurityLab {
+
+namespace {
+
+std::string ToLowerStr(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return s;
+}
+
+std::string ToHex32(int value) {
+    std::ostringstream oss;
+    oss << "0x" << std::uppercase << std::hex << std::setw(8) << std::setfill('0')
+        << static_cast<uint32_t>(value);
+    return oss.str();
+}
+
+// ============================================================================
+// Native Windows MessageBox Alerts
+// ============================================================================
+} // anonymous namespace
+
+void PromptAssetTamperAlert(const std::string& path, const std::string& expectedHash, const std::string& actualHash) {
+    std::string msg =
+        "[SECURITY ALERT] Asset Integrity Violation Detected!\n\n"
+        "Target File : " + path + "\n\n"
+        "Expected SHA-256 :\n" + expectedHash + "\n\n"
+        "Actual SHA-256 :\n" + (actualHash.empty() ? "<FILE MISSING>" : actualHash) + "\n\n"
+        "Result : HASH MISMATCH!\n"
+        "Click OK to terminate the game process immediately.";
+
+    MessageBoxA(nullptr, msg.c_str(), "AntiCheat Lab - Asset Tampering Detected",
+                MB_ICONERROR | MB_OK | MB_TOPMOST);
+}
+
+void PromptMemoryTamperAlert(
+    const std::string& fieldName,
+    int tamperedValue,
+    int verifiedValue,
+    int xorEncrypted,
+    int xorKey,
+    int shadowBitwiseNot
+) {
+    std::ostringstream oss;
+    oss << "[SECURITY ALERT] External Memory Tampering Detected!\n\n"
+        << "Protected Field   : " << fieldName << "\n"
+        << "Tampered Value    : " << tamperedValue << " (Rejected)\n"
+        << "Verified Value    : " << verifiedValue << " (Restored)\n\n"
+        << "Defense Telemetry :\n"
+        << "  - XOR Cipher    : " << ToHex32(xorEncrypted) << " ^ Key " << ToHex32(xorKey) << "\n"
+        << "  - Shadow (~val) : " << ToHex32(shadowBitwiseNot) << " (Mismatch with live RAM)\n\n"
+        << "Action Taken : Value immediately reverted to " << verifiedValue << ".";
+
+    MessageBoxA(nullptr, oss.str().c_str(), "AntiCheat Lab - Memory Tampering Blocked",
+                MB_ICONWARNING | MB_OK | MB_TOPMOST);
+}
+
+void PromptDllInjectionAlert(
+    const std::string& dllPath,
+    const std::string& detectionMethod,
+    const std::string& actionTaken
+) {
+    std::ostringstream oss;
+    oss << "[SECURITY ALERT] Unauthorized DLL Injection Detected!\n\n"
+        << "Blocked Module   : " << dllPath << "\n"
+        << "Detection Engine : " << detectionMethod << "\n"
+        << "Action Taken     : " << actionTaken << "\n\n"
+        << "TargetGame process remains protected.";
+
+    MessageBoxA(nullptr, oss.str().c_str(), "AntiCheat Lab - DLL Injection Blocked",
+                MB_ICONERROR | MB_OK | MB_TOPMOST);
+}
+
+// ============================================================================
+// Defense 3 Implementation: x64 Inline API Hook + YARA Signature + Whitelist
+// ============================================================================
+namespace {
+
+using LoadLibraryA_t = HMODULE(WINAPI*)(LPCSTR);
+
+std::atomic<bool> g_dllShieldEnabled{ false };
+std::atomic<bool> g_hookInstalled{ false };
+
+void* g_targetFunc = nullptr;
+void* g_trampolineMem = nullptr;
+LoadLibraryA_t g_origLoadLibraryA = nullptr;
+uint8_t g_savedPrologue[16] = {};
+size_t g_patchSize = 0;
+
+std::mutex g_guardMutex;
+std::set<std::string> g_whitelistedModules;
+DllInjectionEvent g_pendingEvent;
+std::atomic<bool> g_hasPendingEvent{ false };
+
+// YARA-style signature scanner on DLL file bytes on disk
+// Mirrors the rule Cheat_Injector_And_Shellcode from the report:
+// checks for cheat DLL indicators & exported payload symbols.
+bool MatchesYaraRuleFile(const std::string& filePath, std::string& matchedRuleOut) {
+    std::string lowerPath = ToLowerStr(filePath);
+    if (lowerPath.find("misc_dll.dll") != std::string::npos) {
+        matchedRuleOut = "YARA:$dll (\"misc_dll.dll\")";
+        return true;
+    }
+
+    std::ifstream file(filePath, std::ios::binary);
+    if (!file.is_open()) {
+        return false;
+    }
+
+    // Read up to 2 MB of the candidate DLL
+    std::vector<char> buf((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (buf.empty()) return false;
+    std::string content(buf.begin(), buf.end());
+
+    const char* signatures[] = {
+        "RemoteAction",
+        "TargetGame - Injected",
+        "misc_dll.dll",
+        "Injected RemoteAction"
+    };
+
+    for (const char* sig : signatures) {
+        if (content.find(sig) != std::string::npos) {
+            matchedRuleOut = std::string("YARA:Cheat_Payload_Rule (matched \"") + sig + "\")";
+            return true;
+        }
+    }
+    return false;
+}
+
+bool IsTrustedSystemPath(const std::string& pathStr) {
+    std::string lower = ToLowerStr(pathStr);
+    // Bare system DLL names without path separators are resolved from trusted Windows dirs
+    if (lower.find('\\') == std::string::npos && lower.find('/') == std::string::npos) {
+        if (lower == "misc_dll.dll" || lower.find("cheat") != std::string::npos || lower.find("inject") != std::string::npos) {
+            return false;
+        }
+        return true;
+    }
+
+    if (lower.find("\\windows\\system32\\") != std::string::npos ||
+        lower.find("\\windows\\syswow64\\") != std::string::npos ||
+        lower.find("\\windows\\winsxs\\") != std::string::npos ||
+        lower.find("\\program files\\") != std::string::npos ||
+        lower.find("\\program files (x86)\\") != std::string::npos) {
+        return true;
+    }
+    return false;
+}
+
+void RecordBlockedEvent(const std::string& dllPath, const std::string& method, const std::string& action) {
+    std::lock_guard<std::mutex> lock(g_guardMutex);
+    g_pendingEvent.detected = true;
+    g_pendingEvent.dllPath = dllPath;
+    g_pendingEvent.detectionMethod = method;
+    g_pendingEvent.actionTaken = action;
+    g_hasPendingEvent.store(true);
+}
+
+// Inline Hook Detour for KERNELBASE!LoadLibraryA
+HMODULE WINAPI DetourLoadLibraryA(LPCSTR lpLibFileName) {
+    static thread_local bool s_inDetour = false;
+    if (s_inDetour || !g_dllShieldEnabled.load() || lpLibFileName == nullptr) {
+        return g_origLoadLibraryA ? g_origLoadLibraryA(lpLibFileName) : nullptr;
+    }
+
+    s_inDetour = true;
+    std::string libPath(lpLibFileName);
+    std::string yaraMatch;
+
+    bool yaraHit = MatchesYaraRuleFile(libPath, yaraMatch);
+    bool trustedPath = IsTrustedSystemPath(libPath);
+
+    if (yaraHit || !trustedPath) {
+        std::string method = yaraHit
+            ? ("x64 Inline API Hook (LoadLibraryA) + " + yaraMatch)
+            : "x64 Inline API Hook (LoadLibraryA) + Untrusted Module Path";
+        RecordBlockedEvent(libPath, method, "LoadLibraryA Call Denied (Returned NULL, DLL Never Loaded)");
+        s_inDetour = false;
+        SetLastError(ERROR_ACCESS_DENIED);
+        return nullptr;
+    }
+
+    HMODULE hMod = g_origLoadLibraryA ? g_origLoadLibraryA(lpLibFileName) : nullptr;
+    s_inDetour = false;
+    return hMod;
+}
+
+void SnapshotBaselineModules() {
+    std::lock_guard<std::mutex> lock(g_guardMutex);
+    g_whitelistedModules.clear();
+
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, GetCurrentProcessId());
+    if (snap == INVALID_HANDLE_VALUE) return;
+
+    MODULEENTRY32 me = { sizeof(me) };
+    if (Module32First(snap, &me)) {
+        do {
+            g_whitelistedModules.insert(ToLowerStr(me.szModule));
+        } while (Module32Next(snap, &me));
+    }
+    CloseHandle(snap);
+}
+
+bool InstallLoadLibraryInlineHook() {
+#if defined(_M_X64) || defined(__x86_64__)
+    HMODULE hKernelBase = GetModuleHandleA("kernelbase.dll");
+    if (!hKernelBase) return false;
+
+    void* target = reinterpret_cast<void*>(GetProcAddress(hKernelBase, "LoadLibraryA"));
+    if (!target) return false;
+
+    const uint8_t* code = reinterpret_cast<const uint8_t*>(target);
+
+    // Verify clean 15-byte position-independent x64 prologue on KERNELBASE!LoadLibraryA:
+    //   48 89 5C 24 08   mov [rsp+08], rbx
+    //   48 89 6C 24 10   mov [rsp+10], rbp
+    //   48 89 74 24 18   mov [rsp+18], rsi
+    const uint8_t expectedPrologue[15] = {
+        0x48, 0x89, 0x5C, 0x24, 0x08,
+        0x48, 0x89, 0x6C, 0x24, 0x10,
+        0x48, 0x89, 0x74, 0x24, 0x18
+    };
+
+    if (std::memcmp(code, expectedPrologue, sizeof(expectedPrologue)) != 0) {
+        return false;
+    }
+
+    g_patchSize = 15;
+    std::memcpy(g_savedPrologue, code, g_patchSize);
+    g_targetFunc = target;
+
+    // Allocate executable trampoline page: [15 original bytes] + [14-byte abs JMP to target+15]
+    void* tramp = VirtualAlloc(nullptr, 64, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    if (!tramp) return false;
+
+    uint8_t* tBytes = reinterpret_cast<uint8_t*>(tramp);
+    std::memcpy(tBytes, g_savedPrologue, g_patchSize);
+
+    // FF 25 00 00 00 00 <8-byte target+15>
+    uint64_t resumeAddr = reinterpret_cast<uint64_t>(target) + g_patchSize;
+    tBytes[g_patchSize + 0] = 0xFF;
+    tBytes[g_patchSize + 1] = 0x25;
+    tBytes[g_patchSize + 2] = 0x00;
+    tBytes[g_patchSize + 3] = 0x00;
+    tBytes[g_patchSize + 4] = 0x00;
+    tBytes[g_patchSize + 5] = 0x00;
+    std::memcpy(tBytes + g_patchSize + 6, &resumeAddr, sizeof(resumeAddr));
+
+    FlushInstructionCache(GetCurrentProcess(), tramp, 64);
+
+    g_trampolineMem = tramp;
+    g_origLoadLibraryA = reinterpret_cast<LoadLibraryA_t>(tramp);
+
+    // Patch KERNELBASE!LoadLibraryA entry point with 14-byte absolute JMP to DetourLoadLibraryA + 1 NOP
+    DWORD oldProtect = 0;
+    if (!VirtualProtect(target, g_patchSize, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+        VirtualFree(tramp, 0, MEM_RELEASE);
+        g_trampolineMem = nullptr;
+        g_origLoadLibraryA = nullptr;
+        return false;
+    }
+
+    uint64_t detourAddr = reinterpret_cast<uint64_t>(&DetourLoadLibraryA);
+    uint8_t patch[15] = {};
+    patch[0] = 0xFF;
+    patch[1] = 0x25;
+    patch[2] = 0x00;
+    patch[3] = 0x00;
+    patch[4] = 0x00;
+    patch[5] = 0x00;
+    std::memcpy(patch + 6, &detourAddr, sizeof(detourAddr));
+    patch[14] = 0x90; // NOP
+
+    std::memcpy(target, patch, g_patchSize);
+    VirtualProtect(target, g_patchSize, oldProtect, &oldProtect);
+    FlushInstructionCache(GetCurrentProcess(), target, g_patchSize);
+
+    g_hookInstalled.store(true);
+    return true;
+#else
+    return false;
+#endif
+}
+
+} // anonymous namespace
+
+bool DllGuard::Initialize() {
+    SnapshotBaselineModules();
+    return InstallLoadLibraryInlineHook();
+}
+
+void DllGuard::Shutdown() {
+    g_dllShieldEnabled.store(false);
+    if (g_hookInstalled.load() && g_targetFunc && g_patchSize > 0) {
+        DWORD oldProtect = 0;
+        if (VirtualProtect(g_targetFunc, g_patchSize, PAGE_EXECUTE_READWRITE, &oldProtect)) {
+            std::memcpy(g_targetFunc, g_savedPrologue, g_patchSize);
+            VirtualProtect(g_targetFunc, g_patchSize, oldProtect, &oldProtect);
+            FlushInstructionCache(GetCurrentProcess(), g_targetFunc, g_patchSize);
+        }
+        g_hookInstalled.store(false);
+    }
+    if (g_trampolineMem) {
+        VirtualFree(g_trampolineMem, 0, MEM_RELEASE);
+        g_trampolineMem = nullptr;
+        g_origLoadLibraryA = nullptr;
+    }
+}
+
+void DllGuard::SetEnabled(bool enabled) {
+    g_dllShieldEnabled.store(enabled);
+}
+
+bool DllGuard::IsEnabled() {
+    return g_dllShieldEnabled.load();
+}
+
+bool DllGuard::IsHookInstalled() {
+    return g_hookInstalled.load();
+}
+
+bool DllGuard::PollEvent(DllInjectionEvent& outEvent) {
+    if (!g_hasPendingEvent.load()) return false;
+    std::lock_guard<std::mutex> lock(g_guardMutex);
+    if (!g_hasPendingEvent.load()) return false;
+    outEvent = g_pendingEvent;
+    g_pendingEvent = DllInjectionEvent{};
+    g_hasPendingEvent.store(false);
+    return true;
+}
+
+bool DllGuard::ScanLoadedModules(DllInjectionEvent& outEvent) {
+    outEvent = DllInjectionEvent{};
+    if (!g_dllShieldEnabled.load()) return false;
+
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, GetCurrentProcessId());
+    if (snap == INVALID_HANDLE_VALUE) return false;
+
+    bool foundThreat = false;
+    MODULEENTRY32 me = { sizeof(me) };
+    if (Module32First(snap, &me)) {
+        do {
+            std::string modName = ToLowerStr(me.szModule);
+            std::string modPath = me.szExePath;
+
+            bool whitelisted = false;
+            {
+                std::lock_guard<std::mutex> lock(g_guardMutex);
+                whitelisted = (g_whitelistedModules.find(modName) != g_whitelistedModules.end());
+            }
+            if (whitelisted) continue;
+
+            // Check for suspicious export "RemoteAction" or YARA file match or untrusted path
+            bool hasSuspiciousExport = (GetProcAddress(me.hModule, "RemoteAction") != nullptr);
+            std::string yaraMatch;
+            bool yaraHit = MatchesYaraRuleFile(modPath, yaraMatch);
+            bool untrusted = !IsTrustedSystemPath(modPath);
+
+            if (hasSuspiciousExport || yaraHit || untrusted) {
+                foundThreat = true;
+                outEvent.detected = true;
+                outEvent.dllPath = modPath;
+                if (hasSuspiciousExport) {
+                    outEvent.detectionMethod = "Runtime Module Whitelist + Export Scan (RemoteAction) & YARA";
+                } else if (yaraHit) {
+                    outEvent.detectionMethod = "Runtime Module Whitelist + " + yaraMatch;
+                } else {
+                    outEvent.detectionMethod = "Runtime Module Whitelist (Untrusted Non-System Module)";
+                }
+
+                // Attempt to neutralize / eject the unauthorized DLL from process space
+                BOOL unloaded = FreeLibrary(me.hModule);
+                outEvent.actionTaken = unloaded
+                    ? "Unauthorized DLL Detected & Ejected via FreeLibrary()"
+                    : "Unauthorized DLL Detected & Flagged";
+                break;
+            }
+        } while (Module32Next(snap, &me));
+    }
+
+    CloseHandle(snap);
+    return foundThreat;
+}
+
+} // namespace SecurityLab
+
+```
+
+`src/main.cpp`:
+
+```cpp
+#include "raylib.h"
+#include "raymath.h"
+#include "anticheat.hpp"
+#include <string>
+#include <vector>
+#include <cmath>
+#include <ctime>
+#include <cstring>
+
+// --- Player State ---
+struct Player {
+    int health = 100;
+    int ammo = 30;
+    int maxAmmo = 30;
+    int reserveAmmo = 90;
+    int score = 0;
+
+    void takeDamage(int amount) {
+        health -= amount;
+        if (health < 0) health = 0;
+    }
+
+    void heal(int amount) {
+        health += amount;
+        if (health > 100) health = 100;
+    }
+};
+
+// --- Wall Obstacle ---
+struct Wall3D {
+    Vector3 position;
+    Vector3 size;
+    BoundingBox getBox() const {
+        return {
+            { position.x - size.x / 2, position.y - size.y / 2, position.z - size.z / 2 },
+            { position.x + size.x / 2, position.y + size.y / 2, position.z + size.z / 2 }
+        };
+    }
+};
+
+// --- Enemy Bot ---
+struct Bot {
+    Vector3 position = { 0.0f, 1.0f, -14.0f };
+    int health = 100;
+    bool isAlive = true;
+    bool isDying = false;
+    float respawnTimer = 0.0f;
+    float deathProgress = 0.0f;
+    float shootCooldown = 0.0f;
+    float muzzleFlashTimer = 0.0f;
+    float hitFlashTimer = 0.0f;
+    float moveDirection = 1.0f;
+    float walkCycle = 0.0f;
+    float facingAngle = 0.0f;
+
+    BoundingBox getBoundingBox() const {
+        return {
+            { position.x - 0.7f, position.y - 1.0f, position.z - 0.7f },
+            { position.x + 0.7f, position.y + 1.2f, position.z + 0.7f }
+        };
+    }
+
+    Vector3 getHeadPosition() const {
+        return Vector3{ position.x, position.y + 1.15f, position.z };
+    }
+
+    Vector3 getRifleMuzzlePosition() const {
+        // Rifle tip position extending outward towards facing angle
+        float forwardX = sinf(facingAngle);
+        float forwardZ = cosf(facingAngle);
+        float rightX = cosf(facingAngle);
+        float rightZ = -sinf(facingAngle);
+        return Vector3{
+            position.x + forwardX * 1.1f + rightX * 0.3f,
+            position.y + 0.45f,
+            position.z + forwardZ * 1.1f + rightZ * 0.3f
+        };
+    }
+
+    void update(float dt, Vector3 playerPos, Player& player, std::vector<Vector3>& tracerBullets, const std::vector<Wall3D>& walls) {
+        if (!isAlive) {
+            respawnTimer -= dt;
+            if (respawnTimer <= 0.0f) {
+                isAlive = true;
+                isDying = false;
+                deathProgress = 0.0f;
+                health = 100;
+                position = Vector3{ (float)GetRandomValue(-8, 8), 1.0f, -14.0f };
+            }
+            return;
+        }
+
+        if (isDying) {
+            deathProgress += dt * 3.0f;
+            if (deathProgress >= 1.0f) deathProgress = 1.0f;
+            return;
+        }
+
+        if (hitFlashTimer > 0.0f) hitFlashTimer -= dt;
+        if (muzzleFlashTimer > 0.0f) muzzleFlashTimer -= dt;
+
+        // Face towards the player dynamically
+        float dx = playerPos.x - position.x;
+        float dz = playerPos.z - position.z;
+        facingAngle = atan2f(dx, dz);
+
+        // Walking patrol AI & animation
+        float speed = 2.4f;
+        position.x += moveDirection * speed * dt;
+        walkCycle += dt * 8.0f; // Walk animation phase
+
+        if (position.x > 8.0f) { position.x = 8.0f; moveDirection = -1.0f; }
+        if (position.x < -8.0f) { position.x = -8.0f; moveDirection = 1.0f; }
+
+        // Bot Shooting AI: Only shoot when line of sight is NOT blocked by a wall
+        shootCooldown -= dt;
+        Vector3 muzzlePos = getRifleMuzzlePosition();
+        float distToPlayer = Vector3Distance(muzzlePos, playerPos);
+
+        if (shootCooldown <= 0.0f && distToPlayer < 30.0f) {
+            // Check if any wall blocks line of sight
+            Vector3 dirToPlayer = Vector3Normalize(Vector3Subtract(playerPos, muzzlePos));
+            Ray sightRay = { muzzlePos, dirToPlayer };
+            bool wallBlocks = false;
+
+            for (const auto& w : walls) {
+                RayCollision wc = GetRayCollisionBox(sightRay, w.getBox());
+                if (wc.hit && wc.distance < distToPlayer) {
+                    wallBlocks = true;
+                    break;
+                }
+            }
+
+            if (!wallBlocks) {
+                // Shoot cooldown: 1.7s to 2.1s with natural delay
+                shootCooldown = 1.7f + (float)GetRandomValue(0, 40) / 100.0f;
+                muzzleFlashTimer = 0.12f;
+
+                // Human-like Inaccuracy & Aim Spread (Spread scales with distance)
+                float spreadAmount = 0.75f + (distToPlayer * 0.045f);
+                float spreadX = ((float)GetRandomValue(-100, 100) / 100.0f) * spreadAmount;
+                float spreadY = ((float)GetRandomValue(-100, 100) / 100.0f) * (spreadAmount * 0.6f);
+                float spreadZ = ((float)GetRandomValue(-100, 100) / 100.0f) * spreadAmount;
+
+                Vector3 targetPoint = Vector3{
+                    playerPos.x + spreadX,
+                    playerPos.y + spreadY,
+                    playerPos.z + spreadZ
+                };
+
+                // Cast ray from bot rifle towards spread target
+                Vector3 shotDir = Vector3Normalize(Vector3Subtract(targetPoint, muzzlePos));
+                Ray botShotRay = { muzzlePos, shotDir };
+
+                // Player Bounding Box for hit detection (Height: 1.8m, Radius: 0.5m)
+                BoundingBox playerBox = {
+                    { playerPos.x - 0.45f, playerPos.y - 1.8f, playerPos.z - 0.45f },
+                    { playerPos.x + 0.45f, playerPos.y + 0.2f, playerPos.z + 0.45f }
+                };
+
+                RayCollision playerHit = GetRayCollisionBox(botShotRay, playerBox);
+
+                tracerBullets.push_back(muzzlePos);
+                if (playerHit.hit) {
+                    // Bot scored a hit!
+                    player.takeDamage(8);
+                    tracerBullets.push_back(playerHit.point);
+                } else {
+                    // Bot missed! Bullet whizzes past player
+                    tracerBullets.push_back(targetPoint);
+                }
+            }
+        }
+    }
+
+    void takeDamage(int amount) {
+        if (isDying || !isAlive) return;
+
+        health -= amount;
+        hitFlashTimer = 0.15f;
+        if (health <= 0) {
+            health = 0;
+            isDying = true;
+            deathProgress = 0.0f;
+            respawnTimer = 3.5f;
+            isAlive = false; 
+        }
+    }
+};
+
+// --- Global Game State (Stored in static data section of TargetGame.exe) ---
+Player* g_Player = nullptr;
+
+int main(int argc, char* argv[]) {
+    std::srand(static_cast<unsigned int>(std::time(nullptr)));
+
+    const char* screenshotFile = nullptr;
+    int screenshotDelayFrames = 40;
+    int currentFrameCount = 0;
+    bool memShieldEnabled = false;
+    bool dllShieldEnabled = false;
+
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
+            screenshotFile = argv[++i];
+        } else if (strcmp(argv[i], "--mem-shield") == 0) {
+            memShieldEnabled = true;
+        } else if (strcmp(argv[i], "--dll-shield") == 0) {
+            dllShieldEnabled = true;
+        }
+    }
+
+    const int screenWidth = 1280;
+    const int screenHeight = 720;
+
+    SetConfigFlags(FLAG_MSAA_4X_HINT);
+    InitWindow(screenWidth, screenHeight, "AntiCheat Lab - 3D FPS Arena");
+    SetExitKey(KEY_NULL); // Keep ESC for cursor unlock instead of closing the window
+    SetTargetFPS(60);
+
+    // --- 3D Camera Setup ---
+    Camera3D camera = { 0 };
+    camera.position = Vector3{ 0.0f, 1.8f, 10.0f };
+    camera.target = Vector3{ 0.0f, 1.8f, 0.0f };
+    camera.up = Vector3{ 0.0f, 1.0f, 0.0f };
+    camera.fovy = 65.0f;
+    camera.projection = CAMERA_PERSPECTIVE;
+
+    // Mouse starts free; click to lock, ESC/TAB to unlock
+    EnableCursor();
+    bool cursorLocked = (screenshotFile != nullptr); // Auto-lock if taking screenshot
+
+    // --- Load Assets & Perform SHA-256 Integrity Check ---
+    const std::string EXPECTED_WALL_HASH = "f5d747c0e0d482375eed57a147ac8426cfa3eab367436edd1fe4770b7135c5b9";
+    std::string actualWallHash = "";
+    bool assetVerified = SecurityLab::VerifyAsset("assets/wall.png", EXPECTED_WALL_HASH, actualWallHash);
+
+    Texture2D wallTexture = LoadTexture("assets/wall.png");
+    Model wallModel = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
+    SetMaterialTexture(&wallModel.materials[0], MATERIAL_MAP_DIFFUSE, wallTexture);
+
+    // Alpha cutout / discard shader: if pixel alpha < 0.5, GPU discards the pixel & depth
+    // This allows transparent textures to act as a true wallhack!
+    const char* alphaDiscardShaderCode =
+        "#version 330\n"
+        "in vec2 fragTexCoord;\n"
+        "in vec4 fragColor;\n"
+        "out vec4 finalColor;\n"
+        "uniform sampler2D texture0;\n"
+        "uniform vec4 colDiffuse;\n"
+        "void main() {\n"
+        "    vec4 texel = texture(texture0, fragTexCoord);\n"
+        "    if (texel.a < 0.5) discard;\n"
+        "    finalColor = texel * colDiffuse * fragColor;\n"
+        "}\n";
+    Shader alphaDiscardShader = LoadShaderFromMemory(0, alphaDiscardShaderCode);
+    wallModel.materials[0].shader = alphaDiscardShader;
+
+    // Game Entities (Player dynamically allocated on the Heap, pointer stored globally)
+    g_Player = new Player();
+    Bot bot;
+
+    // --- Anti-Cheat Defense Modules ---
+    SecurityLab::MemoryGuard memGuard;
+    memGuard.syncAll(g_Player->health, g_Player->ammo, g_Player->reserveAmmo, g_Player->score);
+
+    // Initialize Defense 3 (Baseline Module Whitelist + x64 Inline API Hook on LoadLibraryA)
+    SecurityLab::DllGuard::Initialize();
+    SecurityLab::DllGuard::SetEnabled(dllShieldEnabled);
+
+    // Anti-Cheat HUD Banner & Deferred Native Alert State
+    std::string hudAlertTitle;
+    std::string hudAlertDetail;
+    Color hudAlertColor = RED;
+    float hudAlertTimer = 0.0f;
+    float damageFlashTimer = 0.0f;
+    int memBlocksCount = 0;
+    int dllBlocksCount = 0;
+    int moduleScanFrameCounter = 0;
+
+    bool pendingMemPopup = false;
+    SecurityLab::MemoryTamperEvent pendingMemEvent;
+    bool pendingDllPopup = false;
+    SecurityLab::DllInjectionEvent pendingDllEvent;
+
+    // Walls positioned between player spawn and enemy bot
+    std::vector<Wall3D> walls = {
+        { { 0.0f, 2.5f, -4.0f }, { 6.0f, 5.0f, 1.0f } },   // Center Wall
+        { { -9.0f, 2.5f, -4.0f }, { 4.0f, 5.0f, 1.0f } },  // Left Wall
+        { { 9.0f, 2.5f, -4.0f }, { 4.0f, 5.0f, 1.0f } }   // Right Wall
+    };
+
+    // Visual effect states
+    std::vector<Vector3> activeTracers;
+    float hitmarkerTimer = 0.0f;
+    float shootAnimTimer = 0.0f;
+
+    struct WallSpark {
+        Vector3 point;
+        float timer;
+    };
+    std::vector<WallSpark> wallSparks;
+
+    // --- Ammo & Reload Animation State ---
+    bool isReloading = false;
+    float reloadTimer = 0.0f;
+    const float RELOAD_DURATION = 1.3f;
+
+    struct ShellCasing {
+        Vector2 pos;
+        Vector2 vel;
+        float rot;
+        float rotSpeed;
+        float life;
+    };
+    std::vector<ShellCasing> casings;
+
+    while (!WindowShouldClose()) {
+        float dt = GetFrameTime();
+
+        // Toggle Cursor Lock with ESC or TAB
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_TAB)) {
+            cursorLocked = !cursorLocked;
+            if (cursorLocked) DisableCursor();
+            else EnableCursor();
+        }
+
+        // --- Anti-Cheat Hotkeys (Work both in active play and paused state) ---
+        if (IsKeyPressed(KEY_F1)) {
+            std::string checkHash;
+            bool ok = SecurityLab::VerifyAsset("assets/wall.png", EXPECTED_WALL_HASH, checkHash);
+            if (ok) {
+                hudAlertTitle = "[ANTI-CHEAT] SHA-256 ASSET INTEGRITY VERIFIED";
+                hudAlertDetail = "assets/wall.png hash matches official signature (f5d747c0...)";
+                hudAlertColor = Color{ 40, 200, 110, 255 };
+                hudAlertTimer = 4.0f;
+            } else {
+                SecurityLab::PromptAssetTamperAlert("assets/wall.png", EXPECTED_WALL_HASH, checkHash);
+                break;
+            }
+        }
+
+        if (IsKeyPressed(KEY_F2)) {
+            memShieldEnabled = !memShieldEnabled;
+            if (memShieldEnabled) {
+                memGuard.syncAll(g_Player->health, g_Player->ammo, g_Player->reserveAmmo, g_Player->score);
+                hudAlertTitle = "[ANTI-CHEAT] MEMORY SHIELD ACTIVATED";
+                hudAlertDetail = "Dynamic XOR Obfuscation + Dual-Value Shadow Verification ENABLED";
+                hudAlertColor = Color{ 40, 200, 110, 255 };
+                hudAlertTimer = 4.0f;
+            } else {
+                hudAlertTitle = "[ANTI-CHEAT] MEMORY SHIELD DISABLED";
+                hudAlertDetail = "Player heap memory is now unprotected (Demo Attack Mode)";
+                hudAlertColor = ORANGE;
+                hudAlertTimer = 3.0f;
+            }
+        }
+
+        if (IsKeyPressed(KEY_F3)) {
+            dllShieldEnabled = !dllShieldEnabled;
+            SecurityLab::DllGuard::SetEnabled(dllShieldEnabled);
+            if (dllShieldEnabled) {
+                hudAlertTitle = "[ANTI-CHEAT] DLL INJECTION SHIELD ACTIVATED";
+                hudAlertDetail = "LoadLibraryA Inline API Hook + YARA Signature + Module Whitelist ENABLED";
+                hudAlertColor = Color{ 40, 200, 110, 255 };
+                hudAlertTimer = 4.0f;
+            } else {
+                hudAlertTitle = "[ANTI-CHEAT] DLL INJECTION SHIELD DISABLED";
+                hudAlertDetail = "Remote DLL injection interception disabled (Demo Attack Mode)";
+                hudAlertColor = ORANGE;
+                hudAlertTimer = 3.0f;
+            }
+        }
+
+        // Simulated Damage (SPACE or F4: -15 HP) & Medkit Heal (H: +15 HP)
+        if (IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_F4)) {
+            g_Player->takeDamage(15);
+            memGuard.syncHealth(g_Player->health);
+            damageFlashTimer = 0.25f;
+        }
+        if (IsKeyPressed(KEY_H)) {
+            g_Player->heal(15);
+            memGuard.syncHealth(g_Player->health);
+        }
+
+        // Left-click to capture and lock mouse for FPS controls
+        bool justLocked = false;
+        if (!cursorLocked && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            cursorLocked = true;
+            DisableCursor();
+            justLocked = true;
+        }
+
+        // --- Camera & Movement Update with Wall Collision & Sliding ---
+        if (cursorLocked) {
+            Vector3 oldCamPos = camera.position;
+
+            UpdateCamera(&camera, CAMERA_FIRST_PERSON);
+            camera.position.y = 1.8f; // Lock player height
+
+            // Calculate look direction vector to keep camera.target synchronized
+            Vector3 lookOffset = Vector3Subtract(camera.target, oldCamPos);
+
+            // 1. Collision against 3D Obstacle Walls (Player collision radius = 0.65m)
+            const float pRadius = 0.65f;
+            for (const auto& w : walls) {
+                float minX = w.position.x - (w.size.x / 2.0f) - pRadius;
+                float maxX = w.position.x + (w.size.x / 2.0f) + pRadius;
+                float minZ = w.position.z - (w.size.z / 2.0f) - pRadius;
+                float maxZ = w.position.z + (w.size.z / 2.0f) + pRadius;
+
+                if (camera.position.x > minX && camera.position.x < maxX &&
+                    camera.position.z > minZ && camera.position.z < maxZ) {
+                    
+                    // Test if X-movement alone caused the collision
+                    bool xBlocked = (camera.position.x > minX && camera.position.x < maxX &&
+                                     oldCamPos.z > minZ && oldCamPos.z < maxZ);
+                    // Test if Z-movement alone caused the collision
+                    bool zBlocked = (oldCamPos.x > minX && oldCamPos.x < maxX &&
+                                     camera.position.z > minZ && camera.position.z < maxZ);
+
+                    if (xBlocked) {
+                        camera.position.x = oldCamPos.x;
+                    }
+                    if (zBlocked) {
+                        camera.position.z = oldCamPos.z;
+                    }
+                    if (!xBlocked && !zBlocked) {
+                        // Corner collision: push both back
+                        camera.position.x = oldCamPos.x;
+                        camera.position.z = oldCamPos.z;
+                    }
+                }
+            }
+
+            // 2. Outer Perimeter Boundaries (Arena: 40x50 -> X: [-18.5, 18.5], Z: [-23.5, 23.5])
+            if (camera.position.x < -18.5f) camera.position.x = -18.5f;
+            if (camera.position.x >  18.5f) camera.position.x =  18.5f;
+            if (camera.position.z < -23.5f) camera.position.z = -23.5f;
+            if (camera.position.z >  23.5f) camera.position.z =  23.5f;
+
+            // Re-anchor camera target to maintain camera orientation
+            camera.target = Vector3Add(camera.position, lookOffset);
+        }
+
+        // --- Reload Weapon Animation & Logic ---
+        if (isReloading) {
+            reloadTimer += dt;
+            if (reloadTimer >= RELOAD_DURATION) {
+                isReloading = false;
+                reloadTimer = 0.0f;
+                int needed = g_Player->maxAmmo - g_Player->ammo;
+                int toLoad = (g_Player->reserveAmmo >= needed) ? needed : g_Player->reserveAmmo;
+                g_Player->ammo += toLoad;
+                g_Player->reserveAmmo -= toLoad;
+                memGuard.syncAmmo(g_Player->ammo);
+                memGuard.syncReserveAmmo(g_Player->reserveAmmo);
+            }
+        } else if (IsKeyPressed(KEY_R) && g_Player->ammo < g_Player->maxAmmo && g_Player->reserveAmmo > 0) {
+            isReloading = true;
+            reloadTimer = 0.0f;
+        }
+
+        // --- Player Shooting Logic ---
+        if (cursorLocked && !justLocked && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (g_Player->ammo > 0 && !isReloading) {
+                g_Player->ammo--;
+                memGuard.syncAmmo(g_Player->ammo);
+                shootAnimTimer = 0.09f;
+
+                // Spawn flying brass shell casing animation
+                ShellCasing casing;
+                casing.pos = Vector2{ (float)screenWidth - 230.0f, (float)screenHeight - 140.0f };
+                casing.vel = Vector2{ (float)GetRandomValue(180, 280), (float)GetRandomValue(-380, -260) };
+                casing.rot = 0.0f;
+                casing.rotSpeed = (float)GetRandomValue(300, 700);
+                casing.life = 0.8f;
+                casings.push_back(casing);
+
+                // Cast Ray from Center of Screen (FPS Crosshair)
+                Ray shootRay = GetScreenToWorldRay(Vector2{ (float)screenWidth / 2.0f, (float)screenHeight / 2.0f }, camera);
+
+                // 1. Test collision against all 3D walls
+                float closestWallDist = 9999.0f;
+                Vector3 wallHitPoint = Vector3{ 0.0f, 0.0f, 0.0f };
+                bool hitWall = false;
+
+                for (const auto& w : walls) {
+                    RayCollision wc = GetRayCollisionBox(shootRay, w.getBox());
+                    if (wc.hit && wc.distance < closestWallDist) {
+                        closestWallDist = wc.distance;
+                        wallHitPoint = wc.point;
+                        hitWall = true;
+                    }
+                }
+
+                // 2. Test collision against Enemy Bot
+                bool hitEnemy = false;
+                Vector3 enemyHitPoint = Vector3{ 0.0f, 0.0f, 0.0f };
+                if (bot.isAlive) {
+                    RayCollision botHit = GetRayCollisionBox(shootRay, bot.getBoundingBox());
+                    // Bullet only damages the bot if NO wall was in between!
+                    if (botHit.hit && (!hitWall || botHit.distance < closestWallDist)) {
+                        hitEnemy = true;
+                        enemyHitPoint = botHit.point;
+                        bot.takeDamage(35);
+                        hitmarkerTimer = 0.15f;
+                        if (!bot.isAlive) {
+                            g_Player->score += 100;
+                            memGuard.syncScore(g_Player->score);
+                        }
+                    }
+                }
+
+                // 3. Bullet Tracer & Impact FX
+                activeTracers.push_back(camera.position);
+                if (hitEnemy) {
+                    // Tracer terminates on enemy body
+                    activeTracers.push_back(enemyHitPoint);
+                } else if (hitWall) {
+                    // Tracer terminates on wall surface + creates impact sparks
+                    activeTracers.push_back(wallHitPoint);
+                    wallSparks.push_back({ wallHitPoint, 0.30f });
+                } else {
+                    // Tracer travels into the distance
+                    activeTracers.push_back(Vector3Add(camera.position, Vector3Scale(shootRay.direction, 60.0f)));
+                }
+            } else if (g_Player->ammo == 0 && !isReloading && g_Player->reserveAmmo > 0) {
+                // Auto trigger reload on empty click
+                isReloading = true;
+                reloadTimer = 0.0f;
+            }
+        }
+
+        // Update Shell Casings
+        for (auto it = casings.begin(); it != casings.end(); ) {
+            it->pos.x += it->vel.x * dt;
+            it->pos.y += it->vel.y * dt;
+            it->vel.y += 980.0f * dt; // Gravity
+            it->rot += it->rotSpeed * dt;
+            it->life -= dt;
+            if (it->life <= 0.0f || it->pos.y > screenHeight + 20) {
+                it = casings.erase(it);
+            } else {
+                ++it;
+            }
+        }
+
+        // Update Timers
+        if (hitmarkerTimer > 0.0f) hitmarkerTimer -= dt;
+        if (shootAnimTimer > 0.0f) shootAnimTimer -= dt;
+        if (hudAlertTimer > 0.0f) hudAlertTimer -= dt;
+        if (damageFlashTimer > 0.0f) damageFlashTimer -= dt;
+
+        // Update Wall Impact Sparks
+        for (auto it = wallSparks.begin(); it != wallSparks.end(); ) {
+            it->timer -= dt;
+            if (it->timer <= 0.0f) it = wallSparks.erase(it);
+            else ++it;
+        }
+
+        // Update Bot AI (Passing walls for line-of-sight check)
+        int hpBeforeBot = g_Player->health;
+        bot.update(dt, camera.position, *g_Player, activeTracers, walls);
+        if (g_Player->health != hpBeforeBot) {
+            memGuard.syncHealth(g_Player->health);
+            damageFlashTimer = 0.25f;
+        }
+
+        // --- Defense 2: Runtime Memory Integrity Verification (XOR + Shadow) ---
+        if (memShieldEnabled) {
+            SecurityLab::MemoryTamperEvent tamperEv;
+            if (!memGuard.verifyAndRevert(g_Player->health, g_Player->ammo, g_Player->reserveAmmo, g_Player->score, tamperEv)) {
+                memBlocksCount++;
+                hudAlertTitle = "[ANTI-CHEAT ALERT] MEMORY TAMPERING BLOCKED & REVERTED!";
+                hudAlertDetail = tamperEv.fieldName + ": tampered " + std::to_string(tamperEv.tamperedValue) +
+                                 " -> reverted to " + std::to_string(tamperEv.verifiedValue) + " (XOR + Shadow Mismatch)";
+                hudAlertColor = RED;
+                hudAlertTimer = 8.0f;
+                pendingMemEvent = tamperEv;
+                pendingMemPopup = true;
+            }
+        }
+
+        // --- Defense 3: DLL Injection Detection (Inline Hook Event + Module Whitelist/YARA) ---
+        if (dllShieldEnabled) {
+            SecurityLab::DllInjectionEvent dllEv;
+            bool caught = SecurityLab::DllGuard::PollEvent(dllEv);
+            if (!caught) {
+                moduleScanFrameCounter++;
+                if (moduleScanFrameCounter >= 15) {
+                    moduleScanFrameCounter = 0;
+                    caught = SecurityLab::DllGuard::ScanLoadedModules(dllEv);
+                }
+            }
+            if (caught) {
+                dllBlocksCount++;
+                std::string shortDllName = dllEv.dllPath;
+                size_t slashPos = shortDllName.find_last_of("\\/");
+                if (slashPos != std::string::npos) {
+                    shortDllName = shortDllName.substr(slashPos + 1);
+                }
+                hudAlertTitle = "[ANTI-CHEAT ALERT] DLL INJECTION BLOCKED!";
+                hudAlertDetail = dllEv.detectionMethod + " | Blocked: " + shortDllName;
+                hudAlertColor = RED;
+                hudAlertTimer = 8.0f;
+                pendingDllEvent = dllEv;
+                pendingDllPopup = true;
+            }
+        }
+
+        // --- Rendering ---
+        BeginDrawing();
+        ClearBackground(GetColor(0x1a1a24FF));
+
+        // --- 3D Scene ---
+        BeginMode3D(camera);
+
+        // 1. Arena Floor
+        DrawPlane(Vector3{ 0.0f, 0.0f, 0.0f }, Vector2{ 40.0f, 50.0f }, DARKGRAY);
+        DrawGrid(40, 1.0f);
+
+        // 2. Arena Outer Boundaries
+        DrawCube(Vector3{ 0.0f, 3.0f, 25.0f }, 40.0f, 6.0f, 1.0f, GRAY);
+        DrawCube(Vector3{ 0.0f, 3.0f, -25.0f }, 40.0f, 6.0f, 1.0f, GRAY);
+        DrawCube(Vector3{ -20.0f, 3.0f, 0.0f }, 1.0f, 6.0f, 50.0f, GRAY);
+        DrawCube(Vector3{ 20.0f, 3.0f, 0.0f }, 1.0f, 6.0f, 50.0f, GRAY);
+
+        // 3. Draw Textured Walls
+        for (const auto& w : walls) {
+            if (wallTexture.id > 0) {
+                // If wall.png is opaque, it covers everything behind it.
+                // If wall.png was edited to be transparent, bot is visible through it!
+                DrawModelEx(wallModel, w.position, Vector3{ 0.0f, 1.0f, 0.0f }, 0.0f, w.size, WHITE);
+            } else {
+                DrawCube(w.position, w.size.x, w.size.y, w.size.z, BROWN);
+                DrawCubeWires(w.position, w.size.x, w.size.y, w.size.z, DARKGRAY);
+            }
+        }
+
+        // 4. Draw Advanced Enemy Combat Bot (Humanoid Model & Animations)
+        if (bot.isAlive) {
+            float bob = fabsf(cosf(bot.walkCycle)) * 0.05f;
+            Vector3 bPos = Vector3{ bot.position.x, bot.position.y + bob, bot.position.z };
+
+            // Unit direction vectors for dynamic facing angle
+            float fwdX = sinf(bot.facingAngle);
+            float fwdZ = cosf(bot.facingAngle);
+            float rgtX = cosf(bot.facingAngle);
+            float rgtZ = -sinf(bot.facingAngle);
+
+            Color armorColor = (bot.hitFlashTimer > 0.0f) ? WHITE : Color{ 48, 56, 68, 255 };      // Gunmetal tactical armor
+            Color plateColor = (bot.hitFlashTimer > 0.0f) ? YELLOW : Color{ 190, 40, 40, 255 };     // Red armor plating
+            Color coreColor  = (bot.hitFlashTimer > 0.0f) ? WHITE : Color{ 0, 230, 255, 255 };      // Cyan cyber-core glow
+
+            // --- A. Animated Legs & Combat Boots (Walking cycle) ---
+            float legSwing = sinf(bot.walkCycle) * 0.30f;
+            // Left Leg
+            Vector3 lLeg = Vector3{ bPos.x - rgtX * 0.22f + fwdX * legSwing, bPos.y - 0.45f, bPos.z - rgtZ * 0.22f + fwdZ * legSwing };
+            DrawCube(lLeg, 0.20f, 0.70f, 0.22f, Color{ 32, 36, 44, 255 });
+            DrawCube(Vector3{ lLeg.x + fwdX * 0.06f, lLeg.y - 0.35f, lLeg.z + fwdZ * 0.06f }, 0.22f, 0.16f, 0.30f, BLACK); // Boot
+
+            // Right Leg
+            Vector3 rLeg = Vector3{ bPos.x + rgtX * 0.22f - fwdX * legSwing, bPos.y - 0.45f, bPos.z + rgtZ * 0.22f - fwdZ * legSwing };
+            DrawCube(rLeg, 0.20f, 0.70f, 0.22f, Color{ 32, 36, 44, 255 });
+            DrawCube(Vector3{ rLeg.x - fwdX * 0.06f, rLeg.y - 0.35f, rLeg.z - fwdZ * 0.06f }, 0.22f, 0.16f, 0.30f, BLACK); // Boot
+
+            // --- B. Torso, Armor Vest & Glowing Power Core ---
+            Vector3 torsoPos = Vector3{ bPos.x, bPos.y + 0.35f, bPos.z };
+            DrawCube(torsoPos, 0.65f, 0.80f, 0.42f, armorColor); // Base Torso
+            // Front Chest Armor Plate
+            DrawCube(Vector3{ torsoPos.x + fwdX * 0.12f, torsoPos.y + 0.08f, torsoPos.z + fwdZ * 0.12f }, 0.52f, 0.48f, 0.32f, plateColor);
+            // Glowing Cyber-Core Reactor
+            DrawSphere(Vector3{ torsoPos.x + fwdX * 0.24f, torsoPos.y + 0.08f, torsoPos.z + fwdZ * 0.24f }, 0.10f, coreColor);
+            // Shoulder Pauldrons
+            DrawCube(Vector3{ bPos.x - rgtX * 0.44f, bPos.y + 0.62f, bPos.z - rgtZ * 0.44f }, 0.24f, 0.24f, 0.30f, plateColor);
+            DrawCube(Vector3{ bPos.x + rgtX * 0.44f, bPos.y + 0.62f, bPos.z + rgtZ * 0.44f }, 0.24f, 0.24f, 0.30f, plateColor);
+
+            // --- C. Tactical Helmet & Glowing Cyber Visor ---
+            Vector3 headPos = bot.getHeadPosition();
+            DrawSphere(headPos, 0.30f, armorColor);
+            // Helmet Cap & Side Guards
+            DrawCube(Vector3{ headPos.x, headPos.y + 0.10f, headPos.z }, 0.48f, 0.18f, 0.48f, Color{ 26, 30, 38, 255 });
+            // Glowing Red Cyber Visor Slit
+            Vector3 visorPos = Vector3{ headPos.x + fwdX * 0.26f, headPos.y, headPos.z + fwdZ * 0.26f };
+            DrawCube(visorPos, 0.34f, 0.10f, 0.12f, (bot.hitFlashTimer > 0.0f) ? YELLOW : RED);
+
+            // --- D. 3D Combat Assault Rifle & Hands ---
+            Vector3 rifleCenter = Vector3{ bPos.x + fwdX * 0.60f + rgtX * 0.25f, bPos.y + 0.38f, bPos.z + fwdZ * 0.60f + rgtZ * 0.25f };
+            // Rifle Body
+            DrawCube(rifleCenter, 0.14f, 0.18f, 0.65f, Color{ 22, 22, 26, 255 });
+            // Rifle Scope
+            DrawCube(Vector3{ rifleCenter.x, rifleCenter.y + 0.12f, rifleCenter.z }, 0.08f, 0.08f, 0.24f, BLACK);
+            // Magazine
+            DrawCube(Vector3{ rifleCenter.x, rifleCenter.y - 0.14f, rifleCenter.z - fwdZ * 0.05f }, 0.08f, 0.18f, 0.14f, DARKGRAY);
+
+            // Bot Muzzle Flash Animation when firing
+            if (bot.muzzleFlashTimer > 0.0f) {
+                Vector3 muzzlePos = bot.getRifleMuzzlePosition();
+                DrawSphere(muzzlePos, 0.26f, Fade(ORANGE, 0.9f));
+                DrawSphere(muzzlePos, 0.14f, YELLOW);
+                DrawSphere(muzzlePos, 0.06f, WHITE);
+            }
+
+            // --- E. In-World Floating 3D Health Bar ---
+            Vector3 barPos = Vector3{ bot.position.x, bot.position.y + 1.85f, bot.position.z };
+            DrawCube(barPos, 1.5f, 0.22f, 0.06f, BLACK);
+            float hpPct = (float)bot.health / 100.0f;
+            Color barCol = (hpPct > 0.5f) ? GREEN : ((hpPct > 0.25f) ? ORANGE : RED);
+            DrawCube(Vector3{ barPos.x - 0.75f + (0.75f * hpPct), barPos.y, barPos.z + 0.01f }, 
+                     1.46f * hpPct, 0.18f, 0.07f, barCol);
+        } else if (bot.isDying) {
+            // Death Ragdoll / Fall Animation: Bot tilts back onto floor
+            float tilt = bot.deathProgress * 90.0f;
+            float fallY = bot.position.y - (bot.deathProgress * 0.85f);
+            Vector3 fallPos = Vector3{ bot.position.x, fallY, bot.position.z - (bot.deathProgress * 0.6f) };
+
+            // Fallen robot silhouette on the floor
+            DrawCube(fallPos, 0.7f, 0.25f, 1.4f, Color{ 60, 65, 75, 255 });
+            DrawSphere(Vector3{ fallPos.x, fallPos.y + 0.15f, fallPos.z - 0.7f }, 0.28f, DARKGRAY);
+            // Damaged smoking core
+            DrawSphere(Vector3{ fallPos.x, fallPos.y + 0.18f, fallPos.z }, 0.12f, ORANGE);
+        }
+
+        // 5. Draw Bullet Tracers
+        for (size_t i = 0; i + 1 < activeTracers.size(); i += 2) {
+            DrawLine3D(activeTracers[i], activeTracers[i + 1], YELLOW);
+        }
+        activeTracers.clear();
+
+        // 6. Draw Wall Impact Sparks
+        for (const auto& s : wallSparks) {
+            float fade = s.timer / 0.30f;
+            DrawSphere(s.point, 0.16f * fade, YELLOW);
+            DrawSphere(s.point, 0.08f * fade, ORANGE);
+        }
+
+        EndMode3D();
+
+        // --- 2D HUD & First-Person Weapon Rendering ---
+
+        // 1. Draw Flying Brass Shell Casings
+        for (const auto& c : casings) {
+            Rectangle rect = { c.pos.x, c.pos.y, 14.0f, 6.0f };
+            Vector2 origin = { 7.0f, 3.0f };
+            DrawRectanglePro(rect, origin, c.rot, Color{ 240, 195, 60, (unsigned char)(255 * (c.life / 0.8f)) });
+            DrawRectangleLinesEx(rect, 1.0f, Fade(BLACK, c.life / 0.8f));
+        }
+
+        // 2. Draw Weapon Viewmodel with Recoil & Reload Animations
+        Vector2 gunBase = Vector2{ (float)screenWidth - 280.0f, (float)screenHeight - 160.0f };
+        float gunAngle = 0.0f;
+
+        if (isReloading) {
+            float progress = reloadTimer / RELOAD_DURATION; // 0.0 to 1.0
+            // Gun dips downward and tilts during reload
+            float reloadCurve = sinf(progress * PI);
+            gunBase.y += reloadCurve * 150.0f;
+            gunBase.x += reloadCurve * 40.0f;
+            gunAngle = reloadCurve * 25.0f;
+
+            // Ejected falling empty magazine (at ~25% reload progress)
+            if (progress > 0.15f && progress < 0.65f) {
+                float magFall = (progress - 0.15f) * 600.0f;
+                DrawRectangle((int)gunBase.x + 25, (int)gunBase.y + 40 + (int)magFall, 26, 60, Color{ 40, 40, 45, 255 });
+            }
+
+            // Fresh magazine sliding up into magwell (at ~50% - 85% progress)
+            if (progress >= 0.45f && progress < 0.90f) {
+                float magInsert = (1.0f - ((progress - 0.45f) / 0.45f)) * 80.0f;
+                DrawRectangle((int)gunBase.x + 25, (int)gunBase.y + 40 + (int)magInsert, 26, 60, Color{ 50, 50, 55, 255 });
+                DrawRectangle((int)gunBase.x + 27, (int)gunBase.y + 42 + (int)magInsert, 22, 10, GOLD); // Brass visible in mag
+            }
+        } else if (shootAnimTimer > 0.0f) {
+            gunBase.y += 15.0f; // Recoil animation kick
+            gunBase.x -= 5.0f;
+            // Muzzle flash
+            DrawCircle((int)gunBase.x + 30, (int)gunBase.y - 40, 24.0f, Fade(ORANGE, 0.85f));
+            DrawCircle((int)gunBase.x + 30, (int)gunBase.y - 40, 14.0f, Fade(YELLOW, 0.95f));
+            DrawCircle((int)gunBase.x + 30, (int)gunBase.y - 40, 6.0f, WHITE);
+        }
+
+        // Draw Gun Body
+        Rectangle gunLower = { gunBase.x, gunBase.y - 20, 70, 180 };
+        Rectangle gunUpper = { gunBase.x + 15, gunBase.y - 80, 35, 70 };
+        DrawRectangleRec(gunLower, DARKGRAY);
+        DrawRectangleRec(gunUpper, BLACK);
+        DrawRectangleLinesEx(gunLower, 2.0f, BLACK);
+        DrawRectangleLinesEx(gunUpper, 2.0f, BLACK);
+
+        // Slide ejection port
+        DrawRectangle((int)gunBase.x + 18, (int)gunBase.y - 65, 20, 18, Color{ 25, 25, 28, 255 });
+
+        // Center Crosshair
+        int cx = screenWidth / 2;
+        int cy = screenHeight / 2;
+        DrawLine(cx - 10, cy, cx - 3, cy, GREEN);
+        DrawLine(cx + 3, cy, cx + 10, cy, GREEN);
+        DrawLine(cx, cy - 10, cx, cy - 3, GREEN);
+        DrawLine(cx, cy + 3, cx, cy + 10, GREEN);
+
+        // Hitmarker
+        if (hitmarkerTimer > 0.0f) {
+            DrawLine(cx - 8, cy - 8, cx + 8, cy + 8, RED);
+            DrawLine(cx + 8, cy - 8, cx - 8, cy + 8, RED);
+        }
+
+        // Center Reload Progress Indicator
+        if (isReloading) {
+            int barWidth = 200;
+            int barHeight = 12;
+            int bx = screenWidth / 2 - barWidth / 2;
+            int by = screenHeight / 2 + 50;
+            float progress = reloadTimer / RELOAD_DURATION;
+
+            DrawRectangle(bx - 10, by - 26, barWidth + 20, 48, Fade(BLACK, 0.75f));
+            DrawText("RELOADING...", screenWidth / 2 - 45, by - 22, 14, GOLD);
+            DrawRectangle(bx, by, barWidth, barHeight, DARKGRAY);
+            DrawRectangle(bx, by, (int)(barWidth * progress), barHeight, GOLD);
+            DrawRectangleLines(bx, by, barWidth, barHeight, WHITE);
+        }
+
+        // --- Bottom Left: Player Health ---
+        DrawRectangle(20, screenHeight - 90, 280, 70, Fade(BLACK, 0.7f));
+        DrawRectangleLines(20, screenHeight - 90, 280, 70, DARKGRAY);
+
+        int curHealth = g_Player->health;
+        Color hpColor = (curHealth > 50) ? GREEN : ((curHealth > 25) ? ORANGE : RED);
+        DrawText(TextFormat("HEALTH: %d", curHealth), 35, screenHeight - 80, 22, hpColor);
+        DrawRectangle(35, screenHeight - 52, 240, 14, DARKGRAY);
+        DrawRectangle(35, screenHeight - 52, (int)(2.4f * curHealth), 14, hpColor);
+
+        // --- Bottom Right: Ammo HUD with Visual Bullet Cartridge Rack ---
+        int ammoBoxWidth = 320;
+        int ammoBoxHeight = 110;
+        int ammoBoxX = screenWidth - ammoBoxWidth - 20;
+        int ammoBoxY = screenHeight - ammoBoxHeight - 20;
+
+        DrawRectangle(ammoBoxX, ammoBoxY, ammoBoxWidth, ammoBoxHeight, Fade(BLACK, 0.8f));
+        DrawRectangleLines(ammoBoxX, ammoBoxY, ammoBoxWidth, ammoBoxHeight, (g_Player->ammo <= 5) ? RED : DARKGRAY);
+
+        // Numbers & Score
+        Color ammoNumColor = (g_Player->ammo <= 5) ? RED : (g_Player->ammo <= 10 ? ORANGE : WHITE);
+        DrawText(TextFormat("AMMO: %d / %d", g_Player->ammo, g_Player->reserveAmmo), ammoBoxX + 15, ammoBoxY + 12, 20, ammoNumColor);
+        DrawText(TextFormat("SCORE: %d", g_Player->score), ammoBoxX + 195, ammoBoxY + 14, 16, GOLD);
+
+        // Visual Bullet Icons Array (30 cartridges: 2 rows of 15 bullets)
+        for (int i = 0; i < g_Player->maxAmmo; ++i) {
+            int col = i % 15;
+            int row = i / 15;
+            int bx = ammoBoxX + 16 + (col * 19);
+            int by = ammoBoxY + 45 + (row * 24);
+
+            if (i < g_Player->ammo) {
+                // Loaded brass cartridge
+                DrawRectangle(bx, by + 4, 12, 14, Color{ 220, 175, 45, 255 }); // Brass casing
+                DrawRectangle(bx + 2, by, 8, 4, Color{ 190, 95, 40, 255 });    // Copper bullet tip
+                DrawRectangle(bx, by + 16, 12, 2, Color{ 160, 120, 30, 255 }); // Primer base
+            } else {
+                // Empty spent cartridge slot
+                DrawRectangleLines(bx, by + 4, 12, 14, Color{ 60, 60, 65, 255 });
+            }
+        }
+
+        // Low Ammo / Reload Alert
+        if (g_Player->ammo == 0) {
+            DrawText("[EMPTY - PRESS 'R' TO RELOAD]", ammoBoxX + 35, ammoBoxY + 92, 12, RED);
+        } else if (g_Player->ammo <= 5) {
+            DrawText("[LOW AMMO - 'R' TO RELOAD]", ammoBoxX + 50, ammoBoxY + 92, 12, ORANGE);
+        }
+
+        // --- Top-Left: Anti-Cheat Defense Status HUD ---
+        {
+            int panelX = 20;
+            int panelY = 16;
+            int panelW = 355;
+            int panelH = 114;
+            DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.78f));
+            DrawRectangleLines(panelX, panelY, panelW, panelH, (memShieldEnabled || dllShieldEnabled) ? Color{ 40, 200, 110, 255 } : DARKGRAY);
+
+            DrawText("ANTICHEAT SHIELD STATUS", panelX + 12, panelY + 8, 14, SKYBLUE);
+
+            DrawText("[F1] ASSET SHA-256 : VERIFIED", panelX + 12, panelY + 30, 14, Color{ 60, 220, 120, 255 });
+
+            const char* memStatusTxt = memShieldEnabled
+                ? TextFormat("[F2] MEM SHIELD    : ON (XOR+SHADOW) [%d]", memBlocksCount)
+                : "[F2] MEM SHIELD    : OFF (Vulnerable)";
+            Color memStatusCol = memShieldEnabled ? Color{ 60, 220, 120, 255 } : ORANGE;
+            DrawText(memStatusTxt, panelX + 12, panelY + 50, 14, memStatusCol);
+
+            const char* dllStatusTxt = dllShieldEnabled
+                ? TextFormat("[F3] DLL SHIELD    : ON (HOOK+YARA) [%d]", dllBlocksCount)
+                : "[F3] DLL SHIELD    : OFF (Vulnerable)";
+            Color dllStatusCol = dllShieldEnabled ? Color{ 60, 220, 120, 255 } : ORANGE;
+            DrawText(dllStatusTxt, panelX + 12, panelY + 70, 14, dllStatusCol);
+
+            DrawText("[SPACE] -15 HP | [H] +15 HP | [LMB] Fire | [R] Reload", panelX + 12, panelY + 92, 11, LIGHTGRAY);
+        }
+
+        // --- Damage Vignette Flash ---
+        if (damageFlashTimer > 0.0f) {
+            DrawRectangle(0, 0, screenWidth, screenHeight, Fade(RED, 0.25f * (damageFlashTimer / 0.25f)));
+        }
+
+        // --- Top-Center / Top-Right Security Alert Banner ---
+        if (hudAlertTimer > 0.0f && !hudAlertTitle.empty()) {
+            int alertW = 860;
+            int alertH = 66;
+            int alertX = (screenWidth - alertW) / 2;
+            int alertY = 142;
+            DrawRectangle(alertX, alertY, alertW, alertH, Fade(Color{ 18, 12, 16, 255 }, 0.92f));
+            DrawRectangleLinesEx(Rectangle{ (float)alertX, (float)alertY, (float)alertW, (float)alertH }, 2.5f, hudAlertColor);
+            DrawText(hudAlertTitle.c_str(), alertX + 16, alertY + 10, 18, hudAlertColor);
+            DrawText(hudAlertDetail.c_str(), alertX + 16, alertY + 38, 14, WHITE);
+        }
+
+        // Overlay Banner when Mouse is Unlocked
+        if (!cursorLocked) {
+            DrawRectangle(0, 0, screenWidth, screenHeight, Fade(BLACK, 0.45f));
+            int bannerW = 460;
+            int bannerH = 90;
+            int bx = screenWidth / 2 - bannerW / 2;
+            int by = screenHeight / 2 - bannerH / 2;
+
+            DrawRectangle(bx, by, bannerW, bannerH, Fade(BLACK, 0.85f));
+            DrawRectangleLines(bx, by, bannerW, bannerH, GOLD);
+            DrawText("PAUSED / MOUSE UNLOCKED", screenWidth / 2 - 135, by + 16, 18, GOLD);
+            DrawText("LEFT-CLICK TO CAPTURE MOUSE & PLAY", screenWidth / 2 - 160, by + 44, 14, WHITE);
+            DrawText("Press [ESC] or [TAB] to release mouse anytime", screenWidth / 2 - 145, by + 66, 12, LIGHTGRAY);
+
+            // Re-draw Anti-Cheat Status Panel & Alert Banner above dim overlay so shields stay bright & readable
+            {
+                int panelX = 20;
+                int panelY = 16;
+                int panelW = 355;
+                int panelH = 114;
+                DrawRectangle(panelX, panelY, panelW, panelH, Fade(BLACK, 0.88f));
+                DrawRectangleLines(panelX, panelY, panelW, panelH, (memShieldEnabled || dllShieldEnabled) ? Color{ 40, 200, 110, 255 } : DARKGRAY);
+                DrawText("ANTICHEAT SHIELD STATUS", panelX + 12, panelY + 8, 14, SKYBLUE);
+                DrawText("[F1] ASSET SHA-256 : VERIFIED", panelX + 12, panelY + 30, 14, Color{ 60, 220, 120, 255 });
+                const char* memStatusTxt = memShieldEnabled
+                    ? TextFormat("[F2] MEM SHIELD    : ON (XOR+SHADOW) [%d]", memBlocksCount)
+                    : "[F2] MEM SHIELD    : OFF (Vulnerable)";
+                DrawText(memStatusTxt, panelX + 12, panelY + 50, 14, memShieldEnabled ? Color{ 60, 220, 120, 255 } : ORANGE);
+                const char* dllStatusTxt = dllShieldEnabled
+                    ? TextFormat("[F3] DLL SHIELD    : ON (HOOK+YARA) [%d]", dllBlocksCount)
+                    : "[F3] DLL SHIELD    : OFF (Vulnerable)";
+                DrawText(dllStatusTxt, panelX + 12, panelY + 70, 14, dllShieldEnabled ? Color{ 60, 220, 120, 255 } : ORANGE);
+                DrawText("[SPACE] -15 HP | [H] +15 HP | [LMB] Fire | [R] Reload", panelX + 12, panelY + 92, 11, LIGHTGRAY);
+            }
+            if (hudAlertTimer > 0.0f && !hudAlertTitle.empty()) {
+                int alertW = 860;
+                int alertH = 66;
+                int alertX = (screenWidth - alertW) / 2;
+                int alertY = 142;
+                DrawRectangle(alertX, alertY, alertW, alertH, Fade(Color{ 18, 12, 16, 255 }, 0.95f));
+                DrawRectangleLinesEx(Rectangle{ (float)alertX, (float)alertY, (float)alertW, (float)alertH }, 2.5f, hudAlertColor);
+                DrawText(hudAlertTitle.c_str(), alertX + 16, alertY + 10, 18, hudAlertColor);
+                DrawText(hudAlertDetail.c_str(), alertX + 16, alertY + 38, 14, WHITE);
+            }
+        }
+
+        EndDrawing();
+
+        // Trigger deferred native Windows security popups AFTER the frame with the HUD alert is rendered
+        if (pendingMemPopup) {
+            pendingMemPopup = false;
+            if (cursorLocked) {
+                cursorLocked = false;
+                EnableCursor();
+            }
+            SecurityLab::PromptMemoryTamperAlert(
+                pendingMemEvent.fieldName,
+                pendingMemEvent.tamperedValue,
+                pendingMemEvent.verifiedValue,
+                pendingMemEvent.xorEncrypted,
+                pendingMemEvent.xorKey,
+                pendingMemEvent.shadowValue
+            );
+        }
+
+        if (pendingDllPopup) {
+            pendingDllPopup = false;
+            if (cursorLocked) {
+                cursorLocked = false;
+                EnableCursor();
+            }
+            SecurityLab::PromptDllInjectionAlert(
+                pendingDllEvent.dllPath,
+                pendingDllEvent.detectionMethod,
+                pendingDllEvent.actionTaken
+            );
+        }
+
+        if (screenshotFile != nullptr) {
+            currentFrameCount++;
+            if (currentFrameCount >= screenshotDelayFrames) {
+                TakeScreenshot(screenshotFile);
+                break;
+            }
+        } else if (!assetVerified) {
+            // Pop up native Windows prompt and exit game after Confirm (OK) button is clicked
+            SecurityLab::PromptAssetTamperAlert("assets/wall.png", EXPECTED_WALL_HASH, actualWallHash);
+            break;
+        }
+    }
+
+    SecurityLab::DllGuard::Shutdown();
+    delete g_Player;
+    g_Player = nullptr;
+    UnloadModel(wallModel);
+    UnloadTexture(wallTexture);
+    CloseWindow();
+    return 0;
+}
+
+```
+
+`src/sha256.hpp`:
+
+```hpp
+#pragma once
+#include <string>
+#include <fstream>
+#include <sstream>
+#include <iomanip>
+#include <vector>
+#include <cstdint>
+#include <cstring>
+
+namespace SecurityLab {
+
+class SHA256 {
+public:
+    SHA256() { reset(); }
+
+    void update(const uint8_t* data, size_t length) {
+        for (size_t i = 0; i < length; ++i) {
+            m_buffer[m_bufferLength++] = data[i];
+            if (m_bufferLength == 64) {
+                transform(m_buffer);
+                m_bitCount += 512;
+                m_bufferLength = 0;
+            }
+        }
+    }
+
+    std::string finalize() {
+        m_bitCount += m_bufferLength * 8;
+        m_buffer[m_bufferLength++] = 0x80;
+
+        if (m_bufferLength > 56) {
+            while (m_bufferLength < 64) m_buffer[m_bufferLength++] = 0x00;
+            transform(m_buffer);
+            m_bufferLength = 0;
+        }
+
+        while (m_bufferLength < 56) m_buffer[m_bufferLength++] = 0x00;
+        for (int i = 7; i >= 0; --i) {
+            m_buffer[56 + (7 - i)] = static_cast<uint8_t>((m_bitCount >> (i * 8)) & 0xFF);
+        }
+        transform(m_buffer);
+
+        std::ostringstream ss;
+        for (int i = 0; i < 8; ++i) {
+            ss << std::hex << std::setw(8) << std::setfill('0') << m_state[i];
+        }
+        return ss.str();
+    }
+
+    static std::string HashFile(const std::string& path) {
+        std::ifstream file(path, std::ios::binary);
+        if (!file.is_open()) return "";
+
+        SHA256 sha;
+        std::vector<uint8_t> buffer(4096);
+        while (file.read(reinterpret_cast<char*>(buffer.data()), buffer.size()) || file.gcount() > 0) {
+            sha.update(buffer.data(), static_cast<size_t>(file.gcount()));
+        }
+        return sha.finalize();
+    }
+
+private:
+    void reset() {
+        m_state[0] = 0x6a09e667; m_state[1] = 0xbb67ae85;
+        m_state[2] = 0x3c6ef372; m_state[3] = 0xa54ff53a;
+        m_state[4] = 0x510e527f; m_state[5] = 0x9b05688c;
+        m_state[6] = 0x1f83d9ab; m_state[7] = 0x5be0cd19;
+        m_bitCount = 0;
+        m_bufferLength = 0;
+    }
+
+    static uint32_t rotr(uint32_t x, uint32_t n) { return (x >> n) | (x << (32 - n)); }
+
+    void transform(const uint8_t* block) {
+        static const uint32_t K[64] = {
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        };
+
+        uint32_t w[64];
+        for (int i = 0; i < 16; ++i) {
+            w[i] = (block[i * 4] << 24) | (block[i * 4 + 1] << 16) | (block[i * 4 + 2] << 8) | block[i * 4 + 3];
+        }
+        for (int i = 16; i < 64; ++i) {
+            uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        }
+
+        uint32_t a = m_state[0], b = m_state[1], c = m_state[2], d = m_state[3];
+        uint32_t e = m_state[4], f = m_state[5], g = m_state[6], h = m_state[7];
+
+        for (int i = 0; i < 64; ++i) {
+            uint32_t S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            uint32_t ch = (e & f) ^ ((~e) & g);
+            uint32_t temp1 = h + S1 + ch + K[i] + w[i];
+            uint32_t S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
+            uint32_t temp2 = S0 + maj;
+
+            h = g; g = f; f = e; e = d + temp1;
+            d = c; c = b; b = a; a = temp1 + temp2;
+        }
+
+        m_state[0] += a; m_state[1] += b; m_state[2] += c; m_state[3] += d;
+        m_state[4] += e; m_state[5] += f; m_state[6] += g; m_state[7] += h;
+    }
+
+    uint32_t m_state[8];
+    uint64_t m_bitCount;
+    uint8_t m_buffer[64];
+    size_t m_bufferLength;
+};
+
+} // namespace SecurityLab
+
+```
+
+`tools/CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.16)
+project(ExternalTools LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# 1. Injected DLL Module
+add_library(misc_dll SHARED misc_dll.cpp)
+target_link_libraries(misc_dll PRIVATE user32)
+
+# 2. Remote Function Caller (StackOverflow 19798912)
+add_executable(RemoteCaller remote_caller.cpp)
+
+# 3. External Memory Modifier Tool
+add_executable(MemoryModifier memory_modifcication.cpp)
+
+```
+
+`tools/build.bat`:
+
+```bat
+@echo off
+echo ========================================================
+echo Building External Tools (MSVC x64)
+echo ========================================================
+
+call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+if %ERRORLEVEL% neq 0 (
+    echo [ERROR] Could not initialize MSVC environment.
+    pause
+    exit /b 1
+)
+
+pushd "%~dp0"
+
+echo [*] Compiling misc_dll.dll (Injected Payload)...
+cl.exe /LD /EHsc /O2 /Fe:"misc_dll.dll" "misc_dll.cpp"
+if %ERRORLEVEL% neq 0 (
+    echo [ERROR] Failed to compile misc_dll.dll!
+    popd
+    pause
+    exit /b 1
+)
+
+echo [*] Compiling remote_caller.exe (Function Invoker)...
+cl.exe /EHsc /O2 /Fe:"remote_caller.exe" "remote_caller.cpp"
+if %ERRORLEVEL% neq 0 (
+    echo [ERROR] Failed to compile remote_caller.exe!
+    popd
+    pause
+    exit /b 1
+)
+
+echo [*] Compiling MemoryModifier.exe (External RPM/WPM)...
+cl.exe /EHsc /O2 /Fe:"MemoryModifier.exe" "memory_modifcication.cpp"
+if %ERRORLEVEL% neq 0 (
+    echo [ERROR] Failed to compile MemoryModifier.exe!
+    popd
+    pause
+    exit /b 1
+)
+
+del *.obj *.exp *.lib 2>nul
+popd
+echo.
+echo ========================================================
+echo [SUCCESS] All tools compiled successfully in tools\
+echo   - misc_dll.dll
+echo   - remote_caller.exe
+echo   - MemoryModifier.exe
+echo ========================================================
+
+```
+
+`tools/build_dll.bat`:
+
+```bat
+@echo off
+echo ==============================================
+echo Building misc_dll.dll with MSVC x64...
+echo ==============================================
+
+call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul 2>&1
+if %ERRORLEVEL% neq 0 (
+    echo [ERROR] Could not initialize MSVC environment.
+    pause
+    exit /b 1
+)
+
+cl.exe /LD /EHsc /O2 /Fe:"%~dp0misc_dll.dll" "%~dp0misc_dll.cpp"
+if %ERRORLEVEL% equ 0 (
+    echo.
+    echo [SUCCESS] misc_dll.dll created in tools directory!
+    del "%~dp0misc_dll.obj" "%~dp0misc_dll.exp" "%~dp0misc_dll.lib" 2>nul
+) else (
+    echo.
+    echo [ERROR] Build failed!
+)
+
+```
+
+`tools/generate_presentation.py`:
+
+```py
+import os
+import sys
+import json
+import shutil
+import argparse
+from PIL import Image, ImageDraw, ImageFont
+from pygments import lex
+from pygments.lexers import CppLexer
+from pygments.token import Token
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.enum.text import PP_ALIGN
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
+
+DEFAULT_JSON_PATHS = [
+    r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\presentation_data.json",
+    r"C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\presentation_data.json"
+]
+
+DEFAULT_PPTX_PATHS = [
+    r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\presentation.pptx",
+    r"C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\presentation.pptx",
+    r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\presentation_updated.pptx",
+    r"C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\presentation_updated.pptx"
+]
+
+IMG_DIRS = [
+    r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\presentation_images",
+    r"C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\presentation_images"
+]
+
+def rgb_to_hex(rgb_color):
+    if rgb_color is None:
+        return None
+    return f"#{rgb_color[0]:02X}{rgb_color[1]:02X}{rgb_color[2]:02X}"
+
+def hex_to_rgb(hex_str, default=(15, 23, 42)):
+    if not hex_str or not isinstance(hex_str, str):
+        return RGBColor(*default)
+    h = hex_str.lstrip("#")
+    if len(h) == 6:
+        return RGBColor(int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    return RGBColor(*default)
+
+def find_img(filename):
+    if not filename:
+        return ""
+    if os.path.isabs(filename) and os.path.exists(filename):
+        return filename
+    candidates = [
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "presentation_images", filename),
+        os.path.join(r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\presentation_images", filename),
+        os.path.join(r"C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\presentation_images", filename),
+        os.path.join(r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\assets", filename),
+        os.path.join(r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\tools", filename),
+        os.path.join(r"C:\Users\leo95\OneDrive\桌面\OS\anti_chaeat\tools", filename)
+    ]
+    for p in candidates:
+        if os.path.exists(p):
+            return p
+    return os.path.join(r"C:\Users\leo95\OneDrive\桌面\anti_chaeat\presentation_images", filename)
+
+
+def render_code_to_image(code_lines, slide_num, window_title="C++ / x86-64 Disassembly", custom_fname=None):
+    """
+    Renders a list of code lines into a Carbon / VS Code Dark+ style
+    syntax-highlighted PNG image using Pygments + Pillow and saves it
+    to presentation_images/code_slide_XX.png.
+    """
+    # Strip leading/trailing blank lines
+    lines = list(code_lines)
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines:
+        return None
+
+    num_lines = len(lines)
+    font_px = 38 if num_lines <= 6 else (34 if num_lines <= 10 else 30)
+    line_h = int(font_px * 1.42)
+    pad_x = 28
+    pad_y = 24
+    gutter_w = 64
+
+    try:
+        font_reg = ImageFont.truetype(r"C:\Windows\Fonts\consola.ttf", font_px)
+        font_bold = ImageFont.truetype(r"C:\Windows\Fonts\consolab.ttf", font_px)
+    except Exception:
+        font_reg = ImageFont.load_default()
+        font_bold = font_reg
+
+    # Measure max width tightly around actual text so PowerPoint doesn't shrink short snippets
+    dummy_img = Image.new("RGBA", (10, 10))
+    dummy_draw = ImageDraw.Draw(dummy_img)
+    max_text_w = 400
+    for ln in lines:
+        bbox = dummy_draw.textbbox((0, 0), ln, font=font_bold)
+        w = bbox[2] - bbox[0]
+        if w > max_text_w:
+            max_text_w = w
+
+    img_w = pad_x * 2 + gutter_w + max_text_w + 24
+    img_h = pad_y * 2 + num_lines * line_h + 6
+
+    img = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    # Outer rounded card only (no top window bar or dots)
+    draw.rounded_rectangle([0, 0, img_w - 1, img_h - 1], radius=18, fill=(15, 23, 42, 255), outline=(51, 65, 85, 255), width=2)
+
+    # Token color mapping (VS Code Dark+ palette)
+    def token_color(ttype, val):
+        if ttype in Token.Comment or val.strip().startswith("//") or val.strip().startswith(";"):
+            return (106, 153, 85, 255), False      # Green comment
+        if ttype in Token.Literal.String or ttype in Token.Literal.String.Char:
+            return (206, 145, 120, 255), False     # Coral string
+        if ttype in Token.Keyword or val in ("DWORD", "HANDLE", "HWND", "uintptr_t", "LPCVOID", "LPVOID", "BOOL", "MODULEENTRY32W", "Texture2D", "Model", "Color", "mov", "cmp", "jle", "dword", "ptr", "rax", "eax", "rsp"):
+            return (86, 156, 214, 255), True       # Sky blue keyword
+        if ttype in Token.Name.Function or val in ("LoadTexture", "LoadModelFromMesh", "SetMaterialTexture", "DrawModelEx", "VerifyAsset", "PromptAssetTamperAlert", "FindWindowA", "GetWindowThreadProcessId", "OpenProcess", "CreateToolhelp32Snapshot", "Module32FirstW", "Module32NextW", "CloseHandle", "ReadProcessMemory", "WriteProcessMemory", "CreateRemoteThread", "GetLastError"):
+            return (220, 220, 170, 255), False     # Warm yellow function
+        if ttype in Token.Literal.Number or val.startswith("0x"):
+            return (181, 206, 168, 255), False     # Mint number
+        if ttype in Token.Operator or ttype in Token.Punctuation:
+            return (212, 212, 212, 255), False
+        return (248, 250, 252, 255), False         # Crisp white
+
+    lexer = CppLexer(stripnl=False)
+
+    for idx, line in enumerate(lines):
+        y = pad_y + idx * line_h
+        # Draw line number
+        ln_str = f"{idx + 1:2d}"
+        draw.text((pad_x - 6, y), ln_str, fill=(100, 116, 139, 255), font=font_reg)
+
+        x = pad_x + gutter_w
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            draw.text((x, y), line, fill=(110, 195, 115, 255), font=font_bold)
+            continue
+
+        # Handle inline '-> ...' explanation at the end of assembly lines
+        code_part = line
+        arrow_part = None
+        if " -> " in line and not stripped.startswith("//"):
+            idx_arrow = line.index(" -> ")
+            code_part = line[:idx_arrow]
+            arrow_part = line[idx_arrow:]
+
+        # Lex single line
+        for ttype, val in lex(code_part, lexer):
+            val = val.rstrip("\r\n")
+            if not val:
+                continue
+            color, is_b = token_color(ttype, val)
+            use_f = font_bold if is_b else font_reg
+            draw.text((x, y), val, fill=color, font=use_f)
+            tb = draw.textbbox((0, 0), val, font=use_f)
+            x += (tb[2] - tb[0])
+
+        if arrow_part:
+            draw.text((x, y), arrow_part, fill=(110, 195, 115, 255), font=font_reg)
+
+    fname = custom_fname or f"code_slide_{slide_num:02d}.png"
+    out_rgb = img.convert("RGB")
+    saved_path = None
+    for d in IMG_DIRS:
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, fname)
+        out_rgb.save(p)
+        if saved_path is None:
+            saved_path = p
+    return fname
+
+
+def export_pptx_to_json(pptx_path, json_out_paths=None):
+    """
+    Reads an existing .pptx file and exports all slides, text, styling,
+    layout metadata, and image references into a structured JSON file.
+    """
+    if not os.path.exists(pptx_path):
+        raise FileNotFoundError(f"PPTX file not found: {pptx_path}")
+
+    # Preserve high-level semantic slide definitions if presentation_data.json already exists
+    existing_slides_by_num = {}
+    if os.path.exists(DEFAULT_JSON_PATHS[0]):
+        try:
+            with open(DEFAULT_JSON_PATHS[0], "r", encoding="utf-8") as ef:
+                edata = json.load(ef)
+                for es in edata.get("slides", []):
+                    existing_slides_by_num[es.get("slide_number")] = es
+        except Exception:
+            pass
+
+    prs = Presentation(pptx_path)
+    img_out_dir = IMG_DIRS[0]
+    os.makedirs(img_out_dir, exist_ok=True)
+
+    known_sizes = {}
+    for root_dir in IMG_DIRS:
+        if os.path.exists(root_dir):
+            for fname in os.listdir(root_dir):
+                fpath = os.path.join(root_dir, fname)
+                if os.path.isfile(fpath):
+                    known_sizes[os.path.getsize(fpath)] = fname
+
+    deck_data = {
+        "metadata": {
+            "source_pptx": pptx_path,
+            "slide_width_inches": round(prs.slide_width.inches, 3),
+            "slide_height_inches": round(prs.slide_height.inches, 3),
+            "total_slides": len(prs.slides)
+        },
+        "theme": {
+            "BG_COLOR": "#F1F5F9",
+            "CARD_BG": "#FFFFFF",
+            "CARD_BORDER": "#BAC8D8",
+            "CYAN_ACCENT": "#0284C7",
+            "GREEN_ACCENT": "#059669",
+            "ORANGE_ACCENT": "#D97706",
+            "RED_ACCENT": "#DC2626",
+            "PURPLE_ACCENT": "#7C3AED",
+            "TEXT_LIGHT": "#0F172A",
+            "TEXT_MUTED": "#475569"
+        },
+        "slides": []
+    }
+
+    for slide_idx, slide in enumerate(prs.slides):
+        slide_num = slide_idx + 1
+        shapes_data = []
+        text_boxes = []
+        picture_file = None
+
+        for sh_idx, shape in enumerate(slide.shapes):
+            sh_info = {
+                "name": shape.name,
+                "shape_type": int(shape.shape_type),
+                "left_in": round(shape.left.inches, 3),
+                "top_in": round(shape.top.inches, 3),
+                "width_in": round(shape.width.inches, 3),
+                "height_in": round(shape.height.inches, 3)
+            }
+
+            if shape.shape_type == MSO_SHAPE_TYPE.AUTO_SHAPE:
+                try:
+                    sh_info["auto_shape_type"] = int(shape.auto_shape_type)
+                except Exception:
+                    pass
+                try:
+                    if shape.fill.type == 1:
+                        sh_info["fill_color"] = rgb_to_hex(shape.fill.fore_color.rgb)
+                except Exception:
+                    pass
+                try:
+                    sh_info["line_color"] = rgb_to_hex(shape.line.color.rgb)
+                    if shape.line.width:
+                        sh_info["line_width_pt"] = round(shape.line.width.pt, 1)
+                except Exception:
+                    pass
+
+            if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
+                blob = shape.image.blob
+                ext = shape.image.ext or "png"
+                matched_name = known_sizes.get(len(blob))
+                if not matched_name:
+                    matched_name = f"slide{slide_num:02d}_img{sh_idx + 1}.{ext}"
+                    out_img_path = os.path.join(img_out_dir, matched_name)
+                    with open(out_img_path, "wb") as img_f:
+                        img_f.write(blob)
+                sh_info["image_filename"] = matched_name
+                picture_file = matched_name
+
+            if shape.has_text_frame:
+                paragraphs = []
+                for p in shape.text_frame.paragraphs:
+                    p_color = None
+                    try:
+                        if p.font.color and p.font.color.type == 1:
+                            p_color = rgb_to_hex(p.font.color.rgb)
+                    except Exception:
+                        pass
+                    p_info = {
+                        "text": p.text,
+                        "font_name": p.font.name or "Segoe UI",
+                        "font_size_pt": round(p.font.size.pt, 1) if p.font.size else None,
+                        "bold": bool(p.font.bold),
+                        "italic": bool(p.font.italic),
+                        "color": p_color,
+                        "space_after_pt": round(p.space_after.pt, 1) if p.space_after else 0
+                    }
+                    paragraphs.append(p_info)
+                sh_info["paragraphs"] = paragraphs
+                if any(p["text"].strip() for p in paragraphs):
+                    text_boxes.append(sh_info)
+
+            shapes_data.append(sh_info)
+
+        prev = existing_slides_by_num.get(slide_num, {})
+        slide_entry = {
+            "slide_number": slide_num,
+            "type": prev.get("type", "custom"),
+            "category": prev.get("category", ""),
+            "title": prev.get("title", ""),
+            "heading": prev.get("heading", ""),
+            "heading_color": prev.get("heading_color", "#0284C7"),
+            "image": prev.get("image", picture_file),
+            "video": prev.get("video"),
+            "items": prev.get("items", []),
+            "shapes": shapes_data
+        }
+        deck_data["slides"].append(slide_entry)
+
+    out_paths = json_out_paths or DEFAULT_JSON_PATHS
+    for jp in out_paths:
+        try:
+            with open(jp, "w", encoding="utf-8") as f:
+                json.dump(deck_data, f, indent=2, ensure_ascii=False)
+            print(f"[+] Exported {len(deck_data['slides'])} slides to JSON: {jp}")
+        except Exception as e:
+            print(f"[!] Could not write JSON to {jp}: {e}")
+
+    return deck_data
+
+
+def build_pptx_from_json(json_path, pptx_out_paths=None, use_exact_shapes=False, only_slides=None):
+    with open(json_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    target_set = set(only_slides) if only_slides else None
+    existing_pptx = next((p for p in (pptx_out_paths or DEFAULT_PPTX_PATHS) if os.path.exists(p)), None)
+
+    if target_set and existing_pptx:
+        prs = Presentation(existing_pptx)
+    else:
+        prs = Presentation()
+        meta = data.get("metadata", {})
+        prs.slide_width = Inches(meta.get("slide_width_inches", 13.333))
+        prs.slide_height = Inches(meta.get("slide_height_inches", 7.5))
+    blank_layout = prs.slide_layouts[6]
+
+    theme = data.get("theme", {})
+    BG_COLOR = hex_to_rgb(theme.get("BG_COLOR", "#F1F5F9"))
+    CARD_BG = hex_to_rgb(theme.get("CARD_BG", "#FFFFFF"))
+    CARD_BORDER = hex_to_rgb(theme.get("CARD_BORDER", "#BAC8D8"))
+    CYAN_ACCENT = hex_to_rgb(theme.get("CYAN_ACCENT", "#0284C7"))
+    GREEN_ACCENT = hex_to_rgb(theme.get("GREEN_ACCENT", "#059669"))
+    RED_ACCENT = hex_to_rgb(theme.get("RED_ACCENT", "#DC2626"))
+    TEXT_LIGHT = hex_to_rgb(theme.get("TEXT_LIGHT", "#0F172A"))
+    TEXT_MUTED = hex_to_rgb(theme.get("TEXT_MUTED", "#475569"))
+
+    def set_bg(slide):
+        bg = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), prs.slide_width, prs.slide_height)
+        bg.fill.solid()
+        bg.fill.fore_color.rgb = BG_COLOR
+        bg.line.color.rgb = BG_COLOR
+        return bg
+
+    def add_header(slide, title, category):
+        tb_cat = slide.shapes.add_textbox(Inches(0.6), Inches(0.28), Inches(12.1), Inches(0.4))
+        p_cat = tb_cat.text_frame.paragraphs[0]
+        p_cat.text = (category or "").upper()
+        p_cat.font.name = "Segoe UI"
+        p_cat.font.size = Pt(13)
+        p_cat.font.bold = True
+        p_cat.font.color.rgb = CYAN_ACCENT
+
+        tb_title = slide.shapes.add_textbox(Inches(0.6), Inches(0.62), Inches(12.1), Inches(0.7))
+        p_title = tb_title.text_frame.paragraphs[0]
+        p_title.text = title or ""
+        p_title.font.name = "Segoe UI"
+        p_title.font.size = Pt(26)
+        p_title.font.bold = True
+        p_title.font.color.rgb = TEXT_LIGHT
+
+    def add_card(slide, left=Inches(0.6), top=Inches(1.38), width=Inches(12.133), height=Inches(5.72)):
+        card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, top, width, height)
+        card.fill.solid()
+        card.fill.fore_color.rgb = CARD_BG
+        card.line.color.rgb = CARD_BORDER
+        card.line.width = Pt(1.5)
+        return card
+
+    for s_data in data.get("slides", []):
+        s_type = s_data.get("type", "custom")
+        slide_num = s_data.get("slide_number", 0)
+
+        if target_set is not None and slide_num not in target_set:
+            continue
+
+        if target_set is not None and 1 <= slide_num <= len(prs.slides):
+            slide = prs.slides[slide_num - 1]
+            for old_sh in list(slide.shapes):
+                slide.shapes._spTree.remove(old_sh._element)
+            in_place = True
+        else:
+            in_place = False
+
+        if use_exact_shapes or s_type == "custom":
+            if not in_place:
+                slide = prs.slides.add_slide(blank_layout)
+            for sh in s_data.get("shapes", []):
+                left = Inches(sh["left_in"])
+                top = Inches(sh["top_in"])
+                width = Inches(sh["width_in"])
+                height = Inches(sh["height_in"])
+                sh_type = sh.get("shape_type")
+
+                if sh_type == int(MSO_SHAPE_TYPE.AUTO_SHAPE):
+                    auto_t = sh.get("auto_shape_type", int(MSO_SHAPE.RECTANGLE))
+                    new_sh = slide.shapes.add_shape(auto_t, left, top, width, height)
+                    if sh.get("fill_color"):
+                        new_sh.fill.solid()
+                        new_sh.fill.fore_color.rgb = hex_to_rgb(sh["fill_color"])
+                    if sh.get("line_color"):
+                        new_sh.line.color.rgb = hex_to_rgb(sh["line_color"])
+                    if sh.get("line_width_pt"):
+                        new_sh.line.width = Pt(sh["line_width_pt"])
+                elif sh_type == int(MSO_SHAPE_TYPE.PICTURE):
+                    img_p = find_img(sh.get("image_filename", ""))
+                    if os.path.exists(img_p):
+                        slide.shapes.add_picture(img_p, left, top, width=width)
+                elif sh_type == int(MSO_SHAPE_TYPE.TEXT_BOX) or "paragraphs" in sh:
+                    tb = slide.shapes.add_textbox(left, top, width, height)
+                    tf = tb.text_frame
+                    tf.word_wrap = True
+                    for idx, p_info in enumerate(sh.get("paragraphs", [])):
+                        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+                        p.text = p_info.get("text", "")
+                        if p_info.get("font_name"):
+                            p.font.name = p_info["font_name"]
+                        if p_info.get("font_size_pt"):
+                            p.font.size = Pt(p_info["font_size_pt"])
+                        p.font.bold = bool(p_info.get("bold", False))
+                        p.font.italic = bool(p_info.get("italic", False))
+                        if p_info.get("color"):
+                            p.font.color.rgb = hex_to_rgb(p_info["color"])
+                        if p_info.get("space_after_pt"):
+                            p.space_after = Pt(p_info["space_after_pt"])
+            continue
+
+        if not in_place:
+            slide = prs.slides.add_slide(blank_layout)
+        set_bg(slide)
+
+        if s_type == "title_slide":
+            add_card(slide, Inches(1.0), Inches(1.1), Inches(11.333), Inches(5.3))
+            tb = slide.shapes.add_textbox(Inches(1.5), Inches(1.65), Inches(10.333), Inches(4.2))
+            tf = tb.text_frame
+            tf.word_wrap = True
+
+            p0 = tf.paragraphs[0]
+            p0.text = s_data.get("category", "GAME SECURITY & REVERSE ENGINEERING LAB")
+            p0.font.name = "Segoe UI"
+            p0.font.size = Pt(18)
+            p0.font.bold = True
+            p0.font.color.rgb = CYAN_ACCENT
+            p0.space_after = Pt(20)
+
+            p1 = tf.add_paragraph()
+            p1.text = s_data.get("title", "")
+            p1.font.name = "Segoe UI"
+            p1.font.size = Pt(36)
+            p1.font.bold = True
+            p1.font.color.rgb = TEXT_LIGHT
+            p1.space_after = Pt(28)
+
+            if s_data.get("heading", "").strip():
+                p2 = tf.add_paragraph()
+                p2.text = s_data.get("heading", "")
+                p2.font.name = "Segoe UI"
+                p2.font.size = Pt(18)
+                p2.font.color.rgb = TEXT_MUTED
+                p2.space_after = Pt(28)
+
+            p3 = tf.add_paragraph()
+            p3.text = s_data.get("footer", "Target Platform: 3D FPS Arena (C++ / Raylib 5.5)  |  OS: Windows x64")
+            p3.font.name = "Segoe UI"
+            p3.font.size = Pt(17)
+            p3.font.bold = True
+            p3.font.color.rgb = GREEN_ACCENT
+
+        elif s_type in ("blank_title_slide", "video_slide"):
+            add_header(slide, s_data.get("title", ""), s_data.get("category", ""))
+            vid_name = s_data.get("video") or "ce.mp4"
+            vid_path = find_img(vid_name)
+            poster_path = find_img("ce_poster.png")
+            if os.path.exists(vid_path):
+                add_card(slide)
+                vid_w = 9.6
+                vid_h = 5.4
+                left_pos = (13.333 - vid_w) / 2.0
+                top_pos = 1.54
+                slide.shapes.add_movie(
+                    vid_path,
+                    Inches(left_pos),
+                    Inches(top_pos),
+                    Inches(vid_w),
+                    Inches(vid_h),
+                    poster_frame_image=poster_path if os.path.exists(poster_path) else None,
+                    mime_type="video/mp4"
+                )
+
+        elif s_type == "image_slide":
+            add_header(slide, s_data.get("title", ""), s_data.get("category", ""))
+            add_card(slide)
+
+            tb_sub = slide.shapes.add_textbox(Inches(0.9), Inches(1.5), Inches(11.5), Inches(0.55))
+            p_sub = tb_sub.text_frame.paragraphs[0]
+            p_sub.text = s_data.get("heading", "")
+            p_sub.font.name = "Segoe UI"
+            p_sub.font.size = Pt(21)
+            p_sub.font.bold = True
+            p_sub.font.color.rgb = hex_to_rgb(s_data.get("heading_color", "#0284C7"))
+
+            items = [b for b in s_data.get("items", []) if b.strip()]
+            has_items = len(items) > 0
+
+            img_path = find_img(s_data.get("image", ""))
+            if os.path.exists(img_path):
+                try:
+                    with Image.open(img_path) as im:
+                        w_px, h_px = im.size
+                    aspect = w_px / float(h_px)
+                except Exception:
+                    aspect = 16.0 / 9.0
+                max_h = 3.55 if has_items else 4.75
+                max_w = 10.5 if has_items else 11.2
+                disp_h = max_h
+                disp_w = disp_h * aspect
+                if disp_w > max_w:
+                    disp_w = max_w
+                left_pos = (13.333 - disp_w) / 2.0
+                top_pos = 2.08 if has_items else 2.12
+                slide.shapes.add_picture(img_path, Inches(left_pos), Inches(top_pos), width=Inches(disp_w))
+
+            if has_items:
+                tb_desc = slide.shapes.add_textbox(Inches(0.9), Inches(5.72), Inches(11.5), Inches(1.3))
+                tf = tb_desc.text_frame
+                tf.word_wrap = True
+                for idx, b in enumerate(items):
+                    p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+                    clean_b = b.lstrip("• ").strip()
+                    p.text = "• " + clean_b
+                    p.font.name = "Segoe UI"
+                    p.font.size = Pt(16.5)
+                    p.font.color.rgb = TEXT_LIGHT
+                    p.space_after = Pt(4)
+
+        elif s_type == "code_slide":
+            add_header(slide, s_data.get("title", ""), s_data.get("category", ""))
+            add_card(slide)
+
+            tb_sub = slide.shapes.add_textbox(Inches(0.9), Inches(1.48), Inches(11.5), Inches(0.5))
+            p_sub = tb_sub.text_frame.paragraphs[0]
+            p_sub.text = s_data.get("heading", "")
+            p_sub.font.name = "Segoe UI"
+            p_sub.font.size = Pt(21)
+            p_sub.font.bold = True
+            p_sub.font.color.rgb = hex_to_rgb(s_data.get("heading_color", "#0284C7"))
+
+            raw_items = s_data.get("items", [])
+            bullet_lines = [ln for ln in raw_items if ln.strip().startswith("• ") or ln.strip().startswith("▶ ")]
+            code_lines = [ln for ln in raw_items if not (ln.strip().startswith("• ") or ln.strip().startswith("▶ "))]
+
+            has_bullets = len(bullet_lines) > 0
+            bullet_h = 0.0
+            if has_bullets:
+                bullet_h = 1.65 if len(bullet_lines) >= 3 else (1.15 if len(bullet_lines) == 2 else 0.9)
+
+            if "---SPLIT---" in code_lines:
+                sp_idx = code_lines.index("---SPLIT---")
+                block1 = code_lines[:sp_idx]
+                block2 = code_lines[sp_idx + 1:]
+                img1_name = render_code_to_image(block1, slide_num, custom_fname=f"code_slide_{slide_num:02d}_cpp.png")
+                img2_name = render_code_to_image(block2, slide_num, custom_fname=f"code_slide_{slide_num:02d}_asm.png")
+                s_data["image"] = img1_name
+                s_data["image_2"] = img2_name
+                p1 = find_img(img1_name) if img1_name else ""
+                p2 = find_img(img2_name) if img2_name else ""
+
+                cur_top = 2.02
+                for img_p in (p1, p2):
+                    if img_p and os.path.exists(img_p):
+                        with Image.open(img_p) as cim:
+                            cw, ch = cim.size
+                        aspect = cw / float(ch)
+                        disp_w = min(11.3, 2.25 * aspect)
+                        disp_h = disp_w / aspect
+                        left_pos = (13.333 - disp_w) / 2.0
+                        slide.shapes.add_picture(img_p, Inches(left_pos), Inches(cur_top), width=Inches(disp_w))
+                        cur_top += disp_h + 0.18
+            else:
+                # Render code lines into a syntax-highlighted PNG image
+                code_img_name = render_code_to_image(code_lines, slide_num, window_title=s_data.get("title", "C++ Source Code"))
+                s_data["image"] = code_img_name
+                code_img_path = find_img(code_img_name) if code_img_name else ""
+
+                if code_img_path and os.path.exists(code_img_path):
+                    with Image.open(code_img_path) as cim:
+                        cw, ch = cim.size
+                    aspect = cw / float(ch)
+
+                    max_img_h = 4.75 - bullet_h
+                    max_img_w = 11.3
+                    disp_h = max_img_h
+                    disp_w = disp_h * aspect
+                    if disp_w > max_img_w:
+                        disp_w = max_img_w
+                        disp_h = disp_w / aspect
+
+                    left_pos = (13.333 - disp_w) / 2.0
+                    top_pos = 2.02
+                    slide.shapes.add_picture(code_img_path, Inches(left_pos), Inches(top_pos), width=Inches(disp_w))
+
+                    if has_bullets:
+                        b_top = max(2.08 + disp_h + 0.08, 6.85 - bullet_h)
+                        tb_b = slide.shapes.add_textbox(Inches(0.9), Inches(b_top), Inches(11.5), Inches(bullet_h + 0.15))
+                        tf_b = tb_b.text_frame
+                        tf_b.word_wrap = True
+                        b_font_pt = 14.5 if len(bullet_lines) >= 3 else 16.0
+                        for idx, b in enumerate(bullet_lines):
+                            p = tf_b.paragraphs[0] if idx == 0 else tf_b.add_paragraph()
+                            p.text = b.strip()
+                            p.font.name = "Segoe UI"
+                            p.font.size = Pt(b_font_pt)
+                            p.font.color.rgb = TEXT_LIGHT
+                            p.space_after = Pt(3)
+
+        elif s_type in ("text_slide", "matrix_slide"):
+            is_matrix = (s_type == "matrix_slide")
+            add_header(slide, s_data.get("title", ""), s_data.get("category", ""))
+            add_card(slide)
+
+            tb = slide.shapes.add_textbox(Inches(1.0), Inches(1.62), Inches(11.3), Inches(5.25))
+            tf = tb.text_frame
+            tf.word_wrap = True
+
+            h_color = hex_to_rgb(s_data.get("heading_color", "#0284C7"))
+            p0 = tf.paragraphs[0]
+            p0.text = s_data.get("heading", "")
+            p0.font.name = "Segoe UI"
+            p0.font.size = Pt(22 if is_matrix else 23)
+            p0.font.bold = True
+            p0.font.color.rgb = h_color
+            p0.space_after = Pt(12 if is_matrix else 14)
+
+            items = s_data.get("items", [])
+            for idx, line in enumerate(items):
+                p = tf.add_paragraph()
+                p.text = line
+                if is_matrix:
+                    if line.strip().startswith("Conclusion:"):
+                        p.font.name = "Segoe UI"
+                        p.font.size = Pt(15.5)
+                        p.font.bold = True
+                        p.font.color.rgb = GREEN_ACCENT
+                    elif idx == 0:
+                        p.font.name = "Consolas"
+                        p.font.size = Pt(13.5)
+                        p.font.bold = True
+                        p.font.color.rgb = CYAN_ACCENT
+                        p.space_after = Pt(10)
+                    else:
+                        p.font.name = "Consolas"
+                        p.font.size = Pt(13)
+                        p.font.color.rgb = TEXT_LIGHT
+                        p.space_after = Pt(9)
+                else:
+                    p.font.name = "Segoe UI"
+                    if line.startswith("▶ "):
+                        p.font.size = Pt(19)
+                        p.font.bold = True
+                        p.font.color.rgb = h_color
+                        p.space_after = Pt(4)
+                    elif line.startswith("    "):
+                        p.font.size = Pt(17)
+                        p.font.color.rgb = TEXT_LIGHT
+                        p.space_after = Pt(12)
+                    else:
+                        p.font.size = Pt(19)
+                        p.font.color.rgb = TEXT_LIGHT
+                        p.space_after = Pt(14)
+
+    out_paths = pptx_out_paths or DEFAULT_PPTX_PATHS
+    for path in out_paths:
+        try:
+            prs.save(path)
+            print(f"[+] Built presentation ({len(prs.slides)} slides) from JSON -> {path}")
+        except PermissionError:
+            print(f"[!] Warning: {path} is locked by PowerPoint (please close it to update).")
+        except Exception as e:
+            print(f"[!] Could not save to {path}: {e}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Two-way PPTX <-> JSON Presentation Generator & Exporter")
+    parser.add_argument("--export", nargs="?", const=DEFAULT_PPTX_PATHS[0], metavar="PPTX_PATH",
+                        help="Export an existing .pptx file into presentation_data.json")
+    parser.add_argument("--json", default=DEFAULT_JSON_PATHS[0],
+                        help="Path to presentation_data.json for building or exporting")
+    parser.add_argument("--exact", action="store_true",
+                        help="Rebuild PPTX using exact shape coordinates exported from PowerPoint")
+    parser.add_argument("--slide", type=str, default=None,
+                        help="Comma-separated slide numbers to update in-place without affecting other slides (e.g. --slide 10 or --slide 10,13)")
+    args = parser.parse_args()
+
+    if args.export:
+        export_pptx_to_json(args.export)
+    else:
+        if not os.path.exists(args.json):
+            export_pptx_to_json(DEFAULT_PPTX_PATHS[0])
+        only_list = [int(x.strip()) for x in args.slide.split(",") if x.strip().isdigit()] if args.slide else None
+        build_pptx_from_json(args.json, use_exact_shapes=args.exact, only_slides=only_list)
+
+```
+
+`tools/memory_modifcication.cpp`:
+
+```cpp
+#include <windows.h>
+#include <tlhelp32.h>
+#include <iostream>
+
+#pragma comment(lib, "user32.lib")
+
+// Target offsets found via reverse engineering
+const uintptr_t G_PLAYER_OFFSET = 0x350E20; // TargetGame.exe + 0x350E20 (pointer to Player)
+const uintptr_t SCORE_OFFSET = 0x10;        // Player.score inside the Player object
+
+// Find Process ID by window title
+DWORD GetPidByWindowTitle(const char* windowTitle) {
+    HWND hwnd = FindWindowA(NULL, windowTitle);
+    if (!hwnd) {
+        std::cerr << "[-] Game window not found! Please run TargetGame.exe first.\n";
+        return 0;
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    return pid;
+}
+
+// Get base address of TargetGame.exe in the target process
+uintptr_t GetModuleBaseAddress(DWORD pid, const wchar_t* moduleName) {
+    uintptr_t baseAddress = 0;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        MODULEENTRY32W me = { sizeof(me) };
+        if (Module32FirstW(snapshot, &me)) {
+            do {
+                if (_wcsicmp(me.szModule, moduleName) == 0) {
+                    baseAddress = (uintptr_t)me.modBaseAddr;
+                    break;
+                }
+            } while (Module32NextW(snapshot, &me));
+        }
+        CloseHandle(snapshot);
+    }
+    return baseAddress;
+}
+
+int main() {
+    std::cout << "==========================================\n";
+    std::cout << "  TargetGame - External Memory Modifier   \n";
+    std::cout << "==========================================\n\n";
+
+    // 1. Locate game process
+    DWORD pid = GetPidByWindowTitle("AntiCheat Lab - 3D FPS Arena");
+    if (pid == 0) {
+        system("pause");
+        return 1;
+    }
+    std::cout << "[+] Found TargetGame! PID: " << pid << "\n";
+
+    // 2. Open process with read/write permissions
+    HANDLE hProc = OpenProcess(PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION, FALSE, pid);
+    if (!hProc) {
+        std::cerr << "[-] OpenProcess failed! Error: " << GetLastError() << "\n";
+        system("pause");
+        return 1;
+    }
+
+    // 3. Resolve Module Base Address
+    uintptr_t baseAddr = GetModuleBaseAddress(pid, L"TargetGame.exe");
+    if (baseAddr == 0) {
+        std::cerr << "[-] Failed to find module base address.\n";
+        CloseHandle(hProc);
+        system("pause");
+        return 1;
+    }
+    std::cout << "[+] TargetGame.exe Base Address: 0x" << std::hex << baseAddr << std::dec << "\n";
+
+    // 4. Resolve pointer chain: [Base + 0x350E20] -> +0x10 (score)
+    uintptr_t playerHeapAddr = 0;
+    ReadProcessMemory(hProc, (LPCVOID)(baseAddr + G_PLAYER_OFFSET), &playerHeapAddr, sizeof(playerHeapAddr), NULL);
+    if (playerHeapAddr == 0) {
+        std::cerr << "[-] Player object not initialized in game yet. Please enter the arena.\n";
+        CloseHandle(hProc);
+        system("pause");
+        return 1;
+    }
+    std::cout << "[+] Player Heap Address: 0x" << std::hex << playerHeapAddr << std::dec << "\n";
+
+    uintptr_t scoreAddr = playerHeapAddr + SCORE_OFFSET;
+
+    // 5. Read current score
+    int currentScore = 0;
+    ReadProcessMemory(hProc, (LPCVOID)scoreAddr, &currentScore, sizeof(currentScore), NULL);
+    std::cout << "[+] Current Player Score: " << currentScore << "\n\n";
+
+    // 6. Prompt and write new score
+    std::cout << "Enter new score to write into memory: ";
+    int newScore = 0;
+    if (std::cin >> newScore) {
+        if (WriteProcessMemory(hProc, (LPVOID)scoreAddr, &newScore, sizeof(newScore), NULL)) {
+            std::cout << "[+] Successfully updated score to: " << newScore << "!\n";
+        } else {
+            std::cerr << "[-] Write failed! Error: " << GetLastError() << "\n";
+        }
+    }
+
+    CloseHandle(hProc);
+    std::cout << "\nFinished. Press any key to exit...\n";
+    system("pause");
+    return 0;
+}
+
+```
+
+`tools/misc_dll.cpp`:
+
+```cpp
+#include <windows.h>
+#include <iostream>
+
+#pragma comment(lib, "user32.lib")
+
+// TargetGame structure layout (from src/main.cpp)
+struct Player {
+    int health;       // offset 0x00
+    int ammo;         // offset 0x04
+    int maxAmmo;      // offset 0x08
+    int reserveAmmo;  // offset 0x0C
+    int score;        // offset 0x10
+};
+
+// Known offset to g_Player pointer in TargetGame.exe
+const uintptr_t G_PLAYER_OFFSET = 0x350E20;
+
+// Helper to safely get the game's g_Player pointer
+Player* GetTargetPlayer() {
+    uintptr_t gameBase = (uintptr_t)GetModuleHandleA(NULL);
+    if (!gameBase) return nullptr;
+
+    Player** ppPlayer = reinterpret_cast<Player**>(gameBase + G_PLAYER_OFFSET);
+    if (!ppPlayer || IsBadReadPtr(ppPlayer, sizeof(Player*))) return nullptr;
+
+    return *ppPlayer;
+}
+
+// ----------------------------------------------------------------------------
+// Exported Function: RemoteAction
+// This function is invoked remotely by the injector via CreateRemoteThread!
+// The signature matches LPTHREAD_START_ROUTINE: DWORD WINAPI Func(LPVOID lpParam)
+// ----------------------------------------------------------------------------
+extern "C" __declspec(dllexport) DWORD WINAPI RemoteAction(LPVOID lpParam) {
+    uintptr_t command = reinterpret_cast<uintptr_t>(lpParam);
+    Player* player = GetTargetPlayer();
+
+    char buffer[256];
+
+    switch (command) {
+    case 1: // Add 500 Score
+        if (player) {
+            player->score += 500;
+            wsprintfA(buffer, "[RemoteAction] Score boosted by +500! Current Score: %d", player->score);
+        } else {
+            wsprintfA(buffer, "[RemoteAction] Player object not ready yet.");
+        }
+        std::cout << buffer << std::endl;
+        MessageBoxA(NULL, buffer, "TargetGame - Injected RemoteAction", MB_OK | MB_ICONINFORMATION);
+        break;
+
+    case 2: // Heal to Full Health
+        if (player) {
+            player->health = 100;
+            wsprintfA(buffer, "[RemoteAction] Player restored to full health (100 HP)!");
+        } else {
+            wsprintfA(buffer, "[RemoteAction] Player object not ready yet.");
+        }
+        std::cout << buffer << std::endl;
+        MessageBoxA(NULL, buffer, "TargetGame - Injected RemoteAction", MB_OK | MB_ICONINFORMATION);
+        break;
+
+    case 3: // Refill Ammo
+        if (player) {
+            player->ammo = player->maxAmmo;
+            player->reserveAmmo = 90;
+            wsprintfA(buffer, "[RemoteAction] Ammo refilled! Magazine: %d | Reserve: %d", player->ammo, player->reserveAmmo);
+        } else {
+            wsprintfA(buffer, "[RemoteAction] Player object not ready yet.");
+        }
+        std::cout << buffer << std::endl;
+        MessageBoxA(NULL, buffer, "TargetGame - Injected RemoteAction", MB_OK | MB_ICONINFORMATION);
+        break;
+
+    case 4: // In-Game Status Alert
+    default:
+        if (player) {
+            wsprintfA(buffer, "[RemoteAction Executed!]\nHP: %d | Ammo: %d/%d | Score: %d",
+                      player->health, player->ammo, player->reserveAmmo, player->score);
+        } else {
+            wsprintfA(buffer, "[RemoteAction Executed!]\nDLL is active in TargetGame.exe, waiting for game start.");
+        }
+        MessageBoxA(NULL, buffer, "RemoteAction Executed via Injected DLL", MB_OK | MB_ICONINFORMATION);
+        break;
+    }
+
+    return 0; // Thread exit code
+}
+
+// Background thread spawned upon DLL attachment
+DWORD WINAPI MainThread(LPVOID lpParam) {
+    AllocConsole();
+    FILE* f;
+    freopen_s(&f, "CONOUT$", "w", stdout);
+
+    std::cout << "==================================================" << std::endl;
+    std::cout << "[+] misc_dll.dll successfully injected into TargetGame!" << std::endl;
+    std::cout << "[+] Export 'RemoteAction' is ready for remote calls." << std::endl;
+    std::cout << "==================================================" << std::endl;
+
+    return 0;
+}
+
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
+    switch (ul_reason_for_call) {
+    case DLL_PROCESS_ATTACH:
+        DisableThreadLibraryCalls(hModule);
+        CreateThread(nullptr, 0, MainThread, hModule, 0, nullptr);
+        break;
+
+    case DLL_PROCESS_DETACH:
+        break;
+    }
+    return TRUE;
+}
+
+```
+
+`tools/remote_caller.cpp`:
+
+```cpp
+#include <windows.h>
+#include <tlhelp32.h>
+#include <iostream>
+#include <string>
+
+#pragma comment(lib, "user32.lib")
+
+// Helper: Find target process ID by window title, fallback to process name
+DWORD GetTargetProcessId() {
+    // 1. Try finding by window title
+    HWND hwnd = FindWindowA(NULL, "AntiCheat Lab - 3D FPS Arena");
+    if (hwnd) {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(hwnd, &pid);
+        if (pid != 0) return pid;
+    }
+
+    // 2. Fallback: Search by executable name "TargetGame.exe"
+    DWORD pid = 0;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32W pe = { sizeof(pe) };
+        if (Process32FirstW(snapshot, &pe)) {
+            do {
+                if (_wcsicmp(pe.szExeFile, L"TargetGame.exe") == 0) {
+                    pid = pe.th32ProcessID;
+                    break;
+                }
+            } while (Process32NextW(snapshot, &pe));
+        }
+        CloseHandle(snapshot);
+    }
+    return pid;
+}
+
+// Helper: Find module base address inside the remote target process
+uintptr_t GetRemoteModuleBase(DWORD pid, const char* moduleName) {
+    uintptr_t baseAddr = 0;
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
+    if (snapshot != INVALID_HANDLE_VALUE) {
+        MODULEENTRY32 me = { sizeof(me) };
+        if (Module32First(snapshot, &me)) {
+            do {
+                if (_stricmp(me.szModule, moduleName) == 0) {
+                    baseAddr = reinterpret_cast<uintptr_t>(me.modBaseAddr);
+                    break;
+                }
+            } while (Module32Next(snapshot, &me));
+        }
+        CloseHandle(snapshot);
+    }
+    return baseAddr;
+}
+
+// Inject a DLL into the remote process and return its base address in the target
+uintptr_t InjectDll(HANDLE hProcess, DWORD pid, const std::string& dllPath) {
+    // Check if already injected
+    uintptr_t existingBase = GetRemoteModuleBase(pid, "misc_dll.dll");
+    if (existingBase) {
+        std::cout << "[+] misc_dll.dll is already injected at remote address: 0x" << std::hex << existingBase << std::dec << "\n";
+        return existingBase;
+    }
+
+    std::cout << "[*] Allocating memory for DLL path in target process...\n";
+    size_t pathSize = dllPath.length() + 1;
+    LPVOID pRemotePath = VirtualAllocEx(hProcess, NULL, pathSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!pRemotePath) {
+        std::cerr << "[-] VirtualAllocEx failed! Error: " << GetLastError() << "\n";
+        return 0;
+    }
+
+    std::cout << "[*] Writing DLL path to target memory...\n";
+    if (!WriteProcessMemory(hProcess, pRemotePath, dllPath.c_str(), pathSize, NULL)) {
+        std::cerr << "[-] WriteProcessMemory failed! Error: " << GetLastError() << "\n";
+        VirtualFreeEx(hProcess, pRemotePath, 0, MEM_RELEASE);
+        return 0;
+    }
+
+    FARPROC pLoadLibrary = GetProcAddress(GetModuleHandleA("Kernel32.dll"), "LoadLibraryA");
+    std::cout << "[*] Creating remote thread calling LoadLibraryA...\n";
+    HANDLE hThread = CreateRemoteThread(hProcess, NULL, 0,
+                                        reinterpret_cast<LPTHREAD_START_ROUTINE>(pLoadLibrary),
+                                        pRemotePath, 0, NULL);
+    if (!hThread) {
+        std::cerr << "[-] CreateRemoteThread failed! Error: " << GetLastError() << "\n";
+        VirtualFreeEx(hProcess, pRemotePath, 0, MEM_RELEASE);
+        return 0;
+    }
+
+    // Wait for LoadLibraryA to finish inside target
+    WaitForSingleObject(hThread, INFINITE);
+    CloseHandle(hThread);
+    VirtualFreeEx(hProcess, pRemotePath, 0, MEM_RELEASE);
+
+    // Sleep briefly to ensure the module is registered in PEB
+    Sleep(150);
+
+    uintptr_t remoteBase = GetRemoteModuleBase(pid, "misc_dll.dll");
+    if (remoteBase) {
+        std::cout << "[+] DLL successfully loaded at remote base: 0x" << std::hex << remoteBase << std::dec << "\n";
+    } else {
+        std::cerr << "[-] Failed to detect misc_dll.dll in target module list after injection.\n";
+    }
+    return remoteBase;
+}
+
+int main() {
+    std::cout << "========================================================\n";
+    std::cout << "  TargetGame - Remote Function Caller (StackOverflow 19798912)\n";
+    std::cout << "========================================================\n\n";
+
+    // 1. Locate the target process
+    std::cout << "[*] Searching for 'AntiCheat Lab - 3D FPS Arena'...\n";
+    DWORD pid = GetTargetProcessId();
+    if (pid == 0) {
+        std::cerr << "[-] Game not found! Please run TargetGame.exe first.\n";
+        system("pause");
+        return 1;
+    }
+    std::cout << "[+] Found TargetGame.exe! Process ID: " << pid << "\n";
+
+    // 2. Open target process
+    HANDLE hProcess = OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid);
+    if (!hProcess) {
+        std::cerr << "[-] OpenProcess failed! Error: " << GetLastError() << "\n";
+        system("pause");
+        return 1;
+    }
+
+    // 3. Resolve absolute path of misc_dll.dll
+    char fullDllPath[MAX_PATH];
+    if (GetFullPathNameA("misc_dll.dll", MAX_PATH, fullDllPath, NULL) == 0 || GetFileAttributesA(fullDllPath) == INVALID_FILE_ATTRIBUTES) {
+        // Try tools\\misc_dll.dll
+        if (GetFullPathNameA("tools\\misc_dll.dll", MAX_PATH, fullDllPath, NULL) == 0 || GetFileAttributesA(fullDllPath) == INVALID_FILE_ATTRIBUTES) {
+            std::cerr << "[-] Could not find misc_dll.dll! Please compile it first.\n";
+            CloseHandle(hProcess);
+            system("pause");
+            return 1;
+        }
+    }
+    std::cout << "[+] Target DLL Path: " << fullDllPath << "\n";
+
+    // 4. Inject DLL into TargetGame
+    uintptr_t remoteDllBase = InjectDll(hProcess, pid, fullDllPath);
+    if (!remoteDllBase) {
+        std::cerr << "[-] Failed to inject or locate misc_dll.dll in remote process.\n";
+        CloseHandle(hProcess);
+        system("pause");
+        return 1;
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. Calculate Remote Function Address (Stack Overflow 19798912 Technique)
+    // ------------------------------------------------------------------------
+    // Step A: Map the same DLL locally without running its DllMain in the injector
+    HMODULE hLocalDll = LoadLibraryExA(fullDllPath, NULL, DONT_RESOLVE_DLL_REFERENCES);
+    if (!hLocalDll) {
+        std::cerr << "[-] Failed to load DLL locally! Error: " << GetLastError() << "\n";
+        CloseHandle(hProcess);
+        system("pause");
+        return 1;
+    }
+
+    // Step B: Get the local address of the exported function
+    FARPROC pLocalFunc = GetProcAddress(hLocalDll, "RemoteAction");
+    if (!pLocalFunc) {
+        std::cerr << "[-] Could not find exported function 'RemoteAction' in DLL!\n";
+        FreeLibrary(hLocalDll);
+        CloseHandle(hProcess);
+        system("pause");
+        return 1;
+    }
+
+    // Step C: Compute the Relative Virtual Address (RVA / offset)
+    uintptr_t offset = reinterpret_cast<uintptr_t>(pLocalFunc) - reinterpret_cast<uintptr_t>(hLocalDll);
+    std::cout << "[+] Local DLL Base:     0x" << std::hex << (uintptr_t)hLocalDll << "\n";
+    std::cout << "[+] Local RemoteAction: 0x" << (uintptr_t)pLocalFunc << "\n";
+    std::cout << "[+] Function Offset:    0x" << offset << "\n";
+
+    // Step D: Calculate the exact function address in the remote process
+    uintptr_t pRemoteFunc = remoteDllBase + offset;
+    std::cout << "[+] Remote Function Address: 0x" << pRemoteFunc << std::dec << "\n\n";
+
+    // 6. Interactive Command Loop
+    while (true) {
+        std::cout << "\n--------------------------------------------\n";
+        std::cout << "Choose an action to invoke remotely in the game:\n";
+        std::cout << " [1] Add +500 Score\n";
+        std::cout << " [2] Restore Full Health (100 HP)\n";
+        std::cout << " [3] Refill Ammo (Magazine: 30, Reserve: 90)\n";
+        std::cout << " [4] Prompt In-Game Status Alert\n";
+        std::cout << " [0] Exit\n";
+        std::cout << "Enter choice: ";
+
+        int choice = -1;
+        if (!(std::cin >> choice) || choice == 0) {
+            break;
+        }
+
+        if (choice < 1 || choice > 4) {
+            std::cout << "[-] Invalid choice, try again.\n";
+            continue;
+        }
+
+        std::cout << "[*] Calling RemoteAction(" << choice << ") in TargetGame via CreateRemoteThread...\n";
+
+        // Step E: Trigger the remote function execution with parameter
+        HANDLE hExecThread = CreateRemoteThread(
+            hProcess,
+            NULL,
+            0,
+            reinterpret_cast<LPTHREAD_START_ROUTINE>(pRemoteFunc),
+            reinterpret_cast<LPVOID>(static_cast<uintptr_t>(choice)),
+            0,
+            NULL
+        );
+
+        if (!hExecThread) {
+            std::cerr << "[-] CreateRemoteThread for function call failed! Error: " << GetLastError() << "\n";
+            continue;
+        }
+
+        // Wait for function to finish executing inside the game
+        WaitForSingleObject(hExecThread, INFINITE);
+
+        DWORD exitCode = 0;
+        GetExitCodeThread(hExecThread, &exitCode);
+        CloseHandle(hExecThread);
+
+        std::cout << "[+] Remote function finished executing! Thread Exit Code: " << exitCode << "\n";
+    }
+
+    // Cleanup
+    FreeLibrary(hLocalDll);
+    CloseHandle(hProcess);
+    std::cout << "[*] Exiting Remote Caller.\n";
+    return 0;
+}
+
+```
+
+`tools/run.cpp`:
+
+```cpp
+#include <iostream>
+#include <Windows.h>
+
+using namespace std;
+
+int main()
+{
+	LPCSTR DllPath = "C:\\Simple-DLL-Injection\\C++\\Debug\\testlib.dll"; // The Path to our DLL
+
+	HWND hwnd = FindWindowA(NULL, "AntiCheat Lab - 3D FPS Arena"); // HWND (Windows window) by Window Name
+	DWORD procID; // A 32-bit unsigned integer, DWORDS are mostly used to store Hexadecimal Addresses
+	GetWindowThreadProcessId(hwnd, &procID); // Getting our Process ID, as an ex. like 000027AC
+	HANDLE handle = OpenProcess(PROCESS_ALL_ACCESS, FALSE, procID); // Opening the Process with All Access
+
+	// Allocate memory for the dllpath in the target process, length of the path string + null terminator
+	LPVOID pDllPath = VirtualAllocEx(handle, 0, strlen(DllPath) + 1, MEM_COMMIT, PAGE_READWRITE);
+
+	// Write the path to the address of the memory we just allocated in the target process
+	WriteProcessMemory(handle, pDllPath, (LPVOID)DllPath, strlen(DllPath) + 1, 0);
+
+	// Create a Remote Thread in the target process which calls LoadLibraryA as our dllpath as an argument -> program loads our dll
+	HANDLE hLoadThread = CreateRemoteThread(handle, 0, 0,
+		(LPTHREAD_START_ROUTINE)GetProcAddress(GetModuleHandleA("Kernel32.dll"), "LoadLibraryA"), pDllPath, 0, 0);
+
+	WaitForSingleObject(hLoadThread, INFINITE); // Wait for the execution of our loader thread to finish
+
+	cout << "Dll path allocated at: " << hex << pDllPath << endl;
+	cin.get();
+
+	VirtualFreeEx(handle, pDllPath, strlen(DllPath) + 1, MEM_RELEASE); // Free the memory allocated for our dll path
+
+	return 0;
+}
+```
