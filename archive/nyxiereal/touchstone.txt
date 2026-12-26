@@ -1,0 +1,2375 @@
+Project Path: arc_nyxiereal_touchstone_5oydh3xe
+
+Source Tree:
+
+```txt
+arc_nyxiereal_touchstone_5oydh3xe
+├── LICENSE
+├── Makefile
+├── README.md
+├── assets
+│   └── description.md
+├── icon.py
+├── plugin.toml
+├── src
+│   ├── calx.toml
+│   ├── gear.calx
+│   ├── motion.calx
+│   ├── sight.calx
+│   └── touchstone.calx
+└── tests
+    └── touchstone.calx
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 nyxiereal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`Makefile`:
+
+```
+# make         builds the plugin for WebAssembly, which runs on every system, and packs it
+# make test    unit tests, then a real server that a fair player and a cheat join, on both runtimes
+# make bench   what a move costs the server, for real numbers with LABFLAGS=--release
+#
+# CALCITE is a checkout of Calcite, for the SDK and the server the tests run. SERVER is its built
+# binary, which packs the bundle.
+CALCITE ?= ../calcite
+SERVER ?= $(CALCITE)/build/calcite
+LAB := build/lab
+SOURCES := $(wildcard src/*.calx) src/calx.toml
+SDK := $(wildcard $(CALCITE)/plugins/sdk/*.calx)
+
+.PHONY: all unit test bench lab clean
+all: build/touchstone.calcite
+
+build/plugin/touchstone.wasm: $(SOURCES) $(SDK)
+	@mkdir -p build/plugin
+	cd src && calx build --release --target wasm32 touchstone.calx -o ../$@
+
+build/plugin/touchstone.so: $(SOURCES) $(SDK)
+	@mkdir -p build/plugin
+	cd src && calx build --release --plugin touchstone.calx -o ../$@
+
+build/plugin/touchstone.toml: plugin.toml
+	@mkdir -p build/plugin
+	cp $< $@
+
+build/touchstone.calcite: build/plugin/touchstone.wasm plugin.toml LICENSE assets/description.md
+	rm -rf build/package
+	mkdir -p build/package/assets
+	cp plugin.toml build/package/
+	cp LICENSE build/package/assets/LICENSE.txt
+	cp assets/* build/package/assets/
+	cp $< build/package/plugin.wasm
+	cd build && $(abspath $(SERVER)) --pack-plugin package
+	mv build/package.calcite $@
+
+unit:
+	cd src && for f in motion sight gear; do calx test $$f.calx || exit 1; done
+
+# The rig's modules only import from their own tree, so the test is built in a copy of it made of
+# links, which leaves the checkout alone.
+lab:
+	@rm -rf $(LAB) && mkdir -p $(LAB)/src/test
+	@ln -s $(abspath $(CALCITE))/src/test/* $(LAB)/src/test/
+	@for d in $(abspath $(CALCITE))/src/*; do [ "$$(basename $$d)" = test ] || ln -s $$d $(LAB)/src/; done
+	@for d in calx.toml bench plugins oracle cache expected; do [ ! -e $(CALCITE)/$$d ] || ln -s $(abspath $(CALCITE))/$$d $(LAB)/; done
+	@cp tests/*.calx $(LAB)/src/test/
+
+$(LAB)/touchstone: lab tests/touchstone.calx
+	cd $(LAB) && calx build $(LABFLAGS) src/test/touchstone.calx -o touchstone
+
+test: unit $(LAB)/touchstone build/plugin/touchstone.wasm build/plugin/touchstone.so build/plugin/touchstone.toml
+	cd $(LAB) && failed=0; jobs=; \
+	for r in native wasm; do for c in play timer; do \
+		TOUCHSTONE=$(abspath build/plugin) RUNTIME=$$r CASE=$$c timeout 600 ./touchstone > $$r-$$c.log 2>&1 & jobs="$$jobs $$!"; \
+	done; done; \
+	for j in $$jobs; do wait $$j || failed=1; done; \
+	tail -n +1 *.log; exit $$failed
+
+bench: $(LAB)/touchstone build/plugin/touchstone.wasm build/plugin/touchstone.so build/plugin/touchstone.toml
+	cd $(LAB) && for r in native wasm; do echo "$$r"; TOUCHSTONE=$(abspath build/plugin) RUNTIME=$$r CASE=bench ./touchstone; done
+
+clean:
+	rm -rf build
+
+```
+
+`README.md`:
+
+```md
+<img src="icon.png" alt="" width="96" height="96">
+
+# Touchstone
+
+Touchstone is an anti-cheat for survival servers that run [Calcite](https://github.com/ellipog/calcite).
+
+Calcite already refuses what vanilla refuses: moves of more than ten blocks, walking through walls, digging too fast and floating for four seconds. Touchstone checks what vanilla lets through. It works out how far vanilla's own client could have moved in each tick and refuses a move that goes further.
+
+**Touchstone is new.** It has been tested with simulated players and with three real 26.4.1 clients on one machine, and never on a public server. Start with `refuse = false`, read the alerts for a few days, and then turn refusing on.
+
+## Checks
+
+| Check | What it catches | What happens |
+| --- | --- | --- |
+| `speed` | Moving sideways faster than vanilla can | Move refused |
+| `fly` | Rising, hovering, stepping up a whole block, walking on air or water | Move refused |
+| `ground` | Falling while claiming to stand, which avoids fall damage | Move refused |
+| `timer` | A client whose clock runs more than 300 ms ahead | Move refused |
+| `reach` | Hits from too far away | Hit refused |
+| `aim` | Hits on something the player isn't looking at | Hit refused |
+| `build` | Placing blocks without looking at them | Block refused |
+| `dig` | Breaking blocks without looking at them | Break refused |
+| `ore` | Digging from vein to vein of diamond or ancient debris through little rock | Staff are told |
+
+Potions, enchantments, attributes, ice, water, slime, ladders, knockback, explosions, tridents, spears and fishing rods are allowed for. When something can't be read, the move is allowed.
+
+It doesn't catch everything. A cheat that stays inside vanilla's limits, such as aim assistance or a few percent of extra speed in the air after a hit, gets through. Vehicles and elytra flight aren't checked. For x-ray, also turn on Calcite's own anti-xray, which hides the ore from the client.
+
+## Install
+
+You need Calcite 1.0.0 or later.
+
+1. Download `touchstone.calcite` from the [releases](https://github.com/nyxiereal/touchstone/releases), put it in `plugins/` and restart.
+2. If `require-trusted-plugins=true` is set in `calcite.properties`, add `touchstone` to `trusted-plugins` and grant this in `plugins/capabilities.toml`:
+
+   ```toml
+   [plugins.touchstone]
+   grant = ["mine_as_player"]
+   ```
+
+Touchstone never mines for a player. Calcite asks for `mine_as_player` to hear which breaks came from another plugin, such as one that fells whole trees. `console` runs the kick command.
+
+## Settings
+
+The settings are in `plugins/touchstone/config.toml`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `off` | `[]` | Checks to leave out, such as `["timer"]` |
+| `refuse` | `true` | With `false`, staff are told and nothing is refused or kicked |
+| `kick_level` | `40` | The level at which the kick command runs, or `0` for never |
+| `kick_command` | `kick {player} Unfair advantage` | `{player}` is the name and `{uuid}` the UUID |
+| `skip_bedrock` | `true` | Leaves Floodgate players out of every check but `ore` |
+| `ore_veins` | `6` | Veins dug to before the `ore` check speaks up |
+| `ore_rock` | `25` | Blocks of rock for each vein below which it does |
+
+Each violation adds 1 to that check's level, or 2 for `ground`, `reach`, `aim`, `build` and `dig`. A level falls by 1 every five seconds. Staff are told from level 3.
+
+Turn `timer` off while you use `/tick rate`, which changes how often clients move.
+
+## Commands and permissions
+
+| Command | What it does |
+| --- | --- |
+| `/touchstone` | Lists online players who have a level |
+| `/touchstone player <name>` | Shows a player's levels, totals and recent digging |
+| `/touchstone reset <name>` | Clears them |
+| `/touchstone alerts` | Turns alerts off or on for you until you rejoin |
+
+| Permission | Who has it | Meaning |
+| --- | --- | --- |
+| `touchstone.admin` | Operators, level 3 | May use the command |
+| `touchstone.alerts` | Operators, level 2 | Sees alerts in chat |
+| `touchstone.bypass` | Nobody | Is never checked |
+
+Give `touchstone.bypass` to players in VR. Their hands move apart from their view, so `aim` and `reach` may be wrong about them.
+
+## For other plugins
+
+Touchstone fires the event `touchstone:violation` with `player`, `check` and `detail` before it acts. Cancel it to excuse the player, for example after your plugin launches them.
+
+## Speed
+
+A move takes the server 21.1 µs with Touchstone and 20.2 µs without it. That is the WebAssembly build on a 32-thread desktop, measured on 26 December 2026 with `make bench`. The time includes the simulated client's own work.
+
+## Build
+
+You need a checkout of Calcite beside this folder, or `CALCITE=<path>`. `SERVER` is a built server, which packs the bundle.
+
+```sh
+make         # build/touchstone.calcite
+make test    # unit tests, then fair players and cheats against a real server
+make bench LABFLAGS=--release
+```
+
+`make test` runs the plugin both as WebAssembly and natively. `CASE=rough SEED=<n>` plays random jumps over pillars for one seed.
+
+```
+
+`assets/description.md`:
+
+```md
+Touchstone catches players who fly, speed, reach too far, hit without looking, or dig straight to ore, on a survival server.
+
+Calcite already refuses what vanilla refuses. Touchstone checks what vanilla lets through. It works out how far vanilla's own client could have moved in each tick, with the player's effects, gear and surroundings counted in. A move past that is refused, and staff see an alert in chat.
+
+- **Movement.** Speed, flight, walking on water or air, falls without damage and a client clock that runs too fast.
+- **Fighting.** Hits from too far away and hits on something the player isn't looking at.
+- **Blocks.** Placing and breaking without looking.
+- **X-ray.** An alert when someone digs to vein after vein of diamond or ancient debris with little rock in between. It never kicks for this.
+
+Players need nothing installed. Bedrock players who join through Floodgate are left out of every check but the x-ray one.
+
+```
+
+`icon.py`:
+
+```py
+"""Draws the Touchstone icon as 64 x 64 pixel art and scales it to the store's 512 x 512.
+
+A touchstone is a dark stone that gold is rubbed on to test it. Real gold leaves a whole streak, and
+the fake one beside it breaks up. The shading is Calcite's: its blue on paper through a 4 x 4 Bayer matrix.
+"""
+import subprocess, pathlib
+PAPER, BLUE, NAVY, HONEY = (248,248,245), (24,56,208), (14,32,122), (240,178,62)
+N, K, DEPTH = 64, 8, 8
+BAYER = ((0,8,2,10), (12,4,14,6), (3,11,1,9), (15,7,13,5))
+# The stone's top face, a slab with chipped corners.
+FACE = ((20,5), (52,5), (60,13), (60,38), (47,51), (12,51), (4,43), (4,21))
+
+def inside(x, y):
+    hit = False
+    for (x0, y0), (x1, y1) in zip(FACE, FACE[1:] + FACE[:1]):
+        if (y0 > y) != (y1 > y) and x < (x1-x0)*(y-y0)/(y1-y0) + x0: hit = not hit
+    return hit
+
+def dither(x, y, share): return share > (BAYER[y%4][x%4] + .5)/16
+
+face = [[inside(x+.5, y+.5) for x in range(N)] for y in range(N)]
+px = [[PAPER]*N for _ in range(N)]
+for y in range(N):
+    for x in range(N):
+        if face[y][x]:
+            # Light from the top left. The streaks run up and to the right.
+            px[y][x] = NAVY if dither(x, y, (x+y-46)/60) else BLUE
+            along, across = x-y, x+y
+            if -25 <= along <= 28 and 42 <= across < 54: px[y][x] = HONEY
+            if -21 <= along <= 32 and 63 <= across < 75 and dither(x, y, 1.1-(along+21)/48): px[y][x] = HONEY
+        elif any(y-d >= 0 and face[y-d][x] for d in range(1, DEPTH+1)): px[y][x] = NAVY
+raw = b''.join(bytes(px[y//K][x//K]) for y in range(N*K) for x in range(N*K))
+subprocess.run(['magick','-size',f'{N*K}x{N*K}','-depth','8','rgb:-','PNG24:'+str(pathlib.Path(__file__).parent/'icon.png')], input=raw, check=True)
+
+```
+
+`plugin.toml`:
+
+```toml
+id = "touchstone"
+name = "Touchstone"
+version = "0.1.0"
+api_version = "1.20"
+capabilities = ["events", "commands", "persistence", "messaging", "console", "mine_as_player"]
+
+[directory]
+summary = "Anti-cheat for survival servers: flight, speed, reach, aim and x-ray"
+category = "admin"
+tags = ["anticheat", "moderation", "security", "survival"]
+license = "MIT"
+description_file = "assets/description.md"
+commands = ["/touchstone", "/touchstone player <name>", "/touchstone reset <name>", "/touchstone alerts"]
+
+[[directory.compatibility]]
+mc_version = "26.4.1"
+protocol = 779
+calcite_version = "0.1.0"
+players = "no_client_install"
+
+```
+
+`src/calx.toml`:
+
+```toml
+[package]
+name = "touchstone"
+version = "0.1.0"
+allow_unsafe_modules = ["calcite.abi"]
+
+[dependencies]
+calcite = { path = "../../calcite/plugins/sdk" }
+
+```
+
+`src/gear.calx`:
+
+```calx
+// What a player's saved data says of how they may move and reach: their attributes, effects,
+// enchantments and abilities.
+module gear
+
+import calcite.attrs.{nbt}
+import calcite.kit.{Nbt, compound}
+import motion.{Body}
+import std.nbt.{Tag, parse_snbt}
+
+/// A player's limits, as of when their data was read.
+@nbt
+pub struct Limits {
+    pub speed: f64 = 0.1
+    pub jump: f64 = 0.42
+    pub gravity: f64 = 0.08
+    pub lift: f64 = 0.0
+    pub step: f64 = 0.6
+    pub reach: f64 = 3.0
+    /// Gliding, or able to fly: neither walks by the rules of `motion`.
+    pub flies: bool = false
+    /// Faster in water than on land's terms: Depth Strider or Dolphin's Grace.
+    pub swims: bool = false
+    /// What they hold can throw them this far sideways and up at once: Riptide or Lunge.
+    pub thrust_side: f64 = 0.0
+    pub thrust_up: f64 = 0.0
+    /// Something changes them in a way that isn't worked out here, so they aren't judged.
+    pub odd: bool = false
+}
+
+impl Limits {
+    pub fn body(self) -> Body {
+        return Body { speed: self.speed, jump: self.jump, gravity: self.gravity, lift: self.lift, step: self.step }
+    }
+}
+
+fn get(m: LinkedMap<String, Tag>, key: str) -> LinkedMap<String, Tag> {
+    let tag = m.find(key) else return LinkedMap<String, Tag>()
+    return match compound(tag) {
+        ok(inner) => inner,
+        err(_) => LinkedMap<String, Tag>(),
+    }
+}
+
+fn number(m: LinkedMap<String, Tag>, key: str) -> f64? {
+    let tag = m.find(key) else return none
+    return match tag {
+        Tag.Byte(v) => some(f64(v)),
+        Tag.Short(v) => some(f64(v)),
+        Tag.Int(v) => some(f64(v)),
+        Tag.Long(v) => some(f64.nearest(v)),
+        Tag.Float(v) => some(f64(v)),
+        Tag.Double(v) => some(v),
+        _ => none,
+    }
+}
+
+fn text(m: LinkedMap<String, Tag>, key: str) -> String {
+    let tag = m.find(key) else return String()
+    let Tag.String(s) = tag else return String()
+    return s.copy()
+}
+
+fn rows(m: LinkedMap<String, Tag>, key: str) -> List<LinkedMap<String, Tag>> {
+    var out = List<LinkedMap<String, Tag>>()
+    let tag = m.find(key) else return out
+    let Tag.List(all) = tag else return out
+    for one in all {
+        if let ok(row) = compound(one) { out.push(row) }
+    }
+    return out
+}
+
+// The value of the attribute `name` by vanilla's order of operations, or `plain` where it isn't
+// saved. Sprinting's own modifier is left out: `motion` allows for it always, as the client's
+// word for it can come a move late.
+fn attribute(all: List<LinkedMap<String, Tag>>, name: str, plain: f64) -> f64 {
+    for one in all {
+        if text(one, "id") != name { continue }
+        let base = number(one, "base") ?? plain
+        var added = base
+        var share = 0.0
+        var times = 1.0
+        for m in rows(one, "modifiers") {
+            if text(m, "id") == "minecraft:sprinting" { continue }
+            let amount = number(m, "amount") ?? 0.0
+            let how = text(m, "operation")
+            if how == "add_value" { added += amount }
+            if how == "add_multiplied_base" { share += amount }
+            if how == "add_multiplied_total" { times *= 1.0 + amount }
+        }
+        return added * (1.0 + share) * times
+    }
+    return plain
+}
+
+/// The level of the enchantment `name` on the item stack `item`, 0 for none.
+fn enchanted(item: LinkedMap<String, Tag>, name: str) -> f64 {
+    return number(get(get(item, "components"), "minecraft:enchantments"), name) ?? 0.0
+}
+
+// Whether an item has attributes or a range of its own, as a data pack's or another plugin's may.
+// Vanilla's items don't save theirs, so this is only what was changed.
+fn custom(item: LinkedMap<String, Tag>) -> bool {
+    let c = get(item, "components")
+    return c.contains("minecraft:attribute_modifiers") or c.contains("minecraft:attack_range")
+}
+
+/// The limits of the player whose saved data is `data`.
+pub fn limits_of(data: LinkedMap<String, Tag>) -> Limits {
+    var out = Limits {}
+    let attributes = rows(data, "attributes")
+    out.speed = attribute(attributes, "minecraft:movement_speed", 0.1)
+    out.jump = attribute(attributes, "minecraft:jump_strength", 0.42)
+    out.gravity = attribute(attributes, "minecraft:gravity", 0.08)
+    out.step = attribute(attributes, "minecraft:step_height", 0.6)
+    out.reach = attribute(attributes, "minecraft:entity_interaction_range", 3.0)
+    for (name, plain) in [("minecraft:scale", 1.0), ("minecraft:friction_modifier", 1.0), ("minecraft:air_drag_modifier", 1.0), ("minecraft:bounciness", 0.0)] {
+        if attribute(attributes, name, plain) != plain { out.odd = true }
+    }
+    for effect in rows(data, "active_effects") {
+        let level = (number(effect, "amplifier") ?? 0.0) + 1.0
+        let id = text(effect, "id")
+        if id == "minecraft:jump_boost" { out.jump += 0.1 * level }
+        if id == "minecraft:levitation" { out.lift = 0.05 * level + 0.05 }
+        if id == "minecraft:slow_falling" { out.gravity = out.gravity.min(0.01) }
+        if id == "minecraft:dolphins_grace" { out.swims = true }
+    }
+    let abilities = get(data, "abilities")
+    out.flies = (number(data, "FallFlying") ?? 0.0) != 0.0 or (number(abilities, "mayfly") ?? 0.0) != 0.0
+    let worn = get(data, "equipment")
+    for slot in ["head", "chest", "legs", "feet", "offhand"] {
+        if custom(get(worn, slot)) { out.odd = true }
+    }
+    let boots = get(worn, "feet")
+    let soul = enchanted(boots, "minecraft:soul_speed")
+    if soul > 0.0 { out.speed += 0.0405 + 0.0105 * (soul - 1.0) }
+    if enchanted(boots, "minecraft:depth_strider") > 0.0 { out.swims = true }
+    var hands: List<LinkedMap<String, Tag>> = [get(worn, "offhand")]
+    let selected = number(data, "SelectedItemSlot") ?? 0.0
+    for stack in rows(data, "Inventory") {
+        if number(stack, "Slot") == some(selected) { hands.push(stack.copy()) }
+    }
+    for held in hands {
+        if custom(held) or text(held, "id").ends_with("_spear") { out.reach = 64.0 }
+        let riptide = enchanted(held, "minecraft:riptide")
+        let lunge = enchanted(held, "minecraft:lunge")
+        if riptide > 0.0 {
+            out.thrust_side = out.thrust_side.max(1.0 + riptide)
+            out.thrust_up = out.thrust_up.max(1.0 + riptide)
+        }
+        if lunge > 0.0 { out.thrust_side = out.thrust_side.max(0.5 * lunge) }
+    }
+    return out
+}
+
+/// What the block states near a player do to their movement.
+pub enum Block {
+    /// Nothing there to stand on or that changes a fall.
+    Empty
+    /// Water or lava, with nothing in it to stand on.
+    Fluid
+    /// Climbed, sunk into, bounced off or pushed by.
+    Special
+    /// Stood on, with a top up to half a block above its own cell.
+    Tall
+    Solid
+}
+
+/// The kind of the block state `name`, written with its properties.
+pub fn block_of(name: String) -> Block {
+    if name.ends_with("air") { return Block.Empty }
+    for part in ["ladder", "vine", "scaffolding", "powder_snow", "slime", "honey", "_bed", "cobweb", "piston", "shulker_box", "bubble_column", "berry_bush"] {
+        if name.contains(part) { return Block.Special }
+    }
+    for part in ["minecraft:water[", "minecraft:lava[", "minecraft:kelp", "minecraft:seagrass", "minecraft:tall_seagrass"] {
+        if name.starts_with(part) { return Block.Fluid }
+    }
+    for part in ["fence", "_wall"] {
+        if name.contains(part) { return Block.Tall }
+    }
+    return Block.Solid
+}
+
+/// Whether the block state `name` has water or lava in it.
+pub fn wet(name: String) -> bool {
+    return block_of(name) == Block.Fluid or name.contains("waterlogged=true") or name.contains("bubble_column")
+}
+
+/// Whether a block is worth telling staff about when it's dug to again and again.
+pub fn prized(name: String) -> bool {
+    return name.contains("diamond_ore") or name.starts_with("minecraft:ancient_debris")
+}
+
+/// Whether a block is what miners tunnel through.
+pub fn rock(name: String) -> bool {
+    for part in ["stone", "deepslate", "tuff", "granite", "diorite", "andesite", "netherrack", "basalt", "gravel", "dirt", "_ore", "calcite"] {
+        if name.contains(part) { return true }
+    }
+    return false
+}
+
+fn sample(snbt: str) -> Limits {
+    let Tag.Compound(m) = parse_snbt(String(snbt))! else panic("not a compound")
+    return limits_of(m)
+}
+
+@test
+fn a_plain_player_has_vanillas_limits() {
+    let l = sample("\{attributes:[\{id:\"minecraft:movement_speed\",base:0.1d,modifiers:[\{id:\"minecraft:sprinting\",amount:0.3d,operation:\"add_multiplied_total\"\}]\}],abilities:\{mayfly:0b\},FallFlying:0b\}")
+    assert(l.speed == 0.1 and l.reach == 3.0 and not l.flies and not l.odd)
+}
+
+@test
+fn effects_and_gear_raise_them() {
+    let l = sample("\{attributes:[\{id:\"minecraft:movement_speed\",base:0.1d,modifiers:[\{id:\"minecraft:effect.speed\",amount:0.4d,operation:\"add_multiplied_total\"\}]\}],active_effects:[\{id:\"minecraft:jump_boost\",amplifier:1b\}],equipment:\{feet:\{id:\"minecraft:diamond_boots\",components:\{\"minecraft:enchantments\":\{\"minecraft:depth_strider\":3\}\}\}\},SelectedItemSlot:2,Inventory:[\{Slot:2b,id:\"minecraft:trident\",components:\{\"minecraft:enchantments\":\{\"minecraft:riptide\":3\}\}\}]\}")
+    assert((l.speed - 0.14).abs() < 1.0e-9 and (l.jump - 0.62).abs() < 1.0e-9, "{l.speed} {l.jump}")
+    assert(l.swims and l.thrust_up == 4.0)
+}
+
+@test
+fn an_elytra_flies() {
+    assert(sample("\{FallFlying:1b\}").flies)
+}
+
+@test
+fn blocks_have_their_kinds() {
+    assert(block_of("minecraft:cave_air") == Block.Empty)
+    assert(block_of("minecraft:oak_stairs[facing=east,waterlogged=true]") == Block.Solid)
+    assert(wet("minecraft:oak_stairs[facing=east,waterlogged=true]") and wet("minecraft:water[level=0]"))
+    assert(block_of("minecraft:water_cauldron[level=1]") == Block.Solid)
+    assert(block_of("minecraft:ladder[facing=east,waterlogged=false]") == Block.Special)
+    assert(block_of("minecraft:oak_fence[waterlogged=false]") == Block.Tall)
+    assert(block_of("minecraft:stone") == Block.Solid)
+    assert(prized("minecraft:deepslate_diamond_ore") and not prized("minecraft:diamond_block"))
+}
+
+```
+
+`src/motion.calx`:
+
+```calx
+// The furthest vanilla's own movement can carry a player in one client tick, from
+// `LivingEntity.travelInAir`, `getFrictionInfluencedSpeed` and `jumpFromGround` of 26.4.1. Each
+// limit is an upper bound, so a wall, a lag spike or a key let go can only fall short of it.
+module motion
+
+/// What the air leaves of a player's sideways speed each tick.
+pub const AIR_DRAG: f64 = 0.91
+/// The slipperiness of most blocks.
+pub const PLAIN: f64 = 0.6
+/// Rounding between the client's floats and the server's doubles.
+pub const SLACK: f64 = 0.005
+
+/// The move up from which gravity leaves none: what comes before the first of a player at rest.
+pub const REST: f64 = 0.08
+
+const SPRINT: f64 = 1.3
+const SPRINT_JUMP: f64 = 0.2
+const AIR_PUSH: f64 = 0.026
+
+/// What a player's effects, gear and attributes make of their movement.
+pub struct Body {
+    /// The movement speed attribute without sprinting.
+    pub speed: f64 = 0.1
+    pub jump: f64 = 0.42
+    pub gravity: f64 = 0.08
+    /// How fast levitation lifts them, 0 for none.
+    pub lift: f64 = 0.0
+    pub step: f64 = 0.6
+}
+
+/// How far sideways a player may move who moved `last` the tick before. `drag` is what that tick
+/// kept of it, `ground` whether they stood as this one began, on blocks of slipperiness `slip`,
+/// and `rising` whether they went up, as in a sprint jump.
+pub fn side_limit(body: Body, last: f64, drag: f64, ground: bool, slip: f64, rising: bool) -> f64 {
+    if not ground { return last * drag + AIR_PUSH }
+    let push = body.speed * SPRINT * 0.21600002 / (slip * slip * slip)
+    return last * drag + push + (if rising { SPRINT_JUMP } else { 0.0 })
+}
+
+/// How far up a player may move who moved `last` the tick before: a jump from the ground, and
+/// from the air what gravity leaves, below 0 once they fall.
+pub fn up_limit(body: Body, last: f64, ground: bool) -> f64 {
+    let fall = (last - body.gravity) * 0.98
+    let free = if body.lift > 0.0 { fall.max(body.lift) } else { fall }
+    return if ground { free.max(body.jump) } else { free }
+}
+
+/// The slipperiness of the block state `name`, as vanilla's `Blocks` gives it.
+pub fn slip_of(name: String) -> f64 {
+    let end = name.find("[") ?? name.len()
+    let block = name[..end]
+    if block == "minecraft:blue_ice" { return 0.989 }
+    if block == "minecraft:ice" or block == "minecraft:packed_ice" or block == "minecraft:frosted_ice" { return 0.98 }
+    if block == "minecraft:slime_block" { return 0.8 }
+    return PLAIN
+}
+
+/// A client's clock against the server's, in milliseconds: how far its moves are ahead after one
+/// more, `elapsed` after the last. Time it was silent is credited up to `lag`, for the moves a
+/// stalled connection delivers all at once. A system clock set back counts as no time.
+pub fn ahead_after(ahead: i64, elapsed: i64, lag: i64) -> i64 {
+    return (ahead + 50 - elapsed.max(0)).max(-lag)
+}
+
+@test
+fn a_sprint_settles_at_vanillas_speed() {
+    var h = 0.0
+    for _ in 0..100 { h = side_limit(Body {}, h, PLAIN * AIR_DRAG, true, PLAIN, false) }
+    assert(h > 0.28 and h < 0.29, "{h}")
+}
+
+@test
+fn a_jump_rises_a_block_and_a_quarter() {
+    var y = 0.0
+    var dy = up_limit(Body {}, 0.0, true)
+    while dy > 0.0 {
+        y += dy
+        dy = up_limit(Body {}, dy, false)
+    }
+    assert(y > 1.24 and y < 1.26, "{y}")
+}
+
+@test
+fn hovering_is_over_the_limit() {
+    assert(up_limit(Body {}, 0.0, false) < -0.07)
+}
+
+@test
+fn a_player_at_rest_starts_to_fall() {
+    let first = up_limit(Body {}, REST, false)
+    assert(first == 0.0 and up_limit(Body {}, first, false) < -0.07)
+}
+
+@test
+fn a_stalled_connection_isnt_ahead() {
+    // Two seconds of silence, then 40 moves at once.
+    var ahead = ahead_after(0, 2000, 3000)
+    for _ in 0..39 { ahead = ahead_after(ahead, 0, 3000) }
+    assert(ahead <= 0, "{ahead}")
+    // Twice the speed for two seconds.
+    ahead = 0
+    for _ in 0..80 { ahead = ahead_after(ahead, 25, 3000) }
+    assert(ahead == 2000, "{ahead}")
+}
+
+@test
+fn ice_is_slippery() {
+    assert(slip_of("minecraft:packed_ice") == 0.98)
+    assert(slip_of("minecraft:stone") == PLAIN)
+}
+
+```
+
+`src/sight.calx`:
+
+```calx
+// Where a player's eyes are and what they look at.
+module sight
+
+import std.math
+
+pub struct Vec {
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+}
+
+pub struct Hull {
+    pub min: Vec
+    pub max: Vec
+}
+
+impl Hull {
+    /// The box of an entity `width` wide and `height` high whose feet are at `at`.
+    pub fn standing(at: Vec, width: f64, height: f64) -> Hull {
+        let r = width / 2.0
+        return Hull { min: Vec { x: at.x - r, y: at.y, z: at.z - r }, max: Vec { x: at.x + r, y: at.y + height, z: at.z + r } }
+    }
+
+    /// The whole cell of the block at x, y, z.
+    pub fn cell(x: i32, y: i32, z: i32) -> Hull {
+        let (a, b, c) = (f64(x), f64(y), f64(z))
+        return Hull { min: Vec { x: a, y: b, z: c }, max: Vec { x: a + 1.0, y: b + 1.0, z: c + 1.0 } }
+    }
+
+    pub fn grown(self, by: f64) -> Hull {
+        return Hull { min: Vec { x: self.min.x - by, y: self.min.y - by, z: self.min.z - by }, max: Vec { x: self.max.x + by, y: self.max.y + by, z: self.max.z + by } }
+    }
+
+    /// The smallest box around both.
+    pub fn with(self, o: Hull) -> Hull {
+        return Hull { min: Vec { x: self.min.x.min(o.min.x), y: self.min.y.min(o.min.y), z: self.min.z.min(o.min.z) }, max: Vec { x: self.max.x.max(o.max.x), y: self.max.y.max(o.max.y), z: self.max.z.max(o.max.z) } }
+    }
+}
+
+fn gap(v: f64, lo: f64, hi: f64) -> f64 {
+    return (lo - v).max(v - hi).max(0.0)
+}
+
+/// How far `box` is from a player at `feet`, from whichever height of their eyes is nearest.
+pub fn reach_to(feet: Vec, box: Hull) -> f64 {
+    let (dx, dz) = (gap(feet.x, box.min.x, box.max.x), gap(feet.z, box.min.z, box.max.z))
+    let dy = (box.min.y - (feet.y + 1.62)).max(feet.y + 0.4 - box.max.y).max(0.0)
+    return (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+/// Whether a player at `feet` turned to `yaw` and `pitch` looks at `box`, however far it is. Their
+/// eyes are tried at each height, standing, sneaking and swimming, as which it was isn't known.
+pub fn looks_at(feet: Vec, yaw: f64, pitch: f64, box: Hull) -> bool {
+    let (y, p) = (yaw * math.PI / 180.0, pitch * math.PI / 180.0)
+    let look = Vec { x: -math.sin(y) * math.cos(p), y: -math.sin(p), z: math.cos(y) * math.cos(p) }
+    for eye in [1.62, 1.27, 0.4] {
+        if meets(Vec { x: feet.x, y: feet.y + eye, z: feet.z }, look, box) { return true }
+    }
+    return false
+}
+
+// Whether the ray from `a` along `d` meets `box`, by the slabs it's between on each axis.
+fn meets(a: Vec, d: Vec, box: Hull) -> bool {
+    var near = 0.0
+    var far = 1.0e9
+    for (from, step, lo, hi) in [(a.x, d.x, box.min.x, box.max.x), (a.y, d.y, box.min.y, box.max.y), (a.z, d.z, box.min.z, box.max.z)] {
+        if step.abs() < 1.0e-9 {
+            if from < lo or from > hi { return false }
+            continue
+        }
+        let (p, q) = ((lo - from) / step, (hi - from) / step)
+        near = near.max(p.min(q))
+        far = far.min(p.max(q))
+    }
+    return near <= far
+}
+
+/// The width and height of an entity type, or none for one whose size varies or isn't listed.
+pub fn size_of(kind: String) -> (f64, f64)? {
+    return match kind {
+        "minecraft:player" => some((0.6, 1.8)),
+        "minecraft:zombie" | "minecraft:husk" | "minecraft:drowned" | "minecraft:zombie_villager" | "minecraft:zombified_piglin" => some((0.6, 1.95)),
+        "minecraft:villager" | "minecraft:wandering_trader" | "minecraft:witch" | "minecraft:pillager" | "minecraft:vindicator" | "minecraft:evoker" => some((0.6, 1.95)),
+        "minecraft:piglin" | "minecraft:piglin_brute" => some((0.6, 1.95)),
+        "minecraft:skeleton" | "minecraft:stray" | "minecraft:bogged" => some((0.6, 1.99)),
+        "minecraft:wither_skeleton" => some((0.7, 2.4)),
+        "minecraft:creeper" => some((0.6, 1.7)),
+        "minecraft:spider" => some((1.4, 0.9)),
+        "minecraft:cave_spider" => some((0.7, 0.5)),
+        "minecraft:enderman" => some((0.6, 2.9)),
+        "minecraft:blaze" => some((0.6, 1.8)),
+        "minecraft:cow" | "minecraft:mooshroom" => some((0.9, 1.4)),
+        "minecraft:sheep" => some((0.9, 1.3)),
+        "minecraft:pig" => some((0.9, 0.9)),
+        "minecraft:chicken" => some((0.4, 0.7)),
+        "minecraft:iron_golem" => some((1.4, 2.7)),
+        "minecraft:end_crystal" => some((2.0, 2.0)),
+        _ => none,
+    }
+}
+
+@test
+fn reach_is_to_the_nearest_side() {
+    let far = reach_to(Vec {}, Hull.standing(Vec { x: 0.0, y: 0.0, z: 4.3 }, 0.6, 1.8))
+    assert((far - 4.0).abs() < 1.0e-9, "{far}")
+}
+
+@test
+fn a_look_meets_only_whats_ahead() {
+    let ahead = Hull.standing(Vec { x: 0.0, y: 0.0, z: 3.0 }, 0.6, 1.8)
+    assert(looks_at(Vec {}, 0.0, 0.0, ahead))
+    assert(not looks_at(Vec {}, 180.0, 0.0, ahead))
+    assert(not looks_at(Vec {}, 30.0, 0.0, ahead))
+    // West is a quarter turn.
+    assert(looks_at(Vec {}, 90.0, 0.0, Hull.standing(Vec { x: -3.0, y: 0.0, z: 0.0 }, 0.6, 1.8)))
+    // The block under them.
+    assert(looks_at(Vec { x: 0.5, y: 1.0, z: 0.5 }, 0.0, 90.0, Hull.cell(0, 0, 0)))
+}
+
+```
+
+`src/touchstone.calx`:
+
+```calx
+// Touchstone: an anti-cheat for survival servers.
+//
+// The server already refuses what vanilla refuses: moves of ten blocks, walking through walls,
+// digging too fast, floating for four seconds. This plugin judges what vanilla lets through. A
+// check adds up how far a player is over what vanilla's client can do, and acts once that can't
+// be rounding or lag: the move, hit or block is refused, staff are told, and a player who keeps at
+// it is kicked.
+//
+// Every move runs `moved`, so its usual path reads only the player's snapshot, this plugin's
+// record of them and, as they jump, the blocks under them. Everything that could excuse a move,
+// such as their effects, the water they're in or the hit they just took, is looked up only once a
+// move is over the plain limits. A lookup that fails excuses the move.
+import calcite.{AbiError, BlockBox, BlockPos, Entity, EntitySnapshot, GAME_MODE_SURVIVAL, GlobalCtx, LOG_LEVEL_WARN, Player, RegionCtx, RegistryEntry, Uuid, Vec3, World}
+import calcite.attrs.{Access, Owner, Priority, command, config, event, message, on, permission, plugin, save, session}
+import calcite.kit.{Argument, Delivery, Event, Source, Text, To, compound, field, from_bytes, now_millis, tell}
+import gear.{Block, Limits, block_of, limits_of, prized, rock, wet}
+import motion.{AIR_DRAG, Body, PLAIN, REST, SLACK, ahead_after, side_limit, slip_of, up_limit}
+import sight.{Hull, Vec, looks_at, reach_to, size_of}
+import std.bytes.{u32_le}
+
+@plugin(id: "touchstone", name: "Touchstone", version: "0.1.0")
+pub struct Touchstone {
+    config: Config
+    admin: Admin
+    alerts: Alerts
+    bypass: Bypass
+    motion: Motion
+    push: Push
+    worn: Worn
+    fight: Fight
+    score: Score
+    quiet: Quiet
+    history: History
+    diggings: Diggings
+    violation: Violation
+    alert: Alert
+    notice: Notice
+    moved: Moved
+    hurt: Hurt
+    blast: Blast
+    hooked: Hooked
+    attacked: Attacked
+    placed: Placed
+    mined: Mined
+    broken: Broken
+    touchstone: Run
+}
+
+@config
+pub struct Config {
+    /// Checks to leave out, any of: speed, fly, ground, timer, reach, aim, build, dig, ore.
+    /// Leave out timer while you use /tick rate, which changes how often clients move.
+    pub off: List<String> = []
+    /// Refuse the move, hit or block that gave a player away. With false, staff are only told and nobody
+    /// is kicked, which is how to try it out.
+    pub refuse: bool = true
+    /// Run kick_command once a check's level reaches this, or 0 for never. Each refusal adds 1,
+    /// or 2 for ground, reach, aim, build and dig. A level falls by 1 every 5 seconds.
+    pub kick_level: i32 = 40
+    /// The console command for that, with the name for {player} or the UUID for {uuid}.
+    pub kick_command: String = "kick \{player\} Unfair advantage"
+    /// Leave players from Bedrock out, whose touch controls and movement aren't Java's. They are
+    /// told by Floodgate's UUIDs. The ore check still counts them.
+    pub skip_bedrock: bool = true
+    /// The ore check tells staff about a player who has dug to at least this many separate veins
+    /// of diamond or ancient debris, not counting those open to a cave,
+    pub ore_veins: i32 = 6
+    /// with fewer blocks of rock dug for each than this. It never refuses or kicks.
+    pub ore_rock: i32 = 25
+}
+
+@permission("touchstone.admin", default: Access.Op, level: 3)
+pub struct Admin {}
+
+@permission("touchstone.alerts", default: Access.Op, level: 2)
+pub struct Alerts {}
+
+@permission("touchstone.bypass", default: Access.Nobody)
+pub struct Bypass {}
+
+/// Fired before anything comes of a violation. Another plugin can cancel it, such as one that
+/// launches players itself.
+@event("violation")
+pub struct Violation {
+    pub player: u64 = 0
+    pub check: String = ""
+    pub detail: String = ""
+}
+
+// --- what's kept of each player ------------------------------------------------------------------
+
+@session(per: Owner.Player)
+pub struct Motion {
+    /// Where their last move ended, and how far it went sideways and up.
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub z: f64 = 0.0
+    pub side: f64 = 0.0
+    pub up: f64 = 0.0
+    pub known: bool = false
+    /// What the last move's tick kept of its sideways speed.
+    pub drag: f64 = 0.91
+    /// How far over the limits they've been of late.
+    pub side_over: f64 = 0.0
+    pub up_over: f64 = 0.0
+    /// How far they've fallen since they last stood, and at what depth that's compared with what
+    /// the server counts next.
+    pub fallen: f64 = 0.0
+    pub compare: f64 = 4.0
+    /// Where their last move began.
+    pub from_x: f64 = 0.0
+    pub from_z: f64 = 0.0
+    /// When they last moved, and how far their clock is ahead, in milliseconds.
+    pub clock: i64 = 0
+    pub ahead: i64 = 0
+    /// The block state they last stood on, so its name is read once.
+    pub floor: u32 = 0
+    pub thrust_at: i64 = 0
+    /// While somebody fights them, where they've been, for judging a hit by what a slow
+    /// connection still showed.
+    pub watched: i64 = 0
+    pub trail: List<f64> = []
+}
+
+/// How much of an excess a blow or a blast excuses, until a tick.
+@session(per: Owner.Player)
+pub struct Push {
+    pub until: i64 = 0
+    pub side: f64 = 0.0
+    pub up: f64 = 0.0
+}
+
+@session(per: Owner.Player)
+pub struct Worn {
+    pub tick: i64 = -1000000
+    pub exempt: bool = false
+    pub limits: Limits = Limits {}
+}
+
+@session(per: Owner.Player)
+pub struct Fight {
+    pub tick: i64 = -1
+    pub reach: f64 = 0.0
+    pub aim: f64 = 0.0
+    pub build: f64 = 0.0
+    pub dig: f64 = 0.0
+}
+
+/// Each check's level, when it was last added to, and when staff were last told.
+@session(per: Owner.Player)
+pub struct Score {
+    pub levels: List<f64> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    pub ticks: List<i64> = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    pub told: List<i64> = [-1000000, -1000000, -1000000, -1000000, -1000000, -1000000, -1000000, -1000000, -1000000]
+}
+
+@session(per: Owner.Player)
+pub struct Quiet {
+    pub on: bool = false
+}
+
+@save(per: Owner.Player)
+pub struct History {
+    pub counts: List<i64> = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    pub kicks: i64 = 0
+}
+
+/// The rock a player has dug and the veins they've dug to, and the last blocks of each.
+@save(per: Owner.Player)
+pub struct Diggings {
+    pub rock: i64 = 0
+    pub veins: i64 = 0
+    pub cells: List<i64> = []
+    pub ores: List<i64> = []
+}
+
+// --- checks --------------------------------------------------------------------------------------
+
+pub enum Check {
+    Speed
+    Fly
+    Ground
+    Timer
+    Reach
+    Aim
+    Build
+    Dig
+    Ore
+}
+
+const NAMES: str = "speed fly ground timer reach aim build dig ore"
+
+fn index(check: Check) -> usize {
+    return match check {
+        Check.Speed => 0,
+        Check.Fly => 1,
+        Check.Ground => 2,
+        Check.Timer => 3,
+        Check.Reach => 4,
+        Check.Aim => 5,
+        Check.Build => 6,
+        Check.Dig => 7,
+        Check.Ore => 8,
+    }
+}
+
+/// The level at which staff are first told, and how often after that, in ticks.
+const TELL_LEVEL: f64 = 3.0
+const TELL_EVERY: i64 = 100
+/// How many ticks take 1 off a level.
+const FADE: f64 = 100.0
+
+@message(global: "tell_staff")
+pub struct Alert {
+    pub who: Uuid
+    pub name: String
+    pub check: String
+    pub detail: String
+    pub level: i32
+    pub kick: bool
+}
+
+/// Counts a violation against a player and says whether what they did is to be refused.
+fn flag(ctx: RegionCtx, player: Player, check: Check, detail: String) -> bool ! AbiError {
+    let cfg = try Config.get(ctx)
+    let at = index(check)
+    let name = NAMES.split(" ")[at].copy()
+    if cfg.off.contains(name) { return false }
+    if (try (Violation { player: player.raw, check: name.copy(), detail: detail.copy() }).fire(ctx)).cancelled { return false }
+    let tick = try ctx.server_tick()
+    var score = try Score.of(ctx, player)
+    let faded = f64.nearest(tick - score.ticks[at]) / FADE
+    score.levels[at] = (score.levels[at] - faded).max(0.0) + (if check == Check.Speed or check == Check.Fly or check == Check.Timer { 1.0 } else { 2.0 })
+    score.ticks[at] = tick
+    let only_told = check == Check.Ore
+    let kick = cfg.refuse and not only_told and cfg.kick_level > 0 and score.levels[at] >= f64(cfg.kick_level)
+    var history = try History.of(ctx, player)
+    history.counts[at] += 1
+    if kick { history.kicks += 1 }
+    try history.put(ctx, player)
+    if kick or ((only_told or score.levels[at] >= TELL_LEVEL) and tick - score.told[at] >= TELL_EVERY) {
+        score.told[at] = tick
+        let alert = Alert { who: try ctx.player_uuid(player), name: try ctx.player_name(player), check: name, detail: detail.copy(), level: i32.saturate(score.levels[at]), kick: kick }
+        try alert.send(ctx, To.Global, Delivery {})
+    }
+    if kick { score.levels[at] = 0.0 }
+    try score.put(ctx, player)
+    return cfg.refuse and not only_told
+}
+
+@message(region: "show_notice")
+pub struct Notice {
+    pub staff: u64
+    pub text: String
+}
+
+fn show_notice(ctx: RegionCtx, m: Notice) ! AbiError {
+    try tell(ctx, Player { raw: m.staff }, Text.plain("Touchstone: {m.text}"))
+}
+
+fn uuid_text(who: Uuid) -> String {
+    let digits = "{who.most:016x}{who.least:016x}"
+    return "{digits[0..8]}-{digits[8..12]}-{digits[12..16]}-{digits[16..20]}-{digits[20..]}"
+}
+
+/// A player's name as a command can take it, or their UUID where the name isn't a plain word.
+fn command_name(name: String, who: Uuid) -> String {
+    for b in name.to_bytes() {
+        let plain = (b >= 48 and b <= 57) or (b >= 65 and b <= 90) or (b >= 97 and b <= 122) or b == 95 or b == 46 or b == 45
+        if not plain { return uuid_text(who) }
+    }
+    return if name.is_empty() { uuid_text(who) } else { name.copy() }
+}
+
+fn tell_staff(ctx: GlobalCtx, m: Alert) ! AbiError {
+    let what = "{m.name} failed {m.check}, level {m.level}: {m.detail}"
+    try ctx.log(LOG_LEVEL_WARN, what.copy())
+    for info in try ctx.server_players() {
+        let staff = Player { raw: info.player }
+        if not (try Alerts.check(ctx, staff)) or (try Quiet.of(ctx, staff)).on { continue }
+        try (Notice { staff: staff.raw, text: what.copy() }).send(ctx, To.Player(staff), Delivery {})
+    }
+    if m.kick {
+        let line = (try Config.get(ctx)).kick_command.replace("\{player\}", command_name(m.name, m.who)).replace("\{uuid\}", uuid_text(m.who))
+        try ctx.command_run_console(line)
+    }
+}
+
+// --- what excuses a player -----------------------------------------------------------------------
+
+/// How long what a player wears is taken as read, in ticks.
+const WORN_FOR: i64 = 40
+
+/// Whether nothing's held against a player: in another game mode, let off, or on Bedrock.
+fn spared(ctx: RegionCtx, player: Player) -> bool ! AbiError {
+    if (try ctx.player_game_mode(player)) != GAME_MODE_SURVIVAL or (try Bypass.check(ctx, player)) { return true }
+    return (try ctx.player_uuid(player)).most == 0 and (try Config.get(ctx)).skip_bedrock
+}
+
+/// What a player's gear allows, read again where what's kept is older than `age` ticks.
+fn worn(ctx: RegionCtx, player: Player, tick: i64, age: i64) -> Worn ! AbiError {
+    let kept = try Worn.of(ctx, player)
+    if tick - kept.tick <= age { return kept }
+    var now = Worn { tick: tick, exempt: try spared(ctx, player) }
+    if not now.exempt {
+        let ok(data) = compound(try from_bytes(try ctx.entity_nbt_read(try ctx.player_entity(player)))) else {
+            now.exempt = true
+            try now.put(ctx, player)
+            return now
+        }
+        now.limits = limits_of(data)
+    }
+    try now.put(ctx, player)
+    return now
+}
+
+/// Lets a player be thrown up to this far in the next `ticks`.
+fn excuse(ctx: RegionCtx, entity: u64, side: f64, up: f64, ticks: i64) ! AbiError {
+    let ok(seen) = ctx.entity_snapshot(Entity { raw: entity }) else return
+    if seen.flags & 128 == 0 { return }
+    let player = try ctx.player_by_uuid(Uuid { most: seen.uuid_most, least: seen.uuid_least })
+    let push = Push { until: (try ctx.server_tick()) + ticks, side: side, up: up }
+    try push.put(ctx, player)
+}
+
+@on("entity_damage", priority: Priority.Observe)
+pub fn hurt(ctx: RegionCtx, e: Event) ! AbiError {
+    let entity = e.get<u64>("entity") else return
+    let thrown = (e.get<f64>("knockback") ?? 0.0) > 0.0 or e.get<u64>("attacker") != none
+    if thrown { try excuse(ctx, entity, 3.0, 1.5, 40) }
+}
+
+@on("explosion", priority: Priority.Observe)
+pub fn blast(ctx: RegionCtx, e: Event) ! AbiError {
+    for entity in e.get<List<u64>>("entities") ?? List<u64>() { try excuse(ctx, entity, 4.0, 4.0, 40) }
+}
+
+// A fishing bobber pulls whom it hooked whenever its owner reels it in.
+@on("projectile_hit", priority: Priority.Observe)
+pub fn hooked(ctx: RegionCtx, e: Event) ! AbiError {
+    let entity = e.get<u64>("entity") else return
+    let projectile = e.get<u64>("projectile") else return
+    let ok(seen) = ctx.entity_snapshot(Entity { raw: projectile }) else return
+    let bobber = (try ctx.id_name(RegistryEntry { raw: seen.kind })) == "minecraft:fishing_bobber"
+    try excuse(ctx, entity, 3.0, 2.0, if bobber { 600 } else { 40 })
+}
+
+// --- blocks --------------------------------------------------------------------------------------
+
+fn low(v: f64) -> i32 { return i32.saturate(v.floor()) }
+
+// Whether something holds up a player at `at`, and the state it was. True where that can't be read.
+fn supported(ctx: RegionCtx, world: World, at: Vec, floor: u32) -> (bool, u32) ! AbiError {
+    let top = low(at.y - 0.001)
+    let box = BlockBox { min_x: low(at.x - 0.301), min_y: top - 1, min_z: low(at.z - 0.301), max_x: low(at.x + 0.301), max_y: top, max_z: low(at.z + 0.301) }
+    let ok(states) = ctx.blocks_read(world, box) else return (true, floor)
+    // The lower layer comes first. It counts only for what stands higher than its own cell.
+    let half = states.len() / 2
+    var i = half
+    while i < states.len() {
+        if u32_le(states, i) == floor { return (true, floor) }
+        i += 4
+    }
+    var asked = List<u32>()
+    i = 0
+    while i < states.len() {
+        let state = u32_le(states, i)
+        let under = i < half
+        i += 4
+        if not under and asked.contains(state) { continue }
+        let kind = block_of(try ctx.block_state_name(state))
+        if kind == Block.Tall or kind == Block.Special { return (true, if under { floor } else { state }) }
+        if kind == Block.Solid and not under { return (true, state) }
+        if not under { asked.push(state) }
+    }
+    return (try near_entity(ctx, world, at), floor)
+}
+
+/// Whether a client whose move ended at `spot` could have stood there. It looks for ground where the
+/// move began, at `x` and `z`, and only then goes sideways, so it still stands in the tick it leaves
+/// an edge or lands on one.
+fn footing(ctx: RegionCtx, world: World, st: mut Motion, spot: Vec, x: f64, z: f64) -> bool ! AbiError {
+    let (held, floor) = try supported(ctx, world, spot, st.floor)
+    st.floor = floor
+    if held { return true }
+    return (try supported(ctx, world, Vec { x: x, y: spot.y, z: z }, floor)).0
+}
+
+// Whether an entity they could stand on or be pushed by is within a block of `at`.
+fn near_entity(ctx: RegionCtx, world: World, at: Vec) -> bool ! AbiError {
+    let box = BlockBox { min_x: low(at.x - 1.0), min_y: low(at.y - 1.0), min_z: low(at.z - 1.0), max_x: low(at.x + 1.0), max_y: low(at.y + 1.8), max_z: low(at.z + 1.0) }
+    let ok(all) = ctx.entities_in_box(world, box) else return true
+    // The player is one of them.
+    return all.len() > 1
+}
+
+struct Around {
+    /// Couldn't be read, so nothing is held against them.
+    unknown: bool = false
+    /// Their body is in water or lava.
+    wet: bool = false
+    /// Something climbed, sticky, bouncy or pushing is within reach of them.
+    special: bool = false
+    slip: f64 = 0.6
+}
+
+fn around(ctx: RegionCtx, world: World, from: Vec, to: Vec) -> Around ! AbiError {
+    let body = Hull.standing(from, 0.7, 1.8).with(Hull.standing(to, 0.7, 1.8))
+    let box = BlockBox { min_x: low(body.min.x - 0.5), min_y: low(body.min.y - 1.1), min_z: low(body.min.z - 0.5), max_x: low(body.max.x + 0.5), max_y: low(body.max.y), max_z: low(body.max.z + 0.5) }
+    let ok(states) = ctx.blocks_read(world, box) else return Around { unknown: true }
+    var out = Around {}
+    // Whether each state seen so far is special and wet, and its slipperiness.
+    var kinds = Map<u32, (bool, bool, f64)>()
+    var i: usize = 0
+    for y in box.min_y..box.max_y + 1 {
+        for z in box.min_z..box.max_z + 1 {
+            for x in box.min_x..box.max_x + 1 {
+                let state = u32_le(states, i)
+                i += 4
+                if not kinds.contains(state) {
+                    let name = try ctx.block_state_name(state)
+                    kinds.insert(state, (block_of(name) == Block.Special, wet(name), slip_of(name)))
+                }
+                let (special, soaked, slip) = kinds[state]
+                out.special = out.special or special
+                out.slip = out.slip.max(slip)
+                if not soaked { continue }
+                let cell = Hull.cell(x, y, z)
+                let inside = cell.max.y > body.min.y and cell.min.y < body.max.y and cell.max.x > body.min.x and cell.min.x < body.max.x and cell.max.z > body.min.z and cell.min.z < body.max.z
+                if inside { out.wet = true }
+            }
+        }
+    }
+    return out
+}
+
+// --- movement ------------------------------------------------------------------------------------
+
+/// How far over the limits adds up to a violation, in blocks.
+const TOO_FAR: f64 = 0.3
+/// How deep a fall is before it's compared, and how much less the server may count. Vanilla
+/// forgets the slow start of a fall.
+const DEEP: f64 = 4.0
+const UNCOUNTED: f64 = 2.0
+/// How far ahead a client's clock may get, and how much silence is credited to it, in milliseconds.
+const TOO_EARLY: i64 = 300
+const LAG: i64 = 3000
+
+struct Move {
+    from: Vec
+    to: Vec
+    side: f64
+    up: f64
+    ground: bool
+}
+
+/// How far a move is over the limits of `body`, sideways and up.
+fn over(st: Motion, m: Move, body: Body, drag: f64, slip: f64) -> (f64, f64) {
+    // A player shoved out of a block or by a crowd barely moves, and isn't worth judging.
+    let side = if m.side < 0.15 { 0.0 } else { (m.side - side_limit(body, st.side, drag, m.ground, slip, m.up > 0.0) - SLACK).max(0.0) }
+    return (side, (m.up - up_limit(body, st.up, m.ground) - SLACK).max(0.0))
+}
+
+/// What's left of a move's excess once everything that could explain it has. The last value is
+/// whether they're exempt altogether.
+fn unexplained(ctx: RegionCtx, player: Player, st: mut Motion, seen: Move, world: World, tick: i64) -> (f64, f64, bool) ! AbiError {
+    var m = seen
+    let (x, z) = (st.from_x, st.from_z)
+    if not m.ground { m.ground = try footing(ctx, world, mut st, m.from, x, z) }
+    var gear = try worn(ctx, player, tick, WORN_FOR)
+    var near = Around {}
+    var looked = false
+    loop {
+        let l = gear.limits
+        if gear.exempt or l.odd or l.flies { return (0.0, 0.0, true) }
+        var (side, up) = over(st, m, l.body(), st.drag, PLAIN)
+        if side == 0.0 and up == 0.0 { return (0.0, 0.0, false) }
+        // What's kept may be from before they drank or put something on.
+        if gear.tick != tick {
+            gear = try worn(ctx, player, tick, 0)
+            continue
+        }
+        if not looked {
+            near = try around(ctx, world, m.from, m.to)
+            looked = true
+        }
+        if near.unknown { return (0.0, 0.0, false) }
+        if near.slip > PLAIN { side = side.min(over(st, m, l.body(), st.drag.max(near.slip * AIR_DRAG), near.slip).0) }
+        if near.wet {
+            up = 0.0
+            let swim = if l.swims { st.side * 0.96 + l.speed * 1.3 } else { st.side * AIR_DRAG + 0.05 }
+            side = side.min((m.side - swim - SLACK).max(0.0))
+        }
+        if near.special {
+            up = 0.0
+            side = (side - 0.2).max(0.0)
+        }
+        // Onto a stair or slab, which doesn't take a jump, or down onto the ground.
+        if up > 0.0 and m.up <= l.step + SLACK and (try footing(ctx, world, mut st, m.to, m.from.x, m.from.z)) { up = 0.0 }
+        if side > 0.0 and side <= 0.15 and (try near_entity(ctx, world, m.to)) { side = 0.0 }
+        // A trident or spear takes half a second between throws.
+        if (side > 0.0 or up > 0.0) and l.thrust_side > 0.0 and tick - st.thrust_at >= 10 {
+            side = (side - l.thrust_side).max(0.0)
+            up = (up - l.thrust_up).max(0.0)
+            st.thrust_at = tick
+        }
+        if side > 0.0 or up > 0.0 {
+            var push = try Push.of(ctx, player)
+            if push.until >= tick {
+                let (s, u) = (side.min(push.side), up.min(push.up))
+                push.side -= s
+                push.up -= u
+                try push.put(ctx, player)
+                side -= s
+                up -= u
+            }
+        }
+        return (side, up, false)
+    }
+}
+
+@on("player_move", priority: Priority.Late)
+pub fn moved(ctx: RegionCtx, e: Event) ! AbiError {
+    let player = e.player("player") else return
+    let a = e.get<Vec3>("from") else return
+    let b = e.get<Vec3>("to") else return
+    let (dx, dy, dz) = (b.x - a.x, b.y - a.y, b.z - a.z)
+    if dx == 0.0 and dy == 0.0 and dz == 0.0 { return }
+    var st = try Motion.of(ctx, player)
+    let me = try ctx.entity_snapshot(try ctx.player_entity(player))
+    let ms = try now_millis(ctx)
+    // The first moves after joining come all at once where the world took long to load.
+    st.ahead = if st.clock == 0 { -LAG } else { ahead_after(st.ahead, ms - st.clock, LAG) }
+    st.clock = ms
+    // Teleported, dismounted or just joined: the next move is the first to be judged.
+    let known = st.known and (st.x - a.x).abs() + (st.y - a.y).abs() + (st.z - a.z).abs() < 0.0001
+    if not known {
+        st.fallen = 0.0
+        st.compare = DEEP
+    }
+    var m = Move { from: Vec { x: a.x, y: a.y, z: a.z }, to: Vec { x: b.x, y: b.y, z: b.z }, side: (dx * dx + dz * dz).sqrt(), up: dy, ground: me.flags & 1 != 0 }
+    var refused = false
+    if known {
+        // The flag is the server's own finding, unless several moves came in one tick. Then it's
+        // the client's word, which mustn't let it jump off nothing.
+        let (x, z) = (st.from_x, st.from_z)
+        if m.ground and dy > 0.0 { m.ground = try footing(ctx, try world_of(ctx, player), mut st, m.from, x, z) }
+        let (side, up) = over(st, m, Body {}, st.drag, PLAIN)
+        // Whatever slowed a fall ended it, and the server has forgotten it by now. Where two moves
+        // come in one tick, no flag tells. If nothing was there, that's for the flight check.
+        if m.ground or dy >= 0.0 or up > 0.0 {
+            st.fallen = 0.0
+            st.compare = DEEP
+        }
+        if side > 0.0 or up > 0.0 or st.fallen >= st.compare or st.ahead > TOO_EARLY {
+            refused = try judge(ctx, player, mut st, m, side > 0.0 or up > 0.0)
+        } else {
+            calm(mut st)
+        }
+    }
+    if refused {
+        try Event.cancel(ctx, true)
+        // They're put back where they were, at rest, and gravity takes a tick to move them.
+        st.x = a.x
+        st.y = a.y
+        st.z = a.z
+        st.side = 0.0
+        st.up = REST
+        st.drag = AIR_DRAG
+    } else {
+        st.x = b.x
+        st.y = b.y
+        st.z = b.z
+        st.from_x = a.x
+        st.from_z = a.z
+        st.side = m.side
+        st.up = dy
+        // The server finds the ground a moment before a client falling to it does.
+        st.drag = if m.ground and dy >= 0.0 { PLAIN * AIR_DRAG } else { AIR_DRAG }
+        if not m.ground and dy < 0.0 { st.fallen -= dy }
+        st.known = true
+        if st.watched > 0 { try follow(ctx, mut st) }
+    }
+    try st.put(ctx, player)
+}
+
+fn world_of(ctx: RegionCtx, player: Player) -> World ! AbiError {
+    return World { raw: (try ctx.player_location(player)).world }
+}
+
+fn calm(st: mut Motion) {
+    st.side_over = (st.side_over - 0.01).max(0.0)
+    st.up_over = (st.up_over - 0.01).max(0.0)
+}
+
+/// Adds a suspect move up, and says whether it's to be refused.
+fn judge(ctx: RegionCtx, player: Player, st: mut Motion, m: Move, strayed: bool) -> bool ! AbiError {
+    let tick = try ctx.server_tick()
+    let world = try world_of(ctx, player)
+    var side = 0.0
+    var up = 0.0
+    var exempt = false
+    if strayed {
+        let left = try unexplained(ctx, player, mut st, m, world, tick)
+        side = left.0
+        up = left.1
+        exempt = left.2
+    }
+    let gear = try worn(ctx, player, tick, WORN_FOR)
+    if exempt or gear.exempt or gear.limits.flies or gear.limits.odd {
+        st.side_over = 0.0
+        st.up_over = 0.0
+        st.ahead = st.ahead.min(0)
+        st.fallen = 0.0
+        return false
+    }
+    if side == 0.0 and up == 0.0 { calm(mut st) }
+    st.side_over += side
+    st.up_over += up
+    if side > 0.0 and st.side_over >= TOO_FAR {
+        st.side_over = TOO_FAR
+        if try flag(ctx, player, Check.Speed, "moved {m.side:.2} blocks in a tick, {side:.2} over the limit") { return true }
+    }
+    if up > 0.0 and st.up_over >= TOO_FAR {
+        st.up_over = TOO_FAR
+        if try flag(ctx, player, Check.Fly, "went {m.up:.2} blocks up in a tick, {up:.2} over the limit") { return true }
+    }
+    if st.fallen >= st.compare {
+        // Every block after the first few, as reading what the server counts isn't free.
+        st.compare = st.fallen + 1.0
+        if let missing = try uncounted(ctx, player, world, st.fallen, m) {
+            if try flag(ctx, player, Check.Ground, "fell {st.fallen:.1} blocks, {missing:.1} of them while saying they stood") { return true }
+        }
+    }
+    if st.ahead > TOO_EARLY {
+        let ahead = st.ahead
+        st.ahead = TOO_EARLY
+        if try flag(ctx, player, Check.Timer, "sent moves {ahead} ms early") { return true }
+    }
+    return false
+}
+
+/// How much of a fall the server hasn't counted, where nothing explains it. The server counts what
+/// falls between a client's words that it stands, which is how one gets out of fall damage.
+fn uncounted(ctx: RegionCtx, player: Player, world: World, fallen: f64, m: Move) -> f64? ! AbiError {
+    let ok(data) = compound(try from_bytes(try ctx.entity_nbt_read(try ctx.player_entity(player)))) else return none
+    let limits = limits_of(data)
+    let ok(some(counted)) = field<f64>(data, ["fall_distance"]) else return none
+    let missing = fallen - counted
+    if missing < UNCOUNTED or limits.flies or limits.odd or limits.gravity < 0.05 or limits.lift > 0.0 { return none }
+    let near = try around(ctx, world, m.from, m.to)
+    return if near.unknown or near.wet or near.special { none } else { some(missing) }
+}
+
+/// The places a player has been in their last moves, while somebody fights them.
+const TRAIL: usize = 20
+
+fn follow(ctx: RegionCtx, st: mut Motion) ! AbiError {
+    if st.watched < try ctx.server_tick() {
+        st.watched = 0
+        st.trail.clear()
+        return
+    }
+    if st.trail.len() >= TRAIL * 3 { st.trail = st.trail[3..].copy() }
+    let at = [st.x, st.y, st.z]
+    st.trail.extend(at)
+}
+
+// --- fighting ------------------------------------------------------------------------------------
+
+const WATCH: i64 = 200
+
+// Where a player who's hit may have been on the attacker's screen, and how much further than that
+// they may have been.
+fn seen_at(ctx: RegionCtx, target: EntitySnapshot, width: f64, height: f64, tick: i64) -> (List<Hull>, f64) ! AbiError {
+    let now = Hull.standing(Vec { x: target.x, y: target.y, z: target.z }, width, height)
+    if target.flags & 128 == 0 {
+        // A mob isn't followed, so its speed stands in for where it was.
+        let speed = (target.vx * target.vx + target.vz * target.vz).sqrt()
+        return ([now], 1.0 + (speed * 8.0).min(1.0))
+    }
+    let player = try ctx.player_by_uuid(Uuid { most: target.uuid_most, least: target.uuid_least })
+    var st = try Motion.of(ctx, player)
+    let followed = st.watched >= tick
+    if st.watched < tick + WATCH / 2 {
+        if not followed { st.trail = [st.x, st.y, st.z] }
+        st.watched = tick + WATCH
+        try st.put(ctx, player)
+    }
+    if not followed or st.trail.len() < TRAIL * 3 { return ([now], 0.3 + (st.side * 10.0).min(2.0)) }
+    var out: List<Hull> = [now]
+    var last = now
+    var i = st.trail.len()
+    while i >= 3 {
+        i -= 3
+        // The client draws them on the way from one place to the next.
+        let one = Hull.standing(Vec { x: st.trail[i], y: st.trail[i + 1], z: st.trail[i + 2] }, width, height)
+        out.push(one.with(last))
+        last = one
+    }
+    return (out, 0.15)
+}
+
+@on("player_attack_entity", priority: Priority.Late)
+pub fn attacked(ctx: RegionCtx, e: Event) ! AbiError {
+    let player = e.player("player") else return
+    let entity = e.get<u64>("entity") else return
+    let ok(target) = ctx.entity_snapshot(Entity { raw: entity }) else return
+    let (width, height) = size_of(try ctx.id_name(RegistryEntry { raw: target.kind })) else return
+    let tick = try ctx.server_tick()
+    var fight = try Fight.of(ctx, player)
+    // A sweep asks for each entity it meets, after the one that was aimed at.
+    let aimed = fight.tick != tick
+    fight.tick = tick
+    let me = try ctx.player_location(player)
+    let feet = Vec { x: me.x, y: me.y, z: me.z }
+    let (hulls, slack) = try seen_at(ctx, target, width, height, tick)
+    var far = 1.0e9
+    var looked = false
+    for hull in hulls {
+        far = far.min(reach_to(feet, hull) - slack)
+        looked = looked or looks_at(feet, f64(me.yaw), f64(me.pitch), hull.grown(0.4 + slack))
+    }
+    let stretched = far > 3.0
+    let blind = aimed and not looked
+    if stretched or blind {
+        let gear = try worn(ctx, player, tick, 0)
+        // A player whose size was changed isn't as big as `size_of` has them.
+        let odd_target = target.flags & 128 != 0 and (try worn(ctx, try ctx.player_by_uuid(Uuid { most: target.uuid_most, least: target.uuid_least }), tick, 0)).limits.odd
+        if gear.exempt or gear.limits.odd or odd_target { return }
+        if far > gear.limits.reach {
+            fight.reach += 1.0
+            if fight.reach >= 2.0 {
+                fight.reach = 2.0
+                if try flag(ctx, player, Check.Reach, "hit from {far:.2} blocks") { try Event.cancel(ctx, true) }
+            }
+        }
+        if blind {
+            fight.aim += 1.0
+            if fight.aim >= 5.0 {
+                fight.aim = 5.0
+                if try flag(ctx, player, Check.Aim, String("hit without looking")) { try Event.cancel(ctx, true) }
+            }
+        }
+    }
+    if not stretched { fight.reach = (fight.reach - 0.25).max(0.0) }
+    if aimed and looked { fight.aim = (fight.aim - 0.5).max(0.0) }
+    try fight.put(ctx, player)
+}
+
+// --- building and digging ------------------------------------------------------------------------
+
+/// Whether a player looks at one of the cells, give or take what turning for one tick changes.
+fn faces(ctx: RegionCtx, player: Player, cells: List<BlockPos>) -> bool ! AbiError {
+    let me = try ctx.player_location(player)
+    for c in cells {
+        if looks_at(Vec { x: me.x, y: me.y, z: me.z }, f64(me.yaw), f64(me.pitch), Hull.cell(c.x, c.y, c.z).grown(0.5)) { return true }
+    }
+    return false
+}
+
+// What a look at or away from a block leaves of the count, and whether that's a violation.
+fn count(so_far: f64, faced: bool) -> (f64, bool) {
+    if faced { return ((so_far - 0.5).max(0.0), false) }
+    return ((so_far + 1.0).min(5.0), so_far + 1.0 >= 5.0)
+}
+
+@on("block_place", priority: Priority.Late)
+pub fn placed(ctx: RegionCtx, e: Event) ! AbiError {
+    let player = e.player("player") else return
+    let at = e.get<BlockPos>("pos") else return
+    let against = e.get<BlockPos>("against") else return
+    let faced = try faces(ctx, player, [at, against])
+    var fight = try Fight.of(ctx, player)
+    if faced and fight.build == 0.0 { return }
+    if not faced and (try spared(ctx, player)) { return }
+    let (left, bad) = count(fight.build, faced)
+    fight.build = left
+    try fight.put(ctx, player)
+    if bad and (try flag(ctx, player, Check.Build, String("placed blocks without looking"))) { try Event.cancel(ctx, true) }
+}
+
+@on("block_break", priority: Priority.Late)
+pub fn broken(ctx: RegionCtx, e: Event) ! AbiError {
+    let player = e.player("player") else return
+    let at = e.get<BlockPos>("pos") else return
+    let faced = try faces(ctx, player, [at])
+    var fight = try Fight.of(ctx, player)
+    if faced and fight.dig == 0.0 { return }
+    if not faced and (try spared(ctx, player)) { return }
+    let (left, bad) = count(fight.dig, faced)
+    fight.dig = left
+    try fight.put(ctx, player)
+    if bad and (try flag(ctx, player, Check.Dig, String("broke blocks without looking"))) { try Event.cancel(ctx, true) }
+}
+
+@on("player_mined", priority: Priority.Observe)
+pub fn mined(ctx: RegionCtx, e: Event) ! AbiError {
+    let player = e.player("player") else return
+    let at = e.get<BlockPos>("pos") else return
+    if e.get<bool>("secondary") ?? false {
+        // A plugin broke it, such as one that fells trees, which only this event says.
+        var fight = try Fight.of(ctx, player)
+        if fight.dig > 0.0 and not (try faces(ctx, player, [at])) {
+            fight.dig = (fight.dig - 1.0).max(0.0)
+            try fight.put(ctx, player)
+        }
+        return
+    }
+    if (try ctx.player_game_mode(player)) != GAME_MODE_SURVIVAL { return }
+    let world = e.get<u64>("world") else return
+    let state = e.get<u32>("state") else return
+    try prospect(ctx, player, World { raw: world }, at, try ctx.block_state_name(state))
+}
+
+// A cell as one number: 26 bits each of X and Z and 12 of Y, as vanilla packs one.
+fn pack(p: BlockPos) -> i64 {
+    return (i64(p.x) & 0x3FFFFFF) << 38 | (i64(p.z) & 0x3FFFFFF) << 12 | (i64(p.y) & 0xFFF)
+}
+
+fn sides(p: BlockPos) -> List<BlockPos> {
+    return [
+        BlockPos { x: p.x + 1, y: p.y, z: p.z }, BlockPos { x: p.x - 1, y: p.y, z: p.z },
+        BlockPos { x: p.x, y: p.y + 1, z: p.z }, BlockPos { x: p.x, y: p.y - 1, z: p.z },
+        BlockPos { x: p.x, y: p.y, z: p.z + 1 }, BlockPos { x: p.x, y: p.y, z: p.z - 1 },
+    ]
+}
+
+/// Counts what a player digs. Someone who sees ore through rock digs straight to it, so they dig
+/// little for each vein. A vein open to a cave is left out, as anyone can see it.
+fn prospect(ctx: RegionCtx, player: Player, world: World, at: BlockPos, name: String) ! AbiError {
+    let ore = prized(name)
+    if not ore and not rock(name) { return }
+    var d = try Diggings.of(ctx, player)
+    if ore {
+        var known = false
+        var open = false
+        for side in sides(at) {
+            if d.ores.contains(pack(side)) { known = true }
+            if d.cells.contains(pack(side)) { continue }
+            let ok(state) = ctx.block_get(world, side) else continue
+            let kind = block_of(try ctx.block_state_name(state))
+            if kind == Block.Empty or kind == Block.Fluid { open = true }
+        }
+        if not known and not open { d.veins += 1 }
+        d.ores.push(pack(at))
+        if d.ores.len() > 16 { _ = d.ores.remove(0) }
+    } else {
+        d.rock += 1
+    }
+    d.cells.push(pack(at))
+    if d.cells.len() > 64 { _ = d.cells.remove(0) }
+    // Older digging counts for less.
+    if d.rock >= 2000 {
+        d.rock = d.rock / 2
+        d.veins = d.veins / 2
+    }
+    if ore {
+        let cfg = try Config.get(ctx)
+        if d.veins >= i64(cfg.ore_veins) and d.rock < d.veins * i64(cfg.ore_rock) {
+            if not (try Bypass.check(ctx, player)) { _ = try flag(ctx, player, Check.Ore, "dug to {d.veins} veins through {d.rock} blocks of rock") }
+            d.rock = 0
+            d.veins = 0
+        }
+    }
+    try d.put(ctx, player)
+}
+
+// --- commands ------------------------------------------------------------------------------------
+
+pub struct Action {
+    word: String
+}
+
+impl Argument for Action {
+    const READS = "word"
+
+    fn parse_arg(raw: String) -> Action ! String {
+        if raw != "player" and raw != "reset" and raw != "alerts" { fail "use player, reset or alerts" }
+        return Action { word: raw.copy() }
+    }
+
+    fn suggest_arg(partial: String) -> List<String> {
+        return ["player", "reset", "alerts"].filter(|w| w.starts_with(partial)).map(|w| String(w))
+    }
+}
+
+// The levels a player has now, once what has faded is taken off.
+fn levels(score: Score, tick: i64) -> List<i32> {
+    var out = List<i32>()
+    for i in 0..score.levels.len() { out.push(i32.saturate((score.levels[i] - f64.nearest(tick - score.ticks[i]) / FADE).max(0.0).ceil())) }
+    return out
+}
+
+fn listed(values: List<i64>) -> String {
+    let names = NAMES.split(" ")
+    var out = List<String>()
+    for i in 0..values.len() {
+        if values[i] > 0 { out.push("{names[i]} {values[i]}") }
+    }
+    return if out.is_empty() { String("nothing") } else { out.join(", ") }
+}
+
+@command("touchstone", requires: "touchstone.admin")
+pub fn run(ctx: GlobalCtx, src: Source, action: Action?, name: String?) -> Text ! Text {
+    let tick = try ctx.server_tick()
+    let word = if let a = action { a.word.copy() } else { String() }
+    if word == "alerts" {
+        let me = src.player() else fail Text.plain("Only players get alerts in chat. The console logs them all.")
+        let quiet = not (try Quiet.of(ctx, me)).on
+        try (Quiet { on: quiet }).put(ctx, me)
+        return Text.plain(if quiet { "You won't see alerts until you rejoin." } else { "You'll see alerts." })
+    }
+    if word == "" {
+        var out = List<String>()
+        for info in try ctx.server_players() {
+            let who = Player { raw: info.player }
+            let now = listed(levels(try Score.of(ctx, who), tick).map(|v| i64(v)))
+            if now != "nothing" { out.push("{try ctx.player_name(who)}: {now}") }
+        }
+        return Text.plain(if out.is_empty() { String("Nobody online has a level.") } else { out.join("\n") })
+    }
+    let asked = name else fail Text.plain("Name a player.")
+    let ok(who) = ctx.player_by_name(asked) else fail Text.plain("{asked} hasn't played here.")
+    if not (try ctx.player_online(who)) { fail Text.plain("{asked} isn't online.") }
+    if word == "reset" {
+        try (Score {}).put(ctx, who)
+        try (History {}).put(ctx, who)
+        try (Diggings {}).put(ctx, who)
+        return Text.plain("Cleared {asked}.")
+    }
+    let history = try History.of(ctx, who)
+    let d = try Diggings.of(ctx, who)
+    let now = listed(levels(try Score.of(ctx, who), tick).map(|v| i64(v)))
+    return Text.plain("{asked}\nLevels now: {now}\nEver: {listed(history.counts)}\nKicks: {history.kicks}\nDug to {d.veins} veins through {d.rock} blocks of rock lately")
+}
+
+```
+
+`tests/touchstone.calx`:
+
+```calx
+/// Joins a client to a real server with Touchstone on it. Played by vanilla's rules, nothing it
+/// does may be held against it. Then it cheats, each way in turn, and has to be caught.
+module test.touchstone
+
+import plugin.bundle.{native_ext}
+import plugin.loader.{Notice, PluginHost, Settings}
+import plugin.wasm.{WasmConfig}
+import protocol.chat.{ServerboundChatCommand}
+import protocol.play.{ClientboundSystemChat, ServerboundAttack, ServerboundClientTickEnd, ServerboundMovePlayerPosRot, ServerboundPlayerAction}
+import protocol.state.{State}
+import protocol.wire.{Reader}
+import server.link.{Link}
+import std.env.{variable}
+import std.fs.{copy, make_dir_all, temp_dir, write_text}
+import std.math
+import std.net.{Net}
+import std.path.{join}
+import std.time.{Instant, Timestamp}
+import test.support.hostile.{Rig, load_vanilla_data, open_server_on, packet, stopped, use_on}
+import world.pos.{BlockPos}
+
+struct Solid { x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64 }
+
+/// A vanilla client's player: `LivingEntity.travelInAir` over boxes.
+struct Walker {
+    x: f64
+    y: f64
+    z: f64
+    vx: f64 = 0.0
+    vy: f64 = 0.0
+    vz: f64 = 0.0
+    ground: bool = true
+    told: bool = true
+    yaw: f64 = 0.0
+    pitch: f64 = 0.0
+    speed: f64 = 0.1
+    jump: f64 = 0.42
+    slip: f64 = 0.6
+    solids: List<Solid> = []
+    /// Says it stands, whatever is under it.
+    lies: bool = false
+}
+
+impl Walker {
+    fn hits(self, x: f64, y: f64, z: f64) -> bool {
+        // The flat world's surface.
+        if y < -60.0 - 1.0e-9 { return true }
+        for s in self.solids {
+            if x + 0.3 > s.x0 + 1.0e-7 and x - 0.3 < s.x1 - 1.0e-7 and z + 0.3 > s.z0 + 1.0e-7 and z - 0.3 < s.z1 - 1.0e-7 and y + 1.8 > s.y0 + 1.0e-7 and y < s.y1 - 1.0e-7 { return true }
+        }
+        return false
+    }
+
+    // As far down as nothing's in the way.
+    fn sink(self, x: f64, y: f64, z: f64, by: f64) -> f64 {
+        var floor = -60.0
+        for s in self.solids {
+            if x + 0.3 > s.x0 + 1.0e-7 and x - 0.3 < s.x1 - 1.0e-7 and z + 0.3 > s.z0 + 1.0e-7 and z - 0.3 < s.z1 - 1.0e-7 and s.y1 <= y + 1.0e-7 { floor = floor.max(s.y1) }
+        }
+        return (y + by).max(floor)
+    }
+
+    fn step(mut self, forward: f64, sprint: bool, jump: bool) {
+        if self.vx.abs() < 0.003 { self.vx = 0.0 }
+        if self.vz.abs() < 0.003 { self.vz = 0.0 }
+        let turn = self.yaw * math.PI / 180.0
+        let (ax, az) = (-math.sin(turn), math.cos(turn))
+        if jump and self.ground {
+            self.vy = self.jump
+            if sprint {
+                self.vx += ax * 0.2
+                self.vz += az * 0.2
+            }
+        }
+        let grip = if self.ground { self.slip } else { 1.0 }
+        let fast = if sprint { 1.3 } else { 1.0 }
+        let push = if self.ground { self.speed * fast * 0.21600002 / (grip * grip * grip) } else if sprint { 0.026 } else { 0.02 }
+        self.vx += ax * forward * push
+        self.vz += az * forward * push
+        // Down or up first, then across, then up a step where something's in the way.
+        let was = self.y
+        if self.vy <= 0.0 {
+            let y = self.sink(self.x, self.y, self.z, self.vy)
+            self.ground = y > self.y + self.vy + 1.0e-9
+            self.y = y
+            if self.ground { self.vy = 0.0 }
+        } else {
+            self.ground = false
+            self.y += self.vy
+        }
+        let (nx, nz) = (self.x + self.vx, self.z + self.vz)
+        if self.hits(nx, self.y, nz) and (self.ground or was == self.y) and not self.hits(nx, self.y + 0.6, nz) {
+            self.y = self.sink(nx, self.y + 0.6, nz, -0.6)
+            self.x = nx
+            self.z = nz
+        } else {
+            // The faster way first, as `Direction.axisStepOrder` has it.
+            if self.vx.abs() < self.vz.abs() {
+                if self.hits(self.x, self.y, nz) { self.vz = 0.0 } else { self.z = nz }
+                if self.hits(nx, self.y, self.z) { self.vx = 0.0 } else { self.x = nx }
+            } else {
+                if self.hits(nx, self.y, self.z) { self.vx = 0.0 } else { self.x = nx }
+                if self.hits(self.x, self.y, nz) { self.vz = 0.0 } else { self.z = nz }
+            }
+        }
+        self.vy = (self.vy - 0.08) * 0.98
+        self.vx *= grip * 0.91
+        self.vz *= grip * 0.91
+    }
+}
+
+fn place(rig: mut Rig, c: usize, w: Walker) {
+    let flags = if w.ground or w.lies { 1u8 } else { 0u8 }
+    rig.send_fast(c, packet(ServerboundMovePlayerPosRot { x: w.x, y: w.y, z: w.z, y_rot: f32.nearest(w.yaw), x_rot: f32.nearest(w.pitch), flags: flags }, State.Play))
+    // The server takes one move from each tick of the client's.
+    rig.send_fast(c, packet(ServerboundClientTickEnd {}, State.Play))
+}
+
+/// Ticks the server, its clock along with it.
+fn advance(rig: mut Rig, ticks: i32) {
+    for _ in 0..ticks {
+        rig.server.set_clock(Timestamp { unix_ms: i64.wrap(rig.now / 1000000) + 50 })
+        rig.tick()
+    }
+}
+
+/// One tick of a client's: where it is, sent, and the server's tick. True where the server put it
+/// back, which the client takes as vanilla's does, standing still.
+fn beat(rig: mut Rig, c: usize, w: mut Walker) -> bool {
+    place(mut rig, c, w)
+    advance(mut rig, 1)
+    if not rig.clients[c].pending { return false }
+    if variable("LOUD") != none { println("    put back from {w.x:.3} {w.y:.3} {w.z:.3} moving {w.vx:.3} {w.vy:.3} {w.vz:.3} ground {w.ground}") }
+    let at = rig.clients[c].at
+    rig.accept_pending(c)
+    w.x = at.0
+    w.y = at.1
+    w.z = at.2
+    w.vx = 0.0
+    w.vy = 0.0
+    w.vz = 0.0
+    w.ground = false
+    return true
+}
+
+/// The player put at a place, and a walker there.
+fn put(rig: mut Rig, c: usize, x: f64, y: f64, z: f64) -> Walker {
+    let name = rig.clients[c].name.copy()
+    rig.console("tp {name} {x} {y} {z} 0 0")
+    rig.tick()
+    rig.accept_pending(c)
+    rig.tick()
+    return Walker { x: x, y: y, z: z }
+}
+
+fn ask(rig: mut Rig, c: usize, line: String) -> String {
+    rig.clients[c].command_packets = some([])
+    rig.send(c, packet(ServerboundChatCommand { command: line.copy() }, State.Play))
+    rig.tick_n(3)
+    let packets = rig.clients[c].command_packets.take()!
+    var said = String()
+    for (kind, body) in packets {
+        if kind != "system_chat" { continue }
+        var r = Reader.new(body.copy())
+        said.push_str(ClientboundSystemChat.read(mut r)!.content.to_json())
+    }
+    return said
+}
+
+/// What's been held against a player since they were last cleared.
+fn ever(rig: mut Rig, boss: usize, name: str) -> String {
+    let said = ask(mut rig, boss, "touchstone player {name}")
+    let from = said.find("Ever: ") else panic("no history: {said}")
+    let rest = said[from + 6..]
+    let end = rest.find("\\n") ?? rest.len()
+    let out = rest[..end].copy()
+    _ = ask(mut rig, boss, "touchstone reset {name}")
+    return out
+}
+
+fn faults(rig: mut Rig) {
+    if variable("LOUD") != none { for line in rig.server.take_logs() { println("    {line.message}") } }
+    if let d = mut rig.server.driver.value {
+        for n in d.host.take_notices() {
+            if let Notice.Faulted(f) = n { panic("fault {f.plugin} {f.handler}: {f.message}") }
+            if let Notice.Log(_, _, text) = n { if variable("LOUD") != none { println("    {text}") } }
+        }
+    }
+}
+
+fn clean(rig: mut Rig, boss: usize, what: str, sent_back: i32) {
+    faults(mut rig)
+    let held = ever(mut rig, boss, "Steve")
+    assert(held == "nothing" and sent_back == 0, "{what} was held against a fair player: {held}, put back {sent_back} times")
+    println("  fair   {what}")
+}
+
+fn caught(rig: mut Rig, boss: usize, what: str, check: str) {
+    faults(mut rig)
+    let held = ever(mut rig, boss, "Steve")
+    assert(held.contains(check), "{what} wasn't caught by {check}: {held}")
+    println("  caught {what}: {held}")
+}
+
+fn install(wasm: bool, plugins: String, config: String) {
+    let ext = if wasm { "wasm" } else { native_ext() }
+    let built = variable("TOUCHSTONE") ?? panic("TOUCHSTONE is the folder with the built plugin")
+    make_dir_all(join(plugins.copy(), "touchstone"))!
+    copy(join(built.copy(), "touchstone.{ext}"), join(plugins.copy(), "touchstone.{ext}"))!
+    copy(join(built, "touchstone.toml"), join(plugins.copy(), "touchstone.toml"))!
+    write_text(join(join(plugins.copy(), "touchstone"), "config.toml"), config)!
+}
+
+fn start(wasm: bool, config: String, installed: bool = true) -> Rig {
+    let dir = temp_dir()!
+    let plugins = join(dir.copy(), "plugins")
+    make_dir_all(plugins.copy())!
+    if installed { install(wasm, plugins, config) }
+    var settings = Settings { dir: plugins, cache: join(dir.copy(), "cache"), reports: join(dir.copy(), "reports"), universe: dir.copy() }
+    if wasm { settings.wasm = some(WasmConfig { allow_download: true }) } else { settings.trusted = ["touchstone"] }
+    var host = PluginHost.start(settings, [])
+    let startup = host.take_notices()
+    assert(not installed or host.load_order == [String("touchstone")], "{startup}")
+    let vanilla = load_vanilla_data()
+    host.bind_registries(vanilla.registries.copy())
+    let net = Net.new()!
+    var server = open_server_on(vanilla, Link.live(net), join(dir, "world"), true)
+    server.install_plugins(host)
+    let port = server.listen("127.0.0.1", 0)!
+    return Rig { net: net, server: server, port: port, clients: [], now: 0, loud: false }
+}
+
+fn run(rig: mut Rig, c: usize, w: mut Walker, ticks: i32, sprint: bool, jump: bool) -> i32 {
+    var back = 0
+    for _ in 0..ticks {
+        w.step(1.0, sprint, jump)
+        if beat(mut rig, c, mut w) { back += 1 }
+    }
+    return back
+}
+
+/// Runs and jumps at random over pillars, for `CASE=rough` with any `SEED`.
+fn rough(rig: mut Rig, boss: usize, c: usize, first: u32) {
+    var seed = first
+    // Pillars of all heights, jumped between at random, which lands them on edges and off them.
+    var back = 0
+    _ = put(mut rig, c, 412.5, -45.0, 12.5)
+    rig.tick_n(20)
+    var pillars = List<Solid>()
+    for px in 0..12 {
+        for pz in 0..12 {
+            seed = seed.wrapping_mul(1103515245).wrapping_add(12345)
+            let top = -60 + i32.wrap((seed >> 16) % 8)
+            if top == -60 { continue }
+            let (bx, bz) = (400 + px * 2, pz * 2)
+            rig.console("fill {bx} -60 {bz} {bx + 1} {top - 1} {bz + 1} oak_leaves[persistent=true]")
+            pillars.push(Solid { x0: f64(bx), y0: -60.0, z0: f64(bz), x1: f64(bx + 2), y1: f64(top), z1: f64(bz + 2) })
+        }
+    }
+    var late = 0
+    for drop in 0..80 {
+        // Every height ends its fall at another point of a tick.
+        var w = put(mut rig, c, 412.5 + f64(drop % 7) * 0.3, -52.0 + f64(drop % 40) * 0.21, 12.5)
+        w.solids = pillars.copy()
+        w.ground = false
+        w.yaw = f64(drop) * 47.0
+        for _ in 0..35 {
+            seed = seed.wrapping_mul(1103515245).wrapping_add(12345)
+            let roll = seed >> 16
+            if roll % 16 == 0 { w.yaw = f64(roll % 360) }
+            w.step(1.0, roll % 5 != 0, roll % 4 != 0)
+            // A real connection often brings two moves in one tick and none in the next.
+            if roll % 3 == 0 {
+                place(mut rig, c, w)
+                late += 1
+                continue
+            }
+            if beat(mut rig, c, mut w) { back += 1 }
+            advance(mut rig, late)
+            late = 0
+        }
+    }
+    clean(mut rig, boss, "jumping about on rough ground", back)
+}
+
+fn fair(rig: mut Rig, boss: usize, c: usize) {
+    _ = ever(mut rig, boss, "Steve")
+    var w = put(mut rig, c, 0.5, -60.0, 0.5)
+    var back = run(mut rig, c, mut w, 40, false, false) + run(mut rig, c, mut w, 40, true, false)
+    clean(mut rig, boss, "walking and sprinting", back)
+
+    back = run(mut rig, c, mut w, 80, true, true)
+    // Turning as they go, which carries the old speed into the new direction.
+    for i in 0..60 {
+        w.yaw = f64(i) * 11.0
+        w.step(1.0, true, true)
+        if beat(mut rig, c, mut w) { back += 1 }
+    }
+    clean(mut rig, boss, "sprint jumping and turning", back)
+
+    // Up three slabs and a block, off the end.
+    rig.console("fill 20 -60 4 22 -60 4 smooth_stone_slab")
+    rig.console("fill 20 -60 5 22 -60 6 stone")
+    rig.console("fill 20 -59 7 22 -59 7 stone")
+    w = put(mut rig, c, 21.5, -60.0, 0.5)
+    w.solids = [Solid { x0: 20.0, y0: -60.0, z0: 4.0, x1: 23.0, y1: -59.5, z1: 5.0 }, Solid { x0: 20.0, y0: -60.0, z0: 5.0, x1: 23.0, y1: -59.0, z1: 7.0 }, Solid { x0: 20.0, y0: -59.0, z0: 7.0, x1: 23.0, y1: -58.0, z1: 8.0 }]
+    back = run(mut rig, c, mut w, 20, true, false) + run(mut rig, c, mut w, 70, true, true)
+
+    clean(mut rig, boss, "steps and a jump over a wall", back)
+    assert(w.z > 9.0, "didn't get over the steps: {w.x} {w.y} {w.z}")
+
+    rig.console("effect give Steve resistance infinite 4 true")
+    rough(mut rig, boss, c, 7)
+
+    rig.console("setblock 40 -40 0 stone")
+    w = put(mut rig, c, 40.5, -39.0, 0.5)
+    w.solids = [Solid { x0: 40.0, y0: -40.0, z0: 0.0, x1: 41.0, y1: -39.0, z1: 1.0 }]
+    back = run(mut rig, c, mut w, 60, true, false)
+
+    clean(mut rig, boss, "a fall of 21 blocks", back)
+    assert(w.y == -60.0, "didn't land: {w.y}")
+
+    rig.console("effect give Steve speed 60 1 true")
+    rig.console("effect give Steve jump_boost 60 1 true")
+    w = put(mut rig, c, 0.5, -60.0, 0.5)
+    w.speed = 0.14
+    w.jump = 0.62
+    back = run(mut rig, c, mut w, 40, true, false) + run(mut rig, c, mut w, 80, true, true)
+    clean(mut rig, boss, "Speed II and Jump Boost II", back)
+    rig.console("effect clear Steve")
+
+    rig.console("fill 60 -61 0 62 -61 90 packed_ice")
+    w = put(mut rig, c, 61.5, -60.0, 0.5)
+    w.slip = 0.98
+    back = run(mut rig, c, mut w, 100, true, true)
+    clean(mut rig, boss, "sprint jumping on ice", back)
+
+    // Hit hard: the server says so, and the client flies off.
+    w = put(mut rig, c, 0.5, -60.0, 0.5)
+    back = run(mut rig, c, mut w, 10, true, false)
+    rig.console("summon zombie 0.5 -60 8 \{NoAI:1b,Tags:[\"foe\"]\}")
+    rig.console("effect give Steve instant_health 1 5 true")
+    rig.console("damage Steve 1 minecraft:mob_attack by @e[tag=foe,limit=1]")
+    w.vz = -1.1
+    w.vy = 0.5
+    w.ground = false
+    back += run(mut rig, c, mut w, 30, false, false)
+    rig.console("kill @e[tag=foe]")
+    clean(mut rig, boss, "being knocked back", back)
+
+    // A second without a word, then all of it at once. After two, the server itself refuses it.
+    w = put(mut rig, c, 0.5, -60.0, 0.5)
+    back = run(mut rig, c, mut w, 10, true, true)
+    advance(mut rig, 20)
+    for _ in 0..20 {
+        w.step(1.0, true, true)
+        place(mut rig, c, w)
+    }
+    advance(mut rig, 3)
+    if rig.clients[c].pending { back += 1 }
+    clean(mut rig, boss, "a connection that stalled", back)
+
+    rig.console("gamemode creative Steve")
+    w = put(mut rig, c, 0.5, -60.0, 0.5)
+    back = 0
+    for _ in 0..30 {
+        w.y += 0.4
+        w.z += 0.5
+        w.ground = false
+        if beat(mut rig, c, mut w) { back += 1 }
+    }
+    clean(mut rig, boss, "flying in creative", back)
+    rig.console("gamemode survival Steve")
+    // The plugin keeps what a player's allowed for two seconds.
+    rig.tick_n(45)
+}
+
+fn cheats(rig: mut Rig, boss: usize, c: usize) {
+    var w = put(mut rig, c, 0.5, -60.0, 0.5)
+    w.speed = 0.15
+    _ = run(mut rig, c, mut w, 40, true, false)
+    caught(mut rig, boss, "running half again as fast", "speed")
+    assert(w.z < 0.5 + 40.0 * 0.32, "gained ground anyway: {w.z}")
+
+    w = put(mut rig, c, 0.5, -60.0, 0.5)
+    for _ in 0..40 {
+        w.z += 0.6
+        w.ground = true
+        _ = beat(mut rig, c, mut w)
+    }
+    caught(mut rig, boss, "gliding over the ground at 12 blocks a second", "speed")
+
+    w = put(mut rig, c, 0.5, -60.0, 0.5)
+    for _ in 0..30 {
+        w.y += 0.3
+        w.ground = false
+        _ = beat(mut rig, c, mut w)
+    }
+    caught(mut rig, boss, "flying up", "fly")
+    assert(w.y < -57.0, "got to {w.y}")
+
+    w = put(mut rig, c, 0.5, -55.0, 0.5)
+    for _ in 0..30 {
+        w.z += 0.2
+        w.ground = false
+        _ = beat(mut rig, c, mut w)
+    }
+    caught(mut rig, boss, "hovering", "fly")
+
+    w = put(mut rig, c, 0.5, -55.0, 0.5)
+    for _ in 0..30 {
+        w.z += 0.2
+        w.ground = true
+        _ = beat(mut rig, c, mut w)
+    }
+    caught(mut rig, boss, "walking on air", "fly")
+
+    w = put(mut rig, c, 0.5, -40.0, 0.5)
+    w.lies = true
+    w.ground = false
+    _ = run(mut rig, c, mut w, 30, false, false)
+    caught(mut rig, boss, "a fall without damage", "ground")
+
+    w = put(mut rig, c, 0.5, -60.0, 0.5)
+    for _ in 0..5 {
+        w.y += 1.0
+        _ = beat(mut rig, c, mut w)
+        w.y = -60.0
+        _ = beat(mut rig, c, mut w)
+    }
+    caught(mut rig, boss, "stepping a block up at once", "fly")
+
+    rig.console("fill -10 -61 -40 -8 -61 -10 water")
+    w = put(mut rig, c, -8.5, -60.0, -39.5)
+    for _ in 0..30 {
+        w.z += 0.2
+        w.ground = true
+        _ = beat(mut rig, c, mut w)
+    }
+    caught(mut rig, boss, "walking on water", "fly")
+}
+
+fn look(rig: mut Rig, c: usize, w: mut Walker, yaw: f64, pitch: f64) {
+    w.yaw = yaw
+    w.pitch = pitch
+    _ = beat(mut rig, c, mut w)
+}
+
+fn hit(rig: mut Rig, c: usize, target: i32) {
+    rig.send(c, packet(ServerboundAttack { entity_id: target }, State.Play))
+    rig.tick()
+}
+
+fn fights(rig: mut Rig, boss: usize, c: usize, target: usize) {
+    let id = rig.clients[target].id
+    let name = rig.clients[target].name.copy()
+    rig.console("effect give {name} resistance infinite 4 true")
+    rig.console("effect give {name} regeneration infinite 4 true")
+    _ = put(mut rig, target, 100.5, -60.0, 3.3)
+    var w = put(mut rig, c, 100.5, -60.0, 0.5)
+    look(mut rig, c, mut w, 0.0, 0.0)
+    for _ in 0..25 { hit(mut rig, c, id) }
+    clean(mut rig, boss, "hitting what they look at", 0)
+
+    look(mut rig, c, mut w, 180.0, 0.0)
+    for _ in 0..12 { hit(mut rig, c, id) }
+    caught(mut rig, boss, "hitting what's behind them", "aim")
+
+    _ = put(mut rig, target, 100.5, -60.0, 5.6)
+    look(mut rig, c, mut w, 0.0, 0.0)
+    for _ in 0..12 { hit(mut rig, c, id) }
+    caught(mut rig, boss, "hitting from 4.8 blocks", "reach")
+}
+
+fn builds(rig: mut Rig, boss: usize, c: usize) {
+    rig.console("gamerule block_drops false")
+    rig.console("item replace entity Steve weapon.mainhand with dirt 64")
+    var w = put(mut rig, c, 200.5, -60.0, 0.5)
+    // Up a wall of their own in front of them, then the same with their back to it.
+    rig.console("setblock 200 -60 3 stone")
+    for (what, yaw) in [("building where they look", 0.0), ("building behind their back", 180.0)] {
+        look(mut rig, c, mut w, yaw, 30.0)
+        for _ in 0..10 {
+            rig.send(c, packet_on(BlockPos { x: 200, y: -60, z: 3 }))
+            rig.tick()
+            rig.console("setblock 200 -59 3 air")
+        }
+        if yaw == 0.0 { clean(mut rig, boss, what, 0) } else { caught(mut rig, boss, what, "build") }
+    }
+    for (what, yaw) in [("digging where they look", 0.0), ("digging behind their back", 180.0)] {
+        look(mut rig, c, mut w, yaw, 30.0)
+        for _ in 0..10 {
+            rig.console("setblock 200 -60 3 short_grass")
+            rig.tick()
+            rig.send(c, packet(ServerboundPlayerAction { action: 0, pos: BlockPos { x: 200, y: -60, z: 3 }, direction: 1u8, sequence: 9 }, State.Play))
+            rig.tick()
+        }
+        if yaw == 0.0 { clean(mut rig, boss, what, 0) } else { caught(mut rig, boss, what, "dig") }
+    }
+}
+
+fn packet_on(pos: BlockPos) -> List<u8> { return use_on(pos, 7) }
+
+fn mine(rig: mut Rig, c: usize, x: i32, y: i32, z: i32) {
+    rig.send(c, packet(ServerboundPlayerAction { action: 0, pos: BlockPos { x: x, y: y, z: z }, direction: 1u8, sequence: 11 }, State.Play))
+    rig.tick()
+}
+
+/// Two tunnels through rock with an ore every few blocks. In the first the ores are open to caves.
+fn mines(rig: mut Rig, boss: usize, c: usize) {
+    rig.console("effect give Steve haste infinite 100 true")
+    rig.console("item replace entity Steve weapon.mainhand with netherite_pickaxe[enchantments=\{efficiency:5\}]")
+    for (what, open, x) in [("ores found in caves", true, 300), ("tunnels from ore to ore", false, 320)] {
+        rig.console("fill {x - 3} -60 0 {x + 3} -54 60 stone")
+        rig.console("fill {x} -59 1 {x} -58 60 stone")
+        for i in 0..8 {
+            rig.console("setblock {x} -59 {4 + i * 6} diamond_ore")
+            if open { rig.console("setblock {x + 1} -59 {4 + i * 6} air") }
+        }
+        rig.console("fill {x} -59 0 {x} -58 0 air")
+        for z in 1..50 {
+            _ = put(mut rig, c, f64(x) + 0.5, -59.0, f64(z) - 0.5)
+            mine(mut rig, c, x, -58, z)
+            mine(mut rig, c, x, -59, z)
+        }
+        rig.tick_n(3)
+        if open { clean(mut rig, boss, what, 0) } else { caught(mut rig, boss, what, "ore") }
+    }
+    rig.console("effect clear Steve")
+}
+
+/// What a move costs the server with the plugin and without it.
+fn bench(wasm: bool) {
+    var cost = [0.0, 0.0]
+    for (i, on) in [(0usize, false), (1usize, true)] {
+        var rig = start(wasm, String(), on)
+        let c = rig.join("Steve")
+        rig.console("gamemode survival Steve")
+        var best = 1.0e9
+        for _ in 0..5 {
+            var w = put(mut rig, c, 0.5, -60.0, 0.5)
+            let began = unsafe { Instant.now() }
+            for _ in 0..200 {
+                w.yaw += 9.0
+                for _ in 0..20 {
+                    w.step(1.0, false, false)
+                    place(mut rig, c, w)
+                }
+                // Twenty moves are a second's worth.
+                rig.now += 950000000
+                advance(mut rig, 1)
+                // On a busy machine twenty moves can go over the time a tick gives one client.
+                if rig.clients[c].pending { w = put(mut rig, c, 0.5, -60.0, 0.5) }
+            }
+            best = best.min(unsafe { Instant.now() }.secs_since(began) / 4000.0)
+        }
+        cost[i] = best * 1.0e6
+        stopped(mut rig)
+        if let d = mut rig.server.driver.value { d.host.shutdown() }
+    }
+    println("a move takes the server {cost[0]:.1} us without the plugin and {cost[1]:.1} us with it")
+}
+
+fn timer(wasm: bool) {
+    var rig = start(wasm, String("kick_level = 10\n"))
+    let boss = rig.join("Boss")
+    rig.console("op Boss")
+    let c = rig.join("Steve")
+    rig.console("gamemode survival Steve")
+    var w = put(mut rig, c, 0.5, -60.0, 0.5)
+    _ = ever(mut rig, boss, "Steve")
+    for _ in 0..20 {
+        w.step(1.0, false, false)
+        place(mut rig, c, w)
+    }
+    advance(mut rig, 3)
+    let back = if rig.clients[c].pending { 1 } else { 0 }
+    clean(mut rig, boss, "first moves that come all at once", back)
+
+    var i = 0
+    while not rig.clients[c].closed and i < 200 {
+        i += 1
+        w.step(1.0, false, false)
+        place(mut rig, c, w)
+        w.step(1.0, false, false)
+        _ = beat(mut rig, c, mut w)
+    }
+    assert(rig.closes(c), "twice as fast a clock didn't get them kicked: {ever(mut rig, boss, "Steve")}")
+    faults(mut rig)
+    println("  caught a clock twice as fast, kicked after {i} ticks")
+    stopped(mut rig)
+    if let d = mut rig.server.driver.value { d.host.shutdown() }
+}
+
+pub fn main() {
+    let wasm = variable("RUNTIME") == some(String("wasm"))
+    if variable("CASE") == some(String("timer")) {
+        timer(wasm)
+        println("ok")
+        return
+    }
+    if variable("CASE") == some(String("bench")) {
+        bench(wasm)
+        return
+    }
+    var rig = start(wasm, String("kick_level = 0\n"))
+    let boss = rig.join("Boss")
+    rig.console("op Boss")
+    // A slime that wanders in would throw them about.
+    rig.console("gamerule spawn_mobs false")
+    rig.console("kill @e[type=!player]")
+    let c = rig.join("Steve")
+    rig.console("gamemode survival Steve")
+    if variable("CASE") == some(String("rough")) {
+        rig.console("effect give Steve resistance infinite 4 true")
+        rough(mut rig, boss, c, u32.parse(variable("SEED") ?? String("1"))!)
+        println("ok")
+        return
+    }
+    fair(mut rig, boss, c)
+    cheats(mut rig, boss, c)
+    let target = rig.join("Target")
+    rig.console("gamemode survival Target")
+    fights(mut rig, boss, c, target)
+    builds(mut rig, boss, c)
+    mines(mut rig, boss, c)
+    stopped(mut rig)
+    if let d = mut rig.server.driver.value { d.host.shutdown() }
+    println("ok")
+}
+
+```
