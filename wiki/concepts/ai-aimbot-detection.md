@@ -78,6 +78,7 @@ sources:
   - wiki/sources/descriptions/uzi4you1__Autochess.md
   - wiki/sources/descriptions/lZXGl__pubg-cheater-detection.md
   - wiki/sources/descriptions/truly-tren__ml-anticheat.md
+  - wiki/sources/descriptions/MicheleRuscigno__cs2-ai-security.md
 updated: 2026-12-26
 confidence: medium
 ---
@@ -139,6 +140,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[sf-trt-61]] — AMXZzzz Windows C++ computer-vision aiming framework (DXGI capture; OpenCV; ImGui; TensorRT + DirectML/ONNX; YOLO-style models; PID/FOV movement + trigger logic; multiple input injection; AI game automation + AC evasion research; cheat / Machine Learning YOLO)
 - [[gan-aimbots]] — Miffyli academic ML-aimbot research repo (Python; ViZDoom FPS scenarios; data collection, GAN-aimbot training/evaluation, classifier plots, experiment orchestration; reproduces published pipelines with shared GAN-group parameters; offensive + defensive aimbot ML research; cheat / Machine Learning)
 - [[anti-cheat-aimbot-reanalysis]] — Shri-abi offline defensive reanalysis of published GAN-Aimbots ViZDoom Zenodo recordings; PyTorch VACNet-style two-layer shot-window scorer (yaw/pitch deltas + hit flags); device-group train/calibration/held-out splits; episode/shot thresholds from held-aside human play—no live cheat client; leakage-aware GAN-aimbot detector benchmark (Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/Shri-abi__anti-cheat-aimbot-reanalysis.md)
+- [[cs2-ai-security]] — MicheleRuscigno modular, end-to-end Counter-Strike 2 game security research suite evaluating offensive and defensive video-layer countermeasures (such as per-frame PGD blinding, randomized targeted PGD hallucinations/honeypots, and defensive feature squeezing/luminance-based adaptive filtering) against pixel-only vision-based aimbots (source: wiki/sources/descriptions/MicheleRuscigno__cs2-ai-security.md)
 - [[dlac]] — LaihoE CS:GO demo-analysis anti-cheat package (Python inference + Go demo parser; ONNX models; per-shot suspicious-aim prediction; terminal/CSV/in-memory export; tunable confidence thresholds; replay-based behavioral detection research; Anti Cheat / Machine Learning)
 - [[cs2guard]] — Driw0x CS2 ML behavioral cheat detection from demo parsing (Python; tick-level aim/tracking/reaction-time features; CS2CD dataset adapters; anomaly + supervised models; visualization/tests; goal of real-time server-side AC without client scans; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/Driw0x__CS2Guard.md)
 - [[ban-hammer]] — AadityaPokhriyal CS2 behavioural ML cheat detector from match stats (Python/Jupyter; Parquet tick + JSON event logs; K/D, headshot rate, speed, accuracy penalties, contextual kill ratios; sklearn/XGBoost with group-aware validation and threshold tuning; serialized models on held-out matches; statistics-first aimbot/spinbot research without client hooks; Anti Cheat / Machine Learning) (source: wiki/sources/descriptions/AadityaPokhriyal__Ban-Hammer.md)

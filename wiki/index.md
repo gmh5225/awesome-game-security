@@ -1062,6 +1062,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [cs16-client](entities/cs16-client.md) — rewrote CS1.6 client forks (thomaseichhorn Game Develop / Source; Velaron Xash3D FWGS cross-platform/mobile; preservation + RE)
 - [cs16-trigger-kvm](entities/cs16-trigger-kvm.md) — KVM/QEMU host-side CS1.6 triggerbot (guest memory read + input injection; cheat / game:cs1.6; gmh5225)
 - [CSHackCreator-2-Demo](entities/cshackcreator-2-demo.md) — no-code CS1.6 cheat generator (C/C++; OpenGL + Vulkan + rendering; user-input custom output; cheat / game:cs1.6; gmh5225)
+- [cs2-ai-security](entities/cs2-ai-security.md) — modular Counter-Strike 2 game security research suite evaluating offensive/defensive video-layer countermeasures (PGD blinding, hallucinated honeypots, imitation learning, and feature squeezing) against pixel-only vision-based aimbots. (game-hacking / anti-cheat / computer-vision; MicheleRuscigno)
 - [cs2-anticheat](entities/cs2-anticheat.md) — CS2 in-binary anticheat code documentation (danielkrupinski; June 2023 update; modding/debugging; explore anticheat:cs2)
 - [cs2-cheat](entities/cs2-cheat.md) — CS2 cheat samples: tiansongyu external ESP (SDL2 + ImGui; cs2-dumper) and gmh5225 internal (Source 2 SDK; ESP / aimbot / misc)
 - [cs2-cheat-base](entities/cs2-cheat-base.md) — CS2 internal cheat base framework (gmh5225; SDK structures, hooks, offsets, entity wrappers, rendering; [Internal])

@@ -81,6 +81,7 @@ sources:
   - wiki/sources/descriptions/nyxiereal__touchstone.md
   - wiki/sources/descriptions/NaySurGithub__Cairn.md
   - wiki/sources/descriptions/truly-tren__ml-anticheat.md
+  - wiki/sources/descriptions/MicheleRuscigno__cs2-ai-security.md
 updated: 2026-12-26
 confidence: high
 ---
@@ -111,6 +112,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **AI Anti-cheat for Osu!:** AI models that detect cheaters in rhythm games like osu! by analyzing replay files, utilizing Bi-LSTM models for high accuracy. (source: [[hyperastro-osuvendetta]])
 *   **Server-Side AI Anti-Cheat:** Running machine learning models (e.g., CNNs, boosted trees) on the server to analyze player trajectories, coordinates, and view angles from demo files or tick-by-tick network streams without a client-side agent. For example, [[tick64]] processes 64-tick CS2 gameplay recordings and performs ray-casting visibility checks to identify aimbots and wallhacks (source: wiki/sources/descriptions/28errors__tick64.md); and [[vac-pro]] is an offline CS2 demo triage and gunplay mechanics toolkit that evaluates Source 2 3D ray-capsule geometry, sub-tick USB HID mouse logs, and per-observer spotted masks through deep learning models like Syte-80M and AntiCheatPT_256 (source: wiki/sources/descriptions/linn0x__vac-pro.md); and [[pubg-cheater-detection]] is an end-to-end imbalanced binary classification pipeline and machine learning rule-based anomaly flagging system analyzing 4.45M PUBG match records to detect anomalous gameplay (source: wiki/sources/descriptions/lZXGl__pubg-cheater-detection.md).
 *   **Server-Side Heuristics and Telemetry Auditing:** Auditing game state and match statistics on the server side using custom metrics and rule-based evaluation. For example, [[epicgames-api]] is a provider-neutral Node.js reference mock API and interactive dashboard featuring customizable heuristic scoring algorithms that evaluate player match statistics—including action rates, hit ratios, and headshot accuracy—to compute suspicious activity scores and flag anomalous telemetry behaviors for manual review (source: wiki/sources/descriptions/pharos-off__EpicGames-API.md).
+*   **Adversarial Machine Learning Countermeasures:** Defensive and offensive research addressing the visual pipeline of pixel-only computer-vision cheats (like YOLOv8 aimbots). For example, the [[cs2-ai-security]] research suite simulates per-frame Projected Gradient Descent (PGD) blinding against neural network detectors and projects invisible target honeypots using Luminance BPDA+EoT, while evaluating defensive filters such as feature squeezing to mitigate these perturbations on the rendering plane (source: wiki/sources/descriptions/MicheleRuscigno__cs2-ai-security.md).
 
 ## Protection Techniques
 *   **Anti-Cheat Safe AI Tools**: Tools like HUDmind are designed to provide real-time AI assistance to players while remaining 100% passive and anti-cheat safe.
