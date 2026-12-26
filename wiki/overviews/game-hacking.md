@@ -52,7 +52,8 @@ sources:
   - wiki/sources/descriptions/Benyahya7__ai-cheat-engine.md
   - wiki/sources/descriptions/hypnotized1337__Cs2_Walkbot_Pasta.md
   - wiki/sources/descriptions/h1meji__SpongeCC.md
-updated: 2026-12-25
+  - wiki/sources/descriptions/17wss__Anti_cheat.md
+updated: 2026-12-26
 confidence: high
 ---
 
@@ -112,3 +113,4 @@ Comprehensive tutorials, structured curricula, and guides that teach game-hackin
 *   **JAGWAR RoadMap**: An interactive, offline desktop learning roadmap for game hacking, reverse engineering, and anti-cheat research. [[entities/jagwar-roadmap]] (source: wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md)
 *   **x64 Game Hacking Field Guide**: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. [[entities/x64-game-hacking-guide]] (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
 *   **Atari Hacking**: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. [[entities/atari-hacking]] (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
+*   **AntiCheat Lab**: An educational 3D FPS arena game (C++17/Raylib) designed as an interactive security lab to demonstrate classic game hacking vectors (memory modification, texture wallhacks, and DLL injection) and their corresponding Win32 anti-cheat defenses. [[anti-cheat-17wss]] (source: wiki/sources/descriptions/17wss__Anti_cheat.md)
