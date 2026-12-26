@@ -1117,6 +1117,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/iniGlowee/headless-asset-re [Documented methodology for headless game-asset reverse engineering without the original SDK—reference-first decode, render validation, and IP-safe workflows (no bundled game data).]
 - https://github.com/xshxdex98/OpenMCM2 [Native Motocross Madness 2 rebuild: Ghidra export/relink harness, retail section verification, and integrated OpenGL renderer]
 - https://github.com/pablocpas/OpenCMR2 [Native SDL3/Vulkan/Metal port of Colin McRae Rally 2.0 from the CMR2Decomp decompilation; cross-platform replacement of legacy DirectX APIs]
+- https://github.com/NL-Retro-Decomps/a2racer2 [Matching C++ byte-by-byte decompilation of A2 Racer II (Davilex, 1998) race program, with a C port to Linux and WebAssembly/browser.]
 - https://github.com/PipeKnight/drig-race-driver [Open-source Rust/Bevy/Vulkan reimplementation of Race Driver: GRID (2008) via game decompilation and preservation]
 - https://github.com/Yokimitsuro/khdays-port [Native PC port of Kingdom Hearts 358/2 Days, developed alongside the matching khdays-decomp Nintendo DS decompilation]
 - https://github.com/AngeloAscheri/mario-tennis-fever-recomp [Static recompilation of Mario Tennis Fever (Nintendo Switch 2) into a native PC program, showcasing advanced binary translation and reverse-engineering techniques]
@@ -4165,6 +4166,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/crackallergicaleinstein/HVHGOD-paid-cheat-free-forever- [Cracked CS2 internal with launcher, manual mapper, patched payload, and documented VAC-oriented build notes in-repo]
 - https://github.com/Leksa667/YOLOv8-Overlay-CS2 [YOLOv8 in CS2]
 - https://github.com/ccsimplyspolit/CS2-P2C-TEMPLATES [CS2 security-research P2C templates: VMProtect FVA reconstruction, kernel drivers, and user-mode injectors]
+- https://github.com/Northgreswell/cs2-external-cheat-2026 [Counter-Strike 2 external overlay cheat featuring ESP, skeleton rendering, aimbot/triggerbot, recoil control, bomb timer, stream-proof mode, and ready configs.]
   
 > Game:Assault Cube
 - https://github.com/gmh5225/external-esp-hack-assaultcube [GDI overlay]
@@ -5233,6 +5235,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/korpys667/FoxAC [An open-source AI-powered combat anti-cheat for Minecraft servers that analyzes mouse movements to detect killaura and aim assist.]
 - https://github.com/33dew/amber [A Minecraft Paper server replay plugin that records player movement, block updates, and inventory interactions to replay in a 3D browser viewer for detecting cheats such as x-ray, speed, and fly hacks]
 - https://github.com/Vedkoch/Need-Ac-x-Grim-x-FancyNpc [An open-source Paper server anti-cheat plugin integrating GrimAC movement predictions and FancyNpcs bait entities, featuring anti-ESP honeypots, combat and movement heuristics, and an in-game case management menu.]
+- https://github.com/truly-tren/ml-anticheat [Hybrid ML (ONNX Runtime / pure-Java ConvGRU) and deterministic physics anti-cheat for Minecraft (PaperMC & Fabric) off-thread, with heuristic trackers, honeypots, and anti-ESP.]
 - https://github.com/Amjad611/BadScoutWatcher [A BepInEx anti-cheat and player monitoring mod for PEAK, featuring movement validation, RPC shields, item-flood protection, and mod detection.]
 - https://github.com/superhelten/elytraguard [A Windows scheduled task to stop the Elytra anti-cheat service when a game is not running.]
 - https://github.com/mq1n/NoMercy
@@ -5639,6 +5642,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/irev1ak1n/mobile-anticheat-research [Android case study and Kotlin harness on detecting accessibility-injected auto-fire (synthetic touch flags, InputManager verification, and blocking strategies)]
 - https://github.com/rafalimma/ModelAnti-Cheat [DayZ server-side ML anti-cheat: mission telemetry logging, feature extraction, and RandomForest aimbot/movement anomaly detection]
 - https://github.com/aadityapokhriyal/ban-hammer [CS2 behavioural ML cheat detector using match stats (K/D, speed, accuracy penalties) with EDA notebooks, feature extraction, and trained sklearn/XGBoost models]
+- https://github.com/MicheleRuscigno/cs2-ai-security [Adversarial AI anti-cheat research suite for CS2 evaluating defensive and offensive techniques (PGD blinding, Luminance BPDA+EoT invisible honeypots, Pro Imitation Learning, and ONNX demo) against pixel-only vision aimbots.]
 
 > Detection:Hide
 - https://github.com/KANKOSHEV/Detect-HiddenThread-via-KPRCB
@@ -5807,6 +5811,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/AfanasievN/react-native-device-risk-signals [React Native device-intel TurboModule: root/jailbreak, emulator, Frida, and tamper signals without vendor backend]
 - https://github.com/Binuka97/cordova-plugin-rootguard [Cordova plugin detecting Android root (Magisk/KernelSU/APatch), Frida, and iOS jailbreak/Frida]
 - https://github.com/LSPosed/DirtySepolicy [Detect userspace su solutions via SELinux access checks from the App Zygote process]
+- https://github.com/olaspace285-netizen/bank-security-shield [Drop-in Android security shield detecting root, Zygisk, custom kernels, LSPosed, Frida, emulators, debuggable builds, and repackaging for APK/APKS/XAPK.]
 
 > Detection:Magisk
 - https://github.com/vvb2060/MagiskDetector
