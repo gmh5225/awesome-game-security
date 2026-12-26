@@ -510,4 +510,5 @@
 - 2026-12-26: Routine LLM wiki linting pass. Confirmed 100% alignment of index.md with 14 overviews, 73 concepts, and 5085 entities on disk with 0 missing or dead links. Spot-checked 411 wikilinks across all overview pages and found 0 broken references.
 - 2026-12-26: Completed LLM wiki linting checks. Verified 100% case-sensitive alignment of index.md against all 5172 files on disk under overviews (14 files), concepts (73 files), and entities (5085 files) with 0 missing or dead links. Inspected all 411 wikilinks on overview pages with 0 broken references found.
 - 2026-12-26: Completed comprehensive LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with all 5172 files on disk (14 overviews, 73 concepts, and 5085 entities) with zero missing or dead links. Checked all 411 wikilinks across all overview pages with 0 broken references.
+- 2026-12-26: Ingested description:USA-RedDragon/relift, created relift entity, updated static-runtime-evidence concept, emulation overview, and index.md.
 
