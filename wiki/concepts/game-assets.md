@@ -4,7 +4,7 @@ kind: concept
 topics: [game-development, graphics-api]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-09
+updated: 2026-12-26
 confidence: medium
 ---
 

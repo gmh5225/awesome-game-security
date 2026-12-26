@@ -14,7 +14,7 @@ sources:
   - wiki/sources/descriptions/mazen-elmetwaly__rusticle.md
   - wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md
   - wiki/sources/descriptions/Cheesedigg__one-click-trainer.md
-updated: 2026-12-23
+updated: 2026-12-26
 confidence: medium
 ---
 
