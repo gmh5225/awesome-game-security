@@ -1,3 +1,4 @@
+- 2026-12-26: Ingested description:Ale0sh/TheOutlastTrials-Reverse-Research, created the-outlast-trials-reverse-research entity, updated easy-anti-cheat concept and anti-cheat overview, and index.md.
 - 2026-12-26: Ingested description:plisskien/WHPX-Unpacker, created whpx-unpacker entity, updated vmprotect and dynamic-binary-instrumentation concepts, and index.md.
 - 2026-12-26: Ingested readme:categories, updated Cheat metrics (from 3440 to 3442) and Anti-Cheat metrics (from 1106 to 1107) across index.md, overviews (cheat, dma-attack, README-categories), and concepts (compiled-wiki, resource-selection) to align with the latest README category map.
 - 2026-12-25: Completed routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with all files on disk (14 overviews, 73 concepts, and 5070 entities). Checked and validated all 394 wikilinks on overview pages with zero broken references found.
