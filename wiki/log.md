@@ -482,4 +482,5 @@
 - 2026-12-26: Ingested description:nyxiereal/touchstone, created touchstone entity, updated anti-cheat overview, detector-operations concept, and index.md.
 - 2026-12-26: Ingested description:leonardo-ferioli/NUE-Engine, created nue-engine entity, updated static-runtime-evidence concept, emulation overview, and index.md.
 - 2026-12-26: Ingested description:argendo/rae, created rae entity, updated mobile-security overview, mobile-anti-cheat concept, and index.md.
+- 2026-12-26: Ingested description:NaySurGithub/Cairn, created cairn entity, updated anti-cheat overview, detector-operations concept, and index.md.
 
