@@ -1128,6 +1128,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/imjustadudegamer/Provenance-Elite-Force-II-decomp-Android-linux [Unofficial Android/Linux port of Star Trek: Voyager — Elite Force II (de-MOHAAd id Tech 3, GLES 3.2/Vulkan); no game data]
 - https://github.com/idontwannabe520/X-B-HD-android-port [An unofficial static recompilation port of X-Blades HD to 64-bit Android with x86-to-ARM lifting tools, regcache optimizations, and dxvk-native Vulkan patches.]
 - https://github.com/D4rkFl4sh/RBO-Rebuilt [Unofficial static recompilation of Ragnarok Battle Offline for Windows x86-64 in Rust with Codex assistance.]
+- https://github.com/rauwman/vector-evolved [Unofficial static recompilation and port of Geometry Wars: Retro Evolved 2 to Windows, Linux, and the Steam Deck, with a native Vulkan renderer, global leaderboard, friends, and replays.]
 - https://github.com/aspctt/scvk [Native Vulkan renderer DLL for SimCity 4 that replaces the legacy DirectX 7 path via the GZCOM plugin driver interface]
 - https://github.com/ling71671/open-reverselab [Agent-native RE lab with knowledge base, 100+ MCP tools, and APK/PE/game-cheating analysis workflows]
 - https://github.com/isneoz1/revelix [MCP, CLI, and web RE platform with bundled Ghidra decompiler (WASM), 135 tools, and multi-format binary analysis for agent-driven reversing]
