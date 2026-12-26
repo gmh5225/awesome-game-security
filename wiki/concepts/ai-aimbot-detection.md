@@ -77,7 +77,8 @@ sources:
   - wiki/sources/descriptions/linn0x__vac-pro.md
   - wiki/sources/descriptions/uzi4you1__Autochess.md
   - wiki/sources/descriptions/lZXGl__pubg-cheater-detection.md
-updated: 2026-12-24
+  - wiki/sources/descriptions/truly-tren__ml-anticheat.md
+updated: 2026-12-26
 confidence: medium
 ---
 
@@ -179,6 +180,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[oculus-ai]] — gobgolaxi Paper/Folia Java plugin; ProtocolLib + hosted OculusAI API; neural **PvP aim** and **end-crystal** combat models plus wall/hitbox rule checks; per-player suspicion buffers with separate alert/punishment thresholds; staff live monitoring, in-game config, punishment replay URLs, and dataset/NPC test tooling (source: wiki/sources/descriptions/gobgolaxi__OculusAI.md)
 - [[minecraft-anticheat-docs]] — aethelreborn structured Markdown primer on Minecraft server-side combat/reach analysis, heuristic and ML detection models, and latency compensation for Java Edition plugins (GrimAC/Vulcan/Matrix context; documentation-only Guide lane) (source: wiki/sources/descriptions/aethelreborn__minecraft-anticheat-docs.md)
 - [[mlanticheat]] — Minecraft Paper 1.21.4+ combat AC; per-server ensemble neural + logistic models + anomaly detection over combat rotations; operator labeling, Shadow Mode review, optional PacketEvents rotation tracking, automatic retraining (gravemaulr)
+- [[ml-anticheat]] — truly-tren hybrid ML (off-thread BehaviorConvGRU sequence classifier via ONNX Runtime / pure-Java fallback) and deterministic physics anti-cheat for PaperMC and Fabric Minecraft servers, combining specialized honeypots, heuristic mining trackers, and distance-gated Anti-ESP (source: wiki/sources/descriptions/truly-tren__ml-anticheat.md)
 - [[hyperastro-osuvendetta]] — AI anti-cheat for osu! analyzing replay files with Bi-LSTM models. (source: wiki/sources/descriptions/hyperastro__osuVendetta.md)
 - [[model-anti-cheat]] — DayZ server-side ML pipeline; mission-script per-second telemetry (position, view, weapon, raycast line-of-sight) + Python feature extraction + RandomForest aimbot/movement anomaly classifier (sample cheater sessions)
 - [[cs2-anti-cheat-ml-research]] — essensha CS2-framed notebooks on **synthetic** match telemetry: temporal validation, calibrated logistic/Isolation Forest baselines, NetworkX co-play coordination graphs, concept drift and skill-segment fairness metrics, and human-review capacity simulations—offline pipeline research, not live AC (source: wiki/sources/descriptions/essensha__cs2-anti-cheat-ml-research.md)
