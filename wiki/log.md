@@ -484,4 +484,5 @@
 - 2026-12-26: Ingested description:argendo/rae, created rae entity, updated mobile-security overview, mobile-anti-cheat concept, and index.md.
 - 2026-12-26: Ingested description:NaySurGithub/Cairn, created cairn entity, updated anti-cheat overview, detector-operations concept, and index.md.
 - 2026-12-26: Linted LLM wiki; verified index.md alignment against all files on disk under overviews (14 files), concepts (73 files), and entities (5080 files) with 0 missing or dead links; audited and verified all 404 wikilinks on overview pages with 0 broken references.
+- 2026-12-26: Linted LLM wiki; verified index.md against disk files (14 overviews, 73 concepts, 5080 entities) finding no missing or dead links; completed spot-check of overview wikilinks with zero broken references.
 
