@@ -527,3 +527,4 @@
 - 2026-12-27: Ingested description:mytechnotalent/kENGINE-Hacking, created kengine-hacking entity, updated reverse-engineering and game-hacking overviews, and index.md.
 - 2026-12-27: Completed routine LLM wiki linting pass. Verified 100% case-sensitive alignment of index.md with all 5177 files on disk (14 overviews, 73 concepts, and 5090 entities) with zero missing or dead links. Checked and verified all 418 wikilinks across all 14 overview pages with zero broken references.
 
+- 2026-12-27: Performed systematic LLM wiki linting. Verified 100% case-sensitive alignment of index.md with 5177 disk files (14 overviews, 73 concepts, and 5090 entities) with zero missing or dead links. Repaired broken and loose wikilinks across 11 overview pages to use proper directory prefixes, ensuring robust structure and zero broken references.
