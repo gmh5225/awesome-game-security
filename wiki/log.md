@@ -1,3 +1,4 @@
+- 2026-12-27: Ingested readme:categories source delta, updated DirectX (from 78 to 79) and Xbox (from 21 to 22) counts across index.md, compiled-wiki, and resource-selection concepts to synchronize with the latest README category map.
 - 2026-12-27: Completed routine LLM wiki lint check. Verified 100% case-sensitive alignment of index.md with all files on disk (14 overviews, 73 concepts, and 5094 entities). Checked and verified all 423 wikilinks across overview pages with 0 broken references.
 - 2026-12-27: Ingested description:youichi-uda/unity-mcp-pro-plugin, created unity-mcp-pro-plugin entity, updated game-engine and game-development overviews, and index.md.
 - 2026-12-27: Ingested readme:categories source delta, updated Cheat (3453), Anti-Cheat (1114), and Game Develop (226) metrics across index.md, overviews, and concepts.
