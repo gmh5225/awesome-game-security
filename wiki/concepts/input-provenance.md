@@ -17,7 +17,8 @@ sources:
   - wiki/sources/descriptions/KoJesko__PlasmaTrack-Dev.md
   - wiki/sources/descriptions/irev1ak1n__mobile-anticheat-research.md
   - wiki/sources/descriptions/buptanswer__LeftUsbGuard.md
-updated: 2026-12-15
+  - wiki/sources/descriptions/realkevonporter__sevyn-anticheat.md
+updated: 2026-12-27
 confidence: high
 ---
 
@@ -103,6 +104,8 @@ On Android, accessibility **`dispatchGesture`** injections produce **platform-sy
 
 Windows diagnostics utilities such as [[entities/left-usb-guard | LeftUsbGuard]] assess mouse polling rates and sub-tick interval metrics on local devices using standard **Foreground Raw Input** to keep telemetry collection entirely passive and avoid global Win32 hooks that trigger competitive game anti-cheat filters—label these hardware interval reports as **client-reported** diagnostics with high measurement precision but separate from in-game input interpretation. (source: wiki/sources/descriptions/buptanswer__LeftUsbGuard.md)
 
+Similarly, the open-source, non-kernel anti-cheat [[entities/sevyn-anticheat|Sevyn Anti-Cheat]] runs a deterministic fixed-point simulation using integer math on the server to re-simulate player actions, verifying client-reported inputs and generating SHA-256 hash-chained replay evidence to make cheating provably verifiable without a Ring 0 driver. (source: wiki/sources/descriptions/realkevonporter__sevyn-anticheat.md)
+
 ## Related
 
-[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[mobile-anticheat-research]] · [[entities/left-usb-guard]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[overviews/mobile-security]]
+[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[mobile-anticheat-research]] · [[entities/left-usb-guard]] · [[entities/sevyn-anticheat]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[overviews/mobile-security]]
