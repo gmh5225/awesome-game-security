@@ -240,6 +240,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/PatrikScully/OpenSpidey [Native Linux and Windows rebuild of Spider-Man (2000, PC), decompiled to C++ using SDL3 and OpenGL.]
 - https://github.com/OpenKH/OpenKh [Kingdom Hearts reverse-engineering libraries, tools, engine research, and modding documentation]
 - https://github.com/OpenGamePlus/OpenBF1942-Plus [Clean-room C++17 reimplementation of Battlefield 1942's Refractor 1 engine that loads retail game data, with documented format and AI reverse-engineering work]
+- https://github.com/Refilewski/ReDSF [Rust/Vulkan free-drive engine reimplementation for Driver: San Francisco (2011) that reads original game files, with documented formats and physics/rendering measured against the running game, plus a graphics mod for the original]
 - https://github.com/saschb2b/open-work-work [An open-source C-based reimplementation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne), reverse-engineered to run campaigns, skirmishes, and LAN play]
 - https://github.com/koosoli/PoseidonVK [Vulkan modernization fork of the Poseidon/CWR-CE engine (Arma: Cold War Assault)]
 - https://github.com/udinmoInc/WindEffects [C++23 Vulkan game engine with ECS, editor, and asset pipeline]
@@ -2630,6 +2631,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Eruditi/CE-MCP-Plugin [MCP for Cheat Engine]
 - https://github.com/TindalosKorone/dsh-cheatengine [DSH agent plugin bridging DeepSeek Harness to Cheat Engine via ce_* tools for memory scan, breakpoints, pointer analysis, and Lua/AA scripting]
 - https://github.com/Hello-DaTang/AI-Game-Trainer [Windows CE 7.x bridge with local HTTP/SQLite console to capture, persist, and toggle Cheat Engine table entries per game library]
+- https://github.com/tweak-for-me/impulse [Rust trainer launcher for single-player games that runs Wand (WeMod) trainers and drives the user's Cheat Engine install to toggle .CT tables, with hotkeys, overlay, maps, and phone remote on Windows and Linux/Proton (experimental)]
 
 > Injection:Windows
 - https://github.com/itaymigdal/awesome-injection [awesome injection]
