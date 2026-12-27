@@ -4,7 +4,7 @@ kind: entity
 topics: [emulation, reverse-engineering]
 sources:
   - wiki/sources/descriptions/rages4calm__BreathOfFire3PSXRecomp.md
-updated: 2026-12-25
+updated: 2026-12-27
 confidence: high
 ---
 
@@ -25,4 +25,4 @@ confidence: high
 
 ## Related
 
-[[thebozos-breath-of-fire-dragon-quarter-recomp]] · [[uprisingrecompiled]] · [[smg2-pc-recomp]] · [[overviews/emulation]] · [[overviews/reverse-engineering]]
+[[breathoffire4psxrecomp]] · [[thebozos-breath-of-fire-dragon-quarter-recomp]] · [[uprisingrecompiled]] · [[smg2-pc-recomp]] · [[overviews/emulation]] · [[overviews/reverse-engineering]]
