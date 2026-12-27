@@ -58,4 +58,4 @@ Before adding entries: check duplicates, fork relationships, and category placem
 
 ## Related
 
-[[compiled-wiki]] · [[repository-navigation]] · [[research-rigor]] · [[overviews/overview]] · [AGENTS](AGENTS.md)
+[[compiled-wiki]] · [[repository-navigation]] · [[research-rigor]] · [[overviews/overview]] · [AGENTS](../AGENTS.md)

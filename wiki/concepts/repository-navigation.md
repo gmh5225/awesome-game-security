@@ -58,4 +58,4 @@ Archiving, link repair, description generation, and wiki update programs live un
 
 ## Related
 
-[[resource-selection]] · [[compiled-wiki]] · [[research-rigor]] · [[overviews/overview]] · [AGENTS](AGENTS.md)
+[[resource-selection]] · [[compiled-wiki]] · [[research-rigor]] · [[overviews/overview]] · [AGENTS](../AGENTS.md)

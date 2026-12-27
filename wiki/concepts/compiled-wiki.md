@@ -51,4 +51,4 @@ For topical questions (DMA, EAC, Present hooks, HVCI, …): start at [[overviews
 
 ## Related
 
-[[overviews/overview]] · [[resource-selection]] · [[repository-navigation]] · [[research-rigor]] · [AGENTS](AGENTS.md)
+[[overviews/overview]] · [[resource-selection]] · [[repository-navigation]] · [[research-rigor]] · [AGENTS](../AGENTS.md)
