@@ -891,6 +891,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/mytechnotalent/embedded-hacking [Free embedded reverse-engineering course (RP2350/Pico 2) with GDB, Ghidra, OpenOCD, and hands-on firmware hacking labs]
 - https://github.com/mytechnotalent/MAC-Hacking [Free step-by-step macOS ARM64 reverse-engineering course covering C++ fundamentals, ARM64 assembly, LLDB, Ghidra, and game hacking]
 - https://github.com/mytechnotalent/Atari-Hacking [Free step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and byte patching]
+- https://github.com/mytechnotalent/kENGINE-Hacking [A comprehensive step-by-step course on reverse engineering a custom 3D dungeon shooter with a disassembler and debugger]
 - https://github.com/kotae4/intro-to-gamehacking
 - https://github.com/strimpel1/gh-remake [Structured game-hacking and reverse-engineering curriculum with Hebrew lesson site, English explainer videos, lab captures, and Cheat Engine workflows]
 - https://github.com/strimpel1/x64-game-hacking-guide [A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows]
