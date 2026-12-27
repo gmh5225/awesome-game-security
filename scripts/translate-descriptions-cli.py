@@ -112,14 +112,35 @@ def lang_path(owner: str, repo: str, code: str) -> Path:
     return description_lang_path(owner, repo, code)
 
 
+def _read_text(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _is_placeholder_text(text: str) -> bool:
+    """True for the one-line stubs agents used when a summary was missing."""
+    normalized = " ".join(text.strip().split()).lower()
+    return normalized in {
+        "no description available.",
+        "no archive available.",
+    }
+
+
+def _usable_summary(text: str) -> bool:
+    return bool(text.strip()) and not _is_placeholder_text(text)
+
+
 def has_en(owner: str, repo: str) -> bool:
-    path = en_path(owner, repo)
-    return path.is_file() and path.stat().st_size > 0
+    return _usable_summary(_read_text(en_path(owner, repo)))
 
 
 def needs_lang(owner: str, repo: str, code: str) -> bool:
-    path = lang_path(owner, repo, code)
-    return not (path.is_file() and path.stat().st_size > 0)
+    # A placeholder English source has nothing to translate. A placeholder
+    # translation does not count as done when the English summary is real.
+    if not _usable_summary(_read_text(en_path(owner, repo))):
+        return False
+    return not _usable_summary(_read_text(lang_path(owner, repo, code)))
 
 
 def list_repos_with_en() -> list[tuple[str, str]]:
@@ -239,8 +260,9 @@ Follow these steps exactly:
    - Do NOT wrap the text in quotes
    - Keep well-known product/tool names (e.g. Unreal Engine, IDA, DirectX)
      in their common local form or original English when that is natural
-5. If the source is missing or empty, write a single line to each target:
-   No description available.
+5. If the source is missing, empty, or only the line "No description available."
+   or "No archive available.", do not write any target file and do not print Done.
+   Never write "No description available." when the source has a real summary.
 6. BEFORE printing Done, verify on disk (run a shell check), e.g.:
    {verify_cmd}
    If any test fails, write/fix the missing files — do NOT print Done yet.
@@ -312,11 +334,12 @@ def discard_non_translations(keep: list[Path]) -> None:
             continue
         if TRANSLATION_KEEP_RE.match(rel):
             # Revert other repos' translation edits; keep only this commit batch.
-            # A kept path must still be a non-empty file. If the agent deleted
-            # one, put the HEAD blob back instead of committing the deletion.
-            if rel not in keep_set or _missing_or_empty(rel):
-                if rel in keep_set and _head_blob_exists(rel):
-                    print(f"  [GIT] restore deleted translation {rel}")
+            # A kept path must still be a non-empty real translation. If the
+            # agent deleted one, or replaced it with a placeholder while English
+            # exists, put the HEAD blob back instead of committing that loss.
+            if rel not in keep_set or not _keepable_translation(rel):
+                if rel in keep_set and _head_translation_usable(rel):
+                    print(f"  [GIT] restore translation {rel}")
                     _git("checkout", "HEAD", "--", rel, check=False)
                 else:
                     _discard_path(rel)
@@ -341,13 +364,50 @@ def _missing_or_empty(rel: str) -> bool:
     return not path.is_file() or path.stat().st_size == 0
 
 
+def _en_rel_for(rel: str) -> str:
+    return rel.rsplit("/", 1)[0] + "/description_en.txt"
+
+
+def _head_text(rel: str) -> str:
+    shown = _git("show", f"HEAD:{rel}", check=False)
+    if shown.returncode != 0:
+        return ""
+    return shown.stdout.decode(errors="replace")
+
+
+def _blocked_placeholder(rel: str) -> bool:
+    """Placeholder translation while a real English summary exists."""
+    if not _is_placeholder_text(_read_text(ROOT_DIR / rel)):
+        return False
+    return _usable_summary(_read_text(ROOT_DIR / _en_rel_for(rel)))
+
+
+def _keepable_translation(rel: str) -> bool:
+    return not _missing_or_empty(rel) and not _blocked_placeholder(rel)
+
+
+def _head_translation_usable(rel: str) -> bool:
+    if not _head_blob_exists(rel):
+        return False
+    return _usable_summary(_head_text(rel))
+
+
 def _rels_without_deletions(rels: list[str]) -> list[str]:
-    """Never stage a deletion or an emptied file over an existing blob."""
+    """Never stage a deletion, an emptied file, or a placeholder over a real summary."""
     safe: list[str] = []
     for rel in rels:
         if _head_blob_exists(rel) and _missing_or_empty(rel):
             print(f"  [GIT] refuse delete {rel} — restoring HEAD copy")
             _git("checkout", "HEAD", "--", rel, check=False)
+            continue
+        if _blocked_placeholder(rel):
+            if _head_translation_usable(rel):
+                print(f"  [GIT] refuse placeholder {rel} — restoring HEAD copy")
+                _git("checkout", "HEAD", "--", rel, check=False)
+            else:
+                print(f"  [GIT] refuse placeholder {rel}")
+                if not _head_blob_exists(rel):
+                    (ROOT_DIR / rel).unlink(missing_ok=True)
             continue
         safe.append(rel)
     return safe
@@ -495,7 +555,8 @@ def collect_results(
     bad: list[str] = []
     for code in langs:
         path = lang_path(owner, repo, code)
-        if path.is_file() and path.stat().st_size > 0:
+        text = _read_text(path)
+        if path.is_file() and path.stat().st_size > 0 and not _is_placeholder_text(text):
             # --force must actually rewrite; stale pre-existing files are failure.
             if force and code in before_hashes and _file_sha256(path) == before_hashes[code]:
                 print(
@@ -507,7 +568,12 @@ def collect_results(
                 ok.append(code)
         else:
             bad.append(code)
-            if path.is_file() and path.stat().st_size == 0:
+            if _is_placeholder_text(text):
+                print(
+                    f"  FAILED {code}: placeholder is not a translation "
+                    f"({path.relative_to(ROOT_DIR)})"
+                )
+            elif path.is_file() and path.stat().st_size == 0:
                 path.unlink()
                 print(f"  removed empty stub {path.relative_to(ROOT_DIR)}")
     return ok, bad

@@ -85,11 +85,41 @@ def slugs_from_env(var_name: str) -> list[str]:
     return [tok for tok in raw.replace("\n", " ").split(" ") if tok]
 
 
+def _read_text(path: Path) -> str:
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _is_placeholder_text(text: str) -> bool:
+    normalized = " ".join(text.strip().split()).lower()
+    return normalized in {
+        "no description available.",
+        "no archive available.",
+    }
+
+
+def _archive_has_project_content(owner: str, repo: str) -> bool:
+    """True when the archive prefix actually contains a project, not an empty capture."""
+    path = archive_path(owner, repo)
+    if not path.is_file():
+        return False
+    if path.stat().st_size >= 1024:
+        return True
+    head = _read_text(path)[:4000]
+    return "README.md" in head and "├──" in head
+
+
 def needs_description(owner: str, repo: str) -> bool:
-    # Treat missing OR empty files as needing work (failed runs may leave 0-byte stubs).
+    # Treat missing, empty, or placeholder files as needing work when the archive
+    # has a project. An empty capture may keep "No archive available."
     owner, repo = normalize_repo_slug(owner, repo)
     path = description_en_path(owner, repo)
-    return not (path.is_file() and path.stat().st_size > 0)
+    if not path.is_file() or path.stat().st_size == 0:
+        return True
+    if _is_placeholder_text(_read_text(path)) and _archive_has_project_content(owner, repo):
+        return True
+    return False
 
 
 def archive_exists(owner: str, repo: str) -> bool:
@@ -143,8 +173,10 @@ Follow these steps exactly:
    - First sentence: what the project is / does
    - Remaining sentences: key features, technologies, and primary use case
    - Do NOT include the repo URL or owner/repo slug in the text
-5. If the archive is missing or empty after the read, write a single line:
-   No archive available.
+5. Write a single line "No archive available." only when the archive file is
+   missing, empty, or its prefix has no README and no source files. If a README
+   or source files are present, summarize them. Never replace an existing real
+   summary with that placeholder line.
 
 Hard constraints:
 - ONLY modify/create {output_rel}
@@ -214,13 +246,42 @@ def _missing_or_empty(rel: str) -> bool:
     return not path.is_file() or path.stat().st_size == 0
 
 
+def _head_text(rel: str) -> str:
+    shown = _git("show", f"HEAD:{rel}", check=False)
+    if shown.returncode != 0:
+        return ""
+    return shown.stdout.decode(errors="replace")
+
+
+def _placeholder_over_real_archive(rel: str) -> bool:
+    """Reject 'No archive available.' when the local archive has a project."""
+    if not rel.endswith("/description_en.txt"):
+        return False
+    if not _is_placeholder_text(_read_text(ROOT_DIR / rel)):
+        return False
+    parts = rel.split("/")
+    if len(parts) != 4 or parts[0] != "description":
+        return False
+    return _archive_has_project_content(parts[1], parts[2])
+
+
 def _rels_without_deletions(rels: list[str]) -> list[str]:
-    """Never stage a deletion or an emptied file over an existing blob."""
+    """Never stage a deletion, an emptied file, or a placeholder over a real archive."""
     safe: list[str] = []
     for rel in rels:
         if _head_blob_exists(rel) and _missing_or_empty(rel):
             print(f"  [GIT] refuse delete {rel} — restoring HEAD copy")
             _git("checkout", "HEAD", "--", rel, check=False)
+            continue
+        if _placeholder_over_real_archive(rel):
+            head = _head_text(rel)
+            if head.strip() and not _is_placeholder_text(head):
+                print(f"  [GIT] refuse placeholder {rel} — restoring HEAD copy")
+                _git("checkout", "HEAD", "--", rel, check=False)
+            else:
+                print(f"  [GIT] refuse placeholder {rel}")
+                if not _head_blob_exists(rel):
+                    (ROOT_DIR / rel).unlink(missing_ok=True)
             continue
         safe.append(rel)
     return safe
@@ -486,7 +547,14 @@ def main() -> None:
             ok += 1
             continue
         # Prefer the artifact: agent may write the file then exit non-zero.
-        if out.is_file() and out.stat().st_size > 0:
+        if (
+            out.is_file()
+            and out.stat().st_size > 0
+            and not (
+                _is_placeholder_text(_read_text(out))
+                and _archive_has_project_content(owner, repo)
+            )
+        ):
             print(f"  wrote {out.relative_to(ROOT_DIR)} ({out.stat().st_size} bytes)")
             if code != 0:
                 print(f"  note: agent exit={code}, but description file is present — counting as ok")
@@ -500,7 +568,17 @@ def main() -> None:
                 if repos_since_commit >= args.commit_every:
                     flush_commits()
         else:
-            print(f"  FAILED (exit={code}, exists={out.is_file()})")
+            if (
+                out.is_file()
+                and _is_placeholder_text(_read_text(out))
+                and _archive_has_project_content(owner, repo)
+            ):
+                print(
+                    "  FAILED placeholder despite archive content "
+                    f"({out.relative_to(ROOT_DIR)})"
+                )
+            else:
+                print(f"  FAILED (exit={code}, exists={out.is_file()})")
             # Remove empty stubs so the next run still sees this repo as missing.
             if out.is_file() and out.stat().st_size == 0:
                 out.unlink()

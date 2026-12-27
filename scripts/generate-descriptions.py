@@ -110,6 +110,8 @@ For EACH repository listed below, follow these steps exactly:
 
 5. If the archive URL returns a 404 or the file is empty, write a single line:
       No archive available.
+   If the archive contains a README or source files, write the real summary
+   instead. Never replace an existing real summary with that placeholder line.
 
 Repositories to process:
 {repo_list}
