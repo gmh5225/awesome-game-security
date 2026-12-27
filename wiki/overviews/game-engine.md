@@ -26,6 +26,7 @@ sources:
   - wiki/sources/descriptions/kirklandsig__halo2-decompiled.md
   - wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md
   - wiki/sources/descriptions/youichi-uda__unity-mcp-pro-plugin.md
+  - wiki/sources/descriptions/Refilewski__ReDSF.md
 updated: 2026-12-27
 confidence: high
 ---
@@ -58,6 +59,7 @@ Popular game engines include:
 *   **PlayStation 2 Decompilation and Source Porting:** Native cross-platform source ports built on classic console decompilations, such as [[entities/aura|Aura]] (denoflionsx), a modern C++20 port of the four classic PlayStation 2 games in the *.hack* IMOQ series (Infection, Mutation, Outbreak, and Quarantine) built on top of the clean-room `IMOQ_Decomp` decompilation project, utilizing Vulkan for rendering and integrating a Lua API for custom player models and user interface mods (source: wiki/sources/descriptions/denoflionsx__Aura.md).
 *   **Original Xbox Decompilation and Porting:** Native cross-platform ports constructed from classic Xbox game decompilations, such as [[entities/halo2-decompiled|halo2-decompiled]] (kirklandsig/halo2-decompiled; a complete, byte-for-byte decompilation of the retail 2004 release of Halo 2 for the original Xbox in C/C++, including full decompilation of the game engine and integrated Havok physics library, alongside a native cross-platform Vulkan port running on Windows, macOS, Linux, and Android without emulation) (source: wiki/sources/descriptions/kirklandsig__halo2-decompiled.md).
 *   **PC Decompilation and Porting:** Native cross-platform reconstructions of classic PC games built from decompilation, such as [[entities/openspidey|OpenSpidey]] (PatrikScully), an open-source decompilation of the 2000 PC version of *Spider-Man* rebuilt in C++ using SDL3 and OpenGL, supporting widescreen, high resolution, mouse look, and bug fixes while maintaining compatibility with the original game's assets (source: wiki/sources/descriptions/PatrikScully__OpenSpidey.md), and [[entities/a2racer2|a2racer2]] (NL-Retro-Decomps), a byte-matching C++ decompilation of the 1998 classic *A2 Racer II* race program, accompanied by a modern standalone C port using SDL2, OpenGL, and WebAssembly (source: wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md).
+*   **Measured Engine Reimplementation:** New engines that load the original game's files and are checked against the running game, such as [[entities/redsf|ReDSF]] (Refilewski), a Rust and Vulkan 1.3 free-drive engine for *Driver: San Francisco* (2011) covering the whole city, all 150 cars, traffic, and damage, but no missions or story; its tooling records forces from the original game and compares images and driving with it (source: wiki/sources/descriptions/Refilewski__ReDSF.md).
 *   [[entities/nitricaciddev-omega-vi|nitricaciddev-omega-vi]] is a game utility focusing on graphics enhancement and performance optimization, featuring a custom launcher and techniques like ray tracing, shader translation, frame generation, DLSS, and FSR.
 
 ## Game Engine Plugins and Subcategories
