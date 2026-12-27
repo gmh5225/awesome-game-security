@@ -37,7 +37,7 @@ sources:
   - wiki/sources/descriptions/rauwman__vector-evolved.md
   - wiki/sources/descriptions/leonardo-ferioli__NUE-Engine.md
   - wiki/sources/descriptions/USA-RedDragon__relift.md
-updated: 2026-12-26
+updated: 2026-12-27
 confidence: medium
 ---
 

@@ -50,7 +50,7 @@ sources:
   - wiki/sources/descriptions/ndtn3010__frida-mobile-triage.md
   - wiki/sources/descriptions/argendo__rae.md
   - wiki/sources/descriptions/olaspace285-netizen__bank-security-shield.md
-updated: 2026-12-26
+updated: 2026-12-27
 confidence: high
 ---
 

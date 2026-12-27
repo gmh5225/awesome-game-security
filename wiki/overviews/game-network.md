@@ -13,7 +13,7 @@ sources:
   - wiki/sources/descriptions/trapcat-net__trapcat.md
   - wiki/sources/descriptions/Henauxg__bevy_quinnet.md
   - wiki/sources/descriptions/drakestapleton__omega-lockstep.md
-updated: 2026-12-26
+updated: 2026-12-27
 confidence: medium
 ---
 
