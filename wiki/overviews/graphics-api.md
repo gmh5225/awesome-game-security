@@ -26,6 +26,7 @@ sources:
   - wiki/sources/descriptions/nixoslinuxb__rusthud.md
   - wiki/sources/descriptions/baldurk__renderdoc.md
   - wiki/sources/descriptions/Refilewski__ReDSF.md
+  - wiki/sources/descriptions/luciaengine__lucia-engine.md
 updated: 2026-12-27
 confidence: high
 ---
@@ -56,6 +57,7 @@ The process of generating an image from a model, often involving stages like geo
 *   `sultim-t/xash-rt` [Xash3D FWGS with a real-time path tracing]
 *   `crosire/reshade` [A generic post-processing injector for games and video software]
 *   `harukumo/HorizonEngine` [3D rendering engine]
+*   [[entities/lucia-engine|Lucia Engine]] [C++ engine with a configurable Forward+ render graph and RenderDoc/Nsight Graphics capture hooks] (source: wiki/sources/descriptions/luciaengine__lucia-engine.md)
 
 ## 3D Graphics
 Techniques and algorithms for creating and manipulating three-dimensional images. This area is central to game visuals and a common target for modifications that alter the visual output or provide information not intended for the player (e.g., wireframe modes, rendering hidden objects). Sample links include:
