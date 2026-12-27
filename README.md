@@ -6258,6 +6258,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/3bdull4h2008/mcla-pc [Native D3D12 renderer rebuild for Midnight Club: LA via Xbox 360 PPC static recompilation, Xenos shader translation, and PSO cache]
 - https://github.com/andeecollard/jsrf-recomp [WIP static recompilation of Jet Set Radio Future (Xbox XBE) to native macOS, built on sp00nznet/xboxrecomp]
 - https://github.com/digitalpigskin/college-football-2004 [Native PC static recompilation of NCAA Football 2004 (original Xbox) translating x86 code to C++ and running against XboxXBERecomp runtime with a Vulkan renderer.]
+- https://github.com/dalves408/hunter-redeemer-recomp [Unofficial native port of the Xbox game Hunter: The Reckoning - Redeemer for Windows, Linux, Steam Deck and Android via static recompilation.]
 - https://github.com/wivi514/Dead_Rising_2_Case_Zero_Xenon_Recomp [Native Windows/Linux port of Dead Rising 2: Case Zero (XBLA) via Xbox 360 PPC static recompilation (XenonRecomp), Vulkan renderer, and XMA audio]
 - https://github.com/megarohas/nhl-legacy-remaster [NHL Legacy Edition (Xbox 360) native PC port via ReXGlue static recompilation, plus roster/uniform mod tooling and docs (no game assets)]
 - https://github.com/nefariousjosiah/WWE-SVR2009-RECOMP [Native Windows/Linux/Steam Deck port of WWE SmackDown vs. Raw 2009 (Xbox 360) via static recompilation with D3D12/Vulkan renderers; BYO disc image, no game assets in repo]
