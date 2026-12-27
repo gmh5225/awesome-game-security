@@ -546,3 +546,4 @@
 - 2026-12-27: Ingested description:dalves408/hunter-redeemer-recomp, created hunter-redeemer-recomp entity, updated emulation overview, xbox concept, and index.md.
 - 2026-12-27: Completed routine LLM wiki linting pass. Verified 100% case-sensitive alignment of index.md with all 5182 files on disk (14 overviews, 73 concepts, and 5095 entities) with zero missing or dead links. Checked and verified all 424 wikilinks across all 14 overview pages with zero broken references.
 - 2026-12-27: Ingested description:baldurk/renderdoc, created renderdoc entity, updated graphics-api overview, frame-observation-boundary concept, and index.md.
+- 2026-12-27: Completed routine LLM wiki linting pass. Verified 100% case-sensitive alignment of index.md with all 5183 files on disk (14 overviews, 73 concepts, and 5096 entities) with zero missing or dead links. Checked and verified all 425 wikilinks across all 14 overview pages with zero broken references.
