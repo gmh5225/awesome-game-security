@@ -6,7 +6,8 @@ sources:
   - wiki/sources/skills/graphics-api.md
   - wiki/sources/descriptions/Nn1ff__crosshair-z.md
   - wiki/sources/descriptions/mazen-elmetwaly__rusticle.md
-updated: 2026-12-19
+  - wiki/sources/descriptions/baldurk__renderdoc.md
+updated: 2026-12-27
 confidence: high
 ---
 
@@ -48,11 +49,11 @@ Classify claims by required capability before attribution:
 
 | Class | Example | Evidence focus |
 |-------|---------|----------------|
-| In-process graphics change | Present hook, draw-call chams, shader inject | Module provenance, vtable/state integrity, frame debugger |
+| In-process graphics change | Present hook, draw-call chams, shader inject | Module provenance, vtable/state integrity, frame debugger (e.g., [[entities/renderdoc | RenderDoc]]) |
 | Separate-process overlay | Layered HWND, DWM draw, Steam/NVIDIA hijack | Window affinity, composition surface, ETW/GDI signals |
 | Frame access for analysis | OBS Game Capture, DDA, AC screenshot | Active capture API, inject footprint, readback bandwidth |
 
-Include **counterexamples**: legitimate streaming (OBS), accessibility overlays, vendor tools (GeForce Experience, Steam), debug visualization, post-processing injectors such as [[reshade]], and crosshair-only external HWND tools such as [[crosshair-z]] or [[entities/rusticle | Rusticle]] (no game inject; separate topmost window—classify under separate-process overlay, not Present-hook attribution). (source: wiki/sources/descriptions/Nn1ff__crosshair-z.md, wiki/sources/descriptions/mazen-elmetwaly__rusticle.md)
+Include **counterexamples**: legitimate streaming (OBS), accessibility overlays, vendor tools (GeForce Experience, Steam), debug visualization and deep frame-analysis tools like [[entities/renderdoc | RenderDoc]] (source: wiki/sources/descriptions/baldurk__renderdoc.md), post-processing injectors such as [[reshade]], and crosshair-only external HWND tools such as [[crosshair-z]] or [[entities/rusticle | Rusticle]] (no game inject; separate topmost window—classify under separate-process overlay, not Present-hook attribution). (source: wiki/sources/descriptions/Nn1ff__crosshair-z.md, wiki/sources/descriptions/mazen-elmetwaly__rusticle.md)
 
 ## Capture vs enforcement
 
@@ -64,4 +65,4 @@ For owned applications or lab repros, document: API, OS/driver build, windowed v
 
 ## Related
 
-[[present-hook]] · [[draw-call-hook]] · [[anti-screenshot-capture]] · [[obs-game-capture]] · [[world-to-screen]] · [[crosshair-z]] · [[cheat-attack-surface]] · [[research-rigor]] · [[overviews/graphics-api]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
+[[entities/renderdoc]] · [[present-hook]] · [[draw-call-hook]] · [[anti-screenshot-capture]] · [[obs-game-capture]] · [[world-to-screen]] · [[crosshair-z]] · [[cheat-attack-surface]] · [[research-rigor]] · [[overviews/graphics-api]] · [[overviews/game-hacking]] · [[overviews/anti-cheat]]
