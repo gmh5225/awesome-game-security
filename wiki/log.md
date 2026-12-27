@@ -535,3 +535,4 @@
 - 2026-12-27: Completed routine LLM wiki linting checks. Verified 100% case-sensitive alignment of index.md with all 5177 files on disk under overviews (14 files), concepts (73 files), and entities (5090 files) with 0 missing or dead target links. Audited all 418 cross-linked wikilinks across all 14 overview pages with zero broken references.
 - 2026-12-27: Ingested description:realkevonporter/sevyn-anticheat, created sevyn-anticheat entity, updated input-provenance concept, anti-cheat overview, and index.md.
 - 2026-12-27: Ingested description:ShintoKosei/macos-cross-action, created macos-cross-action entity, updated game-ci concept, game-development overview, and index.md.
+- 2026-12-27: Ingested description:898l/Nukkit-MOT-Remove-anti-cheat, created nukkit-mot-remove-anti-cheat entity, updated anti-cheat overview, detector-operations concept, and index.md.
