@@ -48,6 +48,7 @@ sources:
   - wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md
   - wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md
   - wiki/sources/descriptions/itay2405__PCEngine.md
+  - wiki/sources/descriptions/overkazaf__nexus-re-os.md
 updated: 2026-12-27
 confidence: medium
 ---
@@ -71,6 +72,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/vmprotect-dumper]]: An automated live-memory dumper and PE repair tool designed to reconstruct VMProtect-protected binaries (EXE/DLL) via thread context OEP discovery, rolling executable region tracking, and automated IAT rebuilding. (source: wiki/sources/descriptions/nelj14__vmprotect-dumper.md, wiki/sources/descriptions/whoamicrash__VMProtectDumper.md)
     *   [[entities/driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
     *   [[entities/umbru|UmBru]]: An open-source Portable Executable (PE) protection toolkit and loader compatible with VMProtect and Themida, providing advanced runtime decryption, PEB export hash import reconstruction, memory integrity checks, and lazy VEH/PAGE_GUARD decryption. (source: wiki/sources/descriptions/1stheend__UmBru.md)
+    *   [[entities/nexus-re-os|NEXUS-RE OS]]: A bootable bare-metal analysis OS for QEMU aimed at protected binaries that defeat user-mode tools, combining x86-64/ARM64/RISC-V pseudo-C decompilation and constraint solving with Ring-0 debug-register hooks, self-modifying code capture, and packed Android `.so` rebuilding. (source: wiki/sources/descriptions/overkazaf__nexus-re-os.md)
 *   **Static Parsers and Binary Analysis:**
     *   [[entities/unaot]]: A static parser and reverse-engineering tool for WAMR (WebAssembly Micro Runtime) `.aot` containers. It recovers symbols, relocations, and function boundaries, and provides a Ghidra loader. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
     *   [[entities/xref]]: An ultra-fast, zero-index binary analysis and reverse engineering tool written in pure Rust, supporting ELF, Mach-O, PE, .NET, and Unity IL2CPP across multiple architectures with parallel query capabilities on multi-core CPUs. (source: wiki/sources/descriptions/alex09x__xref.md)

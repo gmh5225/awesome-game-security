@@ -16,7 +16,8 @@ sources:
   - wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md
   - wiki/sources/descriptions/zer0condition__ReverseKit.md
   - wiki/sources/descriptions/plisskien__WHPX-Unpacker.md
-updated: 2026-12-26
+  - wiki/sources/descriptions/overkazaf__nexus-re-os.md
+updated: 2026-12-27
 confidence: high
 ---
 
@@ -83,6 +84,10 @@ WHP trap libraries such as [[vmtrace]] (host-backed guest memory, page traps, VM
 
 Hardware-assisted VMProtect and Themida unpackers such as [[whpx-unpacker]] use lightweight hypervisor VMs under WHPX to bypass anti-virtualization/debugging and safely dump decrypted memory images once they reach their original entry point (OEP). (source: wiki/sources/descriptions/plisskien__WHPX-Unpacker.md)
 
+## Bare-metal analysis OS
+
+[[nexus-re-os]] moves instrumentation below user mode by booting its own analysis OS under QEMU. Its Ring-0 engines place Frida-style hooks through hardware debug registers without modifying code, virtualize RDTSC timing, and capture multi-stage self-modifying code. Android native libraries run against emulated JNI, ARM64 system calls, and ProcFS, so the evidence limits above still apply: a trace describes the modeled environment, not a physical device. (source: wiki/sources/descriptions/overkazaf__nexus-re-os.md)
+
 ## Related
 
-[[static-runtime-evidence]] · [[binary-evidence]] · [[e9patch]] · [[frida]] · [[adbi]] · [[tinyinst]] · [[drmemory]] · [[river]] · [[mambo]] · [[covcane]] · [[cpp-veh-dbi]] · [[w1tn3ss]] · [[pyda]] · [[panda]] · [[glacierw-mba]] · [[vmtrace]] · [[winvisor]] · [[hyper-rev]] · [[ripr]] · [[obsidian-reverse-engineering]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[whpx-unpacker]]
+[[static-runtime-evidence]] · [[binary-evidence]] · [[e9patch]] · [[frida]] · [[adbi]] · [[tinyinst]] · [[drmemory]] · [[river]] · [[mambo]] · [[covcane]] · [[cpp-veh-dbi]] · [[w1tn3ss]] · [[pyda]] · [[panda]] · [[glacierw-mba]] · [[vmtrace]] · [[winvisor]] · [[hyper-rev]] · [[ripr]] · [[obsidian-reverse-engineering]] · [[overviews/reverse-engineering]] · [[overviews/game-hacking]] · [[whpx-unpacker]] · [[nexus-re-os]]
