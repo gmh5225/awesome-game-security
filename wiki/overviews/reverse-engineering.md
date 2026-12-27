@@ -17,6 +17,7 @@ sources:
   - wiki/sources/descriptions/SanHsien__ai-reverse-engineering-toolkit.md
   - wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md
   - wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md
+  - wiki/sources/descriptions/mytechnotalent__kENGINE-Hacking.md
   - wiki/sources/descriptions/lab313ru__ida_leftovers.md
   - wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md
   - wiki/sources/descriptions/idontwannabe520__X-B-HD-android-port.md
@@ -47,7 +48,7 @@ sources:
   - wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md
   - wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md
   - wiki/sources/descriptions/itay2405__PCEngine.md
-updated: 2026-12-26
+updated: 2026-12-27
 confidence: medium
 ---
 # Reverse Engineering
@@ -88,6 +89,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/atari-hacking|Atari Hacking]]: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
 *   **macOS / ARM64 Analysis and Reverse Engineering Courses:**
     *   [[mac-hacking]]: A hands-on guide and interactive course focused on reverse engineering compiled C and C++ programs on macOS Apple Silicon ARM64 architecture, covering ARM64 registers, Mach-O binary formats, Clang, Ghidra, and LLDB dynamic/static patching. (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
+    *   [[entities/kengine-hacking|kENGINE-Hacking]]: A defensive educational course and book focused on reverse engineering a custom first-person shooter game with Ghidra, lldb, and gdb, covering arm64 assembly, Mach-O binary layouts, branch patching, and custom save/demo file formats. (source: wiki/sources/descriptions/mytechnotalent__kENGINE-Hacking.md)
 *   **Anti-Reversing and Anti-Tampering Toolkits:**
     *   [[entities/anti-reverse-shield|anti-reverse-shield]]: A cross-platform, defense-in-depth anti-reversing and anti-tampering toolkit providing native C/C++ detectors for anti-debugging, Frida detection, inline-hook identification, timing anomalies, dynamic library injection, and integrity checks. (source: wiki/sources/descriptions/jongsu-king__anti-reverse-shield.md)
 
