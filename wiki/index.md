@@ -4715,6 +4715,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [Lore](entities/lore.md) — Epic Games open-source Rust VCS for games (content-addressed chunk storage, sparse workspaces, tamper-evident history, large binary assets; cloud-native backends; UEFN; Game CI)
 - [Unity202x-eXternalrEsolve](entities/unity202x-externalresolve.md) — header-only C++17 Unity 2020–2023 external runtime introspection (Mono/IL2CPP GOM scan, IL2CPP metadata, W2S, DumpSDK)
 - [unity-mcp](entities/unity-mcp.md) — MCP server for Unity (justinpbarnett + wondeks; Game Develop / MCP workflow)
+- [unity-mcp-pro-plugin](entities/unity-mcp-pro-plugin.md) — Model Context Protocol (MCP) editor plugin exposing 276 AI tools across 52 categories with compile-time code validation (youichi-uda; Game Develop / MCP workflow)
 - [unity-runtime-analysis-agent](entities/unity-runtime-analysis-agent.md) — BepInEx Unity Mono runtime introspection/instrumentation plugin (local pipes/TCP to UnityLudometryMCP; read-only default; RectangleEquals; Cheat / BepInEx)
 - [unity-skills](entities/unity-skills.md) — Unity Editor AI automation skills plugin (animator/audio/camera/materials/NavMesh/physics/rendering/shaders/terrain/UI; batch executor; Game Develop / AI Agents)
 - [Unity Markdown Viewer](entities/unity-markdown-viewer.md) — zero-setup Unity Editor markdown viewer (Plugins:Unity)

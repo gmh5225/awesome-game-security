@@ -1,3 +1,4 @@
+- 2026-12-27: Ingested description:youichi-uda/unity-mcp-pro-plugin, created unity-mcp-pro-plugin entity, updated game-engine and game-development overviews, and index.md.
 - 2026-12-27: Ingested readme:categories source delta, updated Cheat (3453), Anti-Cheat (1114), and Game Develop (226) metrics across index.md, overviews, and concepts.
 - 2026-12-27: Completed routine LLM wiki linting and integrity pass. Verified 100% case-sensitive alignment of index.md with 14 overviews, 73 concepts, and 5090 entities on disk with 0 missing or dead links. Checked and validated all wikilinks across all 14 overview pages with zero broken references.
 - 2026-12-27: Completed routine LLM wiki lint pass. Verified 100% case-sensitive alignment of index.md with all files on disk under overviews (14 files), concepts (73 files), and entities (5090 files). Audited and validated all wikilinks across overview pages, confirming zero broken references.
