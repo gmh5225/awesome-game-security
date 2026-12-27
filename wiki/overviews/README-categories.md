@@ -10,6 +10,8 @@ confidence: high
 
 This page lists the top-level categories extracted from the `README.md` file, which organize the `awesome-game-security` project.
 
+The projection header counts 41 `##` headings. Four are navigation sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`), leaving the 37 resource categories below. (source: wiki/sources/README-categories.md)
+
 ## Categories
 
 *   **NeverC & NeverD — Your Compiler & Decoder for the AI Era** — [[concepts/neverc-neverd]]
@@ -49,3 +51,15 @@ This page lists the top-level categories extracted from the `README.md` file, wh
 *   **Nintendo Switch** — [[overviews/emulation]]
 *   **Xbox** — [[concepts/xbox]] / [[overviews/emulation]]
 *   **PlayStation** — [[overviews/emulation]]
+
+## Subcategories beyond the projection cap
+
+The projection lists at most 40 subcategories per section, so the **Cheat** and **Anti Cheat** entries above are partial. `README.md` itself has 190+ subcategories under Cheat and 50+ under Anti Cheat. The main groups not shown above:
+
+*   **Cheat, tooling**: Decompiler; IDA, Binary Ninja, Ghidra, Radare, Windbg, X64DBG and Cheat Engine plugins — [[overviews/reverse-engineering]]
+*   **Cheat, iOS**: IOS jailbreak; Network / Location; Memory Explorer; File Explorer; App Packaging — [[overviews/mobile-security]]
+*   **Cheat, techniques**: Injection:*; DLL Hijack; Hook; RPM; Triggerbot & Aimbot; HWID; Hide; Spoof Stack — [[overviews/game-hacking]]
+*   **Cheat, drivers and hardware**: Vulnerable Driver; Driver Communication; EFI Driver — [[overviews/windows-kernel]]; DMA — [[overviews/dma-attack]]
+*   **Cheat, rendering**: Overlay; Render/Draw; Anti Screenshot — [[overviews/graphics-api]]
+*   **Cheat, targets**: Game Engine Explorer:* — [[overviews/game-engine]]; Explore AntiCheat System:* — [[overviews/anti-cheat]]; per-title Game:* lists — [[overviews/cheat]]
+*   **Anti Cheat**: Detection:Magisk; Detection:Frida; Detection:Overlay; Signature Scanning; Information System & Forensics; Fuzzer; Windows Ring3 and Ring0 Callback; user and kernel dump analysis; Sign Tools; Black Signature — [[overviews/anti-cheat]]
