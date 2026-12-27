@@ -3035,6 +3035,7 @@ Compiled knowledge catalog for awesome-game-security.
 - [m0dern_p4cker](entities/m0dern-p4cker.md) — C/C++ ELF binary packer (`[ELF]`; Anti Cheat → Binary Packer)
 - [mac-game-library-advisor](entities/mac-game-library-advisor.md) — Claude/agent skill; macOS Steam library audit (native/Wine/GPTK, mod frameworks, kernel AC blockers EAC/BE/Vanguard; AppleGamingWiki/PCGamingWiki/ProtonDB lookups; ruodou233; cheat / guide)
 - [MAC-Hacking](entities/mac-hacking.md) — free macOS ARM64 reverse-engineering course (C++ fundamentals, ARM64 assembly, LLDB, Ghidra, and game hacking; mytechnotalent; cheat / guide)
+- [macos-cross-action](entities/macos-cross-action.md) — GitHub Action and CLI tool to cross-compile, sign, and notarize native macOS apps and game engine plugins from non-macOS environments (ShintoKosei)
 - [macroquad](entities/macroquad.md) — Rust 2D game lib (shaders / render / audio; Game Engine / source)
 - [MacShade](entities/macshade.md) — macOS ReShade 6.8 port; SwiftUI launcher; dyld interposing; Metal/OpenGL/MoltenVK inject bridges; bundled FX + per-game presets (klotzbrocken; Renderer)
 - [MC-Blockpilot](entities/mc-blockpilot.md) — Client-side Minecraft mod for Fabric, Forge, and NeoForge providing an MCP server and CLI for automated playtesting, script-based navigation via Baritone, media recording, and performance profiling (sparten11740; Game Develop / MCP server)

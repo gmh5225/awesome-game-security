@@ -4,7 +4,8 @@ kind: concept
 topics: [game-development]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-09
+  - wiki/sources/descriptions/ShintoKosei__macos-cross-action.md
+updated: 2026-12-27
 confidence: medium
 ---
 
@@ -21,3 +22,4 @@ Game Continuous Integration (CI) refers to the practice of automatically integra
 *   `game-ci`: A community and tools focused on CI for game development.
 *   `Unity-GameCI-Sample`: A sample project demonstrating CI for Unity games.
 *   `lore`: Epic Games open-source VCS for games, optimized for large binary assets and tamper-evident history.
+*   [[macos-cross-action]]: GitHub Action and CLI tool to cross-compile, sign, and notarize native macOS apps and game engine plugins from non-macOS continuous integration environments (such as Linux or Windows VMs). (source: wiki/sources/descriptions/ShintoKosei__macos-cross-action.md)
