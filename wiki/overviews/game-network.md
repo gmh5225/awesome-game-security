@@ -13,6 +13,7 @@ sources:
   - wiki/sources/descriptions/trapcat-net__trapcat.md
   - wiki/sources/descriptions/Henauxg__bevy_quinnet.md
   - wiki/sources/descriptions/drakestapleton__omega-lockstep.md
+  - wiki/sources/descriptions/houseme__liltwire.md
 updated: 2026-12-27
 confidence: medium
 ---
@@ -31,7 +32,7 @@ Game networking involves the communication infrastructure and protocols that ena
 *   **Protocol Mapping and Wireshark Dissectors:** Reconstructing network architectures of MMORPGs often requires reverse engineering remote procedure calls (RPCs), reconstructing Protobuf schemas, and implementing custom Wireshark dissectors, as demonstrated in [[entities/tsw-client-analysis|tsw-client-analysis]] for *The Secret World* (source: wiki/sources/descriptions/autobotcoop__tsw-client-analysis.md).
 *   **JWT Auth Tokens:** The use of JSON Web Tokens or other authentication tokens for player authentication and authorization, which can be targets for bypass or session hijacking.
 *   **Location Geocoding:** Features related to player location and regional servers, which can be abused for geo-spoofing or bypassing region locks.
-*   **Server Engine:** The backend infrastructure that manages game state, player connections, and game logic. README entries include [[entities/skynet]], [[entities/noahgameframe]], and [[entities/cppserver]]. (source: wiki/sources/README-categories.md)
+*   **Server Engine:** The backend infrastructure that manages game state, player connections, and game logic. README entries include [[entities/skynet]], [[entities/noahgameframe]], and [[entities/cppserver]]. (source: wiki/sources/README-categories.md) The Rust framework [[entities/liltwire|Liltwire]] runs server-authoritative rooms as a single process or a split gateway and world, sends each player only the state they may see, and has an optional trust module with frequency, movement, and visibility checks. (source: wiki/sources/descriptions/houseme__liltwire.md)
 *   **[[entities/game-server-ram-benchmarks|Dedicated Server Sizing and Network Hardening]]:** Game-server hosting environments require strict resource boundaries and minimal port exposure to mitigate denial-of-service and resource-exhaustion vectors. The toolkit [[entities/game-server-ram-benchmarks]] provides Docker RAM sizing formulas, verified TCP/UDP firewall port mappings, and UFW rules for 72 multiplayer games. (source: wiki/sources/descriptions/YANW-RGB__game-server-ram-benchmarks.md)
 *   **[[entities/packet-sniffer|Packet Sniffer & Filter]]:** Tools for intercepting and manipulating game network traffic, including deep packet inspection for game-specific protocols.
 *   **Guide & Source:** Resources for understanding and implementing game networking.
