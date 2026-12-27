@@ -4,21 +4,23 @@ kind: entity
 topics: [mobile-security, game-hacking]
 sources:
   - wiki/sources/descriptions/imomao__Andromeda.md
-updated: 2026-12-19
+updated: 2026-12-27
 confidence: medium
 ---
 
 # Andromeda
 
-A rootless jailbreak detection bypass tweak for iOS 15–17 (palera1n/Dopamine) designed to hook and manipulate application runtime behavior to evade anti-tamper and client-integrity checks. (source: wiki/sources/descriptions/imomao__Andromeda.md)
+Rootless iOS 15–17 (palera1n/Dopamine) tweak that bypasses jailbreak and client-integrity detection in dating and social media apps. Adapted from the [[shadow]] architecture and written in Objective-C, C, and Logos. (source: wiki/sources/descriptions/imomao__Andromeda.md)
 
-Adapted from the [[shadow]] architecture, Andromeda implements widespread API hooking via MobileSubstrate in Objective-C, C, and Logos to intercept:
-- Filesystem queries (to mask jailbreak artifacts)
-- Anti-debugging system calls (such as `ptrace` checks)
-- Apple App Attest checks (tamper evidence)
-- `dyld` image loading (to mask loaded jailbreak libraries and dylibs)
+It hooks system and Objective-C runtime functions through MobileSubstrate, Substitute, or ElleKit to:
 
-It also features device hardware fingerprint spoofing via MobileGestalt hardware bypasses, micro-jitter touch behavioral simulation to bypass automation detection, and custom bypass modules for popular dating and social media applications. This makes it a comprehensive resource for reverse engineers, security researchers, and mobile developers studying iOS application hardening and integrity verification systems.
+- Hide filesystem traces, injected libraries, and debugger state
+- Bypass App Attest and DeviceCheck
+- Filter sandbox checks and Mach bootstrap lookups
+- Spoof hardware identifiers, including MobileGestalt fingerprinting
+- Add variance to touch events so they resemble behavioral biometrics
+
+The source lists these as features; it gives no per-app or per-version success evidence, and does not say how the App Attest / DeviceCheck bypass fares against server-side validation. Games are not a stated target; the relevance here is to the same class of iOS client checks. (source: wiki/sources/descriptions/imomao__Andromeda.md)
 
 ## Links
 
