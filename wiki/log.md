@@ -1,3 +1,4 @@
+- 2026-12-27: Completed routine LLM wiki linting pass. Confirmed 100% case-sensitive alignment of index.md with 14 overviews, 73 concepts, and 5089 entities on disk with 0 missing or dead links. Checked 416 wikilinks across all overview pages and found 0 broken references.
 - 2026-12-26: Ingested description:drakestapleton/omega-lockstep, created omega-lockstep entity, updated anti-cheat and game-network overviews, and index.md.
 - 2026-12-26: Ingested description:itay2405/PCEngine, created pcengine entity, updated ai concept, reverse-engineering overview, and index.md.
 - 2026-12-26: Ingested description:tasfik222/pc-cheat-checking-rulebook, created pc-cheat-checking-rulebook entity, updated anti-cheat overview, detector-operations concept, and index.md.
