@@ -567,6 +567,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/tugcantopaloglu/godot-mcp [Comprehensive Model Context Protocol (MCP) server that grants AI assistants full control over the Godot 4.x game engine, featuring over 170 engine control and scripting tools]
 - https://github.com/jesspig/Game-Develop-Autopilot [An in-editor Model Context Protocol (MCP) server for Godot that enables AI agents to build scenes, playtest games, take screenshots, and read logs to iterate on game development directly]
 - https://github.com/youichi-uda/godot-mcp-pro [Godot 4 editor integration with 207 MCP tools for AI-driven scene building, scripting, playtesting, and debugging.]
+- https://github.com/youichi-uda/unity-mcp-pro-plugin [Unity editor plugin exposing 276 AI tools across 52 categories via Model Context Protocol (MCP)]
 - https://github.com/gmh5225/vibe-blocks-mcp [MCP for Roblox Studio]
 - https://github.com/willy92wins/dayz-mcp [DayZ MCP server with 53 tools for mod build/run, server-authoritative world control, telemetry, and automated in-game testing]
 - https://github.com/YANW-RGB/game-server-ram-benchmarks [Public read-only MCP server & CC-BY 4.0 dataset for 72 multiplayer game servers: Docker RAM sizing formulas, verified TCP/UDP firewall ports, UFW rules, and 11 config generators]
@@ -736,6 +737,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/game-ci
 - https://github.com/nikaera/Unity-GameCI-Sample [Unity]
 - https://github.com/EpicGames/lore [Epic Games open source VCS for games: content-addressed chunk storage, sparse workspaces, tamper-evident history, large binary assets; Rust; UEFN]
+- https://github.com/ShintoKosei/macos-cross-action [GitHub Action to cross-compile, strip symbols, sign, and notarize native macOS apps and game engine plugins from non-macOS environments]
 
 ## DirectX
 > Guide
@@ -3850,6 +3852,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Game:Minecraft
 - [A minecraft server backend written in c++](https://github.com/gmh5225/minecpp)
+- https://github.com/898l/Nukkit-MOT-Remove-anti-cheat [Modified Nukkit-MOT Bedrock server with server-side speed, movement, and block interaction checks removed for anarchy gameplay]
 - https://github.com/AnarchDevelopment/aegledll [Internal Minecraft DX11 DLL client with ImGui overlay and MinHook hooks]
 - https://github.com/AnarchDevelopment/AzyreDll [A lightweight modular internal C++ client for Minecraft Bedrock Edition featuring a DirectX 11 overlay, immediate-mode ImGui interface, and integrated Luau scripting engine]
 - https://github.com/inpeacedTeams/phantom-client [Lunar Client 1.8.9 internal DLL with JNI/JVMTI, wglSwapBuffers OpenGL hook, and ImGui overlay modules]
@@ -5546,6 +5549,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/TuncorReUnion/TLAC-MODERN-LOCAL-ANTI-CHEAT-REUNIONED [Linux user-space anti-cheat with eBPF, signature scanning, HWID bans, and AI anomaly detection]
 - https://github.com/csgo228cheese-blip/AntiHide [A server-side Minecraft Paper 1.21.11 plugin that detects client mods and translation-filter exploits without client-side modifications by checking language/keybind tables.]
 - https://github.com/drakestapleton/omega-lockstep [Zero-rootkit user-space game anti-cheat and bit-exact deterministic multiplayer lockstep engine leveraging cryptographic commitments to prevent memory tampering, speedhacks, and teleportation.]
+- https://github.com/realkevonporter/sevyn-anticheat [A non-kernel, client-side identity and server-side deterministic replay verification alternative to proprietary anti-cheats]
 
 > Analysis Framework
 - https://github.com/linn0x/vac-pro [CS2 offline demo (.dem) replay triage and gunplay mechanics toolkit that analyzes 3D ray-capsule geometry, sub-tick USB HID mouse logs, and per-observer spotted masks.]
