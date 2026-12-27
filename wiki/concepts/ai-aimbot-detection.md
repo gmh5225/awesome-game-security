@@ -79,7 +79,8 @@ sources:
   - wiki/sources/descriptions/lZXGl__pubg-cheater-detection.md
   - wiki/sources/descriptions/truly-tren__ml-anticheat.md
   - wiki/sources/descriptions/MicheleRuscigno__cs2-ai-security.md
-updated: 2026-12-26
+  - wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md
+updated: 2026-12-27
 confidence: medium
 ---
 
@@ -173,6 +174,7 @@ Tabular engagement features (reaction time, curvature stats, dx/dy correlation, 
 - [[scaxe-anti-cheat-oss]] — ScaxeTeam open **Safetensors** weights **PRC-Open-0.5.5-1M**; ~1M-parameter **Conformer** encoder for batched float32 short-sequence Minecraft temporal behavior features—integrator supplies extraction and policy; CC BY-NC-SA 4.0 research weights (source: wiki/sources/descriptions/ScaxeTeam__Scaxe-AntiCheat-OSS.md)
 - [[tfg-anticheat-serverside]] — Alexramirezzz Paper/Spigot **1.18.2** thesis autoclicker defense; labelled sessions from cleaned swing/interact streams; threshold rules vs isolation forest/one-class SVM/ensemble/sequence-CNN baselines with adversarial and lag robustness studies; ONNX off-thread inference and CPS rule fail-safe; auditable low-overhead server timing under man-at-the-end client distrust (source: wiki/sources/descriptions/Alexramirezzz__TFG-AntiCheat-ServerSide.md)
 - [[tick64]] — 28errors server-side AI anti-cheat for CS2; processes 64-tick gameplay recordings using CNNs and boosted trees to identify aim errors and wallhack patterns without client software, featuring a WebGL-based 3D visualizer and ray-casting visibility checks (source: wiki/sources/descriptions/28errors__tick64.md)
+- [[shywolf91-aos-demo-toolkit]] — shywolf91 Python toolkit for Ace of Spades 0.75/0.76 demos; scores aim in a window around each kill with XGuardian-derived features and line-of-sight checks, exports CSV, and renders first-person MP4 clips for staff—explicitly human-review evidence, not an automatic detector (source: wiki/sources/descriptions/shywolf91__aos-demo-toolkit.md)
 - [[eigen-anticheat]] — voilecx Paper/Folia Scala 3 plugin; PacketEvents per-tick aim/movement feature rows with lag-compensated client-view reconstruction; combat vs baseline windows streamed to authenticated WebSocket ML backend for labelled datasets and inference (GrimAC/Shard-inspired transaction lag compensation) (source: wiki/sources/descriptions/voilecx__eigen.md)
 - [[powerac]] — katze225 Paper/Folia Java plugin; embedded CNN over fixed-window rotation telemetry from packet listeners; in-game labeled-sample collection with asynchronous on-server retraining; staff logs, Discord webhooks, and plugin API/events—no remote inference or license server (source: wiki/sources/descriptions/katze225__PowerAC.md)
 - [[vyx-anticheat]] — elijoewashacked-pixel Paper **1.20+** Spigot/Paper/Purpur plugin; Bukkit-event combat/movement/inventory/world checks plus lightweight statistical “mini AI” scoring of click rhythm, aim, and reaction against a server clean-player baseline with a strict CPU time budget—on-server heuristics, not remote ML (source: wiki/sources/descriptions/elijoewashacked-pixel__VyxAntiCheat.md)
