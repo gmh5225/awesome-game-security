@@ -50,6 +50,7 @@ sources:
   - wiki/sources/descriptions/itay2405__PCEngine.md
   - wiki/sources/descriptions/overkazaf__nexus-re-os.md
   - wiki/sources/descriptions/lujiangz__gameguard-re.md
+  - wiki/sources/descriptions/Furion-93__lamorn-archive.md
 updated: 2026-12-28
 confidence: medium
 ---
@@ -83,6 +84,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/vicerpf|vicerpf]]: An OpenIV-style tool designed for extracting, searching, mounting, converting, and repacking GTA VI RPF9 archives, featuring archive table decryption/decompression, runtime executable key retrieval, and a C++ Xbox compatibility layer helper. (source: wiki/sources/descriptions/0x000NULL__vicerpf.md)
     *   [[entities/capgrasdelusion|CapgrasDelusion]]: A C++ engine reconstruction of *NieR Replicant ver.1.22474487139* that boots into the main menu and supports a free camera view using a player's own copy of the game, featuring specialized Python and C++ file utilities for PACK archive extraction and verification. (source: wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md)
     *   [[entities/a2racer2|a2racer2]]: A byte-matching C++ decompilation of the 1998 classic Windows game *A2 Racer II* race program, accompanied by custom Python-based analysis and verification scripts, alongside a modern C/SDL2/OpenGL port targeting Linux and WebAssembly. (source: wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md)
+    *   [[entities/lamorn-archive|lamorn-archive]]: A matching-oriented C++ reverse-engineering workspace for Nintendo Switch *Metroid Prime 4: Beyond*, with address-tagged subsystem sources, Ghidra decompilation and name export, and a hybrid native PC port layer (Switch `nn`/NVN compatibility, Maxwell shader translation, Vulkan). BYO dump; no game data. (source: wiki/sources/descriptions/Furion-93__lamorn-archive.md)
     *   [[entities/traceql]]: A static, LLVM IR, and runtime profiling and behavioral analysis framework for C++ applications that scores programs against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)
     *   [[entities/ocean-anticheat-reversal]]: An educational clean-room study replica and offline static-analysis suite for Ocean Anti-Cheat, featuring Python helper scripts for VMProtect deobfuscation, Go symbol restoration, and disassembly annotation, backed by a C++20 functional replica client. (source: wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md)
     *   [[entities/gameguard-re]]: Reverse-engineering research documenting Inpleron GameGuard (`gameguard.ac`) for FASTCUP Counter-Strike titles—user-mode components, `acdrv.sys`, IOCTL protocol, callbacks/minifilter, and HWID bans—with Python decrypt/extract tooling. Distinct from nProtect GameGuard. (source: wiki/sources/descriptions/lujiangz__gameguard-re.md)
