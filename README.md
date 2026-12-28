@@ -797,6 +797,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/duruer/s3-mobile [Mobile port of The Settlers III using user-supplied game files: x86 CPU emulation, Win32/DirectX high-level emulation, and touch UI for Android and iOS]
 - https://github.com/mweinbach/apple-silicon-port-factory [Experimental Win32/x86-64 PE loader and AArch64 interpreter with Metal 4/MetalFX paths for porting owned Windows games to Apple Silicon without Wine]
 - https://github.com/zertrox123/x64-mac-recomp [AOT x86/x64 PE and ELF lifter to ARM64 macOS with D3D9–12, OpenGL, and Vulkan bridged via DXVK/MoltenVK and Win32/SDL bridges for native Mac gaming]
+- https://github.com/KwaminaWhyte/homeport [Static recompiler that translates 32-bit Windows game executables to C for native Apple Silicon apps, with a Win32 layer and Direct3D 8-11 via DXVK/MoltenVK]
 
 > Compatibility
 - https://github.com/CnCNet/cnc-ddraw [Old Game]
@@ -4688,6 +4689,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/Coding-With-SouRav/Chess-Cheater [Windows overlay using screen capture (OpenCV/mss) and local Stockfish UCI to suggest chess moves]
 - https://github.com/karakocanill/ChessOverlay-CPP [Pure C++20 external chess study overlay for Windows using DirectX 11, DXGI desktop capture, Stockfish integration, and adaptive legitimate coach modes.]
 - https://github.com/uzi4you1/autochess [A Python/Qt-based chess coaching assistant that uses screen capture to recognize board positions and Stockfish to suggest moves on a companion board and overlay.]
+- https://github.com/gyatstian/knightmare [Tampermonkey userscript for chess.com with a local Stockfish WASM evaluation bar, move suggestions, and humanized auto-play]
 
 > Game:BLOCKPOST
 - https://github.com/gmh5225/BLOCKPOST-Cheat
@@ -5905,6 +5907,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/robinb7610-rgb/glowsmp-ss [Read-only PowerShell Minecraft screenshare for Glow SMP: one-time Discord codes, cheat signature scans, and staff-channel reports]
 - https://github.com/aerys-ex/AerionScanner [Read-only Windows PowerShell screenshare helper that collects Minecraft launcher logs and flags known cheat client strings]
 - https://github.com/Werta1z/Avgar-AntiCheats [PowerShell Minecraft Java screenshare forensics: JVM memory and in-memory JAR bytecode scans, injection signatures, and Windows OS artifact checks]
+- https://github.com/HeatzyV2/ElysiaSS [Read-only C#/PowerShell Minecraft screenshare scanner: JAR content and hash checks, Java process memory and thread inspection, Prefetch/BAM/USN artifacts, and Discord reports]
 - https://github.com/klasscripts/ffs-explorer [Cross-platform PySide6 viewer for iOS/Android GrayKey and Cellebrite UFED Full File System ZIP extractions — stream-browse without unpacking, vendor metadata reconstruction, SQLite/WAL preview, and artefact shortcuts]
 - https://github.com/NotSkrib/error-pc-check [Open-source consensual Minecraft Java screenshare workflow: signed C# client agent, staff web panel, and Supabase backend for live forensic scans and severity-ranked cheat evidence reports]
 - https://github.com/abdulhamitakdag/hapiscanner [Open-source, consent-based Windows PC verification and Minecraft cheat-evidence scanner for server screenshares (MFT/USN, process modules, rule-based reports)]
@@ -6283,6 +6286,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 ## PlayStation
 - https://github.com/TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp [Native PC port of a PS2 game through static recompilation and reverse engineering.]
+- https://github.com/TheBozos/The_Lord_Of_The_Rings_The_Return_Of_The_King_Recomp [Native Windows/Linux port of The Lord of the Rings: The Return of the King (PS2) via static recompilation of EE code to C++ on BozoEngine; BYO disc, no game assets]
 - https://github.com/DrYenyen/Drive-Cloning-For-PS4-PS5 [Research and instructions for cloning PS4 and PS5 internal storage drives]
 - https://gist.github.com/flatz/620ddda6d64acca6d1c990dc3080ac0e [PS5 Hypervisor exploit]
 - https://github.com/ps5-linux/ps5-linux-loader [Linux payload implementing HV exploits to run a custom bootloader]
