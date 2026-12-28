@@ -14,7 +14,8 @@ sources:
   - wiki/sources/descriptions/mazen-elmetwaly__rusticle.md
   - wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md
   - wiki/sources/descriptions/Cheesedigg__one-click-trainer.md
-updated: 2026-12-26
+  - wiki/sources/descriptions/firmanjml__deckforge.md
+updated: 2026-12-28
 confidence: medium
 ---
 
@@ -52,3 +53,4 @@ Game tools encompass a wide variety of software applications designed to assist 
 *   [[entities/zazam | Zazam]]: An open-source, one-click game trainer and memory modification tool written in Rust/Tauri that injects BepInEx plugins for Unity titles and performs external memory editing for other engines. (source: wiki/sources/descriptions/Tinkes-Productions__Zazam.md)
 *   [[entities/one-click-trainer | One-click Trainer]]: An open-source, engine-level Windows game trainer maker that automatically identifies a single-player game's engine (Unity, Unreal, Godot, GameMaker) to auto-generate cheats, supporting process injection, custom native bridges, and Cheat Engine table imports with built-in multiplayer anti-cheat safety checks. (source: wiki/sources/descriptions/Cheesedigg__one-click-trainer.md)
 *   [[entities/trainer-lab | Trainer Lab]]: An open-source Windows game trainer and memory editor built with Rust, Tauri, TypeScript, and React that performs external memory operations (scans, pointer chains, AOB scans, freezing) without administrator privileges, integrating platform checks (Steam, Epic, GOG) to avoid anti-cheat attach. (source: wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md)
+*   [[entities/deckforge | DeckForge]]: A Decky Loader trainer platform for Steam and Proton games on the Steam Deck, combining a React/TypeScript frontend, Python bridge, and Rust engine that discovers game processes and runs JSON trainer packages (memory scan, freeze, reversible patches, sandboxed Lua and Cheat Engine-compatible Auto Assembler). (source: wiki/sources/descriptions/firmanjml__deckforge.md)

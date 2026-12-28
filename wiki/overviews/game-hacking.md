@@ -57,6 +57,7 @@ sources:
   - wiki/sources/descriptions/Northgreswell__cs2-external-cheat-2026.md
   - wiki/sources/descriptions/tweak-for-me__impulse.md
   - wiki/sources/descriptions/gyatstian__knightmare.md
+  - wiki/sources/descriptions/firmanjml__deckforge.md
 updated: 2026-12-28
 confidence: high
 ---
@@ -107,6 +108,7 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **Zazam**: An open-source, one-click game trainer and memory modification tool written in Rust/Tauri that automatically detects installed games, injects BepInEx plugins for Unity titles, and supports real-time memory scanning. [[entities/zazam]] (source: wiki/sources/descriptions/Tinkes-Productions__Zazam.md)
 *   **One-click Trainer**: An open-source, engine-level Windows game trainer maker that automatically identifies a single-player game's engine (Unity, Unreal, Godot, GameMaker) to auto-generate cheats, supporting process injection, custom native bridges, and Cheat Engine table imports with built-in multiplayer anti-cheat safety checks. [[entities/one-click-trainer]] (source: wiki/sources/descriptions/Cheesedigg__one-click-trainer.md)
 *   **Trainer Lab**: An open-source Windows game trainer and memory editor built with Rust, Tauri, TypeScript, and React that performs external memory operations (scans, pointer chains, AOB scans, freezing) without administrator privileges, integrating platform checks (Steam, Epic, GOG) to avoid anti-cheat attach. [[entities/trainer-lab]] (source: wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md)
+*   **DeckForge**: A Decky Loader trainer platform for Steam/Proton games on the Steam Deck, with a React/TypeScript UI, Python bridge, and Rust memory engine that executes JSON trainer packages (value edit/freeze, reversible patches, sandboxed Lua, Cheat Engine-compatible Auto Assembler). [[entities/deckforge]] (source: wiki/sources/descriptions/firmanjml__deckforge.md)
 *   **Impulse**: A Rust/GPUI Windows trainer front end that runs Wand (WeMod) trainers and Cheat Engine tables through the user's own Wand account and Cheat Engine install, with a dedicated injection/attachment agent, DLL overlay, and phone remote; Linux/Proton support is experimental. [[entities/impulse]] (source: wiki/sources/descriptions/tweak-for-me__impulse.md)
 *   **AI Cheat Engine**: A Windows-based game memory scanner and editor driven by a local AI agent to search, narrow down, and freeze values in single-player games using natural language commands. [[entities/ai-cheat-engine|ai-cheat-engine]] (source: wiki/sources/descriptions/Benyahya7__ai-cheat-engine.md)
 *   **NeoRaven B2.6 Fixed OldAndroid**: A custom Minecraft 1.8.9 Forge utility mod and cheat client using SpongePowered Mixin bytecode injection and featuring combat, movement, rendering modules, a Lua scripting engine, and ViaVersion compatibility. [[entities/neoraven-b2.6-fixed-oldandroid]] (source: wiki/sources/descriptions/Buxingzhou__NeoRaven-B2.6-fixed-oldAndroid.md)
