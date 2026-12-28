@@ -14,7 +14,7 @@ updated: 2026-12-28
 confidence: high
 ---
 
-Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3459 links, indicating a broad and active area of research and development for both offensive and defensive security. (source: wiki/sources/README-categories.md)
+Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3460 links, indicating a broad and active area of research and development for both offensive and defensive security. (source: wiki/sources/README-categories.md)
 
 ## Major Cheating Categories
 
