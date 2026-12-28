@@ -1289,6 +1289,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Manya3084/SF33RDSXBRecompo [Native x86-64 port of Street Fighter III: 3rd Strike from the original Xbox (3s-decomp-ogxb), with SDL3, Vulkan/OpenGL, and OpenAL—BYO disc, no assets in repo]
 - https://github.com/Coz-0/smo-recomp [Static recompilation of Super Mario Odyssey (Switch 1.4.1) to native Windows x64 with custom runtime and Vulkan renderer; BYO dump, no assets in repo]
 - https://github.com/yozander2009-stack/Metroid-Dread-Recomp [Static recompilation of Metroid Dread (Switch 2.1.0) to native Windows, Linux and Steam Deck with OpenGL/Vulkan runtime and launcher; BYO dump, no game assets in repo]
+- https://github.com/Furion-93/lamorn-archive [Decompilation and native PC port of Metroid Prime 4: Beyond (Switch 1) with matching-oriented C++ source, Ghidra scripts, and a Windows/Linux launcher; BYO dump, no game data]
 - https://github.com/zpp1103/smo-harmony [HLE host port of Super Mario Odyssey (Switch 1.4.1) to HarmonyOS/OpenHarmony with nn::* service shims and NVN-to-Vulkan translation; BYO dump, source-only snapshot]
 - https://github.com/luvabyss/b3-express [Bayonetta 3 (Switch 1.2.0) native Windows port via ScarletNX static recompilation with NVN-on-Vulkan renderer and launcher; BYO dump, documented status and mod pipeline]
 - https://github.com/godofknife/TMSRecomp [Tokyo Mirage Sessions #FE Encore (Switch) static recompilation to native Windows with Vulkan renderer, documented lifting pipeline, saves/mods, and BYO dump workflow]
