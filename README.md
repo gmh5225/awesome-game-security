@@ -6264,6 +6264,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 
 ## Xbox
 - https://github.com/xemu-project/xemu [Xbox Emulator for Windows]
+- https://github.com/kooscode/xodk [Open C++23/LLVM SDK for original Xbox homebrew with OpenGL and SDL3; performance profiler and remote gdb debugging of homebrew and retail titles via the OXOS BIOS]
 - https://github.com/xenia-project/xenia [Xbox 360 Emulator Research Project]
 - https://github.com/wmarti/xenia-mac [MacOS Port of the Xbox 360 Emulator]
 - https://github.com/rexdex/recompiler [Porting Xbox360 executables to Windows]
