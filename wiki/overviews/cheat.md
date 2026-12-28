@@ -10,11 +10,11 @@ sources:
   - wiki/sources/descriptions/maxk2799__vanillaclientmac.md
   - wiki/sources/descriptions/vertigo-z__ollvm.md
   - wiki/sources/descriptions/Northgreswell__cs2-external-cheat-2026.md
-updated: 2026-12-27
+updated: 2026-12-28
 confidence: high
 ---
 
-Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3456 links, indicating a broad and active area of research and development for both offensive and defensive security.
+Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3457 links, indicating a broad and active area of research and development for both offensive and defensive security.
 
 ## Major Cheating Categories
 
