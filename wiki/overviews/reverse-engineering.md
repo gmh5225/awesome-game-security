@@ -49,7 +49,8 @@ sources:
   - wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md
   - wiki/sources/descriptions/itay2405__PCEngine.md
   - wiki/sources/descriptions/overkazaf__nexus-re-os.md
-updated: 2026-12-27
+  - wiki/sources/descriptions/lujiangz__gameguard-re.md
+updated: 2026-12-28
 confidence: medium
 ---
 # Reverse Engineering
@@ -84,6 +85,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/a2racer2|a2racer2]]: A byte-matching C++ decompilation of the 1998 classic Windows game *A2 Racer II* race program, accompanied by custom Python-based analysis and verification scripts, alongside a modern C/SDL2/OpenGL port targeting Linux and WebAssembly. (source: wiki/sources/descriptions/NL-Retro-Decomps__a2racer2.md)
     *   [[entities/traceql]]: A static, LLVM IR, and runtime profiling and behavioral analysis framework for C++ applications that scores programs against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)
     *   [[entities/ocean-anticheat-reversal]]: An educational clean-room study replica and offline static-analysis suite for Ocean Anti-Cheat, featuring Python helper scripts for VMProtect deobfuscation, Go symbol restoration, and disassembly annotation, backed by a C++20 functional replica client. (source: wiki/sources/descriptions/WeebXDchi__ocean-anticheat-reversal.md)
+    *   [[entities/gameguard-re]]: Reverse-engineering research documenting Inpleron GameGuard (`gameguard.ac`) for FASTCUP Counter-Strike titles—user-mode components, `acdrv.sys`, IOCTL protocol, callbacks/minifilter, and HWID bans—with Python decrypt/extract tooling. Distinct from nProtect GameGuard. (source: wiki/sources/descriptions/lujiangz__gameguard-re.md)
 *   **Educational Guides and Curricula:**
     *   [[entities/overkazaf__reverse-engineering]]: A comprehensive, recipe-oriented security engineering encyclopedia and knowledge base covering Android and Web reverse engineering, deobfuscation (VMP, OLLVM), Frida hooks, and Unidbg. (source: wiki/sources/descriptions/overkazaf__reverse_engineering.md)
     *   [[entities/jagwar-roadmap|JAGWAR RoadMap]]: An interactive, offline desktop learning roadmap for game hacking, reverse engineering, and anti-cheat research. (source: wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md)
