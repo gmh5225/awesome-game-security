@@ -5281,6 +5281,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/matinsanei/Chornobyl-Recall [STALKER 2 UE5.5 hardcore BR mod scaffold with Launcher-AntiCheat and Ring-0 ObRegisterCallbacks driver stripping external process/thread access]
 - https://github.com/violetweather/Certael [Server-authoritative open-source anti-cheat framework with Godot/Unity/Unreal adapters]
 - https://github.com/khshaikh123/gtag-anti-enhancement [Server-authoritative Unity VR anti-cheat for gorilla locomotion: ballistic movement checks, config integrity hash, graduated bans, and replay/stale-packet rejection]
+- https://github.com/Verqs000/ANARCHY-CHECKER [Offline Windows client-side anti-cheat for Gorilla Tag on SteamVR: Steam manifest file verification, process locking, code integrity checks, VR tracking validation, forensic scans, and an in-game BepInEx guard]
 - https://github.com/lannden1245/Void-Engine [Godot 4.x plugin with WhiteVoid AntiCheat: debugger/process/window detection, honeypot integrity checks, and HWID ban enforcement]
 - https://github.com/mintyextremum/pantherac-godot [Godot 4 add-on integrating PantherAC server-side PC anti-cheat via external launcher (TPM attestation, integrity checks, session telemetry)]
 - https://github.com/mintyextremum/pantherac-unreal [UE5 plugin bridging PantherAC launcher verdicts (TPM attestation, pak integrity, telemetry) into server-side PC anti-cheat without a kernel driver]
