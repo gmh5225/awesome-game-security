@@ -3810,6 +3810,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Explore AntiCheat System:CS2
 - https://github.com/danielkrupinski/cs2-anticheat
+- https://github.com/lujiangz/gameguard-re [RE research on GameGuard (gameguard.ac), the FASTCUP anti-cheat for CS 1.6/CS:GO/CS2: kernel driver internals, IOCTL protocol, HWID bans, and decrypted configs with Python tooling]
 
 > Game:MapleStory
 - https://forum.ragezone.com/threads/getting-packet-structures-opcodes-using-ida.792436/ [Packet]
