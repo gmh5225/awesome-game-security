@@ -18,7 +18,8 @@ sources:
   - wiki/sources/descriptions/irev1ak1n__mobile-anticheat-research.md
   - wiki/sources/descriptions/buptanswer__LeftUsbGuard.md
   - wiki/sources/descriptions/realkevonporter__sevyn-anticheat.md
-updated: 2026-12-27
+  - wiki/sources/descriptions/Verqs000__ANARCHY-CHECKER.md
+updated: 2026-12-28
 confidence: high
 ---
 
@@ -106,6 +107,8 @@ Windows diagnostics utilities such as [[entities/left-usb-guard | LeftUsbGuard]]
 
 Similarly, the open-source, non-kernel anti-cheat [[entities/sevyn-anticheat|Sevyn Anti-Cheat]] runs a deterministic fixed-point simulation using integer math on the server to re-simulate player actions, verifying client-reported inputs and generating SHA-256 hash-chained replay evidence to make cheating provably verifiable without a Ring 0 driver. (source: wiki/sources/descriptions/realkevonporter__sevyn-anticheat.md)
 
+VR tracking adds a runtime layer between the device and the game. [[entities/anarchy-checker]] (Verqs000) monitors SteamVR settings and tracking for extra prediction on the player's PC, while its in-game guard undoes play space abuse (source: wiki/sources/descriptions/Verqs000__ANARCHY-CHECKER.md). Label such poses **client-reported** and record the tracking settings and prediction configuration with them.
+
 ## Related
 
-[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[mobile-anticheat-research]] · [[entities/left-usb-guard]] · [[entities/sevyn-anticheat]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[overviews/mobile-security]]
+[[ai-aimbot-detection]] · [[blastscale]] · [[rearguard]] · [[peak-mode-anticheat-sentinel]] · [[chompchomp-io]] · [[earlybuffering-gd]] · [[lolollbot]] · [[bitgeist]] · [[serverless-time-trial-racing-game]] · [[dmn-minigame]] · [[plasmatrack-dev]] · [[mobile-anticheat-research]] · [[entities/left-usb-guard]] · [[entities/sevyn-anticheat]] · [[entities/anarchy-checker]] · [[hardware-input-injection]] · [[research-rigor]] · [[overviews/anti-cheat]] · [[overviews/game-hacking]] · [[overviews/mobile-security]]
