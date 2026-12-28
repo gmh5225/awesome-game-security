@@ -10,7 +10,7 @@ confidence: high
 
 This page lists the top-level categories extracted from the `README.md` file, which organize the `awesome-game-security` project.
 
-The projection header counts 41 `##` headings. Four are navigation sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`), leaving the 37 resource categories below. Category names and listed subcategory groups are unchanged on 2026-12-28; representative projection sizes are Cheat **3458**, Anti Cheat **1116**, Game Engine **166**, Game Develop **226**, DirectX **80**, Xbox **23**, PlayStation **21**. (source: wiki/sources/README-categories.md)
+The projection header counts 41 `##` headings. Four are navigation sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`), leaving the 37 resource categories below. Category names and listed subcategory groups are unchanged on 2026-12-28; representative projection sizes are Cheat **3459**, Anti Cheat **1116**, Game Engine **166**, Game Develop **226**, DirectX **80**, Xbox **23**, PlayStation **21**. (source: wiki/sources/README-categories.md)
 
 ## Categories
 
