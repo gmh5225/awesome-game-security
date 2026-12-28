@@ -3321,6 +3321,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DeckCheatz/DeckCheatz [AGPL Rust trainer launcher for Steam Deck and Linux with Flatpak/Nix packaging and Proton/Wine-friendly trainer UI]
 - https://github.com/Qiming-Liu/Decky-Game-Cheats-Manager [Decky Loader plugin to search, download, and launch Game Cheats Manager trainers on Steam Deck with Proton sidecars and per-game associations]
 - https://github.com/linconlou/wemod-deck-companion [Python Linux and Steam Deck launcher companion to run WeMod trainers through Proton/Wine with game detection and overlay UI]
+- https://github.com/firmanjml/deckforge [Decky Loader trainer platform for Steam Deck with a native Rust memory engine, Proton game detection, and installable per-game trainer packages for offline single-player use]
 - https://github.com/SLAYER-CODE/RGC2.0-war3.exe-Linux [A reproducible installation guide and launcher scripts to run Warcraft III and Ranked Gaming Client (RGC) anti-cheat on Linux under Wine.]
 
 > Anti Screenshot
