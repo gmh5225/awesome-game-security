@@ -58,6 +58,7 @@ sources:
   - wiki/sources/descriptions/tweak-for-me__impulse.md
   - wiki/sources/descriptions/gyatstian__knightmare.md
   - wiki/sources/descriptions/firmanjml__deckforge.md
+  - wiki/sources/descriptions/bobobebra__game-hack-menu.md
 updated: 2026-12-28
 confidence: high
 ---
@@ -77,6 +78,7 @@ Game hacking involves modifying game code or data to achieve unintended behavior
 *   [[overviews/dma-attack]]: Direct Memory Access attacks involving hardware devices to read/write game memory directly, bypassing OS protections.
 *   **Roblox Scripting and Exploits:** Utilizing client-side Lua script executors (like Delta) to run combat, movement, and visual enhancement scripts (such as [[entities/kazyalcheat-roblox-visuals]]) within Roblox environments (source: wiki/sources/descriptions/rebroin111__KazyalCheat.roblox.visuals.md). Script bypasses like [[entities/patchdonis]] target client-side Roblox anti-cheat frameworks (such as Adonis) by scanning the execution registry to terminate active threads and using garbage collection filters to locate and hook internal function tables (source: wiki/sources/descriptions/SynapticASYNC__Patchdonis.md). For terminal-based out-of-process script execution, [[entities/ripple]] employs an external process memory hook and cached Luau bytecode patching to run custom scripts within high-privilege contexts (source: wiki/sources/descriptions/3oFiz4__Ripple.md). For AI-assisted reverse engineering and execution, [[entities/roblox-mcp]] bridges external LLM agents directly to live Roblox executors using Model Context Protocol to decompile scripts, inspect remotes, and serialize live game states with 99.9% bytecode recovery (source: wiki/sources/descriptions/Code-Leafy__Roblox-MCP.md).
 *   **GTA VI Save Editors**: Save game editors for Grand Theft Auto VI that allow decryption and modification of save files, such as the web-based [[entities/starocean101-grand-theft-auto-6-game-save-editor-]] (source: wiki/sources/descriptions/Starocean101__Grand-theft-auto-6-game-save-editor-.md) and the in-browser, cryptographically verified [[entities/gta6-save-editor]] which handles white-box AES-256-CTR, LZ4, JSAV decoding, and game checksums (source: wiki/sources/descriptions/0x000NULL__gta6-save-editor.md).
+*   **Browser HTML5 cheat menus:** Paste-in JavaScript panels such as [[entities/game-hack-menu]] load from the Chrome DevTools console or a `javascript:` URL, inject a draggable on-page overlay, and wrap or replace game methods for client-side state changes on titles such as 2048, Chrome Dino, Cookie Clicker, Agar.io, and Slither.io. Reload restores vanilla play. (source: wiki/sources/descriptions/bobobebra__game-hack-menu.md)
 
 ## Types of Cheats
 Common game cheats include:
