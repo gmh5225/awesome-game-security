@@ -673,6 +673,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/atenfyr/UAssetAPI [A low-level .NET library for reading and writing Unreal Engine game assets]
 - https://github.com/r6e/paksmith [Rust cross-platform Unreal Engine pak/UAsset explorer and extractor (pak v3–v11, textures/meshes/audio export)]
 - https://github.com/laurentvv/universal-asset-ripper [Multi-engine asset extractor (Godot, Unreal, Unity, Windows PE) with MCP-backed inspection and binary RE helpers]
+- https://github.com/tonewright/folio [Read-only Rust/Tauri GUI to browse, preview, and extract Unreal Engine 4/5 and Unity 2019+ game assets, with user-supplied AES keys and .usmap mappings]
 
 ## Game Hot Patch
 - https://github.com/Tencent/xLua
