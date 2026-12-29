@@ -31,7 +31,8 @@ sources:
   - wiki/sources/descriptions/expend20__shifting-codes-python-port.md
   - wiki/sources/descriptions/atherr977__LLVM-Obfuscator.md
   - wiki/sources/descriptions/vertigo-z__ollvm.md
-updated: 2026-12-24
+  - wiki/sources/descriptions/Harsha-1709__Explainable-AI-to-Find-and-Remove-Fake-Code-in-Disguised-Malware.md
+updated: 2026-12-29
 confidence: high
 ---
 
@@ -50,9 +51,10 @@ confidence: high
 7. **Live debugger JCC patching** — when jump-conditional and indirect-branch obfuscation wraps Unity/miHoYo decryption stubs, [[anti-mihoyo-jcc-obfuscate]] (DNLINYJ; x64dbg plugin; monitors decryption ranges, tracks dynamic jumps, patches instructions in-session; build-offset-specific; unmaintained; source: wiki/sources/descriptions/DNLINYJ__Anti_miHoYo_Jcc_Obfuscate.md) complements static Genshin CFG tools such as [[genshinjumpfixer2]] for readable stepping through protected game paths.
 8. **Boundary-hook monitoring** — when stacked VMP+OLLVM on Android resists static deflattening, [[frida-vmp-bypass]] hooks libc/JNI/Java API exits and logs caller addresses inside the protected library to reconstruct security-sensitive call chains without lifting flattened bytecode. (source: wiki/sources/descriptions/tomhamidi97-arch__frida-vmp-bypass.md)
 9. **Automated multi-format recovery pipelines** — when protections span packers, bytecode obfuscators, or nested containers, platforms such as [[disrobe]] run format-specific unpack/deobfuscate passes and Ghidra-oriented decompile workflows before manual CFF recovery. (source: wiki/sources/descriptions/1-3-7__disrobe.md)
+10. **Learned localization with checked pruning** — [[explainable-ai-to-find-and-remove-fake-code-in-disguised-malware]] classifies per-function CFGs with a GNN, ranks suspicious blocks with explainers, then undoes flattening by reading dispatcher case constants and rewriting state updates as direct jumps; bogus branches are checked by concrete emulation with taint tracking. Real-binary coverage is x86_64 `-O0` only. (source: wiki/sources/descriptions/Harsha-1709__Explainable-AI-to-Find-and-Remove-Fake-Code-in-Disguised-Malware.md)
 
 CFF often co-occurs with [[mixed-boolean-arithmetic]] and opaque predicates — simplify MBA blocks after CFG recovery for readable pseudocode.
 
 ## Related
 
-[[obfuscator-samples]] · [[disrobe]] · [[anti-ollvm]] · [[anti-mihoyo-jcc-obfuscate]] · [[frida-vmp-bypass]] · [[veridiff]] · [[idadeflat]] · [[ollvm-unflattener]] · [[pagalaxylab-ghidra-scripts]] · [[d810g]] · [[d810]] · [[d810-ng]] · [[oo0l1ivvmm]] · [[hex-rays-deob]] · [[chernobog]] · [[emotet-deobfuscator]] · [[obpo-plugin]] · [[unflat]] · [[obfuscator]] · [[rust-obfuscator]] · [[pyobfus]] · [[alcatraz]] · [[obfuscation-detection]] · [[ghidra-obfuscation-detection]] · [[xrefgen]] · [[obfuscation-analysis]] · [[genshinjumpfixer2]] · [[mixed-boolean-arithmetic]] · [[dynamic-binary-instrumentation]] · [[shifting-codes-python-port]] · [[overviews/reverse-engineering]] · [[llvm-obfuscator]] · [[ollvm]]
+[[obfuscator-samples]] · [[disrobe]] · [[anti-ollvm]] · [[anti-mihoyo-jcc-obfuscate]] · [[frida-vmp-bypass]] · [[veridiff]] · [[idadeflat]] · [[ollvm-unflattener]] · [[pagalaxylab-ghidra-scripts]] · [[d810g]] · [[d810]] · [[d810-ng]] · [[oo0l1ivvmm]] · [[hex-rays-deob]] · [[chernobog]] · [[emotet-deobfuscator]] · [[obpo-plugin]] · [[unflat]] · [[obfuscator]] · [[rust-obfuscator]] · [[pyobfus]] · [[alcatraz]] · [[obfuscation-detection]] · [[ghidra-obfuscation-detection]] · [[xrefgen]] · [[obfuscation-analysis]] · [[genshinjumpfixer2]] · [[mixed-boolean-arithmetic]] · [[dynamic-binary-instrumentation]] · [[shifting-codes-python-port]] · [[overviews/reverse-engineering]] · [[llvm-obfuscator]] · [[ollvm]] · [[explainable-ai-to-find-and-remove-fake-code-in-disguised-malware]]
