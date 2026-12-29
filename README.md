@@ -2216,6 +2216,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/qsynthesis [Greybox Synthesizer geared for deobfuscation of assembly instructions]
 - https://github.com/gmh5225/ida_medigate [RTTI]
 - https://github.com/RenderPipelineExt/ida-rtti [IDA Pro 9.5 plugin that recovers C++ class hierarchies, RTTI structures, and virtual tables for MSVC and Itanium ABIs.]
+- https://github.com/uzunn/IDA-ClassSurveyor [IDAPython plugin for exploring C++ inheritance, virtual methods, vtables, and object layouts in IDA Pro]
 - https://github.com/gmh5225/findyara-ida [Yara]
 - https://github.com/gmh5225/ida_vmware_windows_gdb [IDA+VMWARE+GDB]
 - https://github.com/gmh5225/ida_bochs_windows [IDA+BOCHS]
