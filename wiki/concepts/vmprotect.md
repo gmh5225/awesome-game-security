@@ -11,7 +11,8 @@ sources:
   - wiki/sources/descriptions/nelj14__pe-unpack-dumper.md
   - wiki/sources/descriptions/1stheend__UmBru.md
   - wiki/sources/descriptions/plisskien__WHPX-Unpacker.md
-updated: 2026-12-26
+  - wiki/sources/descriptions/w1lliam1338__devmp.md
+updated: 2026-12-29
 confidence: medium
 ---
 
@@ -45,3 +46,4 @@ VMProtect is widely used to protect games, intellectual property, and sensitive 
 *   [[obfuscator-samples]]
 *   [[entities/umbru | UmBru]]
 *   [[whpx-unpacker]]: Hardware-assisted VMProtect and Themida unpacker utilizing Windows Hypervisor Platform (WHPX) to execute the binary inside an isolated guest VM and dump it at OEP. (source: wiki/sources/descriptions/plisskien__WHPX-Unpacker.md)
+*   [[devmp]]: Windows x64 VMProtect 3.8.1 devirtualizer that traces and emulates virtualized functions, recovers control flow without matching a catalog of VM handlers, and writes a rebuilt native PE. (source: wiki/sources/descriptions/w1lliam1338__devmp.md)

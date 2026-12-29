@@ -52,6 +52,7 @@ sources:
   - wiki/sources/descriptions/lujiangz__gameguard-re.md
   - wiki/sources/descriptions/Furion-93__lamorn-archive.md
   - wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md
+  - wiki/sources/descriptions/w1lliam1338__devmp.md
 updated: 2026-12-29
 confidence: medium
 ---
@@ -73,6 +74,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/vmp-lazy-unpack]]: An emulation-based unpacker and import resolver designed for Windows executables protected by VMProtect 3.x, simulating the unpacking process and Windows environment in Rust. (source: wiki/sources/descriptions/x86rc__vmp-lazy-unpack.md)
     *   [[entities/pe-unpack-dumper]]: A unified runtime unpacking and offline PE rebuilding tool for Themida, WinLicense, and VMProtect using a native C core for VM-isolated in-memory dumping and a Unicorn/Capstone post-processing engine to resolve stolen prologues and reconstruct imports. (source: wiki/sources/descriptions/nelj14__pe-unpack-dumper.md)
     *   [[entities/vmprotect-dumper]]: An automated live-memory dumper and PE repair tool designed to reconstruct VMProtect-protected binaries (EXE/DLL) via thread context OEP discovery, rolling executable region tracking, and automated IAT rebuilding. (source: wiki/sources/descriptions/nelj14__vmprotect-dumper.md, wiki/sources/descriptions/whoamicrash__VMProtectDumper.md)
+    *   [[entities/devmp]]: A Windows x64 VMProtect 3.8.1 devirtualizer that traces and emulates virtualized functions, recovers control flow without matching a catalog of VM handlers, and writes a rebuilt PE with LLVM after checking rebuilt functions against the originals. (source: wiki/sources/descriptions/w1lliam1338__devmp.md)
     *   [[entities/driver-unpacking]]: A user-mode emulation framework for Windows kernel drivers, enabling unpacking and analysis in x64dbg via a mocked ntoskrnl environment. (source: wiki/sources/descriptions/mrexodia__driver_unpacking.md)
     *   [[entities/umbru|UmBru]]: An open-source Portable Executable (PE) protection toolkit and loader compatible with VMProtect and Themida, providing advanced runtime decryption, PEB export hash import reconstruction, memory integrity checks, and lazy VEH/PAGE_GUARD decryption. (source: wiki/sources/descriptions/1stheend__UmBru.md)
     *   [[entities/nexus-re-os|NEXUS-RE OS]]: A bootable bare-metal analysis OS for QEMU aimed at protected binaries that defeat user-mode tools, combining x86-64/ARM64/RISC-V pseudo-C decompilation and constraint solving with Ring-0 debug-register hooks, self-modifying code capture, and packed Android `.so` rebuilding. (source: wiki/sources/descriptions/overkazaf__nexus-re-os.md)
