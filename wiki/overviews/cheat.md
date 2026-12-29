@@ -11,11 +11,11 @@ sources:
   - wiki/sources/descriptions/vertigo-z__ollvm.md
   - wiki/sources/descriptions/Northgreswell__cs2-external-cheat-2026.md
   - wiki/sources/descriptions/bobobebra__game-hack-menu.md
-updated: 2026-12-28
+updated: 2026-12-29
 confidence: high
 ---
 
-Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3461 links, indicating a broad and active area of research and development for both offensive and defensive security. (source: wiki/sources/README-categories.md)
+Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3462 links, indicating a broad and active area of research and development for both offensive and defensive security. (source: wiki/sources/README-categories.md)
 
 ## Major Cheating Categories
 
