@@ -241,6 +241,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/OpenGamePlus/OpenBF1942-Plus [Clean-room C++17 reimplementation of Battlefield 1942's Refractor 1 engine that loads retail game data, with documented format and AI reverse-engineering work]
 - https://github.com/Refilewski/ReDSF [Rust/Vulkan free-drive engine reimplementation for Driver: San Francisco (2011) that reads original game files, with documented formats and physics/rendering measured against the running game, plus a graphics mod for the original]
 - https://github.com/saschb2b/open-work-work [An open-source C-based reimplementation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne), reverse-engineered to run campaigns, skirmishes, and LAN play]
+- https://github.com/sharivan/XSharp [C# engine modeled on the SNES Mega Man X trilogy, with level editor, ROM asset/65C816 code extractors, and documented parity research against the original games; MIT]
 - https://github.com/koosoli/PoseidonVK [Vulkan modernization fork of the Poseidon/CWR-CE engine (Arma: Cold War Assault)]
 - https://github.com/udinmoInc/WindEffects [C++23 Vulkan game engine with ECS, editor, and asset pipeline]
 - https://github.com/MasterLaplace/LplPlugin [Experimental C++23 engine with Vulkan, ECS, Linux kernel IPC module, and Morton spatial partitioning]
@@ -728,6 +729,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 
 > Game:GTA VI
 - https://github.com/0x000NULL/vicehook [Script hook, .asi plugin loader and trainer (ViceMenu) for GTA VI offline story mode, Xbox Series build 1.0.2.1 under PC compatibility layers; native console, call tracer, hot reload and Lua 5.4 mods; MIT, natives CC BY 4.0]
+- https://github.com/Rakanrkk/LeonidaSub [Rust in-process plugin for GTA VI (1.0.2.1) that reads audio state and speaker positions to draw real-time subtitles and a police dispatch HUD, via ViceHook (.asi) or PengVIn on Linux; MIT]
 - https://github.com/0x000NULL/vicerpf [OpenIV-style tool for GTA VI RPF9 archives (Xbox Series 1.0.2.1): keys read from your own exe; list, extract, search, mount, convert (PSIN, text tables, textures, AWC, models) and repack; Rust CLI, crate, Python module, MCP server; MIT]
 - https://github.com/0x000NULL/gta6-save-editor [In-browser GTA VI save editor for story saves (build 1.0.2.1): white-box AES-256-CTR, LZ4 and JSAV decoded, fields typed from the game's save schema, checksums and tag rebuilt; money, collectibles, unlocks, story skip; MIT]
 
@@ -758,6 +760,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DrNseven/D3D12-Hook-ImGui [DX12 Imgui]
 - https://github.com/frostbone25/ShaderInjector [D3D12 shader injector for FF7 Rebirth PC — intercepts rendering API calls to inject/replace pixel shaders at runtime; minhook + ImGui; adaptable to other D3D12 titles]
 - https://github.com/xeno646/windows-game-shader-injector [Open-source Windows injector for real-time custom shaders and post-processing across Direct3D 9–12, OpenGL, and Vulkan]
+- https://github.com/sucaline/PrismShade-Windows [D3D11 post-processing engine for the Roblox client: manual-mapped stub hooks Present and render-target calls, shares color/depth with an external ImGui overlay, and compiles ReShade-style .fx effects; GPL-3.0]
 - https://github.com/cfitz3219/NeuralAlias-DLSS-DLAA-Neural-Rendering-for-any-DirectX-11-12-game [DirectX 11 & 12 in-game graphics injection suite that hooks into the rendering pipeline to enable NVIDIA DLSS/DLAA, AMD FSR 3.1, and Frame Generation with an interactive in-game menu.]
 - https://github.com/julianxhokaxhiu/FFNx [Graphics driver replacement and modding platform for Final Fantasy VII/VIII (successor to FF7_OpenGL) with DX11, DX12, Vulkan, and OpenGL backends and native speedhack]
 - https://github.com/Qervas/segcap [D3D12 hooking tool extracting per-pixel object-ID segmentation masks from shipping UE4/UE5 games without engine source or modification]
