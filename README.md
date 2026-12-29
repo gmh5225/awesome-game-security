@@ -1456,6 +1456,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/cdong1012/ollvm-unflattener [unflattener]
 - https://github.com/JbvrgtonYT/ollvm-unflattener [unflattener]
 - https://github.com/guheng-re/unflat [unflattener]
+- https://github.com/Harsha-1709/Explainable-AI-to-Find-and-Remove-Fake-Code-in-Disguised-Malware [Research pipeline using a GNN to detect O-LLVM fla/bcf/sub per function, with block-level XAI and emulation-checked pruning to recover clean CFGs (x86-64 -O0)]
 
 > Dynamic Binary Instrumentation
 - https://github.com/hzqst/unicorn_pe
