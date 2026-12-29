@@ -1274,6 +1274,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/leonardo-ferioli/NUE-Engine [Cross-platform native runtime designed for executing statically recompiled game console binaries on modern operating systems.]
 - https://github.com/robbe1912/motorstorm-mv-recomp [Source-only PS3 MotorStorm Monument Valley static recompilation and translation tooling (ps3recomp-based) for authorized local RE and native Windows experiments]
 - https://github.com/MormonFTP-hub/gt5-recomp [Gran Turismo 5 (PS3) static recompilation to native Windows/Linux via ps3recomp: PPC/SPU lift, D3D12/Vulkan RSX runtime, launcher installer, and documented modding pipeline (BYO disc)]
+- https://github.com/dodoflump/K3XPC [Killzone 3 (PS3) native Windows port via PPU/SPU static recompilation, Vulkan RSX runtime, and package/RSX analysis tools (BYO game copy, no game files)]
 - https://github.com/TalhaMudo/NFSU2Recomp [Static recompilation pipeline and runtime lifting Need for Speed: Underground 2 (Win32/x86, D3D9) to native ARM64 macOS with documented RE tooling]
 - https://github.com/fthomys/ReSettlered4 [Static recompilation of The Settlers IV Gold (Win32/x86) to native C with SDL3 runtime and documented reverse-engineering pipeline; BYO game files]
 - https://github.com/Mag1cByt3s/mha2-remastered [Clean-room x86-32 to Linux x86_64 static recompiler plus OpenGL 3.3 remaster runtime for Moorhuhn Adventure 2 (BYO legal game copy)]
