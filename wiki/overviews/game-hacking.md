@@ -59,7 +59,8 @@ sources:
   - wiki/sources/descriptions/gyatstian__knightmare.md
   - wiki/sources/descriptions/firmanjml__deckforge.md
   - wiki/sources/descriptions/bobobebra__game-hack-menu.md
-updated: 2026-12-28
+  - wiki/sources/descriptions/Rakanrkk__LeonidaSub.md
+updated: 2026-12-29
 confidence: high
 ---
 
@@ -107,6 +108,7 @@ Various tools assist in game hacking, ranging from generic reverse engineering s
 *   **ViceSuite:** An open-source suite of six lightweight modding utilities (including an ASI plugin loader, trainer overlay, freecam, telemetry HUD, car radio dashboard, and GPU crash analyzer) designed for DirectX 12 games on 64-bit Windows. [[entities/vicesuite]] (source: wiki/sources/descriptions/PEVsufferer__ViceSuite.md)
 *   **GTA VI PS5 Patches**: Curated library of PS Patch System XML definitions for GTA VI (PPSA38500) on PS5, enabling byte-level edits and inline x86-64 opcode payloads (e.g., FPS unlock, cheat-session fixes). [[entities/gta-vi-ps5-patches]] (source: wiki/sources/descriptions/Eizovoid__gta-vi-ps5-patches.md)
 *   **Kerosene Cheat Deck**: An open-source C++17 ASI plugin and add-on for the Kerosene SDK that unlocks all 61 standard story-mode cheats in GTA VI by resolving memory signature offsets and automating phone inputs via ViceHook. [[entities/kerosene-cheat-deck]] (source: wiki/sources/descriptions/Maxello1__kerosene-cheat-deck.md)
+*   **LeonidaSub**: A Rust in-process accessibility plugin for GTA VI offline story mode (build 1.0.2.1) that uses native calls and read-only memory probes at build-specific offsets to draw real-time subtitles and a police dispatch card, loaded via ViceHook or PengVIn. [[entities/leonidasub]] (source: wiki/sources/descriptions/Rakanrkk__LeonidaSub.md)
 *   **Zazam**: An open-source, one-click game trainer and memory modification tool written in Rust/Tauri that automatically detects installed games, injects BepInEx plugins for Unity titles, and supports real-time memory scanning. [[entities/zazam]] (source: wiki/sources/descriptions/Tinkes-Productions__Zazam.md)
 *   **One-click Trainer**: An open-source, engine-level Windows game trainer maker that automatically identifies a single-player game's engine (Unity, Unreal, Godot, GameMaker) to auto-generate cheats, supporting process injection, custom native bridges, and Cheat Engine table imports with built-in multiplayer anti-cheat safety checks. [[entities/one-click-trainer]] (source: wiki/sources/descriptions/Cheesedigg__one-click-trainer.md)
 *   **Trainer Lab**: An open-source Windows game trainer and memory editor built with Rust, Tauri, TypeScript, and React that performs external memory operations (scans, pointer chains, AOB scans, freezing) without administrator privileges, integrating platform checks (Steam, Epic, GOG) to avoid anti-cheat attach. [[entities/trainer-lab]] (source: wiki/sources/descriptions/pcostabuxeda-crypto__trainer-lab.md)
