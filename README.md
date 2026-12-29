@@ -1397,6 +1397,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/can1357/NoVmp [Static VMProtect x64 3.x devirtualizer powered by VTIL]
 - https://github.com/EGKrb/vmpeel [Unified VMProtect 3.x toolkit: NoVmp/MogVMP static devirt, Unicorn+Triton dynamic engine, emulated unpacker, and peel for native PE, .NET, Java, and scripts]
 - https://github.com/sexyiam/VMPLift [Emulation-first VMProtect 3.8–3.10+ x64 handler walker and lifter for VIP tracing, devirtualization, and closed-form recovery in IDA/Ghidra workflows]
+- https://github.com/w1lliam1338/devmp [Windows x64 VMProtect 3.8.1 devirtualizer that restores virtualized functions to native code and writes a rebuilt PE]
 - https://github.com/Aetherx86/VMP_DEVIRT [Integrated research suite for 64-bit VMProtect 3.x, Themida 3.x, and Tigress: hybrid unpacking, Triton/concolic analysis, handler recovery, and LLVM IR lifting for devirtualization]
 - https://github.com/JonathanSalwan/VMProtect-devirtualization [Experimental VMProtect 3.x pure-function deobfuscation via symbolic execution and LLVM]
 - https://github.com/fare9/dragons-vs-vms [VMProtect x64 devirtualization lab: dragon-tales symbolic handler analysis, all 256 handler slots classified, LLVM IR recovery, and protected sample binaries with Binary Ninja databases]
