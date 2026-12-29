@@ -250,6 +250,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Bloom-Engine/engine [Native TypeScript game engine compiling to Metal, DirectX 12, Vulkan, OpenGL, and WebGPU]
 - https://github.com/Krilliac/SparkEngine [Open-source C++23 3D engine with DirectX 12/Vulkan RHI, ECS, Jolt Physics, and ImGui editor]
 - https://github.com/HyperionGameTech/HyperionEngine [C++/C# game engine with DirectX 12 and Vulkan, editor, multiplayer, and Glimmer GI with clustered deferred rendering]
+- https://github.com/oyname/KROM [C++20 game engine with DirectX 11/Vulkan backends, ECS, render graph, modular add-ons, visual editor, and Split Radiance Cascades global illumination]
 - https://github.com/luciaengine/lucia-engine [C++20 game engine with GPU-driven Vulkan/Metal renderer, archetype ECS, scene editor, and hot-reloadable C# scripting]
 - https://github.com/doriaxengine/doriax [Cross-platform C++ ECS game engine with editor, Lua/C++ scripting, and DirectX/OpenGL/Metal/Vulkan backends]
 - https://github.com/wh1t3lord/kotek [Modular C++20 game/application framework with OpenGL ES, Vulkan, DirectX, and BGFX backends]
@@ -2334,6 +2335,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/JANlittle/IDARustHelper [Small rust binary analysis helper for IDA]
 - https://github.com/mefistotelis/ida-pro-loadmap [Plugin for IDA Pro disassembler which allows loading .map files]
 - https://github.com/OALabs/hashdb-ida [HashDB API hash lookup plugin for IDA Pro]
+- https://github.com/avsr-dev/loaderlens [IDA Pro 8/9 plugin and CLI that resolves hashed WinAPI names offline (ROR13, FNV-1a, CRC32, DJB2) from a built-in or custom wordlist and comments matches in the disassembly]
 - https://github.com/Vu1nT0tal/firmeye [IoT]
 - https://github.com/sean2077/big5-decode-ida [IDA Plugin for decoding bytes as big5]
 - https://github.com/Vis-Wing/Binoculars [Binoculars is an IDA PRO plugin with an integrated AI interface]
@@ -6300,6 +6302,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 ## PlayStation
 - https://github.com/TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp [Native PC port of a PS2 game through static recompilation and reverse engineering.]
 - https://github.com/TheBozos/The_Lord_Of_The_Rings_The_Return_Of_The_King_Recomp [Native Windows/Linux port of The Lord of the Rings: The Return of the King (PS2) via static recompilation of EE code to C++ on BozoEngine; BYO disc, no game assets]
+- https://github.com/devinhurry/gow3-apple-native [Experimental static ARM64 recompilation of God of War III Remastered (PS4) for Apple Silicon Mac, iPhone, and iPad with Metal 4 and Vulkan/MoltenVK renderers; BYO game dump]
 - https://github.com/DrYenyen/Drive-Cloning-For-PS4-PS5 [Research and instructions for cloning PS4 and PS5 internal storage drives]
 - https://gist.github.com/flatz/620ddda6d64acca6d1c990dc3080ac0e [PS5 Hypervisor exploit]
 - https://github.com/ps5-linux/ps5-linux-loader [Linux payload implementing HV exploits to run a custom bootloader]
