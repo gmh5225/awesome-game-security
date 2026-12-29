@@ -54,6 +54,7 @@ sources:
   - wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md
   - wiki/sources/descriptions/w1lliam1338__devmp.md
   - wiki/sources/descriptions/Harsha-1709__Explainable-AI-to-Find-and-Remove-Fake-Code-in-Disguised-Malware.md
+  - wiki/sources/descriptions/avsr-dev__loaderlens.md
 updated: 2026-12-29
 confidence: medium
 ---
@@ -130,6 +131,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[entities/ida-classsurveyor]]: An IDAPython/Qt plugin that surveys C++ inheritance, virtual tables, and object layouts from MSVC/Itanium RTTI, DWARF, and other runtime metadata, with class browsing, table annotation, local-type comparison, and C++ header sketches. (source: wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md)
     *   [[entities/function-string-associate]]: A disassembler-agnostic Binary Ninja and IDA Pro plugin in Rust to automate the association of direct and indirect string references with functions via code comments. (source: wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md)
     *   [[entities/flirt-loader]]: A Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
+    *   [[entities/loaderlens|LoaderLens]]: An IDA Pro 8/9 plugin and standalone CLI that resolves hashed Windows API names offline by matching a function's immediate operands against precomputed ROR13, FNV-1a, CRC32, and DJB2 hashes. (source: wiki/sources/descriptions/avsr-dev__loaderlens.md)
     *   [[entities/ida-leftovers]]: An IDAPython plugin for IDA Pro 9.5+ designed to identify unreferenced functions, unreferenced data, loose instructions, and code with no execution path in binary databases for retro game reverse engineering. (source: wiki/sources/descriptions/lab313ru__ida_leftovers.md)
     *   [[entities/ida-themr|ida-themr]]: A pure Python toolkit and plugin for IDA Pro designed to simplify creating, maintaining, and applying custom color themes (e.g., porting VS Code themes). (source: wiki/sources/descriptions/mahmoudimus__ida-themr.md)
     *   [[entities/ida-codedump]]: An IDA Pro and Hex-Rays plugin and headless CLI tool to export decompiled functions, types, call graphs, and argument provenance tracking, enabling analysis porting across database builds. (source: wiki/sources/descriptions/19h__ida-codedump.md)
