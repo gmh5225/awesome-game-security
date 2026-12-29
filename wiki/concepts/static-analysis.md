@@ -12,7 +12,8 @@ sources:
   - wiki/sources/descriptions/LordeTyrael__PokeXGamesAntiCheatAnalysis.md
   - wiki/sources/descriptions/WeekAhrin__traceql.md
   - wiki/sources/descriptions/mahmoudimus__ida-themr.md
-updated: 2026-12-25
+  - wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md
+updated: 2026-12-29
 confidence: medium
 ---
 # Static Analysis
@@ -26,6 +27,7 @@ Static analysis is a method of computer program debugging that is done by examin
 - [[unaot]] is a static parser and symbol recovery tool for WebAssembly Micro Runtime (WAMR) AOT files, enabling static disassembly and mapping without executing the embedded native code. (source: wiki/sources/descriptions/cocomelonc__unaot.md)
 - [[wabm]] is an IDA Pro plugin and static analysis tool that automatically analyzes Windows API usage patterns to detect techniques like process injection, hollowing, and persistence. (source: wiki/sources/descriptions/Retro-is-here__WABM.md)
 - [[ida-rtti]] is an IDA Pro plugin that reconstructs C++ classes from RTTI for MSVC and Itanium ABIs, identifying class hierarchies and virtual tables. (source: wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md)
+- [[ida-classsurveyor]] is an IDA Pro plugin that explores C++ inheritance, virtual methods, and object layouts from MSVC/Itanium RTTI, DWARF, and other runtime metadata without executing the target. (source: wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md)
 - [[flirt-loader]] is a Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
 - [[ida-leftovers]] is an IDAPython plugin for IDA Pro 9.5+ that helps reverse engineers and ROM hackers identify unreferenced functions, unreferenced data, loose instructions, and code with no execution path in binary databases. (source: wiki/sources/descriptions/lab313ru__ida_leftovers.md)
 - [[entities/ida-themr|ida-themr]] is a pure Python toolkit and plugin for IDA Pro designed to simplify creating, maintaining, and applying custom color themes (e.g., porting VS Code themes). (source: wiki/sources/descriptions/mahmoudimus__ida-themr.md)

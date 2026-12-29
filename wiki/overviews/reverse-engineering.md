@@ -51,7 +51,8 @@ sources:
   - wiki/sources/descriptions/overkazaf__nexus-re-os.md
   - wiki/sources/descriptions/lujiangz__gameguard-re.md
   - wiki/sources/descriptions/Furion-93__lamorn-archive.md
-updated: 2026-12-28
+  - wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md
+updated: 2026-12-29
 confidence: medium
 ---
 # Reverse Engineering
@@ -123,6 +124,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[entities/ret-sync]]: A synchronization toolset connecting live debuggers (WinDbg, GDB, LLDB, x64dbg) with major disassemblers (IDA Pro, Ghidra, Binary Ninja) to enable combined static and dynamic analysis. (source: wiki/sources/descriptions/bootleg__ret-sync.md)
     *   [[entities/d810]]: A Python IDA Pro plugin for decompilation-time microcode deobfuscation, patched specifically for IDA Pro 9.5 compatibility by NonMirror. (source: wiki/sources/descriptions/NonMirror__d810.md)
     *   [[entities/ida-rtti]]: An IDA Pro 9.5 plugin that recovers C++ class hierarchies, RTTI structures, and virtual tables for MSVC and Itanium ABIs, written in C++23. (source: wiki/sources/descriptions/RenderPipelineExt__ida-rtti.md)
+    *   [[entities/ida-classsurveyor]]: An IDAPython/Qt plugin that surveys C++ inheritance, virtual tables, and object layouts from MSVC/Itanium RTTI, DWARF, and other runtime metadata, with class browsing, table annotation, local-type comparison, and C++ header sketches. (source: wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md)
     *   [[entities/function-string-associate]]: A disassembler-agnostic Binary Ninja and IDA Pro plugin in Rust to automate the association of direct and indirect string references with functions via code comments. (source: wiki/sources/descriptions/RenderPipelineExt__function-string-associate.md)
     *   [[entities/flirt-loader]]: A Binary Ninja plugin that parses and matches IDA FLIRT signature files (`.sig` and `.pat`) to automatically identify and name library functions in stripped binary views. (source: wiki/sources/descriptions/y637F9QQ2x__flirt-loader.md)
     *   [[entities/ida-leftovers]]: An IDAPython plugin for IDA Pro 9.5+ designed to identify unreferenced functions, unreferenced data, loose instructions, and code with no execution path in binary databases for retro game reverse engineering. (source: wiki/sources/descriptions/lab313ru__ida_leftovers.md)
