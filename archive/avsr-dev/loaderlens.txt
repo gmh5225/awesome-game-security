@@ -1,0 +1,1127 @@
+Project Path: arc_avsr-dev_loaderlens_pytihv0y
+
+Source Tree:
+
+```txt
+arc_avsr-dev_loaderlens_pytihv0y
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── loaderlens.py
+├── loaderlens_core
+│   ├── __init__.py
+│   ├── __main__.py
+│   ├── hashes.py
+│   └── winapi.py
+└── tests
+    ├── __init__.py
+    ├── test_cli.py
+    ├── test_hashes.py
+    └── test_winapi.py
+
+```
+
+`CHANGELOG.md`:
+
+```md
+# Changelog
+
+## 0.3.0 - 2026-03-08
+
+- `loaderlens_core` package split out of the plugin: hash functions, table
+  builder, blob scanner, seed wordlist - importable without IDA.
+- Wordlist support: `LOADERLENS_WORDLIST` environment variable, `dll!Name`
+  syntax parsed and folded to lowercase DLL names.
+- CLI (`python -m loaderlens_core`): `--name`, hex values, `--algo`,
+  `--wordlist`.
+- Plugin comments are idempotent and appended to existing comments instead
+  of overwriting them.
+- Expanded seed list (ntdll, winhttp, psapi, iphlpapi, dbghelp).
+
+## 0.2.0 - 2025-12-14
+
+- `djb2_xor`, `djb2`, `crc32` algorithms added alongside ROR13-add and
+  FNV-1a 32/64.
+- Lowercase name variants indexed automatically.
+- Sign-extended 32-bit immediate lookups fixed (high dword `0xffffffff`).
+
+## 0.1.0 - 2025-10-19
+
+- Initial IDA plugin: Shift+L resolves ROR13-add and FNV-1a hashes in the
+  current function, comments each hit, logs to the Output window.
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2025 Adrien Vasseur
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# loaderlens
+
+Some loaders ship without an import table. They walk the exports of `kernel32.dll` at runtime and compare each name against a list of hashes, so all you see in IDA is a row of constants.
+
+loaderlens is an IDA Pro plugin that looks up those constants and writes the API name next to them:
+
+```
+LoaderLens: 0x14000104A  loaderlens: ror13_add -> kernel32.dll!LoadLibraryA
+LoaderLens: 0x140001064  loaderlens: ror13_add -> kernel32.dll!GetProcAddress
+LoaderLens: 2 site(s) resolved.
+```
+
+To check a single constant without installing anything, use the lookup at [site.avsr.dev](https://site.avsr.dev/).
+
+## Install
+
+Copy `loaderlens.py` and the `loaderlens_core` folder into your IDA plugins folder, then restart IDA. It needs IDA 8 or 9 with Python 3.
+
+- Windows: `%APPDATA%\Hex-Rays\IDA Pro\plugins`
+- macOS and Linux: `~/.idapro/plugins`
+
+## Use
+
+Put the cursor in the function that resolves the APIs and press Shift+L. Existing comments are kept, and running it twice does not add the comment twice.
+
+The core also works outside IDA:
+
+```
+$ python -m loaderlens_core 0xec0e4e8e 0x91afca54 0x0700da41
+0xec0e4e8e: ror13_add [as-is] -> kernel32.dll!LoadLibraryA
+0x91afca54: ror13_add [as-is] -> kernel32.dll!VirtualAlloc
+0x700da41: fnv1a32 [lower] -> kernel32.dll!VirtualAlloc
+```
+
+`--name VirtualAlloc` goes the other way and prints every hash of a name.
+
+## Hashes
+
+| Name | Computation |
+|---|---|
+| `ror13_add` | `h = ror(h, 13) + byte`, the Metasploit one |
+| `fnv1a32`, `fnv1a64` | standard FNV-1a |
+| `crc32` | zlib CRC32 of the name |
+| `djb2` | `h = h * 33 + byte`, seed 5381 |
+| `djb2_xor` | `h = (h * 33) ^ byte`, seed 5381 |
+
+Names are hashed as written and in lowercase.
+
+## Adding names
+
+The built-in list has 249 exports from 13 DLLs. For anything else, point `LOADERLENS_WORDLIST` at a text file with one `Name` or `dll!Name` per line, then restart IDA. The command line takes the same file with `--wordlist`.
+
+## What it will not do
+
+- Resolve hashes read from memory or a register. The plugin only looks at immediate operands; dump the table and use the command line for those.
+- Handle a salted or modified hash.
+- Pick between two names with the same hash. It lists both.
+
+## Tests
+
+```
+python -m unittest discover -s tests -t .
+```
+
+IDA is not needed. MIT license.
+
+```
+
+`loaderlens.py`:
+
+```py
+"""LoaderLens - IDA Pro plugin resolving hashed WinAPI imports.
+
+Install: copy this file and the `loaderlens_core/` folder into your IDA
+plugins directory (for example `~/.idapro/plugins/`). Restart IDA, open a
+sample, put the cursor in a function and press Shift+L (or use
+Edit > Plugins > LoaderLens).
+
+The plugin decodes every instruction of the current function, looks at its
+immediate operands, and resolves them against the hash table built from the
+built-in WinAPI seed list (plus `LOADERLENS_WORDLIST` if set). Matches are
+written as comments on the instruction and echoed to the Output window.
+
+IDA imports are isolated to the plugin surface so `loaderlens_core` stays
+importable and testable without IDA.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+_PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
+if _PLUGIN_DIR not in sys.path:
+    sys.path.insert(0, _PLUGIN_DIR)
+
+try:
+    import ida_bytes
+    import ida_funcs
+    import ida_idaapi
+    import ida_kernwin
+    import ida_ua
+
+    _IDA_AVAILABLE = True
+except ImportError:  # pragma: no cover - only outside IDA
+    _IDA_AVAILABLE = False
+
+from loaderlens_core.hashes import MASK64, HashTable, build_table, format_comment  # noqa: E402
+from loaderlens_core.winapi import entries_with_extra  # noqa: E402
+
+_CACHE: dict[str, object] = {}
+
+
+def _get_table() -> HashTable:
+    table = _CACHE.get("table")
+    wordlist = os.environ.get("LOADERLENS_WORDLIST", "")
+    if isinstance(table, HashTable) and _CACHE.get("wordlist") == wordlist:
+        return table
+    table = build_table(entries_with_extra())
+    _CACHE["table"] = table
+    _CACHE["wordlist"] = wordlist
+    return table
+
+
+def _immediate_values(insn) -> list[int]:
+    """Collect immediate operands of a decoded instruction."""
+    values: list[int] = []
+    try:
+        count = insn.ops.size() if hasattr(insn.ops, "size") else 8
+    except Exception:
+        count = 8
+    for index in range(min(count, 8)):
+        op = insn.ops[index]
+        if op.type == ida_ua.o_void:
+            break
+        if op.type == ida_ua.o_imm:
+            values.append(int(op.value) & MASK64)
+    return values
+
+
+def resolve_function(start_ea: int, end_ea: int, table: HashTable | None = None) -> list[tuple[int, list]]:
+    """Scan [start_ea, end_ea) and return `(ea, matches)` for each match."""
+    table = table or _get_table()
+    found: list[tuple[int, list]] = []
+    insn = ida_ua.insn_t()
+    ea = start_ea
+    while ea < end_ea:
+        length = ida_ua.decode_insn(insn, ea)
+        if length <= 0:
+            ea += 1
+            continue
+        matches = []
+        seen = set()
+        for value in _immediate_values(insn):
+            for match in table.lookup(value):
+                if match not in seen:
+                    seen.add(match)
+                    matches.append(match)
+        if matches:
+            found.append((ea, matches))
+        ea += length
+    return found
+
+
+def _apply_comment(ea: int, comment: str) -> None:
+    existing = ida_bytes.get_cmt(ea, False) or ""
+    if comment in existing:
+        return
+    combined = f"{existing} | {comment}" if existing else comment
+    ida_bytes.set_cmt(ea, combined, False)
+
+
+def resolve_cursor() -> int:
+    """Resolve hashed immediates in the function under the cursor."""
+    if not _IDA_AVAILABLE:
+        raise RuntimeError("IDA modules are not available; run this inside IDA Pro")
+    ea = ida_kernwin.get_screen_ea()
+    func = ida_funcs.get_func(ea)
+    if func is None:
+        ida_kernwin.warning("LoaderLens: place the cursor inside a function first.")
+        return 0
+    hits = resolve_function(func.start_ea, func.end_ea)
+    if not hits:
+        ida_kernwin.msg("LoaderLens: no hashed API constants found in this function.\n")
+        return 0
+    for hit_ea, matches in hits:
+        comment = format_comment(matches)
+        _apply_comment(hit_ea, comment)
+        ida_kernwin.msg(f"LoaderLens: 0x{hit_ea:X}  {comment}\n")
+    ida_kernwin.msg(f"LoaderLens: {len(hits)} site(s) resolved.\n")
+    ida_kernwin.refresh_idaview_anyway()
+    return len(hits)
+
+
+if _IDA_AVAILABLE:
+
+    class LoaderLensPlugin(ida_idaapi.plugin_t):
+        flags = ida_idaapi.PLUGIN_PROC
+        comment = "Resolve hashed WinAPI imports in the current function"
+        help = "Place the cursor inside a function, then Edit > Plugins > LoaderLens (Shift+L)."
+        wanted_name = "LoaderLens"
+        wanted_hotkey = "Shift-L"
+
+        def init(self):
+            return ida_idaapi.PLUGIN_KEEP
+
+        def run(self, arg):
+            resolve_cursor()
+
+        def term(self):
+            _CACHE.clear()
+
+    def PLUGIN_ENTRY():
+        return LoaderLensPlugin()
+
+else:  # pragma: no cover - import outside IDA
+
+    def PLUGIN_ENTRY():
+        raise RuntimeError("loaderlens.py must be loaded inside IDA Pro")
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit("Load loaderlens.py as an IDA plugin (plugins directory).")
+
+```
+
+`loaderlens_core/__init__.py`:
+
+```py
+"""loaderlens core - API hash resolution shared by the IDA plugin and CLI.
+
+Kept free of IDA imports so the tables and resolvers can be unit-tested and
+used offline.
+"""
+
+from .hashes import (  # noqa: F401
+    HASH_SPECS,
+    HashSpec,
+    HashTable,
+    Hit,
+    Match,
+    build_table,
+    compute,
+    format_comment,
+    resolve_value,
+    scan_blob,
+)
+from .winapi import SEED_APIS, load_wordlist, seed_entries  # noqa: F401
+
+__version__ = "0.3.0"
+
+```
+
+`loaderlens_core/__main__.py`:
+
+```py
+"""Offline CLI: compute API hashes or resolve hex values against the table.
+
+    python -m loaderlens_core --name VirtualAlloc
+    python -m loaderlens_core 0xec0e4e8e 0x... --wordlist extras.txt
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from .hashes import HASH_SPECS, build_table, compute
+from .winapi import entries_with_extra, load_wordlist
+
+
+def _parse_int(text: str) -> int:
+    cleaned = text.strip().replace("_", "").lower()
+    if cleaned.startswith("0x"):
+        return int(cleaned, 16)
+    return int(cleaned, 16)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m loaderlens_core")
+    parser.add_argument("values", nargs="*", help="hash values to resolve (hex, 0x optional)")
+    parser.add_argument("--name", help="print every algorithm's hash for this API name")
+    parser.add_argument("--wordlist", help="extra API names, one per line (Name or dll!Name)")
+    parser.add_argument("--algo", action="append", choices=[spec.name for spec in HASH_SPECS])
+    args = parser.parse_args(argv)
+
+    if args.name:
+        for spec in HASH_SPECS:
+            if args.algo and spec.name not in args.algo:
+                continue
+            width = 8 if spec.bits == 32 else 16
+            print(f"{spec.name:10s} 0x{compute(args.name, spec.name):0{width}x}")
+        return 0
+
+    if not args.values:
+        parser.print_help()
+        return 1
+
+    extra = load_wordlist(args.wordlist) if args.wordlist else None
+    table = build_table(entries_with_extra(extra))
+    status = 0
+    for raw in args.values:
+        try:
+            value = _parse_int(raw)
+        except ValueError:
+            print(f"{raw}: not a hex value", file=sys.stderr)
+            status = 2
+            continue
+        matches = table.lookup(value)
+        if not matches:
+            print(f"0x{value:x}: no match")
+            continue
+        for match in matches:
+            print(f"0x{value:x}: {match.algo} [{match.variant}] -> {match.label}")
+    return status
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+
+```
+
+`loaderlens_core/hashes.py`:
+
+```py
+"""Hash algorithms and the reverse-lookup table used by loaderlens.
+
+Supported: ROR13-add (Metasploit shellcode style), FNV-1a 32/64, CRC32
+(zlib semantics) and djb2 (add and xor variants). Every API name is indexed
+as written and lowercased - most loader hash tables fold to lowercase.
+"""
+
+from __future__ import annotations
+
+import struct
+import zlib
+from dataclasses import dataclass, field
+from typing import Iterable, Iterator
+
+MASK32 = 0xFFFFFFFF
+MASK64 = 0xFFFFFFFFFFFFFFFF
+
+_OFFSETS = {
+    "fnv1a32": 0x811C9DC5,
+    "fnv1a64": 0xCBF29CE484222325,
+    "djb2": 0x1505,
+}
+_PRIMES = {"fnv1a32": 0x01000193, "fnv1a64": 0x100000001B3}
+
+
+@dataclass(frozen=True)
+class HashSpec:
+    name: str
+    bits: int
+
+
+HASH_SPECS: tuple[HashSpec, ...] = (
+    HashSpec("ror13_add", 32),
+    HashSpec("fnv1a32", 32),
+    HashSpec("fnv1a64", 64),
+    HashSpec("crc32", 32),
+    HashSpec("djb2", 32),
+    HashSpec("djb2_xor", 32),
+)
+
+
+def _as_bytes(name: str) -> bytes:
+    return name.encode("latin-1", errors="strict")
+
+
+def ror32(value: int, bits: int) -> int:
+    bits &= 31
+    if bits == 0:
+        return value & MASK32
+    return ((value >> bits) | (value << (32 - bits))) & MASK32
+
+
+def ror13_add(name: str) -> int:
+    """Classic shellcode hash: h = ror(h, 13); h += byte."""
+    value = 0
+    for byte in _as_bytes(name):
+        value = ror32(value, 13)
+        value = (value + byte) & MASK32
+    return value
+
+
+def fnv1a32(name: str) -> int:
+    value = _OFFSETS["fnv1a32"]
+    for byte in _as_bytes(name):
+        value ^= byte
+        value = (value * _PRIMES["fnv1a32"]) & MASK32
+    return value
+
+
+def fnv1a64(name: str) -> int:
+    value = _OFFSETS["fnv1a64"]
+    for byte in _as_bytes(name):
+        value ^= byte
+        value = (value * _PRIMES["fnv1a64"]) & MASK64
+    return value
+
+
+def crc32(name: str) -> int:
+    return zlib.crc32(_as_bytes(name)) & MASK32
+
+
+def djb2(name: str) -> int:
+    value = _OFFSETS["djb2"]
+    for byte in _as_bytes(name):
+        value = (value * 33 + byte) & MASK32
+    return value
+
+
+def djb2_xor(name: str) -> int:
+    value = _OFFSETS["djb2"]
+    for byte in _as_bytes(name):
+        value = ((value * 33) ^ byte) & MASK32
+    return value
+
+
+_COMPUTE = {
+    "ror13_add": ror13_add,
+    "fnv1a32": fnv1a32,
+    "fnv1a64": fnv1a64,
+    "crc32": crc32,
+    "djb2": djb2,
+    "djb2_xor": djb2_xor,
+}
+
+
+def compute(name: str, algo: str) -> int:
+    """Compute one algorithm by name; raises KeyError for unknown names."""
+    return _COMPUTE[algo](name)
+
+
+@dataclass(frozen=True)
+class Match:
+    algo: str
+    name: str
+    dll: str = ""
+    variant: str = "as-is"
+
+    @property
+    def label(self) -> str:
+        return f"{self.dll}!{self.name}" if self.dll else self.name
+
+
+@dataclass(frozen=True)
+class Hit:
+    offset: int
+    value: int
+    matches: tuple[Match, ...]
+
+
+@dataclass
+class HashTable:
+    """Reverse table: `(bits, hash) -> [Match, ...]`."""
+
+    entries: dict[tuple[int, int], list[Match]] = field(default_factory=dict)
+
+    def add(self, match: Match, value: int, bits: int) -> None:
+        bucket = self.entries.setdefault((bits, value & (MASK64 if bits == 64 else MASK32)), [])
+        if match not in bucket:
+            bucket.append(match)
+
+    def lookup(self, value: int) -> list[Match]:
+        """Resolve a 32- or 64-bit value.
+
+        Handles zero-extended 32-bit immediates as well as values that were
+        sign-extended into a 64-bit register (high dword == 0xFFFFFFFF).
+        """
+        value &= MASK64
+        found = list(self.entries.get((64, value), ()))
+        low = value & MASK32
+        if low == value or (value >> 32) == 0xFFFFFFFF:
+            found.extend(self.entries.get((32, low), ()))
+        # Deduplicate while keeping insertion order.
+        seen: set[Match] = set()
+        unique: list[Match] = []
+        for match in found:
+            if match not in seen:
+                seen.add(match)
+                unique.append(match)
+        return unique
+
+    def __len__(self) -> int:
+        return len(self.entries)
+
+
+def build_table(
+    entries: Iterable[tuple[str, str]] | None = None,
+    *,
+    algos: Iterable[str] | None = None,
+    fold_case: bool = True,
+) -> HashTable:
+    """Index `(dll, function)` entries for every algorithm.
+
+    `entries=None` pulls the built-in WinAPI seed list. Each name gets its
+    own row plus a lowercase row (unless `fold_case=False`).
+    """
+    if entries is None:
+        from .winapi import seed_entries
+
+        entries = seed_entries()
+    names = list(algos) if algos is not None else [spec.name for spec in HASH_SPECS]
+    bits_by_algo = {spec.name: spec.bits for spec in HASH_SPECS}
+    for algo in names:
+        if algo not in _COMPUTE:
+            raise KeyError(f"unknown hash algorithm: {algo}")
+
+    table = HashTable()
+    for dll, name in entries:
+        variants = [("as-is", name)]
+        if fold_case and name.lower() != name:
+            variants.append(("lower", name.lower()))
+        for variant, text in variants:
+            for algo in names:
+                value = compute(text, algo)
+                table.add(Match(algo=algo, name=name, dll=dll, variant=variant), value, bits_by_algo[algo])
+    return table
+
+
+def resolve_value(value: int, table: HashTable) -> list[Match]:
+    return table.lookup(value)
+
+
+def format_comment(matches: Iterable[Match], max_items: int = 4) -> str:
+    """One-line comment for an IDA instruction."""
+    parts: list[str] = []
+    for match in matches:
+        parts.append(f"{match.algo} -> {match.label}")
+        if len(parts) >= max_items:
+            break
+    return "loaderlens: " + (", ".join(parts) if parts else "?")
+
+
+def scan_blob(
+    blob: bytes,
+    table: HashTable,
+    *,
+    bits: int = 32,
+    endian: str = "little",
+    limit: int = 1000,
+) -> Iterator[Hit]:
+    """Scan raw bytes for hash constants.
+
+    Intended for dumped lookup tables or data sections. Alignment only (the
+    window advances by the word size) so a 4 MB blob stays cheap; collisions
+    are possible and every candidate is returned, not just the best one.
+    """
+    if bits not in (32, 64):
+        raise ValueError("bits must be 32 or 64")
+    if endian not in ("little", "big"):
+        raise ValueError("endian must be 'little' or 'big'")
+    prefix = "<" if endian == "little" else ">"
+    fmt = prefix + ("I" if bits == 32 else "Q")
+    step = 4 if bits == 32 else 8
+    emitted = 0
+    for offset in range(0, len(blob) - step + 1, step):
+        (value,) = struct.unpack_from(fmt, blob, offset)
+        matches = table.lookup(value)
+        if matches:
+            yield Hit(offset=offset, value=value, matches=tuple(matches))
+            emitted += 1
+            if emitted >= limit:
+                return
+
+```
+
+`loaderlens_core/winapi.py`:
+
+```py
+"""Built-in WinAPI seed list, grouped by DLL.
+
+Enough to resolve most hand-written loaders out of the box. For broader
+coverage pass a wordlist (one name per line, optional `dll!Name` form) via
+`load_wordlist()` or the LOADERLENS_WORDLIST environment variable.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Iterable, Iterator
+
+SEED_APIS: dict[str, tuple[str, ...]] = {
+    "kernel32.dll": (
+        "CloseHandle", "CreateEventA", "CreateEventW", "CreateFileA", "CreateFileW",
+        "CreateFileMappingA", "CreateFileMappingW", "CreateMutexA", "CreateMutexW",
+        "CreatePipe", "CreateProcessA", "CreateProcessW", "CreateRemoteThread",
+        "CreateThread", "CreateToolhelp32Snapshot", "DebugBreak", "DuplicateHandle",
+        "ExitProcess", "ExpandEnvironmentStringsA", "FindResourceA", "FindResourceW",
+        "FlushInstructionCache", "GetComputerNameA", "GetComputerNameW",
+        "GetCurrentProcess", "GetCurrentProcessId", "GetCurrentThreadId",
+        "GetEnvironmentVariableA", "GetEnvironmentVariableW", "GetFileSize",
+        "GetLastError", "GetModuleFileNameA", "GetModuleFileNameW", "GetModuleHandleA",
+        "GetModuleHandleW", "GetProcAddress", "GetProcessHeap", "GetStartupInfoA",
+        "GetStartupInfoW", "GetSystemDirectoryA", "GetSystemDirectoryW",
+        "GetSystemInfo", "GetTempPathA", "GetTempPathW", "GetThreadContext",
+        "GetTickCount", "GetTickCount64", "GetUserNameA", "GetUserNameW",
+        "GetVersionExA", "GetVersionExW", "GetWindowsDirectoryA", "GetWindowsDirectoryW",
+        "GlobalAlloc", "GlobalFree", "HeapAlloc", "HeapFree", "IsDebuggerPresent",
+        "CheckRemoteDebuggerPresent", "LoadLibraryA", "LoadLibraryW", "LoadResource",
+        "LocalAlloc", "LocalFree", "LockResource", "MapViewOfFile", "Module32First",
+        "Module32Next", "OpenMutexA", "OpenMutexW", "OpenProcess", "OutputDebugStringA",
+        "OutputDebugStringW", "PeekNamedPipe", "Process32First", "Process32FirstW",
+        "Process32Next", "Process32NextW", "QueryPerformanceCounter", "ReadFile",
+        "ReadProcessMemory", "ReleaseMutex", "ResetEvent", "ResumeThread",
+        "SetEvent", "SetFilePointer", "SetThreadContext", "SizeofResource", "Sleep",
+        "SuspendThread", "TerminateProcess", "UnmapViewOfFile", "VirtualAlloc",
+        "VirtualAllocEx", "VirtualFree", "VirtualProtect", "VirtualProtectEx",
+        "WaitForMultipleObjects", "WaitForSingleObject", "WinExec", "WriteFile",
+        "WriteProcessMemory",
+    ),
+    "ntdll.dll": (
+        "LdrGetProcedureAddress", "LdrLoadDll", "NtAllocateVirtualMemory", "NtClose",
+        "NtContinue", "NtCreateSection", "NtCreateThreadEx", "NtDelayExecution",
+        "NtFlushInstructionCache", "NtGetContextThread", "NtMapViewOfSection",
+        "NtOpenProcess", "NtProtectVirtualMemory", "NtQueryInformationProcess",
+        "NtQuerySystemInformation", "NtQueryVirtualMemory", "NtReadVirtualMemory",
+        "NtSetContextThread", "NtSetInformationThread", "NtTerminateProcess",
+        "NtUnmapViewOfSection", "NtWriteVirtualMemory", "RtlAddVectoredExceptionHandler",
+        "RtlAllocateHeap", "RtlFreeHeap", "RtlInitUnicodeString", "RtlMoveMemory",
+        "RtlZeroMemory",
+    ),
+    "advapi32.dll": (
+        "AdjustTokenPrivileges", "ControlService", "CreateServiceA", "CreateServiceW",
+        "CryptAcquireContextA", "CryptAcquireContextW", "CryptCreateHash",
+        "CryptGenRandom", "CryptGetHashParam", "CryptHashData", "CryptReleaseContext",
+        "DeleteService", "GetTokenInformation", "LookupPrivilegeValueA",
+        "LookupPrivilegeValueW", "OpenProcessToken", "OpenSCManagerA", "OpenSCManagerW",
+        "OpenServiceA", "OpenServiceW", "RegCloseKey", "RegCreateKeyExA",
+        "RegCreateKeyExW", "RegOpenKeyExA", "RegOpenKeyExW", "RegQueryValueExA",
+        "RegQueryValueExW", "RegSetValueExA", "RegSetValueExW", "StartServiceA",
+        "StartServiceW",
+    ),
+    "user32.dll": (
+        "CallNextHookEx", "EnumWindows", "FindWindowA", "FindWindowW",
+        "GetAsyncKeyState", "GetClipboardData", "GetDesktopWindow",
+        "GetForegroundWindow", "GetKeyState", "GetWindowTextA", "GetWindowTextW",
+        "MessageBoxA", "MessageBoxW", "OpenClipboard", "SetWindowsHookExA",
+        "SetWindowsHookExW", "UnhookWindowsHookEx",
+    ),
+    "ws2_32.dll": (
+        "WSACleanup", "WSAStartup", "accept", "bind", "closesocket", "connect",
+        "getaddrinfo", "gethostbyname", "htons", "inet_addr", "listen", "recv",
+        "recvfrom", "select", "send", "sendto", "socket",
+    ),
+    "wininet.dll": (
+        "HttpOpenRequestA", "HttpOpenRequestW", "HttpSendRequestA", "HttpSendRequestW",
+        "InternetCloseHandle", "InternetConnectA", "InternetConnectW",
+        "InternetCrackUrlA", "InternetCrackUrlW", "InternetOpenA", "InternetOpenUrlA",
+        "InternetOpenUrlW", "InternetOpenW", "InternetReadFile", "InternetSetOptionA",
+        "InternetSetOptionW", "InternetWriteFile",
+    ),
+    "winhttp.dll": (
+        "WinHttpCloseHandle", "WinHttpConnect", "WinHttpOpen", "WinHttpOpenRequest",
+        "WinHttpReadData", "WinHttpReceiveResponse", "WinHttpSendRequest",
+        "WinHttpSetOption",
+    ),
+    "shell32.dll": (
+        "CommandLineToArgvW", "SHFileOperationA", "SHFileOperationW",
+        "SHGetFolderPathA", "SHGetFolderPathW", "ShellExecuteA", "ShellExecuteExA",
+        "ShellExecuteExW", "ShellExecuteW",
+    ),
+    "crypt32.dll": (
+        "CertCloseStore", "CertOpenStore", "CryptProtectData", "CryptUnprotectData",
+    ),
+    "ole32.dll": (
+        "CoCreateInstance", "CoInitialize", "CoInitializeEx", "CoUninitialize",
+        "OleInitialize",
+    ),
+    "psapi.dll": (
+        "EnumProcessModules", "EnumProcesses", "GetModuleBaseNameA",
+        "GetModuleBaseNameW", "GetModuleInformation",
+    ),
+    "iphlpapi.dll": (
+        "GetAdaptersInfo", "GetExtendedTcpTable", "GetExtendedUdpTable",
+    ),
+    "dbghelp.dll": (
+        "MiniDumpWriteDump", "SymFromAddr", "SymInitialize",
+    ),
+}
+
+
+def seed_entries() -> Iterator[tuple[str, str]]:
+    for dll, names in SEED_APIS.items():
+        for name in names:
+            yield dll, name
+
+
+def load_wordlist(path: str | os.PathLike[str]) -> list[tuple[str, str]]:
+    """Read `Name` or `dll!Name` lines; blanks and `#` comments are ignored."""
+    file_path = Path(path)
+    entries: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for raw in file_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "!" in line:
+            dll, name = line.split("!", 1)
+        else:
+            dll, name = "", line
+        dll = dll.strip().lower()
+        name = name.strip()
+        if not name:
+            continue
+        key = (dll, name)
+        if key not in seen:
+            seen.add(key)
+            entries.append(key)
+    return entries
+
+
+def extra_entries_from_env() -> list[tuple[str, str]]:
+    path = os.environ.get("LOADERLENS_WORDLIST", "").strip()
+    if not path or not Path(path).is_file():
+        return []
+    return load_wordlist(path)
+
+
+def entries_with_extra(extra: Iterable[tuple[str, str]] | None = None) -> list[tuple[str, str]]:
+    entries = list(seed_entries())
+    if extra is None:
+        extra = extra_entries_from_env()
+    entries.extend(extra)
+    return entries
+
+```
+
+`tests/test_cli.py`:
+
+```py
+import contextlib
+import io
+import unittest
+
+from loaderlens_core.__main__ import main
+from loaderlens_core.hashes import compute
+
+
+def run_cli(argv):
+    out = io.StringIO()
+    err = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+class CliTests(unittest.TestCase):
+    def test_name_prints_all_algorithms(self):
+        code, out, _ = run_cli(["--name", "LoadLibraryA"])
+        self.assertEqual(code, 0)
+        self.assertIn("ror13_add", out)
+        self.assertIn("0xec0e4e8e", out)
+        self.assertEqual(len(out.strip().splitlines()), 6)
+
+    def test_name_with_algo_filter(self):
+        code, out, _ = run_cli(["--name", "LoadLibraryA", "--algo", "fnv1a32"])
+        self.assertEqual(code, 0)
+        self.assertEqual(out.strip().splitlines(), ["fnv1a32    0x53b2070f"])
+
+    def test_resolves_hash_value(self):
+        value = compute("VirtualAlloc", "ror13_add")
+        code, out, _ = run_cli([hex(value)])
+        self.assertEqual(code, 0)
+        self.assertIn("ror13_add", out)
+        self.assertIn("kernel32.dll!VirtualAlloc", out)
+
+    def test_accepts_unprefixed_hex(self):
+        code, out, _ = run_cli([format(compute("LoadLibraryA", "ror13_add"), "x")])
+        self.assertEqual(code, 0)
+        self.assertIn("LoadLibraryA", out)
+
+    def test_unknown_value(self):
+        code, out, _ = run_cli(["0xdeadbeef"])
+        self.assertEqual(code, 0)
+        self.assertIn("no match", out)
+
+    def test_invalid_value_is_an_error(self):
+        code, _, err = run_cli(["not-hex"])
+        self.assertEqual(code, 2)
+        self.assertIn("not a hex value", err)
+
+    def test_no_arguments_prints_help(self):
+        code, out, _ = run_cli([])
+        self.assertEqual(code, 1)
+        self.assertIn("usage", out.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+```
+
+`tests/test_hashes.py`:
+
+```py
+import struct
+import unittest
+
+from loaderlens_core.hashes import (
+    HASH_SPECS,
+    MASK32,
+    build_table,
+    compute,
+    djb2,
+    djb2_xor,
+    fnv1a32,
+    fnv1a64,
+    format_comment,
+    ror13_add,
+    ror32,
+    scan_blob,
+)
+
+
+class HashVectorTests(unittest.TestCase):
+    def test_ror13_add_known_metasploit_vector(self):
+        # The classic Metasploit block_api hash for LoadLibraryA.
+        self.assertEqual(ror13_add("LoadLibraryA"), 0xEC0E4E8E)
+
+    def test_ror13_add_empty_and_single_char(self):
+        self.assertEqual(ror13_add(""), 0)
+        self.assertEqual(ror13_add("A"), 0x41)
+        self.assertEqual(ror13_add("AB"), (ror32(0x41, 13) + 0x42) & MASK32)
+
+    def test_ror32_rotates_within_32_bits(self):
+        self.assertEqual(ror32(1, 1), 0x80000000)
+        self.assertEqual(ror32(0x80000000, 31), 1)
+        self.assertEqual(ror32(0x12345678, 32), 0x12345678)
+
+    def test_fnv1a_standard_vectors(self):
+        self.assertEqual(fnv1a32("hello"), 0x4F9F2CAB)
+        self.assertEqual(fnv1a64("hello"), 0xA430D84680AABD0B)
+        self.assertEqual(fnv1a32(""), 0x811C9DC5)
+        self.assertEqual(fnv1a64(""), 0xCBF29CE484222325)
+
+    def test_crc32_standard_vector(self):
+        self.assertEqual(compute("123456789", "crc32"), 0xCBF43926)
+        self.assertEqual(compute("hello", "crc32"), 0x3610A686)
+
+    def test_djb2_vectors(self):
+        self.assertEqual(djb2(""), 5381)
+        self.assertEqual(djb2("a"), 177670)
+        self.assertEqual(djb2_xor("a"), 5381 * 33 ^ 97)
+
+    def test_case_sensitive_by_default(self):
+        self.assertNotEqual(ror13_add("LoadLibraryA"), ror13_add("loadlibrarya"))
+        self.assertEqual(ror13_add("loadlibrarya"), ror13_add("loadlibrarya"))
+
+    def test_every_spec_is_computable(self):
+        for spec in HASH_SPECS:
+            value = compute("VirtualAlloc", spec.name)
+            self.assertLess(value, 1 << spec.bits)
+            self.assertGreater(value, 0)
+
+    def test_unknown_algo_raises(self):
+        with self.assertRaises(KeyError):
+            compute("VirtualAlloc", "md5")
+
+
+class TableTests(unittest.TestCase):
+    def test_build_table_indexes_all_algos_and_case_variants(self):
+        table = build_table([("kernel32.dll", "LoadLibraryA")])
+        for spec in HASH_SPECS:
+            for variant in ("LoadLibraryA", "loadlibrarya"):
+                matches = table.lookup(compute(variant, spec.name))
+                self.assertTrue(
+                    any(m.algo == spec.name and m.name == "LoadLibraryA" for m in matches),
+                    f"missing {spec.name} for {variant}",
+                )
+        self.assertEqual(len(table), len(HASH_SPECS) * 2)
+
+    def test_lookup_deduplicates_original_case(self):
+        table = build_table([("kernel32.dll", "loadlibrarya")])
+        # Lowercase name only yields one row per algorithm (no duplicate variant).
+        matches = table.lookup(ror13_add("loadlibrarya"))
+        self.assertEqual(sum(1 for m in matches if m.algo == "ror13_add"), 1)
+
+    def test_lookup_accepts_sign_extended_32bit(self):
+        table = build_table([("kernel32.dll", "VirtualAlloc")])
+        value = ror13_add("VirtualAlloc")
+        matches = table.lookup(0xFFFFFFFF00000000 | value)
+        self.assertTrue(any(m.name == "VirtualAlloc" for m in matches))
+
+    def test_lookup_ignores_high_bits_when_they_are_set(self):
+        table = build_table([("kernel32.dll", "LoadLibraryA")])
+        self.assertEqual(table.lookup(0xEC0E4E8E)[0].label, "kernel32.dll!LoadLibraryA")
+
+    def test_lookup_64bit_hash(self):
+        table = build_table([("ntdll.dll", "LdrLoadDll")])
+        value = fnv1a64("LdrLoadDll")
+        matches = table.lookup(value)
+        self.assertTrue(any(m.algo == "fnv1a64" and m.name == "LdrLoadDll" for m in matches))
+
+    def test_lookup_unknown_returns_empty(self):
+        table = build_table([("kernel32.dll", "VirtualAlloc")], algos=["ror13_add"])
+        self.assertEqual(table.lookup(0xDEADBEEF), [])
+
+    def test_restrict_algorithms(self):
+        table = build_table([("kernel32.dll", "VirtualAlloc")], algos=["fnv1a32"])
+        self.assertEqual(table.lookup(fnv1a32("VirtualAlloc"))[0].algo, "fnv1a32")
+        self.assertEqual(table.lookup(ror13_add("VirtualAlloc")), [])
+
+    def test_label_without_dll(self):
+        table = build_table([("", "my_custom_hash_fn")], algos=["ror13_add"])
+        self.assertEqual(table.lookup(ror13_add("my_custom_hash_fn"))[0].label, "my_custom_hash_fn")
+
+    def test_format_comment(self):
+        matches = build_table([("kernel32.dll", "LoadLibraryA")]).lookup(0xEC0E4E8E)
+        comment = format_comment(matches, max_items=1)
+        self.assertTrue(comment.startswith("loaderlens: "))
+        self.assertIn("kernel32.dll!LoadLibraryA", comment)
+        self.assertEqual(comment.count(","), 0)
+
+    def test_format_comment_empty(self):
+        self.assertEqual(format_comment([]), "loaderlens: ?")
+
+
+class ScanBlobTests(unittest.TestCase):
+    def _table(self):
+        return build_table(
+            [("kernel32.dll", "VirtualAlloc"), ("kernel32.dll", "LoadLibraryA")],
+            algos=["ror13_add"],
+        )
+
+    def test_finds_32bit_constants_at_aligned_offsets(self):
+        table = self._table()
+        blob = struct.pack("<IIII", 0x11223344, ror13_add("VirtualAlloc"), 0, ror13_add("LoadLibraryA"))
+        hits = list(scan_blob(blob, table))
+        self.assertEqual([hit.offset for hit in hits], [4, 12])
+        self.assertEqual(hits[0].matches[0].name, "VirtualAlloc")
+        self.assertEqual(hits[1].matches[0].name, "LoadLibraryA")
+
+    def test_unaligned_constants_are_not_scanned(self):
+        table = self._table()
+        blob = b"\x00" + struct.pack("<I", ror13_add("VirtualAlloc")) + b"\x00\x00\x00"
+        self.assertEqual(list(scan_blob(blob, table)), [])
+
+    def test_big_endian(self):
+        table = self._table()
+        blob = struct.pack(">I", ror13_add("VirtualAlloc"))
+        hits = list(scan_blob(blob, table, endian="big"))
+        self.assertEqual(len(hits), 1)
+
+    def test_limit_caps_hits(self):
+        table = self._table()
+        blob = struct.pack("<I", ror13_add("VirtualAlloc")) * 10
+        self.assertEqual(len(list(scan_blob(blob, table, limit=3))), 3)
+
+    def test_rejects_bad_bits(self):
+        with self.assertRaises(ValueError):
+            list(scan_blob(b"", self._table(), bits=16))
+
+    def test_no_hits(self):
+        self.assertEqual(list(scan_blob(struct.pack("<II", 1, 2), self._table())), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+```
+
+`tests/test_winapi.py`:
+
+```py
+import tempfile
+import unittest
+from pathlib import Path
+
+from loaderlens_core.winapi import SEED_APIS, entries_with_extra, load_wordlist, seed_entries
+
+
+class SeedTests(unittest.TestCase):
+    def test_seed_is_not_empty(self):
+        entries = list(seed_entries())
+        self.assertGreater(len(entries), 150)
+
+    def test_dll_names_are_lowercase_and_unique(self):
+        seen = set()
+        for dll, name in seed_entries():
+            self.assertEqual(dll, dll.lower())
+            self.assertTrue(name)
+            self.assertNotIn((dll, name), seen)
+            seen.add((dll, name))
+
+    def test_no_duplicate_names_inside_a_dll(self):
+        for dll, names in SEED_APIS.items():
+            self.assertEqual(len(names), len(set(names)), f"duplicates in {dll}")
+
+    def test_core_dlls_are_present(self):
+        for dll in ("kernel32.dll", "ntdll.dll", "advapi32.dll", "wininet.dll", "ws2_32.dll"):
+            self.assertIn(dll, SEED_APIS)
+
+    def test_known_functions_present(self):
+        entries = set(seed_entries())
+        self.assertIn(("kernel32.dll", "LoadLibraryA"), entries)
+        self.assertIn(("ntdll.dll", "NtAllocateVirtualMemory"), entries)
+        self.assertIn(("crypt32.dll", "CryptUnprotectData"), entries)
+
+
+class WordlistTests(unittest.TestCase):
+    def test_parses_names_comments_and_dll_prefix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "apis.txt"
+            path.write_text(
+                "# custom loader table\n"
+                "\n"
+                "kernel32!LoadLibraryA\n"
+                "  my_Custom_Hash  \n"
+                "custom.dll!Frobnicate\n"
+                "my_Custom_Hash\n",
+                encoding="utf-8",
+            )
+            entries = load_wordlist(path)
+        self.assertEqual(
+            entries,
+            [
+                ("kernel32", "LoadLibraryA"),
+                ("", "my_Custom_Hash"),
+                ("custom.dll", "Frobnicate"),
+            ],
+        )
+
+    def test_dll_prefix_is_lowercased(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "apis.txt"
+            path.write_text("KERNEL32!ExitProcess\n", encoding="utf-8")
+            self.assertEqual(load_wordlist(path), [("kernel32", "ExitProcess")])
+
+    def test_entries_with_extra_appends(self):
+        extra = [("", "zzz_custom")]
+        entries = entries_with_extra(extra)
+        self.assertEqual(entries[-1], ("", "zzz_custom"))
+        self.assertGreater(len(entries), len(list(seed_entries())))
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+```
