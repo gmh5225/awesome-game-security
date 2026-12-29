@@ -24,7 +24,6 @@ Compile with **NeverC**, analyze and decompile with **NeverD** — an AI-friendl
 ## Skills for AI Agents
 This repository provides skills that can be used with AI agents and coding assistants such as [Cursor](https://www.cursor.com/), [OpenClaw](https://docs.openclaw.ai/), [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), and other compatible tools. Install skills to get specialized knowledge about game security topics.
 
-**[View on learn-skills.dev](https://learn-skills.dev/skills/gmh5225/awesome-game-security)**
 
 **Installation:**
 ```bash
