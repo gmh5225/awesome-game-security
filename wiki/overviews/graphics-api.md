@@ -33,6 +33,7 @@ sources:
   - wiki/sources/descriptions/2kfi__openvoodoo.md
   - wiki/sources/descriptions/KwaminaWhyte__homeport.md
   - wiki/sources/descriptions/sucaline__PrismShade-Windows.md
+  - wiki/sources/descriptions/oyname__KROM.md
 updated: 2026-12-29
 confidence: high
 ---
@@ -65,6 +66,7 @@ The process of generating an image from a model, often involving stages like geo
 *   `crosire/reshade` [A generic post-processing injector for games and video software]
 *   `harukumo/HorizonEngine` [3D rendering engine]
 *   [[entities/lucia-engine|Lucia Engine]] [C++ engine with a configurable Forward+ render graph and RenderDoc/Nsight Graphics capture hooks] (source: wiki/sources/descriptions/luciaengine__lucia-engine.md)
+*   [[entities/krom|KROM Engine]] [C++20 engine with one render graph over separate DirectX 11, Vulkan, and WebGPU backend add-ons] (source: wiki/sources/descriptions/oyname__KROM.md)
 
 ## 3D Graphics
 Techniques and algorithms for creating and manipulating three-dimensional images. This area is central to game visuals and a common target for modifications that alter the visual output or provide information not intended for the player (e.g., wireframe modes, rendering hidden objects). Sample links include:

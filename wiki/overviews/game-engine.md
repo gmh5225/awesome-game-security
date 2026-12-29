@@ -31,6 +31,7 @@ sources:
   - wiki/sources/descriptions/Furion-93__lamorn-archive.md
   - wiki/sources/descriptions/sharivan__XSharp.md
   - wiki/sources/descriptions/tonewright__folio.md
+  - wiki/sources/descriptions/oyname__KROM.md
 updated: 2026-12-29
 confidence: high
 ---
@@ -58,6 +59,7 @@ Popular game engines include:
 *   **Godot Engine:** An open-source, community-driven engine with a flexible architecture.
 *   **Lumix Engine:** A modern, open-source 3D game engine.
 *   **Lucia Engine:** [[entities/lucia-engine|Lucia Engine]] (luciaengine), a C++ 2D/3D engine with a visual editor, standalone player, and web library, built around an entity component system and a configurable Forward+ render graph; useful as a reference for how a modern engine structures entities, assets, and rendering (source: wiki/sources/descriptions/luciaengine__lucia-engine.md).
+*   **KROM Engine:** [[entities/krom|KROM Engine]] (oyname), an in-development C++20 engine that keeps its entity component system and render graph in a backend-agnostic core and puts platform, renderer, and feature code in add-ons; it includes a Windows visual editor and an MCP server (source: wiki/sources/descriptions/oyname__KROM.md).
 *   **Open-Source Reimplementations:** Recreations of classic game engines used for interoperability and preservation research, such as [[entities/open-work-work]], an open-source C-based recreation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne) featuring a custom map editor, multithreaded simulation, and LAN/internet multiplayer with a custom rejoin protocol (source: wiki/sources/descriptions/saschb2b__open-work-work.md).
 *   **Engine Reconstruction:** C++ reconstructions of proprietary engines, such as [[entities/capgrasdelusion|CapgrasDelusion]] (Martymoose98), a C++ engine reconstruction of *NieR Replicant ver.1.22474487139* that boots into the main menu and supports a free camera view using a player's own copy of the game, rebuilding the proprietary engine's graphics layer, UI rendering system, and integrations for Wwise and Enlighten (source: wiki/sources/descriptions/Martymoose98__CapgrasDelusion.md).
 *   **Nintendo DS Decompilation and Porting:** Native PC ports constructed on top of game decompilations, such as [[entities/khdays-port|khdays-port]] (Yokimitsuro), a native PC port of *Kingdom Hearts 358/2 Days* built from a decompilation of the original Nintendo DS game code, replacing retro hardware systems with a modern C/C++ platform layer using Vulkan and Direct3D 12 APIs to support widescreen rendering and high-definition asset replacement (source: wiki/sources/descriptions/Yokimitsuro__khdays-port.md).
