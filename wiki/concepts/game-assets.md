@@ -4,7 +4,8 @@ kind: concept
 topics: [game-development, graphics-api]
 sources:
   - wiki/sources/README-categories.md
-updated: 2026-12-26
+  - wiki/sources/descriptions/laurentvv__universal-asset-ripper.md
+updated: 2026-12-29
 confidence: medium
 ---
 
@@ -29,3 +30,7 @@ Game assets are the raw content used to create a game, including models, texture
 *   `UETools`: Accessing, reading and deserializing UE4 assets.
 *   `UAssetAPI`: Low-level .NET library for reading and writing Unreal Engine game assets.
 *   `paksmith`: Rust cross-platform Unreal Engine pak/UAsset explorer and extractor.
+*   [[entities/universal-asset-ripper]]: Multi-engine extractor (Godot, Unreal, Unity, Windows PE) with MCP-backed inspection. (source: wiki/sources/descriptions/laurentvv__universal-asset-ripper.md)
+*   `folio`: Read-only Rust/Tauri GUI to browse, preview, and extract Unreal Engine 4/5 and Unity 2019+ assets, using user-supplied AES keys and `.usmap` mappings. (source: README.md, Game Assets)
+
+The README Game Assets section lists **14** links as of 2026-12-29. (source: wiki/sources/README-categories.md)
