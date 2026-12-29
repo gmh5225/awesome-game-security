@@ -30,6 +30,7 @@ sources:
   - wiki/sources/descriptions/luciaengine__lucia-engine.md
   - wiki/sources/descriptions/Furion-93__lamorn-archive.md
   - wiki/sources/descriptions/sharivan__XSharp.md
+  - wiki/sources/descriptions/tonewright__folio.md
 updated: 2026-12-29
 confidence: high
 ---
@@ -48,7 +49,7 @@ Game engines are the foundational software frameworks used for developing video 
 *   **Physics Engine:** Simulates realistic physical interactions.
 *   **Sound Engine:** Manages audio effects and music.
 *   **Scripting:** Allows game logic to be defined, often using languages like C#, C++, or visual scripting.
-*   **Asset Management:** Tools for importing, organizing, and optimizing game assets.
+*   **Asset Management:** Tools for importing, organizing, and optimizing game assets. For inspecting packaged Unreal Engine 4/5 and Unity 2019+ archives offline, [[entities/folio|Folio]] (tonewright) is a read-only browser and extractor that relies on user-supplied AES keys, `.usmap` mappings, and Unity type layouts (source: wiki/sources/descriptions/tonewright__folio.md).
 
 ## Major Game Engines
 Popular game engines include:
