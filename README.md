@@ -61,6 +61,9 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 ```
 
 ## Contents
+
+Search this list's GitHub repos and filter them by language or last update on [Browse Awesome](https://browseawesome.com/lists/awesome-game-security/).
+
 - [Game Engine](#game-engine)
 - [Mathematics](#mathematics)
 - [Renderer](#renderer)
