@@ -4757,6 +4757,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ComptrollerFaucets/dandys-world-helper-2026 [Undetected cheat for Dandy's World (Roblox) with auto-farming, ESP, and anti-AFK.]
 - https://github.com/plateravenkinkn/snipe-for-animals-helper-rbx-2026 [Undetected cheat for Snipe For Animals (Roblox) with auto-sniping, ESP, and anti-AFK.]
 - https://github.com/rebroin111/KazyalCheat.roblox.visuals [A Lua cheat script for Block PVP on Roblox, compatible with executors like Delta, featuring AimLock, TriggerBot, ESP, hitboxes, and an in-game radar]
+- https://github.com/luaraph/LifeInPrison [Luau executor cheat menu for Life in Prison (Roblox) with ESP, aim features, and an in-game UI]
 - https://github.com/SynapticASYNC/Patchdonis [A Luau script proof-of-concept that disables the Adonis anti-cheat and its punishment capabilities in Roblox games.]
 - https://github.com/aa31728286-source/Roblox-AntiCheat-Research [Roblox server-first defensive framework with research and vulnerability reports covering flight, noclip, remote event validation, and aim observation]
 - https://github.com/Code-Leafy/Roblox-MCP [Attach your AI client to live Roblox executors using Model Context Protocol to decompile scripts, inspect remotes, and serialize game states with 99.9% bytecode recovery.]
