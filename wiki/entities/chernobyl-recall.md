@@ -1,5 +1,5 @@
 ---
-title: Chernobyl: Recall
+title: "Chernobyl: Recall"
 kind: entity
 topics: [anti-cheat, game-engine, windows-kernel]
 sources:

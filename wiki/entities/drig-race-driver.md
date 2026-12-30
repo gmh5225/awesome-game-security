@@ -1,5 +1,5 @@
 ---
-title: DRIG (Race Driver: GRID)
+title: "DRIG (Race Driver: GRID)"
 kind: entity
 topics: [game-engine, reverse-engineering, graphics-api]
 sources:
