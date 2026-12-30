@@ -4954,6 +4954,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ClaudiuGeorgiu/Obfuscapk [Android]
 - https://github.com/beto2-dev/Hyapk [Android APK/game protection packer with per-method VMP (HyVm), dex2c, smali renaming, resource encryption, and anti-tamper/anti-debug/anti-Frida/anti-root checks]
 - https://github.com/anon4you/dex2c [Termux-oriented Dalvik-to-C++ JNI compiler for APK hardening with optional OLLVM, in-memory packed natives, and RegisterNatives support]
+- https://github.com/Huai-Tian/Chrysalis [Pure-Rust Android APK/AAB protector with dex2c, CVM virtualization, resource/asset hardening, and v2+v3 signing]
 - https://github.com/magnussen7/Embuche [ELF]
 - https://github.com/EgeBalci/amber
 - https://github.com/SamLarenN/PePacker
