@@ -1896,6 +1896,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/zsw125/o3root [Shizuku-driven CVE-2026-98260 LPE chain with matching KernelSU-family LKM loader for Xiaomi yingtian/lhasa (HyperOS 4, kernel 6.18.21)]
 - https://github.com/YuKongA/ghostlock-app [GhostLock One-Tap Execution App - CVE-2026-43499]
 - https://github.com/mitschud/DirtyFrag [Ephemeral root via the CVE-2026-43284 page-cache exploit]
+- https://github.com/Sayan201/dfroot-pipa [Temporary root for Xiaomi Pad 6 (pipa) without bootloader unlock via DirtyFrag CVE-2026-43284, loading a device-specific kernel module and SukiSU-Nova]
 - https://github.com/HoneyWhiteCloud/DirtyWrap-Android [DirtyWrap (CVE-2026-145930) on Android, support android 12-5.10 to 17-6.18]
 - https://github.com/cv-superding/stepx-neo-temp-root [Temporary root guide and late-load KernelSU-Next LKM injection package for StepX Neo on Android 16 via CVE-2026-99491]
 
@@ -2162,6 +2163,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/gmh5225/binsync [Sync]
 - https://github.com/gmh5225/ethersplay [EVM dissassembler]
 - https://github.com/Hexorg/Ouroboros [A Symbolic-Execution Decompiler written in Rust]
+- https://github.com/alexios-angel/ouroboros [Decompiler that lifts machine code to readable C, undoes compiler tricks and obfuscation, emulates programs, and can run Ghidra Python scripts]
 - https://github.com/sefcom/oxidizer [Rust decompiler on angr — high-fidelity pseudocode from stripped binaries, enum/match/? recovery, Rust 1.39–1.93]
 - https://github.com/Noelo-Lab/kuna [Agent-first decompiler in Rust, originally ported from Ghidra; CLI, WASM, and Ghidra integration; tunable for LLM-driven autonomous refinement]
 - https://github.com/dmaivel/binbun [Collaborative Rust/Python RE framework with x86-64/AArch64 disassembly, interactive decompilation for PE/ELF/Mach-O, verify/why, E2EE sessions, and MCP agents]
@@ -3571,6 +3573,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/UE-Explorer/UE-Explorer [Browser and decompiler for UE packages]
 - https://github.com/UE4SS-RE/RE-UE4SS [Re-Host of Unreal Engine 4/5 Scripting System]
 - https://github.com/T0PGLitch3r/UE4SS-Launcher [Windows launcher and in-game UE4SS editor for single-player Unreal games: mods, freecam, cheat manager unlock, level browser, and GLB/FBX model import/export]
+- https://github.com/kaixenberg/pbz-hook [Unofficial Phantom Blade Zero hook: DirectX 12 overlay, Unreal Engine 5 reflection and SDK dump, code hooks, and hot-reloaded trainer plugins via version.dll]
 - https://github.com/gmh5225/Unreal-Engine-5-PDB [UE5 PDB]
 
 > Game Engine Explorer:Unity
@@ -4707,6 +4710,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/karakocanill/ChessOverlay-CPP [Pure C++20 external chess study overlay for Windows using DirectX 11, DXGI desktop capture, Stockfish integration, and adaptive legitimate coach modes.]
 - https://github.com/uzi4you1/autochess [A Python/Qt-based chess coaching assistant that uses screen capture to recognize board positions and Stockfish to suggest moves on a companion board and overlay.]
 - https://github.com/gyatstian/knightmare [Tampermonkey userscript for chess.com with a local Stockfish WASM evaluation bar, move suggestions, and humanized auto-play]
+- https://github.com/FlickLul/SquareLight---Phonk-Chess-Roblox-Hack-Exploit [Windows chess assistant for Phonk Chess on Roblox: screen-based board recognition and Stockfish move suggestions without DLL injection or memory edits]
 
 > Game:BLOCKPOST
 - https://github.com/gmh5225/BLOCKPOST-Cheat
