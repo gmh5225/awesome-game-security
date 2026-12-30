@@ -42,7 +42,8 @@ sources:
   - wiki/sources/descriptions/Whaileee__H7ModEngine.md
   - wiki/sources/descriptions/AIN-sch__outlast-trials-cheat.md
   - wiki/sources/descriptions/Nelaric__UnrealModFramework.md
-updated: 2026-12-13
+  - wiki/sources/descriptions/kaixenberg__pbz-hook.md
+updated: 2026-12-30
 confidence: high
 ---
 
@@ -72,7 +73,7 @@ Unreal reflection exposes **annotated** members through `UProperty` / `FProperty
 | `GWorld` | Current `UWorld*` context |
 | `GEngine` | Engine singleton |
 
-External companions such as [[hell-is-us-mod]] (myso-kr; Rust; Hell Is Us **hiumod**) attach out-of-process, scan for `FNamePool`/`GEngine`, then walk **UObject** reflection to resolve gameplay fields **by name** instead of publishing fixed offsets—useful for live overlay state on offline titles without SDK injection or on-disk mods. (source: wiki/sources/descriptions/myso-kr__hell-is-us-mod.md)
+External companions such as [[hell-is-us-mod]] (myso-kr; Rust; Hell Is Us **hiumod**) attach out-of-process, scan for `FNamePool`/`GEngine`, then walk **UObject** reflection to resolve gameplay fields **by name** instead of publishing fixed offsets—useful for live overlay state on offline titles without SDK injection or on-disk mods. (source: wiki/sources/descriptions/myso-kr__hell-is-us-mod.md) Title-specific in-process UE5 runtimes such as [[pbz-hook]] (kaixenberg; *Phantom Blade Zero*; DirectX 12 overlay; Unreal Engine reflection and SDK dump; game-thread function calls; hot-reloaded trainer plugins via `version.dll`) sit beside dumpers when the goal is live overlay and plugin control on one shipped title rather than generic SDK generation. (source: wiki/sources/descriptions/kaixenberg__pbz-hook.md)
 
 ## UObject memory layout (typical)
 
@@ -97,4 +98,4 @@ Shipped-title UE **4.27** SDK corpora such as [[outlast-trials-cheat]] (AIN-sch;
 
 ## Related
 
-[[engine-trust-boundaries]] · [[unreal-engine]] · [[dumper-7]] · [[zircon-ue-dumper]] · [[source-netvars]] · [[il2cpp]] · [[patternsleuth]] · [[source2gen]] · [[valorant-dumper]] · [[uedumper]] · [[uedumper-memprocfs]] · [[ezfndev-uedumper]] · [[shh0yauedumper]] · [[unrealdumper-4-25]] · [[unrealsdkdumper-4-25]] · [[qemu-unrealdumper-4-25]] · [[unreal-engine-tools]] · [[ue-unreal-engine-sdk]] · [[ue4-cheat-engine]] · [[ue4-injector]] · [[ue4-processevent-intercept]] · [[ue-live-bridge]] · [[unreal-engine-guide]] · [[unrealcpp]] · [[asset-tutorial-plugin]] · [[fortnite-virtual-offsets]] · [[fortnite-sigs]] · [[f0ndo-fortnite-sigs]] · [[fortnite-sigs-updated-every-update]] · [[fortnite-offsets]] · [[trydos-fortnite-offsets]] · [[android1337-fortnite-offsets]] · [[fortnite-offsets-and-sigs]] · [[fortnite-offsets-sigs-and-more]] · [[fortnite-offset-dumper]] · [[fortnite-voyagertf]] · [[fortnite-masterpasta-ihack-source-leak]] · [[fortnite-leak5]] · [[smite-esp-aimbot]] · [[h7-mod-engine]] · [[hell-is-us-mod]] · [[research-rigor]] · [[unrealmodframework]] · [[overviews/game-engine]] · [[overviews/game-hacking]]
+[[engine-trust-boundaries]] · [[unreal-engine]] · [[dumper-7]] · [[zircon-ue-dumper]] · [[source-netvars]] · [[il2cpp]] · [[patternsleuth]] · [[source2gen]] · [[valorant-dumper]] · [[uedumper]] · [[uedumper-memprocfs]] · [[ezfndev-uedumper]] · [[shh0yauedumper]] · [[unrealdumper-4-25]] · [[unrealsdkdumper-4-25]] · [[qemu-unrealdumper-4-25]] · [[unreal-engine-tools]] · [[ue-unreal-engine-sdk]] · [[ue4-cheat-engine]] · [[ue4-injector]] · [[ue4-processevent-intercept]] · [[ue-live-bridge]] · [[unreal-engine-guide]] · [[unrealcpp]] · [[asset-tutorial-plugin]] · [[fortnite-virtual-offsets]] · [[fortnite-sigs]] · [[f0ndo-fortnite-sigs]] · [[fortnite-sigs-updated-every-update]] · [[fortnite-offsets]] · [[trydos-fortnite-offsets]] · [[android1337-fortnite-offsets]] · [[fortnite-offsets-and-sigs]] · [[fortnite-offsets-sigs-and-more]] · [[fortnite-offset-dumper]] · [[fortnite-voyagertf]] · [[fortnite-masterpasta-ihack-source-leak]] · [[fortnite-leak5]] · [[smite-esp-aimbot]] · [[h7-mod-engine]] · [[hell-is-us-mod]] · [[pbz-hook]] · [[research-rigor]] · [[unrealmodframework]] · [[overviews/game-engine]] · [[overviews/game-hacking]]
