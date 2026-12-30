@@ -56,6 +56,7 @@ sources:
   - wiki/sources/descriptions/Harsha-1709__Explainable-AI-to-Find-and-Remove-Fake-Code-in-Disguised-Malware.md
   - wiki/sources/descriptions/avsr-dev__loaderlens.md
   - wiki/sources/descriptions/sohsatoh__ida-swiftlens.md
+  - wiki/sources/descriptions/alexios-angel__ouroboros.md
 updated: 2026-12-30
 confidence: medium
 ---
@@ -113,6 +114,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   Ghidra: A free and open-source reverse engineering suite developed by the NSA.
     *   Binary Ninja: A reverse engineering platform that offers a unique intermediate language.
     *   [[entities/bytelab-decompiler|ByteLab]]: An on-device mobile binary analysis and decompiler workbench for Android to inspect DEX, JVM, PE, ELF, and .NET assemblies with a native Rust core and Jetpack Compose UI. (source: wiki/sources/descriptions/LoafyHehe__ByteLab-Decompiler.md)
+    *   [[entities/alexios-angel__ouroboros|Ouro]]: A Python decompiler with a Rust core that lifts machine code to readable C, C++, or Rust via Ghidra SLEIGH p-code, reconstructs structured control flow, deobfuscates mixed boolean-arithmetic, opaque predicates, and control-flow flattening, and can emulate binaries against modeled Linux, Windows, and macOS environments. Distinct from Hexorg/[[entities/ouroboros]]. (source: wiki/sources/descriptions/alexios-angel__ouroboros.md)
 *   **Debuggers:**
     *   x64dbg: An open-source x64/x32 debugger for Windows.
     *   WinDbg: Microsoft's powerful debugger for Windows.
