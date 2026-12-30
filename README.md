@@ -2648,6 +2648,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - [Porting ce's monodatacollector to android/ios](https://github.com/gmh5225/frida-il2cpp-datacollector)
 - https://github.com/gmh5225/wasm-ceserver [Analyzing WebAssembly]
 - https://github.com/Eruditi/CE-MCP-Plugin [MCP for Cheat Engine]
+- https://github.com/XoRLiO/Rust-CheatEngine-MCP [Native Rust Cheat Engine plugin hosting an MCP server, web UI, Mono/Unity/.NET introspection, and Unreal Engine reflection]
 - https://github.com/TindalosKorone/dsh-cheatengine [DSH agent plugin bridging DeepSeek Harness to Cheat Engine via ce_* tools for memory scan, breakpoints, pointer analysis, and Lua/AA scripting]
 - https://github.com/Hello-DaTang/AI-Game-Trainer [Windows CE 7.x bridge with local HTTP/SQLite console to capture, persist, and toggle Cheat Engine table entries per game library]
 - https://github.com/tweak-for-me/impulse [Rust trainer launcher for single-player games that runs Wand (WeMod) trainers and drives the user's Cheat Engine install to toggle .CT tables, with hotkeys, overlay, maps, and phone remote on Windows and Linux/Proton (experimental)]
