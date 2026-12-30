@@ -91,13 +91,13 @@ sources:
   - wiki/sources/descriptions/lujiangz__gameguard-re.md
   - wiki/sources/descriptions/khshaikh123__gtag-anti-enhancement.md
   - wiki/sources/descriptions/Verqs000__ANARCHY-CHECKER.md
-updated: 2026-12-28
+updated: 2026-12-30
 confidence: high
 ---
 
 # Anti-Cheat
 
-Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system. The README **Anti Cheat** section lists **1116** links as of 2026-12-28. (source: wiki/sources/README-categories.md)
+Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system. The README **Anti Cheat** section lists **1117** links as of 2026-12-30. (source: wiki/sources/README-categories.md)
 
 ## Detection Mechanisms
 *   **Memory Integrity Checks:** Scanning game memory for unauthorized modifications or known cheat signatures. This includes detection of shellcode, memory integrity violations, attempts to hide, and analysis of Sample Unpackers.
@@ -137,7 +137,7 @@ Anti-cheat systems are designed to prevent and detect cheating in video games, e
 *   **Compile Time Protections:** Implementing security measures during the compilation process, which can include Anti-Cheat Programming techniques.
 *   **Shellcode Engine & Tricks:** Using dynamic shellcode and advanced execution tricks to evade detection.
 *   **Screenshot Anti-Cheat:** Capturing screenshots to verify legitimate gameplay and detect visual cheats.
-*   **Binary Packer, CLR Protection, Anti Disassembly, Sample Unpacker:** Techniques for protecting and analyzing packed/obfuscated binaries. This includes commercial-grade code protectors and virtualizers like [[entities/guitar-protector]] (shealtieltehumim-prog) which lifts native machine code into randomized bytecode executed by custom virtual machines, integrating metamorphic mutation, mixed-boolean-arithmetic (MBA) obfuscation, and heavy anti-debugging to secure compiled PE files (source: wiki/sources/descriptions/shealtieltehumim-prog__guitar-protector.md).
+*   **Binary Packer, CLR Protection, Anti Disassembly, Sample Unpacker:** Techniques for protecting and analyzing packed/obfuscated binaries. This includes commercial-grade code protectors and virtualizers like [[entities/guitar-protector]] (shealtieltehumim-prog) which lifts native machine code into randomized bytecode executed by custom virtual machines, integrating metamorphic mutation, mixed-boolean-arithmetic (MBA) obfuscation, and heavy anti-debugging to secure compiled PE files (source: wiki/sources/descriptions/shealtieltehumim-prog__guitar-protector.md). Android Binary Packer listings already include [[entities/hyapk]] and [[entities/dex2c]]; the README now also lists `Huai-Tian/Chrysalis` (Pure-Rust APK/AAB protector). That repo has no entity page yet and is left for its description ingest. (source: wiki/sources/README-categories.md)
 *   **Encrypt Variable, Lazy Importer:** Methods for protecting game data and code. This includes client-side memory masking toolkits like [[entities/memward]] designed to mask variables in Unity/C# games with per-instance dynamic keys and checksums (source: wiki/sources/descriptions/amandykovxd__memward.md).
 *   **Shellcode Engine & Tricks, Obfuscation Engine:** Advanced techniques for code obfuscation and execution.
 
