@@ -12,11 +12,12 @@ sources:
   - wiki/sources/descriptions/Northgreswell__cs2-external-cheat-2026.md
   - wiki/sources/descriptions/bobobebra__game-hack-menu.md
   - wiki/sources/descriptions/luaraph__LifeInPrison.md
+  - wiki/sources/descriptions/XoRLiO__Rust-CheatEngine-MCP.md
 updated: 2026-12-30
 confidence: high
 ---
 
-Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3469 links, indicating a broad and active area of research and development for both offensive and defensive security. (source: wiki/sources/README-categories.md) The Cheat Engine plugins lane now also lists XoRLiO/Rust-CheatEngine-MCP, a native Rust CE plugin that hosts an MCP server, web UI, Mono/Unity/.NET introspection, and Unreal Engine reflection; it has no entity page yet and is left for its own description ingest. (source: wiki/sources/README-categories.md)
+Cheating in video games involves using unauthorized methods to gain an unfair advantage over other players or to bypass game mechanics. This overview covers various cheating techniques, tools, and platforms, highlighting their impact on game security. The "Cheat" category in the README is extensive, with 3469 links, indicating a broad and active area of research and development for both offensive and defensive security. (source: wiki/sources/README-categories.md) The Cheat Engine plugins lane lists [[entities/rust-cheatengine-mcp]], a native Rust CE 7.5/7.6 plugin that hosts an MCP server, local web dashboard, and per-game knowledge base, with Mono/Unity/.NET introspection and Unreal Engine 4.25–5.5 reflection. (source: wiki/sources/descriptions/XoRLiO__Rust-CheatEngine-MCP.md)
 
 ## Major Cheating Categories
 
