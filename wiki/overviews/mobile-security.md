@@ -50,7 +50,8 @@ sources:
   - wiki/sources/descriptions/ndtn3010__frida-mobile-triage.md
   - wiki/sources/descriptions/argendo__rae.md
   - wiki/sources/descriptions/olaspace285-netizen__bank-security-shield.md
-updated: 2026-12-27
+  - wiki/sources/descriptions/sohsatoh__ida-swiftlens.md
+updated: 2026-12-30
 confidence: high
 ---
 
@@ -90,6 +91,7 @@ Mobile game security is a specialized field that addresses the unique challenges
 
 *   **iOS Hacking:** Techniques and tools specific to the iOS operating system, often involving:
     *   **Jailbreaking:** Gaining root access to an iOS device, allowing for unauthorized modifications.
+    *   **Static Analysis of iOS Apps:** IDA Pro plugins such as [[entities/ida-swiftlens|SwiftLens]] clean up Swift and Objective-C pseudocode from arm64 iOS binaries, summarize endpoints and security APIs in an audit overview, and generate Frida hooks for the current function. (source: wiki/sources/descriptions/sohsatoh__ida-swiftlens.md)
     *   **Native iOS Anti-Cheat Reverse Engineering:** Detailed research on native iOS anti-cheats (such as Rust-based Warden on *Standoff 2*) is documented in [[entities/ios-standoff2-research]], including complete fingerprint report schemas, cryptographic and challenge-response protocols, anti-tamper traps, and Python-based emulation for report generation. (source: wiki/sources/descriptions/Leeksov__ios-standoff2-research.md)
     *   **Sandbox Escapes & Filesystem Access:** Accessing sandbox container files, app groups, and extension data on non-jailbroken devices (iOS 15 to 27) utilizing vulnerabilities such as `hotd0g` and `worse_query` via tools like [[entities/hotd0g-files]] or [[entities/bad-query]], bypassing traditional container isolation boundaries. (source: wiki/sources/descriptions/joranemla__hotd0g-files.md)
     *   **Jailbreak and Pinning Evasion:** Tools like [[entities/ios-jailmonkey-bypass-17.30]] utilize Frida scripts to bypass modern iOS jailbreak detection checks (such as JailMonkey, Dopamine rootless paths, and dyld image scans) and SSL certificate pinning by hooking libc, `UIApplication`, TrustKit, and BoringSSL. (source: wiki/sources/descriptions/3amur__ios-jailmonkey-bypass-17.30.md) For rootless jailbreaks on iOS 15–17, [[entities/andromeda]] (adapted from [[entities/shadow]]) targets dating and social media apps, hooking system and Objective-C runtime functions through MobileSubstrate, Substitute, or ElleKit to hide filesystem, injected-library, and debugger traces, spoof MobileGestalt hardware identifiers, and bypass App Attest and DeviceCheck. (source: wiki/sources/descriptions/imomao__Andromeda.md)
