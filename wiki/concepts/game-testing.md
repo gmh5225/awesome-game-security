@@ -9,6 +9,7 @@ sources:
   - wiki/sources/descriptions/fpgames__zeroframe.md
   - wiki/sources/descriptions/coop-collective__gam3stack.md
   - wiki/sources/descriptions/sparten11740__mc-blockpilot.md
+  - wiki/sources/descriptions/luppichristian__GameTest.md
 updated: 2026-12-30
 confidence: medium
 ---
@@ -32,7 +33,7 @@ Game testing is a crucial phase in game development to ensure quality, performan
 *   `Airtest`: UI Automation Framework.
 *   `imgui_test_engine`: Dear ImGui automation engine and test suite.
 *   `bevy_input_driver`: Bevy plugin for automated playtesting with scripted input injection.
-*   `luppichristian/GameTest`: C record/replay framework for Windows and Linux games that captures keyboard, mouse, and gamepad input and injects it back via IAT hooks, SendInput, XTEST, and uinput. (source: wiki/sources/README-categories.md)
+*   [[entities/gametest | GameTest]]: C11 record/replay framework for Windows and Linux games that captures keyboard, mouse, and gamepad input and injects it back for regression tests, with pinned random seeds, tracked values, sync signals, and inline assertions that compile out of production builds. (source: wiki/sources/descriptions/luppichristian__GameTest.md)
 *   `perf-ninja`: Performance Analysis tool.
 *   `UptimeFaker`: Detecting High PC Uptime.
 *   `PresentMon`: Graphics Performance monitoring.

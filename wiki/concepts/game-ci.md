@@ -5,7 +5,8 @@ topics: [game-development]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/ShintoKosei__macos-cross-action.md
-updated: 2026-12-27
+  - wiki/sources/descriptions/luppichristian__GameTest.md
+updated: 2026-12-30
 confidence: medium
 ---
 
@@ -23,3 +24,4 @@ Game Continuous Integration (CI) refers to the practice of automatically integra
 *   `Unity-GameCI-Sample`: A sample project demonstrating CI for Unity games.
 *   `lore`: Epic Games open-source VCS for games, optimized for large binary assets and tamper-evident history.
 *   [[macos-cross-action]]: GitHub Action and CLI tool to cross-compile, sign, and notarize native macOS apps and game engine plugins from non-macOS continuous integration environments (such as Linux or Windows VMs). (source: wiki/sources/descriptions/ShintoKosei__macos-cross-action.md)
+*   [[entities/gametest | GameTest]]: Input record/replay framework whose command-line runner replays recorded tests in parallel and can isolate each process in its own Win32 window station or Xvfb display. (source: wiki/sources/descriptions/luppichristian__GameTest.md)
