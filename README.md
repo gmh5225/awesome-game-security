@@ -6312,6 +6312,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 ## PlayStation
 - https://github.com/TheBozos/Breath_Of_Fire_Dragon_Quarter_Recomp [Native PC port of a PS2 game through static recompilation and reverse engineering.]
 - https://github.com/TheBozos/The_Lord_Of_The_Rings_The_Return_Of_The_King_Recomp [Native Windows/Linux port of The Lord of the Rings: The Return of the King (PS2) via static recompilation of EE code to C++ on BozoEngine; BYO disc, no game assets]
+- https://github.com/TheBozos/Kuon_Recomp [Native Windows/Linux port of Kuon (PS2, SLUS-21007) via static recompilation on BozoEngine, with documented reverse-engineering notes; BYO disc, no game assets]
 - https://github.com/devinhurry/gow3-apple-native [Experimental static ARM64 recompilation of God of War III Remastered (PS4) for Apple Silicon Mac, iPhone, and iPad with Metal 4 and Vulkan/MoltenVK renderers; BYO game dump]
 - https://github.com/DrYenyen/Drive-Cloning-For-PS4-PS5 [Research and instructions for cloning PS4 and PS5 internal storage drives]
 - https://gist.github.com/flatz/620ddda6d64acca6d1c990dc3080ac0e [PS5 Hypervisor exploit]
