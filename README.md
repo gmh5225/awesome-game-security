@@ -623,6 +623,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Eruditi/CE-MCP-Plugin [MCP for Cheat Engine]
 - https://github.com/miscusi-peek/cheatengine-mcp-bridge [MCP for Cheat Engine]
 - https://github.com/beamstar/cheatengine-mcp-bridge [MCP for Cheat Engine]
+- https://github.com/bethington/cheat-engine-server-python [MCP server that reads and edits Cheat Engine .CT tables (addresses, structures, Lua, disassembler comments) and can list or launch whitelisted Windows programs; does not scan process memory]
 - https://github.com/illegal-instruction-co/processhacker-mcp [MCP for runtime analysis and process hacking; ProcessHacker for AI agents, extensible with DLL plugins]
 - https://github.com/AnonymoDGH/cheat-mcp [C++17 MCP server for Windows game memory R/W, scanning, DLL injection, IAT hooking, speedhack, and anti-cheat detection]
 - https://github.com/CorruptedAng3l/llm-game-automation-mcp [MCP server and vinput DLL for per-process background Windows game automation: DXGI/Vulkan/GL capture, in-process input hooks, and optional anti-cheat process refusal]
