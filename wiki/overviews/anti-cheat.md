@@ -92,13 +92,13 @@ sources:
   - wiki/sources/descriptions/khshaikh123__gtag-anti-enhancement.md
   - wiki/sources/descriptions/Verqs000__ANARCHY-CHECKER.md
   - wiki/sources/descriptions/Huai-Tian__Chrysalis.md
-updated: 2026-12-30
+updated: 2026-12-31
 confidence: high
 ---
 
 # Anti-Cheat
 
-Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system. The README **Anti Cheat** section lists **1117** links as of 2026-12-30. (source: wiki/sources/README-categories.md)
+Anti-cheat systems are designed to prevent and detect cheating in video games, ensuring fair play and maintaining game integrity. These systems employ a variety of techniques, often operating at different privilege levels within the operating system. The README **Anti Cheat** section lists **1118** links as of 2026-12-31. (source: wiki/sources/README-categories.md) One Open Source Anti Cheat System listing added in this refresh is `banyourself/CSGO-KevAC`, a SourceMod CS:GO server-side anti-cheat with movement, aim, and usercmd detectors, a reviewable ban queue, and per-detector whitelists. It has no entity page yet.
 
 ## Detection Mechanisms
 *   **Memory Integrity Checks:** Scanning game memory for unauthorized modifications or known cheat signatures. This includes detection of shellcode, memory integrity violations, attempts to hide, and analysis of Sample Unpackers.
