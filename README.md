@@ -705,6 +705,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/DaedalicEntertainment/ue4-test-automation [Facilitates setting up integration test suits with Unreal Engine 4 Gauntlet]
 - https://github.com/shaylanger/Kenshi-Automation-Harness [In-game test automation harness for Kenshi mod development — scriptable spawn, teleport, combat, crafting, and UI checks via an RE_Kenshi plugin and CLI client]
 - https://github.com/CalebFenton/PZ_DevHarness [Headless in-game test harness for Project Zomboid Build 42 mods with Java reflection launchers, fast SP/MP runs, desync checks, and CI-friendly exit codes]
+- https://github.com/bushman74/GTA-SA_Debug_Toolkit [Automated GTA:SA in-game debug harness that injects a DLL, drives the SCM VM/memory/natives over localhost, and logs mechanic tests for mods and engine reimplementations]
 - https://github.com/grloper/playgoblin [Open-source overnight playtesting bot for Unity/Unreal with deterministic checks, evidence reports, and an MCP server for AI agents]
 - https://github.com/tamler/phontrol [A fast, lightweight Android automation CLI in Rust, featuring a rolling game dashcam (for Unity/Godot), pixel sampling, template matching, and an MCP server for agentic mobile game testing.]
 - https://github.com/DenuvoSoftwareSolutions/Onlooker [Tool to collect and visualize memory usage of a process tree]
