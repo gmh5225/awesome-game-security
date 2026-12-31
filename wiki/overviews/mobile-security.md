@@ -52,7 +52,8 @@ sources:
   - wiki/sources/descriptions/olaspace285-netizen__bank-security-shield.md
   - wiki/sources/descriptions/sohsatoh__ida-swiftlens.md
   - wiki/sources/descriptions/Sayan201__dfroot-pipa.md
-updated: 2026-12-30
+  - wiki/sources/descriptions/reveny__Android-Injector.md
+updated: 2026-12-31
 confidence: high
 ---
 
@@ -81,7 +82,7 @@ Mobile game security is a specialized field that addresses the unique challenges
     *   **Android Kernel Source & Driver Development:** Analyzing and developing drivers for the Android kernel. Hybrid, layered kernel-level debugging toolkits like [[entities/kmem-toolkit]] leverage an ARM64 GKI 5.10+ kernel driver (Loadable Kernel Module / LKM) to bypass `ptrace` tracer detection, offering on-device ImGui overlays, speed-hacking, pointer scanning, and native Cheat Engine protocol servers for deep game-memory inspection. (source: wiki/sources/descriptions/Jiuwei1337__kmem-toolkit.md)
     *   **Samsung-Specific Kernel Orchestration:** In-memory late-load kernel root orchestrators like [[entities/umamiroot]] bypass Samsung-specific mitigations (DEFEX, RKP, and Kernel Data Protection) on GKI 2.0 devices running Linux 5.10 to 6.18. It leverages unprivileged kernel vulnerabilities like [[entities/dirty-frag]] (CVE-2026-43284) alongside custom on-device raw-DEFLATE scanning and in-place module injection to load KernelSU LKMs while leaving the Knox counter untouched. (source: wiki/sources/descriptions/HazY-Codes__UmamiRoot.md)
     *   **Android Network Explorer & Cellular / SIM:** Tools and techniques for analyzing network traffic and cellular communication on Android devices. For instance, [[entities/kernelsight]] functions as a VPN-less Android firewall, bandwidth shaper, and application traffic inspector running at the kernel boundary via GKI 6.6 eBPF (using `cgroup skb` and tracepoints), allowing researchers to block background internet, limit per-app foreground speed, and view live connection telemetry with DNS resolution on rooted devices without occupying the device's single VPN slot. (source: wiki/sources/descriptions/husoelrey__kernelsight.md)
-    *   **Android memory loading:** Techniques for injecting code or data directly into an application's memory.
+    *   **Android memory loading:** Techniques for injecting code or data directly into an application's memory. On-device rooted GUI injectors such as [[entities/android-injector]] (reveny) attach to a selected app process and load a native `.so` (the README also advertises DEX injection), with optional auto-launch or kill-before-launch and on-device package-name spoofing. (source: wiki/sources/descriptions/reveny__Android-Injector.md)
     *   **Mobile Anti Cheat:** Specific anti-cheat solutions designed for mobile games.
     *   **Mobile Trust Boundaries:** Understanding the security boundaries and attack surface on mobile platforms.
     *   **Mobile Network Trust Evidence:** Verifying the trustworthiness of network connections on mobile devices.
