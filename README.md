@@ -5385,6 +5385,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/vunlior/guardx [Server-side Minecraft anti-cheat for fair multiplayer]
 - https://github.com/GrimAnticheat/Grim [Minecraft]
 - https://github.com/csgo228cheese-blip/AntiCheat [Packet-level server-side anti-cheat for Paper, Folia, and Fabric based on GrimAC]
+- https://github.com/va1dy/WardlyAC [Minecraft Paper/Folia anti-cheat with cloud ML PvP detection for KillAura and aim assist, plus an optional full edition bundling GrimAC checks]
 - https://github.com/Vagdedes/Spartan-AntiCheat-In-Rewrite [Java/Maven rewrite of the long-running Spartan Minecraft server anti-cheat (Spigot/Paper ecosystem)]
 - https://github.com/redsignalofficial/RedSignalAntiCheat [Open-source AGPL Spigot/Paper/Folia Minecraft anti-cheat (RSAC) with movement, combat, interaction, and packet checks plus RSInjector hooks]
 - https://github.com/gobgolaxi/OculusAI [Paper/Folia Minecraft plugin with ML aim and Crystal PvP checks, suspicion buffers, in-game dashboard, and browser punishment replays via the OculusAI API]
