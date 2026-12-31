@@ -241,6 +241,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/OpenGamePlus/OpenBF1942-Plus [Clean-room C++17 reimplementation of Battlefield 1942's Refractor 1 engine that loads retail game data, with documented format and AI reverse-engineering work]
 - https://github.com/Refilewski/ReDSF [Rust/Vulkan free-drive engine reimplementation for Driver: San Francisco (2011) that reads original game files, with documented formats and physics/rendering measured against the running game, plus a graphics mod for the original]
 - https://github.com/saschb2b/open-work-work [An open-source C-based reimplementation of the Warcraft III engine (supporting Reign of Chaos and The Frozen Throne), reverse-engineered to run campaigns, skirmishes, and LAN play]
+- https://github.com/haskbasirat/OpenAllies [WIP Rust/Bevy reimplementation of Axis & Allies (2004) reverse-engineered from the original executable, verified with Unicorn emulation and original replays; requires original game files]
 - https://github.com/sharivan/XSharp [C# engine modeled on the SNES Mega Man X trilogy, with level editor, ROM asset/65C816 code extractors, and documented parity research against the original games; MIT]
 - https://github.com/koosoli/PoseidonVK [Vulkan modernization fork of the Poseidon/CWR-CE engine (Arma: Cold War Assault)]
 - https://github.com/udinmoInc/WindEffects [C++23 Vulkan game engine with ECS, editor, and asset pipeline]
