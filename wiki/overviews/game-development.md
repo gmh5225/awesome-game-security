@@ -13,11 +13,11 @@ sources:
   - wiki/sources/descriptions/sparten11740__mc-blockpilot.md
   - wiki/sources/descriptions/youichi-uda__unity-mcp-pro-plugin.md
   - wiki/sources/descriptions/ShintoKosei__macos-cross-action.md
-updated: 2026-12-27
+updated: 2026-12-31
 confidence: medium
 ---
 
-Game development encompasses the entire process of creating video games, from concept and design to programming, art, and testing. While primarily a creative and technical discipline, game development practices have significant implications for game security, as vulnerabilities can be introduced at any stage.
+Game development encompasses the entire process of creating video games, from concept and design to programming, art, and testing. While primarily a creative and technical discipline, game development practices have significant implications for game security, as vulnerabilities can be introduced at any stage. The README **Game Develop** section currently lists **227** links across Guide, Source, MCP server, MCP server security, and AI Agents. The newest MCP server listing is `bethington/cheat-engine-server-python`, which reads and edits Cheat Engine `.CT` tables and can list or launch whitelisted Windows programs; it does not scan process memory. That listing has no wiki entity page yet. (source: wiki/sources/README-categories.md)
 
 ## Key Areas
 *   **Guide and Source:** Resources providing guidance and source code examples for various aspects of game development.
