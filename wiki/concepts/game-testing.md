@@ -10,11 +10,13 @@ sources:
   - wiki/sources/descriptions/coop-collective__gam3stack.md
   - wiki/sources/descriptions/sparten11740__mc-blockpilot.md
   - wiki/sources/descriptions/luppichristian__GameTest.md
-updated: 2026-12-30
+  - wiki/sources/descriptions/shaylanger__Kenshi-Automation-Harness.md
+  - wiki/sources/descriptions/CalebFenton__PZ_DevHarness.md
+updated: 2026-12-31
 confidence: medium
 ---
 
-Game testing is a crucial phase in game development to ensure quality, performance, and stability. From a security standpoint, testing includes identifying vulnerabilities, assessing anti-cheat effectiveness, and verifying the game's resilience against various attacks.
+Game testing is a crucial phase in game development to ensure quality, performance, and stability. From a security standpoint, testing includes identifying vulnerabilities, assessing anti-cheat effectiveness, and verifying the game's resilience against various attacks. The README **Game Testing** section currently lists **29** links. (source: wiki/sources/README-categories.md)
 
 ## Key Aspects
 *   **Functional Testing:** Verifying that all game features work as intended.
@@ -34,6 +36,9 @@ Game testing is a crucial phase in game development to ensure quality, performan
 *   `imgui_test_engine`: Dear ImGui automation engine and test suite.
 *   `bevy_input_driver`: Bevy plugin for automated playtesting with scripted input injection.
 *   [[entities/gametest | GameTest]]: C11 record/replay framework for Windows and Linux games that captures keyboard, mouse, and gamepad input and injects it back for regression tests, with pinned random seeds, tracked values, sync signals, and inline assertions that compile out of production builds. (source: wiki/sources/descriptions/luppichristian__GameTest.md)
+*   [[entities/kenshi-automation-harness | Kenshi Automation Harness]]: in-game Kenshi mod test automation. (source: wiki/sources/descriptions/shaylanger__Kenshi-Automation-Harness.md)
+*   [[entities/pz-devharness | PZ DevHarness]]: Project Zomboid Build 42 headless in-game mod CI harness. (source: wiki/sources/descriptions/CalebFenton__PZ_DevHarness.md)
+*   `bushman74/GTA-SA_Debug_Toolkit`: Automated GTA:SA in-game debug harness that injects a DLL, drives the SCM VM, memory, and natives over localhost, and logs mechanic tests for mods and engine reimplementations. No entity page yet. (source: wiki/sources/README-categories.md)
 *   `perf-ninja`: Performance Analysis tool.
 *   `UptimeFaker`: Detecting High PC Uptime.
 *   `PresentMon`: Graphics Performance monitoring.
