@@ -5275,6 +5275,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/848488489-ff/Nopp-AntiCheat [Multi-version (1.8-26.x) Minecraft server-side anticheat plugin featuring vanilla-physics prediction, setbacks, and server-crash packet protection]
 - https://github.com/xCh4rL0ttEx/Sentinel-Anticheat [An open-source anti-cheat system for Minecraft Bedrock using the Bedrock scripting API to detect hacked clients and cheating behavior.]
 - https://github.com/Fokend/sentinel-anticheat [Lightweight dependency-free server-side anti-cheat for Paper 1.21.4 covering combat, movement, and world checks with ping-aware grace-period validation.]
+- https://github.com/ostockhaus14-jpg/AntiCheat [Paper Minecraft plugin (ModTools/GlowAC) with server-side combat, movement, AutoTotem, and macro checks plus passive client brand/channel detection]
 - https://github.com/dtpsaa/SinusAC [AI-powered anti-cheat for Minecraft Java and Bedrock servers with ML-based Combat and Fly detection and a live web dashboard]
 - https://github.com/korpys667/FoxAC [An open-source AI-powered combat anti-cheat for Minecraft servers that analyzes mouse movements to detect killaura and aim assist.]
 - https://github.com/33dew/amber [A Minecraft Paper server replay plugin that records player movement, block updates, and inventory interactions to replay in a 3D browser viewer for detecting cheats such as x-ray, speed, and fly hacks]
