@@ -907,6 +907,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/mytechnotalent/embedded-hacking [Free embedded reverse-engineering course (RP2350/Pico 2) with GDB, Ghidra, OpenOCD, and hands-on firmware hacking labs]
 - https://github.com/mytechnotalent/MAC-Hacking [Free step-by-step macOS ARM64 reverse-engineering course covering C++ fundamentals, ARM64 assembly, LLDB, Ghidra, and game hacking]
 - https://github.com/mytechnotalent/Atari-Hacking [Free step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and byte patching]
+- https://github.com/mytechnotalent/Hacking-Atari-C [Free Atari 2600 C course with Stella debugger labs, weekly cartridge byte patches, and finding game variables to cheat]
 - https://github.com/mytechnotalent/kENGINE-Hacking [A comprehensive step-by-step course on reverse engineering a custom 3D dungeon shooter with a disassembler and debugger]
 - https://github.com/kotae4/intro-to-gamehacking
 - https://github.com/strimpel1/gh-remake [Structured game-hacking and reverse-engineering curriculum with Hebrew lesson site, English explainer videos, lab captures, and Cheat Engine workflows]
@@ -2724,6 +2725,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/erensariisik03-sudo/Farming-Simulator-12-Mp-Build [Native Android mod injecting libmultiplayermod.so into FS12 via runtime hooking for multiplayer]
 - https://github.com/gmh5225/Android-DLL-Injector
 - https://github.com/reveny/Android-Ptrace-Injector
+- https://github.com/reveny/Android-Injector [Android GUI app that ptrace-injects .so libraries into target apps, with package-name spoofing and root injection]
 - https://github.com/strazzere/inject-hooks-android-rs [Rust Android remote library injector (TinyInjector-based, 32/64-bit) with hook library for in-process GOT/trampoline hooks]
 - https://github.com/reveny/Android-LD-Preload-Injector
 - https://github.com/ohchase/yaui
@@ -5275,7 +5277,6 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/848488489-ff/Nopp-AntiCheat [Multi-version (1.8-26.x) Minecraft server-side anticheat plugin featuring vanilla-physics prediction, setbacks, and server-crash packet protection]
 - https://github.com/xCh4rL0ttEx/Sentinel-Anticheat [An open-source anti-cheat system for Minecraft Bedrock using the Bedrock scripting API to detect hacked clients and cheating behavior.]
 - https://github.com/Fokend/sentinel-anticheat [Lightweight dependency-free server-side anti-cheat for Paper 1.21.4 covering combat, movement, and world checks with ping-aware grace-period validation.]
-- https://github.com/ostockhaus14-jpg/AntiCheat [Paper Minecraft plugin (ModTools/GlowAC) with server-side combat, movement, AutoTotem, and macro checks plus passive client brand/channel detection]
 - https://github.com/dtpsaa/SinusAC [AI-powered anti-cheat for Minecraft Java and Bedrock servers with ML-based Combat and Fly detection and a live web dashboard]
 - https://github.com/korpys667/FoxAC [An open-source AI-powered combat anti-cheat for Minecraft servers that analyzes mouse movements to detect killaura and aim assist.]
 - https://github.com/33dew/amber [A Minecraft Paper server replay plugin that records player movement, block updates, and inventory interactions to replay in a 3D browser viewer for detecting cheats such as x-ray, speed, and fly hacks]
