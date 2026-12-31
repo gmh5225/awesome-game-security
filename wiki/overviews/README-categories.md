@@ -10,7 +10,7 @@ confidence: high
 
 This page lists the top-level categories extracted from the `README.md` file, which organize the `awesome-game-security` project.
 
-The projection header counts 41 `##` headings. Four are navigation sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`), leaving the 37 resource categories below. Category names and listed subcategory groups are unchanged on 2026-12-31; representative projection sizes are Cheat **3475**, Anti Cheat **1118**, Game Engine **169**, Game Develop **227**, Game Assets **14**, DirectX **81**, Vulkan **19**, Game Testing **28**, Xbox **23**, PlayStation **23**. The new Game Develop > MCP server listing is `bethington/cheat-engine-server-python` (reads and edits Cheat Engine `.CT` tables; does not scan process memory). It has no entity page yet. (source: wiki/sources/README-categories.md)
+The projection header counts 41 `##` headings. Four are navigation sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`), leaving the 37 resource categories below. Category names and listed subcategory groups are unchanged on 2026-12-31; representative projection sizes are Cheat **3475**, Anti Cheat **1118**, Game Engine **169**, Game Develop **227**, Game Assets **14**, DirectX **81**, Vulkan **19**, Game Testing **28**, Xbox **23**, PlayStation **23**. The new Game Develop > MCP server listing is `bethington/cheat-engine-server-python` ([[cheat-engine-server-python]]; reads and edits Cheat Engine `.CT` tables; does not scan process memory). (source: wiki/sources/README-categories.md)
 
 ## Categories
 
