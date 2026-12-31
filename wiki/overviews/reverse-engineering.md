@@ -58,6 +58,7 @@ sources:
   - wiki/sources/descriptions/sohsatoh__ida-swiftlens.md
   - wiki/sources/descriptions/alexios-angel__ouroboros.md
   - wiki/sources/descriptions/InsertName1685__mini-red.md
+  - wiki/sources/descriptions/mytechnotalent__Hacking-Atari-C.md
 updated: 2026-12-31
 confidence: medium
 ---
@@ -101,6 +102,7 @@ Reverse engineering in game security involves analyzing game binaries, anti-chea
     *   [[entities/jagwar-roadmap|JAGWAR RoadMap]]: An interactive, offline desktop learning roadmap for game hacking, reverse engineering, and anti-cheat research. (source: wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md)
     *   [[entities/x64-game-hacking-guide]]: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
     *   [[entities/atari-hacking|Atari Hacking]]: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
+    *   [[entities/hacking-atari-c|Hacking Atari C]]: A free 68-week Atari 2600 C course that compiles with cc65, steps cartridges in the Stella debugger, and maps C onto 6507 registers, RAM, and TIA graphics and sound. (source: wiki/sources/descriptions/mytechnotalent__Hacking-Atari-C.md)
 *   **macOS / ARM64 Analysis and Reverse Engineering Courses:**
     *   [[entities/mac-hacking]]: A hands-on guide and interactive course focused on reverse engineering compiled C and C++ programs on macOS Apple Silicon ARM64 architecture, covering ARM64 registers, Mach-O binary formats, Clang, Ghidra, and LLDB dynamic/static patching. (source: wiki/sources/descriptions/mytechnotalent__MAC-Hacking.md)
     *   [[entities/kengine-hacking|kENGINE-Hacking]]: A defensive educational course and book focused on reverse engineering a custom first-person shooter game with Ghidra, lldb, and gdb, covering arm64 assembly, Mach-O binary layouts, branch patching, and custom save/demo file formats. (source: wiki/sources/descriptions/mytechnotalent__kENGINE-Hacking.md)

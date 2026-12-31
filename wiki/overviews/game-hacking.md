@@ -63,6 +63,7 @@ sources:
   - wiki/sources/descriptions/luaraph__LifeInPrison.md
   - wiki/sources/descriptions/FlickLul__SquareLight---Phonk-Chess-Roblox-Hack-Exploit.md
   - wiki/sources/descriptions/reveny__Android-Injector.md
+  - wiki/sources/descriptions/mytechnotalent__Hacking-Atari-C.md
 updated: 2026-12-31
 confidence: high
 ---
@@ -127,5 +128,6 @@ Comprehensive tutorials, structured curricula, and guides that teach game-hackin
 *   **JAGWAR RoadMap**: An interactive, offline desktop learning roadmap for game hacking, reverse engineering, and anti-cheat research. [[entities/jagwar-roadmap]] (source: wiki/sources/descriptions/djo755__JAGWAR-RoadMap.md)
 *   **x64 Game Hacking Field Guide**: A structured 106-lesson English tutorial series covering 64-bit game hacking, reverse engineering, x64dbg debugging, and Cheat Engine workflows. [[entities/x64-game-hacking-guide]] (source: wiki/sources/descriptions/strimpel1__x64-game-hacking-guide.md)
 *   **Atari Hacking**: A step-by-step Atari 2600 assembly language and game hacking course covering Ghidra binary analysis, Stella debugger workflows, and dynamic byte patching. [[entities/atari-hacking]] (source: wiki/sources/descriptions/mytechnotalent__Atari-Hacking.md)
+*   **Hacking Atari C**: A free 68-week Atari 2600 C course using cc65 and the Stella debugger, covering 6507/TIA hardware mapping, four original 4-kilobyte games, and cartridge byte-patch labs. [[entities/hacking-atari-c]] (source: wiki/sources/descriptions/mytechnotalent__Hacking-Atari-C.md)
 *   **kENGINE-Hacking**: A defensive educational course and book on reverse engineering a custom first-person shooter game with Ghidra, lldb, and gdb, covering arm64 assembly, Mach-O binary layout analysis, branch patching, and custom save/demo file formats. [[entities/kengine-hacking]] (source: wiki/sources/descriptions/mytechnotalent__kENGINE-Hacking.md)
 *   **AntiCheat Lab**: An educational 3D FPS arena game (C++17/Raylib) designed as an interactive security lab to demonstrate classic game hacking vectors (memory modification, texture wallhacks, and DLL injection) and their corresponding Win32 anti-cheat defenses. [[entities/anti-cheat-17wss]] (source: wiki/sources/descriptions/17wss__Anti_cheat.md)
