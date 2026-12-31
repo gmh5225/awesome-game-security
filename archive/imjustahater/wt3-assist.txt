@@ -1,0 +1,2107 @@
+Project Path: arc_imjustahater_wt3-assist_7jo7u4sq
+
+Source Tree:
+
+```txt
+arc_imjustahater_wt3-assist_7jo7u4sq
+├── LICENSE
+├── README.md
+├── dist
+└── src
+    └── WT3Assist.cs
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 h4x0rC4t
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+# WT3 Assist
+
+Internal cheat plugin for **War Trigger 3** (Unity 5.5.5p2, x86 Mono) built on **BepInEx 5**.
+
+## Features
+
+- **ESP** — enemy boxes, names, distance, health bars, real bone positions (head/chest colliders)
+- **Aimbot** — configurable FOV/distance/head-or-chest targeting
+- **Silent aim** — redirects `PlayerController.targetPoint` at fire time; camera never moves
+- **Magic bullet** — fires a server-side damage claim at your silent-aim target, ignores walls/LOS
+- **Orbit rage mode** — circles the nearest enemy while claiming kill-zone damage, anti-hack state synced
+- **Rage** — rapid fire, kill aura, instant kill-all (`applyPlayerDamage` client-trusted damage claims), teleport-to-enemy, big heads, frame kills (attackerID spoofing)
+- **Movement** — flyhack (WASD/Space/Ctrl/Shift boost, camera-relative), noclip, speed hack, spinbot (body-only), third person
+- **Legit** — no spread, no recoil, infinite ammo
+- **SERVER tab** — raw master-server protocol commands:
+  - `banPlayer` (cmd 252) — temp-ban arbitrary userIDs
+  - `kickPlayer` (cmd 253) — disconnect players
+  - `sendCreditsToPlayer` (cmd 19) — negative-amount credit drains
+  - `sendMessageToPlayer`/`sendMailToPlayer` (cmd 7/10) — DM/mail spam
+  - `closeMatch` (cmd 68), session nuke (cmd 18/12/3), command fuzzer
+- **Reporting** — mass-report enemies via `HackBanLogger.php` (unauthenticated endpoint)
+- **Account tools** — one-click account creation + login, guest login
+- **Anti-ban** — HWID rotation every boot (`DeviceIdentifier.GetIdentifier` + `getip.php` transpiler), anti-hack report suppression (`kickAntiHack`, `detectCheatTool`, `checkForMODs`, `exilePlayer`), ban/kick command suppression (250–255), `Application.Quit` blocking, dev backdoor arming (`exiledCode`/`autoBan`)
+
+## Install
+
+1. Install BepInEx 5.x into the game folder (`winhttp.dll`, `doorstop_config.ini`, `BepInEx/core/`).
+2. Drop the built `WT3Assist.dll` into `BepInEx/plugins/`.
+3. Launch via Steam. Press **Insert** for the menu.
+
+## Build
+
+Compile with `csc /nostdlib` against the game's `War Trigger 3_Data/Managed` DLLs
+(`mscorlib`, `System`, `System.Core`, `UnityEngine`, `Assembly-UnityScript`,
+`Assembly-UnityScript-firstpass`, `Boo.Lang`) plus `BepInEx/core/0Harmony.dll` and `BepInEx.dll`.
+
+Do **not** reference `Assembly-CSharp-firstpass.dll` — `IRecyclable` there causes CS1703
+duplicate-identity errors. Access `CharacterControllerScript`/`GravityCharacterMotor`
+members via reflection.
+
+### CLR 2.0 gotchas (this runtime will eat you)
+
+- No `System.Action`, no `Type`/`MethodInfo`/`FieldInfo` `==`/`!=` operators — use `ReferenceEquals`
+- No `Environment.CurrentManagedThreadId` — `yield return` transpilers crash; use plain `List<CodeInstruction>` loops
+- Harmony prefix/transpiler methods must not use any .NET 4.x APIs anywhere in their bodies
+
+## Notes
+
+Educational purposes only. This game was effectively abandoned by its developer;
+the entire server model is client-trusted, which is why most of this works at all.
+The master server (Nexeon, Chicago) does not authorize privileged commands —
+that's not a feature of this plugin, it's a feature of their protocol.
+
+```
+
+`src/WT3Assist.cs`:
+
+```cs
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Reflection.Emit;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+
+[BepInPlugin("com.cognition.wt3assist", "WT3 Assist", "1.0.0")]
+public sealed class WT3AssistPlugin : BaseUnityPlugin
+{
+    internal static BepInEx.Logging.ManualLogSource LogInstance;
+    private Harmony harmony;
+    private bool menuVisible;
+    private Rect menuRect = new Rect(18f, 18f, 285f, 420f);
+    private GUIStyle labelStyle;
+    private GUIStyle smallLabelStyle;
+    private GUIStyle menuTextStyle;
+    private GUIStyle titleStyle;
+    private GUIStyle buttonStyle;
+    private GUIStyle sliderStyle;
+    private GUIStyle thumbStyle;
+    private Texture2D menuBgTex;
+    private Texture2D rowTex;
+    private Texture2D accentTex;
+    private Texture2D trackTex;
+    private readonly List<EspTarget> targets = new List<EspTarget>();
+    private int skipNull, skipSelf, skipDead, skipTeam, skipNoNpc, skipMine;
+    private bool wantTeleport;
+    private float nextKillAura;
+    private bool bigHeadsApplied;
+    private FieldInfo rfNextPrimary, rfNextSecondary;
+
+    private sealed class EspTarget
+    {
+        public string name;
+        public Vector3 footPosition;
+        public Vector3 headPosition;
+        public Vector3 chestPosition;
+        public bool hasBones;
+        public int health;
+        public int maxHealth;
+        public float distance;
+        public int playerId;
+        public int userId;
+        public int serverId;
+        public PlayerController playerController;
+    }
+
+    private static class Settings
+    {
+        public static ConfigEntry<bool> Enabled;
+        public static ConfigEntry<bool> Esp;
+        public static ConfigEntry<bool> Aimbot;
+        public static ConfigEntry<bool> NoSpread;
+        public static ConfigEntry<bool> NoRecoil;
+        public static ConfigEntry<bool> InfiniteAmmo;
+        public static ConfigEntry<bool> AimAtHead;
+        public static ConfigEntry<float> AimFov;
+        public static ConfigEntry<float> AimDistance;
+        public static ConfigEntry<float> EspDistance;
+        public static ConfigEntry<float> RecoilResidual;
+        public static ConfigEntry<KeyCode> MenuKey;
+        public static ConfigEntry<KeyCode> AimKey;
+        public static ConfigEntry<bool> SpoofHardwareId;
+        public static ConfigEntry<string> HardwareId;
+        public static ConfigEntry<bool> RotateHardwareId;
+        public static ConfigEntry<bool> BlockAntiHackReports;
+        public static ConfigEntry<bool> IgnoreBanCommands;
+        public static ConfigEntry<bool> ClearLocalBanState;
+        public static ConfigEntry<bool> LogServerCommands;
+        public static ConfigEntry<bool> BlockAppQuit;
+        public static ConfigEntry<bool> AutoGuestLogin;
+        public static ConfigEntry<bool> ThirdPerson;
+        public static ConfigEntry<bool> SilentAim;
+        public static ConfigEntry<bool> Spinbot;
+        public static ConfigEntry<float> SpinSpeed;
+        public static ConfigEntry<bool> Flyhack;
+        public static ConfigEntry<float> FlySpeed;
+        public static ConfigEntry<bool> Noclip;
+        public static ConfigEntry<bool> Speedhack;
+        public static ConfigEntry<float> SpeedMultiplier;
+        public static ConfigEntry<bool> RapidFire;
+        public static ConfigEntry<bool> GodMode;
+        public static ConfigEntry<bool> KillAura;
+        public static ConfigEntry<float> KillAuraInterval;
+        public static ConfigEntry<bool> BigHeads;
+        public static ConfigEntry<bool> MagicBullet;
+        public static ConfigEntry<int> MagicBulletDamage;
+        public static ConfigEntry<bool> OrbitMode;
+        public static ConfigEntry<float> OrbitRadius;
+        public static ConfigEntry<float> OrbitSpeed;
+        public static ConfigEntry<float> OrbitKillInterval;
+        public static ConfigEntry<bool> FrameKills;
+
+        public static void Initialize(ConfigFile config)
+        {
+            Enabled = config.Bind("General", "Enabled", true, "Master enable for the assist.");
+            MenuKey = config.Bind("General", "Menu key", KeyCode.Insert, "Toggles the in-game menu.");
+            Esp = config.Bind("ESP", "Enabled", true, "Draw enemy boxes, names, distance, and health.");
+            EspDistance = config.Bind("ESP", "Distance", 350f, "Maximum ESP distance in meters.");
+            Aimbot = config.Bind("Aimbot", "Enabled", false, "Hold the aim key to snap to the closest enemy near the crosshair.");
+            AimKey = config.Bind("Aimbot", "Aim key", KeyCode.Mouse1, "Key/button that activates the aimbot.");
+            AimFov = config.Bind("Aimbot", "FOV", 150f, "Maximum screen-space distance from the crosshair, in pixels.");
+            AimDistance = config.Bind("Aimbot", "Distance", 300f, "Maximum aimbot distance in meters.");
+            AimAtHead = config.Bind("Aimbot", "Aim at head", true, "Use the estimated head position instead of chest height.");
+            NoSpread = config.Bind("Combat", "No spread", true, "Removes reticle spread and vehicle weapon dispersion.");
+            NoRecoil = config.Bind("Combat", "No recoil", true, "Leaves only a tiny residual recoil value so the built-in check still sees a change.");
+            RecoilResidual = config.Bind("Combat", "Residual recoil", 0.001f, "Fraction of normal recoil left behind. Must remain above zero.");
+            InfiniteAmmo = config.Bind("Combat", "Infinite ammo", false, "Keeps live ammo counters full without touching authored weapon stats.");
+            SpoofHardwareId = config.Bind("Identity", "Spoof hardware id", true, "Replaces the managed device identifier sent during startup and login.");
+            HardwareId = config.Bind("Identity", "Hardware id", Guid.NewGuid().ToString("N"), "Spoofed device identifier. Edit this to rotate identities.");
+            RotateHardwareId = config.Bind("Identity", "Rotate hardware id", true, "Generate a brand-new spoofed hardware id on every launch. Overrides the stored value.");
+            BlockAntiHackReports = config.Bind("Anti-ban", "Block local reports", true, "Suppresses the client-side anti-hack report, exile, and file-scan routines.");
+            IgnoreBanCommands = config.Bind("Anti-ban", "Ignore ban commands", true, "Ignores local client handling for server ban/kick/login-failure commands 250-255.");
+            ClearLocalBanState = config.Bind("Anti-ban", "Clear local ban state", true, "Clears cached permanent-ban/exile fields and the permanentBan preference.");
+            LogServerCommands = config.Bind("Debug", "Log server commands", true, "Writes every command id received from the master server to the BepInEx log.");
+            BlockAppQuit = config.Bind("Anti-ban", "Block app quit", true, "Blocks the game's own Application.Quit calls (e.g. failed exile reporting) and logs the caller.");
+            AutoGuestLogin = config.Bind("Anti-ban", "Auto guest login", true, "Automatically retries as a guest account once when the server rejects the stored login (command 255).");
+            ThirdPerson = config.Bind("Visuals", "Third person", false, "Forces the third-person camera.");
+            SilentAim = config.Bind("Aimbot", "Silent aim", false, "Redirects fired shots at the best target without moving the camera.");
+            Spinbot = config.Bind("Exploits", "Spinbot", false, "Continuously rotates the camera.");
+            SpinSpeed = config.Bind("Exploits", "Spin speed", 540f, "Spinbot rotation in degrees per second.");
+            Flyhack = config.Bind("Exploits", "Flyhack", false, "Removes gravity and lets Space/Ctrl move you vertically.");
+            FlySpeed = config.Bind("Exploits", "Fly speed", 10f, "Vertical fly speed in meters per second.");
+            Noclip = config.Bind("Exploits", "Noclip", false, "Fly with collision disabled (moves through walls). Experimental.");
+            Speedhack = config.Bind("Exploits", "Speed hack", false, "Multiplies the character motor's max speeds.");
+            SpeedMultiplier = config.Bind("Exploits", "Speed multiplier", 3f, "Movement speed multiplier while speed hack is on.");
+            RapidFire = config.Bind("Rage", "Rapid fire", false, "Clears fire-rate timers so weapons shoot as fast as the loop allows.");
+            GodMode = config.Bind("Rage", "God mode", false, "Drops incoming damage reports addressed to the local player.");
+            KillAura = config.Bind("Rage", "Kill aura", false, "Periodically reports lethal headshots against every living enemy.");
+            KillAuraInterval = config.Bind("Rage", "Kill aura interval", 1.0f, "Seconds between kill-aura sweeps.");
+            BigHeads = config.Bind("Rage", "Big heads", false, "Enables the game's built-in big-head flag on all characters.");
+            MagicBullet = config.Bind("Rage", "Magic bullet", false, "Each fired shot also reports direct KillZone damage to the silent-aim target, ignoring walls/LOS.");
+            MagicBulletDamage = config.Bind("Rage", "Magic bullet damage", 100, "Damage reported per magic-bullet hit.");
+            OrbitMode = config.Bind("Rage", "Orbit mode", false, "Circles the nearest enemy while reporting lethal damage on an interval.");
+            OrbitRadius = config.Bind("Rage", "Orbit radius", 4f, "Orbit distance from the target in meters.");
+            OrbitSpeed = config.Bind("Rage", "Orbit speed", 3f, "Orbit angular speed in radians per second.");
+            OrbitKillInterval = config.Bind("Rage", "Orbit kill interval", 0.5f, "Seconds between orbit damage claims.");
+            FrameKills = config.Bind("Rage", "Frame kills", false, "Attributes our damage claims to a random other player so they take the blame.");
+        }
+    }
+
+    private void Awake()
+    {
+        LogInstance = Logger;
+        Settings.Initialize(Config);
+        harmony = new Harmony("com.cognition.wt3assist");
+        if (Settings.Enabled.Value)
+        {
+            try
+            {
+                harmony.PatchAll(Assembly.GetExecutingAssembly());
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError("Harmony patching failed: " + ex);
+            }
+        }
+
+        try
+        {
+            PatchRuntimeOnly();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError("Runtime patching failed: " + ex);
+        }
+
+        try
+        {
+            ClearLocalBanState(true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("Failed to clear local ban state: " + ex.Message);
+        }
+
+        Logger.LogInfo("WT3 Assist loaded");
+    }
+
+    private bool updateAliveLogged;
+    private float connStateLogTimer;
+    private float spinAngle;
+    private bool thirdPersonForced;
+    private bool noclipApplied;
+    private bool flyApplied;
+    private bool speedApplied;
+    private bool motorBasesCaptured;
+    private float baseGravity, baseFwdSpeed, baseBackSpeed, baseSideSpeed, baseVelChange;
+    private float orbitAngle;
+    private float nextOrbitShot;
+    private float flyGraceUntil;
+    private static FieldInfo fiCharLastPos, fiCharFallDist, fiCharWasFreeFalling;
+    private static FieldInfo fiMotorIsFalling, fiMotorFallVel, fiMotorGrounded;
+    private static MethodInfo miMotorUpdatePosition;
+    private static bool antiHackFieldsResolved;
+
+    private void ResolveAntiHackFields(object charScript, object motor)
+    {
+        if (antiHackFieldsResolved)
+            return;
+        antiHackFieldsResolved = true;
+        Type ct = charScript.GetType();
+        fiCharLastPos = ct.GetField("lastPosition", BindingFlags.NonPublic | BindingFlags.Instance);
+        fiCharFallDist = ct.GetField("fallDistance", BindingFlags.NonPublic | BindingFlags.Instance);
+        fiCharWasFreeFalling = ct.GetField("wasFreeFalling", BindingFlags.NonPublic | BindingFlags.Instance);
+        Type mt = motor.GetType();
+        fiMotorIsFalling = mt.GetField("isFalling", BindingFlags.NonPublic | BindingFlags.Instance);
+        fiMotorFallVel = mt.GetField("fallVelocity", BindingFlags.NonPublic | BindingFlags.Instance);
+        fiMotorGrounded = mt.GetField("grounded", BindingFlags.Public | BindingFlags.Instance);
+        miMotorUpdatePosition = mt.GetMethod("updatePosition", BindingFlags.Public | BindingFlags.Instance);
+    }
+
+    // Pins the position/fall trackers so big moves don't trip the wall-glitch
+    // linecast suicide or the landing fall-damage check.
+    private void SyncAntiHackState(object charScript, object motor, UnityEngine.CharacterController controller, Vector3 pos)
+    {
+        ResolveAntiHackFields(charScript, motor);
+        Vector3 center = controller != null ? controller.center : Vector3.zero;
+        if (!object.ReferenceEquals(fiCharLastPos, null)) fiCharLastPos.SetValue(charScript, pos + center);
+        if (!object.ReferenceEquals(fiCharFallDist, null)) fiCharFallDist.SetValue(charScript, pos.y + center.y);
+        if (!object.ReferenceEquals(fiCharWasFreeFalling, null)) fiCharWasFreeFalling.SetValue(charScript, false);
+        if (!object.ReferenceEquals(fiMotorIsFalling, null)) fiMotorIsFalling.SetValue(motor, false);
+        if (!object.ReferenceEquals(fiMotorFallVel, null)) fiMotorFallVel.SetValue(motor, Vector3.zero);
+        if (!object.ReferenceEquals(miMotorUpdatePosition, null)) miMotorUpdatePosition.Invoke(motor, new object[] { pos });
+    }
+
+    private bool MotorGrounded(object charScript, object motor)
+    {
+        ResolveAntiHackFields(charScript, motor);
+        return !object.ReferenceEquals(fiMotorGrounded, null) && (bool)fiMotorGrounded.GetValue(motor);
+    }
+    internal static bool hasSilentTarget;
+    internal static Vector3 silentAimPoint;
+    private static EspTarget silentAimTarget;
+
+    private void Update()
+    {
+        if (!updateAliveLogged)
+        {
+            updateAliveLogged = true;
+            Logger.LogInfo("Update active");
+        }
+
+        ClearLocalBanState(false);
+
+        if (AntiBanPatches.PendingGuestLogin)
+        {
+            AntiBanPatches.PendingGuestLogin = false;
+            try
+            {
+                StartAccountCreation();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("Auto account creation failed: " + ex.Message);
+            }
+        }
+
+        connStateLogTimer += Time.deltaTime;
+        if (connStateLogTimer > 10f)
+        {
+            connStateLogTimer = 0f;
+            try
+            {
+                Type t = typeof(MSConnectionClientSide);
+                object conn = t.GetField("connection", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+                string connState = conn == null ? "null" : conn.GetType().GetProperty("IsConnected").GetValue(conn, null).ToString();
+                int region = (int)t.GetField("regionIdx", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(MSConnectionClientSide.theInstance);
+                bool allInfo = (bool)t.GetMethod("hasAllInfo", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).Invoke(MSConnectionClientSide.theInstance, null);
+                object guest = typeof(LobbyController).GetField("isGuest", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+                object guestID = t.GetField("guestID", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+                string ip = (string)t.GetField("masterServerIP", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(MSConnectionClientSide.theInstance);
+                int port = (int)t.GetField("masterServerPort", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(MSConnectionClientSide.theInstance);
+                int defPort = (int)t.GetField("defaultServerPort", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+                bool items = (bool)typeof(InventoryController).GetField("itemDataLoaded", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+                bool spawn = (bool)typeof(SpawnableDataManager).GetMethod("IsInit", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).Invoke(null, null);
+                object banList = t.GetField("receivedBanList", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+                Type achType = FindType("AchievementController");
+                bool ach = !object.ReferenceEquals(achType, null) && (bool)achType.GetField("isReady", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+                PlayerController local = GetLocalPlayerController();
+                Camera cam = FindCamera(local);
+                int playerCount = ClientScript.players == null ? -1 : ClientScript.players.Length;
+                Logger.LogInfo("State: conn=" + connState + " region=" + region + " hasAllInfo=" + allInfo + " isGuest=" + guest +
+                    " ip=" + ip + " port=" + port + "/" + defPort + " items=" + items + " spawn=" + spawn + " banList=" + banList + " ach=" + ach +
+                    " | local=" + (local != null) + " cam=" + (cam == null ? "null" : cam.name) + " players=" + playerCount +
+                    " targets=" + targets.Count + " gameEnded=" + ClientScript.gameEnded + " pid=" + ClientScript.playerID + " team=" + ClientScript.teamID +
+                    " skip[n=" + skipNull + " s=" + skipSelf + " d=" + skipDead + " t=" + skipTeam + " npc=" + skipNoNpc + " m=" + skipMine + "]");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("State dump failed: " + ex.Message);
+            }
+        }
+
+        try
+        {
+            CheckAccountCreated();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("Account check failed: " + ex.Message);
+        }
+
+        for (int i = pendingReports.Count - 1; i >= 0; i--)
+        {
+            if (pendingReports[i].isDone)
+            {
+                if (!String.IsNullOrEmpty(pendingReports[i].error))
+                    Logger.LogWarning("Ban report error: " + pendingReports[i].error);
+                else
+                    Logger.LogInfo("Ban report response: " + pendingReports[i].text);
+                pendingReports.RemoveAt(i);
+            }
+        }
+
+        if (!Settings.Enabled.Value)
+            return;
+
+        PlayerController player = GetLocalPlayerController();
+        if (player == null)
+            return;
+
+        ApplyCombatSettings(player);
+        UpdateSilentAimTarget(player);
+        ApplyExploits(player);
+
+        if (Settings.Aimbot.Value && Input.GetKey(Settings.AimKey.Value))
+            ApplyAimbot(player);
+    }
+
+    private void LateUpdate()
+    {
+        if (!Settings.Enabled.Value)
+            return;
+
+        PlayerController player = GetLocalPlayerController();
+        if (player == null)
+            return;
+
+        ApplyCombatSettings(player);
+
+        if (Settings.Spinbot.Value)
+        {
+            object character = typeof(PlayerController).GetField("theCharacter", BindingFlags.Public | BindingFlags.Instance).GetValue(player);
+            if (character != null)
+                ((Component)character).transform.rotation = Quaternion.Euler(0f, spinAngle, 0f);
+        }
+    }
+
+    private void PatchRuntimeOnly()
+    {
+        if (Settings.SpoofHardwareId.Value)
+        {
+            MethodInfo identifierMethod = FindMethod(FindType("DeviceIdentifier"), "GetIdentifier", 0, true);
+            PatchSafely(identifierMethod, PatchMethod("GetIdentifierPrefix"));
+
+            MethodInfo startupMoveNext = FindCoroutineMoveNext(typeof(MSConnectionClientSide), "$Start$");
+            PatchSafely(startupMoveNext, null, null, PatchMethod("DeviceIdentifierCallTranspiler"));
+        }
+
+        if (Settings.BlockAntiHackReports.Value)
+        {
+            MethodInfo codeSignMethod = FindMethod(FindType("CodeSigner"), "ValidateCodeSigning", 0, true);
+            PatchSafely(codeSignMethod, PatchMethod("ValidateCodeSigningPrefix"));
+
+            MethodInfo kickMethod = FindMethod(typeof(MSConnectionClientSide), "kickAntiHack", 2, false);
+            PatchSafely(kickMethod, PatchMethod("SkipAntiHackMethod"));
+
+            PatchSafely(FindMethod(typeof(MSConnectionClientSide), "detectCheatTool", 0, true), PatchMethod("SkipAntiHackMethod"));
+            PatchSafely(FindMethod(typeof(MSConnectionClientSide), "m_detectCheatTool", 0, false), PatchMethod("SkipEnumeratorMethod"));
+            PatchSafely(FindMethod(typeof(MSConnectionClientSide), "exilePlayer", 2, false), PatchMethod("SkipEnumeratorMethod"));
+            PatchSafely(FindMethod(typeof(ClientScript), "checkForMODs", 0, false), PatchMethod("SkipEnumeratorMethod"));
+            PatchSafely(FindMethod(typeof(ClientScript), "exilePlayer", 2, false), PatchMethod("SkipEnumeratorMethod"));
+        }
+
+        if (Settings.ClearLocalBanState.Value || Settings.BlockAntiHackReports.Value)
+            PatchSafely(FindMethod(typeof(ClientScript), "validateAntiHack", 0, false), PatchMethod("ValidateAntiHackPrefix"));
+
+        if (Settings.IgnoreBanCommands.Value)
+            PatchSafely(FindMethod(typeof(MSConnectionClientSide), "OnReceivedCommand", 4, false), PatchMethod("IgnoreBanCommandPrefix"));
+
+        if (Settings.BlockAppQuit.Value)
+            PatchSafely(FindMethod(typeof(Application), "Quit", 0, true), PatchMethod("ApplicationQuitPrefix"));
+
+        if (Settings.ClearLocalBanState.Value)
+        {
+            Type playerPrefsType = FindType("PlayerPrefs2");
+            PatchSafely(FindMethod(playerPrefsType, "GetInt", 2, true), PatchMethod("PermanentBanGetIntPrefix"));
+            PatchSafely(FindMethod(playerPrefsType, "SetInt", 2, true), PatchMethod("PermanentBanSetIntPrefix"));
+        }
+
+        PatchSafely(FindMethod(typeof(ClientScript), "applyPlayerDamage_client", 3, false), PatchMethod("GodModeDamagePrefix"));
+    }
+
+    private HarmonyMethod PatchMethod(string name)
+    {
+        return new HarmonyMethod(typeof(AntiBanPatches).GetMethod(name, BindingFlags.Public | BindingFlags.Static));
+    }
+
+    private void PatchSafely(MethodInfo target, HarmonyMethod prefix)
+    {
+        PatchSafely(target, prefix, null, null);
+    }
+
+    private void PatchSafely(MethodInfo target, HarmonyMethod prefix, HarmonyMethod postfix, HarmonyMethod transpiler)
+    {
+        if (object.ReferenceEquals(target, null))
+        {
+            Logger.LogWarning("Optional patch target was not found");
+            return;
+        }
+
+        try
+        {
+            harmony.Patch(target, prefix, postfix, transpiler, null, null);
+            Logger.LogInfo("Patched " + target.DeclaringType.FullName + "." + target.Name);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("Failed to patch " + target.DeclaringType.FullName + "." + target.Name + ": " + ex.Message);
+        }
+    }
+
+    private static MethodInfo FindMethod(Type type, string name, int parameterCount, bool isStatic)
+    {
+        if (object.ReferenceEquals(type, null))
+            return null;
+
+        MethodInfo[] methods = type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static);
+        for (int i = 0; i < methods.Length; i++)
+        {
+            if (methods[i].Name == name && methods[i].IsStatic == isStatic && methods[i].GetParameters().Length == parameterCount)
+                return methods[i];
+        }
+        return null;
+    }
+
+    private static MethodInfo FindCoroutineMoveNext(Type owner, string generatorName)
+    {
+        Type[] nestedTypes = owner.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic);
+        for (int i = 0; i < nestedTypes.Length; i++)
+        {
+            if (nestedTypes[i].Name.IndexOf(generatorName, StringComparison.Ordinal) < 0)
+                continue;
+            return FindMoveNextRecursive(nestedTypes[i]);
+        }
+        return null;
+    }
+
+    private static MethodInfo FindMoveNextRecursive(Type type)
+    {
+        MethodInfo moveNext = type.GetMethod("MoveNext", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (!object.ReferenceEquals(moveNext, null))
+            return moveNext;
+
+        Type[] nestedTypes = type.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic);
+        for (int i = 0; i < nestedTypes.Length; i++)
+        {
+            moveNext = FindMoveNextRecursive(nestedTypes[i]);
+            if (!object.ReferenceEquals(moveNext, null))
+                return moveNext;
+        }
+        return null;
+    }
+
+    private static Type FindType(string name)
+    {
+        Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+        for (int i = 0; i < assemblies.Length; i++)
+        {
+            Type type = assemblies[i].GetType(name);
+            if (!object.ReferenceEquals(type, null))
+                return type;
+        }
+
+        string[] gameAssemblies = new string[] { "Assembly-CSharp-firstpass", "Assembly-UnityScript", "Assembly-CSharp", "Assembly-UnityScript-firstpass" };
+        for (int i = 0; i < gameAssemblies.Length; i++)
+        {
+            try
+            {
+                Type type = Assembly.Load(gameAssemblies[i]).GetType(name);
+                if (!object.ReferenceEquals(type, null))
+                    return type;
+            }
+            catch
+            {
+            }
+        }
+        return null;
+    }
+
+    private static void ClearLocalBanState(bool persist)
+    {
+        if (!Settings.ClearLocalBanState.Value)
+            return;
+
+        MSConnectionClientSide.permanentBan = false;
+        ClientScript.isExiled = false;
+
+        if (persist)
+        {
+            Type playerPrefsType = FindType("PlayerPrefs2");
+            MethodInfo setInt = FindMethod(playerPrefsType, "SetInt", 2, true);
+            if (!object.ReferenceEquals(setInt, null))
+                setInt.Invoke(null, new object[] { "permanentBan", 0 });
+            MethodInfo save = FindMethod(playerPrefsType, "Save", 0, true);
+            if (!object.ReferenceEquals(save, null))
+                save.Invoke(null, null);
+        }
+
+        MSConnectionClientSide connection = MSConnectionClientSide.theInstance;
+        if (connection == null)
+            return;
+
+        // Magic values from the game's own IL: autoBan == this latch makes
+        // kickAntiHack return immediately; exiledCode "7029135" skips the
+        // SendCommand(199) flag + HackBanLogger POST entirely.
+        SetPrivateField(connection, "autoBan", -1741534864);
+        SetPrivateField(connection, "exiledCode", 7029135);
+        SetPrivateField(connection, "internalCheatDetect", false);
+    }
+
+    private static void SetPrivateField(object instance, string name, object value)
+    {
+        FieldInfo field = instance.GetType().GetField(name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (!object.ReferenceEquals(field, null))
+            field.SetValue(instance, value);
+    }
+
+    private bool guiAliveLogged;
+    private float lastMenuToggleTime;
+
+    private void OnGUI()
+    {
+        GUI.depth = int.MinValue;
+        GUI.matrix = Matrix4x4.identity;
+        GUI.color = Color.white;
+        GUI.backgroundColor = Color.white;
+        GUI.contentColor = Color.white;
+        try
+        {
+            OnGuiSafe();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("OnGUI error: " + ex.Message);
+        }
+    }
+
+    private void OnGuiSafe()
+    {
+        if (!guiAliveLogged)
+        {
+            guiAliveLogged = true;
+            Logger.LogInfo("OnGUI active");
+        }
+
+        Event evt = Event.current;
+        if (evt != null && evt.type == EventType.KeyUp && evt.keyCode == Settings.MenuKey.Value)
+        {
+            if (Time.realtimeSinceStartup - lastMenuToggleTime > 0.3f)
+            {
+                lastMenuToggleTime = Time.realtimeSinceStartup;
+                menuVisible = !menuVisible;
+                Logger.LogInfo("Menu toggled via GUI event: " + menuVisible);
+            }
+            evt.Use();
+        }
+
+        EnsureStyles();
+
+        if (!Settings.Enabled.Value)
+        {
+            DrawMenu();
+            return;
+        }
+
+        PlayerController player = GetLocalPlayerController();
+        Camera camera = FindCamera(player);
+
+        if (Settings.Esp.Value && player != null && camera != null && !ClientScript.gameEnded)
+        {
+            CollectTargets(camera, player);
+            DrawEsp(camera);
+        }
+
+        GUI.color = Color.white;
+        GUI.Label(new Rect(8f, 8f, 190f, 20f), "WT3 Assist  [INS]", smallLabelStyle);
+        DrawMenu();
+    }
+
+    private void EnsureStyles()
+    {
+        if (labelStyle != null)
+            return;
+
+        menuBgTex = MakeTex(new Color(0.07f, 0.08f, 0.11f, 0.96f));
+        rowTex = MakeTex(new Color(0.16f, 0.18f, 0.24f, 1f));
+        accentTex = MakeTex(new Color(0.20f, 0.50f, 0.90f, 1f));
+        trackTex = MakeTex(new Color(0.30f, 0.32f, 0.38f, 1f));
+
+        labelStyle = new GUIStyle(GUI.skin.label);
+        labelStyle.fontSize = 13;
+        labelStyle.alignment = TextAnchor.MiddleCenter;
+
+        smallLabelStyle = new GUIStyle(GUI.skin.label);
+        smallLabelStyle.fontSize = 11;
+        smallLabelStyle.alignment = TextAnchor.MiddleLeft;
+
+        menuTextStyle = new GUIStyle();
+        menuTextStyle.fontSize = 13;
+        menuTextStyle.normal.textColor = Color.white;
+        menuTextStyle.alignment = TextAnchor.MiddleLeft;
+        menuTextStyle.padding = new RectOffset(26, 4, 0, 0);
+
+        titleStyle = new GUIStyle();
+        titleStyle.fontSize = 14;
+        titleStyle.fontStyle = FontStyle.Bold;
+        titleStyle.normal.textColor = Color.white;
+        titleStyle.alignment = TextAnchor.MiddleLeft;
+        titleStyle.padding = new RectOffset(10, 0, 0, 0);
+
+        buttonStyle = new GUIStyle();
+        buttonStyle.fontSize = 13;
+        buttonStyle.alignment = TextAnchor.MiddleCenter;
+        buttonStyle.normal.background = rowTex;
+        buttonStyle.hover.background = accentTex;
+        buttonStyle.active.background = accentTex;
+        buttonStyle.normal.textColor = Color.white;
+        buttonStyle.hover.textColor = Color.white;
+        buttonStyle.active.textColor = Color.white;
+
+        sliderStyle = new GUIStyle();
+        sliderStyle.normal.background = trackTex;
+        sliderStyle.fixedHeight = 6f;
+        sliderStyle.border = new RectOffset(0, 0, 0, 0);
+        sliderStyle.padding = new RectOffset(0, 0, 6, 6);
+
+        thumbStyle = new GUIStyle();
+        thumbStyle.normal.background = accentTex;
+        thumbStyle.fixedWidth = 12f;
+        thumbStyle.fixedHeight = 12f;
+    }
+
+    private static Texture2D MakeTex(Color c)
+    {
+        Texture2D t = new Texture2D(1, 1);
+        t.SetPixel(0, 0, c);
+        t.Apply();
+        t.hideFlags = HideFlags.HideAndDontSave;
+        return t;
+    }
+
+    private bool MenuToggle(float x, float y, bool value, string name)
+    {
+        Rect r = new Rect(x, y, 250f, 22f);
+        GUI.DrawTexture(new Rect(x + 2f, y + 4f, 14f, 14f), value ? accentTex : rowTex);
+        GUIStyle s = new GUIStyle(menuTextStyle);
+        s.normal.background = null;
+        if (GUI.Button(r, name, s))
+            return !value;
+        return value;
+    }
+
+    private int menuTab;
+    private static readonly string[] menuTabNames = { "MAIN", "AIM", "MOVE", "RAGE", "SERVER", "PROTECT" };
+
+    private void DrawMenu()
+    {
+        if (!menuVisible)
+            return;
+
+        GUI.DrawTexture(menuRect, menuBgTex);
+        GUI.DrawTexture(new Rect(menuRect.x, menuRect.y, menuRect.width, 24f), rowTex);
+        GUI.Label(new Rect(menuRect.x + 4f, menuRect.y + 1f, 200f, 22f), "WT3 Assist", titleStyle);
+        if (GUI.Button(new Rect(menuRect.x + menuRect.width - 28f, menuRect.y + 2f, 24f, 20f), "X", buttonStyle))
+            menuVisible = false;
+
+        float x = menuRect.x + 12f;
+        float y = menuRect.y + 30f;
+        for (int i = 0; i < menuTabNames.Length; i++)
+        {
+            Rect tabRect = new Rect(menuRect.x + 8f + i * 54f, y, 52f, 22f);
+            GUIStyle ts = new GUIStyle(buttonStyle);
+            ts.normal.background = i == menuTab ? accentTex : rowTex;
+            if (GUI.Button(tabRect, menuTabNames[i], ts))
+                menuTab = i;
+        }
+        y += 30f;
+
+        switch (menuTab)
+        {
+            case 0: DrawMainTab(x, y); break;
+            case 1: DrawAimTab(x, y); break;
+            case 2: DrawMoveTab(x, y); break;
+            case 3: DrawRageTab(x, y); break;
+            case 4: DrawServerTab(x, y); break;
+            case 5: DrawProtectTab(x, y); break;
+        }
+    }
+
+    private void DrawMainTab(float x, float y)
+    {
+        Settings.Enabled.Value = MenuToggle(x, y, Settings.Enabled.Value, " Enabled");
+        y += 27f;
+        Settings.Esp.Value = MenuToggle(x, y, Settings.Esp.Value, " ESP");
+        y += 27f;
+        GUI.Label(new Rect(x + 20f, y, 240f, 20f), "ESP range: " + Settings.EspDistance.Value.ToString("0") + "m", menuTextStyle);
+        y += 20f;
+        Settings.EspDistance.Value = GUI.HorizontalSlider(new Rect(x, y + 6f, 255f, 14f), Settings.EspDistance.Value, 50f, 1000f, sliderStyle, thumbStyle);
+        y += 32f;
+        Settings.ThirdPerson.Value = MenuToggle(x, y, Settings.ThirdPerson.Value, " Third person");
+        y += 32f;
+
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "LOGIN AS GUEST", buttonStyle))
+        {
+            try
+            {
+                if (MSConnectionClientSide.theInstance != null)
+                    MSConnectionClientSide.theInstance.loginGuest();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("loginGuest failed: " + ex.Message);
+            }
+        }
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), pendingAutoLogin ? "CREATING..." : "CREATE ACCOUNT + LOGIN", buttonStyle))
+        {
+            try
+            {
+                StartAccountCreation();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("createAccount failed: " + ex.Message);
+            }
+        }
+    }
+
+    private void DrawAimTab(float x, float y)
+    {
+        Settings.Aimbot.Value = MenuToggle(x, y, Settings.Aimbot.Value, " Aimbot (hold " + Settings.AimKey.Value + ")");
+        y += 27f;
+        Settings.SilentAim.Value = MenuToggle(x, y, Settings.SilentAim.Value, " Silent aim");
+        y += 27f;
+        Settings.AimAtHead.Value = MenuToggle(x, y, Settings.AimAtHead.Value, " Aim at head");
+        y += 27f;
+        Settings.MagicBullet.Value = MenuToggle(x, y, Settings.MagicBullet.Value, " Magic bullet (thru walls)");
+        y += 27f;
+        Settings.NoSpread.Value = MenuToggle(x, y, Settings.NoSpread.Value, " No spread");
+        y += 27f;
+        Settings.NoRecoil.Value = MenuToggle(x, y, Settings.NoRecoil.Value, " No recoil");
+        y += 32f;
+        GUI.Label(new Rect(x + 20f, y, 240f, 20f), "Aim FOV: " + Settings.AimFov.Value.ToString("0"), menuTextStyle);
+        y += 20f;
+        Settings.AimFov.Value = GUI.HorizontalSlider(new Rect(x, y + 6f, 255f, 14f), Settings.AimFov.Value, 20f, 500f, sliderStyle, thumbStyle);
+    }
+
+    private void DrawMoveTab(float x, float y)
+    {
+        Settings.Flyhack.Value = MenuToggle(x, y, Settings.Flyhack.Value, " Flyhack (WASD/Space/Ctrl)");
+        y += 27f;
+        Settings.Noclip.Value = MenuToggle(x, y, Settings.Noclip.Value, " Noclip");
+        y += 27f;
+        Settings.Speedhack.Value = MenuToggle(x, y, Settings.Speedhack.Value, " Speed hack");
+        y += 27f;
+        Settings.Spinbot.Value = MenuToggle(x, y, Settings.Spinbot.Value, " Spinbot");
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "TP TO NEAREST ENEMY", buttonStyle))
+            wantTeleport = true;
+    }
+
+    private void DrawRageTab(float x, float y)
+    {
+        Settings.GodMode.Value = MenuToggle(x, y, Settings.GodMode.Value, " God mode");
+        y += 27f;
+        Settings.KillAura.Value = MenuToggle(x, y, Settings.KillAura.Value, " Kill aura");
+        y += 27f;
+        Settings.OrbitMode.Value = MenuToggle(x, y, Settings.OrbitMode.Value, " Orbit rage mode");
+        y += 27f;
+        Settings.RapidFire.Value = MenuToggle(x, y, Settings.RapidFire.Value, " Rapid fire");
+        y += 27f;
+        Settings.InfiniteAmmo.Value = MenuToggle(x, y, Settings.InfiniteAmmo.Value, " Infinite ammo");
+        y += 27f;
+        Settings.BigHeads.Value = MenuToggle(x, y, Settings.BigHeads.Value, " Big heads");
+        y += 27f;
+        Settings.FrameKills.Value = MenuToggle(x, y, Settings.FrameKills.Value, " Frame kills on random player");
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "KILL ALL ENEMIES NOW", buttonStyle))
+        {
+            try { KillAllEnemies(); }
+            catch (Exception ex) { Logger.LogWarning("KillAll failed: " + ex.Message); }
+        }
+    }
+
+    private void DrawServerTab(float x, float y)
+    {
+        GUI.Label(new Rect(x + 20f, y, 250f, 20f), "raw master-server commands", menuTextStyle);
+        y += 24f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "BAN ALL ENEMIES (cmd 252)", buttonStyle))
+            ServerOp(ServerOpKind.BanAll);
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "KICK ALL ENEMIES (cmd 253)", buttonStyle))
+            ServerOp(ServerOpKind.KickAll);
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "DRAIN ALL CREDITS (cmd 19)", buttonStyle))
+            ServerOp(ServerOpKind.DrainCredits);
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "DM-SPAM ALL ENEMIES (cmd 7)", buttonStyle))
+            ServerOp(ServerOpKind.DmSpam);
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "CLOSE MATCH (cmd 68)", buttonStyle))
+            ServerOp(ServerOpKind.CloseMatch);
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "NUKE SESSION (cmd 18)", buttonStyle))
+            ServerOp(ServerOpKind.NukeSession);
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "FUZZ SERVER (random cmds)", buttonStyle))
+            ServerOp(ServerOpKind.Fuzz);
+    }
+
+    private enum ServerOpKind { BanAll, KickAll, DrainCredits, DmSpam, CloseMatch, NukeSession, Fuzz }
+
+    private void ServerOp(ServerOpKind op)
+    {
+        try
+        {
+            switch (op)
+            {
+                case ServerOpKind.BanAll: BanAllEnemiesWire(); break;
+                case ServerOpKind.KickAll: KickAllEnemiesWire(); break;
+                case ServerOpKind.DrainCredits: DrainAllCreditsWire(); break;
+                case ServerOpKind.DmSpam: DmSpamAllEnemies(); break;
+                case ServerOpKind.CloseMatch: ClientCmd("closeMatch", "", 0); break;
+                case ServerOpKind.NukeSession: NukeSession(); break;
+                case ServerOpKind.Fuzz: FuzzServer(); break;
+            }
+        }
+        catch (Exception ex) { LogInstance.LogWarning("[SRV] " + ex.Message); }
+    }
+
+    private static void ResetAntiFlood()
+    {
+        try
+        {
+            FieldInfo f = typeof(MSConnectionClientSide).GetField("floodCount",
+                BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            if (!object.ReferenceEquals(f, null))
+                f.SetValue(null, 0);
+        }
+        catch { }
+    }
+
+    private static void ClientCmd(string method, params object[] args)
+    {
+        InvokeProtocol(typeof(MSConnectionClientSide), method,
+            object.ReferenceEquals(MSConnectionClientSide.theInstance, null) ? null : (object)MSConnectionClientSide.theInstance, args);
+    }
+
+    private static void ServerCmd(string method, params object[] args)
+    {
+        Type t = Type.GetType("MSConnectionServerSide, Assembly-UnityScript");
+        if (object.ReferenceEquals(t, null))
+        {
+            LogInstance.LogWarning("[SRV] MSConnectionServerSide type not found");
+            return;
+        }
+        InvokeProtocol(t, method, null, args);
+    }
+
+    private static void InvokeProtocol(Type t, string method, object instance, object[] args)
+    {
+        foreach (MethodInfo m in t.GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+        {
+            if (m.Name != method)
+                continue;
+            ParameterInfo[] ps = m.GetParameters();
+            if (ps.Length != args.Length)
+                continue;
+            object[] conv = new object[args.Length];
+            bool ok = true;
+            for (int i = 0; i < args.Length; i++)
+            {
+                try
+                {
+                    conv[i] = args[i] == null || ps[i].ParameterType.IsInstanceOfType(args[i])
+                        ? args[i]
+                        : Convert.ChangeType(args[i], ps[i].ParameterType);
+                }
+                catch { ok = false; break; }
+            }
+            if (!ok)
+                continue;
+            m.Invoke(m.IsStatic ? null : instance, conv);
+            LogInstance.LogInfo("[SRV] sent " + method);
+            return;
+        }
+        LogInstance.LogWarning("[SRV] no overload for " + method + "/" + args.Length);
+    }
+
+    private static void RawClientCmd(int cmd, byte[] data)
+    {
+        try
+        {
+            InvokeProtocol(typeof(MSConnectionClientSide), "SendCommand",
+                object.ReferenceEquals(MSConnectionClientSide.theInstance, null) ? null : (object)MSConnectionClientSide.theInstance,
+                new object[] { cmd, data, data.Length });
+        }
+        catch (Exception ex) { LogInstance.LogWarning("[SRV] raw cmd " + cmd + ": " + ex.Message); }
+    }
+
+    private void BanAllEnemiesWire()
+    {
+        ResetAntiFlood();
+        int n = 0;
+        foreach (EspTarget t in targets)
+        {
+            if (t.userId == 0)
+                continue;
+            ClientCmd("banPlayer", t.userId, 1);
+            n++;
+        }
+        LogInstance.LogInfo("[SRV] banPlayer x" + n);
+    }
+
+    private void KickAllEnemiesWire()
+    {
+        ResetAntiFlood();
+        int n = 0;
+        foreach (EspTarget t in targets)
+        {
+            if (t.userId != 0) { ClientCmd("kickPlayer", t.userId); n++; }
+            if (t.serverId != 0 && t.serverId != t.userId) { ClientCmd("kickPlayer", t.serverId); }
+        }
+        LogInstance.LogInfo("[SRV] kickPlayer x" + n);
+    }
+
+    private void DrainAllCreditsWire()
+    {
+        ResetAntiFlood();
+        int n = 0;
+        foreach (EspTarget t in targets)
+        {
+            if (t.userId == 0)
+                continue;
+            ClientCmd("sendCreditsToPlayer", t.userId, -999999);
+            n++;
+        }
+        LogInstance.LogInfo("[SRV] sendCredits(-999999) x" + n);
+    }
+
+    private void DmSpamAllEnemies()
+    {
+        ResetAntiFlood();
+        int n = 0;
+        foreach (EspTarget t in targets)
+        {
+            if (t.userId == 0)
+                continue;
+            ClientCmd("sendMessageToPlayer", t.userId, 0, "ez");
+            ClientCmd("sendMailToPlayer", t.userId, 0, "ez");
+            n++;
+        }
+        LogInstance.LogInfo("[SRV] dm/mail spam x" + n);
+    }
+
+    private static void NukeSession()
+    {
+        ServerCmd("closeGameSession", ClientScript.playerID);
+        ServerCmd("removeGameSession", ClientScript.playerID);
+        RawClientCmd(18, new byte[] { 1 });
+        RawClientCmd(12, new byte[0]);
+    }
+
+    private static void FuzzServer()
+    {
+        ResetAntiFlood();
+        for (int i = 0; i < 40; i++)
+        {
+            int cmd = rng.Next(0, 256);
+            byte[] data = new byte[rng.Next(0, 64)];
+            rng.NextBytes(data);
+            RawClientCmd(cmd, data);
+        }
+        LogInstance.LogInfo("[SRV] fuzzed 40 random commands");
+    }
+
+    private void DrawProtectTab(float x, float y)
+    {
+        Settings.SpoofHardwareId.Value = MenuToggle(x, y, Settings.SpoofHardwareId.Value, " Spoof hardware ID");
+        y += 27f;
+        Settings.BlockAntiHackReports.Value = MenuToggle(x, y, Settings.BlockAntiHackReports.Value, " Block local reports");
+        y += 27f;
+        Settings.IgnoreBanCommands.Value = MenuToggle(x, y, Settings.IgnoreBanCommands.Value, " Ignore ban commands");
+        y += 32f;
+        if (GUI.Button(new Rect(x, y, 255f, 26f), "REPORT ALL ENEMIES AS HACKERS", buttonStyle))
+        {
+            try { ReportAllEnemies(); }
+            catch (Exception ex) { Logger.LogWarning("ReportAll failed: " + ex.Message); }
+        }
+    }
+
+    private static bool pendingAutoLogin;
+    private static string pendingUser;
+    private static string pendingPass;
+    private static readonly System.Random rng = new System.Random();
+
+    private void StartAccountCreation()
+    {
+        if (pendingAutoLogin || MSConnectionClientSide.theInstance == null)
+            return;
+
+        int r = rng.Next(100000, 999999);
+        pendingUser = "wt3player" + r;
+        pendingPass = "Pass" + r + "!x";
+        string email = pendingUser + "@mail.com";
+
+        Type t = typeof(MSConnectionClientSide);
+        object conn = t.GetField("connection", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+        if (conn != null)
+        {
+            bool connected = (bool)conn.GetType().GetProperty("IsConnected").GetValue(conn, null);
+            if (connected)
+                conn.GetType().GetMethod("Disconnect", Type.EmptyTypes).Invoke(conn, null);
+        }
+
+        MSConnectionClientSide.theInstance.createAccount(pendingUser, pendingPass, pendingUser, email, null);
+        pendingAutoLogin = true;
+        Logger.LogInfo("Creating account: " + pendingUser);
+    }
+
+    private void CheckAccountCreated()
+    {
+        if (!pendingAutoLogin || MSConnectionClientSide.theInstance == null)
+            return;
+
+        Type t = typeof(MSConnectionClientSide);
+        bool created = (bool)t.GetField("newAccountCreated", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(MSConnectionClientSide.theInstance);
+        if (!created)
+            return;
+
+        t.GetField("newAccountCreated", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).SetValue(MSConnectionClientSide.theInstance, false);
+        t.GetField("userName", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).SetValue(null, pendingUser);
+        t.GetField("userPassword", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).SetValue(null, pendingPass);
+        t.GetField("lastLoginMethod", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).SetValue(null, 0);
+        pendingAutoLogin = false;
+        Logger.LogInfo("Account created, logging in as " + pendingUser);
+        MSConnectionClientSide.theInstance.loginUsingLastCredentials();
+    }
+
+    private static PlayerController GetLocalPlayerController()
+    {
+        PlayerController player = GameControllerScript.thePlayerController;
+        if (player != null)
+            return player;
+
+        Player[] players = ClientScript.players;
+        if (players == null)
+            return null;
+
+        for (int i = 0; i < players.Length; i++)
+        {
+            Player p = players[i];
+            if (p == null || p.networkPlayerController == null)
+                continue;
+            if (p.networkPlayerController.isMine())
+                return p.networkPlayerController.thePlayerController;
+        }
+
+        return null;
+    }
+
+    private static Camera FindCamera(PlayerController player)
+    {
+        if (player != null)
+        {
+            Camera camera = player.getPlayerCamera();
+            if (camera != null)
+                return camera;
+        }
+        return Camera.main;
+    }
+
+    private static void ApplyCombatSettings(PlayerController player)
+    {
+        WeaponsController weapons = player.weaponsControllerScript;
+        if (weapons != null)
+        {
+            if (Settings.NoSpread.Value)
+            {
+                weapons.primaryCurrentDegreesOfAccuracy = 0f;
+                weapons.secondaryCurrentDegreesOfAccuracy = 0f;
+                weapons.primaryGunSpread = Math.Min(weapons.primaryGunSpread, 1);
+                weapons.secondaryGunSpread = Math.Min(weapons.secondaryGunSpread, 1);
+            }
+
+            if (Settings.InfiniteAmmo.Value)
+            {
+                weapons.primaryAmmoCounter = 0;
+                weapons.secondaryAmmoCounter = 0;
+                weapons.primaryTotalAmmoCounter = 0;
+                weapons.secondaryTotalAmmoCounter = 0;
+            }
+        }
+
+        if (Settings.NoSpread.Value)
+        {
+            player.gunSpread = 0f;
+            player.fireSpread = 0f;
+            player.spreadSensitivity = 0f;
+            player.spreadAmount = 0f;
+        }
+
+        if (Settings.NoRecoil.Value)
+        {
+            player.recoilH = 0f;
+            player.recoilV = 0f;
+        }
+    }
+
+    private void CollectTargets(Camera camera, PlayerController localPlayer)
+    {
+        targets.Clear();
+        skipNull = skipSelf = skipDead = skipTeam = skipNoNpc = skipMine = 0;
+        Vector3 cameraPosition = camera.transform.position;
+        Player[] players = ClientScript.players;
+        if (players == null)
+            return;
+
+        for (int i = 0; i < players.Length; i++)
+        {
+            Player p = players[i];
+            if (p == null) { skipNull++; continue; }
+            if (p.id == ClientScript.playerID) { skipSelf++; continue; }
+            if (p.isDead || (ClientScript.respawnLimit > 0 && p.deaths > ClientScript.respawnLimit)) { skipDead++; continue; }
+            if (p.teamID == ClientScript.teamID || p.teamID == -2 || p.teamID == -3) { skipTeam++; continue; }
+
+            NetworkPlayerScript npc = p.networkPlayerController;
+            if (npc == null) { skipNoNpc++; continue; }
+            if (npc.isMine()) { skipMine++; continue; }
+            if (npc.theCharacterTransform == null || !npc.theCharacterTransform.gameObject.activeInHierarchy) { skipDead++; continue; }
+
+            Vector3 foot = npc.getInterpolatedPosition();
+            if (foot == Vector3.zero && npc.theCharacterTransform != null)
+                foot = npc.theCharacterTransform.position;
+
+            float distance = Vector3.Distance(cameraPosition, foot);
+            if (distance > Settings.EspDistance.Value)
+                continue;
+
+            EspTarget target = new EspTarget();
+            target.name = p.playerName;
+            target.footPosition = foot;
+            target.health = Math.Max(0, p.characterHealth);
+            target.maxHealth = Math.Max(1, p.characterHealth > 0 ? p.characterHealth : 100);
+            target.distance = distance;
+            target.playerId = p.id;
+            target.userId = p.userID;
+            target.serverId = GetIntField(p, "serverID");
+            target.playerController = npc.thePlayerController;
+            ReadBones(npc, target);
+            targets.Add(target);
+        }
+
+        CollectAiTargets(cameraPosition);
+    }
+
+    private static void ReadBones(NetworkPlayerScript npc, EspTarget target)
+    {
+        object netChar = GetFieldValue(npc, "networkCharacter");
+        if (netChar == null)
+            return;
+        object cc = GetFieldValue(netChar, "theCharacterController");
+        if (cc == null)
+            return;
+
+        Collider head = GetFieldValue(cc, "headCollider") as Collider;
+        Collider chest = GetFieldValue(cc, "chestCollider") as Collider;
+        if (head != null)
+        {
+            target.headPosition = head.bounds.center;
+            target.hasBones = true;
+        }
+        if (chest != null)
+        {
+            target.chestPosition = chest.bounds.center;
+            target.hasBones = true;
+        }
+    }
+
+    private void CollectAiTargets(Vector3 cameraPosition)
+    {
+        Type aiType = typeof(ClientScript).Assembly.GetType("AIPlayer");
+        if (object.ReferenceEquals(aiType, null))
+            return;
+
+        FieldInfo playersField = aiType.GetField("players", BindingFlags.Public | BindingFlags.Static);
+        if (object.ReferenceEquals(playersField, null))
+            return;
+
+        IEnumerable aiPlayers = playersField.GetValue(null) as IEnumerable;
+        if (aiPlayers == null)
+            return;
+
+        foreach (object ai in aiPlayers)
+        {
+            if (ai == null)
+                continue;
+
+            int health = GetIntField(ai, "health");
+            int team = GetIntField(ai, "teamID");
+            if (health <= 0 || team == ClientScript.teamID)
+                continue;
+
+            object playerObject = GetFieldValue(ai, "player");
+            if (playerObject != null && GetIntField(playerObject, "id") == ClientScript.playerID)
+                continue;
+
+            PropertyInfo transformProperty = ai.GetType().GetProperty("transform", BindingFlags.Public | BindingFlags.Instance);
+            Transform aiTransform = object.ReferenceEquals(transformProperty, null) ? null : transformProperty.GetValue(ai, null) as Transform;
+            if (aiTransform == null)
+                continue;
+
+            Vector3 foot = aiTransform.position;
+            float distance = Vector3.Distance(cameraPosition, foot);
+            if (distance > Settings.EspDistance.Value)
+                continue;
+
+            string name = "AI";
+            if (playerObject != null)
+            {
+                object playerName = GetFieldValue(playerObject, "playerName");
+                if (playerName != null)
+                    name = playerName.ToString();
+            }
+
+            EspTarget target = new EspTarget();
+            target.name = name;
+            target.footPosition = foot;
+            target.health = Math.Max(0, health);
+            target.maxHealth = Math.Max(1, GetIntField(ai, "maxHealth"));
+            target.distance = distance;
+            targets.Add(target);
+        }
+    }
+
+    private static object GetFieldValue(object instance, string name)
+    {
+        FieldInfo field = instance.GetType().GetField(name, BindingFlags.Public | BindingFlags.Instance);
+        return object.ReferenceEquals(field, null) ? null : field.GetValue(instance);
+    }
+
+    private static int GetIntField(object instance, string name)
+    {
+        object value = GetFieldValue(instance, name);
+        return value is int ? (int)value : 0;
+    }
+
+    private void DrawEsp(Camera camera)
+    {
+        for (int i = 0; i < targets.Count; i++)
+        {
+            EspTarget target = targets[i];
+            Vector3 headWorld = target.hasBones
+                ? target.headPosition + new Vector3(0f, 0.15f, 0f)
+                : target.footPosition + new Vector3(0f, 1.9f, 0f);
+            Vector3 footScreen = camera.WorldToScreenPoint(target.footPosition);
+            Vector3 headScreen = camera.WorldToScreenPoint(headWorld);
+            if (footScreen.z <= 0f || headScreen.z <= 0f)
+                continue;
+
+            float footY = Screen.height - footScreen.y;
+            float headY = Screen.height - headScreen.y;
+            float height = Math.Abs(footY - headY);
+            if (height < 8f)
+                height = 8f;
+            float width = Math.Max(12f, height * 0.45f);
+            float left = footScreen.x - width * 0.5f;
+            float top = Math.Min(headY, footY);
+
+            DrawBox(left, top, width, height, Color.red, 1.5f);
+
+            if (target.hasBones)
+            {
+                Vector3 headDot = camera.WorldToScreenPoint(target.headPosition);
+                if (headDot.z > 0f)
+                {
+                    GUI.color = Color.red;
+                    GUI.DrawTexture(new Rect(headDot.x - 3f, Screen.height - headDot.y - 3f, 6f, 6f), Texture2D.whiteTexture);
+                }
+            }
+
+            string label = String.IsNullOrEmpty(target.name) ? "enemy" : target.name;
+            label += "  " + target.distance.ToString("0") + "m";
+            GUI.color = Color.white;
+            GUI.Label(new Rect(left - 45f, top - 18f, width + 90f, 18f), label, labelStyle);
+
+            float healthFraction = Mathf.Clamp01(target.health / (float)target.maxHealth);
+            GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(left - 6f, top, 3f, height), Texture2D.whiteTexture);
+            GUI.color = Color.Lerp(Color.red, Color.green, healthFraction);
+            GUI.DrawTexture(new Rect(left - 6f, top + height * (1f - healthFraction), 3f, height * healthFraction), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+        }
+    }
+
+    private static void DrawBox(float x, float y, float w, float h, Color color, float thickness)
+    {
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(x, y, w, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x, y + h - thickness, w, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x, y, thickness, h), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(x + w - thickness, y, thickness, h), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+    }
+
+    private void UpdateSilentAimTarget(PlayerController player)
+    {
+        hasSilentTarget = false;
+        if (!Settings.SilentAim.Value && !Settings.Aimbot.Value)
+            return;
+
+        Camera camera = FindCamera(player);
+        if (camera == null)
+            return;
+
+        CollectTargets(camera, player);
+        EspTarget best = null;
+        float bestScore = Settings.AimFov.Value;
+        float centerX = Screen.width * 0.5f;
+        float centerY = Screen.height * 0.5f;
+        float headOffset = Settings.AimAtHead.Value ? 1.62f : 1.15f;
+
+        for (int i = 0; i < targets.Count; i++)
+        {
+            EspTarget target = targets[i];
+            if (target.distance > Settings.AimDistance.Value)
+                continue;
+
+            Vector3 aimPoint;
+            if (target.hasBones)
+                aimPoint = Settings.AimAtHead.Value ? target.headPosition : target.chestPosition;
+            else
+                aimPoint = target.footPosition + new Vector3(0f, headOffset, 0f);
+            Vector3 screen = camera.WorldToScreenPoint(aimPoint);
+            if (screen.z <= 0f)
+                continue;
+
+            float dx = screen.x - centerX;
+            float dy = (Screen.height - screen.y) - centerY;
+            float score = Mathf.Sqrt(dx * dx + dy * dy);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = target;
+            }
+        }
+
+        if (best != null)
+        {
+            silentAimTarget = best;
+            silentAimPoint = best.hasBones
+                ? (Settings.AimAtHead.Value ? best.headPosition : best.chestPosition)
+                : best.footPosition + new Vector3(0f, headOffset, 0f);
+            hasSilentTarget = true;
+        }
+    }
+
+    private void ApplyExploits(PlayerController player)
+    {
+        if (Settings.ThirdPerson.Value)
+        {
+            PlayerController.camera3rdPersonView = 1;
+            thirdPersonForced = true;
+        }
+        else if (thirdPersonForced)
+        {
+            PlayerController.camera3rdPersonView = 0;
+            thirdPersonForced = false;
+        }
+
+        object character = typeof(PlayerController).GetField("theCharacter", BindingFlags.Public | BindingFlags.Instance).GetValue(player);
+        if (Settings.Spinbot.Value)
+        {
+            spinAngle += Settings.SpinSpeed.Value * Time.deltaTime;
+            if (spinAngle > 360f)
+                spinAngle -= 360f;
+            if (character != null)
+                ((Component)character).transform.rotation = Quaternion.Euler(0f, spinAngle, 0f);
+        }
+        if (character == null)
+            return;
+
+        Type charType = character.GetType();
+        FieldInfo motorField = charType.GetField("motor", BindingFlags.Public | BindingFlags.Instance);
+        object motor = object.ReferenceEquals(motorField, null) ? null : motorField.GetValue(character);
+        if (motor == null)
+            return;
+
+        Type motorType = motor.GetType();
+        UnityEngine.CharacterController controller = charType.GetField("controller", BindingFlags.Public | BindingFlags.Instance).GetValue(character) as UnityEngine.CharacterController;
+        Transform charTransform = ((Component)character).transform;
+        bool wantFly = Settings.Flyhack.Value || Settings.Noclip.Value;
+
+        if (!motorBasesCaptured && (wantFly || Settings.Speedhack.Value))
+        {
+            motorBasesCaptured = true;
+            baseGravity = (float)motorType.GetField("gravity").GetValue(motor);
+            baseFwdSpeed = (float)motorType.GetField("maxForwardSpeed").GetValue(motor);
+            baseBackSpeed = (float)motorType.GetField("maxBackwardsSpeed").GetValue(motor);
+            baseSideSpeed = (float)motorType.GetField("maxSidewaysSpeed").GetValue(motor);
+            baseVelChange = (float)motorType.GetField("maxVelocityChange").GetValue(motor);
+        }
+
+        if (wantFly)
+        {
+            motorType.GetField("gravity").SetValue(motor, 0f);
+            flyApplied = true;
+        }
+        else if (flyApplied)
+        {
+            motorType.GetField("gravity").SetValue(motor, baseGravity);
+            flyApplied = false;
+        }
+
+        if (Settings.Speedhack.Value && motorBasesCaptured)
+        {
+            float mult = Settings.SpeedMultiplier.Value;
+            motorType.GetField("maxForwardSpeed").SetValue(motor, baseFwdSpeed * mult);
+            motorType.GetField("maxBackwardsSpeed").SetValue(motor, baseBackSpeed * mult);
+            motorType.GetField("maxSidewaysSpeed").SetValue(motor, baseSideSpeed * mult);
+            motorType.GetField("maxVelocityChange").SetValue(motor, baseVelChange * mult);
+            speedApplied = true;
+        }
+        else if (speedApplied && motorBasesCaptured)
+        {
+            motorType.GetField("maxForwardSpeed").SetValue(motor, baseFwdSpeed);
+            motorType.GetField("maxBackwardsSpeed").SetValue(motor, baseBackSpeed);
+            motorType.GetField("maxSidewaysSpeed").SetValue(motor, baseSideSpeed);
+            motorType.GetField("maxVelocityChange").SetValue(motor, baseVelChange);
+            speedApplied = false;
+        }
+
+        if (Settings.RapidFire.Value)
+            ApplyRapidFire(player);
+
+        if (Settings.BigHeads.Value != bigHeadsApplied)
+            bigHeadsApplied = SetBigHeads(Settings.BigHeads.Value);
+
+        if (wantTeleport)
+        {
+            wantTeleport = false;
+            DoTeleport(character, motor, charTransform, controller);
+        }
+
+        if (Settings.KillAura.Value && Time.time >= nextKillAura)
+        {
+            nextKillAura = Time.time + Settings.KillAuraInterval.Value;
+            KillAllEnemies();
+        }
+
+        if (Settings.OrbitMode.Value && targets.Count > 0)
+        {
+            // Orbit the nearest enemy and spam KillZone claims at it.
+            EspTarget orbitTarget = targets[0];
+            for (int i = 1; i < targets.Count; i++)
+                if (targets[i].distance < orbitTarget.distance)
+                    orbitTarget = targets[i];
+
+            orbitAngle += Settings.OrbitSpeed.Value * Time.deltaTime;
+            float r = Settings.OrbitRadius.Value;
+            Vector3 center = orbitTarget.footPosition;
+            Vector3 pos = center + new Vector3(Mathf.Cos(orbitAngle) * r, 0.4f, Mathf.Sin(orbitAngle) * r);
+
+            if (controller != null && controller.enabled)
+                controller.enabled = false;
+            charTransform.position = pos;
+            if (controller != null)
+                controller.enabled = true;
+            SyncAntiHackState(character, motor, controller, pos);
+
+            // Face the target so shots/replication look sane.
+            Vector3 dir = center - pos;
+            if (dir.sqrMagnitude > 0.001f)
+                player.setCameraRotationY(Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg);
+            player.targetPoint = orbitTarget.hasBones ? orbitTarget.headPosition : center + new Vector3(0f, 1.6f, 0f);
+
+            if (Time.time >= nextOrbitShot)
+            {
+                nextOrbitShot = Time.time + Settings.OrbitKillInterval.Value;
+                ApplyDamageClaim(orbitTarget, 100000);
+            }
+        }
+        else if (wantFly)
+        {
+            Vector3 move = Vector3.zero;
+            Camera camera = FindCamera(player);
+            float h = InputMapper.GetAxis("Strafe");
+            float v = InputMapper.GetAxis("Move");
+            if (camera != null)
+                move = camera.transform.forward * v + camera.transform.right * h;
+            if (Input.GetKey(KeyCode.Space))
+                move += Vector3.up;
+            if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C))
+                move -= Vector3.up;
+
+            float speed = Settings.FlySpeed.Value;
+            if (Input.GetKey(KeyCode.LeftShift))
+                speed *= 2.5f;
+            move = move.normalized * speed * Time.deltaTime;
+            if (Settings.Noclip.Value)
+            {
+                if (controller != null && controller.enabled)
+                {
+                    controller.enabled = false;
+                    noclipApplied = true;
+                }
+                charTransform.position += move;
+            }
+            else
+            {
+                if (controller != null && !controller.enabled)
+                {
+                    controller.enabled = true;
+                    noclipApplied = false;
+                }
+                if (controller != null && move != Vector3.zero)
+                    controller.Move(move);
+            }
+            SyncAntiHackState(character, motor, controller, charTransform.position);
+            flyGraceUntil = Time.time + 4f;
+        }
+        else
+        {
+            if (noclipApplied)
+            {
+                if (controller != null)
+                    controller.enabled = true;
+                noclipApplied = false;
+            }
+            // Keep fall/position trackers pinned while airborne after disabling
+            // so releasing fly mid-air doesn't land as a KillZone suicide.
+            if (Time.time < flyGraceUntil && !MotorGrounded(character, motor))
+                SyncAntiHackState(character, motor, controller, charTransform.position);
+        }
+    }
+
+    private void ApplyRapidFire(PlayerController player)
+    {
+        WeaponsController weapons = player.weaponsControllerScript;
+        if (weapons != null)
+        {
+            if (object.ReferenceEquals(rfNextPrimary, null))
+            {
+                rfNextPrimary = typeof(WeaponsController).GetField("nextPrimaryFireTime", BindingFlags.NonPublic | BindingFlags.Instance);
+                rfNextSecondary = typeof(WeaponsController).GetField("nextSecondaryFireTime", BindingFlags.NonPublic | BindingFlags.Instance);
+            }
+            if (!object.ReferenceEquals(rfNextPrimary, null)) rfNextPrimary.SetValue(weapons, 0f);
+            if (!object.ReferenceEquals(rfNextSecondary, null)) rfNextSecondary.SetValue(weapons, 0f);
+        }
+
+        Player localRecord = ClientScript.player;
+        if (localRecord != null)
+        {
+            localRecord.primaryFireRateTimer = 0f;
+            localRecord.secondaryFireRateTimer = 0f;
+            localRecord.primaryReloadRateTimer = 0f;
+            localRecord.secondaryReloadRateTimer = 0f;
+        }
+    }
+
+    private static bool SetBigHeads(bool value)
+    {
+        try
+        {
+            Type t = typeof(NetworkPlayerScript).Assembly.GetType("NetworkCharacterScript");
+            if (object.ReferenceEquals(t, null)) return false;
+            FieldInfo f = t.GetField("bigHeadHack", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (object.ReferenceEquals(f, null)) return false;
+            f.SetValue(null, value);
+            return value;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void DoTeleport(object character, object motor, Transform charTransform, UnityEngine.CharacterController controller)
+    {
+        if (targets.Count == 0)
+        {
+            Logger.LogInfo("Teleport: no targets");
+            return;
+        }
+
+        EspTarget best = targets[0];
+        for (int i = 1; i < targets.Count; i++)
+            if (targets[i].distance < best.distance)
+                best = targets[i];
+
+        Vector3 dest = best.footPosition + new Vector3(0f, 1.0f, 0f);
+        bool wasEnabled = controller != null && controller.enabled;
+        if (wasEnabled) controller.enabled = false;
+        charTransform.position = dest;
+        if (wasEnabled) controller.enabled = true;
+        // Pin lastPosition/fallDistance to the destination so the wall-glitch
+        // linecast and fall-damage checks see no delta.
+        SyncAntiHackState(character, motor, controller, dest);
+        flyGraceUntil = Time.time + 2f;
+        Logger.LogInfo("Teleported to " + best.name + " (" + best.distance.ToString("0") + "m)");
+    }
+
+    private static int PickFramedAttacker()
+    {
+        Player[] players = ClientScript.players;
+        if (players == null || players.Length < 2)
+            return ClientScript.playerID;
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            Player p = players[UnityEngine.Random.Range(0, players.Length)];
+            if (p != null && p.id != ClientScript.playerID && !p.isDead && p.teamID != -2 && p.teamID != -3)
+                return p.id;
+        }
+        return ClientScript.playerID;
+    }
+
+    private static void ApplyDamageClaim(EspTarget target, int damage)
+    {
+        if (target == null || target.playerController == null)
+            return;
+        int attacker = Settings.FrameKills.Value ? PickFramedAttacker() : ClientScript.playerID;
+        target.playerController.applyPlayerDamage(damage, "KillZone", attacker, 0);
+    }
+
+    private readonly List<WWW> pendingReports = new List<WWW>();
+
+    private void ReportPlayerAsHacker(int userID, string info)
+    {
+        try
+        {
+            WWWForm form = new WWWForm();
+            form.AddField("tag", "rcf");
+            form.AddField("gid", userID);
+            form.AddField("info", info);
+            pendingReports.Add(new WWW("http://wtapi.rocketeergames.com/misc/HackBanLogger.php", form));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("Report POST failed: " + ex.Message);
+        }
+    }
+
+    private int ReportAllEnemies()
+    {
+        Player[] players = ClientScript.players;
+        if (players == null)
+            return 0;
+        int reported = 0;
+        for (int i = 0; i < players.Length; i++)
+        {
+            Player p = players[i];
+            if (p == null || p.id == ClientScript.playerID || p.userID == 0)
+                continue;
+            if (p.teamID == ClientScript.teamID || p.teamID == -2 || p.teamID == -3)
+                continue;
+            ReportPlayerAsHacker(p.userID, "SpeedHack");
+            reported++;
+        }
+        Logger.LogInfo("Reported " + reported + " enemies to HackBanLogger");
+        return reported;
+    }
+
+    private int KillAllEnemies()
+    {
+        Player[] players = ClientScript.players;
+        if (players == null)
+            return 0;
+
+        int killed = 0;
+        for (int i = 0; i < players.Length; i++)
+        {
+            Player p = players[i];
+            if (p == null || p.id == ClientScript.playerID || p.isDead)
+                continue;
+            if (p.teamID == ClientScript.teamID || p.teamID == -2 || p.teamID == -3)
+                continue;
+
+            NetworkPlayerScript npc = p.networkPlayerController;
+            if (npc == null || npc.isMine() || npc.thePlayerController == null)
+                continue;
+            if (npc.theCharacterTransform == null || !npc.theCharacterTransform.gameObject.activeInHierarchy)
+                continue;
+
+            try
+            {
+                EspTarget t = new EspTarget();
+                t.playerController = npc.thePlayerController;
+                ApplyDamageClaim(t, 100000);
+                killed++;
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning("Kill " + p.playerName + " failed: " + ex.Message);
+            }
+        }
+
+        if (killed > 0)
+            Logger.LogInfo("Kill sweep sent to " + killed + " enemies");
+        return killed;
+    }
+
+    private void ApplyAimbot(PlayerController player)
+    {
+        if (!hasSilentTarget)
+            return;
+
+        Camera camera = FindCamera(player);
+        if (camera == null)
+            return;
+
+        Vector3 targetPoint = silentAimPoint;
+        Quaternion wanted = Quaternion.LookRotation(targetPoint - camera.transform.position, Vector3.up);
+        Vector3 euler = wanted.eulerAngles;
+        float yaw = NormalizeAngle(euler.y);
+        float pitch = NormalizeAngle(euler.x);
+
+        player.setCameraRotationY(yaw);
+        player.setCameraRotationX(pitch);
+
+        object character = player.GetType().GetField("theCharacter", BindingFlags.Public | BindingFlags.Instance).GetValue(player);
+        if (character != null)
+        {
+            MethodInfo setRotation = character.GetType().GetMethod("setCameraRotaton", BindingFlags.Public | BindingFlags.Instance);
+            if (!object.ReferenceEquals(setRotation, null))
+                setRotation.Invoke(character, new object[] { yaw, -pitch });
+        }
+    }
+
+    private static float NormalizeAngle(float angle)
+    {
+        while (angle > 180f)
+            angle -= 360f;
+        while (angle < -180f)
+            angle += 360f;
+        return angle;
+    }
+
+    private static class AntiBanPatches
+    {
+        public static bool SkipAntiHackMethod()
+        {
+            return !Settings.BlockAntiHackReports.Value;
+        }
+
+        public static bool SkipEnumeratorMethod(ref IEnumerator __result)
+        {
+            if (!Settings.BlockAntiHackReports.Value)
+                return true;
+
+            __result = new object[0].GetEnumerator();
+            return false;
+        }
+
+        public static bool ValidateAntiHackPrefix(ref bool __result)
+        {
+            if (!Settings.ClearLocalBanState.Value && !Settings.BlockAntiHackReports.Value)
+                return true;
+
+            __result = true;
+            return false;
+        }
+
+        private static bool guestLoginTried;
+        public static volatile bool PendingGuestLogin;
+
+        public static bool IgnoreBanCommandPrefix(int command, object b)
+        {
+            if (Settings.LogServerCommands.Value && LogInstance != null)
+                LogInstance.LogInfo("Server command: " + command);
+
+            if (command == 252 && b != null && LogInstance != null)
+            {
+                try
+                {
+                    Type streamType = b.GetType();
+                    string reason = (string)streamType.GetMethod("ReadString").Invoke(b, null);
+                    double hoursLeft = (double)streamType.GetMethod("ReadDouble").Invoke(b, null);
+                    LogInstance.LogInfo("Temp ban reason: " + reason + " | time left: " + hoursLeft);
+                }
+                catch (Exception ex)
+                {
+                    LogInstance.LogInfo("Could not read ban payload: " + ex.Message);
+                }
+            }
+
+            // On the login server (port still at default), 255 carries the real
+            // server port and must run so the client can redirect.
+            MSConnectionClientSide inst = MSConnectionClientSide.theInstance;
+            bool onLoginServer = inst == null
+                || (int)typeof(MSConnectionClientSide).GetField("masterServerPort", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).GetValue(inst)
+                == (int)typeof(MSConnectionClientSide).GetField("defaultServerPort", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
+            if (onLoginServer)
+                return true;
+
+            if (command >= 252 && command <= 255 && Settings.AutoGuestLogin.Value && !guestLoginTried)
+            {
+                guestLoginTried = true;
+                PendingGuestLogin = true;
+                if (LogInstance != null)
+                    LogInstance.LogInfo("Queuing fresh account creation (command " + command + ")");
+            }
+
+            if (!Settings.IgnoreBanCommands.Value)
+                return true;
+            return command < 250 || command > 255;
+        }
+
+        public static bool GodModeDamagePrefix(int damage, int attackerID, int receiverID)
+        {
+            if (!Settings.GodMode.Value)
+                return true;
+            return receiverID != ClientScript.playerID;
+        }
+
+        public static bool PermanentBanGetIntPrefix(string key, int defaultValue, ref int __result)
+        {
+            if (!Settings.ClearLocalBanState.Value || key != "permanentBan")
+                return true;
+
+            __result = 0;
+            return false;
+        }
+
+        public static bool PermanentBanSetIntPrefix(string key, ref int value)
+        {
+            if (Settings.ClearLocalBanState.Value && key == "permanentBan")
+                value = 0;
+            return true;
+        }
+
+        public static bool GetIdentifierPrefix(ref string __result)
+        {
+            if (!Settings.SpoofHardwareId.Value)
+                return true;
+
+            __result = GetDeviceIdentifier();
+            return false;
+        }
+
+        public static bool ValidateCodeSigningPrefix(ref bool __result)
+        {
+            if (!Settings.BlockAntiHackReports.Value)
+                return true;
+
+            __result = true;
+            return false;
+        }
+
+        private static string sessionHardwareId;
+
+        public static string GetDeviceIdentifier()
+        {
+            if (!Settings.SpoofHardwareId.Value)
+                return SystemInfo.deviceUniqueIdentifier;
+
+            if (Settings.RotateHardwareId.Value)
+            {
+                if (sessionHardwareId == null)
+                {
+                    sessionHardwareId = Guid.NewGuid().ToString("N");
+                    if (LogInstance != null)
+                        LogInstance.LogInfo("Rotated hardware id for this session: " + sessionHardwareId);
+                }
+                return sessionHardwareId;
+            }
+
+            string identifier = Settings.HardwareId.Value;
+            if (String.IsNullOrEmpty(identifier))
+            {
+                identifier = Guid.NewGuid().ToString("N");
+                Settings.HardwareId.Value = identifier;
+            }
+            return identifier.ToLowerInvariant();
+        }
+
+        public static bool ApplicationQuitPrefix()
+        {
+            if (LogInstance != null)
+                LogInstance.LogInfo("Blocked Application.Quit:\n" + Environment.StackTrace);
+            return !Settings.BlockAppQuit.Value;
+        }
+
+        public static IEnumerable<CodeInstruction> DeviceIdentifierCallTranspiler(IEnumerable<CodeInstruction> instructions)
+        {
+            MethodInfo replacement = typeof(AntiBanPatches).GetMethod("GetDeviceIdentifier", BindingFlags.Public | BindingFlags.Static);
+            List<CodeInstruction> result = new List<CodeInstruction>();
+            foreach (CodeInstruction instruction in instructions)
+            {
+                MethodInfo method = instruction.operand as MethodInfo;
+                if (!object.ReferenceEquals(method, null) && object.Equals(method.DeclaringType, typeof(SystemInfo)) && method.Name == "get_deviceUniqueIdentifier")
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = replacement;
+                }
+                result.Add(instruction);
+            }
+            return result;
+        }
+    }
+
+    [HarmonyPatch(typeof(WeaponsController), "doPrimaryFire")]
+    private static class PrimaryFirePatch
+    {
+        private static void Prefix(WeaponsController __instance)
+        {
+            if (Settings.NoSpread.Value)
+                __instance.primaryCurrentDegreesOfAccuracy = 0f;
+            if (Settings.InfiniteAmmo.Value)
+            {
+                __instance.primaryAmmoCounter = 0;
+                __instance.primaryTotalAmmoCounter = 0;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(WeaponsController), "doSecondaryFire")]
+    private static class SecondaryFirePatch
+    {
+        private static void Prefix(WeaponsController __instance)
+        {
+            if (Settings.NoSpread.Value)
+                __instance.secondaryCurrentDegreesOfAccuracy = 0f;
+            if (Settings.InfiniteAmmo.Value)
+            {
+                __instance.secondaryAmmoCounter = 0;
+                __instance.secondaryTotalAmmoCounter = 0;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(WeaponsController), "doPrimaryPlayerFireWeapon")]
+    private static class PlayerFirePatch
+    {
+        private static void Prefix(WeaponsController __instance)
+        {
+            if (Settings.InfiniteAmmo.Value)
+            {
+                __instance.primaryAmmoCounter = 0;
+                __instance.secondaryAmmoCounter = 0;
+                __instance.primaryTotalAmmoCounter = 0;
+                __instance.secondaryTotalAmmoCounter = 0;
+            }
+
+            if (Settings.Enabled.Value && Settings.SilentAim.Value && hasSilentTarget)
+            {
+                PlayerController pc = typeof(WeaponsController).GetField("playerControllerScript", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).GetValue(__instance) as PlayerController;
+                if (pc != null && pc.networkPlayerScript != null && pc.networkPlayerScript.isMine())
+                    pc.targetPoint = silentAimPoint;
+            }
+
+            if (Settings.Enabled.Value && Settings.MagicBullet.Value && hasSilentTarget
+                && silentAimTarget != null && silentAimTarget.playerController != null)
+                ApplyDamageClaim(silentAimTarget, Settings.MagicBulletDamage.Value);
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerController), "updateGunReticle")]
+    private static class ReticleSpreadPatch
+    {
+        private static void Prefix(PlayerController __instance, ref bool useGunSpread)
+        {
+            if (!Settings.NoSpread.Value)
+                return;
+            useGunSpread = false;
+            __instance.spreadAmount = 0f;
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerController), "addGunRecoil")]
+    private static class RecoilPatch
+    {
+        private static void Prefix(PlayerController __instance, ref float __state)
+        {
+            __state = __instance.recoilSensitivity;
+            if (Settings.NoRecoil.Value)
+            {
+                float residual = Mathf.Clamp(Settings.RecoilResidual.Value, 0.00001f, 1f);
+                __instance.recoilSensitivity = __state * residual;
+            }
+        }
+
+        private static void Postfix(PlayerController __instance, float __state)
+        {
+            __instance.recoilSensitivity = __state;
+        }
+    }
+}
+
+```
