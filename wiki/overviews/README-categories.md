@@ -5,13 +5,14 @@ topics: [readme]
 sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/va1dy__WardlyAC.md
+  - wiki/sources/descriptions/ostockhaus14-jpg__AntiCheat.md
 updated: 2026-12-31
 confidence: high
 ---
 
 This page lists the top-level categories extracted from the `README.md` file, which organize the `awesome-game-security` project.
 
-The projection header counts 41 `##` headings. Four are navigation sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`), leaving the 37 resource categories below. Category names and listed subcategory groups are unchanged on 2026-12-31; representative projection sizes are Cheat **3475**, Anti Cheat **1120**, Game Engine **169**, Game Develop **227**, Game Assets **14**, DirectX **81**, Vulkan **19**, Game Testing **29**, Xbox **23**, PlayStation **23**. The Anti Cheat section grew from 1119 to 1120; the newest listing is `ostockhaus14-jpg/AntiCheat`, a Paper Minecraft plugin (ModTools/GlowAC) with server-side combat, movement, AutoTotem, and macro checks plus passive client brand/channel detection. It has no entity page yet. The previous Anti Cheat listing remains [[entities/wardlyac]] (`va1dy/WardlyAC`). (source: wiki/sources/README-categories.md) (source: wiki/sources/descriptions/va1dy__WardlyAC.md)
+The projection header counts 41 `##` headings. Four are navigation sections (`How to contribute?`, `Skills for AI Agents`, `Contents`, `Donate`), leaving the 37 resource categories below. Category names and listed subcategory groups are unchanged on 2026-12-31; representative projection sizes are Cheat **3475**, Anti Cheat **1120**, Game Engine **169**, Game Develop **227**, Game Assets **14**, DirectX **81**, Vulkan **19**, Game Testing **29**, Xbox **23**, PlayStation **23**. The Anti Cheat section grew from 1119 to 1120; the newest listing is [[entities/glowac]] (`ostockhaus14-jpg/AntiCheat`), a Paper Minecraft plugin (ModTools/GlowAC) with server-side combat, movement, AutoTotem, and macro checks plus passive client brand/channel detection. (source: wiki/sources/descriptions/ostockhaus14-jpg__AntiCheat.md) The previous Anti Cheat listing remains [[entities/wardlyac]] (`va1dy/WardlyAC`). (source: wiki/sources/README-categories.md) (source: wiki/sources/descriptions/va1dy__WardlyAC.md)
 
 ## Categories
 
