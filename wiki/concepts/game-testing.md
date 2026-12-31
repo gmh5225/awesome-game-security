@@ -12,6 +12,7 @@ sources:
   - wiki/sources/descriptions/luppichristian__GameTest.md
   - wiki/sources/descriptions/shaylanger__Kenshi-Automation-Harness.md
   - wiki/sources/descriptions/CalebFenton__PZ_DevHarness.md
+  - wiki/sources/descriptions/bushman74__GTA-SA_Debug_Toolkit.md
 updated: 2026-12-31
 confidence: medium
 ---
@@ -38,7 +39,7 @@ Game testing is a crucial phase in game development to ensure quality, performan
 *   [[entities/gametest | GameTest]]: C11 record/replay framework for Windows and Linux games that captures keyboard, mouse, and gamepad input and injects it back for regression tests, with pinned random seeds, tracked values, sync signals, and inline assertions that compile out of production builds. (source: wiki/sources/descriptions/luppichristian__GameTest.md)
 *   [[entities/kenshi-automation-harness | Kenshi Automation Harness]]: in-game Kenshi mod test automation. (source: wiki/sources/descriptions/shaylanger__Kenshi-Automation-Harness.md)
 *   [[entities/pz-devharness | PZ DevHarness]]: Project Zomboid Build 42 headless in-game mod CI harness. (source: wiki/sources/descriptions/CalebFenton__PZ_DevHarness.md)
-*   `bushman74/GTA-SA_Debug_Toolkit`: Automated GTA:SA in-game debug harness that injects a DLL, drives the SCM VM, memory, and natives over localhost, and logs mechanic tests for mods and engine reimplementations. No entity page yet. (source: wiki/sources/README-categories.md)
+*   [[entities/gta-sa-debug-toolkit | GTA-SA Debug Toolkit]]: Automated in-process GTA:SA debug and test harness. A C++17 DLL exposes a loopback JSON command server; Python tools launch instances and run smoke and campaign suites with timed logs and crash evidence. Symbols are resolved at runtime, and control stays on the game thread. Current target is the sa_modern x86-64 build. (source: wiki/sources/descriptions/bushman74__GTA-SA_Debug_Toolkit.md)
 *   `perf-ninja`: Performance Analysis tool.
 *   `UptimeFaker`: Detecting High PC Uptime.
 *   `PresentMon`: Graphics Performance monitoring.

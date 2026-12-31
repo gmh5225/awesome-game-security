@@ -14,6 +14,7 @@ sources:
   - wiki/sources/descriptions/youichi-uda__unity-mcp-pro-plugin.md
   - wiki/sources/descriptions/ShintoKosei__macos-cross-action.md
   - wiki/sources/descriptions/bethington__cheat-engine-server-python.md
+  - wiki/sources/descriptions/bushman74__GTA-SA_Debug_Toolkit.md
 updated: 2026-12-31
 confidence: medium
 ---
@@ -26,7 +27,7 @@ Game development encompasses the entire process of creating video games, from co
 *   **[[concepts/ai|AI Agents]]**: Development of AI for non-player characters (NPCs) or as tools within the game development pipeline. In a security context, this can also refer to AI-powered anti-cheat or threat analysis.
 *   **[[concepts/game-assets|Game Assets]]**: The creation and management of visual, audio, and other data assets within a game. Security concerns include asset tampering or unauthorized extraction.
 *   **[[concepts/game-hot-patch|Game Hot Patch]]**: Mechanisms for deploying updates and fixes to live games without requiring a full client update. This introduces security considerations for patch integrity and delivery.
-*   **[[concepts/game-testing|Game Testing]]**: Methodologies and tools for quality assurance, including functional testing, performance testing, and security testing. The README section currently lists **29** links, including the GTA:SA in-game debug harness `bushman74/GTA-SA_Debug_Toolkit` (no entity page yet). (source: wiki/sources/README-categories.md)
+*   **[[concepts/game-testing|Game Testing]]**: Methodologies and tools for quality assurance, including functional testing, performance testing, and security testing. The README section currently lists **29** links, including [[entities/gta-sa-debug-toolkit|GTA-SA Debug Toolkit]] (bushman74): an in-process GTA:SA debug harness that drives the SCM VM, memory, and natives over a loopback JSON server for mods and engine reimplementations. (source: wiki/sources/README-categories.md; wiki/sources/descriptions/bushman74__GTA-SA_Debug_Toolkit.md)
 *   **[[concepts/game-tools|Game Tools]]**: Utilities and software used to aid game development, such as level editors, profilers, and debugging tools. These can sometimes be repurposed for hacking or reverse engineering.
 *   **[[concepts/game-manager|Game Manager]]**: Software for managing game libraries, installations, and updates.
 *   **[[concepts/game-ci|Game CI]]**: Continuous Integration practices for game development, automating builds, tests, and deployments, which require secure pipelines. Cross-platform workflows can be enhanced with tools like [[macos-cross-action]] to build and sign macOS releases on non-macOS nodes. (source: wiki/sources/descriptions/ShintoKosei__macos-cross-action.md)
