@@ -57,7 +57,8 @@ sources:
   - wiki/sources/descriptions/avsr-dev__loaderlens.md
   - wiki/sources/descriptions/sohsatoh__ida-swiftlens.md
   - wiki/sources/descriptions/alexios-angel__ouroboros.md
-updated: 2026-12-30
+  - wiki/sources/descriptions/InsertName1685__mini-red.md
+updated: 2026-12-31
 confidence: medium
 ---
 # Reverse Engineering
@@ -149,6 +150,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[entities/jarona]]: A standalone QuickJS bytecode disassembler and decompiler in Rust supporting stock QuickJS and Frida's fork (from 2019 to 2026), enabling version/endianness auto-detection, symbolic execution for expression reconstruction, and script recovery from memory/heap dumps. (source: wiki/sources/descriptions/RealThalesGit__JARONA.md)
     *   [[entities/kore-craft-anything]]: A Kore integration suite consisting of a global skill, custom plugin, and Model Context Protocol (MCP) server for the Craft Anything pure-Rust reverse-engineering engine, supporting headless static analysis, decompilation, and asset unpacking without IDA/Ghidra. (source: wiki/sources/descriptions/piortdevofc__kore-craft-anything.md)
     *   [[entities/pcengine]]: An interactive memory laboratory, debugger, and game reverse engineering workspace featuring automatic class/field name inspection for popular engines and Model Context Protocol (MCP) server integration for AI-driven automation. (source: wiki/sources/descriptions/itay2405__PCEngine.md)
+    *   [[entities/mini-red|Mini Red]]: A Windows x64 AI reverse-engineering workbench and OMP plugin that coordinates REA evidence, IDA Pro as the static source of truth, and bounded x64dbg experiments, with optional WinDbg/TTD/KDNET traces, a searchable RE knowledge catalog, and checkpointed Hyper-V guest execution through MCP. (source: wiki/sources/descriptions/InsertName1685__mini-red.md)
     *   [[entities/syntia]]: A program synthesis-based deobfuscation framework designed to recover the semantic meaning of obfuscated assembly code and binary expressions. It executes instruction traces within a black-box emulator to generate random input-output pairs, which are then analyzed using Monte Carlo Tree Search to synthesize semantically equivalent, simplified expressions (such as Mixed Boolean-Arithmetic). (source: wiki/sources/descriptions/RUB-SysSec__syntia.md)
     *   [[entities/explainable-ai-to-find-and-remove-fake-code-in-disguised-malware|Explainable AI fake-code removal]]: A Python research pipeline that detects O-LLVM flattening, bogus control flow, and instruction substitution per x86-64 function with a GNN, ranks suspicious blocks with explainers, and prunes them after emulation or dispatcher checks to recover a clean CFG. Real-binary coverage is limited to `-O0` code. (source: wiki/sources/descriptions/Harsha-1709__Explainable-AI-to-Find-and-Remove-Fake-Code-in-Disguised-Malware.md)
 
