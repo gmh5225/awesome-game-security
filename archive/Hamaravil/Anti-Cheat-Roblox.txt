@@ -1,0 +1,1791 @@
+Project Path: arc_Hamaravil_Anti-Cheat-Roblox_l3i6ivkt
+
+Source Tree:
+
+```txt
+arc_Hamaravil_Anti-Cheat-Roblox_l3i6ivkt
+├── README.md
+├── default.project.json
+└── src
+    └── ServerScriptService
+        └── AntiCheat
+            ├── AntiCheatBootstrap.server.lua
+            ├── AntiCheatConfig.lua
+            ├── AntiCheatService.lua
+            ├── CanaryGuard.lua
+            ├── CombatGuard.lua
+            ├── EconomyGuard.lua
+            ├── RemoteGuard.lua
+            └── WeaponGuard.lua
+
+```
+
+`README.md`:
+
+```md
+# Roblox Anti-Cheat V4
+
+V4 es un conjunto de defensas del lado del servidor para Roblox. Refuerza validacion de movimiento, payloads remotos, armas hitscan, daño, economia y registro de evidencias. No existe un anti-cheat universal ni puede confiarse en la deteccion cliente-servidor como prueba absoluta.
+
+## Modulos
+
+- `AntiCheatConfig`: limites y funciones opcionales.
+- `AntiCheatService`: perfiles autorizados, control de movimiento, teletransportes del servidor y evidencias.
+- `RemoteGuard`: rate limit, limites de payload, comprobacion de tipos y validacion de argumentos.
+- `WeaponGuard`: arma equipada, origen del servidor, municion, cadencia y raycast del servidor.
+- `CombatGuard`: verificacion de objetivo, rango, linea de vision, equipo y daño maximo.
+- `EconomyGuard`: transacciones de moneda enteras, acotadas y ligadas a valores del jugador.
+- `CanaryGuard`: RemoteEvent trampa opcional para detectar clientes que disparan remotos reservados.
+- `AntiCheatBootstrap`: inicializacion y limpieza.
+
+## Instalacion con Rojo
+
+Desde esta carpeta ejecuta:
+
+```bash
+rojo build -o RobloxAntiCheatV4.rbxlx
+```
+
+Abre el archivo en Roblox Studio. Todos los modulos se colocan dentro de `ServerScriptService/AntiCheat`.
+
+## Instalacion manual
+
+Crea `ServerScriptService/AntiCheat` y crea los siguientes objetos:
+
+- ModuleScript: `AntiCheatConfig`
+- ModuleScript: `AntiCheatService`
+- ModuleScript: `RemoteGuard`
+- ModuleScript: `WeaponGuard`
+- ModuleScript: `CombatGuard`
+- ModuleScript: `EconomyGuard`
+- ModuleScript: `CanaryGuard`
+- Script: `AntiCheatBootstrap`
+
+Copia el contenido de cada archivo de `src/ServerScriptService/AntiCheat`.
+
+## Movimiento autorizado
+
+Solo los Scripts del servidor deben cambiar perfiles:
+
+```lua
+local AntiCheat = require(game.ServerScriptService.AntiCheat.AntiCheatService)
+
+AntiCheat.SetMovementProfile(player, {
+    MaxWalkSpeed = 24,
+    MaxHorizontalSpeed = 48
+})
+
+task.delay(8, function()
+    if player.Parent then
+        AntiCheat.ResetMovementProfile(player)
+    end
+end)
+```
+
+Dash, impulso y teletransporte:
+
+```lua
+AntiCheat.GrantMovementGrace(player, 1.5)
+character:PivotTo(destination)
+```
+
+O utiliza el helper que valida el destino y concede la ventana de gracia:
+
+```lua
+AntiCheat.TeleportPlayer(player, destinationCFrame, 2)
+```
+
+Ragdoll o movimiento por fisica:
+
+```lua
+AntiCheat.SetMovementProfile(player, {
+    AllowPhysicsMotion = true
+})
+```
+
+Restablece el perfil cuando termine. Actualiza el perfil desde el servidor antes de cambiar velocidad o salto.
+
+## Blindaje de RemoteEvents
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Guard = require(game.ServerScriptService.AntiCheat.RemoteGuard)
+local PurchaseRemote = ReplicatedStorage:WaitForChild("PurchaseItem")
+
+Guard.BindEvent(
+    PurchaseRemote,
+    "PurchaseItem",
+    {Capacity = 5, RefillPerSecond = 1, MaxArguments = 1},
+    function(player, itemId)
+        return Guard.IsString(itemId, 1, 40), "invalid_item"
+    end,
+    function(player, itemId)
+        local item = game.ServerStorage.ShopItems:FindFirstChild(itemId)
+        if not item then
+            return
+        end
+        local stats = player:FindFirstChild("leaderstats")
+        local coins = stats and stats:FindFirstChild("Coins")
+        local price = item:GetAttribute("Price")
+        if not coins or not Guard.IsFiniteNumber(price, 0, 100000) or coins.Value < price then
+            return
+        end
+        coins.Value -= price
+        item:Clone().Parent = player:WaitForChild("Backpack")
+    end
+)
+```
+
+RemoteGuard limita frecuencia, argumentos, profundidad y tamaño de tablas, longitud de cadenas e instancias. Los validadores siguen siendo obligatorios para reglas de negocio: tipo de objeto, propiedad, cooldown, dinero y permisos. Nunca confies en precios, daño, objetivos, recompensas ni permisos enviados por el cliente.
+
+## Armas hitscan con autoridad del servidor
+
+Configura Tool con atributo numerico `Ammo`, opcionalmente `MaxAmmo`, y Attachment `Muzzle` dentro del arma:
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local WeaponGuard = require(game.ServerScriptService.AntiCheat.WeaponGuard)
+local CombatGuard = require(game.ServerScriptService.AntiCheat.CombatGuard)
+local FireRemote = ReplicatedStorage:WaitForChild("FireWeapon")
+
+WeaponGuard.BindHitscan(
+    FireRemote,
+    {
+        ToolName = "LaserGun",
+        AmmoAttribute = "Ammo",
+        MaxAmmoAttribute = "MaxAmmo",
+        MuzzleAttachment = "Muzzle",
+        FireInterval = 0.18,
+        Range = 450
+    },
+    function(player, result, tool)
+        if not result then
+            return
+        end
+        local model = result.Instance:FindFirstAncestorOfClass("Model")
+        local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+        if humanoid and model ~= player.Character then
+            CombatGuard.ApplyDamage(player, humanoid, 20, {
+                MaxRange = 450,
+                RequireLineOfSight = false,
+                AllowFriendlyFire = false
+            })
+        end
+    end
+)
+```
+
+El cliente envia solo `direction.Unit`. El servidor obtiene arma, municion, origen, cadencia y resultado del raycast. El callback debe añadir reglas del juego: equipos, escudos, zonas seguras, headshots, daño y clases de NPC. Nunca uses un objetivo ni un daño enviado por el cliente.
+
+Para recargar usa un Script del servidor y actualiza el atributo desde el servidor. `WeaponGuard.SetAmmo(tool, amount, maxAmmo)` valida valores enteros dentro de los limites.
+
+## Validar daño
+
+Para armas o habilidades que no usen hitscan, valida los objetivos antes de aplicar daño:
+
+```lua
+local CombatGuard = require(game.ServerScriptService.AntiCheat.CombatGuard)
+
+local accepted, reason = CombatGuard.ApplyDamage(
+    attacker,
+    targetHumanoid,
+    25,
+    {
+        MaxRange = 80,
+        RequireLineOfSight = true,
+        AllowFriendlyFire = false
+    }
+)
+```
+
+Este helper aplica comprobaciones generales. Adapta la politica de equipos, escudos, zonas y NPC a las reglas de tu experiencia.
+
+## Economia segura
+
+```lua
+local EconomyGuard = require(game.ServerScriptService.AntiCheat.EconomyGuard)
+
+local success, result = EconomyGuard.Debit(player, player.leaderstats.Coins, 100)
+if success then
+    print("Nuevo saldo", result)
+end
+```
+
+Las funciones aceptan valores IntValue o NumberValue descendientes del jugador. Llámalas solo desde Scripts del servidor. No expongas una operación de crédito directa a un RemoteEvent que acepte la cantidad del cliente; calcula cantidad y permisos en el servidor.
+
+## Evidencias y revision
+
+```lua
+local AntiCheat = require(game.ServerScriptService.AntiCheat.AntiCheatService)
+
+local score = AntiCheat.GetScore(player)
+local evidence = AntiCheat.GetEvidence(player)
+local snapshot = AntiCheat.GetSnapshot(player)
+```
+
+La evidencia se guarda en memoria y tiene un limite por jugador. Para moderacion persistente utiliza un DataStore desde el servidor, con controles de acceso, retencion y revision humana. No uses solo la puntuacion heuristica para baneos permanentes.
+
+## Remote canary opcional
+
+`CANARY_ENABLED` esta desactivado por defecto. Si se activa, crea un RemoteEvent reservado en ReplicatedStorage. Ningun LocalScript legitimo debe invocarlo; cada llamada genera una evidencia de alta severidad. No es una proteccion principal y puede generar falsos positivos si un script de tu juego reutiliza el nombre reservado.
+
+## Configuracion y despliegue
+
+- `KICK_ENABLED = false` hasta terminar pruebas privadas.
+- `NOCLIP_CHECK_ENABLED = false` y `FLIGHT_CHECK_ENABLED = false` hasta calibrar el mapa.
+- `CANARY_ENABLED = false` hasta reservar el nombre remoto y comprobar que ningun LocalScript lo utiliza.
+- `VELOCITY_CHECK_ENABLED = false` hasta calibrar knockback, ragdoll y fisicas.
+- `CANARY_ENABLED = false` hasta reservar el nombre y comprobar todos los LocalScripts.
+- Ajusta limites a las habilidades reales del juego.
+- Prueba con dos clientes y distintos estados de red.
+- Inspecciona logs y evidencias antes de sancionar.
+
+## Limites
+
+Los personajes Roblox pueden usar network ownership del cliente. El servidor observa señales replicadas, pero no puede demostrar con certeza absoluta si cada movimiento procede de un exploit o de fisicas legitimas. No se puede detectar todo aimbot de forma fiable desde un servidor generico. Las defensas mas fuertes son validar el resultado de cada accion en el servidor y no confiar en datos del cliente.
+
+Este proyecto no ha sido ejecutado dentro de Roblox Studio en el momento de publicarse. Tratalo como una base avanzada que requiere pruebas, calibracion y adaptacion a las mecanicas de tu juego.
+
+```
+
+`default.project.json`:
+
+```json
+{
+  "name": "RobloxAntiCheatV4",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "AntiCheat": {
+        "$path": "src/ServerScriptService/AntiCheat"
+      }
+    }
+  }
+}
+
+```
+
+`src/ServerScriptService/AntiCheat/AntiCheatBootstrap.server.lua`:
+
+```lua
+local AntiCheatService = require(script.Parent:WaitForChild("AntiCheatService"))
+local CanaryGuard = require(script.Parent:WaitForChild("CanaryGuard"))
+
+AntiCheatService.Start()
+CanaryGuard.Start()
+
+game:BindToClose(function()
+    CanaryGuard.Stop()
+    AntiCheatService.Stop()
+end)
+
+```
+
+`src/ServerScriptService/AntiCheat/AntiCheatConfig.lua`:
+
+```lua
+return {
+    VERSION = "4.0.0",
+    SAMPLE_INTERVAL = 0.2,
+    SPAWN_GRACE_SECONDS = 5,
+    MOVEMENT_GRACE_MAX = 30,
+    MAX_WORLD_COORDINATE = 1000000,
+    SPEED_CHECK_ENABLED = true,
+    SPEED_MULTIPLIER = 1.85,
+    SPEED_ALLOWANCE = 9,
+    SPEED_STRIKES_BEFORE_FLAG = 3,
+    SPEED_FLAG_WEIGHT = 16,
+    TELEPORT_CHECK_ENABLED = true,
+    MAX_POSITION_DELTA = 90,
+    TELEPORT_FLAG_WEIGHT = 22,
+    ENFORCE_MOVEMENT_PROPERTIES = true,
+    PROPERTY_TOLERANCE = 0.1,
+    PROPERTY_FLAG_WEIGHT = 12,
+    PROPERTY_FLAG_COOLDOWN = 2,
+    DEFAULT_MAX_WALK_SPEED = 16,
+    DEFAULT_MAX_JUMP_POWER = 50,
+    DEFAULT_MAX_JUMP_HEIGHT = 7.2,
+    DEFAULT_USE_JUMP_POWER = true,
+    VELOCITY_CHECK_ENABLED = false,
+    MAX_HORIZONTAL_VELOCITY = 110,
+    VELOCITY_FLAG_WEIGHT = 12,
+    VELOCITY_FLAG_COOLDOWN = 3,
+    NOCLIP_CHECK_ENABLED = false,
+    NOCLIP_FLAG_WEIGHT = 10,
+    NOCLIP_FLAG_COOLDOWN = 2,
+    FLIGHT_CHECK_ENABLED = false,
+    MAX_AIR_TIME = 18,
+    FLIGHT_FLAG_WEIGHT = 12,
+    FLIGHT_FLAG_COOLDOWN = 6,
+    FLAG_DECAY_PER_SECOND = 0.6,
+    MAX_EVIDENCE_PER_PLAYER = 40,
+    REPORT_CATEGORY_COOLDOWN = 0.35,
+    KICK_ENABLED = false,
+    KICK_SCORE = 100,
+    REMOTE_LIMIT_FLAG_WEIGHT = 6,
+    REMOTE_INVALID_FLAG_WEIGHT = 10,
+    MAX_REMOTE_CAPACITY = 100,
+    MAX_REMOTE_REFILL = 100,
+    MAX_REMOTE_ARGUMENTS = 12,
+    MAX_REMOTE_TABLE_DEPTH = 5,
+    MAX_REMOTE_TABLE_ENTRIES = 80,
+    MAX_REMOTE_TOTAL_NODES = 160,
+    MAX_REMOTE_STRING_LENGTH = 512,
+    MAX_REMOTE_INSTANCES = 4,
+    CANARY_ENABLED = false,
+    CANARY_REMOTE_NAME = "__AC_ServerTelemetry_DoNotInvoke",
+    WEAPON_INVALID_FLAG_WEIGHT = 12,
+    WEAPON_MAX_MUZZLE_DISTANCE = 18,
+    WEAPON_MAX_RANGE = 5000,
+    COMBAT_MAX_DAMAGE_PER_HIT = 250,
+    ECONOMY_MAX_TRANSACTION = 1000000
+}
+
+```
+
+`src/ServerScriptService/AntiCheat/AntiCheatService.lua`:
+
+```lua
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Config = require(script.Parent:WaitForChild("AntiCheatConfig"))
+
+local Service = {}
+
+local states = {}
+local playerConnections = {}
+local serviceConnections = {}
+local heartbeatConnection
+local started = false
+
+local function now()
+    return os.clock()
+end
+
+local function finiteNumber(value)
+    return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local function finiteVector3(value)
+    return typeof(value) == "Vector3"
+        and finiteNumber(value.X)
+        and finiteNumber(value.Y)
+        and finiteNumber(value.Z)
+        and math.abs(value.X) <= Config.MAX_WORLD_COORDINATE
+        and math.abs(value.Y) <= Config.MAX_WORLD_COORDINATE
+        and math.abs(value.Z) <= Config.MAX_WORLD_COORDINATE
+end
+
+local function disconnectAll(connections)
+    for _, connection in ipairs(connections) do
+        connection:Disconnect()
+    end
+    table.clear(connections)
+end
+
+local function getState(player)
+    local state = states[player]
+    if state then
+        return state
+    end
+
+    state = {
+        player = player,
+        score = 0,
+        evidence = {},
+        reportTimes = {},
+        kicked = false,
+        profile = {
+            MaxWalkSpeed = Config.DEFAULT_MAX_WALK_SPEED,
+            MaxJumpPower = Config.DEFAULT_MAX_JUMP_POWER,
+            MaxJumpHeight = Config.DEFAULT_MAX_JUMP_HEIGHT,
+            UseJumpPower = Config.DEFAULT_USE_JUMP_POWER,
+            MaxHorizontalSpeed = nil,
+            AllowFlight = false,
+            AllowPhysicsMotion = false,
+            IgnoreSpeedCheck = false,
+            IgnoreNoclipCheck = false,
+            IgnorePropertyCheck = false
+        },
+        remoteBuckets = {},
+        character = nil,
+        humanoid = nil,
+        root = nil,
+        lastPosition = nil,
+        lastSampleAt = now(),
+        nextSample = 0,
+        graceUntil = 0,
+        speedStrikes = 0,
+        airborneSince = nil,
+        lastFlightFlagAt = 0,
+        lastNoclipFlagAt = 0,
+        lastPropertyFlagAt = 0,
+        lastVelocityFlagAt = 0,
+        characterConnections = {}
+    }
+
+    states[player] = state
+    return state
+end
+
+local function appendEvidence(state, category, weight)
+    local evidence = state.evidence
+    table.insert(evidence, {
+        Timestamp = os.time(),
+        Category = category,
+        Weight = weight,
+        Score = state.score
+    })
+
+    while #evidence > Config.MAX_EVIDENCE_PER_PLAYER do
+        table.remove(evidence, 1)
+    end
+end
+
+function Service.Report(player, category, weight)
+    if not player or not player:IsA("Player") or player.Parent ~= Players then
+        return 0
+    end
+
+    local state = getState(player)
+    local safeCategory = type(category) == "string" and string.sub(category, 1, 64) or "Unknown"
+    local timeNow = now()
+    local previousReport = state.reportTimes[safeCategory] or 0
+
+    if timeNow - previousReport < Config.REPORT_CATEGORY_COOLDOWN then
+        return state.score
+    end
+
+    state.reportTimes[safeCategory] = timeNow
+    local amount = math.clamp(finiteNumber(weight) and weight or 1, 1, 100)
+    state.score += amount
+    appendEvidence(state, safeCategory, amount)
+
+    warn(string.format("[AntiCheat v%s] %s | %s | +%d | score %.1f", Config.VERSION, player.Name, safeCategory, amount, state.score))
+
+    if Config.KICK_ENABLED and not state.kicked and state.score >= Config.KICK_SCORE then
+        state.kicked = true
+        player:Kick("Se ha detectado actividad invalida. Si crees que es un error, contacta con el equipo del juego.")
+    end
+
+    return state.score
+end
+
+function Service.GetScore(player)
+    local state = states[player]
+    return state and state.score or 0
+end
+
+function Service.GetEvidence(player)
+    local state = states[player]
+    if not state then
+        return {}
+    end
+
+    local copy = {}
+    for index, item in ipairs(state.evidence) do
+        copy[index] = table.clone(item)
+    end
+    return copy
+end
+
+function Service.GetSnapshot(player)
+    local state = states[player]
+    if not state then
+        return {
+            Score = 0,
+            Evidence = {},
+            Version = Config.VERSION,
+            Profile = nil
+        }
+    end
+
+    return {
+        Score = state.score,
+        Evidence = Service.GetEvidence(player),
+        Version = Config.VERSION,
+        Profile = table.clone(state.profile)
+    }
+end
+
+function Service.GrantMovementGrace(player, duration)
+    if not player or not player:IsA("Player") or player.Parent ~= Players then
+        return false
+    end
+
+    local state = getState(player)
+    local seconds = math.clamp(finiteNumber(duration) and duration or 1, 0, Config.MOVEMENT_GRACE_MAX)
+    local timeNow = now()
+
+    state.graceUntil = math.max(state.graceUntil, timeNow + seconds)
+    state.speedStrikes = 0
+    state.airborneSince = nil
+    state.lastSampleAt = timeNow
+
+    if state.root and state.root.Parent then
+        state.lastPosition = state.root.Position
+    end
+
+    return true
+end
+
+function Service.TeleportPlayer(player, destination, graceDuration)
+    if not player or not player:IsA("Player") or player.Parent ~= Players then
+        return false
+    end
+
+    if typeof(destination) ~= "CFrame" then
+        return false
+    end
+
+    local components = {destination:GetComponents()}
+    for _, component in ipairs(components) do
+        if not finiteNumber(component) then
+            return false
+        end
+    end
+
+    local position = destination.Position
+    if math.abs(position.X) > Config.MAX_WORLD_COORDINATE
+        or math.abs(position.Y) > Config.MAX_WORLD_COORDINATE
+        or math.abs(position.Z) > Config.MAX_WORLD_COORDINATE then
+        return false
+    end
+
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not character or not humanoid or humanoid.Health <= 0 then
+        return false
+    end
+
+    Service.GrantMovementGrace(player, graceDuration or 2)
+    character:PivotTo(destination)
+    return true
+end
+
+local function applyMovementProfile(state)
+    local humanoid = state.humanoid
+    if not humanoid or not humanoid.Parent then
+        return
+    end
+
+    humanoid.WalkSpeed = state.profile.MaxWalkSpeed
+    humanoid.UseJumpPower = state.profile.UseJumpPower
+    humanoid.JumpPower = state.profile.MaxJumpPower
+    humanoid.JumpHeight = state.profile.MaxJumpHeight
+end
+
+function Service.SetMovementProfile(player, profile)
+    if not player or not player:IsA("Player") or player.Parent ~= Players or type(profile) ~= "table" then
+        return false
+    end
+
+    local state = getState(player)
+    local nextProfile = table.clone(state.profile)
+    local numericKeys = {
+        "MaxWalkSpeed",
+        "MaxJumpPower",
+        "MaxJumpHeight",
+        "MaxHorizontalSpeed"
+    }
+    local booleanKeys = {
+        "AllowFlight",
+        "AllowPhysicsMotion",
+        "IgnoreSpeedCheck",
+        "IgnoreNoclipCheck",
+        "IgnorePropertyCheck",
+        "UseJumpPower"
+    }
+    local allowed = {}
+
+    for _, key in ipairs(numericKeys) do
+        allowed[key] = true
+    end
+    for _, key in ipairs(booleanKeys) do
+        allowed[key] = true
+    end
+
+    for key in pairs(profile) do
+        if not allowed[key] then
+            return false
+        end
+    end
+
+    for _, key in ipairs(numericKeys) do
+        local value = profile[key]
+        if value ~= nil then
+            if key == "MaxHorizontalSpeed" and value == false then
+                nextProfile[key] = nil
+            else
+                if not finiteNumber(value) or value < 0 or value > 500 then
+                    return false
+                end
+                nextProfile[key] = value
+            end
+        end
+    end
+
+    for _, key in ipairs(booleanKeys) do
+        local value = profile[key]
+        if value ~= nil then
+            if type(value) ~= "boolean" then
+                return false
+            end
+            nextProfile[key] = value
+        end
+    end
+
+    state.profile = nextProfile
+    applyMovementProfile(state)
+    Service.GrantMovementGrace(player, 1)
+    return true
+end
+
+function Service.ResetMovementProfile(player)
+    return Service.SetMovementProfile(player, {
+        MaxWalkSpeed = Config.DEFAULT_MAX_WALK_SPEED,
+        MaxJumpPower = Config.DEFAULT_MAX_JUMP_POWER,
+        MaxJumpHeight = Config.DEFAULT_MAX_JUMP_HEIGHT,
+        UseJumpPower = Config.DEFAULT_USE_JUMP_POWER,
+        MaxHorizontalSpeed = false,
+        AllowFlight = false,
+        AllowPhysicsMotion = false,
+        IgnoreSpeedCheck = false,
+        IgnoreNoclipCheck = false,
+        IgnorePropertyCheck = false
+    })
+end
+
+function Service.CheckRemote(player, key, capacity, refillPerSecond)
+    if not player or not player:IsA("Player") or player.Parent ~= Players then
+        return false
+    end
+
+    if type(key) ~= "string" or key == "" or #key > 64 then
+        return false
+    end
+
+    local state = getState(player)
+    local cap = math.clamp(finiteNumber(capacity) and capacity or 8, 1, Config.MAX_REMOTE_CAPACITY)
+    local refill = math.clamp(finiteNumber(refillPerSecond) and refillPerSecond or 4, 0.1, Config.MAX_REMOTE_REFILL)
+    local timeNow = now()
+    local bucket = state.remoteBuckets[key]
+
+    if not bucket then
+        bucket = {
+            tokens = cap,
+            lastUpdate = timeNow,
+            lastFlagAt = 0
+        }
+        state.remoteBuckets[key] = bucket
+    end
+
+    local elapsed = math.max(0, timeNow - bucket.lastUpdate)
+    bucket.tokens = math.min(cap, bucket.tokens + elapsed * refill)
+    bucket.lastUpdate = timeNow
+
+    if bucket.tokens >= 1 then
+        bucket.tokens -= 1
+        return true
+    end
+
+    if timeNow - bucket.lastFlagAt >= 1 then
+        bucket.lastFlagAt = timeNow
+        Service.Report(player, "RemoteRateLimit:" .. key, Config.REMOTE_LIMIT_FLAG_WEIGHT)
+    end
+
+    return false
+end
+
+local function auditMovementProperties(player, state, timeNow)
+    if not Config.ENFORCE_MOVEMENT_PROPERTIES or state.profile.IgnorePropertyCheck or timeNow < state.graceUntil then
+        return
+    end
+
+    local humanoid = state.humanoid
+    if not humanoid or not humanoid.Parent then
+        return
+    end
+
+    local profile = state.profile
+    local invalidProperty
+
+    if humanoid.UseJumpPower ~= profile.UseJumpPower then
+        invalidProperty = "UseJumpPower"
+        humanoid.UseJumpPower = profile.UseJumpPower
+    elseif humanoid.WalkSpeed > profile.MaxWalkSpeed + Config.PROPERTY_TOLERANCE then
+        invalidProperty = "WalkSpeed"
+        humanoid.WalkSpeed = profile.MaxWalkSpeed
+    elseif humanoid.UseJumpPower and humanoid.JumpPower > profile.MaxJumpPower + Config.PROPERTY_TOLERANCE then
+        invalidProperty = "JumpPower"
+        humanoid.JumpPower = profile.MaxJumpPower
+    elseif not humanoid.UseJumpPower and humanoid.JumpHeight > profile.MaxJumpHeight + Config.PROPERTY_TOLERANCE then
+        invalidProperty = "JumpHeight"
+        humanoid.JumpHeight = profile.MaxJumpHeight
+    end
+
+    if invalidProperty and timeNow - state.lastPropertyFlagAt >= Config.PROPERTY_FLAG_COOLDOWN then
+        state.lastPropertyFlagAt = timeNow
+        Service.Report(player, "MovementProperty:" .. invalidProperty, Config.PROPERTY_FLAG_WEIGHT)
+    end
+end
+
+local function checkNoclip(player, state, previousPosition, currentPosition, timeNow)
+    if not Config.NOCLIP_CHECK_ENABLED or state.profile.IgnoreNoclipCheck or state.profile.AllowPhysicsMotion then
+        return
+    end
+
+    if timeNow - state.lastNoclipFlagAt < Config.NOCLIP_FLAG_COOLDOWN then
+        return
+    end
+
+    local direction = currentPosition - previousPosition
+    if direction.Magnitude < 2 then
+        return
+    end
+
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = {state.character}
+    params.RespectCanCollide = true
+
+    local result = workspace:Raycast(previousPosition + Vector3.new(0, 1.5, 0), direction, params)
+
+    if result and result.Instance and result.Instance.CanCollide then
+        state.lastNoclipFlagAt = timeNow
+        Service.Report(player, "Noclip", Config.NOCLIP_FLAG_WEIGHT)
+    end
+end
+
+local function samplePlayer(player, state, timeNow)
+    local humanoid = state.humanoid
+    local root = state.root
+
+    if not humanoid or not root or not root.Parent or humanoid.Health <= 0 then
+        return
+    end
+
+    auditMovementProperties(player, state, timeNow)
+
+    local currentPosition = root.Position
+    if not finiteVector3(currentPosition) then
+        Service.Report(player, "InvalidCharacterPosition", 25)
+        return
+    end
+
+    local previousPosition = state.lastPosition
+    local elapsed = math.max(0.05, timeNow - state.lastSampleAt)
+    state.lastPosition = currentPosition
+    state.lastSampleAt = timeNow
+
+    if not previousPosition then
+        return
+    end
+
+    if timeNow < state.graceUntil then
+        state.speedStrikes = 0
+        state.airborneSince = nil
+        return
+    end
+
+    local displacement = currentPosition - previousPosition
+    local profile = state.profile
+    local physicsAllowed = profile.AllowPhysicsMotion
+    local seated = humanoid.SeatPart ~= nil
+
+    if Config.TELEPORT_CHECK_ENABLED then
+        local dynamicAllowance = Config.MAX_POSITION_DELTA + profile.MaxWalkSpeed * elapsed * 2
+        if displacement.Magnitude > dynamicAllowance and not physicsAllowed then
+            Service.Report(player, "UnauthorizedTeleport", Config.TELEPORT_FLAG_WEIGHT)
+            state.speedStrikes = 0
+            state.airborneSince = nil
+            return
+        end
+    end
+
+    local speedCheckAllowed = not profile.IgnoreSpeedCheck and not physicsAllowed and not seated
+
+    if Config.SPEED_CHECK_ENABLED and speedCheckAllowed then
+        local horizontalDistance = Vector3.new(displacement.X, 0, displacement.Z).Magnitude
+        local horizontalSpeed = horizontalDistance / elapsed
+        local maxSpeed = profile.MaxHorizontalSpeed or (profile.MaxWalkSpeed * Config.SPEED_MULTIPLIER + Config.SPEED_ALLOWANCE)
+
+        if horizontalSpeed > maxSpeed then
+            state.speedStrikes += 1
+            if state.speedStrikes >= Config.SPEED_STRIKES_BEFORE_FLAG then
+                Service.Report(player, "MovementSpeed", Config.SPEED_FLAG_WEIGHT)
+                state.speedStrikes = 0
+            end
+        else
+            state.speedStrikes = math.max(0, state.speedStrikes - 1)
+        end
+    else
+        state.speedStrikes = 0
+    end
+
+    if Config.VELOCITY_CHECK_ENABLED and not physicsAllowed and not seated and timeNow - state.lastVelocityFlagAt >= Config.VELOCITY_FLAG_COOLDOWN then
+        local velocity = root.AssemblyLinearVelocity
+        local horizontalVelocity = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+
+        if horizontalVelocity > Config.MAX_HORIZONTAL_VELOCITY then
+            state.lastVelocityFlagAt = timeNow
+            Service.Report(player, "ExcessiveHorizontalVelocity", Config.VELOCITY_FLAG_WEIGHT)
+        end
+    end
+
+    checkNoclip(player, state, previousPosition, currentPosition, timeNow)
+
+    if Config.FLIGHT_CHECK_ENABLED and not profile.AllowFlight and not physicsAllowed then
+        if humanoid.FloorMaterial == Enum.Material.Air then
+            state.airborneSince = state.airborneSince or timeNow
+            if timeNow - state.airborneSince >= Config.MAX_AIR_TIME and timeNow - state.lastFlightFlagAt >= Config.FLIGHT_FLAG_COOLDOWN then
+                state.lastFlightFlagAt = timeNow
+                Service.Report(player, "ProlongedAirTime", Config.FLIGHT_FLAG_WEIGHT)
+            end
+        else
+            state.airborneSince = nil
+        end
+    end
+end
+
+local function detachCharacter(state)
+    disconnectAll(state.characterConnections)
+    state.character = nil
+    state.humanoid = nil
+    state.root = nil
+    state.lastPosition = nil
+    state.airborneSince = nil
+    state.speedStrikes = 0
+end
+
+local function attachCharacter(player, character)
+    local state = getState(player)
+    detachCharacter(state)
+    state.character = character
+    state.graceUntil = now() + Config.SPAWN_GRACE_SECONDS
+    state.profile = {
+        MaxWalkSpeed = Config.DEFAULT_MAX_WALK_SPEED,
+        MaxJumpPower = Config.DEFAULT_MAX_JUMP_POWER,
+        MaxJumpHeight = Config.DEFAULT_MAX_JUMP_HEIGHT,
+        UseJumpPower = Config.DEFAULT_USE_JUMP_POWER,
+        MaxHorizontalSpeed = nil,
+        AllowFlight = false,
+        AllowPhysicsMotion = false,
+        IgnoreSpeedCheck = false,
+        IgnoreNoclipCheck = false,
+        IgnorePropertyCheck = false
+    }
+
+    task.spawn(function()
+        local humanoid = character:WaitForChild("Humanoid", 10)
+        local root = character:WaitForChild("HumanoidRootPart", 10)
+
+        if not humanoid or not root or player.Character ~= character or state.character ~= character then
+            return
+        end
+
+        state.humanoid = humanoid
+        state.root = root
+        state.lastPosition = root.Position
+        state.lastSampleAt = now()
+        state.nextSample = now() + Config.SAMPLE_INTERVAL
+
+        local function audit()
+            if state.character == character then
+                auditMovementProperties(player, state, now())
+            end
+        end
+
+        table.insert(state.characterConnections, humanoid:GetPropertyChangedSignal("WalkSpeed"):Connect(audit))
+        table.insert(state.characterConnections, humanoid:GetPropertyChangedSignal("JumpPower"):Connect(audit))
+        table.insert(state.characterConnections, humanoid:GetPropertyChangedSignal("JumpHeight"):Connect(audit))
+        table.insert(state.characterConnections, humanoid:GetPropertyChangedSignal("UseJumpPower"):Connect(audit))
+        table.insert(state.characterConnections, humanoid.Died:Connect(function()
+            state.airborneSince = nil
+        end))
+
+        if Config.ENFORCE_MOVEMENT_PROPERTIES then
+            applyMovementProfile(state)
+        end
+    end)
+end
+
+local function addPlayer(player)
+    if states[player] then
+        return
+    end
+
+    getState(player)
+
+    playerConnections[player] = player.CharacterAdded:Connect(function(character)
+        attachCharacter(player, character)
+    end)
+
+    if player.Character then
+        attachCharacter(player, player.Character)
+    end
+end
+
+local function removePlayer(player)
+    local state = states[player]
+    if state then
+        detachCharacter(state)
+    end
+
+    local connection = playerConnections[player]
+    if connection then
+        connection:Disconnect()
+        playerConnections[player] = nil
+    end
+
+    states[player] = nil
+end
+
+function Service.Start()
+    if started then
+        return
+    end
+
+    started = true
+
+    table.insert(serviceConnections, Players.PlayerAdded:Connect(addPlayer))
+    table.insert(serviceConnections, Players.PlayerRemoving:Connect(removePlayer))
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        addPlayer(player)
+    end
+
+    heartbeatConnection = RunService.Heartbeat:Connect(function(deltaTime)
+        local timeNow = now()
+
+        for player, state in pairs(states) do
+            state.score = math.max(0, state.score - Config.FLAG_DECAY_PER_SECOND * deltaTime)
+
+            if timeNow >= state.nextSample then
+                state.nextSample = timeNow + Config.SAMPLE_INTERVAL
+                samplePlayer(player, state, timeNow)
+            end
+        end
+    end)
+end
+
+function Service.Stop()
+    if not started then
+        return
+    end
+
+    started = false
+
+    if heartbeatConnection then
+        heartbeatConnection:Disconnect()
+        heartbeatConnection = nil
+    end
+
+    disconnectAll(serviceConnections)
+
+    for player in pairs(states) do
+        removePlayer(player)
+    end
+end
+
+return Service
+
+```
+
+`src/ServerScriptService/AntiCheat/CanaryGuard.lua`:
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Service = require(script.Parent:WaitForChild("AntiCheatService"))
+local Config = require(script.Parent:WaitForChild("AntiCheatConfig"))
+
+local CanaryGuard = {}
+
+local remote
+local connection
+local createdByGuard = false
+
+function CanaryGuard.Start()
+    if connection then
+        return remote
+    end
+
+    if not Config.CANARY_ENABLED then
+        return nil
+    end
+
+    local existing = ReplicatedStorage:FindFirstChild(Config.CANARY_REMOTE_NAME)
+    if existing then
+        if not existing:IsA("RemoteEvent") then
+            warn("[CanaryGuard] Reserved canary name is already occupied by another instance")
+            return nil
+        end
+        remote = existing
+    else
+        remote = Instance.new("RemoteEvent")
+        remote.Name = Config.CANARY_REMOTE_NAME
+        remote.Parent = ReplicatedStorage
+        createdByGuard = true
+    end
+
+    connection = remote.OnServerEvent:Connect(function(player)
+        Service.Report(player, "CanaryRemoteTriggered", 35)
+    end)
+
+    return remote
+end
+
+function CanaryGuard.Stop()
+    if connection then
+        connection:Disconnect()
+        connection = nil
+    end
+
+    if createdByGuard and remote and remote.Parent and remote.Name == Config.CANARY_REMOTE_NAME then
+        remote:Destroy()
+    end
+
+    remote = nil
+    createdByGuard = false
+end
+
+return CanaryGuard
+
+```
+
+`src/ServerScriptService/AntiCheat/CombatGuard.lua`:
+
+```lua
+local Players = game:GetService("Players")
+
+local Config = require(script.Parent:WaitForChild("AntiCheatConfig"))
+
+local CombatGuard = {}
+
+local function finiteNumber(value)
+    return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+function CombatGuard.ApplyDamage(attacker, targetHumanoid, amount, options)
+    if not attacker or not attacker:IsA("Player") or attacker.Parent ~= Players then
+        return false, "invalid_attacker"
+    end
+
+    if typeof(targetHumanoid) ~= "Instance" or not targetHumanoid:IsA("Humanoid") then
+        return false, "invalid_target"
+    end
+
+    if not finiteNumber(amount) or amount <= 0 or amount > Config.COMBAT_MAX_DAMAGE_PER_HIT then
+        return false, "invalid_damage"
+    end
+
+    local attackerCharacter = attacker.Character
+    local attackerRoot = attackerCharacter and attackerCharacter:FindFirstChild("HumanoidRootPart")
+    local targetCharacter = targetHumanoid.Parent
+    local targetRoot = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+    local attackerHumanoid = attackerCharacter and attackerCharacter:FindFirstChildOfClass("Humanoid")
+
+    if not attackerCharacter or not attackerCharacter:IsDescendantOf(workspace) or not attackerRoot or not attackerHumanoid or attackerHumanoid.Health <= 0 then
+        return false, "attacker_not_alive"
+    end
+
+    if not targetCharacter or not targetCharacter:IsDescendantOf(workspace) or not targetRoot or targetHumanoid.Health <= 0 or targetCharacter == attackerCharacter then
+        return false, "invalid_target_state"
+    end
+
+    local settings = type(options) == "table" and options or {}
+    local maximumRange = finiteNumber(settings.MaxRange) and math.clamp(settings.MaxRange, 1, 5000) or 300
+    local distance = (targetRoot.Position - attackerRoot.Position).Magnitude
+
+    if distance > maximumRange then
+        return false, "out_of_range"
+    end
+
+    if settings.RequireLineOfSight ~= false then
+        local origin = attackerRoot.Position + Vector3.new(0, 1.5, 0)
+        local destination = targetRoot.Position + Vector3.new(0, 1, 0)
+        local direction = destination - origin
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = {attackerCharacter}
+        params.IgnoreWater = true
+
+        local result = workspace:Raycast(origin, direction, params)
+        if not result or not result.Instance:IsDescendantOf(targetCharacter) then
+            return false, "blocked_line_of_sight"
+        end
+    end
+
+    local targetPlayer = Players:GetPlayerFromCharacter(targetCharacter)
+    if targetPlayer and settings.AllowFriendlyFire ~= true then
+        if attacker.Team ~= nil and attacker.Team == targetPlayer.Team then
+            return false, "friendly_fire"
+        end
+    end
+
+    if type(settings.ValidateTarget) == "function" then
+        local ok, accepted = pcall(settings.ValidateTarget, attacker, targetHumanoid, targetCharacter)
+        if not ok or accepted ~= true then
+            return false, "target_rejected"
+        end
+    end
+
+    targetHumanoid:TakeDamage(amount)
+    return true, amount
+end
+
+return CombatGuard
+
+```
+
+`src/ServerScriptService/AntiCheat/EconomyGuard.lua`:
+
+```lua
+local Config = require(script.Parent:WaitForChild("AntiCheatConfig"))
+
+local EconomyGuard = {}
+
+local function finiteNumber(value)
+    return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local function validBalance(valueObject, player)
+    if typeof(valueObject) ~= "Instance" then
+        return false
+    end
+
+    if not valueObject:IsA("IntValue") and not valueObject:IsA("NumberValue") then
+        return false
+    end
+
+    if not player or not player:IsA("Player") or not valueObject:IsDescendantOf(player) then
+        return false
+    end
+
+    return finiteNumber(valueObject.Value) and valueObject.Value >= 0
+end
+
+local function validAmount(amount)
+    return finiteNumber(amount)
+        and amount > 0
+        and amount <= Config.ECONOMY_MAX_TRANSACTION
+        and amount % 1 == 0
+end
+
+function EconomyGuard.Debit(player, balance, amount)
+    if not validBalance(balance, player) or not validAmount(amount) then
+        return false, "invalid_transaction"
+    end
+
+    if balance.Value < amount then
+        return false, "insufficient_funds"
+    end
+
+    balance.Value -= amount
+    return true, balance.Value
+end
+
+function EconomyGuard.Credit(player, balance, amount, maximumBalance)
+    if not validBalance(balance, player) or not validAmount(amount) then
+        return false, "invalid_transaction"
+    end
+
+    local cap = finiteNumber(maximumBalance) and math.max(0, maximumBalance) or math.huge
+    if balance.Value + amount > cap then
+        return false, "balance_limit"
+    end
+
+    balance.Value += amount
+    return true, balance.Value
+end
+
+function EconomyGuard.Transfer(sender, senderBalance, receiver, receiverBalance, amount, maximumBalance)
+    if sender == receiver then
+        return false, "same_player"
+    end
+
+    if not validBalance(senderBalance, sender) or not validBalance(receiverBalance, receiver) or not validAmount(amount) then
+        return false, "invalid_transaction"
+    end
+
+    if senderBalance.Value < amount then
+        return false, "insufficient_funds"
+    end
+
+    local cap = finiteNumber(maximumBalance) and math.max(0, maximumBalance) or math.huge
+    if receiverBalance.Value + amount > cap then
+        return false, "balance_limit"
+    end
+
+    senderBalance.Value -= amount
+    receiverBalance.Value += amount
+    return true, senderBalance.Value, receiverBalance.Value
+end
+
+return EconomyGuard
+
+```
+
+`src/ServerScriptService/AntiCheat/RemoteGuard.lua`:
+
+```lua
+local Service = require(script.Parent:WaitForChild("AntiCheatService"))
+local Config = require(script.Parent:WaitForChild("AntiCheatConfig"))
+
+local RemoteGuard = {}
+
+local boundRemotes = setmetatable({}, {__mode = "k"})
+
+local function finiteNumber(value)
+    return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local function finiteVector3(value)
+    return typeof(value) == "Vector3"
+        and finiteNumber(value.X)
+        and finiteNumber(value.Y)
+        and finiteNumber(value.Z)
+end
+
+local function finiteCFrame(value)
+    if typeof(value) ~= "CFrame" then
+        return false
+    end
+
+    for _, component in ipairs({value:GetComponents()}) do
+        if not finiteNumber(component) then
+            return false
+        end
+    end
+    return true
+end
+
+local function inspectValue(value, depth, budget, seen, settings)
+    budget.Nodes += 1
+    if budget.Nodes > settings.MaxTotalNodes then
+        return false
+    end
+
+    local valueType = typeof(value)
+
+    if valueType == "nil" or valueType == "boolean" then
+        return true
+    end
+
+    if valueType == "number" then
+        return finiteNumber(value)
+    end
+
+    if valueType == "string" then
+        return #value <= settings.MaxStringLength
+    end
+
+    if valueType == "Vector3" then
+        return finiteVector3(value)
+    end
+
+    if valueType == "Vector2" then
+        return finiteNumber(value.X) and finiteNumber(value.Y)
+    end
+
+    if valueType == "CFrame" then
+        return finiteCFrame(value)
+    end
+
+    if valueType == "Color3" then
+        return finiteNumber(value.R) and finiteNumber(value.G) and finiteNumber(value.B)
+    end
+
+    if valueType == "UDim" then
+        return finiteNumber(value.Scale) and finiteNumber(value.Offset)
+    end
+
+    if valueType == "UDim2" then
+        return finiteNumber(value.X.Scale)
+            and finiteNumber(value.X.Offset)
+            and finiteNumber(value.Y.Scale)
+            and finiteNumber(value.Y.Offset)
+    end
+
+    if valueType == "Rect" then
+        return finiteNumber(value.Min.X)
+            and finiteNumber(value.Min.Y)
+            and finiteNumber(value.Max.X)
+            and finiteNumber(value.Max.Y)
+    end
+
+    if valueType == "NumberRange" then
+        return finiteNumber(value.Min) and finiteNumber(value.Max)
+    end
+
+    if valueType == "BrickColor" then
+        return finiteNumber(value.Number)
+    end
+
+    if valueType == "EnumItem" or valueType == "Instance" then
+        if valueType == "Instance" then
+            budget.Instances += 1
+            return budget.Instances <= settings.MaxInstances
+        end
+        return true
+    end
+
+    if type(value) ~= "table" or depth >= settings.MaxDepth or seen[value] then
+        return false
+    end
+
+    seen[value] = true
+    local entries = 0
+
+    for key, child in pairs(value) do
+        entries += 1
+        if entries > settings.MaxTableEntries then
+            return false
+        end
+
+        local keyType = typeof(key)
+        if keyType ~= "string" and keyType ~= "number" then
+            return false
+        end
+        if keyType == "string" and #key > settings.MaxStringLength then
+            return false
+        end
+        if keyType == "number" and not finiteNumber(key) then
+            return false
+        end
+
+        if not inspectValue(child, depth + 1, budget, seen, settings) then
+            return false
+        end
+    end
+
+    seen[value] = nil
+    return true
+end
+
+local function parseSettings(options)
+    local settings = type(options) == "table" and options or {}
+    return {
+        Capacity = finiteNumber(settings.Capacity) and settings.Capacity or 8,
+        RefillPerSecond = finiteNumber(settings.RefillPerSecond) and settings.RefillPerSecond or 4,
+        InvalidWeight = finiteNumber(settings.InvalidWeight) and settings.InvalidWeight or Config.REMOTE_INVALID_FLAG_WEIGHT,
+        MaxArguments = finiteNumber(settings.MaxArguments) and math.clamp(math.floor(settings.MaxArguments), 0, Config.MAX_REMOTE_ARGUMENTS) or 8,
+        MaxDepth = finiteNumber(settings.MaxDepth) and math.clamp(math.floor(settings.MaxDepth), 1, Config.MAX_REMOTE_TABLE_DEPTH) or Config.MAX_REMOTE_TABLE_DEPTH,
+        MaxTableEntries = finiteNumber(settings.MaxTableEntries) and math.clamp(math.floor(settings.MaxTableEntries), 1, Config.MAX_REMOTE_TABLE_ENTRIES) or Config.MAX_REMOTE_TABLE_ENTRIES,
+        MaxTotalNodes = finiteNumber(settings.MaxTotalNodes) and math.clamp(math.floor(settings.MaxTotalNodes), 1, Config.MAX_REMOTE_TOTAL_NODES) or Config.MAX_REMOTE_TOTAL_NODES,
+        MaxStringLength = finiteNumber(settings.MaxStringLength) and math.clamp(math.floor(settings.MaxStringLength), 1, Config.MAX_REMOTE_STRING_LENGTH) or Config.MAX_REMOTE_STRING_LENGTH,
+        MaxInstances = finiteNumber(settings.MaxInstances) and math.clamp(math.floor(settings.MaxInstances), 0, Config.MAX_REMOTE_INSTANCES) or Config.MAX_REMOTE_INSTANCES
+    }
+end
+
+local function validateRemote(remote, key, validator, handler)
+    assert(typeof(remote) == "Instance", "Remote must be an Instance")
+    assert(remote:IsA("RemoteEvent") or remote:IsA("RemoteFunction"), "Remote must be a RemoteEvent or RemoteFunction")
+    assert(type(key) == "string" and #key > 0 and #key <= 64, "A valid remote key is required")
+    assert(type(handler) == "function", "Handler must be a function")
+    assert(validator == nil or type(validator) == "function", "Validator must be a function or nil")
+    assert(not boundRemotes[remote], "This remote is already bound to RemoteGuard")
+end
+
+local function validateArguments(player, key, settings, ...)
+    local arguments = table.pack(...)
+    if arguments.n > settings.MaxArguments then
+        Service.Report(player, "RemoteArgumentOverflow:" .. key, settings.InvalidWeight)
+        return false
+    end
+
+    local budget = {Nodes = 0, Instances = 0}
+    local seen = {}
+
+    for index = 1, arguments.n do
+        if not inspectValue(arguments[index], 0, budget, seen, settings) then
+            Service.Report(player, "UnsafeRemotePayload:" .. key, settings.InvalidWeight)
+            return false
+        end
+    end
+
+    return true
+end
+
+local function execute(player, key, settings, validator, handler, ...)
+    if not Service.CheckRemote(player, key, settings.Capacity, settings.RefillPerSecond) then
+        return false, "rate_limited"
+    end
+
+    if not validateArguments(player, key, settings, ...) then
+        return false, "unsafe_payload"
+    end
+
+    if validator then
+        local ok, accepted, reason = pcall(validator, player, ...)
+        if not ok then
+            warn("[RemoteGuard] Validator error for " .. key .. ": " .. tostring(accepted))
+            Service.Report(player, "RemoteValidatorError:" .. key, settings.InvalidWeight)
+            return false, "validator_error"
+        end
+
+        if accepted ~= true then
+            Service.Report(player, "InvalidRemotePayload:" .. key, settings.InvalidWeight)
+            return false, tostring(reason or "invalid_payload")
+        end
+    end
+
+    local ok, result = pcall(handler, player, ...)
+    if not ok then
+        warn("[RemoteGuard] Handler error for " .. key .. ": " .. tostring(result))
+        Service.Report(player, "RemoteHandlerError:" .. key, settings.InvalidWeight)
+        return false, "handler_error"
+    end
+
+    return true, result
+end
+
+function RemoteGuard.BindEvent(remote, key, options, validator, handler)
+    validateRemote(remote, key, validator, handler)
+    assert(remote:IsA("RemoteEvent"), "BindEvent requires a RemoteEvent")
+    local settings = parseSettings(options)
+
+    local connection = remote.OnServerEvent:Connect(function(player, ...)
+        execute(player, key, settings, validator, handler, ...)
+    end)
+
+    boundRemotes[remote] = connection
+    return connection
+end
+
+function RemoteGuard.BindFunction(remote, key, options, validator, handler)
+    validateRemote(remote, key, validator, handler)
+    assert(remote:IsA("RemoteFunction"), "BindFunction requires a RemoteFunction")
+    assert(remote.OnServerInvoke == nil, "RemoteFunction already has a server callback")
+    local settings = parseSettings(options)
+
+    local callback = function(player, ...)
+        local packed = table.pack(execute(player, key, settings, validator, handler, ...))
+        if not packed[1] then
+            return false, packed[2]
+        end
+        return true, packed[2]
+    end
+
+    remote.OnServerInvoke = callback
+    boundRemotes[remote] = callback
+    return callback
+end
+
+function RemoteGuard.Unbind(remote)
+    local binding = boundRemotes[remote]
+    if not binding then
+        return false
+    end
+
+    if typeof(binding) == "RBXScriptConnection" then
+        binding:Disconnect()
+    elseif remote:IsA("RemoteFunction") and remote.OnServerInvoke == binding then
+        remote.OnServerInvoke = nil
+    end
+
+    boundRemotes[remote] = nil
+    return true
+end
+
+function RemoteGuard.IsFiniteNumber(value, minimum, maximum)
+    if not finiteNumber(value) then
+        return false
+    end
+    if minimum ~= nil and value < minimum then
+        return false
+    end
+    if maximum ~= nil and value > maximum then
+        return false
+    end
+    return true
+end
+
+function RemoteGuard.IsVector3(value, maxMagnitude)
+    if not finiteVector3(value) then
+        return false
+    end
+    return maxMagnitude == nil or value.Magnitude <= maxMagnitude
+end
+
+function RemoteGuard.IsCFrame(value)
+    return finiteCFrame(value)
+end
+
+function RemoteGuard.IsString(value, minimumLength, maximumLength)
+    if type(value) ~= "string" then
+        return false
+    end
+    local length = #value
+    return length >= (minimumLength or 0) and length <= (maximumLength or Config.MAX_REMOTE_STRING_LENGTH)
+end
+
+function RemoteGuard.IsInstanceOf(value, className)
+    return typeof(value) == "Instance" and type(className) == "string" and value:IsA(className)
+end
+
+function RemoteGuard.IsOwnedByPlayer(instance, player)
+    if typeof(instance) ~= "Instance" or not player or not player:IsA("Player") then
+        return false
+    end
+
+    local character = player.Character
+    local backpack = player:FindFirstChildOfClass("Backpack")
+
+    return (character ~= nil and instance:IsDescendantOf(character))
+        or (backpack ~= nil and instance:IsDescendantOf(backpack))
+end
+
+function RemoteGuard.HasOnlyKeys(value, allowedKeys)
+    if type(value) ~= "table" or type(allowedKeys) ~= "table" then
+        return false
+    end
+
+    local allowed = {}
+    for _, key in ipairs(allowedKeys) do
+        allowed[key] = true
+    end
+
+    for key in pairs(value) do
+        if not allowed[key] then
+            return false
+        end
+    end
+
+    return true
+end
+
+return RemoteGuard
+
+```
+
+`src/ServerScriptService/AntiCheat/WeaponGuard.lua`:
+
+```lua
+local Players = game:GetService("Players")
+
+local Service = require(script.Parent:WaitForChild("AntiCheatService"))
+local RemoteGuard = require(script.Parent:WaitForChild("RemoteGuard"))
+local Config = require(script.Parent:WaitForChild("AntiCheatConfig"))
+
+local WeaponGuard = {}
+
+local bindings = setmetatable({}, {__mode = "k"})
+local playerConnections = {}
+local lastShots = {}
+
+local function finiteNumber(value)
+    return type(value) == "number" and value == value and math.abs(value) < math.huge
+end
+
+local function finiteDirection(direction)
+    return RemoteGuard.IsVector3(direction, 1.1)
+        and direction.Magnitude >= 0.9
+end
+
+local function getMuzzle(tool, attachmentName)
+    local muzzle = tool:FindFirstChild(attachmentName, true)
+
+    if muzzle and muzzle:IsA("Attachment") and muzzle:IsDescendantOf(tool) then
+        return muzzle.WorldPosition
+    end
+
+    if muzzle and muzzle:IsA("BasePart") and muzzle:IsDescendantOf(tool) then
+        return muzzle.Position
+    end
+
+    local handle = tool:FindFirstChild("Handle")
+    if handle and handle:IsA("BasePart") then
+        return handle.Position
+    end
+
+    return nil
+end
+
+local function getLastShot(player, tool)
+    local playerShots = lastShots[player]
+    if not playerShots then
+        playerShots = setmetatable({}, {__mode = "k"})
+        lastShots[player] = playerShots
+    end
+    return playerShots[tool] or 0, playerShots
+end
+
+function WeaponGuard.SetAmmo(tool, amount, maxAmmo, attributeName)
+    if typeof(tool) ~= "Instance" or not tool:IsA("Tool") then
+        return false
+    end
+
+    if not finiteNumber(amount) or amount < 0 or amount % 1 ~= 0 then
+        return false
+    end
+
+    local cap = finiteNumber(maxAmmo) and math.clamp(math.floor(maxAmmo), 0, 100000) or 100000
+    if amount > cap then
+        return false
+    end
+
+    tool:SetAttribute(attributeName or "Ammo", amount)
+    return true
+end
+
+function WeaponGuard.GetAmmo(tool, attributeName)
+    if typeof(tool) ~= "Instance" or not tool:IsA("Tool") then
+        return nil
+    end
+
+    local amount = tool:GetAttribute(attributeName or "Ammo")
+    if not finiteNumber(amount) or amount < 0 or amount % 1 ~= 0 then
+        return nil
+    end
+
+    return amount
+end
+
+function WeaponGuard.BindHitscan(remote, options, onHit)
+    assert(typeof(remote) == "Instance" and remote:IsA("RemoteEvent"), "A RemoteEvent is required")
+    assert(not bindings[remote], "This weapon remote is already bound")
+    assert(type(options) == "table", "Weapon options are required")
+    assert(type(options.ToolName) == "string" and options.ToolName ~= "", "ToolName is required")
+    assert(type(onHit) == "function", "A server hit callback is required")
+
+    local settings = {
+        ToolName = options.ToolName,
+        AmmoAttribute = options.AmmoAttribute or "Ammo",
+        MaxAmmoAttribute = options.MaxAmmoAttribute or "MaxAmmo",
+        MuzzleAttachment = options.MuzzleAttachment or "Muzzle",
+        FireInterval = math.clamp(tonumber(options.FireInterval) or 0.2, 0.03, 5),
+        Range = math.clamp(tonumber(options.Range) or 500, 1, Config.WEAPON_MAX_RANGE),
+        Capacity = math.clamp(tonumber(options.Capacity) or 8, 1, Config.MAX_REMOTE_CAPACITY),
+        RefillPerSecond = math.clamp(tonumber(options.RefillPerSecond) or 12, 0.1, Config.MAX_REMOTE_REFILL),
+        MaxMuzzleDistance = math.clamp(tonumber(options.MaxMuzzleDistance) or Config.WEAPON_MAX_MUZZLE_DISTANCE, 2, 100),
+        CollisionGroup = options.CollisionGroup,
+        CanFire = options.CanFire
+    }
+
+    assert(settings.CanFire == nil or type(settings.CanFire) == "function", "CanFire must be a function or nil")
+
+    local connection = remote.OnServerEvent:Connect(function(player, direction, ...)
+        if not Service.CheckRemote(player, "WeaponFire:" .. settings.ToolName, settings.Capacity, settings.RefillPerSecond) then
+            return
+        end
+
+        if select("#", ...) > 0 then
+            Service.Report(player, "WeaponExtraArguments:" .. settings.ToolName, Config.WEAPON_INVALID_FLAG_WEIGHT)
+            return
+        end
+
+        if not finiteDirection(direction) then
+            Service.Report(player, "WeaponInvalidDirection:" .. settings.ToolName, Config.WEAPON_INVALID_FLAG_WEIGHT)
+            return
+        end
+
+        local character = player.Character
+        if not character then
+            return
+        end
+
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local root = character:FindFirstChild("HumanoidRootPart")
+        if not humanoid or humanoid.Health <= 0 or not root then
+            return
+        end
+
+        local tool = character:FindFirstChild(settings.ToolName)
+        if not tool or not tool:IsA("Tool") or not tool.Enabled then
+            Service.Report(player, "WeaponNotEquipped:" .. settings.ToolName, Config.WEAPON_INVALID_FLAG_WEIGHT)
+            return
+        end
+
+        if tool:GetAttribute("Reloading") == true or tool:GetAttribute("Disabled") == true then
+            return
+        end
+
+        if settings.CanFire then
+            local ok, accepted = pcall(settings.CanFire, player, tool)
+            if not ok or accepted ~= true then
+                return
+            end
+        end
+
+        local origin = getMuzzle(tool, settings.MuzzleAttachment)
+        if not origin or (origin - root.Position).Magnitude > settings.MaxMuzzleDistance then
+            Service.Report(player, "WeaponInvalidMuzzle:" .. settings.ToolName, Config.WEAPON_INVALID_FLAG_WEIGHT)
+            return
+        end
+
+        local ammo = WeaponGuard.GetAmmo(tool, settings.AmmoAttribute)
+        local maxAmmo = tool:GetAttribute(settings.MaxAmmoAttribute)
+        if ammo == nil or ammo < 1 then
+            Service.Report(player, "WeaponNoAmmo:" .. settings.ToolName, Config.WEAPON_INVALID_FLAG_WEIGHT)
+            return
+        end
+
+        if maxAmmo ~= nil and (not finiteNumber(maxAmmo) or maxAmmo < 0 or ammo > maxAmmo) then
+            Service.Report(player, "WeaponAmmoOutOfRange:" .. settings.ToolName, Config.WEAPON_INVALID_FLAG_WEIGHT)
+            return
+        end
+
+        local timeNow = os.clock()
+        local previousShot, playerShots = getLastShot(player, tool)
+        if timeNow - previousShot < settings.FireInterval then
+            Service.Report(player, "WeaponFireRate:" .. settings.ToolName, Config.WEAPON_INVALID_FLAG_WEIGHT)
+            return
+        end
+
+        local unitDirection = direction.Unit
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = {character}
+        params.IgnoreWater = true
+
+        if settings.CollisionGroup then
+            params.CollisionGroup = settings.CollisionGroup
+        end
+
+        local result = workspace:Raycast(origin, unitDirection * settings.Range, params)
+
+        playerShots[tool] = timeNow
+        tool:SetAttribute(settings.AmmoAttribute, ammo - 1)
+
+        local ok, err = pcall(onHit, player, result, tool, origin, unitDirection)
+        if not ok then
+            warn("[WeaponGuard] Hit callback error: " .. tostring(err))
+        end
+    end)
+
+    bindings[remote] = connection
+
+    if not playerConnections[remote] then
+        playerConnections[remote] = Players.PlayerRemoving:Connect(function(player)
+            lastShots[player] = nil
+        end)
+    end
+
+    return connection
+end
+
+function WeaponGuard.Unbind(remote)
+    local connection = bindings[remote]
+    if not connection then
+        return false
+    end
+
+    connection:Disconnect()
+    bindings[remote] = nil
+
+    local cleanup = playerConnections[remote]
+    if cleanup then
+        cleanup:Disconnect()
+        playerConnections[remote] = nil
+    end
+
+    return true
+end
+
+return WeaponGuard
+
+```
