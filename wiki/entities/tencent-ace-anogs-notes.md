@@ -4,6 +4,7 @@ kind: entity
 topics: [anti-cheat, mobile-security, reverse-engineering]
 sources:
   - wiki/sources/descriptions/shiedless__tencent-ace-anogs-notes.md
+  - wiki/sources/README-categories.md
 updated: 2027-01-01
 confidence: low
 ---
@@ -24,7 +25,7 @@ The notes are presented as analysis only. Their stated audience is mobile anti-c
 
 ## Provenance
 
-The repository was briefly listed in the README under Explore AntiCheat System and was removed on 2027-01-01 (see [[overviews/README-categories]]). This page is based only on the description summary, so treat its claims as unverified and specific to the iOS build the notes examine.
+The repository is listed in the README under Cheat / Explore AntiCheat System:ACE. It was briefly listed, removed, and restored on 2027-01-01 (see [[overviews/README-categories]]). (source: wiki/sources/README-categories.md) This page is based only on the description summary, so treat its claims as unverified and specific to the iOS build the notes examine.
 
 ## Positioning
 
