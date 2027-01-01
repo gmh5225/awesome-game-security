@@ -5340,7 +5340,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/web-coder-lab/chessking [Rust server-side anti-cheat for multiplayer chess: risk scoring, device fingerprinting, match integrity, captcha, and ban escalation]
 - https://github.com/AbdulAmi09/SentinelAntiCheat [Chess integrity platform with seven-layer statistical engine-assistance detection, explainable risk tiers, arbiter case management, and hash-chained audit logging]
 - https://github.com/MaksymSakundiak/chess-anti-cheat [TensorFlow/Keras engine-assistance detector with bidirectional LSTM and Conv1D over moves, timing, and color for interactive risk scoring]
-- https://github.com/ScaxeTeam/Scaxe-AntiCheat-OSS [Open Conformer model weights (PRC-Open-0.5.5-1M) for Minecraft temporal player-behavior anti-cheat inference]
+- https://github.com/ScaxeTeam/Scaxe-AntiCheat-OSS [Open-weight temporal behavioral anti-cheat models (PRC Conformer, PRISM Sparse MoE, and Spectra-Open 3.2.x multi-core + Swarm Queen SPRT) for cross-platform Minecraft PvP inference]
 - https://github.com/prob1st/chess-sentinel [Chrome MV3 extension: local Bayesian cheat-probability HUD on Chess.com using PGN clock metronome, CAPS2 Elo calibration, and six-signal forensic telemetry]
 - https://github.com/AyanokojiKiyotaka2010/AntiCheatDetector [TanStack Start app (Cloudflare Workers, Supabase) to sync Chess.com/Lichess games, run engine-depth PGN analysis, and track engine-cheating hypotheses per profiled account]
 - https://github.com/XX-Batsu/bevy-personal-test [Rust Bevy multiplayer framework with sandboxed Rhai script VM, rollback netcode, and shadow-VM anti-cheat verification]
