@@ -3745,6 +3745,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/dllcrt0/battleye-decryption
 - https://github.com/dllcrt0/bedaisy-reversal
 - https://github.com/experienceds/battleye-re [BEDaisy.sys RE reference: IOCTL/API/anti-DMA]
+- https://github.com/csmoke66/BattlEye [Recovered ARM64 source for BattlEye arm.sys / BEDaisy, with WDK build files and undocumented ntoskrnl declarations]
 - https://github.com/AkitaYui/AkHeartbeat-BE [GTA5 Enhanced BE heartbeat bypass: client–driver RE notes, AOB scan, external D3D11 overlay menu]
 - https://github.com/experienceds/pubg-p2c-re [PUBG P2C loader RE report: VMProtect, DWM overlay injection, BattlEye bypass, Zakynthos detection]
 - https://github.com/brandenbailey23/r6-siege-battleye-launch-bug [Documented R6 Siege Y11S3 BattlEye/Sentinel handshake failure on standard launch paths, with timeline, driver load evidence, and working bypass via RainbowSixHelper.exe]
@@ -3810,6 +3811,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/not1cyyy/Anti-Cheat-Amateur [Stealth kdmapper kernel driver and virtualized UE memory scanner for Tencent ACE evasion research]
 - https://github.com/Lixense/ff-ace-anticheat-analysis [Byte-level RE post-mortem on Tencent ACE (libanogs/libanort) in Free Fire, with IDA tooling and detection catalog]
 - https://github.com/arx-oioi/-AntiCheat-Anogs-Tencent- [Reverse-engineering notes on Tencent mobile protection (libanogs): detection loops, anti-debug/inject/dump, and reaction paths]
+- https://github.com/shiedless/tencent-ace-anogs-notes [iOS ARM64 reverse-engineering notes on Tencent ACE/anogs in PUBG Mobile: bytecode VM detection, self-protection, and report pipeline]
 - https://github.com/stuffed-cat/hide-ace-kernel [KernelSU module that bind-mounts empty files over Tencent ACE kernel `/proc/inte_*` integrity nodes to hide KO/syscall-table reports from user space]
 - https://github.com/Siselea/deltaforce-cleaner [Python GUI/CLI uninstaller that removes Delta Force and leftover Tencent ACE kernel services, drivers, registry, files, and WeGame traces on Windows]
 - https://github.com/Sunsy30/duet-night-abyss-ace-crash-report [Player-side Windows 0xA BSOD analysis tracing KeStackAttachProcess through ACE-BASE.sys after Duet Night Abyss launcher exit, with minidump artifacts]
