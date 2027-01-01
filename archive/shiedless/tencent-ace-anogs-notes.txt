@@ -1,0 +1,521 @@
+Project Path: arc_shiedless_tencent-ace-anogs-notes_a_i0c81b
+
+Source Tree:
+
+```txt
+arc_shiedless_tencent-ace-anogs-notes_a_i0c81b
+├── LICENSE
+└── README.md
+
+```
+
+`LICENSE`:
+
+```
+MIT License
+
+Copyright (c) 2026 shiedless
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+```
+
+`README.md`:
+
+```md
+<div align="center">
+
+# tencent ace / anogs on ios
+
+**how pubg mobile's anti-cheat is actually built — the custom bytecode vm it runs detection in, the self-protection around it, and why the obvious ways people try to neutralize it get them banned or crash the app instead**
+
+<br/>
+
+![platform](https://img.shields.io/badge/platform-ios%20arm64-000000?style=for-the-badge)
+![host](https://img.shields.io/badge/host-shadowtrackerextra-C7192E?style=for-the-badge)
+![anti--cheat](https://img.shields.io/badge/anti--cheat-ace%20%C2%B7%20anogs-1f6feb?style=for-the-badge)
+![scope](https://img.shields.io/badge/scope-analysis--only-2ea043?style=for-the-badge)
+![no bypass](https://img.shields.io/badge/no-bypass-d29922?style=for-the-badge)
+
+</div>
+
+---
+
+reverse-engineering notes on tencent's ACE anti-cheat — the `anogs` / **AnoSDK**
+component, "TSS" internally — as it ships inside **pubg mobile on ios** (arm64, main
+image `ShadowTrackerExtra`). how it's built, the **custom bytecode VM** that actually
+runs the detection logic, the self-protection wrapped around it, and why the obvious
+ways people try to neutralize it get them **banned** or **crash the app** instead.
+
+analysis only, no bypass. every address below is from one build and is illustrative —
+anogs moves them every release, which is part of the point.
+
+> **who this is for.** you maintain or study a tencent title that ships ACE and you're
+> debugging false positives or launch crashes, or you're a researcher mapping mobile
+> anti-cheat. if you came for a byte to flip, the VM and self-protection sections are
+> where i explain why there isn't one that survives.
+
+## contents
+
+- [architecture at a glance](#architecture-at-a-glance)
+- [where it lives in pubg mobile](#where-it-lives-in-pubg-mobile)
+- [the export surface](#the-export-surface)
+- [how to read it](#how-to-read-it)
+- [the custom vm — where detection actually runs](#the-custom-vm--where-detection-actually-runs)
+- [the self-protection surface](#the-self-protection-surface)
+- [the report pipeline](#the-report-pipeline)
+- [the three traps that make "just patch it" fail](#the-three-traps-that-make-just-patch-it-fail)
+- [what "patching it right" even means](#what-patching-it-right-even-means)
+- [debugging false positives](#debugging-false-positives-the-legitimate-case)
+- [bottom line](#bottom-line)
+
+---
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+    subgraph proc["game process"]
+        hooks["your code / hooks"]
+        api["AnoSDK C API<br/>Init · Ioctl · GetReportData"]
+        vm["bytecode VM<br/>~205 opcodes<br/>server-pushed scripts"]
+        prims["native primitives<br/>region walk · vm_read<br/>dyld enum · checksum"]
+        report["report builder<br/>(TDM / COREREPORT)"]
+        prot["self-protection<br/>sfc · anti-debug · watchdog"]
+        hooks --> api
+        api --> vm
+        signals(["signals:<br/>env · jailbreak<br/>memory · debugger"]) --> vm
+        vm -->|calls by slot| prims
+        prims -->|builds verdict| report
+        vm --- prot
+    end
+    report -->|transport / HTTPS| server[("server<br/>ban decision lives here")]
+    prot -.->|on failure| kill["kill(getpid(), 9)"]
+
+    style vm fill:#C7192E,color:#fff
+    style server fill:#000,color:#fff
+    style kill fill:#000,color:#f66
+    style prot fill:#222,color:#fff
+```
+
+| Layer | Contents |
+|-------|----------|
+| **Exports** | `AnoSDKInit` / `AnoSDKInitEx`, `AnoSDKSetUserInfo[WithLicense]`, `AnoSDKOnRecvData` / `AnoSDKOnRecvSignature`, `AnoSDKGetReportData[2/3/4]`, `AnoSDKIoctl` / `AnoSDKIoctlOld`, `AnoSDKRegistInfoListener` |
+| **ObjC "TSS" layer** | `PluginTssSDKLifecycle` (hooks UIApplication lifecycle), `TssIosMainThreadDispatcher` (marshals cmds to main thread), `TssReachability` (network state) |
+| **Bytecode VM** | ~205-opcode interpreter + a cluster of handler cores; detection logic ships as server-pushed scripts |
+| **Native primitives** | region walk, `vm_read`, dyld image enumeration, `.text` checksum — the VM calls these by slot |
+| **Self-protection** | `sfc` self-file-check, `sfc_crash` crash-gate, anti-debug, self-kill watchdog |
+| **Transport** | ships reports off-device (its own HTTPS via NSURLSession, or the game's channel) |
+
+> **Reports are the product.** anogs collects device and environment signals, runs
+> server-pushed scripts over them in its VM, decides if something's off, and sends a
+> verdict up. Bans are almost always **server-side** off those reports, not a local
+> decision.
+
+---
+
+## where it lives in pubg mobile
+
+on ios, pubg mobile's main image is `ShadowTrackerExtra`, and anogs is one
+**self-contained binary** loaded next to it. everything in this note lives inside that
+single image — there is no separate runtime/companion library to chase:
+
+- the **C API** (`AnoSDK*` exports) and the ObjC "TSS" shim,
+- the **bytecode VM** and its native detection slots,
+- the **report builder** and its buckets,
+- the **self-protection** (`sfc` checksum, anti-debug, self-kill watchdog),
+- and the **transport** itself — this binary links `NSURLSession` / `NSURLConnection`
+  and raw BSD sockets and carries its own reports off-device.
+
+so when something misbehaves, the faulting frame is almost always in this one binary;
+you don't have to disentangle it from sibling modules. the host still decides, at
+`AnoSDKInit` / `AnoSDKInitEx` time, *how* reports leave the device (see
+[the report pipeline](#the-report-pipeline)) — whether anogs sends them itself or the
+game pulls and ships them — and that single init choice is why two builds of the same
+game can look completely different on the wire.
+
+---
+
+## the export surface
+
+the C API is small and stable across tencent titles — it's the cleanest anchor you
+have, because everything interesting is reached through it:
+
+```c
+AnoSDKInit / AnoSDKInitEx        // bring-up; InitEx picks the transport model
+AnoSDKSetUserInfo[WithLicense]   // bind account/licence to the session
+AnoSDKIoctl / AnoSDKIoctlOld     // the catch-all command channel (see below)
+AnoSDKOnRecvData                 // feed server->client control blobs back in
+AnoSDKOnRecvSignature            // hand it a server signature to verify
+AnoSDKGetReportData[2/3/4]       // PULL model: game collects the report blob
+AnoSDKDelReportData[3/4]         // release a pulled blob
+AnoSDKRegistInfoListener         // register a callback for async info/verdicts
+```
+
+`AnoSDKIoctl` is the interesting one: it is not a thin getter, it's a **command
+dispatcher** (a multi-thousand-instruction function) — almost every runtime request
+into anogs is an ioctl command id plus a payload, which keeps the public symbol
+surface tiny while the real behaviour hides behind an integer selector.
+
+`AnoSDKGetReportData2` hands back **(type, pointer) pairs** — it iterates report
+buckets through its own jump table and returns each as a typed blob (the internal log
+format string is literally `get2:%d, %p`). That's the pull side of the report model.
+
+The ObjC layer is thin glue: `PluginTssSDKLifecycle` installs itself on the
+`UIApplication` lifecycle (`didFinishLaunchingWithOptions`, background/foreground),
+`TssIosMainThreadDispatcher` bounces commands onto the main thread, and
+`TssReachability` tracks connectivity via `SCNetworkReachability`.
+
+---
+
+## How to read it
+
+Standard iOS RE applies, with three anogs-specific wrinkles.
+
+### 1. Strings are XOR-obfuscated
+
+Event names, probed path lists, detection labels — all encrypted. Break the table
+before the code makes sense. The decoder is a per-entry XOR with a rolling key and a
+checksum byte:
+
+```c
+// enc = encrypted table, i = entry offset
+uint8_t v   = enc[i];
+uint8_t len = enc[i + 1] ^ enc[i];
+for (int j = 0; j < len; j++) {
+    out[j] = enc[i + 2 + j] ^ v;
+    v = ((v + j) ^ 0x52) + 2;          // rolling key (constants vary per range)
+}
+// keep only entries where:  (enc[i] ^ enc[i+2+len]) == ~(0xFF ^ xor(out))
+```
+
+The log/format strings around the C++ scaffolding are often **plaintext**
+(`"init_info->size_:%d"`, `"get2:%d, %p"`, `"sfc"`, `"sfc_crash"`, `"ms_fc_start"`) —
+they hand you struct layouts, the self-check subsystem name, and the important handoff
+points for free.
+
+### 2. It hides its libc/objc calls behind a resolver
+
+Instead of calling `send` or `open` through the normal stub, anogs resolves function
+pointers through an internal hashed lookup table and calls them indirectly:
+
+```asm
+; not this:            ; but this:
+bl   _send             ldr   x8, [x9, #off]   ; hashed-table slot
+                       blr   x8               ; indirect -> real target
+```
+
+So a naive xref on `send` won't show anogs' own use, and inline-hooking a stub may
+not catch it. Determine whether the resolver hands back the **real target** or the
+**GOT slot** — that decides whether GOT-rebinding even reaches its calls.
+
+### 3. Control flow is flattened, and detection runs in a VM
+
+The init and watchdog paths are CFG-obfuscated. `AnoSDKInitEx` decompiles to a pure
+state machine — a `switch`-on-a-state-variable driven by magic constants like
+`-1821531802` / `369710731`, with no readable linear flow:
+
+```c
+v18 = -1821531802;
+for (;;) {
+    switch (v18) {                 // state, not a value
+        case -1821531802: ...; v18 = next_state; break;
+        case  369710731:  ...; v18 = next_state; break;
+        ...
+    }
+}
+```
+
+Hex-Rays there is close to useless — read raw asm, follow the calls and the terminal
+behaviour. And the detection primitives themselves don't live in ordinary functions at
+all: they run inside a **custom bytecode VM**, described next.
+
+---
+
+## the custom vm — where detection actually runs
+
+This is the core of anogs and the reason static patching doesn't get you anywhere. The
+detection logic is **not compiled arm64** you can read and flip — it's bytecode for an
+in-house interpreter, and the programs are pushed/updated from the server.
+
+### the interpreter
+
+One function is the dispatcher (≈0x20f0 bytes in this build). Its shape:
+
+```c
+int64 vm_step(vm_ctx *ctx /*x0*/, int opcode /*w1*/)
+{
+    unsigned idx = opcode - 0x301;        // opcodes are biased by 0x301 (769)
+    if (idx > 0xCC) goto default;         // exactly 205 opcodes: 0x301 .. 0x3CD
+    goto *jump_table[idx];                // compact 16-bit relative table
+    ...
+}
+```
+
+In asm the dispatch is the classic compact-jumptable pattern:
+
+```asm
+SUB   W8, W1, #0x301          ; opcode bias -> table index
+CMP   W8, #0xCC               ; 205 cases (0..0xCC)
+B.HI  default
+ADR   X9, jump_table          ; table of u16 offsets
+LDRH  W11, [X9, X8, LSL#1]
+ADD   X10, X10, X11, LSL#2    ; base + (offset<<2)
+BR    X10                     ; dispatch
+```
+
+So: **~205 opcodes, selector in `w1`, VM context in `x0`.** The default arm catches
+the gaps (unused ids in the 769–973 range), which means the opcode space is sparse and
+versioned — the server can enable ranges per build.
+
+### what an opcode actually does
+
+The handlers are not arithmetic — they're **native-call thunks**. Each reads operands
+from a decoded-instruction buffer hanging off the context and calls a native function
+pointer out of an API table, marshalling up to eight arguments:
+
+```c
+// ctx+8   -> decoded instruction (operands at +0x40, +0x48 .. +0x80)
+// ctx+0x58 -> host API table (double-dereferenced to a vtable of slots)
+void *api   = *(void**)((*(char**)(ctx+0x58)) + 8);
+fnptr  slot = *(fnptr*)(api + 0x40);      // opcode picks the slot (+0x18,+0x28,+0x38,+0x40,...)
+int64  r    = slot(op0, op1, op2, ... op7);   // operands marshalled into x0..x7
+ctx->acc    = r;                          // result stashed at [x29+var_48]
+```
+
+That is the whole trick the earlier "runtime function-pointer table; `LDR X8,[..]`;
+`BLR X8`" note was pointing at, now concrete: **an opcode = "call slot N of the native
+API table with these operands."** The detection primitives (memory read, region walk,
+checksum, dyld enumeration) are those slots. You can't enumerate the real behaviour by
+static xref, because the wiring from opcode → primitive is data in the API table, set
+up at runtime, and the *program* that chooses opcodes is a server-pushed script.
+
+### the VM body
+
+Around the dispatcher sits a cluster of very large handler cores (five functions of
+~0x8000–0x8900 bytes each, ~1 MB of code in total). Each has one big primary `switch`
+(86–116 cases) wrapped in **dozens of nested 4–5-case switches** — that is
+control-flow flattening layered on top of the opcode handlers, so even a single handler
+doesn't read linearly.
+
+```mermaid
+flowchart TD
+    script["server-pushed script<br/>(bytecode, via OnRecvData / ioctl)"] --> interp["vm_step dispatcher<br/>~205 opcodes, selector in w1"]
+    interp --> jt["compact u16 jump table"]
+    jt --> h1["opcode group A<br/>region walk + file scan"]
+    jt --> h2["opcode group B<br/>vm_read / .text checksum"]
+    jt --> h3["opcode group C<br/>dyld enum + dladdr identity"]
+    jt --> h4["opcode group D<br/>vm_remap protected pages"]
+    h1 --> api["native API table<br/>(ctx+0x58 -> vtable of slots)"]
+    h2 --> api
+    h3 --> api
+    h4 --> api
+    api --> report["verdict -> report builder"]
+
+    style interp fill:#C7192E,color:#fff
+    style api fill:#222,color:#fff
+    style report fill:#1f6feb,color:#fff
+```
+
+The practical consequence: there is **no single "detection function" to neutralize**.
+Detection is a script interpreted over a marshalling layer; the thing you'd want to
+patch is bytecode that isn't in the binary at rest, driven by an interpreter that is
+itself one of anogs' most heavily checksummed regions.
+
+---
+
+## the self-protection surface
+
+anogs' import table is an honest capability map — it tells you exactly what the VM's
+native slots can do. Grouped by what they're for:
+
+| capability | ios primitives it's built on | what it catches |
+|------------|------------------------------|-----------------|
+| **memory / region scan** | `mach_vm_region_recurse`, `vm_region[_recurse]_64`, `vm_read`, `mincore`, `proc_regionfilename`, `task_info(TASK_DYLD_INFO)` | injected code in anonymous exec regions, unbacked maps, modified pages, region/name mismatches |
+| **code integrity (`sfc`)** | `vm_read` over its own `.text`, `vm_copy`, `mach_vm_remap` / `vm_remap` | `.text` edits (inline hooks, NOP'd builders); remap is used to read pages even when reprotected |
+| **module enumeration** | `_dyld_get_image_name/header/vmaddr_slide`, `_dyld_image_count`, `dladdr`, `dlopen`/`dlsym` | injected dylibs, substituted/renamed images, symbols whose backing image is wrong |
+| **jailbreak / environment** | `opendir`/`readdir`, `stat`/`lstat`/`access`, `readlink`, `statfs`/`getmntinfo`, `getenv` | jb files/paths, suspicious mounts, `DYLD_*` env |
+| **anti-debug / device** | `sysctl` / `sysctlbyname`, `syscall`, `getppid`-style checks | `P_TRACED` (a debugger), device model / emulator tells |
+| **screen capture** | `UIScreenCapturedDidChangeNotification`, `CGBitmapContext*`, `UIGraphics*` | screen recording / screenshot of the game |
+| **persistence / identity** | `SecItemAdd/CopyMatching/Delete` (keychain, `kSecClassGenericPassword`) | a stable device/install id that survives reinstalls |
+| **transport** | `socket`/`connect`/`send`/`recv`/`select`/`poll`, `getaddrinfo`, `NSURLSession`, `NSURLConnection` | (not detection) carrying reports off-device |
+| **enforcement** | `kill` | the self-kill watchdog — `kill(getpid(), 9)` on integrity failure |
+
+Two of these wire straight back into the VM cluster in this build, which is how you
+know the table above isn't theoretical: the region-walk helper that calls both
+`mach_vm_region_recurse` **and** `proc_regionfilename` (an "is this region backed by the
+file it claims?" check), the `dladdr` identity checks, and the `mach_vm_remap`
+protected-page reader all sit in functions adjacent to the interpreter — i.e. they are
+the VM's native slots, not standalone routines. A separate aggregator pulls
+`task_info(TASK_DYLD_INFO)` for the whole-process injection picture, and the `sfc` /
+`sfc_crash` self-file-check has its own path that ends in the watchdog.
+
+---
+
+## The report pipeline
+
+```mermaid
+flowchart LR
+    collectors(["VM scripts<br/>env · jb · mem · dbg"]) --> builder["builder<br/>tdm_report / COREREPORT<br/>event 110100+"]
+    gate{{"config flag gate<br/>(server toggles report types)"}} -.-> builder
+    builder --> queue["queue / buckets"]
+    queue -->|push| transport["transport<br/>TLS / HTTPS (NSURLSession)"]
+    queue -->|pull| pull["AnoSDKGetReportData2<br/>game ships it"]
+    transport --> server[("server")]
+    pull --> server
+
+    style builder fill:#1f6feb,color:#fff
+    style server fill:#000,color:#fff
+```
+
+The builder is gated by a server config flag, and the wire body is serialized and
+usually TLS-encrypted by the time it leaves. Two consequences trip everyone up:
+
+1. By the time the report hits a raw socket `send`, it's already **TLS ciphertext** —
+   byte-matching the plaintext event name on the socket sees nothing.
+2. The report may leave over the SDK's own HTTPS client, over the game's transport,
+   or via a callback the game registered — depending on how the host initialized it.
+   `AnoSDKInitEx` may pass a **null sender**, meaning anogs sends it itself. There's
+   also the **pull model**: the game calls `AnoSDKGetReportData2` and ships the blob
+   over its own channel.
+
+---
+
+## The three traps that make "just patch it" fail
+
+This is the part to internalize.
+
+### Trap 1 — it checksums its own `__text` (`sfc`)
+
+anogs hashes its own code pages (the self-file-check subsystem, `sfc`). Write a single
+byte into its `.text` — an inline hook, a `MOV X0,#0; RET` on a report builder,
+anything — and the checksum changes. That mismatch is *itself* a reportable event, and
+it's computed by reading the pages with `vm_read` (and `vm_remap` to get at reprotected
+ones), so reprotecting or hiding the write doesn't help.
+
+```mermaid
+flowchart LR
+    you["you: NOP a handler<br/>MOV X0,#0 ; RET"] --> cs["anogs sfc: checksum(.text)<br/>!= expected"]
+    cs --> ev["tamper event queued"]
+    ev --> ban["flagged (server-side)"]
+
+    style you fill:#1f6feb,color:#fff
+    style ban fill:#C7192E,color:#fff
+```
+
+And the checksum is driven from the **VM**, not a fixed function you can cleanly
+neutralize — so "defeat the checksum" is its own detected anomaly.
+
+### Trap 2 — there's a self-kill watchdog (`sfc_crash`)
+
+One integrity path ends in:
+
+```c
+if (integrity_failed)
+    kill(getpid(), 9);     // SIGKILL - instant
+```
+
+A patch that trips integrity doesn't just get you banned later — it can hard-crash the
+process on launch or a few seconds in (the `sfc_crash` / `ms_fc_start` paths). If your
+"bypass" makes the app die early, you probably tripped **this**, not a bug in your hook.
+
+### Trap 3 — hiding your presence is often louder than presence
+
+People scrub the loaded-image list to hide an injected dylib:
+
+```
+_dyld_get_image_name()      task_info(TASK_DYLD_INFO)      proc_regionfilename()
+```
+
+anogs reads **all three**, plus `mach_vm_region_recurse`, and cross-checks them. Done
+carelessly, hiding creates anomalies that stand out **more** than the dylib would:
+
+- a duplicated system library in the list
+- an anonymous executable region with no backing file (`proc_regionfilename` empty)
+- an image count that disagrees with the region map
+
+A clumsy hide is a signal.
+
+---
+
+## What "patching it right" even means
+
+Mostly it means **not patching anogs itself**, and understanding that a lot of what
+looks like a fix is the thing that got you caught.
+
+| Instinct | Why it backfires | Saner posture |
+|----------|------------------|---------------|
+| NOP a handler in `.text` | trips `sfc` self-checksum | act outside code it checksums (your own import table, OS behavior) |
+| Force a detector to return "clean" | desyncs from the rest of the report; also it's a VM script, not a fixed branch | leave detectors **honest**; the server re-derives state and catches the mismatch |
+| Return empty on a control channel | SDK waits on that reply; silence == tamper | don't break channels the SDK expects a real answer on |
+| Block the network send | verdict often already left / is pull-modeled | assume the ban is **server-side**; local suppression changes nothing |
+| Patch the VM interpreter | it's one of the most-checksummed regions, and the real logic is server-pushed bytecode not in the binary | there's nothing stable to patch |
+
+When chasing a specific outgoing report to understand it: capture it at the
+**network layer on-device** (proxy the traffic) rather than guessing at encrypted
+bodies statically. One real request teaches you more than a week of reversing the
+serializer.
+
+---
+
+## Debugging false positives (the legitimate case)
+
+If you ship a game with ACE and users hit false bans or crashes:
+
+- Reproduce with a **symbolicated build** and read the crash log — the watchdog kill
+  (`kill`/`sfc_crash`) and the anti-debug (`sysctl`/`P_TRACED`) paths have recognizable
+  signatures.
+- The init / ioctl return codes distinguish anti-debug from integrity from environment
+  failures — map the code before you assume malice.
+- Confirm the faulting frame is actually inside the anogs binary before you blame
+  detection. A process-level crash (a UIKit/main-thread fault, an unrelated library)
+  is not an anogs verdict, and chasing it as one wastes days.
+
+---
+
+## Bottom line
+
+anogs is a **bytecode VM with aggressive self-protection**, wrapped in a small C API
+and an ObjC lifecycle shim. The detection logic is server-pushed scripts the VM runs
+over native primitives; the self-checks (`sfc`) read and hash the VM's own pages and a
+watchdog kills the process when they don't match. The interesting reversing is in the
+interpreter, the native-slot table and the report pipeline — not in finding a byte to
+flip, because flipping the byte is what the self-checks exist to catch, and the logic
+you'd want to change isn't in the binary at rest.
+
+Analyze it to understand it. If your goal is to defeat it in a live game, understand
+that this writeup deliberately stops at *how it works and why the easy attacks fail*,
+because that's the useful and defensible part.
+
+---
+
+<div align="center">
+
+**— shiedless**
+
+<sub>for research and defensive purposes. no keys, no offsets that map to a shipping
+title, no working bypass — by design. addresses are per-build and illustrative.</sub>
+
+</div>
+
+---
+
+prev: [ue4-ios-processevent-notes](https://github.com/shiedless/ue4-ios-processevent-notes) · all notes: [ios-ue4-re](https://github.com/shiedless/ios-ue4-re)
+
+```

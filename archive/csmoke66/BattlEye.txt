@@ -1,0 +1,2994 @@
+Project Path: arc_csmoke66_BattlEye_5bw2arme
+
+Source Tree:
+
+```txt
+arc_csmoke66_BattlEye_5bw2arme
+├── README.md
+└── arm
+    ├── CMakeLists.txt
+    ├── CMakePresets.json
+    ├── cmake
+    │   └── windows-arm64.cmake
+    ├── driver.c
+    ├── fetch-wdk.py
+    └── ntoskrnl_undoc.h
+
+```
+
+`README.md`:
+
+```md
+BattlEye – The Anti-Cheat Gold Standard
+
+```
+
+`arm/CMakeLists.txt`:
+
+```txt
+cmake_minimum_required(VERSION 3.21)
+project(hello_arm64_driver C)
+
+set(WDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/wdk" CACHE PATH "Directory with the WDK Include and Lib folders")
+set(WDK_VERSION "10.0.28000.0" CACHE STRING "WDK version folder name")
+set(WDK_INCLUDE "${WDK_ROOT}/Include/${WDK_VERSION}")
+set(WDK_LIB "${WDK_ROOT}/Lib/${WDK_VERSION}/km/ARM64")
+
+if(NOT EXISTS "${WDK_INCLUDE}/km/ntddk.h")
+  message(FATAL_ERROR "WDK not found in ${WDK_ROOT}. Run ./fetch-wdk.py first.")
+endif()
+
+# CMake's defaults add user-mode libraries, and /RTC1 in Debug builds.
+set(CMAKE_C_STANDARD_LIBRARIES "")
+set(CMAKE_C_FLAGS_DEBUG "/Od /Zi")
+
+add_executable(hello driver.c)
+set_target_properties(hello PROPERTIES
+  SUFFIX ".sys"
+  MSVC_RUNTIME_LIBRARY "")
+
+target_include_directories(hello SYSTEM PRIVATE
+  "${WDK_INCLUDE}/km"
+  "${WDK_INCLUDE}/km/crt"
+  "${WDK_INCLUDE}/shared")
+target_compile_definitions(hello PRIVATE
+  _ARM64_ ARM64 _WIN64 _WIN32_WINNT=0x0A00 WINVER=0x0A00 NTDDI_VERSION=0x0A000000)
+target_compile_options(hello PRIVATE /kernel /GS /W4)
+
+target_link_directories(hello PRIVATE "${WDK_LIB}")
+target_link_libraries(hello PRIVATE ntoskrnl.lib fltMgr.lib bufferoverflowfastfailk.lib)
+target_link_options(hello PRIVATE
+  /driver
+  /machine:arm64
+  /subsystem:native,10.00
+  /entry:GsDriverEntry
+  /nodefaultlib
+  /manifest:no
+  /incremental:no
+  /debug)
+
+```
+
+`arm/CMakePresets.json`:
+
+```json
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "arm64",
+      "displayName": "Windows ARM64 driver",
+      "generator": "Ninja Multi-Config",
+      "binaryDir": "${sourceDir}/build",
+      "toolchainFile": "${sourceDir}/cmake/windows-arm64.cmake",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug;RelWithDebInfo",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": true
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "debug",
+      "displayName": "Debug",
+      "configurePreset": "arm64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "release",
+      "displayName": "Release with symbols",
+      "configurePreset": "arm64",
+      "configuration": "RelWithDebInfo"
+    }
+  ]
+}
+
+```
+
+`arm/cmake/windows-arm64.cmake`:
+
+```cmake
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_PROCESSOR ARM64)
+
+set(CMAKE_C_COMPILER clang-cl)
+set(CMAKE_C_COMPILER_TARGET aarch64-pc-windows-msvc)
+set(CMAKE_LINKER lld-link)
+set(CMAKE_AR llvm-lib)
+set(CMAKE_MT llvm-mt)
+set(CMAKE_RC_COMPILER llvm-rc)
+
+# There is no user-mode CRT to link compiler checks against.
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+```
+
+`arm/driver.c`:
+
+```c
+#include <basetsd.h>
+#include <ntifs.h>
+#include <wchar.h>
+#include <wdm.h>
+#include <fltKernel.h>
+#include "ntoskrnl_undoc.h"
+
+/*
+ * Recovered source for arm.sys (ARM64).
+ * Scope: DriverEntry (fn_451650) and every function transitively referenced from it.
+ * Undocumented ntoskrnl declarations live in ntoskrnl_undoc.h.
+ */
+
+#define LATE_IMPORT(X) __typeof__(X) *X
+
+typedef struct _IMPORT_TABLE
+{
+    LATE_IMPORT(stricmp);
+    LATE_IMPORT(strnicmp);
+    LATE_IMPORT(wcsncmp);
+    LATE_IMPORT(wcslen);
+    LATE_IMPORT(wcsnicmp);
+    LATE_IMPORT(wcsncat);
+    LATE_IMPORT(wcsstr);
+    LATE_IMPORT(wcsicmp);
+    LATE_IMPORT(wcslwr);
+    LATE_IMPORT(RtlInitAnsiString);
+    LATE_IMPORT(RtlInitUnicodeString);
+    LATE_IMPORT(RtlAnsiStringToUnicodeString);
+    LATE_IMPORT(RtlUnicodeStringToAnsiString);
+    LATE_IMPORT(RtlFreeUnicodeString);
+    LATE_IMPORT(RtlFreeAnsiString);
+    LATE_IMPORT(RtlGetVersion);
+    LATE_IMPORT(KeInitializeEvent);
+    LATE_IMPORT(KeSetEvent);
+    LATE_IMPORT(KeInitializeMutex);
+    LATE_IMPORT(KeReleaseMutex);
+    LATE_IMPORT(KeWaitForSingleObject);
+    LATE_IMPORT(ExAllocatePoolWithTag);
+    LATE_IMPORT(ExAllocatePool);
+    LATE_IMPORT(ExFreePoolWithTag);
+    LATE_IMPORT(ProbeForRead);
+    LATE_IMPORT(ProbeForWrite);
+    LATE_IMPORT(PsCreateSystemThread);
+    LATE_IMPORT(PsTerminateSystemThread);
+    LATE_IMPORT(IofCompleteRequest);
+    LATE_IMPORT(IoCreateDevice);
+    LATE_IMPORT(IoCreateSymbolicLink);
+    LATE_IMPORT(IoDeleteDevice);
+    LATE_IMPORT(IoDeleteSymbolicLink);
+    LATE_IMPORT(IoGetCurrentProcess);
+    LATE_IMPORT(IoGetTopLevelIrp);
+    LATE_IMPORT(ObReferenceObjectByHandle);
+    LATE_IMPORT(ObfReferenceObject);
+    LATE_IMPORT(ObfDereferenceObject);
+    LATE_IMPORT(ObRegisterCallbacks);
+    LATE_IMPORT(ObUnRegisterCallbacks);
+    LATE_IMPORT(ZwOpenFile);
+    LATE_IMPORT(ZwQueryInformationFile);
+    LATE_IMPORT(ZwReadFile);
+    LATE_IMPORT(ZwClose);
+    LATE_IMPORT(MmIsAddressValid);
+    LATE_IMPORT(PsSetCreateProcessNotifyRoutineEx);
+    LATE_IMPORT(PsSetCreateThreadNotifyRoutine);
+    LATE_IMPORT(PsRemoveCreateThreadNotifyRoutine);
+    LATE_IMPORT(PsSetLoadImageNotifyRoutine);
+    LATE_IMPORT(PsRemoveLoadImageNotifyRoutine);
+    LATE_IMPORT(PsGetCurrentProcessId);
+    LATE_IMPORT(PsGetCurrentThreadId);
+    LATE_IMPORT(PsGetProcessId);
+    LATE_IMPORT(PsGetThreadId);
+    LATE_IMPORT(PsGetThreadProcessId);
+    LATE_IMPORT(ZwDeviceIoControlFile);
+    LATE_IMPORT(RtlRandomEx);
+    LATE_IMPORT(PsLookupProcessByProcessId);
+    LATE_IMPORT(PsLookupThreadByThreadId);
+    LATE_IMPORT(PsGetThreadProcess);
+    LATE_IMPORT(IoQueryFileDosDeviceName);
+    LATE_IMPORT(ObOpenObjectByPointer);
+    LATE_IMPORT(ObQueryNameString);
+    LATE_IMPORT(ZwOpenDirectoryObject);
+    LATE_IMPORT(PsGetProcessImageFileName);
+    LATE_IMPORT(PsGetProcessInheritedFromUniqueProcessId);
+    LATE_IMPORT(ZwQueryInformationThread);
+    LATE_IMPORT(ZwQuerySystemInformation);
+    LATE_IMPORT(PsAcquireProcessExitSynchronization);
+    LATE_IMPORT(PsReleaseProcessExitSynchronization);
+    LATE_IMPORT(ExfUnblockPushLock);
+    LATE_IMPORT(ExEnumHandleTable);
+    LATE_IMPORT(ZwQueryDirectoryObject);
+    LATE_IMPORT(ObOpenObjectByName);
+    LATE_IMPORT(CmUnRegisterCallback);
+    LATE_IMPORT(MmProbeAndLockPages);
+    LATE_IMPORT(MmUnlockPages);
+    LATE_IMPORT(IoAllocateMdl);
+    LATE_IMPORT(IoFreeMdl);
+    LATE_IMPORT(ObReferenceObjectByName);
+    LATE_IMPORT(ZwOpenSection);
+    LATE_IMPORT(KeStackAttachProcess);
+    LATE_IMPORT(KeUnstackDetachProcess);
+    LATE_IMPORT(PsGetProcessPeb);
+    LATE_IMPORT(RtlWalkFrameChain);
+    LATE_IMPORT(KeInitializeApc);
+    LATE_IMPORT(KeInsertQueueApc);
+    LATE_IMPORT(ZwTerminateProcess);
+    LATE_IMPORT(MmUnmapViewOfSection);
+    LATE_IMPORT(PsSuspendProcess);
+    LATE_IMPORT(PsResumeProcess);
+    LATE_IMPORT(ZwCreateSection);
+    LATE_IMPORT(ZwMapViewOfSection);
+    LATE_IMPORT(ZwUnmapViewOfSection);
+    LATE_IMPORT(IoThreadToProcess);
+    LATE_IMPORT(ZwAllocateVirtualMemory);
+    LATE_IMPORT(ZwFreeVirtualMemory);
+    LATE_IMPORT(PsGetContextThread);
+    LATE_IMPORT(MmCopyVirtualMemory);
+    LATE_IMPORT(ZwOpenThread);
+    LATE_IMPORT(MmMapIoSpace);
+    LATE_IMPORT(MmUnmapIoSpace);
+    LATE_IMPORT(MmGetPhysicalAddress);
+    LATE_IMPORT(KeDelayExecutionThread);
+    LATE_IMPORT(RtlCompareUnicodeString);
+    LATE_IMPORT(PsGetProcessSessionId);
+    LATE_IMPORT(ZwTraceControl);
+    LATE_IMPORT(RtlImageNtHeader);
+    LATE_IMPORT(IoFileObjectType);
+    LATE_IMPORT(PsProcessType);
+    LATE_IMPORT(PsThreadType);
+    LATE_IMPORT(PsInitialSystemProcess);
+    LATE_IMPORT(IoDriverObjectType);
+    LATE_IMPORT(NtBuildNumber);
+    LATE_IMPORT(FltRegisterFilter);
+    LATE_IMPORT(FltUnregisterFilter);
+    LATE_IMPORT(FltStartFiltering);
+    LATE_IMPORT(FltGetFileNameInformation);
+    LATE_IMPORT(FltReleaseFileNameInformation);
+    LATE_IMPORT(FltReadFile);
+    LATE_IMPORT(FltQueryInformationFile);
+    LATE_IMPORT(FltGetRequestorProcess);
+} IMPORT_TABLE;
+
+static IMPORT_TABLE import_table;
+static KMUTEX mutex;
+static WCHAR device_name[256];
+
+/* ------------------------------------------------------------------------- */
+/* Types and globals recovered from the driver's .data / stack layout.        */
+/* ------------------------------------------------------------------------- */
+
+#define POOL_TAG ((ULONG)0x4542) /* pool tag "BE" */
+
+/* IRP_MJ_READ request codes (selected by the read length). */
+#define REQUEST_TARGET_ID 4
+#define REQUEST_STATUS 69
+#define REQUEST_DRAIN_LOG 520
+#define REQUEST_IMAGE_STATE 530
+#define REQUEST_SYSTEM_INFO 1020
+
+#define READ_BUFFER_SIZE 1040
+#define DIRECT_IO_THRESHOLD 0x401
+#define MAX_DECODED_LENGTH 522
+#define MAX_LOG_TRANSFER 518
+
+typedef struct _DRIVER_MODULE_ENTRY
+{
+    USHORT OffsetToFileName;
+    CHAR FullPathName[256];            /* 0x002 */
+    WCHAR DosName[256];                /* 0x102 */
+    WCHAR DriverName[256];             /* 0x304 */
+    ULONG_PTR Base;                    /* 0x508 */
+    ULONG ImageSize;                   /* 0x510 */
+    ULONG EntryPointRva;               /* 0x514 */
+    ULONG TimeDateStamp;               /* 0x518 */
+    ULONG CertTableSize;               /* 0x51C */
+    UCHAR FromDriverObject;            /* 0x520 */
+    struct _DRIVER_MODULE_ENTRY *Next; /* 0x528 */
+} DRIVER_MODULE_ENTRY;
+
+typedef struct _PROCESS_IMAGE_ENTRY
+{
+    ULONG_PTR ImageBase;
+    ULONG ImageSize;
+    WCHAR ImageName[256];
+    PVOID ReferencedObject;
+    ULONG State;
+    struct _PROCESS_IMAGE_ENTRY *Next;
+} PROCESS_IMAGE_ENTRY;
+
+typedef struct _FILTER_FILE_ENTRY
+{
+    WCHAR FileName[256];
+    WCHAR DosName[257];
+    PVOID Instance;
+    PFILE_OBJECT FileObject;
+    ULONG State;
+    PKEVENT Event;
+    struct _FILTER_FILE_ENTRY *Next;
+} FILTER_FILE_ENTRY;
+
+typedef struct _ENCODED_ENTRY
+{
+    PVOID Data;
+    ULONG Size;
+    struct _ENCODED_ENTRY *Next;
+} ENCODED_ENTRY;
+
+static PDRIVER_OBJECT g_DriverObject;        /* 0x1404633B8 */
+static KEVENT g_ShutdownEvent;               /* 0x140463530 */
+static PETHREAD g_MonitorThread;             /* 0x1404631D8 */
+static PFLT_FILTER g_Filter;                 /* 0x1404636B0 */
+static PVOID g_ObCallbackHandle;             /* 0x140463518 */
+static PDRIVER_DISPATCH g_OldCreateDispatch; /* 0x140463330 */
+static BOOLEAN g_DeviceOpened;               /* 0x14046304C */
+static BOOLEAN g_TargetLoadedImage;          /* 0x1404631BC */
+static BOOLEAN g_TargetSuspended;            /* 0x1404631BD */
+static BOOLEAN g_PendingAddressValid;        /* 0x14046304E */
+static ULONG_PTR g_PendingAddress;           /* 0x140463528 */
+static PEPROCESS g_TargetProcess;            /* 0x1404635B8 */
+static HANDLE g_TargetProcessId;             /* 0x1404633E8 */
+static LONG g_ProcessState = -1;             /* 0x140459014 */
+static ULONG_PTR g_ExpectedParentId;         /* 0x140463278 */
+static PEPROCESS g_CurrentParentProcess;     /* 0x140463CA0 */
+static ULONG_PTR g_CreatingProcessId;        /* 0x140463660 */
+static ULONG_PTR g_CreatingThreadId;         /* 0x140463668 */
+static ULONG_PTR g_TrackedPidA;              /* 0x140463418 */
+static ULONG_PTR g_TrackedPidB;              /* 0x140463040 */
+static ULONG_PTR g_TrackedPidC;              /* 0x1404634E0 */
+static ULONG_PTR g_TrackedPidD;              /* 0x1404636C0 */
+static CHAR g_TargetImageName[33];           /* 0x140463680 */
+static DRIVER_MODULE_ENTRY *g_ModuleHead;    /* 0x140463548 */
+static DRIVER_MODULE_ENTRY *g_ModuleTail;    /* 0x140463580 */
+static DRIVER_MODULE_ENTRY *g_ModuleHead2;   /* 0x1404631F0 */
+static DRIVER_MODULE_ENTRY *g_ModuleTail2;   /* 0x1404631E0 */
+static PROCESS_IMAGE_ENTRY *g_ImageHead;     /* 0x140463050 */
+static PROCESS_IMAGE_ENTRY *g_ImageTail;     /* 0x140463270 */
+static FILTER_FILE_ENTRY *g_FileListHead;    /* 0x1404635C0 */
+static ENCODED_ENTRY *g_EncodedHead;         /* 0x140463C98 */
+static ENCODED_ENTRY *g_EncodedTail;         /* 0x1404636F8 */
+static ENCODED_ENTRY *g_EncodedHead2;        /* 0x140463328 */
+static ENCODED_ENTRY *g_EncodedHead3;        /* 0x140463738 */
+static ENCODED_ENTRY *g_EncodedHead4;        /* 0x140463430 */
+static ENCODED_ENTRY *g_EncodedHead5;        /* 0x140463670 */
+static PVOID g_ThreadPool;                   /* 0x140463088 */
+static USHORT g_AltLength;                   /* 0x140463218 */
+static USHORT g_AltMaxLength;                /* 0x14046321A */
+static BOOLEAN g_ObjectCallbackFlag;         /* 0x14046304D */
+static BOOLEAN g_ExpectedValid;              /* 0x14046304F */
+static ULONG g_FileSize;                     /* 0x140463CB0 */
+static BOOLEAN g_DispatchLogged;             /* 0x140463CAC */
+static UCHAR g_ThreadFlag = 1;               /* 0x140459010 */
+static ULONG g_ScanCounter;                  /* 0x140463CA8 */
+static ULONG_PTR g_RecentThreadIds[10];      /* 0x140463610 */
+static RTL_OSVERSIONINFOEXW g_OsVersion;     /* 0x1404630A0 */
+
+/* Forward declarations. */
+NTSTATUS DriverEntry(PDRIVER_OBJECT driver_object, PUNICODE_STRING registry_path);
+static VOID PruneTargetLists(VOID);
+static VOID LogDispatchRecord(PDRIVER_OBJECT DriverObject, ULONG Index);
+static VOID LogThreadRecord(ULONG_PTR StartAddress, LONGLONG CreateTime, LONGLONG ProcessCreateTime, USHORT Remaining);
+static VOID AddModuleFromSystemInfo(RTL_PROCESS_MODULE_INFORMATION *Module, PUNICODE_STRING DosName,
+                                    PUNICODE_STRING ImagePathName);
+static NTSTATUS EnumerateLoadedModules(VOID);
+static VOID ScanDriverObjects(VOID);
+static NTSTATUS StartMonitorThread(VOID);
+static NTSTATUS IrpCreate(PDEVICE_OBJECT DeviceObject, PIRP Irp);
+static NTSTATUS IrpClose(PDEVICE_OBJECT DeviceObject, PIRP Irp);
+static NTSTATUS IrpRead(PDEVICE_OBJECT DeviceObject, PIRP Irp);
+static NTSTATUS IrpWrite(PDEVICE_OBJECT DeviceObject, PIRP Irp);
+static VOID DriverUnload(PDRIVER_OBJECT DriverObject);
+static VOID LoadImageNotify(PUNICODE_STRING FullImageName, HANDLE ProcessId, PIMAGE_INFO ImageInfo);
+static VOID ThreadNotify(HANDLE ProcessId, HANDLE ThreadId, BOOLEAN Create);
+static VOID ProcessNotify(PEPROCESS Process, HANDLE ProcessId, PPS_CREATE_NOTIFY_INFO CreateInfo);
+static FLT_PREOP_CALLBACK_STATUS PreOperation(PFLT_CALLBACK_DATA Data, PCFLT_RELATED_OBJECTS FltObjects,
+                                              PVOID *CompletionContext);
+static NTSTATUS FilterUnloadCallback(ULONG Flags);
+static VOID MonitorThread(PVOID Context);
+static NTSTATUS RegisterObjectCallbacks(VOID);
+static VOID UnregisterObjectCallbacks(VOID);
+static PVOID AddEncodedEntry(PVOID Data, ULONG Length);
+static DRIVER_MODULE_ENTRY *FindModuleEntryByAddress(ULONG_PTR Address);
+static DRIVER_MODULE_ENTRY *FindModuleEntryByName(PDRIVER_OBJECT DriverObject, BOOLEAN UseNames,
+                                                  PUNICODE_STRING ImageName);
+
+/* Transitive helpers referenced by the recovered functions below. */
+static NTSTATUS ProbeTargetProcess(VOID);
+static VOID VerifyDispatchTable(VOID);
+static VOID ScanSystemThreads(VOID);
+static NTSTATUS HandleReadRequest(PIRP Irp, ULONG Length);
+static VOID HandleWriteRequest(PIRP Irp, ULONG Length);
+static VOID DecodeWriteRequest(PIRP Irp, ULONG Length);
+static OB_PREOP_CALLBACK_STATUS ObjectPreOperationCallback(PVOID RegistrationContext,
+                                                           POB_PRE_OPERATION_INFORMATION OperationInformation);
+
+/* ------------------------------------------------------------------------- */
+/* Small helpers                                                             */
+/* ------------------------------------------------------------------------- */
+
+static BOOLEAN ImageEntryHasMz(PROCESS_IMAGE_ENTRY *Entry)
+{
+    return *(PUSHORT)Entry->ImageBase == IMAGE_DOS_SIGNATURE;
+}
+
+static PVOID ResolveNtRoutine(PCWSTR Name)
+{
+    UNICODE_STRING name;
+    RtlInitUnicodeString(&name, Name);
+    return MmGetSystemRoutineAddress(&name);
+}
+
+static VOID CopyWideTail(WCHAR *Dst, UNICODE_STRING *Src)
+{
+    ULONG offset = 0;
+    ULONG bytes;
+    if (Src->Length > 512)
+    {
+        offset = (Src->Length >> 1) - 256;
+        bytes = 512;
+    }
+    else
+    {
+        bytes = Src->Length;
+    }
+    memmove(Dst, Src->Buffer + offset, bytes);
+    Dst[bytes >> 1] = 0;
+}
+
+static VOID InsertModuleEntry(DRIVER_MODULE_ENTRY *Entry)
+{
+    Entry->Next = NULL;
+    if (g_ModuleHead2)
+        g_ModuleTail2->Next = Entry;
+    else
+        g_ModuleHead2 = Entry;
+    g_ModuleTail2 = Entry;
+    if (g_ModuleHead)
+        g_ModuleTail->Next = Entry;
+    else
+        g_ModuleHead = Entry;
+    g_ModuleTail = Entry;
+}
+
+static VOID ReadPeFields(DRIVER_MODULE_ENTRY *Entry)
+{
+    PIMAGE_NT_HEADERS64 nt;
+    if (!Entry->Base || !import_table.MmIsAddressValid((PVOID)Entry->Base))
+        return;
+    nt = (PIMAGE_NT_HEADERS64)(Entry->Base + ((PIMAGE_DOS_HEADER)Entry->Base)->e_lfanew);
+    Entry->EntryPointRva = nt->OptionalHeader.AddressOfEntryPoint;
+    Entry->TimeDateStamp = nt->FileHeader.TimeDateStamp;
+    Entry->CertTableSize = *(ULONG *)((PUCHAR)nt + 172);
+}
+
+/* 0x140451618 */
+static DRIVER_MODULE_ENTRY *FindModuleEntryByAddress(ULONG_PTR Address)
+{
+    DRIVER_MODULE_ENTRY *e;
+    for (e = g_ModuleHead; e; e = e->Next)
+    {
+        if (e->Base <= Address && Address < e->Base + e->ImageSize)
+            return e;
+    }
+    return NULL;
+}
+
+/* 0x1404514D8 */
+static DRIVER_MODULE_ENTRY *FindModuleEntryByName(PDRIVER_OBJECT DriverObject, BOOLEAN UseNames,
+                                                  PUNICODE_STRING ImageName)
+{
+    DRIVER_MODULE_ENTRY *e;
+    PLDR_DATA_TABLE_ENTRY ldr;
+    ULONG nameLen;
+    ULONG baseLen;
+
+    if (!g_ModuleHead)
+        return NULL;
+    for (e = g_ModuleHead; e; e = e->Next)
+    {
+        if (UseNames)
+        {
+            ldr = (PLDR_DATA_TABLE_ENTRY)DriverObject->DriverSection;
+            nameLen = (ULONG)import_table.wcslen(e->DosName);
+            baseLen = ldr->BaseDllName.Length >> 1;
+            if (nameLen == (ImageName->Length >> 1) &&
+                !import_table.wcsnicmp(e->DosName + (nameLen - baseLen), ldr->BaseDllName.Buffer, baseLen) &&
+                !import_table.wcsnicmp(e->DosName, ImageName->Buffer, ImageName->Length >> 1))
+            {
+                e->EntryPointRva = (ULONG)((ULONG_PTR)DriverObject->DriverInit - (ULONG_PTR)DriverObject->DriverStart);
+                return e;
+            }
+        }
+        else if (e->Base == (ULONG_PTR)DriverObject->DriverStart)
+        {
+            ULONG_PTR init = (ULONG_PTR)DriverObject->DriverInit;
+            if (e->Base <= init && init < e->Base + e->ImageSize)
+                return e;
+        }
+    }
+    return NULL;
+}
+
+/* 0x14044D5D0 */
+static VOID UnregisterObjectCallbacks(VOID)
+{
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    if (g_ObCallbackHandle)
+    {
+        import_table.ObUnRegisterCallbacks(g_ObCallbackHandle);
+        g_ObCallbackHandle = NULL;
+    }
+    import_table.KeReleaseMutex(&mutex, FALSE);
+}
+
+/* 0x1404678B0 */
+static NTSTATUS RegisterObjectCallbacks(VOID)
+{
+    OB_CALLBACK_REGISTRATION registration;
+    OB_OPERATION_REGISTRATION operations[2];
+    UNICODE_STRING altitude;
+    NTSTATUS status;
+
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+
+    RtlInitUnicodeString(&altitude, L"363220");
+    if (g_AltLength)
+    {
+        /* The original widens the built altitude when the driver name supplies it. */
+        altitude.Length = g_AltLength;
+        altitude.MaximumLength = g_AltMaxLength;
+    }
+
+    memset(&registration, 0, sizeof(registration));
+    registration.Version = OB_FLT_REGISTRATION_VERSION;
+    registration.OperationRegistrationCount = 2;
+    registration.Altitude = altitude;
+    registration.RegistrationContext = NULL;
+    registration.OperationRegistration = operations;
+
+    memset(operations, 0, sizeof(operations));
+    operations[0].ObjectType = (POBJECT_TYPE *)import_table.PsProcessType;
+    operations[0].Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
+    operations[0].PreOperation = ObjectPreOperationCallback;
+    operations[0].PostOperation = NULL;
+    operations[1].ObjectType = (POBJECT_TYPE *)import_table.PsThreadType;
+    operations[1].Operations = OB_OPERATION_HANDLE_CREATE | OB_OPERATION_HANDLE_DUPLICATE;
+    operations[1].PreOperation = ObjectPreOperationCallback;
+    operations[1].PostOperation = NULL;
+
+    status = import_table.ObRegisterCallbacks(&registration, &g_ObCallbackHandle);
+    import_table.KeReleaseMutex(&mutex, FALSE);
+    return status;
+}
+
+/* 0x140467C38 - append an obfuscated record to the shared log list. */
+static PVOID AddEncodedEntry(PVOID Data, ULONG Length)
+{
+    ENCODED_ENTRY *entry;
+    ULONG seed;
+    ULONG state;
+    ULONG i;
+
+    entry = (ENCODED_ENTRY *)import_table.ExAllocatePoolWithTag(NonPagedPool, sizeof(ENCODED_ENTRY), POOL_TAG);
+    if (!entry)
+        return NULL;
+    entry->Size = Length + 1;
+    entry->Data = import_table.ExAllocatePoolWithTag(NonPagedPool, Length + 1, POOL_TAG);
+    if (!entry->Data)
+    {
+        import_table.ExFreePoolWithTag(entry, 0);
+        return NULL;
+    }
+
+    /* RtlRandomEx is seeded from KUSER_SHARED_DATA.TickCount (the binary reads
+     * the qword at 0xFFFFF78000000320). */
+    seed = *(volatile ULONG *)(0xFFFFF78000000320ULL);
+    state = import_table.RtlRandomEx(&seed);
+    ((PUCHAR)entry->Data)[0] = (UCHAR)state;
+    for (i = 0; i < Length; ++i)
+    {
+        UCHAR mixed = ((PUCHAR)Data)[i] ^ (UCHAR)(i ^ state);
+        ((PUCHAR)entry->Data)[i + 1] = mixed ^ 0xA5;
+        if (i + 1 < Length)
+            state = mixed ^ 0x5A;
+    }
+
+    entry->Next = NULL;
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    if (g_EncodedHead)
+        g_EncodedTail->Next = entry;
+    else
+        g_EncodedHead = entry;
+    g_EncodedTail = entry;
+    import_table.KeReleaseMutex(&mutex, FALSE);
+    return entry;
+}
+
+/* 0x140467000 - filter unload callback that always succeeds. */
+static NTSTATUS FilterUnloadCallback(ULONG Flags)
+{
+    UNREFERENCED_PARAMETER(Flags);
+    return STATUS_SUCCESS;
+}
+
+/* 0x1404672F0 - system-thread loop. */
+static VOID MonitorThread(PVOID Context)
+{
+    LARGE_INTEGER timeout;
+    NTSTATUS waitStatus;
+
+    UNREFERENCED_PARAMETER(Context);
+    timeout.QuadPart = -1000000LL; /* 100 ms */
+    do
+    {
+        ProbeTargetProcess();
+        VerifyDispatchTable();
+        ScanSystemThreads();
+        waitStatus = import_table.KeWaitForSingleObject(&g_ShutdownEvent, Executive, KernelMode, FALSE, &timeout);
+    } while (waitStatus);
+
+    if (g_ThreadPool)
+        import_table.ExFreePoolWithTag(g_ThreadPool, 0);
+    import_table.PsTerminateSystemThread(STATUS_SUCCESS);
+}
+
+/* 0x14046722C */
+static NTSTATUS IrpCreate(PDEVICE_OBJECT DeviceObject, PIRP Irp)
+{
+    UNREFERENCED_PARAMETER(DeviceObject);
+    g_DeviceOpened = TRUE;
+    Irp->IoStatus.Status = STATUS_SUCCESS;
+    Irp->IoStatus.Information = 0;
+    import_table.IofCompleteRequest(Irp, IO_NO_INCREMENT);
+    return STATUS_SUCCESS;
+}
+
+/* 0x140467510 */
+static NTSTATUS IrpClose(PDEVICE_OBJECT DeviceObject, PIRP Irp)
+{
+    FILTER_FILE_ENTRY *entry;
+    UNREFERENCED_PARAMETER(DeviceObject);
+
+    g_DeviceOpened = FALSE;
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    for (entry = g_FileListHead; entry; entry = entry->Next)
+    {
+        if (entry->State <= 1)
+            import_table.KeSetEvent(entry->Event, 0, 0);
+    }
+    import_table.KeReleaseMutex(&mutex, FALSE);
+
+    Irp->IoStatus.Status = STATUS_SUCCESS;
+    Irp->IoStatus.Information = 0;
+    import_table.IofCompleteRequest(Irp, IO_NO_INCREMENT);
+    return STATUS_SUCCESS;
+}
+
+/* 0x1404673B8 */
+static NTSTATUS IrpRead(PDEVICE_OBJECT DeviceObject, PIRP Irp)
+{
+    PIO_STACK_LOCATION stack;
+    ULONG length;
+
+    UNREFERENCED_PARAMETER(DeviceObject);
+    stack = IoGetCurrentIrpStackLocation(Irp);
+    length = stack->Parameters.Read.Length;
+    if (length)
+    {
+        import_table.KeWaitForSingleObject(&mutex, UserRequest, KernelMode, FALSE, NULL);
+        HandleReadRequest(Irp, length);
+        import_table.KeReleaseMutex(&mutex, FALSE);
+    }
+    Irp->IoStatus.Status = STATUS_SUCCESS;
+    import_table.IofCompleteRequest(Irp, IO_NO_INCREMENT);
+    return STATUS_SUCCESS;
+}
+
+/* 0x140467458 */
+static NTSTATUS IrpWrite(PDEVICE_OBJECT DeviceObject, PIRP Irp)
+{
+    PIO_STACK_LOCATION stack;
+    ULONG length;
+
+    UNREFERENCED_PARAMETER(DeviceObject);
+    stack = IoGetCurrentIrpStackLocation(Irp);
+    length = stack->Parameters.Write.Length;
+    if (length)
+    {
+        import_table.KeWaitForSingleObject(&mutex, UserRequest, KernelMode, FALSE, NULL);
+        HandleWriteRequest(Irp, length);
+        import_table.KeReleaseMutex(&mutex, FALSE);
+    }
+    Irp->IoStatus.Status = STATUS_SUCCESS;
+    import_table.IofCompleteRequest(Irp, IO_NO_INCREMENT);
+    return STATUS_SUCCESS;
+}
+
+/* 0x140468064 */
+static VOID DriverUnload(PDRIVER_OBJECT DriverObject)
+{
+    UNICODE_STRING symlink;
+    HANDLE processHandle;
+    FILTER_FILE_ENTRY *file;
+    PROCESS_IMAGE_ENTRY *image;
+    DRIVER_MODULE_ENTRY *mod;
+    ENCODED_ENTRY **lists[5];
+    ULONG i;
+
+    RtlInitUnicodeString(&symlink, L"\\DosDevices\\BattlEye");
+    if (g_AltLength)
+    {
+        symlink.Length = g_AltLength;
+        symlink.MaximumLength = g_AltMaxLength;
+    }
+
+    if (g_MonitorThread)
+    {
+        import_table.KeSetEvent(&g_ShutdownEvent, 0, 0);
+        import_table.KeWaitForSingleObject(g_MonitorThread, Executive, KernelMode, FALSE, NULL);
+        import_table.ObfDereferenceObject(g_MonitorThread);
+    }
+    import_table.PsSetCreateProcessNotifyRoutineEx(ProcessNotify, TRUE);
+
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    if (g_TargetProcess)
+    {
+        if (NT_SUCCESS(import_table.ObOpenObjectByPointer(g_TargetProcess, OBJ_KERNEL_HANDLE, NULL, 0,
+                                                          (POBJECT_TYPE) * (PVOID *)import_table.PsProcessType,
+                                                          KernelMode, &processHandle)))
+        {
+            import_table.ZwTerminateProcess(processHandle, 0);
+            import_table.ZwClose(processHandle);
+        }
+        g_TargetProcess = NULL;
+        g_TargetProcessId = NULL;
+    }
+    import_table.KeReleaseMutex(&mutex, FALSE);
+
+    import_table.FltUnregisterFilter(g_Filter);
+    import_table.PsRemoveCreateThreadNotifyRoutine(ThreadNotify);
+    import_table.PsRemoveLoadImageNotifyRoutine(LoadImageNotify);
+
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+
+    for (file = g_FileListHead; file;)
+    {
+        FILTER_FILE_ENTRY *next = file->Next;
+        if (file->State <= 1)
+            import_table.KeSetEvent(file->Event, 0, 0);
+        import_table.ExFreePoolWithTag(file->Event, 0);
+        import_table.ExFreePoolWithTag(file, 0);
+        file = next;
+    }
+    g_FileListHead = NULL;
+
+    for (image = g_ImageHead; image;)
+    {
+        PROCESS_IMAGE_ENTRY *next = image->Next;
+        if (image->State)
+            import_table.ObfDereferenceObject(image->ReferencedObject);
+        import_table.ExFreePoolWithTag(image, 0);
+        image = next;
+    }
+    g_ImageHead = NULL;
+
+    for (mod = g_ModuleHead; mod;)
+    {
+        DRIVER_MODULE_ENTRY *next = mod->Next;
+        import_table.ExFreePoolWithTag(mod, 0);
+        mod = next;
+        g_ModuleHead = next;
+    }
+
+    lists[0] = &g_EncodedHead;
+    lists[1] = &g_EncodedHead2;
+    lists[2] = &g_EncodedHead3;
+    lists[3] = &g_EncodedHead4;
+    lists[4] = &g_EncodedHead5;
+    for (i = 0; i < 5; ++i)
+    {
+        ENCODED_ENTRY *entry = *lists[i];
+        while (entry)
+        {
+            ENCODED_ENTRY *next = entry->Next;
+            import_table.ExFreePoolWithTag(entry->Data, 0);
+            import_table.ExFreePoolWithTag(entry, 0);
+            entry = next;
+        }
+        *lists[i] = NULL;
+    }
+
+    import_table.KeReleaseMutex(&mutex, FALSE);
+    UnregisterObjectCallbacks();
+    import_table.IoDeleteSymbolicLink(&symlink);
+    import_table.IoDeleteDevice(DriverObject->DeviceObject);
+}
+
+/* 0x14044E230 */
+static VOID LoadImageNotify(PUNICODE_STRING FullImageName, HANDLE ProcessId, PIMAGE_INFO ImageInfo)
+{
+    if (ProcessId)
+    {
+        PROCESS_IMAGE_ENTRY *entry;
+        UCHAR *extended;
+
+        if (ProcessId != g_TargetProcessId || !g_TargetProcess)
+            return;
+
+        import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+        for (entry = g_ImageHead; entry; entry = entry->Next)
+        {
+            if ((ULONG)import_table.wcslen(entry->ImageName) == (FullImageName->Length >> 1) &&
+                !import_table.wcsncmp(entry->ImageName, FullImageName->Buffer, FullImageName->Length >> 1) &&
+                !ImageEntryHasMz(entry))
+            {
+                break;
+            }
+        }
+        if (!entry)
+        {
+            entry = (PROCESS_IMAGE_ENTRY *)import_table.ExAllocatePoolWithTag(NonPagedPool, sizeof(PROCESS_IMAGE_ENTRY),
+                                                                              POOL_TAG);
+            if (!entry)
+            {
+                import_table.KeReleaseMutex(&mutex, FALSE);
+                return;
+            }
+            memset(entry, 0, sizeof(*entry));
+            if (g_ImageHead)
+                g_ImageTail->Next = entry;
+            else
+                g_ImageHead = entry;
+            g_ImageTail = entry;
+
+            {
+                ULONG length = FullImageName->Length;
+                ULONG offset = 0;
+                ULONG bytes;
+                if (length > 512)
+                {
+                    offset = (length >> 1) - 256;
+                    bytes = 512;
+                }
+                else
+                {
+                    bytes = length;
+                }
+                memmove(entry->ImageName, FullImageName->Buffer + offset, bytes);
+                entry->ImageName[bytes >> 1] = 0;
+            }
+        }
+
+        entry->ImageBase = (ULONG_PTR)ImageInfo->ImageBase;
+        {
+            ULONG referenced = entry->State;
+            entry->ImageSize = (ULONG)ImageInfo->ImageSize;
+            if (!referenced && g_TargetLoadedImage)
+            {
+                extended = (UCHAR *)ImageInfo + sizeof(IMAGE_INFO);
+                g_TargetLoadedImage = FALSE;
+                entry->State = 1;
+                entry->ReferencedObject = *(PVOID *)extended;
+                import_table.ObfReferenceObject(entry->ReferencedObject);
+            }
+        }
+        if (g_PendingAddressValid)
+        {
+            ULONG_PTR base = (ULONG_PTR)ImageInfo->ImageBase;
+            if (g_PendingAddress >= base && g_PendingAddress < base + ImageInfo->ImageSize)
+            {
+                g_PendingAddressValid = FALSE;
+                g_PendingAddress = 0;
+            }
+        }
+        import_table.KeReleaseMutex(&mutex, FALSE);
+    }
+    else
+    {
+        PUNICODE_STRING dosName = NULL;
+        DRIVER_MODULE_ENTRY *mod;
+
+        if (!NT_SUCCESS(import_table.IoQueryFileDosDeviceName(*(PFILE_OBJECT *)((PUCHAR)ImageInfo + sizeof(IMAGE_INFO)),
+                                                              (POBJECT_NAME_INFORMATION *)&dosName)))
+            return;
+
+        mod = (DRIVER_MODULE_ENTRY *)import_table.ExAllocatePoolWithTag(NonPagedPool, sizeof(DRIVER_MODULE_ENTRY),
+                                                                        POOL_TAG);
+        if (mod)
+        {
+            memset(mod, 0, sizeof(*mod));
+            CopyWideTail(mod->DosName, dosName);
+            mod->ImageSize = (ULONG)ImageInfo->ImageSize;
+            mod->Base = (ULONG_PTR)ImageInfo->ImageBase;
+            if (import_table.MmIsAddressValid((PVOID)mod->Base))
+                ReadPeFields(mod);
+
+            import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+            InsertModuleEntry(mod);
+            import_table.KeReleaseMutex(&mutex, FALSE);
+        }
+        import_table.ExFreePoolWithTag(dosName, 0);
+    }
+}
+
+/* 0x14044E810 */
+static VOID ThreadNotify(HANDLE ProcessId, HANDLE ThreadId, BOOLEAN Create)
+{
+    if (ProcessId == g_TargetProcessId && g_TargetProcess && Create)
+    {
+        if (import_table.PsGetThreadProcessId((PETHREAD)KeGetCurrentThread()) != g_TargetProcessId)
+        {
+            if (g_PendingAddress && g_PendingAddressValid)
+                g_PendingAddressValid = FALSE;
+
+            {
+                PETHREAD thread = NULL;
+                if (NT_SUCCESS(import_table.PsLookupThreadByThreadId(ThreadId, &thread)))
+                {
+                    HANDLE threadHandle;
+                    if (NT_SUCCESS(import_table.ObOpenObjectByPointer(
+                            thread, OBJ_KERNEL_HANDLE, NULL, 0, (POBJECT_TYPE) * (PVOID *)import_table.PsThreadType,
+                            KernelMode, &threadHandle)))
+                    {
+                        ULONG_PTR startAddress = 0;
+                        if (NT_SUCCESS(
+                                import_table.ZwQueryInformationThread(threadHandle, ThreadQuerySetWin32StartAddress,
+                                                                      &startAddress, sizeof(startAddress), NULL)))
+                        {
+                            PROCESS_IMAGE_ENTRY *image;
+                            BOOLEAN found = FALSE;
+                            import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+                            for (image = g_ImageHead; image; image = image->Next)
+                            {
+                                if (image->ImageBase <= startAddress &&
+                                    startAddress < image->ImageBase + image->ImageSize)
+                                {
+                                    found = TRUE;
+                                    break;
+                                }
+                            }
+                            if (!found && (g_PendingAddressValid || !g_PendingAddress))
+                                g_PendingAddress = startAddress;
+                            import_table.KeReleaseMutex(&mutex, FALSE);
+                        }
+                        import_table.ZwClose(threadHandle);
+                    }
+                    import_table.ObfDereferenceObject(thread);
+                }
+            }
+
+            if (g_PendingAddress && !g_PendingAddressValid)
+            {
+                UCHAR record[9];
+                record[0] = 3;
+                memcpy(&record[1], &g_PendingAddress, sizeof(g_PendingAddress));
+                AddEncodedEntry(record, sizeof(record));
+            }
+        }
+    }
+}
+
+/* 0x14044F3D0 */
+static VOID ProcessNotify(PEPROCESS Process, HANDLE ProcessId, PPS_CREATE_NOTIFY_INFO CreateInfo)
+{
+    if (CreateInfo)
+    {
+        import_table.PsGetCurrentProcessId();
+        if (g_ProcessState == -1)
+        {
+            if (!g_TargetProcess)
+            {
+                if (CreateInfo->CreatingThreadId.UniqueProcess != (HANDLE)g_ExpectedParentId)
+                    return;
+                g_CurrentParentProcess = Process;
+                g_ExpectedParentId = (ULONG_PTR)ProcessId;
+                goto set_target;
+            }
+        }
+        else if (!g_TargetProcess)
+        {
+            goto check_parent_tracking;
+        }
+        if (CreateInfo->ParentProcessId == (HANDLE)g_TargetProcessId &&
+            ((HANDLE)CreateInfo->CreatingThreadId.UniqueProcess == (HANDLE)g_TargetProcessId || !g_TargetLoadedImage))
+            goto check_image;
+    check_parent_tracking:
+        if (!g_CurrentParentProcess || (HANDLE)CreateInfo->CreatingThreadId.UniqueProcess != (HANDLE)g_ExpectedParentId)
+            return;
+    check_image:
+        {
+            const CHAR *name = import_table.PsGetProcessImageFileName(Process);
+            if (g_ProcessState == -1)
+            {
+                ULONG len = 0;
+                while (name[len])
+                    ++len;
+                if (len > 32)
+                    len = 32;
+                memmove(g_TargetImageName, name, len);
+                g_TargetImageName[len] = 0;
+            }
+            else if (import_table.stricmp(name, g_TargetImageName))
+            {
+                return;
+            }
+        }
+        if (!g_TargetProcess)
+            goto set_target;
+        goto clear_target;
+    }
+    if (Process == g_TargetProcess)
+        goto clear_target;
+    goto unmark_parent;
+
+clear_target:
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    g_ProcessState = 0;
+    g_TargetProcess = NULL;
+    g_TargetProcessId = NULL;
+    PruneTargetLists();
+    import_table.KeReleaseMutex(&mutex, FALSE);
+    if (CreateInfo)
+        goto set_target;
+    goto unmark_parent;
+
+set_target:
+    g_TargetProcess = Process;
+    g_TargetLoadedImage = TRUE;
+    g_TargetProcessId = ProcessId;
+    g_TrackedPidA = 0;
+    g_CreatingProcessId = (ULONG_PTR)CreateInfo->CreatingThreadId.UniqueProcess;
+    g_CreatingThreadId = (ULONG_PTR)CreateInfo->CreatingThreadId.UniqueThread;
+    g_TrackedPidB = 0;
+    g_TrackedPidC = 0;
+    g_TrackedPidD = 0;
+    g_TargetSuspended = FALSE;
+    g_PendingAddress = 0;
+    g_PendingAddressValid = TRUE;
+    return;
+
+unmark_parent:
+    if (Process == g_CurrentParentProcess)
+        g_CurrentParentProcess = NULL;
+}
+
+/* 0x140451060 - minifilter pre-operation callback. */
+static FLT_PREOP_CALLBACK_STATUS PreOperation(PFLT_CALLBACK_DATA Data, PCFLT_RELATED_OBJECTS FltObjects,
+                                              PVOID *CompletionContext)
+{
+    PFLT_IO_PARAMETER_BLOCK iopb;
+    LARGE_INTEGER offset;
+    USHORT mz;
+    ULONG bytesRead;
+    PUNICODE_STRING dosName = NULL;
+    PFLT_FILE_NAME_INFORMATION nameInfo = NULL;
+    WCHAR pathBuffer[257];
+    FILTER_FILE_ENTRY *entry;
+    NTSTATUS status;
+
+    UNREFERENCED_PARAMETER(FltObjects);
+    UNREFERENCED_PARAMETER(CompletionContext);
+
+    if (import_table.FltGetRequestorProcess(Data) != g_TargetProcess)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+    if (!g_TargetProcess)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+    iopb = Data->Iopb;
+    if (iopb->Parameters.AcquireForSectionSynchronization.SyncType != SyncTypeCreateSection)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+    if ((iopb->Parameters.AcquireForSectionSynchronization.PageProtection & 0x10) == 0)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+    import_table.PsGetCurrentThreadId();
+    if (!g_TargetProcess)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+
+    offset.QuadPart = 0;
+    mz = 0;
+    bytesRead = 0;
+    status = import_table.FltReadFile(iopb->TargetInstance, iopb->TargetFileObject, &offset, 2, &mz,
+                                      FLTFL_IO_OPERATION_DO_NOT_UPDATE_BYTE_OFFSET, &bytesRead, NULL, NULL);
+    if (!NT_SUCCESS(status))
+        goto complete_error;
+    if (bytesRead != 2 || mz != IMAGE_DOS_SIGNATURE)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+
+    if (NT_SUCCESS(import_table.IoQueryFileDosDeviceName(iopb->TargetFileObject, (POBJECT_NAME_INFORMATION *)&dosName)))
+    {
+        CopyWideTail(pathBuffer, dosName);
+        import_table.ExFreePoolWithTag(dosName, 0);
+    }
+    else if (NT_SUCCESS(import_table.FltGetFileNameInformation(
+                 Data, FLT_FILE_NAME_NORMALIZED | FLT_FILE_NAME_QUERY_DEFAULT, &nameInfo)))
+    {
+        CopyWideTail(pathBuffer, &nameInfo->Name);
+        import_table.FltReleaseFileNameInformation(nameInfo);
+    }
+    else
+    {
+        goto complete_error;
+    }
+
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    if (!g_TargetProcess || !g_DeviceOpened)
+    {
+        import_table.KeReleaseMutex(&mutex, FALSE);
+        goto complete_error;
+    }
+
+    for (entry = g_FileListHead; entry; entry = entry->Next)
+    {
+        if (!wcscmp(entry->DosName, pathBuffer))
+        {
+            if (entry->State == (ULONG)-1)
+            {
+                import_table.KeReleaseMutex(&mutex, FALSE);
+                goto complete_error;
+            }
+            if (entry->State >= 2)
+                break;
+        }
+    }
+    if (!entry)
+    {
+        entry =
+            (FILTER_FILE_ENTRY *)import_table.ExAllocatePoolWithTag(NonPagedPool, sizeof(FILTER_FILE_ENTRY), POOL_TAG);
+        if (!entry)
+        {
+            import_table.KeReleaseMutex(&mutex, FALSE);
+            goto complete_error;
+        }
+        entry->Event = (PKEVENT)import_table.ExAllocatePoolWithTag(NonPagedPool, sizeof(KEVENT), POOL_TAG);
+        if (!entry->Event)
+        {
+            import_table.ExFreePoolWithTag(entry, 0);
+            import_table.KeReleaseMutex(&mutex, FALSE);
+            goto complete_error;
+        }
+        entry->Next = g_FileListHead;
+        g_FileListHead = entry;
+    }
+
+    {
+        PFILE_OBJECT fileObject = iopb->TargetFileObject;
+        ULONG length = fileObject->FileName.Length;
+        ULONG pathLength;
+        if (length > 512)
+            length = 512;
+        memmove(entry->FileName, fileObject->FileName.Buffer, length);
+        entry->FileName[length >> 1] = 0;
+        pathLength = (ULONG)import_table.wcslen(pathBuffer);
+        memmove(entry->DosName, pathBuffer, (pathLength + 1) * sizeof(WCHAR));
+        entry->Instance = iopb->TargetInstance;
+        entry->FileObject = fileObject;
+        entry->State = 0;
+        import_table.KeInitializeEvent(entry->Event, SynchronizationEvent, FALSE);
+    }
+
+    import_table.KeReleaseMutex(&mutex, FALSE);
+    import_table.KeWaitForSingleObject(entry->Event, Executive, KernelMode, FALSE, NULL);
+    if (entry->State != (ULONG)-1)
+        return FLT_PREOP_SUCCESS_NO_CALLBACK;
+
+complete_error:
+    Data->IoStatus.Status = STATUS_INSUFFICIENT_RESOURCES;
+    return FLT_PREOP_COMPLETE;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Filter registration built for FltRegisterFilter().                        */
+/* ------------------------------------------------------------------------- */
+
+static const FLT_CONTEXT_REGISTRATION g_ContextRegistration[] = {{FLT_CONTEXT_END, 0, NULL, 0, 0, NULL, NULL, NULL}};
+
+static const FLT_OPERATION_REGISTRATION g_OperationRegistration[] = {
+    {IRP_MJ_ACQUIRE_FOR_SECTION_SYNCHRONIZATION, 0, PreOperation, NULL, NULL},
+    {IRP_MJ_OPERATION_END, 0, NULL, NULL, NULL}};
+
+static const FLT_REGISTRATION g_FilterRegistration = {sizeof(FLT_REGISTRATION),
+                                                      FLT_REGISTRATION_VERSION,
+                                                      0,
+                                                      g_ContextRegistration,
+                                                      g_OperationRegistration,
+                                                      FilterUnloadCallback,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL};
+
+/* ------------------------------------------------------------------------- */
+/* DriverEntry import resolution (the ~116 MmGetSystemRoutineAddress checks    */
+/* plus the fltmgr lookups).  The original nests every check; on the first    */
+/* missing import the routine returns STATUS_UNSUCCESSFUL.                    */
+/* ------------------------------------------------------------------------- */
+
+#define REQ_NT(Field, Name)                                                                                            \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        import_table.Field = (__typeof__(import_table.Field))ResolveNtRoutine(Name);                                   \
+        if (!import_table.Field)                                                                                       \
+            return STATUS_UNSUCCESSFUL;                                                                                \
+    } while (0)
+
+#define REQ_FLT(Field, Name)                                                                                           \
+    do                                                                                                                 \
+    {                                                                                                                  \
+        import_table.Field = (__typeof__(import_table.Field))FltGetRoutineAddress(Name);                               \
+        if (!import_table.Field)                                                                                       \
+            return STATUS_UNSUCCESSFUL;                                                                                \
+    } while (0)
+
+static NTSTATUS ResolveImports(VOID)
+{
+    REQ_NT(stricmp, L"_stricmp");
+    REQ_NT(strnicmp, L"_strnicmp");
+    REQ_NT(wcsncmp, L"wcsncmp");
+    REQ_NT(wcslen, L"wcslen");
+    REQ_NT(wcsnicmp, L"_wcsnicmp");
+    REQ_NT(wcsncat, L"wcsncat");
+    REQ_NT(wcsstr, L"wcsstr");
+    REQ_NT(wcsicmp, L"_wcsicmp");
+    REQ_NT(wcslwr, L"_wcslwr");
+    REQ_NT(RtlInitAnsiString, L"RtlInitAnsiString");
+    REQ_NT(RtlInitUnicodeString, L"RtlInitUnicodeString");
+    REQ_NT(RtlAnsiStringToUnicodeString, L"RtlAnsiStringToUnicodeString");
+    REQ_NT(RtlUnicodeStringToAnsiString, L"RtlUnicodeStringToAnsiString");
+    REQ_NT(RtlFreeUnicodeString, L"RtlFreeUnicodeString");
+    REQ_NT(RtlFreeAnsiString, L"RtlFreeAnsiString");
+    REQ_NT(RtlGetVersion, L"RtlGetVersion");
+    REQ_NT(KeInitializeEvent, L"KeInitializeEvent");
+    REQ_NT(KeSetEvent, L"KeSetEvent");
+    REQ_NT(KeInitializeMutex, L"KeInitializeMutex");
+    REQ_NT(KeReleaseMutex, L"KeReleaseMutex");
+    REQ_NT(KeWaitForSingleObject, L"KeWaitForSingleObject");
+    REQ_NT(ExAllocatePoolWithTag, L"ExAllocatePoolWithTag");
+    REQ_NT(ExAllocatePool, L"ExAllocatePool");
+    REQ_NT(ExFreePoolWithTag, L"ExFreePoolWithTag");
+    REQ_NT(ProbeForRead, L"ProbeForRead");
+    REQ_NT(ProbeForWrite, L"ProbeForWrite");
+    REQ_NT(PsCreateSystemThread, L"PsCreateSystemThread");
+    REQ_NT(PsTerminateSystemThread, L"PsTerminateSystemThread");
+    REQ_NT(IofCompleteRequest, L"IofCompleteRequest");
+    REQ_NT(IoCreateDevice, L"IoCreateDevice");
+    REQ_NT(IoCreateSymbolicLink, L"IoCreateSymbolicLink");
+    REQ_NT(IoDeleteDevice, L"IoDeleteDevice");
+    REQ_NT(IoDeleteSymbolicLink, L"IoDeleteSymbolicLink");
+    REQ_NT(IoGetCurrentProcess, L"IoGetCurrentProcess");
+    REQ_NT(IoGetTopLevelIrp, L"IoGetTopLevelIrp");
+    REQ_NT(ObReferenceObjectByHandle, L"ObReferenceObjectByHandle");
+    REQ_NT(ObfReferenceObject, L"ObfReferenceObject");
+    REQ_NT(ObfDereferenceObject, L"ObfDereferenceObject");
+    REQ_NT(ObRegisterCallbacks, L"ObRegisterCallbacks");
+    REQ_NT(ObUnRegisterCallbacks, L"ObUnRegisterCallbacks");
+    REQ_NT(ZwOpenFile, L"ZwOpenFile");
+    REQ_NT(ZwQueryInformationFile, L"ZwQueryInformationFile");
+    REQ_NT(ZwReadFile, L"ZwReadFile");
+    REQ_NT(ZwClose, L"ZwClose");
+    REQ_NT(MmIsAddressValid, L"MmIsAddressValid");
+    REQ_NT(PsSetCreateProcessNotifyRoutineEx, L"PsSetCreateProcessNotifyRoutineEx");
+    REQ_NT(PsSetCreateThreadNotifyRoutine, L"PsSetCreateThreadNotifyRoutine");
+    REQ_NT(PsRemoveCreateThreadNotifyRoutine, L"PsRemoveCreateThreadNotifyRoutine");
+    REQ_NT(PsSetLoadImageNotifyRoutine, L"PsSetLoadImageNotifyRoutine");
+    REQ_NT(PsRemoveLoadImageNotifyRoutine, L"PsRemoveLoadImageNotifyRoutine");
+    REQ_NT(PsGetCurrentProcessId, L"PsGetCurrentProcessId");
+    REQ_NT(PsGetCurrentThreadId, L"PsGetCurrentThreadId");
+    REQ_NT(PsGetProcessId, L"PsGetProcessId");
+    REQ_NT(PsGetThreadId, L"PsGetThreadId");
+    REQ_NT(PsGetThreadProcessId, L"PsGetThreadProcessId");
+    REQ_NT(ZwDeviceIoControlFile, L"ZwDeviceIoControlFile");
+    REQ_NT(RtlRandomEx, L"RtlRandomEx");
+    REQ_NT(PsLookupProcessByProcessId, L"PsLookupProcessByProcessId");
+    REQ_NT(PsLookupThreadByThreadId, L"PsLookupThreadByThreadId");
+    REQ_NT(PsGetThreadProcess, L"PsGetThreadProcess");
+    REQ_NT(IoQueryFileDosDeviceName, L"IoQueryFileDosDeviceName");
+    REQ_NT(ObOpenObjectByPointer, L"ObOpenObjectByPointer");
+    REQ_NT(ObQueryNameString, L"ObQueryNameString");
+    REQ_NT(ZwOpenDirectoryObject, L"ZwOpenDirectoryObject");
+    REQ_NT(PsGetProcessImageFileName, L"PsGetProcessImageFileName");
+    REQ_NT(PsGetProcessInheritedFromUniqueProcessId, L"PsGetProcessInheritedFromUniqueProcessId");
+    REQ_NT(ZwQueryInformationThread, L"ZwQueryInformationThread");
+    REQ_NT(ZwQuerySystemInformation, L"ZwQuerySystemInformation");
+    REQ_NT(PsAcquireProcessExitSynchronization, L"PsAcquireProcessExitSynchronization");
+    REQ_NT(PsReleaseProcessExitSynchronization, L"PsReleaseProcessExitSynchronization");
+    REQ_NT(ExfUnblockPushLock, L"ExfUnblockPushLock");
+    REQ_NT(ExEnumHandleTable, L"ExEnumHandleTable");
+    REQ_NT(ZwQueryDirectoryObject, L"ZwQueryDirectoryObject");
+    REQ_NT(ObOpenObjectByName, L"ObOpenObjectByName");
+    REQ_NT(CmUnRegisterCallback, L"CmUnRegisterCallback");
+    REQ_NT(MmProbeAndLockPages, L"MmProbeAndLockPages");
+    REQ_NT(MmUnlockPages, L"MmUnlockPages");
+    REQ_NT(IoAllocateMdl, L"IoAllocateMdl");
+    REQ_NT(IoFreeMdl, L"IoFreeMdl");
+    REQ_NT(ObReferenceObjectByName, L"ObReferenceObjectByName");
+    REQ_NT(ZwOpenSection, L"ZwOpenSection");
+    REQ_NT(KeStackAttachProcess, L"KeStackAttachProcess");
+    REQ_NT(KeUnstackDetachProcess, L"KeUnstackDetachProcess");
+    REQ_NT(PsGetProcessPeb, L"PsGetProcessPeb");
+    REQ_NT(RtlWalkFrameChain, L"RtlWalkFrameChain");
+    REQ_NT(KeInitializeApc, L"KeInitializeApc");
+    REQ_NT(KeInsertQueueApc, L"KeInsertQueueApc");
+    REQ_NT(ZwTerminateProcess, L"ZwTerminateProcess");
+    REQ_NT(MmUnmapViewOfSection, L"MmUnmapViewOfSection");
+    REQ_NT(PsSuspendProcess, L"PsSuspendProcess");
+    REQ_NT(PsResumeProcess, L"PsResumeProcess");
+    REQ_NT(ZwCreateSection, L"ZwCreateSection");
+    REQ_NT(ZwMapViewOfSection, L"ZwMapViewOfSection");
+    REQ_NT(ZwUnmapViewOfSection, L"ZwUnmapViewOfSection");
+    REQ_NT(IoThreadToProcess, L"IoThreadToProcess");
+    REQ_NT(ZwAllocateVirtualMemory, L"ZwAllocateVirtualMemory");
+    REQ_NT(ZwFreeVirtualMemory, L"ZwFreeVirtualMemory");
+    REQ_NT(PsGetContextThread, L"PsGetContextThread");
+    REQ_NT(MmCopyVirtualMemory, L"MmCopyVirtualMemory");
+    REQ_NT(ZwOpenThread, L"ZwOpenThread");
+    REQ_NT(MmMapIoSpace, L"MmMapIoSpace");
+    REQ_NT(MmUnmapIoSpace, L"MmUnmapIoSpace");
+    REQ_NT(MmGetPhysicalAddress, L"MmGetPhysicalAddress");
+    REQ_NT(KeDelayExecutionThread, L"KeDelayExecutionThread");
+    REQ_NT(RtlCompareUnicodeString, L"RtlCompareUnicodeString");
+    REQ_NT(PsGetProcessSessionId, L"PsGetProcessSessionId");
+    REQ_NT(RtlImageNtHeader, L"RtlImageNtHeader");
+    REQ_NT(IoFileObjectType, L"IoFileObjectType");
+    REQ_NT(PsProcessType, L"PsProcessType");
+    REQ_NT(PsThreadType, L"PsThreadType");
+    REQ_NT(PsInitialSystemProcess, L"PsInitialSystemProcess");
+    REQ_NT(IoDriverObjectType, L"IoDriverObjectType");
+    REQ_NT(NtBuildNumber, L"NtBuildNumber");
+    if (!(import_table.ZwTraceControl = (__typeof__(import_table.ZwTraceControl))ResolveNtRoutine(L"ZwTraceControl")))
+    {
+        import_table.ZwTraceControl = (__typeof__(import_table.ZwTraceControl))ResolveNtRoutine(L"NtTraceControl");
+        if (!import_table.ZwTraceControl)
+            return STATUS_UNSUCCESSFUL;
+    }
+    REQ_FLT(FltRegisterFilter, "FltRegisterFilter");
+    REQ_FLT(FltUnregisterFilter, "FltUnregisterFilter");
+    REQ_FLT(FltStartFiltering, "FltStartFiltering");
+    REQ_FLT(FltGetFileNameInformation, "FltGetFileNameInformation");
+    REQ_FLT(FltReleaseFileNameInformation, "FltReleaseFileNameInformation");
+    REQ_FLT(FltReadFile, "FltReadFile");
+    REQ_FLT(FltQueryInformationFile, "FltQueryInformationFile");
+    REQ_FLT(FltGetRequestorProcess, "FltGetRequestorProcess");
+    return STATUS_SUCCESS;
+}
+
+/* 0x140469A74 / j_fn_451650 - DriverEntry */
+NTSTATUS DriverEntry(PDRIVER_OBJECT driver_object, PUNICODE_STRING registry_path)
+{
+    NTSTATUS status;
+    UNICODE_STRING deviceName;
+    UNICODE_STRING symlinkName;
+    WCHAR symlinkBuffer[264];
+    PDEVICE_OBJECT deviceObject = NULL;
+
+    UNREFERENCED_PARAMETER(registry_path);
+
+    status = ResolveImports();
+    if (!NT_SUCCESS(status))
+        return status;
+
+    g_DriverObject = driver_object;
+    import_table.KeInitializeMutex(&mutex, 0);
+
+    memset(symlinkBuffer, 0, sizeof(symlinkBuffer));
+    wcscpy(symlinkBuffer, L"\\DosDevices\\BattlEye");
+    if (!import_table.wcsnicmp(driver_object->DriverName.Buffer, L"\\Driver\\BEDaisy", 15))
+    {
+        if (driver_object->DriverName.Length >= 0x1F)
+        {
+            symlinkBuffer[20] = driver_object->DriverName.Buffer[15];
+            if (driver_object->DriverName.Length >= 0x21)
+                symlinkBuffer[21] = driver_object->DriverName.Buffer[16];
+        }
+    }
+
+    import_table.RtlInitUnicodeString(&deviceName, L"\\Device\\BattlEye");
+    status = import_table.IoCreateDevice(driver_object, 0, &deviceName, FILE_DEVICE_UNKNOWN, 0, FALSE, &deviceObject);
+    if (!NT_SUCCESS(status))
+        return status;
+
+    wcscpy(device_name, L"\\Device\\BattlEye");
+
+    g_OldCreateDispatch = driver_object->MajorFunction[IRP_MJ_CREATE];
+    driver_object->MajorFunction[IRP_MJ_CREATE] = IrpCreate;
+    driver_object->MajorFunction[IRP_MJ_CLOSE] = IrpClose;
+    driver_object->MajorFunction[IRP_MJ_READ] = IrpRead;
+    driver_object->DriverUnload = DriverUnload;
+    driver_object->MajorFunction[IRP_MJ_WRITE] = IrpWrite;
+
+    import_table.RtlInitUnicodeString(&symlinkName, symlinkBuffer);
+    status = import_table.IoCreateSymbolicLink(&symlinkName, &deviceName);
+    if (!NT_SUCCESS(status))
+        goto delete_device;
+
+    status = RegisterObjectCallbacks();
+    if (!NT_SUCCESS(status))
+        goto delete_symlink;
+
+    status = import_table.PsSetLoadImageNotifyRoutine(LoadImageNotify);
+    if (!NT_SUCCESS(status))
+        goto unregister_callbacks;
+
+    status = import_table.PsSetCreateThreadNotifyRoutine(ThreadNotify);
+    if (!NT_SUCCESS(status))
+        goto remove_image_notify;
+
+    status = import_table.FltRegisterFilter(driver_object, &g_FilterRegistration, &g_Filter);
+    if (!NT_SUCCESS(status))
+        goto remove_thread_notify;
+
+    import_table.FltStartFiltering(g_Filter);
+
+    status = import_table.PsSetCreateProcessNotifyRoutineEx(ProcessNotify, FALSE);
+    if (!NT_SUCCESS(status))
+        goto common_cleanup;
+
+    /* Cache loaded modules, then inspect driver objects and their dispatch tables. */
+    status = EnumerateLoadedModules();
+    if (!NT_SUCCESS(status))
+        goto common_cleanup;
+
+    ScanDriverObjects();
+
+    status = StartMonitorThread();
+    if (!NT_SUCCESS(status))
+        goto common_cleanup;
+    return status;
+
+common_cleanup:
+    import_table.PsSetCreateProcessNotifyRoutineEx(ProcessNotify, TRUE);
+    import_table.FltUnregisterFilter(g_Filter);
+    import_table.PsRemoveCreateThreadNotifyRoutine(ThreadNotify);
+    import_table.PsRemoveLoadImageNotifyRoutine(LoadImageNotify);
+    UnregisterObjectCallbacks();
+    import_table.IoDeleteSymbolicLink(&symlinkName);
+    import_table.IoDeleteDevice(deviceObject);
+    return status;
+
+remove_thread_notify:
+    import_table.PsRemoveCreateThreadNotifyRoutine(ThreadNotify);
+    goto remove_image_notify;
+
+remove_image_notify:
+    import_table.PsRemoveLoadImageNotifyRoutine(LoadImageNotify);
+    goto unregister_callbacks;
+
+unregister_callbacks:
+    UnregisterObjectCallbacks();
+    goto delete_symlink;
+
+delete_symlink:
+    import_table.IoDeleteSymbolicLink(&symlinkName);
+
+delete_device:
+    import_table.IoDeleteDevice(deviceObject);
+    return status;
+}
+/* ------------------------------------------------------------------------- */
+/* Helpers used by the recovered code                                        */
+/* ------------------------------------------------------------------------- */
+
+/* Free per-target list entries except those still in use. Caller holds mutex. */
+static VOID PruneTargetLists(VOID)
+{
+    FILTER_FILE_ENTRY *file = g_FileListHead;
+    FILTER_FILE_ENTRY *keepFile = NULL;
+    while (file)
+    {
+        FILTER_FILE_ENTRY *next = file->Next;
+        if (file->State == 1)
+        {
+            keepFile = file;
+            file = next;
+            continue;
+        }
+        if (!file->State)
+            import_table.KeSetEvent(file->Event, 0, 0);
+        import_table.ExFreePoolWithTag(file->Event, 0);
+        if (keepFile)
+            keepFile->Next = next;
+        else
+            g_FileListHead = next;
+        import_table.ExFreePoolWithTag(file, 0);
+        file = next;
+    }
+
+    {
+        PROCESS_IMAGE_ENTRY *image = g_ImageHead;
+        PROCESS_IMAGE_ENTRY *keepImage = NULL;
+        while (image)
+        {
+            PROCESS_IMAGE_ENTRY *next = image->Next;
+            if (image->State)
+            {
+                keepImage = image;
+            }
+            else
+            {
+                if (keepImage)
+                    keepImage->Next = next;
+                else
+                    g_ImageHead = next;
+                if (image == g_ImageTail)
+                    g_ImageTail = keepImage;
+                import_table.ExFreePoolWithTag(image, 0);
+            }
+            image = next;
+        }
+    }
+}
+
+/* Encoded record: [0][ANSI driver name][major index][function ptr][64 code bytes]. */
+static VOID LogDispatchRecord(PDRIVER_OBJECT DriverObject, ULONG Index)
+{
+    PDRIVER_DISPATCH function = DriverObject->MajorFunction[Index];
+    UCHAR record[1 + 64 + 1 + 8 + 64];
+    CHAR nameBuffer[65];
+    ANSI_STRING ansi;
+    ULONG nameLen = 0;
+
+    ansi.Length = 0;
+    ansi.MaximumLength = 64;
+    ansi.Buffer = nameBuffer;
+    if (NT_SUCCESS(import_table.RtlUnicodeStringToAnsiString(&ansi, &DriverObject->DriverName, FALSE)))
+        nameLen = ansi.Length;
+
+    record[0] = 0;
+    memmove(record + 1, nameBuffer, nameLen);
+    record[1 + nameLen] = (UCHAR)Index;
+    memcpy(record + 2 + nameLen, &function, sizeof(function));
+    if (import_table.MmIsAddressValid(function))
+        memmove(record + 10 + nameLen, function, 64);
+    else
+        memset(record + 10 + nameLen, 0, 64);
+    AddEncodedEntry(record, nameLen + 74);
+}
+
+/* Encoded record: [1][start address][64 code bytes][now - create][remaining][create - process create]. */
+static VOID LogThreadRecord(ULONG_PTR StartAddress, LONGLONG CreateTime, LONGLONG ProcessCreateTime, USHORT Remaining)
+{
+    UCHAR record[91];
+    LARGE_INTEGER systemTime;
+    LONGLONG diff = CreateTime - ProcessCreateTime;
+
+    systemTime.QuadPart = *(volatile LONGLONG *)(0xFFFFF78000000014ULL);
+    memset(record, 0, sizeof(record));
+    record[0] = 1;
+    memcpy(record + 1, &StartAddress, sizeof(StartAddress));
+    if (StartAddress && import_table.MmIsAddressValid((PVOID)StartAddress))
+        memmove(record + 9, (PVOID)StartAddress, 64);
+    memcpy(record + 73, &systemTime.QuadPart, sizeof(LONGLONG));
+    memcpy(record + 81, &Remaining, sizeof(USHORT));
+    memcpy(record + 83, &diff, sizeof(LONGLONG));
+    AddEncodedEntry(record, sizeof(record));
+}
+
+/* Append a DRIVER_MODULE_ENTRY built from a system module record. */
+static VOID AddModuleFromSystemInfo(RTL_PROCESS_MODULE_INFORMATION *Module, PUNICODE_STRING DosName,
+                                    PUNICODE_STRING ImagePathName)
+{
+    DRIVER_MODULE_ENTRY *entry;
+    ULONG len = 0;
+
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    entry =
+        (DRIVER_MODULE_ENTRY *)import_table.ExAllocatePoolWithTag(NonPagedPool, sizeof(DRIVER_MODULE_ENTRY), POOL_TAG);
+    if (entry)
+    {
+        memset(entry, 0, sizeof(*entry));
+        InsertModuleEntry(entry);
+        entry->OffsetToFileName = Module->OffsetToFileName;
+        while (Module->FullPathName[len] && len < 255)
+            ++len;
+        memmove(entry->FullPathName, Module->FullPathName, len);
+        entry->FullPathName[len] = 0;
+        if (DosName)
+            CopyWideTail(entry->DosName, DosName);
+        else
+            CopyWideTail(entry->DosName, ImagePathName);
+        entry->ImageSize = Module->ImageSize;
+        entry->Base = (ULONG_PTR)Module->ImageBase;
+        if (import_table.MmIsAddressValid(Module->ImageBase))
+            ReadPeFields(entry);
+    }
+    import_table.KeReleaseMutex(&mutex, FALSE);
+}
+
+/* Enumerate loaded modules so later code can identify their images. Returns the
+ * ZwQuerySystemInformation status (STATUS_SUCCESS if the buffer cannot be allocated). */
+static NTSTATUS EnumerateLoadedModules(VOID)
+{
+    ULONG sizeNeeded = 0;
+    PVOID moduleBuffer;
+    NTSTATUS status;
+
+    import_table.ZwQuerySystemInformation(11, &sizeNeeded, 0, &sizeNeeded);
+    sizeNeeded += 888;
+    moduleBuffer = import_table.ExAllocatePoolWithTag(NonPagedPool, sizeNeeded, POOL_TAG);
+    if (!moduleBuffer)
+        return STATUS_SUCCESS;
+
+    status = import_table.ZwQuerySystemInformation(11, moduleBuffer, sizeNeeded, NULL);
+    if (NT_SUCCESS(status))
+    {
+        RTL_PROCESS_MODULES *modules = (RTL_PROCESS_MODULES *)moduleBuffer;
+        ULONG i;
+        for (i = 0; i < modules->NumberOfModules; ++i)
+        {
+            RTL_PROCESS_MODULE_INFORMATION *m = &modules->Modules[i];
+            ANSI_STRING ansi;
+            UNICODE_STRING unicode;
+            PUNICODE_STRING dosName = NULL;
+            BOOLEAN opened = FALSE;
+
+            if ((ULONG_PTR)m->ImageBase <= (ULONG_PTR)DriverEntry &&
+                (ULONG_PTR)DriverEntry < (ULONG_PTR)m->ImageBase + m->ImageSize)
+                continue;
+
+            import_table.RtlInitAnsiString(&ansi, (PCSZ)m->FullPathName);
+            if (!NT_SUCCESS(import_table.RtlAnsiStringToUnicodeString(&unicode, &ansi, TRUE)))
+                continue;
+
+            {
+                HANDLE fileHandle;
+                IO_STATUS_BLOCK iosb;
+                OBJECT_ATTRIBUTES oa;
+
+                InitializeObjectAttributes(&oa, &unicode, OBJ_KERNEL_HANDLE, NULL, NULL);
+                if (NT_SUCCESS(import_table.ZwOpenFile(&fileHandle, (ACCESS_MASK)0x80000000L, &oa, &iosb, 7, 32)))
+                {
+                    PFILE_OBJECT fileObject;
+                    opened = TRUE;
+                    if (NT_SUCCESS(import_table.ObReferenceObjectByHandle(
+                            fileHandle, 1, (POBJECT_TYPE) * (PVOID *)import_table.IoFileObjectType, KernelMode,
+                            (PVOID *)&fileObject, NULL)))
+                    {
+                        import_table.IoQueryFileDosDeviceName(fileObject, (POBJECT_NAME_INFORMATION *)&dosName);
+                        import_table.ObfDereferenceObject(fileObject);
+                    }
+                    import_table.ZwClose(fileHandle);
+                }
+            }
+
+            if (opened || import_table.strnicmp((const char *)m->FullPathName, "\\Windows", 8))
+            {
+                AddModuleFromSystemInfo(m, dosName, &unicode);
+                if (dosName)
+                    import_table.ExFreePoolWithTag(dosName, 0);
+            }
+            import_table.RtlFreeUnicodeString(&unicode);
+        }
+    }
+    import_table.ExFreePoolWithTag(moduleBuffer, 0);
+    return status;
+}
+
+/* Enumerate \Driver and \FileSystem objects and record module + dispatch info. */
+static VOID ScanDriverObjects(VOID)
+{
+    static const WCHAR *dirNames[2] = {L"\\Driver", L"\\FileSystem"};
+    UNICODE_STRING driverType;
+    POBJECT_TYPE driverObjectType = (POBJECT_TYPE) * (PVOID *)import_table.IoDriverObjectType;
+    POBJECT_TYPE fileObjectType = (POBJECT_TYPE) * (PVOID *)import_table.IoFileObjectType;
+    ULONG pass;
+
+    import_table.RtlInitUnicodeString(&driverType, L"Driver");
+    for (pass = 0; pass < 2; ++pass)
+    {
+        UNICODE_STRING dirName;
+        OBJECT_ATTRIBUTES oa;
+        HANDLE dirHandle;
+
+        import_table.RtlInitUnicodeString(&dirName, dirNames[pass]);
+        InitializeObjectAttributes(&oa, &dirName, OBJ_CASE_INSENSITIVE, NULL, NULL);
+        if (!NT_SUCCESS(import_table.ZwOpenDirectoryObject(&dirHandle, 1, &oa)))
+            continue;
+
+        {
+            ULONG context = 0;
+            ULONG bufSize = 4096;
+            PVOID dirBuffer = NULL;
+            NTSTATUS qs = STATUS_UNSUCCESSFUL;
+
+            for (;;)
+            {
+                PVOID newBuffer = import_table.ExAllocatePool(NonPagedPool, bufSize);
+                if (!newBuffer)
+                {
+                    if (dirBuffer)
+                        import_table.ExFreePoolWithTag(dirBuffer, 0);
+                    dirBuffer = NULL;
+                    break;
+                }
+                if (dirBuffer)
+                    import_table.ExFreePoolWithTag(dirBuffer, 0);
+                dirBuffer = newBuffer;
+                qs = import_table.ZwQueryDirectoryObject(dirHandle, dirBuffer, bufSize, FALSE, TRUE, &context, NULL);
+                if (qs == STATUS_MORE_ENTRIES || qs == STATUS_BUFFER_TOO_SMALL)
+                {
+                    bufSize *= 2;
+                    continue;
+                }
+                break;
+            }
+
+            if (dirBuffer && NT_SUCCESS(qs))
+            {
+                OBJECT_DIRECTORY_INFORMATION *info = (OBJECT_DIRECTORY_INFORMATION *)dirBuffer;
+                while (info->Name.Length != 0)
+                {
+                    if (info->TypeName.Length &&
+                        !import_table.RtlCompareUnicodeString(&info->TypeName, &driverType, TRUE))
+                    {
+                        WCHAR objectPath[256];
+                        UNICODE_STRING objectName;
+                        OBJECT_ATTRIBUTES objectAttributes;
+                        HANDLE driverHandle;
+                        NTSTATUS openStatus;
+                        ULONG dirLen, nameChars, total;
+
+                        dirLen = (ULONG)wcslen(dirNames[pass]);
+                        nameChars = info->Name.Length >> 1;
+                        if (nameChars > 250 - dirLen)
+                            nameChars = 250 - dirLen;
+                        memmove(objectPath, dirNames[pass], dirLen * sizeof(WCHAR));
+                        objectPath[dirLen] = L'\\';
+                        memmove(objectPath + dirLen + 1, info->Name.Buffer, nameChars * sizeof(WCHAR));
+                        total = dirLen + 1 + nameChars;
+                        objectPath[total] = 0;
+                        objectName.Length = (USHORT)(total * sizeof(WCHAR));
+                        objectName.MaximumLength = (USHORT)((total + 1) * sizeof(WCHAR));
+                        objectName.Buffer = objectPath;
+                        InitializeObjectAttributes(&objectAttributes, &objectName, 0, NULL, NULL);
+                        openStatus =
+                            import_table.ObOpenObjectByName(&objectAttributes, driverObjectType, KernelMode, NULL,
+                                                            (ACCESS_MASK)0x80000000L, NULL, &driverHandle);
+                        if (!NT_SUCCESS(openStatus))
+                        {
+                            UCHAR record[1 + 64 + 4];
+                            CHAR ansiBuffer[65];
+                            ANSI_STRING ansi;
+
+                            ansi.Length = 0;
+                            ansi.MaximumLength = 64;
+                            ansi.Buffer = ansiBuffer;
+                            if (!NT_SUCCESS(import_table.RtlUnicodeStringToAnsiString(&ansi, &objectName, FALSE)))
+                                ansi.Length = 0;
+                            record[0] = 10;
+                            memmove(record + 1, ansiBuffer, ansi.Length);
+                            memcpy(record + 1 + ansi.Length, &openStatus, sizeof(openStatus));
+                            AddEncodedEntry(record, ansi.Length + 5);
+                        }
+                        else
+                        {
+                            PDRIVER_OBJECT driverObjectRef = NULL;
+                            if (NT_SUCCESS(import_table.ObReferenceObjectByHandle(
+                                    driverHandle, (ACCESS_MASK)0x80000000L, NULL, KernelMode, (PVOID *)&driverObjectRef,
+                                    NULL)))
+                            {
+                                if ((ULONG_PTR)driverObjectRef->DriverStart > (ULONG_PTR)DriverEntry ||
+                                    (ULONG_PTR)driverObjectRef->DriverStart + driverObjectRef->DriverSize <=
+                                        (ULONG_PTR)DriverEntry)
+                                {
+                                    PUNICODE_STRING dosName = NULL;
+                                    UNICODE_STRING *imageName;
+                                    BOOLEAN sectionValid;
+                                    DRIVER_MODULE_ENTRY *entry;
+
+                                    sectionValid =
+                                        import_table.MmIsAddressValid(driverObjectRef->DriverSection) ? TRUE : FALSE;
+                                    if (sectionValid)
+                                    {
+                                        PLDR_DATA_TABLE_ENTRY ldr =
+                                            (PLDR_DATA_TABLE_ENTRY)driverObjectRef->DriverSection;
+                                        HANDLE imageFile;
+                                        IO_STATUS_BLOCK iosb;
+                                        OBJECT_ATTRIBUTES fileOa;
+
+                                        InitializeObjectAttributes(&fileOa, &ldr->FullDllName, OBJ_KERNEL_HANDLE, NULL,
+                                                                   NULL);
+                                        if (NT_SUCCESS(import_table.ZwOpenFile(&imageFile, (ACCESS_MASK)0x80000000L,
+                                                                               &fileOa, &iosb, 7, 32)))
+                                        {
+                                            PFILE_OBJECT fileObject;
+                                            if (NT_SUCCESS(import_table.ObReferenceObjectByHandle(
+                                                    imageFile, 1, fileObjectType, KernelMode, (PVOID *)&fileObject,
+                                                    NULL)))
+                                            {
+                                                import_table.IoQueryFileDosDeviceName(
+                                                    fileObject, (POBJECT_NAME_INFORMATION *)&dosName);
+                                                import_table.ObfDereferenceObject(fileObject);
+                                            }
+                                            import_table.ZwClose(imageFile);
+                                        }
+                                        imageName = dosName ? dosName : &ldr->FullDllName;
+                                    }
+                                    else
+                                    {
+                                        imageName = &driverObjectRef->DriverName;
+                                    }
+
+                                    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+                                    entry = FindModuleEntryByName(driverObjectRef, sectionValid, imageName);
+                                    if (!entry)
+                                    {
+                                        entry = (DRIVER_MODULE_ENTRY *)import_table.ExAllocatePoolWithTag(
+                                            NonPagedPool, sizeof(DRIVER_MODULE_ENTRY), POOL_TAG);
+                                        if (entry)
+                                        {
+                                            memset(entry, 0, sizeof(*entry));
+                                            InsertModuleEntry(entry);
+                                            CopyWideTail(entry->DosName, imageName);
+                                            entry->ImageSize =
+                                                sectionValid ? ((PLDR_DATA_TABLE_ENTRY)driverObjectRef->DriverSection)
+                                                                   ->SizeOfImage
+                                                             : driverObjectRef->DriverSize;
+                                            entry->EntryPointRva = (ULONG)((ULONG_PTR)driverObjectRef->DriverInit -
+                                                                           (ULONG_PTR)driverObjectRef->DriverStart);
+                                            entry->Base = (ULONG_PTR)driverObjectRef->DriverStart;
+                                            if (import_table.MmIsAddressValid(driverObjectRef->DriverStart))
+                                                ReadPeFields(entry);
+                                            entry->FromDriverObject = 1;
+                                        }
+                                    }
+                                    if (entry)
+                                        CopyWideTail(entry->DriverName, &driverObjectRef->DriverName);
+                                    import_table.KeReleaseMutex(&mutex, FALSE);
+                                    if (dosName)
+                                        import_table.ExFreePoolWithTag(dosName, 0);
+
+                                    /* Log dispatch entries that point outside the owning driver image. */
+                                    {
+                                        ULONG_PTR start = (ULONG_PTR)driverObjectRef->DriverStart;
+                                        ULONG_PTR end = start + driverObjectRef->DriverSize;
+                                        ULONG index;
+
+                                        import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+                                        for (index = 0; index <= IRP_MJ_MAXIMUM_FUNCTION; ++index)
+                                        {
+                                            PDRIVER_DISPATCH function = driverObjectRef->MajorFunction[index];
+                                            if (function &&
+                                                ((ULONG_PTR)function < start || (ULONG_PTR)function >= end) &&
+                                                !FindModuleEntryByAddress((ULONG_PTR)function))
+                                            {
+                                                LogDispatchRecord(driverObjectRef, index);
+                                            }
+                                        }
+                                        import_table.KeReleaseMutex(&mutex, FALSE);
+                                    }
+                                }
+                                import_table.ObfDereferenceObject(driverObjectRef);
+                            }
+                            import_table.ZwClose(driverHandle);
+                        }
+                    }
+                    info = (OBJECT_DIRECTORY_INFORMATION *)((PUCHAR)info + sizeof(OBJECT_DIRECTORY_INFORMATION));
+                }
+            }
+            if (dirBuffer)
+                import_table.ExFreePoolWithTag(dirBuffer, 0);
+        }
+        import_table.ZwClose(dirHandle);
+    }
+}
+
+/* Create and reference the monitor system thread. */
+static NTSTATUS StartMonitorThread(VOID)
+{
+    NTSTATUS status;
+    HANDLE threadHandle;
+    OBJECT_ATTRIBUTES threadOa;
+
+    import_table.KeInitializeEvent(&g_ShutdownEvent, NotificationEvent, FALSE);
+    InitializeObjectAttributes(&threadOa, NULL, OBJ_KERNEL_HANDLE, NULL, NULL);
+    status =
+        import_table.PsCreateSystemThread(&threadHandle, THREAD_ALL_ACCESS, &threadOa, NULL, NULL, MonitorThread, NULL);
+    if (!NT_SUCCESS(status))
+        return status;
+
+    status = import_table.ObReferenceObjectByHandle(threadHandle, THREAD_ALL_ACCESS, NULL, KernelMode,
+                                                    (PVOID *)&g_MonitorThread, NULL);
+    if (!NT_SUCCESS(status))
+    {
+        import_table.KeSetEvent(&g_ShutdownEvent, 0, 0);
+        import_table.ZwClose(threadHandle);
+        return status;
+    }
+    import_table.ZwClose(threadHandle);
+    return status;
+}
+/* ------------------------------------------------------------------------- */
+/* Transitive helpers recovered from arm.sys (called by the recovered set,     */
+/* not directly by DriverEntry).                                              */
+/* ------------------------------------------------------------------------- */
+
+/* 0x1404675EC - probe the target process through the OB callback. */
+static NTSTATUS ProbeTargetProcess(VOID)
+{
+    NTSTATUS status;
+    HANDLE processHandle;
+    UCHAR record[2];
+
+    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+    if (g_TargetProcess)
+    {
+        g_ObjectCallbackFlag = FALSE;
+        status = import_table.ObOpenObjectByPointer(g_TargetProcess, OBJ_KERNEL_HANDLE, NULL, 0,
+                                                    (POBJECT_TYPE) * (PVOID *)import_table.PsProcessType, KernelMode,
+                                                    &processHandle);
+        if (NT_SUCCESS(status))
+        {
+            if ((g_ObjectCallbackFlag == FALSE) == (g_TargetSuspended == FALSE))
+            {
+                record[0] = 2;
+                g_TargetSuspended = (g_ObjectCallbackFlag == FALSE);
+                record[1] = (UCHAR)(g_ObjectCallbackFlag == FALSE);
+                AddEncodedEntry(record, 2);
+            }
+            import_table.ZwClose(processHandle);
+        }
+    }
+    return import_table.KeReleaseMutex(&mutex, FALSE);
+}
+
+/* 0x140467A3C - verify the dispatch table once and log a changed entry. */
+static VOID VerifyDispatchTable(VOID)
+{
+    ULONG index;
+
+    if (g_DispatchLogged)
+        return;
+
+    if (g_DriverObject->MajorFunction[IRP_MJ_CREATE] != IrpCreate)
+        index = IRP_MJ_CREATE;
+    else if (g_DriverObject->MajorFunction[IRP_MJ_CLOSE] != IrpClose)
+        index = IRP_MJ_CLOSE;
+    else if (g_DriverObject->MajorFunction[IRP_MJ_READ] != IrpRead)
+        index = IRP_MJ_READ;
+    else if (g_DriverObject->MajorFunction[IRP_MJ_WRITE] != IrpWrite)
+        index = IRP_MJ_WRITE;
+    else
+        return;
+
+    LogDispatchRecord(g_DriverObject, index);
+    g_DispatchLogged = TRUE;
+}
+
+/* 0x140468500-ish tail of HandleReadRequest - encrypt the local response in place
+ * into Irp->UserBuffer using the caller-supplied first dword as the key. */
+static VOID FinalizeResponse(PIRP Irp, const UCHAR *Local)
+{
+    ULONG_PTR length = Irp->IoStatus.Information;
+
+    if (length >= 1 && length <= 1024)
+    {
+        UCHAR *out = (UCHAR *)Irp->UserBuffer;
+        ULONG key = *(ULONG *)out;
+        if (length > 4)
+        {
+            ULONG pos = 0;
+            if (out != Local)
+                memmove(out, Local, length);
+            do
+            {
+                ULONG shifted = key >> (pos & 31);
+                *(ULONG *)(out + pos) ^= pos ^ ~key;
+                if (shifted & 1)
+                    key = 0xFFFFFFFEu - key;
+                {
+                    ULONG step = (key >> (8 * (pos % 4))) & 3;
+                    if ((LONG)length - 4 - (LONG)step <= (LONG)pos)
+                        step = 0;
+                    pos += step + 1;
+                }
+            } while ((LONG)length - 3 > (LONG)pos);
+        }
+        else
+        {
+            ULONG i;
+            for (i = 0; i != (ULONG)length; ++i)
+            {
+                out[i] = (UCHAR)(((UCHAR *)&key)[i] ^ (UCHAR)i ^ (UCHAR)~Local[i]);
+                if ((key >> i) & 1)
+                    key = 0xFFFFFFFEu - key;
+            }
+        }
+    }
+}
+
+/* 0x140467DBC - IRP_MJ_WRITE payload decoder. */
+static VOID DecodeWriteRequest(PIRP Irp, ULONG Length)
+{
+    UCHAR *user = (UCHAR *)Irp->UserBuffer;
+    UCHAR data[MAX_DECODED_LENGTH];
+    ULONG key;
+    ULONG bodyLength;
+    ULONG info;
+
+    import_table.ProbeForRead(user, Length, 1);
+    if (Length < 5)
+        return;
+
+    memset(data, 0, sizeof(data));
+    bodyLength = Length - 4;
+    info = (bodyLength > MAX_DECODED_LENGTH) ? MAX_DECODED_LENGTH : bodyLength;
+    key = *(ULONG *)user;
+    if (bodyLength > 4)
+    {
+        ULONG pos;
+        ULONG limit;
+        memmove(data, user + 4, info);
+        limit = info - 4;
+        pos = 0;
+        do
+        {
+            ULONG oldKey = key;
+            ULONG next = pos + 1;
+            ULONG shifted = oldKey >> (pos & 31);
+            *(ULONG *)(data + pos) ^= oldKey;
+            if (shifted & 1)
+                key = ~key;
+            {
+                ULONG step = (key >> (8 * (pos % 4))) & 3;
+                if ((LONG)limit - (LONG)step <= (LONG)pos)
+                    step = 0;
+                pos = next + step;
+            }
+            if (limit < next)
+                break;
+        } while (1);
+    }
+    else
+    {
+        ULONG i;
+        for (i = 0; i < bodyLength; ++i)
+        {
+            data[i] = ((UCHAR *)&key)[i] ^ user[4 + i];
+            if ((key >> (i & 31)) & 1)
+                key = ~key;
+        }
+    }
+
+    if (g_ExpectedParentId)
+    {
+        if (bodyLength == 4)
+        {
+            FILTER_FILE_ENTRY *entry = g_FileListHead;
+            for (; entry; entry = entry->Next)
+            {
+                if (entry->State == 1)
+                {
+                    entry->State = (*(ULONG *)data == 1) ? 2 : (ULONG)-1;
+                    import_table.KeSetEvent(entry->Event, 0, 0);
+                    break;
+                }
+            }
+        }
+    }
+    else
+    {
+        g_ExpectedParentId = *(ULONG *)data;
+        g_ExpectedValid = (data[4] != 0);
+    }
+    Irp->IoStatus.Information = info;
+}
+
+/* 0x140467060 - thin wrapper around DecodeWriteRequest. */
+static VOID HandleWriteRequest(PIRP Irp, ULONG Length)
+{
+    DecodeWriteRequest(Irp, Length);
+}
+
+/* 0x14044ECE0 - scan the System process threads for unexpected images. */
+static VOID ScanSystemThreads(VOID)
+{
+    ULONG size = 0;
+    NTSTATUS status;
+    PVOID buffer;
+
+    status = import_table.ZwQuerySystemInformation(5, &size, 0, &size);
+    if (status != STATUS_INFO_LENGTH_MISMATCH)
+        return;
+
+    for (;;)
+    {
+        SYSTEM_PROCESS_INFO_LOCAL *entry;
+        PEPROCESS systemProcess;
+        HANDLE systemPid;
+        ULONG idx;
+        ULONG_PTR currentTid;
+
+        size += 1024;
+        buffer = import_table.ExAllocatePoolWithTag(NonPagedPool, size, POOL_TAG);
+        if (!buffer)
+            break;
+        status = import_table.ZwQuerySystemInformation(5, buffer, size, &size);
+        if (!NT_SUCCESS(status))
+            import_table.ExFreePoolWithTag(buffer, 0);
+        if (status == STATUS_INFO_LENGTH_MISMATCH)
+            continue;
+        if (!NT_SUCCESS(status))
+            break;
+
+        systemProcess = (PEPROCESS) * (PVOID *)import_table.PsInitialSystemProcess;
+        systemPid = import_table.PsGetProcessId(systemProcess);
+        entry = (SYSTEM_PROCESS_INFO_LOCAL *)buffer;
+        for (;;)
+        {
+            if (entry->UniqueProcessId == systemPid)
+                break;
+            if (entry->NextEntryOffset == 0)
+            {
+                entry = NULL;
+                break;
+            }
+            entry = (SYSTEM_PROCESS_INFO_LOCAL *)((PUCHAR)entry + entry->NextEntryOffset);
+        }
+        if (!entry)
+        {
+            g_ThreadFlag = 0;
+            g_ScanCounter = (g_ScanCounter + 1) % 100;
+            import_table.ExFreePoolWithTag(buffer, 0);
+            break;
+        }
+
+        currentTid = (ULONG_PTR)import_table.PsGetCurrentThreadId();
+        for (idx = 0; idx < entry->NumberOfThreads; ++idx)
+        {
+            SYSTEM_THREAD_INFO_LOCAL *t = &entry->Threads[idx];
+            ULONG m;
+            if ((ULONG_PTR)t->ClientId.UniqueThread == currentTid)
+                continue;
+            if (t->StartAddress && FindModuleEntryByAddress((ULONG_PTR)t->StartAddress))
+                continue;
+            for (m = 0; m < 10; ++m)
+            {
+                if (!g_RecentThreadIds[m])
+                    break;
+                if (g_RecentThreadIds[m] == (ULONG_PTR)t->ClientId.UniqueThread)
+                    break;
+            }
+            if (m < 10 && !g_RecentThreadIds[m])
+            {
+                LogThreadRecord((ULONG_PTR)t->StartAddress, t->CreateTime.QuadPart, entry->CreateTime.QuadPart,
+                                (USHORT)(entry->NumberOfThreads - idx - 1));
+                g_RecentThreadIds[m] = (ULONG_PTR)t->ClientId.UniqueThread;
+            }
+        }
+
+        /* fallback scan for threads of the System process missing from the snapshot */
+        {
+            ULONG j;
+            for (j = 0; j < 0x10000; j += 4)
+            {
+                PETHREAD thread;
+                LARGE_INTEGER zeroTimeout;
+                NTSTATUS waitStatus;
+                if (!NT_SUCCESS(import_table.PsLookupThreadByThreadId((HANDLE)(ULONG_PTR)j, &thread)))
+                    continue;
+                if ((ULONG_PTR)import_table.PsGetThreadProcessId(thread) != (ULONG_PTR)systemPid)
+                {
+                    import_table.ObfDereferenceObject(thread);
+                    continue;
+                }
+                if (j == (ULONG)currentTid)
+                {
+                    import_table.ObfDereferenceObject(thread);
+                    continue;
+                }
+                zeroTimeout.QuadPart = 0;
+                waitStatus = import_table.KeWaitForSingleObject(thread, Executive, KernelMode, FALSE, &zeroTimeout);
+                if (waitStatus == STATUS_SUCCESS)
+                {
+                    import_table.ObfDereferenceObject(thread);
+                    continue;
+                }
+                {
+                    BOOLEAN listed = FALSE;
+                    ULONG m;
+                    for (idx = 0; idx < entry->NumberOfThreads; ++idx)
+                    {
+                        if ((ULONG_PTR)entry->Threads[idx].ClientId.UniqueThread == (ULONG_PTR)j)
+                        {
+                            listed = TRUE;
+                            break;
+                        }
+                    }
+                    if (!listed)
+                    {
+                        HANDLE threadHandle;
+                        if (NT_SUCCESS(import_table.ObOpenObjectByPointer(
+                                thread, OBJ_KERNEL_HANDLE, NULL, 0, (POBJECT_TYPE) * (PVOID *)import_table.PsThreadType,
+                                KernelMode, &threadHandle)))
+                        {
+                            ULONG_PTR startAddress = 0;
+                            LONGLONG createTime = 0;
+                            UCHAR timesBuf[32];
+                            memset(timesBuf, 0, sizeof(timesBuf));
+                            import_table.ZwQueryInformationThread(threadHandle, ThreadQuerySetWin32StartAddress,
+                                                                  &startAddress, sizeof(startAddress), NULL);
+                            if (NT_SUCCESS(import_table.ZwQueryInformationThread(threadHandle, (THREADINFOCLASS)1,
+                                                                                 timesBuf, sizeof(timesBuf), NULL)))
+                                memcpy(&createTime, timesBuf, sizeof(createTime));
+                            import_table.ZwClose(threadHandle);
+                            if (!startAddress || !FindModuleEntryByAddress(startAddress))
+                            {
+                                for (m = 0; m < 10; ++m)
+                                {
+                                    if (!g_RecentThreadIds[m])
+                                        break;
+                                    if (g_RecentThreadIds[m] == (ULONG_PTR)j)
+                                        break;
+                                }
+                                if (m < 10 && !g_RecentThreadIds[m])
+                                {
+                                    LogThreadRecord(startAddress, createTime, entry->CreateTime.QuadPart, 0xFFFF);
+                                    g_RecentThreadIds[m] = (ULONG_PTR)j;
+                                }
+                            }
+                        }
+                    }
+                }
+                import_table.ObfDereferenceObject(thread);
+            }
+        }
+
+        import_table.ExFreePoolWithTag(buffer, 0);
+        break;
+    }
+}
+
+/* 0x14044D670 - OB pre-operation callback (process/thread handle access). */
+static OB_PREOP_CALLBACK_STATUS ObjectPreOperationCallback(PVOID RegistrationContext,
+                                                           POB_PRE_OPERATION_INFORMATION Info)
+{
+    ACCESS_MASK *access;
+    POBJECT_TYPE objectType;
+    BOOLEAN related = FALSE;
+
+    UNREFERENCED_PARAMETER(RegistrationContext);
+
+    if (Info->Operation != OB_OPERATION_HANDLE_CREATE && Info->Operation != OB_OPERATION_HANDLE_DUPLICATE)
+        return OB_PREOP_SUCCESS;
+
+    access = &Info->Parameters->CreateHandleInformation.DesiredAccess;
+    objectType = Info->ObjectType;
+
+    if (objectType == (POBJECT_TYPE) * (PVOID *)import_table.PsProcessType)
+    {
+        HANDLE currentPid;
+        if (g_TargetProcess != Info->Object)
+        {
+            HANDLE parent = import_table.PsGetProcessInheritedFromUniqueProcessId((PEPROCESS)Info->Object);
+            if (!g_TargetProcess)
+            {
+                if (!g_ExpectedParentId || (ULONG_PTR)parent != g_ExpectedParentId)
+                    return OB_PREOP_SUCCESS;
+                related = TRUE;
+            }
+            else if ((ULONG_PTR)parent == (ULONG_PTR)g_TargetProcessId &&
+                     (g_ProcessState == -1 ||
+                      !import_table.stricmp(import_table.PsGetProcessImageFileName((PEPROCESS)Info->Object),
+                                            g_TargetImageName)))
+            {
+                related = TRUE;
+            }
+            else
+            {
+                return OB_PREOP_SUCCESS;
+            }
+        }
+        g_ObjectCallbackFlag = TRUE;
+        if (Info->Object == import_table.IoGetCurrentProcess())
+            goto done;
+        if (Info->Flags & 1)
+            goto done;
+        currentPid = import_table.PsGetCurrentProcessId();
+        if (related)
+            goto deny_access;
+        if (g_ProcessState != -1 && g_ProcessState < 3 && Info->Operation == OB_OPERATION_HANDLE_CREATE &&
+            currentPid == (HANDLE)g_CreatingProcessId &&
+            import_table.PsGetCurrentThreadId() == (HANDLE)g_CreatingThreadId)
+        {
+            ++g_ProcessState;
+            goto done;
+        }
+        if (!g_TrackedPidA || (!g_TrackedPidB && (ULONG_PTR)currentPid != g_TrackedPidA))
+        {
+            if (!import_table.stricmp(import_table.PsGetProcessImageFileName(import_table.IoGetCurrentProcess()),
+                                      "csrss.exe"))
+            {
+                if (g_TrackedPidA)
+                    g_TrackedPidB = (ULONG_PTR)currentPid;
+                else
+                    g_TrackedPidA = (ULONG_PTR)currentPid;
+                goto clear_terminate;
+            }
+        }
+        if (!g_ExpectedValid || g_TrackedPidC || (*access & 0x38) == 0 ||
+            import_table.stricmp(import_table.PsGetProcessImageFileName(import_table.IoGetCurrentProcess()),
+                                 "lsass.exe"))
+        {
+            HANDLE parentOfCurrent =
+                import_table.PsGetProcessInheritedFromUniqueProcessId(import_table.IoGetCurrentProcess());
+            if ((ULONG_PTR)parentOfCurrent == (ULONG_PTR)g_TargetProcessId && (*access & 0x38) != 0)
+            {
+                if (!import_table.stricmp(import_table.PsGetProcessImageFileName(import_table.IoGetCurrentProcess()),
+                                          "UnityCrashHand") ||
+                    !import_table.stricmp(import_table.PsGetProcessImageFileName(import_table.IoGetCurrentProcess()),
+                                          "CrashReportCli") ||
+                    !import_table.stricmp(import_table.PsGetProcessImageFileName(import_table.IoGetCurrentProcess()),
+                                          "crashpad_handl"))
+                {
+                    import_table.KeWaitForSingleObject(&mutex, Executive, KernelMode, FALSE, NULL);
+                    g_TargetProcess = NULL;
+                    g_TargetProcessId = NULL;
+                    g_ExpectedParentId = 0;
+                    PruneTargetLists();
+                    import_table.KeReleaseMutex(&mutex, FALSE);
+                    goto done;
+                }
+            }
+            if (Info->Operation != OB_OPERATION_HANDLE_CREATE &&
+                ((ULONG_PTR)currentPid == g_TrackedPidA || (ULONG_PTR)currentPid == g_TrackedPidB))
+                goto clear_terminate;
+            if ((*access & 0x43A) != 0 && !g_TrackedPidD)
+            {
+                if (!import_table.stricmp(import_table.PsGetProcessImageFileName(import_table.IoGetCurrentProcess()),
+                                          "BlackCipher64.") &&
+                    !import_table.stricmp(g_TargetImageName, "VeiledExperts-"))
+                {
+                    g_TrackedPidD = (ULONG_PTR)currentPid;
+                    *access &= (ACCESS_MASK)(LONG)-43;
+                    goto done;
+                }
+            }
+            goto deny_access;
+        }
+        g_TrackedPidC = (ULONG_PTR)currentPid;
+    clear_terminate:
+        *access &= ~2u;
+        goto done;
+    deny_access:
+        *access &= (ACCESS_MASK)(LONG)-1083;
+        goto done;
+    }
+    else if (objectType == (POBJECT_TYPE) * (PVOID *)import_table.PsThreadType)
+    {
+        HANDLE threadPid = import_table.PsGetThreadProcessId((PETHREAD)Info->Object);
+        if ((ULONG_PTR)threadPid == (ULONG_PTR)g_TargetProcessId || Info->Object == g_MonitorThread)
+            goto thread_common;
+        {
+            PEPROCESS process = import_table.PsGetThreadProcess((PETHREAD)Info->Object);
+            HANDLE parent = import_table.PsGetProcessInheritedFromUniqueProcessId(process);
+            if (g_TargetProcess)
+            {
+                if ((ULONG_PTR)parent == (ULONG_PTR)g_TargetProcessId &&
+                    (g_ProcessState == -1 ||
+                     !import_table.stricmp(import_table.PsGetProcessImageFileName(process), g_TargetImageName)))
+                {
+                    related = TRUE;
+                    goto thread_common;
+                }
+                return OB_PREOP_SUCCESS;
+            }
+            if (!g_ExpectedParentId || (ULONG_PTR)parent != g_ExpectedParentId)
+                return OB_PREOP_SUCCESS;
+            related = TRUE;
+        }
+    thread_common:
+        if ((ULONG_PTR)threadPid == (ULONG_PTR)import_table.PsGetCurrentProcessId())
+            goto done;
+        if (Info->Flags & 1)
+            goto done;
+        if (related || (ULONG_PTR)import_table.PsGetCurrentProcessId() != g_CreatingProcessId ||
+            import_table.PsGetCurrentThreadId() != (HANDLE)g_CreatingThreadId)
+        {
+            *access &= 0xFFFFFFE7;
+        }
+        if (Info->Object == g_MonitorThread)
+            goto clear_terminate;
+        goto done;
+    }
+    else
+    {
+        return OB_PREOP_SUCCESS;
+    }
+
+done:
+    if (!(Info->Flags & 1))
+    {
+        import_table.PsGetCurrentProcessId();
+        import_table.PsGetCurrentThreadId();
+        import_table.PsGetProcessImageFileName(import_table.IoGetCurrentProcess());
+        if (Info->ObjectType == (POBJECT_TYPE) * (PVOID *)import_table.PsProcessType)
+            import_table.PsGetProcessId((PEPROCESS)Info->Object);
+        else
+            import_table.PsGetThreadProcessId((PETHREAD)Info->Object);
+    }
+    return OB_PREOP_SUCCESS;
+}
+
+/* HandleReadRequest (0x140460598) - IRP_MJ_READ command dispatcher.
+ *
+ * The read length selects the response:
+ *   REQUEST_TARGET_ID    (4)    - target process id
+ *   REQUEST_STATUS       (69)   - target state and pending address
+ *   REQUEST_DRAIN_LOG    (520)  - drain the queued log records
+ *   REQUEST_IMAGE_STATE  (530)  - describe the next tracked image/module
+ *   REQUEST_SYSTEM_INFO  (1020) - system/hardware report
+ * Responses up to 1024 bytes are obfuscated with a key taken from the user
+ * buffer before being copied back to Irp->UserBuffer. */
+static NTSTATUS HandleReadRequest(PIRP Irp, ULONG Length)
+{
+    UCHAR local[READ_BUFFER_SIZE];
+    FILTER_FILE_ENTRY *entry = NULL;
+    PROCESS_IMAGE_ENTRY *image = NULL;
+    NTSTATUS status = STATUS_SUCCESS;
+    UCHAR *user = (UCHAR *)Irp->UserBuffer;
+
+    memset(local, 0, sizeof(local));
+    import_table.ProbeForWrite(user, Length, 1);
+    ProbeTargetProcess();
+    VerifyDispatchTable();
+
+    {
+        FILTER_FILE_ENTRY *cur;
+        for (cur = g_FileListHead; cur; cur = cur->Next)
+        {
+            if (cur->State == 1 || (cur->State == 0 && g_FileSize == 0))
+            {
+                entry = cur;
+                break;
+            }
+        }
+    }
+    if (!entry)
+    {
+        PROCESS_IMAGE_ENTRY *img;
+        for (img = g_ImageHead; img; img = img->Next)
+        {
+            if (img->State == 2 || (img->State == 1 && g_FileSize == 0))
+            {
+                image = img;
+                break;
+            }
+        }
+    }
+
+    if (entry && entry->State == 1)
+    {
+        if (g_FileSize >= Length)
+        {
+            LARGE_INTEGER offset;
+            ULONG bytesRead = 0;
+            UCHAR *dst = (Length >= DIRECT_IO_THRESHOLD) ? user : local;
+            offset.QuadPart = 0;
+            status = import_table.FltReadFile(entry->Instance, entry->FileObject, &offset, Length, dst,
+                                              FLTFL_IO_OPERATION_DO_NOT_UPDATE_BYTE_OFFSET, &bytesRead, NULL, NULL);
+            if (NT_SUCCESS(status))
+                Irp->IoStatus.Information = Length;
+        }
+        g_FileSize = 0;
+        goto finalize;
+    }
+
+    if (image && image->State == 2)
+    {
+        if (g_FileSize >= Length && import_table.IoGetTopLevelIrp() == NULL)
+        {
+            UCHAR nameBuffer[1024];
+            ULONG retLen;
+            if (NT_SUCCESS(import_table.ObQueryNameString(image->ReferencedObject, (POBJECT_NAME_INFORMATION)nameBuffer,
+                                                          sizeof(nameBuffer), &retLen)))
+            {
+                OBJECT_ATTRIBUTES oa;
+                HANDLE fileHandle;
+                IO_STATUS_BLOCK iosb;
+                InitializeObjectAttributes(&oa, (UNICODE_STRING *)nameBuffer, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE,
+                                           NULL, NULL);
+                if (NT_SUCCESS(import_table.ZwOpenFile(&fileHandle, (ACCESS_MASK)0x80000000L, &oa, &iosb, 7, 32)))
+                {
+                    UCHAR *buf;
+                    if (Length >= DIRECT_IO_THRESHOLD)
+                        buf = (UCHAR *)import_table.ExAllocatePoolWithTag(NonPagedPool, Length, POOL_TAG);
+                    else
+                        buf = local;
+                    if (buf)
+                    {
+                        status = import_table.ZwReadFile(fileHandle, NULL, NULL, NULL, &iosb, buf, Length, NULL, NULL);
+                        if (NT_SUCCESS(status))
+                        {
+                            ULONG bytes = (ULONG)iosb.Information;
+                            if (buf != local)
+                                memmove(user, buf, bytes);
+                            Irp->IoStatus.Information = bytes;
+                        }
+                        if (buf != local)
+                            import_table.ExFreePoolWithTag(buf, 0);
+                    }
+                    import_table.ZwClose(fileHandle);
+                }
+            }
+        }
+        import_table.ObfDereferenceObject(image->ReferencedObject);
+        image->State = 0;
+        g_FileSize = 0;
+        goto finalize;
+    }
+
+    if (Length == REQUEST_TARGET_ID)
+    {
+        *(ULONG *)local = (ULONG)(ULONG_PTR)g_TargetProcessId;
+        Irp->IoStatus.Information = 4;
+    }
+    else if (Length == REQUEST_STATUS)
+    {
+        local[0] = (UCHAR)g_TargetSuspended;
+        *(ULONG *)(local + 1) = (g_PendingAddress && !g_PendingAddressValid) ? (ULONG)g_PendingAddress : 0;
+        memset(local + 5, 0xFF, 64);
+        Irp->IoStatus.Information = 69;
+    }
+    else if (Length == REQUEST_DRAIN_LOG)
+    {
+        ULONG used = 0;
+        while (g_EncodedHead)
+        {
+            ENCODED_ENTRY *e = g_EncodedHead;
+            ULONG size = e->Size;
+            if (used + size + 2 > MAX_LOG_TRANSFER)
+                break;
+            *(USHORT *)(local + used) = (USHORT)size;
+            memmove(local + used + 2, e->Data, size);
+            used += size + 2;
+            g_EncodedHead = e->Next;
+            import_table.ExFreePoolWithTag(e->Data, 0);
+            import_table.ExFreePoolWithTag(e, 0);
+        }
+        Irp->IoStatus.Information = 520;
+    }
+    else if (Length == REQUEST_IMAGE_STATE)
+    {
+        if (entry)
+        {
+            ULONG len = (ULONG)import_table.wcslen(entry->DosName) * sizeof(WCHAR);
+            ULONG fileSize = 0;
+            local[0] = 1;
+            memmove(local + 1, entry->DosName, len);
+            if (!import_table.IoGetTopLevelIrp())
+            {
+                FILE_STANDARD_INFORMATION fsi;
+                if (NT_SUCCESS(import_table.FltQueryInformationFile(entry->Instance, entry->FileObject, &fsi,
+                                                                    sizeof(fsi), FileStandardInformation, NULL)))
+                {
+                    fileSize = (ULONG)fsi.EndOfFile.QuadPart;
+                    g_FileSize = fileSize;
+                }
+            }
+            *(ULONG *)(local + 1 + len) = fileSize;
+            entry->State = 1;
+            Irp->IoStatus.Information = len + 5;
+        }
+        else if (image)
+        {
+            ULONG usedLen = (ULONG)import_table.wcslen(image->ImageName) * sizeof(WCHAR);
+            local[0] = 0;
+            memmove(local + 1, image->ImageName, usedLen);
+            *(ULONG *)(local + 1 + usedLen) = 0;
+            if (!import_table.IoGetTopLevelIrp())
+            {
+                UCHAR nameBuffer[1024];
+                ULONG retLen;
+                if (NT_SUCCESS(import_table.ObQueryNameString(
+                        image->ReferencedObject, (POBJECT_NAME_INFORMATION)nameBuffer, sizeof(nameBuffer), &retLen)))
+                {
+                    OBJECT_ATTRIBUTES oa;
+                    HANDLE fileHandle;
+                    IO_STATUS_BLOCK iosb;
+                    InitializeObjectAttributes(&oa, (UNICODE_STRING *)nameBuffer,
+                                               OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+                    status = import_table.ZwOpenFile(&fileHandle, (ACCESS_MASK)0x80000000L, &oa, &iosb, 7, 32);
+                    if (NT_SUCCESS(status))
+                    {
+                        PVOID fileObject = NULL;
+                        if (NT_SUCCESS(import_table.ObReferenceObjectByHandle(
+                                fileHandle, 1179785, (POBJECT_TYPE) * (PVOID *)import_table.IoFileObjectType,
+                                KernelMode, &fileObject, NULL)))
+                        {
+                            PUNICODE_STRING dosName = NULL;
+                            if (NT_SUCCESS(import_table.IoQueryFileDosDeviceName((PFILE_OBJECT)fileObject,
+                                                                                 (POBJECT_NAME_INFORMATION *)&dosName)))
+                            {
+                                memmove(local + 1, dosName->Buffer, dosName->Length);
+                                usedLen = dosName->Length;
+                                *(ULONG *)(local + 1 + usedLen) = 0;
+                                import_table.ExFreePoolWithTag(dosName, 0);
+                            }
+                            import_table.ObfDereferenceObject(fileObject);
+                        }
+                        {
+                            FILE_STANDARD_INFORMATION fsi;
+                            if (NT_SUCCESS(import_table.ZwQueryInformationFile(fileHandle, &iosb, &fsi, sizeof(fsi),
+                                                                               FileStandardInformation)))
+                            {
+                                g_FileSize = (ULONG)fsi.EndOfFile.QuadPart;
+                                *(ULONG *)(local + 1 + usedLen) = g_FileSize;
+                                image->State = 2;
+                            }
+                        }
+                        import_table.ZwClose(fileHandle);
+                    }
+                }
+            }
+            if (!g_FileSize)
+            {
+                import_table.ObfDereferenceObject(image->ReferencedObject);
+                image->State = 0;
+            }
+            Irp->IoStatus.Information = usedLen + 5;
+        }
+        else if (g_ModuleHead2)
+        {
+            DRIVER_MODULE_ENTRY *mod = g_ModuleHead2;
+            ULONG len = (ULONG)import_table.wcslen(mod->DosName) * sizeof(WCHAR);
+            local[0] = 2;
+            memmove(local + 1, mod->DosName, len);
+            *(ULONG *)(local + 1 + len) = mod->ImageSize;
+            *(ULONG *)(local + 5 + len) = mod->EntryPointRva;
+            *(ULONG *)(local + 9 + len) = mod->TimeDateStamp;
+            *(ULONG *)(local + 13 + len) = mod->CertTableSize;
+            local[17 + len] = mod->FromDriverObject;
+            Irp->IoStatus.Information = len + 18;
+            g_ModuleHead2 = mod->Next;
+        }
+    }
+    else if (Length == REQUEST_SYSTEM_INFO)
+    {
+        UCHAR query[12];
+        UCHAR headerBuf[8];
+        UCHAR devInput[33];
+        IO_STATUS_BLOCK iosb;
+        UNICODE_STRING pathName;
+        OBJECT_ATTRIBUTES oa;
+        HANDLE fileHandle;
+        ULONG serialLen = 0;
+        ULONG pos;
+        ULONG seed;
+        ULONG rnd;
+
+        *(ULONG *)(local + 1) = 1;
+        *(ULONG *)(local + 5) = (ULONG)(ULONG_PTR)g_TargetProcessId;
+        g_OsVersion.dwOSVersionInfoSize = sizeof(RTL_OSVERSIONINFOEXW);
+        if (NT_SUCCESS(import_table.RtlGetVersion((PRTL_OSVERSIONINFOW)&g_OsVersion)))
+        {
+            *(ULONG *)(local + 9) = g_OsVersion.dwMajorVersion;
+            *(ULONG *)(local + 13) = g_OsVersion.dwMinorVersion;
+            *(ULONG *)(local + 17) = g_OsVersion.dwBuildNumber;
+        }
+        import_table.RtlInitUnicodeString(&pathName, L"\\Device\\Harddisk0\\DR0");
+        InitializeObjectAttributes(&oa, &pathName, OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE, NULL, NULL);
+        if (NT_SUCCESS(import_table.ZwOpenFile(&fileHandle, (ACCESS_MASK)0xC0000000L, &oa, &iosb, 7, 32)))
+        {
+            memset(query, 0, sizeof(query));
+            memset(headerBuf, 0, sizeof(headerBuf));
+            if (NT_SUCCESS(import_table.ZwDeviceIoControlFile(fileHandle, NULL, NULL, NULL, &iosb, 0x2D1400, query,
+                                                              sizeof(query), headerBuf, sizeof(headerBuf))) &&
+                iosb.Information)
+            {
+                ULONG descSize = *(ULONG *)(headerBuf + 4);
+                if (descSize)
+                {
+                    PVOID desc = import_table.ExAllocatePoolWithTag(NonPagedPool, descSize, POOL_TAG);
+                    if (desc)
+                    {
+                        if (NT_SUCCESS(import_table.ZwDeviceIoControlFile(fileHandle, NULL, NULL, NULL, &iosb, 0x2D1400,
+                                                                          query, sizeof(query), desc, descSize)) &&
+                            iosb.Information)
+                        {
+                            ULONG offset = *(ULONG *)((UCHAR *)desc + 24);
+                            if (offset && import_table.MmIsAddressValid((UCHAR *)desc + offset))
+                            {
+                                PUCHAR s = (UCHAR *)desc + offset;
+                                ULONG n = 0;
+                                while (s[n])
+                                    ++n;
+                                if (n > 40)
+                                    n = 40;
+                                memmove(local + 294, s, n);
+                                serialLen = n;
+                            }
+                        }
+                        import_table.ExFreePoolWithTag(desc, 0);
+                    }
+                }
+            }
+            local[293] = (UCHAR)serialLen;
+            local[294 + serialLen] = 0;
+            memset(devInput, 0, sizeof(devInput));
+            devInput[10] = (UCHAR)-20;
+            {
+                PVOID out = import_table.ExAllocatePoolWithTag(NonPagedPool, 529, POOL_TAG);
+                if (out)
+                {
+                    if (NT_SUCCESS(import_table.ZwDeviceIoControlFile(fileHandle, NULL, NULL, NULL, &iosb, 0x7C088,
+                                                                      devInput, sizeof(devInput), out, 529)) &&
+                        iosb.Information)
+                    {
+                        ULONG k;
+                        local[294 + serialLen] = 20;
+                        for (k = 0; k < 10; ++k)
+                        {
+                            local[294 + serialLen + 1 + 2 * k] = ((UCHAR *)out)[37 + 2 * k];
+                            local[294 + serialLen + 2 + 2 * k] = ((UCHAR *)out)[36 + 2 * k];
+                        }
+                    }
+                    import_table.ExFreePoolWithTag(out, 0);
+                }
+            }
+            import_table.ZwClose(fileHandle);
+        }
+        pos = 294 + serialLen + (ULONG)local[294 + serialLen];
+        seed = *(volatile ULONG *)(0xFFFFF78000000320ULL);
+        rnd = import_table.RtlRandomEx(&seed);
+        local[0] = (UCHAR)rnd;
+        {
+            UCHAR sum = 0;
+            ULONG k;
+            for (k = 0; k < pos; ++k)
+                sum += local[k];
+            local[pos + 1] = sum;
+        }
+        if (pos <= 361)
+        {
+            ULONG p = pos + 2;
+            while (p < 364)
+            {
+                rnd = import_table.RtlRandomEx(&seed);
+                *(ULONG *)(local + p) = rnd;
+                p += 4;
+            }
+        }
+        {
+            UCHAR state = local[0];
+            ULONG k;
+            for (k = 1; k < 364; ++k)
+            {
+                UCHAR t = state ^ (UCHAR)(k - 1) ^ local[k];
+                local[k] = t ^ 0xA5;
+                state = t ^ 0x5A;
+            }
+        }
+        Irp->IoStatus.Information = 364;
+    }
+
+finalize:
+    FinalizeResponse(Irp, local);
+    return status;
+}
+
+```
+
+`arm/fetch-wdk.py`:
+
+```py
+#!/usr/bin/env python3
+"""Download the WDK headers and ARM64 kernel libraries from NuGet into ./wdk."""
+import shutil
+import tempfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+VERSION = "10.0.28000.3231"
+PACKAGES = {
+    "microsoft.windows.wdk.arm64": ("/km/",),
+    "microsoft.windows.sdk.cpp": ("/shared/",),
+}
+DEST = Path(__file__).resolve().parent / "wdk"
+
+for package, wanted in PACKAGES.items():
+    url = f"https://api.nuget.org/v3-flatcontainer/{package}/{VERSION}/{package}.{VERSION}.nupkg"
+    print(f"Fetching {package} {VERSION}")
+    with tempfile.TemporaryFile() as tmp:
+        with urllib.request.urlopen(url) as response:
+            shutil.copyfileobj(response, tmp)
+        with zipfile.ZipFile(tmp) as archive:
+            for name in archive.namelist():
+                if name.startswith(("c/Include/", "c/Lib/")) and any(w in name for w in wanted):
+                    target = DEST / name.removeprefix("c/")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(archive.read(name))
+
+print(f"WDK files are in {DEST}")
+
+```
+
+`arm/ntoskrnl_undoc.h`:
+
+```h
+#ifndef NTOSKRNL_UNDOC_H
+#define NTOSKRNL_UNDOC_H
+
+/*
+ * Declarations for ntoskrnl exports and internal structures used by the
+ * recovered arm.sys source that are not present in the bundled WDK headers.
+ */
+
+#include <ntifs.h>
+#include <ntimage.h>
+
+NTKERNELAPI BOOLEAN ExEnumHandleTable(PVOID HandleTable, PVOID EnumHandleProcedure, PVOID EnumParameter,
+                                      PHANDLE Handle);
+NTKERNELAPI VOID ExfUnblockPushLock(PVOID PushLock, PVOID WaitBlock);
+NTKERNELAPI VOID KeInitializeApc(PKAPC Apc, PKTHREAD Thread, UCHAR Environment, PVOID KernelRoutine,
+                                 PVOID RundownRoutine, PVOID NormalRoutine, KPROCESSOR_MODE ProcessorMode,
+                                 PVOID NormalContext);
+NTKERNELAPI BOOLEAN KeInsertQueueApc(PKAPC Apc, PVOID SystemArgument1, PVOID SystemArgument2, KPRIORITY Increment);
+NTKERNELAPI NTSTATUS MmCopyVirtualMemory(PEPROCESS SourceProcess, PVOID SourceAddress, PEPROCESS TargetProcess,
+                                         PVOID TargetAddress, SIZE_T BufferSize, KPROCESSOR_MODE PreviousMode,
+                                         PSIZE_T ReturnSize);
+NTKERNELAPI NTSTATUS MmUnmapViewOfSection(PEPROCESS Process, PVOID BaseAddress);
+NTKERNELAPI NTSTATUS ObOpenObjectByName(POBJECT_ATTRIBUTES ObjectAttributes, POBJECT_TYPE ObjectType,
+                                        KPROCESSOR_MODE AccessMode, PACCESS_STATE PassedAccessState,
+                                        ACCESS_MASK DesiredAccess, PVOID Reserved, PHANDLE Handle);
+NTKERNELAPI NTSTATUS ObReferenceObjectByName(PUNICODE_STRING ObjectName, ULONG Attributes,
+                                             PACCESS_STATE PassedAccessState, ACCESS_MASK DesiredAccess,
+                                             POBJECT_TYPE ObjectType, KPROCESSOR_MODE AccessMode, PVOID ParseContext,
+                                             PVOID *Object);
+NTKERNELAPI NTSTATUS PsAcquireProcessExitSynchronization(PEPROCESS Process);
+NTKERNELAPI NTSTATUS PsGetContextThread(PETHREAD Thread, PCONTEXT ThreadContext, KPROCESSOR_MODE Mode);
+NTKERNELAPI PPEB PsGetProcessPeb(PEPROCESS Process);
+NTKERNELAPI ULONG PsGetProcessSessionId(PEPROCESS Process);
+NTKERNELAPI VOID PsReleaseProcessExitSynchronization(PEPROCESS Process);
+NTKERNELAPI NTSTATUS PsResumeProcess(PEPROCESS Process);
+NTKERNELAPI NTSTATUS PsSuspendProcess(PEPROCESS Process);
+NTKERNELAPI NTSTATUS ZwOpenThread(PHANDLE ThreadHandle, ACCESS_MASK DesiredAccess, POBJECT_ATTRIBUTES ObjectAttributes,
+                                  PCLIENT_ID ClientId);
+NTKERNELAPI NTSTATUS ZwQueryDirectoryObject(HANDLE DirectoryHandle, PVOID Buffer, ULONG Length,
+                                            BOOLEAN ReturnSingleEntry, BOOLEAN RestartScan, PULONG Context,
+                                            PBOOLEAN ReturnLength);
+NTKERNELAPI NTSTATUS ZwQueryInformationThread(HANDLE ThreadHandle, THREADINFOCLASS ThreadInformationClass,
+                                              PVOID ThreadInformation, ULONG ThreadInformationLength,
+                                              PULONG ReturnLength);
+NTKERNELAPI NTSTATUS ZwQuerySystemInformation(ULONG SystemInformationClass, PVOID SystemInformation,
+                                              ULONG SystemInformationLength, PULONG ReturnLength);
+NTKERNELAPI NTSTATUS IoQueryFileDosDeviceName(PFILE_OBJECT FileObject, POBJECT_NAME_INFORMATION *ResultObjectName);
+NTKERNELAPI PIMAGE_NT_HEADERS RtlImageNtHeader(PVOID Base);
+NTKERNELAPI NTSTATUS ZwTraceControl(ULONG RequestCode, PVOID InputBuffer, ULONG InputBufferLength, PVOID OutputBuffer,
+                                    ULONG OutputBufferLength, PULONG ReturnLength);
+extern POBJECT_TYPE *IoDriverObjectType;
+extern ULONG NtBuildNumber;
+
+NTKERNELAPI const CHAR *NTAPI PsGetProcessImageFileName(PEPROCESS Process);
+NTKERNELAPI HANDLE PsGetProcessInheritedFromUniqueProcessId(PEPROCESS Process);
+
+/* Internal loader/process/object data structures absent from the WDK headers. */
+
+typedef struct _LDR_DATA_TABLE_ENTRY
+{
+    LIST_ENTRY InLoadOrderLinks;
+    LIST_ENTRY InMemoryOrderLinks;
+    LIST_ENTRY InInitializationOrderLinks;
+    PVOID DllBase;
+    PVOID EntryPoint;
+    ULONG SizeOfImage;
+    UNICODE_STRING FullDllName;
+    UNICODE_STRING BaseDllName;
+} LDR_DATA_TABLE_ENTRY, *PLDR_DATA_TABLE_ENTRY;
+
+typedef struct _RTL_PROCESS_MODULE_INFORMATION
+{
+    HANDLE Section;
+    PVOID MappedBase;
+    PVOID ImageBase;
+    ULONG ImageSize;
+    ULONG Flags;
+    USHORT LoadOrderIndex;
+    USHORT InitOrderIndex;
+    USHORT LoadCount;
+    USHORT OffsetToFileName;
+    UCHAR FullPathName[256];
+} RTL_PROCESS_MODULE_INFORMATION;
+
+typedef struct _RTL_PROCESS_MODULES
+{
+    ULONG NumberOfModules;
+    RTL_PROCESS_MODULE_INFORMATION Modules[1];
+} RTL_PROCESS_MODULES;
+
+typedef struct _OBJECT_DIRECTORY_INFORMATION
+{
+    UNICODE_STRING Name;
+    UNICODE_STRING TypeName;
+} OBJECT_DIRECTORY_INFORMATION;
+
+typedef struct _SYSTEM_THREAD_INFO_LOCAL
+{
+    LARGE_INTEGER KernelTime;
+    LARGE_INTEGER UserTime;
+    LARGE_INTEGER CreateTime;
+    ULONG WaitTime;
+    ULONG Pad0;
+    PVOID StartAddress;
+    CLIENT_ID ClientId;
+    LONG Priority;
+    LONG BasePriority;
+    ULONG ContextSwitches;
+    ULONG ThreadState;
+    ULONG WaitReason;
+    ULONG Pad1;
+} SYSTEM_THREAD_INFO_LOCAL;
+
+typedef struct _SYSTEM_PROCESS_INFO_LOCAL
+{
+    ULONG NextEntryOffset;
+    ULONG NumberOfThreads;
+    LARGE_INTEGER WorkingSetPrivateSize;
+    ULONG HardFaultCount;
+    ULONG NumberOfThreadsHighWatermark;
+    ULONGLONG CycleTime;
+    LARGE_INTEGER CreateTime;
+    LARGE_INTEGER UserTime;
+    LARGE_INTEGER KernelTime;
+    UNICODE_STRING ImageName;
+    LONG BasePriority;
+    ULONG Pad0;
+    HANDLE UniqueProcessId;
+    HANDLE InheritedFromUniqueProcessId;
+    ULONG HandleCount;
+    ULONG SessionId;
+    ULONG_PTR UniqueProcessKey;
+    SIZE_T PeakVirtualSize;
+    SIZE_T VirtualSize;
+    ULONG PageFaultCount;
+    ULONG PeakWorkingSetSize;
+    ULONG WorkingSetSize;
+    ULONG QuotaPeakPagedPoolUsage;
+    ULONG QuotaPagedPoolUsage;
+    ULONG QuotaPeakNonPagedPoolUsage;
+    ULONG QuotaNonPagedPoolUsage;
+    ULONG PagefileUsage;
+    ULONG PeakPagefileUsage;
+    SIZE_T PrivatePageCount;
+    LARGE_INTEGER ReadOperationCount;
+    LARGE_INTEGER WriteOperationCount;
+    LARGE_INTEGER OtherOperationCount;
+    LARGE_INTEGER ReadTransferCount;
+    LARGE_INTEGER WriteTransferCount;
+    LARGE_INTEGER OtherTransferCount;
+    UCHAR PadToThreads[0x100 - 0xE0];
+    SYSTEM_THREAD_INFO_LOCAL Threads[1];
+} SYSTEM_PROCESS_INFO_LOCAL;
+
+C_ASSERT(FIELD_OFFSET(SYSTEM_THREAD_INFO_LOCAL, ClientId) == 0x28);
+C_ASSERT(FIELD_OFFSET(SYSTEM_PROCESS_INFO_LOCAL, UniqueProcessId) == 0x50);
+C_ASSERT(FIELD_OFFSET(SYSTEM_PROCESS_INFO_LOCAL, Threads) == 0x100);
+
+#endif /* NTOSKRNL_UNDOC_H */
+
+```
