@@ -59,7 +59,8 @@ sources:
   - wiki/sources/descriptions/alexios-angel__ouroboros.md
   - wiki/sources/descriptions/InsertName1685__mini-red.md
   - wiki/sources/descriptions/mytechnotalent__Hacking-Atari-C.md
-updated: 2026-12-31
+  - wiki/sources/descriptions/mattgodbolt__beeb-meta-data.md
+updated: 2027-01-01
 confidence: medium
 ---
 # Reverse Engineering
@@ -122,6 +123,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   x64dbg: An open-source x64/x32 debugger for Windows.
     *   WinDbg: Microsoft's powerful debugger for Windows.
     *   OllyDbg: A 32-bit assembler level analyzing debugger.
+    *   [[entities/beeb-meta-data|beeb-meta-data]]: Emulator-neutral debugger symbol sets for BBC Micro games, ROMs, and operating systems, matched by in-memory byte anchors; jsbeeb is the first client. (source: wiki/sources/descriptions/mattgodbolt__beeb-meta-data.md)
 *   **Memory Editors:**
     *   Cheat Engine: A popular open-source tool for memory scanning and editing.
 *   **Network Proxies:**
