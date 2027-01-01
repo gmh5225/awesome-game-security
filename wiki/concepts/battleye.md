@@ -47,7 +47,8 @@ sources:
   - wiki/sources/descriptions/brandenbailey23__r6-siege-battleye-launch-bug.md
   - wiki/sources/descriptions/randheimer__anticheat-mechanisms-explained.md
   - wiki/sources/descriptions/adelasia__obscura.md
-updated: 2026-12-16
+  - wiki/sources/descriptions/csmoke66__BattlEye.md
+updated: 2027-01-01
 confidence: medium
 ---
 
@@ -133,6 +134,8 @@ Mod-based local anti-cheat countermeasures are represented by [[obscura-dayz]] (
 
 GTA V Enhanced BattlEye integration research such as [[akheartbeat-be]] (AkitaYui; external C++ tool; RPM/WPM + AOB resolution of world/script/session/BE flags; runtime patches neutralizing BE detection routines; documents user-mode BE client and **BEDaisy** kernel driver architecture) complements emulator and shellcode RE samples for Rockstar-title heartbeat/bypass study. (source: wiki/sources/descriptions/AkitaYui__AkHeartbeat-BE.md)
 
+[[csmoke66-battleye]] (csmoke66) offers reconstructed C for an ARM64 Windows kernel driver associated with BattlEye, covering callbacks, a minifilter, and driver inspection; its README listing was removed, so treat it as unverified. (source: wiki/sources/descriptions/csmoke66__BattlEye.md)
+
 ## Related
 
-[[anticheat-mechanisms-explained]] · [[easy-anti-cheat]] · [[vanguard]] · [[pubg-p2c-re]] · [[dayz-server-battleye-remover]] · [[obscura-dayz]] · [[akheartbeat-be]] · [[battleye-re]] · [[bedaisy-reversal]] · [[battleye-decryption]] · [[battleye-shellcode]] · [[blindeye]] · [[be-shellcode]] · [[be-battleye-shellcode]] · [[be-shellcode-dump]] · [[be-shellcode-tester]] · [[battleye-shellcode-dumper]] · [[battleye-region-walking]] · [[battleye-rust]] · [[battleye-handler-bypass]] · [[badeye]] · [[bedaisy]] · [[bedaisy-bypass]] · [[be-forcer-fortnite]] · [[be-emulator]] · [[beclient]] · [[beservice-intcallbacks]] · [[arma3beclient]] · [[r6-external]] · [[r6s-external-v2]] · [[external-r6s-cheat]] · [[r6-cheat-dumper]] · [[rainbow-6-siege-cheat]] · [[rainbow-six-siege-rs6-external-esp-aimbot-hack-cheat]] · [[r6s-internal-cheat]] · [[r6-internal-v3]] · [[r6-siege-battleye-launch-bug]] · [[fakeeye]] · [[noeye]] · [[goodeye]] · [[splendid-implanter]] · [[battleye-user-mode-bypass]] · [[system-thread-finder]] · [[stealth-sytem-thread-finder-be]] · [[skiphook]] · [[present-hook-detection]] · [[present-hook]] · [[libelevate]] · [[overviews/anti-cheat]] · [[kernel-callbacks]]
+[[csmoke66-battleye]] · [[anticheat-mechanisms-explained]] · [[easy-anti-cheat]] · [[vanguard]] · [[pubg-p2c-re]] · [[dayz-server-battleye-remover]] · [[obscura-dayz]] · [[akheartbeat-be]] · [[battleye-re]] · [[bedaisy-reversal]] · [[battleye-decryption]] · [[battleye-shellcode]] · [[blindeye]] · [[be-shellcode]] · [[be-battleye-shellcode]] · [[be-shellcode-dump]] · [[be-shellcode-tester]] · [[battleye-shellcode-dumper]] · [[battleye-region-walking]] · [[battleye-rust]] · [[battleye-handler-bypass]] · [[badeye]] · [[bedaisy]] · [[bedaisy-bypass]] · [[be-forcer-fortnite]] · [[be-emulator]] · [[beclient]] · [[beservice-intcallbacks]] · [[arma3beclient]] · [[r6-external]] · [[r6s-external-v2]] · [[external-r6s-cheat]] · [[r6-cheat-dumper]] · [[rainbow-6-siege-cheat]] · [[rainbow-six-siege-rs6-external-esp-aimbot-hack-cheat]] · [[r6s-internal-cheat]] · [[r6-internal-v3]] · [[r6-siege-battleye-launch-bug]] · [[fakeeye]] · [[noeye]] · [[goodeye]] · [[splendid-implanter]] · [[battleye-user-mode-bypass]] · [[system-thread-finder]] · [[stealth-sytem-thread-finder-be]] · [[skiphook]] · [[present-hook-detection]] · [[present-hook]] · [[libelevate]] · [[overviews/anti-cheat]] · [[kernel-callbacks]]
