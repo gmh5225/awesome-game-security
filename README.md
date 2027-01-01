@@ -991,6 +991,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/Tinkes-Productions/Zazam [基于 Rust/Tauri 和 BepInEx/IL2CPP 的开源 Windows 单机与联机游戏修改器，内置百余款游戏现成功能与自动内存数值查找引擎]
 - https://github.com/pcostabuxeda-crypto/trainer-lab [Rust/Tauri offline single-player game memory editor and trainer platform that reads and writes memory externally via JSON-defined configuration profiles]
 - https://github.com/JeanExtreme002/PyMemoryEditor [Pure-Python (ctypes) memory scanner/editor for Windows, Linux and macOS with value scans, pointer chains, a Qt UI and an MCP server]
+- https://github.com/kill-cen/rusted-warfare-toolkit [Rusted Warfare local toolkit: process memory scan/edit/freeze, signature lookup, integrity snapshots, Android Frida helpers, and a map-based money anti-cheat prototype]
 - https://github.com/Cheesedigg/one-click-trainer [One-click trainer maker for offline PC games on Windows, detecting game engines like Unity, Unreal, Godot, and GameMaker to automatically identify cheats such as speed, money, and god mode.]
 - https://github.com/highho/zero-scanner [Rust + egui offline Windows memory workbench with value/pointer/AOB scans, disasm, reversible patches, speedhack, Lua, Cheat Engine .CT tables, and a local MCP server for agents]
 - https://github.com/KamilAhmedov/Kanca [Windows Rust/egui memory scanner and trainer for offline single-player games, with value freeze, pointer search, and instruction patching]
@@ -5257,6 +5258,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/account-IlIl/BLINK-Companion [FiveM server-side companion resource implementing honeypots and resource-stop logging for anti-cheat correlation.]
 - https://github.com/GNAO20/scaner-cs-1.6-CheatSweep-0.0.1.4 [CheatSweep: a security analysis utility to detect cheats, injectors, and unauthorized modifications in games like CS1.6, CS2, and Minecraft.]
 - https://github.com/vipclient/SPARTA-SSCheck [Counter-Strike 1.6 AMX Mod X server-side anti-cheat plugin that detects Anti-Screenshot cheats using automated snapshots and video validation.]
+- https://github.com/kowsky2020/FronchGuard [Open-source client-server anti-cheat for Counter-Strike 1.6 with Windows client checks, server admission, and a central service]
 - https://github.com/tankol2015-hue/Delta-Anticheat-CS2 [A custom ring-3 user-mode anti-cheat and logger for Counter-Strike 2 that scans processes for unauthorized memory access, DLL injection, and manual-mapped cheats.]
 - https://github.com/28errors/tick64 [AI anticheat built on 735 million moments for CS2. Finds aimbots and wallhacks from yaw, pitch, enemy positions and visibility checks.]
 - https://github.com/Armatura-Create/spectra [Open-source player checks and scanner for CS2 communities, providing signature scans, kernel driver analysis, BAM/PCA forensics, and live media sharing with admins.]
@@ -5433,6 +5435,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/ImNotGemsDc/Vectra-AntiCheat [Paper 1.21 Minecraft server anti-cheat plugin with movement, combat, and interaction checks, violation levels, and staff alert commands]
 - https://github.com/wepposs/WepAC [Paper/Spigot 1.21+ server anti-cheat combining heuristic movement/combat/packet checks with an online-learning MLP, inline Netty sniffing, and movement physics simulation]
 - https://github.com/lino9999/LinoAC [Experimental open-source Spigot/Paper Minecraft anti-cheat (1.21.11–26.3) with PacketEvents monitoring, movement/combat checks, staff alerts, and punishment waves]
+- https://github.com/Happies123/StarryAntiCheat [PacketEvents-based Minecraft server anti-cheat for Spigot/Paper/Folia with combat, movement, packet, and world checks]
 - https://github.com/m3rMAX/HeroAntiCheat [Open-source Paper/Purpur 1.21.11 server anti-cheat plugin (Java 21+) with CI build artifacts and configurable heuristics]
 - https://github.com/tahad4492-svg/Astral-AntiCheat [Paper 1.21.11 anti-cheat plugin that replays vanilla movement physics from ClientTickEndEvent, detects packet-order cheats, and supports watch-only alerts or configurable punishments]
 - https://github.com/GQS5/VAntiCheat [Paper/Folia 1.21.11 server plugin for config-driven client/mod detection via plugin messages and interactive sign probes]
@@ -5543,6 +5546,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/JonathanBerkeley/Quack
 - [Source Engine serverside anti-cheat plugin. (CS:S, CS:GO, CS:P, TF2)](https://github.com/kanekikun420/NoCheatZ-3)
 - https://github.com/srcdslab/sm-plugin-AntiBhopCheat [SourceMod plugin that analyzes bunny-hop streaks on Source-engine servers and flags, limits, or kicks suspected bhop cheaters]
+- https://github.com/Ferks-FK/lilac-panel [Web panel for collecting and reviewing detections from the Lilac Source-game anti-cheat]
 - [This is the Anti Cheat System for Knight Online Gamesoft vversion](https://github.com/luisfelipe18/GamesoftACS)
 - [User-mode C++ Anti-Cheat written for German Roleplay Server GVMP.de](https://github.com/divodeuxsevres/gvmp-anticheat)
 - https://github.com/ricardoofnl/open.mp-anticheat [Native open.mp C++ component that detects client mods via self-memory reads vs known cheat signatures]
