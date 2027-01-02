@@ -7,7 +7,8 @@ sources:
   - wiki/sources/descriptions/rkallwei__crab-game-server-emulator.md
   - wiki/sources/descriptions/houseme__liltwire.md
   - wiki/sources/descriptions/imjustahater__wt3-assist.md
-updated: 2026-12-31
+  - wiki/sources/descriptions/izumi-hyun__Y-CERT_AntiCheat.md
+updated: 2027-01-02
 confidence: high
 ---
 
@@ -35,6 +36,8 @@ Primary-source review: 2026-09-09. Named README tools are **versioned threat-mod
 ## Documented boundaries
 
 In server-authoritative designs, authoritative server state, replicated client state, prediction, and presentation are distinct—investigate who validates each consequential action; do not assume a local change affects authoritative state. The Rust server framework [[liltwire]] shows two of these controls together: typed commands drive a server-owned room simulation, and area-of-interest visibility limits the state each client receives. (source: wiki/sources/descriptions/houseme__liltwire.md) Community relay backends such as [[crab-game-server-emulator]] illustrate **protocol-layer hardening** when official P2P networking is abandoned: a hosted TCP control plane plus opaque, rate-limited game-packet relay can block malformed peer traffic from crashing clients without claiming to bypass platform ownership checks. (source: wiki/sources/descriptions/rkallwei__crab-game-server-emulator.md) When a multiplayer title leaves damage and player state client-trusted, client-issued combat and session reports can succeed without server revalidation; [[wt3-assist]] is a Unity 5.5 Mono BepInEx/Harmony sample of that client-authoritative failure on *War Trigger 3*, beside protocol and identity-handling tooling aimed at local ban or kick responses. (source: wiki/sources/descriptions/imjustahater__wt3-assist.md) Raw Input can distinguish source devices of the same type but is not authentication of human intent; `SendInput` has documented integrity-level restrictions. Driver threat models must include interface access control and what privileged operations an interface exposes—a trusted signature cannot substitute for authorization or correct validation.
+
+The Node.js toolkit [[y-cert-anticheat]] pairs controls for two families: configurable server-side rules validate movement, ammunition, firing rate, hits, and cooldowns, and an Ed25519-signed manifest of SHA-256 hashes exposes modified, added, or missing game files. (source: wiki/sources/descriptions/izumi-hyun__Y-CERT_AntiCheat.md)
 
 Cross-route: [[memory-acquisition-path]] for acquisition/transport, [[overviews/graphics-api]] for rendering observations, [[overviews/game-engine]] for engine authority, [[network-environment-evidence]] for restriction evidence, [[research-rigor]] for validity of implementation or detection claims.
 
