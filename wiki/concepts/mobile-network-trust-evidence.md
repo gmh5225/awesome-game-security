@@ -8,7 +8,8 @@ sources:
   - wiki/sources/descriptions/mrmtwoj__android-frida-bypass-suite.md
   - wiki/sources/descriptions/pjcampbe11__re-toolkit.md
   - wiki/sources/descriptions/husoelrey__kernelsight.md
-updated: 2026-12-20
+  - wiki/sources/descriptions/JavierOlmedo__Fridagate.md
+updated: 2027-01-02
 confidence: high
 ---
 
@@ -28,6 +29,8 @@ Discipline for interpreting mobile game traffic, TLS, and certificate-pinning ev
 
 A proxy record or decrypted capture only covers traffic **visible at that observation point**—it does not establish that all libraries or the release build share the same trust configuration. (source: wiki/sources/skills/mobile-security.md)
 
+On-device controllers such as [[fridagate]] can route device-wide or per-app traffic through Burp Suite, Caido, or mitmproxy using iptables or the Android system proxy, install the proxy CA as a system certificate, and experimentally run Frida scripts (source: wiki/sources/descriptions/JavierOlmedo__Fridagate.md). Record the routing method and scope, the installed trust anchor, and any active scripts as part of the capture baseline.
+
 ## Pinning and trust-manager evidence
 
 For Android owned-app tests, inspect the actual stack rather than assuming a universal Java `TrustManager` hook:
@@ -44,4 +47,4 @@ Preserve the test configuration, validation result, and unobserved paths. Review
 
 ## Related
 
-[[mobile-trust-boundaries]] · [[mobile-anti-cheat]] · [[frida]] · [[ssl-bypass]] · [[frida-mobile-kit]] · [[android-frida-bypass-suite]] · [[android-proxy-mcp]] · [[research-rigor]] · [[re-toolkit]] · [[kernelsight]] · [[overviews/mobile-security]]
+[[mobile-trust-boundaries]] · [[mobile-anti-cheat]] · [[frida]] · [[ssl-bypass]] · [[frida-mobile-kit]] · [[android-frida-bypass-suite]] · [[fridagate]] · [[android-proxy-mcp]] · [[research-rigor]] · [[re-toolkit]] · [[kernelsight]] · [[overviews/mobile-security]]
