@@ -2453,6 +2453,7 @@ npx skills add https://github.com/gmh5225/awesome-game-security --skill reverse-
 - https://github.com/CSIT-SG/AETHER [An AI-powered reverse-engineering copilot for assisting tedious malware analysis in IDA Pro]
 - https://github.com/thatskriptkid/re-harness [OpenCode agent harness for Qwen 27B/35B with read-only IDA 9.3/IDASQL PE static-analysis tools; NeverD/LLVM lift→O3→redecompile fallback for oversized functions; malware analysis; macOS/Linux]
 - https://github.com/jamilahmed2/ida-agent [An IDA Pro plugin integrating an interactive AI agent directly into the disassembly interface to assist with reverse engineering workflows]
+- https://github.com/patois/IDACyber [IDA Pro plugin that visualizes binary bytes as interactive maps and charts with custom filters]
 
 > IDA Signature Database
 - https://github.com/push0ebp/sig-database
