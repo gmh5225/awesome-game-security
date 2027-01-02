@@ -14,6 +14,7 @@ sources:
   - wiki/sources/descriptions/mahmoudimus__ida-themr.md
   - wiki/sources/descriptions/uzunn__IDA-ClassSurveyor.md
   - wiki/sources/descriptions/patois__IDACyber.md
+  - wiki/sources/descriptions/patois__HRDevHelper.md
 updated: 2027-01-02
 confidence: medium
 ---
@@ -35,3 +36,4 @@ Static analysis is a method of computer program debugging that is done by examin
 - [[pokexgames-anticheat-analysis]] is a client-side security audit and anti-cheat analysis of the PokeXGames OTClient-based PokeTibia binary, featuring a static analysis report examining the client's lack of anti-debugging, timing traps, or binary integrity mechanisms. (source: wiki/sources/descriptions/LordeTyrael__PokeXGamesAntiCheatAnalysis.md)
 - [[traceql]] is a static, LLVM IR, and runtime profiling framework that automates CPU and GPU zone instrumentation while scoring C++ codebases against hardware locality, lock safety, and anti-cheat/EDR rules. (source: wiki/sources/descriptions/WeekAhrin__traceql.md)
 - [[idacyber]] is an IDA Pro plugin that renders the bytes in a disassembly database as interactive maps and charts, including entropy, histograms, and structure detection, to help analysts spot patterns and hidden data. (source: wiki/sources/descriptions/patois__IDACyber.md)
+- [[hrdevhelper]] is an IDAPython workbench for inspecting the Hex-Rays ctree and microcode, tracing data flow, and searching for structural patterns across functions. (source: wiki/sources/descriptions/patois__HRDevHelper.md)
