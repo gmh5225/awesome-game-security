@@ -6,7 +6,8 @@ sources:
   - wiki/sources/README-categories.md
   - wiki/sources/descriptions/laurentvv__universal-asset-ripper.md
   - wiki/sources/descriptions/tonewright__folio.md
-updated: 2026-12-29
+  - wiki/sources/descriptions/4cecoder__forest-blood.md
+updated: 2027-01-02
 confidence: medium
 ---
 
@@ -33,5 +34,6 @@ Game assets are the raw content used to create a game, including models, texture
 *   `paksmith`: Rust cross-platform Unreal Engine pak/UAsset explorer and extractor.
 *   [[entities/universal-asset-ripper]]: Multi-engine extractor (Godot, Unreal, Unity, Windows PE) with MCP-backed inspection. (source: wiki/sources/descriptions/laurentvv__universal-asset-ripper.md)
 *   [[entities/folio]]: Read-only Rust/Tauri GUI to browse, preview, and extract Unreal Engine 4/5 and Unity 2019+ assets, using user-supplied AES keys and `.usmap` mappings; it also compares patched files with earlier versions and will not read a game's files while that game is running. (source: wiki/sources/descriptions/tonewright__folio.md)
+*   [[entities/forest-blood]]: Engine reimplementation for *The Forest* that loads Unity 5.6 assets and FMOD audio banks from an owned copy; its command-line inspector unpacks UnityFS bundles and serialized files and extracts textures and meshes. (source: wiki/sources/descriptions/4cecoder__forest-blood.md)
 
 The README Game Assets section lists **14** links as of 2026-12-29. (source: wiki/sources/README-categories.md)
