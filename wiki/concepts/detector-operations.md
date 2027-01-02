@@ -103,7 +103,8 @@ sources:
   - wiki/sources/descriptions/Happies123__StarryAntiCheat.md
   - wiki/sources/descriptions/kowsky2020__FronchGuard.md
   - wiki/sources/descriptions/Ferks-FK__lilac-panel.md
-updated: 2027-01-01
+  - wiki/sources/descriptions/KillerKingSolo__OpenPCCheck.md
+updated: 2027-01-02
 confidence: high
 ---
 
@@ -159,6 +160,8 @@ Known-good lookups cut review volume but add an external dependency. [[elysiass]
 SourceMod CS:GO plugins such as [[csgo-kevac]] (banyourself; SourcePawn; per-check log/kick/ban with optional SourceBans++) keep a **reviewable ban queue** with pre-ban command-stream capture and **per-detector whitelists**. Audit queued bans and captured usercmd evidence before treating a hit as a sanction. (source: wiki/sources/descriptions/banyourself__CSGO-KevAC.md)
 
 Self-hosted PC-check panels such as [[bye-cheaters]] (aitoordev; PIN-gated C# .NET Framework 4.8 scanner + Node.js 24 staff review panel; local report database) present process, overlay, driver, DMA PCI, deletion-trace, and integrity findings for operator review and **never ban automatically**. Treat example-signature hits as review evidence, not autonomous sanctions. (source: wiki/sources/descriptions/aitoordev__bye-cheaters.md)
+
+[[open-pc-check]] (KillerKingSolo; portable read-only Rust scanner) presents severity-scored findings with plain-language explanations, optional redaction of private data, and sealed exports that reveal later edits (source: wiki/sources/descriptions/KillerKingSolo__OpenPCCheck.md). A seal protects the exported report after creation; reviewers still need to judge the findings themselves.
 
 Multi-server Source review dashboards such as [[lilac-panel]] (Ferks-FK; Laravel/Inertia/Vue; hashed per-server bearer tokens; cheat events with Steam IDs, maps, actions, and evidence) collect detections from Lilac anti-cheat hosts so operators can filter events, inspect recent detections and bans, and flag players who still need review—treat posted detections as review evidence and keep panel, token, and collector health separate from misconduct attribution. (source: wiki/sources/descriptions/Ferks-FK__lilac-panel.md)
 
