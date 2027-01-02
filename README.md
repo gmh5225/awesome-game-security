@@ -6323,6 +6323,7 @@ Adds drag- to- resize functionality to the main GTA V window](https://github.com
 - https://github.com/GaetanVigner/TDURewrite [Test Drive Unlimited (Xbox 360) statically recompiled to native PC code using Any360]
 - https://github.com/GaetanVigner/Fable2Rewrite [Fable II static recompilation onto Any360 for native PC execution.]
 - https://github.com/GaetanVigner/CrackdownRewrite [Crackdown (Xbox 360, 2007) statically recompiled to native PC code and rewritten step by step onto Any360]
+- https://github.com/Carlitack/gta4-crossplatform-online-mobile [Static recompilation of GTA IV (Xbox 360) to native iOS, Android and PC with Metal/Vulkan rendering, cross-platform multiplayer and a mod menu; derived from reliberty, BYO game files]
 - https://github.com/IcyModz420/X360GameHack2025 [Xbox 360/OG Xbox all-in-one XEX/XBE/XISO/PKG/GOD patching tool for RGH/JTAG and Bad Update]
 - https://github.com/exploits-forsale/collateral-damage [Kernel exploit for Xbox SystemOS using CVE-2024-30088]
 - https://github.com/Byrom90/XenonDumper [Dumps files & data required to use the Xenon Xbox 360 Low Level Emulator]
