@@ -33,14 +33,14 @@ sources:
   - wiki/sources/descriptions/tonewright__folio.md
   - wiki/sources/descriptions/oyname__KROM.md
   - wiki/sources/descriptions/haskbasirat__OpenAllies.md
-updated: 2026-12-31
+updated: 2027-01-02
 confidence: high
 ---
 
 Game engines are the foundational software frameworks used for developing video games. They provide a suite of tools and functionalities for graphics rendering, physics simulation, sound, scripting, animation, AI, networking, and more. Understanding game engines is crucial for game security as many vulnerabilities and cheat mechanisms exploit engine-specific features or design.
 
 ## Key Aspects
-The README **Game Engine** section lists **169** links as of 2026-12-31, grouped under Guide, Source, plugins for Unreal, Unity, Godot, and Lumix, and Game Engine Detector (source: wiki/sources/README-categories.md).
+The README **Game Engine** section lists **170** links as of 2027-01-02, grouped under Guide, Source, plugins for Unreal, Unity, Godot, and Lumix, and Game Engine Detector (source: wiki/sources/README-categories.md). The newest listing is `4cecoder/forest-blood` (a work-in-progress fan-made reimplementation of *The Forest*'s engine in the Blood language for Linux/OpenGL 4.6, reading Unity 5.6 and FMOD data from an owned copy, under Source) (source: wiki/sources/README-categories.md).
 
 *   **Guide & Source:** Resources providing guidance and source code examples for various aspects of game engine development and use.
 *   **Source:** Direct access to game engine source code for deeper understanding and modification.
