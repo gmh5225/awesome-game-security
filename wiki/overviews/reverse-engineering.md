@@ -60,6 +60,7 @@ sources:
   - wiki/sources/descriptions/InsertName1685__mini-red.md
   - wiki/sources/descriptions/mytechnotalent__Hacking-Atari-C.md
   - wiki/sources/descriptions/mattgodbolt__beeb-meta-data.md
+  - wiki/sources/descriptions/patois__IDACyber.md
 updated: 2027-01-02
 confidence: medium
 ---
@@ -145,7 +146,7 @@ Many specialized tools and techniques are used in reverse engineering for game s
     *   [[entities/ida-themr|ida-themr]]: A pure Python toolkit and plugin for IDA Pro designed to simplify creating, maintaining, and applying custom color themes (e.g., porting VS Code themes). (source: wiki/sources/descriptions/mahmoudimus__ida-themr.md)
     *   [[entities/ida-codedump]]: An IDA Pro and Hex-Rays plugin and headless CLI tool to export decompiled functions, types, call graphs, and argument provenance tracking, enabling analysis porting across database builds. (source: wiki/sources/descriptions/19h__ida-codedump.md)
     *   [[entities/ida-agent]]: A dockable chat window plugin for the IDA Pro disassembler that integrates an interactive AI agent powered by Pydantic AI with database control tools for automated binary analysis. (source: wiki/sources/descriptions/jamilahmed2__ida-agent.md)
-    *   `patois/IDACyber`: An IDA Pro plugin that visualizes binary bytes as interactive maps and charts with custom filters, listed under Cheat / IDA Plugins. (source: wiki/sources/README-categories.md)
+    *   [[entities/idacyber]]: An IDA Pro 9.5 plugin that visualizes binary bytes as interactive maps and charts, with 44 built-in filters (entropy, Hilbert curves, structure detection, diffing) and custom Python filters, listed under Cheat / IDA Plugins. (source: wiki/sources/descriptions/patois__IDACyber.md)
     *   [[entities/ph4ntom-ida-bridge]]: An autonomous AI and Model Context Protocol (MCP) control layer plugin and REST API for IDA Pro 9.x, integrating 138 tools for agentic decompilation, microcode access, patching, and live debugging. (source: wiki/sources/descriptions/ph4ntom-rev__ph4ntom-ida-bridge.md)
     *   **Malpedia Flossed Plugin:** A plugin for IDA Pro, Binary Ninja, and Ghidra that enables lookups of strings processed by MalpediaFLOSSed, aiding in malware analysis and understanding string obfuscation. ([[entities/malpedia-flossed-plugin]])
     *   **Obsidian Reverse Engineering:** An independent security investigation of Obsidian's plugin sandbox model using Ghidra static binary analysis and dynamic instrumentation. ([[entities/obsidian-reverse-engineering]]) (source: wiki/sources/descriptions/DhruvDagarREAL__Obsidian-Reverse-Engineering.md)
